@@ -25,7 +25,7 @@ from pathlib import Path
 import pytest
 
 from app.composition.block_defaults import block_defaults
-from app.composition.heights import AUTOMATIC_HEIGHT, HEIGHTS
+from app.composition.heights import AUTOMATIC_HEIGHT, HEIGHTS, height_rows
 from app.composition.layout import (
     Block,
     BlockItem,
@@ -37,7 +37,7 @@ from app.composition.layout import (
 from app.composition.looks import DEFAULT_LOOKS, LOOKS, resolve_look
 from app.composition.measure import BLOCK_STYLES, PANEL_MEDIA
 from app.composition.typography import TypeSpec
-from app.composition.widths import AUTOMATIC, WIDEST, WIDTHS
+from app.composition.widths import AUTOMATIC, WIDEST, WIDTHS, resolve_width
 from app.core.papers import DEFAULT_LAYOUT
 from app.services.layouts import InvalidLayoutError, validate_layout, without_legacy_feed_keys
 
@@ -231,6 +231,23 @@ def test_the_derived_width_and_height_leave_the_page_to_the_composer() -> None:
     for style in (None, *sorted(BLOCK_STYLES)):
         derived = block_defaults(style=style, item_types=["article"])
         assert (derived.width, derived.height) == (AUTOMATIC, AUTOMATIC_HEIGHT)
+
+
+def test_the_derived_width_and_height_are_the_absent_keys_the_composer_reads() -> None:
+    """Every fixture block: the derived width and height resolve as absence does.
+
+    A width that asks for nothing and a height that asks for no share are what
+    the composer already reads when the layout is silent, so the derived names
+    must resolve to the same span and the same rows — not merely be legal names.
+    """
+    for style, kind, media in _sweep(FIXTURE_BLOCKS):
+        derived = block_defaults(style=style, item_types=[kind], media=media)
+        look = resolve_look(WIDEST, [kind], style=style, media=media).look
+        assert resolve_width(derived.width, look=look, style=style) == resolve_width(
+            None, look=look, style=style
+        )
+        for rows_per_page in (1, 40, 137):
+            assert height_rows(derived.height, rows_per_page) == height_rows(None, rows_per_page)
 
 
 # --- Nothing a reader sees changes ----------------------------------------
