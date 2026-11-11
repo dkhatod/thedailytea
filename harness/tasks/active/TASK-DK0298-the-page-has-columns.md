@@ -70,6 +70,28 @@ impossible. The 52–62 range is a **single-column reading rule**; real newspape
 **Ambition.** Goal beyond the goal: the page's geometry is *earned* — the stance chooses the columns, the box measures them,
 and no page carries a column of white it never asked for.
 
+**Owner's follow-up, 2026-11-11 — the grid varies by page role, it is not one setting.** *"I wonder if two columns
+becomes so dense and boring it's harder to read? or maybe is there a better layout between the two, or the curation can
+switch based on what it's aiming for?"*
+
+The machinery to answer that **already exists**: `slice.css` lays the sheet out as a **12-unit grid**
+(`grid-template-columns: repeat(12, minmax(0,1fr))`), every region carries a `span` (`--span`), and today every region spans
+12. So *how wide a region is* is already a plan field — the missing pieces are the **span per page role** and the measure
+inside it.
+
+So the grid is chosen per page role, not per edition:
+
+| page role | span | measure inside | why |
+|---|---|---|---|
+| **front** (the invitation) | 12 | **one column, 62 chars** | the lead reads wide; a two-column front is a wall |
+| **reading** | 12 | **two columns, 42 chars each** | the body is where density belongs |
+| **feature** | 12 | one wide column, with a **device spanning both** | a full-measure quote or picture breaks the run |
+| **briefs / department** | 12 | two columns of the `row`/`brief` look, not prose | a list is not a column of text |
+| **close** | 12 | one column | it is a note, not a page |
+
+This is what keeps two columns from being monotonous: **the front is not two columns, and a spanning device interrupts the
+inside.** The variety is the paper's, not a setting's.
+
 **Rewritten ask.** Two phases, in this order.
 
 - **Phase A (stance + surface, `d4240bf9`)**: add `characters_multi`, make the box derive a column count from
