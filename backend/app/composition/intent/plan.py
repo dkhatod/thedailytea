@@ -43,6 +43,7 @@ from app.composition.intent.segments import (
     region_label,
 )
 from app.composition.intent.steps import (
+    curve_for,
     masthead_rows,
     movement_for,
 )
@@ -674,13 +675,20 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
     # pages did rather than refusing the build (TASK-DK0330).
     for index, row in enumerate(pages):
         step = step_for(index, pages, chosen_box, contract)
+        # The step is written **before** the movement, because the movement reads it: a page that
+        # states its own hole is the page that can be `quiet`, and a page that states what the
+        # next story needed is the page that can say why it carries no opening. Asked the other
+        # way round, `quiet` cannot fire — measured on two corpus plans (TASK-DK0340).
+        if step:
+            row["step"] = step
         pages[index].update(movement_for(index, pages))
         # A page that is deeper is not a hole: step 1 is the paginator's own question, and a page
         # whose article is simply being read is not the answer to it (TASK-DK0341).
         if pages[index].get("movement") == "deeper" and step.get("code") == "page.laid-out-short":
             pages[index]["step"] = {**step, "code": "page.deeper"}
-        if step:
-            row["step"] = step
+    # The curve, stated: how many sheets of each movement, and the day's two ends by their own
+    # numbers. A reviewer argues with a page number; a reader feels a rhythm (TASK-DK0340).
+    plan["curve"] = curve_for(pages, chosen_box)
     monotone = monotone_runs(pages)
     if monotone:
         plan["review"] = {"monotone": monotone}

@@ -23,9 +23,13 @@ makes the missing half visible.
 
 from __future__ import annotations
 
+import pytest
+
+from app.composition.intent.geometry import A4
 from app.composition.intent.pagination import Item
 from app.composition.intent.placement import _step_code
 from app.composition.intent.plan import monotone_runs, step_for
+from app.composition.intent.steps import curve_for, movement_for
 from app.composition.intent.terms import Reason
 
 
@@ -108,3 +112,75 @@ def test_two_pages_of_one_shape_are_not_a_run():
         {"number": 2, "grid": {"columns": 2, "span": 12}, "regions": [{}]},
     ]
     assert monotone_runs(pages) == []
+
+
+# --- The curve: the movement a sheet states, and the two ends of the day (TASK-DK0340) --------
+
+
+def test_a_page_that_states_its_hole_is_the_quiet_page():
+    """`quiet` is a movement a page **states**, so it can only be read after the step is written.
+
+    The defect this holds (TASK-DK0340): the plan computed the movement first and the step after,
+    so `_quiet_or_deeper` never saw a stated hole and every page read `deeper`. Measured on the
+    corpus, `sparse` and `long-read` phone each carry a `page.paced-short` page and both read
+    `deeper` — a movement in the vocabulary that could not fire. The order is now the other way.
+    """
+    paced = {
+        "number": 1,
+        "role": "reading",
+        "regions": [{}],
+        "placements": [{}],
+        "step": {"step": 4, "code": "page.paced-short"},
+    }
+    reading = {**paced, "step": None}
+    assert movement_for(0, [paced]) == {"movement": "quiet"}
+    assert movement_for(0, [reading]) == {"movement": "deeper"}
+    assert movement_for(0, [{**paced, "role": "close"}]) == {"movement": "close"}
+
+
+def test_the_curve_names_the_two_ends_by_their_own_numbers():
+    """The loudest page is the broadest sheet, the quietest the airiest, both named by number."""
+    grid = {"columns": 2, "span": 12}
+    pages = [
+        {
+            "number": 1,
+            "role": "reading",
+            "grid": grid,
+            "regions": [{}],
+            "placements": [{}],
+            "used_px": 700.0,
+        },
+        {
+            "number": 2,
+            "role": "reading",
+            "grid": grid,
+            "regions": [{}],
+            "placements": [{}, {}],
+            "used_px": 1000.0,
+        },
+        {
+            "number": 3,
+            "role": "reading",
+            "grid": grid,
+            "regions": [{}],
+            "placements": [{}],
+            "used_px": 300.0,
+        },
+    ]
+    for page in pages:
+        page["movement"] = movement_for(pages.index(page), pages)["movement"]
+    curve = curve_for(pages, A4)
+    assert curve["loudest"] == {"page": 2, "placements": 2, "movement": "showcase"}
+    assert curve["quietest"]["page"] == 3, curve["quietest"]
+    assert curve["quietest"]["share"] == pytest.approx(300.0 / (A4.capacity(2) * 2), abs=0.001), (
+        "the charge is in two drawn columns; the share is against both"
+    )
+    assert curve["counts"] == {"deeper": 2, "showcase": 1}
+
+
+def test_an_edition_with_no_content_page_states_no_ends():
+    """Nothing is invented for a plan that drew nothing: both ends are `None`, not page one."""
+    close = [{"number": 1, "role": "close", "movement": "close"}]
+    assert curve_for(close, A4)["loudest"] is None
+    assert curve_for(close, A4)["quietest"] is None
+    assert curve_for(close, A4)["counts"] == {"close": 1}

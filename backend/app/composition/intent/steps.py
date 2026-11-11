@@ -15,7 +15,7 @@ from typing import Any, Final
 from app.composition.intent import furniture
 from app.composition.intent.furniture import FRONT
 
-__all__ = ["MONOTONE_RUN", "masthead_rows", "monotone_runs", "movement_for", "step_for"]
+__all__ = ["MONOTONE_RUN", "curve_for", "masthead_rows", "monotone_runs", "movement_for", "step_for"]
 
 
 def step_for(index: int, pages: Sequence[Mapping[str, Any]], box: Any, contract: Any) -> dict:
@@ -161,5 +161,56 @@ def movement_for(index: int, pages: Sequence[Mapping[str, Any]]) -> dict[str, An
 
 
 def _quiet_or_deeper(page: Mapping[str, Any]) -> str:
-    """A page that is not a showcase: `quiet` when its material is spent and says so."""
+    """A page that is not a showcase: `quiet` when its material is spent and says so.
+
+    The page must have **stated** its hole, so this reads `page.step`, which is why the caller
+    writes the step before it asks for the movement. Asked the other way round, `quiet` cannot
+    fire at all — measured on the corpus: `sparse` and `long-read` phone each carry a
+    `page.paced-short` page and both read `deeper` (TASK-DK0340).
+    """
     return "quiet" if (page.get("step") or {}).get("code") == "page.paced-short" else "deeper"
+
+
+def curve_for(pages: Sequence[Mapping[str, Any]], box: Any) -> dict[str, Any]:
+    """The edition's attention curve: what each sheet asked, and the two ends of the day.
+
+    `counts` is how many sheets of each movement the edition spent. `loudest` is the content page
+    carrying the most placements — one story spread broadest — and `quietest` the content page
+    whose room is least filled, with its share. Both name a page **in this plan**, read from its
+    own rows: nothing is called loud because the paper hoped it would be, and an edition with no
+    content page states neither (`None`), which is the honest answer rather than page one by
+    default. The curve is a statement for a reader and a reviewer; it decides nothing.
+    """
+    counts: dict[str, int] = {}
+    loudest: dict[str, Any] | None = None
+    quietest: dict[str, Any] | None = None
+    quiet_share = 0.0
+    broadest = 0
+    for page in pages:
+        movement = page.get("movement")
+        if movement:
+            counts[str(movement)] = counts.get(str(movement), 0) + 1
+        if not page.get("regions"):
+            continue
+        placements = len(page.get("placements") or ())
+        if placements > broadest:
+            broadest = placements
+            loudest = {
+                "page": int(page["number"]),
+                "placements": placements,
+                "movement": movement,
+            }
+        room = furniture.capacity_for(box, str(page.get("role")), int(page["number"]))
+        # A page's charge is in the heights of the columns it **draws**, and the row already states
+        # its grid (the same source the monotony check reads): the box's own `columns` is the
+        # stance's count, not the grid this page drew, so multiplying by it read a two-column page
+        # at twice its room (TASK-DK0340).
+        columns = int((page.get("grid") or {}).get("columns") or 1)
+        room *= max(1, columns)
+        if room <= 0:
+            continue
+        share = round(float(page.get("used_px") or 0.0) / room, 3)
+        if quietest is None or share < quiet_share:
+            quiet_share = share
+            quietest = {"page": int(page["number"]), "share": share, "movement": movement}
+    return {"counts": counts, "loudest": loudest, "quietest": quietest}

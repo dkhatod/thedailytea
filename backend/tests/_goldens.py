@@ -7,7 +7,15 @@ existed, so they pin the paper as it printed rather than a shape someone wrote d
 A golden is a claim about a *whole plan*: a page count, a head, a row, a device, a reason. One row
 moved changes the digest, which is the property a refactor needs and a page count cannot give.
 
-`ONE_ITEM` is the regression net for the multi-item loop (TASK-DK0291): a material with one item
+`#: **All six moved at `DK0340`**, and a plan now states its **curve**: how many sheets of each
+#: movement an edition spent, and the two ends of the day by their own numbers. The movement of a
+#: few pages moved with it, because `quiet` can fire now — the plan computed a page's movement
+#: before the step it reads, so no page could ever be quiet (`sparse` and `long-read` phone each
+#: carry a `page.paced-short` page). `image-heavy` phone and `directory` phone gained a showcase:
+#: a page whose next page opens a new story states why it carries no opening instead of reading
+#: `deeper`. Reader-visible: the curve is new, and one page in each of those two editions is
+#: named for what it wanted.
+ONE_ITEM` is the regression net for the multi-item loop (TASK-DK0291): a material with one item
 must keep printing exactly this. Four-item material gets its own digests, taken once, when the loop
 is the behaviour rather than the change under test.
 """
@@ -81,12 +89,12 @@ from typing import Any
 #: next page, and on `image-heavy` phone the 142.5px plate does the same and the edition gains a
 #: page (11 -> 12). Those two are the reader-visible change; the rest is the declaration.
 ONE_ITEM: Mapping[tuple[str, str], str] = {
-    ("long-read", "a4"): "359f4ef3db712754",
-    ("long-read", "phone"): "3b687aadf9ff4204",
-    ("image-heavy", "a4"): "e95c860410bc088c",
-    ("image-heavy", "phone"): "39d289d35cf86dd3",
-    ("sparse", "a4"): "51f1e60815c549de",
-    ("sparse", "phone"): "0ae43b344c1ae01e",
+    ("long-read", "a4"): "edbac7971777ac87",
+    ("long-read", "phone"): "25bc79542c9b3d05",
+    ("image-heavy", "a4"): "766595aa60bb5594",
+    ("image-heavy", "phone"): "29dd0e40f5b8803f",
+    ("sparse", "a4"): "79f2d6cf32b2f34a",
+    ("sparse", "phone"): "593fa13da1a2e3ae",
 }
 
 
