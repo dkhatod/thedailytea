@@ -33,7 +33,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 
-from app.composition.intent import slice_report  # noqa: E402
+from app.composition.intent import identity, slice_report  # noqa: E402
 from app.composition.intent.report import (  # noqa: E402
     blocking,
     image_shapes_from_evidence,
@@ -99,21 +99,38 @@ def measured_from_dom(snapshot: str) -> dict[str, dict]:
     return {"heights": heights, "devices": devices, "furniture": furniture}
 
 
+#: The normalisation's own answers, not its source: a patched helper or constant changes these even
+#: when no file changed, and hashing only `asset_identity` (a wrapper over `identity_of`) missed
+#: every edit to the rule it wraps. Covers host case, path case, a resize token, a resize
+#: parameter, an identity-bearing query, an encoded separator, the provider wrapper and a bare name.
+IDENTITY_VECTOR = (
+    "https://CDN.Example/Art.png?w=800&id=1",
+    "https://cdn.example/art.png?id=1",
+    "https://cdn.example/a/w_1456/b-1100x100.png",
+    "https://cdn.example/p%2fq.png",
+    "https://substackcdn.com/image/fetch/w_1456/https%3A%2F%2Fcdn.example%2Fx.png",
+    "cover.jpg",
+)
+
+
 def _identity_derivation() -> str:
-    """What this pass's picture identities were derived from.
+    """What this pass's picture identities were derived from: the whole rule, not a wrapper.
 
     `image-shapes.json` is keyed by `asset_identity`. If the rule behind that key changes - the
     case-only, query or encoded-delimiter decisions of ADR-0075 amendment 03 - an old cache
     silently answers for keys that now mean something else. Measured once: a cache written before
     that change lost a banner's shape, the advertisement printed, and `image-heavy` went 14 -> 17.
 
-    So the store records the source it was derived from, and a mismatch discards the cache
-    instead of merging it. The evidence is re-derivable from the DOM; a stale record is not.
+    So the derivation is the identity module's own source, the schema, and what the normalisation
+    answers for a fixed vector of URLs: a change to a helper, a constant or the file invalidates
+    the store. A mismatch discards the cache instead of merging it; a stale record is not evidence.
     """
-    from app.composition.intent.identity import asset_identity
-
-    source = inspect.getsource(asset_identity) + "\n" + str(IDENTITY_SCHEMA)
-    return hashlib.sha256(source.encode()).hexdigest()[:16]
+    digest = hashlib.sha256(inspect.getsource(identity).encode())
+    digest.update(str(IDENTITY_SCHEMA).encode())
+    for url in IDENTITY_VECTOR:
+        found = identity.identity_of(url)
+        digest.update(f"{found.asset}\0{found.why}".encode())
+    return digest.hexdigest()[:16]
 
 
 def _load_evidence(store: Path) -> tuple[dict[str, list[int]], str | None]:
