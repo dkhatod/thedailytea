@@ -1,0 +1,125 @@
+"""The vocabulary the tree grew after S2, and the three things that are not built.
+
+S2 judged the engine as it stood; the surfaces, the cue and continuation checks and the
+paragraph split arrived after it. The review of S2 (Q82 §3) asked for these names triaged by
+family and consumer rather than counted, so each row carries S2's decision field as `TRIAGE`
+and the class the review gave it. `R` holds what does not exist yet, and says so.
+"""
+
+from __future__ import annotations
+
+from typing import Final
+
+from app.composition.intent.vocabulary import (
+    EXERCISED,
+    MISSING,
+    PROPOSAL,
+    PROPOSED,
+    TRIAGE,
+    Code,
+    Row,
+)
+
+GROWTH: Final[tuple[Row, ...]] = (
+    # H · devices the tree grew after S2
+    Row.one("H", TRIAGE, 'quote.block-claimed', MISSING,
+            'counterexample: a quote and a figure claiming one block'),
+
+    # M · source fidelity and corruption
+    Row('M', TRIAGE, (
+        Code('body.duplicated', EXERCISED,
+              'test_a_continued_block_is_not_a_duplicate_in_the_contract'),
+        Code('body.excluded-and-printed', MISSING, 'counterexample needed'),
+        Code('body.omitted', EXERCISED,
+              'test_a_block_that_is_neither_printed_nor_excluded_is_a_finding'),
+        Code('range.item-not-in-source', MISSING, 'counterexample needed'),
+        Code('range.length-mismatch', MISSING, 'counterexample needed'),
+        Code('range.out-of-source', MISSING, 'counterexample needed'),
+        Code('range.picture-count', EXERCISED,
+              'test_a_block_that_is_neither_printed_nor_excluded_is_a_finding'),
+        Code('range.picture-not-in-source', MISSING, 'counterexample needed'),
+        Code('range.text-not-in-source', EXERCISED,
+              'test_invented_text_is_a_violation_not_a_display'),
+        Code('ledger.continued-cut', MISSING, 'test_a_plan_continuation_cut_is_a_finding'),
+        Code('ledger.continued-interrupted', EXERCISED,
+              'test_a_block_between_two_halves_of_one_paragraph_is_refused'),
+        Code('ledger.drawn.continued-cut', MISSING, 'test_a_drawn_continuation_cut_is_a_finding'),
+        Code('ledger.drawn.continued-interrupted', EXERCISED,
+              'test_a_block_between_two_halves_of_one_paragraph_is_refused'),
+        Code('ledger.drawn.repeat-extra', MISSING,
+              'test_a_drawn_repeat_the_plan_does_not_claim_is_a_finding'),
+        Code('ledger.drawn.repeat-mismatch', EXERCISED,
+              'test_the_drawn_quote_must_match_the_source_and_carry_its_label'),
+        Code('ledger.drawn.repeat-value-mismatch', MISSING,
+              'test_a_drawn_repeat_value_that_differs_is_a_finding'),
+        Code('ledger.drawn.split-mismatch', EXERCISED,
+              'test_a_half_that_normalises_the_source_is_refused'),
+        Code('ledger.drawn.split-offset-unstated', EXERCISED,
+              'test_a_half_that_does_not_say_where_it_was_cut_is_refused'),
+        Code('ledger.drawn.split-unit-boundary', EXERCISED,
+              'test_a_cut_inside_a_surrogate_pair_is_refused_by_name'),
+    )),
+    # N · rendered-page integrity
+    Row('N', TRIAGE, (
+        Code('paragraph.continued', EXERCISED,
+              'test_a_continuation_record_whose_pages_lag_the_split_states_the_cue_where_the_block_prints'),
+        Code('break.paragraph-continued', EXERCISED,
+              'test_a_paragraph_that_does_not_fit_continues_with_a_record'),
+        Code('page.continuation-capped', EXERCISED,
+              'test_the_second_half_opens_flush_and_without_a_cap'),
+        Code('page.continuation-gap', EXERCISED,
+              'test_a_continuation_with_a_page_between_its_halves_is_refused'),
+        Code('page.continuation-indented', EXERCISED,
+              'test_the_second_half_opens_flush_and_without_a_cap'),
+        Code('page.continuation-missing', MISSING, 'counterexample needed'),
+        Code('page.continuation-too-short', EXERCISED,
+              'test_a_one_line_half_is_refused_on_either_side'),
+        Code('page.continuation-unrecorded', MISSING, 'counterexample needed'),
+        Code('page.cue-destination-mismatch', EXERCISED,
+              'test_the_cue_check_resolves_its_label_on_the_destination_page'),
+        Code('page.cue-destination-missing', MISSING, 'counterexample needed'),
+        Code('page.cue-destination-unmeasured', EXERCISED,
+              'test_the_cue_check_resolves_its_label_on_the_destination_page'),
+        Code('page.cue-misplaced', EXERCISED,
+              'test_the_incoming_cue_prints_above_the_first_body_block'),
+        Code('page.cue-target-mismatch', EXERCISED,
+              'test_the_out_cue_states_the_block_that_continues_and_the_check_reads_it'),
+        Code('page.cue-target-missing', EXERCISED,
+              'test_the_out_cue_states_the_block_that_continues_and_the_check_reads_it'),
+        Code('page.cue-target-unstated', EXERCISED,
+              'test_the_out_cue_states_the_block_that_continues_and_the_check_reads_it'),
+        Code('page.cue-unmeasured', EXERCISED,
+              'test_the_incoming_cue_prints_above_the_first_body_block'),
+    )),
+    # O · page and folio invariants
+    Row('O', TRIAGE, (
+        Code('page.empty', EXERCISED, 'test_a_held_list_page_survives_and_names_every_held_story'),
+        Code('page.jump-in-missing', MISSING, 'counterexample needed'),
+    )),
+    # P · repeat and divider accounting
+    Row('P', TRIAGE, (
+        Code('picture.repeat', EXERCISED,
+             'test_a_picture_that_already_printed_is_a_repeat_exclusion_not_a_second_print'),
+        Code('picture.identity-uncertain', EXERCISED,
+              'test_a_hostless_url_is_not_an_identity_so_the_repeat_prints_and_is_counted'),
+        Code('separator.divider', EXERCISED,
+              'test_a_named_divider_is_deleted_even_when_it_appears_once'),
+        Code('excluded.sponsor-repeat', EXERCISED,
+              'test_a_sponsor_asset_inside_a_paid_run_is_evidence_too'),
+    )),
+    # Q · fit and deferral
+    Row('Q', TRIAGE, (
+        Code('picture.deferred', MISSING, 'counterexample needed'),
+        Code('picture.fits', MISSING, 'counterexample needed'),
+        Code('picture.short-at-full-width', MISSING, 'counterexample needed'),
+        Code('picture.shrunk-to-room', MISSING, 'counterexample needed'),
+    )),
+    # R · a number is data
+    Row.one('R', PROPOSAL, 'stance-field', PROPOSED, 'not implemented: a number is data'),
+    # R · the archetypes (ADR-0072 §4)
+    Row.one('R', PROPOSAL, 'archetype-pass', PROPOSED,
+      'not implemented: the archetypes (ADR-0072 §4)'),
+    # R · the banker and the sequence pass
+    Row.one('R', PROPOSAL, 'banker-pass', PROPOSED,
+      'not implemented: the banker and the sequence pass'),
+)

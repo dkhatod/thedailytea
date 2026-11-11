@@ -1,24 +1,39 @@
-"""The register: every element S2 decided, one row each, with the evidence it cited.
+"""The register: every named element of the composition engine, its consumer and its evidence.
 
-`docs/studies/s2-vocabulary.md` judged 139 elements across twelve families and wrote `kept` /
-`amended` / `dropped` / `proposal` against each one. That judgement lived only in prose.
-`segments.BOUNDARY_CODES` and `segments.EXCLUSION_CODES` promised that a code outside them was a
-test failure, and no test read either tuple, so two emitted codes stayed undeclared for a slice.
+S2 (`docs/studies/s2-vocabulary.md`, ADR-0072 amendment 01) judged 139 elements and wrote the
+decision in prose. The review of S2 (Q82) found the flaw in that record's admission rule: an
+absence in four snapshots is not evidence that a safeguard is unnecessary, because a ledger error
+is absent precisely when the pages are right. So the register carries two axes:
 
-This module is the same judgement as data, so one test can hold the code to it
-(`backend/tests/test_composition_vocabulary.py`). It is a transcription, not an audit: the class
-and the evidence are S2's. A row that disagrees with the study is a defect here, not a re-reading,
-and listing a proposal decides nothing.
+* `decision` — S2's judgement: `kept`, `amended`, `dropped`, `proposal`;
+* `kind` — what the code can show now, in the review's four classes, and the two a register of
+  this size needs:
 
-A row's `codes` are the spellings the element has in the engine. Most carry one; an element S2
-spells once per scope (the ledger's suffixes) or once per class (`page.thin`) carries all of them,
-and the page-level copies of the plan's verdict carry `page.devices` / `page.structure` so that
-drop can be checked. An element with no spelling at all (`cue-suppression`) carries its name, so
-the decision still has a key. `proved_by` is S2's own citation with the markdown removed: a test
-name, a count, a captured page, or an em dash where S2 marked the row `[unproved]`.
+| kind | means | what it licenses |
+|---|---|---|
+| `observed` | in a **bound** artifact: a current record whose plan still hashes as claimed | keep |
+| `exercised` | a test names this spelling, so removing the code changes that test | keep |
+| `necessary` | removing it changes a required behaviour or explanation | keep, at zero |
+| `proposed` | not implemented | not a safeguard |
+| `historical` | a study name, or a kept name, the code no longer has | nothing |
+| `missing` | implemented and nothing proves it; its counterexample is named | the agenda |
 
-Nothing here reads the emitters. The test does, and that is the point: this file says what S2
-decided, the test asks whether the code still agrees.
+The review's rule is why `proposed` is rare: **implemented but absent from this corpus is not
+`proposed`**. It is `necessary`, or it is `missing` with a test named. A `proposed` row here is
+vocabulary that does not exist yet.
+
+`SPINE` is S2's 139 elements in the study's order. The vocabulary the tree grew after S2
+(families `M`-`Q`, triaged by consumer) plus `R`, the three things that are not built, is
+`vocabulary_growth.py`: S2's record is frozen and that table is not, so they do not share a
+lifetime. `entries()` is the two joined. One
+`Code` per spelling, never one per element: `ledger.count` and `ledger.drawn.count` carry their
+own evidence, because grouping them would prove neither that both exist nor that they behave
+alike.
+
+`witness` is one of four things: `bound: <artifact>` for an observed spelling, a test function for
+an exercised one, a one-line reason for a necessary or historical one, and the counterexample a
+missing one needs. A row that lies about its witness is caught by
+`backend/tests/test_composition_vocabulary.py`, which resolves each form against the tree.
 """
 
 from __future__ import annotations
@@ -26,369 +41,595 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Final
 
-#: S2's four classes, spelled as the study spells them. The two qualifiers are part of the class:
-#: "a falsifier exists and no page has met it" is a different claim from "it fires on real
-#: material and no test names it", and a register that merged them would hide which is which.
+#: S2's decision per element.
 KEPT: Final[str] = "kept"
-KEPT_TEST: Final[str] = "kept (test only)"
-KEPT_MEASURED: Final[str] = "kept (measured only)"
 AMENDED: Final[str] = "amended"
 DROPPED: Final[str] = "dropped"
 PROPOSAL: Final[str] = "proposal"
+TRIAGE: Final[str] = "triage"
 
-#: S2's three evidence kinds, and the mark for having none of them.
-TEST: Final[str] = "test"
-MEASURED: Final[str] = "measured"
-RENDERED: Final[str] = "rendered"
-UNPROVED: Final[str] = "unproved"
+#: The review's four classes, and the two the register adds for names the code has left behind and
+#: for implemented vocabulary nothing yet proves.
+OBSERVED: Final[str] = "observed"
+EXERCISED: Final[str] = "exercised"
+NECESSARY: Final[str] = "necessary"
+PROPOSED: Final[str] = "proposed"
+HISTORICAL: Final[str] = "historical"
+MISSING: Final[str] = "missing"
+
+KINDS: Final[tuple[str, ...]] = (OBSERVED, EXERCISED, NECESSARY, PROPOSED, HISTORICAL, MISSING)
+
+#: What this pass may not enact for a dropped element, and why. A row leaves this set when the
+#: change that removes it lands; listing it here is the agenda, not a waiver.
+DEFERRED: Final[dict[str, str]] = {
+    "page.devices": "the page copy is live; the drawer defect is another agent's task (Q82 §2)",
+    "page.structure": "the page copy is live; the drawer defect is another agent's task",
+}
+
+
+#: Who reads each family, or what it protects. A family's rows share one consumer; a row that
+#: ever needs its own says so there.
+FAMILY_CONSUMER: Final[dict[str, str]] = {
+    "A": "the segmenter's record; `accounting` counts every kind",
+    "B": "the page's `unresolved` list and the drawer's seam evidence",
+    "C": 'the exclusion record: what a reader does not see, and why',
+    "D": "the page's `reason`, printed in its folio",
+    "E": 'the gate: a finding not in RECORDED_CODES blocks the build',
+    "F": 'the gate: a page-level failure a reader would meet as a defect',
+    "G": "the running head and the folio's cue",
+    "H": 'the device record: what printed, what was withheld, and why',
+    "I": 'the ledger: the plan and the drawn page reconciled against the source',
+    "J": "the close page's rows, the lead's reason and the plan's constraints",
+    "K": 'the gate: whether a capture counts as evidence at all',
+    "L": 'the plan a surface draws',
+    "M": "the ledger's plan and drawn findings: a page prints only if it reconciles",
+    "N": 'the drawn-page findings that refuse a cue or a continuation the page cannot keep',
+    "O": "the folio's page count and the gate page's finding filter",
+    "P": 'the exclusion record: an accepted repeat or divider, never one for the other',
+    "Q": "the paginator's fit decision, carried as the page's reason",
+    "R": 'nothing yet: not implemented'
+}
+
+
+@dataclass(frozen=True)
+class Code:
+    """One spelling, its class, and the thing that shows it."""
+
+    code: str
+    kind: str
+    witness: str
 
 
 @dataclass(frozen=True)
 class Row:
-    """One element, as S2 decided it. `codes` is what an emitter would spell."""
+    """One element: S2's family, S2's decision, and the evidence per spelling."""
 
     family: str
-    codes: tuple[str, ...]
-    klass: str
-    evidence: tuple[str, ...]
-    proved_by: str
+    decision: str
+    codes: tuple[Code, ...]
+
+    @classmethod
+    def one(cls, family: str, decision: str, code: str, kind: str, witness: str) -> Row:
+        """The row for the common element that has one spelling. Most of the register."""
+        return cls(family, decision, (Code(code, kind, witness),))
 
 
-#: The study, in its own order. One row per table line; a line whose element has several
-#: spellings keeps them together, because S2 decided the element once.
-ENTRIES: Final[tuple[Row, ...]] = (
-    # A · segment kinds
-    Row("A", ('lede',), KEPT, (TEST, MEASURED, RENDERED),
-        'test_boundaries_come_from_the_payloads_own_structure · lead.most-paragraphs 8/8 '
-        'records · long-read A4 p1'),
-    Row("A", ('section',), KEPT, (TEST, MEASURED, RENDERED),
-        'same test · boundary.section 57 · long-read A4 p7'),
-    Row("A", ('sponsor',), KEPT, (TEST, MEASURED, RENDERED),
-        'test_sponsor_copy_is_excluded_with_a_reason_and_nothing_else_is · '
-        'boundary.sponsor 18, excluded.sponsor + exclude.sponsor-copy on long-read and '
-        'image-heavy · long-read A4 p1 (block 0 absent, plate at block 1)'),
-    Row("A", ('closing',), KEPT, (TEST, MEASURED),
-        'test_the_closing_vocabulary_matches_the_prototype_it_replaces · boundary.closing '
-        '6, boundary.closing-link-line 6, running head "closing matter" on long-read A4 '
-        'p10 and image-heavy A4 p8 (neither page captured)'),
-    Row("A", ('other',), PROPOSAL, (UNPROVED,), '—'),
-
-    # B · boundary codes
-    Row("B", ('boundary.lede-start',), KEPT, (TEST, MEASURED),
-        'test_boundaries_come_from_the_payloads_own_structure · 101'),
-    Row("B", ('boundary.section',), KEPT, (TEST, MEASURED), 'same · 57'),
-    Row("B", ('boundary.sponsor',), KEPT, (TEST, MEASURED), '2 tests · 18'),
-    Row("B", ('boundary.item-title',), KEPT_TEST, (TEST,), 'same test, on the fixture'),
-    Row("B", ('boundary.closing',), KEPT, (TEST, MEASURED), '6 (long-read)'),
-    Row("B", ('boundary.closing-link-line',), KEPT_MEASURED, (MEASURED,), '6 (image-heavy)'),
-    Row("B", ('boundary.sponsor-end',), PROPOSAL, (UNPROVED,), '—'),
-    Row("B", ('boundary.unresolved',), KEPT, (TEST, MEASURED, RENDERED),
-        'test_a_boundary_the_rules_cannot_establish_is_reported_not_invented · 8 (2 per '
-        'shape on long-read and image-heavy) · long-read A4 p6 (data-unresolved in the '
-        'drawer)'),
-    Row("B", ('boundary.divider',), KEPT_TEST, (TEST,),
-        'test_a_wide_repeat_between_text_runs_is_a_divider'),
-    Row("B", ('boundary.duplicate-figure',), AMENDED, (MEASURED,),
-        '8 (the evidence half of excluded.duplicate-figure)'),
-    Row("B", ('boundary.held',), PROPOSAL, (UNPROVED,), '—'),
-
-    # C · exclusion codes
-    Row("C", ('excluded.sponsor',), KEPT, (TEST, MEASURED),
-        'test_sponsor_and_start · 8 (block 0 on long-read and image-heavy, both shapes)'),
-    Row("C", ('exclude.sponsor-copy',), AMENDED, (TEST, MEASURED),
-        'test_sponsor_copy_is_excluded_with_a_reason_and_nothing_else_is · 4 (long-read '
-        'blocks 25-34)'),
-    Row("C", ('excluded.divider',), KEPT_TEST, (TEST,), 'test_a_genuine_divider_is_still_excluded'),
-    Row("C", ('excluded.duplicate-figure',), KEPT_MEASURED, (MEASURED,),
-        '2 real exclusions: long-read block 63, image-heavy block 64'),
-    Row("C", ('segment.held',), KEPT_TEST, (TEST,),
-        'test_a_thin_furniture_page_is_recorded_not_silently_dropped'),
-
-    # D · break reasons
-    Row("D", ('break.capacity',), KEPT, (TEST, MEASURED),
-        'test_the_break_carries_its_reason_and_the_numbers_that_caused_it · 51'),
-    Row("D", ('break.widow',), KEPT, (TEST, MEASURED),
-        'test_a_two_line_widow_is_pushed_to_the_next_continuation_page · 1 (image-heavy '
-        'phone)'),
-    Row("D", ('break.stranded-heading',), KEPT, (TEST, MEASURED),
-        'test_a_heading_is_not_left_at_the_foot_of_a_page · 3'),
-    Row("D", ('break.single-block',), KEPT_TEST, (TEST,),
-        'test_a_block_taller_than_a_page_is_placed_alone_and_recorded'),
-    Row("D", ('break.source-exhausted',), KEPT_MEASURED, (MEASURED,),
-        '8 (the last content page of every record)'),
-    Row("D", ('break.segment-start',), KEPT_MEASURED, (MEASURED,),
-        '3 (a page that opens a new piece)'),
-    Row("D", ('break.picture-deferred',), KEPT, (TEST, MEASURED),
-        'test_a_picture_that_does_not_fit_defers_and_the_page_ends_at_the_gap · 6'),
-    Row("D", ('break.heading-alone',), KEPT_TEST, (TEST,),
-        'test_a_heading_that_cannot_fit_beside_its_block_still_finishes'),
-    Row("D", ('break.orphan-opener',), KEPT_TEST, (TEST,),
-        'test_a_lead_in_mark_moves_down_with_the_material_it_introduces'),
-    Row("D", ('break.folded',), PROPOSAL, (UNPROVED,), '—'),
-    Row("D", ('break.balanced',), PROPOSAL, (UNPROVED,), '—'),
-    Row("D", ('break.block-too-tall',), PROPOSAL, (UNPROVED,), '—'),
-
-    # E · pagination findings
-    Row("E", ('pagination.block-overflows',), KEPT_TEST, (TEST,), '5 tests'),
-    Row("E", ('pagination.picture-deferred',), KEPT, (TEST, MEASURED),
-        "6 tests · 8 (6 of them are also the page's break reason)"),
-    Row("E", ('pagination.picture-shrunk',), KEPT, (TEST, MEASURED), '3 tests · 5'),
-    Row("E", ('pagination.picture-below-floor',), KEPT, (TEST, MEASURED),
-        'test_a_picture_shorter_than_the_floor_at_full_width_prints_whole · 19'),
-    Row("E", ('pagination.front-short',), KEPT, (TEST, MEASURED),
-        '5 tests · 5 in the contracts (long-read A4 6/8 lines, image-heavy A4 4/8 and '
-        'phone 5/8, sparse 6/8 both shapes)'),
-    Row("E", ('pagination.short-page',), KEPT_TEST, (TEST,),
-        'test_a_page_that_would_hold_one_short_line_is_rebalanced'),
-    Row("E", ('pagination.budget-exhausted',), KEPT_TEST, (TEST,),
-        'test_pagination_refuses_rather_than_looping_when_it_cannot_advance'),
-    Row("E", ('pagination.no-progress',), KEPT_TEST, (TEST,), '3 tests'),
-    Row("E", ('pagination.heading-orphaned',), KEPT_TEST, (TEST,), '2 tests'),
-    Row("E", ('pagination.picture-box-mismatch',), KEPT_TEST, (TEST,),
-        'test_a_rendered_picture_box_that_differs_from_the_plan_is_a_finding'),
-    Row("E", ('pagination.short-column',), DROPPED, (UNPROVED,),
-        'declared in report.RECORDED_CODES, emitted by nothing'),
-    Row("E", ('pagination.image-shrunk',), DROPPED, (UNPROVED,),
-        'named in slice-s1.md § Fallbacks, exists in no emitter'),
-    Row("E", ('pagination.page-overflows',), DROPPED, (UNPROVED,),
-        'named in slice-s1.md § Fallbacks, exists in no emitter'),
-
-    # F · page findings
-    Row("F", ('page.thin.accidental', 'page.thin.by-design'), KEPT, (TEST, MEASURED),
-        'test_a_thin_furniture_page_is_recorded_not_silently_dropped · 2 (long-read A4 '
-        'p10 at 15.2% of capacity, phone p15 at 21.8%)'),
-    Row("F", ('page.folded',), KEPT_TEST, (TEST,),
-        'test_a_one_line_page_folds_into_the_previous_page'),
-    Row("F", ('page.unbalanced',), AMENDED, (UNPROVED,),
-        '0 occurrences, no test; its why reads "nothing is designed for the rest" while '
-        'the plan separately writes remainder_use'),
-    Row("F", ('page.orphan-opener',), KEPT_TEST, (TEST,), '2 tests'),
-    Row("F", ('page.over-box',), KEPT_TEST, (TEST,),
-        'test_a_page_rendered_taller_than_its_box_is_a_finding'),
-    Row("F", ('page.furniture-mismatch',), KEPT_TEST, (TEST,),
-        'test_a_short_furniture_reserve_is_a_finding'),
-    Row("F", ('page.furniture-reserve-long',), KEPT, (TEST, MEASURED),
-        'test_a_reserve_longer_than_one_snapshot_prints_is_recorded_not_fatal · 13 '
-        'notices across 8 records'),
-    Row("F", ('page.jump-missing',), KEPT_TEST, (TEST,),
-        'test_a_page_that_ends_mid_story_prints_its_cue_and_the_snapshot_says_so'),
-    Row("F", ('page.jump-mismatch',), PROPOSAL, (UNPROVED,), '—'),
-    Row("F", ('page.close',), KEPT_MEASURED, (MEASURED,), '6 (every multi-page episode)'),
-    Row("F", ('page.opening',), DROPPED, (UNPROVED,),
-        "still shown in the study's sample contract; no emitter"),
-
-    # G · identity, orientation and cues
-    Row("G", ('identity.mixed',), KEPT, (TEST, MEASURED),
-        '2 tests · 4 (long-read A4 p6, p8; phone 2)'),
-    Row("G", ('opener.repeated',), KEPT_MEASURED, (MEASURED, RENDERED),
-        '2 (long-read A4/phone p6: block 34 "Following" collapses into "The OpenAI Saudi '
-        'spy caper") · long-read A4 p7'),
-    Row("G", ('deck.repeated-in-note',), KEPT, (TEST, MEASURED),
-        '2 tests · 4 (image-heavy, sparse)'),
-    Row("G", ('ledger.identity',), KEPT_TEST, (TEST,),
-        'test_the_ledger_refuses_a_running_title_that_is_not_the_first_blocks'),
-    Row("G", ('running_title',), KEPT, (TEST, MEASURED, RENDERED),
-        'test_a_page_is_named_by_the_material_its_first_body_block_belongs_to · every '
-        'page · long-read A4 p1/p6/p7'),
-    Row("G", ('jump_in',), KEPT, (TEST, RENDERED),
-        'test_a_continuation_cue_names_a_page_that_continues_the_named_story · long-read '
-        'A4 p6 "continued from A5"'),
-    Row("G", ('jump_out',), KEPT, (TEST, RENDERED), 'same · long-read A4 p1 "Continued on A2"'),
-    Row("G", ('cue-suppression',), AMENDED, (TEST, RENDERED),
-        'test_a_piece_that_already_printed_its_opener_prints_no_second_head, '
-        'test_only_the_page_states_a_cue_so_a_reader_actually_meets_it · long-read A4 p6 '
-        'has no out-cue though material follows'),
-    Row("G", ('page.section',), KEPT_MEASURED, (RENDERED,),
-        'long-read A4 p1/p6 prints the source name "Platformer"'),
-    Row("G", ('note', 'drop_cap_block', 'is_stub'), KEPT, (TEST, MEASURED),
-        'test_the_disclosure_prints_as_a_note_and_the_body_starts_after_it, '
-        'test_a_stub_alone_does_not_count_as_the_front_start · long-read A4 p1 notes [2, '
-        '3], drop cap block 4'),
-    Row("G", ('plate_block',), KEPT, (TEST, RENDERED),
-        'test_the_plate_is_never_the_excluded_metadata_image · long-read A4 p1'),
-    Row("G", ('identity',), AMENDED, (TEST, MEASURED),
-        'test_a_mixed_page_names_both_pieces_of_material_and_opens_the_second · 3 pieces '
-        'on long-read A4 p6'),
-    Row("G", ('identity_block',), KEPT, (TEST, MEASURED, RENDERED),
-        'test_a_page_that_opens_with_a_divider_is_named_for_the_text_after_it, '
-        'test_no_page_is_named_for_a_picture · long-read A4 p6 block 22, p7 block 40 · '
-        'p6/p7'),
-    Row("G", ('LABELS', 'own_title'), KEPT_MEASURED, (MEASURED,),
-        '2 (image-heavy A4 p8 running head "closing matter")'),
-    Row("G", ('remainder_use',), AMENDED, (UNPROVED,), '—'),
-    Row("G", ('page.devices', 'page.structure'), DROPPED, (MEASURED,),
-        'every page carries them; their only reader is the surface\'s "why this page" '
-        'drawer (scripts/slice/surface/slice.js:175)'),
-
-    # H · devices and their parameters
-    Row("H", ('figure.number-with-context',), KEPT, (TEST, MEASURED),
-        'test_a_quantity_with_context_is_printed_with_its_clause · 5 (42 states, 12.6 '
-        'percent, 128 minutes)'),
-    Row("H", ('figure.withheld',), KEPT_TEST, (TEST,), '3 tests'),
-    Row("H", ('figure.no-number-in-source',), KEPT, (TEST, MEASURED),
-        'test_a_sparse_item_withholds_the_gestures_instead_of_inventing_them · 2 (sparse)'),
-    Row("H", ('quote.verbatim-sentence',), KEPT_MEASURED, (MEASURED,), '5'),
-    Row("H", ('quote.no-verbatim-sentence',), KEPT_TEST, (TEST,),
-        'test_a_lead_without_a_quotable_sentence_withholds_the_quote'),
-    Row("H", ('plate.lead-image',), KEPT_MEASURED, (MEASURED,), '4'),
-    Row("H", ('plate.no-image',), KEPT_MEASURED, (MEASURED,), '2 (sparse)'),
-    Row("H", ('plate.already-in-body',), KEPT_MEASURED, (MEASURED,), '2 (synthetic)'),
-    Row("H", ('device.withheld-for-space',), KEPT_MEASURED, (MEASURED,),
-        '8 (image-heavy both shapes, long-read phone, synthetic phone)'),
-    Row("H", ('continuation.capacity-break',), AMENDED, (MEASURED,), '6'),
-    Row("H", ('continuation.not-enough-substance',), AMENDED, (TEST, MEASURED),
-        'test_a_sparse_item_withholds_the_gestures_instead_of_inventing_them · 2 (sparse)'),
-
-    # I · ledger findings
-    Row("I", ('ledger.count', 'ledger.drawn.count'), KEPT_TEST, (TEST,),
-        'test_a_plan_that_declares_coverage_and_emits_nothing_is_a_finding'),
-    Row("I", ('ledger.extra', 'ledger.drawn.extra'), KEPT_TEST, (TEST,), '—'),
-    Row("I", ('ledger.missing', 'ledger.drawn.missing'), KEPT_TEST, (TEST,), '—'),
-    Row("I", ('ledger.order', 'ledger.drawn.order'), KEPT_TEST, (TEST,),
-        'test_the_ledger_names_a_page_whose_picture_is_drawn_behind_the_next_paragraph'),
-    Row("I", ('ledger.order-across-pages', 'ledger.drawn.order-across-pages'), KEPT_TEST, (TEST,),
-        'test_a_jump_is_named_at_the_first_and_the_last_page_pair'),
-    Row("I", ('ledger.text-missing', 'ledger.drawn.text-missing'), KEPT_TEST, (TEST,),
-        'test_an_emptied_paragraph_is_a_finding'),
-    Row("I", ('ledger.text-truncated', 'ledger.drawn.text-truncated'), KEPT_TEST, (TEST,),
-        'test_no_drawn_paragraph_is_a_fragment_of_its_source_block'),
-    Row("I", ('ledger.text-mismatch', 'ledger.drawn.text-mismatch'), KEPT_TEST, (TEST,),
-        'test_a_paragraph_replaced_by_a_sentence_is_a_finding'),
-    Row("I", ('ledger.picture-missing', 'ledger.drawn.picture-missing'), KEPT_TEST, (TEST,),
-        'test_a_removed_picture_is_a_finding'),
-    Row(
-        'I',
-        ('ledger.picture-url-mismatch', 'ledger.drawn.picture-src-mismatch'),
-        KEPT_TEST,
-        (TEST,),
-        'test_a_changed_image_url_in_the_plan_is_a_finding, '
-        'test_a_changed_image_src_in_the_dom_is_a_finding',
-    ),
-    Row("I", ('ledger.duplicated', 'ledger.drawn.duplicated'), PROPOSAL, (UNPROVED,), '—'),
-    Row("I", ('ledger.items-missing', 'ledger.drawn.items-missing'), PROPOSAL, (UNPROVED,), '—'),
-    Row("I", ('ledger.items-mismatch', 'ledger.drawn.items-mismatch'), PROPOSAL, (UNPROVED,), '—'),
-    Row("I", ('ledger.picture-extra', 'ledger.drawn.picture-extra'), PROPOSAL, (UNPROVED,), '—'),
-    Row(
-        'I',
-        ('ledger.picture-duplicated', 'ledger.drawn.picture-duplicated'),
-        PROPOSAL,
-        (UNPROVED,),
-        '—',
-    ),
-    Row(
-        'I',
-        ('ledger.picture-identity-unstated', 'ledger.drawn.picture-identity-unstated'),
-        PROPOSAL,
-        (UNPROVED,),
-        '—',
-    ),
-    Row(
-        'I',
-        ('ledger.repeat-not-in-source', 'ledger.drawn.repeat-not-in-source'),
-        KEPT_TEST,
-        (TEST,),
-        '4 tests incl. test_an_invented_quote_is_a_finding',
-    ),
-    Row("I", ('ledger.repeat-unlabelled', 'ledger.drawn.repeat-unlabelled'), KEPT_TEST, (TEST,),
-        'test_the_drawn_quote_must_match_the_source_and_carry_its_label'),
-    Row("I", ('ledger.repeat-missing', 'ledger.drawn.repeat-missing'), PROPOSAL, (UNPROVED,), '—'),
-    Row("I", ('ledger.omission-unstated', 'ledger.drawn.omission-unstated'), PROPOSAL, (UNPROVED,),
-        '—'),
-    Row("I", ('ledger.unsupported-kind', 'ledger.drawn.unsupported-kind'), KEPT_TEST, (TEST,),
-        'test_an_unknown_block_kind_is_a_finding_not_silence'),
-    Row("I", ('ledger.identity', 'ledger.drawn.identity'), KEPT_TEST, (TEST,),
-        'test_the_ledger_refuses_a_running_title_that_is_not_the_first_blocks'),
-    Row("I", ('missing-binding', 'stale-plan', 'stale-surface'), KEPT, (TEST,),
-        'test_a_dom_snapshot_is_bound_to_its_plan_and_renderer, '
-        'test_a_snapshot_that_cannot_be_trusted_is_reported_not_reconciled_to_zero'),
-
-    # J · held, close, lead and constraints
-    Row("J", ('held.not-in-this-slice',), AMENDED, (TEST, MEASURED),
-        'test_a_held_item_is_a_justified_omission_with_a_reason · 16 (3 long-read, 4 '
-        'image-heavy, 1 synthetic)'),
-    Row("J", ('held.omitted-for-space',), PROPOSAL, (UNPROVED,), '—'),
-    Row("J", ('close.spent',), KEPT, (TEST, MEASURED),
-        'test_a_multi_page_close_carries_something_and_says_what · 6'),
-    Row("J", ('close.folded',), KEPT, (TEST, MEASURED),
-        'test_a_one_page_edition_has_no_close_page · 2 (sparse)'),
-    Row("J", ('lead.most-paragraphs',), KEPT_MEASURED, (MEASURED,),
-        '8/8, with params.order, paragraphs, of_items'),
-    Row("J", ('text.verbatim',), AMENDED, (TEST,),
-        'test_invented_text_is_a_violation_not_a_display'),
-    Row("J", ('body.once',), AMENDED, (TEST,),
-        'test_two_occurrences_of_one_url_are_two_pictures_both_accounted'),
-    Row("J", ('range.kept',), KEPT, (TEST,), 'test_every_displayed_range_maps_to_the_frozen_input'),
-    Row("J", ('context.preserved',), AMENDED, (TEST,),
-        'test_a_quantity_with_context_is_printed_with_its_clause'),
-
-    # K · evidence-binding states
-    Row("K", ('current',), KEPT, (TEST, MEASURED),
-        'test_a_capture_under_the_current_plan_and_surface_is_current · 8 records'),
-    Row("K", ('not-captured',), KEPT, (TEST, MEASURED),
-        'test_a_page_nobody_captured_is_counted_and_not_an_error · 6 captured of 78 pages'),
-    Row("K", ('unbound',), KEPT, (TEST,), '3 tests'),
-    Row("K", ('stale-plan',), KEPT, (TEST,),
-        'test_a_changed_plan_invalidates_every_record_that_used_it'),
-    Row("K", ('stale-surface',), KEPT, (TEST,),
-        'test_a_changed_surface_invalidates_the_record_too'),
-    Row("K", ('stale-pages',), KEPT, (TEST,), 'test_a_page_count_mismatch_is_stale'),
-    Row("K", ('stale-sidecar',), KEPT, (TEST,), '4 tests'),
-    Row("K", ('chrome-mismatch',), KEPT, (TEST, MEASURED),
-        'test_a_short_furniture_reserve_is_a_finding (through the finding) · 0'),
-
-    # L · the plan schema, beyond geometry
-    Row("L", ('schema', 'title', 'label', 'renderer'), KEPT, (TEST,),
-        'test_the_geometry_is_one_home_and_the_plan_carries_it asserts renderer.kind'),
-    Row("L", ('lead',), KEPT, (TEST, MEASURED), '8/8'),
-    Row("L", ('devices', 'structure'), KEPT, (TEST, MEASURED),
-        'test_every_device_used_or_withheld_carries_a_structured_reason · every record'),
-    Row("L", ('constraints',), AMENDED, (TEST,), 'none names them'),
-    Row("L", ('held', 'held_omitted'), KEPT, (TEST,),
-        'test_a_held_item_without_a_destination_prints_no_link'),
-    Row("L", ('segments',), KEPT, (TEST,), 'test_boundaries_come_from_the_payloads_own_structure'),
-    Row("L", ('unresolved',), AMENDED, (TEST, MEASURED),
-        'test_an_unresolved_boundary_reaches_the_page_that_carries_it · 2 per '
-        'long-read/image-heavy shape'),
-    Row("L", ('exclusions',), KEPT, (TEST,),
-        'test_sponsor_copy_is_excluded_with_a_reason_and_nothing_else_is'),
-    Row("L", ('accounting',), AMENDED, (TEST,),
-        'test_printed_plus_excluded_equals_source_per_kind — which the real artifacts '
-        'fail'),
-    Row("L", ('pagination',), KEPT, (TEST,),
-        'test_the_break_carries_its_reason_and_the_numbers_that_caused_it'),
-    Row("L", ('pages',), KEPT, (TEST,), 'test_every_displayed_range_maps_to_the_frozen_input'),
-    Row(
-        'L',
-        (
-            'reason',
-            'ranges',
-            'passages',
-            'pictures',
-            'used_px',
-            'fits',
-            'shrunk',
-            'overflow_px',
-        ),
-        KEPT,
-        (TEST,),
-        'test_the_break_carries_its_reason_and_the_numbers_that_caused_it, '
-        'test_pages_fit_the_content_box_and_lose_nothing',
-    ),
-    Row("L", ('counts', 'archive', 'list'), KEPT, (TEST,),
-        'test_a_multi_page_close_carries_something_and_says_what'),
-    Row("L", ('section_opener',), KEPT, (TEST,),
-        'test_a_piece_that_already_printed_its_opener_prints_no_second_head'),
-    Row("L", ('regions', 'wide', 'span'), PROPOSAL, (UNPROVED,),
-        'as vocabulary — no test reads regions, and the surface reads it for the drawer '
-        'only'),
+SPINE: Final[tuple[Row, ...]] = (
+    # A · the segmenter's record; `accounting` counts every kind
+    Row.one('A', KEPT, 'lede', OBSERVED, 'bound: image-heavy/contract-a4.json'),
+    # A · the segmenter's record; `accounting` counts every kind
+    Row.one('A', KEPT, 'section', OBSERVED, 'bound: image-heavy/contract-a4.json'),
+    # A · the segmenter's record; `accounting` counts every kind
+    Row.one('A', KEPT, 'sponsor', OBSERVED, 'bound: image-heavy/contract-a4.json'),
+    # A · the segmenter's record; `accounting` counts every kind
+    Row.one('A', KEPT, 'closing', OBSERVED, 'bound: image-heavy/contract-a4.json'),
+    # A · the segmenter's record; `accounting` counts every kind
+    Row.one('A', PROPOSAL, 'other', OBSERVED, 'bound: a plan key `other`'),
+    # B · the page's `unresolved` list and the drawer's seam evidence
+    Row.one('B', KEPT, 'boundary.lede-start', EXERCISED,
+      'test_boundaries_come_from_the_payloads_own_structure'),
+    # B · the page's `unresolved` list and the drawer's seam evidence
+    Row.one('B', KEPT, 'boundary.section', EXERCISED,
+      'test_boundaries_come_from_the_payloads_own_structure'),
+    # B · the page's `unresolved` list and the drawer's seam evidence
+    Row.one('B', KEPT, 'boundary.sponsor', EXERCISED,
+      'test_boundaries_come_from_the_payloads_own_structure'),
+    # B · the page's `unresolved` list and the drawer's seam evidence
+    Row.one('B', KEPT, 'boundary.item-title', EXERCISED,
+      'test_boundaries_come_from_the_payloads_own_structure'),
+    # B · the page's `unresolved` list and the drawer's seam evidence
+    Row.one('B', KEPT, 'boundary.closing', EXERCISED,
+      'test_boundaries_come_from_the_payloads_own_structure'),
+    # B · the page's `unresolved` list and the drawer's seam evidence
+    Row.one('B', KEPT, 'boundary.closing-link-line', OBSERVED,
+      'bound: image-heavy/contract-a4.json'),
+    # B · the page's `unresolved` list and the drawer's seam evidence
+    Row.one('B', PROPOSAL, 'boundary.sponsor-end', MISSING,
+      'test_a_sponsor_unit_that_never_ends_is_not_a_boundary'),
+    # B · the page's `unresolved` list and the drawer's seam evidence
+    Row.one('B', KEPT, 'boundary.unresolved', EXERCISED,
+      'test_a_boundary_the_rules_cannot_establish_is_reported_not_invented'),
+    # B · the page's `unresolved` list and the drawer's seam evidence
+    Row.one('B', KEPT, 'boundary.divider', EXERCISED,
+      'test_the_accounting_balances_with_a_deleted_divider'),
+    # B · the page's `unresolved` list and the drawer's seam evidence
+    Row.one('B', AMENDED, 'boundary.duplicate-figure', HISTORICAL,
+      'replaced by picture.identity-uncertain (ADR-0075 amd 2)'),
+    # B · the page's `unresolved` list and the drawer's seam evidence
+    Row.one('B', PROPOSAL, 'boundary.held', MISSING,
+      'test_a_held_furniture_page_is_named_as_a_boundary'),
+    # C · the exclusion record: what a reader does not see, and why
+    Row.one('C', KEPT, 'excluded.sponsor', EXERCISED,
+      'test_a_banner_before_the_first_paragraph_is_an_excluded_sponsor'),
+    # C · the exclusion record: what a reader does not see, and why
+    Row.one('C', AMENDED, 'exclude.sponsor-copy', EXERCISED,
+      'test_sponsor_copy_is_excluded_with_a_reason_and_nothing_else_is'),
+    # C · the exclusion record: what a reader does not see, and why
+    Row.one('C', KEPT, 'excluded.divider', HISTORICAL,
+      'replaced by separator.divider; never interchangeable'),
+    # C · the exclusion record: what a reader does not see, and why
+    Row.one('C', KEPT, 'excluded.duplicate-figure', HISTORICAL,
+      'replaced by picture.repeat; never interchangeable'),
+    # C · the exclusion record: what a reader does not see, and why
+    Row.one('C', KEPT, 'segment.held', EXERCISED,
+      'test_a_thin_furniture_page_is_recorded_not_silently_dropped'),
+    # D · the page's `reason`, printed in its folio
+    Row.one('D', KEPT, 'break.capacity', EXERCISED,
+            'test_a_one_line_remainder_moves_the_paragraph_whole'),
+    # D · the page's `reason`, printed in its folio
+    Row.one('D', KEPT, 'break.widow', EXERCISED,
+      'test_a_thin_furniture_page_is_recorded_not_silently_dropped'),
+    # D · the page's `reason`, printed in its folio
+    Row.one('D', KEPT, 'break.stranded-heading', EXERCISED,
+      'test_a_heading_is_not_left_at_the_foot_of_a_page'),
+    # D · the page's `reason`, printed in its folio
+    Row.one('D', KEPT, 'break.single-block', EXERCISED,
+      'test_a_block_taller_than_a_page_is_placed_alone_and_recorded'),
+    # D · the page's `reason`, printed in its folio
+    Row.one('D', KEPT, 'break.source-exhausted', OBSERVED, 'bound: image-heavy/contract-a4.json'),
+    # D · the page's `reason`, printed in its folio
+    Row.one('D', KEPT, 'break.segment-start', EXERCISED,
+      'test_a_thin_page_that_opens_its_own_piece_folds_into_the_page_before'),
+    # D · the page's `reason`, printed in its folio
+    Row.one('D', KEPT, 'break.picture-deferred', EXERCISED,
+      'test_a_picture_that_does_not_fit_defers_and_the_page_ends_at_the_gap'),
+    # D · the page's `reason`, printed in its folio
+    Row.one('D', KEPT, 'break.heading-alone', EXERCISED,
+      'test_a_heading_that_cannot_fit_beside_its_block_still_finishes'),
+    # D · the page's `reason`, printed in its folio
+    Row.one('D', KEPT, 'break.orphan-opener', EXERCISED,
+      'test_a_lead_in_mark_moves_down_with_the_material_it_introduces'),
+    # D · the page's `reason`, printed in its folio
+    Row.one('D', PROPOSAL, 'break.folded', OBSERVED, 'bound: image-heavy/contract-a4.json'),
+    # D · the page's `reason`, printed in its folio
+    Row.one('D', PROPOSAL, 'break.balanced', MISSING, 'test_a_rebalanced_page_carries_its_reason'),
+    # D · the page's `reason`, printed in its folio
+    Row.one('D', PROPOSAL, 'break.block-too-tall', MISSING,
+      'test_a_block_taller_than_a_page_carries_its_own_reason'),
+    # E · the gate: a finding not in RECORDED_CODES blocks the build
+    Row.one('E', KEPT, 'pagination.block-overflows', EXERCISED,
+      'test_a_block_taller_than_a_page_is_placed_alone_and_recorded'),
+    # E · the gate: a finding not in RECORDED_CODES blocks the build
+    Row.one('E', KEPT, 'pagination.picture-deferred', EXERCISED,
+      'test_a_front_picture_that_would_leave_no_paragraph_defers_to_the_next_page'),
+    # E · the gate: a finding not in RECORDED_CODES blocks the build
+    Row.one('E', KEPT, 'pagination.picture-shrunk', EXERCISED,
+      'test_the_picture_yields_before_the_text_does'),
+    # E · the gate: a finding not in RECORDED_CODES blocks the build
+    Row.one('E', KEPT, 'pagination.picture-below-floor', EXERCISED,
+      'test_a_wide_screenshot_with_no_name_prints_once'),
+    # E · the gate: a finding not in RECORDED_CODES blocks the build
+    Row.one('E', KEPT, 'pagination.front-short', EXERCISED,
+      'test_the_phone_front_records_the_numbers_when_it_cannot_take_a_paragraph'),
+    # E · the gate: a finding not in RECORDED_CODES blocks the build
+    Row.one('E', KEPT, 'pagination.short-page', EXERCISED,
+      'test_a_page_that_would_hold_one_short_line_is_rebalanced'),
+    # E · the gate: a finding not in RECORDED_CODES blocks the build
+    Row.one('E', KEPT, 'pagination.budget-exhausted', EXERCISED,
+      'test_pagination_refuses_rather_than_looping_when_it_cannot_advance'),
+    # E · the gate: a finding not in RECORDED_CODES blocks the build
+    Row.one('E', KEPT, 'pagination.no-progress', EXERCISED,
+      'test_a_block_taller_than_a_page_is_placed_alone_and_recorded'),
+    # E · the gate: a finding not in RECORDED_CODES blocks the build
+    Row.one('E', KEPT, 'pagination.heading-orphaned', EXERCISED,
+      'test_a_heading_followed_by_an_oversized_block_still_finishes'),
+    # E · the gate: a finding not in RECORDED_CODES blocks the build
+    Row.one('E', KEPT, 'pagination.picture-box-mismatch', EXERCISED,
+      'test_a_rendered_picture_box_that_differs_from_the_plan_is_a_finding'),
+    # E · the gate: a finding not in RECORDED_CODES blocks the build
+    Row.one('E', DROPPED, 'pagination.short-column', HISTORICAL,
+            'dead declaration, removed from RECORDED_CODES; emitted by nothing'),
+    # E · the gate: a finding not in RECORDED_CODES blocks the build
+    Row.one('E', DROPPED, 'pagination.image-shrunk', HISTORICAL,
+      'stale study name; the code is pagination.picture-shrunk'),
+    # E · the gate: a finding not in RECORDED_CODES blocks the build
+    Row.one('E', DROPPED, 'pagination.page-overflows', HISTORICAL,
+      'stale study name; the code is page.over-box'),
+    # F · the gate: a page-level failure a reader would meet as a defect
+    Row('F', KEPT, (
+        Code('page.thin.accidental', EXERCISED,
+              'test_a_page_the_browser_drew_over_its_box_refuses_a_fold_the_plan_allows'),
+        Code('page.thin.by-design', EXERCISED,
+              'test_a_thin_last_page_of_story_material_keeps_its_sheet'),
+    )),
+    # F · the gate: a page-level failure a reader would meet as a defect
+    Row.one('F', KEPT, 'page.folded', EXERCISED,
+            'test_a_one_line_page_folds_into_the_previous_page'),
+    # F · the gate: a page-level failure a reader would meet as a defect
+    Row.one('F', AMENDED, 'page.unbalanced', MISSING,
+      'test_a_remainder_the_plan_cannot_use_is_a_finding'),
+    # F · the gate: a page-level failure a reader would meet as a defect
+    Row.one('F', KEPT, 'page.orphan-opener', EXERCISED,
+      'test_the_measured_long_read_mark_and_its_section_are_one_unit'),
+    # F · the gate: a page-level failure a reader would meet as a defect
+    Row.one('F', KEPT, 'page.over-box', EXERCISED,
+      'test_a_page_rendered_taller_than_its_box_is_a_finding'),
+    # F · the gate: a page-level failure a reader would meet as a defect
+    Row.one('F', KEPT, 'page.furniture-mismatch', EXERCISED,
+      'test_a_short_furniture_reserve_is_a_finding'),
+    # F · the gate: a page-level failure a reader would meet as a defect
+    Row.one('F', KEPT, 'page.furniture-reserve-long', EXERCISED,
+      'test_a_reserve_longer_than_one_snapshot_prints_is_recorded_not_fatal'),
+    # F · the gate: a page-level failure a reader would meet as a defect
+    Row.one('F', KEPT, 'page.jump-missing', EXERCISED,
+      'test_a_page_that_ends_mid_story_prints_its_cue_and_the_snapshot_says_so'),
+    # F · the gate: a page-level failure a reader would meet as a defect
+    Row.one('F', PROPOSAL, 'page.jump-mismatch', MISSING,
+      'test_a_cue_that_names_the_wrong_page_is_a_finding'),
+    # F · the gate: a page-level failure a reader would meet as a defect
+    Row.one('F', KEPT, 'page.close', OBSERVED, 'bound: image-heavy/contract-a4.json'),
+    # F · the gate: a page-level failure a reader would meet as a defect
+    Row.one('F', DROPPED, 'page.opening', HISTORICAL,
+      "stale study name; a front page's reason is its break reason"),
+    # G · the running head and the folio's cue
+    Row.one('G', KEPT, 'identity.mixed', EXERCISED,
+      'test_a_mixed_page_names_both_pieces_of_material_and_opens_the_second'),
+    # G · the running head and the folio's cue
+    Row.one('G', KEPT, 'opener.repeated', OBSERVED, 'bound: long-read/contract-a4.json'),
+    # G · the running head and the folio's cue
+    Row.one('G', KEPT, 'deck.repeated-in-note', EXERCISED,
+      'test_a_deck_the_body_does_not_print_still_prints'),
+    # G · the running head and the folio's cue
+    Row.one('G', KEPT, 'ledger.identity', EXERCISED,
+      'test_the_ledger_refuses_a_running_title_that_is_not_the_first_blocks'),
+    # G · the running head and the folio's cue
+    Row.one('G', KEPT, 'running_title', OBSERVED, 'bound: a plan key `running_title`'),
+    # G · the running head and the folio's cue
+    Row.one('G', KEPT, 'jump_in', OBSERVED, 'bound: a plan key `jump_in`'),
+    # G · the running head and the folio's cue
+    Row.one('G', KEPT, 'jump_out', OBSERVED, 'bound: a plan key `jump_out`'),
+    # G · the running head and the folio's cue
+    Row.one('G', AMENDED, 'cue-suppression', EXERCISED,
+      'test_only_the_page_states_a_cue_so_a_reader_actually_meets_it'),
+    # G · the running head and the folio's cue
+    Row.one('G', KEPT, 'page.section', OBSERVED, 'bound: a plan key `section`'),
+    # G · the running head and the folio's cue
+    Row('G', KEPT, (
+        Code('note', OBSERVED, 'bound: a plan key `note`'),
+        Code('drop_cap_block', OBSERVED, 'bound: a plan key `drop_cap_block`'),
+        Code('is_stub', EXERCISED, 'test_a_stub_alone_does_not_count_as_the_front_start'),
+    )),
+    # G · the running head and the folio's cue
+    Row.one('G', KEPT, 'plate_block', EXERCISED,
+      'test_the_plate_is_never_the_excluded_metadata_image'),
+    # G · the running head and the folio's cue
+    Row.one('G', AMENDED, 'identity', OBSERVED, 'bound: a plan key `identity`'),
+    # G · the running head and the folio's cue
+    Row.one('G', KEPT, 'identity_block', OBSERVED, 'bound: a plan key `identity_block`'),
+    # G · the running head and the folio's cue
+    Row('G', KEPT, (
+        Code('LABELS', NECESSARY,
+              'author of page.running_title for a piece with no title; no counterexample'),
+        Code('own_title', NECESSARY, 'author of page.running_title; no counterexample'),
+    )),
+    # G · the running head and the folio's cue
+    Row.one('G', AMENDED, 'remainder_use', OBSERVED, 'bound: a plan key `remainder_use`'),
+    # G · the running head and the folio's cue
+    Row('G', DROPPED, (
+        Code('page.devices', OBSERVED, 'bound: a plan key `devices`'),
+        Code('page.structure', OBSERVED, 'bound: a plan key `structure`'),
+    )),
+    # H · the device record: what printed, what was withheld, and why
+    Row.one('H', KEPT, 'figure.number-with-context', EXERCISED,
+      'test_a_quantity_with_context_is_printed_with_its_clause'),
+    # H · the device record: what printed, what was withheld, and why
+    Row.one('H', KEPT, 'figure.withheld', EXERCISED, 'test_a_bare_year_is_not_promoted'),
+    # H · the device record: what printed, what was withheld, and why
+    Row.one('H', KEPT, 'figure.no-number-in-source', EXERCISED,
+      'test_a_sparse_item_withholds_the_gestures_instead_of_inventing_them'),
+    # H · the device record: what printed, what was withheld, and why
+    Row.one('H', KEPT, 'quote.verbatim-sentence', OBSERVED, 'bound: long-read/contract-a4.json'),
+    # H · the device record: what printed, what was withheld, and why
+    Row.one('H', KEPT, 'quote.no-verbatim-sentence', EXERCISED,
+      'test_a_lead_without_a_quotable_sentence_withholds_the_quote'),
+    # H · the device record: what printed, what was withheld, and why
+    Row.one('H', KEPT, 'plate.lead-image', MISSING,
+      'counterexample: a plan whose plate device printed'),
+    # H · the device record: what printed, what was withheld, and why
+    Row.one('H', KEPT, 'plate.no-image', MISSING, 'counterexample: a sparse plan with no plate'),
+    # H · the device record: what printed, what was withheld, and why
+    Row.one('H', KEPT, 'plate.already-in-body', MISSING,
+      'counterexample: a picture already in the body'),
+    # H · the device record: what printed, what was withheld, and why
+    Row.one('H', KEPT, 'device.withheld-for-space', OBSERVED,
+      'bound: image-heavy/contract-a4.json'),
+    # H · the device record: what printed, what was withheld, and why
+    Row.one('H', AMENDED, 'continuation.capacity-break', OBSERVED,
+      'bound: image-heavy/contract-a4.json'),
+    # H · the device record: what printed, what was withheld, and why
+    Row.one('H', AMENDED, 'continuation.not-enough-substance', EXERCISED,
+      'test_a_sparse_item_withholds_the_gestures_instead_of_inventing_them'),
+    # I · the ledger: the plan and the drawn page reconciled against the source
+    Row('I', KEPT, (
+        Code('ledger.count', EXERCISED,
+              'test_a_plan_that_declares_coverage_and_emits_nothing_is_a_finding'),
+        Code('ledger.drawn.count', EXERCISED, 'test_a_two_page_block_without_a_record_is_refused'),
+    )),
+    # I · the ledger: the plan and the drawn page reconciled against the source
+    Row('I', KEPT, (
+        Code('ledger.extra', MISSING, 'test_a_block_the_source_lacks_is_a_finding'),
+        Code('ledger.drawn.extra', MISSING, 'test_a_drawn_block_the_source_lacks_is_a_finding'),
+    )),
+    # I · the ledger: the plan and the drawn page reconciled against the source
+    Row('I', KEPT, (
+        Code('ledger.missing', MISSING, 'test_a_source_block_the_plan_drops_is_a_finding'),
+        Code('ledger.drawn.missing', MISSING, 'test_a_source_block_the_dom_drops_is_a_finding'),
+    )),
+    # I · the ledger: the plan and the drawn page reconciled against the source
+    Row('I', KEPT, (
+        Code('ledger.order', MISSING, 'test_a_plan_that_reorders_two_blocks_is_a_finding'),
+        Code('ledger.drawn.order', MISSING,
+              'test_a_drawn_order_that_differs_from_the_source_is_a_finding'),
+    )),
+    # I · the ledger: the plan and the drawn page reconciled against the source
+    Row('I', KEPT, (
+        Code('ledger.order-across-pages', EXERCISED,
+              'test_the_ledger_names_a_page_whose_picture_is_drawn_behind_the_next_paragraph'),
+        Code('ledger.drawn.order-across-pages', EXERCISED,
+              'test_the_ledger_names_the_same_jump_in_the_drawn_document'),
+    )),
+    # I · the ledger: the plan and the drawn page reconciled against the source
+    Row('I', KEPT, (
+        Code('ledger.text-missing', EXERCISED, 'test_an_emptied_paragraph_is_a_finding'),
+        Code('ledger.drawn.text-missing', MISSING, 'test_an_emptied_drawn_paragraph_is_a_finding'),
+    )),
+    # I · the ledger: the plan and the drawn page reconciled against the source
+    Row('I', KEPT, (
+        Code('ledger.text-truncated', EXERCISED,
+              'test_a_paragraph_replaced_by_a_sentence_is_a_finding'),
+        Code('ledger.drawn.text-truncated', MISSING, 'test_a_drawn_fragment_is_a_finding'),
+    )),
+    # I · the ledger: the plan and the drawn page reconciled against the source
+    Row('I', KEPT, (
+        Code('ledger.text-mismatch', MISSING,
+              'test_a_plan_paragraph_replaced_by_a_sentence_is_a_finding'),
+        Code('ledger.drawn.text-mismatch', EXERCISED,
+              'test_the_ledger_reconciles_what_the_renderer_draws'),
+    )),
+    # I · the ledger: the plan and the drawn page reconciled against the source
+    Row('I', KEPT, (
+        Code('ledger.picture-missing', EXERCISED,
+              'test_a_plan_that_declares_coverage_and_emits_nothing_is_a_finding'),
+        Code('ledger.drawn.picture-missing', MISSING, 'test_a_drawn_picture_removed_is_a_finding'),
+    )),
+    # I · the ledger: the plan and the drawn page reconciled against the source
+    Row('I', KEPT, (
+        Code('ledger.picture-url-mismatch', EXERCISED,
+              'test_a_changed_image_url_in_the_plan_is_a_finding'),
+        Code('ledger.drawn.picture-src-mismatch', EXERCISED,
+              'test_a_changed_image_src_in_the_dom_is_a_finding'),
+    )),
+    # I · the ledger: the plan and the drawn page reconciled against the source
+    Row('I', PROPOSAL, (
+        Code('ledger.duplicated', MISSING, 'test_a_block_printed_twice_is_a_finding'),
+        Code('ledger.drawn.duplicated', EXERCISED,
+              'test_a_two_page_block_without_a_record_is_refused'),
+    )),
+    # I · the ledger: the plan and the drawn page reconciled against the source
+    Row('I', PROPOSAL, (
+        Code('ledger.items-missing', MISSING, 'test_a_plan_list_with_no_rows_is_a_finding'),
+        Code('ledger.drawn.items-missing', MISSING, 'test_a_drawn_list_with_no_rows_is_a_finding'),
+    )),
+    # I · the ledger: the plan and the drawn page reconciled against the source
+    Row('I', PROPOSAL, (
+        Code('ledger.items-mismatch', MISSING, 'test_a_plan_list_with_changed_rows_is_a_finding'),
+        Code('ledger.drawn.items-mismatch', MISSING,
+              'test_a_drawn_list_with_changed_rows_is_a_finding'),
+    )),
+    # I · the ledger: the plan and the drawn page reconciled against the source
+    Row('I', PROPOSAL, (
+        Code('ledger.picture-extra', MISSING, 'test_a_plan_picture_the_source_lacks_is_a_finding'),
+        Code('ledger.drawn.picture-extra', MISSING,
+              'test_a_drawn_picture_the_source_lacks_is_a_finding'),
+    )),
+    # I · the ledger: the plan and the drawn page reconciled against the source
+    Row('I', PROPOSAL, (
+        Code('ledger.picture-duplicated', MISSING,
+              'test_two_plan_pictures_of_one_occurrence_is_a_finding'),
+        Code('ledger.drawn.picture-duplicated', MISSING,
+              'test_two_drawn_pictures_of_one_occurrence_is_a_finding'),
+    )),
+    # I · the ledger: the plan and the drawn page reconciled against the source
+    Row('I', PROPOSAL, (
+        Code('ledger.picture-identity-unstated', MISSING,
+              'test_a_plan_picture_with_no_identity_is_a_finding'),
+        Code('ledger.drawn.picture-identity-unstated', MISSING,
+              'test_a_drawn_picture_with_no_identity_is_a_finding'),
+    )),
+    # I · the ledger: the plan and the drawn page reconciled against the source
+    Row('I', KEPT, (
+        Code('ledger.repeat-not-in-source', EXERCISED,
+              'test_a_figure_whose_value_is_not_in_its_cited_block_is_a_finding'),
+        Code('ledger.drawn.repeat-not-in-source', MISSING,
+              'counterexample: a drawn repeat the source lacks'),
+    )),
+    # I · the ledger: the plan and the drawn page reconciled against the source
+    Row('I', KEPT, (
+        Code('ledger.repeat-unlabelled', MISSING, 'test_a_plan_repeat_with_no_label_is_a_finding'),
+        Code('ledger.drawn.repeat-unlabelled', EXERCISED,
+              'test_the_drawn_quote_must_match_the_source_and_carry_its_label'),
+    )),
+    # I · the ledger: the plan and the drawn page reconciled against the source
+    Row('I', PROPOSAL, (
+        Code('ledger.repeat-missing', MISSING, 'test_a_plan_repeat_not_drawn_is_a_finding'),
+        Code('ledger.drawn.repeat-missing', MISSING,
+              'test_a_drawn_repeat_the_plan_claims_is_a_finding'),
+    )),
+    # I · the ledger: the plan and the drawn page reconciled against the source
+    Row('I', PROPOSAL, (
+        Code('ledger.omission-unstated', MISSING,
+              'test_a_plan_omission_with_no_reason_is_a_finding'),
+        Code('ledger.drawn.omission-unstated', MISSING,
+              'counterexample: a drawn omission with no reason'),
+    )),
+    # I · the ledger: the plan and the drawn page reconciled against the source
+    Row('I', KEPT, (
+        Code('ledger.unsupported-kind', EXERCISED,
+              'test_an_unknown_block_kind_is_a_finding_not_silence'),
+        Code('ledger.drawn.unsupported-kind', MISSING,
+              'counterexample: a drawn block of an unknown kind'),
+    )),
+    # I · the ledger: the plan and the drawn page reconciled against the source
+    Row('I', KEPT, (
+        Code('ledger.drawn.identity', MISSING,
+              'counterexample: a drawn page named for the wrong block'),
+    )),
+    # I · the ledger: the plan and the drawn page reconciled against the source
+    Row('I', KEPT, (
+        Code('missing-binding', NECESSARY,
+              'the gate refuses a capture with no sidecar; counterexample missing'),
+    )),
+    # J · the close page's rows, the lead's reason and the plan's constraints
+    Row.one('J', AMENDED, 'held.not-in-this-slice', EXERCISED,
+      'test_a_held_item_is_a_justified_omission_with_a_reason'),
+    # J · the close page's rows, the lead's reason and the plan's constraints
+    Row.one('J', PROPOSAL, 'held.omitted-for-space', EXERCISED,
+      'test_a_held_list_page_survives_and_names_every_held_story'),
+    # J · the close page's rows, the lead's reason and the plan's constraints
+    Row.one('J', KEPT, 'close.spent', EXERCISED,
+      'test_a_multi_page_close_carries_something_and_says_what'),
+    # J · the close page's rows, the lead's reason and the plan's constraints
+    Row.one('J', KEPT, 'close.folded', EXERCISED, 'test_a_one_page_edition_has_no_close_page'),
+    # J · the close page's rows, the lead's reason and the plan's constraints
+    Row.one('J', KEPT, 'lead.most-paragraphs', OBSERVED, 'bound: image-heavy/contract-a4.json'),
+    # J · the close page's rows, the lead's reason and the plan's constraints
+    Row.one('J', AMENDED, 'text.verbatim', OBSERVED, 'bound: image-heavy/contract-a4.json'),
+    # J · the close page's rows, the lead's reason and the plan's constraints
+    Row.one('J', AMENDED, 'body.once', OBSERVED, 'bound: image-heavy/contract-a4.json'),
+    # J · the close page's rows, the lead's reason and the plan's constraints
+    Row.one('J', KEPT, 'range.kept', OBSERVED, 'bound: image-heavy/contract-a4.json'),
+    # J · the close page's rows, the lead's reason and the plan's constraints
+    Row.one('J', AMENDED, 'context.preserved', OBSERVED, 'bound: image-heavy/contract-a4.json'),
+    # K · the gate: whether a capture counts as evidence at all
+    Row.one('K', KEPT, 'current', MISSING, 'counterexample needed'),
+    # K · the gate: whether a capture counts as evidence at all
+    Row.one('K', KEPT, 'not-captured', MISSING, 'counterexample needed'),
+    # K · the gate: whether a capture counts as evidence at all
+    Row.one('K', KEPT, 'unbound', EXERCISED,
+      'test_a_snapshot_that_cannot_be_trusted_is_reported_not_reconciled_to_zero'),
+    # K · the gate: whether a capture counts as evidence at all
+    Row.one('K', KEPT, 'stale-plan', MISSING, 'counterexample needed'),
+    # K · the gate: whether a capture counts as evidence at all
+    Row.one('K', KEPT, 'stale-surface', EXERCISED,
+      'test_a_changed_surface_invalidates_the_record_too'),
+    # K · the gate: whether a capture counts as evidence at all
+    Row.one('K', KEPT, 'stale-pages', EXERCISED, 'test_a_page_count_mismatch_is_stale'),
+    # K · the gate: whether a capture counts as evidence at all
+    Row.one('K', KEPT, 'stale-sidecar', MISSING,
+            'counterexample: test_a_stale_sidecar_is_reported_not_shown'),
+    # K · the gate: whether a capture counts as evidence at all
+    Row.one('K', KEPT, 'chrome-mismatch', EXERCISED, 'test_a_short_furniture_reserve_is_a_finding'),
+    # L · the plan a surface draws
+    Row('L', KEPT, (
+        Code('schema', OBSERVED, 'bound: a plan key `schema`'),
+        Code('title', OBSERVED, 'bound: a plan key `title`'),
+        Code('label', OBSERVED, 'bound: long-read/contract-a4.json'),
+        Code('renderer', OBSERVED, 'bound: a plan key `renderer`'),
+    )),
+    # L · the plan a surface draws
+    Row.one('L', KEPT, 'lead', OBSERVED, 'bound: image-heavy/contract-a4.json'),
+    # L · the plan a surface draws
+    Row('L', KEPT, (
+        Code('devices', OBSERVED, 'bound: a plan key `devices`'),
+        Code('structure', OBSERVED, 'bound: image-heavy/contract-a4.json'),
+    )),
+    # L · the plan a surface draws
+    Row.one('L', AMENDED, 'constraints', OBSERVED, 'bound: a plan key `constraints`'),
+    # L · the plan a surface draws
+    Row('L', KEPT, (
+        Code('held', OBSERVED, 'bound: image-heavy/contract-a4.json'),
+        Code('held_omitted', OBSERVED, 'bound: a plan key `held_omitted`'),
+    )),
+    # L · the plan a surface draws
+    Row.one('L', KEPT, 'segments', OBSERVED, 'bound: a plan key `segments`'),
+    # L · the plan a surface draws
+    Row.one('L', AMENDED, 'unresolved', OBSERVED, 'bound: a plan key `unresolved`'),
+    # L · the plan a surface draws
+    Row.one('L', KEPT, 'exclusions', OBSERVED, 'bound: a plan key `exclusions`'),
+    # L · the plan a surface draws
+    Row.one('L', AMENDED, 'accounting', OBSERVED, 'bound: a plan key `accounting`'),
+    # L · the plan a surface draws
+    Row.one('L', KEPT, 'pagination', OBSERVED, 'bound: a plan key `pagination`'),
+    # L · the plan a surface draws
+    Row.one('L', KEPT, 'pages', OBSERVED, 'bound: a plan key `pages`'),
+    # L · the plan a surface draws
+    Row('L', KEPT, (
+        Code('reason', OBSERVED, 'bound: a plan key `reason`'),
+        Code('ranges', OBSERVED, 'bound: a plan key `ranges`'),
+        Code('passages', OBSERVED, 'bound: a plan key `passages`'),
+        Code('pictures', OBSERVED, 'bound: a plan key `pictures`'),
+        Code('used_px', OBSERVED, 'bound: a plan key `used_px`'),
+        Code('fits', OBSERVED, 'bound: a plan key `fits`'),
+        Code('shrunk', OBSERVED, 'bound: a plan key `shrunk`'),
+        Code('overflow_px', OBSERVED, 'bound: a plan key `overflow_px`'),
+    )),
+    # L · the plan a surface draws
+    Row('L', KEPT, (
+        Code('counts', OBSERVED, 'bound: image-heavy/contract-a4.json'),
+        Code('archive', OBSERVED, 'bound: image-heavy/contract-a4.json'),
+        Code('list', OBSERVED, 'bound: a plan key `list`'),
+    )),
+    # L · the plan a surface draws
+    Row.one('L', KEPT, 'section_opener', OBSERVED, 'bound: a plan key `section_opener`'),
+    # L · the plan a surface draws
+    Row('L', PROPOSAL, (
+        Code('regions', OBSERVED, 'bound: a plan key `regions`'),
+        Code('wide', OBSERVED, 'bound: a plan key `wide`'),
+        Code('span', OBSERVED, 'bound: a plan key `span`'),
+    )),
 )
+
+
+def entries() -> tuple[Row, ...]:
+    """S2's spine plus the vocabulary the tree grew after it: the whole register.
+
+    Imported here, not at the top, because the triage imports `Code`, `Row` and the kind
+    constants from this module: the model must exist before a row can be written, and the rows
+    are the only thing that needs it.
+    """
+    from app.composition.intent.vocabulary_growth import GROWTH
+
+    return SPINE + GROWTH
 
 
 def spellings() -> frozenset[str]:
     """Every code string the register holds, in every scope and class."""
-    return frozenset(code for row in ENTRIES for code in row.codes)
+    return frozenset(code.code for row in entries() for code in row.codes)
 
 
-def classed(*klasses: str) -> tuple[Row, ...]:
-    """The rows S2 put in any of these classes. `classed(DROPPED)` is the set to delete."""
-    return tuple(row for row in ENTRIES if row.klass in klasses)
+def classed(*kinds: str) -> tuple[Code, ...]:
+    """Every spelling in any of these classes."""
+    return tuple(code for row in entries() for code in row.codes if code.kind in kinds)
+
+
+def decided(*decisions: str) -> tuple[Row, ...]:
+    """The rows S2 put in any of these decisions. `decided(DROPPED)` is the set to delete."""
+    return tuple(row for row in entries() if row.decision in decisions)
+
+
+def consumer_of(code: str) -> tuple[str, str]:
+    """(family, consumer) for one spelling: who reads it, or what it protects."""
+    for row in entries():
+        if any(entry.code == code for entry in row.codes):
+            return row.family, FAMILY_CONSUMER[row.family]
+    return "", ""

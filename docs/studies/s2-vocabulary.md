@@ -549,3 +549,36 @@ PYTHONPATH=backend uv run --project backend python scripts/slice/manifest.py
 Until then the honest statement is the one in § "Still proposals": the vocabulary a page can
 exercise is proved; the vocabulary a page has never exercised is a proposal with a name, and this
 document lists all seventeen.
+
+---
+
+## Corrections (review Q82 §7, recorded 2026-11)
+
+Two sentences in this study are wrong about the tree it ships with. Both are corrected here, in
+the study's own voice, with the revision each is demonstrable at. The rows above keep their
+decision; the register (`backend/app/composition/intent/vocabulary.py`) carries the class.
+
+1. **`paragraph.continued` is not a proposal with no emitter.** § "Still proposals" says "It
+   exists in no emitter." That was true at `fb5cc60`, this study's own commit, and false from
+   `7493e8c` — the same day, and before this repository's base `f24ad24` — which emits it from
+   `contract.py`, `folding.py`, `pagination.py` and `plan.py`, with six tests naming it. The
+   register classes it `exercised`, in triage family `N`.
+2. **`page.regions` is not a drawer-only field.** § L says "the surface reads it for the drawer
+   only". At `fb5cc60` the surface's `story(region, page)` draws each region's blocks
+   (`scripts/slice/surface/slice.js`), so the field is rendered content, not debug data. The
+   field's *vocabulary* remains a proposal — no test reads it — but its use does not.
+
+### Six names the code has left behind
+
+These keep their study rows and their register rows; the register class is `historical`, and the
+mapping is the policy. ADR-0075 distinguishes the two repeat codes and never lets one stand for
+the other.
+
+| name | what the code says now |
+|---|---|
+| `pagination.image-shrunk` | `pagination.picture-shrunk` |
+| `pagination.page-overflows` | `page.over-box` |
+| `page.opening` | a front page's reason is its break reason |
+| `boundary.duplicate-figure` | `picture.identity-uncertain` (ADR-0075 amendment 2) |
+| `excluded.divider` | `separator.divider`, never `picture.repeat` |
+| `excluded.duplicate-figure` | `picture.repeat`, never `separator.divider` |

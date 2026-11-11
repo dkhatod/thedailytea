@@ -232,7 +232,6 @@ RECORDED_CODES: Final[frozenset[str]] = frozenset(
         "page.furniture-reserve-long",
         "pagination.front-short",
         "pagination.short-page",
-        "pagination.short-column",
         "page.empty", "page.folded", "page.unbalanced",
         "page.thin.accidental", "page.thin.by-design",
         "page.orphan-opener",
