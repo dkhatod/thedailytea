@@ -20,7 +20,7 @@ from app.composition.intent.briefs import (
     held_briefs,
     held_rows,
 )
-from app.composition.intent.contents import contents_for
+from app.composition.intent.contents import attach
 from app.composition.intent.contract import (
     Contract,
     Device,
@@ -375,6 +375,12 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
         {
             "role": "lead" if page.role == "front" else "continuation",
             "span": shape["span"],
+            # The region states the item it prints. A block index is meaningful only inside its
+            # own body, so a region whose item is unstated is a range a reader must guess the
+            # owner of — and the round's head check cannot bind a page it cannot name: the plan
+            # stated no title where the page drew one (TASK-DK0340, `7f99a673`'s residual). Every
+            # region that prints body rows names its item, always; the page row states its own.
+            "item": wanted,
             "blocks": {
                 "title": title,
                 "label": label,
@@ -525,13 +531,11 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
             ],
         }
         if page.role == "index":
-            # The sheet states the edition, and its listings are resolved after every sheet exists
-            # (below, from `contents_for`): the row is placed here and filled at the end, because
-            # a page that lists pages cannot know their numbers before they are numbered.
+            # Filled at the end by `contents.attach`: a page that lists pages cannot know their
+            # numbers before they are numbered.
             row["index"] = None
-            # No region yet: the sheet states the edition, and the drawer that prints its rows
-            # reads `row["index"]` (TASK-DK0340). An empty list, never a missing key: every
-            # consumer of a plan page reads `regions`.
+            # No region yet: the sheet states the edition, and the drawer reads `row["index"]`.
+            # An empty list, never a missing key — every consumer of a page reads `regions`.
             row["regions"] = []
             row["used_px"] = 0.0
             row["overflow_px"] = 0.0
@@ -709,12 +713,9 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
     # What the edition says it is, resolved from the sheets above: a listing's page number is the
     # page the reader turns to, and it moves with the artifact (TASK-DK0340). The index **sheet**
     # that reads this record is the next step; the record is what makes it honest.
-    plan["index"] = contents_for(pages, contract)
-    # The index sheet states the record that was just resolved: one author for what the edition is,
-    # and the row that draws it is the row the numbers came from (TASK-DK0340).
-    for row in pages:
-        if row.get("role") == "index":
-            row["index"] = plan["index"]
+    # The index's record, resolved from the sheets above and put on the sheet that draws it: a
+    # listing's page number is the page the reader turns to (TASK-DK0340).
+    plan["index"] = attach(pages, contract)
     monotone = monotone_runs(pages)
     if monotone:
         plan["review"] = {"monotone": monotone}

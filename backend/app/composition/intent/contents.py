@@ -18,7 +18,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-__all__ = ["contents_for"]
+__all__ = ["attach", "contents_for"]
 
 
 def contents_for(pages: Sequence[Mapping[str, Any]], contract: Any) -> dict[str, Any]:
@@ -66,3 +66,17 @@ def contents_for(pages: Sequence[Mapping[str, Any]], contract: Any) -> dict[str,
         "sheets": len(pages),
         "content_sheets": sum(1 for row in pages if row.get("regions")),
     }
+
+
+def attach(pages: list[Mapping[str, Any]], contract: Any) -> dict[str, Any]:
+    """Resolve the record and put it on the sheet that draws it: one author, one call.
+
+    Called after every sheet exists, so the listings name the pages the reader will turn to. The
+    index **sheet** states the record; the record is what makes the sheet honest, and a caller that
+    had to assign it would be a second place the two could drift (TASK-DK0340).
+    """
+    record = contents_for(pages, contract)
+    for row in pages:
+        if row.get("role") == "index":
+            row["index"] = record
+    return record

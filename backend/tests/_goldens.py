@@ -95,12 +95,12 @@ from typing import Any
 #: next page, and on `image-heavy` phone the 142.5px plate does the same and the edition gains a
 #: page (11 -> 12). Those two are the reader-visible change; the rest is the declaration.
 ONE_ITEM: Mapping[tuple[str, str], str] = {
-    ("long-read", "a4"): "d5393b7b8aba5591",
-    ("long-read", "phone"): "9ab9ef16c2d092bd",
-    ("image-heavy", "a4"): "c8c91f988f890b42",
-    ("image-heavy", "phone"): "5461d9a623c75559",
-    ("sparse", "a4"): "30967e083dd76bc1",
-    ("sparse", "phone"): "b53bdd86642da449",
+    ("long-read", "a4"): "f643cdda207d17a3",
+    ("long-read", "phone"): "02fb68aa36ca5ddf",
+    ("image-heavy", "a4"): "dc7c654d2babc1b2",
+    ("image-heavy", "phone"): "81c09e12cb2ac220",
+    ("sparse", "a4"): "b51934df0cf6af9f",
+    ("sparse", "phone"): "8056381ce6335a1f",
 }
 
 
