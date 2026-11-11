@@ -100,11 +100,24 @@ body {
 .page .sheet { min-height: var(--content-h, 917px); }
 .page-mode .page { min-height: var(--page-h, 1123px); display: flex; flex-direction: column; }
 
-.page-head { display: flex; flex-wrap: wrap; gap: .8rem; align-items: baseline; border-bottom: 1px solid var(--ink); padding-bottom: .35rem; min-width: 0; }
+/* The head is one row on A4 and two on the phone, and the page box states that row in
+   `geometry.header_h`. Its four parts - paper's name, cue, running title, role - are spaced by
+   this `gap` and by nothing else: `slice.js` measures the line as
+   `width - section - role - 3 * gap` and asks whether the title and the cue still share it. A
+   margin on the cue or the role is a second home for that spacing, and the measurement never
+   counted it: with `margin-right: .8rem` on the cue and `margin-left: .6rem` on the role,
+   `mixed-day` A4 pages 5-7 needed 657.8px of a 657.6px row, so the running title took a second
+   row (57.1px against a one-row 27.3px) and each page drew 1149.5px in a 1122.52px box (+27.0)
+   while its plan said `used_px` 395.5 and `fits` - the sheet grew a row the plan never sold.
+   The gap is .7rem because at 12.8px the same four parts still land 0.2px over the row on the
+   longest running title in the snapshot (257px title, 131.6px cue). */
+.page-head { display: flex; flex-wrap: wrap; gap: .7rem; align-items: baseline; border-bottom: 1px solid var(--ink); padding-bottom: .35rem; min-width: 0; }
 /* The paper's name and the page's role are one line, always. `synthetic`'s masthead is "The
    Harbour Gazette": with the section label free to wrap, the phone head measured 44.2px instead
    of 29.4px and every phone page printed 14.8px taller than its box (858.8 against 844 on 4 of
-   5 pages). Only the running title may take a second line, and the page box carries that line. */
+   5 pages). Only the running title may take a second line, and there only where the page box
+   carries that line (the phone's `header_h` 61.0); on A4 a second row is 27px the plan did not
+   reserve. */
 .page-head .section { font-family: var(--sans); font-size: var(--dt-caption-px); letter-spacing: .18em; text-transform: uppercase; white-space: nowrap; }
 .page-head .role { white-space: nowrap; }
 /* The running title is never cut mid-word. It sits at the right of the head's line where the
@@ -114,7 +127,8 @@ body {
    ellipsizing: the full title prints as the story head, and a cut title is a title the reader
    cannot read. */
 .page-head .running { font-family: var(--serif); font-size: var(--dt-brief-px); line-height: var(--dt-brief-line); letter-spacing: 0; color: var(--ink); margin-left: auto; min-width: 0; white-space: normal; overflow-wrap: break-word; }
-.page-head .role { margin-left: .6rem; font-family: var(--sans); font-size: var(--dt-caption-px); letter-spacing: .12em; color: var(--quiet); }
+/* No margin here: the head's line spacing is the flex `gap` (`pageCues` reads it there). */
+.page-head .role { font-family: var(--sans); font-size: var(--dt-caption-px); letter-spacing: .12em; color: var(--quiet); }
 /* The phone's running head is two rows, always: the paper's name with the page's role, then the
    story's title across the full width of the page. Two rows are what the page box reserves
    (`geometry.PHONE.header_h`, measured 29.4 -> 61.0 on 2026-11-10). The title takes the whole
@@ -229,7 +243,9 @@ h2.head { margin: .1rem 0 .4rem; font-size: var(--dt-title-px); line-height: var
    pays for it (measured, never assumed). It never shrinks and never wraps: a wrapped cue would
    grow the box it lives in and push the page over its paper. */
 .jump { font-family: var(--sans); font-size: var(--dt-caption-px); letter-spacing: .1em; text-transform: uppercase; color: var(--accent); white-space: nowrap; flex: 0 0 auto; }
-.page-head .jump.in { margin-right: .8rem; }
+/* In the head the cue takes its separation from the head's own `gap`, like every other part of
+   that line: `pageCues` measures the line's four boxes and three gaps, so a margin here is room
+   the measurement never sees (the note above `.page-head` carries the measurement). */
 /* The cue on its own line, inside the text column, directly above the first body block: the last
    thing the reader sees before the text they turned to. */
 .region .jump.in { display: block; margin: 0 0 .55rem; }

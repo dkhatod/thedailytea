@@ -196,8 +196,12 @@ function pageCues() {
     const share = head.querySelector(".section");
     const role = head.querySelector(".role");
     const gap = parseFloat(getComputedStyle(head).columnGap) || 0;
-    // Four parts and three gaps on the head's line: paper's name, cue, title, role.
-    const room = head.clientWidth
+    // Four parts and three gaps on the head's line: paper's name, cue, title, role. The widths
+    // are the drawn boxes, not `clientWidth` (which rounds up and can claim a fit the browser
+    // then refuses), and no part carries a margin - the line's spacing is the flex `gap` alone,
+    // so this sum is the line. A margin on the cue or the role made `mixed-day` A4 pages 5-7
+    // wrap the running title into a second row and draw +27px over a page whose plan said `fits`.
+    const room = head.getBoundingClientRect().width
       - (share?.getBoundingClientRect().width ?? 0)
       - (role?.getBoundingClientRect().width ?? 0)
       - 3 * gap;
