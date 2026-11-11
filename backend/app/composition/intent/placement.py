@@ -68,6 +68,7 @@ def place_item(
     """Place one item's rows on pages and state them. The edition is `build_intent`'s job."""
     # Contract-local helpers, imported here because `contract` imports this module: one-way arrow.
     from app.composition.intent.contract import (
+        MEDIA_KINDS,
         ContractError,
         _identity_block,
         _page_segment,
@@ -81,7 +82,15 @@ def place_item(
     )
     from app.composition.intent.profile import profile_material
 
-    if not _paragraphs(body):
+    # A media item's text is its description, and a description is optional: with no paragraph it
+    # still places, as a row carrying its title and its art — and with no art too, as the title row
+    # (`TASK-DK0305`). Anything else with no paragraph has nothing to print, which is the refusal
+    # this guard was written for.
+    if (
+        not _paragraphs(body)
+        and not any(block.get("kind") == "image" for block in body)
+        and str(envelope.get("kind") or "") not in MEDIA_KINDS
+    ):
         raise ContractError(f"item {envelope.get('id')!r} has no paragraph blocks to print")
     lead_profile = profile_material(material)[str(envelope.get("id"))]
 

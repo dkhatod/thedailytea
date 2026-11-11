@@ -323,8 +323,41 @@ CONSTRAINTS: Final[tuple[Constraint, ...]] = (
 )
 
 
+#: The kinds whose own `image` is the row's art (`TASK-DK0305`).
+MEDIA_KINDS: Final[frozenset[str]] = frozenset({"video", "audio", "podcast"})
+
+
 def _body(envelope: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     return list(envelope.get("body") or ())
+
+
+def with_media_art(material: Mapping[str, Any]) -> Mapping[str, Any]:
+    """The material with a media item's own `image` joined to its body, once.
+
+    A media payload is often only a title, a channel and a thumbnail: its text is the description,
+    and a description is optional (`TASK-DK0305`). The art is a source fact about the item, so it
+    becomes the picture block it is and takes the ordinary picture path — floor, charge,
+    `picture.*`. Normalising once means the contract, the plan and the ledger read one set of
+    blocks; `article` items come back untouched.
+    """
+    items = material.get("items") or ()
+    if not any(str(row.get("kind") or "") in MEDIA_KINDS for row in items):
+        return material
+    grown: list[Mapping[str, Any]] = []
+    for row in items:
+        body = list(row.get("body") or ())
+        art = row.get("image")
+        url = str((art or {}).get("url") or "")
+        if (
+            str(row.get("kind") or "") in MEDIA_KINDS
+            and url
+            and not any(
+                block.get("kind") == "image" and block.get("url") == url for block in body
+            )
+        ):
+            body = [*body, {"kind": "image", "url": url, "alt": str(row.get("title") or "")}]
+        grown.append({**row, "body": body})
+    return {**material, "items": grown}
 
 
 def _paragraphs(body: Sequence[Mapping[str, Any]]) -> list[int]:
@@ -650,6 +683,9 @@ def build_intent(
     # Imported here: `placement` reads this module for the per-page rules, so the arrow is local.
     from app.composition.intent.placement import pages_of, place_item
 
+    # One normalisation, before anything reads a body: a media item's own `image` is a source
+    # picture, and the contract, the plan and the ledger must see the same blocks (`TASK-DK0305`).
+    material = with_media_art(material)
     items = list(material.get("items") or ())
     if not items:
         raise ContractError("no items in the material: nothing to compose")
@@ -690,7 +726,12 @@ def build_intent(
     }.get(lead_id)
     roles = (proposed,) if proposed else ()
     body = _body(envelope)
-    if not _paragraphs(body):
+    # The lead is a media item on a day of video: it places like any other media row (`DK0305`).
+    if (
+        not _paragraphs(body)
+        and not any(block.get("kind") == "image" for block in body)
+        and str(envelope.get("kind") or "") not in MEDIA_KINDS
+    ):
         raise ContractError(f"item {envelope.get('id')!r} has no paragraph blocks to print")
 
     placed = place_item(
