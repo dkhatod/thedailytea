@@ -114,9 +114,7 @@ FAILED: Final[str] = "lacked"
 
 #: A read that deserves a page of its own is two pages' worth of material.
 FEATURE_BLOCKS: Final[int] = MIN_PAGE_BLOCKS * 2
-#: `docs/paper-pages.md`: five short items earn a briefs page, two stories a catch-up, three
-#: pictures a photo essay.
-BRIEFS_ITEMS: Final[int] = 5
+#: `docs/paper-pages.md`: two stories earn a catch-up, three pictures a photo essay.
 CATCH_UP_STORIES: Final[int] = 2
 ESSAY_PICTURES: Final[int] = 3
 

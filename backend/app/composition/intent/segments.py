@@ -91,10 +91,6 @@ SENTENCE_END: Final[str] = ".!?…"
 #: exactly the case Q18's rule missed, because `I.` ends in a period.
 MARK_NUMERAL: Final[re.Pattern[str]] = re.compile(r"^[IVXLCDM]{1,7}\.$")
 
-#: The verdicts. `uncertain` is a verdict, not a failure: a short block the rules cannot place is
-#: reported as such rather than guessed into one of the others.
-SHORT_BLOCK_KINDS: Final[tuple[str, ...]] = ("marker", "sentence", "fragment", "uncertain")
-
 
 @dataclass(frozen=True)
 class ShortBlock:

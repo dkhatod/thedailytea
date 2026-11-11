@@ -285,9 +285,6 @@ BOXES: Final[dict[str, PageBox]] = {"a4": A4, "phone": PHONE}
 # the engine pushes it to the next page instead of ending the page on it.
 MIN_END_LINES: Final[int] = 3
 
-# A heading needs at least this much room after it for its own block, or it moves on.
-HEADING_LOOKAHEAD_PX: Final[float] = 3 * A4.line_px
-
 
 def box(format_name: str) -> PageBox:
     try:

@@ -137,13 +137,6 @@ def accounting_balance(
     return {"closes": not gaps, "sums": sums, "ledger": measured, "gaps": gaps}
 
 
-def accounting_gaps(
-    plan: Mapping[str, Any], ledger: Mapping[str, Any]
-) -> list[dict[str, Any]]:
-    """The comparisons that disagree. Empty means the record closes against its source."""
-    return accounting_balance(plan, ledger)["gaps"]
-
-
 def continuation_cause(pages: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     """Why the edition continues, held to the reasons the pages state.
 

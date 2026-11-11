@@ -225,7 +225,7 @@ def test_a_record_that_lost_a_block_does_not_close() -> None:
         "accounting": {"lede": {"source": 3, "printed": 2, "excluded": 0}},
     }
     ledger = {"reading": [{"block": 0}, {"block": 1}, {"block": 2}], "excluded": []}
-    gaps = claims().accounting_gaps(plan, ledger)
+    gaps = claims().accounting_balance(plan, ledger)["gaps"]
     lost = [gap for gap in gaps if gap["blocks"] == [2]]
     assert lost, f"block 2 is in the ledger and on no page; the comparison said {gaps}"
     assert any(gap["what"] == "printed+excluded" and gap["kind"] == "lede" for gap in gaps)
@@ -241,7 +241,7 @@ def test_a_block_printed_twice_does_not_close() -> None:
         "accounting": {"lede": {"source": 2, "printed": 2, "excluded": 0}},
     }
     ledger = {"reading": [{"block": 0}, {"block": 1}], "excluded": []}
-    gaps = claims().accounting_gaps(plan, ledger)
+    gaps = claims().accounting_balance(plan, ledger)["gaps"]
     assert [gap["what"] for gap in gaps] == ["duplicated-block"], gaps
     assert gaps[0]["blocks"] == [1]
     assert gaps[0]["record"] == 2 and gaps[0]["measured"] == 1

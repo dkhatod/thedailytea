@@ -39,7 +39,6 @@ from app.composition.intent.terms import Finding, Reason, asset_identity, page_n
 
 # Kinds with a defined rendering and accounting policy. Anything else is unresolved.
 PROSE_KINDS: Final[frozenset[str]] = frozenset({"paragraph", "heading", "quote"})
-SUPPORTED_KINDS: Final[frozenset[str]] = PROSE_KINDS | {"image", "list"}
 
 # The one wording a repeat must carry. A repeat without its label is a substitute.
 REPEAT_LABEL: Final[str] = "repeated from the text"
