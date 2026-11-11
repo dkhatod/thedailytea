@@ -27,6 +27,7 @@ import uuid
 from dataclasses import replace
 from typing import Any
 
+from app.composition.text_kinds import TEXT_BLOCKS as _TEXT_BLOCKS
 from app.repositories.editions import PoolCandidate
 
 # Enough candidates to meet every allowance a layout may ask for — a ten-page
@@ -44,7 +45,6 @@ PARAGRAPH_WORDS = (38, 74, 55, 96, 22, 63, 118, 47)
 # The body block kinds that carry the text a sheet measures. Mirrors
 # `app.composition.measure`, which owns the rule; a block it cannot measure is
 # kept as-is here too.
-_TEXT_BLOCKS = frozenset({"paragraph", "heading", "quote", "code"})
 
 # Plausible newspaper words. Not stored, not searched: they exist to be measured.
 _WORDS = (

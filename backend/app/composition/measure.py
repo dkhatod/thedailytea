@@ -23,14 +23,13 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 
 from app.composition.facets import Facets
 from app.composition.page_contract import (
     BODY_PX,
     BRIEF_SOURCE_ROWS,
     FIGURE_MAX_ROWS,
-    ROLE_TYPE_PX,
     RULE_WIDTH_FRACTION,
     SMALL_MAX_ROWS,
     brief_headline,
@@ -39,7 +38,15 @@ from app.composition.page_contract import (
     image_size,
     text_columns,
 )
+from app.composition.roles import FRONT_PLATE_ASPECT as FRONT_PLATE_ASPECT
+from app.composition.roles import LEAD_ASPECT as LEAD_ASPECT
+from app.composition.roles import ROLES as ROLES
+from app.composition.roles import Role as Role
+from app.composition.roles import role_name as role_name
+from app.composition.roles import role_of as role_of
 from app.composition.sheet import PageGeometry
+from app.composition.text_kinds import TEXT_BLOCKS as _TEXT_BLOCKS
+from app.composition.text_kinds import item_blocks, item_text
 from app.composition.typography import TypeSpec, clip_to_lines, lines_of
 
 # A story sets its body text in columns, not in one wide measure: a newspaper
@@ -50,8 +57,6 @@ from app.composition.typography import TypeSpec, clip_to_lines, lines_of
 # cut across the measure: the first is the plate above the text, the rest break
 # the columns where they fall. A portrait source is cropped to the box, so the
 # plate never letterboxes into a thin strip.
-LEAD_ASPECT = (3, 2)
-FRONT_PLATE_ASPECT = (3, 2)
 
 # One paragraph gap in column-lines: 10px against a 26px leading, rounded up.
 BLOCK_GAP_UNITS = 1
@@ -97,9 +102,6 @@ LIST_INDENT_PX = 20
 HEADING_GAP_UNITS = 2
 
 
-_TEXT_BLOCKS = frozenset({"paragraph", "heading", "quote", "code"})
-
-
 @dataclass(frozen=True, slots=True)
 class BlockItem:
     """One item as the solve needs it: identity and the text to measure.
@@ -129,106 +131,6 @@ class BlockItem:
     # service and frozen on the placement, so the measure step and the page
     # read the same strings.
     facets: Facets | None = None
-
-
-def item_blocks(payload: Mapping[str, object]) -> tuple[Mapping[str, object], ...]:
-    """Return the original body sequence: placement indices are body indices.
-
-    Invalid blocks still occupy a slot so a later valid block cannot shift into
-    a previous block's range. The renderer ignores them too.
-    """
-    body = payload.get("body")
-    if not isinstance(body, list):
-        return ()
-    return tuple(block if isinstance(block, Mapping) else {} for block in body)
-
-
-def item_text(title: str | None, payload: Mapping[str, object]) -> str:
-    """The text an item prints, for measurement only (§12: never rewritten)."""
-    parts = [title] if title else []
-    for block in item_blocks(payload):
-        text = block.get("text")
-        entries = block.get("items")
-        if block.get("kind") in _TEXT_BLOCKS and isinstance(text, str):
-            parts.append(text)
-        elif block.get("kind") == "list" and isinstance(entries, list):
-            parts.extend(entry for entry in entries if isinstance(entry, str))
-    return "\n".join(parts)
-
-
-@dataclass(frozen=True, slots=True)
-class Role:
-    """The type a block prints, which is the type the composer measures.
-
-    `name` is the role's own key, so a role can say what it is without a caller
-    comparing object identity (design §15 T1). Two roles with the same name are
-    the same role; a constructed equal value still answers with its name.
-    """
-
-    name: str = field(default="story", compare=False)
-    title_px: int = 22
-    title_leading: float = 1.12
-    plate_aspect: tuple[int, int] = LEAD_ASPECT
-    kicker: bool = False
-    deck: bool = True
-    byline: bool = True
-
-
-# The closed set of roles. `story` is the default a block falls back to.
-ROLES: dict[str, Role] = {
-    "lead": Role(
-        name="lead",
-        title_px=ROLE_TYPE_PX["lead"],
-        title_leading=1.04,
-        plate_aspect=FRONT_PLATE_ASPECT,
-        kicker=True,
-    ),
-    "story": Role(name="story", title_px=ROLE_TYPE_PX["story"]),
-    "brief": Role(
-        name="brief", title_px=ROLE_TYPE_PX["brief"], title_leading=1.2, deck=False, byline=False
-    ),
-    "rail": Role(
-        name="rail", title_px=ROLE_TYPE_PX["rail"], title_leading=1.2, deck=False, byline=False
-    ),
-    "panel": Role(
-        name="panel", title_px=ROLE_TYPE_PX["panel"], title_leading=1.2, deck=False, byline=False
-    ),
-}
-
-
-def role_name(role: Role) -> str:
-    """The name of the reading unit a Role object stands for.
-
-    The composer stores this on the placement, so the checker, the CLI and the
-    renderer read the unit the composer measured instead of re-deriving it from
-    an authored style that may not exist (the paper's opening block is a lead
-    by position, not by authoring).
-
-    Name-keyed: a role that knows its name answers with it, and a role
-    constructed by hand is matched by value, so an equal role is never renamed
-    (`test_roles_are_name_keyed`).
-    """
-    if ROLES.get(role.name) == role:
-        return role.name
-    for name, known in ROLES.items():
-        if known == role:
-            return name
-    return role.name if role.name in ROLES else "story"
-
-
-def role_of(style: str | None, span: int) -> Role:
-    """The role a block prints at, from its authored style or its span.
-
-    An unauthored block is a brief when it is narrow enough to be a rail entry,
-    and a story otherwise. The renderer derives the same role from the layout
-    frozen with the edition, so both sides set the same type.
-    """
-    if style in ROLES:
-        return ROLES[style]
-    return ROLES["brief"] if span <= RAIL_SPAN else ROLES["story"]
-
-
-# --- Measuring -------------------------------------------------------------
 
 
 def column_px(block_px: int, columns: int, gutter_px: int) -> int:
