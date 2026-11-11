@@ -82,12 +82,35 @@ because of how it ended — the strongest thing print does that a feed cannot.
 
 1. Read `docs/studies/editorial-experience-evidence.md`, then `plan.py`'s page assembly and the close page's rows.
 2. The curve and the monotony check first (cheap, and it is the diagnosis).
-3. Then the index page — reuse the briefs page's machinery; it must exist when nothing is held.
+3. Then the index page — reuse the **close page's** `counts` / `held` / `list` machinery (the briefs page
+   exists only when something is held, which is the case the index is for), so the two pages share one
+   vocabulary; it must exist when nothing is held.
 4. Then the close's completion sentence; then the serendipity slot with its reason.
 5. The five falsifiers, both shapes, no page over its box.
 
+## Recorded rulings
+
+**The index is numbered, and its listings resolve against the finished artifact** (owner, before the file
+was free). A folio is a promise to a reader holding a printed paper: an unnumbered index is the cheap way
+out, and a reader told "page 7" must be able to turn to it. The loop that makes this the only honest answer:
+an index that takes a page number moves every number after it, including the numbers its own rows state. So
+the rule, stated so it can be falsified:
+
+- the index occupies a real folio, in its place in the sequence;
+- its rows are resolved **after** the plan is built, so every number it states equals that page's own
+  number in the same artifact — the `relocated` shape the codebase already uses for continuations; reuse
+  it, never a second numbering;
+- inserting or removing any page moves both together: delete a reading page and the index's numbers shift
+  by one, with no row naming a page that does not exist;
+- the index may list itself, on its own folio, without special-casing.
+
+Caution from the same night's ledger: a sheet is a sheet in every count. If the index is one, its
+`movement` is `showcase` and its rows are content, not regions, so `plan.page-count` and the drawn sheet
+count must **both** move by one — the check the close page's adapter just passed.
+
 ## Progress
-- <date>: <what happened, what was decided>
+- 2026-11-11: framed; **held** for `plan.py` (the placement agent's share rule is in it). Owner ruled the
+  index's numbering and the machinery to reuse. Nothing implemented, no file touched.
 
 ## Recall
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
