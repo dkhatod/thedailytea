@@ -140,9 +140,7 @@ class SourceOut(BaseModel):
     # The last run that worked (ok or partial), whatever the latest run was.
     last_success_at: dt.datetime | None
     # Entries the latest run produced. 0 with a health of ok means the source read
-    # fine and had nothing to give this time: a feed with no full articles, or a
-    # configured plugin source on a quiet day (which the add keeps, `allow_empty`).
-    # The browser words that per source; the backend states only the count.
+    # fine and had nothing to give: no full articles, or a quiet plugin day.
     last_run_items: int | None
 
 
