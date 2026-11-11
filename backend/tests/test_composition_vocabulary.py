@@ -437,6 +437,12 @@ def app_source() -> str:
 def test_a_missing_row_says_whether_any_module_emits_its_code() -> None:
     """A `missing` row states a half-truth unless it says whether the check exists at all.
 
+    **The sweep's domain is `missing`, and narrowing it is not a bug to fix.** `exercised` is
+    self-proving — a test that made the code appear proves a module emits it — and the `observed`
+    rows are plan keys, not codes. `missing` is the only class whose claim is false when nothing
+    emits the code, so widening this to the other classes would make a guard fire on true
+    statements, and a guard that fires on true statements is a guard people learn to ignore.
+
     Two directions, and both are needed: `emitter=False` on a code some module names would hide a
     working check from the agenda (the row would never be asked for its counterexample), and
     `emitter=True` on a code no module names is the lie that started this — a row saying
