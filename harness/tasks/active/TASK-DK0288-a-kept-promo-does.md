@@ -80,14 +80,39 @@ unlabelled.
 3. Rebuild once and check long-read A4 and phone.
 
 ## Progress
-- <date>: <what happened, what was decided>
+- 2026-11-11: evidence recorded (link targets, fetched payloads, classification) and the owner's decision read back onto it. Label only.
 
 ## Recall
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- <PR URL, migration files, ADR links>
+- **The four front-page promo lines, classified.** `long-read` lead item *On having zero motion*, newest version
+  `7fe82600-9ac8-4d5d-bb14-1a70cdf470a3` (item url `blackbirdspyplane.com/p/on-having-zero-motion`):
+
+  | # | anchor | target host | self-host? | wrapper? | at | sentence tail |
+  |---|---|---|---|---|---|---|
+  | 1 | here | substack.com | no | yes — `substack.com/redirect/…?j=<signed>` | 354 | "…& more are here." |
+  | 2 | here | blackbirdspyplane.com | **yes** | no | 54 | "…entire planet is here." |
+  | 3 | here | blackbirdspyplane.com | **yes** | no | 157 | "…socks and more is here." |
+  | 4 | here | substack.com | no | yes — `substack.com/redirect/…?j=<signed>` | 50 | "…activewear is here." |
+
+  Rows 2–3 are self-links to the publisher's own domain. Rows 1 and 4 point at a redirector whose destination is **not in
+  the payload**, so host comparison cannot label them without one request per link.
+- **The measurement behind the decision.** Over the 123 newest versions of the profile's pool
+  (`f34296cd-54b6-4815-8a19-727686f95c4f`): 1,263 links — **134 self-host (11%)**, 20 `substack.com/redirect`, 1,109
+  other hosts. A self-host rule would recognise one in nine links.
+- **Host-based exclusion: considered and rejected on measurement.** The obvious rule — *a block whose targets all point
+  at the publication's own host is the publisher's own promo* — recognises 134 of 1,263 links (11%) and is blind to rows 1
+  and 4 above, which sit behind the opaque redirector. Resolving the redirect costs one request per link, and a rule that
+  needs the network to see two of the four lines it was written for is not a rule we can test offline. The label costs
+  nothing and lies about nothing.
+- **Material that carries the evidence** (not an edition: newest version per item, no window, no seen set):
+  `harness-local/corpus/refetch/latest/long-read/{material.json,manifest.yaml}`, sha256 `202008e07bb3…`, 123 items,
+  3,962 blocks, **768 carrying `links`** (864 distinct targets). The four snapshots' equivalents are beside it.
+- **The handover that made it possible:** `export_edition.py --mode latest-versions` (`body_of` copies `links`;
+  `model.parse_links` reads it back), 5 tests in `scripts/composition_workbench/tests/test_export_edition_links.py`.
+- PR URL: none (data and tooling, no shipped reader change).
 
 ## Claims
 <!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even
@@ -124,7 +149,11 @@ considered and rejected on measurement** — that reasoning is the record, and t
 - ~~The stronger fix needs a fresh fetch.~~ It has one: 4,178 payloads now carry targets. The evidence still could not
   carry an exclusion rule, which is why the decision above is a label. These blocks are provably the publisher's because their targets point at other
   articles — evidence we only started keeping in `TASK-DK0279`. The frozen corpus predates it, so on this material the
-  label is the honest maximum. When a fresh fetch exists, a classification task can read the targets and exclude them.
+  label is the honest maximum.
+  **Resolved 2026-11-11:** the corpus no longer predates it. `export_edition.py --mode latest-versions` now exports the
+  newest version per item and the material carries the targets (768 of 3,962 blocks on `latest/long-read`), so an
+  exclusion rule *could* be written and measured on this material tomorrow. It was not, on the numbers in Artifacts:
+  host-based exclusion sees 11% of links and misses two of these four lines.
 - none
 
 ## Terminal Status

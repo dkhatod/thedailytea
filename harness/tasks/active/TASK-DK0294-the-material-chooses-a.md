@@ -77,14 +77,50 @@ stanners must be reachable from real material.
 3. Assert the four falsifiers on the frozen material; no rebuild of `out/`.
 
 ## Progress
-- <date>: <what happened, what was decided>
+- 2026-11-11: `intent/voice.py` added. The choice reads two profile facts (items, and the roles the
+  widest voice earns) and picks `field-notes` for a one-subject day, `broadside` for several.
+  Eligibility checks `[pages] allowed ∪ refuses`; a rejected voice is named with its missing roles
+  in the chosen reason. `plan_shapes` moved here from `pages.py` (budget: 745 → 601).
 
 ## Recall
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- <PR URL, migration files, ADR links>
+
+`5dca1fa`. Files: `backend/app/composition/intent/voice.py` (new), `pages.py`, `plan.py`,
+`report.py`, `backend/tests/test_composition_stance_choice.py` (new),
+`backend/tests/test_composition_sequence_slice.py`.
+
+**Falsifier 1 — proved.** `test_every_plan_carries_a_stance_and_a_registered_reason`: the plan
+carries `{name, label, reason}`, `reason.kind == "stance"`, the code is in `voice.VOICE_CODES` and
+in the register (`spellings()`), and `schedule["a4"].stance_reason.as_dict() == plan["stance"]["reason"]`.
+
+**Falsifier 2 — proved.** `test_two_materials_reach_two_stances`: `long-read` (4 items) →
+`broadside`, `stance.many-sources`, `roles [briefs, close, front, reading]`; `long-read` item-00
+alone (1 item) → `field-notes`, `stance.one-subject`, `roles [front]`. Evidence is in the reason.
+
+**Falsifier 3 — proved, rule stated explicitly.** Rule implemented: **not chosen**, and the rejection
+recorded. `test_a_voice_that_refuses_a_role_the_day_earns_is_not_chosen`: the 1-item `sparse` day
+earns `briefs`; the wanted `field-notes` does not allow it, so it is rejected with
+`{stance: field-notes, missing: [briefs]}` inside the chosen reason, and `broadside` is chosen. An
+explicit `stance=` override is the caller's decision, recorded with `reason: null` (nobody's
+evidence picked it).
+
+**Falsifier 4 — proved.** `test_the_same_material_in_two_voices_differs_only_by_the_voice`: the same
+material planned as `broadside` and as `field-notes` gives two plan digests; with `stance` and
+`geometry.reserve_from` (the same name as the reserve's provenance) removed, the two plans are
+**equal** — the voice is the only difference.
+
+**Gates at `5dca1fa`** (clean worktree, harness-local linked): `pytest -k "composition or slice" -p
+no:randomly` → **822 passed, 9 skipped**; ruff clean; pyrefly 0 errors; `check_sizes` 0 problems
+(`pages.py` 601/700, `plan.py` 586/596, `voice.py` 167).
+
+**Not proved.** The stance's typographic consequences (nothing reads the tokens — out of scope); the
+stance frozen on an edition row (needs a migration, out of scope). The suite is **order-dependent**
+at this revision: with the default random ordering the same subset shows 3–7 varying failures in
+files unrelated to this change (0 with `-p no:randomly`), so there is a pre-existing ordering leak
+that I did not diagnose.
 
 ## Claims
 <!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even

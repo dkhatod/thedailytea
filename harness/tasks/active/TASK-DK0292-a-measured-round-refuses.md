@@ -74,14 +74,44 @@ labelled when `--measured` is absent.
 3. Assert the four falsifiers, including the good path after a re-probe.
 
 ## Progress
-- <date>: <what happened, what was decided>
+- 2026-11-11: reproduced at `1bd07a9` (`build.py --measured long-read` bound 0 heights, planned from
+  estimates, exit 0). `measured_refusals()` added to `scripts/slice/build.py`; the round now checks
+  every snapshot **before** the first write and returns `MEASURED_REFUSED = 2`. Heights are read once
+  and reused. `pass_label()` states the pass and, when measured, how many heights were bound.
 
 ## Recall
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- <PR URL, migration files, ADR links>
+
+Branch `feat/composition-overhaul`, `7020e43`. Files: `scripts/slice/build.py`,
+`backend/tests/test_slice_measured_round.py`.
+
+**Falsifier 1 — proved.** `python scripts/slice/build.py --measured long-read` → exit **2**, and:
+
+```
+long-read a4: --measured cannot bind dom-1440.json — plan: the DOM names no plan that still hashes
+to its digest. The DOM drew plan fba29257f535 on surface 01d7c4156e13; plan-a4.json stands at
+f46ee5b8b47d. Re-probe:
+    node scripts/slice/probe-dom.mjs "http://127.0.0.1:9411/scripts/slice/surface/index.html?plans=/harness-local/slice/out/long-read" 1440 harness-local/slice/out/long-read/dom-1440.json 0
+```
+(same for phone, `c585b1ffcdf1` vs `b5ab97c1907a`, width 390, mobile 1)
+
+**Falsifier 2 — partly proved.** `test_a_round_that_can_bind_every_shape_does_not_refuse`: a round
+whose heights bind does not refuse, and `pass_label` reports `2 a4, 1 phone` — a count. The
+end-to-end good path (re-probe → `--measured` succeeds) is **not proved here**: it writes
+`harness-local/slice/out/`, which the data agent owns this session. It is one command away for
+whoever owns that directory, and this task's refusal is what makes skipping it visible.
+
+**Falsifier 3 — proved.** `test_the_estimate_pass_still_runs_and_says_what_it_is`: without
+`--measured` the build plans and writes, and the first line is `probe: estimate pass (no
+--measured): every height is the paginator's estimate`.
+
+**Falsifier 4 — proved.** `test_a_refused_round_writes_nothing`: `main(["--measured", …])` returns 2
+and every file in `out/probe` keeps its `st_mtime_ns` and its name; the refusal line says
+`refused before writing`. The check is a pre-flight over the whole round, so a multi-snapshot
+`--measured` run cannot write the first snapshot and refuse the second.
 
 ## Claims
 <!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even
@@ -91,7 +121,11 @@ labelled when `--measured` is absent.
 
 | claim | probe | result | not proved |
 |---|---|---|---|
-| <one sentence a reader would recognise> | `<exact command>` or `path/to/artifact.json` -> `<field>` | <the number or the pass count> | <what this does not cover> |
+| `--measured` refuses a DOM it cannot bind | `build.py --measured long-read` | exit 2, both digests, re-probe command | the real re-probe + measured round (data agent owns `out/`) |
+| a refused round writes nothing | `test_a_refused_round_writes_nothing` | mtimes and names unchanged | other snapshots in the same round (the pre-flight loop covers them; no test writes two) |
+| a measured pass reports a count | `test_a_round_that_can_bind_every_shape_does_not_refuse` | `2 a4, 1 phone` | that a real 45/48 count binds after a re-probe |
+| the estimate pass is labelled | `test_the_estimate_pass_still_runs_and_says_what_it_is` | line begins `estimate pass` | nothing beyond that label |
+| gates | `pytest -k "slice or composition"` at `7020e43` in a clean worktree | 800 passed, 9 skipped | the shared tree's 22 failures are the loop's uncommitted `contract.py`/`vocabulary_growth.py` (same tests pass at `1bd07a9` clean) |
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran

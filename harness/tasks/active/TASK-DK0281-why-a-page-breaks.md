@@ -109,7 +109,18 @@ air by px and name, for each, the smallest credible fix and whether a banker wou
 
 ## Artifacts
 
-**Attribution.** Measured pass (`build.py --measured` + `probe-dom.mjs`): `long-read` A4 plan
+**Status at `1bd07a9` — read this first.** §1–§8 below were measured at `df2369d` (plans
+`b09bea35e51f` / `0426029d2be6`). They are superseded: DK0285 proved the air is the cut, DK0286
+lets a closing run join a page with room, DK0290 settled dispositions. What did **not** change and
+is re-verified on today's code (`1bd07a9`, in-process, nothing written): **(i) the stage trace** —
+`paginate` fills a sheet, `split_at_boundaries` cuts it, recomputes each piece's `used_px` and keeps
+the sheet's reason on the first piece; `fold` added nothing; **(ii) reading order** — block 6 still
+prints after blocks 7 and 8 (sheet 2 now `[8, 6]`, block 6 after the tail of 8), i.e. a picture
+deferred past material that follows it in the source. Today's run had to fall back to the **estimate
+pass**: `build.measured_from_dom` binds no block from the disk DOM (it names plan `f46ee5b8`, code
+moved on), so `heights = {}`. A fresh measured baseline needs a DOM drawn at the revision under test.
+
+**Attribution (superseded numbers).** Measured pass (`build.py --measured` + `probe-dom.mjs`): `long-read` A4 plan
 `b09bea35e51f`, `image-heavy` A4 plan `0426029d2be6`, DOM `dom-1440.json` (surface `01d7c415e6`),
 revision `df2369d`. No artifact rebuilt. Stages: **(a) `paginate`** = the sheet as filled,
 **(b) `split_at_boundaries`** = the plan's pages, `used_px` recomputed per piece, the first piece
