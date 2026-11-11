@@ -153,3 +153,41 @@
 .delivery-scene .skip { top:auto; right:auto; left:50%; bottom:max(16px,env(safe-area-inset-bottom)); transform:translateX(-50%); padding:6px 12px; font-size:10px; cursor:pointer; }
 .delivery-scene .skip:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
 @media (prefers-reduced-motion:reduce) { .delivery-scene { display:none; } }
+
+/* The delivery scene keeps its own weather theme; time of day comes from the page. */
+.delivery-scene .night-stars,.delivery-scene .night-moon,.delivery-scene .streetlight{display:none;pointer-events:none}
+.delivery-scene .night-copy{display:none}
+body[data-time="night"] .delivery-scene .day-copy{display:none}
+body[data-time="night"] .delivery-scene .night-copy{display:block}
+body[data-time="night"] .delivery-scene{background:linear-gradient(#0d1224 0,#1b2440 62%,#26262b 62%,#1a1a1f 100%)}
+body[data-time="night"] .delivery-scene[data-wx="cloudy"]{background:linear-gradient(#171b26 0,#272c3a 62%,#242427 62%,#1b1b1e 100%)}
+body[data-time="night"] .delivery-scene[data-wx="rain"]{background:linear-gradient(#101822 0,#1f2b3b 62%,#1f252b 62%,#171b20 100%)}
+body[data-time="night"] .delivery-scene[data-wx="thunder"]{background:linear-gradient(#090c16 0,#1b2132 62%,#2a4258 62%,#223445 100%)}
+body[data-time="night"] .delivery-scene[data-wx="snow"]{background:linear-gradient(#131c33 0,#243252 62%,#56657f 62%,#6b7a94 100%)}
+body[data-time="night"] .delivery-scene[data-wx="blizzard"]{background:linear-gradient(#192237 0,#2c374d 62%,#4f5d76 62%,#66748d 100%)}
+body[data-time="night"] .delivery-scene[data-wx="fog"]{background:linear-gradient(#1c1f26 0,#2a2e36 62%,#26282c 62%,#1e2024 100%)}
+body[data-time="night"] .delivery-scene[data-wx="heat"]{background:linear-gradient(#2a1710 0,#4a2a1a 62%,#3b2616 62%,#2e1d11 100%)}
+body[data-time="night"] .delivery-scene .sun,body[data-time="night"] .delivery-scene .heat,body[data-time="night"] .delivery-scene .acc-sun{display:none}
+body[data-time="night"] .delivery-scene .night-stars,body[data-time="night"] .delivery-scene .night-moon,body[data-time="night"] .delivery-scene .streetlight{display:block}
+.delivery-scene .night-stars{position:absolute;inset:0 0 auto;height:58%;background-image:radial-gradient(circle,#fff8e0 1.2px,transparent 1.5px),radial-gradient(circle,#fff8e0 .8px,transparent 1.2px),radial-gradient(circle,#fff8e0 .6px,transparent 1px);background-size:211px 137px,157px 113px,97px 89px;background-position:21px 17px,73px 48px,12px 65px}
+.delivery-scene .night-moon{position:absolute;top:6%;right:9%;width:130px;height:130px;filter:drop-shadow(0 0 26px rgba(255,236,180,.55))}
+body[data-time="night"] .delivery-scene:is([data-wx="rain"],[data-wx="thunder"],[data-wx="cloudy"],[data-wx="fog"],[data-wx="blizzard"]) .night-stars{opacity:.2}
+body[data-time="night"] .delivery-scene:is([data-wx="rain"],[data-wx="thunder"],[data-wx="cloudy"],[data-wx="fog"],[data-wx="blizzard"],[data-wx="snow"]) .night-moon{opacity:.25}
+body[data-time="night"] .delivery-scene .skyline{opacity:.92}
+body[data-time="night"] .delivery-scene .skyline path{fill:#090c16}
+body[data-time="night"] .delivery-scene .road{background:#8a7762}
+body[data-time="night"] .delivery-scene .drifts{filter:brightness(.45) saturate(.9)}
+body[data-time="night"] .delivery-scene .fogs i{background:rgba(150,160,175,.34)}
+body[data-time="night"] .delivery-scene .caption{color:#f1e6d0;text-shadow:0 1px 8px rgba(0,0,0,.8)}
+body[data-time="night"] .delivery-scene .caption .c2{color:#cdbba0}
+body[data-time="night"] .delivery-scene .skip{background:rgba(255,255,255,.14);color:#f1e6d0;border-color:#cdbba0}
+body[data-time="night"] .delivery-scene .rider [stroke="#2a1a10"],body[data-time="night"] .delivery-scene .goose [stroke="#2a1a10"]{stroke:#d9c9a8}
+body[data-time="night"] .delivery-scene .acc-fog{display:inline;transform-box:view-box;transform-origin:186px 50px;transform:scale(1.5)}
+.delivery-scene .streetlight{position:absolute;bottom:calc(24% - 2px);left:var(--x);width:0;height:0;z-index:0}
+.delivery-scene .streetlight i{position:absolute;display:block}
+.delivery-scene .streetlight .pole{left:-2px;bottom:0;width:4px;height:200px;background:#07090f;border-radius:2px}
+.delivery-scene .streetlight .arm{left:-2px;bottom:196px;width:36px;height:4px;background:#07090f;border-radius:2px}
+.delivery-scene .streetlight .head{left:24px;bottom:189px;width:22px;height:9px;background:#07090f;border-radius:3px 3px 9px 9px}
+.delivery-scene .streetlight .bulb{left:31px;bottom:184px;width:9px;height:9px;border-radius:50%;background:#fff3c8;box-shadow:0 0 20px 9px rgba(255,214,140,.75)}
+.delivery-scene .streetlight .cone{left:-26px;bottom:0;width:132px;height:188px;clip-path:polygon(38% 0,62% 0,100% 100%,0 100%);background:linear-gradient(rgba(255,214,140,.34),rgba(255,214,140,0))}
+.delivery-scene .streetlight .pool{left:-30px;bottom:-10px;width:140px;height:22px;background:radial-gradient(ellipse,rgba(255,214,140,.55),transparent 70%)}
