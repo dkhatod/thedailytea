@@ -101,7 +101,7 @@ def test_the_fixture_prints_each_picture_once_and_records_the_divider():
         "ratio": None,
         "evidence": "alt",
     }, "the copy carries the same asset identity as the picture it repeats, and the source's words"
-    assert contract.repeats_kept == (), (
+    assert contract.identity_uncertain == (), (
         "nothing printed on identity alone: the fixture's repeats carry their own evidence"
     )
 
@@ -109,7 +109,7 @@ def test_the_fixture_prints_each_picture_once_and_records_the_divider():
 def test_a_picture_that_already_printed_is_a_repeat_exclusion_not_a_second_print(tmp_path):
     """The adopted image policy (Q33, amendment 03): one print per article, later copies suppressed.
 
-    This occurrence, its divider `alt` removed, used to print and be counted in `repeats_kept`:
+    This occurrence, its divider `alt` removed, used to print and be counted in `identity_uncertain`:
     identity alone was not evidence of intent, so the reader got the picture twice. It is now a
     `picture.repeat` exclusion naming the block that printed first, and the gate stays green.
     """
@@ -128,7 +128,7 @@ def test_a_picture_that_already_printed_is_a_repeat_exclusion_not_a_second_print
         reconcile_dom=False,
     )
     for shape in ("a4", "phone"):
-        assert report["repeats_kept"][shape]["count"] == 0, "nothing prints on identity alone"
+        assert report["identity_uncertain"][shape]["count"] == 0, "nothing prints on identity alone"
     contract = build_intent(material)
     excluded = next(row for row in contract.exclusions if row.start == 21)
     assert excluded.reason.code == "picture.repeat"

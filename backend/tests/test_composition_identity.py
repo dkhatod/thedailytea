@@ -192,8 +192,8 @@ def test_a_hostless_url_is_not_an_identity_so_the_repeat_prints_and_is_counted()
     contract = contract_of({4: "cover.jpg", 11: "cover.jpg"})
     assert suppressed(contract) == [], "nothing is deleted on an uncertain identity"
     assert drawn(contract) == [4, 11]
-    assert [row.code for row in contract.repeats_kept] == ["picture.identity-uncertain"]
-    assert contract.repeats_kept[0].params == {
+    assert [row.code for row in contract.identity_uncertain] == ["picture.identity-uncertain"]
+    assert contract.identity_uncertain[0].params == {
         "identity": "cover.jpg",
         "block": 11,
         "why": "no-host",
@@ -205,14 +205,14 @@ def test_an_encoded_separator_makes_sameness_uncertain_so_the_repeat_prints():
     contract = contract_of({4: f"{SAME_HOST}/a%2Fb.png", 11: f"{SAME_HOST}/a%2Fb.png"})
     assert suppressed(contract) == []
     assert drawn(contract) == [4, 11]
-    assert [row.params["why"] for row in contract.repeats_kept] == ["encoded-separator"]
+    assert [row.params["why"] for row in contract.identity_uncertain] == ["encoded-separator"]
 
 
 def test_an_uncertain_first_print_does_not_hide_a_certain_one():
     """Uncertainty is per occurrence, so the certain pair still suppresses."""
     contract = contract_of({2: "cover.jpg", 6: "cover.jpg", 10: ART, 14: ART})
     assert suppressed(contract) == [14], "the certain repeat is deleted, the doubtful one is not"
-    assert [row.params["block"] for row in contract.repeats_kept] == [6]
+    assert [row.params["block"] for row in contract.identity_uncertain] == [6]
 
 
 def test_an_inline_payload_is_certain_because_the_url_is_the_picture():
@@ -225,4 +225,4 @@ def test_an_inline_payload_is_certain_because_the_url_is_the_picture():
     contract = contract_of({4: payload, 11: payload})
     assert suppressed(contract) == [11]
     assert drawn(contract) == [4]
-    assert contract.repeats_kept == (), "the payload is the picture, so sameness is not in doubt"
+    assert contract.identity_uncertain == (), "the payload is the picture, so sameness is not in doubt"

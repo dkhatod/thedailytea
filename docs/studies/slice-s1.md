@@ -695,7 +695,7 @@ wrapper resolves to the asset it wraps. A bare filename is not an identity.
 `MIN_PAGE_SHARE` (22% of its capacity) is folded into the page before it when it fits **and**
 belongs to the same piece of material (`page.folded`); a furniture page that cannot fold is
 dropped and its blocks are held (`segment.held`, recorded as an exclusion so the accounting stays
-whole); story content that cannot fold keeps its sheet and records `page.thin`. A fold may never
+whole); story content that cannot fold keeps its sheet and records `page.thin.accidental` or `page.thin.by-design` with the reason. A fold may never
 make one page straddle two pieces of material, and no page is silently dropped.
 
 ### 3 · A section starts on the page where it starts
@@ -736,7 +736,7 @@ Viewed:       not viewed in this pass.
 Claim:        A boundary does not automatically earn a page.
 Evidence:     [measured] a one-line page folds into the page above (page.folded); a furniture page
               that cannot fold is held with rows and px (segment.held) and excluded; story content
-              that cannot fold records page.thin. Folds never straddle two pieces of material.
+              that cannot fold records page.thin.accidental or page.thin.by-design with the reason. Folds never straddle two pieces of material.
 Not proved:   that folded closing matter reads well at the foot of a story page.
 Viewed:       not viewed in this pass.
 ```

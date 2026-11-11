@@ -24,6 +24,8 @@ and prints the counts. Exit code is non-zero if any finding is not empty.
 
 from __future__ import annotations
 
+import hashlib
+import inspect
 import json
 import sys
 from pathlib import Path
@@ -38,6 +40,9 @@ from app.composition.intent.report import (  # noqa: E402
     page_costs_from_dom,
     shape_evidence_from_dom,
 )
+
+#: Bump only when the *meaning* of an identity key changes; the source hash covers the rest.
+IDENTITY_SCHEMA = 1
 
 FIXTURES = ROOT / "scripts" / "slice" / "fixtures"
 FREEZE = ROOT / "harness-local" / "freeze"
@@ -94,6 +99,39 @@ def measured_from_dom(snapshot: str) -> dict[str, dict]:
     return {"heights": heights, "devices": devices, "furniture": furniture}
 
 
+def _identity_derivation() -> str:
+    """What this pass's picture identities were derived from.
+
+    `image-shapes.json` is keyed by `asset_identity`. If the rule behind that key changes - the
+    case-only, query or encoded-delimiter decisions of ADR-0075 amendment 03 - an old cache
+    silently answers for keys that now mean something else. Measured once: a cache written before
+    that change lost a banner's shape, the advertisement printed, and `image-heavy` went 14 -> 17.
+
+    So the store records the source it was derived from, and a mismatch discards the cache
+    instead of merging it. The evidence is re-derivable from the DOM; a stale record is not.
+    """
+    from app.composition.intent.identity import asset_identity
+
+    source = inspect.getsource(asset_identity) + "\n" + str(IDENTITY_SCHEMA)
+    return hashlib.sha256(source.encode()).hexdigest()[:16]
+
+
+def _load_evidence(store: Path) -> tuple[dict[str, list[int]], str | None]:
+    """Read the cached shapes, refusing a store written under another derivation."""
+    if not store.exists():
+        return {}, None
+    try:
+        payload = json.loads(store.read_text())
+    except json.JSONDecodeError:
+        return {}, "unreadable"
+    if not isinstance(payload, dict) or "shapes" not in payload:
+        return {}, "unversioned"
+    if payload.get("derivation") != _identity_derivation():
+        return {}, "another derivation"
+    shapes = payload.get("shapes")
+    return (shapes if isinstance(shapes, dict) else {}), None
+
+
 def main(argv: list[str]) -> int:
     use_measured = "--measured" in argv
     check_only = "--check" in argv
@@ -104,17 +142,24 @@ def main(argv: list[str]) -> int:
         # Picture-shape evidence is a cached artifact, not a per-pass guess: a pass that excludes
         # a picture stops drawing it, and measuring only what is drawn would lose the evidence
         # that justified the exclusion and readmit it on the next pass.
-        evidence: dict[str, list[int]] = {}
         store = OUT / snapshot / "image-shapes.json"
-        if store.exists():
-            evidence.update(json.loads(store.read_text()))
+        evidence, refused = _load_evidence(store)
+        if refused:
+            print(f"{snapshot}: image-shapes cache refused ({refused}); re-derived from the DOM")
         for width in (1440, 390):
             dom_path = OUT / snapshot / f"dom-{width}.json"
             if dom_path.exists():
                 evidence.update(shape_evidence_from_dom(json.loads(dom_path.read_text())))
         if evidence:
             OUT.joinpath(snapshot).mkdir(parents=True, exist_ok=True)
-            store.write_text(json.dumps(evidence, indent=2, sort_keys=True) + "\n")
+            store.write_text(
+                json.dumps(
+                    {"derivation": _identity_derivation(), "shapes": evidence},
+                    indent=2,
+                    sort_keys=True,
+                )
+                + "\n"
+            )
         shapes = image_shapes_from_evidence(material, evidence)
         measured = measured_from_dom(snapshot)
         report = slice_report(

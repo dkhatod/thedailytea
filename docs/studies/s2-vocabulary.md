@@ -141,7 +141,7 @@ Twelve codes. Every page carries one; there is no page without a reason.
 
 | element | evidence | class | note |
 |---|---|---|---|
-| `page.thin` | `[test]` `test_a_thin_furniture_page_is_recorded_not_silently_dropped` · `[measured]` 2 (long-read A4 p10 at 15.2% of capacity, phone p15 at 21.8%) | kept | the story content that cannot fold keeps its sheet and says why |
+| `page.thin.accidental` / `page.thin.by-design` | `[test]` `test_a_thin_furniture_page_is_recorded_not_silently_dropped` · `[measured]` 2 (long-read A4 p10 at 15.2% of capacity, phone p15 at 21.8%) | kept | the story content that cannot fold keeps its sheet and says why |
 | `page.folded` | `[test]` `test_a_one_line_page_folds_into_the_previous_page` | kept (test only) | |
 | `page.unbalanced` | `[unproved]`: 0 occurrences, no test; its `why` reads "nothing is designed for the rest" while the plan separately writes `remainder_use` | amended — from a claim computed from the page box alone to a claim bound to the page's own `remainder_use`, because two authors now describe one remainder and nothing compares them | Findings 4 |
 | `page.orphan-opener` | `[test]` 2 tests | kept (test only) | |
@@ -498,7 +498,7 @@ Defects I saw and did not fix. Each names its evidence and the check that would 
 2. **The phone's findings never reach the manifest.** `scripts/slice/manifest.py:283` attaches
    findings for the a4 shape only, and `findings_for` reads `contract-a4.json` and whitelists five
    codes. The saved `contract-phone.json` files carry `pagination.front-short` (image-heavy 5/8
-   lines, sparse 6/8) and `page.thin` (long-read p15 at 21.8%) that no manifest record reports.
+   lines, sparse 6/8) and `page.thin.accidental` (long-read p15 at 21.8%) that no manifest record reports.
    `[measured]` the two artifacts disagree on disk.
 3. **`accounting` disagrees with the ledger.** `contract.accounting` counts an excluded block only
    when its segment kind is excluded (`EXCLUDED_KINDS`), so an `excluded.duplicate-figure` block is
@@ -524,7 +524,7 @@ Defects I saw and did not fix. Each names its evidence and the check that would 
    slice". `[test]` + `[measured]` 16`. This is a product-facing reason for a demo decision.
 8. **`params.why` carries prose on at least eight codes.** I read it in `segment._closing_run`
    (`excluded.sponsor-copy`), `_figure` (`figure.*`), `_resume` (`boundary.unresolved`),
-   `pagination.picture-deferred`, `page.thin`, `page.unbalanced`, `held.omitted-for-space` and
+   `pagination.picture-deferred`, `page.thin.accidental`, `page.thin.by-design`, `page.unbalanced`, `held.omitted-for-space` and
    `deck.repeated-in-note`; a scan of the four contracts finds more, because nested params inherit
    their parent's code. The structured part is `{kind, code}`; the prose is the operator's note.
    Not a defect — a seam: no consumer may read `why`. `[measured]` the four contracts.

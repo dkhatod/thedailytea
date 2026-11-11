@@ -446,7 +446,7 @@ def test_a_repeated_url_is_suppressed_and_a_divider_is_named_as_one():
     repeats = [row for row in contract.exclusions if row.reason.code == "picture.repeat"]
     assert [row.start for row in repeats] == [12]
     assert repeats[0].reason.params["first_printed_at_block"] == 3
-    assert contract.repeats_kept == (), "a proved repeat is not an uncertain one"
+    assert contract.identity_uncertain == (), "a proved repeat is not an uncertain one"
     assert contract.segmentation.separators == (), "nothing was called a divider on identity alone"
     drawn = [
         block.get("occurrence")

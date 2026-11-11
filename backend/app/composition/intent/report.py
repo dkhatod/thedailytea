@@ -875,7 +875,7 @@ def slice_report(
     findings.extend(
         f"{shape}/{row.code}"
         for shape, built in contracts.items()
-        for row in built.repeats_kept
+        for row in built.identity_uncertain
     )
     plan_text = {}
     for shape, plan in plans.items():
@@ -1054,10 +1054,10 @@ def slice_report(
         # The other half of the picture record: an occurrence whose identity could not prove it a
         # repeat prints, and the count says how often. A `picture.repeat` or a `separator.divider`
         # is an exclusion and travels in the accounting, not here.
-        "repeats_kept": {
+        "identity_uncertain": {
             shape: {
-                "count": len(built.repeats_kept),
-                "rows": [row.as_dict() for row in built.repeats_kept],
+                "count": len(built.identity_uncertain),
+                "rows": [row.as_dict() for row in built.identity_uncertain],
             }
             for shape, built in contracts.items()
         },

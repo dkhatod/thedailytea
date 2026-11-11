@@ -556,9 +556,9 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
         "held": [row.as_dict() for row in contract.held],
         # Every short source block and what the classifier made of it. Nothing draws differently.
         "short_blocks": [row.as_dict() for row in contract.short_blocks],
-        # A repeated picture that printed because nothing proved it decorative. The plan carries
-        # the reason the page keeps the picture, beside the exclusions that take one away.
-        "repeats_kept": [row.as_dict() for row in contract.repeats_kept],
+        # A picture whose sameness was uncertain, so it printed (amendment 03 item 4). The plan
+        # carries the reason beside the exclusions that take a repeated picture away.
+        "identity_uncertain": [row.as_dict() for row in contract.identity_uncertain],
         "held_omitted": [
             row.params.get("rows", [])
             for row in contract.findings

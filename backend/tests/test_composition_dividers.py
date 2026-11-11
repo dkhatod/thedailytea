@@ -144,7 +144,7 @@ def test_a_named_divider_is_deleted_wherever_it_appears_and_never_reports_a_shap
     assert [row.reason.params["evidence"] for row in rows] == ["name", "name"], (
         "not `shape-repeat`: the second copy is deleted for what the asset is, not for repeating"
     )
-    assert contract.segmentation.repeats_kept == (), "a divider is never a repeat"
+    assert contract.segmentation.identity_uncertain == (), "a divider is never a repeat"
     printed = [row["block"] for row in drawn_blocks(surface_plan(contract))]
     assert 4 not in printed and 11 not in printed
 
@@ -197,7 +197,7 @@ def test_two_distinct_wide_screenshots_both_print():
     contract = build_intent(material(body), image_shapes={4: SCREENSHOT, 11: SCREENSHOT})
     assert separators(contract) == [], "each occurrence is the first of its own identity"
     assert [row["block"] for row in drawn_pictures(surface_plan(contract))] == [4, 11]
-    assert contract.segmentation.repeats_kept == (), "neither is a repeat of the other"
+    assert contract.segmentation.identity_uncertain == (), "neither is a repeat of the other"
 
 
 # 3. A picture prints at most once per article ----------------------------------
@@ -226,7 +226,7 @@ def test_a_repeat_without_divider_evidence_is_suppressed_as_a_picture_repeat():
         "first_printed_at_block": 4,
     }
     assert rows[0].evidence is None, "a repeat claims no boundary"
-    assert contract.segmentation.repeats_kept == (), "the suppression is proved, not uncertain"
+    assert contract.segmentation.identity_uncertain == (), "the suppression is proved, not uncertain"
     printed = [row["block"] for row in drawn_blocks(surface_plan(contract))]
     assert 4 in printed and 11 not in printed, "the first prints, the second does not"
     assert printed.index(12) == printed.index(10) + 1, "class 6: the space closes up with no mark"
@@ -420,7 +420,7 @@ def test_a_repeat_whose_first_copy_was_dropped_is_a_first_print():
     ]
     contract = build_intent(material(body), image_shapes={2: SQUARE, 5: SQUARE})
     assert [row.blocks for row in separators(contract)] == [(2,)], "the named copy is a divider"
-    assert contract.segmentation.repeats_kept == (), "there is no earlier print to repeat"
+    assert contract.segmentation.identity_uncertain == (), "there is no earlier print to repeat"
     printed = [row["block"] for row in drawn_blocks(surface_plan(contract))]
     assert 5 in printed and 2 not in printed
 

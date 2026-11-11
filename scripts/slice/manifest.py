@@ -260,7 +260,15 @@ def findings_for(snapshot: str) -> list[dict[str, Any]]:
         row
         for row in rows
         if row.get("code")
-        in {"page.folded", "page.thin", "segment.held", "page.unbalanced", "pagination.front-short"}
+        in {
+            "page.folded",
+            "page.thin.accidental",
+            "page.thin.by-design",
+            "page.empty",
+            "segment.held",
+            "page.unbalanced",
+            "pagination.front-short",
+        }
     ]
 
 

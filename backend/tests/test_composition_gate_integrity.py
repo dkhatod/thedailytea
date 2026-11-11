@@ -131,7 +131,7 @@ def test_a_repeat_without_divider_evidence_is_suppressed_and_named():
         "identity": "a.example/images/cover.jpg",
         "first_printed_at_block": 1,
     }
-    assert contract.repeats_kept == contract.segmentation.repeats_kept == (), (
+    assert contract.identity_uncertain == contract.segmentation.identity_uncertain == (), (
         "one author: the contract carries the segmentation's record, and nothing here is uncertain"
     )
     plan = surface_plan(contract)
@@ -223,7 +223,7 @@ def test_a_thin_furniture_page_is_recorded_not_silently_dropped():
     # It cannot fold (closing matter may not join a story page) and it is not dropped: the
     # page keeps its sheet and records that it is thin.
     assert [page.blocks for page in earned.pages] == [(0,), (1,)]
-    thin = next(f for f in earned.findings if f.code == "page.thin")
+    thin = next(f for f in earned.findings if f.code.startswith("page.thin"))
     assert thin.params["blocks"] == [1] and thin.params["kinds"] == ["closing"]
     assert thin.params["why"]
 

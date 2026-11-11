@@ -360,7 +360,7 @@ class Segmentation:
     #: Repeats that printed because the identity could not prove sameness
     #: (`picture.identity-uncertain`). The other observation to `exclusions`: the reader gets this
     #: picture, and the record says the engine could not tell it from the one before it.
-    repeats_kept: tuple[Reason, ...] = field(default_factory=tuple)
+    identity_uncertain: tuple[Reason, ...] = field(default_factory=tuple)
 
     @property
     def separators(self) -> tuple[Exclusion, ...]:
@@ -925,14 +925,14 @@ def segment(
         ident = picture_identity(body[index])
         if ident is not None and ident.asset not in sponsor_identities:
             sponsor_identities[ident.asset] = index
-    picture_rows, repeats_kept = find_picture_exclusions(
+    picture_rows, identity_uncertain = find_picture_exclusions(
         body,
         suppressed=suppressed,
         shapes=image_shapes,
         column_w=content_w,
         sponsor_identities=sponsor_identities,
     )
-    return Segmentation(segments, tuple(gaps), picture_rows + sponsor_rows, repeats_kept)
+    return Segmentation(segments, tuple(gaps), picture_rows + sponsor_rows, identity_uncertain)
 
 
 def _closing_run(

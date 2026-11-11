@@ -269,7 +269,7 @@ class Contract:
     short_blocks: tuple[ShortBlock, ...] = ()
     #: Repeats that printed because identity could not prove sameness (Q34): the opposite
     #: observation to `exclusions`, since the reader gets this picture.
-    repeats_kept: tuple[Reason, ...] = ()
+    identity_uncertain: tuple[Reason, ...] = ()
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -280,7 +280,7 @@ class Contract:
             "structure": {name: device.as_dict() for name, device in self.structure.items()},
             "held": [row.as_dict() for row in self.held],
             "short_blocks": [row.as_dict() for row in self.short_blocks],
-            "repeats_kept": [row.as_dict() for row in self.repeats_kept],
+            "identity_uncertain": [row.as_dict() for row in self.identity_uncertain],
             "constraints": [rule.as_dict() for rule in self.constraints],
             "segments": self.segmentation.as_dict(),
             "exclusions": [row.as_dict() for row in self.exclusions],
@@ -1127,7 +1127,7 @@ def build_intent(
         segmentation=found,
         exclusions=exclusions,
         short_blocks=short_blocks(body),
-        repeats_kept=found.repeats_kept,
+        identity_uncertain=found.identity_uncertain,
         accounting=found.accounting(
             index for page in pages for span in page.ranges for index in range(span.start, span.end)
         ),
