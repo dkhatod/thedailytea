@@ -156,8 +156,8 @@ SPINE: Final[tuple[Row, ...]] = (
     Row.one('B', AMENDED, 'boundary.duplicate-figure', HISTORICAL,
       'replaced by picture.identity-uncertain (ADR-0075 amd 2)'),
     # B · the page's `unresolved` list and the drawer's seam evidence
-    Row.one('B', PROPOSAL, 'boundary.held', MISSING,
-      'test_a_held_furniture_page_is_named_as_a_boundary'),
+    Row.one('B', PROPOSAL, 'boundary.held', HISTORICAL,
+            'a held page is segment.held, not a boundary: boundary.* is within one item (Q84)'),
     # C · the exclusion record: what a reader does not see, and why
     Row.one('C', KEPT, 'excluded.sponsor', EXERCISED,
       'test_a_banner_before_the_first_paragraph_is_an_excluded_sponsor'),
@@ -500,8 +500,8 @@ SPINE: Final[tuple[Row, ...]] = (
               'the gate refuses a capture with no sidecar; counterexample missing'),
     )),
     # J · the close page's rows, the lead's reason and the plan's constraints
-    Row.one('J', AMENDED, 'held.not-in-this-slice', EXERCISED,
-      'test_a_held_item_is_a_justified_omission_with_a_reason'),
+    Row.one('J', AMENDED, 'held.not-in-this-edition', EXERCISED,
+      'test_a_held_item_names_the_edition_not_a_slice'),
     # J · the close page's rows, the lead's reason and the plan's constraints
     Row.one('J', PROPOSAL, 'held.omitted-for-space', EXERCISED,
       'test_a_held_list_page_survives_and_names_every_held_story'),

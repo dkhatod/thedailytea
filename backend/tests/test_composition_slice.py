@@ -142,4 +142,4 @@ def test_a_picture_that_already_printed_is_a_repeat_exclusion_not_a_second_print
 def test_the_fixture_holds_an_item_and_says_so():
     ledger = emission_ledger(build_intent(fixture()))
     assert [row.item for row in ledger.omissions] == ["item-01"]
-    assert ledger.omissions[0].reason.code == "held.not-in-this-slice"
+    assert ledger.omissions[0].reason.code == "held.not-in-this-edition"

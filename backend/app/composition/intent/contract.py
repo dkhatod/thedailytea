@@ -902,7 +902,9 @@ def build_intent(
                         "why": "furniture thinner than a page, with no page of its kind to join",
                     },
                 ),
-                evidence=Reason("boundary", "boundary.held", {"block": block}),
+                # A held page is cross-edition accounting, not a boundary inside one item's
+                # text (Q84): the evidence is the holding, and it carries the surviving word.
+                evidence=Reason("exclusion", "segment.held", {"block": block}),
             )
             for block in held_blocks
         )
@@ -1043,7 +1045,7 @@ def build_intent(
             title=str(other.get("title") or ""),
             reason=Reason(
                 "held",
-                "held.not-in-this-slice",
+                "held.not-in-this-edition",
                 {"blocks": len(_paragraphs(_body(other))), "order": index},
             ),
         )

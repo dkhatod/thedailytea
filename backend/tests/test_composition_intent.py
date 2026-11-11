@@ -486,7 +486,7 @@ def test_a_held_item_is_a_justified_omission_with_a_reason():
     )
     ledger = emission_ledger(build_intent(source))
     assert [row.item for row in ledger.omissions] == ["item-01"]
-    assert ledger.omissions[0].reason.code == "held.not-in-this-slice"
+    assert ledger.omissions[0].reason.code == "held.not-in-this-edition"
     assert ledger.omissions[0].reason.params
 
 
@@ -525,7 +525,27 @@ def test_a_held_item_without_a_destination_prints_no_link():
         Path(__file__).resolve().parents[2] / "scripts" / "slice" / "surface" / "slice.js"
     ).read_text()
     assert '|| "#"' not in surface and 'href="#"' not in surface
-    assert "not included in this slice" in surface
+
+
+def test_a_held_item_names_the_edition_not_a_slice():
+    """Q84: the close page says "Not in this edition", and no page says "slice" (Q82 §6)."""
+    source = material(long_item(), item("item-01", title="Second", blocks=[paragraph("x")]))
+    contract = build_intent(source)
+    plan = surface_plan(contract)
+    held = [row for page in plan["pages"] for row in page.get("list") or ()]
+
+    assert held, "the held item must be stated, not dropped"
+    assert {row["code"] for row in held} == {"held.not-in-this-edition"}, (
+        "the plan names a product reason, not a slice of a demo"
+    )
+    surface = (
+        Path(__file__).resolve().parents[2] / "scripts" / "slice" / "surface" / "slice.js"
+    ).read_text()
+    assert "Not in this edition" in surface, "the close page prints the owner's words"
+    assert "not included in this slice" not in surface, "no page prints the old words"
+    assert "not-in-this-slice" not in surface and "not-in-this-slice" not in str(plan), (
+        "the old reason code survives nowhere a reader could meet it"
+    )
 
 
 def test_the_ledger_reconciles_what_the_renderer_draws():

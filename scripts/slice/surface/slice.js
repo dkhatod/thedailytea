@@ -383,7 +383,7 @@ function pageView(page, total, plan) {
 
   if (page.role === "close") {
     sheet.append(el("div", { class: "region held" },
-      el("p", { class: "kicker" }, "not included in this slice"),
+      el("p", { class: "kicker" }, "Not in this edition"),
       el("ol", { class: "held-list" }, ...(page.list ?? []).map((row) =>
         el("li", {},
           el("span", { class: "held-title" }, row.title),
