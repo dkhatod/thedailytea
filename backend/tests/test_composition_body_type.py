@@ -40,7 +40,7 @@ from app.composition.intent import build_intent, furniture, surface_plan
 from app.composition.intent.geometry import A4, PHONE, PageBox, box
 from app.composition.intent.pagination import drawn_chars, estimate_height
 from app.composition.intent.voice import plan_shapes
-from app.composition.stance.measure import chars_in, CHARS_PER_EM
+from app.composition.stance.measure import CHARS_PER_EM, chars_in
 from app.composition.stance.stance_file import STANCE_DIR, load_stance
 
 FREEZE = Path(__file__).resolve().parents[2] / "harness-local" / "freeze"
@@ -164,8 +164,9 @@ def test_a_full_paragraph_is_charged_the_lines_the_page_draws() -> None:
     """655 characters: 16 lines of 22.5px and a gap, against the 15 lines the page drew.
 
     The plan used to charge 19 lines of 27px (513px) for this block; the page drew 15 lines and
-    337.5px. Both halves of that ratio are now the drawn ones, and the block costs 349.2px: fifteen lines, not sixteen,
-once the half-em guess became the measured 0.473 (`stance.measure.CHARS_PER_EM`).
+    337.5px. Both halves of that ratio are now the drawn ones, and the block costs 349.2px:
+    fifteen lines, not sixteen, once the half-em guess became the measured 0.473
+    (`stance.measure.CHARS_PER_EM`).
     """
     dense = replace(A4, columns=2, gutter=24.0, measure_w=439.89)
     text = "x" * 655

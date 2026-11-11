@@ -263,15 +263,26 @@ async def test_a_saved_pin_leads_the_paper_and_the_same_setting_without_one_does
     Both runs print the same stories and go through the same save path. Only the mapping
     differs — so a pin that always won, or a save that quietly dropped it, fails here.
     """
-    pool = [_candidate(0, paragraphs=3), _candidate(1, paragraphs=9), _candidate(2, paragraphs=12)]
+    # **The sizes are the fixture's, not the pin's (`5791e4dd`).** A pin resolves against the
+    # sequence's items (`TASK-DK0347`), so the day must place all three stories for "the pin
+    # decides" to be observable at all. It stopped placing them on 3/9/12 blocks: `pages_for` now
+    # counts the day's blocks, not its items, so 24 blocks earn `ceil(24 / 8) = 3` sheets, the
+    # index and the close are reserved out of that, and the plan gives the day one content sheet —
+    # two of the three stories are placed nowhere. 20/40/10 blocks earn
+    # `ceil(70 / 8) = 9`, so eight content sheets place all three. This fixture is about the pin.
+    pool = [
+        _candidate(0, paragraphs=20),
+        _candidate(1, paragraphs=40),
+        _candidate(2, paragraphs=10),
+    ]
     long = str(pool[1].ref.item_version_id)
 
     # The setting's own `at` is ignored: the composer binds the pin to the edition this attempt
     # writes (`TASK-DK0334`). FakeEngine's header says edition 1 on 2026-11-11. The pin names the
-    # story the sequence would **not** open on (a nine-paragraph story; the sequence opens on the
-    # short one as a `briefs` page), so "the pin decides" is observable. The third candidate is
-    # what makes the day place the pinned story at all: a pin resolves against the sequence's items
-    # (`TASK-DK0352`), and the sequence plans one content page per sheet, spending one on the close.
+    # story the sequence would **not** open on (a forty-paragraph story; the sequence opens on a
+    # shorter one), so "the pin decides" is observable. The third candidate is what makes the day
+    # place the pinned story at all: the sequence spends sheets on the close and the index, and a
+    # story is placed only if the day has a sheet for it.
     with_pin = await _pinned_edition(
         pool, {"pin": {"lead": long, "at": "hand-written"}}
     )
@@ -302,41 +313,67 @@ async def test_a_pin_the_paper_cannot_honour_writes_no_paper_and_is_not_a_fallba
     The pin is a request for THIS paper, so an engine that cannot honour it must not answer with
     the legacy composer's paper. `legacy` is counted, not merely typed: a fallback that happened
     and was recorded would still be a paper the reader did not ask for.
+
+    **The boundary is a number this test states, not a size it keeps nudging (`5791e4dd`).**
+    `pages_for` counts the day's blocks rather than its items, so a 6-block story beside this one
+    leaves the edition 14 content sheets, and a sheet holds 42 blocks: **588 blocks print, 590 do
+    not.** Both sides are asserted, so the refusal is a measured edge and not a fixture that
+    happens to be too big. The fixture was 400 blocks and then 1200; 400 stopped refusing when the
+    day could print it in 13 of its 15 sheets.
     """
-    pool = [_candidate(0, paragraphs=6), _candidate(1, paragraphs=1200)]  # 1200 blocks: no room
-    # 1200, not 400: the sequence's paper is denser than the no-sequence one was (400 paragraphs
-    # now print in 13 pages), so the old fixture sized for the old paper. The refusal's own record
-    # states the cost — 29 pages needed against a budget of 16 (`held.needs-block`).
-    engine = FakeEngine("intent", pool)
-    huge = str(pool[1].ref.item_version_id)
-    draft = {
-        **engine.reads.profile.layout,
-        "pin": {"must_print": [huge], "at": "edition-1"},
-    }
-    fell_back = 0
 
-    async def legacy() -> Composed:
-        nonlocal fell_back
-        fell_back += 1
-        return await _legacy_plan()
+    async def attempt(blocks: int) -> tuple[int, object, str]:
+        """Compose a day whose second story is `blocks` long, pinned as must-print."""
+        pool = [_candidate(0, paragraphs=6), _candidate(1, paragraphs=blocks)]
+        engine = FakeEngine("intent", pool)
+        pinned = str(pool[1].ref.item_version_id)
+        draft = {
+            **engine.reads.profile.layout,
+            "pin": {"must_print": [pinned], "at": "edition-1"},
+        }
+        fell_back = 0
 
-    with pytest.raises(PinUnsatisfied) as refused:
-        await compose_intent.decide(
-            cast("compose_intent.Engine", engine),
-            profile_id=PROFILE,
-            now=NOW,
-            trigger="manual",
-            layout=draft,
-            legacy=legacy,
-        )
+        async def legacy() -> Composed:
+            nonlocal fell_back
+            fell_back += 1
+            return await _legacy_plan()
 
+        try:
+            composed = await compose_intent.decide(
+                cast("compose_intent.Engine", engine),
+                profile_id=PROFILE,
+                now=NOW,
+                trigger="manual",
+                layout=draft,
+                legacy=legacy,
+            )
+        except PinUnsatisfied as refused:
+            return fell_back, refused, pinned
+        return fell_back, composed, pinned
+
+    # The sheet below the edge: the day pays for the story, so the pin is honoured and no
+    # fallback ran. Without this half, a refusal that fires on every input would pass.
+    fell_back, composed, pinned = await attempt(588)
+    assert fell_back == 0
+    assert composed is not None, "a day that can print the pinned story prints it"
+    paper = cast("Mapping[str, object]", cast("Composed", composed).composer_plan)
+    printed = {str(page["item"]) for page in cast("list[dict]", paper["pages"])}
+    assert len(printed) == 2, f"both stories print below the edge: {printed}"
+    assert pinned in printed, "the pinned story is one of them, and it is the long one"
+
+    # The sheet above it: refused by name, with the placement the day could not make.
+    fell_back, refused, pinned = await attempt(590)
     assert fell_back == 0, "the legacy composer never ran: an unsatisfied pin is not a failure"
-    assert not isinstance(refused.value, IntentRefused), "the two refusals are different types"
-    assert refused.value.http_status == 409
-    assert refused.value.pin == {"what": "must-print", "value": huge, "at": "1@2026-11-11"}
-    assert refused.value.story["title"] == "Story 1", "the story, by the name a reader knows"
-    assert refused.value.story["source"] == "alpha"
-    assert "Story 1" in str(refused.value), "and the refusal reads as a sentence"
+    assert isinstance(refused, PinUnsatisfied)
+    assert not isinstance(refused, IntentRefused), "the two refusals are different types"
+    assert refused.http_status == 409
+    assert refused.pin == {"what": "must-print", "value": pinned, "at": "1@2026-11-11"}
+    assert refused.story["title"] == "Story 1", "the story, by the name a reader knows"
+    assert refused.story["source"] == "alpha"
+    assert "Story 1" in str(refused), "and the refusal reads as a sentence"
+    assert "does not fit whole" in str(refused), (
+        "and says the day had no sheet for it, which is the boundary above"
+    )
 
 
 async def test_an_engine_failure_still_falls_back_and_records_why(

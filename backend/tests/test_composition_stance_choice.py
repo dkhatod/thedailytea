@@ -50,7 +50,14 @@ def test_every_plan_carries_a_stance_and_a_registered_reason():
     assert set(stance) == {"name", "label", "reason", "gestures"}, stance
     # The gesture budget and what it spent: a spanning device is drawn from it, so a plan with no
     # spanning device can say why (TASK-DK0298 Phase B, falsifier 3).
-    assert stance["gestures"] == {"spent": 0, "budget": 2}, stance["gestures"]
+    # **Both numbers moved with the allowance, and the mechanism is two steps (TASK-DK0347,
+    # `5791e4dd`).** The budget is `stance.air.gestures(pages_for(...))`, and `pages_for` asked for
+    # four sheets — `len(printable)`, one per item — and asks for fifteen now (a sheet per eight of
+    # the day's blocks, the index and the close reserved out of the ceiling). `gestures` cuts at
+    # `SHORT_EDITION_PAGES = 6`, so the day is a long edition and `broadside`'s `long` budget of 3
+    # replaces its `short` budget of 2. With the third gesture affordable the search plans a `turn`
+    # sheet (`['front', 'reading', 'turn', 'reading', 'close']`), so it spends one: `0` -> `1`.
+    assert stance["gestures"] == {"spent": 1, "budget": 3}, stance["gestures"]
     assert stance["name"] == schedule["a4"].stance
     assert stance["label"] in {"Broadside", "Field Notes"}, stance["label"]
     reason = stance["reason"]

@@ -334,9 +334,19 @@ def test_a_page_of_a_second_item_states_that_items_head() -> None:
     assert contract.lead.item == "second"
     assert contract.pages[0].head[0] == "Story second"
     assert plan["pages"][0]["regions"][0]["blocks"]["title"] == "Story second"
-    # The other item prints now (TASK-DK0291): it is stated by the page that opens it, which is a
-    # stronger form of the same claim - nothing is dropped in silence.
-    assert "Story first" in {page.head[0] for page in contract.pages}
+    # **The other item is held, not printed, and this assertion is where that promise moved**
+    # (`4379aa65`). It read `"Story first" in {page.head[0] for page in contract.pages}` —
+    # TASK-DK0291's claim that "nothing is dropped in silence". The sequence's placement is the
+    # edition's contents now: a story the sequence placed on no page does not print, and the
+    # edition records it as held with a product code and the sheets it was measured against. The
+    # promise is kept by the record instead of by a page, and both halves are asserted here so an
+    # item may not vanish between them.
+    assert "Story first" not in {page.head[0] for page in contract.pages}, (
+        "a story the sequence placed on no page prints no head"
+    )
+    (held,) = [row for row in plan["held"] if row["title"] == "Story first"]
+    assert held["reason"]["code"] == "held.not-in-this-edition", held
+    assert held["reason"]["params"]["why"] == "placed on no page", held
 
 
 def story_item(ident: str, *, blocks: int) -> dict[str, Any]:

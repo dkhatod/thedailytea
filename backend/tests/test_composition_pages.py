@@ -291,10 +291,19 @@ def test_a_page_takes_between_one_and_three_items() -> None:
 
 
 def test_a_thin_material_earns_the_page_it_can_carry_and_refuses_the_rest() -> None:
-    """A two-block item is one brief: page one says so, and the front is refused by name."""
+    """A two-block item is one brief: page one says so, and the front is refused by name.
+
+    **The day earns two sheets now, and the allowance is why (TASK-DK0347, `5791e4dd`).**
+    `pages_for` asked for `len(printable)` — one sheet, because a page took a whole item. It asks
+    for one sheet per `MIN_PAGE_BLOCKS` of the day's blocks, reserving the index and the close out
+    of the ceiling and returning those content sheets plus the close: 2 blocks earn
+    `budget = ceil(2 / 8) = 1`, `content = max(1, 1 - 2) = 1`, and the plan is given
+    `content + 1 = 2` sheets. So `['briefs']` is `['briefs', 'close']`, and the close is the
+    edition's own sheet, not a page the material earned.
+    """
     material = built(item("thin", blocks=2))
     plan = plan_sequence(material, BROADSIDE)
-    assert [page.role for page in plan.pages] == ["briefs"]
+    assert [page.role for page in plan.pages] == ["briefs", "close"]
     assert plan.pages[0].items == ("thin",)
     assert {reason.params["role"] for reason in plan.refusals} >= {"front", "reading"}
 

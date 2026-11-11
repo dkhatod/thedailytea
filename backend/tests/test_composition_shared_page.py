@@ -104,15 +104,27 @@ def test_the_share_rule_prices_the_part_that_prints():
 
 
 def test_a_page_that_cannot_pay_its_own_last_part_still_refuses():
-    """The other direction: the refusal names both stories and the part's own price."""
-    _contract, plan = edition("long-read", "a4")
+    """The other direction: the refusal names both stories and the part's own price.
+
+    **Re-fixtured, and the defect that moved it (`55af33a3`, `2f52d4a3`).** This read `long-read`
+    A4, where p13 was the page that could not pay its own last part and stated it. With the head
+    charged before pagination and `CHARS_PER_EM` measured at 0.473 instead of 0.5, p13's free air
+    went 296.6px -> 683.1px and it now *pays* a 495.9px opening, so the day has no witness for
+    this rule; the one page it still declines (p7) declines for a different reason, "the story
+    opens on a picture". `image-heavy` A4 has the witness: p8 declines with 157.1px free, a
+    135.0px opening needed and a 304.2px last part of its own, which is the room rule this test is
+    about.
+    """
+    _contract, plan = edition("image-heavy", "a4")
     refused = [page for page in plan["pages"] if page.get("opening_refused")]
     share_rule = [
         page
         for page in refused
         if page["opening_refused"]["params"]["why"].endswith("own last part")
     ]
-    assert share_rule, [page["number"] for page in refused]
+    assert [page["number"] for page in share_rule] == [8], [
+        page["number"] for page in refused
+    ]
     for page in share_rule:
         said = page["opening_refused"]["params"]
         assert said["next_item"] and said["next_item"] != page["item"], said
@@ -126,30 +138,47 @@ def test_a_page_that_cannot_pay_its_own_last_part_still_refuses():
 
 
 def test_one_page_takes_the_next_storys_opening():
-    """The producer's premise: on `long-read` A4, page 6 ends 437.0 short and takes the opening."""
+    """The producer's premise: on `long-read` A4, a page that ends short takes the next opening.
+
+    **Two pages take one now, and the measured em factor is why (`55af33a3`).** The premise used
+    to be a single page — p6, which ended 437.0px short. Charging the head before pagination
+    (`2f52d4a3`) then emptied that hole to 42.8px, and the measured `CHARS_PER_EM` of 0.473
+    replaced the guessed 0.5, so every block estimate fell: p6 ends 459.5px short and **p13**, who
+    had been declining with 296.6px free, now ends 683.1px short and pays a 495.9px opening. Both
+    are real two-placement pages, and each still states its own piece's material.
+    """
     contract, plan = edition("long-read", "a4")
     mixed = [page for page in contract.pages if page.extra]
-    assert len(mixed) == 1, [page.number for page in mixed]
-    (sharing,) = mixed
-    assert sharing.number == 6, sharing.number
-    (opening,) = sharing.extra
-    assert opening.item != sharing.item, "the opening is another story's material"
-    assert opening.opens, "a piece that opens here opens here"
-    assert opening.blocks and opening.ranges, "it carries words, and the ranges that name them"
-    row = next(page for page in plan["pages"] if page["number"] == sharing.number)
-    assert [placed["item"] for placed in row["placements"]] == [sharing.item, opening.item]
+    assert [page.number for page in mixed] == [6, 13], [page.number for page in mixed]
+    for sharing in mixed:
+        (opening,) = sharing.extra
+        assert opening.item != sharing.item, "the opening is another story's material"
+        assert opening.opens, "a piece that opens here opens here"
+        assert opening.blocks and opening.ranges, "it carries words, and the ranges that name them"
+        row = next(page for page in plan["pages"] if page["number"] == sharing.number)
+        assert [placed["item"] for placed in row["placements"]] == [sharing.item, opening.item]
 
 
 def test_both_pages_state_the_move():
-    """Falsifier 2: the page that hands air and the page that takes it each say so."""
+    """Falsifier 2: the page that hands air and the page that takes it each say so.
+
+    **There are two moves on this day, not one (`55af33a3`).** p6 takes item-09's opening and p7
+    hands it over; p13 takes item-26's and p14 hands it. The measured 0.473 em factor ended
+    p13's invented air, so a page that used to decline now shares. Every tooth is applied to
+    **each** pair, so a day that grows a third move is covered without another edit.
+    """
     _contract, plan = edition("long-read", "a4")
-    (shared,) = records(plan, "page.opening-shared")
-    (handed,) = records(plan, "page.opening-handed")
-    assert shared["page"] == 6 and shared["next_item"] == handed["item"]
-    assert handed["page"] == 7 and handed["to_page"] == 6
-    assert handed["blocks"] == shared["blocks"], "both records name the rows that moved"
-    assert shared["free_px"] > shared["free_after_px"] > 0, "the foot it left, and what it kept"
-    assert handed["px"] == shared["used_px"], "one number for the move, on both pages"
+    shared = records(plan, "page.opening-shared")
+    handed = records(plan, "page.opening-handed")
+    assert [row["page"] for row in shared] == [6, 13], shared
+    assert [row["page"] for row in handed] == [7, 14], handed
+    for giver in handed:
+        taker = next(row for row in shared if row["next_item"] == giver["item"])
+        assert giver["page"] == taker["page"] + 1, (giver, taker)
+        assert giver["to_page"] == taker["page"], (giver, taker)
+        assert giver["blocks"] == taker["blocks"], "both records name the rows that moved"
+        assert taker["free_px"] > taker["free_after_px"] > 0, "the foot it left, and what it kept"
+        assert giver["px"] == taker["used_px"], "one number for the move, on both pages"
 
 
 def test_the_refusal_carries_its_four_numbers():
@@ -258,7 +287,10 @@ def test_a_page_that_took_the_opening_is_not_a_page_that_refused_one():
         shared = page.get("opening_shared") or {}
         step = page.get("step") or {}
         assert shared.get("code") == "page.opening-shared", step
-        assert shared["params"]["next_item"] in {placed.item for placed in page["placements"][1:]}
+        # A placement is a dict on the plan, and the second one is the opening this page took.
+        assert shared["params"]["next_item"] in {
+            placed["item"] for placed in page["placements"][1:]
+        }, page["number"]
         assert (page.get("opening_refused") or {}).get("code") != "page.opening-declined"
         assert step.get("code") != "page.laid-out-short" or len(page.get("placements") or ()) == 1
 
@@ -269,24 +301,30 @@ def test_air_moved_and_the_number_says_so():
     Σ free = Σ capacity - Σ used, and the placement that moved keeps its words. So the arithmetic
     is the point of the test: an owner who wants air removed needs a page removed, and the producer
     that only moves air must not be called a failure for a number no correct producer can move.
-    What does move is the count of pages that end short **and could not take the opening**: two on
-    this day before the producer, one after it, and the one that gave up the air is a page that
-    printed the next story's head instead of white.
+    What does move is the count of pages that end short **and could not take the opening**: one on
+    this day before the measured em factor, and **none** after it.
+
+    **The two numbers that changed, and the defect behind each (`55af33a3`, `2f52d4a3`).** There
+    are two moves now, not one: p13 stopped inventing air (296.6px free -> 683.1px) and took
+    item-26's opening, so the last page that ended short with another story after it is gone and
+    the refusal count went 1 -> 0. And p6's foot is 459.5px, not 437.0px: charging the head before
+    pagination and measuring `CHARS_PER_EM` at 0.473 instead of 0.5 moved every estimate that set
+    it.
     """
     contract, plan = edition("long-read", "a4")
     chosen = grid_of(page_box("a4"), contract.sequence)
     after = sigma_free(contract.pages, chosen)
-    (shared,) = records(plan, "page.opening-shared")
-    (handed,) = records(plan, "page.opening-handed")
-    px = shared["used_px"]
-    receiving = next(page for page in contract.pages if page.number == shared["page"])
-    giving = next(page for page in contract.pages if page.number == handed["page"])
-    # Undo the move on the same pages, and the air is exactly where it was.
+    shared = records(plan, "page.opening-shared")
+    handed = records(plan, "page.opening-handed")
+    assert [row["page"] for row in shared] == [6, 13], shared
+    taking = {row["page"]: row["used_px"] for row in shared}
+    giving = {row["page"]: row["px"] for row in handed}
+    # Undo every move on its own two pages, and the air is exactly where it was.
     undone = tuple(
-        replace(page, used_px=page.used_px - px, extra=())
-        if page.number == receiving.number
-        else replace(page, used_px=page.used_px + px)
-        if page.number == giving.number
+        replace(page, used_px=page.used_px - taking[page.number], extra=())
+        if page.number in taking
+        else replace(page, used_px=page.used_px + giving[page.number])
+        if page.number in giving
         else page
         for page in contract.pages
     )
@@ -296,21 +334,28 @@ def test_air_moved_and_the_number_says_so():
         for page in plan["pages"]
         if (page.get("step") or {}).get("code") == "page.next-story-refused"
     ]
-    assert len(refused) == 1, "one page still ends short with another story after it"
-    assert shared["free_px"] == pytest.approx(437.0, abs=0.2), shared
-    assert shared["free_after_px"] == pytest.approx(437.0 - px, abs=0.2), shared
+    assert refused == [], [page["number"] for page in refused]
+    assert shared[0]["free_px"] == pytest.approx(459.5, abs=0.2), shared[0]
+    assert shared[0]["free_after_px"] == pytest.approx(
+        459.5 - taking[shared[0]["page"]], abs=0.2
+    ), shared[0]
 
 
 def test_a_sheet_states_its_movement():
-    """Turn C: one movement per sheet, and a showcase that carries nothing says why."""
+    """Turn C: one movement per sheet, and a showcase that carries nothing says why.
+
+    **Two sheets carry a second placement now (`55af33a3`).** p13's invented air ended with the
+    measured 0.473 em factor, so it takes item-26's opening the way p6 takes item-09's, and both
+    are `showcase` sheets. The count was one.
+    """
     _contract, plan = edition("long-read", "a4")
     movements = {page["number"]: page["movement"] for page in plan["pages"]}
     assert set(movements.values()) <= {"showcase", "deeper", "quiet", "close"}, movements
     assert movements[plan["pages"][-1]["number"]] == "close"
     showcase = [number for number, kind in movements.items() if kind == "showcase"]
     carrying = [page["number"] for page in plan["pages"] if len(page.get("placements") or ()) > 1]
-    assert carrying == [6], carrying
-    assert 6 in showcase, showcase
+    assert carrying == [6, 13], carrying
+    assert set(carrying) <= set(showcase), showcase
     for page in plan["pages"]:
         if page["movement"] != "showcase" or len(page.get("placements") or ()) > 1:
             continue
@@ -335,10 +380,20 @@ def test_a_deeper_page_is_not_a_hole():
 
 
 def test_the_page_states_the_head_step_and_the_nameplate_rows():
-    """A reader stops inventing 38px, and stops a silent `mastheadRows: 0`."""
+    """A reader stops inventing 38px, and stops a silent `mastheadRows: 0`.
+
+    **A device region draws no head, and this assertion said every region did.** A `figure` region
+    is a numeral and its clause, not a title: `plan._figure_region` states `role`, `span`, `value`,
+    `clause`, `range` and `reason` and no head. The difference became reachable when the allowance
+    reserved the index and the close out of the ceiling (`5791e4dd`) and this day earned three
+    device pages instead of two, so the test says which region states a head. The teeth are the
+    same plus one: every page that states regions states at least one head's box, and a device
+    region states none.
+    """
     _contract, plan = edition("long-read", "a4")
     assert plan["pages"][0]["head_px"] > 0
     assert plan["pages"][0]["masthead_rows"] > 0, "the front page reserves its nameplate"
+    devices = 0
     for page in plan["pages"]:
         # One step per **role**, not one for the paper: a front leads at the display step and an
         # inside page at the title step, and each page states its own box (`head`). Charging 45 for
@@ -346,11 +401,19 @@ def test_the_page_states_the_head_step_and_the_nameplate_rows():
         step = furniture.head_step(_contract.box, page["role"])
         assert page["head_px"] == round(step[1], 1), (page["role"], page["head_px"])
         # The box is the region's: `pages[].head` is the three words a sheet prints.
+        heads = 0
         for region in page.get("regions") or ():
-            assert region["head"]["px"] == page["head_px"]
+            if region["role"] == "stat":
+                assert "head" not in region, "a numeral and its clause draw no title"
+                devices += 1
+                continue
+            assert region["head"]["px"] == page["head_px"], (page["number"], region)
             assert region["head"]["lines"] >= 1
+            heads += 1
+        assert heads or not page.get("regions"), (page["number"], "a page of words states no head")
         if page["role"] != "front":
             assert page["masthead_rows"] == 0, page["number"]
+    assert devices, "a device region is on this day, so the branch above is exercised"
 
 
 def test_the_monotony_record_still_counts_one_shape_and_says_why():

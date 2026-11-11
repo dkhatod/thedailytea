@@ -94,13 +94,35 @@ from typing import Any
 #: did. In `image-heavy` a4 the plate that drew 193.7px is now deferred and prints whole on the
 #: next page, and on `image-heavy` phone the 142.5px plate does the same and the edition gains a
 #: page (11 -> 12). Those two are the reader-visible change; the rest is the declaration.
+#:
+#: **All six moved again, and it is four commits, measured one at a time.** The pin was written at
+#: `ed7fcf5e` and never re-taken through the twenty-five commits that followed, so it is not one
+#: defect's digest: it is four. A leaf diff of `long-read` a4's one-item plan from `ed7fcf5e` to
+#: `HEAD` splits into exactly these and no others (`0158f880` -> `HEAD` differs by **0** leaves, so
+#: `4379aa65`, `5791e4dd` and the test-only commits did not touch a one-item plan at all):
+#:
+#: * `d77b9979` — **3** leaves, all `index.rows`, `index.more`, `index.showing`: the index line
+#:   states the rows it needs, so the index page says how many stories it shows and how many more
+#:   there are (`TASK-DK0351`).
+#: * `2f52d4a3` — **75** leaves, all `pages[].head` (40) and `pages[].regions[]` (35): the head is
+#:   a box per role — `step`, `px`, `lines`, `h_px`, `measure_px` — where every page used to state
+#:   45px. The key is added on every page, and the regions gain their own box.
+#: * `55af33a3` — **42** leaves: `pages[].regions[]` body rows (18), `pages[].reason` (11),
+#:   `pagination.pages[]` (3), `pages[].shrunk` (2), `curve.quietest` (2), `pages[].used_px` (2),
+#:   `pages[].passages` (2), `pages[].counts` (1). `CHARS_PER_EM` is measured at 0.473, not
+#:   guessed at 0.5, so every block estimate and every break it sets moves. This is also the one
+#:   reader-visible page count in the six: `long-read` phone **14 -> 13**.
+#: * `0158f880` — **40** leaves, all `pages[].head`: the head's own residual, and the front's cap.
+#:
+#: The page counts are the reader's share of the change: 8, **13** (was 14), 7, 12, 1, 1. Five of
+#: the six page counts did not move, which is what a re-pin over estimates looks like.
 ONE_ITEM: Mapping[tuple[str, str], str] = {
-    ("long-read", "a4"): "f643cdda207d17a3",
-    ("long-read", "phone"): "02fb68aa36ca5ddf",
-    ("image-heavy", "a4"): "dc7c654d2babc1b2",
-    ("image-heavy", "phone"): "81c09e12cb2ac220",
-    ("sparse", "a4"): "b51934df0cf6af9f",
-    ("sparse", "phone"): "8056381ce6335a1f",
+    ("long-read", "a4"): "54ddc290f27dbae6",
+    ("long-read", "phone"): "29fc7c51f5cf7483",
+    ("image-heavy", "a4"): "75d42ac29f1b7a53",
+    ("image-heavy", "phone"): "b76cbf56c4e72957",
+    ("sparse", "a4"): "fd62115fd6aa14bf",
+    ("sparse", "phone"): "5e15fdfa8e63392f",
 }
 
 

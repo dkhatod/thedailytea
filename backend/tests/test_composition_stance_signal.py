@@ -140,10 +140,15 @@ def test_the_long_read_run_is_quoted_before_and_after() -> None:
 def test_the_run_that_remains_is_the_inside_of_the_paper_and_not_the_grid() -> None:
     """Thirteen pages of one measure is the plan's shape, recorded as a pass.
 
-    Every page of the run carries the same **role**, `reading`, and the sequence planned only four
-    pages (`front`, `briefs`, `reading`, `close`): pages 5..14 are `role_for`'s continuation, which
-    no stance decided. So no per-role grid can vary them, and a period inside them is the
+    Every page of the run carries the same **role**, `reading`, and the sequence planned only five
+    pages (`front`, `briefs`, `reading`, `turn`, `close`): the rest are `role_for`'s continuation,
+    which no stance decided. So no per-role grid can vary them, and a period inside them is the
     interruption the owner retired. This test is the sentence the report has to say.
+
+    **Four pages became five with the allowance (TASK-DK0347, `5791e4dd`).** `pages_for` counted
+    the day's items (four sheets); it counts the day's blocks and returns up to fifteen. With more
+    sheets to plan the search can afford a `turn`, so the sequence names five roles instead of
+    four. The run is unchanged in kind — every page of it is still `reading`.
     """
     plan = planned("long-read", stance="signal")
     source = material("long-read")
@@ -152,7 +157,13 @@ def test_the_run_that_remains_is_the_inside_of_the_paper_and_not_the_grid() -> N
     pages = [page for page in plan["pages"] if page["number"] in run]
 
     assert {page["role"] for page in pages} == {"reading"}, "the run is one role, not one measure"
-    assert len(sequence.pages) == 4, "the sequence decided four pages; the rest continue them"
+    assert [page.role for page in sequence.pages] == [
+        "front",
+        "briefs",
+        "reading",
+        "turn",
+        "close",
+    ], "the sequence decided five pages; the rest continue them"
     assert len({page["item"] for page in pages}) > 1, (
         "more than one story is set in the run: it is the paper's inside, not one item's pages"
     )
@@ -232,13 +243,21 @@ def test_a_stance_that_does_not_carry_the_day_is_refused_by_name() -> None:
     is never *rejected*. The refusal is exercised on the same file and the same day by narrowing
     what the stance declares, so the rule is the stance's own `[pages] allowed` and not a second
     opinion written in the test. This is `choose_stance`'s own row, with the role named.
+
+    **The role that goes missing is `reading`, not `briefs`, and the allowance is why (TASK-DK0347,
+    `5791e4dd`).** `pages_for` now counts the day's blocks rather than its items, so the sequence
+    plans five sheets and spends one on a `turn` page; a thin day's `briefs` page is no longer in
+    the plan. The stance is narrowed to what it keeps — `front` and `close` — which is its own
+    `[pages] allowed` edited and not a second opinion, so the day earns a role it does not declare.
+    (`turn` cannot be narrowed away: it is in `ONCE` and rationed by the gesture budget, not by
+    `[pages]`.)
     """
     from app.composition.intent.archetypes import candidate_roles
 
-    narrowed = replace(SIGNAL, pages=("front", "reading", "close"))
+    narrowed = replace(SIGNAL, pages=("front", "close"))
     earned = {page.role for page in plan_shapes(material("long-read"), ("a4",))["a4"].pages}
 
-    assert earned - set(candidate_roles(narrowed)) == {"briefs"}, (
+    assert earned - set(candidate_roles(narrowed)) == {"reading"}, (
         "the day earns a role the narrowed stance does not declare"
     )
     assert set(candidate_roles(SIGNAL)) >= earned, "and the shipped stance carries all of them"
