@@ -193,7 +193,8 @@ SPINE: Final[tuple[Row, ...]] = (
     # D · the page's `reason`, printed in its folio
     Row.one('D', PROPOSAL, 'break.folded', OBSERVED, 'bound: image-heavy/contract-a4.json'),
     # D · the page's `reason`, printed in its folio
-    Row.one('D', PROPOSAL, 'break.balanced', EXERCISED, 'test_a_balance_move_moves_the_picture_and_the_quote_with_their_block'),
+    Row.one('D', PROPOSAL, 'break.balanced', EXERCISED,
+      'test_a_balance_move_moves_the_picture_and_the_quote_with_their_block'),
     # D · the page's `reason`, printed in its folio
     Row.one('D', PROPOSAL, 'break.block-too-tall', MISSING,
       'test_a_block_taller_than_a_page_carries_its_own_reason'),

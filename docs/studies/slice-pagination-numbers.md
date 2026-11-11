@@ -12,11 +12,11 @@ used for a number. Stale records are listed at the end.
 |---|---|---|---|---|---|---|---|---|
 | synthetic | a4 | 1440 | current | 5 | 5 | 1122.5 | 1122.52 | — |
 | synthetic | phone | 390 | current | 5 | 5 | 844 | 844.0 | — |
-| long-read | a4 | 1440 | current | 12 | 12 | 1122.5 | 1122.52 | — |
-| long-read | phone | 390 | current | 18 | 18 | 844 | 844.0 | — |
+| long-read | a4 | 1440 | current | 10 | 10 | 1122.5 | 1122.52 | — |
+| long-read | phone | 390 | current | 17 | 17 | 844 | 844.0 | — |
 | sparse | a4 | 1440 | current | 1 | 1 | 1122.5 | 1122.52 | — |
 | sparse | phone | 390 | current | 1 | 1 | 844 | 844.0 | — |
-| image-heavy | a4 | 1440 | current | 7 | 7 | 1122.5 | 1122.52 | — |
+| image-heavy | a4 | 1440 | current | 8 | 8 | 1122.5 | 1122.52 | — |
 | image-heavy | phone | 390 | chrome-mismatch | 14 | None | None | 844.0 | — |
 
 ## Balance: column vs content box
@@ -35,17 +35,15 @@ used for a number. Stale records are listed at the end.
 | long-read | a4 | 2 | 657.6 | 657.64 | 0.0 | margin-column |
 | long-read | a4 | 3 | 657.6 | 657.64 | 0.0 | **unused** |
 | long-read | a4 | 4 | 657.6 | 657.64 | 0.0 | **unused** |
-| long-read | a4 | 5 | 657.6 | 657.64 | 0.0 | **unused** |
+| long-read | a4 | 5 | 657.6 | 657.64 | 0.0 | margin-column |
 | long-read | a4 | 6 | 657.6 | 657.64 | 0.0 | **unused** |
-| long-read | a4 | 7 | 657.6 | 657.64 | 0.0 | margin-column |
+| long-read | a4 | 7 | 657.6 | 657.64 | 0.0 | **unused** |
 | long-read | a4 | 8 | 657.6 | 657.64 | 0.0 | **unused** |
 | long-read | a4 | 9 | 657.6 | 657.64 | 0.0 | **unused** |
-| long-read | a4 | 10 | 657.6 | 657.64 | 0.0 | **unused** |
-| long-read | a4 | 11 | 657.6 | 657.64 | 0.0 | **unused** |
 | long-read | phone | 1 | 358 | 358 | 0.0 | **unused** |
 | long-read | phone | 2 | 358 | 358 | 0.0 | **unused** |
-| long-read | phone | 3 | 358 | 358 | 0.0 | **unused** |
-| long-read | phone | 4 | 358 | 358 | 0.0 | margin-column |
+| long-read | phone | 3 | 358 | 358 | 0.0 | margin-column |
+| long-read | phone | 4 | 358 | 358 | 0.0 | **unused** |
 | long-read | phone | 5 | 358 | 358 | 0.0 | **unused** |
 | long-read | phone | 6 | 358 | 358 | 0.0 | **unused** |
 | long-read | phone | 7 | 358 | 358 | 0.0 | **unused** |
@@ -58,7 +56,6 @@ used for a number. Stale records are listed at the end.
 | long-read | phone | 14 | 358 | 358 | 0.0 | **unused** |
 | long-read | phone | 15 | 358 | 358 | 0.0 | **unused** |
 | long-read | phone | 16 | 358 | 358 | 0.0 | **unused** |
-| long-read | phone | 17 | 358 | 358 | 0.0 | **unused** |
 | sparse | a4 | 1 | 657.6 | 657.64 | 0.0 | margin-column |
 | sparse | phone | 1 | 358 | 358 | 0.0 | margin-column |
 | image-heavy | a4 | 1 | 657.6 | 657.64 | 0.0 | **unused** |
@@ -67,6 +64,7 @@ used for a number. Stale records are listed at the end.
 | image-heavy | a4 | 4 | 657.6 | 657.64 | 0.0 | **unused** |
 | image-heavy | a4 | 5 | 657.6 | 657.64 | 0.0 | **unused** |
 | image-heavy | a4 | 6 | 657.6 | 657.64 | 0.0 | **unused** |
+| image-heavy | a4 | 7 | 657.6 | 657.64 | 0.0 | **unused** |
 
 Pages with an unused remainder: **0**.
 
@@ -89,8 +87,8 @@ loop step.
 |---|---|---|---|---|---|
 | synthetic | a4 | 1440 | 0 | 0 | 5 |
 | synthetic | phone | 390 | 0 | 0 | 5 |
-| long-read | a4 | 1440 | 0 | 5 | 7 |
-| long-read | phone | 390 | 0 | 2 | 16 |
+| long-read | a4 | 1440 | 0 | 5 | 5 |
+| long-read | phone | 390 | 0 | 2 | 15 |
 | sparse | a4 | 1440 | 0 | 0 | 1 |
 | sparse | phone | 390 | 0 | 0 | 1 |
 | image-heavy | a4 | 1440 | 0 | 5 | 4 |
@@ -105,14 +103,12 @@ filed as a number: it names the count, or the block, that disagrees.
 |---|---|---|---|---|---|---|---|---|
 | synthetic | a4 | 22 | 21 | 1 | 22 | 21 | 1 | yes |
 | synthetic | phone | 22 | 21 | 1 | 22 | 21 | 1 | yes |
-| long-read | a4 | 50 | 44 | 6 | 50 | 44 | 6 | yes |
-| long-read | phone | 50 | 44 | 6 | 50 | 44 | 6 | yes |
+| long-read | a4 | 50 | 45 | 5 | 50 | 45 | 5 | yes |
+| long-read | phone | 50 | 45 | 5 | 50 | 45 | 5 | yes |
 | sparse | a4 | 2 | 2 | 0 | 2 | 2 | 0 | yes |
 | sparse | phone | 2 | 2 | 0 | 2 | 2 | 0 | yes |
-| image-heavy | a4 | 35 | 31 | 2 | 35 | 31 | 4 | **no** |
-| image-heavy | phone | 35 | 33 | 2 | 35 | 33 | 2 | yes |
-- image-heavy a4: `printed+excluded` records 4, the ledger says 2
-- image-heavy a4: `excluded` records 2, the ledger says 4
+| image-heavy | a4 | 35 | 34 | 1 | 35 | 34 | 1 | yes |
+| image-heavy | phone | 35 | 34 | 1 | 35 | 34 | 1 | yes |
 
 ## Stale or missing
 
