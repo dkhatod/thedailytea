@@ -307,10 +307,11 @@ describe('the In Brief rail', () => {
 
 	it("prints each brief's source on the row the composer charged beneath its body", () => {
 		const html = sheet('A1', CONTRACT_EDITION);
-		// Two briefs on A1, each with its charged source line (the lead's
-		// byline may carry the same name; count the source lines, not names).
+		// Two briefs on A1, each with its charged source line. The lead's own attribution is a
+		// line of the same shape now (`DK0343`: the item's source attributes every placement), and
+		// it is marked `data-attribution` so this counts the briefs' rows and not the lead's.
 		const sourceLines = html.match(
-			/<p class="font-label mt-1[^"]*"[^>]*>Blackbird Spyplane<\/p>/g
+			/<p class="font-label mt-1[^"]*"(?![^>]*data-attribution)[^>]*>Blackbird Spyplane<\/p>/g
 		);
 		expect(sourceLines?.length).toBe(2);
 	});

@@ -98,13 +98,26 @@ describe('a shared page, painted', () => {
 		expect(withB).toEqual(['A2']);
 	});
 
-	// Found while writing this test, and not a defect of the adapter: the sheet draws a lead's
-	// department from its `sectionTitle` prop (the edition's section name), not from the item's
-	// own `source`, so a fixture with no sections paints no attribution. A shared page's *second*
-	// placement draws its source from `item.source` and does paint it. The positive assertion needs
-	// either sections in the fixture or the lead to read `item.source`; that is a review-round
-	// decision, not a silent edit here.
-	it.todo('draws the attribution of every placement, from the item that owns it');
+	it('draws each placement’s own source — the item’s, not the paper’s section', () => {
+		// The lead used to print `sectionTitle` while every other placement printed `item.source`;
+		// with no sections in the fixture that painted nothing at all (TASK-DK0343).
+		expect(text(draw(edition, 'A1'))).toContain('The Gazette');
+		// A2's second placement (B) prints its own source; A's continuation on the same page has no
+		// head of its own to attribute, so it states nothing - and certainly not B's source.
+		expect(text(draw(edition, 'A2'))).toContain('The Quay');
+		// Neither placement prints the other's source in place of its own.
+		const first = text(draw(edition, 'A1'));
+		expect(first).not.toContain('The Quay');
+	});
+
+	it('falls back to the section name only when the item states no source', () => {
+		const bare = JSON.parse(JSON.stringify(PLAN)) as Plan & { pages: { regions?: { blocks?: { source?: string } }[] }[] };
+		for (const page of bare.pages) for (const region of page.regions ?? []) if (region.blocks) region.blocks.source = '';
+		const painted = text(draw(editionFromPlan(bare).edition, 'A1'));
+		// No source stated: the paper's section stands in, and the adapter records that it did.
+		expect(painted).toContain('Story A');
+		expect(painted).not.toContain('The Gazette');
+	});
 
 	it('never carries one item’s words under the other item’s head', () => {
 		const second = text(draw(edition, 'A2'));

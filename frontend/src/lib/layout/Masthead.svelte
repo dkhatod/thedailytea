@@ -17,8 +17,7 @@
 <!-- A blackletter nameplate, a motto, then a dateline bar between rules. -->
 <header>
 	<h1
-		class="font-masthead pb-1 text-center leading-[1.05]"
-		style="font-size: calc(var(--reader-leading, 22.5px) * 2);"
+		class="font-masthead pb-1 text-center leading-[1.05]" style="font-size: calc(var(--reader-leading, 22.5px) * 2);"
 	>
 		{paperName}
 	</h1>

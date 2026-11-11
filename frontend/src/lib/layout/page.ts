@@ -189,6 +189,14 @@ export function textColumnsFor(edition: Edition, span: number): number {
 }
 
 /**
+ * The head runs at the size the plan reserved for it (`head_px`), and at the body's own row height
+ * when the plan states none: an invented 38px was the reader deciding what the plan had not.
+ */
+export function headSizeOf(placement: { headPx?: number | null } | undefined, fallbackPx: number): number {
+  return placement?.headPx ?? fallbackPx;
+}
+
+/**
  * The box one page draws in: its own grid when the plan states one, the edition's otherwise.
  *
  * `pageBox(edition)` answers for the edition. A plan sets a grid per page role - a one-column

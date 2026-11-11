@@ -45,8 +45,10 @@
 		quietNotes,
 		sectionLabels,
 		blockLabels,
+		headSizeOf,
 		type DrawnPage
 	} from '../layout/page';
+	import { attributionOf } from '../layout/attribution';
 	import Agenda from '../looks/Agenda.svelte';
 	import Contents from '../looks/Contents.svelte';
 	import Line from '../looks/Line.svelte';
@@ -121,8 +123,6 @@
 	 * The head runs at the size the plan reserved for it (`head_px`, DK0338), and at nothing when
 	 * the plan states none: an invented 38px was the reader deciding what the plan had not.
 	 */
-	const headSize = (placement: { headPx?: number | null } | undefined): number =>
-		placement?.headPx ?? sheetGrid.row_px;
 	const letter = $derived(page.key.replace(/\d+$/, ''));
 	/** Rows above the first block that the composer reserved for the band. */
 	const headRows = $derived(page.sectionBandRows ?? 0);
@@ -374,7 +374,6 @@
 				{#if stacked}
 					<!-- Drawn once, inside its block's stack above. -->
 				{:else if placement.role === 'door'}
-					<!-- A story the edition could not fit, as a door: its own words, its own link. -->
 					<Door {item} />
 				{:else if item.sketch}
 					<!-- A sketch sample, not a story (ADR-0047 §4). Its rows are the
@@ -386,7 +385,7 @@
 						{#if showsTitle(item)}
 							<h3
 								class="story-headline font-headline font-bold"
-								style="font-size: {headSize(placement)}px; line-height: 1.14;"
+								style="font-size: {headSizeOf(placement, sheetGrid.row_px)}px; line-height: 1.14;"
 							>
 								{headlineOf(item) ?? 'Sample story'}
 							</h3>
@@ -427,22 +426,14 @@
 					<!-- A placement that names its own text prints only that range
 					     (ADR-0013 §11). Drawing the whole body would print the story twice. -->
 					{@const type = ROLES[role]}
-					{#if role === 'lead' && sectionTitle && showsTitle(item)}
-						<!-- The kicker names the department above the paper's opening
-						     story, once: the composer charges it to the first part only,
-						     so a continuation that printed it would draw an unmeasured row. -->
-						<p
-							class="font-label mt-1 tracking-[0.26em] text-(--accent) uppercase"
-							style="font-size: {microPx}px;"
-						>
-							{sectionTitle}
-						</p>
+					{#if showsTitle(item) && attributionOf(item, sectionTitle)}
+						<p class="font-label mt-1 tracking-[0.26em] text-(--accent) uppercase" style="font-size: {microPx}px;" data-attribution="">{attributionOf(item, sectionTitle)}</p>
 					{/if}
 					{#if showsTitle(item)}
 						<!-- svelte-ignore a11y_no_noninteractive_tabindex (a headline is the keyboard handle for its article) -->
 						<h3
 							class="story-headline font-headline mt-1 font-bold"
-							style="font-size: {headSize(placement)}px; line-height: {item.display?.brief?.compact ? '16px' : type.titleLeading};"
+							style="font-size: {headSizeOf(placement, sheetGrid.row_px)}px; line-height: {item.display?.brief?.compact ? '16px' : type.titleLeading};"
 							tabindex="0"
 						>
 							{headlineOf(item) ?? 'Untitled'}
