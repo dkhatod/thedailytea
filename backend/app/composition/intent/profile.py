@@ -58,6 +58,7 @@ from app.composition.intent.contract import (
     _meaning,
     prints_the_deck,
 )
+from app.composition.intent.dividers import divider_evidence
 from app.composition.intent.quotation import (
     QUOTATION,
     QUOTE_WINDOW,
@@ -69,10 +70,10 @@ from app.composition.intent.quotation import (
     squash,
 )
 from app.composition.intent.segments import is_substantive
-from app.composition.intent.terms import Reason
+from app.composition.intent.terms import Reason, identity_of
 from app.composition.items import text_or_none
 from app.composition.measure import item_blocks, item_text
-from app.composition.page_bounds import figure_kind, image_size
+from app.composition.page_bounds import image_size
 
 __all__ = [
     "DIGEST_MAX_PARAGRAPH_WORDS",
@@ -89,6 +90,7 @@ __all__ = [
     "Quotation",
     "Shape",
     "profile_item",
+    "profile_material",
     "quotable_sentence",
 ]
 
@@ -121,20 +123,18 @@ class Picture:
     """One picture the item states, and what a page needs before it can print it.
 
     `block` is the body index the picture sits at, or None when it is the item's own `image`
-    that the body does not repeat. `kind` is `page_bounds.figure_kind`'s verdict: a named
-    divider prints as a rule and needs no aspect at all. `plate` says the item itself offers
-    this picture as its cover, so a page may crop it to the plate's role aspect.
+    that the body does not repeat. `plate` says the item itself offers this picture as its cover,
+    so a page may crop it to the plate's role aspect.
 
-    `aspect` is width over height, and `aspect_source` says whether the item told us: a picture
-    whose dimensions neither the block nor its URL states is `aspect_source="unmeasured"` and
-    `aspect=None`, and it is still a picture this page may print — in the stance's fallback
-    box, with the drawing side's `aspect-defaulted` reason. The profile never suppresses a
-    picture for being unknown.
+    `aspect` is width over height, and `aspect_source` says where the number came from:
+    `metadata` (the block states both dimensions), `filename-hint` (the numbers were parsed out
+    of the asset's own name, which is a hint and never a measurement) or `unmeasured`. A picture
+    the item carries is never suppressed for being unknown: it stands in `printable_pictures`
+    with `aspect = None`.
     """
 
     block: int | None
     url: str
-    kind: str
     aspect: float | None
     aspect_source: str
     caption: str | None
@@ -144,7 +144,6 @@ class Picture:
         return {
             "block": self.block,
             "url": self.url,
-            "kind": self.kind,
             "aspect": None if self.aspect is None else round(self.aspect, 4),
             "aspect_source": self.aspect_source,
             "caption": self.caption,
@@ -211,6 +210,7 @@ class MaterialProfile:
     words: int
     headings: tuple[int, ...]
     deck: str | None
+    source_pictures: tuple[Picture, ...]
     printable_pictures: tuple[Picture, ...]
     refused_pictures: tuple[Reason, ...]
     prose: str
@@ -230,6 +230,7 @@ class MaterialProfile:
             "words": self.words,
             "headings": list(self.headings),
             "deck": self.deck,
+            "source_pictures": [picture.as_dict() for picture in self.source_pictures],
             "printable_pictures": [picture.as_dict() for picture in self.printable_pictures],
             "refused_pictures": [reason.as_dict() for reason in self.refused_pictures],
             "prose": self.prose,
@@ -257,7 +258,7 @@ def profile_item(item: Mapping[str, Any]) -> MaterialProfile:
         if str(block.get("kind")) == "heading" and _carries_words(block)
     )
     entries = _list_entries(body)
-    printable, refused_pictures = _pictures(item, title, body)
+    source_pictures, printable, refused_pictures = _pictures(item, title, body)
     words = len(item_text(None, item).split())
     shape = _shape(cuts, headings, entries)
     declared_deck = text_or_none(item.get("deck"))
@@ -276,6 +277,7 @@ def profile_item(item: Mapping[str, Any]) -> MaterialProfile:
             words=words,
             headings=headings,
             deck=None,
+            source_pictures=source_pictures,
             printable_pictures=printable,
             refused_pictures=refused_pictures,
             prose=prose,
@@ -292,13 +294,17 @@ def profile_item(item: Mapping[str, Any]) -> MaterialProfile:
     deck, deck_reason = _deck(declared_deck, body)
     withheld: tuple[Reason, ...] = () if deck_reason is None else (deck_reason,)
 
-    quotation, quote_reason = quotation_of(prose, cuts, declared_deck or "")
-    if quote_reason is not None:
-        withheld = (*withheld, quote_reason)
-
     figures, figure_reason = _figures(prose, cuts)
     if figure_reason is not None:
         withheld = (*withheld, figure_reason)
+
+    # A statistic and a pulled sentence from one paragraph would print the same words twice with
+    # the number detached, so the quote is asked for with the figure's blocks out of bounds.
+    quotation, quote_reason = quotation_of(
+        prose, cuts, declared_deck or "", avoid=frozenset(figure.block for figure in figures)
+    )
+    if quote_reason is not None:
+        withheld = (*withheld, quote_reason)
 
     return MaterialProfile(
         id=ident,
@@ -310,6 +316,7 @@ def profile_item(item: Mapping[str, Any]) -> MaterialProfile:
         headings=headings,
         deck=deck,
         refused_pictures=refused_pictures,
+        source_pictures=source_pictures,
         printable_pictures=printable,
         prose=prose,
         quotation=quotation,
@@ -317,6 +324,17 @@ def profile_item(item: Mapping[str, Any]) -> MaterialProfile:
         refusal=None,
         withheld=withheld,
     )
+
+
+def profile_material(material: Mapping[str, Any]) -> dict[str, MaterialProfile]:
+    """Profile every item a material carries, keyed by item id: what a caller hands the contract.
+
+    The contract receives profiles (`build_intent(..., profiles=...)`) and justifies the lead
+    item's quotation, so this is the one line a composing caller needs — the stance pass, the
+    slice's report and a second-shape rebuild all read the day through it.
+    """
+    items = material.get("items") or ()
+    return {profile.id: profile for profile in (profile_item(item) for item in items)}
 
 
 def _carries_words(block: Mapping[str, Any]) -> bool:
@@ -423,23 +441,61 @@ def _figures(prose: str, cuts: tuple[Cut, ...]) -> tuple[tuple[Figure, ...], Rea
 
 def _pictures(
     item: Mapping[str, Any], title: str, body: Sequence[Mapping[str, Any]]
-) -> tuple[tuple[Picture, ...], tuple[Reason, ...]]:
-    """The pictures the item carries, and the ones a page cannot print at all.
+) -> tuple[tuple[Picture, ...], tuple[Picture, ...], tuple[Reason, ...]]:
+    """Every picture the item states, the ones a page may print, and why the rest may not.
+
+    Three lists, because a ledger has to be able to say all three: the picture is in the source
+    (`source_pictures`), the picture may print (`printable_pictures`), and this occurrence will
+    not (`refused_pictures`). The two refusal codes are never one for the other:
+
+    * `separator.divider` — the source's own words name it a rule (`dividers.divider_evidence`
+      reads `alt`, `role` and the asset's name). A *shape* is not evidence of intent, so an
+      unnamed 1600x100 strip is a picture and prints.
+    * `picture.repeat` — this URL already has a printable occurrence earlier in the item.
+      Not a divider, not a decoration: content that prints once.
 
     The item's own `image` is its cover: when the body repeats that URL the occurrence in the
     body is the cover, which is the same equality `measure.cover_plate` applies, so the picture
-    is listed once. A block that states no URL is the only refused picture — an image that
-    names nothing has nothing to fetch — and it keeps the block it occupies and the block it
-    follows (`after_block`), so a page prints around it rather than pretending it was never
-    there.
+    is listed once.
     """
     cover = None
     image = item.get("image")
     if isinstance(image, Mapping):
         cover = text_or_none(image.get("url"))
 
+    source: list[Picture] = []
     printable: list[Picture] = []
     refused: list[Reason] = []
+    first_block: dict[str, int | None] = {}
+
+    def take(block: int | None, url: str, origin: Mapping[str, Any], plate: bool) -> None:
+        picture = _picture(block, url, origin, title, plate=plate)
+        source.append(picture)
+        evidence = divider_evidence(origin, identity_of(url), _size(origin))
+        if evidence is not None:
+            refused.append(
+                Reason(
+                    "picture",
+                    "separator.divider",
+                    {"block": block, "after_block": _after(block), "signal": evidence.signal},
+                )
+            )
+            return
+        if url in first_block:
+            refused.append(
+                Reason(
+                    "picture",
+                    "picture.repeat",
+                    {
+                        "block": block,
+                        "after_block": _after(block),
+                        "first_block": first_block[url],
+                    },
+                )
+            )
+            return
+        first_block[url] = block
+        printable.append(picture)
 
     if cover is not None:
         repeated = any(
@@ -447,8 +503,7 @@ def _pictures(
             for block in body
         )
         if not repeated:
-            source = image if isinstance(image, Mapping) else {}
-            printable.append(_picture(None, cover, source, title, plate=True))
+            take(None, cover, image if isinstance(image, Mapping) else {}, plate=True)
 
     for index, block in enumerate(body):
         if str(block.get("kind")) != "image":
@@ -456,38 +511,60 @@ def _pictures(
         url = text_or_none(block.get("url"))
         if url is None:
             refused.append(
-                Reason(
-                    "picture",
-                    "no-url",
-                    {"block": index, "after_block": index - 1 if index else None},
-                )
+                Reason("picture", "no-url", {"block": index, "after_block": _after(index)})
             )
             continue
-        printable.append(_picture(index, url, block, title, plate=url == cover))
+        take(index, url, block, plate=url == cover)
 
-    return tuple(printable), tuple(refused)
+    return tuple(source), tuple(printable), tuple(refused)
+
+
+def _after(block: int | None) -> int | None:
+    """The block a picture follows in source order: where a page resumes printing around it."""
+    if block is None:
+        return None
+    return block - 1 if block else None
+
+
+def _size(source: Mapping[str, Any]) -> tuple[int, int] | None:
+    """The source size in pixels, or None when nothing readable states a usable one.
+
+    A size parsed from a filename can state a zero (`123x00.png`), which is not a dimension but
+    a broken name: it is treated as unknown, so nothing divides by it and the picture stays.
+    """
+    size = image_size(source)
+    if size is None or size[0] <= 0 or size[1] <= 0:
+        return None
+    return size
+
+
+def _aspect(source: Mapping[str, Any]) -> tuple[float | None, str]:
+    """The picture's aspect, and where the number came from.
+
+    `metadata` when the block states both dimensions; `filename-hint` when they were parsed out
+    of the asset's own name — a hint, never a measurement; `unmeasured` when neither states a
+    usable number. A number from a filename may not be described as measured.
+    """
+    width = source.get("width")
+    height = source.get("height")
+    if isinstance(width, int) and isinstance(height, int) and width > 0 and height > 0:
+        return width / height, "metadata"
+    size = _size(source)
+    if size is not None:
+        return size[0] / size[1], "filename-hint"
+    return None, "unmeasured"
 
 
 def _picture(
     block: int | None, url: str, source: Mapping[str, Any], title: str, *, plate: bool
 ) -> Picture:
-    """One picture, with the aspect read from the item or said to be unmeasured.
-
-    A picture whose dimensions neither the block nor its URL states cannot be cropped to a
-    role's shape — a 3:2 plate, a 21:9 band — but it is not thereby absent. It prints in the
-    stance's fallback box, and the drawing side records `picture/aspect-defaulted` when it does
-    (`harness-local/answers.md`, Q80). Recording the gap as a refusal here would delete a
-    picture the reader's item carries, which is the move this branch exists to stop.
-    """
-    kind = figure_kind(source)
-    size = image_size(source)
-    aspect = size[0] / size[1] if size is not None else None
+    """One picture, with the aspect read from the item or said to be unmeasured."""
+    aspect, aspect_source = _aspect(source)
     return Picture(
         block=block,
         url=url,
-        kind=kind,
         aspect=aspect,
-        aspect_source="measured" if aspect is not None else "unmeasured",
+        aspect_source=aspect_source,
         caption=_caption(source.get("alt"), title),
         plate=plate,
     )

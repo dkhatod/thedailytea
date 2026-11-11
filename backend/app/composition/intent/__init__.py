@@ -50,6 +50,15 @@ from app.composition.intent.ledger import (
     reconcile,
 )
 from app.composition.intent.plan import surface_plan
+
+# `Figure` is the contract's record (value, clause, block range) and already answers to the
+# package name; the profile's finer `Figure` (with character offsets) is reached by name at
+# `app.composition.intent.profile.Figure` until the owner decides which one keeps the word.
+from app.composition.intent.profile import (
+    MaterialProfile,
+    Quotation,
+    profile_material,
+)
 from app.composition.intent.report import slice_report, surface_revision
 from app.composition.intent.segments import (
     KIND_CLOSING,
@@ -84,9 +93,11 @@ __all__ = [
     "Held",
     "Lead",
     "Ledger",
+    "MaterialProfile",
     "Omission",
     "Page",
     "Passage",
+    "Quotation",
     "Reason",
     "Repeat",
     "Segment",
@@ -99,6 +110,7 @@ __all__ = [
     "check_contract",
     "dom_check",
     "emission_ledger",
+    "profile_material",
     "reconcile",
     "segment",
     "slice_report",

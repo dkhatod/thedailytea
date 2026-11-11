@@ -83,7 +83,12 @@ STORM = (
 COUNCIL = (
     "Our council counted 412 states and 1,800 boats in the harbour over the last three years."
 )
-CLOSING = "The keeper of the clock keeps his own record in pencil, in a drawer nobody opens."
+#: The paragraph the pull quote comes from: long enough for the window, and it states no number,
+#: so the statistic does not claim its block (`figure-block` in `quotation.QUOTE_NEVER`).
+CLOSING = (
+    "The keeper of the clock keeps his own record in pencil, in a drawer that nobody has opened "
+    "since the tower was closed, and he has never once been asked to explain the difference."
+)
 
 
 def story(**overrides) -> dict:
@@ -173,7 +178,7 @@ def test_a_paraphrase_cannot_pass_the_slice_test():
     quotation = profile.quotation
     assert quotation is not None
 
-    paraphrase = quotation.text.replace("harbour", "port")
+    paraphrase = quotation.text.replace("pencil", "pen")
     assert paraphrase != quotation.text
     assert profile.prose[quotation.start : quotation.end] != paraphrase
     # and an off-by-one span does not reproduce it either
@@ -191,7 +196,7 @@ def test_the_first_sentence_is_never_pulled():
         title="A clock",
         blocks=[
             paragraph(sentence + " " + COUNCIL),
-            paragraph(STORM),
+            paragraph(CLOSING),
         ],
     )
     profile = profile_item(source)
@@ -216,8 +221,11 @@ def test_the_first_sentence_alone_still_refuses_the_device():
     )
     profile = profile_item(opener_only)
 
+    quote_refusal = next(
+        row for row in profile.withheld if row.code == "no-quotable-sentence"
+    )
     assert profile.quotation is None
-    assert profile.withheld[0].params["refused"]["first-sentence"] == 1
+    assert quote_refusal.params["refused"]["first-sentence"] == 1
 
 
 def test_two_sentences_joined_by_a_closing_quote_are_not_one_sentence():
@@ -231,14 +239,14 @@ def test_two_sentences_joined_by_a_closing_quote_are_not_one_sentence():
                 "Should you \u2018dress your age?\u2019 I (Jonah) once dove into this semiotic "
                 "hornet\u2019s nest in a profound, provocative and instantly classic essay."
             ),
-            paragraph(CLOSING),
+            paragraph("Short."),
         ],
     )
     profile = profile_item(source)
 
-    assert profile.quotation is None
-    refused = profile.withheld[0].params["refused"]
-    assert refused.get("two-sentences") == 1
+    assert profile.quotation is None, "the only candidate holds two sentences"
+    quote_refusal = next(row for row in profile.withheld if row.code == "no-quotable-sentence")
+    assert quote_refusal.params["refused"]["two-sentences"] == 1
 
 
 @pytest.mark.parametrize("length,refused", [(89, "short"), (191, "long")])
@@ -251,17 +259,17 @@ def test_the_window_is_the_bar_and_nothing_is_trimmed_to_fit(length, refused):
     )
     profile = profile_item(source)
 
+    refusal = next(row for row in profile.withheld if row.code == "no-quotable-sentence")
     assert profile.quotation is None
-    assert profile.withheld[0].code == "no-quotable-sentence"
-    assert profile.withheld[0].params["refused"][refused] == 1
-    assert profile.withheld[0].params["window"] == list(QUOTE_WINDOW)
+    assert refusal.params["refused"][refused] == 1
+    assert refusal.params["window"] == list(QUOTE_WINDOW)
 
 
 def test_the_window_and_the_preference_order_are_stated_once():
     """A test asserts the bar, so the bar cannot drift as a number inside a function."""
     assert QUOTE_WINDOW == (90, 190)
     assert QUOTATION["window"] == QUOTE_WINDOW
-    assert QUOTATION["never"] == ("first-sentence", "fragment")
+    assert QUOTATION["never"] == ("first-sentence", "fragment", "figure-block")
     assert QUOTATION["preference"] == (
         "declarative",
         "no-list-or-colon",
@@ -334,19 +342,61 @@ def test_a_picture_without_readable_dimensions_still_prints():
     assert profile.refused_pictures == ()
 
 
-def test_a_picture_whose_dimensions_are_stated_carries_the_measured_aspect():
+def test_a_size_in_the_filename_is_a_hint_and_never_a_measurement():
+    """`1500x1000` in an asset's name is a hint: the record may not call it measured."""
     source = item(
         "item-00",
-        title="A photo with a stated size",
+        title="A photo with a size in its name",
         blocks=[paragraph(OPENING), picture("https://example.invalid/plates/1500x1000.png")],
     )
     printed = profile_item(source).printable_pictures[0]
 
     assert printed.aspect == 1.5
-    assert printed.aspect_source == "measured"
+    assert printed.aspect_source == "filename-hint"
 
 
-def test_a_named_divider_is_a_rule_and_needs_no_aspect():
+def test_a_size_in_the_metadata_is_a_measurement():
+    block = {
+        "kind": "image",
+        "url": "https://example.invalid/plates/a.png",
+        "width": 1600,
+        "height": 900,
+    }
+    source = item(
+        "item-00", title="A photo that states its size", blocks=[paragraph(OPENING), block]
+    )
+    printed = profile_item(source).printable_pictures[0]
+
+    assert printed.aspect == 1600 / 900
+    assert printed.aspect_source == "metadata"
+
+
+@pytest.mark.parametrize(
+    "block,why",
+    [
+        ({"kind": "image", "url": "https://example.invalid/b.png", "width": 123, "height": 0},
+         "zero in the metadata"),
+        ({"kind": "image", "url": "https://example.invalid/123x00.png"}, "zero in the name"),
+    ],
+)
+def test_a_zero_dimension_is_unknown_and_not_a_crash(block, why):
+    """`123x00.png` parses to a zero height. A broken name is not a dimension."""
+    source = item("item-00", title="A broken size", blocks=[paragraph(OPENING), block])
+    profile = profile_item(source)
+
+    printed = profile.printable_pictures[0]
+    assert printed.aspect is None, why
+    assert printed.aspect_source == "unmeasured", why
+    assert len(profile.source_pictures) == 1
+
+
+def test_a_named_divider_is_refused_and_the_audit_keeps_every_occurrence():
+    """A name decides that an asset is a rule; a shape never does (`docs/adr/0075`).
+
+    The earlier version of this test expected a named divider to be *printable* with the kind
+    `rule`. That encoded the rule ADR-0075 replaced: a divider is excluded by the source's own
+    words, and the audit keeps the occurrence so a ledger can say which picture went where.
+    """
     source = item(
         "item-00",
         title="A divider",
@@ -356,11 +406,46 @@ def test_a_named_divider_is_a_rule_and_needs_no_aspect():
             paragraph(STORM),
         ],
     )
-    printed = profile_item(source).printable_pictures[0]
+    profile = profile_item(source)
 
-    assert printed.kind == "rule"
-    assert printed.aspect is None
-    assert printed.aspect_source == "unmeasured"
+    assert len(profile.source_pictures) == 1, "the occurrence is still in the audit"
+    assert profile.printable_pictures == ()
+    assert [reason.code for reason in profile.refused_pictures] == ["separator.divider"]
+    assert profile.refused_pictures[0].params["block"] == 1
+    assert profile.refused_pictures[0].params["signal"] in {"alt", "role", "name"}
+
+
+def test_an_unnamed_wide_strip_is_a_picture_and_prints():
+    """1600x100 is a shape, and a shape is not evidence of intent: the picture prints."""
+    block = picture("https://example.invalid/plates/1600x100.png")
+    source = item(
+        "item-00", title="An unnamed strip", blocks=[paragraph(OPENING), block]
+    )
+    profile = profile_item(source)
+
+    assert len(profile.printable_pictures) == 1
+    assert profile.printable_pictures[0].aspect == 16.0
+    assert profile.refused_pictures == ()
+
+
+def test_the_same_picture_twice_prints_once_and_the_later_occurrence_is_named():
+    """A repeat is content that prints once, and it is not a divider: two codes, never one."""
+    url = "https://example.invalid/plates/1500x1000.png"
+    source = item(
+        "item-00",
+        title="The same photo twice",
+        blocks=[paragraph(OPENING), picture(url), paragraph(COUNCIL), picture(url)],
+    )
+    profile = profile_item(source)
+
+    assert len(profile.source_pictures) == 2
+    assert [picture.block for picture in profile.printable_pictures] == [1]
+    assert [reason.code for reason in profile.refused_pictures] == ["picture.repeat"]
+    assert profile.refused_pictures[0].params == {
+        "block": 3,
+        "after_block": 2,
+        "first_block": 1,
+    }
 
 
 def test_the_headline_repeated_in_alt_is_not_a_caption():
@@ -434,6 +519,34 @@ def test_a_deck_the_body_prints_is_withheld_with_its_block():
     assert profile.deck is None
     assert [reason.code for reason in profile.withheld] == ["repeated-in-note"]
     assert profile.withheld[0].params == {"block": 2}
+
+
+def test_a_sentence_the_deck_already_says_is_not_the_one_pulled():
+    """`not-the-deck` is a preference in the right direction: the deck's own sentence loses.
+
+    Two otherwise-eligible sentences, one deck. Without the negation on the rule this test
+    picks the deck's sentence — the reviewer's reproduction — so the test is the proof that the
+    tie-break points the way its name says.
+    """
+    said = (
+        "The tower clock has been wrong by one hour since the storm, and the keeper has never "
+        "explained the difference to anybody."
+    )
+    other = (
+        "The town has kept its own time by the tide instead, and no visitor has ever been able "
+        "to tell which hour it is."
+    )
+    source = item(
+        "item-00",
+        title="A clock",
+        blocks=[paragraph(OPENING), paragraph(said), paragraph(other)],
+        deck=said,
+    )
+    profile = profile_item(source)
+
+    assert profile.deck is None, "the body prints the deck, so the deck is withheld"
+    assert profile.quotation is not None
+    assert profile.quotation.text == other
 
 
 def test_a_stated_deck_prints():
@@ -514,41 +627,38 @@ def test_every_item_in_the_tracked_fixture_keeps_its_slices():
 #: quotation prefix is enough to catch a different sentence being chosen and short enough to
 #: read: a change here is a change of pick, and the next reader has to justify it.
 RECORDED = [
-    ("directory", "item-00", "single-subject", "These vital facilities transform crude oil, ", 0),
-    ("directory", "item-01", "single-subject", "True successionism says that AIs should take", 3),
-    ("directory", "item-02", "single-subject", "The first place I (Jonah) like to hit up whe", 3),
-    ("directory", "item-03", "single-subject", "ACX has an unofficial subreddit, Discord, an", 0),
-    ("directory", "item-04", "single-subject", "All Quiet on the Western Front ranks as the ", 3),
-    ("directory", "item-05", "directory", "Twice a year, Scott advertises upcoming meet", 3),
-    ("directory", "item-06", "digest", "Since I (Jonah) am magnanimous and love Fath", 0),
-    ("directory", "item-07", "single-subject", "In response, cynical commentators have sugge", 3),
-    ("directory", "item-08", "single-subject", "On Wednesday, state attorneys general sued O", 3),
-    ("image-heavy", "item-00", "digest", "First off, I gotta say, embrace your twentie", 0),
-    ("image-heavy", "item-01", "digest", None, 0),
-    ("image-heavy", "item-02", "single-subject", "In the late summer of 2021, heavy oil produc", 3),
-    (
-        "image-heavy",
-        "item-03",
-        "single-subject",
-        "After a series of delays in new model releas",
-        3,
-    ),
-    ("image-heavy", "item-04", "digest", "Blackbird Spyplane back once again, kicking ", 1),
-    ("long-read", "item-00", "single-subject", "The first place I (Jonah) like to hit up whe", 3),
-    ("long-read", "item-09", "digest", "Since I (Jonah) am magnanimous and love Fath", 0),
-    ("long-read", "item-12", "single-subject", "On Wednesday, state attorneys general sued O", 3),
-    ("long-read", "item-26", "single-subject", "During the first six months of 2026, Europea", 1),
-    ("sparse", "item-00", "single-subject", "These vital facilities transform crude oil, ", 0),
-    ("fixture", "item-00", "single-subject", "The harbour clock lost 128 minutes in the st", 1),
+    ('directory', 'item-00', 'single-subject', 'These vital facilities transform crude oil, ', 0),
+    ('directory', 'item-01', 'single-subject', 'True successionism says that AIs should take', 3),
+    ('directory', 'item-02', 'single-subject', 'The first place I (Jonah) like to hit up whe', 3),
+    ('directory', 'item-03', 'single-subject', 'ACX has an unofficial subreddit, Discord, an', 0),
+    ('directory', 'item-04', 'single-subject', 'Jünger fought throughout World War I in the ', 3),
+    ('directory', 'item-05', 'directory', 'Twice a year, Scott advertises upcoming meet', 3),
+    ('directory', 'item-06', 'digest', 'Since I (Jonah) am magnanimous and love Fath', 0),
+    ('directory', 'item-07', 'single-subject', 'In response, cynical commentators have sugge', 3),
+    ('directory', 'item-08', 'single-subject', 'On Wednesday, state attorneys general sued O', 3),
+    ('image-heavy', 'item-00', 'digest', 'First off, I gotta say, embrace your twentie', 0),
+    ('image-heavy', 'item-01', 'digest', None, 0),
+    ('image-heavy', 'item-02', 'single-subject', 'In the final weeks of 2025, such financial w', 3),
+    ('image-heavy', 'item-03', 'single-subject', 'After a series of delays in new model releas', 3),
+    ('image-heavy', 'item-04', 'digest', 'Blackbird Spyplane back once again, kicking ', 1),
+    ('long-read', 'item-00', 'single-subject', 'The first place I (Jonah) like to hit up whe', 3),
+    ('long-read', 'item-09', 'digest', 'Since I (Jonah) am magnanimous and love Fath', 0),
+    ('long-read', 'item-12', 'single-subject', 'On Wednesday, state attorneys general sued O', 3),
+    ('long-read', 'item-26', 'single-subject', 'In perusing the hyperbolic coverage that has', 1),
+    ('sparse', 'item-00', 'single-subject', 'These vital facilities transform crude oil, ', 0),
+    ('fixture', 'item-00', 'single-subject', 'We walked the length of the seawall before d', 1),
 ]
 
 #: Where my own read disagrees with the rule. Recorded, because a rule that agrees with one
 #: reader is not more true — it is more like that reader. None of these was tuned away: the only
-#: change made after this read was `two-sentences`, which refuses a slice holding two sentences.
+#: changes made after this read were `two-sentences` (a slice holding two sentences is not a
+#: sentence) and `figure-block` (a statistic and a pull quote do not come from one paragraph).
 DISAGREEMENTS = {
     ("directory", "item-02"): "a newsletter aside from the interview list; I would pull from "
     "the stillness passage, or not at all",
     ("directory", "item-03"): "housekeeping in an open thread; I would have no pull quote",
+    ("directory", "item-04"): "the figure claimed the paragraph with the better sentence, so the "
+    "pick moved to a biographical line; I preferred the book's",
     ("directory", "item-07"): "opens on 'In response', whose referent is the previous sentence",
     ("image-heavy", "item-00"): "a greeting ('First off, I gotta say'); I would not pull it",
     ("image-heavy", "item-04"): "a masthead greeting, not a statement the story makes",

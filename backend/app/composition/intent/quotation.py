@@ -9,7 +9,7 @@ The rule, in full:
 * **Eligibility** is the window in characters and being a whole sentence. A whole sentence starts
   like a sentence — a capital, a digit or an opening mark — ends on terminal punctuation,
   balances its brackets and its quotation marks, and holds no second sentence inside it. The
-  splitter is `contract.SENTENCE_END`'s, shared rather than copied.
+  splitter is `quotation.SENTENCE_END`, and it lives here because a sentence is this module's job.
 * **Refused outright:** the item's own first sentence (the standfirst — pulling it prints the same
   words twice) and any fragment (`never` in `QUOTATION`).
 * **Ordered** inside the window by `QUOTE_PREFERENCE`, first rule first: a declarative opening, no
@@ -30,7 +30,6 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, Final
 
-from app.composition.intent.contract import SENTENCE_END
 from app.composition.intent.terms import Reason
 
 __all__ = [
@@ -40,6 +39,7 @@ __all__ = [
     "QUOTE_NEVER",
     "QUOTE_PREFERENCE",
     "QUOTE_WINDOW",
+    "SENTENCE_END",
     "Cut",
     "Quotation",
     "quotable_sentence",
@@ -48,20 +48,27 @@ __all__ = [
     "squash",
 ]
 
+# Splitting on these is the whole of the "understanding": a full stop inside a
+# sentence is not read, and the contract does not claim otherwise.
+SENTENCE_END: Final[re.Pattern[str]] = re.compile(r"(?<=[.!?])\s+")
+
+
 #: The pull quote's whole rule, one row per fact, so a test asserts the bar instead of asserting
 #: a number that also sits in the code (`harness-local/answers.md`, Q79.2).
 #:
 #: * `window` — eligibility, in characters. A candidate is a sentence whose slice runs inside it.
 #: * `never` — refused outright. `first-sentence`: the item's opening sentence is its standfirst,
 #:   and pulling it gives the reader the same words twice. `fragment`: a slice that begins
-#:   mid-sentence or leaves a bracket open is not a sentence anybody wrote.
+#:   mid-sentence or leaves a bracket open is not a sentence anybody wrote. `figure-block`: a
+#:   statistic already repeats that paragraph, and a page takes one artistic banker — a number and
+#:   a pulled sentence from the same paragraph is the same words twice with the number detached.
 #: * `preference` — the order of what is left, first rule first. `declarative` is the checkable
 #:   half of "subject and verb": the slice must not open on a conjunction or a transition, because
 #:   that makes it read as the middle of someone else's sentence. `no-list-or-colon`: a colon or a
 #:   semicolon in the slice is an enumeration cut in half. `not-navigation`: the slice must not be
 #:   a signpost. `not-the-deck`: the reader has already read it under the headline.
 QUOTE_WINDOW: Final[tuple[int, int]] = (90, 190)
-QUOTE_NEVER: Final[tuple[str, ...]] = ("first-sentence", "fragment")
+QUOTE_NEVER: Final[tuple[str, ...]] = ("first-sentence", "fragment", "figure-block")
 QUOTE_PREFERENCE: Final[tuple[str, ...]] = (
     "declarative",
     "no-list-or-colon",
@@ -131,7 +138,7 @@ DECK_MATCH_MIN_CHARS: Final[int] = 20
 TERMINAL: Final[re.Pattern[str]] = re.compile(r"[.!?][\"'\u201d\u2019)\]]*$")
 
 #: A sentence ends, and the next one begins, after a closing quote or bracket as well: the
-#: splitter in `contract.SENTENCE_END` looks only behind `[.!?]`, so a question that closes on
+#: splitter in `SENTENCE_END` looks only behind `[.!?]`, so a question that closes on
 #: a quote mark and the sentence after it arrive as one span. A slice that holds two sentences
 #: is not a sentence, and this is the rule that refuses it.
 SECOND_SENTENCE: Final[re.Pattern[str]] = re.compile(r"[.!?][\"'\u201d\u2019)\]]\s+")
@@ -171,7 +178,7 @@ class Cut:
 def sentence_spans(text: str) -> tuple[tuple[int, int], ...]:
     """Where each sentence in `text` starts and ends.
 
-    The split is `contract.SENTENCE_END`'s — a full stop inside a sentence is not read — with
+    The split is `SENTENCE_END`'s — a full stop inside a sentence is not read — with
     the offsets kept, because a quotation has to be a slice and a split returns words.
     """
     spans: list[tuple[int, int]] = []
@@ -246,7 +253,7 @@ _QUOTE_RULES: Final[Mapping[str, Callable[[str, str], bool]]] = {
         mark in sentence for mark in (":", ";")
     ),
     "not-navigation": lambda sentence, _deck: not _is_navigation(sentence),
-    "not-the-deck": _says_deck,
+    "not-the-deck": lambda sentence, deck: not _says_deck(sentence, deck),
 }
 
 
@@ -256,6 +263,7 @@ def quotation_of(
     deck: str,
     *,
     window: tuple[int, int] | None = None,
+    avoid: frozenset[int] = frozenset(),
 ) -> tuple[Quotation | None, Reason | None]:
     """The sentence to pull, or the reason nothing may be pulled.
 
@@ -278,6 +286,8 @@ def quotation_of(
             why = _fragment(sentence)
             if why is None and position == 0 and offset == 0:
                 why = "first-sentence"
+            if why is None and cut.block in avoid:
+                why = "figure-block"
             if why is None and not lowest <= len(sentence) <= highest:
                 why = "short" if len(sentence) < lowest else "long"
             if why is not None:
