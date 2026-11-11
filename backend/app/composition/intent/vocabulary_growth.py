@@ -189,7 +189,11 @@ GROWTH: Final[tuple[Row, ...]] = (
                 EXERCISED,
                 "test_invented_text_is_a_violation_not_a_display",
             ),
-            Code("ledger.continued-cut", MISSING, "test_a_plan_continuation_cut_is_a_finding"),
+            Code(
+                "ledger.continued-cut",
+                EXERCISED,
+                "test_a_plan_continuation_cut_is_a_finding",
+            ),
             Code(
                 "ledger.continued-interrupted",
                 EXERCISED,
@@ -215,7 +219,7 @@ GROWTH: Final[tuple[Row, ...]] = (
             ),
             Code(
                 "ledger.drawn.repeat-value-mismatch",
-                MISSING,
+                EXERCISED,
                 "test_a_drawn_repeat_value_that_differs_is_a_finding",
             ),
             Code(

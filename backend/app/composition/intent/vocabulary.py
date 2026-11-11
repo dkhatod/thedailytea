@@ -362,7 +362,8 @@ SPINE: Final[tuple[Row, ...]] = (
     # I · the ledger: the plan and the drawn page reconciled against the source
     Row('I', KEPT, (
         Code('ledger.extra', MISSING, 'test_a_block_the_source_lacks_is_a_finding'),
-        Code('ledger.drawn.extra', MISSING, 'test_a_drawn_block_the_source_lacks_is_a_finding'),
+        Code('ledger.drawn.extra', EXERCISED,
+              'test_a_drawn_block_the_source_lacks_is_a_finding'),
     )),
     # I · the ledger: the plan and the drawn page reconciled against the source
     Row('I', KEPT, (
@@ -392,7 +393,7 @@ SPINE: Final[tuple[Row, ...]] = (
     Row('I', KEPT, (
         Code('ledger.text-truncated', EXERCISED,
               'test_a_paragraph_replaced_by_a_sentence_is_a_finding'),
-        Code('ledger.drawn.text-truncated', MISSING, 'test_a_drawn_fragment_is_a_finding'),
+        Code('ledger.drawn.text-truncated', EXERCISED, 'test_a_drawn_fragment_is_a_finding'),
     )),
     # I · the ledger: the plan and the drawn page reconciled against the source
     Row('I', KEPT, (
@@ -405,7 +406,8 @@ SPINE: Final[tuple[Row, ...]] = (
     Row('I', KEPT, (
         Code('ledger.picture-missing', EXERCISED,
               'test_a_plan_that_declares_coverage_and_emits_nothing_is_a_finding'),
-        Code('ledger.drawn.picture-missing', MISSING, 'test_a_drawn_picture_removed_is_a_finding'),
+        Code('ledger.drawn.picture-missing', EXERCISED,
+              'test_a_drawn_picture_removed_is_a_finding'),
     )),
     # I · the ledger: the plan and the drawn page reconciled against the source
     Row('I', KEPT, (
@@ -422,12 +424,13 @@ SPINE: Final[tuple[Row, ...]] = (
     )),
     # I · the ledger: the plan and the drawn page reconciled against the source
     Row('I', PROPOSAL, (
-        Code('ledger.items-missing', MISSING, 'test_a_plan_list_with_no_rows_is_a_finding'),
-        Code('ledger.drawn.items-missing', MISSING, 'test_a_drawn_list_with_no_rows_is_a_finding'),
+        Code('ledger.items-missing', EXERCISED, 'test_a_plan_list_with_no_rows_is_a_finding'),
+        Code('ledger.drawn.items-missing', EXERCISED,
+              'test_a_drawn_list_with_no_rows_is_a_finding'),
     )),
     # I · the ledger: the plan and the drawn page reconciled against the source
     Row('I', PROPOSAL, (
-        Code('ledger.items-mismatch', MISSING, 'test_a_plan_list_with_changed_rows_is_a_finding'),
+        Code('ledger.items-mismatch', EXERCISED, 'test_a_plan_list_with_changed_rows_is_a_finding'),
         Code('ledger.drawn.items-mismatch', MISSING,
               'test_a_drawn_list_with_changed_rows_is_a_finding'),
     )),
@@ -439,14 +442,14 @@ SPINE: Final[tuple[Row, ...]] = (
     )),
     # I · the ledger: the plan and the drawn page reconciled against the source
     Row('I', PROPOSAL, (
-        Code('ledger.picture-duplicated', MISSING,
+        Code('ledger.picture-duplicated', EXERCISED,
               'test_two_plan_pictures_of_one_occurrence_is_a_finding'),
-        Code('ledger.drawn.picture-duplicated', MISSING,
+        Code('ledger.drawn.picture-duplicated', EXERCISED,
               'test_two_drawn_pictures_of_one_occurrence_is_a_finding'),
     )),
     # I · the ledger: the plan and the drawn page reconciled against the source
     Row('I', PROPOSAL, (
-        Code('ledger.picture-identity-unstated', MISSING,
+        Code('ledger.picture-identity-unstated', EXERCISED,
               'test_a_plan_picture_with_no_identity_is_a_finding'),
         Code('ledger.drawn.picture-identity-unstated', MISSING,
               'test_a_drawn_picture_with_no_identity_is_a_finding'),
@@ -466,7 +469,8 @@ SPINE: Final[tuple[Row, ...]] = (
     )),
     # I · the ledger: the plan and the drawn page reconciled against the source
     Row('I', PROPOSAL, (
-        Code('ledger.repeat-missing', MISSING, 'test_a_plan_repeat_not_drawn_is_a_finding'),
+        Code('ledger.repeat-missing', EXERCISED,
+              'test_a_plan_repeat_that_prints_nowhere_is_a_finding'),
         Code('ledger.drawn.repeat-missing', MISSING,
               'test_a_drawn_repeat_the_plan_claims_is_a_finding'),
     )),
