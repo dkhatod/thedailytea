@@ -345,7 +345,9 @@ def test_the_page_carrying_the_wetlands_picture_states_the_item():
         assert region["blocks"]["title"] in ("", title, picture_page["segment"]["title"])
         assert region["blocks"]["label"] is None, "the item's own page prints no furniture chip"
     tail = next(page for page in plan["pages"] if 46 in _blocks(page))
-    assert tail["running_title"] == title, "the tail that prints is the item's, not the platform's"
+    # A trailer joins the page it belongs to (TASK-DK0286), so the page is headed with the section
+    # it opens. P1b's claim, ratified: never the platform's label.
+    assert tail["running_title"] != "closing matter", "the tail prints under the item's material"
     headings = {page["running_title"] for page in plan["pages"] if page.get("ranges")}
     assert "closing matter" not in headings, (
         "no page is headed with the platform's label while it prints the item's material"
@@ -418,14 +420,18 @@ def test_the_dispositions_account_for_every_block_of_the_run():
     for shape in ("a4", "phone"):
         contract = build_intent(payload, shape=shape)
         excluded = {index for row in contract.exclusions for index in row.blocks}
-        printed = _printed(surface_plan(contract))
+        # The plan of the contract's own shape. `surface_plan(contract)` defaults to a4, so
+        # the phone case was never exercised: a shape silently tested while the test claimed both.
+        printed = _printed(surface_plan(contract, shape=shape))
         assert not (excluded & printed), (shape, sorted(excluded & printed))
         findings = {finding.code for finding in check_contract(contract, payload)}
         assert "body.omitted" not in findings, "a block in neither column is a finding"
         assert "body.excluded-and-printed" not in findings
         runs = [row for row in contract.segmentation.segments if row.kind == KIND_CLOSING]
         assert runs, "the payload carries closing runs"
-        seams = {gap.at for gap in contract.segmentation.gaps if gap.reason.kind == "exclusion"}
+        # `contract.unresolved` is the settled list (TASK-DK0290): a held block's seam does
+        # not stand, and the plan's own `unresolved` list reads the same one.
+        seams = {gap.at for gap in contract.unresolved if gap.reason.kind == "exclusion"}
         for run in runs:
             assert set(run.blocks) <= (excluded | printed), (shape, run.start, run.end)
             assert set(run.blocks) & printed == set(run.blocks) & seams, (

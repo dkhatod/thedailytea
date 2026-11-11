@@ -97,6 +97,19 @@ with the blocks that moved.
 
 ## Artifacts
 - <PR URL, migration files, ADR links>
+- **Bodies that do not produce a fold, and the mechanism that caught them.** The three constructions
+  tried while looking for an integration body that folds after this change; the next person will try
+  the same three, so they are recorded with what stopped each one.
+  1. *Keep the closing run, add a short third item.* The third item is never paginated: one item is
+     the edition, the rest are **held** (`close.spent`, held: 2). Caught by: no page for the item.
+  2. *A heading and a one-line tail, 12–16 paragraphs, then 18–19.* Page 2 absorbs the tail at 12–16;
+     at 18–19 the tail page appears with share 0.085 / 0.169 but **does not fit** the page before it,
+     so it is `page.thin.accidental`, not a fold. Caught by: the thin page's own fit test.
+  3. *A wide `1503×65` strip plus the closing run, 10–13 paragraphs.* The strip prints at 28.4px
+     (`picture.short-at-full-width`) and the run lands in **`segment.held`** (share 0.102–0.153) — the
+     hold path, not a fold. Caught by: `segment.held`, which `TASK-DK0287` then made honest.
+  Conclusion: the fold's renumbering claims are proved on hand-built pages through
+  `folding.earn_pages`; an integration body that folds is not to be invented.
 
 ## Claims
 <!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even

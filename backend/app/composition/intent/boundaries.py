@@ -14,7 +14,7 @@ from app.composition.intent import furniture
 from app.composition.intent.furniture import role_for
 from app.composition.intent.geometry import PageBox
 from app.composition.intent.page_records import records_for
-from app.composition.intent.pagination import Fitted, PageFit, renumbered
+from app.composition.intent.pagination import JOINING_KINDS, Fitted, PageFit, renumbered
 from app.composition.intent.terms import Finding, Reason
 
 
@@ -32,7 +32,9 @@ def _groups(
     groups: list[list[int]] = []
     for block in blocks:
         joins = groups and (
-            owner[block][0] == owner[groups[-1][0]][0] or block in pictures
+            owner[block][0] == owner[groups[-1][0]][0]
+            or block in pictures
+            or owner[block][1] in JOINING_KINDS
         )
         if joins:
             groups[-1].append(block)

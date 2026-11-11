@@ -71,6 +71,11 @@ FRONT_START_SLACK_PX: Final[float] = 6.0
 
 MIN_FRONT_LINES: Final[int] = 8
 
+#: Segment kinds that never start a piece of their own. A picture and a closing run belong with the
+#: material the page already holds: their own story key is an accident of classification, and a
+#: piece of its own is a sheet the reader pays for and cannot fill (TASK-DK0285, TASK-DK0286).
+JOINING_KINDS: Final[frozenset[str]] = frozenset({"closing"})
+
 #: A "start" is readable body, not any line at all. A disclosure, a credit, or a numeral is
 #: a stub: it takes lines on the front page without giving the reader anything to read.
 STUB_MAX_CHARS: Final[int] = 140
@@ -431,7 +436,12 @@ def paginate(
 
             if owner and blocks and item.kind != "image":
                 here, opening = owner.get(item.block), owner.get(blocks[0])
-                if here and opening and here[0] != opening[0]:
+                if (
+                    here
+                    and opening
+                    and here[0] != opening[0]
+                    and here[1] not in JOINING_KINDS
+                ):
                     # The page holds one piece. Stated here, at placement, the break costs the
                     # reader nothing: the next page opens the new piece and fills from the rows
                     # that follow it, instead of a cut leaving each piece on its own sheet.
