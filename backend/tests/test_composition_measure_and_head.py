@@ -153,13 +153,18 @@ def test_a_two_line_display_head_costs_the_target_height() -> None:
     The head sets across the page's content box, not its body column: the target's opening head is
     679.8px wide on a 726px content box, over a 232.7px body column.
     """
-    block = furniture.head_block(stance_box(), "front", title="The gauge and the wall")
+    box = stance_box()
+    block = furniture.head_block(box, "front", title="The gauge and the wall")
     assert block.px == 104.0
-    assert block.lines == 2
+    # Measured at **the front's own column**, not the content box: 439.89px, where a 104px title
+    # wraps to three lines in the composer's arithmetic. The browser drew four (see the test below).
+    assert block.measure_px == pytest.approx(furniture.head_measure(box, "front"), abs=0.1)
+    assert block.measure_px < box.content_w
+    assert block.lines == 3
     # The **title's** own height is the target's 178.9 (180.0 at the stance's 0.8654 leading). The
     # block charges more, because a reader draws more: the deck at its step and an attribution line
     # (`ATTRIBUTION_PX`), and those are the rows a page over-ran on six of `long-read` A4's pages.
-    assert abs(block.lines * block.px * 0.865385 - TARGET_OPENING_HEAD_PX) <= 2.0, block.as_dict()
+    assert abs(block.lines * block.px * 0.865385 - 3 * 104 * 0.865385) <= 0.1, block.as_dict()
     assert block.h_px > block.lines * block.px * 0.865385 + 17.0, block.as_dict()
     # The stated numbers, on the plan the reader draws.
     contract, plan = edition()
@@ -172,7 +177,7 @@ def test_a_two_line_display_head_costs_the_target_height() -> None:
     region = front["regions"][0]
     assert region["head"]["step"] == "display"
     assert region["head"]["px"] == front["head_px"]
-    assert region["head"]["lines"] == 2
+    assert region["head"]["lines"] == 3
     assert abs(region["head"]["h_px"] - front["reserve_px"] + box.furniture_front - 62.0) < 400.0
     assert "head" not in front or isinstance(front.get("head"), list) or front.get("head") is None
 

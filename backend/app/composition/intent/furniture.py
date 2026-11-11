@@ -312,6 +312,20 @@ def head_step(box: PageBox, role: str) -> tuple[str, float, float]:
 ATTRIBUTION_PX: Final[float] = 18.0
 
 
+def head_measure(box: PageBox, role: str) -> float:
+    """The width the head actually prints at: the region's own measure, from `page_grid`.
+
+    **Not the content box.** A front sets its body in **one** column of the stance's measure
+    (439.89px on A4), and a head measured against the 657.64px content box wraps to eight characters
+    a line where the sheet draws five: the plan said *two lines, 223px* and the browser drew *four
+    lines, ~433px*. That is the scope bug the whole night was about, in the head — a box measured at
+    a width nothing draws at. A two-column page's head spans both columns, and `page_grid` already
+    answers that (`measure_w` of a 2-column body is the content box).
+    """
+    grid = page_grid(box, role or READING)
+    return grid.measure_w or box.content_w
+
+
 def head_block(
     box: PageBox,
     role: str,
@@ -324,12 +338,12 @@ def head_block(
     `title=None` asks what the paginator must reserve before the words are chosen: the role's
     stated line count. A real title is measured instead — its own characters against the head's
     own measure — because a display head is not a font size and its height is not one line.
-    The head sets across the page's **content** box, not the body column: it is the widest thing on
-    the sheet (the target's opening head is 679.8px on a 726px content box, its three body columns
-    232.7px), so a head measured against a column would wrap three times.
+    The head sets across **the region the placement draws in** (`head_measure`): the content box on
+    a two-column page, the stance's single-column measure on a front. It used to be the content box
+    for every role, and a front draws at 439.89px - the plan said two lines, the browser drew four.
     """
     step, px, leading = head_step(box, role)
-    measure = float(measure_px if measure_px is not None else box.content_w)
+    measure = float(measure_px if measure_px is not None else head_measure(box, role))
     if not step:
         # No stance: the paper has no scale, so the chrome's own bootstrap head is the only one it
         # can price. One line of it is exactly what the measured chrome already reserves, and
