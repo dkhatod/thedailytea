@@ -218,7 +218,7 @@ def opening_join(
                 passages=tuple(row for row in giving.passages if row.range.start == span.start),
                 segment=giving.segment,
                 opens=giving.opens,
-                head=(giving.opens, giving.head),
+                head=giving.head,
             ),
         ),
     )

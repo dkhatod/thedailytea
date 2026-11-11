@@ -79,7 +79,11 @@ class Placement:
     shrunk: tuple[tuple[int, float, float], ...] = ()
     segment: Segment | None = None
     opens: bool = False
-    head: tuple[bool, tuple[str, str, str]] = (False, ("", "", ""))
+    #: The three lines this placement prints above its **own** body. `opens` says which of them
+    #: print, exactly as it does on the page (`heads.head_words` is the one rule): the words, never
+    #: the verdict. Two shapes for one field let a reader of the plan see a title where the drawing
+    #: printed none.
+    head: tuple[str, str, str] = ("", "", "")
     refused: Reason | None = None
     proposed: str | None = None
     earned: Reason | None = None

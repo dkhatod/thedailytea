@@ -35,6 +35,7 @@ __all__ = [
     "head_words",
     "page_head_at",
     "page_heads",
+    "printed_head",
     "prints_the_deck",
     "text_digest",
 ]
@@ -109,6 +110,35 @@ def page_head_at(
         opens=opens,
         lead=lead,
     )
+
+
+def printed_head(placements: Sequence[Any]) -> tuple[str, str, str]:
+    """The three lines a page prints above its body, read from the placements it carries.
+
+    A page can carry **two** pieces (`placement.opening_join`): its own continuation, which prints
+    no head, and the next story's opening, which prints its title. The words above the page's body
+    are the ones it opens with, so this reads the first placement that states a head — the page's
+    own where it begins a piece, the handed opening where it does not.
+
+    A placement states its head once (`Page.head` is its first placement's), and the browser reads
+    the first head drawn on the sheet. A page that states none prints none: this returns three
+    empty words rather than borrowing a head from the piece the page merely continues (Q108).
+
+    **This layer does not bind the measured round on its own, and the next reader must not think it
+    does.** `--measured` compares a page's head with the head the browser drew, and the page-side
+    value is re-derived from the plan file by `plan_heads` in `scripts/slice/build.py`, which reads
+    `regions[0]["blocks"]["title"]` — the page's **own** region, a bare continuation head on a
+    mixed page. The browser reads the first `h2.head` **drawn** (`probe-dom.mjs`), which is the
+    handed opening's title, because `slice.js` emits no `h2` for a region with no title. So the
+    two ends disagree until `plan_heads` reads the first region that prints a title (the page row's
+    `head`, which `plan.surface_plan` now states, is that same fact): `long-read` A4 page 6 refuses
+    with `plan ['e3b0c442…']` against `drawn ['0fe238a1…']` and this module is not the fix for it
+    (TASK-DK0347, `harness-local/questions.md`).
+    """
+    for placed in placements:
+        if placed.opens and any(placed.head):
+            return placed.head
+    return ("", "", "")
 
 
 def head_rule(

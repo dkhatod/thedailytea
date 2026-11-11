@@ -955,7 +955,7 @@ def build_intent(
         identity_uncertain=found.identity_uncertain,
         sequence=sequence,
         schedule=roles,
-        accounting=_edition_accounting(units),
+        accounting=_edition_accounting(units, pages),
     )
 
 
@@ -1008,12 +1008,32 @@ def _page_role(
 
 
 def _edition_accounting(
-    units: Sequence[tuple[Any, Sequence[Page]]],
+    units: Sequence[tuple[Any, Sequence[Page]]], pages: Sequence[Page]
 ) -> dict[str, dict[str, int]]:
-    """Per kind: source, printed and excluded, summed over items, each against its own segments."""
+    """Per kind: source, printed and excluded, summed over items, each against its own segments.
+
+    The indices a unit is priced for are the ones **its own placements** print, over the pages the
+    edition prints — never every index printed on a page it appears on. A page can carry two
+    bodies (`placement.opening_join`), and a block index is meaningful only inside its own body: a
+    page's ranges priced against this unit's segmentation charged the neighbour's rows against the
+    wrong source and this body's excluded blocks as printed (`image-heavy` phone: plan accounting
+    42/5 against a ledger of 44/3, TASK-DK0347). `Page.placements` is the one author of which body
+    owns a row.
+    """
     total: dict[str, dict[str, int]] = {}
-    for unit, unit_pages in units:
-        for kind, row in closes(unit.found, unit_pages).items():
+    for unit, _own_pages in units:
+        item = str(unit.envelope.get("id"))
+        # A page's own material is its first placement's, and every further placement names its
+        # item (`Page.placements`); a placement that names none belongs to the page it prints on.
+        printed = [
+            index
+            for page in pages
+            for placed in page.placements
+            if (placed.item or page.item) == item
+            for span in placed.ranges
+            for index in range(span.start, span.end)
+        ]
+        for kind, row in closes(unit.found, printed).items():
             here = total.setdefault(kind, {"source": 0, "printed": 0, "excluded": 0})
             for key in ("source", "printed", "excluded"):
                 here[key] += row[key]

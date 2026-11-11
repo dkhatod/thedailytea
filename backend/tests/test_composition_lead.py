@@ -143,7 +143,12 @@ def test_agreement_records_no_override():
 #: It moved for TASK-DK0341 turn C: a page states why it carries no opening
 #: (`opening_refused`) and the two sheets of a mixed page state the move (`opening_shared`,
 #: `opening_handed`), which is the same paper saying more rather than paginating differently.
-NO_SEQUENCE = "90f56cabbca5f3c6868258e0d023f40cc6f25cba661c97c603866fd14830b32c"
+#: It moved for TASK-DK0347, and this one is a **defect** leaving the record: this day's page 2
+#: takes the second story's opening, and the accounting priced those three rows against the first
+#: story's segments — `printed 21 / excluded 3` on a paper where every one of the 24 blocks prints.
+#: It now reads `24 / 0`, and a placement's `head` states its own words rather than two shapes for
+#: one field (a title, and a `(opens, title)` pair).
+NO_SEQUENCE = "a130837a1ca7a722adad1dd7ae97e27b7b74ccde562e7b071f844780c7ff46e3"
 
 
 def test_no_sequence_is_the_whole_contract_a_caller_without_one_already_got():

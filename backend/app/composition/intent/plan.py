@@ -32,7 +32,7 @@ from app.composition.intent.contract import (
 )
 from app.composition.intent.cues import continues_on_next
 from app.composition.intent.geometry import box as page_box
-from app.composition.intent.heads import head_words, prints_the_deck
+from app.composition.intent.heads import head_words, printed_head, prints_the_deck
 from app.composition.intent.pages import page_label
 from app.composition.intent.pagination import is_stub
 from app.composition.intent.placement import grid_of
@@ -419,7 +419,7 @@ def _opening_region(
     is `opening`: the renderer draws it after the page's material, and the reader meets a new story
     under its own title rather than under the page's running head (TASK-DK0341).
     """
-    head = placed.head[1] if placed.head[0] else ("", "", "")
+    head = placed.head
     alone = replace(
         page,
         item=placed.item,
@@ -502,14 +502,14 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
             # one, an explicit label when it has none.
             "running_title": own_title(page.segment),
             "segment": page.segment.as_dict() if page.segment else None,
-            # Every piece the page prints, in reading order. More than one is a mixed page,
-            # and the second piece prints its own opener where it starts.
+            # Every piece the page prints, in reading order: a mixed page says where it starts.
             "identity": [piece.as_dict() for piece in page.identity],
             # The owner's pin, on the page that prints the story it decided prints. Absent on an
             # edition with no pin, so that plan is byte-identical (TASK-DK0326).
             **({"pins": [reason.as_dict() for reason in page.pins]} if page.pins else {}),
-            # Each placement, with its own item and head: a piece that opens names itself.
+            # A mixed page states both pieces, and the head it prints first (`printed_head`).
             **({"placements": [p.as_dict() for p in page.placements]} if page.extra else {}),
+            **({"head": list(printed_head(page.placements))} if page.extra else {}),
             **{
                 name: reason.as_dict()
                 for name, reason in (

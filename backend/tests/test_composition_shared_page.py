@@ -26,6 +26,7 @@ from app.composition.intent import build_intent, furniture, surface_plan
 from app.composition.intent.boxes import OverfullPlan, refuse_overfull
 from app.composition.intent.contract import Page
 from app.composition.intent.geometry import box as page_box
+from app.composition.intent.heads import head_digests, printed_head, text_digest
 from app.composition.intent.opening import block_px, part_px
 from app.composition.intent.placement import grid_of, place_item
 from app.composition.intent.voice import plan_shapes
@@ -179,9 +180,54 @@ def test_both_heads_on_a_mixed_page_name_their_own_item():
     # does; neither may name the story that starts later on the same sheet.
     assert row["regions"][0]["blocks"]["title"] in ("", titles[mine["item"]])
     assert row["running_title"] != titles[opening["item"]]
-    assert opening["head"][1][0] == titles[opening["item"]], opening["head"]
-    assert opening["head"][1][0] != titles[mine["item"]]
+    assert opening["head"][0] == titles[opening["item"]], opening["head"]
+    assert opening["head"][0] != titles[mine["item"]]
     assert opening["item"] != mine["item"]
+
+
+def test_a_page_handed_an_opening_states_that_opening_head():
+    """Gate A: the page that prints a story's title is the page that names it.
+
+    The measured round compares a page's head with the head the browser drew, and the browser reads
+    the first head drawn on the sheet: for `long-read` A4 page 6 that is `item-09`'s title, drawn
+    in the region the handed opening prints. The page stated the empty digest instead — it said it
+    *opened* nothing, which was true of its own piece and false of the page — so the round could
+    not bind the page it had drawn (`plan ['e3b0c442…']` against `drawn ['0fe238a1…']`).
+
+    The falsifier is in two directions, and both are here: a page that carries a handed opening
+    states **that** opening's head, and a page whose opening was handed **away** claims nothing it
+    no longer prints.
+    """
+    contract, plan = edition("long-read", "a4")
+    titles = {str(row["id"]): str(row.get("title") or "") for row in contract.source["items"]}
+    rows = {page["number"]: page for page in plan["pages"]}
+    receiving = next(page for page in contract.pages if page.extra)
+    (opening,) = receiving.extra
+    stated = rows[receiving.number]["head"]
+    # The head the page states is the head its own second region draws, and the browser's first
+    # drawn head is the same three words: one statement, two readers.
+    assert stated == [titles[opening.item], "", ""], stated
+    assert stated[0] == rows[receiving.number]["regions"][1]["blocks"]["title"]
+    assert head_digests(*stated)[0] == text_digest(titles[opening.item])
+    assert receiving.head == ("", "", ""), "the page's own piece is a continuation: it prints none"
+    # The page that gave the opening away continues a story whose head printed before it.
+    giving = next(page for page in contract.pages if page.opening_handed)
+    given = giving.opening_handed.params
+    assert (given["page"], given["to_page"]) == (giving.number, receiving.number)
+    assert "head" not in rows[giving.number], rows[giving.number].get("head")
+    assert giving.head == ("", "", "") and not giving.opens
+
+
+def test_the_head_rule_reads_the_first_head_the_placements_print():
+    """`printed_head` is the one statement of which of a page's two heads it prints."""
+    contract, _plan = edition("long-read", "a4")
+    for page in contract.pages:
+        stated = printed_head(page.placements)
+        opens = [placed for placed in page.placements if placed.opens]
+        assert stated == (opens[0].head if opens else ("", "", "")), page.number
+        if not page.extra:
+            # A one-piece page is the rule it always was: its own head where it opens a piece.
+            assert stated == page.head, page.number
 
 
 def test_a_page_that_took_the_opening_is_not_a_page_that_refused_one():

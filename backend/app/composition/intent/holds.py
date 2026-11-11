@@ -13,11 +13,10 @@ unprinted blocks then surface as `body.omitted`, which is a finding rather than 
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Any
 
-from app.composition.intent.devices import BlockRange
 from app.composition.intent.pagination import Fitted
 from app.composition.intent.segments import Exclusion, Gap, Segmentation
 from app.composition.intent.terms import Finding, Reason
@@ -50,26 +49,22 @@ def accounted(accounting: Mapping[str, Mapping[str, int]]) -> dict[str, dict[str
     return rows
 
 
-class Ranged(Protocol):
-    """The one field the accounting reads from a page: the source spans it prints."""
-
-    @property
-    def ranges(self) -> Sequence[BlockRange]: ...
-
-
 def closes(
-    segmentation: Segmentation, pages: Sequence[Ranged]
+    segmentation: Segmentation, printed: Iterable[int]
 ) -> dict[str, dict[str, int]]:
     """What the edition closes on: the pages decide printed, and the closure decides excluded.
 
     One call, so a reader of the contract cannot take `segmentation.accounting` — the count taken
     before the pages decided — by mistake.
+
+    `printed` is the indices the **owning body's** placements print, never every index printed on
+    the pages that body appears on: a page can hold two pieces (`placement.opening_join`), and an
+    index is meaningful only inside its own body. Pricing a shared page's rows against this
+    segmentation counted the neighbour's rows twice and this body's exclusions as printed, so
+    `image-heavy` phone closed `printed 42 / excluded 5` against a ledger of `44 / 3`
+    (TASK-DK0347). `Page.placements` decides which body owns a row; this reads that answer.
     """
-    return accounted(
-        segmentation.accounting(
-            index for page in pages for span in page.ranges for index in range(span.start, span.end)
-        )
-    )
+    return accounted(segmentation.accounting(printed))
 
 
 def settled(gaps: Sequence[Gap], held: frozenset[int]) -> tuple[Gap, ...]:
