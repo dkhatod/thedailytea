@@ -419,7 +419,7 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
             "remainder_use": None,
             "unresolved": [
                 gap.as_dict()
-                for gap in contract.segmentation.gaps
+                for gap in contract.unresolved
                 if any(span.start <= gap.at < span.end for span in page.ranges)
             ],
         }
@@ -504,7 +504,7 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
         ],
         # The seams this plan could establish, the ones it could not, and what it left out.
         "segments": [row.as_dict() for row in contract.segmentation.segments],
-        "unresolved": [gap.as_dict() for gap in contract.segmentation.gaps],
+        "unresolved": [gap.as_dict() for gap in contract.unresolved],
         "exclusions": [row.as_dict() for row in contract.exclusions],
         "accounting": {kind: dict(row) for kind, row in contract.accounting.items()},
         # What each page is for, as the pass decided it: the sequence's own record, so a reviewer

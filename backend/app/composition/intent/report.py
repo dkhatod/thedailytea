@@ -802,7 +802,7 @@ def _counts(
             {"kind": row.kind, "start": row.start, "end": row.end, "code": row.evidence.code}
             for row in contract.segmentation.segments
         ],
-        "unresolved_boundaries": [gap.as_dict() for gap in contract.segmentation.gaps],
+        "unresolved_boundaries": [gap.as_dict() for gap in contract.unresolved],
         "unsupported": [row.kind for row in ledger.unresolved],
         "figure": contract.devices["figure"].reason.as_dict(),
         # The devices, and their reasons. The continuation verdict is not a device: it is a

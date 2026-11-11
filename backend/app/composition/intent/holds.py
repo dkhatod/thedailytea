@@ -16,9 +16,31 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from app.composition.intent.pagination import Fitted
+from app.composition.intent.segments import Gap
 from app.composition.intent.terms import Finding
 
 HELD: str = "segment.held"
+
+
+def held_blocks_of(exclusions: Sequence[object]) -> frozenset[int]:
+    """The blocks a hold took out of the paper, read from the exclusions it made."""
+    return frozenset(
+        block
+        for row in exclusions
+        for block in getattr(row, "blocks", ())
+        if getattr(getattr(row, "reason", None), "code", "") == HELD
+    )
+
+
+def settled(gaps: Sequence[Gap], held: frozenset[int]) -> tuple[Gap, ...]:
+    """The seams that still stand: a held block is excluded, not unresolved.
+
+    One block carries one disposition. `segmentation` marks a block of a closing run that prints
+    `exclusion.unresolved`; a block the fold then held is out of the paper, so its seam is a second
+    answer to the same question (TASK-DK0290). The plan's `unresolved` lists and the report's
+    `unresolved_boundaries` read this instead of the raw gaps.
+    """
+    return tuple(gap for gap in gaps if gap.at not in held)
 
 
 def holds(

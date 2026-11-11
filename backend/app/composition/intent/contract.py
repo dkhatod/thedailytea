@@ -39,7 +39,7 @@ from app.composition.intent.folding import earn_pages, stated_pages
 from app.composition.intent.furniture import role_for
 from app.composition.intent.geometry import PageBox, box
 from app.composition.intent.heads import head_rule, page_heads, prints_the_deck
-from app.composition.intent.holds import holds
+from app.composition.intent.holds import held_blocks_of, holds, settled
 from app.composition.intent.material_digest import material_sha256
 from app.composition.intent.pagination import (
     Item,
@@ -49,6 +49,7 @@ from app.composition.intent.pagination import (
 )
 from app.composition.intent.segments import (
     Exclusion,
+    Gap,
     Segment,
     Segmentation,
     ShortBlock,
@@ -245,6 +246,9 @@ class Contract:
     findings: tuple[Finding, ...] = ()
     segmentation: Segmentation = field(default_factory=lambda: Segmentation(()))
     exclusions: tuple[Exclusion, ...] = ()
+    #: The seams that still stand, after a hold has taken its blocks out of the paper: one block,
+    #: one disposition. Every reader of the unresolved seams asks this, not `segmentation.gaps`.
+    unresolved: tuple[Gap, ...] = ()
     accounting: Mapping[str, Mapping[str, int]] = field(default_factory=dict)
     #: Short blocks and what the classifier made of them (`segments.short_block_kind`). An
     #: observation: nothing refuses on it and nothing changes on the page.
@@ -1080,6 +1084,7 @@ def build_intent(
         findings=(*page_findings, *mixed, *repeated_opener, *repeated_deck, *closing, *unbalanced),
         segmentation=found,
         exclusions=exclusions,
+        unresolved=settled(found.gaps, held_blocks_of(exclusions)),
         short_blocks=short_blocks(body),
         identity_uncertain=found.identity_uncertain,
         sequence=sequence,
