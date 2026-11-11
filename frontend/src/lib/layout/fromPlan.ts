@@ -101,6 +101,12 @@ export interface PlanPage {
   masthead_rows?: number | null;
   /** The stories the edition could not fit, as doors (`briefs.py`, TASK-DK0297/0336). */
   briefs?: PlanBrief[];
+  /** The contents of the edition: what leads, what is inside, what was held (`DK0340`). */
+  index?: {
+    lead?: { title?: string; page?: number | null; kind?: string | null } | null;
+    inside?: { title?: string; page?: number | null }[];
+    held?: { title?: string; page?: number | null; reason?: { code?: string } | null }[];
+  } | null;
   /** The stories held for length, as the plan's ledger states them. Read, never rewritten. */
   held?: { item: string; title: string; reason: { kind: string; code: string } }[];
   running_title?: string | null;
@@ -515,6 +521,35 @@ export function editionFromPlan(plan: Plan): AdaptedPlan {
         placement
       });
       row += placement.rowSpan;
+      wrote += 1;
+    }
+    // The index: the plan fills `index` after every sheet exists, so its page numbers are the
+    // printed ones. The drawer that prints them is the reader's half, which is why these rows are
+    // not regions (TASK-DK0340). A held story states `page: null` and a reason: it lists without
+    // pretending to be printed.
+    const contents = page.index;
+    if (contents) {
+      const rows: string[] = [];
+      for (const row of contents.inside ?? []) {
+        rows.push(`${row.page ?? '—'}\u00a0 ${row.title ?? ''}`.trim());
+      }
+      for (const row of contents.held ?? []) {
+        const why = String(row.reason?.code ?? 'held').replace(/held\./, '').replace(/-/g, ' ');
+        rows.push(`not in this edition\u00a0 ${row.title ?? ''} (${why})`);
+      }
+      const said = rows.join(' · ');
+      const placement: Placement = {
+        page: label, row, col: 0, colSpan: 1, rowSpan: 3, lines: 3,
+        sectionKey: page.item, blockKey: `${page.item}#index`, role: 'index',
+        part: 1, parts: 1, blockStart: null, blockEnd: null,
+        continuesOnPage: null, continuedFromPage: null
+      };
+      items.push({
+        sectionKey: page.item, position: items.length, type: 'article',
+        title: 'Inside this edition', url: null, publishedAt: null, source: '',
+        summary: said, body: [], reasons: [], placement
+      });
+      row += 3;
       wrote += 1;
     }
     // The close page's own rows: what the edition did, what it held, and that it ends. They are

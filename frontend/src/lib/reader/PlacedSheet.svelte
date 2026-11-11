@@ -56,6 +56,7 @@
 	import Tile from '../looks/Tile.svelte';
 	import { isEntryLook, lookFor } from '../looks';
 	import Door from './Door.svelte';
+	import IndexList from './IndexList.svelte';
 	import Media from '../renderers/Media.svelte';
 	import { rendererFor } from '../renderers';
 	import Blocks from '../renderers/Blocks.svelte';
@@ -373,6 +374,8 @@
 			>
 				{#if stacked}
 					<!-- Drawn once, inside its block's stack above. -->
+				{:else if placement.role === 'index'}
+					<IndexList {item} headPx={placement.headPx} rowPx={sheetGrid.row_px} />
 				{:else if placement.role === 'door'}
 					<Door {item} />
 				{:else if item.sketch}
