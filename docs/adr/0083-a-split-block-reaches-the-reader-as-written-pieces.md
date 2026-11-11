@@ -1,4 +1,4 @@
-# ADR-0082: A split block's pieces reach the reader as written pieces
+# ADR-0083: A split block's pieces reach the reader as written pieces
 - **Status:** proposed
 - **Date:** 2026-11-11
 - **Deciders:** Dhruv Khatod
