@@ -66,6 +66,14 @@ No new source, no registry keyed by source, no per-preference setting. It does n
 - on_seam_warning: recall_rules_then_continue
 - on_budget_exhausted: block_with_incomplete_list
 
+
+**Promoted by ADR-0071 amendment 01 §5 — capability is not suitability.** ADR-0078 decides whether a look *may* carry an item
+(the item has the fields the look needs). That is capability, and it is a gate. **Suitability is a ranking**, and it is a
+different module: a video description may contain enough text to fill a column and still be a poor article; a usable image is
+not necessarily a worthy lead. A song, an event, a video, a short link and a long investigation must not have to impersonate a
+newspaper article to earn space. Falsifier: an item that passes capability and should not lead (a 1,400-word video description)
+is ranked below a 600-word investigation of the same relevance, and the plan records why.
+
 ## Plan
 1. Write the signal→class table in this task, with the examples from the tree named beside each row.
 2. Add `suitability {class, signal, competing}` to `MaterialProfile`, derived from the payload the item already carries.
