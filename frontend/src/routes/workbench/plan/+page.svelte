@@ -2,7 +2,17 @@
 	import Reader from '#lib/reader/Reader.svelte';
 	import type { PageProps } from './$types';
 
+	import { page } from '$app/state';
+
 	let { data }: PageProps = $props();
+
+	/**
+	 * `?chrome=0` hides this page's own header and nav, so a screenshot (or a reader looking over
+	 * someone's shoulder) sees the paper and not the harness. The dev header is what made the
+	 * owner ask "why is the header of the file so large?" - it is the harness, not paper furniture
+	 * (TASK-DK0338), and every capture from now on should pass the flag.
+	 */
+	const bare = $derived(page.url.searchParams.get('chrome') === '0');
 
 	/**
 	 * One intent plan, in the product's reader (TASK-DK0310, dev only).
@@ -22,7 +32,8 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="mx-auto max-w-[86rem] px-6 py-6">
+<div class="mx-auto max-w-[86rem]" class:px-6={!bare} class:py-6={!bare}>
+	{#if !bare}
 	<header class="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-(--rule-strong) pb-3">
 		<div>
 			<p class="font-label text-[10px] tracking-[0.22em] uppercase text-(--ink-soft)">
@@ -49,6 +60,7 @@
 			{/each}
 		</nav>
 	</header>
+	{/if}
 
 	{#if data.missing}
 		<p
