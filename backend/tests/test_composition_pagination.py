@@ -334,11 +334,9 @@ def test_a_paragraph_that_does_not_fit_continues_with_a_record():
 
 
 def test_a_one_line_remainder_moves_the_cut_not_the_block():
-    """A paragraph one line too tall: the **cut** moves, and the block continues.
+    """A paragraph one line too tall: the cut moves, so the block continues.
 
-    Supersedes `test_a_one_line_remainder_moves_the_paragraph_whole` (`[(0,), (1,)]`, "it moves
-    whole", `break.capacity`), which left the page a paragraph short: `long-read` A4 page 3 ended
-    45% empty for a ten-line paragraph that missed by 0.6px. The banker moves the cut instead.
+    Supersedes `test_a_one_line_remainder_moves_the_paragraph_whole` (`[(0,), (1,)]`).
     """
     capacity = A4.capacity(1)
     line = A4.line_px

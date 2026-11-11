@@ -18,7 +18,6 @@ gives each shape its own sequence and its stance). A checkout without `harness-l
 
 from __future__ import annotations
 
-import itertools
 import json
 from dataclasses import replace
 from pathlib import Path
@@ -77,20 +76,34 @@ def test_a_front_page_is_never_two_columns() -> None:
     assert checked, "some edition opens on a front page, or this check tests nothing"
 
 
-def test_no_three_consecutive_content_pages_carry_the_same_grid() -> None:
-    """Falsifier 2. Two columns, then a wide page: the inside changes gear."""
-    runs: list[str] = []
+def test_no_reading_page_narrows_its_body_without_earning_it() -> None:
+    """**Supersedes** `test_no_three_consecutive_content_pages_carry_the_same_grid`.
+
+    That test asserted `longest < 3` over A4 — the DK0298 rule that a reading page took the wide
+    one-column measure every third page. The owner's ruling of 2026-11-11 (TASK-DK0320) retired
+    that rule: *"a turn page must earn its change with a device that spans both columns. No
+    spanning device → no turn: the page keeps the reading grid."* A period is not a device, so the
+    every-third wide body is gone from `furniture.grid_columns`, and the assertion it carried is
+    replaced by the one the ruling wants: no reading page narrows its body unless the page is a
+    `turn`, and a turn states the device that made it turn.
+    """
     for snapshot, plan in plans("a4"):
-        pages = content(plan["pages"])
-        if len(pages) < 3:
-            continue
-        longest = 1
-        run = 1
-        for before, after in itertools.pairwise(pages):
-            run = run + 1 if shape_of(before) == shape_of(after) else 1
-            longest = max(longest, run)
-        runs.append(f"{snapshot}={longest}")
-        assert longest < 3, f"{snapshot}: {longest} pages in a row share one grid ({runs})"
+        for page in content(plan["pages"]):
+            if page["role"] == "turn":
+                spans = [
+                    region
+                    for region in page.get("regions") or ()
+                    if region.get("repeat") is True
+                    or region.get("blocks", {}).get("plate")
+                ]
+                assert spans, f"{snapshot} p{page['number']}: a turn with nothing spanning"
+                continue
+            if page["role"] in ("front", "close"):
+                continue
+            assert page["grid"]["columns"] == plan["body_grid"]["columns"], (
+                f"{snapshot} p{page['number']} ({page['role']}) narrowed its body to "
+                f"{page['grid']['columns']} columns with no device to show"
+            )
 
 
 def test_a_spanning_device_prints_or_the_plan_says_the_budget_is_spent() -> None:
@@ -141,9 +154,17 @@ def test_the_grid_table_is_the_roles_and_the_box() -> None:
     assert phone.columns == 1, "a phone is one column by definition"
 
 
-def test_a_reading_page_takes_the_wide_measure_one_page_in_three() -> None:
-    """The rhythm, as arithmetic: two columns, then a wide page, so no run is longer than two."""
+def test_the_turn_is_a_role_and_not_a_period() -> None:
+    """**Supersedes** `test_a_reading_page_takes_the_wide_measure_one_page_in_three`.
+
+    That test asserted `grid_columns(dense, "reading", 2..13) == [2, 2, 1, 2, 2, 1, ...]` —
+    `TURN_EVERY = 3`, the period DK0320 retired. The assertion the ruling wants is the opposite
+    one: on every page, a reading body is the stance's columns, because a narrow body is a `turn`
+    and a turn is a role that has to be earned, not a page number that happens to divide by three.
+    """
     dense = replace(A4, columns=2, gutter=24.0, measure_w=465.0, body_px=15.0)
-    counts = [furniture.grid_columns(dense, "reading", number) for number in range(2, 14)]
-    assert counts == [2, 1, 2, 2, 1, 2, 2, 1, 2, 2, 1, 2], counts
-    assert furniture.TURN_EVERY == 3, "the period is one number, and the plan states each answer"
+    for number in range(2, 14):
+        assert furniture.grid_columns(dense, "reading", number) == 2, (
+            f"page {number}: a reading body is the stance's columns"
+        )
+    assert not hasattr(furniture, "TURN_EVERY"), "the period is gone, not merely unused"

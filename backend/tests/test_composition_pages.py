@@ -226,10 +226,12 @@ def test_no_two_gestures_are_adjacent() -> None:
 def test_the_turn_sits_between_page_two_and_the_second_to_last() -> None:
     """A turn on page one turns nothing; a turn on the last page has nothing to turn into.
 
-    The stance here owns the reversed band and no picture and no pull quote, which is the day a
-    turn is for: a deck to set at 112px is the page's only second voice.
+    The day a turn is for is the day a page has a line to set **across both columns**: TASK-DK0320
+    made the device the rule, so this material is quoted (a pull quote spans the body) rather than
+    decked — a deck is a title line, not a device, and the turn's own ask now refuses one without
+    it.
     """
-    material = decked(*[item(f"s{n}", blocks=18) for n in range(5)])
+    material = quoted(*[item(f"s{n}", blocks=18) for n in range(5)])
     stance = wide(devices=frozenset({"band", "placard_index", "statistic"}))
     seen: list[int] = []
     for pages in range(3, 7):

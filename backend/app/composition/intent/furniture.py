@@ -103,14 +103,6 @@ GRID_SPAN: Final[int] = 12
 #: note, a `turn` changes gear by definition, and a photo essay is the picture (DK0298-B).
 ONE_COLUMN_ROLES: Final[frozenset[str]] = frozenset({FRONT, "close", "turn", "photo_essay"})
 
-#: A reading page takes the stance's columns, except one page in three - the third, the sixth -
-#: which takes the wide single-column measure: the inside changes gear instead of running two
-#: columns to the close (TASK-DK0298, "it should vary, feel curated"). The period counts the
-#: edition's pages, not the reading ones, so no three pages in a row share a grid whatever role
-#: the first two carry. One number, and every page states its own answer with this reason.
-TURN_EVERY: Final[int] = 3
-
-
 @dataclass(frozen=True)
 class PageGrid:
     """How one page's body is set: the region's span, the columns inside it, and the measure.
@@ -146,8 +138,10 @@ def grid_columns(box: PageBox, role: str, number: int | None = None) -> int:
     """How many columns this page's body takes. One author for a question two callers ask."""
     if box.columns < 2 or role in ONE_COLUMN_ROLES:
         return 1
-    if role == READING and number is not None and number % TURN_EVERY == 0:
-        return 1
+    # A reading page is the stance's columns. The wide single-column body belongs to a `turn`, and
+    # a turn earns its change (`archetypes.revalidate` refuses one whose page carries no device
+    # spanning both columns, TASK-DK0320): a page that narrowed its body with nothing to justify it
+    # was the reviewer's "the role styles vary but the track template does not".
     return box.columns
 
 
