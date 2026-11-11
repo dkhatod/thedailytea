@@ -143,6 +143,22 @@ describe('the source manager', () => {
 		expect(html(null, [SOURCE])).not.toContain('No full articles');
 	});
 
+	it('words an empty plugin source in its own terms, never as a feed', () => {
+		// A quiet city is not a broken feed: the row must not borrow the feed's
+		// sentence, and it must say what this source would have printed (Q76).
+		const city = html(null, [
+			{ ...SOURCE, plugin_id: 'all_events', tags: [], feed_url: null, last_run_items: 0 }
+		]);
+		expect(city).toContain('No events in your window right now.');
+		expect(city).not.toContain('No full articles');
+
+		const video = html(null, [
+			{ ...SOURCE, plugin_id: 'youtube', tags: [], feed_url: null, last_run_items: 0 }
+		]);
+		expect(video).toContain('No videos since the last edition.');
+		expect(video).not.toContain('No full articles');
+	});
+
 	it('explains a failure under its row and keeps the last success', () => {
 		const body = html(null, [
 			{
