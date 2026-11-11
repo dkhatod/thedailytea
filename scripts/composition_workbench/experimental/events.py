@@ -11,10 +11,10 @@ the check: a region that draws taller than it was charged is a bug in this file.
 from __future__ import annotations
 
 import math
-import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from app.composition.intent.profile import QUOTE_WINDOW, quotable_sentence
 from app.composition.typography import TypeSpec, lines_of
 
 from ..model import Item
@@ -38,16 +38,15 @@ QUOTE_PX = 23
 QUOTE_LEADING_PX = 30
 #: Two rules plus their air, charged as one number.
 QUOTE_RULE_PX = 26
-#: A quote shorter than this is a fragment, not a line worth setting large.
+#: A quote shorter than this is a fragment, not a line worth setting large. The rule itself
+#: has one author, `app.composition.intent.profile`: a study tunes the window by passing it,
+#: and never by keeping a second copy of "which sentence" (`harness-local/answers.md`, Q79.3).
 MIN_QUOTE_CHARS = 70
 #: A number panel sets one figure at this size, with its sentence beside it.
 NUMERAL_PX = 92
 NUMERAL_LEADING_PX = 96
 FIGURE_LABEL_PX = 13
 FIGURE_LABEL_LEADING_PX = 18
-
-_SENTENCE = re.compile(r"[^.!?]+[.!?]+")
-
 
 @dataclass(frozen=True, slots=True)
 class Event:
@@ -81,12 +80,6 @@ def first_paragraph(item: Item, start: int) -> str | None:
     if block.get("kind") != "paragraph":
         return None
     return str(block.get("text", "")).strip()
-
-
-def longest_sentence(text: str) -> str | None:
-    """The sentence worth setting large, or nothing if none is long enough."""
-    best = max((part.strip() for part in _SENTENCE.findall(text)), key=len, default="")
-    return best if len(best) >= MIN_QUOTE_CHARS else None
 
 
 def cap_rows(block_px: int) -> int:
@@ -156,13 +149,13 @@ def _quote(
     opening = first_paragraph(item, start)
     if opening is None:
         return None
-    sentence = longest_sentence(opening)
-    if sentence is None:
+    quotation = quotable_sentence(opening, window=(MIN_QUOTE_CHARS, QUOTE_WINDOW[1]))
+    if quotation is None:
         return None
-    rows = quote_rows(sentence, span_px, leading_px)
+    rows = quote_rows(quotation.text, span_px, leading_px)
     if rows > max(3, room_rows // 3):
         return None
-    return Event("pull-quote", rows, sentence)
+    return Event("pull-quote", rows, quotation.text)
 
 
 @dataclass(frozen=True, slots=True)
@@ -255,7 +248,6 @@ __all__ = [
     "cap_rows",
     "first_paragraph",
     "for_region",
-    "longest_sentence",
     "quote_rows",
     "rows",
 ]
