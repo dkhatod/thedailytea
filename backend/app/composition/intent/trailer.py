@@ -184,6 +184,36 @@ def _link_line_confidence(
     return AMBIGUOUS
 
 
+#: A publisher's promotional block, by its **own shape**: the whole block is the promotion. Two
+#: idioms carry it in the wild — the guide line that ends "... is here.", and the subscriber pitch
+#: that opens a newsletter's tail ("... is a subscriber-powered independent miracle. No ads").
+#: This is a shape and it decides nothing alone: the run must also sit where a story's opening is
+#: (`segments.promo_runs`), which is the second, independent fact. A sentence that merely *ends*
+#: with a link is a sentence, and this never looks inside one.
+PROMO_END: Final[re.Pattern[str]] = re.compile(r"(?ix)\bis\s+here\s*[.!]?\s*$")
+PROMO_START: Final[re.Pattern[str]] = re.compile(
+    r"(?ix)^\W{0,2}[^.]{0,120}?\b(?:subscriber[- ]powered|subscriber[- ]supported"
+    r"|paid\s+subscriber|no\s+ads)\b"
+)
+
+#: A promotion is a line or a short pitch, not an essay. Longer than this and it is a story about
+#: the paper, which prints where the writer put it.
+PROMO_MAX_CHARS: Final[int] = 320
+
+
+def promo_evidence(text: str) -> bool:
+    """Is this whole block the publisher's promotion, rather than the story's prose?
+
+    `True` means the block's *shape* is a promo idiom. It says nothing about where the block is:
+    a promotion in the middle of an article is the writer's sentence about the paper, and the
+    position rule (`segments.promo_runs`) is what decides that it is in the way.
+    """
+    body = " ".join(text.split())
+    if not body or len(body) > PROMO_MAX_CHARS:
+        return False
+    return bool(PROMO_END.search(body) or PROMO_START.match(body))
+
+
 def normalise(text: str) -> str:
     """One spelling for comparing a part with a name: case, runs of space, trailing stop."""
     return " ".join(text.strip().lower().split()).rstrip(".!\u2026")
@@ -280,3 +310,60 @@ def closing_seams(
                 )
             )
     return tuple(seams)
+
+
+def promo_runs(
+    body: Sequence[Mapping[str, Any]], segments: Sequence[Segment], *, section_kind: str
+) -> tuple[Exclusion, ...]:
+    """The publisher's promotional run between a story's opening and its first section.
+
+    A **position** fact: the story opens, and a run of promotional lines then takes the paper's
+    best space before the story's own first section mark says where the story starts (`DK0314`:
+    `long-read` page 1 was four guide lines and a subscriber pitch). Two independent facts make
+    one exclusion and neither is enough alone: the block's **shape** is a promotion
+    (`trailer.promo_evidence`; a sentence with a link inside it is a sentence, which this never
+    inspects), and its **position** is after the opening block and before the first section.
+
+    The opening block is never claimed, whatever its shape: a story that opens on a pointer is a
+    story, and emptying it would be the same error pointing the other way. What it does not
+    cover: a promotion inside a section, which prints where the writer put it.
+    """
+    if not segments:
+        return ()
+    stop = next((row.start for row in segments if row.kind == section_kind), len(body))
+    rows: list[Exclusion] = []
+    run: list[int] = []
+    for index in range(segments[0].start + 1, min(stop, len(body))):
+        block = body[index]
+        prose = str(block.get("kind") or "") in ("paragraph", "heading")
+        if prose and promo_evidence(block_text(block)):
+            run.append(index)
+            continue
+        if run:
+            rows.append(_promo_row(segments[0].kind, run, len(body)))
+            run = []
+    if run:
+        rows.append(_promo_row(segments[0].kind, run, len(body)))
+    return tuple(rows)
+
+
+def _promo_row(kind: str, run: Sequence[int], blocks: int) -> Exclusion:
+    span = [run[0], run[-1] + 1]
+    return Exclusion(
+        kind=kind,
+        start=span[0],
+        end=span[1],
+        reason=Reason(
+            "exclusion",
+            "excluded.promo-run",
+            {
+                "position": "before-first-section",
+                "run": span,
+                "blocks": len(run),
+                "why": "the publisher's promotion, before the story's first section",
+            },
+        ),
+        # The evidence is the exclusion's own record: the position is what located the run, and a
+        # second code for it would be a name nothing else uses (`segment.held` does the same).
+        evidence=Reason("exclusion", "excluded.promo-run", {"run": span, "of": blocks}),
+    )

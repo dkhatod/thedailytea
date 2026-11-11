@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any, Final
 
-from app.composition.intent import furniture
+from app.composition.intent import furniture, pagination
 from app.composition.intent.contract import (
     Contract,
     Device,
@@ -122,22 +122,18 @@ def _blocks(page: Page, contract: Contract) -> list[dict[str, Any]]:
     drawn_indices = _drawn_indices(page)
     # An excluded picture never draws and never takes an occurrence number: the ledger
     # counts the pictures that print, and a number spent on paid placement is a lie.
-    excluded = {index for row in contract.exclusions for index in range(row.start, row.end)}
+    # One item's exclusion is not another's: a block index is only meaningful inside its own body.
+    excluded = {
+        index
+        for row in contract.exclusions
+        if (row.item or contract.lead.item) == page.item
+        for index in range(row.start, row.end)
+    }
     boxes = _page_boxes(page)
-    deferred = set(page.deferred_blocks)
-    # The page each deferred picture left the source order on: the first record for that
-    # block, not `page.number - 1`. A picture may defer twice (`with_pictures`: the front's
-    # plate leaves page 1, page 2 has no room for it either, it prints on page 3), and the
-    # reader's start that justified the first hop is the fact the ledger's order check reads.
-    # One author for the move: the pagination record, not a number derived from where it landed.
-    left_on: dict[int, int] = {}
-    for finding in contract.findings:
-        if finding.code != "pagination.picture-deferred":
-            continue
-        block, from_page = finding.params.get("block"), finding.params.get("from_page")
-        if block is None or from_page is None:
-            continue
-        left_on[int(block)] = min(int(from_page), left_on.get(int(block), int(from_page)))
+    # The page each deferred picture left the source order on, and whether that hop was the
+    # reader's start: one author for the move (`pagination.deferred_from`), not a number derived
+    # from where the picture landed.
+    left_on = pagination.deferred_from(contract.findings)
     # A paragraph the paginator continued prints as two pieces of one block. The record is the
     # one author of where the cut is (`pagination.paragraph.continued`): this reads it, rather
     # than deciding again from the room each page happens to have.
@@ -204,7 +200,8 @@ def _blocks(page: Page, contract: Contract) -> list[dict[str, Any]]:
                     "plate": index == plate_block,
                     # It did not fit where it arrived; it prints here instead, having
                     # left the source order on the page the record names.
-                    "deferred_from_page": left_on.get(index) if index in deferred else None,
+                    "deferred_from_page": left_on.get(index, (None, False))[0],
+                    "deferred_for_reader_start": bool(left_on.get(index, (0, False))[1]),
                 }
             )
         else:

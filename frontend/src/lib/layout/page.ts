@@ -459,6 +459,22 @@ export function pageBox(edition: Edition, page?: string): PageBox | null {
   };
 }
 
+/**
+ * The sheet's inline grid, from the page's own box when the edition states one (TASK-DK0310).
+ *
+ * An intent plan sets a one-column front and a two-column reading page, so the edition's single
+ * grid would draw every page as the same paper. `fallback` is what the caller already resolved
+ * from the edition's box; an edition whose pages agree — every stored one — answers with it.
+ */
+export function sheetGridStyle(
+  edition: Edition,
+  page: string,
+  fallback: { columns: number; gutter_px: number; rows: number; row_px: number }
+): string {
+  const box = pageBox(edition, page) ?? fallback;
+  return `grid-template-columns: repeat(${box.columns}, minmax(0, 1fr)); grid-template-rows: repeat(${box.rows}, ${box.row_px}px); column-gap: ${box.gutter_px}px`;
+}
+
 /** A department label on a sheet that holds the end of one section and the start of another. */
 export interface SectionLabel {
   row: number;

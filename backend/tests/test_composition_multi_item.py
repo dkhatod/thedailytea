@@ -99,11 +99,23 @@ def test_a_non_lead_story_prints_in_one_page_set_and_its_records_name_it():
     if not path.exists():
         pytest.skip("harness-local/freeze/long-read is absent: no corpus in this checkout")
     frozen = json.loads(path.read_text())
-    contract = build_intent(frozen, shape="phone")
-    printed = [page for page in contract.pages if page.blocks]
-    stories = dict.fromkeys(page.item for page in printed)
-    assert len(stories) > 1, "the corpus prints more than one story: the boundary is exercised"
+    # Either shape may print one story: which one does is the page-cost rule's answer, and it
+    # moves as the rules do (TASK-DK0300 made the editor hold a story rather than cut it;
+    # TASK-DK0314 freed a page's worth of promotion). The boundary is exercised by whichever
+    # shape prints two, and the test refuses to pass vacuously.
+    exercised = 0
+    for shape in ("a4", "phone"):
+        contract = build_intent(frozen, shape=shape)
+        printed = [page for page in contract.pages if page.blocks]
+        stories = dict.fromkeys(page.item for page in printed)
+        if len(stories) > 1:
+            exercised += 1
+            _assert_one_page_set_per_story(contract, printed, stories)
+    assert exercised, "some shape prints more than one story: the boundary is exercised"
 
+
+def _assert_one_page_set_per_story(contract, printed, stories) -> None:
+    """A story prints on one run of pages, and every record it earned names its own."""
     for story_item in stories:
         numbers = [page.number for page in printed if page.item == story_item]
         assert numbers == list(range(numbers[0], numbers[0] + len(numbers))), (

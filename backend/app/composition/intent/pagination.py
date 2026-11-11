@@ -938,3 +938,26 @@ def paginate(
 def heights_from(items: Mapping[int, float]) -> dict[int, float]:
     """A tiny adapter so a measurement file can be fed straight in."""
     return {int(block): float(height) for block, height in items.items()}
+
+
+def deferred_from(findings: Sequence[Finding]) -> dict[int, tuple[int, bool]]:
+    """Each deferred picture's first page, and whether the reader's start kept the room.
+
+    One author for the move: the `pagination.picture-deferred` record, not a number derived from
+    where the picture landed. The first record wins, because a picture may defer twice and the
+    first hop is the one the reader's start justified. `reserved_px` is the record's own word for
+    that reason, so a story placed after page one — whose start it earned on its own first page —
+    is not read as an unexplained reorder.
+    """
+    left: dict[int, tuple[int, bool]] = {}
+    for finding in findings:
+        if finding.code != "pagination.picture-deferred":
+            continue
+        params = finding.params
+        block, from_page = params.get("block"), params.get("from_page")
+        if block is None or from_page is None:
+            continue
+        seen = left.get(int(block), (int(from_page), False))
+        kept = seen[1] or bool(params.get("reserved_px"))
+        left[int(block)] = (min(seen[0], int(from_page)), kept)
+    return left

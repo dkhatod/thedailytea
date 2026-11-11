@@ -834,11 +834,11 @@ def _compare_source_order(
         block = int(row["block"])
         if highest is not None and block < highest[0]:
             waited = row.get("deferred_from_page") or row.get("deferred_from")
-            # The front's reader's start, or a continued paragraph's second half, is what a
-            # deferred picture may print behind. `part_index` is the drawn spelling and the
-            # plan's, so the exemption cannot hold on one artifact and not the other.
+            # The reader's start, or a continued paragraph's second half, is what a deferred
+            # picture may print behind; `deferred_for_reader_start` is that record's own word.
             behind_tail = previous is not None and part_index(previous) == 2
-            if not (waited and (int(waited) == 1 or behind_tail)):
+            kept_room = bool(row.get("deferred_for_reader_start"))
+            if not (waited and (int(waited) == 1 or behind_tail or kept_room)):
                 findings.append(
                     Finding(
                         f"{scope}.order-across-pages",

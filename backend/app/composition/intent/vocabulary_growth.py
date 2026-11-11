@@ -96,6 +96,17 @@ GROWTH: Final[tuple[Row, ...]] = (
         EXERCISED,
         "test_long_read_block_6_still_prints_and_block_5_is_named",
     ),
+    # C · the publisher's promotion in a story's opening (TASK-DK0314). The position is the
+    # evidence: after the story's first block and before its first section mark, a promotional run
+    # is not the story, so the front spends its best position on the story a reader came for. The
+    # record names the position and the run, and the blocks stay accounted.
+    Row.one(
+        "C",
+        TRIAGE,
+        "excluded.promo-run",
+        EXERCISED,
+        "test_the_front_opens_with_the_story_not_the_publishers_promos",
+    ),
     # C · the opposite observation to the row above: a block a closing run carries that its marker
     # is no evidence about. It prints where it printed, and the record says the rules cannot tell
     # the platform's trailer from the item's text (TASK-DK0270).

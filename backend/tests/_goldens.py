@@ -29,18 +29,24 @@ from typing import Any
 #: `ADDED pages[i].item` and nothing else. Do not re-pin again without a second reason, in the
 #: commit that earns it.
 #:
+#: **Re-pinned again, all six, at `DK0314`.** A publisher's promotional run between a story's
+#: opening and its first section is held with a reason naming the position, so a plan no longer
+#: prints `… is here.` guide lines on page one, and every image row now states the deferral record
+#: it earned (`deferred_from_page`, `deferred_for_reader_start`). Both are the plan saying more,
+#: not pagination drifting: the four snapshots' page counts are reported in the commit.
+#:
 #: **Re-pinned again, at `DK0300`, for one shape: `long-read` phone.** A story prints whole or it
 #: is held, so a one-item edition whose story exceeds the ceiling now prints the held list and
 #: nothing else: this story needs 16 pages and the edition has 15, so the plan is one close page
 #: carrying `held.needs-block` and no page of the story. The other five digests are unchanged,
 #: because no other one-item snapshot is near the ceiling.
 ONE_ITEM: Mapping[tuple[str, str], str] = {
-    ("long-read", "a4"): "de5b416702b1d433",
-    ("long-read", "phone"): "d6b35cf3b6fa78fb",
-    ("image-heavy", "a4"): "959f76355c4bef96",
-    ("image-heavy", "phone"): "f70c65358cfbef32",
-    ("sparse", "a4"): "9f28c24567a1b7f0",
-    ("sparse", "phone"): "be5a67065d8b0de9",
+    ("long-read", "a4"): "0bcf298372f889d0",
+    ("long-read", "phone"): "4cb4597498182b79",
+    ("image-heavy", "a4"): "ffe09474224f686d",
+    ("image-heavy", "phone"): "3205bf83577d5b82",
+    ("sparse", "a4"): "d6ef41feee9fd2f5",
+    ("sparse", "phone"): "46506220e36cad86",
 }
 
 

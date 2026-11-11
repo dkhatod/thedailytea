@@ -128,8 +128,10 @@ def test_agreement_records_no_override():
 #: mid-edition states a title and no deck or byline. It moved for TASK-DK0300 because the two rules
 #: that decide a page changed: a story is placed whole, so the page it takes may be shorter than
 #: the front page's target and the contract says `pagination.front-short`, and every record a
-#: story earns now names the page the edition prints it on.
-NO_SEQUENCE = "6d7fc58d126dafb373348eb38e5dc5a41891d8f4e01f7dc126e992db7dff0086"
+#: story earns now names the page the edition prints it on. It moved for TASK-DK0314 because a
+#: publisher's promotional run before a story's first section is held: the contract carries one
+#: more exclusion, with the position that decided it, and the front page prints the story instead.
+NO_SEQUENCE = "15b347686fd1699049296e7a2a4370ec15993513d3f239721ba5a0e05ec243ae"
 
 
 def test_no_sequence_is_the_whole_contract_a_caller_without_one_already_got():

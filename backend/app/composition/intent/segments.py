@@ -62,7 +62,12 @@ from app.composition.intent.records import Segment as Segment
 from app.composition.intent.records import block_text as _text
 from app.composition.intent.terms import Reason
 from app.composition.intent.trailer import CLOSING_MARKER as CLOSING_MARKER
-from app.composition.intent.trailer import closing_exclusions, closing_seams, prompt_evidence
+from app.composition.intent.trailer import (
+    closing_exclusions,
+    closing_seams,
+    promo_runs,
+    prompt_evidence,
+)
 from app.composition.intent.trailer import normalise as _normalise
 from app.plugins.feedparse import is_ad_marker
 
@@ -254,6 +259,7 @@ EXCLUSION_CODES: Final[tuple[str, ...]] = (
     "exclude.sponsor-copy",
     "excluded.sponsor-repeat",
     "excluded.closing-furniture",
+    "excluded.promo-run",
     "exclusion.unresolved",
     "separator.divider",
     "picture.repeat",
@@ -338,6 +344,7 @@ class Segmentation:
             "excluded.sponsor-repeat": 1,
             "exclude.sponsor-copy": 2,
             "excluded.closing-furniture": 3,
+            "excluded.promo-run": 3,
             "separator.divider": 4,
             "segment.held": 5,
         }
@@ -837,6 +844,9 @@ def segment(
     # blocks 5-6 carries the item's own picture. The blocks the marker does not speak for keep
     # their owner and are named (`exclusion.unresolved`), never omitted (TASK-DK0270).
     furniture = closing_exclusions(body, segments, kind=KIND_CLOSING)
+    # A promotion in the story's opening is not the story (`DK0314`): the position rule reads the
+    # blocks between the opening and the first section, and claims the ones whose shape is a promo.
+    promo = promo_runs(body, segments, section_kind=KIND_SECTION)
     # Every picture rule here is decided against what **prints**, so the blocks another rule
     # already dropped are known first: the sponsor unit's rows, the paid runs the walk above
     # found (`_assemble` gives them kind `sponsor`), and the prompts this pass claims. An image
@@ -845,6 +855,7 @@ def segment(
     suppressed = (
         {index for row in sponsor_rows for index in range(row.start, row.end)}
         | {index for row in furniture for index in row.blocks}
+        | {index for row in promo for index in row.blocks}
         | {
             index
             for row in segments
@@ -871,7 +882,7 @@ def segment(
     # not that, so the closing seams are claimed last, when every exclusion is known.
     claimed = {
         index
-        for row in (*furniture, *picture_rows, *sponsor_rows)
+        for row in (*furniture, *promo, *picture_rows, *sponsor_rows)
         for index in row.blocks
     }
     seams = closing_seams(body, segments, claimed, kind=KIND_CLOSING)
@@ -881,7 +892,7 @@ def segment(
     return Segmentation(
         segments,
         tuple(gaps) + seams,
-        picture_rows + sponsor_rows + furniture,
+        picture_rows + sponsor_rows + furniture + promo,
         identity_uncertain,
     )
 
