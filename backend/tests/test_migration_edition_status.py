@@ -37,9 +37,23 @@ def migration_database() -> Iterator[URL]:
         admin.dispose()
 
 
+#: The key the alembic subprocess reads. `conftest`'s autouse isolation fixture removes
+#: SECRETS_KEY from the environment of every test, and CI has no `.env` at the repository
+#: root for the subprocess to fall back on, so a test that only passes on a developer's
+#: machine is exactly what happened here before this line existed. The subprocess builds
+#: `Settings` to read the database URL, and `secrets_key` is required by design (§10), so a
+#: disposable key is stated rather than inherited.
+SUBPROCESS_SECRETS_KEY = "migration-test-only-not-a-real-secret"
+
+
 def migrate(url: URL, *arguments: str) -> subprocess.CompletedProcess[str]:
     direct_url = url.render_as_string(hide_password=False)
-    env = {**os.environ, "DATABASE_URL": direct_url, "DATABASE_DIRECT_URL": direct_url}
+    env = {
+        **os.environ,
+        "DATABASE_URL": direct_url,
+        "DATABASE_DIRECT_URL": direct_url,
+        "SECRETS_KEY": SUBPROCESS_SECRETS_KEY,
+    }
     return subprocess.run(  # noqa: S603 - fixed executable and test-controlled arguments
         [sys.executable, "-m", "alembic", *arguments],
         cwd=ROOT,
