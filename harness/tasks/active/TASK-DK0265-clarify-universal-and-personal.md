@@ -10,6 +10,41 @@ depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
 updated: "2026-11-11"
 ---
+## Goal
+
+The root guidance says what every contributor must do and who owns it: universal obligations (tasks, invariants,
+gates) stay in `AGENTS.md`; coordination with the owner (delegation, handoffs, question channels) moves to
+`harness-local/AGENTS.md`. The evidence-discipline skill's trigger is broad enough that an agent invokes it for behaviour
+work, not only for code that renders. Done means the root guidance is shorter without losing an obligation, every
+instruction has one home, and `make verify-docs` passes on the final revision.
+
+## Non-goals
+
+No change to a gate's content or to an invariant. No rewrite of the skill's rules — only its trigger, if it was
+under-read. No new document.
+
+## Definition
+
+<!-- Reconstructed 2026-11-11 from this task's own Plan, Progress and Claims after a manager script destroyed its
+     head. The facts are the task's; the wording is the manager's and the owner should confirm it. -->
+
+- **Assumptions and readings:** Two audiences read one file: contributors (what a task must contain, which gate to run)
+  and the owner (how work is delegated, where a question goes). The first belongs in the repository and ships; the second
+  is personal and does not. I read the ask as *move the second out, keep the first complete*, not *shorten the file*.
+- **Questions asked:** the owner confirmed two things during the work, recorded in Progress: every contributor must create
+  and maintain a harness task, and a second pass favouring scan-friendly, explicit instructions was approved.
+- **Beyond the ask:** a professional would leave a **pointer** where the moved text was, so a contributor who looks in the
+  root for delegation guidance finds one line saying where it went — a rule that moves without a signpost is a rule that
+  gets reinvented.
+- **Raw material:** `AGENTS.md`, `.agents/skills/evidence-discipline/SKILL.md`, `harness-local/AGENTS.md`, and
+  `harness-local/agent-workflow/handoffs/agents-instruction-inventory.md` (the inventory this task built).
+- **Method and tools:** inventory every instruction with its audience, compact the root, move personal coordination
+  locally, then compare the result against the inventory and run the link and docs checks.
+- **Independent proof:** the inventory's anchors still resolve (the task's own claim: 10/10 focused checks, root 199 →
+  141 lines), `git diff --check` is clean, and `make verify-docs` passes on the final revision.
+- **Rewritten ask:** "Give every instruction one home by audience: universal obligations in the root, personal
+  coordination locally, with a signpost where a rule moved, and prove it by the inventory and the docs gate."
+
 ## Plan
 1. Inventory universal, personal, and ambiguous instructions; ask before changing an unclear obligation.
 2. Compact root guidance, move only personal coordination locally, and broaden evidence-skill invocation.
