@@ -9,6 +9,14 @@
  * wants, it says so in `PlanNotes` and derives the value from the plan's own
  * numbers, or refuses with `PlanRefusal`.
  *
+ * **The split a page break makes is the plan's, not this file's.** A paragraph
+ * the paginator continued prints on two pages: both rows carry the whole text
+ * and a `part` naming the pieces, the line the first half ends on, and the lines
+ * each half draws (`intent.plan`, from `pagination.paragraph.continued`). This
+ * cuts each row down to its own piece and puts those line numbers on the block,
+ * so the reader meets a sentence once, cut where the plan cut it. The surface
+ * may not cut again: a second cut is a second author of one decision.
+ *
  * **The two fields a plan does not carry, and what this does about them.**
  *
  * 1. `Placement.lines` — the rows a row takes. The plan states a page's
@@ -18,7 +26,8 @@
  *    and how tall a line is, which is the same arithmetic the planner's own
  *    estimate uses. It is an estimate and `PlanNotes.rowsAreEstimated` says so.
  *    It is never a fabricated height: no row is invented that the plan does not
- *    print.
+ *    print. The one exception is a continued half: the plan states its lines and
+ *    this copies them, so the drawn half and the stated half cannot disagree.
  * 2. `sectionKey` — the plan's unit is a story (`pages[].item`) printing on
  *    pages; the reader's unit is a section. One section per story, titled with
  *    the story's own title, is the mapping that keeps a running head and an
@@ -28,6 +37,7 @@
  * JSON and gets a DTO.
  */
 import type {
+  BlockPart,
   BodyBlock,
   Edition,
   EditionItem,
@@ -54,7 +64,12 @@ interface PlanRow {
   url?: string;
   alt?: string;
   block?: number;
-  part?: { index?: number; of?: number } | null;
+  part?: {
+    index?: number;
+    of?: number;
+    split_after_lines?: number;
+    lines?: number;
+  } | null;
   note?: boolean;
   plate?: boolean;
 }
@@ -79,6 +94,19 @@ export interface PlanPage {
   opens?: boolean;
   continued_from_page?: number | null;
   reserved?: string | null;
+}
+
+/**
+ * One block the plan printed in pieces, and the piece each page holds.
+ *
+ * `split` is the plan's `split_after_lines`: lines printed before the cut, from
+ * the block's start. `lines` is what each piece draws, by its 1-based index.
+ */
+interface BlockParts {
+  /** Pieces the block prints in, as the plan states it. */
+  of: number;
+  split: number;
+  lines: Map<number, number>;
 }
 
 export interface Plan {
@@ -153,7 +181,7 @@ const KIND: Record<string, BodyBlock['kind']> = {
 };
 
 /** One plan row as the reader's block, or null when it draws nothing. */
-function blockOf(row: PlanRow): BodyBlock | null {
+function blockOf(row: PlanRow, parts?: BlockParts): BodyBlock | null {
   const kind = row.kind ?? '';
   const text = (row.text ?? '').trim();
   if (kind === 'image') {
@@ -167,7 +195,98 @@ function blockOf(row: PlanRow): BodyBlock | null {
   if (kind === 'heading') return { kind: 'heading', level: 2, text };
   if (kind === 'quote') return { kind: 'quote', text };
   if (kind === 'code') return { kind: 'code', text };
-  return { kind: 'paragraph', text };
+  // A continued paragraph's row carries the whole text and the piece this page
+  // prints. The piece's words are the drawn words (TASK-DK0321).
+  const piece = partText(text, row.part?.index, parts);
+  return piece ? { kind: 'paragraph', text: piece.text, part: piece.part } : { kind: 'paragraph', text };
+}
+
+/**
+ * Every block this plan split, keyed by the story and the block it belongs to.
+ *
+ * A block index is only meaningful inside its own story's body, so the key is
+ * the pair — the same rule the ledger uses to join two halves back into one
+ * block. The numbers are the plan's own: this map reads them and decides
+ * nothing.
+ */
+function collectParts(pages: PlanPage[]): Map<string, BlockParts> {
+  const found = new Map<string, BlockParts>();
+  for (const page of pages) {
+    for (const region of page.regions ?? []) {
+      for (const row of region.blocks?.body ?? []) {
+        const part = row.part;
+        const index = Math.round(Number(part?.index));
+        if (!part || !Number.isFinite(index) || index < 1 || typeof row.block !== 'number') continue;
+        const key = `${page.item}#${row.block}`;
+        const entry = found.get(key) ?? { of: 0, split: 0, lines: new Map<number, number>() };
+        entry.split = Math.max(entry.split, Math.round(Number(part.split_after_lines) || 0));
+        entry.lines.set(index, Math.max(1, Math.round(Number(part.lines) || 0)));
+        entry.of = Math.max(entry.of, index, Math.round(Number(part.of) || 0));
+        found.set(key, entry);
+      }
+    }
+  }
+  return found;
+}
+
+/** The character a cut at `fraction` of the text falls on, at a word boundary. */
+function cutAtWord(text: string, fraction: number): number {
+  const target = Math.round(text.length * Math.min(1, Math.max(0, fraction)));
+  if (target <= 0 || target >= text.length) return target;
+  // A paragraph breaks between words, not inside one: the last space at or before
+  // the target is the nearest cut the plan's line can mean. Ties take the earlier
+  // one, so no piece can come out empty.
+  const closer = [text.lastIndexOf(' ', target), text.indexOf(' ', target)]
+    .filter((at) => at > 0 && at < text.length)
+    .sort((a, b) => Math.abs(a - target) - Math.abs(b - target))[0];
+  return closer ?? target;
+}
+
+/**
+ * This page's piece of a block the plan split, from the plan's line numbers.
+ *
+ * The plan states the cut in lines, not in characters, so the cut is placed at
+ * the same fraction of the text the lines state. That keeps one author: the plan
+ * says how much of the paragraph is here, and the drawing spends exactly that.
+ * The halves join back into the whole text, with the space the cut stood for.
+ */
+function partText(
+  text: string,
+  index: number | undefined,
+  parts: BlockParts | undefined
+): { text: string; part: BlockPart } | null {
+  const at = Math.round(Number(index));
+  if (!parts || !Number.isFinite(at) || at < 1 || at > parts.of) return null;
+  const after = [...parts.lines.entries()].filter(([piece]) => piece > 1);
+  const total = parts.split + after.reduce((sum, [, drawn]) => sum + drawn, 0);
+  if (total <= 0) return null;
+  const before = at === 1 ? 0 : parts.split + after.filter(([piece]) => piece < at).reduce((sum, [, drawn]) => sum + drawn, 0);
+  const drawn = parts.lines.get(at) ?? 1;
+  const from = cutAtWord(text, before / total);
+  const to = at === parts.of ? text.length : cutAtWord(text, (before + drawn) / total);
+  return {
+    text: text.slice(from, to).trim(),
+    part: { index: at, of: parts.of, splitAfterLines: parts.split, lines: drawn }
+  };
+}
+
+/**
+ * Where each page sits in its story: the plan's own page list, not a flag.
+ *
+ * `region.continued` says only that a page continues something. The piece's
+ * number and the story's piece count are the pages the story prints on, which
+ * the plan states by printing them.
+ */
+function pagePieces(pages: PlanPage[]): Map<number, { part: number; parts: number }> {
+  const byItem = new Map<string, number[]>();
+  pages.forEach((page, index) =>
+    byItem.set(page.item, [...(byItem.get(page.item) ?? []), index])
+  );
+  const found = new Map<number, { part: number; parts: number }>();
+  for (const list of byItem.values()) {
+    list.forEach((index, at) => found.set(index, { part: at + 1, parts: list.length }));
+  }
+  return found;
 }
 
 /**
@@ -221,9 +340,13 @@ export function editionFromPlan(plan: Plan): AdaptedPlan {
   const perPage: Record<string, Omit<PageGeometry, 'page' | 'pages' | 'contract'>> = {};
   const items: EditionItem[] = [];
   const emptyPages: number[] = [];
+  // The plan's own splits and story pieces, read once for the whole edition.
+  const parts = collectParts(pages);
+  const pieces = pagePieces(pages);
 
   pages.forEach((page, index) => {
     const label = pageLabel(index);
+    const piece = pieces.get(index) ?? { part: 1, parts: 1 };
     const grid = page.grid;
     if (!grid || !Number.isFinite(grid.columns) || grid.columns < 1) {
       throw new PlanRefusal(
@@ -245,12 +368,20 @@ export function editionFromPlan(plan: Plan): AdaptedPlan {
     for (const region of page.regions ?? []) {
       const body = region.blocks?.body ?? [];
       const blocks: BodyBlock[] = [];
+      let lines = 0;
       for (const entry of body) {
-        const block = blockOf(entry);
-        if (block) blocks.push(block);
+        const block = blockOf(
+          entry,
+          typeof entry.block === 'number' ? parts.get(`${page.item}#${entry.block}`) : undefined
+        );
+        if (!block) continue;
+        blocks.push(block);
+        // A continued half's lines are the plan's (no second estimate); every other
+        // row's are derived from its text and the page's measure.
+        const stated = Math.round(Number(entry.part?.lines));
+        lines += Number.isFinite(stated) && stated > 0 ? stated : linesOf(block, grid, linePxPerRow);
       }
       if (blocks.length === 0) continue;
-      const lines = blocks.reduce((sum, block) => sum + linesOf(block, grid, linePxPerRow), 0);
       const title = (region.blocks?.title ?? '').trim();
       const placement: Placement = {
         page: label,
@@ -262,8 +393,8 @@ export function editionFromPlan(plan: Plan): AdaptedPlan {
         sectionKey: page.item,
         blockKey: page.item,
         role: page.role ?? region.role ?? null,
-        part: region.continued ? 2 : 1,
-        parts: region.continued ? 2 : 1,
+        part: piece.part,
+        parts: piece.parts,
         blockStart: 0,
         blockEnd: blocks.length,
         continuesOnPage: null,

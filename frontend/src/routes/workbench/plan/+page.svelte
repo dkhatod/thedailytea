@@ -62,7 +62,9 @@
 			{#if data.notes.rowsAreEstimated}
 				<li>
 					Row heights are <strong>estimated</strong> from each row's own text and its page's
-					measure: the plan states no per-row <code>lines</code>.
+					measure: the plan states no per-row <code>lines</code>. A paragraph the plan split
+					across two pages is the exception: its halves print the plan's own lines, cut at
+					the plan's own line.
 				</li>
 			{/if}
 			{#if data.notes.sectionsAreStories}

@@ -284,8 +284,25 @@ export interface ItemDisplay {
 }
 
 /** The closed set of body block kinds the RSS plugin emits (ADR-0010 §1). */
+/**
+ * One printed piece of a block a page break split (TASK-DK0321).
+ *
+ * The plan states the pieces; the drawing states the same numbers on the piece it
+ * prints. Nothing derives a second split from them.
+ */
+export interface BlockPart {
+  /** 1-based: the first piece opens the block. */
+  index: number;
+  /** Pieces the block prints in. */
+  of: number;
+  /** Lines printed before the cut, from the block's start. */
+  splitAfterLines: number;
+  /** Lines this piece draws. */
+  lines: number;
+}
+
 export type BodyBlock =
-  | { kind: "paragraph"; text: string }
+  | { kind: "paragraph"; text: string; part?: BlockPart }
   | { kind: "heading"; level: number; text: string }
   | { kind: "image"; url: string; alt?: string; width?: number; height?: number }
   | { kind: "list"; ordered: boolean; items: string[] }

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { BodyBlock } from '../layout/types';
 	import Media from './Media.svelte';
+	import Paragraph from './Paragraph.svelte';
 
 	interface Props {
 		blocks: BodyBlock[];
@@ -61,8 +62,7 @@
 	Svelte; an image only becomes an <img> when its URL is http(s) (see Media).
 -->
 {#each shown as { block, index } (index)}
-	{#if block.kind === 'paragraph'}
-		<p class={preview ? 'mb-[10px]' : ''}>{block.text}</p>
+	{#if block.kind === 'paragraph'}<Paragraph {block} {preview} />
 	{:else if block.kind === 'heading'}
 		<h4 class="font-headline mt-1 mb-1.5 text-[17px] leading-snug font-bold [column-span:none]">
 			{block.text}
