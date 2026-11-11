@@ -128,5 +128,7 @@ def test_a_refused_cache_cannot_be_rebuilt_from_doms_that_omit_a_picture(
     assert "incomplete" in printed and "banner" in printed, "and what could not be recovered"
     assert "re-derived from the DOM" not in printed, "no recovery was performed, so none is claimed"
     assert record["verified"] is False
-    assert record["missing"] == ["cdn.example/banner.png"]
+    # Completeness is claimed per source URL (Q47), so `missing` names the URL, not the
+    # normalised identity it collapses to.
+    assert record["missing"] == ["https://cdn.example/banner.png"]
     assert record["searched"] == ["dom-1440.json"]

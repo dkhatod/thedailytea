@@ -18,8 +18,22 @@ Writes, per snapshot, into `harness-local/slice/out/<snapshot>/`:
     plan-a4.json     what the surface draws at 1440
     plan-phone.json  the same ranges at 390
     index.html       the surface, which names the renderer that drew it
+    image-shapes.json  the intrinsic size of every picture in the material, and the reason for
+                     each one that could not be measured (`--shapes-check` gates it)
 
 and prints the counts. Exit code is non-zero if any finding is not empty.
+
+Two flags serve the **shape pass** (`scripts/slice/measure-shapes.mjs`), and one commands the
+freeze. They exist so the store, its keys and the derivation it is refusable under have one author
+— this module — and the browser script only measures:
+
+    --shapes-plan <snapshot>    the work order: every picture URL the material carries, with its
+                                identity, the derivation and the column width, as JSON
+    --shapes-record <snapshot>  read `{"measured": {url: [w, h]}, "failed": {url: why}}` from
+                                stdin and write `image-shapes.json`; prints the store's verdict
+    --shapes-check <snapshot>…  the freeze gate: exit 1 while any picture has no measured shape
+
+`--shapes-plan` and `--shapes-record` accept `--material <path>` in place of a snapshot name.
 """
 
 from __future__ import annotations
@@ -28,7 +42,7 @@ import hashlib
 import inspect
 import json
 import sys
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -38,6 +52,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 
 from app.composition.intent import identity, slice_report  # noqa: E402
 from app.composition.intent.folding import candidate_key  # noqa: E402
+from app.composition.intent.geometry import box  # noqa: E402
 from app.composition.intent.report import (  # noqa: E402
     blocking,
     image_shapes_from_evidence,
@@ -146,10 +161,11 @@ IDENTITY_VECTOR = (
 def _identity_derivation() -> str:
     """What this pass's picture identities were derived from: the whole rule, not a wrapper.
 
-    `image-shapes.json` is keyed by `asset_identity`. If the rule behind that key changes - the
-    case-only, query or encoded-delimiter decisions of ADR-0075 amendment 03 - an old cache
-    silently answers for keys that now mean something else. Measured once: a cache written before
-    that change lost a banner's shape, the advertisement printed, and `image-heavy` went 14 -> 17.
+    `image-shapes.json` is keyed by source URL and its shapes are collapsed onto
+    `asset_identity` for the plan. If the rule behind that key changes - the case-only, query or
+    encoded-delimiter decisions of ADR-0075 amendment 03 - a stored shape silently answers a
+    question that now means something else. Measured once: a cache written before that change lost
+    a banner's shape, the advertisement printed, and `image-heavy` went 14 -> 17.
 
     So the derivation is the identity module's own source, the schema, and what the normalisation
     answers for a fixed vector of URLs: a change to a helper, a constant or the file invalidates
@@ -165,62 +181,391 @@ def _identity_derivation() -> str:
 
 @dataclass(frozen=True)
 class Shapes:
-    """The shape evidence this pass will use, and what it is worth.
+    """What the store and this pass's DOMs say about the material's pictures.
 
-    `searched` names the sources that were read; `missing` is every picture in the material with no
-    measured shape. A missing shape is not a small loss: a picture excluded during the pass that
-    drew it is absent from that pass's DOM, so its shape cannot be recovered from it. The record
-    says so, and says a render pass is needed, instead of claiming a re-derivation it did not do.
+    `urls` is the per-source-URL truth, which is also the store's own key: a picture was measured
+    or it was not, and it never inherits another picture's size. `evidence` is the same fact
+    collapsed onto `asset_identity`, because that is the key the plan asks by; `conflicts` names
+    the identities that two different pictures share with two different sizes, where a collapse
+    would have to invent one.
+
+    `refused` is why the stored shapes were not read, and `searched` names the DOM snapshots this
+    pass added. A missing shape is not a small loss: a picture the plan excluded is absent from
+    the DOM of the pass that excluded it, so the page cannot report its size.
     """
 
+    urls: dict[str, list[int]]
     evidence: dict[str, list[int]]
+    conflicts: tuple[str, ...]
     refused: str | None
     searched: tuple[str, ...]
-    missing: tuple[str, ...]
 
-    @property
-    def verified(self) -> bool:
-        """Is every picture in the material measured? Only then is the store evidence."""
-        return not self.missing
+
+def shape_targets(material: Mapping[str, Any]) -> tuple[str, ...]:
+    """Every picture URL this material carries, in source order, once.
+
+    Every one of them, including the pictures the plan excludes: a plan that excludes a picture
+    never draws it, so the page's DOM cannot report its size, and a picture with no shape is a
+    picture the sponsor rule cannot recognise.
+
+    Keyed by the source URL, not by the collapsed identity. Completeness is a claim about what was
+    *measured*, and identity is a lossy view of it: `?w=cat` and `?w=dog` land on one identity
+    because a resize parameter is dropped by name, so an identity-keyed claim lets one picture
+    answer for another. A picture whose own URL was never measured is unmeasured, whatever else
+    happens to share its identity.
+    """
+    seen: dict[str, None] = {}
+    for envelope in material.get("items") or ():
+        for block in envelope.get("body") or ():
+            if block.get("kind") == "image" and block.get("url"):
+                seen.setdefault(str(block["url"]), None)
+    return tuple(seen)
+
+
+def _identity_evidence(
+    shapes: Mapping[str, Sequence[int]],
+) -> tuple[dict[str, list[int]], tuple[str, ...]]:
+    """Collapse per-URL shapes onto the identities the plan asks by, refusing to guess.
+
+    Two URLs can share one identity. Equal sizes are one picture under two addresses, and the
+    collapse is *proved* by the measurement. Different sizes are two pictures wearing one key: the
+    plan cannot say which one it means, so neither may borrow the other's dimensions and the
+    identity is named instead — uncertainty preserves, and a borrowed size is worse than none.
+    """
+    by_identity: dict[str, list[int]] = {}
+    conflicts: set[str] = set()
+    for url, size in shapes.items():
+        if len(size) != 2:
+            continue
+        key = asset_identity(url)
+        found = [int(size[0]), int(size[1])]
+        if key in by_identity and by_identity[key] != found:
+            conflicts.add(key)
+            continue
+        by_identity.setdefault(key, found)
+    evidence = {key: size for key, size in by_identity.items() if key not in conflicts}
+    return evidence, tuple(sorted(conflicts))
+
+
+def _completeness(
+    material: Mapping[str, Any], shapes: Mapping[str, Sequence[int]], reasons: Mapping[str, str]
+) -> dict[str, Any]:
+    """What a store cannot say about this material. One rule, read by the writer and the check."""
+    targets = shape_targets(material)
+    missing = [url for url in targets if url not in shapes]
+    evidence, conflicts = _identity_evidence(shapes)
+    return {
+        "pictures": len(targets),
+        "missing": missing,
+        "unmeasured": {url: str(reasons.get(url) or NO_SOURCE) for url in missing},
+        "evidence": evidence,
+        "conflicts": conflicts,
+    }
+
+
+def _report_verdict(snapshot: str, verdict: Mapping[str, Any]) -> None:
+    """Say, once, what is missing and what cannot be attributed — named and counted."""
+    missing: list[str] = list(verdict["missing"])
+    conflicts: tuple[str, ...] = tuple(verdict["conflicts"])
+    pictures: int = int(verdict["pictures"])
+    if missing:
+        print(
+            f"{snapshot}: shape evidence incomplete: {len(missing)} of {pictures} picture(s) have "
+            "no measured shape. The store is not verified and the sponsor rule cannot recognise "
+            f"them. Run `node scripts/slice/measure-shapes.mjs {snapshot}`."
+        )
+        for url in missing:
+            print(f"  unmeasured  {url}  {verdict['unmeasured'][url]}")
+    if conflicts:
+        print(
+            f"{snapshot}: {len(conflicts)} identity(ies) carry two different measured shapes; the "
+            "plan cannot be told which picture it means, so neither is used:"
+        )
+        for key in conflicts:
+            print(f"  conflict    {key}")
+    print(
+        f"{snapshot}: {pictures} picture(s) in the material, {pictures - len(missing)} measured, "
+        f"{len(missing)} unmeasured, {len(conflicts)} ambiguous; "
+        f"verified={not missing and not conflicts}"
+    )
+
+
+def _kept_shapes(stored: Stored, targets: Sequence[str]) -> dict[str, list[int]]:
+    """The stored shapes that speak for these source URLs, as two positive integers.
+
+    One rule for three readers — the build, the shape pass's writer and the freeze gate — because a
+    store holding a `0x0` or a one-number pair must be judged the same way wherever it is read.
+    """
+    wanted = set(targets)
+    return {
+        url: [int(size[0]), int(size[1])]
+        for url, size in stored.shapes.items()
+        if url in wanted and len(size) == 2 and int(size[0]) > 0 and int(size[1]) > 0
+    }
 
 
 def picture_shapes(material: Mapping[str, Any], snapshot: str) -> Shapes:
-    """The cached shapes, what this pass's DOMs add, and every picture neither can measure."""
+    """The cached shapes plus what this pass's DOMs add, per source URL.
+
+    A DOM shape arrives keyed by identity (`report.shape_evidence_from_dom`), so it can be given
+    to a source URL only when that identity belongs to exactly one URL in this material. When two
+    URLs share it, the snapshot cannot say which picture it drew, and a borrowed size would let a
+    picture answer for another.
+    """
     store = OUT / snapshot / "image-shapes.json"
-    evidence, refused = _load_evidence(store)
+    stored = _read_store(store)
+    targets = shape_targets(material)
+    urls = _kept_shapes(stored, targets)
     searched = tuple(
-        name
-        for name in ("dom-1440.json", "dom-390.json")
-        if (OUT / snapshot / name).exists()
+        name for name in ("dom-1440.json", "dom-390.json") if (OUT / snapshot / name).exists()
     )
+    drawn: dict[str, list[int]] = {}
     for name in searched:
-        evidence.update(shape_evidence_from_dom(json.loads((OUT / snapshot / name).read_text())))
-    wanted = {
-        asset_identity(str(block["url"]))
-        for envelope in material.get("items") or ()
-        for block in envelope.get("body") or ()
-        if block.get("kind") == "image" and block.get("url")
-    }
-    return Shapes(evidence, refused, searched, tuple(sorted(wanted - set(evidence))))
+        drawn.update(shape_evidence_from_dom(json.loads((OUT / snapshot / name).read_text())))
+    carriers: dict[str, int] = {}
+    for url in targets:
+        carriers[asset_identity(url)] = carriers.get(asset_identity(url), 0) + 1
+    for url in targets:
+        key = asset_identity(url)
+        size = drawn.get(key)
+        if url not in urls and size and len(size) == 2 and carriers.get(key) == 1:
+            urls[url] = [int(size[0]), int(size[1])]
+    evidence, conflicts = _identity_evidence(urls)
+    return Shapes(urls, evidence, conflicts, stored.refused, searched)
 
 
-def _load_evidence(store: Path) -> tuple[dict[str, list[int]], str | None]:
-    """Read the cached shapes, refusing a store written under another derivation."""
+#: The reason recorded for a picture no source measured at all. Named, because a picture that
+#: drops out of the store without one is the silent omission this pass exists to prevent.
+NO_SOURCE = "no source measured it"
+
+
+@dataclass(frozen=True)
+class Stored:
+    """What `image-shapes.json` holds: the shapes, why the rest have none, and any refusal."""
+
+    shapes: dict[str, list[int]]
+    reasons: dict[str, str]
+    refused: str | None
+
+
+def _read_store(store: Path) -> Stored:
+    """Read the store, refusing one written under another derivation.
+
+    A refused store contributes neither shapes nor reasons: it speaks for keys that now mean
+    something else, and a measured size is evidence while a refusal to load is not.
+    """
     if not store.exists():
-        return {}, None
+        return Stored({}, {}, None)
     try:
         payload = json.loads(store.read_text())
     except json.JSONDecodeError:
-        return {}, "unreadable"
+        return Stored({}, {}, "unreadable")
     if not isinstance(payload, dict) or "shapes" not in payload:
-        return {}, "unversioned"
+        return Stored({}, {}, "unversioned")
     if payload.get("derivation") != _identity_derivation():
-        return {}, "another derivation"
+        return Stored({}, {}, "another derivation")
     shapes = payload.get("shapes")
-    return (shapes if isinstance(shapes, dict) else {}), None
+    reasons = payload.get("unmeasured")
+    return Stored(
+        shapes if isinstance(shapes, dict) else {},
+        {str(key): str(why) for key, why in (reasons if isinstance(reasons, dict) else {}).items()},
+        None,
+    )
+
+
+def _load_evidence(store: Path) -> tuple[dict[str, list[int]], str | None]:
+    """The shapes alone, for callers that do not read the reasons."""
+    found = _read_store(store)
+    return found.shapes, found.refused
+
+
+def shape_work(material: Mapping[str, Any], snapshot: str) -> dict[str, Any]:
+    """The work order for the shape pass: what to measure, and under what rules.
+
+    Handed to `scripts/slice/measure-shapes.mjs`, so the script re-types neither the key (a source
+    URL, with its identity for the human reading the output) nor the derivation (this module's
+    own) nor the column width (the page box's). Returns plain JSON-able data, because it crosses a
+    process boundary.
+    """
+    return {
+        "snapshot": snapshot,
+        "store": str(OUT / snapshot / "image-shapes.json"),
+        "derivation": _identity_derivation(),
+        "width": box("a4").content_w,
+        "pictures": [
+            {"url": url, "identity": asset_identity(url)} for url in shape_targets(material)
+        ],
+    }
+
+
+def record_shapes(
+    snapshot: str,
+    material: Mapping[str, Any],
+    *,
+    measured: Mapping[str, Sequence[int]],
+    failed: Mapping[str, str],
+    searched: Sequence[str],
+    announce: bool = True,
+) -> dict[str, Any]:
+    """Write `image-shapes.json`: every picture it measured, and why the rest have no shape.
+
+    `measured` and `failed` are keyed by **source URL**, the unit completeness is claimed in: a
+    picture is measured or it is not, and it never answers with another picture's dimensions.
+
+    One writer for the store, called by the shape pass and by every build that merges a DOM into
+    it. That matters for the pictures the browser could not load: the reason is recorded, not
+    dropped, and a later writer with no reason of its own carries the stored one forward instead of
+    erasing the only explanation a reader would get. A failed *fetch* does not erase a shape this
+    store already measured — the shape is a fact about the asset, the failure a fact about one
+    request — so the next write starts from the store, never from the measurements alone.
+    `verified` is then one rule: every source picture measured, and no identity carrying two
+    different sizes.
+
+    Shapes are `[naturalWidth, naturalHeight]`, the intrinsic size the browser reports: the
+    portrait/landscape fact must not depend on how a page laid the picture out. A consumer turns
+    that into a height at its own column width (`content_w * h / w`).
+    """
+    targets = shape_targets(material)
+    store = OUT / snapshot / "image-shapes.json"
+    summary: dict[str, Any] = {
+        "snapshot": snapshot,
+        "store": str(store),
+        "derivation": _identity_derivation(),
+        "searched": list(searched),
+    }
+    if not targets:
+        if announce:
+            print(f"{snapshot}: no pictures in the material; nothing to measure")
+        return {
+            **summary,
+            "verified": True,
+            "pictures": 0,
+            "measured_count": 0,
+            "unmeasured_count": 0,
+            "missing": [],
+            "conflicts": [],
+        }
+
+    previous = _read_store(store)
+    wanted = set(targets)
+    shapes = _kept_shapes(previous, targets)
+    refused_load: dict[str, str] = {}
+    for url, size in measured.items():
+        if len(size) != 2 or int(size[0]) <= 0 or int(size[1]) <= 0:
+            # An image that fires `load` with a zero size is a broken asset, not a 0x0 picture.
+            refused_load[url] = "loaded with no intrinsic size"
+            continue
+        if url in wanted:
+            shapes[url] = [int(size[0]), int(size[1])]
+    verdict = _completeness(material, shapes, {**previous.reasons, **failed, **refused_load})
+    verified = not verdict["missing"] and not verdict["conflicts"]
+    written = {
+        "derivation": _identity_derivation(),
+        "verified": verified,
+        "missing": verdict["missing"],
+        "unmeasured": verdict["unmeasured"],
+        "conflicts": list(verdict["conflicts"]),
+        "searched": list(searched),
+        "shapes": shapes,
+    }
+    store.parent.mkdir(parents=True, exist_ok=True)
+    store.write_text(json.dumps(written, indent=2, sort_keys=True) + "\n")
+    if announce:
+        _report_verdict(snapshot, verdict)
+    return {
+        **summary,
+        "verified": verified,
+        "pictures": verdict["pictures"],
+        "measured_count": len(shapes),
+        "unmeasured_count": len(verdict["missing"]),
+        "missing": list(verdict["missing"]),
+        "conflicts": list(verdict["conflicts"]),
+    }
+
+
+def shape_check(snapshots: Sequence[str]) -> int:
+    """The freeze gate: exit non-zero while a picture in any snapshot has no measured shape.
+
+    Read-only, and it reads the *store*, not the build's print: a picture that could not be
+    measured is named with the reason it carries, counted, and blocking. It exits 1 on any
+    incompleteness or ambiguity, so "the freeze is blocked" is a command's exit code rather than
+    a sentence in a log nobody greps.
+    """
+    rows: list[dict[str, Any]] = []
+    for snapshot in snapshots:
+        material, _origin = material_for(snapshot)
+        store = OUT / snapshot / "image-shapes.json"
+        stored = _read_store(store)
+        targets = shape_targets(material)
+        reasons = dict(stored.reasons)
+        if not store.exists():
+            reasons = dict.fromkeys(targets, "no shape store: run measure-shapes.mjs")
+        elif stored.refused:
+            reasons = dict.fromkeys(targets, f"store refused ({stored.refused})")
+        shapes = _kept_shapes(stored, targets)
+        verdict = _completeness(material, shapes, reasons)
+        _report_verdict(snapshot, verdict)
+        rows.append(
+            {
+                "snapshot": snapshot,
+                "verified": not verdict["missing"] and not verdict["conflicts"],
+                "pictures": verdict["pictures"],
+                "measured_count": len(shapes),
+                "unmeasured": verdict["unmeasured"],
+                "conflicts": list(verdict["conflicts"]),
+            }
+        )
+    print(json.dumps(rows, indent=2))
+    return 0 if all(row["verified"] for row in rows) else 1
+
+
+def _shape_request(argv: Sequence[str]) -> tuple[dict[str, Any], str]:
+    """The material and the snapshot name a `--shapes-*` request names.
+
+    A snapshot name is read the way the build reads it (freeze, else fixture); `--material <path>`
+    measures a material file that is not bound to a snapshot, and takes its name from the path.
+    """
+    args = list(argv)
+    if "--material" in args:
+        at = args.index("--material")
+        path = Path(args[at + 1])
+        del args[at : at + 2]
+        snapshot = path.parent.name if path.name == "material.json" else path.stem
+        return json.loads(path.read_text()), snapshot
+    names = [row for row in args if not row.startswith("--")]
+    snapshot = names[0] if names else "synthetic"
+    material, _origin = material_for(snapshot)
+    return material, snapshot
 
 
 def main(argv: list[str]) -> int:
+    if "--shapes-plan" in argv:
+        material, snapshot = _shape_request(argv)
+        print(json.dumps(shape_work(material, snapshot), indent=2))
+        return 0
+    if "--shapes-record" in argv:
+        material, snapshot = _shape_request(argv)
+        payload = json.load(sys.stdin)
+        # Machine channel: the shape pass prints the measurement, this prints the store's verdict.
+        # One report per command, so a caller can parse either without guessing where it starts.
+        summary = record_shapes(
+            snapshot,
+            material,
+            measured=payload.get("measured") or {},
+            failed=payload.get("failed") or {},
+            searched=("measure-shapes",),
+            announce=False,
+        )
+        print(json.dumps(summary, indent=2))
+        return 0
+    if "--shapes-check" in argv:
+        # The freeze gate. Not `--check`: that one judges a plan against its DOM, and a picture
+        # nobody measured is not a plan defect, it is a missing witness.
+        return shape_check(
+            [row for row in argv if not row.startswith("--")]
+            or ["long-read", "image-heavy", "sparse", "synthetic"]
+        )
+
     use_measured = "--measured" in argv
     check_only = "--check" in argv
     snapshots = [row for row in argv if not row.startswith("--")] or ["synthetic"]
@@ -230,35 +575,21 @@ def main(argv: list[str]) -> int:
         # Picture-shape evidence is a cached artifact, not a per-pass guess: a pass that excludes
         # a picture stops drawing it, and measuring only what is drawn would lose the evidence
         # that justified the exclusion and readmit it on the next pass.
-        store = OUT / snapshot / "image-shapes.json"
         found = picture_shapes(material, snapshot)
         if found.refused:
             print(
                 f"{snapshot}: image-shapes cache refused ({found.refused}); searched "
                 f"{', '.join(found.searched) or 'no DOM snapshot'} for the pictures they drew"
             )
-        if found.missing:
-            print(
-                f"{snapshot}: shape evidence incomplete: {len(found.missing)} picture(s) have no "
-                f"measured shape ({', '.join(found.missing)}); a render pass that prints every "
-                "picture is required before their shapes are known"
-            )
-        if found.evidence:
-            store.parent.mkdir(parents=True, exist_ok=True)
-            store.write_text(
-                json.dumps(
-                    {
-                        "derivation": _identity_derivation(),
-                        "verified": found.verified,
-                        "missing": list(found.missing),
-                        "searched": list(found.searched),
-                        "shapes": found.evidence,
-                    },
-                    indent=2,
-                    sort_keys=True,
-                )
-                + "\n"
-            )
+        # The same writer the shape pass uses: what this pass's DOMs add is merged into the store
+        # under one rule, and a reason recorded for a picture no page drew survives the merge.
+        record_shapes(
+            snapshot,
+            material,
+            measured=found.urls,
+            failed={},
+            searched=found.searched,
+        )
         shapes = image_shapes_from_evidence(material, found.evidence)
         measured = measured_from_dom(snapshot)
         report = slice_report(
