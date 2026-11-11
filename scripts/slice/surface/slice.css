@@ -157,6 +157,13 @@ h2.head { margin: .1rem 0 .4rem; font-size: var(--dt-title-px); line-height: var
 .body {
   column-count: var(--body-columns, 1);
   column-gap: var(--body-gutter, 0px);
+  /* Fill down the first column, then across: a newspaper reads a column to its foot before the
+     next one starts. The default `balance` equalises the column heights, which on a page whose
+     content is short of two full columns leaves two ragged bottoms instead of one filled column
+     and one short — the awkward varying heights the owner saw. */
+  column-fill: auto;
+  /* A page's height is the sheet; columns fill it and the last one carries the remainder. */
+  block-size: var(--sheet-body-h, auto);
   max-width: min(var(--text-w, 544px), var(--body-w, var(--measure)));
   font-size: var(--dt-body-px);
   line-height: var(--dt-body-line);
