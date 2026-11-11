@@ -227,7 +227,9 @@ class Constraint:
 class Contract:
     lead: Lead
     pages: tuple[Page, ...]
-    devices: Mapping[str, Device]
+    #: Every item's devices, by item id: a pull quote and a figure are chosen from **one** item's
+    #: body, so a page reads its own item's (TASK-DK0291). `devices` below is the lead's view.
+    item_devices: Mapping[str, Mapping[str, Device]]
     structure: Mapping[str, Device]
     held: tuple[Held, ...]
     constraints: tuple[Constraint, ...]
@@ -260,6 +262,15 @@ class Contract:
     #: and the key a measured height is filed under (`folding.stated_pages`), so a reader of the
     #: plan needs it stated rather than re-derived — `plan["schedule"]` copies it.
     schedule: tuple[str, ...] = ()
+
+    @property
+    def devices(self) -> Mapping[str, Device]:
+        """The **lead's** devices: the edition view a one-item paper has always read."""
+        return self.item_devices.get(self.lead.item, {})
+
+    def devices_of(self, item: str) -> Mapping[str, Device]:
+        """One item's devices, keyed by name: the page that prints it reads these."""
+        return self.item_devices.get(item, {})
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -673,10 +684,10 @@ def build_intent(
     shapes_for_item = placed.shapes
     chosen_figure, chosen_quote = placed.figure, placed.quote
     fitted, page_findings = placed.pages, placed.findings
-    placed = frozenset(name for page in fitted for name, _px in page.repeats)
+    repeats_placed = frozenset(name for page in fitted for name, _px in page.repeats)
     devices: dict[str, Device] = {
-        "figure": _as_placed(chosen_figure, placed, "figure"),
-        "pull_quote": _as_placed(chosen_quote, placed, "pull_quote"),
+        "figure": _as_placed(chosen_figure, repeats_placed, "figure"),
+        "pull_quote": _as_placed(chosen_quote, repeats_placed, "pull_quote"),
         # There is no `plate` device. The front page's plate is a body picture row, flagged on the
         # row and drawn by the one picture path; a second statement about which picture leads could
         # only disagree with the row that prints (it pointed at the item's metadata image, which on
@@ -810,7 +821,7 @@ def build_intent(
             overridden=overridden,
         ),
         pages=tuple(pages),
-        devices=devices,
+        item_devices={lead_id: devices},
         structure=structure,
         held=held,
         constraints=CONSTRAINTS,

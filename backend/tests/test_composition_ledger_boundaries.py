@@ -327,10 +327,9 @@ def test_a_quote_cited_from_the_wrong_block_is_a_finding():
     assert isinstance(quote.payload, Sentence)
 
     sentence = Sentence(quote.payload.text, BlockRange(0, 1))  # cites a block that does not hold it
-    tampered = replace(
-        contract,
-        devices={**contract.devices, "pull_quote": replace(quote, payload=sentence)},
-    )
+    quote_replaced = replace(quote, payload=sentence)
+    item_devices = {contract.lead.item: {**contract.devices, "pull_quote": quote_replaced}}
+    tampered = replace(contract, item_devices=item_devices)
     ledger = emission_ledger(tampered)
 
     codes = [finding.code for finding in reconcile(ledger, plan=surface_plan(tampered))]
@@ -348,10 +347,9 @@ def test_a_figure_whose_value_is_not_in_its_cited_block_is_a_finding():
     assert figure.payload is not None and isinstance(figure.payload, Figure)
 
     invented = Figure("999", "Nine hundred and ninety-nine people, said nobody.", BlockRange(0, 1))
-    tampered = replace(
-        contract,
-        devices={**contract.devices, "figure": replace(figure, payload=invented)},
-    )
+    own = {**contract.devices, "figure": replace(figure, payload=invented)}
+    item_devices = {contract.lead.item: own}
+    tampered = replace(contract, item_devices=item_devices)
     ledger = emission_ledger(tampered)
 
     codes = [finding.code for finding in reconcile(ledger, plan=surface_plan(tampered))]
