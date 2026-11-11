@@ -40,11 +40,16 @@ from typing import Any
 #: nothing else: this story needs 16 pages and the edition has 15, so the plan is one close page
 #: carrying `held.needs-block` and no page of the story. The other five digests are unchanged,
 #: because no other one-item snapshot is near the ceiling.
+#:
+#: **Re-pinned again, for two phone shapes (`long-read`, `image-heavy`), at `DK0312`.** A publisher
+#: label prints at most once on a page and never on two pages in a row, so those two plans lost the
+#: repeated `Also from this publisher` chip on their consecutive closing pages. The four A4 digests
+#: are unchanged: their one-item plans carry no repeated label on consecutive pages.
 ONE_ITEM: Mapping[tuple[str, str], str] = {
     ("long-read", "a4"): "0bcf298372f889d0",
-    ("long-read", "phone"): "4cb4597498182b79",
+    ("long-read", "phone"): "d19d8c504ca8360e",
     ("image-heavy", "a4"): "ffe09474224f686d",
-    ("image-heavy", "phone"): "3205bf83577d5b82",
+    ("image-heavy", "phone"): "43098c12a29ccfd1",
     ("sparse", "a4"): "d6ef41feee9fd2f5",
     ("sparse", "phone"): "46506220e36cad86",
 }

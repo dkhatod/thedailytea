@@ -28,7 +28,13 @@ from app.composition.intent.heads import head_words, prints_the_deck
 from app.composition.intent.pages import page_label
 from app.composition.intent.pagination import is_stub
 from app.composition.intent.placement import grid_of
-from app.composition.intent.segments import KIND_CLOSING, label_for_page, own_title, region_label
+from app.composition.intent.segments import (
+    KIND_CLOSING,
+    label_for_page,
+    one_label_a_page,
+    own_title,
+    region_label,
+)
 
 RENDERER: Final[dict[str, Any]] = {
     "name": "paper-surface",
@@ -322,11 +328,9 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
     # `heads.prints_the_deck`.
 
     # The head above the body is the **page's**, and the page already states it: its own piece's
-    # title where it begins one, and the deck and byline only on the page that introduces the story
-    # (`contract.Page.head`, one rule in `heads.head_words`). Printing the display head again on a
-    # page that continues the piece is the same words twice; printing the *lead's* head on a page
-    # that opens another piece was the defect Q103 §2 names, and the key a measured height is filed
-    # under could not state it either way.
+    # title where it begins one, with deck and byline only on the page that introduces the story.
+    # Printing the display head again on a continuing page is the same words twice; printing the
+    # *lead's* head on a page that opens another piece was the defect Q103 §2 names.
     # The words **that print**, not the item's words: `heads.head_words` is the one rule for which
     # of the three a page draws. The loop's per-item pages open a piece mid-edition, so they print a
     # title and no deck or byline — the front page is the one region the renderer draws those for.
@@ -334,10 +338,8 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
     # measured round could not bind the page (`TASK-DK0299`).
     title, deck, byline = head_words(*page.head, opens=bool(page.opens), lead=page.role == "front")
     starts_piece = page.opens
-    # What the page states about whose words it prints. The piece it opens names it; a page
-    # that opens nothing and prints one run's material states the run's label
-    # (`segments.label_for_page`), so the publisher's words never reach the reader under the
-    # item's head.
+    # Whose words the page says it prints: the piece it opens, or the one run the page is - so a
+    # publisher's words never print under the item's head (`segments.label_for_page`).
     carried = [found.owner(row["block"]) for row in body_rows]
     label = label_for_page(page.segment, carried, opens=bool(starts_piece))
     # The material a labelled run contributes is named **where it starts**, not only at the page
@@ -484,6 +486,7 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
         row["remainder_use"] = _remainder_use_for_regions(story["regions"])
         pages.append(row)
 
+    one_label_a_page(pages)
     # The incoming cue names where the page's own piece came from; the outgoing cue names the
     # material that continues, and that is not always the page's own piece (Q19).
     content = [

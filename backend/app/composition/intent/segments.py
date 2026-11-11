@@ -1012,3 +1012,46 @@ def _lede(start: int, end: int, item_title: str) -> Segment:
         item_title or None,
         Reason("boundary", "boundary.lede-start", {"at": start}),
     )
+
+
+def one_label_a_page(pages: Sequence[dict[str, Any]]) -> int:
+    """At most one publisher label per page, and never on two pages in a row (TASK-DK0312).
+
+    Five labels on five consecutive pages were each individually true - one per item, named where
+    each item's closing run starts - and together they read as a stutter, which is where a mark
+    stops being information. So the label belongs to the *material under it*, not to the run:
+
+    * a page that is only publisher material keeps its page-level chip, once at the top, and loses
+      the row marks that repeat it;
+    * a mixed page keeps the row mark on its first labelled run and no other;
+    * a page whose label the previous page already printed keeps none: consecutive runs of one
+      publisher are covered by the label a reader has just read, and the page after it may speak
+      again because a page that says nothing resets the memory.
+
+    Returns the number of labels removed, so a caller can record that the rule did something."""
+    removed = 0
+    previous = False
+    for page in pages:
+        blocks = [region.get("blocks") or {} for region in page.get("regions") or []]
+        chipped = [block for block in blocks if block.get("label")]
+        rows = (row for block in blocks for row in block.get("body") or [])
+        marked = [row for row in rows if row.get("material_label")]
+        if not chipped and not marked:
+            continue
+        if previous:
+            for row in marked:
+                row.pop("material_label", None)
+                removed += 1
+            for block in chipped:
+                block["label"] = None
+                removed += 1
+            previous = False
+            continue
+        # The page's own chip is the statement; row marks would repeat it.
+        keep = 0 if chipped else 1
+        for index, row in enumerate(marked):
+            if index >= keep:
+                row.pop("material_label", None)
+                removed += 1
+        previous = True
+    return removed

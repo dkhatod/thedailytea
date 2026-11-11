@@ -4,7 +4,7 @@ title: "One publisher label, and never two in a row"
 owner: "Dhruv Khatod"
 branch: ""
 base: "ccd15b17d1bf4f439070b12556ae67c762987585"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: IN_PROGRESS
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -81,14 +81,58 @@ the first row of the first labelled run only.
 3. Assert the four falsifiers on all four snapshots.
 
 ## Progress
-- <date>: <what happened, what was decided>
+- 2026-11-11: the label is now a sequence rule (`segments.one_label_a_page`) applied once over the
+  assembled pages. `long-read` A4 goes from 4 labelled pages / 7 statements to 2 / 2, no adjacency,
+  and a page that says nothing resets the rule so the rhythm alternates rather than stopping.
 
 ## Recall
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- <PR URL, migration files, ADR links>
+
+**Where the label is decided.** Two functions, one place:
+
+- `segments.label_for_page` / `region_label` still author *why* a run is labelled and *what* it says
+  (`LABELS[KIND_CLOSING]`, one home); `plan.py`'s `_story` still marks the first row of a labelled
+  run on a mixed page.
+- `segments.one_label_a_page(pages)` is new: a **sequence** pass over the assembled page dicts,
+  called once in `surface_plan` after every page's rows exist. It keeps the page-level chip where
+  the page *is* the run (once, at the top) and drops the row marks that repeat it; on a mixed page
+  it keeps the first row mark and drops the rest; and it drops the label on any page whose
+  previous page already printed one. A page that says nothing resets the memory, so the next page
+  may speak again — which is why the result alternates instead of stopping.
+
+**Before and after, `long-read` A4** (`harness-local/freeze/long-read`):
+
+| page | cols | before | after |
+|---|---|---|---|
+| 10 | 2 | chip *and* row mark on block 46 | chip only |
+| 11 | 2 | row mark on block 7 | — |
+| 12 | 1 | chip *and* row mark on block 8 | chip only |
+| 13 | 2 | chip *and* row mark on block 11 | — |
+| **total** | | **4 pages, 7 statements** | **2 pages, 2 statements** |
+
+No two consecutive pages carry it (10, 12), no page carries more than one, and the 5-in-a-row the
+owner read becomes 2 — the material between them still prints, unlabelled, because the label it
+needs was just read.
+
+**Falsifiers.**
+
+1. *No two consecutive pages, and never two on one page* — the table above: pages 10 and 12 only;
+   the two pages that had a chip **and** a row mark (the "two sentences back to back") now have one
+   statement each.
+2. *A tail's blocks still print, unchanged* — the body rows of every page compared before/after by
+   text: identical, 56 rows.
+3. *A page that is only publisher material still states it once at the top* — pages 10 and 12 keep
+   their page-level chip and lose the row mark that repeated it.
+4. *One home for the words, and `promo` still absent* — `LABELS[KIND_CLOSING]` unchanged;
+   `test_composition_publisher_label.py` (including the `promo`-absent assertion) passes.
+
+**The goldens.** Two phone shapes moved (`long-read` phone, `image-heavy` phone) and were re-pinned
+with the reason in `_goldens.py`: those plans lost the repeated chip on consecutive closing pages.
+The four A4 digests are unchanged, so the label rule changed no pagination.
+
 
 ## Claims
 <!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even
@@ -98,7 +142,10 @@ the first row of the first labelled run only.
 
 | claim | probe | result | not proved |
 |---|---|---|---|
-| <one sentence a reader would recognise> | `<exact command>` or `path/to/artifact.json` -> `<field>` | <the number or the pass count> | <what this does not cover> |
+| No page prints the label twice, and no two consecutive pages print it. | `long-read` A4 plan -> per-page chips and row marks | pages 10 and 12 only; 2 statements, was 7 | the private corpus changes; the rule is structural, the count is this snapshot's |
+| A tail's blocks still print, unchanged. | plan before/after with the pass disabled -> body text per page | identical, 56 rows | the labels' *position* within a page is unchanged too, but only for the kept label |
+| A page that is only publisher material states it once at the top. | pages 10/12 keep the chip, lose the row mark | 2 chips, 0 row marks | a page mixing two *different* publishers is still unlabelled (mixed), as before |
+| The words have one home and `promo` stays absent. | `pytest backend/tests/test_composition_publisher_label.py` | passes, `LABELS[KIND_CLOSING]` untouched | none beyond this row |
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran
@@ -117,10 +164,10 @@ the first row of the first labelled run only.
 - none
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
-- **PR:**
-- **Merge commit:**
+- **Current state:** implemented; two phone goldens re-pinned for the reason recorded beside them.
+- **Next action:** review. `pagination.py`/`placement.py` were not touched (banker agent's round).
+- **PR:** none.
+- **Merge commit:** none.
 
 ## Verification
 
