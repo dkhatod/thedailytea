@@ -271,26 +271,45 @@ def _plan_head(plan: Mapping[str, Any]) -> tuple[str, str, str] | None:
 
 
 def plan_heads(plan: Mapping[str, Any]) -> dict[int, tuple[bool, tuple[str, str, str]]]:
-    """The three words each plan page prints above its body, read from the region it drew.
+    """The three words each plan page prints above its body: **the row's head**, else the region's.
 
     The page states its own head (its own piece's title where it begins one, the deck and byline
     only on the page that introduces the story), so the producer reads them and does not re-derive
     the rule: a re-derivation is a second author, and a key that disagrees with its drawing refuses
     every page it was meant to bind (Q103 §2). A page that draws no body states no head.
+
+    **The row is read first.** A mixed page hands its opening to a second placement, and that
+    placement's region is not `regions[0]`: reading the first region read a **continuation**, which
+    is necessarily bare, and refused `long-read` A4 page 6 against a drawing that prints “Be
+    outside for the sunrise” (`b62e07fd`, `TASK-DK0348`).
+
+    **The fallback is for a legacy plan, and it is stated here because it is a second rule:** a plan
+    written before a page stated its own head has no `row["head"]`, so the first region that names
+    a piece answers instead. A page whose regions all name nothing still reads `regions[0]`, which
+    is what this function read before the row existed.
     """
     heads: dict[int, tuple[bool, tuple[str, str, str]]] = {}
     for row in plan.get("pages") or ():
         regions = row.get("regions") or ()
         if not regions:
             continue
-        blocks = regions[0].get("blocks") or {}
-        title = str(blocks.get("title") or "")
+        stated = row.get("head")
+        if isinstance(stated, (list, tuple)) and len(stated) == 3:
+            title, deck, byline = (str(one or "") for one in stated)
+        else:
+            blocks = next(
+                (
+                    region.get("blocks") or {}
+                    for region in regions
+                    if (region.get("blocks") or {}).get("title")
+                ),
+                regions[0].get("blocks") or {},
+            )
+            title = str(blocks.get("title") or "")
+            deck, byline = str(blocks.get("deck") or ""), str(blocks.get("byline") or "")
         # `opens` is what decides whether a title prints; the plan states the title, so a page that
         # prints one begins its piece. It is only read by a merge, and the producer states no rule.
-        heads[int(row["number"])] = (
-            bool(title),
-            (title, str(blocks.get("deck") or ""), str(blocks.get("byline") or "")),
-        )
+        heads[int(row["number"])] = (bool(title), (title, deck, byline))
     return heads
 
 
