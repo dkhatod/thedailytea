@@ -27,7 +27,7 @@
   "backend/app/composition/facets.py": 284,
   "backend/app/composition/feed.py": 145,
   "backend/app/composition/intent/__init__.py": 123,
-  "backend/app/composition/intent/contract.py": 1251,
+  "backend/app/composition/intent/contract.py": 1331,
   "backend/app/composition/intent/gate.py": 295,
   "backend/app/composition/intent/geometry.py": 296,
   "backend/app/composition/intent/folding.py": 611,

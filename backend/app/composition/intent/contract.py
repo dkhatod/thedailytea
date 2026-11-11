@@ -85,6 +85,62 @@ class Passage:
 
 
 @dataclass(frozen=True)
+class Placement:
+    """One piece of material on a page: the words, their ranges, and how they got there.
+
+    A page may carry **more than one** (TASK-DK0341): after a story ends its sheet may take the
+    next story's head and opening lines, and the next story still prints whole — a page never
+    carries a teaser. Today every page carries exactly one, derived by `Page.placements` from the
+    page's own fields, so the plan is byte-identical and every consumer keeps reading `Page` while
+    the model gains the room for the second.
+
+    One placement is the unit a reader resolves: `item` is the body its `ranges` index, `role` is
+    the job this material does on this page (a page's own role is its first placement's), and
+    `used_px` is what it spends. `Page.used_px` is the sum.
+    """
+
+    item: str
+    role: str
+    used_px: float
+    blocks: tuple[int, ...] = ()
+    ranges: tuple[BlockRange, ...] = ()
+    passages: tuple[Passage, ...] = ()
+    pictures: tuple[str, ...] = ()
+    picture_boxes: tuple[tuple[int, float, float], ...] = ()
+    deferred_blocks: tuple[int, ...] = ()
+    repeats: tuple[tuple[str, float], ...] = ()
+    shrunk: tuple[tuple[int, float, float], ...] = ()
+    segment: Segment | None = None
+    opens: bool = False
+    head: tuple[bool, tuple[str, str, str]] = (False, ("", "", ""))
+    refused: Reason | None = None
+    proposed: str | None = None
+    earned: Reason | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        """The placement as data. Key names are the page's, so a reader of one reads both."""
+        return {
+            "item": self.item,
+            "role": self.role,
+            "used_px": round(self.used_px, 1),
+            "blocks": list(self.blocks),
+            "ranges": [span.as_dict() for span in self.ranges],
+            "passages": [row.as_dict() for row in self.passages],
+            "pictures": list(self.pictures),
+            "picture_boxes": [list(row) for row in self.picture_boxes],
+            "deferred_blocks": list(self.deferred_blocks),
+            "repeats": [[name, round(height, 1)] for name, height in self.repeats],
+            "shrunk": [list(row) for row in self.shrunk],
+            "segment": None if self.segment is None else self.segment.as_dict(),
+            "opens": self.opens,
+            "head": list(self.head),
+            "refused": None if self.refused is None else self.refused.as_dict(),
+            "proposed": self.proposed,
+            "earned": None if self.earned is None else self.earned.as_dict(),
+        }
+
+
+@dataclass(frozen=True)
 class Page:
     """One page of the slice: what it prints, and why it prints that."""
 
@@ -161,6 +217,36 @@ class Page:
     @property
     def fits(self) -> bool:
         return self.overflow_px <= 0.5
+
+    @property
+    def placements(self) -> tuple[Placement, ...]:
+        """The material on this page, in reading order. One, until the second placement lands.
+
+        Derived from the page's own fields today, which is what makes the refactor a move: a
+        caller that reads placements now reads the same numbers `Page` states, and when a page
+        carries an opening the tuple grows and the page's totals become the sum (TASK-DK0341).
+        """
+        return (
+            Placement(
+                item=self.item,
+                role=self.role,
+                used_px=self.used_px,
+                blocks=self.blocks,
+                ranges=self.ranges,
+                passages=self.passages,
+                pictures=self.pictures,
+                picture_boxes=self.picture_boxes,
+                deferred_blocks=self.deferred_blocks,
+                repeats=self.repeats,
+                shrunk=self.shrunk,
+                segment=self.segment,
+                opens=self.opens,
+                head=self.head,
+                refused=self.refused,
+                proposed=self.proposed,
+                earned=self.earned,
+            ),
+        )
 
     def as_dict(self) -> dict[str, Any]:
         row: dict[str, Any] = {
@@ -967,7 +1053,7 @@ def build_intent(
                     "measure_px": round(drawn, 1),
                     "content_px": round(page_box.content_w, 1),
                     "remainder_px": round(page_box.content_w - drawn, 1),
-                    "why": "the body does not fill the content box and nothing is designed for the rest",
+                    "why": "the body does not fill the content box; nothing is designed for it",
                 },
             )
         )
