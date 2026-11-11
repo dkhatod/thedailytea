@@ -4,7 +4,7 @@ title: "Let a page earn its role from the material"
 owner: "Dhruv Khatod"
 branch: ""
 base: "3814b43858d8527bbbaaa97e1c552ca767ca6f00"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: IN_PROGRESS
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-DK0224"]        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -55,6 +55,7 @@ No device rendering, no banker, no reader change, no stance file edit beyond rea
 - <date>: <what happened, what was decided>
 
 ## Recall
+### 2026-11-11T04:41:41+00:00 composition: RULE-006, INBOX, INBOX, INBOX, INBOX
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
@@ -88,7 +89,12 @@ No device rendering, no banker, no reader change, no stance file edit beyond rea
 - none
 
 ## Terminal Status
-- **Current state:**
+- **Current state:** CODE_COMPLETE on `feat/composition-overhaul` (`31f30e0`, `7d46f62`, `75a35c3`).
+  The boundary landed: `PageMaterial` + `page_material()` + `revalidate()`, with `page.refused` on the page.
+  The index path is deleted. Five reviewer defects fixed; three editions as tests.
+- **Next action:** the paginator still prints one item, so editions (b) and (c) exercise `revalidate` directly
+  rather than end to end. Make the paginator print a second item, re-run them as full editions, then M3.
+
 - **Next action:**
 - **PR:**
 - **Merge commit:**

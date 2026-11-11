@@ -4,7 +4,7 @@ title: "Profile the material before any page is decided"
 owner: "Dhruv Khatod"
 branch: ""
 base: "3814b43858d8527bbbaaa97e1c552ca767ca6f00"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: IN_PROGRESS
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -95,6 +95,7 @@ invented, and a named refusal for material that cannot enter a page."
 - <date>: <what happened, what was decided>
 
 ## Recall
+### 2026-11-11T04:08:59+00:00 composition: RULE-006, INBOX, INBOX, INBOX, INBOX
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
@@ -128,7 +129,12 @@ invented, and a named refusal for material that cannot enter a page."
 - none
 
 ## Terminal Status
-- **Current state:**
+- **Current state:** CODE_COMPLETE on `feat/composition-overhaul`. `c464617` + the Q83/Q87 rounds
+  (`f9087a0`, `d0c29aa`) + `46ce41d`. Three review rounds: deck preference, picture policy, zero dimensions,
+  identity, quote-vs-claim, cover metadata — all fixed with the reviewer's reproductions as red-before.
+- **Next action:** none. The profile is read by the sequence; the drawing path (M4) turns "may print" into
+  "prints".
+
 - **Next action:**
 - **PR:**
 - **Merge commit:**

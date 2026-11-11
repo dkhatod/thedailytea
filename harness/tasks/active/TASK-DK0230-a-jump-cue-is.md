@@ -4,7 +4,7 @@ title: "A jump cue is a label, not an icon button"
 owner: "Dhruv Khatod"
 branch: ""
 base: "ae2b54b7a18a05b261ba2fb931f46e5aebae3d62"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: IN_PROGRESS
 subproject: "frontend"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
