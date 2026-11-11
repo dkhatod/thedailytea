@@ -477,6 +477,39 @@ def _page_holding(
     return (page, None) if disagreed is None else (None, disagreed)
 
 
+def block_costs(drawn: Mapping[str, Any]) -> dict[int, float]:
+    """What each source block costs, from the drawn page: the one reading of a DOM's heights.
+
+    A block's cost is what every piece of it prints at. A paragraph the paginator continued prints
+    in two pieces on two pages, and its whole cost is the sum of them (the first piece carries no
+    closing gap, the last one does). Taking the last row instead would halve the block on the next
+    pass and split it again — the witness writing the plan.
+
+    **Two rows of a block are its pieces only when the page said so.** A plan whose ranges overlap
+    draws the same block in full on two pages, and both rows carry no `part`: summing those counted
+    one block's height twice, so the next pass charged pages for heights the browser never drew —
+    every page holding two rows and 565px of charge (TASK-DK0306). The pieces are the rows that
+    name themselves; a block drawn more than once without one is one drawing, and the tallest of
+    them is what it costs.
+    """
+    rows: dict[int, float] = {}
+    pieces: dict[int, dict[int, float]] = {}
+    for page in drawn.get("pages") or ():
+        for row in page.get("blocks") or ():
+            if row.get("height") is None:
+                continue
+            block = row["block"]
+            cost = float(row.get("cost", row.get("height")))
+            part = row.get("part")
+            if part is None:
+                rows[block] = max(rows.get(block, 0.0), cost)
+            else:
+                pieces.setdefault(block, {})[int(part)] = cost
+    for block, by_part in pieces.items():
+        rows[block] = sum(by_part.values())
+    return rows
+
+
 def measured_from_dom(snapshot: str, material: Mapping[str, Any]) -> dict[str, dict]:
     """What the previous pass's DOM snapshots measured, per shape: the re-measure half.
 
@@ -515,17 +548,7 @@ def measured_from_dom(snapshot: str, material: Mapping[str, Any]) -> dict[str, d
         if refusal is not None:
             unverified.setdefault(shape, []).append(refusal)
             continue
-        # A block's cost is what every piece of it prints at. A paragraph the paginator continued
-        # prints in two pieces on two pages, and its whole cost is the sum of them (the first
-        # piece carries no closing gap, the last one does). Taking the last row instead would
-        # halve the block on the next pass and split it again — the witness writing the plan.
-        rows: dict[int, float] = {}
-        for page in drawn.get("pages") or ():
-            for row in page.get("blocks") or ():
-                if row.get("height") is None:
-                    continue
-                block = row["block"]
-                rows[block] = rows.get(block, 0.0) + float(row.get("cost", row.get("height")))
+        rows = block_costs(drawn)
         if rows:
             heights[shape] = rows
         costs = page_costs_from_dom(drawn)

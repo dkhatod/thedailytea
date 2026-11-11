@@ -165,3 +165,70 @@ def test_a_miss_names_the_page_the_field_and_both_values():
     assert "deck" in message and "byline" in message, "the differing lines are named"
     assert "title" not in message, "the line that agrees is not blamed"
     assert "blocks: no plan page holds" in build._miss({}, drawn), "an unheld page says so"
+
+
+# 7 · a block drawn twice is one drawing; a block split is two pieces (TASK-DK0306)
+def test_a_block_drawn_twice_in_full_costs_its_height_once() -> None:
+    """A plan whose ranges overlap draws one block on two pages, and both rows say `part: null`.
+
+    Summing them counted the block twice, so the next measured pass charged a page for heights
+    the browser never drew: every page held two rows and 565px of charge. The block costs one
+    drawing — the taller of the two.
+    """
+    build = cache.load_build()
+    drawn = {
+        "pages": [
+            {"id": "page-1", "blocks": [{"block": 0, "height": 90, "cost": 101.7}]},
+            {"id": "page-9", "blocks": [{"block": 0, "height": 90, "cost": 101.7}]},
+            {"id": "page-2", "blocks": [{"block": 6, "height": 352.4, "cost": 352.4}]},
+            {"id": "page-9b", "blocks": [{"block": 6, "height": 237.6, "cost": 237.6}]},
+        ]
+    }
+    assert build.block_costs(drawn) == {0: 101.7, 6: 352.4}, "one drawing, not two"
+
+
+def test_a_continued_paragraph_costs_both_of_its_pieces() -> None:
+    """The rule the fix must not lose: `part: 1` and `part: 2` are one block's two halves."""
+    build = cache.load_build()
+    drawn = {
+        "pages": [
+            {"id": "page-1", "blocks": [{"block": 8, "height": 67.5, "cost": 67.5, "part": 1}]},
+            {"id": "page-2", "blocks": [{"block": 8, "height": 67.5, "cost": 79.2, "part": 2}]},
+        ]
+    }
+    assert build.block_costs(drawn) == {8: 146.7}, "both halves, not the last one"
+
+
+def test_every_page_charges_the_blocks_its_ranges_cover() -> None:
+    """The invariant, with heights as the input and the plan as the output.
+
+    A page's `used_px` is the cost of the blocks its own `ranges` cover, plus the display repeat
+    it prints. The heights are set here, not read back from the plan, so the assertion cannot
+    agree with itself: change a page's ranges and the charge must move with them.
+    """
+    from app.composition.intent import build_intent, surface_plan
+
+    material = _material()
+    heights = {block: 40.0 + 17.0 * block for block in range(60)}
+    for shape in ("a4", "phone"):
+        plan = surface_plan(build_intent(material, shape=shape, heights=heights), shape=shape)
+        for page in plan["pages"]:
+            covered = {i for r in page.get("ranges") or () for i in range(r["start"], r["end"])}
+            charged = round(sum(heights.get(block, 0.0) for block in covered), 1)
+            # Two things a page charges that are not the whole blocks its ranges cover: a display
+            # repeat it prints, and the share of a paragraph it continues (`part` on the row). Both
+            # are stated by the page; without either, the charge is the covered blocks and nothing
+            # else — which is what the doubled heights of TASK-DK0306 broke.
+            stated = any(region.get("repeat") for region in page.get("regions") or ()) or any(
+                row.get("part")
+                for region in page.get("regions") or ()
+                for row in (region.get("blocks") or {}).get("body") or ()
+            )
+            delta = round(float(page.get("used_px") or 0.0) - charged, 1)
+            assert stated or delta == 0.0, (
+                shape,
+                page["number"],
+                sorted(covered),
+                charged,
+                page.get("used_px"),
+            )
