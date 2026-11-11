@@ -20,13 +20,21 @@ from collections.abc import Mapping
 from typing import Any
 
 #: One item's plan, per snapshot and shape, before the edition could print more than one.
+#:
+#: **Re-pinned once, at `73a7b62`, and the reason is measured, not assumed.** The one-item plan
+#: gained `pages[].item` — the item each page belongs to (TASK-DK0291) — and that is the whole of
+#: the difference: `columns` has been in `geometry` since `60aafa3`, the reserve table is
+#: unchanged, and these plans carry no `body_grid` at all, because a plan that cuts no sequence
+#: chooses no columns (`TASK-DK0298`). A digest diff between `73a7b62~1` and its child shows
+#: `ADDED pages[i].item` and nothing else. Do not re-pin again without a second reason, in the
+#: commit that earns it.
 ONE_ITEM: Mapping[tuple[str, str], str] = {
-    ("long-read", "a4"): "d1563f11d1f16f06",
-    ("long-read", "phone"): "2086b92dff88d382",
-    ("image-heavy", "a4"): "b1454d2cdf1f14a9",
-    ("image-heavy", "phone"): "cc837ae802c3e897",
-    ("sparse", "a4"): "eeb7723ec1922c13",
-    ("sparse", "phone"): "73fd6466de372699",
+    ("long-read", "a4"): "de5b416702b1d433",
+    ("long-read", "phone"): "2af6036f1b909b1b",
+    ("image-heavy", "a4"): "959f76355c4bef96",
+    ("image-heavy", "phone"): "f70c65358cfbef32",
+    ("sparse", "a4"): "9f28c24567a1b7f0",
+    ("sparse", "phone"): "be5a67065d8b0de9",
 }
 
 
