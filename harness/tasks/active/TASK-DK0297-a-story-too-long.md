@@ -4,7 +4,7 @@ title: "A story too long to print gets a brief that opens in the reader"
 owner: "Dhruv Khatod"
 branch: ""
 base: "5ce068b76ae615ddbd2259bde468d46be1686d30"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: IN_PROGRESS
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -77,14 +77,64 @@ row with the link, and keep the item's held reason intact.
 3 . Assert the four falsifiers; report what the briefs page costs in pages.
 
 ## Progress
-- <date>: <what happened, what was decided>
+- 2026-11-11: `intent/briefs.py` (the doorway), the close page's `briefs` rows, and the surface's
+  "still in the day" region. `long-read` A4: 2 briefs, 14 pages unchanged, close page at its box.
 
 ## Recall
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- <PR URL, migration files, ADR links>
+
+**Where it lives.** `intent/briefs.py` is the doorway: `LENGTH_HELD` (the reason codes that mean
+*held for length* - `held.needs-block`, not a budget hold), `held_briefs` (one row per story) and
+`held_rows` (the close page's ledger line, moved here so the list and the doors sit together).
+`plan.py`'s close-page branch states both; the surface draws the briefs as a "still in the day"
+region under the ledger. No `pagination.py`, `placement.py`, `furniture.py`, `boundaries.py`,
+`folding.py`, `contract.py` or `report.py` was touched.
+
+**The row** (one per held-for-length story):
+
+```json
+{
+  "item": "item-12",
+  "title": "The states come for OpenAI",
+  "summary": "Will the approach that beat Meta in New Mexico work against ChatGPT?",
+  "summary_absent": false,
+  "url": "https://www.platformer.news/openai-states-lawsuit-liability/",
+  "source": "Platformer",
+  "reason": {"kind": "held", "code": "held.needs-block", "params": {...}}
+}
+```
+
+`summary` is the source's deck with the feed's HTML entities decoded and nothing else changed
+(`html.unescape` is the only transformation); a source that states no deck gets `"summary": null,
+"summary_absent": true` and the surface prints "the source states no summary". The `url` is the
+item's own; a brief without one would be decoration.
+
+**Falsifiers** (`backend/tests/test_composition_held_briefs.py`, 7 passed):
+
+1. One brief per held-for-length story, its own title, its summary a substring of the source's deck -
+   asserted item by item on `long-read` A4 (which holds `item-12`, 64 blocks, and `item-26`).
+2. The link is the item's own URL and is on the plan; the no-summary case is stated, not filled.
+3. The `held` record is unchanged (`plan["held"]` reason equals the contract's), and no page states
+   the held story's title as its head - a brief is a door, not a print.
+4. The close page keeps its ledger lines and counts, and every page that opens a piece still states
+   its head.
+5. **Cost: no page.** 14 pages before and after; the briefs are two rows on the close page, which
+   draws at its 1123px box (measured in Chromium at 1440px: close page 1123, `min-height`
+   1122.52), so nothing overflows and no page was added.
+
+**What a reader now sees** on the close page, in order: `NOT IN THIS EDITION` (the ledger: title,
+block count, reason), `STILL IN THE DAY` (the two briefs - a linked title, the source's own summary,
+`Platformer · held.needs-block`), then `THIS EDITION` (counts). The day's biggest story is a door
+even when the paper could not print it.
+
+**Note on the goldens.** The four non-`sparse` one-item digests currently move, but those plans
+carry **zero briefs** (a one-item edition holds nothing for length), so the movement is the capacity
+agent's in-flight work, not this task. Not re-pinned here on purpose: re-pinning now would bake
+their half-applied state into the pin.
+
 
 ## Claims
 <!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even
@@ -94,7 +144,11 @@ row with the link, and keep the item's held reason intact.
 
 | claim | probe | result | not proved |
 |---|---|---|---|
-| <one sentence a reader would recognise> | `<exact command>` or `path/to/artifact.json` -> `<field>` | <the number or the pass count> | <what this does not cover> |
+| A story held for length reaches the reader as exactly one brief. | `pytest backend/tests/test_composition_held_briefs.py` | 7 passed; `long-read` A4 briefs = the held-for-length items | only `held.needs-block` items are briefed; a budget hold is not |
+| The brief's words are the source's own. | the same test -> `brief["summary"] == html.unescape(deck).strip()` | verbatim, entity decoding only | a source whose deck is *inside* the body, not the deck field, is not found |
+| Printing a brief does not print the story. | the same test -> `plan["held"]` reasons, page heads | held record unchanged; no page head equals the brief's title | the item still counts as held in the counts line, as it should |
+| The briefs cost no page. | Chromium, `long-read` A4 close page -> height, `min-height` | 14 pages before and after; close page 1123 / box 1122.52 | the phone shape was not measured |
+| The goldens are not re-pinned on a half-applied tree. | the four moved digests -> 0 briefs in those plans | movement is another agent's work | needs re-pinning in their commit |
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran
@@ -113,10 +167,11 @@ row with the link, and keep the item's held reason intact.
 - none
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
-- **PR:**
-- **Merge commit:**
+- **Current state:** implemented; falsifiers 1-4 pass on `long-read` A4, cost measured at 0 pages.
+- **Next action:** once the capacity agent's round lands and the suite is green, re-pin the one-item
+  goldens in the commit that earns them (this task adds no brief to them).
+- **PR:** none.
+- **Merge commit:** none.
 
 ## Verification
 

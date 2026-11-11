@@ -243,6 +243,13 @@ h2.head { margin: .1rem 0 .4rem; font-size: var(--dt-title-px); line-height: var
 .unsupported { font-family: var(--sans); font-size: var(--dt-brief-px); color: var(--accent); border: 1px dashed var(--rule); padding: .4rem .6rem; }
 
 .held { border-top: 1px solid var(--rule); padding-top: .7rem; }
+/* A story the edition could not fit, as a door: its own title, its own summary, its own link. */
+.brief { border-top: 1px solid var(--rule); padding: .55rem 0 .2rem; break-inside: avoid; }
+.brief:first-of-type { border-top: 0; }
+.brief-title { margin: 0; font-size: var(--dt-deck-px); line-height: var(--dt-deck-line); }
+.brief-title a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--accent); }
+.brief-summary { margin: .2rem 0 0; max-width: var(--measure); font-size: var(--dt-brief-px); line-height: var(--dt-brief-line); }
+.brief-absent { margin: .2rem 0 0; font-family: var(--sans); font-size: var(--dt-caption-px); color: var(--quiet); }
 .held-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
 .held-list li { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; }
 .held-title { font-size: var(--dt-deck-px); line-height: var(--dt-deck-line); }

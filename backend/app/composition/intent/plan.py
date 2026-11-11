@@ -13,6 +13,7 @@ from __future__ import annotations
 from typing import Any, Final
 
 from app.composition.intent import furniture, pagination
+from app.composition.intent.briefs import held_briefs, held_rows
 from app.composition.intent.contract import (
     Contract,
     Device,
@@ -468,16 +469,10 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
                 {"label": "earlier editions", "detail": "kept, not reprinted here"},
             ]
             row["note"] = None
-            row["list"] = [
-                {
-                    "title": held.title,
-                    "url": None,
-                    "blocks": held.reason.params.get("blocks", 0),
-                    "code": held.reason.code,
-                    "reason": held.reason.as_dict(),
-                }
-                for held in contract.held
-            ]
+            row["list"] = held_rows(contract.held)
+            # The stories held for length, as doors: their own words and their own links, while
+            # the `held` record above stays as it was (`briefs.held_briefs`, TASK-DK0297).
+            row["briefs"] = held_briefs(contract.held, contract.source)
             pages.append(row)
             continue
         story = _story(page, contract, chosen)

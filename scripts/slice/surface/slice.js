@@ -507,6 +507,27 @@ function pageView(page, total, plan) {
         el("li", {},
           el("span", { class: "held-title" }, row.title),
           el("span", { class: "why-code" }, `${row.blocks} blocks · ${String(row.code || "").replace(/-/g, " ")}`))))));
+    // The stories held for length, as doors: the source's own title and summary, opening the
+    // item's own URL in the reader. A brief is not a print - the item stays held above
+    // (TASK-DK0297), and a source that states no summary says so rather than having one written.
+    if (page.briefs?.length) {
+      sheet.append(
+        el("div", { class: "region briefs" },
+          el("p", { class: "kicker" }, "still in the day"),
+          ...page.briefs.map((brief) =>
+            el("div", { class: "brief", "data-brief": brief.item },
+              el("p", { class: "brief-title" },
+                brief.url
+                  ? el("a", { href: brief.url, rel: "noopener", "data-brief-link": "" }, brief.title)
+                  : brief.title),
+              brief.summary
+                ? el("p", { class: "brief-summary" }, brief.summary)
+                : el("p", { class: "brief-absent", "data-brief-absent": "" },
+                    "the source states no summary"),
+              el("p", { class: "why-code" },
+                [brief.source, brief.reason?.code ?? ""].filter(Boolean).join(" · "))))),
+      );
+    }
     if (page.counts) {
       sheet.append(
         el("div", { class: "region counts" },
