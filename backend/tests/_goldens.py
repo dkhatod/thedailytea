@@ -51,13 +51,22 @@ from typing import Any
 #: label prints at most once on a page and never on two pages in a row, so those two plans lost the
 #: repeated `Also from this publisher` chip on their consecutive closing pages. The four A4 digests
 #: are unchanged: their one-item plans carry no repeated label on consecutive pages.
+#:
+#: **Re-pinned again, all six, at `DK0326`** — the page box states the body the page draws (15px in
+#: a 22.5px line, 42.2 characters a drawn column, an 11.7px paragraph gap) instead of 18/27 and
+#: 35.2. The page counts, which is the whole of the change a reader meets: `long-read` a4 11 -> 8,
+#: phone 16 -> 14; `image-heavy` a4 9 -> 7, phone 12 -> 10; `sparse` one page on both, its
+#: `used_px` and every `geometry` number moved. Every height the plan estimates is the drawn one,
+#: so no key was added or removed — the estimate-driven rows and the reserve table moved with it.
+#: Held back one commit on purpose: `long-read`'s plan was the input to `DK0327`'s label ruling, and
+#: a digest over it would have pinned a chip the owner has since removed.
 ONE_ITEM: Mapping[tuple[str, str], str] = {
-    ("long-read", "a4"): "607158573bbe9561",
-    ("long-read", "phone"): "302ab19682b194c6",
-    ("image-heavy", "a4"): "4509e3c6f3595146",
-    ("image-heavy", "phone"): "ff1ca54eb6266037",
-    ("sparse", "a4"): "d6ef41feee9fd2f5",
-    ("sparse", "phone"): "46506220e36cad86",
+    ("long-read", "a4"): "a4f118e7d66f216e",
+    ("long-read", "phone"): "1cee30f0aeea8961",
+    ("image-heavy", "a4"): "bdb88bb595f41f39",
+    ("image-heavy", "phone"): "cf0b1e620ec3e047",
+    ("sparse", "a4"): "d62d1278deee4bf9",
+    ("sparse", "phone"): "92b8ff7a8ba68d55",
 }
 
 
