@@ -12,7 +12,7 @@
 > critic's negative labels are **candidate techniques and experiments**, not obligations the paper must satisfy. Read the
 > amendment before implementing anything from this document.
 
-**Status:** proposed. **Date:** January 2027. **Owner:** Dhruv.
+**Status:** **accepted by the owner, as amended** (2026-11-11). **Date:** January 2027. **Owner:** Dhruv.
 **Supersedes:** nothing. **Constrains:** the composition engine that replaces
 `app/composition/` (the legacy solver) — not the reader's views, which stay.
 

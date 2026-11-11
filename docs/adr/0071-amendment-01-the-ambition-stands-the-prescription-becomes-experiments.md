@@ -1,6 +1,7 @@
 # ADR-0071 · Amendment 01: the ambition stands; the prescription becomes experiments
 
-- **Status:** **proposed** — this amendment revises ADR-0071, it does not replace it.
+- **Status:** **accepted by the owner** (2026-11-11) — this amendment revises ADR-0071, it does not replace it. ADR-0071 is
+  accepted **as amended**; where the two disagree, this document wins.
 - **Date:** 11 November 2026.
 - **Deciders:** Dhruv Khatod.
 - **Related:** `docs/paper-north-star.md` (the separation this amendment adopts), ADR-0072 (build alongside),
