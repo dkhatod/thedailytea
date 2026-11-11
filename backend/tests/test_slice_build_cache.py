@@ -39,7 +39,7 @@ from pathlib import Path
 from typing import Any
 
 from app.composition.intent import build_intent, identity, surface_plan
-from app.composition.intent.folding import candidate_key, stated_pages
+from app.composition.intent.folding import PageIdentity, candidate_key, stated_pages
 from app.composition.intent.geometry import box
 from app.composition.intent.pagination import Fitted, PageFit
 
@@ -398,16 +398,14 @@ def fixture(name: str) -> dict[str, Any]:
     return json.loads((ROOT / "scripts" / "slice" / "fixtures" / f"{name}.json").read_text())
 
 
-def consumer_pages(contract: Any, *, shape: str) -> dict[str, Any]:
+def consumer_pages(contract: Any, *, shape: str) -> dict[int, PageIdentity]:
     """The consumer's own statement of the plan's pages: `contract.py`'s inputs, one call.
 
     The pages and the continuation records come from the contract the consumer built, not from
     the plan file, so this is an independent derivation of the same identities. If it agrees with
     the producer, the plan file kept every field the key binds.
     """
-    body = next(
-        item["body"] for item in contract.source["items"] if item["id"] == contract.lead.item
-    )
+    envelope = next(row for row in contract.source["items"] if row["id"] == contract.lead.item)
     fit = PageFit(
         tuple(
             Fitted(
@@ -424,9 +422,14 @@ def consumer_pages(contract: Any, *, shape: str) -> dict[str, Any]:
     )
     return stated_pages(
         fit,
-        body=body,
+        body=envelope["body"],
         starts=frozenset(row.start for row in contract.segmentation.segments),
         box=box(shape),
+        head=(
+            str(envelope.get("title") or ""),
+            str(envelope.get("deck") or ""),
+            str(envelope.get("byline") or ""),
+        ),
     )
 
 
@@ -542,18 +545,44 @@ def drawn_dom(
     )
 
 
+def drawn_head(page: dict[str, Any]) -> dict[str, Any]:
+    """What the surface prints above a plan page's body, as `probe-dom.mjs` reads it off the page.
+
+    `h2.head` prints wherever the plan states a title; `.deck` and `.byline` print only on the page
+    that opens the piece (`region.continued` is false there), because a page that continues it
+    already named the story at the top. `slice.js` decides that, and the probe records the result —
+    so the snapshot a test writes here states its own head rather than copying the plan's.
+    """
+    regions = page.get("regions") or ()
+    printed = {}
+    for region in regions:
+        blocks = region.get("blocks") or {}
+        if blocks.get("title"):
+            printed["head"] = blocks["title"]
+            break
+    opened = next((region for region in regions if not region.get("continued")), {})
+    blocks = opened.get("blocks") or {}
+    return {
+        "head": printed.get("head"),
+        "deck": blocks.get("deck"),
+        "byline": blocks.get("byline"),
+    }
+
+
 def plan_pages(build: Any, plan: dict[str, Any]) -> list[dict[str, Any]]:
     """One DOM page per plan page: what it held, how it split it, what it printed, and its height.
 
-    The drawn document states a fragment as `part` plus `split_after`, and a display repeat as a
-    `device` name — `probe-dom.mjs` reads them from `data-part` / `data-split-after` /
-    `data-repeat`. This states the same fields, empty answers included, because a page that omits
-    them cannot be compared with a plan page and the measurement is refused rather than filed.
+    The drawn document states a fragment as `part` plus `split_after`, a display repeat as a
+    `device` name, and the head as its `head`/`deck`/`byline` text — `probe-dom.mjs` reads them
+    from `data-part` / `data-split-after` / `data-repeat` and from the page's own elements. This
+    states the same fields, empty answers included, because a page that omits them cannot be
+    compared with a plan page and the measurement is refused rather than filed.
     """
     return [
         {
             "id": f"page-{page['number']}",
             "height": 900.0 + page["number"],
+            **drawn_head(page),
             "repeats": [{"device": name} for name, _cost in build._plan_repeats(page)],
             "blocks": [
                 {
@@ -625,6 +654,9 @@ def test_a_page_no_plan_page_holds_is_not_filed(monkeypatch, tmp_path):
         {
             "id": "page-extra",
             "height": 400.0,
+            "head": None,
+            "deck": None,
+            "byline": None,
             "repeats": [],
             "blocks": [{"block": 999, "height": 20.0, "part": None, "split_after": None}],
         }
@@ -826,3 +858,48 @@ def test_the_plan_records_the_material_it_was_cut_from():
     assert build.material_sha256(json.loads(json.dumps(material))) == plan["material_sha256"], (
         "a re-read material is the same material: formatting is not the identity"
     )
+
+
+def test_a_page_that_printed_another_head_is_not_filed(monkeypatch, tmp_path):
+    """Class 2 and Q61 #3: the words above the body cost lines, so a page that printed others is
+    another page.
+
+    The plan states the head this material prints; the drawing printed a different title on the
+    same blocks. The block set matches, the height does not.
+    """
+    build = load_build()
+    material = fixture("synthetic")
+    plans, out = written_plan(build, tmp_path, monkeypatch, material=material)
+    pages = plan_pages(build, plans["a4"])
+    titled = next((page for page in pages if page["head"]), None)
+    assert titled is not None, "the case needs a page with a head"
+    titled["head"] = "A title this material does not print"
+    drawn_dom(out, "synthetic", "a4", pages)
+
+    measured = build.measured_from_dom("synthetic", material)
+    stated = build.plan_identities(plans["a4"], material, "a4")
+
+    assert len(measured["pages"]["a4"]) == len(stated) - 1
+    assert {row["field"] for row in measured["unverified"]["a4"]} == {"head"}
+
+
+def test_a_plan_that_states_no_head_files_no_page_height(monkeypatch, tmp_path):
+    """Q68: a head nobody could read is `unverified` naming the field, not three empty strings.
+
+    The plan's lead region states the words the page prints above its body. Blanked, the plan
+    cannot say what the head says, and a key that guessed would vouch for a page it never saw.
+    """
+    build = load_build()
+    material = fixture("synthetic")
+    plans, out = written_plan(build, tmp_path, monkeypatch, material=material)
+    headless = json.loads(json.dumps(plans["a4"]))
+    for name in ("title", "deck", "byline"):
+        headless["pages"][0]["regions"][0]["blocks"][name] = ""
+    (out / "synthetic" / "plan-a4.json").write_text(json.dumps(headless, indent=2) + "\n")
+    drawn_dom(out, "synthetic", "a4", plan_pages(build, headless))
+
+    measured = build.measured_from_dom("synthetic", material)
+
+    assert build.plan_identities(headless, material, "a4") == {}, "no key without a head"
+    assert measured["pages"].get("a4", {}) == {}
+    assert {row["field"] for row in measured["unverified"]["a4"]} == {"head"}

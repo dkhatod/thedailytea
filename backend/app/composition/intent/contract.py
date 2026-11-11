@@ -856,7 +856,18 @@ def build_intent(
     # will print first, keyed by number, because a height is evidence only for the page it measured
     # (Q47 #1): the key binds the material, the fragments, the devices, the role and the furniture.
     stated = stated_pages(
-        split, body=body, starts=frozenset(row.start for row in found.segments), box=page_box
+        split,
+        body=body,
+        starts=frozenset(row.start for row in found.segments),
+        box=page_box,
+        # The head the plan draws above the body is the lead item's own words (Q61 #3): the plan
+        # carries them from this same envelope, and a page that prints them is the one a fold
+        # keeps. One source, so the two ends cannot disagree about what the head says.
+        head=(
+            str(envelope.get("title") or ""),
+            str(envelope.get("deck") or ""),
+            str(envelope.get("byline") or ""),
+        ),
     )
     earned = earn_pages(
         split, owner=owner, box=page_box, rendered_pages=rendered_pages, page_identities=stated

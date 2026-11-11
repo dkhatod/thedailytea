@@ -17,7 +17,10 @@ Classes at risk, named before the tests were written (`evidence-discipline`):
   paragraph edited in place, a paragraph continued at another line, or a page that prints an
   opener instead of a cue kept the key and inherited the number. The falsifier is a measurement of
   one page that must not apply to another page with the same indices and box: it may neither veto
-  nor permit.
+  nor permit. The page's **head** is the same class one field further (Q61 #3): the words above the
+  body cost lines, so a key that omits them can vouch for a page it never measured — and a fold
+  whose previous page puts no body row on the sheet cannot say whose head prints, so it names the
+  field instead of guessing it.
 """
 
 from __future__ import annotations
@@ -29,6 +32,7 @@ from app.composition.intent.folding import (
     PageIdentity,
     candidate_key,
     earn_pages,
+    head_digests,
     stated_pages,
     text_digest,
 )
@@ -91,13 +95,16 @@ def stated(
     devices: tuple[str, ...] = (),
     role: str = "reading",
     furniture: tuple[str, ...] = (),
+    head: tuple[str, ...] = (),
     stubs: tuple[int, ...] = (),
 ) -> PageIdentity:
     """One page stated as it prints: a digest per block, and what the page adds around them.
 
     Every field is a keyword so a test can change one input and keep the rest — that is the shape
     of this section: same indices, same box, one different fact. `stubs` is the blocks a front
-    page prints as note rows; a reading page prints the same rows as body.
+    page prints as note rows; a reading page prints the same rows as body. `head` is the three text
+    digests the page prints above its body, taken from `head_digests` so a test states the head the
+    way the pass does.
     """
     printed = tuple((block, text_digest(words)) for block in blocks)
     return PageIdentity(
@@ -106,6 +113,7 @@ def stated(
         devices=devices,
         role=role,
         furniture=furniture,
+        head=head,
         stubs=stubs,
         box=box.as_dict(),
     )
@@ -308,6 +316,68 @@ def test_the_device_printed_on_the_page_is_part_of_the_key():
     assert plain != quoted
 
 
+def test_the_head_above_the_body_is_the_previous_pages():
+    """Class 1 and 3, Q61 #3: the merged sheet keeps the words that open it, not the joined page's.
+
+    A fold puts the joined page's rows *under* the previous page's, so the previous page's content
+    still opens the sheet and the head it printed is the head the sheet prints. Taking the incoming
+    piece's title would state a page nobody drew, and this fold is a real one: a closing page
+    joining the front, which is how `long-read` A4 folds its last sheet.
+    """
+    head = head_digests("Lead story", "A deck", "A. Correspondent", continued=False)
+    incoming = head_digests("Subscribe", "", "", continued=False)
+    front = stated((0, 1), role="front", head=head)
+    joined = stated((2,), head=incoming)
+    printed = stated((0, 1, 2), role="front", head=head)
+
+    assert fold_key(front, joined) == candidate_key(printed), (
+        "the sheet begins at the previous page: its head, not the incoming piece's"
+    )
+    assert fold_key(front, joined) != fold_key(stated((0, 1), role="front"), joined), (
+        "a page with a head is not the same page without one"
+    )
+
+
+def test_a_fold_into_a_sheet_with_no_body_row_cannot_state_the_head():
+    """Q68: the one case that cannot be bound, named instead of guessed.
+
+    A page that prints only repeats puts no row on the merged sheet, so the joined page's first row
+    opens it — and if that row begins a piece the head could be the incoming piece's. Nothing says
+    which, so the candidate has no identity and the record names `head`. `verified` stays false:
+    a named field is not a verification (Q48 addendum).
+    """
+    previous = stated((), devices=("pull_quote",))
+    joined = stated((1,), furniture=("opener",))
+    fit = PageFit(
+        (
+            Fitted(
+                1,
+                (),
+                A4.capacity(1) - 40.0,
+                0.0,
+                Reason("break", "break.capacity", {}),
+                # A sheet of repeats and no body row: it prints, so it stays a page.
+                repeats=(("pull_quote", 0.0),),
+            ),
+            Fitted(2, (1,), 20.0, 0.0, Reason("break", "segment-start", {})),
+        ),
+        (),
+    )
+    every_key = candidate_key(joined.merged_with(joined))
+    earned = earn_pages(
+        fit,
+        owner=owners("closing", "closing"),
+        box=A4,
+        rendered_pages={every_key: A4.page_h - 20.0},
+        page_identities={1: previous, 2: joined},
+    )
+
+    record = folded(earned)[0]
+    assert record.params["verified"] is False
+    assert record.params["unverified"] == "head", "the field that could not be bound is named"
+    assert record.params["candidate"] is None
+
+
 def test_a_continued_paragraph_split_at_another_line_is_another_page():
     """Class 8: the fragment shape decides how much text the page prints.
 
@@ -372,7 +442,7 @@ def plan_page_identity(contract: Any, number: int) -> PageIdentity:
     The producer keys a drawn height by the plan page's own identity. This derivation is built
     from the contract, not by `earn_pages`, so finding it is evidence and not a mirror.
     """
-    body = next(row["body"] for row in contract.source["items"] if row["id"] == contract.lead.item)
+    envelope = next(row for row in contract.source["items"] if row["id"] == contract.lead.item)
     fit = PageFit(
         tuple(
             Fitted(
@@ -389,9 +459,16 @@ def plan_page_identity(contract: Any, number: int) -> PageIdentity:
     )
     return stated_pages(
         fit,
-        body=body,
+        body=envelope["body"],
         starts=frozenset(segment.start for segment in contract.segmentation.segments),
         box=A4,
+        # The head the plan prints is the lead item's own words (Q61 #3), from the same envelope
+        # `surface_plan` draws the page head out of.
+        head=(
+            str(envelope.get("title") or ""),
+            str(envelope.get("deck") or ""),
+            str(envelope.get("byline") or ""),
+        ),
     )[number]
 
 

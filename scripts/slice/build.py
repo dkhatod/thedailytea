@@ -58,6 +58,7 @@ from app.composition.intent import slice_report  # noqa: E402
 from app.composition.intent.folding import (  # noqa: E402
     PageIdentity,
     candidate_key,
+    head_digests,
     stated_pages,
 )
 from app.composition.intent.geometry import box  # noqa: E402
@@ -230,7 +231,32 @@ def plan_refusal(
         return _unverified(None, "material", "the plan was cut from other material")
     if (plan.get("geometry") or {}) != box(shape).as_dict():
         return _unverified(None, "geometry", f"the plan draws {shape} in another box than today's")
+    if _plan_head(plan) is None:
+        return _unverified(None, "head", "the plan states no title, deck or byline to bind")
     return None
+
+
+def _plan_head(plan: Mapping[str, Any]) -> tuple[str, str, str] | None:
+    """The words the plan prints above its body's first page: title, deck and byline.
+
+    Read from the plan's own head region, because the plan is what the browser drew and the head
+    costs lines: a page prints the title wherever the plan states one, and the deck and byline only
+    where it opens the piece (`folding.head_digests`). A lead region that states none of the three
+    is not a page with no head — it is a plan that cannot say what the head says — so the caller
+    refuses the shape and names `head` (Q68).
+    """
+    front = next((row for row in plan.get("pages") or () if row.get("role") == "front"), None)
+    regions = (front or {}).get("regions") or ()
+    if not regions:
+        return None
+    blocks = regions[0].get("blocks") or {}
+    if not (blocks.get("title") or blocks.get("deck") or blocks.get("byline")):
+        return None
+    return (
+        str(blocks.get("title") or ""),
+        str(blocks.get("deck") or ""),
+        str(blocks.get("byline") or ""),
+    )
 
 
 def plan_identities(
@@ -243,15 +269,18 @@ def plan_identities(
     this box: `plan_refusal` states when it does not, and then there are no identities at all
     rather than identities derived from material the plan never saw. Nothing is substituted when a
     fact is absent: a page the plan shows no block for is stated with the blocks it does show, and
-    every bound field comes from the plan.
+    every bound field comes from the plan — the head included, read from the plan's own lead region
+    so the key states the words the browser was asked to print (Q61 #3).
     """
-    if plan_refusal(plan, material, shape) is not None:
+    head = _plan_head(plan)
+    if plan_refusal(plan, material, shape) is not None or head is None:
         return {}
     return stated_pages(
         plan_fit(plan),
         body=_lead_body(plan, material),
         starts=frozenset(int(row["start"]) for row in plan.get("segments") or () if "start" in row),
         box=box(shape),
+        head=head,
     )
 
 
@@ -270,6 +299,7 @@ class DrawnPage:
     blocks: tuple[int, ...]
     fragments: tuple[tuple[int, int, int], ...]
     devices: tuple[str, ...]
+    head: tuple[str, ...] = ()
     missing: str | None = None
 
 
@@ -302,11 +332,24 @@ def drawn_page(page: Mapping[str, Any]) -> DrawnPage:
     repeats = page.get("repeats")
     if repeats is None:
         missing = missing or "devices"
+    for key, field in (("head", "head.title"), ("deck", "head.deck"), ("byline", "head.byline")):
+        if key not in page:
+            missing = missing or field
     return DrawnPage(
         blocks=tuple(sorted({int(row["block"]) for row in rows or () if "block" in row})),
         fragments=tuple(sorted(fragments)),
         devices=tuple(
             sorted({str(row["device"]) for row in repeats or () if row.get("device") is not None})
+        ),
+        # What the page printed above its body, as three digests in the order the key states them.
+        # Nothing is gated here: the snapshot says which of the three printed, and that is the
+        # point of asking it. `continued=False` because a drawn page is asked what it shows, not
+        # what a plan expected it to show.
+        head=head_digests(
+            str(page.get("head") or ""),
+            str(page.get("deck") or ""),
+            str(page.get("byline") or ""),
+            continued=False,
         ),
         missing=missing,
     )
@@ -320,6 +363,8 @@ def _disagrees(identity: PageIdentity, drawn: DrawnPage) -> str | None:
         return "fragments"
     if identity.devices != drawn.devices:
         return "devices"
+    if identity.head != drawn.head:
+        return "head"
     return None
 
 

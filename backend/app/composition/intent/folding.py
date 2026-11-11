@@ -84,15 +84,25 @@ class PageIdentity:
 
     * the **folio** number and the **cue destinations** — the fold renumbers pages, so a number it
       moves is an output of the decision, not an input to it;
-    * the page's **head, deck and byline wording** — a page borrows its head from the piece that
-      owns it, chosen from the page the fold would create, so a fold can change it;
     * the close page's **held list** — a close page never folds, because it has no page before it
       inside the fold's reach.
 
+    The page's **head, deck and byline** belong here after all, and they come from the **previous**
+    page (Q61 #3, Q68). The old note said a page borrows its head "from the piece that owns it,
+    chosen from the page the fold would create", and that is true of a page the fold *creates* and
+    false of a page a fold *merges*: the merged sheet keeps the previous page's beginning, so the
+    piece whose words open it is the previous page's piece and the head stays that piece's. Binding
+    it from the previous page is therefore the only honest source; `merged_with` does exactly that.
+    One case cannot be bound and says so: a previous page that puts no body row on the sheet does
+    not open it, the joined page's first row does, and the head could then be the incoming piece's.
+    That candidate is `unverified` with the field named (`earn_pages`), never matched on a guess.
+
     `blocks` pairs each index with a digest of what it prints, `fragments` names a continued
     paragraph's half and the line the renderer cuts at, `devices` the display repeats the page
-    carries, `furniture` the rows it prints around the body (an opener, a cue, note rows) and
-    `box` the sheet and the geometry that decide what a block costs. `stubs` names the rows a
+    carries, `furniture` the rows it prints around the body (an opener, a cue, note rows), `head`
+    the three text digests it prints above the body (title, deck, byline — in that order, so a
+    digest cannot move between fields) and `box` the sheet and the geometry that decide what a
+    block costs. `stubs` names the rows a
     front page prints as notes; it is a derivation, not a bound field, because the printed fact
     is the count in `furniture` and the key binds that. A fold needs the indices because the
     merged sheet's count is the surviving rows', and a stub that was body on a reading page is a
@@ -111,6 +121,7 @@ class PageIdentity:
     fragments: tuple[tuple[int, int, int], ...] = ()
     devices: tuple[str, ...] = ()
     furniture: tuple[str, ...] = ()
+    head: tuple[str, ...] = ()
     stubs: tuple[int, ...] = ()
 
     def __post_init__(self) -> None:
@@ -146,6 +157,11 @@ class PageIdentity:
         witness that names a page nobody drew, so a fold that prints correctly can never match a
         measurement (Q47 #1, Q48 addendum). The key states what the sheet prints or it says
         nothing.
+
+        The **head** stays the previous page's for the same reason the opener does: the sheet
+        begins where that page began, so the same piece's words print above the body. Taking it
+        from `other` would state the incoming piece's title, which this sheet does not print
+        (Q61 #3).
         """
         fragments = _surviving_fragments(self.fragments, other.fragments)
         stubs = self.stubs + other.stubs
@@ -165,6 +181,7 @@ class PageIdentity:
             fragments=fragments,
             devices=self.devices + other.devices,
             furniture=tuple(furniture),
+            head=self.head,
             stubs=stubs,
         )
 
@@ -192,6 +209,31 @@ def _surviving_fragments(
     )
 
 
+def head_digests(title: str, deck: str, byline: str, *, continued: bool) -> tuple[str, str, str]:
+    """What a page prints above its body, as three text digests: title, deck, byline, in order.
+
+    All three print where the page **opens** the piece, and none of them print on a page that
+    continues it: the running head in the page box already names the story, and printing the
+    display head again is the same words twice (`slice.js`'s `region.continued`; `plan.py` blanks
+    the title on a page whose piece began earlier). The rule lives here because both ends must
+    state the head the same way or the key stops matching its own producer — one line, and a
+    second copy of it is where a key starts disagreeing with its producer.
+
+    A page that prints no head states three digests of an empty text. That is a fact about the
+    page, not a substitute for a field nobody could read.
+    """
+    return (
+        text_digest("" if continued else title),
+        text_digest("" if continued else deck),
+        text_digest("" if continued else byline),
+    )
+    return (
+        text_digest(title),
+        text_digest("" if continued else deck),
+        text_digest("" if continued else byline),
+    )
+
+
 def candidate_key(candidate: PageIdentity) -> str:
     """One identity for one page as it would print: the hash a measurement is filed under.
 
@@ -207,7 +249,9 @@ def candidate_key(candidate: PageIdentity) -> str:
 
     `stubs` is deliberately **not** hashed: it is how the merge derives the front page's note
     count, and `furniture` binds the count that prints. Two pages that print the same rows at the
-    same heights are one page, whichever of those rows the merge needed the indices of.
+    same heights are one page, whichever of those rows the merge needed the indices of. `head` is
+    hashed: the words above the body cost lines, and two pages whose titles differ print at two
+    heights.
     """
     body = {
         "blocks": [list(row) for row in candidate.blocks],
@@ -215,6 +259,7 @@ def candidate_key(candidate: PageIdentity) -> str:
         "devices": list(candidate.devices),
         "role": candidate.role,
         "furniture": list(candidate.furniture),
+        "head": list(candidate.head),
         "box": dict(candidate.box),
     }
     return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()[:16]
@@ -236,6 +281,7 @@ def stated_pages(
     body: Sequence[Mapping[str, Any]],
     starts: frozenset[int],
     box: PageBox,
+    head: tuple[str, str, str] = ("", "", ""),
 ) -> dict[int, PageIdentity]:
     """State every page as it will print, keyed by number, so a height can be bound to it.
 
@@ -255,6 +301,13 @@ def stated_pages(
         only cue fact that exists before the fold runs: the destination is an output the fold
         moves. A page whose cue comes from a jump rather than a split paragraph may therefore not
         match, which costs a verification and never grants one.
+
+    `head` is the material's own head — title, deck, byline — and `head_digests` decides which of
+    the three a page prints. It is one statement per material rather than one per page because
+    that is how the plan draws it: every page of the slice is cut from the lead item, whose head is
+    always these words. A page that prints a head of its own under another rule would state this
+    one and be caught by the producer's comparison with the drawing, which is a refusal and never
+    a wrong match.
     """
     digests = {index: block_digest(row) for index, row in enumerate(body)}
     holds = {page.number: set(page.blocks) for page in pages.pages}
@@ -289,6 +342,7 @@ def stated_pages(
             fragments=tuple(fragments.get(page.number, ())),
             devices=tuple(name for name, _height in page.repeats),
             furniture=tuple(furniture),
+            head=head_digests(*head, continued=role != "front"),
             stubs=stubs,
         )
     return stated
@@ -304,13 +358,22 @@ def _is_stub(body: Sequence[Mapping[str, Any]], block: int) -> bool:
     return is_stub(str(row.get("kind") or ""), row.get("text"))
 
 
-def _unverified(candidate: str | None, rendered: float | None) -> str | None:
-    """Why this fold was not verified, as one of two codes, or None when it was.
+def _unverified(
+    candidate: str | None, rendered: float | None, *, head_moved: bool = False
+) -> str | None:
+    """Why this fold was not verified, as one of three codes, or None when it was.
 
     "Not identifiable" and "not measured" are different defects: the first says the seam is not
     wired, the second says the browser has not drawn this candidate yet. A reader who cannot tell
     them apart reads a missing measurement as a delivered one.
+
+    `head` is the third: a fold whose previous page puts no body row on the sheet does not open it,
+    the joined page's first row does, and if that row begins a piece the sheet's head is the
+    incoming piece's. Nothing states which, so the candidate has no identity at all and the record
+    names the field that could not be bound (Q68).
     """
+    if head_moved:
+        return "head"
     if rendered is not None:
         return None
     return "no-identity" if candidate is None else "no-measurement"
@@ -340,6 +403,18 @@ def _owner(owner: Mapping[int, tuple[str, str, str | None]], block: int) -> tupl
 def _prints(page: Fitted) -> bool:
     """Does this page put anything on paper? A folio with no row and no repeat is not paper."""
     return bool(page.blocks or page.repeats)
+
+
+def _head_could_move(previous: Fitted) -> bool:
+    """Would this fold change which piece the merged sheet prints its head for?
+
+    A merged sheet keeps the previous page's head because that page's content still opens it. A
+    previous page that puts no **body row** on the sheet (a sheet of repeats only) does not open
+    it: the joined page's first row does, and if that row begins a piece the head belongs to the
+    incoming piece. Nothing before the fold can say which, so the candidate has no identity
+    (`_unverified` returns `head`). Q68.
+    """
+    return not previous.blocks
 
 
 def _thin(
@@ -383,9 +458,10 @@ def earn_pages(
     **A number is not a measurement.** Two planned heights are not a page, and a height looked up
     by folio is not this candidate: that number may have held different blocks. A rendered page is
     evidence only for the page it measured, so the channel is keyed by `candidate_key` over the
-    candidate's `PageIdentity` — its material, fragments, devices, role, furniture and box. The
-    candidate is the page the fold **would print**, stated by `PageIdentity.merged_with` from the
-    previous page and the joined one, so the joined page's opener and cue-in are not in the key. A
+    candidate's `PageIdentity` — its material, fragments, devices, role, furniture, head and box.
+    The candidate is the page the fold **would print**, stated by `PageIdentity.merged_with` from
+    the previous page and the joined one, so the joined page's opener, cue-in and head are not in
+    the key. A
     match may only **refuse** a merge (Q42): a height over the box vetoes. No match records
     `verified: false` and says which kind of unverified it is. Both records carry the key, so a
     refusal is recognisable. `page_identities` is how a candidate gets a key at all: with no
@@ -416,7 +492,10 @@ def earn_pages(
         pieces = {_owner(owner, block) for block in page.blocks}
         kinds = {kind for _, kind in pieces}
         stories = {story for story, _ in pieces}
-        previous_story, _ = _owner(owner, previous.blocks[0])
+        # A previous page that puts no body row on the sheet has no story to compare with, and
+        # `_head_could_move` refuses the fold's identity below; reading its first block here would
+        # be an index into an empty tuple.
+        previous_story, _ = _owner(owner, previous.blocks[0]) if previous.blocks else ("", "")
         same_piece = bool(previous_story) and stories == {previous_story}
         furniture_only = bool(kinds) and kinds <= FURNITURE
         introduced = index == len(pages) and page.reason.code == "break.segment-start"
@@ -432,7 +511,7 @@ def earn_pages(
             )
             rebuilt.append(page)
             continue
-        merged = _candidate(identities, previous, page)
+        merged = None if _head_could_move(previous) else _candidate(identities, previous, page)
         candidate = None if merged is None else candidate_key(merged)
         rendered = None if candidate is None else (rendered_pages or {}).get(candidate)
         planned = previous.used_px + page.used_px
@@ -472,7 +551,9 @@ def earn_pages(
                         "measured_px": None if rendered is None else round(rendered, 1),
                         "box_px": round(box.page_h, 1),
                         "verified": rendered is not None,
-                        "unverified": _unverified(candidate, rendered),
+                        "unverified": _unverified(
+                            candidate, rendered, head_moved=_head_could_move(previous)
+                        ),
                     },
                 )
             )
