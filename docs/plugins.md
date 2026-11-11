@@ -20,7 +20,20 @@ timeout_s = 30                # the fetch budget, enforced by the host
 
 [config]                       # JSON Schema: validates JSON config and drives the settings UI
 schema = "config.schema.json"  # fields may be marked "secret": true or "personal": true
+
+[auth]                         # optional: the outside account the host signs the plugin in with
+provider = "spotify"           # the only provider so far (docs/adr/0111)
 ```
+
+`[auth]` means the plugin reads a **connected account** instead of public data.
+The source's config carries the account as `connection_id` (a read-only
+identity field). At each fetch the worker loads that connection **through the
+source's owner**, refreshes the access token if it is about to expire, and
+passes `access_token` in the config for that call only. The plugin never sees
+the refresh token or the app's secret, and the token is never stored in the
+source. A connection that needs signing in again fails the source
+`auth_required` without calling the plugin; the provider's account service
+being down is `unreachable`. See docs/adr/0111 and docs/connect-spotify.md.
 
 `config.schema.json` (JSON Schema, Draft 2020-12) is the contract for a
 source's settings (docs/adr/0014). It generates the settings form, drives
@@ -243,7 +256,8 @@ the fourth: one source per topic or search (`topic:TECHNOLOGY`,
 source.
 
 The catalog the client builds that form from is `GET /v1/plugins`: every loaded
-plugin with its name, version, config schema and `timeout_s`.
+plugin with its name, version, config schema, `timeout_s` and `auth_provider`
+(`null` unless the manifest has `[auth]`).
 
 ## 5. Shared fetch layer
 
