@@ -413,6 +413,7 @@ def pages_of(
     that names a page are the edition's — the item's own records arrive here too, renumbered
     once, rather than being appended where they were written (TASK-DK0300).
     """
+    from app.composition.intent.archetypes import page_material
     from app.composition.intent.contract import (
         Page,
         _identity_block,
@@ -449,7 +450,16 @@ def pages_of(
         # and a continuation is a reading page. A proposal this page cannot carry falls back to
         # `reading` with `page.refused` naming what it wanted and what this page had.
         role, earned, refused = _page_role(
-            page, runs, sequence, proposed, first_printed, placed.profile, body
+            page,
+            page_material(
+                placed.profile,
+                body,
+                tuple((run.start, run.end) for run in runs),
+                placed.box,
+            ),
+            sequence,
+            proposed,
+            first_printed,
         )
         span = BlockRange(page.blocks[0], page.blocks[-1] + 1)
         identity_block = _identity_block(found, page.blocks, body)

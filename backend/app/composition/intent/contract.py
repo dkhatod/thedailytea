@@ -1030,12 +1030,10 @@ def build_intent(
 
 def _page_role(
     page: Any,
-    runs: Sequence[BlockRange],
+    material: Any,
     sequence: Any,
     proposed: str | None,
     first_printed: int,
-    lead_profile: Any,
-    body: Sequence[Mapping[str, Any]],
 ) -> tuple[str, Reason | None, Reason | None]:
     """The role this fitted page carries, what it earned, and the refusal when it could not.
 
@@ -1047,15 +1045,12 @@ def _page_role(
     box. The question is still asked of every page that prints the item, because the refusal is
     the record of what the sequence wanted and this page lacked — the second half of a long story
     is asked for a feature and reads, saying it has neither a picture nor a quotation (Q98 §3).
+
+    `material` is the page's own material, scoped and drawn on its own box by the caller that
+    knows both (`archetypes.page_material`): the page-scale bar a role reads is the box's, so it
+    cannot be built here where the box is unknown (TASK-DK0337).
     """
-    from app.composition.intent.archetypes import (
-        CLOSE,
-        EARNED,
-        FRONT,
-        READING,
-        page_material,
-        revalidate,
-    )
+    from app.composition.intent.archetypes import CLOSE, EARNED, FRONT, READING, revalidate
 
     if sequence is None or sequence.voice is None:
         return role_for(page.number), None, None
@@ -1064,7 +1059,6 @@ def _page_role(
         # rest read, exactly as the fallback names them. Recorded as no proposal rather than as a
         # role chosen silently (`role_for`'s own rule for a page past the schedule's end).
         return role_for(page.number), None, None
-    material = page_material(lead_profile, body, tuple((run.start, run.end) for run in runs))
     role, refused = revalidate(proposed, material, sequence.voice)
     if first_printed not in page.blocks:
         return READING, None, refused

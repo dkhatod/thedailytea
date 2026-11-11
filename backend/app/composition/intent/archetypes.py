@@ -40,11 +40,15 @@ reading and get the same answer the search got when it planned it.
 """
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any, Final
 
+from app.composition.intent import furniture
 from app.composition.intent.contract import MIN_PAGE_BLOCKS
+from app.composition.intent.geometry import A4, PageBox
+from app.composition.intent.pagination import estimate_height
 from app.composition.intent.profile import DIGEST, MaterialProfile
 from app.composition.intent.terms import Reason
 from app.composition.looks import DEFAULT_LOOKS
@@ -54,9 +58,11 @@ __all__ = [
     "CATCH_UP",
     "CLOSE",
     "CONTINUING",
+    "DEFAULT_PAPER",
     "EARNED",
     "ESSAY",
     "FAILED",
+    "FEATURE_ITEM_BLOCKS",
     "FRONT",
     "GESTURES",
     "KIND",
@@ -74,10 +80,16 @@ __all__ = [
     "ask",
     "candidate_roles",
     "known",
+    "page_blocks",
     "page_material",
     "revalidate",
     "signature",
 ]
+
+#: The paper a `PageMaterial` states when its caller names none: `build_intent`'s own default
+#: shape. A profile carries blocks and words and no geometry, so the box is the one fact a role
+#: cannot read off its material, and the page a bar describes is the paper the page is drawn on.
+DEFAULT_PAPER: Final[PageBox] = A4
 
 #: The seven archetypes are the stance's closed registry (`registry.ARCHETYPES`); `turn` and the
 #: `photo_essay` are the two pages ADR-0071 §2 allows once an edition, and neither is an
@@ -112,8 +124,13 @@ REFUSED: Final[str] = "page.refused"
 #: The fact that says the ask below it is an alternative, not a requirement on its own.
 FAILED: Final[str] = "lacked"
 
-#: A read that deserves a page of its own is two pages' worth of material.
-FEATURE_BLOCKS: Final[int] = MIN_PAGE_BLOCKS * 2
+#: **The item scale's bar**: whether a read needs more than a sheet of material, asked before any
+#: paper is chosen. The search that asks it is paper-blind by design (`pages.plan_sequence`
+#: receives profiles and a stance, never a box), so the only sheet it can name is the contract's
+#: own page floor — two of those is a read that cannot fit the sheet it would take. This is *not*
+#: the page's bar: that one is computed from the box the page is drawn on (`page_blocks`), and the
+#: two are allowed to disagree because they answer different questions (TASK-DK0337).
+FEATURE_ITEM_BLOCKS: Final[int] = MIN_PAGE_BLOCKS * 2
 #: `docs/paper-pages.md`: two stories earn a catch-up, three pictures a photo essay.
 CATCH_UP_STORIES: Final[int] = 2
 ESSAY_PICTURES: Final[int] = 3
@@ -219,19 +236,31 @@ def _page_worth(rest: tuple[MaterialProfile, ...], take: int, stance: Stance) ->
     return Ask({"blocks": MIN_PAGE_BLOCKS}, {"blocks": blocks}, short)
 
 
-def _feature(rest: tuple[MaterialProfile, ...], take: int, stance: Stance) -> Ask:
-    """A read that deserves a page, with a plate or a sentence to pull: the page's second voice."""
+def _feature(
+    rest: tuple[MaterialProfile, ...],
+    take: int,
+    stance: Stance,
+    *,
+    bar: int | None = None,
+) -> Ask:
+    """A read that deserves a page, with a plate or a sentence to pull: the page's second voice.
+
+    `bar` is the caller's scale. The search passes none and reads the item scale
+    (`FEATURE_ITEM_BLOCKS`); `revalidate` passes the blocks the page it measured holds
+    (`page_blocks`), because a fitted page is judged on the paper it is drawn on.
+    """
     blocks = _lead(rest)
     window = rest[:take]
+    needed = FEATURE_ITEM_BLOCKS if bar is None else bar
     plate = (stance.permits("plate") or stance.permits("picture")) and any(
         row.printable_pictures for row in window
     )
     quote = stance.permits("pull_quote") and any(row.quotation for row in window)
-    short = (() if blocks >= FEATURE_BLOCKS else ("blocks",)) + (
+    short = (() if blocks >= needed else ("blocks",)) + (
         () if (plate or quote) else ("plate_or_quote",)
     )
     return Ask(
-        {"blocks": FEATURE_BLOCKS, "plate_or_quote": True},
+        {"blocks": needed, "plate_or_quote": True},
         {"blocks": blocks, "plate_or_quote": plate or quote},
         short,
     )
@@ -326,14 +355,47 @@ def ask(
     stance: Stance,
     *,
     take: int = MIN_ITEMS_PER_PAGE,
+    bar: int | None = None,
 ) -> Ask:
     """What this role asks of the material from `rest`, at `take` items. The material question.
 
     Where a page may sit, how much gesture budget is left and whether a once-an-edition page has
     been spent are sequence questions and live in `pages.py`: a caller asking this function is
     asking *could this day carry this page at all*.
+
+    `bar` is the page scale's bar and only the feature reads it: a caller holding a fitted page
+    passes the blocks that page holds on its own box (`page_blocks`); a caller holding only
+    material passes none and gets the item scale (`FEATURE_ITEM_BLOCKS`).
     """
+    if role == "feature":
+        return _feature(rest, take, stance, bar=bar)
     return _CHECKS[role](rest, take, stance)
+
+
+def page_blocks(box: PageBox, profile: MaterialProfile) -> int:
+    """**The page scale's bar**: how many of this material's blocks one reading page holds here.
+
+    The two scales are two questions. `FEATURE_ITEM_BLOCKS` asks whether a read needs more than a
+    sheet, before a paper exists. This asks whether *this page* holds a sheet's worth of *this*
+    material on *this* box, and it is the bar `revalidate` reads, because a page is measured on the
+    paper it is drawn on. `FEATURE_BLOCKS` was one constant for both, which is the defect in its
+    plainest form: written when a page held nine blocks, it refused nothing a page can hold on a
+    drawn A4 page, and on a phone its number was wrong by half (TASK-DK0337).
+
+    One author for a block's height: `pagination.estimate_height`, asked of the profile's own
+    prose at the length of its mean block, so a paragraph of thirteen words is charged its line
+    and gap rather than a number chosen here. `capacity_for` is the page's room after its own
+    furniture and columns. The bar moves with the box and the material; the band the page test
+    allows is a consequence of that arithmetic, not a number anyone wrote.
+    """
+    if profile.blocks <= 0:
+        return 1
+    mean_words = max(1, round(profile.words / profile.blocks))
+    sample = " ".join(profile.prose.split()[:mean_words]) or profile.title
+    height = estimate_height("paragraph", sample, box)
+    if height <= 0:  # a box with no height: nothing fits, so ask for a page of material
+        return 1
+    return max(1, math.ceil(furniture.capacity_for(box, READING, 2) / height))
 
 
 @dataclass(frozen=True)
@@ -348,6 +410,10 @@ class PageMaterial:
     items: tuple[str, ...]
     ranges: tuple[tuple[int, int], ...]
     profile: MaterialProfile
+    #: The box this page is drawn on. A role's page-scale bar is read from it (`page_blocks`): the
+    #: same page of the same material is a different question on the phone, and the answer moves
+    #: with the paper rather than with a constant.
+    box: PageBox = DEFAULT_PAPER
 
     @property
     def blocks(self) -> int:
@@ -359,6 +425,7 @@ class PageMaterial:
             "items": list(self.items),
             "ranges": [list(row) for row in self.ranges],
             "blocks": self.blocks,
+            "page_blocks": page_blocks(self.box, self.profile),
             "pictures": len(self.profile.printable_pictures),
             "quotation": self.profile.quotation is not None,
             "figures": len(self.profile.figures),
@@ -370,6 +437,7 @@ def page_material(
     profile: MaterialProfile,
     body: Sequence[Mapping[str, Any]],
     ranges: Sequence[tuple[int, int]],
+    box: PageBox | None = None,
     *,
     items: Sequence[str] = (),
 ) -> PageMaterial:
@@ -378,6 +446,10 @@ def page_material(
     The profile is *re-scoped*, never copied into a second set of rules: `ask` still reads one
     shape of facts, so the earn rule has one author and the page and the sequence cannot disagree
     about what "a picture" means.
+
+    `box` is the paper this page is drawn on, and it is the caller's because only the caller knows
+    it: `build_intent` is told a shape, `pages.plan_sequence` is told nothing. That is why the
+    page's bar is read from it and the item's bar is not.
     """
     blocks = [index for start, end in ranges for index in range(start, end)]
     inside = frozenset(blocks)
@@ -404,6 +476,7 @@ def page_material(
         items=tuple(items) or (profile.id,),
         ranges=tuple((start, end) for start, end in ranges),
         profile=scoped,
+        box=DEFAULT_PAPER if box is None else box,
     )
 
 
@@ -422,7 +495,11 @@ def revalidate(role: str, material: PageMaterial, stance: Stance) -> tuple[str, 
         # that happens to hold seven blocks instead of eight is still page one. `reading` and
         # `close` are the fallbacks: one always prints, the other needs nothing.
         return role, None
-    offer = ask(role, (material.profile,), stance)
+    # The page's question, at the page's scale: does this page hold a sheet's worth of this
+    # material *on the box it is drawn on*? A phone page holds half the blocks an A4 page does, so
+    # the bar is the box's, never a number written for the paper the search imagined.
+    bar = page_blocks(material.box, material.profile) if role == "feature" else None
+    offer = ask(role, (material.profile,), stance, bar=bar)
     if offer.ok:
         return role, None
     return READING, offer.reason(role)

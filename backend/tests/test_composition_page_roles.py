@@ -24,7 +24,16 @@ from dataclasses import replace
 import pytest
 
 from app.composition.intent import furniture
-from app.composition.intent.archetypes import FRONT, READING, REFUSED, page_material, revalidate
+from app.composition.intent.archetypes import (
+    FEATURE_ITEM_BLOCKS,
+    FRONT,
+    READING,
+    REFUSED,
+    ask,
+    page_blocks,
+    page_material,
+    revalidate,
+)
 from app.composition.intent.contract import build_intent, check_contract
 from app.composition.intent.furniture import page_role
 from app.composition.intent.geometry import A4, PHONE
@@ -290,3 +299,56 @@ def test_an_unknown_role_name_is_refused_by_the_pass() -> None:
     with pytest.raises(Exception) as refused:
         build_intent(day, sequence=broken)
     assert "banal" in str(getattr(refused.value, "reason", refused.value))
+
+
+# --- the feature bar is two questions, and this is where they disagree (TASK-DK0337) -----------
+def test_the_feature_bar_belongs_to_the_page_and_moves_with_the_paper() -> None:
+    """One constant was two jobs. The search asks *does this read need more than a sheet*; the
+    contract asks *does this page hold a sheet's worth on the box it is drawn on*.
+
+    The same twenty-one blocks are the whole of a phone page and less than one on paper, so the
+    page scale refuses them on A4 and earns them on the phone — while the item scale, which knows
+    no paper, earns them in both. A single `FEATURE_BLOCKS` cannot say that, and the number it did
+    say (16) was under one page on either paper, so the guard it claimed to be never fired.
+    """
+    body = [
+        paragraph(f"Block {n} of the long story, long enough to be a paragraph of prose.")
+        for n in range(60)
+    ]
+    body[13] = paragraph(
+        "The harbour clock is wrong by eleven minutes every morning, and nobody has been able "
+        "to say for certain which of the two the town obeys."
+    )
+    day = material(
+        {
+            "id": "long",
+            "title": "The long story",
+            "source": "A Source",
+            "byline": "A Source",
+            "deck": "",
+            "kind": "article",
+            "url": "https://example.invalid/long",
+            "body": body,
+        }
+    )
+    profile = profile_material(day)["long"]
+    half = ((0, 21),)
+    paper_page = page_material(profile, body, half, box=A4)
+    phone_page = page_material(profile, body, half, box=PHONE)
+
+    # The bar is the box's, and it is not a constant: a phone page holds about half an A4 page.
+    assert page_blocks(A4, paper_page.profile) > page_blocks(PHONE, paper_page.profile)
+    assert paper_page.blocks == phone_page.blocks == 21, "one page of material, two papers"
+
+    # Page scale: twenty-one blocks are less than an A4 page, and two phone pages.
+    role, refused = revalidate("feature", paper_page, QUOTE_DAY)
+    assert role == READING and refused is not None, "an A4 page of 21 blocks is not a sheet"
+    assert refused.params["lacked"]["blocks"] == 21
+    assert revalidate("feature", phone_page, QUOTE_DAY) == ("feature", None), (
+        "on the phone the same page needs more than a sheet, so it carries the feature"
+    )
+
+    # Item scale: the search knows no paper, and this read is long enough for its own sheet.
+    offer = ask("feature", (profile,), QUOTE_DAY)
+    assert offer.ok, f"the search proposes the feature for a 60-block read: {offer.short}"
+    assert offer.wanted["blocks"] == FEATURE_ITEM_BLOCKS, "the item bar is the floor's double"
