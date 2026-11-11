@@ -442,8 +442,15 @@ export function freeSpace(plan, scope) {
 }
 
 /**
- * Invariant 5, compared. A plan that holds more free room than its reference while printing no
- * fewer pages has lost content or tightened its fill, and both are worth a red.
+ * Invariant 5, compared — **advisory, never a gate**.
+ *
+ * A rise in Σ free space is conserved only under this move's assumptions: same candidate, same
+ * constraints, a page that did not fall. Change any of them and the number means nothing, so a
+ * red here would be a rule the harness cannot justify. A plan **may** legitimately spend more room
+ * on a day that earned it. So this reports the number, its unit and its scope, and leaves the exit
+ * code alone; the mechanical failure belongs to the invariants that are conserved by construction
+ * (accounting, reading order, heads, page count). A reviewer asked for exactly this, and they are
+ * right: *"the metric should stay advisory unless the candidate and constraints are explicit."*
  */
 export function compareFreeSpace(plan, scope, reference, referenceScope) {
   const mine = freeSpace(plan, scope);
@@ -475,8 +482,10 @@ export function compareFreeSpace(plan, scope, reference, referenceScope) {
   }
   const rose = mine.free_px - theirs.free_px;
   if (rose > 0.5 && rows >= referenceRows) {
-    findings.push({
+    // A note, not a finding: the exit code is unchanged by this number, on purpose (`advisory`).
+    notes.push({
       code: 'plan.free-space-rose',
+      advisory: true,
       scope,
       free_px: mine.free_px,
       reference_free_px: theirs.free_px,
@@ -486,7 +495,7 @@ export function compareFreeSpace(plan, scope, reference, referenceScope) {
       page_count: rows,
       reference_page_count: referenceRows,
       unit: mine.unit,
-      detail: `${scope}: free space rose by ${Math.round(rose * 10) / 10} px (${mine.free_px} against ${theirs.free_px}, unit: ${mine.unit}; pages with regions ${mine.pages} against ${theirs.pages}) while the page count did not fall (${rows} against ${referenceRows})`
+      detail: `${scope}: free space rose by ${Math.round(rose * 10) / 10} px of ${mine.unit} (${mine.free_px} against ${theirs.free_px}; pages with regions ${mine.pages} against ${theirs.pages}) while the page count did not fall (${rows} against ${referenceRows}). Advisory: a plan may spend more room on a day that earned it, and this comparison is conserved only when the candidate and the constraints are the same.`
     });
   } else {
     notes.push({

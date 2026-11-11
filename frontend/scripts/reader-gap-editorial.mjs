@@ -22,6 +22,63 @@ const GESTURES = new Set(['feature', 'turn', 'photo_essay']);
 /** A page drawing under this share of its room is short, and the report says so by name. */
 export const SHORT_SHARE = 0.5;
 
+/** The six facts of a refused opening, in the order a reviewer reads them. */
+const REFUSAL_FACTS = [
+  ['candidate', (params) => params.next_item, 'the candidate that would have opened here'],
+  ['cost', (params) => params.needed_px, 'its real cost, in px of body room'],
+  ['room', (params) => params.free_px, 'the room this page had'],
+  ['ordering', null, 'the ordering consequence for the page it would have left'],
+  ['decision', (params) => params.why, 'the decision, in the producer\'s own words'],
+  ['drawn', null, 'the page as drawn']
+];
+
+/**
+ * One refused opening, rendered.
+ *
+ * The six facts are already on the page (`page.opening_refused`, a `page.opening-declined` reason);
+ * this report only puts them in the order a person can act on, so the reader of the report asks
+ * *"was this the right choice?"* rather than *"did the counter fall?"*. A refused opening is not a
+ * defect and never a failure: the denominator is what stops "target zero" becoming the new quota.
+ */
+export function refusalOf(page) {
+  const reason = page.opening_refused ?? null;
+  const params = reason?.params ?? null;
+  if (!params) return null;
+  const ordering = [params.own_last_px, params.own_last_block, params.own_last_whole_px, params.own_last_basis];
+  const drawn = page.fill ?? null;
+  return {
+    code: reason.code ?? null,
+    next_item: params.next_item ?? null,
+    needed_px: params.needed_px ?? null,
+    free_px: params.free_px ?? null,
+    own_last_px: params.own_last_px ?? null,
+    own_last_block: params.own_last_block ?? null,
+    own_last_whole_px: params.own_last_whole_px ?? null,
+    own_last_basis: params.own_last_basis ?? null,
+    why: params.why ?? null,
+    drawn_px: params.drawn_px ?? null,
+    drawn_share: params.drawn_share ?? null,
+    lines: [
+      { fact: 'candidate', text: params.next_item ? `${params.next_item} would have opened here` : 'the candidate is not stated' },
+      { fact: 'cost', text: Number.isFinite(params.needed_px) ? `it costs ${params.needed_px} px of body room` : 'its cost is not stated' },
+      { fact: 'room', text: Number.isFinite(params.free_px) ? `this page had ${params.free_px} px free` : 'the room is not stated' },
+      {
+        fact: 'ordering',
+        text: ordering.some((one) => one != null)
+          ? `the page it would have left ends at block ${params.own_last_block ?? '?'} with ${params.own_last_px ?? '?'} px (whole block ${params.own_last_whole_px ?? '?'} px, basis ${params.own_last_basis ?? '?'})`
+          : 'the ordering consequence is not stated'
+      },
+      { fact: 'decision', text: params.why ? `${params.why}` : 'the decision is not stated' },
+      {
+        fact: 'drawn',
+        text: Number.isFinite(params.drawn_px)
+          ? `the page as drawn: ${params.drawn_px} px, ${Math.round((params.drawn_share ?? 0) * 100)}% of its room${drawn ? ` (${drawn.used_px} px of ${drawn.capacity_px} px, ${Math.round((drawn.share ?? 0) * 100)}% measured)` : ''}`
+          : 'the page as drawn is not stated'
+      }
+    ]
+  };
+}
+
 /** The plan's numbers for one page, as this report uses them. */
 function fillOf(plan, page) {
   const contentH = Number(plan.geometry?.content_h);
@@ -144,6 +201,7 @@ export function editorialReport(plan, options = {}) {
       hole,
       passage,
       short,
+      refused_opening: refusalOf(page),
       measured,
       missing,
       note: measured ? null : missing ? 'the reader drew no sheet for this page' : 'the browser returned no measurement for this page'
@@ -215,6 +273,18 @@ export function editorialReport(plan, options = {}) {
     pages,
     asks: {
       opening_invites,
+      openings_declined: pages.some((one) => one.refused_opening)
+        ? {
+            answer: `${pages.filter((one) => one.refused_opening).length} refused`,
+            sentence: pages
+              .filter((one) => one.refused_opening)
+              .map((one) => `${one.scope}: ${one.refused_opening.lines.map((line) => line.text).join('; ')}.`)
+              .join(' ')
+          }
+        : {
+            answer: 'none',
+            sentence: 'no page refused an opening: every short page is the last page of its own piece, and nothing was offered to it'
+          },
       continuation_reads_as_immersion,
       same_chunk,
       edition_ends

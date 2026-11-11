@@ -90,15 +90,28 @@ other ancestor clipping is not checked.
 4. `plan.page-count` / `plan.page-not-drawn` / `plan.close-not-drawn` — the pages the plan states are
    the pages the reader drew, and a stated close page draws. Without a browser the check is
    `incomplete` (`plan.page-count-unmeasured`), never a pass.
-5. `plan.free-space-rose` — the edition's free space, `sum(capacity_for(box, role, number) - used_px)`
-   over the pages that carry regions, may not rise against a supplied reference while the page count
-   did not fall. The finding states its unit (`px of body room, after the page's furniture, times its
-   columns`) and its scope (pages with regions). Capacity is the plan's own `reserve_px` and
-   `grid.columns` against `geometry.content_h`. No reference is a number without a comparison
+5. `plan.free-space-rose` — **advisory, never a failure.** The edition's free space,
+   `sum(capacity_for(box, role, number) - used_px)` over the pages that carry regions, is reported
+   against a supplied reference, with its unit (`px of body room, after the page's furniture, times
+   its columns`) and its scope (pages with regions). It is a **note**, so it never changes the exit
+   code: a fall in total free space is conserved only under this move's assumptions — the same
+   candidate, the same constraints, a page that did not fall — and a plan may legitimately spend
+   more room on a day that earned it. The failure belongs to the invariants that hold by
+   construction. Capacity is the plan's own `reserve_px` and `grid.columns` against
+   `geometry.content_h`. No reference is a number without a comparison
    (`plan.free-space-no-reference`); a page that states no reserve or no grid is
    `plan.free-space-unmeasured`.
 
 ## The editorial report
+
+Each page carries `refused_opening` when the plan states one (`page.opening_refused`, a
+`page.opening-declined` reason), rendered as **six lines** in the order a reviewer reads them: the
+candidate (`next_item`), its real cost (`needed_px`), the room (`free_px`), the ordering consequence
+(`own_last_px`, `own_last_block`, `own_last_whole_px`, `own_last_basis`), the decision (`why`), and
+**the page as drawn** (`drawn_px`, `drawn_share`). The ask `openings_declined` sums them, or says
+`none` and why — no page refused an opening. This is the denominator that stops "target zero"
+becoming the new quota: a reader of the report asks *"was this the right choice?"*, not *"did the
+counter fall?"*. A refused opening is never a failure.
 
 Per page: **movement** (`showcase`, `deeper`, `quiet`, `close`, with the fact that decided it), fill
 (used, capacity, free, share), the piece it **opens**, whether a **continuation leaves a hole**
@@ -127,6 +140,9 @@ gap: the plan's own numbers are not the page.
   return `pass`.
 - **Exit code:** `1` means a mechanical finding — in every mode. `2` means stale, incomplete, or a
   setup error.
+
+Harness checks: `node --test frontend/scripts/` (the advisory rule for free space, and the six
+facts of a refused opening, including both shapes).
 
 Unit checks: `npm run test:unit -- --run src/lib/layout/readerGapAudit.test.ts
 src/lib/layout/readerGapInvariants.test.ts src/lib/layout/readerSnapshot.test.ts
