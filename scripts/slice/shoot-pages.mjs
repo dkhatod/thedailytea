@@ -7,6 +7,12 @@
 // on request. A captured page writes a sidecar beside its PNG, naming the image's size, the
 // plan and surface hashes it was taken under, the page, the rendered height, the page box, the
 // page count and the time. Without it the image cannot say what it is a picture of.
+import { askedForHelp, sayHelp } from "./usage.mjs";
+
+const USAGE = "[--help] [options]";
+// A flag that means "tell me what you do" must never do the thing (TASK-DK0352).
+if (askedForHelp()) sayHelp("node scripts/slice/shoot-pages.mjs", USAGE);
+
 import fs from "node:fs";
 import { createHash } from "node:crypto";
 

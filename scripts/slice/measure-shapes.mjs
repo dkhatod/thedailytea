@@ -46,6 +46,12 @@
 //
 // Chrome must be running on `CHROME_PORT` (default 9341). This pass needs no static server: the
 // measuring page is `about:blank`. The probe step below it does, on 9411.
+import { askedForHelp, sayHelp } from "./usage.mjs";
+
+const USAGE = "[--help] [--snapshot NAME]";
+// A flag that means "tell me what you do" must never do the thing (TASK-DK0352).
+if (askedForHelp()) sayHelp("node scripts/slice/measure-shapes.mjs", USAGE);
+
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";

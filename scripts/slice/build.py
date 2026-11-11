@@ -53,6 +53,9 @@ from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from slice.usage import asked_for_help, say_help, unknown  # noqa: E402
 
 from app.composition.intent import slice_report  # noqa: E402
 from app.composition.intent.folding import (  # noqa: E402
@@ -1322,7 +1325,21 @@ def _material_snapshot_name(resolved: Path, explicit: str | None = None) -> str:
     return name
 
 
+USAGE = "[-h|--help] [--shapes-plan FILE SNAPSHOT | --shapes-record FILE SNAPSHOT | ...]"
+
+
 def main(argv: list[str]) -> int:
+    # A flag that means "tell me what you do" must never do the thing: `--help` printed nothing and
+    # ran the default synthetic build, rewriting ignored output (TASK-DK0352).
+    if asked_for_help(argv):
+        return say_help("build.py", USAGE)
+    known = {
+        "--shapes-plan", "--shapes-record", "--shapes-check", "--shapes-adopt",
+        "--material", "--snapshot", "--shape", "--out", "--measured",
+    }
+    refusal = unknown(argv, known, name="build.py")
+    if refusal is not None:
+        return refusal
     if "--shapes-plan" in argv:
         material, snapshot = _shape_request(argv)
         print(json.dumps(shape_work(material, snapshot), indent=2))

@@ -38,6 +38,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from slice.build import measure_coverage  # noqa: E402
+from slice.usage import asked_for_help, say_help  # noqa: E402
 
 from app.composition.intent.claims import (  # noqa: E402
     accounting_balance,
@@ -573,7 +574,13 @@ def render_doc(manifest: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+USAGE = "[-h|--help] [--snapshot NAME] [--shape a4|phone]"
+
+
 def main() -> int:
+    # Help before any read or write: see `slice.usage` (TASK-DK0352).
+    if asked_for_help(sys.argv[1:]):
+        return say_help("manifest.py", USAGE)
     # A gate page and a manifest are verdicts, and a verdict from the last run is worse than
     # none: a reader believes it. Both are invalidated **before** any artifact is read, so a build
     # that raises on malformed JSON leaves no page standing to be believed (Q89 §2).

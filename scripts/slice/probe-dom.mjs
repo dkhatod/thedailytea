@@ -4,6 +4,12 @@
 // The drawn document, as data. Every drawn source block carries data-block /
 // data-kind / data-occurrence (scripts/slice/surface/slice.js), so the emission ledger
 // can be reconciled against what the browser actually has, not against the plan.
+import { askedForHelp, sayHelp } from "./usage.mjs";
+
+const USAGE = "<url> [width=1440] [out=/tmp/dom.json] [mobile=0] [--help]";
+// A flag that means "tell me what you do" must never do the thing (TASK-DK0352).
+if (askedForHelp()) sayHelp("node scripts/slice/probe-dom.mjs", USAGE);
+
 import fs from "node:fs";
 import { createHash } from "node:crypto";
 

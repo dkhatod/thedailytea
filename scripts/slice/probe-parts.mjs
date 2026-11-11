@@ -8,6 +8,12 @@
 // lines it actually took, and every paragraph whose words appear twice. A defect
 // that prints a paragraph whole on both pages shows up here as a duplicate and as
 // no `data-part` at all.
+import { askedForHelp, sayHelp } from "./usage.mjs";
+
+const USAGE = "<url> [width=1440] [out] [--help]";
+// A flag that means "tell me what you do" must never do the thing (TASK-DK0352).
+if (askedForHelp()) sayHelp("node scripts/slice/probe-parts.mjs", USAGE);
+
 import fs from "node:fs";
 const CDP = process.env.CHROME_PORT || "9341";
 const [, , url, w = "1440", out = ""] = process.argv;
