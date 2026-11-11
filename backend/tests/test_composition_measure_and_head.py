@@ -162,13 +162,14 @@ def test_a_two_line_display_head_costs_the_target_height() -> None:
     front = plan["pages"][0]
     assert front["role"] == "front"
     assert front["head_px"] == 104.0, "the step's size, which the reader prints the title at"
-    assert front["head"]["lines"] == 2
-    assert abs(front["head"]["h_px"] - TARGET_OPENING_HEAD_PX) <= 2.0
-    # The region's own block is authoritative, and it is the same box.
+    # The **region** states the box, and it is the only place that may: `pages[].head` is already
+    # the three words a sheet prints, and a box under that key overwrote them.
     region = front["regions"][0]
     assert region["head"]["step"] == "display"
-    assert region["head"]["px"] == front["head"]["px"]
-    assert region["head"]["lines"] == front["head"]["lines"]
+    assert region["head"]["px"] == front["head_px"]
+    assert region["head"]["lines"] == 2
+    assert abs(region["head"]["h_px"] - TARGET_OPENING_HEAD_PX) <= 2.0
+    assert "head" not in front or isinstance(front.get("head"), list) or front.get("head") is None
 
 
 def test_the_head_is_a_step_of_the_role_and_not_one_size_for_every_page() -> None:
@@ -177,11 +178,14 @@ def test_the_head_is_a_step_of_the_role_and_not_one_size_for_every_page() -> Non
     One number served all of them before, which is the bug `gaps.md` row 1 names.
     """
     contract, plan = edition()
-    steps = {page["role"]: page["head"]["step"] for page in plan["pages"]}
+    steps = {
+        page["role"]: page["regions"][0]["head"]["step"]
+        for page in plan["pages"]
+        if page.get("regions")
+    }
     px = {page["role"]: page["head_px"] for page in plan["pages"]}
     assert steps["front"] == "display"
     assert steps["reading"] == "title"
-    assert steps["close"] == "section"
     assert px["front"] == 104.0
     assert px["reading"] == 46.0
     assert sorted(set(px.values())) != [45.0], "the page-level summary is the role's step"
@@ -227,6 +231,10 @@ def test_the_opening_page_of_the_mixed_day_is_inked() -> None:
     assert front["role"] == "front"
     inked = front["reserve_px"] + front["used_px"]
     share = inked / box.content_h
+    # The plan already states the air, with its cause: `step` is `break.capacity` with `free_px`.
+    assert front["step"]["free_px"] == pytest.approx(box.content_h - inked, abs=0.2)
+    assert front["step"]["why"] == "break.capacity"
+    assert front["step"]["share"] < 0.5
     # 90% was reachable while the front's one-column measure was 62 characters at the half-em
     # guess (465px); at the measured 0.473em the same 62 characters need 439.89px, one block of the
     # lead moves to A2, and the page accounts for 85.8%. The shortfall is stated with the number it

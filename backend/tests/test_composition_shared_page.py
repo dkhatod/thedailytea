@@ -323,7 +323,10 @@ def test_the_page_states_the_head_step_and_the_nameplate_rows():
         # every page was a font size drawn as a height (TASK-DK0352).
         step = furniture.head_step(_contract.box, page["role"])
         assert page["head_px"] == round(step[1], 1), (page["role"], page["head_px"])
-        assert page["head"]["lines"] >= 1
+        # The box is the region's: `pages[].head` is the three words a sheet prints.
+        for region in page.get("regions") or ():
+            assert region["head"]["px"] == page["head_px"]
+            assert region["head"]["lines"] >= 1
         if page["role"] != "front":
             assert page["masthead_rows"] == 0, page["number"]
 

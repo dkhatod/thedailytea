@@ -40,6 +40,17 @@ justify_floor_in = 2.4
 # about 804px of a 793.7px page. The sheet's three columns were drawn at a wider page; do not copy
 # that shape here. The empty right half of an A4 page is this disagreement, not a layout bug.
 columns_body = [2, 3, 4]
+# The page-wide cap, and **the only number here chosen for legibility rather than measured**: 52-62
+# is one study's magazine measurement, and the front is the one place a wide measure is right - a
+# lead read across the sheet at 15px is a newspaper's front, not a magazine's column. 62 characters
+# is the cap because that is where a 15px line stops being comfortable to return from; at the
+# measured 0.473em (`stance.measure.CHARS_PER_EM`) it is **439.89px**, which is 25px narrower than
+# the 465px the old half-em guess set. That 25px is **deliberate** and it is not what the sheet's
+# unspent room is made of: measured on `mixed-day` A4, the opening page's ink is 85.8% of its box at
+# every cap from 62 to 92 (identical to the tenth of a pixel), because the page's `used_px` is whole
+# blocks estimated at the **reading** column and the last block is 125.1px too tall for the foot.
+# The plan says so itself: page 1's `step` is `{why: break.capacity, free_px: 125.1, share: 0.283}`.
+# Raising this cap cannot pay that air; only a smaller block or a shorter head can.
 characters = [52, 62]
 # The multi-column rule: a newspaper column, not a page-wide measure. 52 in two
 # A4 columns needs 804px of a 793.7px page; 26-45 is what a column reads at.

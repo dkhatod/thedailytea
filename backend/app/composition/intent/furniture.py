@@ -169,13 +169,16 @@ ROLE_HEAD_LINES: Final[dict[str, int]] = {
 
 
 def page_head(box: PageBox, role: str, title: str = "") -> dict[str, object]:
-    """The two fields a plan page states about its head: the box, and the step's size as `head_px`.
+    """The one field a plan page states about its head: the size of the step it prints at.
     `head_px` used to be 45 on every page — a font size charged as a height, and one size for a
-    front, a second lead and a brief (`harness-local/arch-bench/target/gaps.md` row 1). It stays as
-    the page's summary so a surface that reads only that field keeps drawing; the box is the fact.
+    front, a second lead and a brief (`harness-local/arch-bench/target/gaps.md` row 1). It is now the
+    stance's step for the page's role, and the reader prints titles at it.
+    **The box is the region's, and only the region's.** A page row already states `head` as the three
+    **words** a sheet prints (`printed_head`, on a page that carries two pieces). Stating the box
+    under the same key overwrote them, so a mixed page declared a size where the measured round
+    reads a title. `region_head` below is the box; this is the page's summary of its size.
     """
-    block = head_block(box, role, title=title or None)
-    return {"head_px": round(block.px, 1), "head": block.as_dict()}
+    return {"head_px": round(head_block(box, role, title=title or None).px, 1)}
 
 
 def region_head(box: PageBox, role: str, title: str = "") -> dict[str, object]:

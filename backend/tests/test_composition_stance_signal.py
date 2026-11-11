@@ -64,7 +64,7 @@ def runs(plan: dict) -> list[list[int]]:
 def test_every_column_signal_draws_is_inside_the_band_it_states() -> None:
     """The measure, column by column, on every real day and both shapes.
 
-    A three-column page holds 27.1 characters, so the stance states `[26, 45]`: A4's 657.6px box
+    A three-column page holds 28.6 characters, so the stance states `[26, 45]`: A4's 657.6px box
     cannot give three columns thirty (3x225 + 2x24 = 723px would be needed). The band is the
     stance's to state and the grid is held to it; what is not allowed is a column outside the band
     the stance wrote, or a page taller than its box.
@@ -111,7 +111,7 @@ def test_a_dense_grid_draws_a_quiet_page_wide_and_a_reading_page_in_three() -> N
     assert by_role["front"] == {1}, "the invitation reads wide"
     assert by_role["reading"] == {3}, "the reading page takes the stance's three columns"
     assert plan["body_grid"]["columns"] == 3
-    assert plan["body_grid"]["characters"] == 27.1
+    assert plan["body_grid"]["characters"] == 28.6
 
 
 # --- Falsifier 2: monotony, quoted before and after -----------------------
