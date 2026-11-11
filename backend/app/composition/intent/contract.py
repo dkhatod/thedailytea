@@ -930,22 +930,24 @@ def build_intent(
                 )
             )
 
-    unbalanced = [
-        Finding(
-            "page.unbalanced",
-            {
-                "page": page.number,
-                "column_px": round(page_box.text_w, 1),
-                "content_px": round(page_box.content_w, 1),
-                "remainder_px": round(page_box.content_w - page_box.text_w, 1),
-                "why": (
-                    "the body does not fill the content box and nothing is designed for the rest"
-                ),
-            },
-        )
-        for page in pages
-        if page_box.content_w - page_box.text_w > 1 and page.role != "close"
-    ]
+    # A page is unbalanced when the body is set narrower than the box it sits in, and the
+    # comparison is against the width the body **draws** at, not `text_w`. `text_w` and `content_w`
+    # are equal on every box this engine builds (A4 657.6/657.6, phone 358/358), so the old guard
+    # could never be true (TASK-DK0328). `furniture.page_grid` is the same author the plan asks for
+    # `pages[].grid`, so the finding and the grid cannot disagree about a page's measure.
+    unbalanced = []
+    for page in pages:
+        if page.role == "close":  # the edition's page, not a story's: it carries only the list
+            continue
+        drawn = furniture.page_grid(page_box, page.role, page.number).measure_w
+        if drawn >= page_box.content_w - 1:
+            continue
+        unbalanced.append(Finding("page.unbalanced", {
+            "page": page.number, "measure_px": round(drawn, 1),
+            "content_px": round(page_box.content_w, 1),
+            "remainder_px": round(page_box.content_w - drawn, 1),
+            "why": "the body does not fill the content box and nothing is designed for the rest",
+        }))
     return Contract(
         material_sha256=material_sha256(material),
         lead=Lead(

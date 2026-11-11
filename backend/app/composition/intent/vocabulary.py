@@ -260,12 +260,14 @@ SPINE: Final[tuple[Row, ...]] = (
     Row.one('F', KEPT, 'page.folded', EXERCISED,
             'test_a_one_line_page_folds_into_the_previous_page'),
     # F · the gate: a page-level failure a reader would meet as a defect
-    # An emitter is necessary and not sufficient: this code is named in `contract.py` and cannot
-    # fire, because the guard compares `content_w` with `text_w` and both page boxes have them
-    # equal. The field that narrows on a multi-column page is `measure_w` (DK0328).
-    Row.one('F', AMENDED, 'page.unbalanced', MISSING,
-      'test_a_remainder_the_plan_cannot_use_is_a_finding; the guard is a comparison of two equal '
-      'fields, so no fixture can make it true until DK0328'),
+    # An emitter is necessary and not sufficient: this row claimed a check that could not fire,
+    # because the guard compared `content_w` with `text_w` and both page boxes have them equal
+    # (DK0328). It measures the width the body DRAWS at now — `furniture.page_grid(...).measure_w`
+    # — and a one-column A4 reading page fires while a two-column page of the same material does
+    # not. The study's amendment still asks for the page's own `remainder_use` beside it; the
+    # contract does not read that field, and this row does not claim it does.
+    Row.one('F', AMENDED, 'page.unbalanced', EXERCISED,
+      'test_a_reading_page_set_narrower_than_its_box_reports_the_widths_it_left'),
     # F · the gate: a page-level failure a reader would meet as a defect
     Row.one('F', KEPT, 'page.orphan-opener', EXERCISED,
       'test_the_measured_long_read_mark_and_its_section_are_one_unit'),
@@ -656,12 +658,14 @@ def emitterless(source: str) -> tuple[str, ...]:
     path fetches. This is the mechanical form of that search, so the list cannot rot.
 
     **An emitter is necessary and not sufficient.** `page.unbalanced` passed this sweep — the
-    string is in `contract.py` — and could never fire, because its guard compares
+    string is in `contract.py` — and could never fire, because its guard compared
     `page_box.content_w` with `page_box.text_w` and the engine's only two page boxes have them
     equal (657.6 each, 358 each). So a `missing` row owes two answers, not one: *is there an
     emitter* (this function) **and** *can a fixture make it true* (a counterexample, which is what
     the witness names). The second has no mechanical check yet; where it is known to fail, the
-    row's witness says so until DK0328 lands.
+    row's witness says so. `TASK-DK0328` answered it for `page.unbalanced` — the guard measures
+    the drawn width now and the row is `exercised` — and that is what moving a row out of
+    `missing` means: the counterexample exists, not just the string.
 
     `source` is every module outside `vocabulary*.py`, joined: passing it in is what lets a test
     delete one emitter and ask this question again.

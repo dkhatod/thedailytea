@@ -414,8 +414,8 @@ def test_the_agenda_is_reported_not_hidden() -> None:
             "counterexample yet: " + ", ".join(untested) + f". {len(silent)} more have no "
             "emitter at all, so they are not codes yet and the register says so: "
             + ", ".join(silent) + ". Two conditions per row, and the sweep answers only the "
-            "first: an emitter exists, and a fixture can make it true. `page.unbalanced` has an "
-            "emitter and compares two fields that are always equal, so it cannot fire (DK0328)"
+            "first: an emitter exists, and a fixture can make it true. `page.unbalanced` used to "
+            "compare two fields that are always equal; it measures the drawn width now (DK0328)"
 
         ),
         stacklevel=2,
@@ -467,7 +467,10 @@ def test_the_sweep_names_the_row_it_loses_an_emitter_for() -> None:
     never fail. The removal is textual and in memory, so the tree is not touched.
     """
     source = app_source()
-    victim = "page.unbalanced"
+    # A victim must be a `missing` code that a module *does* emit: the sweep's domain is `missing`,
+    # so a code the register has since exercised cannot lose an emitter here. `page.unbalanced`
+    # was this victim until TASK-DK0328 made it fire and flipped its row to `exercised`.
+    victim = "stance.roles-refused"
     assert source.count(victim) > 0, f"{victim} must be emitted, or this test removes nothing"
     before = set(emitterless(source))
     after = set(emitterless(source.replace(victim, "page.no-longer-emitted")))
