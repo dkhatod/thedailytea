@@ -13,7 +13,11 @@ Classes at risk, named before the tests were written (`evidence-discipline`):
 * **6, boundary off-by-one** — the fold's record names the page the reader will find the material
   on, before and after a renumbering.
 
-The three items in the brief, one section each, then the renumbering the brief asked for.
+* **8, stale record** — section 1. A measured height was filed under the blocks a page held, so a
+  paragraph edited in place, a paragraph continued at another line, or a page that prints an
+  opener instead of a cue kept the key and inherited the number. The falsifier is a measurement of
+  one page that must not apply to another page with the same indices and box: it may neither veto
+  nor permit.
 """
 
 from __future__ import annotations
@@ -21,7 +25,12 @@ from __future__ import annotations
 from typing import Any
 
 from app.composition.intent import build_intent, surface_plan
-from app.composition.intent.folding import candidate_key, earn_pages
+from app.composition.intent.folding import (
+    PageIdentity,
+    candidate_key,
+    earn_pages,
+    text_digest,
+)
 from app.composition.intent.geometry import A4, PHONE
 from app.composition.intent.pagination import Fitted, PageFit
 from app.composition.intent.terms import Reason
@@ -72,9 +81,43 @@ def owners(*kinds: str, story: str = "lead") -> dict[int, tuple[str, str, str | 
     return {block: (story, kind, None) for block, kind in enumerate(kinds)}
 
 
-def key(blocks: tuple[int, ...], box: Any = A4) -> str:
-    """What a rendered page holding `blocks` in this box is filed under."""
-    return candidate_key(blocks, box.as_dict())
+def stated(
+    blocks: tuple[int, ...],
+    *,
+    box: Any = A4,
+    words: str = "the printed words",
+    fragments: tuple[tuple[int, int, int], ...] = (),
+    devices: tuple[str, ...] = (),
+    role: str = "reading",
+    furniture: tuple[str, ...] = (),
+) -> PageIdentity:
+    """One page stated as it prints: a digest per block, and what the page adds around them.
+
+    Every field is a keyword so a test can change one input and keep the rest — that is the shape
+    of this section: same indices, same box, one different fact.
+    """
+    printed = tuple((block, text_digest(words)) for block in blocks)
+    return PageIdentity(
+        blocks=printed,
+        fragments=fragments,
+        devices=devices,
+        role=role,
+        furniture=furniture,
+        box=box.as_dict(),
+    )
+
+
+def fold_key(*pages: PageIdentity) -> str:
+    """The key a fold of these pages is filed under, built the way `earn_pages` builds it."""
+    merged = pages[0]
+    for page in pages[1:]:
+        merged = merged.merged_with(page)
+    return candidate_key(merged)
+
+
+def stated_fold(**overrides: Any) -> dict[int, PageIdentity]:
+    """The two pages `fit_with` describes, stated: page 1 holds blocks 0 and 1, page 2 holds 2."""
+    return {1: stated((0, 1), **overrides), 2: stated((2,), **overrides)}
 
 
 def fit_with(pages: tuple[float, ...], *, reason: str = "break.capacity") -> PageFit:
@@ -90,9 +133,7 @@ def folded(earned: PageFit) -> list[Any]:
 
 
 def thin(earned: PageFit) -> list[Any]:
-    return [
-        finding for finding in earned.findings if finding.code.startswith("page.thin")
-    ]
+    return [finding for finding in earned.findings if finding.code.startswith("page.thin")]
 
 
 # 1. Fit is measured, not added -------------------------------------------------
@@ -105,12 +146,13 @@ def test_a_page_the_browser_drew_over_its_box_refuses_a_fold_the_plan_allows():
     merged page 9px taller than its paper, and that number decides, so no fold happens and the thin
     page keeps its sheet with both numbers in the record.
     """
-    candidate = key((0, 1, 2))
+    candidate = fold_key(stated((0, 1)), stated((2,)))
     earned = earn_pages(
         fit_with((30.0,)),
         owner=owners("section", "section", "section"),
         box=A4,
         rendered_pages={candidate: A4.page_h + 9.0},
+        page_identities=stated_fold(),
     )
 
     assert [page.blocks for page in earned.pages] == [(0, 1), (2,)], "the sheet stays"
@@ -131,10 +173,12 @@ def test_a_fold_the_paper_was_consulted_for_records_both_heights():
         fit_with((30.0,)),
         owner=owners("section", "section", "section"),
         box=A4,
-        rendered_pages={key((0, 1, 2)): A4.page_h},
+        rendered_pages={fold_key(stated((0, 1)), stated((2,))): A4.page_h},
+        page_identities=stated_fold(),
     )
 
     record = folded(earned)[0]
+    assert record.params["candidate"] == fold_key(stated((0, 1)), stated((2,)))
     assert record.params["verified"] is True
     assert record.params["measured_px"] == round(A4.page_h, 1)
     assert record.params["box_px"] == round(A4.page_h, 1)
@@ -144,13 +188,21 @@ def test_a_fold_the_paper_was_consulted_for_records_both_heights():
 
 def test_a_fold_nothing_measured_says_it_was_not_verified():
     """Class 2 from the other side: an estimate may fold, but it may not claim a fit nobody saw."""
-    earned = earn_pages(fit_with((30.0,)), owner=owners("section", "section", "section"), box=A4)
+    earned = earn_pages(
+        fit_with((30.0,)),
+        owner=owners("section", "section", "section"),
+        box=A4,
+        page_identities=stated_fold(),
+    )
 
     record = folded(earned)[0]
     assert record.params["verified"] is False, "no measurement of this candidate exists"
     assert record.params["measured_px"] is None
     assert record.params["planned_px"] is not None
-    assert record.params["candidate"] == key((0, 1, 2)), "the record says what it looked for"
+    assert record.params["unverified"] == "no-measurement"
+    assert record.params["candidate"] == fold_key(stated((0, 1)), stated((2,))), (
+        "the record says what it looked for"
+    )
 
 
 def test_a_measurement_of_other_blocks_in_the_same_box_neither_vetoes_nor_permits():
@@ -164,7 +216,8 @@ def test_a_measurement_of_other_blocks_in_the_same_box_neither_vetoes_nor_permit
         fit_with((30.0,)),
         owner=owners("section", "section", "section"),
         box=A4,
-        rendered_pages={key((0, 97, 98)): A4.page_h + 50.0},
+        rendered_pages={fold_key(stated((0, 97)), stated((98,))): A4.page_h + 50.0},
+        page_identities=stated_fold(),
     )
 
     assert [page.blocks for page in earned.pages] == [(0, 1, 2)], "another page's height is no veto"
@@ -177,11 +230,162 @@ def test_a_measurement_of_the_same_blocks_in_another_box_is_no_evidence():
         fit_with((30.0,)),
         owner=owners("section", "section", "section"),
         box=A4,
-        rendered_pages={key((0, 1, 2), PHONE): A4.page_h + 50.0},
+        rendered_pages={fold_key(stated((0, 1), box=PHONE), stated((2,), box=PHONE)): 900.0},
+        page_identities=stated_fold(),
     )
 
     assert [page.blocks for page in earned.pages] == [(0, 1, 2)]
     assert folded(earned)[0].params["verified"] is False, "a different geometry is no evidence"
+
+
+def test_a_measurement_of_the_same_blocks_after_a_paragraph_was_edited_is_no_evidence():
+    """Class 8, Q47 #1: a paragraph edited in place keeps its index, its kind and its box.
+
+    The number below was drawn for the *old* words. The candidate holds new words at block 2, so
+    the number is a fact about another page: it may not veto this merge and it may not vouch for
+    it. The record names the key it looked up and the key of the page it would have folded.
+    """
+    before = stated_fold()
+    after = {1: stated((0, 1)), 2: stated((2,), words="a longer paragraph, edited in place")}
+    measured = fold_key(before[1], before[2])
+    assert measured != fold_key(after[1], after[2]), "the edit must be visible in the key"
+
+    earned = earn_pages(
+        fit_with((30.0,)),
+        owner=owners("section", "section", "section"),
+        box=A4,
+        rendered_pages={measured: A4.page_h + 50.0},
+        page_identities=after,
+    )
+
+    assert [page.blocks for page in earned.pages] == [(0, 1, 2)], "another page's height is no veto"
+    record = folded(earned)[0]
+    assert record.params["candidate"] == fold_key(after[1], after[2])
+    assert record.params["candidate"] != measured
+    assert record.params["verified"] is False, "an edited paragraph is a different page"
+    assert record.params["measured_px"] is None
+
+
+def test_the_page_role_and_the_furniture_around_the_body_are_part_of_the_key():
+    """Class 3, Q47 #1: the same six blocks do not print at one height on every sheet.
+
+    A front page carries the opener, the note rows and a 300px furniture reserve; a reading page
+    carries 96px and an incoming cue. Indices and box say nothing about any of that, so each one
+    of these must move the key.
+    """
+    reading = fold_key(stated((0, 1)), stated((2,)))
+    front = fold_key(stated((0, 1), role="front"), stated((2,)))
+    opened = fold_key(stated((0, 1), furniture=("opener",)), stated((2,)))
+    cued = fold_key(stated((0, 1)), stated((2,), furniture=("cue-in",)))
+    noted = fold_key(stated((0, 1), furniture=("notes:2",)), stated((2,)))
+
+    assert len({reading, front, opened, cued, noted}) == 5, (
+        "role and furniture decide height; a key that ignores them is an indices key"
+    )
+
+
+def test_the_device_printed_on_the_page_is_part_of_the_key():
+    """Class 3: a pull quote prints *in place of* nothing — it adds its own height to the page."""
+    plain = fold_key(stated((0, 1)), stated((2,)))
+    quoted = fold_key(stated((0, 1)), stated((2,), devices=("pull_quote",)))
+
+    assert plain != quoted
+
+
+def test_a_continued_paragraph_split_at_another_line_is_another_page():
+    """Class 8: the fragment shape decides how much text the page prints.
+
+    `paragraph.continued` records `split_after_lines`: the renderer cuts there, so a page holding
+    the second half from line 7 and one holding it from line 9 print different amounts of text in
+    the same box. The half matters too, not only the split point.
+    """
+    from_line_seven = fold_key(stated((0, 1)), stated((2,), fragments=((2, 1, 7),)))
+    from_line_nine = fold_key(stated((0, 1)), stated((2,), fragments=((2, 1, 9),)))
+    first_half = fold_key(stated((0, 1), fragments=((2, 0, 7),)), stated((2,)))
+
+    assert len({from_line_seven, from_line_nine, first_half}) == 3
+
+
+def test_the_same_page_stated_twice_from_the_same_facts_is_one_key():
+    """The other half of the falsifier: a key that changes every run is as useless as one that
+    never changes, because a genuine fold could never be verified.
+
+    The second statement lists its blocks backwards, because a plan walked one way and a DOM
+    walked the other hold the same page: the key may not depend on the order the caller knew
+    things in.
+    """
+    forwards = stated((0, 1))
+    backwards = PageIdentity(
+        blocks=((1, text_digest("the printed words")), (0, text_digest("the printed words"))),
+        role="reading",
+        box=A4.as_dict(),
+    )
+    assert candidate_key(forwards) == candidate_key(backwards)
+    assert fold_key(forwards, stated((2,))) == fold_key(stated((2,)), backwards)
+
+    # And the number that key names is still usable evidence for a fold.
+    candidate = fold_key(stated((0, 1)), stated((2,)))
+    earned = earn_pages(
+        fit_with((30.0,)),
+        owner=owners("section", "section", "section"),
+        box=A4,
+        rendered_pages={candidate: A4.page_h - 20.0},
+        page_identities=stated_fold(),
+    )
+    assert folded(earned)[0].params["verified"] is True
+    assert folded(earned)[0].params["measured_px"] == round(A4.page_h - 20.0, 1)
+
+
+def test_a_second_fold_into_one_sheet_is_keyed_on_the_page_that_sheet_has_become():
+    """Two thin pages can fold into the same sheet, so the second candidate holds all three.
+
+    Keying the second merge on the first page alone would name a page that does not exist: the
+    sheet already carries the page that folded into it. The measured number below belongs to the
+    three-page sheet and must verify the second fold.
+    """
+    capacity = A4.capacity(1)
+    fit = PageFit(
+        (
+            Fitted(1, (0, 1), capacity - 100.0, 0.0, Reason("break", "break.capacity", {})),
+            Fitted(2, (2,), 40.0, 0.0, Reason("break", "break.capacity", {})),
+            Fitted(3, (3,), 40.0, 0.0, Reason("break", "break.capacity", {})),
+        ),
+        (),
+    )
+    identities = {1: stated((0, 1)), 2: stated((2,)), 3: stated((3,))}
+    once = fold_key(identities[1], identities[2])
+    twice = fold_key(identities[1], identities[2], identities[3])
+    assert once != twice
+
+    earned = earn_pages(
+        fit,
+        owner=owners("section", "section", "section", "section"),
+        box=A4,
+        rendered_pages={once: A4.page_h, twice: A4.page_h - 30.0},
+        page_identities=identities,
+    )
+
+    folds = folded(earned)
+    assert len(folds) == 2, "both thin pages fit on the first sheet"
+    assert folds[-1].params["candidate"] == twice, "the sheet holds all three pages' material"
+    assert folds[-1].params["verified"] is True
+
+
+def test_a_fold_whose_pages_are_not_stated_looks_up_nothing_and_says_so():
+    """Class 8 from the other side: with nothing said about what the merged page prints, there is
+    no key to look a measurement up by. Silence here is how an indices key kept its old number."""
+    earned = earn_pages(
+        fit_with((30.0,)),
+        owner=owners("section", "section", "section"),
+        box=A4,
+        rendered_pages={"0123456789abcdef": A4.page_h - 20.0},
+    )
+
+    record = folded(earned)[0]
+    assert record.params["candidate"] is None
+    assert record.params["verified"] is False
+    assert record.params["measured_px"] is None
+    assert record.params["unverified"] == "no-identity"
 
 
 def test_the_measured_page_height_reaches_the_fold_through_build_intent():
@@ -267,9 +471,9 @@ def test_a_held_list_page_survives_and_names_every_held_story():
     assert [row["title"] for row in close["list"]] == [held.title for held in contract.held]
     assert close["counts"]["held"] == len(contract.held) > 0
     assert close["counts"]["edition_pages"] == len(plan["pages"]) - 1
-    assert not [
-        row for row in contract.findings if row.code == "held.omitted-for-space"
-    ], "a page printed the list, so nothing was omitted for space"
+    assert not [row for row in contract.findings if row.code == "held.omitted-for-space"], (
+        "a page printed the list, so nothing was omitted for space"
+    )
     assert not [row for row in contract.findings if row.code == "page.empty"]
 
 
@@ -428,9 +632,7 @@ def test_a_fold_renumbers_folios_cues_and_the_edition_count_together():
     )
     plans = [
         surface_plan(folded_contract),
-        surface_plan(
-            build_intent(closing_edition(), rendered_pages={candidate: A4.page_h + 12.0})
-        ),
+        surface_plan(build_intent(closing_edition(), rendered_pages={candidate: A4.page_h + 12.0})),
     ]
     assert len(plans[0]["pages"]) != len(plans[1]["pages"]), "the fold must change the page count"
 

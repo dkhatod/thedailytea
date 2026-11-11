@@ -20,6 +20,7 @@ import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
+from app.composition.heights import HEIGHTS, height_rows
 from app.composition.looks import LOOK_NAMES, resolve_look
 from app.composition.measure import BLOCK_STYLES, PANEL_MEDIA, BlockItem
 from app.composition.page_contract import GRID_COLUMNS, STRIP_ROWS
@@ -57,23 +58,8 @@ def reason(code: str, **params: object) -> dict[str, object]:
 
 
 # --- Height ----------------------------------------------------------------
-# A block's height is a share of the page, not a row count: rows move with the
-# type size and the margins, so a stored count would mean something else after a
-# type change (ADR-0044). `auto`/absent means the measure decides.
-HEIGHTS = frozenset({"auto", "quarter", "half", "page"})
-_HEIGHT_SHARES = {"quarter": 0.25, "half": 0.5, "page": 1.0}
-
-
-def height_rows(height: str | None, rows_per_page: int) -> int | None:
-    """The rows a height share buys on a page, or `None` when it is `auto`.
-
-    Rounded to the nearest row and never below one, so a quarter of a short page
-    still prints something. The walk spends this in whole entries.
-    """
-    share = _HEIGHT_SHARES.get(height or "")
-    if share is None:
-        return None
-    return max(1, round(rows_per_page * share))
+# `heights` owns the names, the shares and the rows they buy (ADR-0044), and is
+# re-exported here because that is where the layout file is read.
 
 
 @dataclass(frozen=True, slots=True)

@@ -22,7 +22,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Final
 
-from app.composition.intent.folding import earn_pages
+from app.composition.intent.folding import earn_pages, page_role, stated_pages
 from app.composition.intent.geometry import PageBox, box
 from app.composition.intent.pagination import (
     Item,
@@ -843,15 +843,18 @@ def build_intent(
     # A boundary inside a page starts a new page, and the page numbers move with it: the findings
     # are renamed here, so a record written before the split names the page the artifact prints.
     split = split_at_boundaries(
-        fit.pages,
-        owner=owner,
-        heights=heights_by_block,
-        box=page_box,
-        findings=fit.findings,
+        fit.pages, owner=owner, heights=heights_by_block, box=page_box, findings=fit.findings
     )
     # A boundary does not buy a sheet: fold or hold what cannot fill one, and decide a fold on the
-    # height the browser drew for this candidate (`rendered_pages`).
-    earned = earn_pages(split, owner=owner, box=page_box, rendered_pages=rendered_pages)
+    # height the browser drew for this candidate (`rendered_pages`). The pages are stated as they
+    # will print first, keyed by number, because a height is evidence only for the page it measured
+    # (Q47 #1): the key binds the material, the fragments, the devices, the role and the furniture.
+    stated = stated_pages(
+        split, body=body, starts=frozenset(row.start for row in found.segments), box=page_box
+    )
+    earned = earn_pages(
+        split, owner=owner, box=page_box, rendered_pages=rendered_pages, page_identities=stated
+    )
     # A continuation's two pages are the pages its block prints on, resolved against the finished
     # artifact: a boundary split can move one half without the other, and a shifted page number
     # would then name a page the paragraph is not on.
@@ -888,13 +891,11 @@ def build_intent(
         )
         excluded = excluded | set(held_blocks)
 
+    # A page whose picture the paginator deferred prints without it: both finding lists name the
+    # same code, so one comprehension reads them together rather than two copies of one rule.
     deferred = {
         int(finding.params["block"])
-        for finding in fit.findings
-        if finding.code == "pagination.picture-deferred" and "block" in finding.params
-    } | {
-        int(finding.params["block"])
-        for finding in page_findings
+        for finding in (*fit.findings, *page_findings)
         if finding.code == "pagination.picture-deferred" and "block" in finding.params
     }
     pages: list[Page] = []
@@ -905,7 +906,7 @@ def build_intent(
         pages.append(
             Page(
                 number=page.number,
-                role="front" if page.number == 1 else "reading",
+                role=page_role(page.number),
                 reason=page.reason,
                 blocks=tuple(page.blocks),
                 ranges=runs,
