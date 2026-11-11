@@ -605,3 +605,31 @@ def test_the_ledger_reconciles_what_the_renderer_draws():
     first_text["text"] = "A sentence the renderer invented."
     codes = [finding.code for finding in reconcile(ledger, drawn=drawn)]
     assert "ledger.drawn.text-mismatch" in codes
+
+
+# 5. The structure device states that the edition runs on, not why --------
+
+
+def test_a_multi_page_edition_says_only_that_it_runs_past_one_page():
+    """`continuation.*` is not a cause: the pages state why the breaks fell where they did.
+
+    A derived "capacity-break" was a second author for a claim the pages already make, and it
+    said "capacity" on editions that broke for a deferred picture, a widow or a section start
+    (Q82 §4). The structure device may say only the fact it can prove from its own inputs.
+    """
+    source = material(long_item(blocks=20))
+    contract = build_intent(source)
+    assert len(contract.pages) > 1, "the fixture must paginate for this test to mean anything"
+
+    continuation = contract.structure["continuation"]
+    assert continuation.used is True
+    assert continuation.reason.code == "continuation.multi-page"
+    assert "capacity" not in continuation.reason.code, "a cause the pages do not state"
+    # The close page is added after the paginator has placed the content, so this counts
+    # the pages the break decision saw, which is the number the device can honestly state.
+    content_pages = [page for page in contract.pages if page.role != "close"]
+    assert continuation.reason.params["pages"] == len(content_pages)
+
+    single = build_intent(material(long_item(blocks=5)))
+    assert len(single.pages) == 1
+    assert single.structure["continuation"].reason.code == "continuation.not-enough-substance"

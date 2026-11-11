@@ -822,9 +822,14 @@ def build_intent(
     structure: dict[str, Device] = {
         "continuation": Device(
             used=not single_page,
+            # Not a cause: this says only that the edition runs past one page. Why the break fell
+            # where it did is a fact about each page (`break.*`/`page.*`), and the claim built from
+            # those pages names the cause when every one of them agrees (claims.continuation_cause).
+            # A derived word here was a second author for that claim, and it said "capacity" on
+            # editions that broke for a deferred picture, a widow or a section start (Q82 §4).
             reason=Reason(
                 "structure",
-                "continuation.capacity-break"
+                "continuation.multi-page"
                 if not single_page
                 else "continuation.not-enough-substance",
                 {

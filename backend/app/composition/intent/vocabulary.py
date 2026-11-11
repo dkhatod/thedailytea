@@ -347,8 +347,8 @@ SPINE: Final[tuple[Row, ...]] = (
     Row.one('H', KEPT, 'device.withheld-for-space', OBSERVED,
       'bound: image-heavy/contract-a4.json'),
     # H · the device record: what printed, what was withheld, and why
-    Row.one('H', AMENDED, 'continuation.capacity-break', OBSERVED,
-      'bound: image-heavy/contract-a4.json'),
+    Row.one('H', AMENDED, 'continuation.multi-page', EXERCISED,
+      'test_a_multi_page_edition_says_only_that_it_runs_past_one_page'),
     # H · the device record: what printed, what was withheld, and why
     Row.one('H', AMENDED, 'continuation.not-enough-substance', EXERCISED,
       'test_a_sparse_item_withholds_the_gestures_instead_of_inventing_them'),
