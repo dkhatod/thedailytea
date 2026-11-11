@@ -342,6 +342,28 @@ function partText(
  * number and the story's piece count are the pages the story prints on, which
  * the plan states by printing them.
  */
+/**
+ * Where a **placement** sits in its own item's run of pages (TASK-DK0343).
+ *
+ * `pagePieces` answers for the page's primary item, and a page can open a second one: page 2 of a
+ * three-page case is part 2 of A and part 1 of B, and a reader that shows a title only on part 1
+ * hid B's headline on the page the shared-page model exists for. A region that states
+ * `continued: false` opens its item; any other placement of it continues.
+ */
+function placementPiece(
+  pages: PlanPage[],
+  index: number,
+  item: string,
+  region: PlanRegion
+): { part: number; parts: number } {
+  const carriers = pages.filter(
+    (page) => page.item === item || (page.regions ?? []).some((row) => row.item === item)
+  );
+  const at = carriers.findIndex((page) => pages.indexOf(page) === index);
+  const opens = region.continued === false;
+  return { part: opens ? 1 : Math.max(1, at + 1), parts: Math.max(1, carriers.length) };
+}
+
 function pagePieces(pages: PlanPage[]): Map<number, { part: number; parts: number }> {
   const byItem = new Map<string, number[]>();
   pages.forEach((page, index) =>
@@ -411,7 +433,7 @@ export function editionFromPlan(plan: Plan): AdaptedPlan {
 
   pages.forEach((page, index) => {
     const label = pageLabel(index);
-    const piece = pieces.get(index) ?? { part: 1, parts: 1 };
+    const pagePiece = pieces.get(index) ?? { part: 1, parts: 1 };
     const grid = page.grid;
     if (!grid || !Number.isFinite(grid.columns) || grid.columns < 1) {
       throw new PlanRefusal(
@@ -439,6 +461,10 @@ export function editionFromPlan(plan: Plan): AdaptedPlan {
       // The placement's own item (DK0341): a shared page carries a second placement with its own
       // blocks, and resolving them against the page's item dropped every row of it.
       const owner = region.item ?? page.item;
+      // A placement's part is its own item's: a shared page is two parts, not one.
+      const piece = region.item
+        ? placementPiece(pages, index, owner, region)
+        : pagePiece;
       const body = region.blocks?.body ?? [];
       const blocks: BodyBlock[] = [];
       let lines = 0;
