@@ -159,20 +159,21 @@ class Ledger:
             "pages": [row.as_dict() for row in self.pages],
         }
 
+def _body(contract: Contract, item: str | None = None) -> Sequence[Mapping[str, Any]]:
+    """One item's body: the one a page's indices index. No item means the lead."""
+    rows = contract.source["items"]
+    return list(next(r for r in rows if str(r["id"]) == (item or contract.lead.item))["body"])
 
-def _body(contract: Contract) -> Sequence[Mapping[str, Any]]:
-    envelope = next(i for i in contract.source["items"] if i["id"] == contract.lead.item)
-    return list(envelope.get("body") or ())
 
-
-def emission_ledger(contract: Contract) -> Ledger:
+def emission_ledger(contract: Contract, item: str | None = None) -> Ledger:
     """Account for every source block the pages claim, plus the repeats on top.
 
     The ledger walks the **source** in source order and asks the pages only which blocks
     print. Walking the pages would make the ledger's idea of order the paginator's idea of
     order, so a page that reordered its own material would be compared with itself and agree.
     """
-    body = _body(contract)
+    wanted = item or contract.lead.item
+    body = _body(contract, wanted)
     printed = {
         index
         for page in contract.pages
@@ -187,11 +188,11 @@ def emission_ledger(contract: Contract) -> Ledger:
         if index in printed:
             kind = str(block.get("kind") or "")
             if kind in PROSE_KINDS and block.get("text"):
-                reading.append(Emission(contract.lead.item, index, kind, text=str(block["text"])))
+                reading.append(Emission(wanted, index, kind, text=str(block["text"])))
             elif kind == "list" and block.get("items"):
                 reading.append(
                     Emission(
-                        contract.lead.item,
+                        wanted,
                         index,
                         "list",
                         items=tuple(str(row) for row in block["items"]),
@@ -200,7 +201,7 @@ def emission_ledger(contract: Contract) -> Ledger:
             elif kind == "image" and block.get("url"):
                 reading.append(
                     Emission(
-                        contract.lead.item,
+                        wanted,
                         index,
                         "image",
                         url=str(block["url"]),
@@ -209,7 +210,7 @@ def emission_ledger(contract: Contract) -> Ledger:
                 )
                 seen_images += 1
             else:
-                unresolved.append(Unresolved(contract.lead.item, index, kind or "unknown"))
+                unresolved.append(Unresolved(wanted, index, kind or "unknown"))
 
     repeats: list[Repeat] = []
     for name in ("pull_quote", "figure"):
@@ -225,12 +226,12 @@ def emission_ledger(contract: Contract) -> Ledger:
             text = payload.text
         else:  # pragma: no cover - the payload union is closed
             continue
-        repeats.append(Repeat(contract.lead.item, payload.range.start, name, text, value))
+        repeats.append(Repeat(wanted, payload.range.start, name, text, value))
 
     omissions = tuple(Omission(row.item, row.title, row.reason) for row in contract.held)
     excluded = tuple(
         Emission(
-            contract.lead.item,
+            wanted,
             index,
             str(body[index].get("kind") or "unknown"),
             text=str(body[index]["text"]) if body[index].get("text") else None,
@@ -240,7 +241,7 @@ def emission_ledger(contract: Contract) -> Ledger:
         for index in range(row.start, row.end)
     )
     return Ledger(
-        contract.lead.item,
+        wanted,
         tuple(reading),
         tuple(repeats),
         omissions,

@@ -109,6 +109,10 @@ class Page:
     number: int
     role: str
     reason: Reason
+    # The item whose body `blocks` and `ranges` index. An edition prints several items, and a block
+    # index is only meaningful inside one body: a reader that resolves it against the lead's body
+    # draws another item's text under this page's head (TASK-DK0291).
+    item: str = ""
     # The blocks the page prints, in the order the paginator put them down. Not derivable from
     # `ranges`: a deferred picture can print behind the tail of a continued paragraph, and a set
     # of runs cannot say which of the two comes first. One author for the order — the paginator —
@@ -726,6 +730,7 @@ def build_intent(
             Page(
                 number=len(pages) + 1,
                 role="close",
+                item=lead_id,
                 reason=Reason(
                     "page",
                     "page.close",

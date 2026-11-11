@@ -107,11 +107,17 @@ def _page_boxes(page: Page) -> dict[int, tuple[float, float]]:
     return {block: (height, width) for block, height, width in page.picture_boxes}
 
 
-def _source_body(contract: Contract) -> list[dict[str, Any]]:
-    """The lead item's body: the blocks the pages are cut from, in source order."""
-    return contract.source["items"][
-        [i["id"] for i in contract.source["items"]].index(contract.lead.item)
-    ]["body"]
+def _source_body(contract: Contract, item: str | None = None) -> list[dict[str, Any]]:
+    """One item's body: the blocks a page's indices index, in source order.
+
+    `item` is the page's own (`Page.item`). A missing item is the bare contract a caller builds by
+    hand, where the lead is the only body there is.
+    """
+    wanted = item or contract.lead.item
+    return next(
+        (row["body"] for row in contract.source["items"] if str(row["id"]) == wanted),
+        [],
+    )
 
 
 def _blocks(page: Page, contract: Contract) -> list[dict[str, Any]]:
@@ -121,7 +127,7 @@ def _blocks(page: Page, contract: Contract) -> list[dict[str, Any]]:
     display text *on top of* the reading flow, and the ledger checks that both them
     and the paragraph they came from are accounted for.
     """
-    body = _source_body(contract)
+    body = _source_body(contract, page.item)
     drawn: list[dict[str, Any]] = []
     drawn_indices = _drawn_indices(page)
     # An excluded picture never draws and never takes an occurrence number: the ledger
@@ -259,7 +265,8 @@ def _figure_region(device: Device, span: int) -> dict[str, Any]:
 
 
 def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, Any]:
-    envelope = next(i for i in contract.source["items"] if i["id"] == contract.lead.item)
+    wanted = page.item or contract.lead.item
+    envelope = next(i for i in contract.source["items"] if str(i["id"]) == wanted)
     # A repeat prints on the page that made room for it: the paginator placed it, so the page
     # says so. Reading the page's ranges to guess was a second author for the same decision.
     device = contract.devices.get("pull_quote")
@@ -313,10 +320,10 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
             # block already prints its name, that row **is** the opener (drawn as one, still a
             # source block for the ledger); otherwise the name prints before the row. Naming it
             # twice is the defect this avoids.
-            named = prints_the_deck(name, row["kind"], row.get("text"))
+            prints_as_title = prints_the_deck(name, row["kind"], row.get("text"))
             row["section_opener"] = {
                 "title": name,
-                "prints": "as-title" if named else "before",
+                "prints": "as-title" if prints_as_title else "before",
             }
 
     # A deck the page already prints as a note is not printed twice. The note keeps its place
@@ -480,7 +487,7 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
         if page.role != "close"
     ]
     for index, (page, source_page) in enumerate(content):
-        body = _source_body(contract)
+        body = _source_body(contract, source_page.item)
         # The page states whether it begins the piece it prints (`contract.Page.opens`), so the
         # incoming cue is that fact and not a second reading of the pages.
         page["jump_in"] = (

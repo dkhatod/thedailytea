@@ -332,6 +332,7 @@ def pages_of(
             Page(
                 number=offset + page.number,
                 role=role,
+                item=str(placed.envelope.get("id")),
                 refused=refused,
                 proposed=proposed if first_printed in page.blocks else None,
                 earned=earned,
