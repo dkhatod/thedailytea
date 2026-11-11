@@ -4,7 +4,7 @@ title: "Fix night page heading contrast"
 owner: "Prajakta Gadhamsetty"
 branch: ""
 base: "c2e5b469ec267b17a761fba06e5fb83d754572a1"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: DONE
 subproject: ""        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -91,7 +91,7 @@ Do not change day mode or dark text on light newspaper and source cards.
 ## Terminal Status
 - **Current state:** Heading contrast fixed and visually verified; full gate passed.
 - **Next action:** Review the PR.
-- **PR:** none
+- **PR:** https://github.com/dkhatod/thedailytea/pull/103
 - **Merge commit:** none
 
 ## Verification

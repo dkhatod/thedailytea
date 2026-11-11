@@ -4,7 +4,7 @@ title: "Classify untracked branch files"
 owner: "Prajakta Gadhamsetty"
 branch: ""
 base: "f12fca7a5609be06c5c98ee2f3da235e05816fe2"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: DONE
 subproject: "frontend"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -94,7 +94,7 @@ Do not discard ambiguous personal work or alter product behavior unnecessarily.
 ## Terminal Status
 - **Current state:** Untracked work classified; tracked-only and full-gate checks passed.
 - **Next action:** Review the PR.
-- **PR:** none
+- **PR:** https://github.com/dkhatod/thedailytea/pull/103
 - **Merge commit:** none
 
 ## Verification

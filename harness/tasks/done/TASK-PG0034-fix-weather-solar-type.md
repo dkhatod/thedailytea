@@ -4,7 +4,7 @@ title: "Fix weather solar type errors"
 owner: "Prajakta Gadhamsetty"
 branch: ""
 base: "2e8d48aa7e5fe1f3da7abc96c66514d0cd16b548"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: DONE
 subproject: "foundation"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -91,7 +91,7 @@ Do not ship or redesign the unfinished solar appearance feature.
 ## Terminal Status
 - **Current state:** Reported type errors and size-budget blockers are resolved.
 - **Next action:** Review the PR.
-- **PR:** none
+- **PR:** https://github.com/dkhatod/thedailytea/pull/103
 - **Merge commit:** none
 
 ## Verification

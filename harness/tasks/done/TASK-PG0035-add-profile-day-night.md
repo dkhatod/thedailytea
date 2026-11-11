@@ -4,7 +4,7 @@ title: "Add profile day night auto appearance"
 owner: "Prajakta Gadhamsetty"
 branch: ""
 base: "78aea02a3dbcdccbb6214fad039ba12a8f9b0ffd"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: DONE
 subproject: ""        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -98,7 +98,7 @@ Do not request a new location permission or change weather conditions.
 ## Terminal Status
 - **Current state:** Appearance feature, real-backend sign-in and full gate passed.
 - **Next action:** Review the PR and apply migrations during deployment.
-- **PR:** none
+- **PR:** https://github.com/dkhatod/thedailytea/pull/103
 - **Merge commit:** none
 
 ## Verification

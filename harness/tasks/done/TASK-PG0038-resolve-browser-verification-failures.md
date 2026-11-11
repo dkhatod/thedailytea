@@ -4,7 +4,7 @@ title: "Resolve browser verification failures"
 owner: "Prajakta Gadhamsetty"
 branch: ""
 base: "e8d9b9f361fafb7934984555ee35b54857c3bdba"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: DONE
 subproject: "frontend"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -98,7 +98,7 @@ Do not discard unrelated untracked work or change the intended night design with
 ## Terminal Status
 - **Current state:** Fixes committed; full gate passed.
 - **Next action:** Review checkpoint commits and the unrelated untracked files.
-- **PR:** none
+- **PR:** https://github.com/dkhatod/thedailytea/pull/103
 - **Merge commit:** none
 
 ## Verification

@@ -4,7 +4,7 @@ title: "Fix newsstand edition load failure"
 owner: "Prajakta Gadhamsetty"
 branch: ""
 base: "f24ad247406fb33d355a009c9c205ea1730f7fc8"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: DONE
 subproject: ""        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -93,7 +93,7 @@ Do not change the edition design or unrelated features.
 ## Terminal Status
 - **Current state:** Reader repair and frontend type checks pass.
 - **Next action:** Review the PR and apply migrations during deployment.
-- **PR:** none
+- **PR:** https://github.com/dkhatod/thedailytea/pull/103
 - **Merge commit:** e2eb8a1
 
 ## Verification

@@ -4,7 +4,7 @@ title: "Refresh appearance after sign in"
 owner: "Prajakta Gadhamsetty"
 branch: ""
 base: "d4df25a979f5aaac13ec74bd3e745fa32ef82147"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: DONE
 subproject: "frontend"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -93,7 +93,7 @@ Do not alter preference semantics or unrelated authentication behavior.
 ## Terminal Status
 - **Current state:** Enhanced sign-in, real-backend login and full gate passed.
 - **Next action:** Review the PR.
-- **PR:** none
+- **PR:** https://github.com/dkhatod/thedailytea/pull/103
 - **Merge commit:** none
 
 ## Verification

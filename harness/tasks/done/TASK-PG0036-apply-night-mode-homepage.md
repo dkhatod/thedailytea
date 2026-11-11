@@ -4,7 +4,7 @@ title: "Apply night mode homepage mockup"
 owner: "Prajakta Gadhamsetty"
 branch: ""
 base: "4d719119e6efd003d938b09c9d54943b4ace4004"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: DONE
 subproject: ""        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -94,7 +94,7 @@ Do not change account appearance settings, weather selection, or day mode behavi
 ## Terminal Status
 - **Current state:** Mockup treatment, focused checks and full gate passed.
 - **Next action:** Review the PR.
-- **PR:** none
+- **PR:** https://github.com/dkhatod/thedailytea/pull/103
 - **Merge commit:** none
 
 ## Verification
