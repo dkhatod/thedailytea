@@ -111,10 +111,17 @@ refuses an unknown key; accepting `pin` costs that validator a split).
   record), `intent/lead.py` and `intent/media_art.py` (extracted to keep `contract.py` inside its
   ceiling), `build_intent(..., pin=...)`, one conditional field on `Page` and `plan["pages[].pins"]`.
   Eleven tests, one per falsifier plus the setting's shape.
-- 2026-11-11: two blockers found, neither mine to repair, both named in the report: (1)
-  `services/layouts.py` refuses the `pin` key, so the setting has no write path yet (accepting it
-  costs that validator a split, +2 lines over its 587 budget); (2)
-  `test_composition_lead.NO_SEQUENCE` is already stale at HEAD, so this task did not re-pin it.
+- 2026-11-11: the write path, closed on the owner's instruction. `services/layouts` was 587/587, so
+  the two lines came from a real split, not a bigger budget: **rules** stay in `services/layouts`
+  (now 558), **persistence** moved to `services/layout_store` (`get_layout`, `set_layout`; the one
+  importer, `api/v1/layouts.py`, names the store). `pin` is now a schema-3 layout key, and
+  `validate_layout` asks `intent.pin.read_pin` — one author of the shape, so a setting a save accepts
+  is a pin the composer can honour. End to end: a saved pin leads the paper with
+  `pinned-by-owner`; the same setting without the key leads with the material's answer.
+- 2026-11-11: `read_pin` now refuses a pin key no reader honours, and a test proves the surface
+  refuses a pin with no `at` before a paper is planned.
+- 2026-11-11: `test_composition_lead.NO_SEQUENCE` is already stale at HEAD, so this task did not
+  re-pin it.
 - 2026-11-11: fourteen failures in `pytest -k "composition or compose"` are attributable to another
   agent's uncommitted `geometry.py`/`furniture.py`/`pagination.py` edits, not to the pin: with those
   files at HEAD and this task's files copied in, the same selection gives 12 passed, 3 skipped.
@@ -142,7 +149,10 @@ refuses an unknown key; accepting `pin` costs that validator a split).
 | A pin that cannot be honoured refuses with both names. | `test_a_pinned_lead_that_cannot_print_refuses_naming_the_pin_and_the_material`, `test_a_must_print_story_that_cannot_print_refuses_instead_of_being_held` | 2 passed; `params["pin"]["value"]` and `params["offered"]["held"]` both present | the composer's `pin-refused` record is not asserted against a database in this task |
 | A must-print story prints with a page range, and records itself there. | `test_a_must_print_story_prints_with_a_page_range_and_records_the_pin` | passes: `pages[].pins` on the page that opens the story, and `surface_plan(...)["pages"][i]["pins"]` | one material shape: three stories, two of which fit |
 | The files this task grew stay inside their recorded ceilings. | `python3 scripts/check_sizes.py` | `contract.py` 1231 / 1239; 1 problem reported, `geometry.py` (another writer) | the ceiling is mechanical, not a judgement about the split |
-| A pin is never inferred from a setting that is not a pin. | `test_a_pin_without_the_edition_it_is_for_is_refused_at_the_door`, `test_the_setting_carries_the_pin_under_its_own_key` | 2 passed | the setting cannot be written yet: `validate_layout` refuses the key |
+| A pin is never inferred from a setting that is not a pin. | `test_a_pin_without_the_edition_it_is_for_is_refused_at_the_door`, `test_the_setting_carries_the_pin_under_its_own_key` | 2 passed | a hand-edited `profiles.layout` bypasses the validator, so the composer still refuses it at build time |
+| A saved pin leads the paper, and the same setting with no pin does not. | `cd backend && uv run pytest -q tests/test_compose_intent.py -k saved_pin` -> `test_a_saved_pin_leads_the_paper_and_the_same_setting_without_one_does_not` | 1 passed through `validate_layout` -> `without_legacy_feed_keys` -> `_compose`: `lead.reason = {owner, pinned-by-owner, {what, value, at}}`; without the key, `lead.most-paragraphs` | one material shape (two stories, 3 and 9 paragraphs) and no database write: the rows are the slow file's job |
+| The surface refuses a pin the composer could not replay. | `tests/test_composition_pin.py -k settings_surface or could_not_replay` | 3 refusals: no `at`, an unknown key, a string where a list belongs; 222 tests pass across the layout and composer suites | the route's 422 body is not asserted here; `test_layout_api_db.py` covers the shape of a 422 |
+| The rules and the store are two modules, and the ceiling was not raised. | `python3 scripts/check_sizes.py` | `layouts.py` 587 -> 558; `layout_store.py` 63; 0 problems | the split is a judgement; the budget file is unchanged |
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran
@@ -158,14 +168,12 @@ refuses an unknown key; accepting `pin` costs that validator a split).
 -->
 
 ## Blockers
-- The setting has no write path: `backend/app/services/layouts.py` refuses an unknown layout key, so
-  `pin` cannot be saved through the API. Accepting it needs that validator split (+2 lines over its
-  587 budget). The composer already reads it (`read_pin(profile.layout)`).
+- none. The stance pin (`stance.owner-pin`) stays a follow-up: `voice.py` is the box agent's.
 
 ## Terminal Status
 - **Current state:** the pin is implemented, tested, and inside the size ceilings; the ADR is a draft.
-- **Next action:** the settings pass accepts `pin` in `validate_layout`; the follow-up takes the
-  stance pin (`stance.owner-pin`) once `voice.py` is free.
+- **Next action:** the follow-up takes the stance pin (`stance.owner-pin`) once `voice.py` is free;
+  a surface may offer the pin once the settings form ships it.
 - **PR:** opened from this branch (`feat/composition-overhaul`).
 - **Merge commit:** none yet.
 

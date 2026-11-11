@@ -33,6 +33,7 @@ from app.composition.intent.plan import surface_plan
 from app.composition.intent.profile import profile_material
 from app.composition.intent.terms import Reason
 from app.composition.stance import ARCHETYPES, STANCE_DIR, load_stance
+from app.services.layouts import InvalidLayoutError, validate_layout
 
 BROADSIDE = load_stance(STANCE_DIR / "broadside.toml")
 ALL_PAGES = replace(BROADSIDE, pages=tuple(ARCHETYPES))
@@ -263,3 +264,35 @@ def test_the_setting_carries_the_pin_under_its_own_key():
     assert read_pin({"name": "a paper", "lead": "s", "at": AT}) is None, (
         "a settings mapping with no `pin` key carries no pin, whatever else it says"
     )
+
+
+# The write path: a pin a save accepts is a pin the composer can honour. ----------------------
+
+
+def paper_layout(**extra: object) -> dict:
+    """A schema-3 layout the validator accepts, with `extra` added to it."""
+    return {
+        "schema": 3,
+        "name": "a paper",
+        "sections": [{"key": "latest", "title": "Latest", "pages": "dynamic"}],
+        **extra,
+    }
+
+
+def test_the_settings_surface_accepts_the_pin_its_reader_expects():
+    """One author of the shape: `validate_layout` asks `read_pin`, so a save and a plan agree."""
+    validate_layout(paper_layout(pin={"lead": "item-a", "must_print": ["item-b"], "at": "e-1"}))
+    validate_layout(paper_layout(pin={"at": "e-1"}))  # a pin that names nothing is no pin
+    validate_layout(paper_layout())
+
+
+def test_a_pin_the_composer_could_not_replay_is_refused_by_the_save():
+    """Failure class 8 (stale record) at the surface: no `at`, an unknown key, a stray type."""
+    for bad in (
+        {"lead": "item-a"},  # no edition: the record could not be replayed
+        {"lead": "item-a", "at": "e-1", "why": "because"},  # a key no reader honours
+        {"must_print": "item-a", "at": "e-1"},  # a story list, not a story
+    ):
+        with pytest.raises(InvalidLayoutError) as refused:
+            validate_layout(paper_layout(pin=bad))
+        assert [row["field"] for row in refused.value.errors] == ["pin"], bad

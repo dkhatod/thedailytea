@@ -54,7 +54,10 @@ The mechanism lives in `backend/app/composition/intent/pin.py`; the record it pr
 - **What a pin still cannot do:** it cannot override the stance (`voice.py`, `stance.owner-pin` —
   a follow-up), name a page (`pages[].role` beyond what roles already decide), pick a device, or
   change media. It decides the lead and the stories that must print, and nothing else.
-- The setting cannot be **written** yet: `services/layouts.validate_layout` refuses unknown keys,
-  so `pin` is not an accepted layout key. Accepting it costs that module a split of its validator,
-  and it is the settings seam's pass, not this one. Until then a pin is reachable only by writing
-  `profiles.layout` directly.
+- **The pin is written the same way the pin is read.** `pin` is a schema-3 layout key, and
+  `validate_layout` refuses or accepts it by asking `intent.pin.read_pin` — one author of the shape,
+  so a setting a save accepts is a pin the composer can honour. A pin with no `at` and a pin with a
+  key no reader honours are both refused at the surface, by name, before a paper is planned.
+- The validator was at its line ceiling (587/587), so this ADR needed a split before a line could be
+  added: `services/layouts` is now the **rules** and `services/layout_store` is the **store**
+  (`get_layout`, `set_layout`). The one importer, `api/v1/layouts.py`, names the store.

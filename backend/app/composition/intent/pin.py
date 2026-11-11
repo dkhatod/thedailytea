@@ -31,6 +31,9 @@ from app.composition.intent.terms import Reason
 PIN_CODE = "pinned-by-owner"
 #: The two things a pin decides. A pin that decides something else is not this pass's.
 PIN_WHATS = frozenset({"lead", "must-print"})
+#: The pin's own keys. One author of the shape: the settings validator asks `read_pin`, so a
+#: setting and a plan cannot disagree about what a pin may say (`TASK-DK0326`).
+PIN_KEYS = frozenset({"lead", "must_print", "at"})
 
 
 class PinRefused(ValueError):
@@ -96,6 +99,9 @@ def read_pin(settings: object) -> Pin | None:
     if not isinstance(at, str) or not at.strip():
         # A record with no edition cannot be replayed, which is the whole reason `at` exists.
         raise ValueError("a pin must name the edition it is for (`at`)")
+    unknown = sorted(set(claimed) - PIN_KEYS)
+    if unknown:
+        raise ValueError(f"a pin says {sorted(PIN_KEYS)}, not {unknown}")
     if lead is not None and not isinstance(lead, str):
         raise ValueError("a pinned lead is an item id (`lead: <item>`)")
     if isinstance(listed, (str, bytes)) or not isinstance(listed, Sequence):

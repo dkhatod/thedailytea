@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import AsyncIterator, Mapping
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
@@ -47,6 +48,7 @@ from app.services.composer_record import (
     check_binding,
     intent_version,
 )
+from app.services.layouts import validate_layout, without_legacy_feed_keys
 
 NOW = datetime(2026, 11, 11, 12, 0, tzinfo=UTC)
 USER = uuid.uuid4()
@@ -225,6 +227,58 @@ async def test_the_flag_on_composes_through_the_intent_engine() -> None:
     opened = [str(page["item"]) for page in pages if isinstance(page, Mapping)]
     assert set(drawn) <= set(opened), "no story prints that the plan does not state"
 
+
+
+# --- the owner's pin, through the writing path (TASK-DK0326) -----------------
+
+
+async def _pinned_edition(
+    pool: list[PoolCandidate], layout_extra: Mapping[str, object]
+) -> Mapping[str, object]:
+    """Compose one paper whose stored setting is `layout_extra`, as a save would store it.
+
+    The setting is not handed to the engine directly: it goes through `validate_layout` (what the
+    save calls) and `without_legacy_feed_keys` (what `set_layout` stores), so the claim is about the
+    **writing** path and not about a keyword a test knows how to pass.
+    """
+    engine = FakeEngine("intent", pool)
+    written = {**engine.reads.profile.layout, **layout_extra}
+    validate_layout(written)
+    engine.reads.profile = replace(
+        engine.reads.profile, layout=without_legacy_feed_keys(written)
+    )
+
+    composed = await compose_intent._compose(
+        cast("compose_intent.Engine", engine), engine.reads.profile, now=NOW, trigger="manual"
+    )
+    plan = composed.composer_plan
+    assert plan is not None
+    return cast("Mapping[str, object]", plan)
+
+
+async def test_a_saved_pin_leads_the_paper_and_the_same_setting_without_one_does_not() -> None:
+    """Falsifier 2 through the setting: the pin decides, and its absence decides nothing.
+
+    Both runs print the same two stories and go through the same save path. Only the mapping
+    differs — so a pin that always won, or a save that quietly dropped it, fails here.
+    """
+    pool = [_candidate(0, paragraphs=3), _candidate(1, paragraphs=9)]
+    short = str(pool[0].ref.item_version_id)
+    long = str(pool[1].ref.item_version_id)
+
+    with_pin = await _pinned_edition(pool, {"pin": {"lead": short, "at": "edition-1"}})
+    without = await _pinned_edition(pool, {})
+
+    lead = cast("Mapping[str, object]", with_pin["lead"])
+    assert lead["item"] == short, "the saved pin names the story that opens the paper"
+    assert lead["reason"] == {
+        "kind": "owner",
+        "code": "pinned-by-owner",
+        "params": {"what": "lead", "value": short, "at": "edition-1"},
+    }
+    plain = cast("Mapping[str, object]", without["lead"])
+    assert plain["item"] == long, "with no pin the material's own answer leads"
+    assert cast("Mapping[str, object]", plain["reason"])["code"] == "lead.most-paragraphs"
 
 async def test_a_paper_does_not_print_what_it_already_printed_or_a_stale_story() -> None:
     """Two directions: the seen story is absent, and an unseen sibling prints."""
