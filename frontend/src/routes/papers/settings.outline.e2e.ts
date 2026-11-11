@@ -18,6 +18,18 @@ test.beforeEach(async ({ context, request }) => {
 	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
 });
 
+/**
+ * The look, width and size are the block's own disclosure (ADR-0076), so the
+ * tiles are not in the page until the reader opens it: one fold under the block
+ * the drawing selected.
+ */
+async function openLookAndWidth(page: import('@playwright/test').Page) {
+	const disclosure = page.locator('.block-body[data-open="true"]').getByTestId('block-geometry');
+	await expect(disclosure).toBeVisible();
+	if ((await disclosure.getAttribute('aria-expanded')) !== 'true') await disclosure.click();
+	await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+}
+
 test('draws the paper beside its outline, at the paper’s own grid', async ({ page }) => {
 	await page.goto(`/papers/${PROFILE}/settings`);
 	const preview = page.getByTestId('drawn-preview');
@@ -35,11 +47,17 @@ test('draws the paper beside its outline, at the paper’s own grid', async ({ p
 
 test('a block on the drawing is the handle for that block’s controls', async ({ page }) => {
 	await page.goto(`/papers/${PROFILE}/settings`);
-	await page.getByTestId('drawn-preview').getByTestId('block-handle').first().click();
+	const handle = page.getByTestId('drawn-preview').getByTestId('block-handle').first();
+	// The drawing names its target, so a reader on a screen reader knows it too.
+	await expect(handle).toHaveAccessibleName('Lead story: edit its look and width');
+	await handle.click();
 
 	// Selecting a block opens its section, and the controls for that block are
-	// the ones the reader lands on.
+	// the ones the reader lands on: the block is open and marked as chosen, and
+	// its look, width and size are the fold it opens next.
 	await expect(page.getByTestId('outline-open').first()).toHaveAttribute('aria-expanded', 'true');
+	await expect(handle).toHaveAttribute('aria-pressed', 'true');
+	await openLookAndWidth(page);
 	await expect(page.getByRole('radio', { name: 'Lead story: Automatic' })).toBeVisible();
 	await expect(page).toHaveURL(/\?section=/);
 });
@@ -73,6 +91,7 @@ test('a look change redraws the paper without a save', async ({ page }) => {
 	await page.getByTestId('outline-open').first().click();
 	await page.getByTestId('section-folio').first().getByText('Layout & appearance', { exact: true }).click();
 	await page.getByTestId('section-folio').first().getByRole('button', { name: /^Lead story/ }).click();
+	await openLookAndWidth(page);
 	await page.getByRole('radio', { name: 'Lead story: Headlines' }).check();
 	// A compose answers the edit; the drawing is a different picture of the page.
 	await expect(preview).toHaveAttribute('data-status', 'ready', { timeout: 10_000 });
