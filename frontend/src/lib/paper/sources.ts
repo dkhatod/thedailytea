@@ -480,6 +480,41 @@ const ERRORS: Record<string, ErrorNote> = {
 };
 
 /**
+ * A YouTube source that did not answer. The fact only: the plugin reads the
+ * public feed when a configured key's API call fails, and it also resolves a
+ * channel page, so a key may already be the thing that failed and adding one is
+ * never promised to help.
+ */
+const YOUTUBE_DOWN =
+	'YouTube did not answer. This is usually their outage; the next fetch will try again.';
+
+/**
+ * The sentence for a YouTube `unreachable`, chosen from what the detail names.
+ * The kind says "did not answer"; only the detail says which path did, and each
+ * path has its own remedy.
+ */
+function youTubeUnreachable(detail: string): ErrorNote {
+	const named = detail.toLowerCase();
+	// The API failed: a key is what stopped answering, so clearing it is the fix.
+	if (/\bapi\b|\bquota\b/.test(named)) {
+		return {
+			text: 'The API key was refused or the quota is spent. Clearing it returns this source to the public feed.',
+			retries: false
+		};
+	}
+	// The public feed failed: the API is an option, never a promise.
+	if (/\bfeed\b/.test(named)) {
+		return {
+			text: YOUTUBE_DOWN,
+			retries: false,
+			then: 'A key in Settings may read the API instead.'
+		};
+	}
+	// A detail that names neither path (a bare `http 503`) leaves the fact alone.
+	return { text: YOUTUBE_DOWN, retries: false };
+}
+
+/**
  * Where a code means something more specific for one plugin. AniList has no
  * login here (public profiles only, ADR-0045): `auth_required` is a private
  * profile, which only the reader can change, on AniList.
@@ -494,12 +529,9 @@ const PLUGIN_ERRORS: Record<string, Record<string, ErrorNote>> = {
 	},
 	// The API key is the only thing a YouTube source can have refused (ADR-0046).
 	youtube: {
-		// The public feed has outages of hours (ADR-0046); the source is kept
-		// and retried, and a key in Settings reads the API instead.
-		unreachable: {
-			text: 'YouTube’s public feed is down right now. An API key in Settings avoids it.',
-			retries: true
-		},
+		// The public feed has outages of hours (ADR-0046). Which path failed is in
+		// the run's detail, so the sentence reads it (`youTubeUnreachable`).
+		unreachable: { text: YOUTUBE_DOWN, retries: false, byDetail: youTubeUnreachable },
 		auth_required: {
 			text: 'Google refused the YouTube API key. Replace it in Settings, or clear it to use the public feed.',
 			retries: false
@@ -514,8 +546,14 @@ const PLUGIN_ERRORS: Record<string, Record<string, ErrorNote>> = {
 const RETRY = 'It will be tried again before your next edition.';
 
 /** One entry of the error tables: what to say, whether it is retried, and what to add. */
-type ErrorNote = { text: string; retries: boolean; detail?: boolean; then?: string };
-
+type ErrorNote = {
+	text: string;
+	retries: boolean;
+	detail?: boolean;
+	then?: string;
+	/** A sentence read off the run's detail, for a kind the detail says more about. */
+	byDetail?: (detail: string) => ErrorNote;
+};
 
 /** The "Last error" line, or null when the source is fine or has no error. */
 export function errorNote(
@@ -529,13 +567,17 @@ export function errorNote(
 	// and the host's table is the fallback so an unlisted plugin still says something.
 	const own = source.plugin_id ? PLUGIN_ERRORS[source.plugin_id] : undefined;
 	const code = source.last_run_error;
-	const known = code ? (own?.[code] ?? ERRORS[code]) : undefined;
-	if (!known) return 'Could not be fetched.';
+	const entry = code ? (own?.[code] ?? ERRORS[code]) : undefined;
+	if (!entry) return 'Could not be fetched.';
+	const detail = source.last_run_error_detail ?? null;
+	// A kind the detail can explain further (YouTube's `unreachable`) says so here.
+	const refined = detail ? entry.byDetail?.(detail) : null;
+	const known = refined ?? entry;
 	// A plugin's line is a sentence already; the host's is a phrase. Only the phrase
 	// needs the full stop, and a status detail belongs inside it, not after it.
 	let text = known.text;
-	if (known.detail && source.last_run_error_detail) {
-		text = `${text.replace(/\.$/, '')} (${source.last_run_error_detail}).`;
+	if (known.detail && detail) {
+		text = `${text.replace(/\.$/, '')} (${detail}).`;
 	} else if (!text.endsWith('.')) {
 		text = `${text}.`;
 	}
@@ -544,15 +586,37 @@ export function errorNote(
 	return text;
 }
 
+/** What an empty feed says: the paper keeps only items it has the full text of. */
+const EMPTY_FEED = 'No full articles in this feed, so it adds nothing to your paper.';
+
+/** What an empty plugin source says when the plugin has no wording of its own. */
+const EMPTY_PLUGIN = 'Nothing to print from this source yet.';
+
 /**
- * The note for a source that reads fine but gives the paper nothing: the reader
- * keeps only entries with full article text, so a feed of headlines and links
- * yields no items. Null for any other source.
+ * What an empty source says, per plugin. A healthy source with no items is
+ * allowed (`allow_empty`), so a quiet plugin source states its own fact and
+ * never a problem: AllEvents has no event in the reader's window, YouTube no
+ * video since the last edition, AniList nothing new on the list.
  */
-export function emptyNote(source: Pick<Source, 'health' | 'last_run_items'>): string | null {
-	return source.health === 'ok' && source.last_run_items === 0
-		? 'No full articles in this feed, so it adds nothing to your paper.'
-		: null;
+const EMPTY_NOTES: Record<string, string> = {
+	all_events: 'No events in your window right now.',
+	youtube: 'No videos since the last edition.',
+	anilist: 'Nothing new on this list.'
+};
+
+/**
+ * The note for a source that reads fine but gives the paper nothing: a feed of
+ * headlines and links yields no items, and a plugin's own sentence says what it
+ * would have printed. Null for any other source.
+ */
+export function emptyNote(
+	source: Pick<Source, 'health' | 'last_run_items'> & { plugin_id?: string }
+): string | null {
+	if (source.health !== 'ok' || source.last_run_items !== 0) return null;
+	const plugin = source.plugin_id;
+	// A feed, and a Substack (a feed too, ADR-0043), has articles to have none of.
+	if (!plugin || plugin === 'rss' || plugin === 'substack') return EMPTY_FEED;
+	return EMPTY_NOTES[plugin] ?? EMPTY_PLUGIN;
 }
 
 /** "Never" for a source that has not worked yet, otherwise the formatted time. */
