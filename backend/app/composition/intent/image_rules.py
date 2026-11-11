@@ -126,10 +126,6 @@ def find_picture_exclusions(
             # The publisher said what this asset is, and that outranks where it was excluded before:
             # a paid run may carry the publisher's own `linebreak` asset.
             dropped.append(_divider_exclusion(index, ident.asset, evidence))
-        elif banner is not None:
-            # An advertisement's picture is the same class as its text (ADR-0085 amendment 01).
-            dropped.append(banner)
-            continue
         elif first_excluded is not None:
             dropped.append(
                 _exclusion(
@@ -139,6 +135,14 @@ def find_picture_exclusions(
                     {"identity": ident.asset, "first_excluded_at_block": first_excluded},
                 )
             )
+        elif banner is not None:
+            # An advertisement's picture is the same class as its text (ADR-0085 amendment 01).
+            # Asked **after** the identity facts: one block, one reason, and the reason names the
+            # most specific fact that holds. A sponsor's own identity (it was excluded as the
+            # sponsor's artwork already) is more specific than "wide and near the head", so
+            # `sponsor-repeat` wins there and the banner code keeps firing for a wide picture no
+            # sponsor detection claimed — page 9's row 0.
+            dropped.append(banner)
         elif earlier is None:
             printed[ident.asset] = index
         elif ident.why is None:
