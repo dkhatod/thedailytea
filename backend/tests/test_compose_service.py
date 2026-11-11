@@ -686,7 +686,13 @@ async def test_the_edition_freezes_each_placements_look_and_facets(
         title="One",
         url="https://a.example/1",
         published_at=NOW - timedelta(hours=1),
-        payload={"summary": "Preview.", "author": "Ada"},
+        # A body, because a story sets one: a headline-only item prints as a line
+        # under the capability gate (TASK-DK0234).
+        payload={
+            "summary": "Preview.",
+            "author": "Ada",
+            "body": [{"kind": "paragraph", "text": "Text."}],
+        },
     )
     edition = await _compose(session, profile)
 

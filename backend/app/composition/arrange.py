@@ -21,7 +21,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 from app.composition.heights import HEIGHTS, height_rows
-from app.composition.looks import LOOK_NAMES, resolve_look
+from app.composition.looks import LOOK_NAMES, block_fields, resolve_look
 from app.composition.measure import BLOCK_STYLES, PANEL_MEDIA, BlockItem
 from app.composition.page_contract import GRID_COLUMNS, STRIP_ROWS
 from app.composition.sheet import Margins, Note, PageGeometry, Placement
@@ -347,13 +347,19 @@ def honours_roles(section: Section, pattern: Sequence[int]) -> bool:
 
 
 def look_at(block: Block, span: int) -> str:
-    """The look a block prints at one span, before the walk prints it."""
+    """The look a block prints at one span, before the walk prints it.
+
+    The block's own fields travel with it: the solver prices a look the material
+    can carry, and the walk resolves the same pair again, so the width arithmetic
+    and the printed page cannot disagree about which look they are measuring.
+    """
     return resolve_look(
         span,
         [item.item_type for item in block.items],
         look=block.look,
         style=block.style,
         media=block.media,
+        fields=block_fields(block.items),
     ).look
 
 

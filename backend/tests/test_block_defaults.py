@@ -35,7 +35,7 @@ from app.composition.layout import (
     blocks_of,
     solve,
 )
-from app.composition.looks import DEFAULT_LOOKS, LOOKS, resolve_look
+from app.composition.looks import DEFAULT_LOOKS, LOOKS, block_fields, resolve_look
 from app.composition.measure import BLOCK_STYLES, PANEL_MEDIA
 from app.composition.typography import TypeSpec
 from app.composition.widths import AUTOMATIC, WIDEST, WIDTHS, resolve_width
@@ -350,8 +350,11 @@ def test_the_look_the_paper_prints_is_the_derived_look_or_a_narrowing_of_it() ->
         if block.get("look") is not None:
             continue
         for kind in FIXTURE_KINDS:
-            derived = block_defaults(style=style, item_types=[kind])
-            plan = _solve(Block(key="one", items=(_item(kind),), style=style))
+            items = (_item(kind),)
+            # The surface is given the block's own fields, so the default it
+            # names is one the material can carry: the same one the page prints.
+            derived = block_defaults(style=style, item_types=[kind], fields=block_fields(items))
+            plan = _solve(Block(key="one", items=items, style=style))
             (placement,) = [one for one in plan.placements if one.block_key == "one"]
             display = cast(dict[str, Any], placement.display)
             printed = cast(dict[str, str], display["presented_as"])["look"]

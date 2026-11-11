@@ -526,8 +526,16 @@ def test_an_entry_too_tall_for_a_blank_page_is_cut_not_looped() -> None:
 
 
 def test_a_media_panel_places_picture_tiles_with_a_header() -> None:
+    # A panel groups pictures, so its items carry one: a video tile with no
+    # thumbnail is not a panel, and the capability gate refuses it a tile.
     tiles = tuple(
-        BlockItem(item_version_id=uuid.uuid4(), text="", title=f"Video {n}") for n in range(3)
+        BlockItem(
+            item_version_id=uuid.uuid4(),
+            text="",
+            title=f"Video {n}",
+            image_url=f"https://i.example/{n}.jpg",
+        )
+        for n in range(3)
     )
     plan = place(
         sections=(

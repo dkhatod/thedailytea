@@ -1,0 +1,333 @@
+"""What an item can carry, and the look it may print in (TASK-DK0234).
+
+A look is a claim about required content (`Look.needs`). The claim is checked
+against the fields an item actually fills, so a Spotify track is never a story
+and a recipe's headline-only item is never an article. The rule is derived, not
+enumerated: no table of kinds exists, and a plugin that fills a new field prints
+in every look that field carries with no change to the catalogue.
+
+Every item below goes through `facets.facets_of`, the one module that reads an
+item's payload into the strings, pictures and times a look draws, so these tests
+cover the payload a plugin or a recipe really produces.
+
+Both production call sites are held here as well: the page (`walk`) and the
+solver (`arrange.look_at`) must resolve the same look, and `presented_as` must
+freeze the refusal, or the gate is a rule only the tests obey.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Mapping
+from typing import Any, cast
+
+import pytest
+
+from app.composition.arrange import look_at
+from app.composition.facets import facets_of
+from app.composition.layout import Block, BlockItem, PageGeometry, Section, solve
+from app.composition.looks import (
+    DEFAULT_LOOKS,
+    LOOKS,
+    block_fields,
+    eligible,
+    fields_of,
+    resolve_look,
+    unmet,
+)
+from app.composition.typography import TypeSpec
+
+SPEC = TypeSpec()
+
+# The fields each known kind can ever fill, read off the adapters in `facets.py`
+# and the documented plugin conventions (design §4.2). This is the test's oracle
+# for the derivation, not a second author: the composer derives the fields of
+# each *item* from its payload, and nothing at runtime is keyed by a kind.
+_KIND_FIELDS: dict[str, frozenset[str]] = {
+    "article": frozenset({"title", "body", "art", "when", "subtitle", "summary"}),
+    "newsletter": frozenset({"title", "body", "art", "when", "subtitle", "summary"}),
+    "track": frozenset({"title", "art", "when", "subtitle", "duration_s"}),
+    "album": frozenset({"title", "art", "when", "subtitle"}),
+    "podcast": frozenset({"title", "art", "when", "subtitle", "duration_s", "badge"}),
+    "audio": frozenset({"title", "art", "when", "subtitle", "duration_s", "badge"}),
+    "video": frozenset({"title", "art", "when", "subtitle", "duration_s"}),
+    "anime_episode": frozenset({"title", "art", "when", "subtitle", "duration_s", "badge"}),
+    "event": frozenset({"title", "art", "when", "place"}),
+    "release": frozenset({"title", "when", "subtitle", "badge"}),
+    "status_event": frozenset({"title", "when", "subtitle", "badge"}),
+    "photo": frozenset({"title", "art", "when"}),
+    "some_plugin_type": frozenset(
+        {"title", "body", "art", "when", "subtitle", "summary", "badge", "place", "duration_s"}
+    ),
+}
+
+_TEXT = frozenset({"story", "brief", "line", "row", "tile", "agenda", "contents"})
+_LISTED = _TEXT - {"story", "brief"}
+_NO_ART = _LISTED - {"tile"}
+
+
+@pytest.mark.parametrize(
+    ("kind", "expected"),
+    [
+        # Only a kind that fills a body can be set as text. Everything else is
+        # limited by what its own payload carries, never by a table of kinds.
+        ("article", _TEXT),
+        ("newsletter", _TEXT),
+        ("track", _LISTED),
+        ("album", _LISTED),
+        ("podcast", _LISTED),
+        ("audio", _LISTED),
+        ("video", _LISTED),
+        ("anime_episode", _LISTED),
+        ("event", _LISTED),
+        # No art to draw, so no grid and no tile: a list, a calendar or a line.
+        ("release", _NO_ART),
+        ("status_event", _NO_ART),
+        ("photo", _LISTED),
+        ("some_plugin_type", _TEXT),
+    ],
+)
+def test_each_known_kind_is_judged_by_the_fields_it_can_fill(
+    kind: str, expected: frozenset[str]
+) -> None:
+    fields = _KIND_FIELDS[kind]
+    assert {name for name in LOOKS if eligible(fields, name)} == expected
+    # The refusal names the field, so the gradient has somewhere to say why.
+    if "body" not in fields:
+        assert unmet(LOOKS["story"].needs, fields) == ("body",)
+
+
+def test_every_default_look_exists() -> None:
+    assert set(DEFAULT_LOOKS.values()) <= set(LOOKS)
+    # Every default can be carried by every field a kind fills, or the default
+    # would be refused on the day the kind prints.
+    for kind, default in DEFAULT_LOOKS.items():
+        assert eligible(_KIND_FIELDS.get(kind, _KIND_FIELDS["some_plugin_type"]), default)
+
+
+# --- What an item can carry ------------------------------------------------
+#
+# A look is a claim about required content (design §5). The claim is checked
+# against the fields the item actually fills, so a Spotify track is never a
+# story and a recipe's headline-only item is never an article: the same rule
+# covers both, and a new plugin needs no catalogue entry.
+#
+def _item(
+    kind: str,
+    *,
+    title: str | None = "A headline",
+    body: str | None = None,
+    blocks: tuple[Mapping[str, object], ...] = (),
+    payload: Mapping[str, object] | None = None,
+) -> BlockItem:
+    """One item as the composer holds it: the payload, its typed view, its text."""
+    body_blocks = blocks or (({"kind": "paragraph", "text": body},) if body else ())
+    text = "\n".join(part for part in (title, body) if part)
+    return BlockItem(
+        item_version_id=uuid.uuid4(),
+        text=text,
+        blocks=body_blocks,
+        title=title,
+        item_type=kind,
+        facets=facets_of(kind, title, dict(payload or {})),
+    )
+
+
+def _track(*, art: bool = False) -> BlockItem:
+    """A music track: a date, a length, and no body to set. Art when it arrived."""
+    payload: dict[str, object] = {
+        "published_at": "2026-11-01T00:00:00+00:00",
+        "length_hint": {"duration": 214},
+    }
+    if art:
+        payload["image"] = {"url": "https://cover.example/colours.jpg"}
+    return _item("track", title="Colours", payload=payload)
+
+
+def test_a_track_cannot_be_a_story_and_the_refusal_names_the_body() -> None:
+    """The owner's example: a Spotify track is air under a headline, not a story."""
+    track = _track(art=True)
+    fields = fields_of(track)
+    assert "body" not in fields
+    assert not eligible(fields, "story")
+
+    resolved = resolve_look(12, ["track"], look="story", fields=fields)
+    assert resolved.look == "line"
+    assert resolved.because == "unmet"
+    assert resolved.missing == ("body",)
+    assert resolved.adjusted_from == "story"
+
+
+def test_a_title_only_recipe_item_cannot_be_a_story() -> None:
+    """`web_recipe` stores `body: []` when its body selector matched nothing.
+
+    A declared field the item leaves empty is missing, and it is named: no
+    recipe-specific branch, because the recipe's capability is the payload it
+    actually filled.
+    """
+    headline_only = _item("article", title="A headline and no text", body=None)
+    assert headline_only.blocks == ()
+    fields = fields_of(headline_only)
+    assert fields == frozenset({"title"})
+
+    resolved = resolve_look(12, ["article"], look="story", fields=fields)
+    assert resolved.look == "line"
+    assert resolved.because == "unmet"
+    assert resolved.missing == ("body",)
+    # The article's own default look is refused for the same reason.
+    assert resolve_look(12, ["article"], fields=fields).look == "line"
+
+
+def test_a_video_with_art_and_no_body_may_be_a_tile_but_never_a_story() -> None:
+    fields = fields_of(
+        _item(
+            "video",
+            title="A talk",
+            payload={
+                "channel": "A channel",
+                "image": {"url": "https://i.example/talk.jpg"},
+                "published_at": "2026-11-01T00:00:00+00:00",
+            },
+        )
+    )
+    assert eligible(fields, "tile")
+    assert not eligible(fields, "story")
+    assert resolve_look(12, ["video"], look="tile", fields=fields).look == "tile"
+    assert resolve_look(12, ["video"], look="story", fields=fields).look != "story"
+
+
+def test_a_look_the_item_can_carry_is_left_alone() -> None:
+    """The guardrail does not overrule a choice the material can honour."""
+    fields = fields_of(_item("article", title="A story", body="Three paragraphs."))
+    kept = resolve_look(12, ["article"], look="story", fields=fields)
+    assert (kept.look, kept.chosen_by, kept.because, kept.adjusted_from) == (
+        "story",
+        "reader",
+        None,
+        None,
+    )
+    assert kept.missing == ()
+    assert resolve_look(12, ["article"], look="brief", fields=fields).look == "brief"
+
+
+def test_a_missing_field_grades_and_takes_the_next_look_that_can_carry_it() -> None:
+    """A refusal is a gradient: story→brief→line, never the fallback, never wider."""
+    fields = frozenset({"title", "art", "when"})
+    resolved = resolve_look(12, ["track"], look="story", fields=fields)
+    assert (resolved.look, resolved.because, resolved.missing) == ("line", "unmet", ("body",))
+    # Art not arrived: a tile cannot be drawn, and a row can (its thumbnail
+    # falls back to a plate, design §5.4).
+    assert resolve_look(12, ["track"], look="tile", fields=frozenset({"title"})).look == "row"
+    assert (
+        resolve_look(12, ["track"], look="tile", fields=frozenset({"title", "art"})).look == "tile"
+    )
+
+
+def test_the_refusal_names_every_field_the_look_wants() -> None:
+    fields = frozenset({"when"})
+    assert unmet(LOOKS["story"].needs, fields) == ("body", "title")
+    resolved = resolve_look(12, ["event"], look="story", fields=fields)
+    assert resolved.missing == ("body", "title")
+
+
+def test_a_new_kind_needs_no_catalogue_entry_to_print() -> None:
+    """Capability, not enumeration: a kind the catalogue has never seen is judged
+    by what it carries, and no table of kinds is consulted."""
+    assert "book" not in DEFAULT_LOOKS
+    with_a_body = frozenset({"title", "body"})
+    assert resolve_look(12, ["book"], look="story", fields=with_a_body).look == "story"
+    resolved = resolve_look(12, ["book"], look="tile", fields=with_a_body)
+    assert (resolved.look, resolved.because, resolved.missing) == ("row", "unmet", ("art",))
+
+
+def test_fields_of_reads_the_payload_and_not_the_kind() -> None:
+    with_art = fields_of(_track(art=True))
+    without_art = fields_of(_track())
+    assert "art" in with_art
+    assert "art" not in without_art
+    assert without_art == frozenset({"title", "when", "duration_s"})
+    # An empty body list is no body; a paragraph is one.
+    assert "body" not in fields_of(_item("article", blocks=()))
+    assert "body" in fields_of(_item("article", body="A paragraph."))
+
+
+def test_a_block_carries_only_what_every_item_carries() -> None:
+    """A block draws one look for all its items (design §8.1)."""
+    with_art = _track(art=True)
+    without_art = _track()
+    both = block_fields([with_art, with_art])
+    mixed = block_fields([with_art, without_art])
+    assert both is not None and "art" in both
+    assert mixed is not None and "art" not in mixed
+    # No items is not the empty set: a caller with no material has said nothing.
+    assert block_fields([]) is None
+
+
+def test_an_unknown_block_is_not_refused_for_lack_of_evidence() -> None:
+    """`fields=None` means "not known", so nothing is missing (Q74)."""
+    assert unmet(LOOKS["story"].needs, None) == ()
+    kept = resolve_look(12, ["article"], look="story")
+    assert (kept.look, kept.chosen_by, kept.because) == ("story", "reader", None)
+
+
+# --- The call sites, so the gate is not a rule only the tests obey ----------
+
+
+def _solve(*blocks: Block):  # type: ignore[no-untyped-def]
+    return solve(
+        sections=[Section(key="front", pages=1, blocks=blocks)],
+        geometry=PageGeometry(),
+        type_spec=SPEC,
+        masthead=False,
+    )
+
+
+def _video() -> BlockItem:
+    """A video link: a channel, a picture and a date, and no body to set."""
+    return BlockItem(
+        item_version_id=uuid.uuid4(),
+        text="A talk about grids",
+        title="A talk about grids",
+        item_type="video",
+        image_url="https://i.example/talk.jpg",
+    )
+
+
+def test_a_refused_look_is_frozen_with_the_field_it_lacked() -> None:
+    """A video is not a story, and the page says which field it wanted.
+
+    Three of the four call sites in one test: the walk prints it, the solver
+    (`look_at`) prices the same look, and `presented_as` freezes the refusal so a
+    past edition can say *wanted a story; lacking a body; had a title and a
+    picture* without re-deciding it.
+    """
+    video = _video()
+    block = Block(key="one", items=(video,), look="story")
+    plan = _solve(block)
+    (placement,) = plan.placements
+    presented = cast(dict[str, Any], placement.display["presented_as"])
+    assert presented["look"] == "line"
+    assert presented["look_adjusted_from"] == "story"
+    assert presented["look_because"] == "unmet"
+    assert presented["look_refused"] == {
+        "kind": "device",
+        "code": "look.unmet",
+        "params": {"look": "story", "missing": ["body"], "has": ["art", "title"]},
+    }
+    # The solver and the page resolve the same pair, so a width is never priced
+    # for a look the block does not print.
+    assert look_at(block, placement.col_span) == presented["look"]
+
+
+def test_a_tile_is_not_priced_for_an_item_with_no_picture() -> None:
+    """The gradient on the tile branch: no art, so a row prints and says why."""
+    silent = BlockItem(
+        item_version_id=uuid.uuid4(), text="A talk", title="A talk", item_type="video"
+    )
+    plan = _solve(Block(key="one", items=(silent,), media="video"))
+    (placement,) = plan.placements
+    presented = cast(dict[str, Any], placement.display["presented_as"])
+    assert presented["look"] == "row"
+    assert presented["look_because"] == "unmet"
+    refused = cast(dict[str, Any], presented["look_refused"])
+    assert cast(dict[str, Any], refused["params"])["missing"] == ["art"]

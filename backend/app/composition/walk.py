@@ -17,7 +17,7 @@ from app.composition.arrange import (
     CUT_MOVED_FOR_SPACE,
     Section,
 )
-from app.composition.looks import Resolution, resolve_look
+from app.composition.looks import Resolution, block_fields, resolve_look
 from app.composition.measure import (
     role_of,
 )
@@ -111,6 +111,9 @@ def walk_section(
             look=block.look,
             style=style,
             media=block.media,
+            # What this block's items can carry: a look the material cannot fill
+            # is refused here, whatever span the page gave the block.
+            fields=block_fields(block.items),
         )
         look = resolved.look
         # What the reader asked for and what the rules allowed, resolved once.
@@ -163,6 +166,11 @@ def presented_display(resolved: Resolution, width: WidthResolution, span: int) -
         facts["look_adjusted_from"] = resolved.adjusted_from
     if resolved.because is not None:
         facts["look_because"] = resolved.because
+    refused = resolved.refusal
+    if refused is not None:
+        # The refusal itself, so the reader's "why" can print *wanted a story;
+        # lacking a body; had a title and a picture* without re-deciding it.
+        facts["look_refused"] = refused
     if width.because is not None:
         facts["width_because"] = width.because
     return facts
