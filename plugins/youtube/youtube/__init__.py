@@ -51,6 +51,12 @@ API = "https://www.googleapis.com/youtube/v3"
 DEFAULT_LIMIT = 15
 MAX_LIMIT = 50
 SHORTS_CONCURRENCY = 4
+#: How many watch pages the duration pass may read at once. Each one is ~1.4 MB, so the bound is
+#: the configured `duration_limit` and the concurrency is small on purpose (TASK-DK0307).
+DURATION_CONCURRENCY = 2
+#: Where a length came from, recorded beside it. The watch page is YouTube's own HTML: no key, no
+#: cookie, and it may change — which is why the number states its source.
+DURATION_SOURCE = "watch-page"
 _SUMMARY_MAX = 500
 
 ATOM = "{http://www.w3.org/2005/Atom}"
@@ -75,6 +81,8 @@ _EXTERNAL_ID = re.compile(rf'"externalId":"({_CHANNEL_ID})"')
 _DURATION = re.compile(r"^P(?:(?P<d>\d+)D)?(?:T(?:(?P<h>\d+)H)?(?:(?P<m>\d+)M)?(?:(?P<s>\d+)S)?)?$")
 _LIVE = {"none": "none", "upcoming": "upcoming", "live": "live"}
 _THUMB_ORDER = ("maxres", "standard", "high", "medium", "default")
+#: The length YouTube's own player response states, in seconds. Read from the page, not an API.
+_LENGTH_SECONDS = re.compile(r'"lengthSeconds":"(\d{1,6})"')
 
 # Google's error reasons, by what they mean for the reader.
 _KEY_REFUSED = frozenset(
@@ -115,6 +123,9 @@ class Config:
     link: Link
     limit: int
     api_key: str | None
+    #: How many of the newest videos to read a watch page for. 0 is off, and off is the default:
+    #: the pass costs ~1.4 MB a video (TASK-DK0307).
+    duration_limit: int = 0
 
 
 def parse_link(url: object) -> Link | None:
@@ -150,7 +161,16 @@ def _config(config: dict[str, object]) -> Config | TypedFailure:
     key = key.strip() if isinstance(key, str) else ""
     if key and any(c.isspace() for c in key):
         return TypedFailure("schema_violation", "config.api_key is not an API key")
-    return Config(link=link, limit=limit, api_key=key or None)
+    duration_limit = config.get("duration_limit", 0)
+    if (
+        not isinstance(duration_limit, int)
+        or isinstance(duration_limit, bool)
+        or not 0 <= duration_limit <= MAX_LIMIT
+    ):
+        return TypedFailure("schema_violation", "config.duration_limit is out of range")
+    return Config(
+        link=link, limit=limit, api_key=key or None, duration_limit=duration_limit
+    )
 
 
 # --- Fetch -----------------------------------------------------------------------
@@ -175,6 +195,8 @@ async def fetch(ctx, config: dict[str, object]) -> FetchResult:
     if isinstance(videos, TypedFailure):
         return videos
     await _mark_shorts(ctx, videos)
+    if clean.duration_limit:
+        await read_durations(ctx, videos, clean.duration_limit)
     return [video_item(v) for v in videos]
 
 
@@ -484,6 +506,9 @@ def api_video(
         channel_url=f"{SITE}/channel/{channel_id}" if isinstance(channel_id, str) else None,
         playlist_id=playlist,
         duration_s=parse_duration(details.get("duration")),
+        duration_source=(
+            "data-api" if parse_duration(details.get("duration")) is not None else None
+        ),
         live=_LIVE.get(str(snippet.get("liveBroadcastContent"))),
         scheduled_start=live.get("scheduledStartTime"),
         actual_start=live.get("actualStartTime"),
@@ -583,6 +608,74 @@ async def is_short(ctx, video_id: str) -> bool | None:
     return None
 
 
+# --- Duration, without a key ------------------------------------------------------------
+
+
+def parse_length(text: str) -> int | None:
+    """The length a watch page states, in seconds; `None` when it states none.
+
+    The player response carries `"lengthSeconds":"465"` beside the video id. It is YouTube's own
+    HTML, so the pattern is stated here and a page that does not match says nothing rather than
+    zero: a live or an unlisted video has no length, and so has a consent page.
+    """
+    found = _LENGTH_SECONDS.search(text or "")
+    return None if found is None else int(found.group(1))
+
+
+async def watch_length(ctx, video_id: str) -> tuple[int | None, str]:
+    """(seconds, why not) for one video's watch page. The reason is a typed word, never content."""
+    try:
+        response = await ctx.http.get(
+            f"{SITE}/watch?v={video_id}", headers={"Accept": "text/html"}
+        )
+    except Exception as error:  # a plugin may not raise at the ingest for one row
+        return None, type(error).__name__.lower()
+    if response.status_code != 200:
+        return None, f"http_{response.status_code}"
+    host = urlsplit(str(response.url)).hostname
+    if host not in ("www.youtube.com", "youtube.com", "m.youtube.com"):
+        return None, "consent-page"
+    seconds = parse_length(response.text)
+    return (seconds, "") if seconds is not None else (None, "no-length-on-page")
+
+
+async def read_durations(ctx, videos: list[dict], limit: int) -> dict[str, int]:
+    """Fill `duration_s` for the newest `limit` videos, and say how it went.
+
+    **Opt-in and bounded**, because a watch page is ~1.4 MB: only the newest `limit` videos are
+    asked, at `DURATION_CONCURRENCY` at a time, and nothing else is fetched. A video whose length
+    cannot be read keeps **no** `duration_s` key — not `null`, not zero — and its row prints
+    without it; the reason is logged as a typed word so the report can name it and the ingest
+    still succeeds (TASK-DK0307).
+    """
+    gate = asyncio.Semaphore(DURATION_CONCURRENCY)
+    asked = {"asked": 0, "found": 0, "missing": 0}
+    reasons: dict[str, int] = {}
+
+    async def one(video: dict) -> None:
+        async with gate:
+            asked["asked"] += 1
+            seconds, why = await watch_length(ctx, str(video["id"]))
+            if seconds is None:
+                asked["missing"] += 1
+                reasons[why] = reasons.get(why, 0) + 1
+                return
+            video["duration_s"] = seconds
+            video["duration_source"] = DURATION_SOURCE
+            asked["found"] += 1
+
+    await asyncio.gather(*(one(video) for video in videos[:limit]))
+    if asked["missing"]:
+        ctx.log(
+            "warning",
+            "duration pass: %s of %s watch pages gave no length (%s); those rows print without it",
+            asked["missing"],
+            asked["asked"],
+            ", ".join(f"{why}={count}" for why, count in sorted(reasons.items())),
+        )
+    return asked
+
+
 # --- The item -------------------------------------------------------------------------
 
 
@@ -600,6 +693,7 @@ def empty_video(video_id: str, *, source: str) -> dict[str, Any]:
         "channel_url": None,
         "playlist_id": None,
         "duration_s": None,
+        "duration_source": None,
         "is_short": None,
         "live": None,
         "scheduled_start": None,
@@ -657,6 +751,11 @@ def video_item(record: dict) -> Item:
     if thumb is not None:
         payload["image"] = {**thumb, "alt": f"Thumbnail of {title}"}
     video = {k: v for k, v in record.items() if k not in ("title", "description", "published_at")}
+    if video.get("duration_s") is None:
+        # A length nobody read is **absent**, not zero and not `null`: the row prints without it,
+        # and no shape may gate on it (TASK-DK0307). The source goes with the number it names.
+        video.pop("duration_s", None)
+        video.pop("duration_source", None)
     if isinstance(video.get("updated_at"), datetime):
         video["updated_at"] = video["updated_at"].isoformat()
     payload["video"] = video
