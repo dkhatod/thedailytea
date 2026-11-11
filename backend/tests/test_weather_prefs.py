@@ -27,20 +27,34 @@ async def test_roundtrip_clear_and_isolation(
     first_cookie = client.cookies.get("tdt_session")
     assert first_cookie is not None
     response = await client.get(URL)
-    assert response.json() == {"saved": False, "preferences": DEFAULTS}
+    token = response.json()["write_token"]
+    assert response.json() == {
+        "user_id": str(user),
+        "write_token": token,
+        "saved": False,
+        "preferences": DEFAULTS,
+    }
+    assert token != first_cookie
+    headers = {"X-Weather-Token": token}
     assert response.headers["cache-control"] == "private, no-store"
     assert (
         await session.execute(select(weather_prefs).where(weather_prefs.c.user_id == user))
     ).first() is None
-    response = await client.put(URL, json={"location": LOCATION, "unit": "C"})
+    response = await client.put(URL, json={"location": LOCATION, "unit": "C"}, headers=headers)
     assert response.status_code == 200
     assert response.headers["cache-control"] == "private, no-store"
     assert response.json() == {
+        "user_id": str(user),
+        "write_token": token,
         "saved": True,
         "preferences": {"location": ROUNDED, "unit": "C", "mode": "manual"},
     }
-    response = await client.put(URL, json={"location": LOCATION, "unit": "C", "mode": "device"})
+    response = await client.put(
+        URL, json={"location": LOCATION, "unit": "C", "mode": "device"}, headers=headers
+    )
     assert response.json() == {
+        "user_id": str(user),
+        "write_token": token,
         "saved": True,
         "preferences": {"location": ROUNDED, "unit": "C", "mode": "device"},
     }
@@ -53,9 +67,21 @@ async def test_roundtrip_clear_and_isolation(
     assert float(row["latitude"]) == ROUNDED["latitude"]
     assert float(row["longitude"]) == ROUNDED["longitude"]
     client.cookies.clear()
-    await _reader(client, session)
-    assert (await client.get(URL)).json() == {"saved": False, "preferences": DEFAULTS}
-    assert (await client.put(URL, json=DEFAULTS)).json() == {"saved": True, "preferences": DEFAULTS}
+    other = await _reader(client, session)
+    other_read = (await client.get(URL)).json()
+    assert other_read["saved"] is False
+    assert other_read["preferences"] == DEFAULTS
+    assert other_read["user_id"] == str(other)
+    assert other_read["write_token"] != token
+    rejected = await client.put(URL, json={"location": LOCATION, "unit": "C"}, headers=headers)
+    assert rejected.status_code == 409
+    assert rejected.headers["cache-control"] == "private, no-store"
+    assert "Blacksburg" not in rejected.text
+    assert (await client.get(URL)).json()["preferences"] == DEFAULTS
+    other_headers = {"X-Weather-Token": other_read["write_token"]}
+    assert (
+        await client.put(URL, json=DEFAULTS, headers=other_headers)
+    ).json()["preferences"] == DEFAULTS
     client.cookies.clear()
     client.cookies.set("tdt_session", first_cookie)
     assert (await client.get(URL)).json()["preferences"] == {
@@ -63,12 +89,10 @@ async def test_roundtrip_clear_and_isolation(
         "unit": "C",
         "mode": "device",
     }
-    legacy = await client.put(URL, json={"location": LOCATION, "unit": "C"})
+    legacy = await client.put(URL, json={"location": LOCATION, "unit": "C"}, headers=headers)
     assert legacy.json()["preferences"]["mode"] == "manual"
-    assert (await client.put(URL, json={"location": None, "unit": "C"})).json() == {
-        "saved": True,
-        "preferences": {"location": None, "unit": "C", "mode": "manual"},
-    }
+    cleared = await client.put(URL, json={"location": None, "unit": "C"}, headers=headers)
+    assert cleared.json()["preferences"] == {"location": None, "unit": "C", "mode": "manual"}
 
 
 @pytest.mark.parametrize(
@@ -99,6 +123,9 @@ async def test_auth_and_origin(client: httpx.AsyncClient, session: AsyncSession)
     assert (await client.get(URL)).status_code == 401
     assert (await client.put(URL, json=DEFAULTS)).status_code == 401
     await _reader(client, session)
+    missing = await client.put(URL, json=DEFAULTS)
+    assert missing.status_code == 409
+    assert missing.json()["code"] == "weather_session_mismatch"
     assert (
         await client.put(URL, json=DEFAULTS, headers={"Origin": "https://evil.example"})
     ).status_code == 403
@@ -126,7 +153,8 @@ async def test_database_constraints(
 
 async def test_account_deletion_cascades(client: httpx.AsyncClient, session: AsyncSession) -> None:
     user = await _reader(client, session)
-    assert (await client.put(URL, json=DEFAULTS)).status_code == 200
+    token = (await client.get(URL)).json()["write_token"]
+    assert (await client.put(URL, json=DEFAULTS, headers={"X-Weather-Token": token})).status_code == 200
     await session.execute(text("DELETE FROM users WHERE id=:u"), {"u": user})
     await session.commit()
     assert (

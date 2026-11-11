@@ -89,22 +89,24 @@ export function createAppearanceOwner(state: AppearanceState, apply: (value: Tim
 		cache(confirmed);
 		if (desired === null) show(confirmed);
 		state.candidate = data.saved ? null : readLegacy();
-		state.ready = true;
+		state.ready = !refreshNeeded;
 	}
-	async function refresh() {
+	async function refresh(preserveError = false) {
 		if (disposed) return;
+		state.ready = false;
 		if (writing) { refreshNeeded = true; return; }
 		const token = ++generation;
 		try {
 			const data = await request('GET');
 			if (disposed || token !== generation) return;
-			accept(data); state.error = '';
+			accept(data); if (!preserveError) state.error = '';
 		} catch (error) {
 			if (disposed || token !== generation) return;
 			state.ready = false;
 			if (error instanceof Error && error.message === 'session') { ++accountEpoch; id = null; writeToken = null; confirmed = 'auto'; desired = null; state.candidate = null; show(readDeviceCache() ?? readLegacy() ?? 'auto'); }
 			else if (!id) show(readDeviceCache() ?? readLegacy() ?? 'auto');
-			state.error = error instanceof Error && error.message === 'session' ? 'Your session expired. Sign in again.' : 'Could not load account appearance. Try again.';
+			const message = error instanceof Error && error.message === 'session' ? 'Your session expired. Sign in again.' : 'Could not load account appearance. Try again.';
+			state.error = preserveError && state.error ? `${state.error} ${message}` : message;
 		}
 	}
 	async function start() {
@@ -115,18 +117,18 @@ export function createAppearanceOwner(state: AppearanceState, apply: (value: Tim
 	}
 	async function sessionChanged() {
 		desired = null; writeToken = null; state.ready = false; state.candidate = null;
-		refreshNeeded = false; show(confirmed);
+		show(confirmed);
 		try {
 			const data = await request('GET');
-			if (!disposed) accept(data);
+			if (!disposed && !refreshNeeded) accept(data);
 		} catch { /* Keep the confirmed device choice and disable writes until reload succeeds. */ }
-		refreshNeeded = false;
 		if (!disposed) state.error = 'Your session changed — your choice wasn’t saved.';
 	}
 	async function flush() {
 		if (writing || disposed) return;
 		writing = true; state.busy = true; ++generation;
 		const epoch = accountEpoch;
+		let preserveRefreshError = false;
 		while (desired !== null && !disposed && epoch === accountEpoch) {
 			const value = desired;
 			try {
@@ -138,9 +140,12 @@ export function createAppearanceOwner(state: AppearanceState, apply: (value: Tim
 				if (desired === value) { desired = null; show(confirmed); state.candidate = null; state.error = ''; }
 			} catch (error) {
 				if (disposed || epoch !== accountEpoch) break;
-				if (error instanceof Error && error.message === 'session_changed') { await sessionChanged(); break; }
+				if (error instanceof Error && error.message === 'session_changed') { preserveRefreshError = true; await sessionChanged(); break; }
 				if (desired === value) {
 					desired = null;
+					state.error = 'Could not save appearance. Check your connection and try again.';
+					preserveRefreshError = true;
+					if (refreshNeeded) break;
 					try {
 						const result = await request('GET');
 						if (disposed || epoch !== accountEpoch || refreshNeeded) break;
@@ -155,7 +160,7 @@ export function createAppearanceOwner(state: AppearanceState, apply: (value: Tim
 		}
 		writing = false; state.busy = false;
 		if (!disposed && desired !== null) await flush();
-		else if (refreshNeeded && !disposed) { refreshNeeded = false; await refresh(); }
+		else if (refreshNeeded && !disposed) { refreshNeeded = false; await refresh(preserveRefreshError); }
 	}
 	function select(value: TimePreference) {
 		if (!state.ready || !valid(value) || disposed) return;
@@ -166,6 +171,7 @@ export function createAppearanceOwner(state: AppearanceState, apply: (value: Tim
 		const candidate = state.candidate;
 		writing = true; state.busy = true; ++generation;
 		const epoch = accountEpoch;
+		let sessionConflict = false;
 		try {
 			const current = await request('GET');
 			if (disposed || epoch !== accountEpoch) return;
@@ -181,6 +187,7 @@ export function createAppearanceOwner(state: AppearanceState, apply: (value: Tim
 		} catch (error) {
 			if (!disposed && epoch === accountEpoch) {
 				if (error instanceof Error && error.message === 'session_changed') {
+					sessionConflict = true;
 					await sessionChanged();
 				} else if (error instanceof Error && error.message === 'precondition') {
 					try {
@@ -194,7 +201,7 @@ export function createAppearanceOwner(state: AppearanceState, apply: (value: Tim
 		} finally {
 			writing = false; state.busy = false;
 			if (!disposed && desired !== null) void flush();
-			else if (refreshNeeded && !disposed) { refreshNeeded = false; void refresh(); }
+			else if (refreshNeeded && !disposed) { refreshNeeded = false; void refresh(sessionConflict); }
 		}
 	}
 	function onStorage(event: StorageEvent) { if (id && event.key === `${cacheKey(id)}:changed`) void refresh(); }

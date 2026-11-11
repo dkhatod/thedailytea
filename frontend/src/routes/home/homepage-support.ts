@@ -114,12 +114,16 @@ export type WeatherPrefs = { location: typeof PARIS | null; unit: 'F' | 'C'; mod
 export async function mockWeatherPrefs(page: Page, initial: WeatherPrefs = { location: null, unit: 'F' }) {
   const state = { preferences: initial, saved: initial.location !== null || initial.unit !== 'F', writes: 0 };
   await page.route('**/api/weather/prefs', async (route) => {
+    if (route.request().method() === 'PUT' && route.request().headers()['x-weather-token'] !== 'weather-test-token') {
+      await route.fulfill({ status: 409, json: { code: 'weather_session_mismatch' } });
+      return;
+    }
     if (route.request().method() === 'PUT') {
       state.preferences = route.request().postDataJSON() as WeatherPrefs;
       state.saved = true;
       state.writes++;
     }
-    await route.fulfill({ json: { saved: state.saved, preferences: state.preferences } });
+    await route.fulfill({ json: { user_id: 'test-user', write_token: 'weather-test-token', saved: state.saved, preferences: state.preferences } });
   });
   return state;
 }

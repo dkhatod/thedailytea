@@ -1,5 +1,5 @@
 import { fetchWeather } from './provider';
-import { loadPreferences } from './preferences';
+import { createPreferenceOwner, type WeatherPreferenceOwner } from './preferences';
 import { isFresh, type Weather, type WeatherLocation } from './weather';
 import type { SolarState } from './solar';
 
@@ -7,7 +7,11 @@ const KEY = 'dailytea.weather.session.v1';
 const themes = new Set(['neutral', 'clear', 'heat', 'cloudy', 'rain', 'thunder', 'snow', 'blizzard', 'fog', 'wind']);
 
 /** Layout-scoped coordinator; storage is tab-local and never used during SSR. */
-export function createWeatherSession(storage: Storage | null, onSolar: (solar: SolarState | null) => void) {
+export function createWeatherSession(
+	storage: Storage | null,
+	onSolar: (solar: SolarState | null) => void,
+	preferences: WeatherPreferenceOwner = createPreferenceOwner()
+) {
 	let generation = 0;
 	let current: string | null = null;
 	let pending: { key: string; promise: Promise<Weather> } | null = null;
@@ -54,7 +58,7 @@ export function createWeatherSession(storage: Storage | null, onSolar: (solar: S
 		const ticket = generation;
 		try {
 
-			const prefs = await loadPreferences();
+			const prefs = await preferences.load();
 			if (ticket !== generation) return;
 			setLocation(prefs.location);
 			if (prefs.location && !(cached?.key === key(prefs.location) && cached.weather.solar && cached.weather.solar.validUntil > Date.now())) await get(prefs.location, new AbortController().signal);

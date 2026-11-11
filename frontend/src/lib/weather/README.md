@@ -73,8 +73,11 @@ surfaces; text on light newspaper and source cards keeps its dark ink.
   controls and focus elsewhere are left alone, including on restore and background
   completion. Focus repair runs after the DOM update and is skipped on unmount.
 - No provider requests until an explicit search/geolocation action or restoration
-  of a valid remembered location. Device mode requests location once on mount or return;
-    manual and legacy preferences never request geolocation automatically.
+  of a valid remembered location. Device mode requests location once per
+  authenticated session in the current app entry; a full reload starts a new
+  entry. Revalidation and panel remounts use the saved location without another
+  device request. Explicit device requests remain available. Manual and legacy
+  preferences never request geolocation automatically.
 - Provider requests go directly to fixed Open-Meteo origins without credentials.
   They contain the city query or rounded coordinates, as explained before opt-in.
   After an explicit device-location choice, a separate request sends rounded
@@ -90,6 +93,19 @@ surfaces; text on light newspaper and source cards keeps its dark ink.
   does not anonymize a location, and the label and approximate coordinates are
   visible to the server operator. Legacy browser-storage preferences are not
   automatically imported into an account.
+- Reads return an opaque session-bound write token. Every write carries the
+  token from the reader's load; a missing, expired or changed session cannot
+  receive queued choices. A layout-scoped queue orders writes and panel reloads
+  across remounts. On an authentication or token conflict the panel discards
+  its displayed place, stops saving and asks the reader to reload; it does not
+  retry the choice for another account.
+- Navigation, returning to a visible tab, and cross-tab session notifications
+  clear the displayed place and solar state before reloading account settings.
+  A late read from an earlier session is discarded or canceled without blocking
+  the new session, and reloads wait for queued writes to settle. Cross-tab
+  signals contain no account or location data;
+  BroadcastChannel and storage notifications are best-effort, with visibility
+  refresh as a fallback.
 - Display units default to Fahrenheit. `onunit` reports restoration and changes
   so the parent can format its weather chip consistently. Use the shared
   `formatTemperature` helper; provider data and theme thresholds stay in Celsius.

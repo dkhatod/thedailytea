@@ -208,10 +208,100 @@ describe('account appearance owner', () => {
 		const owner = setup(fetcher); await owner.start(); owner.select('night'); expect(state.value).toBe('night'); await tick();
 		expect(state.value).toBe('day'); expect(state.error).toContain('Could not save'); owner.destroy();
 	});
-	it('does not let an old refresh overwrite a later selection', async () => {
-		let finish!: (response: Response) => void;
-		const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(response('auto')).mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; })).mockResolvedValueOnce(response('night'));
-		const owner = setup(fetcher); await owner.start(); const old = owner.refresh(); owner.select('night'); await tick(); finish(response('day')); await old;
-		expect(state.value).toBe('night'); owner.destroy();
+	it('defers navigation refresh until pending selections are saved', async () => {
+		const { promise, resolve } = Promise.withResolvers<Response>();
+		const fetcher = vi.fn<typeof fetch>()
+			.mockResolvedValueOnce(response('auto'))
+			.mockReturnValueOnce(promise)
+			.mockResolvedValueOnce(response('night'));
+		const owner = setup(fetcher);
+		await owner.start();
+		owner.select('night');
+		await owner.refresh();
+		expect(state.value).toBe('night');
+		expect(fetcher).toHaveBeenCalledTimes(2);
+		resolve(response('night'));
+		await tick();
+		expect(fetcher).toHaveBeenCalledTimes(3);
+		expect(state.value).toBe('night');
+		expect(state.busy).toBe(false);
+		owner.destroy();
+	});
+	it.each(['before failure', 'during reconciliation'])('keeps a failed save visible after navigation %s', async (timing) => {
+		const write = Promise.withResolvers<Response>();
+		const reconciliation = Promise.withResolvers<Response>();
+		const fetcher = vi.fn<typeof fetch>()
+			.mockResolvedValueOnce(response('day'))
+			.mockReturnValueOnce(write.promise);
+		if (timing === 'during reconciliation') fetcher.mockReturnValueOnce(reconciliation.promise);
+		fetcher.mockResolvedValueOnce(response('day'));
+		const owner = setup(fetcher);
+		await owner.start();
+		owner.select('night');
+		if (timing === 'during reconciliation') {
+			write.resolve(new Response(null, { status: 503 }));
+			await tick();
+		}
+		await owner.refresh();
+		if (timing === 'before failure') write.resolve(new Response(null, { status: 503 }));
+		else reconciliation.resolve(response('day'));
+		await tick();
+		expect(state.ready).toBe(true);
+		expect(state.value).toBe('day');
+		expect(state.error).toContain('Could not save appearance');
+		expect(fetcher).toHaveBeenCalledTimes(timing === 'before failure' ? 3 : 4);
+		owner.destroy();
+	});
+	it('reports both save and deferred refresh failures', async () => {
+		const write = Promise.withResolvers<Response>();
+		const fetcher = vi.fn<typeof fetch>()
+			.mockResolvedValueOnce(response('day'))
+			.mockReturnValueOnce(write.promise)
+			.mockRejectedValueOnce(new Error('offline'));
+		const owner = setup(fetcher);
+		await owner.start();
+		owner.select('night');
+		await owner.refresh();
+		write.resolve(new Response(null, { status: 503 }));
+		await tick();
+		expect(state.ready).toBe(false);
+		expect(state.error).toContain('Could not save appearance');
+		expect(state.error).toContain('Could not load account appearance');
+		owner.destroy();
+	});
+	it('blocks selections while a navigation refresh checks the active account', async () => {
+		const { promise, resolve } = Promise.withResolvers<Response>();
+		const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(response('day')).mockReturnValueOnce(promise);
+		const owner = setup(fetcher);
+		await owner.start();
+		const loading = owner.refresh();
+		expect(state.ready).toBe(false);
+		owner.select('night');
+		expect(fetcher).toHaveBeenCalledTimes(2);
+		resolve(response('auto', true, 'other'));
+		await loading;
+		expect(state.ready).toBe(true);
+		expect(state.value).toBe('auto');
+		owner.destroy();
+	});
+	it('rechecks the session when navigation occurs during conflict reconciliation', async () => {
+		const { promise, resolve } = Promise.withResolvers<Response>();
+		const fetcher = vi.fn<typeof fetch>()
+			.mockResolvedValueOnce(response('day'))
+			.mockResolvedValueOnce(new Response(null, { status: 409 }))
+			.mockReturnValueOnce(promise)
+			.mockResolvedValueOnce(response('night', true, 'latest'));
+		const owner = setup(fetcher);
+		await owner.start();
+		owner.select('night');
+		await tick();
+		await owner.refresh();
+		resolve(response('auto', true, 'intermediate'));
+		await tick();
+		expect(fetcher).toHaveBeenCalledTimes(4);
+		expect(state.value).toBe('night');
+		expect(state.ready).toBe(true);
+		expect(state.error).toBe('Your session changed — your choice wasn’t saved.');
+		owner.destroy();
 	});
 });

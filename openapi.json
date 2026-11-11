@@ -642,6 +642,15 @@
               ],
               "title": "Tdt Session"
             }
+          },
+          {
+            "name": "X-Weather-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Write token returned by a weather GET for this session."
           }
         ],
         "requestBody": {
@@ -664,6 +673,9 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Missing or invalid weather session token"
           },
           "422": {
             "description": "Validation Error",
@@ -9336,6 +9348,15 @@
       },
       "WeatherPrefsResponse": {
         "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "write_token": {
+            "type": "string",
+            "title": "Write Token"
+          },
           "saved": {
             "type": "boolean",
             "title": "Saved"
@@ -9346,6 +9367,8 @@
         },
         "type": "object",
         "required": [
+          "user_id",
+          "write_token",
           "saved",
           "preferences"
         ],

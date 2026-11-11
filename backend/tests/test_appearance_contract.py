@@ -1,7 +1,11 @@
 """Appearance schema and OpenAPI contract without a database."""
 
+import asyncio
+import hashlib
+import hmac
+from datetime import UTC, datetime
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock, call
 from uuid import uuid4
 
 import httpx
@@ -9,7 +13,7 @@ import pytest
 from fastapi import FastAPI, Request
 from pydantic import ValidationError
 
-from app.api.deps import get_session, require_same_origin, require_user
+from app.api.deps import current_user, get_session, require_same_origin
 from app.api.v1 import appearance_prefs
 from app.config import Settings
 from app.core.appearance_prefs import DEFAULT_PREFS
@@ -65,7 +69,7 @@ async def test_write_token_rejects_switched_session_before_service(
             id=users[request.cookies["tdt_session"]], username="test", role="user"
         )
 
-    app.dependency_overrides[require_user] = user_for_cookie
+    app.dependency_overrides[current_user] = user_for_cookie
     app.dependency_overrides[get_session] = lambda: session
     app.dependency_overrides[require_same_origin] = lambda: None
     read = AsyncMock(return_value=(False, DEFAULT_PREFS))
@@ -77,6 +81,9 @@ async def test_write_token_rejects_switched_session_before_service(
     ) as client:
         client.cookies.set("tdt_session", "session-a")
         token = (await client.get("/v1/me/appearance")).json()["write_token"]
+        assert token == hmac.new(
+            b"k" * 32, b"appearance-write-v1\0session-a", hashlib.sha256
+        ).hexdigest()
         client.cookies.set("tdt_session", "session-b")
         for headers in ({}, {"X-Appearance-Token": "invalid"}, {"X-Appearance-Token": token}):
             response = await client.put(
@@ -96,3 +103,54 @@ async def test_write_token_rejects_switched_session_before_service(
         assert response.status_code == 200
         assert response.json()["user_id"] == str(users["session-b"])
         save.assert_awaited_once()
+
+
+async def test_appearance_requests_schedule_session_activity(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.api import deps
+
+    app = FastAPI()
+    app.state.settings = Settings(database_url=DEAD_URL, secrets_key="k" * 32)
+    app.include_router(appearance_prefs.router)
+    session = SimpleNamespace(commit=AsyncMock())
+    user = AuthenticatedUser(
+        id=uuid4(), username="test", role="user", session_id=uuid4(), created_at=datetime.now(UTC)
+    )
+    verify = AsyncMock(return_value=user)
+    toucher = SimpleNamespace(due=Mock(return_value=True), touch=AsyncMock())
+    app.state.session_toucher = toucher
+    app.state.session_factory = object()
+    app.state.background_tasks = set()
+    monkeypatch.setattr(deps, "verify_session", verify)
+    monkeypatch.setattr(
+        appearance_prefs.service, "read_prefs", AsyncMock(return_value=(False, DEFAULT_PREFS))
+    )
+    monkeypatch.setattr(
+        appearance_prefs.service, "save_prefs", AsyncMock(return_value=DEFAULT_PREFS)
+    )
+    app.dependency_overrides[get_session] = lambda: session
+    app.dependency_overrides[require_same_origin] = lambda: None
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        client.cookies.set("tdt_session", "session-a")
+        read = await client.get("/v1/me/appearance")
+        assert read.status_code == 200
+        await asyncio.gather(*app.state.background_tasks)
+        toucher.touch.assert_awaited_once_with(
+            app.state.session_factory, session_id=user.session_id, created_at=user.created_at
+        )
+        save = await client.put(
+            "/v1/me/appearance",
+            json={"time_preference": "auto"},
+            headers={"X-Appearance-Token": read.json()["write_token"]},
+        )
+        assert save.status_code == 200
+        await asyncio.gather(*app.state.background_tasks)
+        assert toucher.touch.await_args_list == [
+            call(app.state.session_factory, session_id=user.session_id, created_at=user.created_at),
+            call(app.state.session_factory, session_id=user.session_id, created_at=user.created_at),
+        ]
+        assert verify.await_count == 2

@@ -752,13 +752,17 @@ const server = http.createServer(async (req, res) => {
 		});
 	}
 	if (url.pathname === '/v1/me/weather') {
-		const account = /-b$|^y$/.test(sessionOf(req) ?? '') ? 'b' : 'a';
+		const session = sessionOf(req) ?? '';
+		const account = /-b$|^y$/.test(session) ? 'b' : 'a';
+		const write_token = `weather-${session}`;
 		if (req.method === 'PUT') {
+			if (req.headers['x-weather-token'] !== write_token) return send(res, 409, { code: 'weather_session_mismatch' });
 			const body = await readJson(req);
 			if (!body || !('location' in body) || !['F', 'C'].includes(body.unit)) return send(res, 422, { code: 'validation_error' });
 			db.weatherPreferences.set(account, body);
 		}
 		if (req.method === 'GET' || req.method === 'PUT') return send(res, 200, {
+			user_id: account, write_token,
 			saved: db.weatherPreferences.has(account),
 			preferences: db.weatherPreferences.get(account) ?? { location: null, unit: 'F' }
 		});

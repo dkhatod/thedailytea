@@ -9,8 +9,8 @@ const password = process.env.TDT_REAL_E2E_PASSWORD;
 test('account Night appearance follows a login in a fresh browser context', async ({ browser }) => {
 	test.skip(!origin || !username || !password, 'Requires TDT_REAL_E2E_URL, TDT_REAL_E2E_USERNAME and TDT_REAL_E2E_PASSWORD for a disposable real-backend account');
 
-	async function login(page: Page) {
-		await page.goto(`${origin}/login`);
+	async function login(page: Page, navigate = true) {
+		if (navigate) await page.goto(`${origin}/login`);
 		await page.locator('input[name="username"]').fill(username!);
 		await page.locator('input[name="password"]').fill(password!);
 		await page.getByRole('button', { name: 'Settle in' }).click();
@@ -39,8 +39,15 @@ test('account Night appearance follows a login in a fresh browser context', asyn
 		await expect(page.locator('body')).toHaveAttribute('data-time', 'night');
 
 		const second = await fresh.newPage();
+		const initial = second.waitForResponse((response) =>
+			new URL(response.url()).pathname === '/api/appearance/prefs' && response.status() === 401
+		);
 		await second.goto(`${origin}/login`);
-		await login(second);
+		await initial;
+		await second.evaluate(() => { (window as Window & { appearanceMount?: boolean }).appearanceMount = true; });
+		await login(second, false);
+		expect(await second.evaluate(() => (window as Window & { appearanceMount?: boolean }).appearanceMount)).toBe(true);
+		await expect(second.locator('body')).toHaveAttribute('data-time', 'night');
 		await second.goto(`${origin}/profile`);
 		await expect(second.getByLabel('Appearance', { exact: true })).toHaveValue('night');
 		await expect(second.locator('body')).toHaveAttribute('data-time', 'night');

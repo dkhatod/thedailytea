@@ -4,7 +4,7 @@ import { fetchWeather } from './provider';
 import { loadPreferences } from './preferences';
 
 vi.mock('./provider', () => ({ fetchWeather: vi.fn() }));
-vi.mock('./preferences', () => ({ loadPreferences: vi.fn() }));
+vi.mock('./preferences', () => ({ loadPreferences: vi.fn(), createPreferenceOwner: () => ({ load: loadPreferences }) }));
 const place = { version: 1 as const, label: 'Paris', latitude: 48.86, longitude: 2.35 };
 const other = { ...place, label: 'Tokyo', latitude: 35.68, longitude: 139.69 };
 const solar = { observedAt: Date.now(), isDay: false, transitions: [], validUntil: Date.now() + 86400000 };
@@ -13,8 +13,15 @@ function store() {
 	const data = new Map<string, string>();
 	return { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => { data.set(key, value); } } as Storage;
 }
-beforeEach(() => { vi.resetAllMocks(); vi.mocked(fetchWeather).mockResolvedValue(weather); vi.mocked(loadPreferences).mockResolvedValue({ location: place, unit: 'F', mode: 'manual' }); });
+beforeEach(() => { vi.resetAllMocks(); vi.mocked(fetchWeather).mockResolvedValue(weather); vi.mocked(loadPreferences).mockResolvedValue({ location: place, unit: 'F', mode: 'manual', writeToken: 'token-a' }); });
 describe('shared weather session', () => {
+	it('restores through the supplied layout preference owner', async () => {
+		const load = vi.fn().mockResolvedValue({ location: null, unit: 'F', mode: 'manual', writeToken: 'layout-token' });
+		const session = createWeatherSession(null, vi.fn(), { load, save: vi.fn(), invalidate: vi.fn(), subscribe: vi.fn(() => () => {}), claimDeviceRefresh: vi.fn() });
+		await session.restore();
+		expect(load).toHaveBeenCalledOnce();
+		expect(loadPreferences).not.toHaveBeenCalled();
+	});
 	it('restores once, shares the request and reuses tab storage after reload', async () => {
 		const storage = store();
 		const update = vi.fn();
@@ -43,7 +50,7 @@ describe('shared weather session', () => {
 		const loading = session.restore();
 		await Promise.resolve();
 		session.setLocation(other);
-		finish({ location: place, unit: 'F', mode: 'manual' });
+		finish({ location: place, unit: 'F', mode: 'manual', writeToken: 'token-a' });
 		await loading;
 		expect(fetchWeather).not.toHaveBeenCalled();
 		await session.get(other, new AbortController().signal);

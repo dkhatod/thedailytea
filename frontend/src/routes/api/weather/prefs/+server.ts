@@ -15,6 +15,7 @@ export const PUT: RequestHandler = async (event) => {
 	let body: unknown;
 	try { body = await event.request.json(); } catch { return json({ code: 'invalid_json' }, { status: 400, headers }); }
 	if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ code: 'validation_error' }, { status: 400, headers });
-	const result = await apiFetch<unknown>(event, '/v1/me/weather', { method: 'PUT', body: body as Record<string, unknown> });
+	const weatherToken = event.request.headers.get('x-weather-token');
+	const result = await apiFetch<unknown>(event, '/v1/me/weather', { method: 'PUT', body: body as Record<string, unknown>, ...(weatherToken !== null ? { weatherToken } : {}) });
 	return json(result.ok ? result.data : { code: result.code ?? 'unavailable' }, { status: result.status, headers });
 };

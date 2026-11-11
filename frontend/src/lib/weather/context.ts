@@ -1,6 +1,7 @@
 import { getContext, setContext } from 'svelte';
 import type { TemperatureUnit, Weather, WeatherLocation, WeatherTheme } from './weather';
 import type { SolarState } from './solar';
+import { createPreferenceOwner, type WeatherPreferenceOwner } from './preferences';
 
 export interface WeatherPanelProps {
 	onweather?: (theme: WeatherTheme) => void;
@@ -13,6 +14,7 @@ export interface WeatherPanelProps {
 export interface HomeWeather {
 	theme: WeatherTheme;
 		delivering: boolean;
+	preferences?: WeatherPreferenceOwner;
 	setSolarLocation?: (location: WeatherLocation | null) => void;
 	setSolar?: (solar: SolarState | null) => void;
 	getWeather?: (location: WeatherLocation, signal: AbortSignal) => Promise<Weather>;
@@ -21,6 +23,7 @@ export interface HomeWeather {
 const key = Symbol('home-weather');
 
 export function provideHomeWeather(state: HomeWeather) {
+	state.preferences = createPreferenceOwner();
 	setContext(key, state);
 }
 

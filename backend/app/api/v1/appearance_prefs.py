@@ -1,6 +1,5 @@
 """Authenticated account appearance preference endpoints."""
 
-import hashlib
 import hmac
 from typing import Annotated, Literal
 
@@ -8,7 +7,7 @@ from fastapi import APIRouter, Depends, Header, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import SESSION_COOKIE, get_session, require_same_origin, require_user
+from app.api.deps import current_user, get_session, require_same_origin, session_write_token
 from app.api.errors import problem
 from app.core.auth.service import AuthenticatedUser
 from app.schemas.appearance_prefs import AppearancePrefsPayload, AppearancePrefsResponse
@@ -17,20 +16,11 @@ from app.services import appearance_prefs as service
 router = APIRouter(prefix="/v1/me", tags=["account"], dependencies=[Depends(require_same_origin)])
 
 
-def _write_token(request: Request) -> str:
-    # require_user has already verified this same request cookie.
-    cookie = request.cookies[SESSION_COOKIE]
-    key = request.app.state.settings.secrets_key.get_secret_value().encode("utf-8")
-    return hmac.new(
-        key, b"appearance-write-v1\0" + cookie.encode("utf-8"), hashlib.sha256
-    ).hexdigest()
-
-
 @router.get("/appearance", response_model=AppearancePrefsResponse)
 async def read_prefs(
     request: Request,
     response: Response,
-    user: AuthenticatedUser = Depends(require_user),
+    user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ) -> AppearancePrefsResponse:
     request.state.audit_user = str(user.id)
@@ -38,7 +28,7 @@ async def read_prefs(
     response.headers["Cache-Control"] = "private, no-store"
     return AppearancePrefsResponse(
         user_id=user.id,
-        write_token=_write_token(request),
+        write_token=session_write_token(request, b"appearance-write-v1"),
         saved=saved,
         preferences=AppearancePrefsPayload(time_preference=prefs.time_preference),
     )
@@ -67,12 +57,12 @@ async def save_prefs(
     payload: AppearancePrefsPayload,
     request: Request,
     response: Response,
-    user: AuthenticatedUser = Depends(require_user),
+    user: AuthenticatedUser = Depends(current_user),
     session: AsyncSession = Depends(get_session),
     if_none_match: Annotated[Literal["*"] | None, Header()] = None,
 ) -> AppearancePrefsResponse | JSONResponse:
     request.state.audit_user = str(user.id)
-    expected_token = _write_token(request)
+    expected_token = session_write_token(request, b"appearance-write-v1")
     supplied_token = request.headers.get("X-Appearance-Token", "")
     if not supplied_token.isascii() or not hmac.compare_digest(supplied_token, expected_token):
         return problem(

@@ -43,3 +43,172 @@ test('Night follows a fixture account into a fresh browser context', async ({ pa
 		await fresh.close();
 	}
 });
+
+test('enhanced login refreshes the mounted provider for the signed-in account', async ({ page, baseURL, request }, testInfo) => {
+	const session = `appearance-login-${testInfo.testId}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
+	const headers = { cookie: `tdt_session=${session}`, 'x-appearance-token': `appearance-${session}` };
+	expect((await request.post(`${fakeApi}/__reset`, { headers })).ok()).toBe(true);
+	expect((await request.put(`${fakeApi}/v1/me/appearance`, { headers, data: { time_preference: 'night' } })).ok()).toBe(true);
+
+	const initial = page.waitForResponse((response) =>
+		new URL(response.url()).pathname === '/api/appearance/prefs' && response.status() === 401
+	);
+	await page.goto('/login');
+	await initial;
+	await page.evaluate(() => { (window as Window & { appearanceMount?: boolean }).appearanceMount = true; });
+	// Stand in for the enhanced action response; the fixture API does not implement login.
+	await page.route('**/login', async (route) => {
+		if (route.request().method() !== 'POST') return route.continue();
+		await route.fulfill({
+			status: 200,
+			headers: { 'content-type': 'application/json', 'set-cookie': `tdt_session=${session}; Path=/; HttpOnly; SameSite=Lax` },
+			body: JSON.stringify({ type: 'redirect', status: 303, location: '/home' })
+		});
+	});
+	await page.locator('input[name="username"]').fill('reader');
+	await page.locator('input[name="password"]').fill('password');
+	const loaded = page.waitForResponse((response) =>
+		new URL(response.url()).pathname === '/api/appearance/prefs' && response.request().method() === 'GET' && response.ok()
+	);
+	await page.getByRole('button', { name: 'Settle in' }).click();
+	await expect(page).toHaveURL(`${baseURL}/home`);
+	expect((await loaded).ok()).toBe(true);
+	expect(await page.evaluate(() => (window as Window & { appearanceMount?: boolean }).appearanceMount)).toBe(true);
+	await expect(page.locator('body')).toHaveAttribute('data-time', 'night');
+});
+
+test('navigation keeps a pending appearance selection until it is saved', async ({ page, baseURL, request }, testInfo) => {
+	const session = `appearance-navigation-${testInfo.testId}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
+	const headers = { cookie: `tdt_session=${session}` };
+	expect((await request.post(`${fakeApi}/__reset`, { headers })).ok()).toBe(true);
+	await page.context().addCookies([{ name: 'tdt_session', value: session, url: baseURL! }]);
+	await page.goto('/profile');
+	const appearance = page.getByLabel('Appearance', { exact: true });
+	await expect(appearance).toBeEnabled();
+
+	const { promise: pending, resolve: release } = Promise.withResolvers<void>();
+	await page.route('**/api/appearance/prefs', async (route) => {
+		if (route.request().method() === 'PUT') await pending;
+		await route.continue();
+	});
+	const saving = page.waitForRequest((req) =>
+		new URL(req.url()).pathname === '/api/appearance/prefs' && req.method() === 'PUT'
+	);
+	await appearance.selectOption('night');
+	await saving;
+	await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'My Sources', exact: true }).click();
+	await expect(page).toHaveURL(/\/sources$/);
+	await expect(page.locator('body')).toHaveAttribute('data-time', 'night');
+	const saved = page.waitForResponse((response) =>
+		new URL(response.url()).pathname === '/api/appearance/prefs' && response.request().method() === 'PUT'
+	);
+	const refreshed = page.waitForResponse((response) =>
+		new URL(response.url()).pathname === '/api/appearance/prefs' && response.request().method() === 'GET' && response.ok()
+	);
+	release();
+	expect((await saved).ok()).toBe(true);
+	expect((await refreshed).ok()).toBe(true);
+	await expect.poll(async () => (await (await request.get(`${fakeApi}/v1/me/appearance`, { headers })).json()).preferences.time_preference).toBe('night');
+	await expect(page.locator('body')).toHaveAttribute('data-time', 'night');
+});
+
+test('a failed pending save remains visible after navigation refreshes appearance', async ({ page, baseURL, request }, testInfo) => {
+	const session = `appearance-failed-navigation-${testInfo.testId}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
+	expect((await request.post(`${fakeApi}/__reset`, { headers: { cookie: `tdt_session=${session}` } })).ok()).toBe(true);
+	await page.context().addCookies([{ name: 'tdt_session', value: session, url: baseURL! }]);
+	await page.goto('/profile');
+	await expect(page.getByLabel('Appearance', { exact: true })).toBeEnabled();
+
+	const { promise: pending, resolve: release } = Promise.withResolvers<void>();
+	await page.route('**/api/appearance/prefs', async (route) => {
+		if (route.request().method() === 'PUT') {
+			await pending;
+			await route.fulfill({ status: 503, json: { code: 'unavailable' } });
+		} else await route.continue();
+	});
+	const saving = page.waitForRequest((req) =>
+		new URL(req.url()).pathname === '/api/appearance/prefs' && req.method() === 'PUT'
+	);
+	await page.getByLabel('Appearance', { exact: true }).selectOption('night');
+	await saving;
+	await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'My Sources', exact: true }).click();
+	await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Profile', exact: true }).click();
+	await expect(page.getByLabel('Appearance', { exact: true })).toBeDisabled();
+	release();
+	await expect(page.getByLabel('Appearance', { exact: true })).toBeEnabled();
+	await expect(page.getByLabel('Appearance', { exact: true })).toHaveValue('auto');
+	await expect(page.getByRole('alert')).toContainText('Could not save appearance');
+});
+
+test('navigation disables appearance edits until the active account is known', async ({ page, baseURL, request }, testInfo) => {
+	const session = `appearance-account-${testInfo.testId}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
+	const other = `${session}-b`;
+	const headers = { cookie: `tdt_session=${session}` };
+	const otherHeaders = { cookie: `tdt_session=${other}`, 'x-appearance-token': `appearance-${other}` };
+	expect((await request.post(`${fakeApi}/__reset`, { headers })).ok()).toBe(true);
+	expect((await request.put(`${fakeApi}/v1/me/appearance`, { headers: otherHeaders, data: { time_preference: 'night' } })).ok()).toBe(true);
+	await page.context().addCookies([{ name: 'tdt_session', value: session, url: baseURL! }]);
+	const initial = page.waitForResponse((response) =>
+		new URL(response.url()).pathname === '/api/appearance/prefs' && response.ok()
+	);
+	await page.goto('/sources');
+	await initial;
+	await page.context().addCookies([{ name: 'tdt_session', value: other, url: baseURL! }]);
+	const { promise: pending, resolve: release } = Promise.withResolvers<void>();
+	await page.route('**/api/appearance/prefs', async (route) => {
+		if (route.request().method() === 'GET') await pending;
+		await route.continue();
+	});
+	const loading = page.waitForRequest((req) =>
+		new URL(req.url()).pathname === '/api/appearance/prefs' && req.method() === 'GET'
+	);
+	await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Profile', exact: true }).click();
+	await loading;
+	const appearance = page.getByLabel('Appearance', { exact: true });
+	await expect(appearance).toBeDisabled();
+	release();
+	await expect(appearance).toBeEnabled();
+	await expect(appearance).toHaveValue('night');
+	await expect(page.locator('body')).toHaveAttribute('data-time', 'night');
+});
+
+test('navigation during conflict recovery reloads the latest account', async ({ page, baseURL, request }, testInfo) => {
+	const session = `appearance-conflict-${testInfo.testId}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
+	expect((await request.post(`${fakeApi}/__reset`, { headers: { cookie: `tdt_session=${session}` } })).ok()).toBe(true);
+	await page.context().addCookies([{ name: 'tdt_session', value: session, url: baseURL! }]);
+	await page.goto('/profile');
+	const appearance = page.getByLabel('Appearance', { exact: true });
+	await expect(appearance).toBeEnabled();
+
+	const { promise: pending, resolve: release } = Promise.withResolvers<void>();
+	let reads = 0;
+	let writes = 0;
+	await page.route('**/api/appearance/prefs', async (route) => {
+		if (route.request().method() === 'PUT') {
+			writes++;
+			await route.fulfill({ status: 409, json: { code: 'appearance_session_mismatch' } });
+			return;
+		}
+		reads++;
+		if (reads === 1) {
+			await pending;
+			await route.fulfill({ json: { user_id: 'intermediate', write_token: 'intermediate', saved: true, preferences: { time_preference: 'day' } } });
+		} else {
+			await route.fulfill({ json: { user_id: 'latest', write_token: 'latest', saved: true, preferences: { time_preference: 'night' } } });
+		}
+	});
+	const reconciling = page.waitForRequest((req) =>
+		new URL(req.url()).pathname === '/api/appearance/prefs' && req.method() === 'GET'
+	);
+	await appearance.selectOption('night');
+	await reconciling;
+	await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'My Sources', exact: true }).click();
+	await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Profile', exact: true }).click();
+	await expect(page.getByLabel('Appearance', { exact: true })).toBeDisabled();
+	release();
+	await expect(page.getByLabel('Appearance', { exact: true })).toHaveValue('night');
+	await expect(page.getByLabel('Appearance', { exact: true })).toBeEnabled();
+	await expect(page.getByRole('alert')).toContainText('Your session changed');
+	expect(reads).toBe(2);
+	expect(writes).toBe(1);
+});

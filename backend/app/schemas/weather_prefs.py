@@ -2,6 +2,7 @@
 
 from dataclasses import asdict
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -55,5 +56,7 @@ class WeatherPrefsPayload(BaseModel):
 
 
 class WeatherPrefsResponse(BaseModel):
+    user_id: UUID
+    write_token: str
     saved: bool
     preferences: WeatherPrefsPayload

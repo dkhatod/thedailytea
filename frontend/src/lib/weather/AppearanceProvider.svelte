@@ -1,9 +1,11 @@
 <script lang="ts">
+	import { afterNavigate } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import type { Snippet } from 'svelte';
 	import { createAppearanceOwner, provideAppearance, type AppearanceState } from './appearance';
 	import { homeWeather } from './context';
 	import { createWeatherSession } from './session';
+	import { startWeatherIdentitySync, type WeatherIdentitySync } from './identity';
 	import { resolveTime, type SolarState, type TimePreference } from './solar';
 
 	let { children }: { children: Snippet } = $props();
@@ -14,6 +16,7 @@
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let session: ReturnType<typeof createWeatherSession> | undefined;
 	let mounted = false;
+	let identitySync: WeatherIdentitySync | undefined;
 
 	function update() {
 		if (!mounted) return;
@@ -29,12 +32,27 @@
 	}
 	const owner = createAppearanceOwner(state, (value) => { preference = value; update(); });
 	provideAppearance(owner);
+	afterNavigate(({ from, to }) => {
+		// The root layout survives enhanced sign-in and other client navigation.
+		// Refresh through the owner so pending writes finish before a new read.
+		if (from) {
+			void owner.refresh();
+			weather?.preferences?.invalidate();
+			if (['/login', '/register'].includes(from.url.pathname) || (to && ['/login', '/register'].includes(to.url.pathname))) identitySync?.publish();
+		}
+	});
 	onMount(() => {
 		mounted = true;
 		let storage: Storage | null = null;
 		try { storage = window.sessionStorage; } catch { /* Storage is optional. */ }
-		const activeSession = createWeatherSession(storage, (value) => { solar = value; update(); });
+		const activeSession = createWeatherSession(storage, (value) => { solar = value; update(); }, weather?.preferences);
 		session = activeSession;
+		const unsubscribeWeather = weather?.preferences?.subscribe(() => {
+			activeSession.setLocation(null);
+			void activeSession.restore();
+		});
+		identitySync = startWeatherIdentitySync(() => weather?.preferences?.invalidate());
+		identitySync.publish();
 		if (weather) {
 			weather.setSolarLocation = (location) => { session?.setLocation(location); };
 			weather.getWeather = (location, signal) => activeSession.get(location, signal);
@@ -43,12 +61,15 @@
 		update();
 		void owner.start();
 		void session.restore();
-		const visible = () => { if (document.visibilityState === 'visible') update(); };
+		const visible = () => { if (document.visibilityState === 'visible') { weather?.preferences?.invalidate(); update(); } };
 		document.addEventListener('visibilitychange', visible);
 		return () => {
 			mounted = false;
 			clearTimeout(timer);
 			document.removeEventListener('visibilitychange', visible);
+			unsubscribeWeather?.();
+			identitySync?.destroy();
+			identitySync = undefined;
 			owner.destroy();
 			if (weather) { delete weather.setSolarLocation; delete weather.setSolar; delete weather.getWeather; }
 		};

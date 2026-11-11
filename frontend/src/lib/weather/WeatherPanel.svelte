@@ -8,8 +8,8 @@
 	import { locateDevice } from './device-location';
 	import { searchForCities } from './city-search';
 	import { createFocusPreserver } from './preserve-focus';
-	import type { WeatherPanelProps } from './context';
-	import { loadPreferences, preferenceWriter, type WeatherMode } from './preferences';
+	import { homeWeather, type WeatherPanelProps } from './context';
+	import { createPreferenceOwner, type WeatherMode } from './preferences';
 
 	import { formatTemperature, locationRecord, MAX_AGE_MS, type City, type TemperatureUnit, type Weather, type WeatherLocation, type WeatherTheme } from './weather';
 
@@ -25,9 +25,10 @@
 	let storageMessage = $state('');
 	let preferencesLoading = $state(true);
 	let preferencesLoaded = false;
-	const savePreferences = preferenceWriter((ok) => {
-		if (mounted) storageMessage = ok ? '' : 'Weather preferences could not be saved to your account. Your changes may not appear on another device.';
-	});
+	const preferenceOwner = homeWeather()?.preferences ?? createPreferenceOwner();
+	let writeToken = '';
+	let saveRevision = 0;
+	let preferenceGeneration = 0;
 	let unit = $state<TemperatureUnit>('F');
 		let mode: WeatherMode = 'manual';
 	function chooseUnit(value: TemperatureUnit) {
@@ -58,7 +59,26 @@
 	}
 	function neutral() { weather = null; onweather?.('neutral'); onobservation?.(null); }
 	function persist() {
-		if (preferencesLoaded) savePreferences({ location: place, unit, mode });
+		if (!preferencesLoaded) return;
+		const revision = ++saveRevision;
+		const preferenceTicket = preferenceGeneration;
+		preferenceOwner.save({ location: place, unit, mode }, writeToken, (result) => {
+			if (!mounted) return;
+			if (preferenceTicket !== preferenceGeneration) {
+				if (result !== 'saved') storageMessage = 'Some earlier weather changes could not be saved.';
+				return;
+			}
+			if (revision !== saveRevision) return;
+			if (result === 'session') {
+				preferencesLoaded = false;
+				writeToken = '';
+				cancel(); neutral(); place = null; mode = 'manual'; choosing = true; cities = []; query = ''; message = '';
+				onlocation?.(null);
+				storageMessage = 'Your account session changed or expired. Weather changes were not saved. Reload to continue.';
+			} else {
+				storageMessage = result === 'saved' ? '' : 'Weather preferences could not be saved to your account. Your changes may not appear on another device.';
+			}
+		});
 	}
 	async function select(location: WeatherLocation, remember = true, selectedMode: WeatherMode = 'manual') {
 		preserveFocus();
@@ -112,6 +132,7 @@
 		});
 	}
 	function locate(restore = false) {
+		if (!restore && preferencesLoaded) preferenceOwner.claimDeviceRefresh(writeToken);
 		locateDevice({
 			cancel, neutral, select, current: ticket => mounted && ticket === generation,
 			reset: () => { cities = []; message = ''; }, getPlace: () => place,
@@ -125,24 +146,38 @@
 			}
 		}, restore);
 	}
-	onMount(() => {
-		mounted = true;
-		onweather?.('neutral');
-		void loadPreferences().then((preferences) => {
-			if (!mounted) return;
+	function refreshPreferences() {
+		const ticket = ++preferenceGeneration;
+		++saveRevision;
+		preferencesLoaded = false;
+		writeToken = '';
+		preferencesLoading = true;
+		cancel(); neutral(); place = null; mode = 'manual'; choosing = true; cities = []; query = ''; message = '';
+		unit = 'F';
+		onunit?.(unit);
+		onlocation?.(null);
+		storageMessage = '';
+		void preferenceOwner.load().then((preferences) => {
+			if (!mounted || ticket !== preferenceGeneration) return;
 			preferencesLoaded = true;
+			writeToken = preferences.writeToken;
 			mode = preferences.mode;
 			unit = preferences.unit;
 			onunit?.(unit);
 			if (preferences.location) {
 				place = preferences.location;
-				if (mode === 'device') locate(true);
+				if (mode === 'device' && preferenceOwner.claimDeviceRefresh(writeToken)) locate(true);
 				else void select(preferences.location, false);
 			}
 		}).catch(() => {
-			if (mounted) storageMessage = 'Account weather preferences could not be loaded. Changes are for this visit only. Reload to try again.';
-		}).finally(() => { if (mounted) preferencesLoading = false; });
-		return () => { mounted = false; cancel(); onweather?.('neutral'); onobservation?.(null); };
+			if (mounted && ticket === preferenceGeneration) storageMessage = 'Account weather preferences could not be loaded. Changes are for this visit only. Reload to try again.';
+		}).finally(() => { if (mounted && ticket === preferenceGeneration) preferencesLoading = false; });
+	}
+	onMount(() => {
+		mounted = true;
+		const unsubscribe = preferenceOwner.subscribe(refreshPreferences);
+		refreshPreferences();
+		return () => { mounted = false; ++preferenceGeneration; unsubscribe(); cancel(); onweather?.('neutral'); onobservation?.(null); };
 	});
 </script>
 

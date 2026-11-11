@@ -2961,6 +2961,13 @@ export interface components {
         };
         /** WeatherPrefsResponse */
         WeatherPrefsResponse: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Write Token */
+            write_token: string;
             /** Saved */
             saved: boolean;
             preferences: components["schemas"]["WeatherPrefsPayload"];
@@ -3381,7 +3388,10 @@ export interface operations {
     save_prefs_v1_me_weather_put: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Write token returned by a weather GET for this session. */
+                "X-Weather-Token": string;
+            };
             path?: never;
             cookie?: {
                 tdt_session?: string | null;
@@ -3401,6 +3411,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WeatherPrefsResponse"];
                 };
+            };
+            /** @description Missing or invalid weather session token */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
