@@ -442,7 +442,7 @@
 						<!-- svelte-ignore a11y_no_noninteractive_tabindex (a headline is the keyboard handle for its article) -->
 						<h3
 							class="story-headline font-headline mt-1 font-bold"
-							style="font-size: {type.titlePx}px; line-height: {item.display?.brief?.compact ? '16px' : type.titleLeading};"
+							style="font-size: {headSize(placement)}px; line-height: {item.display?.brief?.compact ? '16px' : type.titleLeading};"
 							tabindex="0"
 						>
 							{headlineOf(item) ?? 'Untitled'}

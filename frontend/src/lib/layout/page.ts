@@ -206,6 +206,9 @@ export function pageGrid(edition: Edition, page: string): PageBox {
  */
 export type Role = "lead" | "story" | "brief" | "rail" | "panel";
 
+// `titlePx` is retired: every head draws the plan's `head_px` (`DK0338`). The table keeps the
+// leading and the plate's aspect, which the plan does not state yet, and a `titlePx` per role is
+// still read as a *last* resort so an edition composed before `head_px` can draw at all.
 export const ROLES: Record<
   Role,
   { titlePx: number; titleLeading: number; plateAspect: string }

@@ -23,7 +23,7 @@
 		{/if}
 	</h3>
 	{#if item.summary}
-		<p class="story-deck font-body mt-1" style="font-size: 12px; line-height: 1.3;" data-door-summary="">
+		<p class="story-deck font-body mt-1" style="font-size: calc(var(--reader-leading, 22.5px) * 0.6); line-height: 1.3;" data-door-summary="">
 			{item.summary}
 		</p>
 	{:else}
