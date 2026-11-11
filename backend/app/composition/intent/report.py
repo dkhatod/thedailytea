@@ -29,6 +29,7 @@ from app.composition.intent.ledger import (
     part_index,
     reconcile,
 )
+from app.composition.intent.pagination import PAGE_FIT_TOLERANCE_PX
 from app.composition.intent.plan import surface_plan
 from app.composition.intent.terms import Finding, asset_identity
 
@@ -66,25 +67,6 @@ def image_shapes_from_evidence(
             if size and len(size) == 2:
                 shapes.setdefault(item_id, {})[index] = (int(size[0]), int(size[1]))
     return shapes
-
-
-def image_shapes_from_dom(
-    material: Mapping[str, Any], drawn: Mapping[str, Any]
-) -> dict[str, dict[int, tuple[int, int]]]:
-    """Natural picture sizes from a DOM snapshot, keyed by source block.
-
-    Keyed by asset identity, not position: a page that reorders pictures must not move a size
-    onto the wrong block. Only pictures the browser actually loaded (w, h > 0) count — an
-    unmeasured picture is no evidence, and the divider rule must deduce nothing from it.
-    """
-    sizes: dict[str, tuple[int, int]] = {}
-    for page in drawn.get("pages") or ():
-        for picture in page.get("pictures") or ():
-            width, height = picture.get("w"), picture.get("h")
-            src = picture.get("src") or ""
-            if width and height and src:
-                sizes.setdefault(src, (int(width), int(height)))
-    return image_shapes_from_evidence(material, shape_evidence_from_dom(drawn))
 
 
 def page_costs_from_dom(drawn: Mapping[str, Any]) -> dict[str, Any]:
@@ -263,11 +245,6 @@ RECORDED_CODES: Final[frozenset[str]] = frozenset(
 def blocking(findings: Sequence[str]) -> list[str]:
     """The findings that mean the artifact is wrong. `dom-1440/ledger.count` blocks."""
     return [code for code in findings if code.rsplit("/", 1)[-1] not in RECORDED_CODES]
-
-
-#: A rendered page may be this much taller than its box and still be the box: sub-pixel
-#: rounding of the page's own chrome. Anything more is a page that does not fit the paper.
-PAGE_BOX_TOLERANCE_PX: Final[float] = 2.0
 
 
 def _cue_label(cue: str) -> str:
@@ -690,7 +667,7 @@ def page_box_findings(plan: Mapping[str, Any], drawn: Mapping[str, Any]) -> list
         if height is None or not box_px:
             continue
         over = float(height) - box_px
-        if over <= PAGE_BOX_TOLERANCE_PX:
+        if over <= PAGE_FIT_TOLERANCE_PX:
             continue
         findings.append(
             Finding(
@@ -794,6 +771,11 @@ def surface_revision(surface_dir: Path) -> str:
     return digest.hexdigest()
 
 
+def _shape_of(name: str) -> str:
+    """Which format a DOM snapshot was drawn at: 390 is the phone plan. One home for the rule."""
+    return "phone" if "390" in name else "a4"
+
+
 def _counts(
     contract: Contract, ledger: Ledger, plan: Mapping[str, Any], material: Mapping[str, Any]
 ) -> dict[str, Any]:
@@ -848,9 +830,19 @@ def slice_report(
     """Write the artifacts and return what is measured, unchecked, and unproven.
 
     `heights` is per shape (`{"a4": {block: px}, "phone": {...}}`): the measured pass.
-    Without it, the paginator's deterministic estimate stands and the report says so.
+    Without it, the paginator's deterministic estimate stands and the report says so. Page heights
+    come from the same place and are read here, from the DOM the last pass drew: a fold is decided
+    on the page the browser drew, not on two planned heights added together.
     """
     measured = heights or {}
+    rendered = {
+        _shape_of(path.name): {
+            index + 1: float(page["height"])
+            for index, page in enumerate(json.loads(path.read_text()).get("pages") or ())
+            if page.get("height") is not None
+        }
+        for path in sorted((out_dir / snapshot).glob("dom-*.json"))
+    }
     contracts = {
         shape: build_intent(
             material,
@@ -858,6 +850,9 @@ def slice_report(
             heights=measured.get(shape) or None,
             image_shapes=image_shapes,
             device_heights=(device_heights or {}).get(shape) or None,
+            # Both measurement channels come from one pass: a plan built from estimates is not
+            # informed by a render.
+            measured_page_px=(rendered.get(shape) or None) if measured.get(shape) else None,
         )
         for shape in shapes
     }
@@ -926,7 +921,7 @@ def slice_report(
         checked = 0
         for path in snapshots:
             drawn = json.loads(path.read_text())
-            shape = "phone" if "390" in path.name else "a4"
+            shape = _shape_of(path.name)
             status, dom_findings = dom_check(
                 ledgers[shape],
                 drawn,

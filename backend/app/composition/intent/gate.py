@@ -29,7 +29,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, Final
 
-from app.composition.intent.report import PAGE_BOX_TOLERANCE_PX
+from app.composition.intent.pagination import PAGE_FIT_TOLERANCE_PX
 
 #: The states a capture can be in. Only the first two may appear on a gate page that is shown.
 CURRENT: Final[str] = "current"
@@ -117,7 +117,7 @@ def capture_status(
         return "stale-sidecar", {"why": "the sidecar records no page box"}
     if (
         box_px is not None
-        and abs(float(sidecar["box_height_px"]) - float(box_px)) > PAGE_BOX_TOLERANCE_PX
+        and abs(float(sidecar["box_height_px"]) - float(box_px)) > PAGE_FIT_TOLERANCE_PX
     ):
         return "stale-sidecar", {
             "why": "measured against another page box",

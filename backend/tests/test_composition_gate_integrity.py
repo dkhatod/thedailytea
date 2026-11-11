@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from app.composition.intent import build_intent, surface_plan
+from app.composition.intent.folding import Fitted, PageFit, earn_pages
 from app.composition.intent.geometry import A4, PHONE
-from app.composition.intent.pagination import Fitted, PageFit, earn_pages
 from app.composition.intent.terms import Reason, asset_identity
 
 ROOT = Path(__file__).resolve().parents[2]

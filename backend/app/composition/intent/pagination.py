@@ -36,10 +36,11 @@ from app.composition.intent.terms import Finding, Reason
 # better one: the page must be at least this full before a short last block is pushed.
 WIDOW_FILL_SHARE: Final[float] = 0.6
 
-#: A page must earn its sheet: a segment that cannot fill this share of the content box is
-#: folded into the page before it, grouped with its kind, held, or omitted. A sheet that holds
-#: one line is not a page, it is a gap in the paper.
-MIN_PAGE_SHARE: Final[float] = 0.22
+#: A rendered page may be this much taller than its box and still be the same page: the page's
+#: height is a *minimum*, so a page that fits reports the box itself, and the browser's last
+#: fraction of a pixel is rounding. `report.page_box_findings` reads the same number for the same
+#: reason, and the fold pass asks that one question rather than inventing a second tolerance.
+PAGE_FIT_TOLERANCE_PX: Final[float] = 2.0
 
 # A page must give the reader somewhere to start: the front page carries at least this
 # many lines of body text, and the last page of the edition is not left with one line.
@@ -229,142 +230,29 @@ def front_start_cost(rest: Sequence[Item], box: PageBox) -> float:
     return cost
 
 
-def _owner_kind(owner: Mapping[int, Any], block: int) -> str:
-    """The kind of the story a block belongs to. `owner` may carry a record or a tuple."""
-    row = owner.get(block)
-    if row is None:
-        return ""
-    if isinstance(row, tuple):
-        return str(row[1]) if len(row) > 1 else ""
-    return str(getattr(row, "kind", ""))
+def _deferred(
+    item: Item, page: int, box: PageBox, *, room: float, free: float, reserved: float, why: str
+) -> Finding:
+    """The one record for a picture that prints whole on the next page instead.
 
-
-def _thin(page: Fitted, kinds: set[str], share: float, why: str) -> Finding:
-    """A thin page that cannot fold keeps its sheet, and its record carries its own numbers."""
-    counted = {"blocks": list(page.blocks), "kinds": sorted(kinds), "px": round(page.used_px, 1)}
-    stated = {"page": page.number, "share": round(share, 3), "why": why}
-    return Finding("page.thin", {**counted, **stated})
-
-
-def earn_pages(
-    fit: PageFit,
-    *,
-    owner: Mapping[int, Any],
-    box: PageBox,
-    kinds_that_may_be_held: frozenset[str] = frozenset({"closing", "sponsor", "other"}),
-) -> PageFit:
-    """A boundary does not automatically earn a sheet.
-
-    Each page whose content is thinner than `MIN_PAGE_SHARE` of its capacity is folded into the
-    page before it when it fits (`page.folded`). The edition's **last** page folds whatever piece
-    it belongs to: the paper is ending, so no break a reader is using moves. A page mid-story
-    keeps its sheet. A thin page that cannot fold keeps its sheet too and says so with its
-    numbers (`page.thin`); furniture with no page of its own kind to join is held
-    (`segment.held`), which the caller records as an exclusion. A page that prints nothing is not
-    a page (`page.empty`). No page is ever silently dropped.
+    Three numbers travel with it — the room it was offered, the room the page had free, and the
+    room the reader's start reserved — so the decision can be checked without re-deriving it.
     """
-    findings: list[Finding] = list(fit.findings)
-    # A page with no block prints nothing: a folio with no paper under it (Q29). It goes, and it
-    # says so, because the folio counts what printed.
-    findings.extend(
-        Finding("page.empty", {"page": page.number, "why": "no block, so it prints nothing"})
-        for page in fit.pages
-        if not page.blocks
+    return Finding(
+        "pagination.picture-deferred",
+        {
+            "kind": item.kind,
+            "block": item.block,
+            "from_page": page,
+            "to_page": page + 1,
+            "needed_px": round(_picture_px(item), 1),
+            "room_px": round(max(0.0, room), 1),
+            "free_px": round(max(0.0, free), 1),
+            "reserved_px": round(reserved, 1),
+            "floor_px": round(box.picture_floor_px, 1),
+            "why": why,
+        },
     )
-    pages: list[Fitted] = [page for page in fit.pages if page.blocks]
-    if not pages:
-        return PageFit((), tuple(findings))
-    rebuilt: list[Fitted] = [pages[0]]
-    for index, page in enumerate(pages[1:], start=2):
-        capacity = box.capacity(page.number)
-        share = page.used_px / capacity if capacity else 1.0
-        if share >= MIN_PAGE_SHARE:
-            rebuilt.append(page)
-            continue
-        previous = rebuilt[-1]
-        kinds = {_owner_kind(owner, block) for block in page.blocks}
-        kind = _owner_kind(owner, previous.blocks[0])
-        # A fold may not make one page straddle two pieces of material: that is worse than a
-        # thin page. Same kind only (furniture may join its own kind, never the story) — except
-        # on the last page, where nothing follows it and no break a reader is using can move.
-        same_piece = kinds == {kind} or (kinds <= kinds_that_may_be_held and kind in kinds)
-        last = index == len(pages)
-        if not same_piece and not last:
-            # It cannot fold without straddling two pieces: the sheet stays, and it says why.
-            findings.append(_thin(page, kinds, share, "not foldable without straddling"))
-            rebuilt.append(page)
-            continue
-        if previous.used_px + page.used_px <= box.capacity(previous.number):
-            # The page folds into the one before it: its number becomes that page's.
-            findings.append(
-                Finding(
-                    "page.folded",
-                    {
-                        "page": page.number,
-                        "into": previous.number,
-                        "blocks": list(page.blocks),
-                        "px": round(page.used_px, 1),
-                        "share": round(share, 3),
-                    },
-                )
-            )
-            rebuilt[-1] = replace(
-                previous,
-                blocks=previous.blocks + page.blocks,
-                used_px=previous.used_px + page.used_px,
-                overflow_px=0.0,
-                reason=Reason(
-                    "break",
-                    "break.folded",
-                    {
-                        "folded_page": page.number,
-                        "blocks": len(page.blocks),
-                        "used_px": round(page.used_px, 1),
-                    },
-                ),
-                shrunk=previous.shrunk + page.shrunk,
-                pictures=previous.pictures + page.pictures,
-                repeats=previous.repeats + page.repeats,
-            )
-            continue
-        if same_piece and kinds <= kinds_that_may_be_held:
-            findings.append(
-                Finding(
-                    "segment.held",
-                    {
-                        "page": page.number,
-                        "blocks": list(page.blocks),
-                        "kinds": sorted(kinds),
-                        "px": round(page.used_px, 1),
-                        "share": round(share, 3),
-                        "why": "furniture thinner than a page, and it does not fit elsewhere",
-                    },
-                )
-            )
-            continue
-        # It would fold and the page before it has no room: the sheet stays and says so.
-        findings.append(_thin(page, kinds, share, "it does not fit into the page before it"))
-        rebuilt.append(page)
-    # A page's new number is its place in the rebuilt set; a removed page keeps the number its
-    # record names. One map, applied to every finding that names a page, so a record and the
-    # artifact speak the same numbers: `image-heavy` phone once recorded a continuation 16 -> 17
-    # that printed on 18 -> 19, and the plan could not find the paragraph on either page.
-    renumber: dict[int, int] = {page.number: index + 1 for index, page in enumerate(rebuilt)}
-    # Renumber after folding or holding.
-    numbered = [
-        Fitted(
-            number=index + 1,
-            blocks=page.blocks,
-            used_px=page.used_px,
-            overflow_px=page.overflow_px,
-            reason=page.reason,
-            shrunk=page.shrunk,
-            pictures=page.pictures,
-            repeats=page.repeats,
-        )
-        for index, page in enumerate(rebuilt)
-    ]
-    return PageFit(tuple(numbered), _renumbered(findings, renumber))
 
 
 #: The records whose `page` names a page that no longer exists: a fold or a hold removed it. Their
@@ -411,30 +299,26 @@ def relocated(findings: Sequence[Finding], pages: Sequence[Fitted]) -> tuple[Fin
     return tuple(rows)
 
 
-def _renumbered(findings: Sequence[Finding], renumber: Mapping[int, int]) -> tuple[Finding, ...]:
+def renumbered(findings: Sequence[Finding], renumber: Mapping[int, int]) -> tuple[Finding, ...]:
     """Findings that name a page, renamed to the page the fold left it as.
 
-    A record's `page`, `from_page` and `to_page` are the numbers the artifact prints; anything
-    else is a record that cannot be resolved against the plan. `into` is renamed too, because it
-    names the page a folded page became.
+    A record's `page`, `from_page` and `to_page` are the numbers the artifact prints; anything else
+    is a record that cannot be resolved against the plan. `into` is renamed too, because it names
+    the page a folded page became. A continuation is left to `relocated`: its pair is the pages its
+    block prints on, not numbers shifted with a page.
     """
     rows: list[Finding] = []
     for finding in findings:
         params = dict(finding.params)
-        renamed = False
-        keys = ("from_page", "to_page", "into")
-        if finding.code not in REMOVED_PAGE_CODES:
-            keys = (*keys, "page")
         if finding.code in RELOCATED_CODES:
-            # Its pages are resolved against the block's own appearances (`relocated`), not
-            # shifted with a page number: one home for a pair that must agree with the artifact.
-            keys = ("into",)
-        for key in keys:
-            value = params.get(key)
-            if isinstance(value, int) and renumber.get(value, value) != value:
-                params[key] = renumber[value]
-                renamed = True
-        rows.append(Finding(finding.code, params) if renamed else finding)
+            keys: tuple[str, ...] = ("into",)
+        elif finding.code in REMOVED_PAGE_CODES:
+            keys = ("from_page", "to_page", "into")
+        else:
+            keys = ("from_page", "to_page", "into", "page")
+        moved = {key: params[key] for key in keys if isinstance(params.get(key), int)}
+        renamed = {key: renumber[value] for key, value in moved.items() if value in renumber}
+        rows.append(Finding(finding.code, {**params, **renamed}) if renamed else finding)
     return tuple(rows)
 
 
@@ -514,24 +398,15 @@ def paginate(items: Sequence[Item], box: PageBox, *, max_pages: int = MAX_PAGES)
                     deferred.append(item)
                     remaining.pop(0)
                     findings.append(
-                        Finding(
-                            "pagination.picture-deferred",
-                            {
-                                "kind": item.kind,
-                                "block": item.block,
-                                "from_page": page_number,
-                                "to_page": page_number + 1,
-                                "needed_px": round(_picture_px(item), 1),
-                                # The room the picture was offered, the room the reader's start
-                                # needed, and the free room the page had: three numbers, so the
-                                # decision can be checked without re-deriving it.
-                                "room_px": round(max(0.0, room_for_picture), 1),
-                                "free_px": round(max(0.0, room), 1),
-                                "reserved_px": round(reserved, 1),
-                                "floor_px": round(box.picture_floor_px, 1),
-                                "why": "the front cannot hold the picture and a paragraph that "
-                                "gives the reader a start",
-                            },
+                        _deferred(
+                            item,
+                            page_number,
+                            box,
+                            room=room_for_picture,
+                            free=room,
+                            reserved=reserved,
+                            why="the front cannot hold the picture and a paragraph that gives "
+                            "the reader a start",
                         )
                     )
                     continue
@@ -540,24 +415,15 @@ def paginate(items: Sequence[Item], box: PageBox, *, max_pages: int = MAX_PAGES)
                     deferred.append(item)
                     remaining.pop(0)
                     findings.append(
-                        Finding(
-                            "pagination.picture-deferred",
-                            {
-                                "kind": item.kind,
-                                "block": item.block,
-                                "from_page": page_number,
-                                "to_page": page_number + 1,
-                                "needed_px": round(_picture_px(item), 1),
-                                # The room the picture was offered. On the front page that is
-                                # less than the page's free room, because the reader's start is
-                                # reserved first; `reserved_px` says how much.
-                                "room_px": round(max(0.0, room_for_picture), 1),
-                                "free_px": round(max(0.0, room), 1),
-                                "reserved_px": round(reserved, 1),
-                                "floor_px": round(box.picture_floor_px, 1),
-                                "why": "the picture does not print at or above its floor in the "
-                                "room this page has left, so it prints whole on the next page",
-                            },
+                        _deferred(
+                            item,
+                            page_number,
+                            box,
+                            room=room_for_picture,
+                            free=room,
+                            reserved=reserved,
+                            why="the picture does not print at or above its floor in the room "
+                            "this page has left, so it prints whole on the next page",
                         )
                     )
                     if reserved:
@@ -1054,4 +920,4 @@ def split_at_boundaries(
                 repeats=repeats,
             )
         )
-    return PageFit(tuple(out), _renumbered(findings, renumber))
+    return PageFit(tuple(out), renumbered(findings, renumber))

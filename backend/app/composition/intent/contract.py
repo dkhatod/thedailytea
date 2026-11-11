@@ -22,10 +22,10 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Final
 
+from app.composition.intent.folding import earn_pages
 from app.composition.intent.geometry import PageBox, box
 from app.composition.intent.pagination import (
     Item,
-    earn_pages,
     estimate_height,
     paginate,
     relocated,
@@ -765,12 +765,15 @@ def build_intent(
     | Mapping[int, tuple[int, int]]
     | None = None,
     device_heights: Mapping[str, float] | None = None,
+    measured_page_px: Mapping[int, float] | None = None,
 ) -> Contract:
     """Read the frozen material, then paginate it by capacity for one page format.
 
     `heights` carries measured block heights (the probe's numbers). Without it the
     paginator's deterministic estimate is used, and the caller re-measures afterwards:
-    measure → place → re-measure.
+    measure → place → re-measure. `measured_page_px` is that same re-measure for whole pages:
+    what the browser drew, by page number. The fold pass decides a merge on it, so this module
+    only hands it on — a page's height is a fact about a render, and this file does not render.
     """
     items = list(material.get("items") or ())
     if not items:
@@ -805,11 +808,10 @@ def build_intent(
     )
     exclusions = found.excluded()
     excluded = {index for row in exclusions for index in row.blocks}
-    printable = [
-        item
-        for item in page_items(body, page_box, heights, shapes_for_item)
-        if item.block not in excluded
-    ]
+    # One call, two views: what prints, and what every block costs (a second call to `page_items`
+    # would be a second author for one list).
+    paged = page_items(body, page_box, heights, shapes_for_item)
+    printable = [item for item in paged if item.block not in excluded]
     # A section mark that introduces the next piece keeps with it: the paginator may not end a
     # page on one (`Item.keep_with_next`). One rule for "this mark is a lead-in", the same one
     # that decides it prints no opener of its own.
@@ -830,9 +832,7 @@ def build_intent(
         for row in found.segments
         for index in row.blocks
     }
-    heights_by_block = {
-        item.block: item.height for item in page_items(body, page_box, heights, shapes_for_item)
-    }
+    heights_by_block = {item.block: item.height for item in paged}
     # A display repeat is chosen from the blocks that print, before any page is cut: its
     # choice must not depend on where a page break falls. Then it is placed as a block, so the
     # page that carries it pays for it. Choosing it afterwards (`shown`, the pages' ranges) is
@@ -851,8 +851,9 @@ def build_intent(
         box=page_box,
         findings=fit.findings,
     )
-    # A boundary does not buy a sheet: fold or hold what cannot fill one.
-    earned = earn_pages(split, owner=owner, box=page_box)
+    # A boundary does not buy a sheet: fold or hold what cannot fill one, and decide a fold on the
+    # height the browser drew when it has one (`measured_page_px`).
+    earned = earn_pages(split, owner=owner, box=page_box, measured_page_px=measured_page_px)
     # A continuation's two pages are the pages its block prints on, resolved against the finished
     # artifact: a boundary split can move one half without the other, and a shifted page number
     # would then name a page the paragraph is not on.
@@ -1036,10 +1037,8 @@ def build_intent(
 
     # A close page must spend or fold. A one-page edition has no close page: the story ends
     # and the paper ends. A close page that exists carries something a reader could keep.
-    close_carried: list[str] = []
-    if held:
-        close_carried.append("held")
-    if len([page for page in pages if page.role != "close"]) > 1:
+    close_carried: list[str] = ["held"] if held else []
+    if len(pages) > 1:
         close_carried.extend(["counts", "archive"])
         pages.append(
             Page(

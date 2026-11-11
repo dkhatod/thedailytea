@@ -484,7 +484,7 @@ def test_a_record_that_names_a_page_is_renamed_with_it():
     boundary split two pages ahead of it and nothing renamed the record. The plan then looked for
     the paragraph on pages it was not on, and the ledger reported a duplicate.
     """
-    from app.composition.intent.pagination import _renumbered
+    from app.composition.intent.pagination import renumbered
     from app.composition.intent.terms import Finding
 
     findings = (
@@ -492,7 +492,7 @@ def test_a_record_that_names_a_page_is_renamed_with_it():
         Finding("pagination.picture-deferred", {"block": 9, "from_page": 3, "to_page": 4}),
         Finding("page.thin", {"page": 5, "blocks": [7]}),
     )
-    renamed = _renumbered(findings, {16: 18, 17: 19, 3: 3, 4: 5, 5: 7})
+    renamed = renumbered(findings, {16: 18, 17: 19, 3: 3, 4: 5, 5: 7})
     # A continuation's pair is resolved against the pages its block prints on, not shifted with a
     # number: a boundary split can move one half without the other. So this record is left for
     # `relocated`, and the other two are renamed here.
