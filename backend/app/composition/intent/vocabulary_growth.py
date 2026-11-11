@@ -97,6 +97,19 @@ GROWTH: Final[tuple[Row, ...]] = (
         EXERCISED,
         "test_long_read_block_6_still_prints_and_block_5_is_named",
     ),
+    # C · an advertisement's picture (ADR-0085 amendment 01, TASK-DK0331). Two facts, neither
+    # enough alone: the shape is a banner (≥ 6:1) and the position is where an ad sits — over an
+    # item's head, or in a sponsor run. **It fires on the paper today**: `long-read` A4 page 9
+    # row 0, `{block: 0, aspect: 11.0, at: "item-head"}`. The witness names the control too — a
+    # 16:9 plate at the same head must still print, and that is what keeps the shape test honest.
+    Row.one(
+        "C",
+        TRIAGE,
+        "excluded.sponsor-banner",
+        EXERCISED,
+        "test_an_extreme_ratio_at_an_items_head_is_an_excluded_banner "
+        "(fires on long-read A4 page 9 row 0; the paired 16:9 control must keep printing)",
+    ),
     # D · the page's `reason`, printed in its folio: a page that ends short says why (ADR-0064,
     # TASK-DK0271) — material that did not fit, a picture that deferred, or the story ending.
     Row.one(
