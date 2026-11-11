@@ -27,6 +27,7 @@ from app.composition.intent.pagination import (
     Fitted,
     PageFit,
     is_stub,
+    merged_repeats_from,
     relocated,
     renumbered,
 )
@@ -572,6 +573,7 @@ def earn_pages(
                 shrunk=previous.shrunk + page.shrunk,
                 pictures=previous.pictures + page.pictures,
                 repeats=previous.repeats + page.repeats,
+                repeats_from=merged_repeats_from(previous, page),
             )
             # The sheet now holds both pages' material, so its stated identity is the merged one:
             # a third thin page compared against it is compared against the page it has become,

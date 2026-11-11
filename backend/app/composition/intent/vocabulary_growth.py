@@ -54,7 +54,17 @@ GROWTH: Final[tuple[Row, ...]] = (
         "H", TRIAGE, "page.earned", OBSERVED,
         "bound: a plan key `earned`"
     ),
-
+    # H · a page's repeat whose source the page does not state. A boundary split has to choose
+    # the piece that prints it and cannot read the association, so it keeps the repeat on the
+    # piece the page begins with and names the state: printing it twice spends the reader's
+    # attention and the sheet's height twice, which is what the association exists to stop.
+    Row.one(
+        "H",
+        TRIAGE,
+        "device.source-unstated",
+        EXERCISED,
+        "test_a_page_that_cannot_say_what_its_repeat_repeats_keeps_it_on_the_first_piece",
+    ),
     # C · the exclusion record: the platform's own closing furniture (TASK-DK0270). The run is
     # labelled `boundary.closing` and never printed; the reason says which loss it was, so a
     # reader who does not meet "Subscribe now" is owed the record that says why.

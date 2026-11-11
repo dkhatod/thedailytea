@@ -137,6 +137,13 @@ class Fitted:
     # once. The height travels with the name so a page re-measured after a split still knows
     # what it spends on the repeat.
     repeats: tuple[tuple[str, float], ...] = ()
+    # The block each repeat repeats, one entry per `repeats` entry and in the same order: a
+    # repeat belongs to the page holding the material it repeats, so a boundary split has to
+    # know which group keeps it. Empty means **unstated** — a page built by hand, or rebuilt
+    # from a plan that prints a repeat without its source — never "every page holds it".
+    # Not serialized (`as_dict`): the plan and the manifest state a repeat's name and cost, and
+    # the association is the paginator's own reason for where it prints.
+    repeats_from: tuple[int, ...] = ()
 
     @property
     def fits(self) -> bool:
@@ -156,6 +163,20 @@ class Fitted:
             ],
             "repeats": [[name, round(height, 1)] for name, height in self.repeats],
         }
+
+
+def merged_repeats_from(previous: Fitted, page: Fitted) -> tuple[int, ...]:
+    """The source block of every repeat, for two pages a fold prints as one.
+
+    One entry per repeat in each page, in the order the repeats are listed, so a merged page's
+    `repeats_from` stays the same length as its `repeats`. A page that does not state its sources
+    makes the merged page unable to state them: the result is empty rather than a tuple that
+    pairs a name with the wrong block.
+    """
+    both = (previous, page)
+    if any(len(p.repeats_from) != len(p.repeats) for p in both):
+        return ()
+    return tuple(source for p in both for source in p.repeats_from)
 
 
 @dataclass(frozen=True)
@@ -366,6 +387,9 @@ def paginate(
         blocks: list[int] = []
         pictures: list[tuple[int, float, float]] = []
         repeats: list[tuple[str, float]] = []
+        # The block each of those repeats repeats, in the same order. It is read by
+        # `split_at_boundaries`: a repeat belongs to the page that holds its source block.
+        repeats_from: list[int] = []
         used = 0.0
         shrunk: list[tuple[int, float, float]] = []
         reason: Reason | None = None
@@ -517,6 +541,7 @@ def paginate(
                     remaining.pop(0)
                     continue
                 repeats.append((item.device or "device", height))
+                repeats_from.append(item.block)
                 used += height
                 remaining.pop(0)
                 continue
@@ -730,6 +755,7 @@ def paginate(
                 shrunk=tuple(shrunk),
                 pictures=tuple(pictures),
                 repeats=tuple(repeats),
+                repeats_from=tuple(repeats_from),
             )
         )
 
@@ -837,6 +863,30 @@ def _groups(
     return groups
 
 
+def _repeats_for(
+    page: Fitted, kept: set[int], *, first: bool
+) -> tuple[tuple[tuple[str, float], ...], tuple[int, ...]]:
+    """The repeats one group of a cut page prints, and the source block of each.
+
+    A repeat prints with the material it repeats: the group holding `page.repeats_from[i]` keeps
+    that row and every other group prints none. A source the page does not state cannot be read as
+    "every group holds it" — that is how one pull quote printed on two sheets — so an unstated
+    repeat stays on the first group, which then states no source, and the caller records
+    `device.source-unstated`.
+    """
+    if len(page.repeats_from) != len(page.repeats):
+        return (page.repeats, ()) if first else ((), ())
+    kept_rows = [
+        (name, height, source)
+        for (name, height), source in zip(page.repeats, page.repeats_from, strict=True)
+        if source in kept
+    ]
+    return (
+        tuple((name, height) for name, height, _source in kept_rows),
+        tuple(source for _name, _height, source in kept_rows),
+    )
+
+
 def split_at_boundaries(
     pages: Sequence[Fitted],
     *,
@@ -855,6 +905,11 @@ def split_at_boundaries(
     another story's head.
 
     Cutting a page only ever shortens it, so a split cannot push a page over its box.
+    A repeat prints on the piece that holds the block it repeats (`Fitted.repeats_from`), so a cut
+    moves a pull quote with its material instead of copying it to both pieces and spending the
+    reader's attention and the sheet's height twice. A page that does not state which block a
+    repeat repeats keeps the repeat on the piece that begins the page and records
+    `device.source-unstated`: a split never answers that question by printing the repeat twice.
     Numbers are reassigned in reading order, and each page's use and capacity follow
     its new position (the front page has less room than a continuation). A finding that names a
     page is renamed with it: a record written before a split that named page 15 must name the
@@ -879,15 +934,18 @@ def split_at_boundaries(
         before = continuations[block] * box.line_px
         return before if block not in seen else whole - before
 
-    # blocks, why the page ends, the reductions, every placed picture, and every repeat.
+    # blocks, why the page ends, the reductions, every placed picture, every repeat, and the
+    # source block of each of those repeats.
     Row = tuple[
         tuple[int, ...],
         Reason,
         tuple[tuple[int, float, float], ...],
         tuple[tuple[int, float, float], ...],
         tuple[tuple[str, float], ...],
+        tuple[int, ...],
     ]
     rows: list[Row] = []
+    unstated: list[Finding] = []
     renumber: dict[int, int] = {}
     for page in pages:
         # A page keeps its number if it is not split; if it is, the first piece keeps it and the
@@ -895,15 +953,41 @@ def split_at_boundaries(
         renumber[page.number] = len(rows) + 1
         groups = _groups(page.blocks, owner)
         if len(groups) == 1:
-            rows.append((page.blocks, page.reason, page.shrunk, page.pictures, page.repeats))
+            rows.append(
+                (
+                    page.blocks,
+                    page.reason,
+                    page.shrunk,
+                    page.pictures,
+                    page.repeats,
+                    page.repeats_from,
+                )
+            )
             continue
+        if page.repeats and len(page.repeats_from) != len(page.repeats):
+            # The page prints a repeat and cannot say what it repeats, so the cut has no way to
+            # read the association. The repeat stays where the page begins, and the state is
+            # named: a page that lost a repeat in silence is the defect this rule was written for.
+            unstated.append(
+                Finding(
+                    "device.source-unstated",
+                    {
+                        "page": page.number,
+                        "devices": [name for name, _px in page.repeats],
+                        "blocks": list(page.blocks),
+                        "why": "the page does not state the block each repeat repeats, so the "
+                        "repeat stays on the piece its material begins on",
+                    },
+                )
+            )
         for position, group in enumerate(groups):
             kept_blocks = set(group)
             blocks = tuple(group)
             kept = tuple(row for row in page.shrunk if row[0] in kept_blocks)
             pictures = tuple(row for row in page.pictures if row[0] in kept_blocks)
+            repeats, sources = _repeats_for(page, kept_blocks, first=position == 0)
             if position == 0:
-                rows.append((blocks, page.reason, kept, pictures, page.repeats))
+                rows.append((blocks, page.reason, kept, pictures, repeats, sources))
                 continue
             _story, kind, title = owner[group[0]]
             rows.append(
@@ -916,12 +1000,13 @@ def split_at_boundaries(
                     ),
                     kept,
                     pictures,
-                    page.repeats,
+                    repeats,
+                    sources,
                 )
             )
 
     out: list[Fitted] = []
-    for number, (blocks, reason, shrunk, pictures, repeats) in enumerate(rows, start=1):
+    for number, (blocks, reason, shrunk, pictures, repeats, sources) in enumerate(rows, start=1):
         # What the page holds: its blocks, and the repeats it made room for.
         used = sum(height_of(block) for block in blocks) + sum(px for _name, px in repeats)
         seen.update(blocks)
@@ -935,6 +1020,7 @@ def split_at_boundaries(
                 shrunk=shrunk,
                 pictures=pictures,
                 repeats=repeats,
+                repeats_from=sources,
             )
         )
-    return PageFit(tuple(out), renumbered(findings, renumber))
+    return PageFit(tuple(out), renumbered((*findings, *unstated), renumber))
