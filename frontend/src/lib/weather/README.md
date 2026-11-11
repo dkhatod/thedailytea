@@ -61,6 +61,8 @@ attributes are changed. Panel background can be customized with
 At night the shared backdrop uses the homepage mockup's warm sky, crescent,
 stars and lamplight. Clouds, precipitation and fog dim the moon and stars; the
 night sky itself is static.
+Sources, Archive and Profile use the Home heading palette on dark night
+surfaces; text on light newspaper and source cards keeps its dark ink.
 
 ## Boundaries
 
