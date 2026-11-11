@@ -65,6 +65,17 @@ GROWTH: Final[tuple[Row, ...]] = (
         EXERCISED,
         "test_a_page_that_cannot_say_what_its_repeat_repeats_keeps_it_on_the_first_piece",
     ),
+    # H · a picture that waits while rows that follow it print (TASK-DK0284). Two rules allow it —
+    # the front page keeps the room for the reader's start, and a continued paragraph's second half
+    # prints beside its first — and neither may be silent: the record names the picture, the page
+    # whose rows passed it, and those rows, so an order inversion is never unexplained.
+    Row.one(
+        "H",
+        TRIAGE,
+        "pagination.picture-passed",
+        EXERCISED,
+        "test_the_front_plate_gives_its_place_to_the_start_and_the_plan_says_so",
+    ),
     # C · the exclusion record: the platform's own closing furniture (TASK-DK0270). The run is
     # labelled `boundary.closing` and never printed; the reason says which loss it was, so a
     # reader who does not meet "Subscribe now" is owed the record that says why.

@@ -404,11 +404,15 @@ def paginate(
         # its first half, so where this page opens on a paragraph's tail the tail prints first
         # and the picture follows it. Nothing prints between the halves; the picture pays, and
         # may travel one page further if it does not fit behind the tail.
+        # Every picture this page holds back: the ones carried in, and any it refuses itself. A
+        # picture that ends the page still waiting, while rows after it printed, is an inversion
+        # and is named below.
+        waiting: list[Item] = list(deferred)
         if deferred:
-            waiting = len(deferred)
+            unplaced = len(deferred)
             remaining = deferred + remaining
-            if len(remaining) > waiting and remaining[waiting].continued:
-                tail = remaining.pop(waiting)
+            if len(remaining) > unplaced and remaining[unplaced].continued:
+                tail = remaining.pop(unplaced)
                 remaining.insert(0, tail)
             deferred = []
 
@@ -716,6 +720,28 @@ def paginate(
             blocks.append(item.block)
             used += height
             remaining.pop(0)
+
+        # A picture that waits while rows that follow it print is an order inversion the reader
+        # meets. Two existing rules cause it and both stay: the front page keeps the room for the
+        # reader's start, and a continued paragraph's second half prints beside its first half.
+        # Neither may be silent, so the page names the picture and the blocks that printed ahead of
+        # it (DK0284): the order assertion allows an inversion only where this record names it.
+        for waited in (*waiting, *deferred):
+            here = blocks.index(waited.block) if waited.block in blocks else len(blocks)
+            passed = [block for block in blocks[:here] if block > waited.block]
+            if passed:
+                findings.append(
+                    Finding(
+                        "pagination.picture-passed",
+                        {
+                            "block": waited.block,
+                            "page": page_number,
+                            "passed": passed,
+                            "why": "the picture could not print where it belongs, and rows that "
+                            "follow it in the source print first",
+                        },
+                    )
+                )
 
         if not blocks and remaining:
             # No rule consumed anything: make progress and record the exceptional case.
