@@ -516,11 +516,18 @@ NO_SOURCE = "no source measured it"
 
 @dataclass(frozen=True)
 class Stored:
-    """What `image-shapes.json` holds: the shapes, why the rest have none, and any refusal."""
+    """What `image-shapes.json` holds: the shapes, why the rest have none, any refusal, and where
+    it was adopted from.
+
+    `adopted` is a fact about the record, not about a picture: it says one measurement was re-filed
+    under this derivation instead of being taken again. The next writer carries it forward, because
+    a store that lost it would read as freshly measured.
+    """
 
     shapes: dict[str, list[int]]
     reasons: dict[str, str]
     refused: str | None
+    adopted: dict[str, Any] | None = None
 
 
 def _read_store(store: Path) -> Stored:
@@ -545,10 +552,12 @@ def _read_store(store: Path) -> Stored:
         return Stored({}, {}, "another derivation")
     shapes = payload.get("shapes")
     reasons = payload.get("unmeasured")
+    adopted = payload.get("adopted")
     return Stored(
         shapes if isinstance(shapes, dict) else {},
         {str(key): str(why) for key, why in (reasons if isinstance(reasons, dict) else {}).items()},
         None,
+        adopted if isinstance(adopted, dict) else None,
     )
 
 
@@ -648,6 +657,10 @@ def record_shapes(
         "searched": list(searched),
         "shapes": shapes,
     }
+    if previous.adopted is not None:
+        # An adoption is carried forward like a reason is: this writer has no measurement of its
+        # own to replace it with, and a store that forgot would read as freshly measured.
+        written["adopted"] = previous.adopted
     store.parent.mkdir(parents=True, exist_ok=True)
     store.write_text(json.dumps(written, indent=2, sort_keys=True) + "\n")
     if announce:

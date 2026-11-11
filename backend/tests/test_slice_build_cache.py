@@ -329,6 +329,31 @@ def test_adoption_prints_the_old_and_the_new_derivation(monkeypatch, tmp_path, c
     ), "the adopted store is one this pass reads"
 
 
+def test_a_build_keeps_the_record_that_a_store_was_adopted(monkeypatch, tmp_path):
+    """Class 1 and 8: the next writer carries the adoption forward, as it carries a reason.
+
+    `record_shapes` rewrites the store after every probe. If it dropped the provenance, the file
+    would read as freshly measured — the one claim an adoption may not make (Q53 point 5). The
+    falsifier is a writer with no measurement of its own: it must not erase the record, and it must
+    not erase the shapes either.
+    """
+    build = load_build()
+    out = tmp_path / "out"
+    monkeypatch.setattr(build, "OUT", out)
+    url = "https://cdn.example/a.png"
+    path = archive(tmp_path, **{"long-read": archived(**{url: [1200, 800]})})
+    assert build.main(["--shapes-adopt", str(path)]) == 0
+    adopted = json.loads((out / "long-read" / "image-shapes.json").read_text())["adopted"]
+
+    carried = one_picture(url)
+    build.record_shapes("long-read", carried, measured={}, failed={}, searched=("dom-1440.json",))
+
+    store = json.loads((out / "long-read" / "image-shapes.json").read_text())
+    assert store["adopted"] == adopted, "the record still says this was adopted, not measured"
+    assert store["shapes"] == {url: [1200, 800]}, "and the adopted shape still answers"
+    assert store["searched"] == ["dom-1440.json"], "the sources are this pass's, not the archive's"
+
+
 def test_a_pass_never_adopts_an_archive_it_finds(monkeypatch, tmp_path):
     """Class 8: the freeze stays blocked instead of being papered over with an archive.
 
