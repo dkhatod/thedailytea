@@ -22,6 +22,8 @@ PICTURE_BOX_PX = 300.0
 ASPECT = 1.5
 REPEAT_PX = 40.0
 THIN_PX = 30.0
+#: A device no page has room for beside its block: the neighbour the retry must not place.
+TALL_REPEAT_PX = 500.0
 
 
 def items() -> list[Item]:
@@ -90,3 +92,31 @@ def test_each_rebuilt_page_is_charged_for_exactly_what_it_states():
     assert printed == ["pull_quote"], f"the repeat prints {len(printed)} times: {printed}"
     sources = [row for page in (kept, receiving) for row in page.repeats_from]
     assert sources == [2], "the repeat states one source, on the page that holds it"
+
+
+def test_a_repeat_that_does_not_fit_beside_its_block_is_withheld_and_says_by_how_much():
+    """The neighbour: the retry places a repeat, it does not promise one.
+
+    A device too tall for the room beside its block is still withheld after the move, with the
+    room it needed and the room it was offered — and here the offered room is a real shortfall
+    (150.7px for a 500px device), not the seven tenths of a pixel the reproduction was refused
+    for, which is what makes the two cases different findings (TASK-DK0337).
+    """
+    tall = [
+        Item(0, "paragraph", A4.capacity(1) - 18.0, lines=20),
+        Item(1, "paragraph", 300.0, lines=16),
+        Item(2, "image", PICTURE_ROW_PX, picture_px=PICTURE_BOX_PX, aspect=ASPECT),
+        Item(2, "device", TALL_REPEAT_PX, device="pull_quote"),
+        Item(3, "paragraph", 200.0, lines=1),
+    ]
+    fit = paginate(tall, A4, max_pages=10)
+    assert [page.blocks for page in fit.pages] == [(0,), (1,), (2, 3)], fit.pages
+    printed = [name for page in fit.pages for name, _px in page.repeats]
+    assert printed == [], f"a 500px repeat cannot fit 250px of room: {printed}"
+    refusals = [row.params for row in fit.findings if row.code == "device.withheld-for-space"]
+    assert len(refusals) == 1, refusals
+    assert refusals[0]["block"] == 2 and refusals[0]["page"] == 2, refusals
+    assert refusals[0]["needed_px"] == TALL_REPEAT_PX
+    assert refusals[0]["room_px"] == 150.7, (
+        f"the refusal states the room it lacked, not a rounding: {refusals[0]['room_px']}"
+    )

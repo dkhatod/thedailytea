@@ -24,6 +24,7 @@ from typing import Any
 
 from app.composition.intent import build_intent, surface_plan
 from app.composition.intent.folding import (
+    MIN_PAGE_SHARE,
     PageIdentity,
     candidate_key,
     head_digests,
@@ -209,11 +210,44 @@ def piece_edition(
 
 
 #: The reviewer's reproduction 1: the fold removes page 3, and the pages after it renumber.
-RENUMBERING = {0: 120.0, 1: 120.0, 2: 70.0, 3: 700.0, 4: 70.0, 5: 600.0, 6: 700.0, 7: 70.0, 8: 40.0,
-               9: 380.0, 10: 120.0, 11: 380.0, 12: 200.0, 13: 120.0, 14: 600.0}
+#: Block 3 is 660, not the 700 the reproduction first stated: at 700 page 2 is charged 700 of its
+#: 750.66 box, the merge is 770.0px, and `earn_pages` refuses it for **fit** —
+#: `page.thin.accidental`, "it does not fit into the page before it" — so no page is removed and
+#: the fixture never reaches the rule it is about (TASK-DK0337 measured it). At 660 the merge is
+#: 730.0px, inside the box, and the fold fires.
+RENUMBERING = {
+    0: 120.0,
+    1: 120.0,
+    2: 70.0,
+    3: 660.0,
+    4: 70.0,
+    5: 600.0,
+    6: 700.0,
+    7: 70.0,
+    8: 40.0,
+    9: 380.0,
+    10: 120.0,
+    11: 380.0,
+    12: 200.0,
+    13: 120.0,
+    14: 600.0,
+}
 #: The reviewer's reproduction 2: a heading equal to the deck folds onto the front page.
-DECK_FOLD = {0: 120.0, 1: 70.0, 2: 70.0, 3: 120.0, 4: 600.0, 5: 600.0, 6: 120.0, 7: 120.0, 8: 40.0,
-             9: 120.0, 10: 600.0, 11: 200.0, 12: 380.0}
+DECK_FOLD = {
+    0: 120.0,
+    1: 70.0,
+    2: 70.0,
+    3: 120.0,
+    4: 600.0,
+    5: 600.0,
+    6: 120.0,
+    7: 120.0,
+    8: 40.0,
+    9: 120.0,
+    10: 600.0,
+    11: 200.0,
+    12: 380.0,
+}
 
 
 def test_a_renumbered_page_does_not_inherit_the_head_of_the_page_the_fold_removed() -> None:
@@ -227,6 +261,21 @@ def test_a_renumbered_page_does_not_inherit_the_head_of_the_page_the_fold_remove
     contract = piece_edition(RENUMBERING, lead=4, second=9)
     folded = [row for row in contract.findings if row.code == "page.folded"]
     assert folded, "the fixture must fold a page, or nothing renumbers"
+    # The fold that makes the renumbering: the page it removes, the page it folds into, and how
+    # full that page was. A fold whose record cannot name its pages is not a fold a reader can
+    # audit, and a share at or above the candidate floor is a page this rule never asked about.
+    assert (folded[0].params["page"], folded[0].params["into"]) == (3, 2), folded[0].params
+    assert folded[0].params["share"] < MIN_PAGE_SHARE, (
+        f"the fold moves a thin page, not a full one: {folded[0].params['share']}"
+    )
+    # The guard is not what refuses this shape. Stated with the reproduction's own 700, the same
+    # edition keeps the page and says the merge does not fit — the *fit* rule, not the fold's
+    # honesty rule — so the fixture was one number away from its subject.
+    over = piece_edition({**RENUMBERING, 3: 700.0}, lead=4, second=9)
+    kept = [row for row in over.findings if row.code.startswith("page.thin")]
+    assert [row.code for row in kept] == ["page.thin.accidental"], kept
+    assert kept[0].params["why"] == "it does not fit into the page before it", kept[0].params
+    assert not [row for row in over.findings if row.code == "page.folded"]
 
     plan = surface_plan(contract, shape="a4")
     for row, page in zip(plan["pages"], contract.pages, strict=True):

@@ -18,7 +18,10 @@ refused to be re-derived, and each is a real defect rather than a stale expectat
 
 ## Non-goals
 
-<What this task deliberately does NOT touch.>
+`contract.py`, `pin.py`, `vocabulary.py`, `repositories/profiles.py` and `services/compose*.py` are
+the pin agent's; the feature bar's honest fix crosses into `contract.py`, so it is reported, not
+written. `MIN_PAGE_BLOCKS` is the contract's floor for a story, not a page's capacity, and stays.
+No fold rule changes: the fold's guard was measured, not judged.
 
 ## Definition
 
@@ -73,9 +76,15 @@ three tests that found them.
 <!-- For non-trivial work, use evidence-discipline before implementation.
      Keep this proportional; for a mechanical task, say why it does not apply. -->
 
-- **Consumer and outcome:** What must receive or use the result?
-- **Plausible failure:** What could look correct here but fail at the boundary?
-- **Falsifier:** What independent check would catch it, and what valid case must pass?
+- **Consumer and outcome:** the paginator's artifact (`Fitted.repeats`), the fold pass's finding
+  stream (`page.folded`) and the role a contract states (`Page.reason`/`Page.refused`) are what
+  read these thresholds: a reader sees a repeat, a renumbered page, or a page labelled for
+  material it lacks.
+- **Plausible failure:** a threshold fixed by moving the number that satisfies its test, with the
+  neighbour that must still fire never re-asked (class 3); a record left claiming a refusal the
+  artifact contradicts (class 8); a bar computed from paper A and applied to paper B.
+- **Falsifier:** each guard's original test, unrelaxed, plus a mutation that restores the defect
+  and turns it red, plus one neighbour fixture per guard that must still refuse.
 
 ## Plan
 
@@ -84,14 +93,28 @@ three tests that found them.
 3. The four falsifiers; the three original tests kept as they were written.
 
 ## Progress
-- <date>: <what happened, what was decided>
+- 2026-11-11: read the handoff and verified each fact. `FEATURE_BLOCKS` is 16, not 40.
+- 2026-11-11: device guard fixed — `_carried_devices` plus the `withheld` list; the repeat travels
+  with its block into the page the balance move rebuilds, and the stale refusal is withdrawn.
+  `balance_move` 2/2 green unrelaxed; new neighbour test (500px repeat, `room_px` 150.7).
+- 2026-11-11: fold guard *measured* — the reproduction is refused by **fit** (770.0px against
+  750.66), not by the guard. `RENUMBERING[3]` 700 -> 660 (merge 730.0px) makes it fold;
+  `page.folded {page: 3, into: 2, share: 0.093}`, and the test now asserts that record and the
+  fit refusal at 700.
+- 2026-11-11: feature bar not fixed. Sweep: bar 16/21/31/40/42 red, 22/26/28/30 green, so the test
+  pins [22,30] (one page), not the brief's `2 x` (>=42). The two callers disagree on scale (a
+  20-block item must earn, a 21-block page must be refused) and the drawn box does not reach
+  `revalidate` without `contract.py`. Reverted; question in `harness-local/questions.md` Q1.
 
 ## Recall
+### 2026-11-11T18:07:53+00:00 composition: RULE-006, INBOX, INBOX, INBOX, INBOX
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- <PR URL, migration files, ADR links>
+- `harness-local/questions.md` (DK0337 section: the bar's seam, and what a fold needs).
+- Captures `53b2300a`, `559b0789`, `c355772b`, `cf863e3f` in `harness-local/inbox/2026-11-11.jsonl`.
+- No PR yet.
 
 ## Claims
 <!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even
@@ -101,7 +124,14 @@ three tests that found them.
 
 | claim | probe | result | not proved |
 |---|---|---|---|
-| <one sentence a reader would recognise> | `<exact command>` or `path/to/artifact.json` -> `<field>` | <the number or the pass count> | <what this does not cover> |
+| A device withheld for space prints when the balance move brings its block to a page with room | `uv run pytest tests/test_composition_balance_move.py -q` -> 3 passed | page 3 states `repeats == (("pull_quote", 40.0),)`, `repeats_from == (2,)`, charged 300+30+40 | a withheld device whose block moves by a boundary split or a fold is not carried; only the balance move is |
+| The retry is not a promise: a repeat that cannot fit is still withheld, with a real shortfall | same run -> `test_a_repeat_that_does_not_fit_beside_its_block_is_withheld_and_says_by_how_much` | `room_px == 150.7`, `needed_px == 500.0`, prints 0 times | not proved that every genuine refusal states room >= one line; one numbered case is |
+| The device fix is what makes those two tests pass | `python /tmp/dk0337/mut.py` (`_carried_devices -> []`) -> 2 failed, 1 passed | both `balance_move` tests red | nothing beyond those two tests |
+| The fold fixture reaches the fold, and the record names its pages and share | `uv run pytest tests/test_composition_page_head.py -q` -> 5 passed | `page.folded {page: 3, into: 2, share: 0.093}`; merge 730.0px inside 750.66 | the 9%-page fold was never reached with the reproduction's own heights; the fixture is one number away |
+| The fold's guard is not what refuses the reproduction | same run -> the 700 variant assertion | `page.thin.accidental`, "it does not fit into the page before it", no `page.folded` | not proved that no other shape folds; one shape does, and it is now the fixture |
+| The fold test binds its subject | `python /tmp/dk0337/mut2.py` (700 restored) -> 1 failed | the head test is red without the fold | nothing beyond that fixture |
+| The feature bar cannot fire at 16 blocks | `uv run pytest -k composition -q` -> 1 failed, 907 passed | the only red is `test_the_second_half_of_a_long_story_cannot_carry_the_lead_s_feature` | **not fixed**: the bar's computation needs the drawn box, which this seam does not carry |
+| Ruff, Pyrefly and the size budget | `uv run ruff check`, `uv run pyrefly check`, `python3 scripts/check_sizes.py` | clean; 0 problems, 604 files | does not run the round or `-m slow` (the owner does) |
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran
@@ -117,13 +147,16 @@ three tests that found them.
 -->
 
 ## Blockers
-- none
+- The feature bar (`archetypes.FEATURE_BLOCKS`) needs the drawn box inside `revalidate`, i.e. a
+  `contract.py` change (the pin agent's file), and a decision between two scales. See
+  `harness-local/questions.md` Q1.
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
-- **PR:**
-- **Merge commit:**
+- **Current state:** two of three guards fixed and proven; the third measured, blocked on a seam.
+- **Next action:** owner rules on Q1 (thread the box, or split the bar by caller), then the bar is
+  one computed number in `archetypes.py`.
+- **PR:** none yet.
+- **Merge commit:** none.
 
 ## Verification
 
