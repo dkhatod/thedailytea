@@ -43,6 +43,19 @@ to, and the head already says so. (3) A page that is full before the trailer sti
 suffice, it continues on the next page as normal text. Assert that `long-read` A4's trailer page disappears and no page
 loses material.
 
+**Decision on the breadth (owner-of-the-work: manager, 2026-11-11): the rule is not narrowed to `long-read`.**
+The mechanism joins a closing run to the page with room. It also moves `image-heavy` A4 (8 → 7) and four tests that
+encode the old structure, including another owner's accounting shape. Narrowing it by comparing the segment's title to
+the platform label was rejected: that is a label deciding a behaviour (class 12), and after DK0270 P1b a *preserved* run
+also carries the item's title, so the test would not exclude `image-heavy` anyway — its closing run prints blocks 32–33 as
+`unresolved`, the same class of material as `long-read`'s.
+
+Conditions on landing: the four tests are updated **deliberately**, each with its own reason in the commit message (a
+claim keeps its assertion and changes only its shape); the fold edge gets its own falsifier (a joined trailer page that
+folds renumbers folios, cues and the edition count correctly); no page may have empty ranges except the close page, so a
+furniture-only run neither creates nor joins a page; and `image-heavy` A4's −1 is reported as sanctioned by the invariant,
+with the blocks that moved.
+
 **Falsifiers.**
 
 1. `long-read` A4: the 218px trailer page is gone and blocks 46–49 print on the page that had room, with the head the
