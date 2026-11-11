@@ -1187,11 +1187,30 @@ def reconciled(
     from app.composition.intent.ledger import emission_ledger, reconcile  # local: ledger imports us
 
     findings: list[Finding] = []
-    items = list(dict.fromkeys(page.item or contract.lead.item for page in contract.pages))
+    items = list(
+        dict.fromkeys(
+            placed.item or contract.lead.item
+            for page in contract.pages
+            for placed in page.placements
+        )
+    )
     for item in items:
-        mine = [page for page in contract.pages if (page.item or contract.lead.item) == item]
+        # Per placement: a page may hold two pieces, and each is reconciled against its own body
+        # (TASK-DK0341). One placement a page makes this the walk it has always been.
+        mine = [
+            page
+            for page in contract.pages
+            if any((placed.item or contract.lead.item) == item for placed in page.placements)
+        ]
         numbers = {page.number for page in mine}
-        blocks = {i for page in mine for span in page.ranges for i in range(span.start, span.end)}
+        blocks = {
+            i
+            for page in mine
+            for placed in page.placements
+            if (placed.item or contract.lead.item) == item
+            for span in placed.ranges
+            for i in range(span.start, span.end)
+        }
         own = None
         if plan is not None:
             own = {

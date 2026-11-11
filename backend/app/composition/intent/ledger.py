@@ -164,6 +164,11 @@ def _body(contract: Contract, item: str | None = None) -> Sequence[Mapping[str, 
     return [*next(r["body"] for r in rows if str(r["id"]) == (item or contract.lead.item))]
 
 
+def _carries(page: Any, item: str, lead: str) -> bool:
+    """Does this page print any of `item`'s material? Asked of the placements, not the page."""
+    return any((placed.item or lead) == item for placed in page.placements)
+
+
 def emission_ledger(contract: Contract, item: str | None = None) -> Ledger:
     """Account for every source block the pages claim, plus the repeats on top.
 
@@ -173,9 +178,17 @@ def emission_ledger(contract: Contract, item: str | None = None) -> Ledger:
     """
     wanted = item or contract.lead.item
     body = _body(contract, wanted)
-    pages = tuple(p for p in contract.pages if (p.item or contract.lead.item) == wanted)
+    # The ledger walks **placements**, not pages: a page may carry more than one piece of
+    # material, and the second one's ranges index another item's body (TASK-DK0341). With one
+    # placement per page today this is the same walk it has always made.
+    pages = tuple(p for p in contract.pages if _carries(p, wanted, contract.lead.item))
     printed = {
-        index for page in pages for span in page.ranges for index in range(span.start, span.end)
+        index
+        for page in pages
+        for placed in page.placements
+        if placed.item == wanted
+        for span in placed.ranges
+        for index in range(span.start, span.end)
     }
     reading: list[Emission] = []
     unresolved: list[Unresolved] = []
