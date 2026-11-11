@@ -1,7 +1,7 @@
 # ADR-0079: A trailer block is decided on its own text, and a run is not a judgement
 
-- **Status:** **proposed** — drafted by the manager from the review of `TASK-DK0270`; a human merges it with the code.
-  `backend/app/composition/` is a **gated** doc trigger (`harness/harness.toml`), and this adds two reason codes.
+- **Status:** **accepted by the owner** (2026-11-11). The code is `0ada00b` (+ `4cafb8e` for the closure rule and
+  `79d35c6` for holds); `backend/app/composition/` is a **gated** doc trigger, so acceptance and code land together.
 - **Date:** 2026-11-11
 - **Deciders:** owner (the rule), reviewer (the counterexamples), agent (the implementation)
 - **Related:** `harness/tasks/active/TASK-DK0270-closing-furniture-is-excluded.md`,

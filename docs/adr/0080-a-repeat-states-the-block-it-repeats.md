@@ -1,7 +1,7 @@
 # ADR-0080: A repeat states the block it repeats, and a page cannot invent the association
 
-- **Status:** **proposed** — drafted by the manager after the split defect and its fix; a human merges it with the code
-  (`7ff1ff5`). `backend/app/composition/` is a **gated** doc trigger.
+- **Status:** **accepted by the owner** (2026-11-11). The code is `7ff1ff5`; `backend/app/composition/` is a **gated**
+  doc trigger, so acceptance and code land together.
 - **Date:** 2026-11-11
 - **Deciders:** reviewer (the defect and its falsifier), agent (`aafa63dd`, the fix and the measured round), owner (the rule)
 - **Related:** `backend/tests/test_composition_split_devices.py`; `backend/app/composition/intent/pagination.py`
