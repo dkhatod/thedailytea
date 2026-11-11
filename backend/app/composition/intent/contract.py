@@ -896,24 +896,22 @@ def check_contract(contract: Contract, material: Mapping[str, Any]) -> list[Find
     if envelope is None:
         return [Finding("range.item-not-in-source", {"item": contract.lead.item})]
 
-    body = _body(envelope)
-    printed: list[int] = []
-    source_pictures = _pictures(body)
-    picture_count = 0
-
+    bodies = {str(row["id"]): _body(row) for row in material.get("items") or ()}
     for page in contract.pages:
+        # A page's ranges index ITS item's body (`Page.item`). Checked against the lead's, the pages
+        # of a second item reported range.* findings about text they never claimed (TASK-DK0291).
+        page_item = page.item or contract.lead.item
+        body = bodies.get(page_item, [])
+        source_pictures = _pictures(body)
         for span in page.ranges:
             if not (0 <= span.start < span.end <= len(body)):
                 findings.append(
-                    Finding("range.out-of-source", {"page": page.number, **span.as_dict()})
+                    Finding(
+                        "range.out-of-source",
+                        {"page": page.number, "item": page_item, **span.as_dict()},
+                    )
                 )
                 continue
-            printed.extend(range(span.start, span.end))
-            picture_count += sum(
-                1
-                for block in body[span.start : span.end]
-                if block.get("kind") == "image" and block.get("url")
-            )
 
         for passage in page.passages:
             expected = [
@@ -925,51 +923,79 @@ def check_contract(contract: Contract, material: Mapping[str, Any]) -> list[Find
                 findings.append(
                     Finding(
                         "range.length-mismatch",
-                        {"page": page.number, "range": passage.range.as_dict()},
+                        {"page": page.number, "item": page_item, "range": passage.range.as_dict()},
                     )
                 )
             for text in passage.texts:
                 if text not in expected and text:
                     findings.append(
                         Finding(
-                            "range.text-not-in-source", {"page": page.number, "text": text[:60]}
+                            "range.text-not-in-source",
+                            {"page": page.number, "item": page_item, "text": text[:60]},
                         )
                     )
 
         for url in page.pictures:
             if url not in source_pictures:
                 findings.append(
-                    Finding("range.picture-not-in-source", {"page": page.number, "url": url})
+                    Finding(
+                        "range.picture-not-in-source",
+                        {"page": page.number, "item": page_item, "url": url},
+                    )
                 )
 
-    duplicates = sorted(
-        {
-            index
-            for index in printed
-            if printed.count(index) > 1 and index not in continued_blocks(contract)
-        }
-    )
-    if duplicates:
-        findings.append(Finding("body.duplicated", {"blocks": duplicates}))
-    # A block is printed or it is excluded with a reason. Anything else is a silent drop,
-    # and a silent drop is the failure this check exists to catch.
-    excluded = {index for row in contract.exclusions for index in range(row.start, row.end)}
-    both = sorted(set(printed) & excluded)
-    if both:
-        findings.append(Finding("body.excluded-and-printed", {"blocks": both}))
-    missing = sorted(set(range(len(body))) - set(printed) - excluded)
-    if missing:
-        findings.append(Finding("body.omitted", {"blocks": missing}))
-    printed_pictures = sum(
-        1
-        for index, block in enumerate(body)
-        if block.get("kind") == "image" and block.get("url") and index not in excluded
-    )
-    if picture_count != printed_pictures:
-        findings.append(
-            Finding(
-                "range.picture-count",
-                {"printed": picture_count, "in_source": printed_pictures},
-            )
+    # The tail is per item too: `printed`, `exclusions` and the body all belong to ONE item, and
+    # mixing them is how block 0 of two items read as one block printed twice (TASK-DK0291).
+    continued = continued_blocks(contract)
+    per_item: dict[str, list[int]] = {}
+    for page in contract.pages:
+        page_item = page.item or contract.lead.item
+        rows = per_item.setdefault(page_item, [])
+        for span in page.ranges:
+            rows.extend(range(span.start, span.end))
+
+    for item_id, source in bodies.items():
+        if item_id not in per_item:
+            # An item with no page is accounted for by its `held` record, not by this audit.
+            continue
+        rows = per_item[item_id]
+        duplicates = sorted(
+            {index for index in rows if rows.count(index) > 1 and index not in continued}
         )
+        if duplicates:
+            findings.append(Finding("body.duplicated", {"item": item_id, "blocks": duplicates}))
+        # A block is printed or it is excluded with a reason. Anything else is a silent drop.
+        excluded = {
+            index
+            for row in contract.exclusions
+            if (row.item or contract.lead.item) == item_id
+            for index in row.blocks
+        }
+        both = sorted(set(rows) & excluded)
+        if both:
+            findings.append(
+                Finding("body.excluded-and-printed", {"item": item_id, "blocks": both})
+            )
+        missing = sorted(set(range(len(source))) - set(rows) - excluded)
+        if missing:
+            findings.append(Finding("body.omitted", {"item": item_id, "blocks": missing}))
+        in_source = sum(
+            1
+            for index, block in enumerate(source)
+            if block.get("kind") == "image" and block.get("url") and index not in excluded
+        )
+        drawn = sum(
+            1
+            for index in rows
+            if index < len(source)
+            and source[index].get("kind") == "image"
+            and source[index].get("url")
+        )
+        if drawn != in_source:
+            findings.append(
+                Finding(
+                    "range.picture-count",
+                    {"item": item_id, "printed": drawn, "in_source": in_source},
+                )
+            )
     return findings

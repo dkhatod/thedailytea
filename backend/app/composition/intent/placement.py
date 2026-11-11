@@ -106,7 +106,9 @@ def place_item(
         page_h=page_box.page_h,
         content_w=page_box.content_w,
     )
-    exclusions = found.excluded()
+    exclusions = tuple(
+        replace(row, item=str(envelope.get("id"))) for row in found.excluded()
+    )
     excluded = {index for row in exclusions for index in row.blocks}
     # One call, two views: what prints, and what every block costs (a second call to `page_items`
     # would be a second author for one list).

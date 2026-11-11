@@ -76,6 +76,10 @@ class Exclusion:
     end: int
     reason: Reason
     evidence: Reason | None = None
+    #: The item whose body `start`/`end` index. Empty on a one-item edition, where there is only
+    #: one body to mean (TASK-DK0291); set as soon as an edition can print several, so a check never
+    #: applies one item's exclusion to another item's blocks.
+    item: str = ""
 
     @property
     def evidence_codes(self) -> tuple[str, ...]:
