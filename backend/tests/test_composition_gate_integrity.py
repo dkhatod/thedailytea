@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
+
+import pytest
 
 from app.composition.intent import build_intent, surface_plan
 from app.composition.intent.folding import Fitted, PageFit, earn_pages
 from app.composition.intent.geometry import A4, PHONE
 from app.composition.intent.terms import Reason, asset_identity
+from tests._artifacts import block_heights, drawn_document
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -576,20 +580,9 @@ def test_the_measured_long_read_mark_and_its_section_are_one_unit():
     """The pixel case: p6 ended with "Following"; the section it introduces started on p7."""
     frozen = ROOT / "harness-local" / "freeze" / "long-read" / "material.json"
     if not frozen.exists():
-        return
-    import json
-
+        pytest.skip("no frozen material at harness-local/freeze/long-read/material.json")
     material_payload = json.loads(frozen.read_text())
-    drawn = ROOT / "harness-local" / "slice" / "out" / "long-read" / "dom-1440.json"
-    heights = None
-    if drawn.exists():
-        rows = {
-            row["block"]: row.get("cost", row.get("height"))
-            for page in json.loads(drawn.read_text()).get("pages") or ()
-            for row in page.get("blocks") or ()
-            if row.get("height") is not None
-        }
-        heights = rows or None
+    heights = block_heights(drawn_document("long-read", "a4")) or None
     contract = build_intent(material_payload, heights=heights)
     plan = surface_plan(contract)
     pages = {page["number"]: page for page in plan["pages"] if page.get("regions")}
