@@ -174,11 +174,10 @@ def emission_ledger(contract: Contract, item: str | None = None) -> Ledger:
     """
     wanted = item or contract.lead.item
     body = _body(contract, wanted)
+    # One item's pages: an edition of several items is several ledgers, each against its own body.
+    pages = tuple(page for page in contract.pages if (page.item or contract.lead.item) == wanted)
     printed = {
-        index
-        for page in contract.pages
-        for span in page.ranges
-        for index in range(span.start, span.end)
+        index for page in pages for span in page.ranges for index in range(span.start, span.end)
     }
     reading: list[Emission] = []
     unresolved: list[Unresolved] = []
@@ -253,7 +252,7 @@ def emission_ledger(contract: Contract, item: str | None = None) -> Ledger:
                 page.identity_block if page.identity_block is not None else page.ranges[0].start,
                 own_title(page.segment),
             )
-            for page in contract.pages
+            for page in pages
             if page.ranges
         ),
     )

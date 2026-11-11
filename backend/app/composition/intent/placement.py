@@ -317,6 +317,11 @@ def pages_of(
     first_printed = placed.first_printed
     pages: list[Page] = []
     for page in fitted:
+        # The edition's number, not the item's: a role is `role_for(page number)`, and page 2 of an
+        # edition is a reading page however early it falls inside its item. The unit's own number
+        # still keys the heads, which were stated per unit.
+        local = page.number
+        page = replace(page, number=offset + local)
         runs = _runs(page.blocks)
         # The page's **own** material decides its role (Q90 §1). The proposal reaches only the page
         # that opens the item it was made for; every other page of that item is a continuation,
@@ -327,10 +332,10 @@ def pages_of(
         )
         span = BlockRange(page.blocks[0], page.blocks[-1] + 1)
         identity_block = _identity_block(found, page.blocks, body)
-        opens, head = placed.heads[page.number]
+        opens, head = placed.heads[local]
         pages.append(
             Page(
-                number=offset + page.number,
+                number=page.number,
                 role=role,
                 item=str(placed.envelope.get("id")),
                 refused=refused,
@@ -347,7 +352,7 @@ def pages_of(
                 deferred_blocks=tuple(block for block in page.blocks if block in deferred),
                 repeats=page.repeats,
                 jump_head=None
-                if offset + page.number == 1
+                if page.number == 1
                 else f"continued from page {page.number - 1} · block {span.start}",
                 used_px=page.used_px,
                 overflow_px=page.overflow_px,
