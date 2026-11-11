@@ -42,7 +42,7 @@ test('a note written in the notebook survives a reload @smoke', async ({ page, b
 test('the notebook asks a visitor to sign in instead of looking empty', async ({ page }) => {
 	// Before the server load existed, `/notes` answered 401 from the proxy and the
 	// page said "not connected" — indistinguishable from a broken notebook.
-	await page.goto('/notes', { waitUntil: 'networkidle' });
+	await page.goto('/notes');
 	await expect(page).toHaveURL(/\/login/);
 });
 

@@ -434,6 +434,262 @@
         }
       }
     },
+    "/v1/me/appearance": {
+      "get": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Read Prefs",
+        "operationId": "read_prefs_v1_me_appearance_get",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppearancePrefsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Save Prefs",
+        "operationId": "save_prefs_v1_me_appearance_put",
+        "parameters": [
+          {
+            "name": "if-none-match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "*",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-None-Match"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          },
+          {
+            "name": "X-Appearance-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Write token returned by an appearance GET for this session."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppearancePrefsPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppearancePrefsResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Missing or invalid appearance session token"
+          },
+          "412": {
+            "description": "An appearance preference already exists"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/weather": {
+      "get": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Read Prefs",
+        "operationId": "read_prefs_v1_me_weather_get",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeatherPrefsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Save Prefs",
+        "operationId": "save_prefs_v1_me_weather_put",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          },
+          {
+            "name": "X-Weather-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Write token returned by a weather GET for this session."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WeatherPrefsPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeatherPrefsResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Missing or invalid weather session token"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/sources/substack": {
       "post": {
         "tags": [
@@ -4849,6 +5105,53 @@
         ],
         "title": "AddSubstackRequest"
       },
+      "AppearancePrefsPayload": {
+        "properties": {
+          "time_preference": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "day",
+              "night"
+            ],
+            "title": "Time Preference"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "time_preference"
+        ],
+        "title": "AppearancePrefsPayload"
+      },
+      "AppearancePrefsResponse": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "write_token": {
+            "type": "string",
+            "title": "Write Token"
+          },
+          "saved": {
+            "type": "boolean",
+            "title": "Saved"
+          },
+          "preferences": {
+            "$ref": "#/components/schemas/AppearancePrefsPayload"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "write_token",
+          "saved",
+          "preferences"
+        ],
+        "title": "AppearancePrefsResponse"
+      },
       "AssignTagsRequest": {
         "properties": {
           "source_ids": {
@@ -8967,6 +9270,109 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WeatherLocationPayload": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Version"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Label"
+          },
+          "latitude": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "label",
+          "latitude",
+          "longitude"
+        ],
+        "title": "WeatherLocationPayload"
+      },
+      "WeatherPrefsPayload": {
+        "properties": {
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WeatherLocationPayload"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "F",
+              "C"
+            ],
+            "title": "Unit"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "device"
+            ],
+            "title": "Mode",
+            "description": "Location source; omitted by older clients defaults to manual.",
+            "default": "manual"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "location",
+          "unit"
+        ],
+        "title": "WeatherPrefsPayload"
+      },
+      "WeatherPrefsResponse": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "write_token": {
+            "type": "string",
+            "title": "Write Token"
+          },
+          "saved": {
+            "type": "boolean",
+            "title": "Saved"
+          },
+          "preferences": {
+            "$ref": "#/components/schemas/WeatherPrefsPayload"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "write_token",
+          "saved",
+          "preferences"
+        ],
+        "title": "WeatherPrefsResponse"
       }
     }
   }

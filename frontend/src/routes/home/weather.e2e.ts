@@ -1,11 +1,15 @@
-import { expect, test } from '@playwright/test';
-import { CITY, EDITION, LOCATION_KEY, UNIT_KEY, backdropCases, delayedForecast, expectTheme, iconPaths, mockWeather, openWeather, selectCity, skipEntrance } from './homepage-support';
+import { expect, test, type Page } from '@playwright/test';
+import { CITY, EDITION, LOCATION_KEY, UNIT_KEY, PARIS, mockWeatherPrefs, backdropCases, delayedForecast, expectTheme, iconPaths, mockWeather, openWeather, selectCity, skipEntrance } from './homepage-support';
 
 test.beforeEach(async ({ context }) => {
   await context.addCookies([
     { name: "tdt_session", value: "e2e", url: "http://localhost:4173" },
   ]);
 });
+async function discardCachedForecast(page: Page) {
+  await page.evaluate(() => sessionStorage.removeItem('dailytea.weather.session.v1'));
+}
+
 
 test("weather is opt-in, explicitly selected, remembered and cleared on the homepage", async ({
   page,
@@ -31,33 +35,235 @@ test("weather is opt-in, explicitly selected, remembered and cleared on the home
   await panel.getByRole("button", { name: CITY, exact: true }).click();
   await expect(panel.getByText("70°F", { exact: true })).toBeVisible();
   await expectTheme(page, "rain");
-  expect(
-    await page.evaluate(
-      (key) => JSON.parse(localStorage.getItem(key) ?? "null"),
-      LOCATION_KEY,
-    ),
-  ).toEqual({ version: 1, label: CITY, latitude: 48.86, longitude: 2.35 });
+  await expect.poll(() => requests.account.preferences.location).toEqual(PARIS);
   await page.reload();
   await skipEntrance(page);
   await openWeather(page);
   await expect(panel.getByText("70°F", { exact: true })).toBeVisible();
   await expectTheme(page, "rain");
-  expect(requests.forecasts).toBe(2);
   expect(requests.searches).toBe(1);
   await panel
     .getByRole("button", { name: "Clear location", exact: true })
     .click();
   await expectTheme(page, "neutral");
-  expect(
-    await page.evaluate((key) => localStorage.getItem(key), LOCATION_KEY),
-  ).toBeNull();
+  await expect.poll(() => requests.account.preferences.location).toBeNull();
   await page.reload();
   await skipEntrance(page);
   await openWeather(page);
   await expect(
     panel.getByText("A little weather with your paper?", { exact: true }),
   ).toBeVisible();
-  expect(requests.forecasts).toBe(2);
+});
+
+test('legacy browser weather is not imported or uploaded', async ({ page }) => {
+  const requests = await mockWeather(page);
+  await page.addInitScript(({ locationKey, unitKey, location }) => {
+    localStorage.setItem(locationKey, JSON.stringify(location));
+    localStorage.setItem(unitKey, 'C');
+  }, { locationKey: LOCATION_KEY, unitKey: UNIT_KEY, location: PARIS });
+  await page.goto('/home');
+  await skipEntrance(page);
+  await openWeather(page);
+  await expect(page.getByRole('button', { name: 'Fahrenheit' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('City name')).toBeEnabled();
+  expect(requests.account.writes).toBe(0);
+  expect(requests.account.preferences).toEqual({ location: null, unit: 'F' });
+  expect(requests.forecasts).toBe(0);
+});
+
+test('account weather survives a new session and is isolated from another account', async ({ browser }) => {
+  const token = `weather-${Date.now()}`;
+  const first = await browser.newContext();
+  const second = await browser.newContext();
+  const other = await browser.newContext();
+  try {
+    for (const [context, suffix] of [[first, ''], [second, '-again'], [other, '-b']] as const) {
+      await context.addCookies([{ name: 'tdt_session', value: token + suffix, url: 'http://localhost:4173' }]);
+    }
+    const firstPrefs = await (await first.request.get('http://localhost:4173/api/weather/prefs')).json();
+    const save = await first.request.put('http://localhost:4173/api/weather/prefs', {
+      headers: { origin: 'http://localhost:4173', 'x-weather-token': firstPrefs.write_token }, data: { location: PARIS, unit: 'C' }
+    });
+    expect(save.status()).toBe(200);
+    const restored = await second.request.get('http://localhost:4173/api/weather/prefs');
+    const restoredPrefs = await restored.json();
+    expect(restoredPrefs).toMatchObject({ saved: true, preferences: { location: PARIS, unit: 'C' } });
+    expect(restoredPrefs.write_token).not.toBe(firstPrefs.write_token);
+    const restoredPage = await second.newPage();
+    await restoredPage.route('https://api.open-meteo.com/**', route => route.fulfill({ json: {
+      current: { temperature_2m: 21, weather_code: 61, wind_speed_10m: 5, time: Math.floor(Date.now() / 1000) }
+    } }));
+    await restoredPage.goto('http://localhost:4173/home');
+    await expect(restoredPage.locator('summary.wxchip')).toContainText('21°C · Light rain');
+    const isolated = await other.request.get('http://localhost:4173/api/weather/prefs');
+    expect(await isolated.json()).toMatchObject({ saved: false, preferences: { location: null, unit: 'F' } });
+    const clear = await second.request.put('http://localhost:4173/api/weather/prefs', {
+      headers: { origin: 'http://localhost:4173', 'x-weather-token': restoredPrefs.write_token }, data: { location: null, unit: 'C' }
+    });
+    expect(clear.status()).toBe(200);
+    expect(await (await first.request.get('http://localhost:4173/api/weather/prefs')).json()).toMatchObject({ saved: true, preferences: { location: null, unit: 'C' } });
+  } finally {
+    await Promise.all([first.close(), second.close(), other.close()]);
+  }
+});
+
+test('logging out removes the account weather cache from the login page', async ({ page }) => {
+  await mockWeather(page, { location: PARIS, unit: 'F', mode: 'manual' });
+  await page.goto('/sources');
+  await expect(page.locator('summary.wxchip')).toContainText('70°F');
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('dailytea.weather.session.v1'))).not.toBeNull();
+  expect(await page.evaluate(() => sessionStorage.getItem('dailytea.weather.session.v1'))).toContain('test-user');
+  expect(await page.evaluate(() => sessionStorage.getItem('dailytea.weather.session.v1'))).toContain('48.86');
+  await page.unroute('**/api/weather/prefs');
+  await page.getByRole('button', { name: 'Log out', exact: true }).click();
+  await expect(page).toHaveURL('/login');
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('dailytea.weather.session.v1'))).toBeNull();
+  await expect(page.getByText(CITY, { exact: false })).toHaveCount(0);
+});
+
+test('a fresh login page purges weather without waiting for the API', async ({ page }) => {
+  await mockWeather(page, { location: PARIS, unit: 'F', mode: 'manual' });
+  await page.goto('/sources');
+  await expect(page.locator('summary.wxchip')).toContainText('70°F');
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('dailytea.weather.session.v1'))).not.toBeNull();
+  const { promise, resolve } = Promise.withResolvers<void>();
+  await page.route('**/api/weather/prefs', async (route) => {
+    await promise;
+    await route.fulfill({ status: 503, json: { code: 'unavailable' } }).catch(() => {});
+  });
+  await page.goto('/login', { waitUntil: 'domcontentloaded' });
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('dailytea.weather.session.v1'))).toBeNull();
+  resolve();
+});
+
+test('an expired session removes the cached place without a logout navigation', async ({ page }) => {
+  await mockWeather(page, { location: PARIS, unit: 'F', mode: 'manual' });
+  await page.goto('/home');
+  await skipEntrance(page);
+  await openWeather(page);
+  await expect(page.locator('summary.wxchip')).toContainText('70°F');
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('dailytea.weather.session.v1'))).not.toBeNull();
+  await page.route('**/api/weather/prefs', (route) => route.fulfill({ status: 401, json: { code: 'session_expired' } }));
+  await page.evaluate(() => {
+    const channel = new BroadcastChannel('dailytea.weather.session-changed');
+    channel.postMessage('expired-session');
+    channel.close();
+  });
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('dailytea.weather.session.v1'))).toBeNull();
+  await expect(page.locator('summary.wxchip')).toHaveAccessibleName('Local weather: set location');
+});
+
+test('a session conflict clears the displayed place and never retries the choice', async ({ page }) => {
+  const requests = await mockWeather(page);
+  await page.goto('/home');
+  await skipEntrance(page);
+  await openWeather(page);
+  await selectCity(page);
+  await expect.poll(() => requests.account.preferences.location).toEqual(PARIS);
+  let attempts = 0;
+  await page.route('**/api/weather/prefs', async (route) => {
+    if (route.request().method() === 'PUT') {
+      attempts++;
+      await route.fulfill({ status: 409, json: { code: 'weather_session_mismatch' } });
+    } else {
+      await route.continue();
+    }
+  });
+  const panel = page.getByRole('region', { name: 'Local weather' });
+  await panel.getByRole('button', { name: 'Celsius', exact: true }).click();
+  await expect(panel.getByText('Your account session changed or expired. Weather changes were not saved. Reload to continue.')).toBeVisible();
+  await expect(panel.getByText(CITY, { exact: false })).toHaveCount(0);
+  await expect(page.locator('summary.wxchip')).toHaveAccessibleName('Local weather: set location');
+  await panel.getByRole('button', { name: 'Fahrenheit', exact: true }).click();
+  expect(attempts).toBe(1);
+});
+
+test('another tab invalidates a pending old-account weather read', async ({ page, context }) => {
+  const requests = await mockWeather(page, { location: PARIS, unit: 'F' });
+  await page.goto('/home');
+  await skipEntrance(page);
+  await openWeather(page);
+  const other = await context.newPage();
+  await other.goto('/home');
+  const panel = page.getByRole('region', { name: 'Local weather' });
+  await expect(panel.getByText(CITY, { exact: false })).toBeVisible();
+  await expect(page.locator('summary.wxchip')).toContainText('70°F');
+
+  const { promise, resolve } = Promise.withResolvers<void>();
+  let started = false;
+  let hold = true;
+  const forecastCount = requests.forecasts;
+  await page.route('**/api/weather/prefs', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    if (hold) {
+      hold = false;
+      started = true;
+      await promise;
+      await route.fulfill({ json: { user_id: 'a', write_token: 'token-a', saved: true, preferences: { location: PARIS, unit: 'F', mode: 'manual' } } }).catch(() => {});
+      return;
+    }
+    return route.fulfill({ json: { user_id: 'b', write_token: 'token-b', saved: false, preferences: { location: null, unit: 'F', mode: 'manual' } } });
+  });
+  const signal = async (value: string) => other.evaluate((id) => {
+    const channel = new BroadcastChannel('dailytea.weather.session-changed');
+    channel.postMessage(id);
+    channel.close();
+  }, value);
+  await signal('old-session-refresh');
+  await expect.poll(() => started).toBe(true);
+  await page.evaluate(() => {
+    document.documentElement.dataset.weatherSignal = '';
+    const onSignal = (event: StorageEvent) => {
+      if (event.key !== 'dailytea.weather.session-changed') return;
+      document.documentElement.dataset.weatherSignal = 'changed';
+      window.removeEventListener('storage', onSignal);
+    };
+    window.addEventListener('storage', onSignal);
+  });
+  await context.addCookies([{ name: 'tdt_session', value: 'e2e-b', url: 'http://localhost:4173' }]);
+  await other.reload();
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.weatherSignal)).toBe('changed');
+  await expect(panel.getByRole('button', { name: 'Fahrenheit', exact: true })).toBeEnabled();
+  await expect(panel.getByText('A little weather with your paper?')).toBeVisible();
+  await expect(page.locator('summary.wxchip')).toHaveAccessibleName('Local weather: set location');
+  resolve();
+  expect(requests.forecasts).toBe(forecastCount);
+  await other.close();
+});
+
+test('a switched account cannot reuse the prior account forecast at the same place', async ({ page, context }) => {
+  await mockWeather(page, { location: PARIS, unit: 'F', mode: 'manual' });
+  await page.goto('/home');
+  await skipEntrance(page);
+  await openWeather(page);
+  await expectTheme(page, 'rain');
+  const { promise, resolve } = Promise.withResolvers<void>();
+  let newForecasts = 0;
+  await page.route('https://api.open-meteo.com/**', async (route) => {
+    newForecasts++;
+    await promise;
+    await route.fulfill({ json: {
+      current: { temperature_2m: 21, weather_code: 0, wind_speed_10m: 5, time: Math.floor(Date.now() / 1000) }
+    } });
+  });
+  await page.route('**/api/weather/prefs', (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    return route.fulfill({ json: {
+      user_id: 'reader-b', write_token: 'token-b', saved: true,
+      preferences: { location: PARIS, unit: 'F', mode: 'manual' }
+    } });
+  });
+  await context.addCookies([{ name: 'tdt_session', value: 'e2e-b', url: 'http://localhost:4173' }]);
+  await page.evaluate(() => {
+    const channel = new BroadcastChannel('dailytea.weather.session-changed');
+    channel.postMessage('switch-to-reader-b');
+    channel.close();
+  });
+  await expect.poll(() => newForecasts).toBe(1);
+  await expectTheme(page, 'neutral');
+  await expect(page.locator('summary.wxchip')).toHaveAccessibleName('Local weather: set location');
+  resolve();
+  await expectTheme(page, 'clear');
 });
 
 test("weather provider failure resets both homepage themes without blocking the edition", async ({
@@ -70,6 +276,7 @@ test("weather provider failure resets both homepage themes without blocking the 
   await selectCity(page);
   await expectTheme(page, "rain");
   requests.fail = true;
+  await discardCachedForecast(page);
   await page.reload();
   await skipEntrance(page);
   await openWeather(page);
@@ -96,6 +303,10 @@ test("denied location stays neutral and permits manual city search", async ({
 }) => {
   const requests = await mockWeather(page);
   // Deterministic denial across engines; never requests the machine's location.
+  let requestedOptions: PositionOptions | undefined;
+  await page.exposeFunction('recordLocationOptions', (options: PositionOptions) => {
+    requestedOptions = options;
+  });
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "geolocation", {
       configurable: true,
@@ -103,14 +314,17 @@ test("denied location stays neutral and permits manual city search", async ({
         getCurrentPosition: (
           _success: PositionCallback,
           failure?: PositionErrorCallback,
-        ) =>
+          options?: PositionOptions,
+        ) => {
+          void (window as unknown as { recordLocationOptions: (options?: PositionOptions) => Promise<void> }).recordLocationOptions(options);
           failure?.({
             code: 1,
             message: "Denied",
             PERMISSION_DENIED: 1,
             POSITION_UNAVAILABLE: 2,
             TIMEOUT: 3,
-          }),
+          });
+        },
       },
     });
   });
@@ -121,6 +335,7 @@ test("denied location stays neutral and permits manual city search", async ({
     .getByRole("button", { name: "Use my location", exact: true })
     .click();
   await expect(page.getByText(/permission was denied/)).toBeVisible();
+  await expect.poll(() => requestedOptions).toEqual({ enableHighAccuracy: true, maximumAge: 0, timeout: 10000 });
   await expectTheme(page, "neutral");
   expect(requests.searches + requests.forecasts).toBe(0);
   expect(
@@ -130,7 +345,238 @@ test("denied location stays neutral and permits manual city search", async ({
   await expectTheme(page, "rain");
 });
 
-test("clearing a pending forecast cannot restore weather or storage", async ({
+test("device location resolves and persists a city without waiting for the forecast", async ({ page, context }) => {
+  const forecast = await delayedForecast(page);
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 48.8566, longitude: 2.3522 });
+  let lookup: URL | undefined;
+  await page.route('https://api.bigdatacloud.net/data/reverse-geocode-client**', (route) => {
+    lookup = new URL(route.request().url());
+    return route.fulfill({ json: { city: 'Paris', principalSubdivision: 'Île-de-France' } });
+  });
+  await page.goto('/home');
+  await skipEntrance(page);
+  await openWeather(page);
+  await page.getByRole('button', { name: 'Use my location', exact: true }).click();
+  await forecast.pending;
+  await expect.poll(() => forecast.account.preferences.location).toEqual({
+    version: 1, label: 'Paris, Île-de-France', latitude: 48.86, longitude: 2.35,
+  });
+  expect(lookup?.searchParams.get('latitude')).toBe('48.86');
+  expect(lookup?.searchParams.get('longitude')).toBe('2.35');
+  await forecast.release();
+  const panel = page.getByRole('region', { name: 'Local weather' });
+  await expect(panel.getByText(/Paris, Île-de-France · Observed/)).toBeVisible();
+  expect(forecast.account.preferences.mode).toBe('device');
+  await context.setGeolocation({ latitude: 40.7128, longitude: -74.006 });
+  await page.reload();
+  await skipEntrance(page);
+  await openWeather(page);
+  await expect.poll(() => forecast.account.preferences.location?.latitude).toBe(40.71);
+  expect(forecast.account.preferences.location?.longitude).toBe(-74.01);
+  await expect(panel.getByText(/Paris, Île-de-France · Observed/)).toBeVisible();
+});
+
+test('manual restore never requests device location', async ({ page }) => {
+  await mockWeather(page, { location: PARIS, unit: 'F', mode: 'manual' });
+  await page.addInitScript(() => {
+    (window as unknown as { locationCalls: number }).locationCalls = 0;
+    Object.defineProperty(navigator, 'geolocation', { value: { getCurrentPosition: () => { (window as unknown as { locationCalls: number }).locationCalls++; } } });
+  });
+
+  await page.goto('/home');
+  await skipEntrance(page);
+  await openWeather(page);
+  await expect(page.getByText(/Paris, Île-de-France, France · Observed/)).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { locationCalls: number }).locationCalls)).toBe(0);
+});
+
+test('denied device restore uses the saved place', async ({ page }) => {
+  const requests = await mockWeather(page, { location: PARIS, unit: 'C', mode: 'device' });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'geolocation', { value: { getCurrentPosition: (_success: unknown, fail: () => void) => fail() } });
+  });
+  await page.goto('/home');
+  await skipEntrance(page);
+  await openWeather(page);
+  await expect(page.getByText(/Showing your saved location instead/)).toBeVisible();
+  await expect(page.getByText(/Paris, Île-de-France, France · Observed/)).toBeVisible();
+  expect(requests.account.writes).toBe(0);
+});
+
+test('session refresh does not repeat device lookup or reuse the previous account place', async ({ page }) => {
+  const requests = await mockWeather(page, { location: PARIS, unit: 'F', mode: 'device' });
+  await page.addInitScript(() => {
+    sessionStorage.setItem('weather-location-calls', '0');
+    Object.defineProperty(navigator, 'geolocation', { value: { getCurrentPosition: (_success: unknown, fail: () => void) => {
+      sessionStorage.setItem('weather-location-calls', String(Number(sessionStorage.getItem('weather-location-calls')) + 1));
+      fail();
+    } } });
+  });
+  await page.goto('/home');
+  await skipEntrance(page);
+  await openWeather(page);
+  const panel = page.getByRole('region', { name: 'Local weather' });
+  await expect(panel.getByText(/Showing your saved location instead/)).toBeVisible();
+  await expect(panel.getByText(/Paris, Île-de-France, France · Observed/)).toBeVisible();
+  let reads = 0;
+  let switched = false;
+  await page.route('**/api/weather/prefs', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    reads++;
+    if (!switched) return route.fallback();
+    return route.fulfill({ json: {
+      user_id: 'b', write_token: 'token-b', saved: true,
+      preferences: { location: { version: 1, label: 'London', latitude: 51.51, longitude: -0.13 }, unit: 'F', mode: 'device' }
+    } });
+  });
+  for (const signal of ['same-session-1', 'same-session-2']) {
+    const before = reads;
+    await page.evaluate((value) => {
+      const channel = new BroadcastChannel('dailytea.weather.session-changed');
+      channel.postMessage(value);
+      channel.close();
+    }, signal);
+    await expect.poll(() => reads).toBeGreaterThan(before);
+    await expect(panel.getByRole('button', { name: 'Fahrenheit', exact: true })).toBeEnabled();
+    await expect(panel.getByText(/Paris, Île-de-France, France · Observed/)).toBeVisible();
+  }
+  expect(await page.evaluate(() => sessionStorage.getItem('weather-location-calls'))).toBe('1');
+  expect(requests.account.writes).toBe(0);
+  switched = true;
+  await page.evaluate(() => {
+    const channel = new BroadcastChannel('dailytea.weather.session-changed');
+    channel.postMessage('different-session');
+    channel.close();
+  });
+  await expect(panel.getByText(/London · Observed/)).toBeVisible();
+  await expect(panel.getByText(/Paris, Île-de-France, France/)).toHaveCount(0);
+  expect(await page.evaluate(() => sessionStorage.getItem('weather-location-calls'))).toBe('2');
+  const before = reads;
+  await page.evaluate(() => {
+    const channel = new BroadcastChannel('dailytea.weather.session-changed');
+    channel.postMessage('same-session-b');
+    channel.close();
+  });
+  await expect.poll(() => reads).toBeGreaterThan(before);
+  await expect(panel.getByRole('button', { name: 'Fahrenheit', exact: true })).toBeEnabled();
+  await expect(panel.getByText(/London · Observed/)).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('weather-location-calls'))).toBe('2');
+});
+
+test('an explicit device selection is not repeated by session refresh', async ({ page }) => {
+  const requests = await mockWeather(page);
+  await page.addInitScript(() => {
+    sessionStorage.setItem('weather-location-calls', '0');
+    Object.defineProperty(navigator, 'geolocation', { value: { getCurrentPosition: (success: PositionCallback) => {
+      sessionStorage.setItem('weather-location-calls', String(Number(sessionStorage.getItem('weather-location-calls')) + 1));
+      const position = { coords: { latitude: 48.86, longitude: 2.35 } } as GeolocationPosition;
+      success(position);
+    } } });
+  });
+  let reverseCalls = 0;
+  await page.route('https://api.bigdatacloud.net/data/reverse-geocode-client**', (route) => {
+    reverseCalls++;
+    return route.fulfill({ json: { city: 'Paris', principalSubdivision: 'Île-de-France' } });
+  });
+  await page.goto('/home');
+  await skipEntrance(page);
+  await openWeather(page);
+  const panel = page.getByRole('region', { name: 'Local weather' });
+  await panel.getByRole('button', { name: 'Use my location', exact: true }).click();
+  await expect.poll(() => requests.account.preferences.location?.label).toBe('Paris, Île-de-France');
+  await expect.poll(() => requests.account.writes).toBeGreaterThanOrEqual(2);
+  const writes = requests.account.writes;
+  let reads = 0;
+  await page.route('**/api/weather/prefs', (route) => {
+    if (route.request().method() === 'GET') reads++;
+    return route.fallback();
+  });
+  await page.evaluate(() => {
+    const channel = new BroadcastChannel('dailytea.weather.session-changed');
+    channel.postMessage('same-session-after-explicit-choice');
+    channel.close();
+  });
+  await expect.poll(() => reads).toBeGreaterThan(0);
+  await expect(panel.getByRole('button', { name: 'Fahrenheit', exact: true })).toBeEnabled();
+  await expect(panel.getByText(/Paris, Île-de-France · Observed/)).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('weather-location-calls'))).toBe('1');
+  expect(reverseCalls).toBe(1);
+  expect(requests.account.writes).toBe(writes);
+});
+
+test('clear ignores a late device restore callback', async ({ page }) => {
+  const requests = await mockWeather(page, { location: PARIS, unit: 'F', mode: 'device' });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'geolocation', { value: { getCurrentPosition: (success: PositionCallback) => { (window as unknown as { completeLocation: PositionCallback }).completeLocation = success; } } });
+  });
+  await page.goto('/home');
+  await skipEntrance(page);
+  await openWeather(page);
+  await page.getByRole('button', { name: 'Clear location', exact: true }).click();
+  await expect.poll(() => requests.account.preferences).toEqual({ location: null, unit: 'F', mode: 'manual' });
+  await page.evaluate(() => (window as unknown as { completeLocation: PositionCallback }).completeLocation({ coords: { latitude: 40, longitude: -74 } } as GeolocationPosition));
+  await expect(page.getByText('A little weather with your paper?', { exact: true })).toBeVisible();
+  expect(requests.account.preferences.location).toBeNull();
+});
+
+test("reverse lookup failure keeps the forecast and persists a neutral location name", async ({ page, context }) => {
+  const requests = await mockWeather(page);
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 48.8566, longitude: 2.3522 });
+  await page.route('https://api.bigdatacloud.net/data/reverse-geocode-client**', (route) =>
+    route.fulfill({ status: 500, body: 'Unavailable' }),
+  );
+  await page.goto('/home');
+  await skipEntrance(page);
+  await openWeather(page);
+  await page.getByRole('button', { name: 'Use my location', exact: true }).click();
+  const panel = page.getByRole('region', { name: 'Local weather' });
+  await expect(panel.getByText('70°F', { exact: true })).toBeVisible();
+  await expect(panel.getByText(/Your selected area · Observed/)).toBeVisible();
+  await expect.poll(() => requests.account.preferences.location).toEqual({
+    version: 1, label: 'Your selected area', latitude: 48.86, longitude: 2.35,
+  });
+});
+
+test("clearing a location prevents a late reverse lookup from restoring it", async ({ page, context }) => {
+  const requests = await mockWeather(page);
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 48.8566, longitude: 2.3522 });
+  await page.addInitScript(() => {
+    const originalFetch = window.fetch.bind(window);
+    window.fetch = (input, init) => String(input).startsWith('https://api.bigdatacloud.net/')
+      ? originalFetch(input, { ...init, signal: undefined })
+      : originalFetch(input, init);
+  });
+  let arrived!: () => void;
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => { arrived = resolve; });
+  const released = new Promise<void>((resolve) => { release = resolve; });
+  let finished!: () => void;
+  const completed = new Promise<void>((resolve) => { finished = resolve; });
+  await page.route('https://api.bigdatacloud.net/data/reverse-geocode-client**', async (route) => {
+    arrived();
+    await released;
+    await route.fulfill({ json: { city: 'Paris', principalSubdivision: 'Île-de-France' } });
+    finished();
+  });
+  await page.goto('/home');
+  await skipEntrance(page);
+  await openWeather(page);
+  await page.getByRole('button', { name: 'Use my location', exact: true }).click();
+  await pending;
+  const panel = page.getByRole('region', { name: 'Local weather' });
+  await panel.getByRole('button', { name: 'Clear location', exact: true }).click();
+  await expect.poll(() => requests.account.preferences.location).toBeNull();
+  release();
+  await completed;
+  await expect(panel.getByText('A little weather with your paper?', { exact: true })).toBeVisible();
+  await expect(panel.getByText(/Paris, Île-de-France/)).toHaveCount(0);
+  await expect.poll(() => requests.account.preferences.location).toBeNull();
+});
+
+test("clearing a pending forecast cannot restore weather or account location", async ({
   page,
 }) => {
   const forecast = await delayedForecast(page);
@@ -152,9 +598,7 @@ test("clearing a pending forecast cannot restore weather or storage", async ({
   await expect(
     panel.getByText("A little weather with your paper?", { exact: true }),
   ).toBeVisible();
-  expect(
-    await page.evaluate((key) => localStorage.getItem(key), LOCATION_KEY),
-  ).toBeNull();
+  await expect.poll(() => forecast.account.preferences.location).toBeNull();
 });
 
 test("a late forecast for A cannot overwrite selected city B", async ({
@@ -209,16 +653,8 @@ test("a late forecast for A cannot overwrite selected city B", async ({
   ).toBeVisible();
   await expect(panel.getByText("70°F", { exact: true })).toHaveCount(0);
   await expectTheme(page, "clear");
-  expect(
-    await page.evaluate(
-      (key) => JSON.parse(localStorage.getItem(key) ?? "null"),
-      LOCATION_KEY,
-    ),
-  ).toEqual({
-    version: 1,
-    label: "London, United Kingdom",
-    latitude: 51.51,
-    longitude: -0.13,
+  await expect.poll(() => forecast.account.preferences.location).toEqual({
+    version: 1, label: 'London, United Kingdom', latitude: 51.51, longitude: -0.13,
   });
 });
 
@@ -301,21 +737,8 @@ test("weather keyboard selection and change preserve useful focus", async ({
 test("saved weather appears in the closed top-right chip and fits a mobile viewport", async ({
   page,
 }) => {
-  const requests = await mockWeather(page);
+  const requests = await mockWeather(page, { location: PARIS, unit: 'F' });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.addInitScript(
-    ({ key, city }) =>
-      localStorage.setItem(
-        key,
-        JSON.stringify({
-          version: 1,
-          label: city,
-          latitude: 48.86,
-          longitude: 2.35,
-        }),
-      ),
-    { key: LOCATION_KEY, city: CITY },
-  );
   await page.goto("/home");
   await skipEntrance(page);
   const details = page.locator("details.weather-settings");
@@ -372,6 +795,7 @@ test("saved weather appears in the closed top-right chip and fits a mobile viewp
   await selectCity(page);
   await expect(chip).toContainText("70°F · Light rain");
   requests.fail = true;
+  await discardCachedForecast(page);
   await page.reload();
   await openWeather(page);
   await expect(page.getByText(/Current weather is unavailable/)).toBeVisible();
@@ -408,10 +832,7 @@ test("temperature defaults to Fahrenheit and keyboard toggles update panel and c
   await expect(chip).toHaveAccessibleName(
     `Local weather: 70°F, Light rain, ${CITY}. Change location`,
   );
-  const storedLocation = await page.evaluate(
-    (key) => localStorage.getItem(key),
-    LOCATION_KEY,
-  );
+  await expect.poll(() => requests.account.preferences.location).toEqual(PARIS);
   // Enter/Space exercise the native buttons; Tab must reach the other segment.
   await fahrenheit.focus();
   await page.keyboard.press(
@@ -430,9 +851,7 @@ test("temperature defaults to Fahrenheit and keyboard toggles update panel and c
   await expect(chip).toHaveAccessibleName(
     `Local weather: 21°C, Light rain, ${CITY}. Change location`,
   );
-  expect(
-    await page.evaluate((key) => localStorage.getItem(key), UNIT_KEY),
-  ).toBe("C");
+  await expect.poll(() => requests.account.preferences.unit).toBe('C');
   expect(requests.forecasts).toBe(1);
   expect(requests.searches).toBe(1);
   await page.keyboard.press(
@@ -449,12 +868,8 @@ test("temperature defaults to Fahrenheit and keyboard toggles update panel and c
   await expect(chip).toHaveAccessibleName(
     `Local weather: 70°F, Light rain, ${CITY}. Change location`,
   );
-  expect(
-    await page.evaluate((key) => localStorage.getItem(key), UNIT_KEY),
-  ).toBe("F");
-  expect(
-    await page.evaluate((key) => localStorage.getItem(key), LOCATION_KEY),
-  ).toBe(storedLocation);
+  await expect.poll(() => requests.account.preferences.unit).toBe('F');
+  expect(requests.account.preferences.location).toEqual(PARIS);
   expect(requests.forecasts).toBe(1);
   expect(requests.searches).toBe(1);
 });
@@ -478,18 +893,13 @@ test("temperature preference persists through reload and navigation independentl
   await expect(chip).toContainText("21°C · Light rain");
   await openWeather(page);
   await expect(celsius).toHaveAttribute("aria-pressed", "true");
-  expect(requests.forecasts).toBe(2);
+  const forecastsBeforeClear = requests.forecasts;
   await panel
     .getByRole("button", { name: "Clear location", exact: true })
     .click();
   await expect(chip).toHaveAccessibleName("Local weather: set location");
   await expect(celsius).toHaveAttribute("aria-pressed", "true");
-  expect(
-    await page.evaluate((key) => localStorage.getItem(key), LOCATION_KEY),
-  ).toBeNull();
-  expect(
-    await page.evaluate((key) => localStorage.getItem(key), UNIT_KEY),
-  ).toBe("C");
+  await expect.poll(() => requests.account.preferences).toEqual({ location: null, unit: 'C', mode: 'manual' });
   await page.locator("summary.wxchip").click();
   await page
     .getByRole("navigation", { name: "Primary" })
@@ -503,11 +913,11 @@ test("temperature preference persists through reload and navigation independentl
   await expect(
     panel.getByText("A little weather with your paper?", { exact: true }),
   ).toBeVisible();
-  expect(requests.forecasts).toBe(2);
+  expect(requests.forecasts).toBe(forecastsBeforeClear);
   await page.reload();
   await openWeather(page);
   await expect(celsius).toHaveAttribute("aria-pressed", "true");
-  expect(requests.forecasts).toBe(2);
+  expect(requests.forecasts).toBe(forecastsBeforeClear);
   // A newly selected place still uses the independently remembered unit.
   await panel.getByLabel("City name").fill("Paris");
   await panel.getByRole("button", { name: "Search", exact: true }).click();
@@ -516,7 +926,7 @@ test("temperature preference persists through reload and navigation independentl
   await expect(chip).toHaveAccessibleName(
     `Local weather: 21°C, Light rain, ${CITY}. Change location`,
   );
-  expect(requests.forecasts).toBe(3);
+  expect(requests.forecasts).toBeGreaterThan(forecastsBeforeClear);
 });
 
 for (const weather of backdropCases) {
@@ -526,19 +936,7 @@ for (const weather of backdropCases) {
   }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    await page.addInitScript(
-      ({ key, city }) =>
-        localStorage.setItem(
-          key,
-          JSON.stringify({
-            version: 1,
-            label: city,
-            latitude: 48.86,
-            longitude: 2.35,
-          }),
-        ),
-      { key: LOCATION_KEY, city: CITY },
-    );
+    await mockWeatherPrefs(page, { location: PARIS, unit: 'F' });
     await page.route("https://api.open-meteo.com/**", (route) =>
       route.fulfill({
         json: {
@@ -558,7 +956,7 @@ for (const weather of backdropCases) {
     await expect(newsstand).toHaveAttribute("data-weather", weather.theme);
     expect(
       await newsstand.evaluate((element) =>
-        getComputedStyle(element).getPropertyValue("--home-paper").trim(),
+        getComputedStyle(element).getPropertyValue("--weather-paper").trim(),
       ),
     ).toBe(weather.paper);
     await expect(backdrop.locator(".wash")).not.toHaveCSS(

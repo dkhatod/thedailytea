@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import type { WeatherTheme } from '../../lib/weather/weather';
+	import DeliverySky from './DeliverySky.svelte';
+	import DeliveryKeyboard from './DeliveryKeyboard.svelte';
+	import { nightCopy } from './night-copy';
 	import './DeliveryScene.css';
 
 	let { theme = 'neutral', date = '', onstart, oncomplete }: {
@@ -54,19 +57,11 @@
 	});
 </script>
 
-<svelte:window onkeydown={(event) => {
-	if (!playing) return;
-	if (event.key === 'Escape') fadeOut();
-	if (event.key === 'Tab') {
-		event.preventDefault();
-		document.querySelector<HTMLButtonElement>('.delivery-scene .skip')?.focus();
-	}
-}} />
+<DeliveryKeyboard {playing} onskip={fadeOut} />
 
 <div class="delivery-scene" class:play={playing} class:done={fading} data-wx={theme} role="dialog" aria-modal={playing ? "true" : undefined} aria-hidden={!playing} aria-label="Today's delivery">
   <button class="skip" type="button" onclick={fadeOut}>Skip →</button>
-  <div class="sun" aria-hidden="true"></div>
-  <svg class="skyline" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true"><path fill="#2a1a10" d="M0 120V80h60V50l30-26 30 26v30h50V60h70V90h40V40l20-16 20 16v50h80V70h60V50l36-28 36 28v20h60V84h90V56h50l30-22 30 22v28h70V74h80V44l26-22 26 22v40h70V90h90V64h60l30-24 30 24v26h70V80h60V120Z"/></svg>
+  <DeliverySky />
   <div class="bolt" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M60 0L40 38H56L34 100L72 46H54L74 0Z" fill="#fff9d6"/></svg></div>
   <div class="fogs" aria-hidden="true"><i></i><i></i></div>
   <svg class="drifts" viewBox="0 0 1200 160" preserveAspectRatio="none" aria-hidden="true"><path fill="#fff" stroke="#c9d5e0" stroke-width="2" d="M0 160V96Q80 44 190 84T400 74Q520 44 640 88T860 70Q980 40 1100 84T1200 74V160Z"/></svg>
@@ -167,5 +162,5 @@
     <div class="m">The Daily Tea</div><div class="d">{displayDate}</div>
     <div class="ln h"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln h" style="width:52%"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div>
   </div>
-  <div class="caption"><div class="c1">A little calm, delivered.</div><div class="c2">A finite read. A fresh pot. Your own pace.</div></div>
+  <div class="caption"><div class="c1 day-copy">A little calm, delivered.</div><div class="c1 night-copy">{nightCopy[theme].delivery}</div><div class="c2">A finite read. A fresh pot. Your own pace.</div></div>
 </div>

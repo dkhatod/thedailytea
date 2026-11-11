@@ -41,6 +41,35 @@ responses and profile pages use `Cache-Control: private, no-store`.
   non-interlaced 8-bit RGB/RGBA pixels up to 1024 × 1024. The API validates CRCs,
   bounds decompression, strips metadata and rejects animation/trailing data.
   Writes use atomic replacement. Avatar reads are not public file serving.
+- `GET /v1/me/weather` returns `{user_id, write_token, saved, preferences}` for the
+  signed-in user. Preferences contain a nullable versioned location, an `F` or
+  `C` unit, and a top-level `mode` of `manual` or `device`. An unsaved account
+  defaults to no location, `F`, and `manual`. `PUT /v1/me/weather` replaces the
+  full preferences and requires `X-Weather-Token` from a read in the same
+  session. A missing or mismatched token returns 409 `weather_session_mismatch`
+  without saving or returning the location. Expired sessions return 401.
+  The token is opaque, bound to the session rather than the user ID, and is not
+  the session cookie. Older payloads that omit `mode` default to `manual`, even
+  when replacing a device preference. A null location requires `manual` mode.
+  Responses are private and no-store; mutations require the origin check.
+  Both methods count as authenticated session activity, subject to the usual
+  cooldown-limited idle-expiry touch. The browser uses the SvelteKit proxy,
+  serializes writes across panel remounts, and never retries a rejected write
+  under a different session.
+  Legacy device preferences are not automatically imported into an account.
+- `GET /v1/me/appearance` returns `user_id`, `saved`, `preferences` and an
+  opaque session-bound `write_token`. An unsaved account defaults to
+  `{"time_preference": "auto"}`; valid choices are `auto`, `day` and `night`.
+  `PUT /v1/me/appearance` replaces the preference and requires the token in
+  `X-Appearance-Token`; a missing or mismatched token returns 409 without a
+  write. An explicit legacy import sends `If-None-Match: *` and returns 412
+  without a write if a preference already exists. Responses are private and
+  no-store. Both methods count as authenticated session activity and are
+  eligible for the usual cooldown-limited sliding-idle-expiry touch. The browser
+  uses the SvelteKit proxy and refreshes the account preference after client
+  navigation. Appearance controls stay disabled until the active account is
+  known; pending selections finish before a refresh. Mutations require the
+  origin check.
 - With JavaScript, the profile form resizes PNG/JPEG/WebP locally and converts
   to PNG before upload. Without JavaScript, upload a PNG within the API limits.
   Origin checks apply to mutations at both boundaries. No paper switcher is added.

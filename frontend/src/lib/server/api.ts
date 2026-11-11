@@ -146,6 +146,9 @@ export async function apiFetch<T>(
 	init: {
 		method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 		body?: Record<string, unknown>;
+		ifNoneMatch?: '*';
+		appearanceToken?: string;
+		weatherToken?: string;
 	} = {}
 ): Promise<ApiResult<T>> {
 	const base = process.env.INTERNAL_API_URL ?? 'http://localhost:8000';
@@ -159,6 +162,9 @@ export async function apiFetch<T>(
 				...(init.body ? { 'content-type': 'application/json' } : {}),
 				...(session ? { cookie: `tdt_session=${session}` } : {}),
 				'x-forwarded-host': event.url.host,
+				...(init.ifNoneMatch ? { 'if-none-match': init.ifNoneMatch } : {}),
+				...(init.appearanceToken ? { 'x-appearance-token': init.appearanceToken } : {}),
+				...(init.weatherToken ? { 'x-weather-token': init.weatherToken } : {}),
 				...(origin ? { origin } : {})
 			},
 			body: init.body ? JSON.stringify(init.body) : undefined

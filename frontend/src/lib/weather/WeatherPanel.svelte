@@ -3,16 +3,19 @@
 </script>
 
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
-	import { fetchWeather, searchCities } from './provider';
-	import { loadLocation, saveLocation, loadTemperatureUnit, saveTemperatureUnit, type LocationStorage } from './storage';
+	import { onMount } from 'svelte';
+	import { fetchWeather } from './provider';
+	import { locateDevice } from './device-location';
+	import { searchForCities } from './city-search';
+	import { createFocusPreserver } from './preserve-focus';
+	import { homeWeather, type WeatherPanelProps } from './context';
+	import { createPreferenceOwner, type WeatherMode } from './preferences';
+	import { createPanelPreferences } from './panel-preferences';
+
 	import { formatTemperature, locationRecord, MAX_AGE_MS, type City, type TemperatureUnit, type Weather, type WeatherLocation, type WeatherTheme } from './weather';
 
-	let { onweather, onobservation, onunit }: {
-			onweather?: (theme: WeatherTheme) => void;
-						onunit?: (unit: TemperatureUnit) => void;
-			onobservation?: (observation: { weather: Weather; place: WeatherLocation } | null) => void;
-		} = $props();
+	const weatherContext = homeWeather();
+	let { onweather, onobservation, onunit, onlocation, fetchweather = fetchWeather }: WeatherPanelProps = $props();
 	const inputId = $props.id();
 	let place = $state<WeatherLocation | null>(null);
 	let weather = $state<Weather | null>(null);
@@ -22,15 +25,16 @@
 	let busy = $state(false);
 	let message = $state('');
 	let storageMessage = $state('');
-	let unitMessage = $state('');
+	let preferencesLoading = $state(true);
 	let unit = $state<TemperatureUnit>('F');
+		let mode: WeatherMode = 'manual';
 	function chooseUnit(value: TemperatureUnit) {
 		unit = value;
 		onunit?.(value);
-		unitMessage = storage && saveTemperatureUnit(storage, value) ? '' : 'This unit will only be used for this visit. Browser storage is unavailable.';
+		persist();
 	}
-	let storage: LocationStorage | undefined;
 	let controller: AbortController | undefined;
+		let reverseController: AbortController | undefined;
 	let generation = 0;
 	let expiry: ReturnType<typeof setTimeout> | undefined;
 	let geoTimer: ReturnType<typeof setTimeout> | undefined;
@@ -39,47 +43,35 @@
 		let cityInput: HTMLInputElement | undefined = $state();
 		let changeButton: HTMLButtonElement | undefined = $state();
 
-		function preserveRemovedFocus() {
-			if (!mounted) return;
-			const active = document.activeElement;
-			if (!active || !panel?.contains(active)) return;
-			// Only repair focus lost by this update, never move focus from a surviving
-			// control or from another part of the page during background work.
-			void tick().then(() => {
-				if (!mounted || active.isConnected || document.activeElement !== document.body) return;
-				(choosing ? cityInput : changeButton)?.focus({ preventScroll: true });
-			});
-		}
+		const preserveFocus = createFocusPreserver(() => mounted, () => panel, () => choosing ? cityInput : changeButton);
 
 	function cancel() {
 		generation += 1;
 		controller?.abort();
+		reverseController?.abort();
 		clearTimeout(expiry);
 		clearTimeout(geoTimer);
 		busy = false;
 		return generation;
 	}
 	function neutral() { weather = null; onweather?.('neutral'); onobservation?.(null); }
-	function persist(location: WeatherLocation | null) {
-		storageMessage = storage && saveLocation(storage, location) ? '' : location
-			? 'Browser storage is unavailable. This place will only be used for this visit.'
-			: 'Browser storage is unavailable. The saved place could not be removed; clear site data before leaving a shared device.';
-	}
-	async function select(location: WeatherLocation, remember = true) {
-		preserveRemovedFocus();
+	function persist() { panelPreferences.save({ location: place, unit, mode }); }
+	async function select(location: WeatherLocation, remember = true, selectedMode: WeatherMode = 'manual') {
+		preserveFocus();
 		const ticket = cancel();
 		neutral();
 		place = locationRecord(location.label, location.latitude, location.longitude);
-		if (remember) persist(place);
+		onlocation?.(place);
+		if (remember) { mode = selectedMode; persist(); }
 		choosing = false;
 		cities = [];
 		message = '';
 		busy = true;
 		controller = new AbortController();
 		try {
-			const result = await fetchWeather(place, controller.signal);
+			const result = await fetchweather(place, controller.signal);
 			if (!mounted || ticket !== generation) return;
-			preserveRemovedFocus();
+			preserveFocus();
 			weather = result;
 			onweather?.(result.theme);
 			if (place) onobservation?.({ weather: result, place });
@@ -95,65 +87,72 @@
 		} finally { if (mounted && ticket === generation) busy = false; }
 	}
 	function change() {
-		preserveRemovedFocus();
+		preserveFocus();
 		cancel(); neutral(); choosing = true; cities = []; message = '';
 	}
 	function clear() {
-		preserveRemovedFocus();
-		cancel(); neutral(); place = null; choosing = true; cities = []; query = ''; message = ''; persist(null);
+		preserveFocus();
+		cancel(); neutral(); place = null; mode = 'manual'; choosing = true; cities = []; query = ''; message = ''; persist();
+		onlocation?.(null);
 	}
 	function editQuery() {
 		cancel(); cities = []; message = '';
 	}
-	async function search(event: SubmitEvent) {
+	function search(event: SubmitEvent) {
 		event.preventDefault();
-		const ticket = cancel();
-		cities = []; message = ''; busy = true;
-		controller = new AbortController();
-		try {
-			const results = await searchCities(query, controller.signal);
-			if (!mounted || ticket !== generation) return;
-			cities = results;
-			if (!results.length) message = 'No matching cities. Try a nearby city or another spelling.';
-		} catch {
-			if (mounted && ticket === generation) { neutral(); message = 'City search is unavailable. Check the city name and try again.'; }
-		} finally { if (mounted && ticket === generation) busy = false; }
+		void searchForCities(query, {
+			cancel, neutral, current: ticket => mounted && ticket === generation,
+			reset: () => { cities = []; message = ''; }, setController: value => { controller = value; },
+			setCities: value => { cities = value; }, setMessage: value => { message = value; },
+			setBusy: value => { busy = value; }
+		});
 	}
-	function locate() {
-		const ticket = cancel(); neutral(); cities = []; message = '';
-		if (!navigator.geolocation) { message = 'Geolocation is unavailable. Search for a city instead.'; return; }
-		busy = true;
-		const fail = () => {
-			if (!mounted || ticket !== generation) return;
-			cancel();
-			message = 'Location was not available or permission was denied. Search for a city instead.';
-		};
-		geoTimer = setTimeout(fail, 12000);
-		try {
-			navigator.geolocation.getCurrentPosition(position => {
-				if (!mounted || ticket !== generation) return;
-				clearTimeout(geoTimer);
-				try { void select(locationRecord('Your selected area', position.coords.latitude, position.coords.longitude)); }
-				catch { fail(); }
-			}, fail, { enableHighAccuracy: false, maximumAge: 0, timeout: 10000 });
-		} catch { fail(); }
+	function locate(restore = false) {
+		if (!restore) panelPreferences.claimDeviceRefresh();
+		locateDevice({
+			cancel, neutral, select, current: ticket => mounted && ticket === generation,
+			reset: () => { cities = []; message = ''; }, getPlace: () => place,
+			setMessage: value => { message = value; }, setBusy: () => { busy = true; },
+			setTimer: value => { geoTimer = value; }, clearTimer: () => clearTimeout(geoTimer),
+			getGeneration: () => generation, setReverseController: value => { reverseController = value; },
+			updateLabel: (label, location) => {
+				place = locationRecord(label, location.latitude, location.longitude);
+				persist();
+				if (weather) onobservation?.({ weather, place });
+			}
+		}, restore);
 	}
+	const panelPreferences = createPanelPreferences(weatherContext?.preferences ?? createPreferenceOwner(), {
+		reset(resetUnit) {
+			cancel(); neutral(); place = null; mode = 'manual'; choosing = true; cities = []; query = ''; message = '';
+			if (resetUnit) { unit = 'F'; onunit?.(unit); }
+			if (resetUnit && weatherContext?.suspendWeather) weatherContext.suspendWeather(); else onlocation?.(null);
+		},
+		restore(preferences, refreshDevice) {
+			weatherContext?.verifyWeatherIdentity?.(preferences.userId, preferences.writeToken);
+			mode = preferences.mode;
+			unit = preferences.unit;
+			onunit?.(unit);
+			if (preferences.location) {
+				place = preferences.location;
+				if (refreshDevice) locate(true);
+				else void select(preferences.location, false);
+			}
+		},
+		setLoading(value) { preferencesLoading = value; },
+		setMessage(value) { storageMessage = value; }
+	});
 	onMount(() => {
 		mounted = true;
-		onweather?.('neutral');
-		try { storage = window.localStorage; } catch { /* Storage is optional. */ }
-		unit = storage ? loadTemperatureUnit(storage) : 'F';
-		onunit?.(unit);
-		const saved = storage ? loadLocation(storage) : null;
-		if (saved) void select(saved, false);
-		return () => { mounted = false; cancel(); onweather?.('neutral'); onobservation?.(null); };
+		panelPreferences.start();
+		return () => { mounted = false; panelPreferences.destroy(); cancel(); onweather?.('neutral'); onobservation?.(null); };
 	});
 </script>
 
 <section bind:this={panel} class="weather-panel" aria-label="Local weather">
 	<div class="panel-heading"><span>Local weather</span><div class="unit-toggle" role="group" aria-label="Temperature unit">
-		<button type="button" aria-label="Fahrenheit" aria-pressed={unit === 'F'} onclick={() => chooseUnit('F')}>°F</button>
-		<button type="button" aria-label="Celsius" aria-pressed={unit === 'C'} onclick={() => chooseUnit('C')}>°C</button>
+		<button type="button" aria-label="Fahrenheit" aria-pressed={unit === 'F'} disabled={preferencesLoading} onclick={() => chooseUnit('F')}>°F</button>
+		<button type="button" aria-label="Celsius" aria-pressed={unit === 'C'} disabled={preferencesLoading} onclick={() => chooseUnit('C')}>°C</button>
 	</div></div>
 	<div aria-live="polite" aria-atomic="true">
 		{#if weather && place}
@@ -166,14 +165,14 @@
 		{/if}
 		{#if message}<p class="notice">{message}</p>{/if}
 		{#if storageMessage}<p class="notice">{storageMessage}</p>{/if}
-				{#if unitMessage}<p class="notice">{unitMessage}</p>{/if}
+		{#if preferencesLoading}<p>Loading account weather preferences…</p>{/if}
 	</div>
 	{#if choosing}
-		<p class="privacy">Choose a city or use your location once. Open-Meteo receives your IP and selected coordinates or search. Your place is saved only in this browser. No tracking or automatic refresh.</p>
-		<button class="location-action" type="button" onclick={locate} disabled={busy}><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><circle cx="8" cy="8" r="4"/><circle cx="8" cy="8" r="1"/><path d="M8 1v2m0 10v2M1 8h2m10 0h2"/></svg>Use my location</button>
+		<p class="privacy">Choose a city or use your device location. Device location is requested once when you return, not continuously. If unavailable, your saved place is used. Open-Meteo receives your IP and rounded coordinates or search. BigDataCloud receives your IP and rounded device coordinates to find a place name. Your place, location choice and temperature unit are saved to your account.</p>
+		<button class="location-action" type="button" onclick={() => locate()} disabled={busy || preferencesLoading}><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><circle cx="8" cy="8" r="4"/><circle cx="8" cy="8" r="1"/><path d="M8 1v2m0 10v2M1 8h2m10 0h2"/></svg>Use my location</button>
 		<form onsubmit={search}>
 			<label for={inputId}>City name</label>
-			<div class="search"><input bind:this={cityInput} id={inputId} bind:value={query} oninput={editQuery} minlength="2" maxlength="100" required autocomplete="off" placeholder="Search for a city" /><button class="search-action" type="submit" disabled={busy || query.trim().length < 2}>Search</button></div>
+			<div class="search"><input bind:this={cityInput} id={inputId} bind:value={query} oninput={editQuery} minlength="2" maxlength="100" required disabled={preferencesLoading} autocomplete="off" placeholder="Search for a city" /><button class="search-action" type="submit" disabled={busy || preferencesLoading || query.trim().length < 2}>Search</button></div>
 		</form>
 		{#if cities.length}
 			<p>Select a city:</p>

@@ -245,6 +245,8 @@ const initialAnnotation = { id: 'mark-1', item_version_id: OLD_VERSION, block_in
 function emptyNotebook() {
 	return {
 		preferences: new Map(),
+		weatherPreferences: new Map(),
+		appearancePreferences: new Map(),
 		preferenceStatus: 200,
 		notes: new Map(),
 		keptMarks: new Map(),
@@ -269,7 +271,7 @@ const sessionOf = (req) => (/tdt_session=([^;\s]+)/.exec(req.headers.cookie ?? '
  * session token; both accounts of one file (`-b`, and the bare `y` the appearance
  * cases use) read the same store, exactly as one global store used to.
  */
-const storeKeyOf = (token) => (!token ? 'x' : token === 'y' ? 'x' : token.replace(/-b$/, ''));
+const storeKeyOf = (token) => (!token ? 'x' : token === 'y' ? 'x' : token.replace(/-(?:b|again)$/, ''));
 
 function notebookFor(req) {
 	const key = storeKeyOf(sessionOf(req));
@@ -732,6 +734,38 @@ const server = http.createServer(async (req, res) => {
 	if (url.pathname === '/__notebook-prefs-status' && req.method === 'POST') {
 		db.preferenceStatus = (await readJson(req))?.get ?? 200;
 		return send(res, 200, { updated: true });
+	}
+	if (url.pathname === '/v1/me/appearance') {
+		const session = sessionOf(req) ?? '';
+		const account = /-b$|^y$/.test(session) ? 'b' : 'a';
+		const write_token = `appearance-${session}`;
+		if (req.method === 'PUT') {
+			if (req.headers['x-appearance-token'] !== write_token) return send(res, 409, { code: 'appearance_session_mismatch' });
+			if (req.headers['if-none-match'] === '*' && db.appearancePreferences.has(account)) return send(res, 412, { code: 'appearance_already_saved' });
+			const body = await readJson(req);
+			if (!body || !['auto', 'day', 'night'].includes(body.time_preference)) return send(res, 422, { code: 'validation_error' });
+			db.appearancePreferences.set(account, body);
+		}
+		if (req.method === 'GET' || req.method === 'PUT') return send(res, 200, {
+			user_id: account, write_token, saved: db.appearancePreferences.has(account),
+			preferences: db.appearancePreferences.get(account) ?? { time_preference: 'auto' }
+		});
+	}
+	if (url.pathname === '/v1/me/weather') {
+		const session = sessionOf(req) ?? '';
+		const account = /-b$|^y$/.test(session) ? 'b' : 'a';
+		const write_token = `weather-${session}`;
+		if (req.method === 'PUT') {
+			if (req.headers['x-weather-token'] !== write_token) return send(res, 409, { code: 'weather_session_mismatch' });
+			const body = await readJson(req);
+			if (!body || !('location' in body) || !['F', 'C'].includes(body.unit)) return send(res, 422, { code: 'validation_error' });
+			db.weatherPreferences.set(account, body);
+		}
+		if (req.method === 'GET' || req.method === 'PUT') return send(res, 200, {
+			user_id: account, write_token,
+			saved: db.weatherPreferences.has(account),
+			preferences: db.weatherPreferences.get(account) ?? { location: null, unit: 'F' }
+		});
 	}
 	if (url.pathname === '/v1/notebook/prefs') {
 		// Two fixture accounts, NOT token-derived cache keys: the second is the

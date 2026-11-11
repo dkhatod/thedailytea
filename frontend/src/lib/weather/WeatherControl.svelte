@@ -32,7 +32,7 @@
 		</svg>
 		<span>{observation ? `${formatTemperature(observation.weather.temperature, temperatureUnit)} · ${observation.weather.condition}` : 'Local weather · Set location'}</span>
 	</summary>
-	<div class="weather-popover"><WeatherPanel onweather={(value) => { if (weather) weather.theme = value; }} onobservation={(value) => observation = value} onunit={(value) => temperatureUnit = value} /></div>
+	<div class="weather-popover"><WeatherPanel fetchweather={weather?.getWeather} onweather={(value) => { if (weather) weather.theme = value; }} onlocation={(value) => weather?.setSolarLocation?.(value)} onobservation={(value) => { observation = value; if (value) weather?.setSolar?.(value.weather.solar ?? null); }} onunit={(value) => temperatureUnit = value} /></div>
 </details>
 
 <style>

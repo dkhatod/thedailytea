@@ -1,0 +1,89 @@
+/* Appearance belongs to the app surfaces, not the printed edition or sign-in card. */
+body[data-time='night'] .mastbar { --masthead-ink: #f4e8cf; }
+body[data-time='night'] .mastbar .dateline { color: #cdbba0; }
+body[data-time='night'] .mastbar .weather-settings { color: #f1e6d0; }
+body .newsstand .night-greeting { display: none; }
+body[data-time='night'] .newsstand .night-greeting { display: block; margin: -12px 0 18px; color: #cdbba0; font-style: italic; font-size: 18px; }
+body[data-time='night'] .mastbar .brand { text-shadow: 0 0 30px rgb(255 200 120 / 25%); }
+body[data-time='night'] .mastbar .thick { background: #e8c48d; }
+body[data-time='night'] .app-content {
+	--night-heading: #f4e8cf;
+	--night-subheading: #cdbba0;
+	--desk: #150f0b;
+	--paper: #281e18;
+	--paper-2: #382a20;
+	--ink: #f1e6d0;
+	--ink-soft: #e0cfb7;
+	--muted: #cdbba0;
+	--rule: rgb(224 185 140 / 35%);
+	--rule-strong: #e8c48d;
+	--accent: #e8c48d;
+	--pp-paper: #281e18;
+	--pp-deep: #382a20;
+	--pp-edge: #745b47;
+	--pp-edge-2: #8f7258;
+	--pp-ink: #f1e6d0;
+	--pp-ink-2: #e0cfb7;
+	--pp-ink-3: #cdbba0;
+	--pp-tea: #e8c48d;
+	--pp-coffee: #f1e6d0;
+	--pp-red: #f0a494;
+	--paper-ground: #20150e;
+	--paper-ground-light: #4a3220;
+	--paper-ground-shade: #150f0b;
+	--paper-sheet: #281e18;
+	--paper-band: #382a20;
+	--paper-ink: #f1e6d0;
+	--paper-ink-2: #e0cfb7;
+	--paper-ink-3: #cdbba0;
+	--paper-rule: #745b47;
+	--paper-rule-2: #8f7258;
+	--paper-mark: #e8c48d;
+	--paper-mark-2: #f3d6a6;
+}
+body[data-time='night'] .weather-ground,
+body[data-time='night'] .paper-screen,
+body[data-time='night'] .sources-desk {
+	background: radial-gradient(ellipse at 86% -4%, #4a3220, transparent 52%), linear-gradient(#150f0b, #20150e 55%, #2b1d13);
+}
+body[data-time='night'] .newsstand {
+	--home-sheet: #ece3cf;
+	--home-ink: var(--night-heading);
+	--home-soft: var(--night-subheading);
+	--home-muted: #b9a58c;
+	--home-line: rgb(224 185 140 / 35%);
+}
+body[data-time='night'] .sources-desk .head h1,
+body[data-time='night'] .sources-desk .latest h2,
+body[data-time='night'] .sources-desk .sm-head h2,
+body[data-time='night'] .archive .hello h2,
+body[data-time='night'] .archive .section-head,
+body[data-time='night'] .profile-desk main h1,
+body[data-time='night'] .profile-desk main section h2 {
+	color: var(--night-heading);
+}
+body[data-time='night'] .sources-desk .head .eyebrow,
+body[data-time='night'] .sources-desk .head .recipe-link,
+body[data-time='night'] .sources-desk .latest p .link,
+body[data-time='night'] .sources-desk .sm-head .sm-count,
+body[data-time='night'] .sources-desk .sm > .empty,
+body[data-time='night'] .sources-desk .latest p,
+body[data-time='night'] .archive .hello p,
+body[data-time='night'] .profile-desk .intro,
+body[data-time='night'] .profile-desk main section > div > p {
+	color: var(--night-subheading);
+}
+body[data-time='night'] .newsstand .cover,
+body[data-time='night'] .newsstand .row,
+body[data-time='night'] .newsstand .empty {
+	--home-ink: #2a1a10;
+	--home-soft: #5c4a3d;
+	--home-muted: #786758;
+	--home-line: #c9bca6;
+	background-color: #ece3cf;
+	color: #2a1a10;
+}
+body[data-time='night'] .newsstand .seg { background: rgb(255 255 255 / 7%); }
+body[data-time='night'] .newsstand .seg button { color: #cdbba0; }
+body[data-time='night'] .newsstand .seg button[aria-pressed='true'] { background: #e8c48d; color: #2a1a10; }
+body[data-time='night'] .profile-desk input { color: var(--ink); background: #150f0b; }
