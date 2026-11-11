@@ -22,12 +22,12 @@ from app.composition.intent.furniture import role_for
 from app.composition.intent.geometry import PageBox
 from app.composition.intent.heads import head_digests, text_digest
 from app.composition.intent.identity import asset_identity
+from app.composition.intent.page_records import merged_repeats_from
 from app.composition.intent.pagination import (
     PAGE_FIT_TOLERANCE_PX,
     Fitted,
     PageFit,
     is_stub,
-    merged_repeats_from,
     relocated,
     renumbered,
 )

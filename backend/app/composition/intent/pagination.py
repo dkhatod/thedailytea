@@ -31,6 +31,11 @@ from typing import Any, Final
 from app.composition.intent import furniture
 from app.composition.intent.furniture import role_for
 from app.composition.intent.geometry import MIN_END_LINES, PageBox
+from app.composition.intent.page_records import (
+    charge,
+    merged_repeats_from,
+    records_for,
+)
 from app.composition.intent.terms import Finding, Reason
 
 # A widow rule only applies near the foot of a full page. Applied to every page it turns
@@ -163,20 +168,6 @@ class Fitted:
             ],
             "repeats": [[name, round(height, 1)] for name, height in self.repeats],
         }
-
-
-def merged_repeats_from(previous: Fitted, page: Fitted) -> tuple[int, ...]:
-    """The source block of every repeat, for two pages a fold prints as one.
-
-    One entry per repeat in each page, in the order the repeats are listed, so a merged page's
-    `repeats_from` stays the same length as its `repeats`. A page that does not state its sources
-    makes the merged page unable to state them: the result is empty rather than a tuple that
-    pairs a name with the wrong block.
-    """
-    both = (previous, page)
-    if any(len(p.repeats_from) != len(p.repeats) for p in both):
-        return ()
-    return tuple(source for p in both for source in p.repeats_from)
 
 
 @dataclass(frozen=True)
@@ -803,26 +794,55 @@ def paginate(
             <= furniture.capacity_for(box, role_for(last.number, roles))
         ):
             moved = previous.blocks[-1]
+            # Both pages are stated again from the records of the material they will hold, and
+            # from nothing else: a page that is rebuilt is rebuilt whole. The rows are read from
+            # the two pages as one (a picture and a repeat live on the page that printed them),
+            # then each new page keeps the rows whose block it holds — one assignment rule, the
+            # same `records_for` a boundary cut asks.
+            whole = replace(
+                previous,
+                blocks=previous.blocks + last.blocks,
+                shrunk=previous.shrunk + last.shrunk,
+                pictures=previous.pictures + last.pictures,
+                repeats=previous.repeats + last.repeats,
+                repeats_from=merged_repeats_from(previous, last),
+            )
+            kept_previous, kept_last = previous.blocks[:-1], (moved, *last.blocks)
+            shrunk_before, pictures_before, repeats_before, sources_before = records_for(
+                whole, kept_previous, first=True
+            )
+            shrunk_after, pictures_after, repeats_after, sources_after = records_for(
+                whole, kept_last, first=False
+            )
+            used_before = charge(kept_previous, pictures_before, repeats_before, by_block)
+            used_after = charge(kept_last, pictures_after, repeats_after, by_block)
             pages[-2] = Fitted(
                 number=previous.number,
-                blocks=previous.blocks[:-1],
-                used_px=previous.used_px - by_block[moved].height,
+                blocks=kept_previous,
+                used_px=used_before,
                 overflow_px=max(
                     0.0,
-                    previous.used_px
-                    - by_block[moved].height
+                    used_before
                     - furniture.capacity_for(box, role_for(previous.number, roles)),
                 ),
                 reason=Reason("break", "break.balanced", {"moved": moved, "to": last.number}),
-                shrunk=tuple(row for row in previous.shrunk if row[0] != moved),
+                shrunk=shrunk_before,
+                pictures=pictures_before,
+                repeats=repeats_before,
+                repeats_from=sources_before,
             )
             pages[-1] = Fitted(
                 number=last.number,
-                blocks=(moved, *last.blocks),
-                used_px=last.used_px + by_block[moved].height,
-                overflow_px=last.overflow_px,
+                blocks=kept_last,
+                used_px=used_after,
+                overflow_px=max(
+                    0.0, used_after - furniture.capacity_for(box, role_for(last.number, roles))
+                ),
                 reason=Reason("break", "break.balanced", {"from": previous.number}),
-                shrunk=last.shrunk,
+                shrunk=shrunk_after,
+                pictures=pictures_after,
+                repeats=repeats_after,
+                repeats_from=sources_after,
             )
         if _text_lines(pages[-1].blocks, by_block, box) < MIN_LAST_LINES:
             findings.append(
@@ -861,30 +881,6 @@ def _groups(
         else:
             groups.append([block])
     return groups
-
-
-def _repeats_for(
-    page: Fitted, kept: set[int], *, first: bool
-) -> tuple[tuple[tuple[str, float], ...], tuple[int, ...]]:
-    """The repeats one group of a cut page prints, and the source block of each.
-
-    A repeat prints with the material it repeats: the group holding `page.repeats_from[i]` keeps
-    that row and every other group prints none. A source the page does not state cannot be read as
-    "every group holds it" — that is how one pull quote printed on two sheets — so an unstated
-    repeat stays on the first group, which then states no source, and the caller records
-    `device.source-unstated`.
-    """
-    if len(page.repeats_from) != len(page.repeats):
-        return (page.repeats, ()) if first else ((), ())
-    kept_rows = [
-        (name, height, source)
-        for (name, height), source in zip(page.repeats, page.repeats_from, strict=True)
-        if source in kept
-    ]
-    return (
-        tuple((name, height) for name, height, _source in kept_rows),
-        tuple(source for _name, _height, source in kept_rows),
-    )
 
 
 def split_at_boundaries(
@@ -981,11 +977,8 @@ def split_at_boundaries(
                 )
             )
         for position, group in enumerate(groups):
-            kept_blocks = set(group)
             blocks = tuple(group)
-            kept = tuple(row for row in page.shrunk if row[0] in kept_blocks)
-            pictures = tuple(row for row in page.pictures if row[0] in kept_blocks)
-            repeats, sources = _repeats_for(page, kept_blocks, first=position == 0)
+            kept, pictures, repeats, sources = records_for(page, group, first=position == 0)
             if position == 0:
                 rows.append((blocks, page.reason, kept, pictures, repeats, sources))
                 continue
