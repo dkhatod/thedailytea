@@ -124,7 +124,10 @@ def test_characters_per_line_is_the_drawn_column_over_the_measured_em() -> None:
     shared = TARGET_SHARED_COLUMN_W / (font_px * CHARS_PER_EM)
     assert abs(shared - 47.9) == pytest.approx(1.9, abs=0.15), shared
     # The two implied factors, so the next reader sees why one constant cannot hold both.
-    factors = (TARGET_OPENING_COLUMN_W / (font_px * 32.8), TARGET_SHARED_COLUMN_W / (font_px * 47.9))
+    factors = (
+        TARGET_OPENING_COLUMN_W / (font_px * 32.8),
+        TARGET_SHARED_COLUMN_W / (font_px * 47.9),
+    )
     assert factors[0] == pytest.approx(0.473, abs=0.002)
     assert factors[1] == pytest.approx(0.491, abs=0.002)
     assert abs(factors[1] - factors[0]) / factors[0] > 0.03
