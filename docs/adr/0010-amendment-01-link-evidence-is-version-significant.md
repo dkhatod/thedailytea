@@ -1,7 +1,8 @@
 # ADR-0010 amendment 01: link evidence is preserved, and it is version-significant
 
-- **Status:** **proposed** — drafted by the manager from the owner's decision (option **b**, 2026-11-11); a human merges it
-  with the code. `backend/app/plugins/` is a **gated** doc trigger (`harness/harness.toml`).
+- **Status:** **accepted by the owner** (2026-11-11), on the decision and its reasoning together. The code lands with
+  `harness/tasks/active/TASK-DK0273-link-evidence-is-preserved.md`; `backend/app/plugins/` is a **gated** doc trigger
+  (`harness/harness.toml`), so the amendment merges in the same change as the parser work.
 - **Date:** 2026-11-11
 - **Deciders:** owner (the rule), agent (the trace and the tests)
 - **Amends:** ADR-0010's body-extraction decision, specifically *"Inline formatting (bold, italic, links) is flattened to plain
