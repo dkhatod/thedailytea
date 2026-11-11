@@ -106,21 +106,18 @@ def test_the_fixture_prints_each_picture_once_and_records_the_divider():
     )
 
 
-def test_the_build_report_counts_each_kept_repeat_per_snapshot(tmp_path):
-    """`picture.repeat-kept` is visible where an exclusion is visible, and it never refuses.
+def test_a_picture_that_already_printed_is_a_repeat_exclusion_not_a_second_print(tmp_path):
+    """The adopted image policy (Q33, amendment 03): one print per article, later copies suppressed.
 
-    The policy changes what a reader sees — a second photograph may print — so the build report
-    carries the count per snapshot, per shape, with one row per occurrence. The code is recorded,
-    not blocking: the gate stays green with the record present, which is the difference between
-    "this picture printed and we know why" and "this page is wrong".
+    This occurrence, its divider `alt` removed, used to print and be counted in `repeats_kept`:
+    identity alone was not evidence of intent, so the reader got the picture twice. It is now a
+    `picture.repeat` exclusion naming the block that printed first, and the gate stays green.
     """
     from app.composition.intent import slice_report
     from app.composition.intent.report import blocking
 
     material = fixture()
     body = material["items"][0]["body"]
-    # The same occurrence with its divider `alt` removed: identity alone proves nothing, so it
-    # prints, and the report is the only place that says so.
     body[21] = {"kind": "image", "url": body[21]["url"]}
     report = slice_report(
         material,
@@ -131,12 +128,15 @@ def test_the_build_report_counts_each_kept_repeat_per_snapshot(tmp_path):
         reconcile_dom=False,
     )
     for shape in ("a4", "phone"):
-        kept = report["repeats_kept"][shape]
-        assert kept["count"] == 1, f"{shape}: one repeat printed for want of evidence"
-        assert kept["rows"][0]["code"] == "picture.repeat-kept"
-        assert kept["rows"][0]["params"]["block"] == 21
-        assert f"{shape}/picture.repeat-kept" in report["findings"]
-    assert blocking(report["findings"]) == [], "an observation, not a refusal: the gate stays green"
+        assert report["repeats_kept"][shape]["count"] == 0, "nothing prints on identity alone"
+    contract = build_intent(material)
+    excluded = next(row for row in contract.exclusions if row.start == 21)
+    assert excluded.reason.code == "picture.repeat"
+    assert excluded.reason.params["block"] == 21
+    assert excluded.reason.params["first_printed_at_block"] == 2, (
+        "the record names the copy that printed, so a reader can find it"
+    )
+    assert blocking(report["findings"]) == [], "an exclusion, not a refusal: the gate stays green"
 
 
 def test_the_fixture_holds_an_item_and_says_so():
