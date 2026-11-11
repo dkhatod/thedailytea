@@ -33,9 +33,13 @@ Five rules follow, each with the falsifier that caught it:
 2. **`owner` is keyed `(item, block)`, not by block index.** The key was safe only because it never spanned two bodies; it goes
    live the moment a page holds a second placement. `owner_rows` narrows it once for the three readers that keep their old
    signatures.
-3. **The share rule prices the *part* that prints, never the whole block.** A continued block charged as a whole refuses a page
-   with **2.2×** the room it needs — measured on page 13: `own_last_px 352.4` against `free 296.6` and `needed 135.0`. This is the
-   third appearance of the half-vs-whole defect (the boundary pass, the probe that produced a phantom 138%, and this rule).
+3. **The share rule prices the *part* that prints, never the whole block** — and it names its basis, because the first version of
+   this record got the example wrong. A continued *tail* charged as a whole is the defect (third appearance tonight, after the
+   boundary pass and the probe that produced a phantom 138%). **Page 13 was not one of those:** its last block is a **plate drawn
+   at its declared 352.4px**, so `296.6 − 135.0 = 161.6 < 352.4` and the refusal is correct. The rule now returns
+   `own_last_basis: picture-drawn | paragraph-tail | whole` and records both prices (`own_last_px`, `own_last_whole_px`), so a
+   refusal says which of the three it priced. **The clause stands:** a page may not take an opening by pushing its own last block
+   off — that moves air rather than removing it, which is the lesson of §"the falsifier that replaced mine".
 4. **A movement is a property of the sheet.** `showcase | deeper | quiet | close`, derived from the placement count, the role and
    the step record. Putting it on a placement would let one sheet be two movements at once.
 5. **A showcase page that carries no second placement says why** (`no-opening-to-carry`, with the day's own words). It is never
