@@ -59,37 +59,28 @@ MISSING: Final[str] = "missing"
 
 KINDS: Final[tuple[str, ...]] = (OBSERVED, EXERCISED, NECESSARY, PROPOSED, HISTORICAL, MISSING)
 
-#: What this pass may not enact for a dropped element, and why. A row leaves this set when the
-#: change that removes it lands; listing it here is the agenda, not a waiver.
-DEFERRED: Final[dict[str, str]] = {
-    "page.devices": "the page copy is live; the drawer defect is another agent's task (Q82 §2)",
-    "page.structure": "the page copy is live; the drawer defect is another agent's task",
-}
-
-
 #: Who reads each family, or what it protects. A family's rows share one consumer; a row that
 #: ever needs its own says so there.
 FAMILY_CONSUMER: Final[dict[str, str]] = {
     "A": "the segmenter's record; `accounting` counts every kind",
     "B": "the page's `unresolved` list and the drawer's seam evidence",
-    "C": 'the exclusion record: what a reader does not see, and why',
+    "C": "the exclusion record: what a reader does not see, and why",
     "D": "the page's `reason`, printed in its folio",
-    "E": 'the gate: a finding not in RECORDED_CODES blocks the build',
-    "F": 'the gate: a page-level failure a reader would meet as a defect',
+    "E": "the gate: a finding not in RECORDED_CODES blocks the build",
+    "F": "the gate: a page-level failure a reader would meet as a defect",
     "G": "the running head and the folio's cue",
-    "H": 'the device record: what printed, what was withheld, and why',
-    "I": 'the ledger: the plan and the drawn page reconciled against the source',
+    "H": "the device record: what printed, what was withheld, and why",
+    "I": "the ledger: the plan and the drawn page reconciled against the source",
     "J": "the close page's rows, the lead's reason and the plan's constraints",
-    "K": 'the gate: whether a capture counts as evidence at all',
-    "L": 'the plan a surface draws',
+    "K": "the gate: whether a capture counts as evidence at all",
+    "L": "the plan a surface draws",
     "M": "the ledger's plan and drawn findings: a page prints only if it reconciles",
-    "N": 'the drawn-page findings that refuse a cue or a continuation the page cannot keep',
+    "N": "the drawn-page findings that refuse a cue or a continuation the page cannot keep",
     "O": "the folio's page count and the gate page's finding filter",
-    "P": 'the exclusion record: an accepted repeat or divider, never one for the other',
-    "Q": "the paginator's fit decision, carried as the page's reason",
-    "R": 'nothing yet: not implemented'
+    "P": "the exclusion record: an accepted repeat or divider, never one for the other",
+    "Q": "the picture's fit and deferral decision, and a fetch failure the next run retries",
+    "R": "nothing yet: not implemented",
 }
-
 
 @dataclass(frozen=True)
 class Code:
@@ -326,8 +317,10 @@ SPINE: Final[tuple[Row, ...]] = (
     Row.one('G', AMENDED, 'remainder_use', OBSERVED, 'bound: a plan key `remainder_use`'),
     # G · the running head and the folio's cue
     Row('G', DROPPED, (
-        Code('page.devices', OBSERVED, 'bound: a plan key `devices`'),
-        Code('page.structure', OBSERVED, 'bound: a plan key `structure`'),
+        Code('page.devices', HISTORICAL,
+             'the page copy was removed in 7efbef8; read the edition-level `devices`'),
+        Code('page.structure', HISTORICAL,
+             'the page copy was removed in 7efbef8; read the edition-level `structure`'),
     )),
     # H · the device record: what printed, what was withheld, and why
     Row.one('H', KEPT, 'figure.number-with-context', EXERCISED,

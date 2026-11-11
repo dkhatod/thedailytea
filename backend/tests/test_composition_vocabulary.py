@@ -34,7 +34,6 @@ import pytest
 
 from app.composition.intent import gate, report, segments
 from app.composition.intent.vocabulary import (
-    DEFERRED,
     DROPPED,
     EXERCISED,
     HISTORICAL,
@@ -45,6 +44,7 @@ from app.composition.intent.vocabulary import (
     PROPOSED,
     SPINE,
     Code,
+    classed,
     entries,
     spellings,
 )
@@ -366,6 +366,9 @@ def test_no_dropped_code_is_reachable_unless_the_register_says_why() -> None:
     bound = bound_artifacts()
     values, _ = artifact_content(bound) if bound else (set(), set())
     pages = plan_pages(bound)
+    # A historical name may survive in an artifact taken before its removal; that is what the
+    # class means. Only live code and the declared tuples make a name reachable now.
+    historical = {code.code for code in classed(HISTORICAL)}
     reachable: list[str] = []
     for row in (row for row in entries() if row.decision == DROPPED):
         for code in row.codes:
@@ -375,21 +378,14 @@ def test_no_dropped_code_is_reachable_unless_the_register_says_why() -> None:
             if code.code in declared:
                 where.append("still in a declared tuple")
             key = code.code.split(".", 1)[1]
-            if pages and any(key in page for page in pages):
+            if code.code not in historical and pages and any(key in page for page in pages):
                 where.append("still a key on a plan page")
-            if values and code.code in values:
+            if code.code not in historical and values and code.code in values:
                 where.append("still in a bound artifact")
-            if not where or code.code in DEFERRED:
-                continue
-            reachable.append(f"{code.code}: {'; '.join(where)}")
+            if where:
+                reachable.append(f"{code.code}: {'; '.join(where)}")
     assert not reachable, (
-        "S2 dropped these and the tree still reaches them, with no reason in DEFERRED:\n  "
-        + "\n  ".join(reachable)
-    )
-    dropped = {code.code for row in entries() if row.decision == DROPPED for code in row.codes}
-    assert set(DEFERRED) <= dropped, "DEFERRED names a code no dropped row holds"
-    assert set(DEFERRED) == {"page.devices", "page.structure"}, (
-        "a deferral is deleted only by the change that removes the copy, not by editing this test"
+        "S2 dropped these and the tree still reaches them:\n  " + "\n  ".join(reachable)
     )
 
 

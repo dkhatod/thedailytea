@@ -99,20 +99,25 @@ GROWTH: Final[tuple[Row, ...]] = (
     # P · repeat and divider accounting
     Row('P', TRIAGE, (
         Code('picture.repeat', EXERCISED,
-             'test_a_picture_that_already_printed_is_a_repeat_exclusion_not_a_second_print'),
+             'test_a_picture_that_already_printed_is_a_repeat_exclusion_not_a_second_print; '
+             'suppressed as a repeat with first_printed_at_block, never as a divider'),
         Code('picture.identity-uncertain', EXERCISED,
               'test_a_hostless_url_is_not_an_identity_so_the_repeat_prints_and_is_counted'),
         Code('separator.divider', EXERCISED,
-              'test_a_named_divider_is_deleted_even_when_it_appears_once'),
+             'test_a_named_divider_is_deleted_wherever_it_appears_and_never_reports_a_shape; '
+             'alt, role or asset name decides, and an unnamed wide picture prints'),
         Code('excluded.sponsor-repeat', EXERCISED,
               'test_a_sponsor_asset_inside_a_paid_run_is_evidence_too'),
     )),
-    # Q · fit and deferral
+    # Q · fit, deferral and the retry a fetch failure needs
     Row('Q', TRIAGE, (
         Code('picture.deferred', MISSING, 'counterexample needed'),
         Code('picture.fits', MISSING, 'counterexample needed'),
         Code('picture.short-at-full-width', MISSING, 'counterexample needed'),
         Code('picture.shrunk-to-room', MISSING, 'counterexample needed'),
+        Code('picture/fetch-failed', MISSING,
+             'counterexample: a 404 on a picture URL keeps the source occurrence and records '
+             'a retryable rendering failure with its status (Q82 5)'),
     )),
     # R · a number is data
     Row.one('R', PROPOSAL, 'stance-field', PROPOSED, 'not implemented: a number is data'),
