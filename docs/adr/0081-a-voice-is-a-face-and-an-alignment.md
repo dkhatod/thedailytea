@@ -1,7 +1,7 @@
 # ADR-0081: A voice is a face and an alignment, not a scale
 
-- **Status:** **proposed** — drafted by the manager from `TASK-DK0295`'s finding; a human merges it with the code
-  (`0737708`). `backend/app/composition/` is a **gated** doc trigger.
+- **Status:** **accepted by the owner** (2026-11-11). The code is `0737708`; `backend/app/composition/` is a **gated**
+  doc trigger, so the acceptance and the code land together.
 - **Date:** 2026-11-11
 - **Deciders:** owner (the design), agent (the sheets and the measurement)
 - **Related:** ADR-0071 §1 and §5 (stances, the craft layer); `docs/studies/directions-scale.html`; `TASK-DK0295`;
