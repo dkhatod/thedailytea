@@ -116,7 +116,9 @@
 
 	// Comments sit beside the words they belong to, in a gutter of their own.
 	let readingWrap = $state<HTMLElement>();
-	let inlineField = $state<HTMLTextAreaElement>();
+	// `null`, not `undefined`: the composer's field is a bindable with a fallback,
+	// and Svelte refuses to bind undefined into one (props_invalid_value).
+	let inlineField = $state<HTMLTextAreaElement | null>(null);
 
 	/** A comment has words to point at; a bare highlight does not. */
 	const notebookNavigation = $derived(annotationStudy && (backLabel === 'Notebook' || backLabel === 'Back to notebook'));
