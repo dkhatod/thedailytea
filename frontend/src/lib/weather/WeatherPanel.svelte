@@ -10,6 +10,7 @@
 	import { createFocusPreserver } from './preserve-focus';
 	import { homeWeather, type WeatherPanelProps } from './context';
 	import { createPreferenceOwner, type WeatherMode } from './preferences';
+	import { createPanelPreferences } from './panel-preferences';
 
 	import { formatTemperature, locationRecord, MAX_AGE_MS, type City, type TemperatureUnit, type Weather, type WeatherLocation, type WeatherTheme } from './weather';
 
@@ -24,11 +25,6 @@
 	let message = $state('');
 	let storageMessage = $state('');
 	let preferencesLoading = $state(true);
-	let preferencesLoaded = false;
-	const preferenceOwner = homeWeather()?.preferences ?? createPreferenceOwner();
-	let writeToken = '';
-	let saveRevision = 0;
-	let preferenceGeneration = 0;
 	let unit = $state<TemperatureUnit>('F');
 		let mode: WeatherMode = 'manual';
 	function chooseUnit(value: TemperatureUnit) {
@@ -58,28 +54,7 @@
 		return generation;
 	}
 	function neutral() { weather = null; onweather?.('neutral'); onobservation?.(null); }
-	function persist() {
-		if (!preferencesLoaded) return;
-		const revision = ++saveRevision;
-		const preferenceTicket = preferenceGeneration;
-		preferenceOwner.save({ location: place, unit, mode }, writeToken, (result) => {
-			if (!mounted) return;
-			if (preferenceTicket !== preferenceGeneration) {
-				if (result !== 'saved') storageMessage = 'Some earlier weather changes could not be saved.';
-				return;
-			}
-			if (revision !== saveRevision) return;
-			if (result === 'session') {
-				preferencesLoaded = false;
-				writeToken = '';
-				cancel(); neutral(); place = null; mode = 'manual'; choosing = true; cities = []; query = ''; message = '';
-				onlocation?.(null);
-				storageMessage = 'Your account session changed or expired. Weather changes were not saved. Reload to continue.';
-			} else {
-				storageMessage = result === 'saved' ? '' : 'Weather preferences could not be saved to your account. Your changes may not appear on another device.';
-			}
-		});
-	}
+	function persist() { panelPreferences.save({ location: place, unit, mode }); }
 	async function select(location: WeatherLocation, remember = true, selectedMode: WeatherMode = 'manual') {
 		preserveFocus();
 		const ticket = cancel();
@@ -132,7 +107,7 @@
 		});
 	}
 	function locate(restore = false) {
-		if (!restore && preferencesLoaded) preferenceOwner.claimDeviceRefresh(writeToken);
+		if (!restore) panelPreferences.claimDeviceRefresh();
 		locateDevice({
 			cancel, neutral, select, current: ticket => mounted && ticket === generation,
 			reset: () => { cities = []; message = ''; }, getPlace: () => place,
@@ -146,38 +121,29 @@
 			}
 		}, restore);
 	}
-	function refreshPreferences() {
-		const ticket = ++preferenceGeneration;
-		++saveRevision;
-		preferencesLoaded = false;
-		writeToken = '';
-		preferencesLoading = true;
-		cancel(); neutral(); place = null; mode = 'manual'; choosing = true; cities = []; query = ''; message = '';
-		unit = 'F';
-		onunit?.(unit);
-		onlocation?.(null);
-		storageMessage = '';
-		void preferenceOwner.load().then((preferences) => {
-			if (!mounted || ticket !== preferenceGeneration) return;
-			preferencesLoaded = true;
-			writeToken = preferences.writeToken;
+	const panelPreferences = createPanelPreferences(homeWeather()?.preferences ?? createPreferenceOwner(), {
+		reset(resetUnit) {
+			cancel(); neutral(); place = null; mode = 'manual'; choosing = true; cities = []; query = ''; message = '';
+			if (resetUnit) { unit = 'F'; onunit?.(unit); }
+			onlocation?.(null);
+		},
+		restore(preferences, refreshDevice) {
 			mode = preferences.mode;
 			unit = preferences.unit;
 			onunit?.(unit);
 			if (preferences.location) {
 				place = preferences.location;
-				if (mode === 'device' && preferenceOwner.claimDeviceRefresh(writeToken)) locate(true);
+				if (refreshDevice) locate(true);
 				else void select(preferences.location, false);
 			}
-		}).catch(() => {
-			if (mounted && ticket === preferenceGeneration) storageMessage = 'Account weather preferences could not be loaded. Changes are for this visit only. Reload to try again.';
-		}).finally(() => { if (mounted && ticket === preferenceGeneration) preferencesLoading = false; });
-	}
+		},
+		setLoading(value) { preferencesLoading = value; },
+		setMessage(value) { storageMessage = value; }
+	});
 	onMount(() => {
 		mounted = true;
-		const unsubscribe = preferenceOwner.subscribe(refreshPreferences);
-		refreshPreferences();
-		return () => { mounted = false; ++preferenceGeneration; unsubscribe(); cancel(); onweather?.('neutral'); onobservation?.(null); };
+		panelPreferences.start();
+		return () => { mounted = false; panelPreferences.destroy(); cancel(); onweather?.('neutral'); onobservation?.(null); };
 	});
 </script>
 

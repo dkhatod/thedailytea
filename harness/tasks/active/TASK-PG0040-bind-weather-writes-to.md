@@ -46,7 +46,7 @@ Do not change weather settings or expose a new user-facing choice.
 
 ## Plan
 1. Trace session, writer ownership and current API contract; classes at risk: two authors and stale record.
-2. Apply session-bound authorization and durable write ordering with an API decision record.
+2. Apply session-bound authorization and durable write ordering with an API decision record. Extract token derivation from request dependencies and panel preference state from the weather UI so each module has one responsibility.
 3. Prove account isolation and ordering at consumer surfaces; run the full gate.
 
 ## Progress

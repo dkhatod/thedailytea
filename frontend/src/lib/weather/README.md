@@ -132,7 +132,8 @@ surfaces; text on light newspaper and source cards keeps its dark ink.
 
 `weather.ts` exports pure location validation/rounding, WMO mapping, observation
 validation, freshness helpers, and shared types. `preferences.ts` loads account
-preferences and serializes writes. `storage.ts` retains the legacy storage adapter;
+preferences and serializes writes. `panel-preferences.ts` manages one panel's
+load, save and invalidation lifecycle. `storage.ts` retains the legacy storage adapter;
 the account preference path does not import it. `provider.ts` exports provider
 calls (injectable fetch) and pure city-result validation.
 

@@ -7,8 +7,9 @@ from fastapi import APIRouter, Depends, Header, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import current_user, get_session, require_same_origin, session_write_token
+from app.api.deps import current_user, get_session, require_same_origin
 from app.api.errors import problem
+from app.api.session_token import session_write_token
 from app.core.auth.service import AuthenticatedUser
 from app.schemas.appearance_prefs import AppearancePrefsPayload, AppearancePrefsResponse
 from app.services import appearance_prefs as service
