@@ -468,7 +468,7 @@ async def test_a_contents_block_names_the_pages_its_stories_print_on(
             title=f"Story {index}",
             url=f"https://a.example/{index}",
             published_at=NOW - timedelta(minutes=index + 1),
-            payload={"tags": [tag], "blocks": [{"kind": "paragraph", "text": "Body text."}]},
+            payload={"tags": [tag], "body": [{"kind": "paragraph", "text": "Body text."}]},
         )
     edition = await _compose(session, profile)
 
@@ -516,7 +516,7 @@ async def test_a_contents_block_keeps_only_the_tags_it_names(session: AsyncSessi
             # The front page's cap takes the newest, so the newest is the lead
             # and the other two are what the news section prints.
             published_at=NOW - timedelta(minutes=index + 1),
-            payload={"tags": [tag], "blocks": [{"kind": "paragraph", "text": "Body."}]},
+            payload={"tags": [tag], "body": [{"kind": "paragraph", "text": "Body."}]},
         )
     edition = await _compose(session, profile)
 

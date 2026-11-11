@@ -385,3 +385,74 @@ def test_a_tile_is_not_priced_for_an_item_with_no_picture() -> None:
     assert presented["look_because"] == "unmet"
     refused = cast(dict[str, Any], presented["look_refused"])
     assert cast(dict[str, Any], refused["params"])["missing"] == ["art"]
+
+
+# --- A block per item, and a block as a unit (Q97) --------------------------
+
+
+def _fields_of_placements(plan) -> list[str]:  # type: ignore[no-untyped-def]
+    """The look each printed unit froze, in reading order."""
+    printed: list[str] = []
+    for placement in plan.placements:
+        facts = cast(dict[str, Any], placement.display["presented_as"])
+        printed.append(str(facts["look"]))
+    return printed
+
+
+def _story(title: str, body: str | None) -> BlockItem:
+    return BlockItem(
+        item_version_id=uuid.uuid4(),
+        text="\n".join(part for part in (title, body) if part),
+        blocks=(({"kind": "paragraph", "text": body},) if body else ()),
+        title=title,
+        item_type="article",
+    )
+
+
+def test_one_bodyless_item_does_not_demote_a_block_of_stories() -> None:
+    """The rule per item: the block keeps its look and the thin item narrows.
+
+    One bodyless item in a briefs block once demoted every item in it to a
+    headline line (the intersection). A stacked look places each item on its own
+    rows, so the block's look is the widest any item can carry and the item that
+    cannot carry it prints narrower — with its own reason frozen on its own
+    placement.
+    """
+    items = (
+        _story("With a body", "Three sentences of news."),
+        _story("Thin one", None),
+        _story("Thin two", None),
+        _story("Thin three", None),
+    )
+    plan = _solve(Block(key="one", items=items))
+    assert _fields_of_placements(plan) == ["story", "line", "line", "line"]
+    frozen = [cast(dict[str, Any], p.display["presented_as"]) for p in plan.placements[1:]]
+    for facts in frozen:
+        assert facts["look_because"] == "unmet"
+        assert facts["look_adjusted_from"] == "story"
+        refused = cast(dict[str, Any], facts["look_refused"])
+        assert cast(dict[str, Any], refused["params"])["missing"] == ["body"]
+
+
+def test_a_grid_look_is_still_refused_for_the_whole_block() -> None:
+    """The other half of the rule: a grid cell cannot be narrowed item by item.
+
+    One art-less item in a covers block takes the grid with it — the block falls
+    to a list rather than printing a plate where the others print covers — so the
+    per-item rule did not silently reach the grid.
+    """
+    tiles = tuple(
+        BlockItem(
+            item_version_id=uuid.uuid4(),
+            text="A video",
+            title=f"Video {n}",
+            item_type="video",
+            image_url=None if n == 3 else f"https://i.example/{n}.jpg",
+        )
+        for n in range(4)
+    )
+    plan = _solve(Block(key="one", items=tiles, media="video"))
+    # The whole block falls to a list: the three items that could be covers do
+    # not become a grid beside a plate. A row draws a thumbnail, and a row
+    # without one prints a plate (design §5.4), so all four stay rows.
+    assert _fields_of_placements(plan) == ["row"] * 4

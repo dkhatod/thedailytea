@@ -20,9 +20,9 @@ import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
-from app.composition.capability import block_fields
+from app.composition.capability import fields_of, look_fields
 from app.composition.heights import HEIGHTS, height_rows
-from app.composition.looks import LOOK_NAMES, resolve_look
+from app.composition.looks import LOOK_NAMES, LOOKS, Resolution, resolve_look
 from app.composition.measure import BLOCK_STYLES, PANEL_MEDIA, BlockItem
 from app.composition.page_contract import GRID_COLUMNS, STRIP_ROWS
 from app.composition.sheet import Margins, Note, PageGeometry, Placement
@@ -347,6 +347,61 @@ def honours_roles(section: Section, pattern: Sequence[int]) -> bool:
     return True
 
 
+@dataclass(frozen=True, slots=True)
+class Run:
+    """A run of one block's items that print in one look, in reading order."""
+
+    look: str
+    items: tuple[BlockItem, ...]
+
+
+def resolve_block(
+    block: Block, span: int, *, style: str | None
+) -> tuple[Resolution, tuple[Run, ...]]:
+    """The look a block prints at, and the runs its items print in.
+
+    One rule, asked twice because a look reads a block in one of two ways
+    (`looks.Look.one_unit`):
+
+    - a grid or a grouped look draws each item as one indivisible unit, so the
+      block takes it only if **every** item can carry it, and the whole block
+      agrees (the intersection of its items' fields);
+    - a stacked look places each item on its own rows, so the block is not
+      demoted by its weakest item (the union), and an item that cannot carry the
+      look the block takes narrows by its own fields and prints in its own run.
+
+    The wanted look decides which reading applies: a block that asked for a grid
+    and cannot have it falls back whole (a cell cannot sit inside a list), and the
+    runs of the look it fell back to still follow that look's reading.
+    """
+    types = [item.item_type for item in block.items]
+    wanted = resolve_look(span, types, look=block.look, style=style, media=block.media)
+    entry = LOOKS.get(wanted.look)
+    print_once = entry.one_unit if entry is not None else True
+    fields = look_fields(block.items, one_unit=print_once)
+    resolved = resolve_look(
+        span, types, look=block.look, style=style, media=block.media, fields=fields
+    )
+    entry = LOOKS.get(resolved.look)
+    if entry is None or entry.one_unit:
+        return resolved, (Run(look=resolved.look, items=block.items),)
+    runs: list[Run] = []
+    for item in block.items:
+        own = resolve_look(
+            span,
+            [item.item_type],
+            look=resolved.look,
+            style=style,
+            media=block.media,
+            fields=fields_of(item),
+        ).look
+        if runs and runs[-1].look == own:
+            runs[-1] = Run(look=own, items=(*runs[-1].items, item))
+        else:
+            runs.append(Run(look=own, items=(item,)))
+    return resolved, tuple(runs)
+
+
 def look_at(block: Block, span: int) -> str:
     """The look a block prints at one span, before the walk prints it.
 
@@ -354,14 +409,7 @@ def look_at(block: Block, span: int) -> str:
     can carry, and the walk resolves the same pair again, so the width arithmetic
     and the printed page cannot disagree about which look they are measuring.
     """
-    return resolve_look(
-        span,
-        [item.item_type for item in block.items],
-        look=block.look,
-        style=block.style,
-        media=block.media,
-        fields=block_fields(block.items),
-    ).look
+    return resolve_block(block, span, style=block.style)[0].look
 
 
 def spans_with_widths(section: Section, pattern: Sequence[int]) -> tuple[int, ...]:

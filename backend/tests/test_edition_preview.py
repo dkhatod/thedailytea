@@ -112,6 +112,7 @@ async def _paper(
             title=f"Alpha {index}",
             url=f"https://a.example/{index}",
             published_at=NOW - timedelta(hours=index + 1),
+            payload={"body": [{"kind": "paragraph", "text": "Sample copy."}]},
         )
     await session.commit()
     return profile

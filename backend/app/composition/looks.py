@@ -42,6 +42,10 @@ from typing import Literal
 from app.composition.capability import eligible, unmet
 
 Flow = Literal["columns", "stack", "grid", "grouped"]
+
+#: The flows that draw a block's items as one unit each, so the block takes a
+#: look only if every item can carry it (`capability.look_fields`).
+ONE_UNIT_FLOWS = frozenset({"grid", "grouped"})
 ChosenBy = Literal["reader", "automatic", "type_default"]
 Because = Literal["too_narrow", "role", "unmet"]
 
@@ -57,6 +61,16 @@ class Look:
     flow: Flow
     unit: str
     narrower: str | None
+
+    @property
+    def one_unit(self) -> bool:
+        """Whether the block draws each item as one indivisible unit.
+
+        A grid draws cells at one aspect and a grouped look draws day groups, so
+        the material must carry the look for *every* item. A stack or a column
+        flow places each item on its own rows, so an item may narrow on its own.
+        """
+        return self.flow in ONE_UNIT_FLOWS
 
 
 LOOKS: Mapping[str, Look] = {
@@ -333,6 +347,7 @@ __all__ = [
     "FALLBACK_LOOK",
     "LOOKS",
     "LOOK_NAMES",
+    "ONE_UNIT_FLOWS",
     "Look",
     "Resolution",
     "default_by_role",

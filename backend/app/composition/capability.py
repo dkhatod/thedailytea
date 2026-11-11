@@ -116,22 +116,38 @@ def _is_text_block(block: object) -> bool:
     return isinstance(text, str) and bool(text.strip())
 
 
-def block_fields(items: Sequence[BlockItem]) -> frozenset[str] | None:
-    """What every item in a block can carry, or `None` when there is no item.
+def look_fields(items: Sequence[BlockItem], *, one_unit: bool) -> frozenset[str] | None:
+    """What a block's items carry, asked the way the look reads the block.
 
-    A block draws one look for all its items (design §8.1), so the look must be
-    one each of them can carry: the intersection, because one bodyless item in a
-    brief block would take the block's one look with it and print a headline over
-    air. A block with no items is `None`, not the empty set: a caller that has no
+    `one_unit` is `looks.Look.one_unit`: a grid or a grouped look draws an item as
+    one inseparable unit — a cell at the block's single aspect, a day group — so
+    **every** item must carry it, and the answer is the intersection. One
+    pictureless item would otherwise take the whole grid with it and print a plate
+    where the others print covers.
+
+    A stacked look places each item on its own rows, so the block is not demoted
+    by its weakest item: the answer is the **union**, and an item that cannot
+    carry the look the block takes narrows by its own fields. One
+    bodyless item must not turn a page of stories into a page of headlines.
+
+    A block with no items is `None`, not the empty set: a caller that has no
     material has not said what it lacks, and "nothing known" must not refuse
     every look.
     """
     if not items:
         return None
-    fields = fields_of(items[0])
-    for item in items[1:]:
-        fields &= fields_of(item)
-    return fields
+    fields = [fields_of(item) for item in items]
+    return frozenset.intersection(*fields) if one_unit else frozenset.union(*fields)
+
+
+def block_fields(items: Sequence[BlockItem]) -> frozenset[str] | None:
+    """What every item in a block can carry, when the look is not known yet.
+
+    The conservative half of `look_fields`: a caller that has not resolved a look
+    (the settings answer, a default) cannot know whether the block will print one
+    unit or one item per row, so it claims nothing the weakest item cannot carry.
+    """
+    return look_fields(items, one_unit=True)
 
 
 def unmet(needs: frozenset[str], fields: frozenset[str] | None) -> tuple[str, ...]:
@@ -156,4 +172,4 @@ def eligible(fields: frozenset[str] | None, look: str) -> bool:
     return entry is not None and not unmet(entry.needs, fields)
 
 
-__all__ = ["block_fields", "eligible", "fields_of", "unmet"]
+__all__ = ["block_fields", "eligible", "fields_of", "look_fields", "unmet"]
