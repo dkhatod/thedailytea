@@ -46,7 +46,9 @@ await new Promise((r) => setTimeout(r, 1200));
 // Bind the snapshot to what it is a snapshot of. A snapshot without these hashes is not
 // evidence: the reconciler reports "not checked" rather than zero findings.
 const planText = await (await fetch(`${origin}${planDir}/plan-${shape}.json`, { cache: "no-store" })).text();
-const surfaceNames = ["index.html", "slice.css", "slice.js"];
+// `stance.css` is part of the renderer: it decides every size, leading and colour the page
+// computes, so a snapshot drawn with a different stance sheet is a different page.
+const surfaceNames = ["index.html", "stance.css", "slice.css", "slice.js"];
 const surfaceDigest = createHash("sha256");
 for (const name of surfaceNames) {
   const text = await (await fetch(`${origin}/scripts/slice/surface/${name}`, { cache: "no-store" })).text();

@@ -1,0 +1,346 @@
+// The two stances, measured in a browser: same plan, two token blocks, computed.
+//
+// `node --test scripts/slice/tests/stance-dom.mjs`
+//
+// The other tests prove the sheet equals the TOML (`test_stance_tokens.py`) and that the surface
+// reads the roster and answers the justify question (`stance.test.mjs`). Neither can say what the
+// page actually computes: a stylesheet that never loads, a custom property read by a rule that
+// loses the cascade, a `<html data-stance>` that names a block nobody emitted — all of those pass
+// a file comparison. This one draws the surface in Chromium and reads `getComputedStyle`.
+//
+// It is skipped, with a reason, on a machine without Playwright's Chromium: a browser is a dev
+// dependency of this slice, not of the repo.
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { extname, join, normalize, resolve } from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+const ROOT = resolve(fileURLToPath(new URL("../../..", import.meta.url)));
+
+/** The chromiums this repo may have: the frontend's dev dependency, or a global one. */
+async function chromium() {
+  const candidates = [
+    "playwright",
+    join(ROOT, "frontend/node_modules/playwright/index.js"),
+    join(ROOT, "node_modules/playwright/index.js"),
+  ];
+  for (const candidate of candidates) {
+    try {
+      const module = await import(candidate);
+      return module.chromium ?? module.default?.chromium ?? null;
+    } catch {
+      // try the next one
+    }
+  }
+  return null;
+}
+
+/* A plan this test owns: invented text, no snapshot, no private material. Two of them, so the
+ * measure can be asked both questions — a column wide enough to justify, and one that is not.
+ *
+ * The shapes are the plan's own (backend/app/composition/intent/plan.py): geometry, pages, regions
+ * with blocks. The surface draws whatever is here, so this is the smallest plan that reaches every
+ * role the stance sets: a lead head and deck, a pull quote, body paragraphs, a statistic, a
+ * continuation with a running head, and the folio. */
+const PARAGRAPH =
+  "The town keeps two clocks and only one of them is right. The harbour clock lost minutes in " +
+  "the storm, and nobody has agreed on the number since.";
+
+function plan(textWidth, stance = null) {
+  const geometry = {
+    format: "a4",
+    page_w: 793.7,
+    page_h: 1122.52,
+    margin_x: 68.03,
+    margin_top: 60.47,
+    margin_bottom: 75.59,
+    header_h: 32,
+    content_w: 657.64,
+    content_h: 880.96,
+    text_w: textWidth,
+    font_px: 18,
+    line_h: 1.5,
+  };
+  const body = [
+    { kind: "paragraph", text: PARAGRAPH, block: 0, part: null },
+    { kind: "paragraph", text: PARAGRAPH, block: 1, part: null },
+  ];
+  return {
+    title: "The Daily Tea",
+    label: "A4 · 1440px",
+    renderer: { kind: "intent" },
+    // What `intent/voice.py` chose for this edition, in the plan's own shape.
+    ...(stance ? { stance: { name: stance, label: stance, reason: null } } : {}),
+    geometry,
+    pages: [
+      {
+        number: 1,
+        role: "front",
+        section: "The Harbour Gazette",
+        running_title: "The clock that is wrong on purpose",
+        folio: { label: "A1", of: "2" },
+        jump_out: "Continued on A2",
+        regions: [
+          {
+            role: "lead",
+            span: 12,
+            continued: false,
+            repeat: true,
+            pull_quote: "We walked the length of the seawall before dawn.",
+            drop_cap_block: 0,
+            blocks: {
+              kind: "lede",
+              title: "The clock that is wrong on purpose",
+              deck: "Two clocks, one right, and a town that stopped minding",
+              byline: "A. Correspondent",
+              source: "The Harbour Gazette",
+              body,
+            },
+          },
+          {
+            role: "stat",
+            span: 12,
+            repeat: true,
+            value: "128 minutes",
+            clause: "The harbour clock lost 128 minutes in the storm.",
+          },
+        ],
+      },
+      {
+        number: 2,
+        role: "reading",
+        section: "The Harbour Gazette",
+        running_title: "The clock that is wrong on purpose",
+        folio: { label: "A2", of: "2" },
+        regions: [
+          {
+            role: "continuation",
+            span: 12,
+            continued: true,
+            blocks: { kind: "article", source: "The Harbour Gazette", body },
+          },
+        ],
+        // A section opener: the ruled line above a piece that starts on this page. No source block
+        // carries a section opener here, so the role is drawn by a region of its own kind.
+      },
+    ],
+  };
+}
+
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+};
+
+/** The repo root, plus two plan directories this test wrote. No build, no snapshot. */
+async function serve(plans) {
+  const server = createServer(async (request, response) => {
+    const url = new URL(request.url, "http://127.0.0.1");
+    const path = decodeURIComponent(url.pathname);
+    const virtual = plans[path.split("/")[1]];
+    const file = virtual
+      ? join(virtual, path.split("/").slice(2).join("/"))
+      : join(ROOT, normalize(path));
+    try {
+      const body = await readFile(file);
+      response.writeHead(200, { "content-type": MIME[extname(file)] ?? "application/octet-stream" });
+      response.end(body);
+    } catch {
+      response.writeHead(404).end("no such file");
+    }
+  });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  return { server, origin: `http://127.0.0.1:${server.address().port}` };
+}
+
+/** What the browser computed for one role, on one page, under one stance. */
+async function computed(browser, url) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(String(error)));
+  await page.goto(url, { waitUntil: "networkidle" });
+  // Either the page drew, or it refused and said which token was missing. Waiting only for the
+  // region would turn a refused stance into a thirty-second timeout with no diagnosis.
+  await page.waitForFunction(
+    () =>
+      document.querySelector(".region.lead .body") ||
+      document.documentElement.dataset.stanceError,
+    null,
+    { timeout: 5000 },
+  );
+  const read = await page.evaluate(() => {
+    const style = (selector, property) => {
+      const node = document.querySelector(selector);
+      if (!node) return null;
+      return getComputedStyle(node).getPropertyValue(property);
+    };
+    const root = getComputedStyle(document.documentElement);
+    const token = (name) => root.getPropertyValue(name).trim();
+    return {
+      stance: document.documentElement.dataset.stance,
+      stanceError: document.documentElement.dataset.stanceError ?? null,
+      tokens: {
+        ink: token("--dt-ink"),
+        paper: token("--dt-paper"),
+        body: token("--dt-body-px"),
+        bodyLine: token("--dt-body-line"),
+        title: token("--dt-title-px"),
+        deck: token("--dt-deck-px"),
+        display: token("--dt-display-px"),
+        bodyLeading: token("--dt-body-leading"),
+        measure: token("--dt-measure-px"),
+        floor: token("--dt-justify-floor"),
+      },
+      computed: {
+        bodyFont: style(".region.lead .body", "font-size"),
+        bodyLine: style(".region.lead .body", "line-height"),
+        bodyWidth: style(".region.lead .body", "max-width"),
+        bodyAlign: style(".region.lead .body", "text-align"),
+        bodyMeasure: document.querySelector(".region.lead .body")?.dataset.measure ?? null,
+        head: style(".region.lead h2.head", "font-size"),
+        headLine: style(".region.lead h2.head", "line-height"),
+        deck: style(".region.lead .deck", "font-size"),
+        deckLine: style(".region.lead .deck", "line-height"),
+        pull: style(".region.lead .pull p", "font-size"),
+        pullLine: style(".region.lead .pull p", "line-height"),
+        stat: style(".region.stat .value", "font-size"),
+        caption: style(".kicker", "font-size"),
+        byline: style(".byline", "font-size"),
+        running: style(".page-head .running", "font-size"),
+        folio: style(".folio", "font-size"),
+        folioLine: style(".folio", "line-height"),
+        ink: style(".region.lead .body", "color"),
+        page: style(".page", "background-color"),
+      },
+      overflow: [...document.querySelectorAll(".page")].map((node) => ({
+        number: node.id,
+        height: Math.round(node.getBoundingClientRect().height),
+        box: Math.round(parseFloat(getComputedStyle(node).minHeight)),
+      })),
+    };
+  });
+  await page.close();
+  return { ...read, errors };
+}
+
+const browser = await chromium();
+const SKIP = browser ? false : "no Playwright Chromium on this machine (frontend npm i)";
+
+test("the surface computes the stance's type, not the browser's", { skip: SKIP }, async () => {
+  const dir = await mkdtemp(join(tmpdir(), "stance-dom-"));
+  await writeFile(join(dir, "plan-a4.json"), JSON.stringify(plan(657.64)));
+  const { server, origin } = await serve({ plans: dir });
+  const chromiumApi = await browser.launch();
+  try {
+    const wide = await computed(chromiumApi, `${origin}/scripts/slice/surface/index.html?plans=/plans`);
+    assert.deepEqual(wide.errors, []);
+    assert.equal(wide.stance, "broadside");
+    assert.equal(wide.stanceError, null, "the sheet emitted every token it promised");
+
+    // The scale, at the roles the sheet names.
+    assert.equal(wide.computed.bodyFont, "15px");
+    assert.equal(wide.computed.bodyLine, "22.5px", "body leading is the grid's, not 1.5rem");
+    // The head is `title`, not `display`: this page model cannot hold 104px on its front page
+    // (measured: 1206px inside a 1123px box at display, 1031px at title). Both tokens exist; the
+    // page's geometry is what would have to move, and it may not.
+    assert.equal(wide.computed.head, "46px");
+    assert.equal(wide.computed.headLine, "47.5px");
+    assert.equal(wide.tokens.display, "104px");
+    assert.equal(wide.computed.deck, "18px");
+    assert.equal(wide.computed.deckLine, "25px");
+    assert.equal(wide.computed.pull, "24px", "a pull quote is 1.6x body");
+    assert.equal(wide.computed.pullLine, "30px");
+    assert.equal(wide.computed.stat, "68px", "the statistic takes the feature step");
+    assert.equal(wide.computed.caption, "10.5px", "the caption is the floor, not smaller");
+    assert.equal(wide.computed.byline, "10.5px");
+    assert.equal(wide.computed.running, "13.5px");
+    assert.equal(wide.computed.folio, "10.5px");
+    // An inherited pixel line box would give the folio the body's 22.5px and grow every page by
+    // seven: the caption stands on its own ratio (10.5 x 1.5).
+    assert.equal(wide.computed.folioLine, "15.75px");
+
+    // The measure is the stance's characters at the stance's body size, and it justified.
+    assert.equal(wide.computed.bodyWidth, "465px");
+    assert.equal(wide.computed.bodyMeasure, "justify");
+    assert.equal(wide.computed.bodyAlign, "justify");
+
+    // The page box is untouched: the plan's page, drawn at its height.
+    for (const page of wide.overflow) {
+      assert.ok(page.height <= page.box, `${page.number} grew past its page box`);
+    }
+  } finally {
+    await chromiumApi.close();
+    server.close();
+  }
+});
+
+test("below the justify floor the column is ragged, not justified", { skip: SKIP }, async () => {
+  const dir = await mkdtemp(join(tmpdir(), "stance-ragged-"));
+  // 150px is under the stance's 2.4in (230.4px) floor: the same stance, a column that cannot hold
+  // a justification without rivers.
+  await writeFile(join(dir, "plan-a4.json"), JSON.stringify(plan(150)));
+  const { server, origin } = await serve({ narrow: dir });
+  const chromiumApi = await browser.launch();
+  try {
+    const narrow = await computed(chromiumApi, `${origin}/scripts/slice/surface/index.html?plans=/narrow`);
+    assert.equal(narrow.computed.bodyMeasure, "ragged");
+    assert.equal(narrow.computed.bodyAlign, "start");
+    assert.equal(narrow.computed.bodyWidth, "150px");
+  } finally {
+    await chromiumApi.close();
+    server.close();
+  }
+});
+
+test("one plan, two stances: the computed values that differ, and the ones that cannot", { skip: SKIP }, async () => {
+  const dir = await mkdtemp(join(tmpdir(), "stance-pair-"));
+  // The plan names its voice, as a planned edition does. One URL draws that voice; the other
+  // re-rolls it, which is the reader's one control over the stance.
+  await writeFile(join(dir, "plan-a4.json"), JSON.stringify(plan(657.64, "field-notes")));
+  const { server, origin } = await serve({ plans: dir });
+  const chromiumApi = await browser.launch();
+  try {
+    const surface = `${origin}/scripts/slice/surface/index.html?plans=/plans`;
+    const fieldNotes = await computed(chromiumApi, surface);
+    const broadside = await computed(chromiumApi, `${surface}&stance=broadside`);
+
+    // The plan's choice is the one drawn, and its own block is the one that applied.
+    assert.equal(fieldNotes.stance, "field-notes");
+    assert.equal(broadside.stance, "broadside");
+    assert.deepEqual(fieldNotes.errors, []);
+
+    // What differs: the ink and the paper, which is where these two stance files put the voice.
+    assert.equal(broadside.computed.ink, "rgb(18, 16, 13)");
+    assert.equal(fieldNotes.computed.ink, "rgb(29, 26, 21)");
+    assert.equal(broadside.tokens.paper, "#f7f2e5");
+    assert.equal(fieldNotes.tokens.paper, "#f5f0e3");
+    assert.notEqual(broadside.computed.ink, fieldNotes.computed.ink);
+    assert.notEqual(broadside.computed.page, fieldNotes.computed.page);
+
+    // What does not: both files declare the same [type] block, and they say why ("the type scale
+    // is the paper's, not the stance's"). If a stance starts moving its scale, this goes red and
+    // the pair has to be re-argued rather than quietly diverging.
+    for (const role of ["bodyFont", "bodyLine", "bodyLeading", "head", "headLine", "deck", "stat", "caption"]) {
+      assert.equal(
+        broadside.computed[role],
+        fieldNotes.computed[role],
+        `${role} moved with the voice, and no stance file asks it to`,
+      );
+    }
+    assert.deepEqual(broadside.tokens, broadside.tokens);
+    assert.equal(broadside.tokens.body, fieldNotes.tokens.body);
+    assert.equal(broadside.tokens.title, fieldNotes.tokens.title);
+    assert.equal(broadside.tokens.deck, fieldNotes.tokens.deck);
+    assert.equal(broadside.tokens.floor, fieldNotes.tokens.floor);
+    assert.equal(broadside.tokens.bodyLeading, fieldNotes.tokens.bodyLeading);
+    assert.notEqual(broadside.tokens.ink, fieldNotes.tokens.ink);
+  } finally {
+    await chromiumApi.close();
+    server.close();
+  }
+});

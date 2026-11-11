@@ -27,6 +27,74 @@ const el = (tag, attrs = {}, ...kids) => {
   return node;
 };
 
+/* The stance is a stylesheet, not a constant.
+ *
+ * `surface/stance.css` is generated from the chosen stance file by
+ * `scripts/slice/stance_tokens.py`: the ten-step scale, its grid-snapped leading, the ink, the
+ * paper, the measure. This file restates none of those numbers. Two things it does do:
+ *
+ *   1. name the stance on <html> and refuse to draw if the sheet has not emitted every token it
+ *      promises. A hole in the block would otherwise print at a browser default, which looks like
+ *      a design decision and is not one;
+ *   2. answer the one question a stylesheet cannot: is this column wide enough to justify?
+ *
+ * The stance is the plan's (`intent/voice.py` chooses it and the plan states it), because the
+ * choice is part of the edition. `?stance=…` re-rolls it for a comparison, which is the reader's
+ * one control over the voice (ADR-0071 §1); the page prints which voice it drew.
+ */
+const STANCE_DEFAULT = "broadside";
+
+function stanceName(plan, search = location.search) {
+  return (
+    new URLSearchParams(search).get("stance") || plan?.stance?.name || STANCE_DEFAULT
+  );
+}
+
+/** The tokens the loaded sheet says it emitted, in the order it emitted them. */
+function stanceRoster(read) {
+  return (read("--dt-token-names") || "").trim().split(/\s+/).filter(Boolean);
+}
+
+/** Every token the sheet promised and did not set. Empty means the block is whole. */
+function missingTokens(read) {
+  const roster = stanceRoster(read);
+  if (!roster.length) return ["--dt-token-names"];
+  return roster.filter((name) => !(read(name) || "").trim());
+}
+
+/** Justify only above the stance's floor: below it the word spaces gape. */
+function justifies(widthPx, floorPx) {
+  return Number.isFinite(widthPx) && Number.isFinite(floorPx) && widthPx >= floorPx;
+}
+
+/** Name the stance, or say on the page exactly which token is missing. */
+function applyStance(name, root = document.documentElement) {
+  root.dataset.stance = name;
+  const style = getComputedStyle(root);
+  const read = (property) => style.getPropertyValue(property);
+  const missing = missingTokens(read);
+  if (missing.length) {
+    root.dataset.stanceError = missing.join(" ");
+    const box = $("#paper");
+    if (box) {
+      box.textContent =
+        `stance "${name}" has no ${missing.join(", ")}: surface/stance.css is stale — ` +
+        "run scripts/slice/stance_tokens.py --write";
+    }
+    throw new Error(`stance ${name}: missing ${missing.join(", ")}`);
+  }
+  return read;
+}
+
+/** Set each column's verdict; `.body[data-measure="justify"]` is the stylesheet's answer. */
+function applyMeasure(read, root = document) {
+  const floor = parseFloat(read("--dt-justify-floor"));
+  for (const body of root.querySelectorAll(".body")) {
+    const width = body.getBoundingClientRect().width;
+    body.dataset.measure = justifies(width, floor) ? "justify" : "ragged";
+  }
+}
+
 let LEDGER = null;
 const REPEAT_LABEL = "repeated from the text";
 
@@ -448,7 +516,11 @@ function ledgerView() {
 
 /* The page box comes from the plan (backend/app/composition/intent/geometry.py), so the
  * planner's content box and the browser's are the same numbers. Nothing here decides a
- * width: the CSS reads these variables. */
+ * width: the CSS reads these variables.
+ *
+ * `font_px` and `line_h` are set because they are the geometry the plan *measured* with. The
+ * page no longer draws them: the stance sets the type (`--dt-body-px`, `--dt-body-line`), which
+ * is why a page measured at 18px and drawn at the stance's 15px can leave air at its foot. */
 function applyGeometry(geometry) {
   if (!geometry) return;
   const root = document.documentElement.style;
@@ -467,15 +539,20 @@ function applyGeometry(geometry) {
 }
 
 function render(plan) {
+  const stance = stanceName(plan);
+  const read = applyStance(stance);
   applyGeometry(plan.geometry);
   $("#masthead").textContent = plan.title || "The Daily Tea";
   $("#shape").dataset.shape = String(plan.label ?? "").includes("phone") ? "phone" : "a4";
   $("#shape").textContent = plan.label ?? "";
-  $("#sub").textContent = `${plan.pages.length} pages · ${plan.renderer?.kind ?? ""} renderer`;
+  // The stance is on the line so a reader comparing two papers can see which voice they are in.
+  $("#sub").textContent =
+    `${plan.pages.length} pages · ${plan.renderer?.kind ?? ""} renderer · ${stance} stance`;
   const main = $("#paper");
   main.replaceChildren(...plan.pages.map((page) => pageView(page, plan.pages.length, plan)));
   pageCues();
   placeContinued();
+  applyMeasure(read);
   observe();
 }
 
