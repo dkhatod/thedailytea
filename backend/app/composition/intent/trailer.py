@@ -30,6 +30,7 @@ from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from typing import Any, Final
 
+from app.composition.intent.credits import credit_of
 from app.composition.intent.records import Exclusion, Gap, Segment, block_text
 from app.composition.intent.terms import Reason
 
@@ -235,6 +236,16 @@ def closing_exclusions(
             continue
         run: list[int] = []
         for index in row.blocks:
+            # Two facts, not one. The platform's own text alone was enough to delete an
+            # attribution: `item-26` block 8, "In her natural habitat | Getty", sits directly
+            # under the wire photograph it names and was removed as "the platform's prompt"
+            # (TASK-DK0329). A caption-shaped block bound to the picture above it is that
+            # picture's credit and prints; a prompt under no picture is still furniture.
+            if credit_of(body[index], body[index - 1] if index else None) is not None:
+                if run:
+                    found.append(_closing_row(row, run, kind))
+                    run = []
+                continue
             evidence = prompt_evidence(
                 block_text(body[index]), body[index].get("links")
             )

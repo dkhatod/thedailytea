@@ -17,10 +17,11 @@ needs, and it is made here rather than by a renderer looking at the words.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping, MutableMapping, Sequence
 from typing import Any, Final
 
+from app.composition.intent.credits import credit_of as credit_of
+from app.composition.intent.credits import credit_shaped
 from app.composition.intent.segments import KIND_SECTION, own_title
 
 __all__ = [
@@ -58,32 +59,7 @@ def is_subhead(row: MutableMapping[str, Any], owner: Any) -> bool:
     return True
 
 
-#: A caption names its picture in one line. Long enough for a photographer, a wire and a
-#: licence; short enough that a paragraph is never mistaken for one.
-_CREDIT_MAX_CHARS: Final = 80
-
-#: A credit's own words, when the shape alone is ambiguous ("Photo:" can open a paragraph).
-_CREDIT_WORDS: Final = re.compile(
-    r"(\bphoto\b|\bcredit\b|\bgetty\b|\bap\b|\breuters\b|\billustration\b|\bgraphic\b)",
-    re.IGNORECASE,
-)
-
-#: The fields a source could use to say "this block is my picture's caption". Reading them is
-#: not inventing them: the paper's parser writes none today (`kind`, `text`, `url` only), so
-#: every credit on disk is a shape — and says so. A new field is a seam and needs an ADR
-#: (`docs/extension-seams.md`), which is why none is added here.
-_STATED: Final[tuple[str, ...]] = ("caption", "credit", "figcaption")
-
-#: The record a credit carries when only its shape suggests it is one. Structured, not prose:
-#: a renderer, a probe or a reviewer can read it. ADR-0079's rule is the reason it exists —
-#: shape may *locate* something, never decide it — so the plan states what it inferred.
 SHAPE_ONLY: Final[dict[str, str]] = {"kind": "unverified", "code": "credit.shape-only"}
-
-
-def _credit_shaped(text: str) -> bool:
-    """A caption's words: a pipe, a wire, a licence, and short enough to be one line."""
-    return len(text) <= _CREDIT_MAX_CHARS and (" | " in text or bool(_CREDIT_WORDS.search(text)))
-
 
 def page_of(pages: Sequence[Any], block: int) -> int | None:
     """The page number that prints this block, from the plan's own ranges."""
@@ -112,7 +88,7 @@ def separated_credit(
         return None
     if str(row.get("kind") or "") not in _MARKABLE:
         return None
-    if not _credit_shaped(str(row.get("text") or "").strip()):
+    if not credit_shaped(str(row.get("text") or "").strip()):
         return None
     picture = next(
         (index for index in range(block - 1, -1, -1) if str(body[index].get("kind")) == "image"),
@@ -132,26 +108,6 @@ def _body_of(contract: Any, page: Any) -> Sequence[Mapping[str, Any]]:
     wanted = getattr(page, "item", None) or getattr(getattr(contract, "lead", None), "item", None)
     items = getattr(getattr(contract, "source", None), "get", lambda *_: [])("items") or []
     return next((item["body"] for item in items if str(item["id"]) == wanted), [])
-
-
-def credit_of(row: Mapping[str, Any], above: Mapping[str, Any] | None) -> dict[str, Any] | None:
-    """What this row is as a picture's credit: `{"stated": bool, "params": {...}}`, or None.
-
-    Bound to the block above it. A short line under a picture is that picture's credit — a
-    caption row, a photographer, a wire — and it belongs there (TASK-DK0321). Whether the
-    *source* said so is a separate question, and the answer travels with the row: a stated
-    caption is a fact; a shape-only credit is an inference the plan records as unverified.
-    """
-    if above is None or str(above.get("kind") or "") != "image":
-        return None
-    if str(row.get("kind") or "") not in _MARKABLE:
-        return None
-    stated = any(row.get(key) for key in _STATED)
-    text = str(row.get("text") or "").strip()
-    if not stated and not _credit_shaped(text):
-        return None
-    params = {"block": row.get("block"), "under": above.get("block"), "chars": len(text)}
-    return {"stated": stated, "params": params}
 
 
 def opener_block(rows: Sequence[MutableMapping[str, Any]], owner: Any) -> Any:
