@@ -283,9 +283,9 @@ def test_a_mixed_page_names_both_pieces_of_material_and_opens_the_second():
         for row in body
         if row.get("section_opener")
     ]
-    assert openers == [(6, {"title": "1 — The second section", "prints": "as-title"})], (
-        "the reader is told where the new material begins, in the source's own words, once: "
-        "the block that prints the section's name is drawn as the opener"
+    assert openers == [], "a section of this story is a subhead, not new material (TASK-DK0321)"
+    assert [(row["block"], row["kind"]) for row in body if row["block"] == 6] == [(6, "heading")], (
+        "the reader is still told where the section begins, in the source's own words, once"
     )
     assert [(row["start"], row["end"], row["title"]) for row in plan["pages"][0]["identity"]] == [
         (0, 6, "A story"),

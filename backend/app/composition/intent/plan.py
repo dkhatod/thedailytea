@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any, Final
 
-from app.composition.intent import furniture, pagination
+from app.composition.intent import furniture, pagination, subheads
 from app.composition.intent.briefs import held_briefs, held_rows
 from app.composition.intent.contract import (
     Contract,
@@ -153,9 +153,8 @@ def _blocks(page: Page, contract: Contract) -> list[dict[str, Any]]:
             continue
         block = int(params["block"])
         split = int(params.get("split_after_lines") or params.get("lines_before") or 0)
-        # The cut in characters, when the record states one: the drawing cuts exactly there
-        # (ADR-0083). A record that states lines only adds no key, so the row says no offset
-        # rather than a made-up one.
+        # The cut in characters when the record states one (ADR-0083): the drawing cuts there
+        # exactly. A record that states lines only adds no key.
         stated = params.get("split_offset_utf16")
         cut = {} if stated is None else {"split_offset_utf16": int(stated)}
         continued_parts.setdefault(block, {}).update(
@@ -303,6 +302,8 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
     # once prints no opener of its own: two openers in a row say one thing twice.
     for row in body_rows:
         owner = found.owner(row["block"])
+        if subheads.is_subhead(row, owner):
+            continue
         if (
             page.segment is not None
             and owner.start != page.segment.start

@@ -185,6 +185,8 @@ h2.head { margin: .1rem 0 .4rem; font-size: var(--dt-title-px); line-height: var
 .note-line { max-width: var(--measure); margin: .2rem 0 1rem; font-family: var(--sans); font-size: var(--dt-brief-px); line-height: var(--dt-brief-line); color: var(--quiet); }
 /* A section opener: the page head names the story the reader is in, this names the one that
    starts here. It is drawn from the plan's row flag, so the words are the source's own. */
+.subhead { max-width: var(--measure); margin: 25px 0 .35rem; font-family: var(--serif); font-size: 18px; line-height: 25px; font-weight: 600; letter-spacing: normal; text-transform: none; color: var(--ink); text-align: left; break-after: avoid; }
+.subhead + p { text-indent: 0; }
 .opener { max-width: var(--measure); margin: 1.2rem 0 .3rem; padding-top: .45rem; border-top: 1px solid var(--ink); font-family: var(--sans); font-size: var(--dt-section-px); line-height: var(--dt-section-line); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
 /* A paragraph after an opener starts flush: the opener is the indent. */
 .body .opener + p { text-indent: 0; }

@@ -316,7 +316,12 @@ function pictureView(row) {
 
 function blockView(block) {
   if (block.kind === "heading") {
-    return el("h3", { "data-block": block.block, "data-kind": "heading" }, block.text ?? "");
+    // A subhead: a section of the story it sits in, in the paper's own words, at the
+    // subhead step — sentence case, no tracking, one step above body. Never the display
+    // type an opener gets: a section of this story is not a piece of new material
+    // (TASK-DK0321).
+    return el("h3", { class: "subhead", "data-block": block.block, "data-kind": "heading" },
+      block.text ?? "");
   }
   if (block.kind === "quote") {
     return el("blockquote", { class: "source-quote", "data-block": block.block, "data-kind": "quote" },
