@@ -55,8 +55,9 @@ import warnings
 from pathlib import Path
 
 from app.composition.intent import build_intent, emission_ledger, surface_plan
-from app.composition.intent.ledger import reconcile
+from app.composition.intent.ledger import REPEAT_LABEL, reconcile
 from app.composition.intent.vocabulary import EXERCISED, classed
+from tests._multi import day, filling_lead, item
 from tests.test_composition_ledger_boundaries import (
     body_of,
     drawn_document,
@@ -79,6 +80,10 @@ BATCH = (
     "ledger.picture-duplicated",
     "ledger.drawn.picture-duplicated",
     "ledger.picture-identity-unstated",
+    "ledger.drawn.identity",
+    "ledger.drawn.omission-unstated",
+    "ledger.drawn.unsupported-kind",
+    "ledger.drawn.repeat-not-in-source",
 )
 
 
@@ -289,6 +294,87 @@ def test_a_plan_picture_with_no_identity_is_a_finding():
     only = next(row for row in rows_of(plan) if row.get("kind") == "image")
     del only["url"]
     assert codes_of(reconcile(ledger, plan=plan)) == ["ledger.picture-identity-unstated"]
+
+
+# The four drawn-scope checks that had no emitter until now ---------------------------------
+
+
+def test_a_drawn_page_named_for_the_wrong_block_is_a_finding():
+    """`ledger.drawn.identity`: the running head prints a name that is not its own piece's.
+
+    The field is the probe's `cues.head_fit.running_text`, the one place the drawn artifact states
+    what the running head says. The plan check proves the plan wrote a title; this proves the page
+    printed it.
+    """
+    ledger, _plan, drawn = built(body_of(6))
+    cues = {"head_fit": {"running_text": ledger.pages[0].title}}
+    drawn["pages"][0]["cues"] = cues
+    assert reconcile(ledger, drawn=drawn) == [], "a head that names its own piece is valid"
+    cues["head_fit"]["running_text"] = "Another story's running head, printed over this one"
+    assert codes_of(reconcile(ledger, drawn=drawn)) == ["ledger.drawn.identity"]
+
+
+def held_day():
+    """(ledger, plan, drawn) for a day whose second story is held, and the close page says so."""
+    contract = build_intent(day(filling_lead(), item("next", blocks=2)))
+    ledger = emission_ledger(contract)
+    plan = surface_plan(contract)
+    drawn = drawn_document(ledger, plan)
+    assert reconcile(ledger, plan=plan) == [], str(reconcile(ledger, plan=plan))
+    assert reconcile(ledger, drawn=drawn) == [], str(reconcile(ledger, drawn=drawn))
+    assert [omission.title for omission in ledger.omissions] == ["Story big"]
+    # The probe states the held list as one row per `.held-list` item: the title, then its cost.
+    held = [
+        f"{row['title']} {row['blocks']} blocks · held for length"
+        for row in plan["pages"][-1]["list"]
+    ]
+    for page in drawn["pages"]:
+        page["held"] = held
+    assert reconcile(ledger, drawn=drawn) == [], "a close page that names the held story is valid"
+    return ledger, plan, drawn
+
+
+def test_a_drawn_omission_the_close_page_does_not_name_is_a_finding():
+    """`ledger.drawn.omission-unstated`: the paper held a story and the page never says so.
+
+    The plan check proves the plan named the held title. This proves a reader can read it: the
+    drawn close page's held list is emptied, and one story the edition withheld becomes invisible.
+    """
+    ledger, _plan, drawn = held_day()
+    for page in drawn["pages"]:
+        page["held"] = []
+    assert codes_of(reconcile(ledger, drawn=drawn)) == ["ledger.drawn.omission-unstated"]
+
+
+def test_a_drawn_block_of_an_unknown_kind_is_a_finding():
+    """`ledger.drawn.unsupported-kind`: the page holds a block no check has a reading for.
+
+    A drawn row called anything outside the kinds the ledger accounts for is content whose text,
+    rows and pictures nothing compares, so the page can print it and reconcile clean. The plan's
+    own `unsupported` marker is not this: the plan reports it as `ledger.unsupported-kind`.
+    """
+    ledger, _plan, drawn = built(body_of(6))
+    drawn["pages"][0]["blocks"][2]["kind"] = "embed"
+    assert codes_of(reconcile(ledger, drawn=drawn)) == ["ledger.drawn.unsupported-kind"]
+
+
+def test_a_drawn_repeat_the_source_does_not_carry_is_a_finding():
+    """`ledger.drawn.repeat-not-in-source`: the page prints a quotation the story never said.
+
+    Two findings, two questions about one invented quote: it differs from the record
+    (`repeat-mismatch`) and it is in no source block (`repeat-not-in-source`). Only the second
+    says the reader is shown words nobody wrote.
+    """
+    ledger, _plan, drawn = quoted()
+    invented = "A sentence the source never carried, set as a pull quote."
+    drawn["pages"][0]["repeats"] = [
+        {**row, "text": invented, "clause": invented, "label": REPEAT_LABEL}
+        for row in drawn["pages"][0]["repeats"]
+    ]
+    assert codes_of(reconcile(ledger, drawn=drawn)) == [
+        "ledger.drawn.repeat-mismatch",
+        "ledger.drawn.repeat-not-in-source",
+    ]
 
 
 # The register, held to what it says about this batch -----------------------------------------

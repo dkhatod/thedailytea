@@ -458,8 +458,8 @@ SPINE: Final[tuple[Row, ...]] = (
     Row('I', KEPT, (
         Code('ledger.repeat-not-in-source', EXERCISED,
               'test_a_figure_whose_value_is_not_in_its_cited_block_is_a_finding'),
-        Code('ledger.drawn.repeat-not-in-source', MISSING,
-              'counterexample: a drawn repeat the source lacks'),
+        Code('ledger.drawn.repeat-not-in-source', EXERCISED,
+              'test_a_drawn_repeat_the_source_does_not_carry_is_a_finding'),
     )),
     # I · the ledger: the plan and the drawn page reconciled against the source
     Row('I', KEPT, (
@@ -478,20 +478,20 @@ SPINE: Final[tuple[Row, ...]] = (
     Row('I', PROPOSAL, (
         Code('ledger.omission-unstated', EXERCISED,
               'test_a_plan_omission_with_no_reason_is_a_finding'),
-        Code('ledger.drawn.omission-unstated', MISSING,
-              'counterexample: a drawn omission with no reason'),
+        Code('ledger.drawn.omission-unstated', EXERCISED,
+              'test_a_drawn_omission_the_close_page_does_not_name_is_a_finding'),
     )),
     # I · the ledger: the plan and the drawn page reconciled against the source
     Row('I', KEPT, (
         Code('ledger.unsupported-kind', EXERCISED,
               'test_an_unknown_block_kind_is_a_finding_not_silence'),
-        Code('ledger.drawn.unsupported-kind', MISSING,
-              'counterexample: a drawn block of an unknown kind'),
+        Code('ledger.drawn.unsupported-kind', EXERCISED,
+              'test_a_drawn_block_of_an_unknown_kind_is_a_finding'),
     )),
     # I · the ledger: the plan and the drawn page reconciled against the source
     Row('I', KEPT, (
-        Code('ledger.drawn.identity', MISSING,
-              'counterexample: a drawn page named for the wrong block'),
+        Code('ledger.drawn.identity', EXERCISED,
+              'test_a_drawn_page_named_for_the_wrong_block_is_a_finding'),
     )),
     # I · the ledger: the plan and the drawn page reconciled against the source
     Row('I', KEPT, (

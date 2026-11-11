@@ -43,7 +43,6 @@ PROSE_KINDS: Final[frozenset[str]] = frozenset({"paragraph", "heading", "quote"}
 # The one wording a repeat must carry. A repeat without its label is a substitute.
 REPEAT_LABEL: Final[str] = "repeated from the text"
 
-
 # One normalisation rule for asset identity: the same asset behind a resize prefix or a
 # size token counts as one identity. Decode percent-encoding, drop query and fragment,
 # keep the last path segment, lower-case it, and strip resize tokens
@@ -680,51 +679,6 @@ def _compare_repeats(ledger: Ledger, plan: Mapping[str, Any]) -> list[Finding]:
     return findings
 
 
-def _compare_drawn_repeats(ledger: Ledger, drawn: Mapping[str, Any]) -> list[Finding]:
-    """The rendered repeat is checked for text and label, not for the plan's flag."""
-    findings: list[Finding] = []
-    wanted = {repeat.device: repeat for repeat in ledger.repeats}
-    shown: dict[str, list[Mapping[str, Any]]] = {}
-    for page in drawn.get("pages") or ():
-        for repeat in page.get("repeats") or ():
-            shown.setdefault(str(repeat.get("device")), []).append(repeat)
-
-    for device, repeat in wanted.items():
-        entries = shown.get(device, [])
-        if not entries:
-            findings.append(Finding("ledger.drawn.repeat-missing", {"device": device}))
-            continue
-        for entry in entries:
-            text = str(entry.get("clause") if device == "figure" else entry.get("text") or "")
-            if text != repeat.text:
-                findings.append(
-                    Finding(
-                        "ledger.drawn.repeat-mismatch",
-                        {"device": device, "block": repeat.block, "drawn": text[:60]},
-                    )
-                )
-            if device == "figure" and repeat.value is not None:
-                drawn_value = str(entry.get("value") or "")
-                if drawn_value != repeat.value:
-                    findings.append(
-                        Finding(
-                            "ledger.drawn.repeat-value-mismatch",
-                            {"device": device, "expected": repeat.value, "drawn": drawn_value},
-                        )
-                    )
-            if str(entry.get("label") or "").strip().lower() != REPEAT_LABEL:
-                findings.append(
-                    Finding(
-                        "ledger.drawn.repeat-unlabelled",
-                        {"device": device, "label": entry.get("label")},
-                    )
-                )
-    for device in shown:
-        if device not in wanted:
-            findings.append(Finding("ledger.drawn.repeat-extra", {"device": device}))
-    return findings
-
-
 def _compare_omissions(ledger: Ledger, plan: Mapping[str, Any]) -> list[Finding]:
     findings: list[Finding] = []
     named = [row.get("title") for page in plan.get("pages") or () for row in page.get("list") or ()]
@@ -924,7 +878,12 @@ def reconcile(
         findings.extend(_compare_reading(ledger, rows, drawn=True))
         findings.extend(_compare_pictures(ledger, rows, drawn=True))
         findings.extend(_compare_split(drawn, ledger))
-        findings.extend(_compare_drawn_repeats(ledger, drawn))
+        # The drawn pass is its own module (see `ledger_drawn`): it answers what the reader
+        # receives, and five of its checks exist for no other scope. Imported here, not at the
+        # top, because it reads this module's ledger type and its two row readers.
+        from app.composition.intent import ledger_drawn
+
+        findings.extend(ledger_drawn.drawn_findings(ledger, drawn))
     return findings
 
 
