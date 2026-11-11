@@ -4,7 +4,7 @@ title: "A reader-side harness: mechanical invariants hard, editorial report hone
 owner: "Dhruv Khatod"
 branch: ""
 base: "e5350e23fd614ec7e4e0de7ec438da873480a214"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: IN_PROGRESS
 subproject: "testing"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -97,14 +97,35 @@ one artefact, a report header that names its inputs.
 3. Emit the editorial report per page and for the day; adopt `planContinuity.test.ts` as-is.
 
 ## Progress
-- <date>: <what happened, what was decided>
+- 2026-11-11: Read `README-reader-gap.md`, `reader-gap-check.mjs`, `reader-gap-core.mjs`, `fromPlan.ts`,
+  `+page.server.ts`, `furniture.capacity_for`, `claims.accounting_balance_of`. Extended the harness; did
+  not replace it. Two new modules: `frontend/scripts/reader-gap-plan.mjs` (five mechanical invariants,
+  no file system) and `frontend/scripts/reader-gap-editorial.mjs` (the report that never fails).
+- Measured the five invariants against all 22 plans under `harness-local/` (11 snapshots x a4/phone):
+  **zero findings**, only notes. Two rules were changed because of what these plans said:
+  (a) an out-of-order row that states `deferred_from_page` is recorded, not failed (7 of 11 a4 plans
+  move a picture; all of them state it); (b) the accounting check is hard for the lead only, because
+  the plan publishes no segmentation for any other item.
+- Invariant 3's unit is the item's first page, not `jump_in`: a section mark inside a long story is a
+  passage, and the editorial half asks about it (`passage`). This came from the smoke run, which first
+  reported four false reds on `doors-a4`.
+- Found a real plan/reader disagreement: `mixed-day` A13 is the plan's close page and
+  `placedPages` draws no sheet for it (an empty page has no item, so no page). Plan 13, reader 12.
+- The reference mode's exit code is now 1 when the plan half has a finding (was always 2), so "1 means
+  a mechanical finding" holds in every mode. `pages: []` and `overall: stale|incomplete` are unchanged.
+- Questions Q8.1-Q8.6 in `harness-local/questions.md`; each names the option taken and how to reverse it.
 
 ## Recall
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- <PR URL, migration files, ADR links>
+- `frontend/scripts/reader-gap-plan.mjs` (+ `.d.mts`) — the five invariants, no file system
+- `frontend/scripts/reader-gap-editorial.mjs` (+ `.d.mts`) — the report that never fails
+- `frontend/scripts/reader-gap-check.mjs` — both halves wired into the existing CLI
+- `frontend/src/lib/layout/readerGapInvariants.test.ts` — 25 tests, one doctored plan per invariant
+- `frontend/scripts/README-reader-gap.md` — the invariants, the report, the exit codes
+- `harness-local/questions.md` Q8.1-Q8.6
 
 ## Claims
 <!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even
@@ -114,7 +135,12 @@ one artefact, a report header that names its inputs.
 
 | claim | probe | result | not proved |
 |---|---|---|---|
-| <one sentence a reader would recognise> | `<exact command>` or `path/to/artifact.json` -> `<field>` | <the number or the pass count> | <what this does not cover> |
+| Every mechanical invariant is red on a plan that breaks it, and clean on the same plan unbroken | `cd frontend && ./node_modules/.bin/vitest run src/lib/layout/readerGapInvariants.test.ts` | 25 passed, 0 failed | the fixtures are three-page plans, so no test exercises a real composer plan |
+| The five invariants do not cry wolf on the plans this repo has | `node /tmp/sweep.mjs` (scratch: `checkPlan` over every plan under `harness-local/`) | 22 plans, 0 findings, notes only | a scratch script, not a committed check; it reads the mutable slice output by hand, never at test time |
+| The harness runs the real reader and produces both halves | `CHROME_BIN=... node scripts/reader-gap-check.mjs ../harness-local/plan-reader/doors-a4.json a4 estimate http://127.0.0.1:5199 --historical` | exit 2, `mechanical.verdict: mechanical-clear`, 13 sheets measured, 4 asks answered | an unbound historical reader: not a current-build verdict; the dev server on 5199 was shared with other agents in the tree |
+| A plan whose pages and drawing disagree is named | same command on `../harness-local/slice/out/mixed-day/plan-a4.json` | exit 1, `plan.page-count` (13 against 12) and `plan.close-not-drawn` A13 | the cause is `placedPages` dropping a page with no item; the fix belongs to the composer or the reader, not here |
+| The editorial half never returns a pass, and an unmeasured page is incomplete | `vitest run ... readerGapInvariants.test.ts` -> `the editorial report` | no `pass` in `asks`; unmeasured continuation answers `incomplete` | it cannot judge whether the words are right, whether a head is the right size, or whether a picture belongs |
+| None of the three modules can read the mutable slice output | `readerGapInvariants.test.ts` -> `keeps the mutable slice output out of the modules` | no `node:fs`, `readFile` or `readdir` in `reader-gap-plan.mjs`, `reader-gap-editorial.mjs`, `reader-gap-core.mjs` | the CLI itself still writes its own pinned fixture under `harness-local/plan-reader`, and `--snapshot` copies the tree |
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran
@@ -133,9 +159,15 @@ one artefact, a report header that names its inputs.
 - none
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
-- **PR:**
+- **Current state:** The harness has both halves. Five mechanical invariants fail hard with a
+  test-the-test each; the editorial report answers four questions per edition and can never fail a
+  build. Gates run on this revision: `vitest run` over `readerGapInvariants`, `readerGapAudit`,
+  `planContinuity`, `pinnedInventory`, `readerSnapshot` (38 passed); `svelte-check` 0 errors; two
+  smoke runs against a dev server on 5199 (`doors-a4` clean, `mixed-day` red on the close page).
+- **Next action:** the owner's slice round — run `npm run audit:reader` over the ring and read
+  `mechanical.findings` first, `editorial.asks` second. Then decide `mixed-day` A13: a plan should
+  not state a page nothing prints on.
+- **PR:** none opened: six agents share this tree and the brief asked for a report, not a merge.
 - **Merge commit:**
 
 ## Verification

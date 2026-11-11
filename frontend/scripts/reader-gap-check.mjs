@@ -1,5 +1,12 @@
 #!/usr/bin/env node
-/** Browser evidence for gaps in a pinned plan drawn by the real development reader. */
+/**
+ * Browser evidence for a pinned plan drawn by the real development reader.
+ *
+ * Two halves, and the split is the point. `reader-gap-plan.mjs` checks five mechanical invariants
+ * and can fail the run; `reader-gap-editorial.mjs` writes a page-level report for a person and can
+ * never fail it. A finding names its unit and its scope — "page 6 of mixed-day a4" — and a page
+ * the run could not see is `incomplete`, never a pass.
+ */
 import { readFile, writeFile, mkdir, unlink } from 'node:fs/promises';
 import { createHash, randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -7,6 +14,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { assessPage } from './reader-gap-core.mjs';
+import { checkPlan } from './reader-gap-plan.mjs';
+import { editorialReport } from './reader-gap-editorial.mjs';
 import { startReaderSnapshot } from './reader-audit-snapshot.mjs';
 
 const [input, shape, pass, origin, mode, reference, ...extraArgs] = process.argv.slice(2);
@@ -21,11 +30,38 @@ if (host && !['localhost', '127.0.0.1', '[::1]'].includes(host.hostname)) {
   console.error('Only a local development reader may be inspected.');
   process.exit(2);
 }
+
+/**
+ * What to call the plan in a finding.
+ *
+ * A slice plan is `out/<snapshot>/plan-<shape>.json`, so the snapshot is its directory. The
+ * reader's own exports are `plan-reader/<name>-<shape>.json`, so the snapshot is its file name.
+ * Either way the finding says `page 6 of mixed-day a4`, never `a page`.
+ */
+function planScopeName(file) {
+  const base = path.basename(file).replace(/\.json$/, '');
+  const shaped = new RegExp(`^(.*?)-?(${shape})$`).exec(base);
+  if (/^plan-/.test(base)) return path.basename(path.dirname(file));
+  return shaped?.[1] || base;
+}
+
+/**
+ * One verdict for one run. A finding is a failure; a check this run could not take is
+ * `incomplete`, and only a run that saw everything it asked for is `mechanical-clear`. Nothing is
+ * ever `pass`: a clear mechanical half says what it checked, not that the paper is good.
+ */
+function verdictOf(mechanical, unmeasured = []) {
+  if (mechanical.findings.length) return 'fail';
+  const blind = unmeasured.length > 0 || mechanical.notes.some((note) => /unmeasured|unstated/.test(note.code));
+  return blind ? 'incomplete' : 'mechanical-clear';
+}
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const extra = path.join(root, 'harness-local', 'plan-reader');
 const name = `audit-${randomBytes(12).toString('hex')}`;
 const pinned = path.join(extra, `${name}-${shape}.json`);
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
+const scopeName = planScopeName(input);
 let browser;
 let snapshot;
 let created = false;
@@ -36,20 +72,35 @@ try {
   const plan = JSON.parse(bytes.toString());
   if (!Array.isArray(plan.pages) || !plan.pages.length) throw new Error('plan has no pages');
   if (plan.geometry?.format && plan.geometry.format !== shape) throw new Error('shape does not match the plan');
+
+  /**
+   * The plan half. It runs without a browser, so a reference run — the only run with two plans in
+   * hand — can compare free space even though it draws nothing.
+   */
+  const referencePlan = reference ? JSON.parse((await readFile(reference)).toString()) : null;
+  const referenceName = reference ? planScopeName(reference) : null;
+
   if (mode === '--reference') {
     const referenceDigest = digest(await readFile(reference));
     const match = digest(bytes) === referenceDigest;
-    console.log(JSON.stringify({
+    const mechanical = checkPlan(plan, { name: scopeName, shape, reference: referencePlan, referenceName });
+    const result = {
       overall: match ? 'incomplete' : 'stale',
       header: { revision, working_tree_dirty: dirty, plan_sha256: digest(bytes), reference_plan_sha256: referenceDigest,
         material_sha256: plan.material_sha256 ?? null, shape, pass, pass_source: 'caller-supplied, not independently verified' },
       provenance: { plan: match ? 'match' : 'mismatch', reference: 'caller-selected, currentness unverified', renderer: 'unverified' },
+      mechanical: { ...mechanical, unmeasured_pages: [], verdict: verdictOf(mechanical) },
+      editorial: editorialReport(plan, { name: scopeName, shape }),
       pages: [],
       note: match ? 'The plan matches the selected reference, but the reader renderer is not bound. No current-build findings were produced.' :
         'The plan differs from the selected reference. No current-build findings were produced.'
-    }, null, 2));
-    process.exit(2);
+    };
+    console.log(JSON.stringify(result, null, 2));
+    // One meaning per code: 1 is a mechanical finding, in every mode. The provenance verdict is
+    // still `stale` or `incomplete`; a plan can be broken and currentness unproven at once.
+    process.exit(mechanical.findings.length ? 1 : 2);
   }
+
   if (mode === '--snapshot') {
     snapshot = await startReaderSnapshot(path.join(root, 'frontend'), bytes, shape);
   } else {
@@ -69,13 +120,16 @@ try {
   await page.locator('article[data-page]').first().waitFor({ state: 'attached', timeout: 15000 });
   await page.evaluate(() => document.fonts.ready);
   const pageLabel = (index) => `${String.fromCharCode(65 + Math.floor(index / 26) % 26)}${index % 26 + 1}`;
+  /** Every sheet the reader drew, by its own label. The second opinion on the plan's page count. */
+  const drawn = await page.locator('article[data-page]').evaluateAll((nodes) =>
+    nodes.map((node) => node.getAttribute('data-page')).filter(Boolean));
   const assessments = [];
   for (let i = 0; i < plan.pages.length; i++) {
     const planned = plan.pages[i];
     const label = pageLabel(i);
     const sheet = page.locator(`article[data-page="${label}"]`);
     if (!await sheet.count()) {
-      assessments.push({ page: i + 1, mechanical: 'incomplete', failures: [], editorial: [], note: 'No reader sheet was found.' });
+      assessments.push({ page: i + 1, mechanical: 'incomplete', failures: [], editorial: [], heads: null, missing: true, note: 'No reader sheet was found.' });
       continue;
     }
     const tab = page.getByRole('button', { name: new RegExp(`^${label}(, current page)?$`) });
@@ -113,15 +167,22 @@ try {
             }
           }
         }
-        return { drawnColumns: cols, columnLines: lines.map((line) => line.size), overflowPx: Math.max(0, over) };
+        // The heads the page actually draws, one per placement: the only evidence that a page's
+        // identity reached the paper rather than stopping in the plan.
+        const heads = Array.from(element.querySelectorAll('[data-item]'))
+          .map((node) => node.querySelector('.story-headline')?.textContent?.trim() ?? '')
+          .filter(Boolean);
+        return { drawnColumns: cols, columnLines: lines.map((line) => line.size), overflowPx: Math.max(0, over), heads };
       });
       if (!observation) throw new Error('Sheet has no measurable grid');
       const next = plan.pages[i + 1];
       const continuedOnNextPage = Boolean(next && next.item === planned.item && (next.regions ?? []).some((r) => (r.blocks?.body ?? []).length));
       assessments.push({ ...assessPage({ page: i + 1, plannedColumns: planned.grid?.columns ?? null, ...observation, continuedOnNextPage }),
+        heads: observation.heads,
         planned: { role: planned.role ?? null, used_px: planned.used_px ?? null, break_code: planned.reason?.code ?? null } });
     } catch (error) {
-      assessments.push({ page: i + 1, mechanical: 'incomplete', failures: [], editorial: [], note: `Page could not be measured: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}` });
+      assessments.push({ page: i + 1, mechanical: 'incomplete', failures: [], editorial: [], heads: null,
+        note: `Page could not be measured: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}` });
     }
   }
   const planPath = snapshot ? path.join(snapshot.temp, 'harness-local', 'plan-reader', `${snapshot.name}-${shape}.json`) : pinned;
@@ -129,9 +190,22 @@ try {
   if (snapshot && !await snapshot.verify()) throw new Error('private renderer snapshot changed during the run');
   const finalRevision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
   if (!snapshot && revision !== finalRevision) throw new Error('Git revision changed during the run');
+
+  const mechanical = checkPlan(plan, {
+    name: scopeName,
+    shape,
+    drawn: { labels: drawn, count: drawn.length },
+    drawnPages: assessments.map((row) => ({ heads: row.heads ?? null })),
+    reference: referencePlan,
+    referenceName
+  });
+  // A page the browser could not measure is not a page the plan passed.
+  const unmeasured = assessments.filter((row) => row.mechanical === 'incomplete')
+    .map((row) => ({ page: row.page, note: row.note ?? null }));
+  const failed = assessments.some((row) => row.mechanical === 'fail');
   const result = {
     // This first check cannot yet prove that a whole edition is good.
-    overall: `${snapshot ? 'snapshot' : 'historical'}-${assessments.some((row) => row.mechanical === 'fail') ? 'fail' : 'incomplete'}`,
+    overall: `${snapshot ? 'snapshot' : 'historical'}-${mechanical.findings.length || failed ? 'fail' : 'incomplete'}`,
     header: { revision, final_revision: finalRevision, working_tree_dirty: dirty, plan_sha256: digest(bytes), material_sha256: plan.material_sha256 ?? null, shape, pass,
       pass_source: 'caller-supplied, not independently verified', renderer_snapshot_sha256: snapshot?.fingerprint ?? null,
       browser_version: browser.version(), node_version: process.version },
@@ -139,11 +213,23 @@ try {
       renderer: snapshot ? 'private-source-and-dependencies' : 'unverified', current_build_claim: false },
     scope: snapshot ? 'private reader snapshot; input currentness, external resources and browser executable are not bound' :
       'historical plan observed in an unbound development reader; not evidence about the current build or historical renderer',
+    mechanical: { ...mechanical, unmeasured_pages: unmeasured, verdict: verdictOf(mechanical, unmeasured) },
+    editorial: editorialReport(plan, { name: scopeName, shape, observations: assessments.map((row) => ({ page: row.page, missing: row.missing === true })) }),
     pages: assessments,
-    not_checked: ['complete reading order and continuity', 'missing or duplicated text', 'all block accounting', 'image clipping', 'editorial quality', 'input currentness', 'external resources', 'browser executable binding', 'renderer revision binding']
+    not_checked: [
+      'complete reading order and continuity',
+      'missing or duplicated text',
+      'block accounting beyond the lead item (the plan publishes only its own segmentation)',
+      'image clipping',
+      'editorial quality',
+      'input currentness',
+      'external resources',
+      'browser executable binding',
+      'renderer revision binding'
+    ]
   };
   console.log(JSON.stringify(result, null, 2));
-  process.exitCode = result.overall.endsWith('-fail') ? 1 : 2;
+  process.exitCode = result.mechanical.findings.length || failed ? 1 : 2;
 } catch (error) {
   console.error(`Reader gap check incomplete: ${error instanceof Error ? error.message : String(error)}`);
   process.exitCode = 2;
