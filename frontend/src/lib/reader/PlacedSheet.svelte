@@ -53,6 +53,7 @@
 	import Row from '../looks/Row.svelte';
 	import Tile from '../looks/Tile.svelte';
 	import { isEntryLook, lookFor } from '../looks';
+	import Door from './Door.svelte';
 	import Media from '../renderers/Media.svelte';
 	import { rendererFor } from '../renderers';
 	import Blocks from '../renderers/Blocks.svelte';
@@ -365,6 +366,9 @@
 			>
 				{#if stacked}
 					<!-- Drawn once, inside its block's stack above. -->
+				{:else if placement.role === 'door'}
+					<!-- A story the edition could not fit, as a door: its own words, its own link. -->
+					<Door {item} />
 				{:else if item.sketch}
 					<!-- A sketch sample, not a story (ADR-0047 §4). Its rows are the
 					     composer's, measured on real text of the same length; only the

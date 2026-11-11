@@ -90,6 +90,10 @@ export interface PlanPage {
   item: string;
   grid?: PlanGrid | null;
   regions?: PlanRegion[];
+  /** The stories the edition could not fit, as doors (`briefs.py`, TASK-DK0297/0336). */
+  briefs?: PlanBrief[];
+  /** The stories held for length, as the plan's ledger states them. Read, never rewritten. */
+  held?: { item: string; title: string; reason: { kind: string; code: string } }[];
   running_title?: string | null;
   section?: string | null;
   opens?: boolean;
@@ -110,6 +114,22 @@ interface BlockParts {
   /** Where the cut falls in the block's text, in UTF-16 units; null when the plan states none. */
   offset: number | null;
   lines: Map<number, number>;
+}
+
+/**
+ * One brief: the source's own title and deck, and the item's own URL.
+ *
+ * A close page carries no regions, so before TASK-DK0336 the product reader drew nothing for the
+ * stories the paper could not fit - the slice drew the links and the product did not. The adapter
+ * turns each row into an item with a `door` placement, which is how the sheet draws it.
+ */
+export interface PlanBrief {
+  item: string;
+  title: string;
+  summary?: string | null;
+  summary_absent?: boolean;
+  url?: string | null;
+  source?: string | null;
 }
 
 export interface Plan {
@@ -451,6 +471,43 @@ export function editionFromPlan(plan: Plan): AdaptedPlan {
         placement
       });
       row += placement.rowSpan;
+      wrote += 1;
+    }
+    // The stories held for length: a row a reader can open, on the page that states what the
+    // edition did not print. A door is not a printed story - it stays `held` in the plan (`the
+    // close page's own `held` rows) and the reader counts it as a door, not as a page of text.
+    for (const brief of page.briefs ?? []) {
+      const placement: Placement = {
+        page: label,
+        row,
+        col: 0,
+        colSpan: 1,
+        rowSpan: 3,
+        lines: 3,
+        sectionKey: page.item,
+        blockKey: `${page.item}#door-${brief.item}`,
+        role: 'door',
+        part: 1,
+        parts: 1,
+        blockStart: null,
+        blockEnd: null,
+        continuesOnPage: null,
+        continuedFromPage: null
+      };
+      items.push({
+        sectionKey: page.item,
+        position: items.length,
+        type: 'article',
+        title: brief.title,
+        url: (brief.url ?? '').trim() || null,
+        publishedAt: null,
+        source: (brief.source ?? '').trim(),
+        summary: (brief.summary ?? '').trim() || undefined,
+        body: [],
+        reasons: [],
+        placement
+      });
+      row += 3;
       wrote += 1;
     }
     if (wrote === 0) emptyPages.push(index + 1);
