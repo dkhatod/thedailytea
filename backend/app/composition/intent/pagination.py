@@ -61,7 +61,12 @@ SPLIT_MIN_LINES: Final[int] = 2
 # A paragraph short enough to read as one object is never split, however much room is left: the
 # owner's call (2/2 of a four-line paragraph reads as a mistake, not a page break), and it is also
 # what keeps the record rare enough to mean something.
-SPLIT_MIN_PARAGRAPH_LINES: Final[int] = 5
+#: The shortest paragraph a page break may split, in **the lines the paginator counts**: a drawn
+#: column's. Q10's "four lines" was authored where a line held `chars_per_line` = 73 characters and
+#: the column holds 42.2, so the same paragraph is `73 / 42.2 = 1.73x` as many lines: four box lines
+#: is 6.9 column lines, and 7 keeps a paragraph a reader sees as short from ever being split. A
+#: paragraph's lines re-base with the measure; this floor is about text length, so it does.
+SPLIT_MIN_PARAGRAPH_LINES: Final[int] = 7
 #: A picture on the front page leaves room for the rows that follow it. Block heights are
 #: rounded to 0.1px and a browser rounds a line up, so a reserve that is exactly the following
 #: rows' height can still fail to place them: `long-read`'s phone front reserved 327.8px for a
@@ -69,6 +74,9 @@ SPLIT_MIN_PARAGRAPH_LINES: Final[int] = 5
 #: The slack is the rounding, stated once, and it is smaller than one line of type.
 FRONT_START_SLACK_PX: Final[float] = 6.0
 
+#: A **furniture floor measured against the box**, not a paragraph's length: what a front page owes
+#: the reader by way of a start. Converting it to column lines would be a policy change (it would
+#: demand 14), not arithmetic — TASK-DK0321 review.
 MIN_FRONT_LINES: Final[int] = 8
 
 #: Segment kinds that never start a piece of their own. A picture and a closing run belong with the
@@ -86,6 +94,8 @@ STUB_PATTERN: Final[re.Pattern[str]] = re.compile(
     r"subscribe|sign\s+up|newsletter|photo(?:graph)?\s+by|illustration\s+by|credit:"
     r")"
 )
+#: A **furniture floor measured against the box** (how little a last page may carry and still be a
+#: page), not a paragraph's length: it does not re-base with the column.
 MIN_LAST_LINES: Final[int] = 2
 
 # A step budget is a guard against a defect, not a plan. If it trips, the caller hears it.
@@ -213,8 +223,17 @@ def estimate_height(kind: str, text: str | None, box: PageBox, *, rows: int = 0)
 
 
 def _lines_of(item: Item, box: PageBox) -> int:
-    """The lines this block takes a drawn column, from `page_items`' one wrap (TASK-DK0321)."""
-    return item.lines or max(1, round(item.height / box.line_px))
+    """The lines this block takes a drawn column — never fewer than the count it states.
+
+    **The conservation guard** (TASK-DK0321 review): the larger of what the item states and what
+    its own text wraps to at the drawn column, so a re-measure can only *tighten* a rule, never
+    loosen one by counting the same paragraph differently. That is the layer that catches the class
+    the Q10 re-base was an instance of.
+    """
+    stated = item.lines or max(1, round(item.height / box.line_px))
+    if item.text is None or item.kind not in ("paragraph", "heading", "quote"):
+        return stated
+    return max(stated, math.ceil(len(item.text) / drawn_chars(box)))
 
 
 def stub_kind(kind: str, text: str | None) -> str:
