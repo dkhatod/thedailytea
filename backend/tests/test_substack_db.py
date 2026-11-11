@@ -367,3 +367,46 @@ async def test_refresh_of_an_empty_paper_does_nothing(
             )
             == []
         )
+
+
+async def test_a_writers_profile_link_follows_the_publication_it_writes(
+    api: httpx.AsyncClient,
+    database: Database,
+    session: AsyncSession,
+    web: FakeWeb,
+    plugins: dict[str, LoadedPlugin],
+    users: list[str],
+) -> None:
+    """ADR-0077 end to end: `substack.com/@writer` is added through the API as
+    the profile itself, and the refresh reads the publication the profile names
+    (`writersdesk`), which is not the handle."""
+    await sign_up(api, users)
+    r = await api.post(
+        "/v1/sources/substack",
+        json={"handle_or_url": "https://substack.com/@Writer", "verify": False},
+    )
+    assert r.status_code == 201, r.text
+    added = r.json()
+    assert added["feed_url"] == "https://substack.com/@writer"
+    paper = (await api.get("/v1/profiles/default")).json()["id"]
+    user_id = (
+        await session.execute(
+            text("SELECT user_id FROM sources WHERE id = :id"), {"id": added["source_id"]}
+        )
+    ).scalar_one()
+
+    web.bodies["substack.com/api/v1/user/writer/public_profile"] = (
+        b'{"handle": "writer", "primaryPublication": {"subdomain": "writersdesk"}}'
+    )
+    web.bodies["writersdesk.substack.com"] = feed(("one", "First post"), generator="Substack")
+    web.bodies["writersdesk.substack.com/api/v1/archive"] = (
+        b'{"posts": [{"slug": "one", "audience": "everyone"}]}'
+    )
+    async with web.client() as http:
+        (result,) = await refresh_profile_sources(
+            database.session_factory, user_id=user_id, profile_id=paper, plugins=plugins, http=http
+        )
+    assert (result.status, result.items_seen) == ("ok", 1)
+    assert await _titles(session, user_id) == ["First post"]
+    # The profile page was never read as a feed.
+    assert "substack.com" in web.requests and "writersdesk.substack.com" in web.requests

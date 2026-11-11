@@ -210,8 +210,25 @@ export function detectSource(typed: string): Detected {
 	) {
 		return { error: `No plugin found for ${host}.` };
 	}
-	return { kind: host.endsWith('.substack.com') ? 'substack' : 'feed' };
+	const path = (parts?.[2] ?? '').split(/[?#]/)[0];
+	if (host === 'substack.com') {
+		// Substack's own site (ADR-0077): a writer's profile, `/@name`, is a
+		// Substack (the plugin looks up which publication it writes). Any other
+		// page, like the app's `/home/post/p-…`, names no publication.
+		return SUBSTACK_PROFILE.test(path) ? { kind: 'substack' } : { error: SUBSTACK_PAGE };
+	}
+	// `open.substack.com/pub/<name>/…` share links included.
+	if (host.endsWith('.substack.com')) return { kind: 'substack' };
+	// A post link, `/p/<slug>`, is Substack's shape on any domain: a custom-domain
+	// Substack. The plugin passes a feed Substack did not make through unfiltered.
+	if (SUBSTACK_POST.test(path)) return { kind: 'substack' };
+	return { kind: 'feed' };
 }
+
+const SUBSTACK_PROFILE = /^\/@[a-z0-9_][a-z0-9_-]{0,62}(?:\/|$)/i;
+const SUBSTACK_POST = /^\/p\/[^/]+\/?$/;
+const SUBSTACK_PAGE =
+	'That Substack link is to a page in the app, not a publication. Paste the publication’s own link, like name.substack.com, or the writer’s profile, substack.com/@name.';
 
 /**
  * A weather location label, or any city the user types, into the slug the

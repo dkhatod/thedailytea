@@ -74,7 +74,10 @@ Plugins import the SDK, never each other, so code two plugins need lives here
   a write-only secret), paid posts they subscribe to come in full from
   `/api/v1/posts/<slug>` and do print. Unless the source sets `include_paid`,
   proven paid posts are not stored at all. A refused login fails the run as
-  `auth_required` (docs/adr/0043, 0044, 0061, 0070).
+  `auth_required` (docs/adr/0043, 0044, 0061, 0070). A source may also follow
+  a writer's profile, `https://substack.com/@<name>`: each fetch asks
+  Substack's public profile which publication it writes (`primaryPublication`)
+  and reads that feed (docs/adr/0077).
 - `anilist` — one public AniList user, through AniList's public GraphQL API
   (no key). New episodes of the shows on their Watching list, a daily
   "Coming up on your list" box, and trending anime and manga, all `article`

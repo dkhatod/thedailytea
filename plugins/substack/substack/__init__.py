@@ -42,6 +42,14 @@ login quietly answers with the preview: a login Substack refuses (401/403)
 fails the run as `auth_required`, so the source shows it needs a new one.
 Any other problem with one post keeps that post's preview.
 
+**A writer's profile (docs/adr/0077).** A source may follow
+`https://substack.com/@<name>` instead of a feed. A profile handle is not
+always the publication's address, and the API that stores the source never
+fetches, so each fetch first asks Substack which publication the profile
+writes (`GET https://substack.com/api/v1/user/<name>/public_profile`, its
+`primaryPublication`), then reads that publication's feed as usual. An unknown
+profile, or one with no publication, is `not_found`.
+
 Settings: `include_paid` (default `false`), `session_cookie` (optional,
 secret), and `full_text` / `include_images` as for RSS (docs/adr/0013).
 
@@ -88,6 +96,11 @@ SESSION_COOKIE = "substack.sid"
 
 _GENERATOR = re.compile(rb"<generator>\s*Substack\s*</generator>")
 
+PROFILE_PREFIX = "https://substack.com/@"
+_PROFILE_HANDLE = re.compile(r"^[a-z0-9_][a-z0-9_-]{0,62}$")
+_PUBLICATION_HOST = re.compile(r"^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
+_SUBDOMAIN = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
+
 
 class _LoginRefused(Exception):
     """Substack answered a signed-in request with 401/403."""
@@ -101,6 +114,12 @@ async def fetch(ctx, config: dict[str, object]) -> FetchResult:
     include_images = bool(config.get("include_images", True))
     include_paid = bool(config.get("include_paid", False))
     login = session_cookie(config.get("session_cookie"))
+
+    if url.startswith(PROFILE_PREFIX):
+        found = await profile_feed(ctx, url.removeprefix(PROFILE_PREFIX))
+        if isinstance(found, TypedFailure):
+            return found
+        url = found
 
     response = await ctx.http.get(url, headers={"Accept": FEED_ACCEPT})
     failure = http_failure(response.status_code)
@@ -132,6 +151,39 @@ async def fetch(ctx, config: dict[str, object]) -> FetchResult:
     except _LoginRefused:
         return TypedFailure("auth_required", "substack login rejected")
     return [_classified(item, audiences, full=post_slug(item) in read_in_full) for item in items]
+
+
+async def profile_feed(ctx, handle: str) -> str | TypedFailure:
+    """The feed of the publication a `substack.com/@<handle>` profile writes.
+
+    `primaryPublication` is the profile's own answer to "which newsletter is
+    yours": its custom domain when it has one, else `<subdomain>.substack.com`.
+    """
+    if not _PROFILE_HANDLE.match(handle):
+        return TypedFailure("schema_violation", "config.url is not a Substack profile")
+    response = await ctx.http.get(
+        f"https://substack.com/api/v1/user/{quote(handle, safe='')}/public_profile",
+        headers={"Accept": "application/json"},
+    )
+    if response.status_code == 404:
+        return TypedFailure("not_found", "substack profile not found")
+    failure = http_failure(response.status_code)
+    if failure is not None:
+        return failure
+    try:
+        profile = json.loads(response.content)
+    except ValueError:
+        return TypedFailure("parse_error", "substack profile is not JSON")
+    publication = profile.get("primaryPublication") if isinstance(profile, dict) else None
+    if not isinstance(publication, dict):
+        return TypedFailure("not_found", "substack profile has no publication")
+    domain = publication.get("custom_domain")
+    if isinstance(domain, str) and _PUBLICATION_HOST.match(domain.lower()):
+        return f"https://{domain.lower()}/feed"
+    subdomain = publication.get("subdomain")
+    if isinstance(subdomain, str) and _SUBDOMAIN.match(subdomain.lower()):
+        return f"https://{subdomain.lower()}.substack.com/feed"
+    return TypedFailure("not_found", "substack profile has no publication")
 
 
 async def _audiences(ctx, base: str, items: list[Item]) -> dict[str, str] | None:
