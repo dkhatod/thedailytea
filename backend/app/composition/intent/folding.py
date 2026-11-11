@@ -24,6 +24,7 @@ from app.composition.intent.pagination import (
     Fitted,
     PageFit,
     is_stub,
+    relocated,
     renumbered,
 )
 from app.composition.intent.terms import Finding, Reason
@@ -91,7 +92,17 @@ class PageIdentity:
     `blocks` pairs each index with a digest of what it prints, `fragments` names a continued
     paragraph's half and the line the renderer cuts at, `devices` the display repeats the page
     carries, `furniture` the rows it prints around the body (an opener, a cue, note rows) and
-    `box` the sheet and the geometry that decide what a block costs.
+    `box` the sheet and the geometry that decide what a block costs. `stubs` names the rows a
+    front page prints as notes; it is a derivation, not a bound field, because the printed fact
+    is the count in `furniture` and the key binds that. A fold needs the indices because the
+    merged sheet's count is the surviving rows', and a stub that was body on a reading page is a
+    note once it prints on the front.
+
+    What a **merged** page prints is not the union of its two pages' furniture: the fold keeps the
+    previous page's beginning and puts the joined page's rows underneath, so the previous page's
+    opener and cue-in print, the joined page's do not, a cue-out prints only when the surviving
+    fragments still leave the sheet mid-continuation, and the note rows are the merged sheet's
+    own. `merged_with` states that page.
     """
 
     blocks: tuple[tuple[int, str], ...]
@@ -100,6 +111,7 @@ class PageIdentity:
     fragments: tuple[tuple[int, int, int], ...] = ()
     devices: tuple[str, ...] = ()
     furniture: tuple[str, ...] = ()
+    stubs: tuple[int, ...] = ()
 
     def __post_init__(self) -> None:
         """Name the page in one order, whatever order the caller knew it in.
@@ -108,27 +120,76 @@ class PageIdentity:
         depends on which one wrote the tuple would change between two passes. The dataclass is
         frozen, so the sorted tuples are set through `object.__setattr__`.
         """
-        for name in ("blocks", "fragments", "devices", "furniture"):
+        for name in ("blocks", "fragments", "devices", "furniture", "stubs"):
             object.__setattr__(self, name, tuple(sorted(set(getattr(self, name)))))
 
     def merged_with(self, other: PageIdentity) -> PageIdentity:
         """The page a fold would print: both pages' material on one sheet.
 
-        The role is the **previous** page's, because that is the sheet that survives — its head,
-        its furniture and its number stay and the folded page's rows join it underneath. The
-        furniture is the union of both, which over-states a page whose incoming cue the merge
-        removes: an over-statement can only miss a match, and a miss is `verified: false`, never a
-        wrong veto. The box comes from the previous page too; both pages of a fold print on one
-        sheet, so two statements that disagree about the sheet make a key that matches nothing.
+        The role, the box and the beginning are the **previous** page's, because that is the sheet
+        that survives: its first row, its opener and its number stay, and the folded page's rows
+        join it underneath. So the furniture of the sheet is not the union of the two pages':
+
+        * the previous page's **opener** prints, because the sheet begins where that page began;
+          the joined page's opener does not, because its first row no longer starts a page;
+        * the previous page's **cue-in** prints, because its first row is still the sheet's first
+          row; the joined page's cue-in does not, because the paragraph it names no longer starts
+          a page;
+        * a **cue-out** prints when the sheet ends mid-continuation, which is a fact about the
+          fragments that survive the merge, not about either page's flags: a continuation whose
+          two halves now print on this one sheet is not a continuation;
+        * the **note rows** are the rows that print on this sheet, so the count comes from the
+          surviving stub rows and the sheet's own role — a stub that was body on a reading page
+          is a note once it prints on the front page.
+
+        A union over-states the sheet, and an over-stated key is not a harmless miss: it is a
+        witness that names a page nobody drew, so a fold that prints correctly can never match a
+        measurement (Q47 #1, Q48 addendum). The key states what the sheet prints or it says
+        nothing.
         """
+        fragments = _surviving_fragments(self.fragments, other.fragments)
+        stubs = self.stubs + other.stubs
+        furniture = set()
+        if "opener" in self.furniture:
+            furniture.add("opener")
+        if "cue-in" in self.furniture:
+            furniture.add("cue-in")
+        if any(half == 0 for _block, half, _cut in fragments):
+            furniture.add("cue-out")
+        if self.role == "front" and stubs:
+            furniture.add(f"notes:{len(set(stubs))}")
         return PageIdentity(
             blocks=self.blocks + other.blocks,
             role=self.role,
             box=self.box,
-            fragments=self.fragments + other.fragments,
+            fragments=fragments,
             devices=self.devices + other.devices,
-            furniture=self.furniture + other.furniture,
+            furniture=tuple(furniture),
+            stubs=stubs,
         )
+
+
+def _surviving_fragments(
+    before: Sequence[tuple[int, int, int]], after: Sequence[tuple[int, int, int]]
+) -> tuple[tuple[int, int, int], ...]:
+    """The continuation fragments that remain fragments once both pages print on one sheet.
+
+    A block continued by a page break prints as two halves on two pages: `(block, 0, cut)` where it
+    begins and `(block, 1, cut)` where it ends. The merge brings both halves onto one page, so that
+    block prints as one piece and neither half is a fragment. A block with only one half here is
+    still continued across the sheet's edge, and its half keeps its cut line.
+    """
+    halves: dict[int, set[int]] = {}
+    cuts: dict[tuple[int, int], int] = {}
+    for block, half, cut in (*before, *after):
+        halves.setdefault(block, set()).add(half)
+        cuts[(block, half)] = cut
+    return tuple(
+        (block, half, cuts[(block, half)])
+        for block, found in sorted(halves.items())
+        if len(found) == 1
+        for half in sorted(found)
+    )
 
 
 def candidate_key(candidate: PageIdentity) -> str:
@@ -143,6 +204,10 @@ def candidate_key(candidate: PageIdentity) -> str:
     A folio is not an identity: that number may hold different blocks in the next plan. This module
     owns the key because it defines what a candidate is, and the measured round imports it to key
     the pages the browser drew, so there is one notion of a candidate and not two.
+
+    `stubs` is deliberately **not** hashed: it is how the merge derives the front page's note
+    count, and `furniture` binds the count that prints. Two pages that print the same rows at the
+    same heights are one page, whichever of those rows the merge needed the indices of.
     """
     body = {
         "blocks": [list(row) for row in candidate.blocks],
@@ -176,9 +241,15 @@ def stated_pages(
 
     This is the fold's own reading of the plan, taken before the fold decides anything, and it is
     the only place these facts are assembled. `paragraph.continued` names a continued paragraph's
-    two pages and the line the renderer cuts at; `starts` names the blocks that begin a piece, and
-    a page that begins with one prints an opener; a stub printed on the front page is a note row,
-    not body (`pagination.is_stub`).
+    line cut and its two pages; `starts` names the blocks that begin a piece, and a page that
+    begins with one prints an opener; a stub printed on the front page is a note row, not body
+    (`pagination.is_stub`).
+
+    The continuation's **two pages** are read from the pages, not from the record, through the one
+    rule for where a block prints (`pagination.relocated`): a boundary split moves one half of a
+    paragraph, and `image-heavy`'s phone record still said 16 -> 17 after block 38 moved to 18, so
+    a cue landed on a page holding block 30. A pair the pages do not print states no cue and no
+    fragment. The **cut line** is still read from the record, because the record is its only home.
 
         A cue's **kind** is read from the same continuation record, because the record is the
         only cue fact that exists before the fold runs: the destination is an output the fold
@@ -186,14 +257,17 @@ def stated_pages(
         match, which costs a verification and never grants one.
     """
     digests = {index: block_digest(row) for index, row in enumerate(body)}
+    holds = {page.number: set(page.blocks) for page in pages.pages}
     fragments: dict[int, list[tuple[int, int, int]]] = {}
     cues: dict[int, set[str]] = {}
-    for record in pages.findings:
+    for record in relocated(pages.findings, pages.pages):
         if record.code != "paragraph.continued":
             continue
         block = int(record.params["block"])
         began = int(record.params["from_page"])
         ends = int(record.params["to_page"])
+        if block not in holds.get(began, ()) or block not in holds.get(ends, ()):
+            continue
         cut = int(record.params.get("split_after_lines") or 0)
         fragments.setdefault(began, []).append((block, 0, cut))
         fragments.setdefault(ends, []).append((block, 1, cut))
@@ -202,14 +276,12 @@ def stated_pages(
     stated: dict[int, PageIdentity] = {}
     for page in pages.pages:
         role = page_role(page.number)
+        stubs = tuple(block for block in page.blocks if _is_stub(body, block))
         furniture = set(cues.get(page.number, ()))
         if page.blocks and page.blocks[0] in starts:
             furniture.add("opener")
-        notes = sum(
-            1 for block in page.blocks if _prints_as_note(body, block, front=role == "front")
-        )
-        if notes:
-            furniture.add(f"notes:{notes}")
+        if role == "front" and stubs:
+            furniture.add(f"notes:{len(stubs)}")
         stated[page.number] = PageIdentity(
             blocks=tuple((block, digests.get(block, "")) for block in page.blocks),
             role=role,
@@ -217,14 +289,16 @@ def stated_pages(
             fragments=tuple(fragments.get(page.number, ())),
             devices=tuple(name for name, _height in page.repeats),
             furniture=tuple(furniture),
+            stubs=stubs,
         )
     return stated
 
 
-def _prints_as_note(body: Sequence[Mapping[str, Any]], block: int, *, front: bool) -> bool:
-    """Does this block print as a note row rather than as body? Only the front page keeps notes:
-    the credit line under the byline. `pagination.stub_kind` is the rule for what a stub is."""
-    if not front or not 0 <= block < len(body):
+def _is_stub(body: Sequence[Mapping[str, Any]], block: int) -> bool:
+    """Would this block print as a note row on a front page? `pagination.stub_kind` is the one
+    rule for what a stub is: a disclosure, a credit, or a numeral. Only the front page prints its
+    stubs as notes; a reading page prints the same rows as body."""
+    if not 0 <= block < len(body):
         return False
     row = body[block]
     return is_stub(str(row.get("kind") or ""), row.get("text"))
@@ -309,8 +383,10 @@ def earn_pages(
     **A number is not a measurement.** Two planned heights are not a page, and a height looked up
     by folio is not this candidate: that number may have held different blocks. A rendered page is
     evidence only for the page it measured, so the channel is keyed by `candidate_key` over the
-    candidate's `PageIdentity` — its material, fragments, devices, role, furniture and box. A match
-    may only **refuse** a merge (Q42): a height over the box vetoes. No match records
+    candidate's `PageIdentity` — its material, fragments, devices, role, furniture and box. The
+    candidate is the page the fold **would print**, stated by `PageIdentity.merged_with` from the
+    previous page and the joined one, so the joined page's opener and cue-in are not in the key. A
+    match may only **refuse** a merge (Q42): a height over the box vetoes. No match records
     `verified: false` and says which kind of unverified it is. Both records carry the key, so a
     refusal is recognisable. `page_identities` is how a candidate gets a key at all: with no
     statement of what the merged page would print, there is nothing to look up, and the fold is

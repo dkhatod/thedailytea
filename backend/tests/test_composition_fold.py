@@ -29,11 +29,12 @@ from app.composition.intent.folding import (
     PageIdentity,
     candidate_key,
     earn_pages,
+    stated_pages,
     text_digest,
 )
 from app.composition.intent.geometry import A4, PHONE
 from app.composition.intent.pagination import Fitted, PageFit
-from app.composition.intent.terms import Reason
+from app.composition.intent.terms import Finding, Reason
 
 
 def paragraph(text: str) -> dict[str, Any]:
@@ -90,11 +91,13 @@ def stated(
     devices: tuple[str, ...] = (),
     role: str = "reading",
     furniture: tuple[str, ...] = (),
+    stubs: tuple[int, ...] = (),
 ) -> PageIdentity:
     """One page stated as it prints: a digest per block, and what the page adds around them.
 
     Every field is a keyword so a test can change one input and keep the rest — that is the shape
-    of this section: same indices, same box, one different fact.
+    of this section: same indices, same box, one different fact. `stubs` is the blocks a front
+    page prints as note rows; a reading page prints the same rows as body.
     """
     printed = tuple((block, text_digest(words)) for block in blocks)
     return PageIdentity(
@@ -103,6 +106,7 @@ def stated(
         devices=devices,
         role=role,
         furniture=furniture,
+        stubs=stubs,
         box=box.as_dict(),
     )
 
@@ -271,16 +275,21 @@ def test_the_page_role_and_the_furniture_around_the_body_are_part_of_the_key():
 
     A front page carries the opener, the note rows and a 300px furniture reserve; a reading page
     carries 96px and an incoming cue. Indices and box say nothing about any of that, so each one
-    of these must move the key.
+    of these must move the key. The furniture stated here is the **surviving** page's: the folded
+    page's own rows join underneath it, so its opener and its cue-in print nowhere.
     """
     reading = fold_key(stated((0, 1)), stated((2,)))
     front = fold_key(stated((0, 1), role="front"), stated((2,)))
     opened = fold_key(stated((0, 1), furniture=("opener",)), stated((2,)))
-    cued = fold_key(stated((0, 1)), stated((2,), furniture=("cue-in",)))
-    noted = fold_key(stated((0, 1), furniture=("notes:2",)), stated((2,)))
+    cued = fold_key(stated((0, 1), furniture=("cue-in",)), stated((2,)))
+    noted = fold_key(stated((0, 1), role="front", furniture=("notes:1",), stubs=(0,)), stated((2,)))
+    joined_flags = fold_key(stated((0, 1)), stated((2,), furniture=("opener", "cue-in")))
 
     assert len({reading, front, opened, cued, noted}) == 5, (
         "role and furniture decide height; a key that ignores them is an indices key"
+    )
+    assert joined_flags == reading, (
+        "the folded page's rows print nowhere: they may not move the key"
     )
 
 
@@ -304,6 +313,186 @@ def test_a_continued_paragraph_split_at_another_line_is_another_page():
     first_half = fold_key(stated((0, 1), fragments=((2, 0, 7),)), stated((2,)))
 
     assert len({from_line_seven, from_line_nine, first_half}) == 3
+
+
+# 1b. The merged sheet is the page that prints, not the union of two pages ----------
+
+
+def test_a_continuation_record_whose_pages_lag_the_split_states_the_cue_where_the_block_prints():
+    """Class 8: the record can name the wrong pages, and a cue stated by number lands on neither.
+
+    `split_at_boundaries` moves one half of a continued paragraph without moving the record with
+    it: `image-heavy`'s phone record for block 38 still said 16 -> 17 after the half moved to 18,
+    so page 16 (block 30) was stated with a cue-out. A cue belongs to the page that holds the block,
+    so the pair is read from the pages, not from the record.
+    """
+    fit = PageFit(
+        (
+            Fitted(1, (0, 1), 400.0, 0.0, Reason("break", "break.capacity", {})),
+            Fitted(2, (2,), 400.0, 0.0, Reason("break", "break.capacity", {})),
+            Fitted(3, (2, 3), 400.0, 0.0, Reason("break", "break.capacity", {})),
+        ),
+        (
+            Finding(
+                "paragraph.continued",
+                {
+                    "block": 2,
+                    "from_page": 1,
+                    "to_page": 2,
+                    "split_after_lines": 4,
+                    "height_px": 100.0,
+                },
+            ),
+        ),
+    )
+    stated = stated_pages(
+        fit,
+        body=[paragraph("a paragraph of several words") for _ in range(4)],
+        starts=frozenset(),
+        box=A4,
+    )
+
+    assert stated[1].furniture == (), "page 1 holds neither half of block 2"
+    assert stated[2].furniture == ("cue-out",), "block 2 begins here and continues on page 3"
+    assert stated[2].fragments == ((2, 0, 4),)
+    assert stated[3].furniture == ("cue-in",)
+    assert stated[3].fragments == ((2, 1, 4),)
+
+
+def test_a_fold_whose_joined_page_opens_a_piece_is_keyed_on_the_page_that_prints():
+    """The witness was systematically wrong for the commonest fold in the corpus.
+
+    The joined page starts a piece, so it prints an opener of its own. A fold keeps the previous
+    page's beginning, so the merged sheet begins where that page began and prints no opener. The
+    identity must state the sheet's opener, not both pages' furniture: a union claimed furniture
+    the page would not print, so the key never matched the page the browser drew (measured:
+    `long-read` and `image-heavy` folds left `verified: false` with `no-measurement`).
+    """
+    previous = stated((0, 1))
+    joined = stated((2,), furniture=("opener",))
+    printed = stated((0, 1, 2))
+
+    assert candidate_key(previous.merged_with(joined)) == candidate_key(printed), (
+        "the merged sheet begins at block 0, which is not a piece start: no opener prints"
+    )
+
+    measured = candidate_key(printed)
+    earned = earn_pages(
+        fit_with((30.0,)),
+        owner=owners("section", "section", "section"),
+        box=A4,
+        rendered_pages={measured: A4.page_h - 20.0},
+        page_identities={1: previous, 2: joined},
+    )
+
+    record = folded(earned)[0]
+    assert record.params["candidate"] == measured, "the key names the page that prints"
+    assert record.params["verified"] is True, "the page the browser drew is this candidate"
+
+
+def test_a_fold_whose_joined_page_continues_a_paragraph_is_keyed_on_the_page_that_prints():
+    """A paragraph cut by a page break prints as one piece once both halves share a sheet.
+
+    The joined page carries the second half, so it prints a cue-in and a fragment; the previous
+    page carries the first half and a cue-out. Neither prints on the merged sheet: the cue-in lost
+    its page, the cue-out lost its break, and the fragment is not a fragment. Only the surviving
+    content decides, so the key must drop all three.
+    """
+    previous = stated((0, 1), fragments=((1, 0, 6),), furniture=("cue-out",))
+    joined = stated((1, 2), fragments=((1, 1, 6),), furniture=("cue-in",))
+    printed = stated((0, 1, 2))
+
+    assert candidate_key(previous.merged_with(joined)) == candidate_key(printed), (
+        "both halves print on one sheet: no cue, no fragment, and the key says so"
+    )
+
+    fit = PageFit(
+        (
+            Fitted(1, (0, 1), A4.capacity(1) - 40.0, 0.0, Reason("break", "break.capacity", {})),
+            Fitted(2, (1, 2), 30.0, 0.0, Reason("break", "break.capacity", {})),
+        ),
+        (),
+    )
+    measured = candidate_key(printed)
+    earned = earn_pages(
+        fit,
+        owner=owners("section", "section", "section"),
+        box=A4,
+        rendered_pages={measured: A4.page_h - 20.0},
+        page_identities={1: previous, 2: joined},
+    )
+
+    record = folded(earned)[0]
+    assert record.params["candidate"] == measured
+    assert record.params["verified"] is True, (
+        "the fused paragraph prints on the merged sheet, so its height is evidence"
+    )
+
+
+def test_a_fold_that_only_joins_the_tail_of_the_same_story_still_matches():
+    """The negative case for the fix: nothing to drop, so nothing may change.
+
+    The joined page has no opener and no cue-in; it is the tail of the piece the previous page
+    opened. The union of the two pages' furniture is already what the sheet prints, so the fix
+    must not turn this match into an unverified fold.
+    """
+    previous = stated((0, 1))
+    joined = stated((2,))
+    printed = stated((0, 1, 2))
+
+    assert previous.merged_with(joined).furniture == ()
+    assert candidate_key(previous.merged_with(joined)) == candidate_key(printed)
+
+    measured = candidate_key(printed)
+    earned = earn_pages(
+        fit_with((30.0,)),
+        owner=owners("section", "section", "section"),
+        box=A4,
+        rendered_pages={measured: A4.page_h - 20.0},
+        page_identities={1: previous, 2: joined},
+    )
+    assert folded(earned)[0].params["verified"] is True
+
+
+def test_a_fold_into_the_front_page_states_the_note_rows_the_merged_sheet_prints():
+    """A short row is body on a reading page and a note on the front page.
+
+    The joined page is a reading page, so it states no notes; once its stub prints on the merged
+    front page the renderer marks it a note (`plan._flag_notes`). The count comes from the rows
+    that print, so a union of the two pages' `notes:N` strings would miss the arriving row.
+    """
+    previous = stated((0, 1), role="front", furniture=("notes:1",), stubs=(1,))
+    joined = stated((2,), stubs=(2,))
+    printed = stated((0, 1, 2), role="front", furniture=("notes:2",), stubs=(1, 2))
+
+    assert candidate_key(previous.merged_with(joined)) == candidate_key(printed), (
+        "two note rows print on the merged front page, and the front's reserve pays for both"
+    )
+
+
+def test_a_fold_of_an_opening_page_nothing_measured_stays_unverified():
+    """Q48 addendum: a correct key is not a verification.
+
+    The candidate now names the page that prints, but no height was drawn for it, so the record
+    still says `no-measurement`: the fix moves which page is looked up, never whether a fold is
+    vouched for.
+    """
+    previous = stated((0, 1))
+    joined = stated((2,), furniture=("opener",))
+    printed = stated((0, 1, 2))
+
+    earned = earn_pages(
+        fit_with((30.0,)),
+        owner=owners("section", "section", "section"),
+        box=A4,
+        page_identities={1: previous, 2: joined},
+    )
+
+    record = folded(earned)[0]
+    assert record.params["candidate"] == candidate_key(printed)
+    assert record.params["verified"] is False
+    assert record.params["measured_px"] is None
+    assert record.params["unverified"] == "no-measurement"
 
 
 def test_the_same_page_stated_twice_from_the_same_facts_is_one_key():
