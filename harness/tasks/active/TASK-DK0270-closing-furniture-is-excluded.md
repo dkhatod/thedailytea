@@ -1,6 +1,6 @@
 ---
 id: TASK-DK0270
-title: "Closing furniture is excluded, not printed as a page"
+title: "A closing label is evidence about a boundary, not authority to omit"
 owner: "Dhruv Khatod"
 branch: ""
 base: "c933fa7f096ae817539d717cfb139160296041d3"        # HEAD sha at task creation; the gate diffs base..HEAD
@@ -13,112 +13,126 @@ updated: "2026-11-11"
 
 ## Goal
 
-A `closing` segment never reaches a page. Its blocks are recorded as exclusions with a structured reason, so a
-reader does not meet the platform's own furniture ("Leave a comment", "Share", "Subscribe now", promo blurb lines)
-as prose, and `long-read` A4 loses the page that held nothing else.
+Every block the platform adds to a newsletter item — "Leave a comment", "Share", "Subscribe now", a promo blurb — gets
+a **disposition of its own, with the evidence that earned it**, and no other block in the same run is touched by that
+evidence. Material the classifier cannot place is preserved and marked, never omitted.
 
 ## Non-goals
 
-- The promo lines **inside** the lead (`long-read` item 0 blocks 1–5). The frozen material keeps no `href`, so a
-  link-line rule cannot fire on it; that is an ingestion question, named separately.
-- The typographic role of a section mark ("1 — Sacred margins" prints at body size). Structurally recognised, visually
-  undecided: a craft-layer task, not this one.
-- Whether any closing furniture should print anywhere. It should not; the close page already says "Not in this edition".
+- **Blanket exclusion of a `closing` segment.** Rejected by review: the segment runs from a marker to the next
+  recognised boundary, so it carries ordinary prose and pictures. In `long-read` item 0 the first closing segment is
+  blocks **5–6**, and block 6 is the wetlands picture printed on A3.
+- The front region (blocks 1–5). Same reason, plus a separate decision that is not exclusion: see `TASK-DK0273`.
+- Section marks ("1 — Sacred margins"): `TASK-DK0274`.
+- Re-freezing the snapshot, and any change to item versions.
 
 ## Definition
 
-**Reading.** The closing segment of a newsletter item — the platform's own UI and promo copy ("Leave a comment",
-"Share", "Subscribe now", four blurb lines) — is recognised by `segments.py` (`boundary.closing`, 7 blocks in
-`long-read` item 0) and then **printed as a page of its own**: `long-read` A4 page 11 holds exactly blocks 43–49.
-The owner's standing ruling is that promotional copy is excluded with its reason recorded. So the segment is
-labelled correctly and printed anyway.
+**Reading.** The manager read `boundary.closing` firing seven times as seven proofs that each block in blocks 43–49 is
+furniture, and proposed excluding the whole segment. Review reproduced the flaw with a synthetic article —
+`opening prose → "Share" → substantive prose → image → heading` — where the segmenter labels all of it closing. A label
+about **where a boundary is** was turned into an **authority to omit**, and it would have deleted a picture a reader is
+meant to see. The seven-block tail is not seven independent proofs either: the longer recommendation-shaped headlines in
+it need their own evidence.
 
-**Assumptions.** (1) The exclusion machinery already exists and is the right home: `segments.excluded()` produces
-`Exclusion` rows, `contract.exclusions` carries them, and accounting already requires `source = printed + excluded`
-(`body.excluded-and-printed`, `body.omitted`). (2) Closing furniture is excluded, not restyled — the close page
-already says "Not in this edition". (3) The anchored `CLOSING_MARKER` list is the vocabulary and stays the single
-copy (a test reads the workbench's `CHROME`).
+**Assumptions.** (1) The exclusion machinery is right and sufficient (`segments.excluded()` → `contract.exclusions` →
+`body.excluded-and-printed` / `body.omitted`); what changes is *who earns a place in it*. (2) The anchored vocabulary
+(`CLOSING_MARKER`, `feedparse.AD_MARKER`) is the only vocabulary, and it stays single-copy. (3) Source accounting must
+reconcile every block: `source = printed + excluded`, and a block that is neither is a finding, not a silence. (4) ADR-0068
+is *proposed*: it treats dropping suspected chrome as a decision needing its own evidence, so it points the same way.
 
-**Ambition (be-ambitious).** Goal beyond the goal: the edition stops paying a page for the platform's furniture, and
-the ledger proves the removal — a reader never sees "Subscribe now", and the record says why it is gone. What a top
-practitioner would do: reuse the one exclusion rule rather than adding a second, and assert the *accounting*, not just
-the absence.
+**Ambition.** Goal beyond the goal: the paper stops printing the platform's own furniture, and the record can defend the
+removal of any individual block — which is the difference between an omission and an editorial judgment. What a top
+practitioner would do: keep the disposition *per block* and test the **correctness of the disposition**, not only the
+arithmetic of reconciliation.
 
-**Rewritten ask.** Make a `closing` segment an exclusion with a reason, so its blocks never reach a page; keep the
-anchored list as the only vocabulary; assert that `long-read` A4 loses its all-furniture page, that every closing
-block appears in `exclusions` and in none in `printed`, and that the ledger stays whole.
+**Rewritten ask.** Give each block the evidence it needs and nothing it does not: a block is excluded only when a
+narrow, per-block rule names it (an anchored marker, a platform UI label, a promo line the vocabulary can prove), and
+everything else in a labelled run is **preserved** — printed if it prints today, or carried as
+`exclusion.unresolved` with the reason stated. Reconcile the whole item either way, and assert the three
+counterexamples from review: ordinary prose after a prompt, an editorial picture after a prompt, and legitimate
+content after a prompt with no heading.
 
-**Non-goals.** The promo lines *inside* the lead (blocks 1–5: "Mach 3+ city intel…", "Give a gift subscription") — the
-frozen material keeps no `href`, so a link-line rule cannot fire on it; that is a separate task and an ingestion
-question. Section marks printing at body size ("1 — Sacred margins") — a typographic question, also separate.
+**Reopened on review, 2026-11-11 (P1).** The per-block rule treats a prompt-shaped *prefix* plus length ≤ 80 as proof of
+furniture, so it excluded ordinary story sentences that its own parent printed — reproduced by the manager and by the
+reviewer through `build_intent`:
 
-## Budget
-- max_attempts: 3
-- max_duration: 4h
-- max_tool_calls: 50
+```
+"Share prices fell 12% after the announcement."          -> excluded.closing-furniture   (printed before)
+"Check out the old oak at the edge of the village."     -> excluded.closing-furniture   (printed before)
+"In her natural habitat | Getty"                         -> excluded (caption, item-26 b8)
+"Regrettable circumstances | Getty"                      -> excluded (caption, item-26 b11)
+```
 
-## Exception policy
-- on_verification_failure: retry_once_then_block
-- on_seam_warning: recall_rules_then_continue
-- on_budget_exhausted: block_with_incomplete_list
+So the disposition needs a **confidence**, and only `certain` may omit: a whole-block equality against a closed UI-prompt
+vocabulary excludes; a shape match (prefix, pipe list, bare phrase) is `exclusion.unresolved` and **prints**. A shape
+that locates a boundary is not evidence strong enough to delete its block.
+
+**Falsifiers** (write them before the fix; each must fail first):
+
+1. Synthetic payload, `opening prose → "Share" → substantive prose → image → heading`: the prose and the image are
+   **printed** (or carried as unresolved, never silently excluded); only the "Share" block is excluded, and its row
+   names the marker that earned it.
+2. `long-read` item 0, blocks 5–6: block 6 (the wetlands picture) still prints; block 5 ("Give a gift subscription") is
+   either printed or explicitly unresolved — and the plan says which, with a code declared in the module's tuple.
+3. The tail: each of the seven blocks gets its **own** disposition row. Two of them (the recommendation-shaped
+   headlines, blocks 47–49) must be reported as unresolved or as sponsor copy with the evidence named — the marker alone
+   is not enough.
+4. Accounting: `body.omitted` empty, `body.excluded-and-printed` empty, and the number of dispositions equals the number
+   of blocks in the run.
+5. **The prose counterexamples print.** `Share prices fell 12% after the announcement.` and `Check out the old oak at the
+   edge of the village.` are `exclusion.unresolved` and appear on a page — with `Share`, `Subscribe now`, `Leave a
+   comment` and `Give a gift subscription` still excluded, so the fix does not stop finding furniture.
+6. **Both captions print**: item-26 blocks 8 and 11.
+7. **The identity is truthful**: the page carrying the wetlands picture (item-0 block 6) states that item's identity, not
+   `closing matter`.
 
 ## Evidence plan
-<!-- For non-trivial work, use evidence-discipline before implementation.
-     Keep this proportional; for a mechanical task, say why it does not apply. -->
 
-- **Consumer and outcome:** What must receive or use the result?
-- **Plausible failure:** What could look correct here but fail at the boundary?
-- **Falsifier:** What independent check would catch it, and what valid case must pass?
+- **Consumer and outcome:** the contract's exclusion rows; a reader meets no platform UI and keeps every picture.
+- **Plausible failure:** a segment-level heuristic reported as per-block proof, which omits material while the counts
+  still reconcile.
+- **Falsifier:** the three review counterexamples above, plus the per-block disposition count.
+- **Valid case that must pass:** `long-read` block 43 ("Leave a comment") is excluded and named; `sparse`'s single page
+  keeps printing.
 
 ## Plan
-1.
-2.
-3.
+
+1. Add a per-block disposition pass after the segmenter: for each block in a `closing` (or `sponsor`) run, decide
+   *marker/UI/promo → excluded with this evidence* or *other → preserved, and say why*.
+2. Record the unresolved ones as `exclusion.unresolved` rows (new code, declared in the module's tuple) so they print or
+   are named, never neither.
+3. Rebuild, then assert the four falsifiers and the plan's per-block rows.
 
 ## Progress
-- <date>: <what happened, what was decided>
+
+- 2026-11-11: opened, then **paused mid-flight** when review showed blanket exclusion would delete the wetlands
+  picture; the rule was replaced by this per-block disposition. The agent that was implementing the blanket rule was
+  stopped before committing.
 
 ## Recall
-<!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
-     The gate (check --fail-on-seam) requires a line per touched seam domain. -->
+
+- ADR-0068 (proposed): dropping suspected chrome is its own decision, with its own evidence.
+- `docs/studies/composition-decisions.md`: the decision-surface audit — a rule with no consumer is not a rule.
 
 ## Artifacts
-- <PR URL, migration files, ADR links>
+
+- <fill: plan JSON, manifest record, falsifier outputs>
 
 ## Claims
-<!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even
-     if it says "nothing beyond this row" - a claim without its negative is the defect this
-     column exists to stop. `make audit-tasks` checks this file and every other.
-     Legacy files still use the structured `- kind:` list below; both shapes are accepted. -->
 
-| claim | probe | result | not proved |
-|---|---|---|---|
-| <one sentence a reader would recognise> | `<exact command>` or `path/to/artifact.json` -> `<field>` | <the number or the pass count> | <what this does not cover> |
-
-<!-- Legacy shape, still accepted:
-- kind: command_ran
-  command: make verify-fast
-  result: pass
-- kind: file_exists
-  path: backend/app/plugins/rss.py
-- kind: criterion_met
-  criterion: <text from Goal>
-  evidence: <link or command output>
-- kind: criterion_not_met
-  criterion: <text from Goal>
--->
+<!-- Each claim: a sentence, then the evidence. No claim without a command. -->
 
 ## Blockers
-- none
+
+- Was blocked by the blanket rule being wrong. Unblocked by this rewrite; the rebuild waits for the two in-flight
+  changes (`pagination.py` split fix, `segments.py`) so one rebuild covers both.
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
-- **PR:**
-- **Merge commit:**
+
+- IN_PROGRESS
 
 ## Verification
 
-``` bash
-make verify-fast
-```
+- `uv run pytest backend/tests -k "composition or segment" -q`
+- `uv run python scripts/slice/build.py` then the per-block disposition check against `plan-a4.json`

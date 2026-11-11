@@ -24,7 +24,8 @@ A photograph's credit line prints with its picture. `LINK_LINE` does not decide 
 
 ## Definition
 
-**Reading.** `long-read` item-26 block 8 is `In her natural habitat | Getty`. One pipe satisfies `LINK_LINE`, so the
+**Reading.** Two blocks, both confirmed by the reviewer when item-26 is composed as the lead: block 8
+`In her natural habitat | Getty` and block 11 `Regrettable circumstances | Getty`. One pipe satisfies `LINK_LINE`, so the
 closing run at 8–13 opens there — pre-existing — and under DK0270's per-block rule the caption is now **excluded** as
 furniture, where it used to print. It is invisible in the artifacts because item-26 is not a lead; the same shape in a
 lead's body drops a caption.
@@ -38,7 +39,7 @@ vocabularies stay single-copy. (3) A veto is cheaper than a new boundary.
 that carries a credit signal is not furniture. Decide the signal on the corpus, not on one caption, and list every
 `|`-block in the four snapshots with its disposition before and after.
 
-**Falsifier.** `long-read` item-26 block 8 prints and appears in no exclusion; `image-heavy` item-03 block 30 still leaves
+**Falsifier.** `long-read` item-26 blocks 8 **and 11** print and appear in no exclusion; `image-heavy` item-03 block 30 still leaves
 as a link line; no `boundary.closing` extent changes in any snapshot; and the corpus table (every `|`-block, before and
 after) is in the task's Artifacts.
 
