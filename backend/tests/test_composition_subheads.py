@@ -227,6 +227,10 @@ def test_a_page_that_states_its_head_prints_no_opener_naming_it():
     assert carries_opener(rows, 0, Run, None) is True, "no stated head, nothing to duplicate"
 
 
+def _opener_title(row: dict) -> str:
+    return str((row.get("section_opener") or {}).get("title") or "").strip()
+
+
 def test_no_page_prints_its_own_head_twice_in_any_plan():
     """The falsifier over all eight plans: no opener names the words its page already states as
     the head — and an opener naming *different* material still draws (TASK-DK0321)."""
@@ -247,7 +251,7 @@ def test_no_page_prints_its_own_head_twice_in_any_plan():
                 named = [
                     row.get("block")
                     for row in rows
-                    if head and str((row.get("section_opener") or {}).get("title") or "").strip() == head
+                    if head and _opener_title(row) == head
                 ]
                 assert named == [], f"{path.name} p{page['number']}: the head prints twice"
                 checked += sum(1 for row in rows if row.get("section_opener"))
