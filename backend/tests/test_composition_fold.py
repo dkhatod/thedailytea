@@ -172,7 +172,14 @@ def test_a_page_the_browser_drew_over_its_box_refuses_a_fold_the_plan_allows():
 
 
 def test_a_fold_the_paper_was_consulted_for_records_both_heights():
-    """The record carries what the plan added and what the paper drew, and says which decided."""
+    """The record carries what the plan added and what the paper drew, and says which decided.
+
+    This is also the over-correction guard: the joined page has no opener and no cue-in, it is
+    the tail of the piece the previous page opened, so the two pages' furniture *is* the sheet's
+    and the fix may not turn a match into an unverified fold.
+    """
+    merged = stated_fold()[1].merged_with(stated_fold()[2])
+    assert merged.furniture == (), "nothing was added, so nothing may be dropped"
     earned = earn_pages(
         fit_with((30.0,)),
         owner=owners("section", "section", "section"),
@@ -359,35 +366,53 @@ def test_a_continuation_record_whose_pages_lag_the_split_states_the_cue_where_th
     assert stated[3].fragments == ((2, 1, 4),)
 
 
-def test_a_fold_whose_joined_page_opens_a_piece_is_keyed_on_the_page_that_prints():
-    """The witness was systematically wrong for the commonest fold in the corpus.
+def plan_page_identity(contract: Any, number: int) -> PageIdentity:
+    """One finished plan page stated as `build.py` states it, so a measurement can be filed there.
 
-    The joined page starts a piece, so it prints an opener of its own. A fold keeps the previous
-    page's beginning, so the merged sheet begins where that page began and prints no opener. The
-    identity must state the sheet's opener, not both pages' furniture: a union claimed furniture
-    the page would not print, so the key never matched the page the browser drew (measured:
-    `long-read` and `image-heavy` folds left `verified: false` with `no-measurement`).
+    The producer keys a drawn height by the plan page's own identity. This derivation is built
+    from the contract, not by `earn_pages`, so finding it is evidence and not a mirror.
     """
-    previous = stated((0, 1))
-    joined = stated((2,), furniture=("opener",))
-    printed = stated((0, 1, 2))
-
-    assert candidate_key(previous.merged_with(joined)) == candidate_key(printed), (
-        "the merged sheet begins at block 0, which is not a piece start: no opener prints"
+    body = next(row["body"] for row in contract.source["items"] if row["id"] == contract.lead.item)
+    fit = PageFit(
+        tuple(
+            Fitted(
+                page.number,
+                page.blocks,
+                page.used_px,
+                page.overflow_px,
+                page.reason,
+                repeats=page.repeats,
+            )
+            for page in contract.pages
+        ),
+        contract.findings,
     )
-
-    measured = candidate_key(printed)
-    earned = earn_pages(
-        fit_with((30.0,)),
-        owner=owners("section", "section", "section"),
+    return stated_pages(
+        fit,
+        body=body,
+        starts=frozenset(segment.start for segment in contract.segmentation.segments),
         box=A4,
-        rendered_pages={measured: A4.page_h - 20.0},
-        page_identities={1: previous, 2: joined},
-    )
+    )[number]
 
-    record = folded(earned)[0]
-    assert record.params["candidate"] == measured, "the key names the page that prints"
+
+def test_a_fold_whose_joined_page_opens_a_piece_is_verified_by_the_page_the_plan_prints():
+    """The measured defect end to end: `closing_edition(12)` A4 folds the closing page into p2.
+
+    The joined page opens a piece, so the union key named a page nobody drew (`f8aa485b74c7da1e`
+    against the plan page's `7f8da0976b2002f7`) and every such fold stayed `no-measurement`. The
+    height is filed under the plan page's own identity and the fold must find it.
+    """
+    contract = build_intent(closing_edition())
+    fold = next(row for row in contract.findings if row.code == "page.folded")
+    printed = candidate_key(plan_page_identity(contract, int(fold.params["into"])))
+
+    assert fold.params["candidate"] == printed, "the candidate names the page the plan prints"
+
+    measured = build_intent(closing_edition(), rendered_pages={printed: A4.page_h - 30.0})
+    record = next(row for row in measured.findings if row.code == "page.folded")
+    assert record.params["candidate"] == printed
     assert record.params["verified"] is True, "the page the browser drew is this candidate"
+    assert record.params["measured_px"] == round(A4.page_h - 30.0, 1)
 
 
 def test_a_fold_whose_joined_page_continues_a_paragraph_is_keyed_on_the_page_that_prints():
@@ -427,31 +452,6 @@ def test_a_fold_whose_joined_page_continues_a_paragraph_is_keyed_on_the_page_tha
     assert record.params["verified"] is True, (
         "the fused paragraph prints on the merged sheet, so its height is evidence"
     )
-
-
-def test_a_fold_that_only_joins_the_tail_of_the_same_story_still_matches():
-    """The negative case for the fix: nothing to drop, so nothing may change.
-
-    The joined page has no opener and no cue-in; it is the tail of the piece the previous page
-    opened. The union of the two pages' furniture is already what the sheet prints, so the fix
-    must not turn this match into an unverified fold.
-    """
-    previous = stated((0, 1))
-    joined = stated((2,))
-    printed = stated((0, 1, 2))
-
-    assert previous.merged_with(joined).furniture == ()
-    assert candidate_key(previous.merged_with(joined)) == candidate_key(printed)
-
-    measured = candidate_key(printed)
-    earned = earn_pages(
-        fit_with((30.0,)),
-        owner=owners("section", "section", "section"),
-        box=A4,
-        rendered_pages={measured: A4.page_h - 20.0},
-        page_identities={1: previous, 2: joined},
-    )
-    assert folded(earned)[0].params["verified"] is True
 
 
 def test_a_fold_into_the_front_page_states_the_note_rows_the_merged_sheet_prints():
