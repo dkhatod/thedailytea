@@ -260,16 +260,41 @@ def region_head(box: PageBox, role: str, title: str = "", deck: str = "") -> dic
     return {"head": head_block(box, role, title=title or None, deck=deck).as_dict()}
 
 
+#: The leading each head step **draws at** on the sheet, and the advance one character of it takes,
+#: in em: `(leading, em)`. **Measured**, not derived from the stance's target leading, because the
+#: sheet does not follow it for a head: `display` asks 0.86 and the browser drew a 108.17px line box
+#: on 104px of type, which is a **1.04** leading. The advance was fitted on the same sheet — a
+#: 21-character title ("The gauge and the wall") at 439.89px and 104px drew **4** lines, which puts
+#: the advance at or below `439.89 / (104 x 5.25) = 0.806 em`; 0.80 is a point inside that bound.
+#:
+#: **One sample, and it is stated as one.** `CHARS_PER_EM = 0.473` was fitted on a 15px body and a
+#: display face advances far wider — 0.80 against 0.473 is 1.7x — so the body factor cannot wrap a
+#: head. A factor fitted to a single headline is a bound with an opinion, not a measurement: the
+#: falsifier is the five A4 fronts in `harness-local/slice/out`, each checked for `lines` against
+#: the lines the browser draws. Until that runs, this is the best statement available and it is
+#: labelled as such.
+DRAWN_HEAD: Final[dict[str, tuple[float, float]]] = {
+    "display": (1.04, 0.80),
+}
+
+
 @dataclass(frozen=True)
 class HeadBlock:
-    """A page's head as the page a reader holds: a size, the lines it wraps to, its height.
-    `step` names the stance step the size came from and `measure_px` the width it wrapped at, so a
-    reader can re-derive `lines` without trusting this record. `h_px` is what the page charges.
+    """A page's head as a box with its **terms** stated, so `h_px` is checkable by arithmetic.
+
+    `h_px = lines x line_px + deck_h_px + attribution_px`, and every term is on the record. A block
+    that stated only `lines` and `h_px` left a reader unable to tell whether 338px was three lines
+    of type, or two lines and a deck and an attribution: a sheet cannot obey an implication.
+    `line_px` is `px x leading` at the leading the sheet **draws** (`DRAWN_HEAD`), `deck_h_px` is
+    the deck's own lines at its own step, and `attribution_px` is the micro line under the title.
     """
 
     step: str
     px: float
     lines: int
+    line_px: float
+    deck_h_px: float
+    attribution_px: float
     h_px: float
     measure_px: float
 
@@ -278,6 +303,9 @@ class HeadBlock:
             "step": self.step,
             "px": round(self.px, 1),
             "lines": self.lines,
+            "line_px": round(self.line_px, 2),
+            "deck_h_px": round(self.deck_h_px, 2),
+            "attribution_px": round(self.attribution_px, 2),
             "h_px": round(self.h_px, 1),
             "measure_px": round(self.measure_px, 1),
         }
@@ -349,32 +377,48 @@ def head_block(
         # can price. One line of it is exactly what the measured chrome already reserves, and
         # charging more would shrink every page of a plan that states no type.
         return HeadBlock(
-            step="", px=px, lines=1, h_px=head_bootstrap(box), measure_px=measure
+            step="",
+            px=px,
+            lines=1,
+            line_px=head_bootstrap(box),
+            deck_h_px=0.0,
+            attribution_px=0.0,
+            h_px=head_bootstrap(box),
+            measure_px=measure,
         )
+    drawn_leading, em = DRAWN_HEAD.get(step, (leading, CHARS_PER_EM))
+    line_px = px * drawn_leading
     if title is None or px <= 0 or measure <= 0:
         lines = ROLE_HEAD_LINES.get(role, 1)
     else:
-        per_line = max(1.0, measure / (px * CHARS_PER_EM))
+        per_line = max(1.0, measure / (px * em))
         lines = max(1, math.ceil(len(" ".join(title.split())) / per_line))
     # **The whole head, not the title alone.** A reader draws three things above the body: the
     # title at its step, the deck at *its* step, and the attribution line in micro type. Charging it
     # and leaving the other two to the sheet is how a page the plan called full drew past its
     # region on six of `long-read` A4's pages. The attribution is a line, not a step: it has no size
     # of its own in the scale, and `ATTRIBUTION_PX` is the reader's own number for it.
-    deck_line = deck_step(box)
-    deck_lines = 0
+    deck_px, deck_leading = deck_step(box)
+    deck_h_px = 0.0
     if deck.strip():
-        per_deck = max(1.0, measure / (deck_line[0] * CHARS_PER_EM))
+        per_deck = max(1.0, measure / (deck_px * CHARS_PER_EM))
         deck_lines = max(1, math.ceil(len(" ".join(deck.split())) / per_deck))
-    h_px = lines * px * leading
-    if deck_lines:
-        h_px += deck_lines * deck_line[0] * deck_line[1]
+        deck_h_px = deck_lines * deck_px * deck_leading
     # A role whose head prints on every page of its role always pays the attribution line, even when
     # the paginator is pricing it before the words exist: it is the line under the title, not a
     # property of the words.
-    if title is not None or role in HEAD_ALWAYS:
-        h_px += ATTRIBUTION_PX
-    return HeadBlock(step=step, px=px, lines=lines, h_px=h_px, measure_px=measure)
+    attribution_px = ATTRIBUTION_PX if (title is not None or role in HEAD_ALWAYS) else 0.0
+    # The sum, not a second formula: a sheet that sets this box cannot disagree with it.
+    return HeadBlock(
+        step=step,
+        px=px,
+        lines=lines,
+        line_px=line_px,
+        deck_h_px=deck_h_px,
+        attribution_px=attribution_px,
+        h_px=lines * line_px + deck_h_px + attribution_px,
+        measure_px=measure,
+    )
 
 
 def deck_step(box: PageBox) -> tuple[float, float]:
