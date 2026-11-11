@@ -136,6 +136,15 @@ def grid_of(page_box: PageBox, sequence: Any) -> PageBox:
         gutter=grid.gutter,
         measure_w=wide.column_w,
         body_px=body_px,
+        # The stance's own numbers travel with the box, because `furniture.page_grid` must choose
+        # a page's column count per role and state the stance's band — not a second copy of it.
+        counts_multi=tuple(counts),
+        rule_multi=voice.measure.characters_multi,
+        rule_single=voice.measure.characters,
+        head_steps=tuple(
+            (name, voice.scale.size(name), voice.scale.leading(name))
+            for name in furniture.HEAD_MEASURE_STEPS
+        ),
     )
 
 

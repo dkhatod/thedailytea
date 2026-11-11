@@ -22,6 +22,7 @@ import pytest
 
 from app.composition.intent import build_intent, furniture
 from app.composition.intent.archetypes import TURN, page_material
+from app.composition.intent.furniture import DISPLAY_MEASURE_ROLES
 from app.composition.intent.profile import profile_material
 from app.composition.intent.voice import plan_shapes
 
@@ -118,6 +119,13 @@ def test_a_reading_page_is_never_the_wide_body_without_earning_it():
         if page.role in ("front", "close", TURN):
             continue
         grid = furniture.page_grid(contract.box, page.role, page.number)
-        assert grid.columns == contract.box.columns, (
-            f"p{page.number} ({page.role}) narrowed to {grid.columns} columns with nothing to show"
+        # The count is the role's, not the stance's single resolved one: a page that opens a piece's
+        # breadth takes the display measure, and the rest keep the reading one (TASK-DK0352).
+        expected = (
+            max(contract.box.columns, 3)
+            if page.role in DISPLAY_MEASURE_ROLES
+            else contract.box.columns
+        )
+        assert grid.columns == expected, (
+            f"p{page.number} ({page.role}) drew {grid.columns}; its role takes {expected}"
         )

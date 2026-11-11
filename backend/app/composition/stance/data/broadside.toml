@@ -42,8 +42,16 @@ justify_floor_in = 2.4
 columns_body = [2, 3, 4]
 characters = [52, 62]
 # The multi-column rule: a newspaper column, not a page-wide measure. 52 in two
-# A4 columns needs 804px of a 793.7px page; 30-45 is what a column reads at.
-characters_multi = [30, 45]
+# A4 columns needs 804px of a 793.7px page; 26-45 is what a column reads at.
+#
+# The floor was 30 and no A4 page can clear it in three columns at any gutter: A4's 658px content
+# width is 219px a column with no gutter at all, which is 29.2 characters, and 3x225 + 2x24 = 723px
+# is what 30 characters a column would need. `signal.toml` already carries this arithmetic and this
+# number. The direction asks for the newspaper's three columns on the pages that open a piece's
+# breadth (`furniture.DISPLAY_MEASURE_ROLES`), so the floor is the one the same house measured. The
+# drawing is 203.2px a column, 27.1 characters, and `harness-local/questions.md` Q8 records the
+# 68px of page margin between that and the hand-composed target's 232.7px / 32.8.
+characters_multi = [26, 45]
 justify = true
 
 [pages]

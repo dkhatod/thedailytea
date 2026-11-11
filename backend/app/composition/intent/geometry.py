@@ -68,6 +68,16 @@ class PageBox:
     gutter: float = 0.0  # between the body's columns; the stance's grid sets both (DK0298-B)
     measure_w: float = 0.0  # what a one-column body draws at; 0 means `text_w`
     body_px: float = 0.0  # the stance's step, recorded by `grid_of`; must equal `font_px`
+    # The stance's own column candidates and the band it reads them against, recorded by `grid_of`
+    # so that `furniture.page_grid` can choose a page's count *before* a row is placed and state
+    # the stance's band rather than a second copy of it. Empty means no stance (one column).
+    counts_multi: tuple[int, ...] = ()
+    rule_multi: tuple[int, int] = (0, 0)
+    rule_single: tuple[int, int] = (0, 0)
+    # The display steps a page's head may print at, as `(step, px, leading)` from the stance's
+    # scale. A head is a box — a size over the lines it wraps to — so the paginator prices it from
+    # these and never from a constant (`gap 1` of the hand-composed target).
+    head_steps: tuple[tuple[str, float, float], ...] = ()
     # The page carries furniture that is not a source block: on the front page the kicker,
     # head, deck, byline, any plate and the stat; on a continuation the kicker, head and
     # jump. Capacity that ignores them measures the text and overflows the page.

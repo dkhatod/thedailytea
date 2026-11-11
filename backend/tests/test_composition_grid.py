@@ -25,6 +25,7 @@ from pathlib import Path
 import pytest
 
 from app.composition.intent import build_intent, furniture, surface_plan
+from app.composition.intent.furniture import DISPLAY_MEASURE_ROLES
 from app.composition.intent.geometry import A4, PHONE
 from app.composition.intent.voice import plan_shapes
 
@@ -99,9 +100,14 @@ def test_no_reading_page_narrows_its_body_without_earning_it() -> None:
                 continue
             if page["role"] in ("front", "close"):
                 continue
-            assert page["grid"]["columns"] == plan["body_grid"]["columns"], (
-                f"{snapshot} p{page['number']} ({page['role']}) narrowed its body to "
-                f"{page['grid']['columns']} columns with no device to show"
+            expected = (
+                max(plan["body_grid"]["columns"], 3)
+                if page["role"] in DISPLAY_MEASURE_ROLES
+                else plan["body_grid"]["columns"]
+            )
+            assert page["grid"]["columns"] == expected, (
+                f"{snapshot} p{page['number']} ({page['role']}) drew "
+                f"{page['grid']['columns']} columns; its role takes {expected}"
             )
 
 

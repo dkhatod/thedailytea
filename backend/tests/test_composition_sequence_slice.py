@@ -109,7 +109,9 @@ def test_the_plan_states_the_reserve_table_once_under_geometry(tmp_path) -> None
 
     assert plan["geometry"]["reserve_from"] == "broadside"
     assert set(charged) >= {"front", "reading", "briefs", "close"}
-    assert charged["front"] == round(furniture.reserve(box("a4"), "front"), 1)
+    # Not the bare A4 box: a front's head is the stance's display step over two lines, so the table
+    # is the shape **and** the words a page of that role prints (TASK-DK0352).
+    assert charged["front"] > round(furniture.reserve(box("a4"), "front"), 1)
     assert charged["feature"] > charged["reading"], "a feature reserves more than a reading page"
     for page in plan["pages"]:
         assert page["reserve_px"] == charged[page["role"]], (

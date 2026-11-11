@@ -25,18 +25,23 @@ and the first rendered page of each role is what corrects the number (M4).
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final
 
-from app.composition.stance.measure import chars_in, derive_body_grid
+from app.composition.stance.measure import CHARS_PER_EM, chars_in, derive_body_grid
 
 if TYPE_CHECKING:  # the box is imported for its type only: this module imports nothing at runtime
     from app.composition.intent.geometry import PageBox
 
 __all__ = [
+    "HEAD_MEASURE_STEPS",
     "ROLE_FURNITURE_LINES",
+    "HeadBlock",
     "capacity_for",
+    "head_block",
+    "head_step",
     "page_role",
     "reserve",
     "role_for",
@@ -93,9 +98,170 @@ def role_for(number: int, roles: Sequence[str] = ()) -> str:
 
 
 def reserve(box: PageBox, role: str) -> float:
-    """What a page of this role prints around its blocks, in this box's own points."""
+    """What a page of this role prints around its blocks, in this box's own points.
+    The measured chrome reserves a head at the **bootstrap** size the old plan stated for every
+    page (`box.line_px * 2`, the 45 that was drawn as a type size and charged as a height). A head
+    is a box, so the role's own step replaces that bootstrap here, before a row is placed: a front
+    whose 104px display title wraps to two lines is charged 180px, not 45.
+    **What is deliberately not charged, with the number.** A `reading` page prints a head only when
+    it *opens* a piece, and the paginator prices a page by its role, before it knows which page
+    opens what. Charging every reading page the title step's two lines (+50px of capacity per
+    column at A4) rebalances `long-read` enough that the page which used to end 437px short no
+    longer can, and the opening that its air was for never prints. So a reading page keeps the
+    bootstrap and the shortfall is stated rather than hidden: measured on `mixed-day` A4, a reading
+    page draws a 46px title over 2 lines = 95px where 45 is reserved, 50px short (`Q7`, and the
+    report of TASK-DK0352). The sequence is what can pay it: a page that opens a piece needs a role
+    that names it as one.
+    """
     base = box.furniture_front if role == FRONT else box.furniture_reading
-    return base + ROLE_FURNITURE_LINES.get(role, 0) * box.line_px
+    charged = ROLE_FURNITURE_LINES.get(role, 0) * box.line_px
+    if role not in HEAD_ALWAYS:
+        return base + charged
+    return base + charged + head_block(box, role).h_px - head_bootstrap(box)
+
+
+#: The roles whose head prints on every page of that role, so the reserve can charge it before its
+#: words exist. `reading` and `catch-up` print one only on the page that opens a piece — a fact the
+#: paginator does not have when it prices a page (`reserve` says what that costs and why).
+HEAD_ALWAYS: Final[frozenset[str]] = frozenset(
+    {"front", "feature", "department", "briefs", "index", "turn", "photo_essay", "close"}
+)
+
+
+#: The display steps a page's head may print at, in the order the plan reports them. One list, so
+#: the box carries exactly the steps a head can use and `grid_of` records no others.
+HEAD_MEASURE_STEPS: Final[tuple[str, ...]] = ("display", "feature", "title", "section")
+
+#: The step each role's head prints at. A head is **one** piece of furniture at one size, and the
+#: page's job decides which: a front leads with the paper's display step, a feature opener with its
+#: feature step, and everything that is not a front is an inside page whose head is the title step
+#: (`docs/paper-stance-build.md` §"The stance file"; the target's front is `700 104px/.86` and its
+#: shared page `700 52px/.95`, two roles, two steps).
+HEAD_STEP: Final[dict[str, str]] = {
+    FRONT: "display",
+    "feature": "feature",
+    "department": "feature",
+    "turn": "feature",
+    "briefs": "title",
+    "index": "title",
+    "reading": "title",
+    "catch-up": "title",
+    "photo_essay": "title",
+    "close": "section",
+}
+
+#: The lines a page of this role's head wraps to, when the words are not yet chosen. The paginator
+#: prices a head before it knows what prints in it, so the count is stated and rounded **up**: a
+#: reserve that is too long only leaves the page rows it could have used, and a reserve that is too
+#: short prints the page taller than its box.
+ROLE_HEAD_LINES: Final[dict[str, int]] = {
+    FRONT: 2,
+    "feature": 2,
+    "department": 2,
+    "turn": 2,
+    "briefs": 2,
+    "index": 2,
+    "reading": 2,
+    "catch-up": 1,
+    "photo_essay": 1,
+    "close": 1,
+}
+
+
+def page_head(box: PageBox, role: str, title: str = "") -> dict[str, object]:
+    """The two fields a plan page states about its head: the box, and the step's size as `head_px`.
+    `head_px` used to be 45 on every page — a font size charged as a height, and one size for a
+    front, a second lead and a brief (`harness-local/arch-bench/target/gaps.md` row 1). It stays as
+    the page's summary so a surface that reads only that field keeps drawing; the box is the fact.
+    """
+    block = head_block(box, role, title=title or None)
+    return {"head_px": round(block.px, 1), "head": block.as_dict()}
+
+
+def region_head(box: PageBox, role: str, title: str = "") -> dict[str, object]:
+    """The head a reader draws above one region: a box, from its own words and this page's role.
+    `reserve` charged the page's head by role before pagination, so a page cannot be over its box by
+    its own head; this states the height those words really cost, and the region's own is
+    authoritative over the page's summary (`page_head`).
+    """
+    return {"head": head_block(box, role, title=title or None).as_dict()}
+
+
+@dataclass(frozen=True)
+class HeadBlock:
+    """A page's head as the page a reader holds: a size, the lines it wraps to, its height.
+    `step` names the stance step the size came from and `measure_px` the width it wrapped at, so a
+    reader can re-derive `lines` without trusting this record. `h_px` is what the page charges.
+    """
+
+    step: str
+    px: float
+    lines: int
+    h_px: float
+    measure_px: float
+
+    def as_dict(self) -> dict[str, object]:
+        return {
+            "step": self.step,
+            "px": round(self.px, 1),
+            "lines": self.lines,
+            "h_px": round(self.h_px, 1),
+            "measure_px": round(self.measure_px, 1),
+        }
+
+
+def head_bootstrap(box: PageBox) -> float:
+    """What the measured chrome already reserves for the head: the step the old plan stated.
+    Two body lines (`box.line_px * 2` = 45 at A4) is the number every page used to print as
+    `head_px`, and the reader drew it as a **type size** over one line. The chrome in
+    `PageBox.furniture_front`/`furniture_reading` was measured on a page that drew that head, so
+    the real block replaces it rather than being added to it.
+    """
+    return box.line_px * 2
+
+
+def head_step(box: PageBox, role: str) -> tuple[str, float, float]:
+    """The `(step, px, leading)` the head of a page of this role prints at.
+    From the stance the box was set in, so no reader states a head size of its own. A box with no
+    stance falls back to the bootstrap: two body lines is the only head a paper with no scale can
+    price, and it is what the chrome was measured with.
+    """
+    name = HEAD_STEP.get(role, "title")
+    for step, px, leading in box.head_steps:
+        if step == name:
+            return name, px, leading
+    return "", head_bootstrap(box), 1.0
+
+
+def head_block(
+    box: PageBox, role: str, title: str | None = None, *, measure_px: float | None = None
+) -> HeadBlock:
+    """The box a page's head charges, from the stance's step for its role and the page's measure.
+    `title=None` asks what the paginator must reserve before the words are chosen: the role's
+    stated line count. A real title is measured instead — its own characters against the head's
+    own measure — because a display head is not a font size and its height is not one line.
+    The head sets across the page's **content** box, not the body column: it is the widest thing on
+    the sheet (the target's opening head is 679.8px on a 726px content box, its three body columns
+    232.7px), so a head measured against a column would wrap three times.
+    """
+    step, px, leading = head_step(box, role)
+    measure = float(measure_px if measure_px is not None else box.content_w)
+    if not step:
+        # No stance: the paper has no scale, so the chrome's own bootstrap head is the only one it
+        # can price. One line of it is exactly what the measured chrome already reserves, and
+        # charging more would shrink every page of a plan that states no type.
+        return HeadBlock(
+            step="", px=px, lines=1, h_px=head_bootstrap(box), measure_px=measure
+        )
+    if title is None or px <= 0 or measure <= 0:
+        lines = ROLE_HEAD_LINES.get(role, 1)
+    else:
+        per_line = max(1.0, measure / (px * CHARS_PER_EM))
+        lines = max(1, math.ceil(len(" ".join(title.split())) / per_line))
+    return HeadBlock(
+        step=step, px=px, lines=lines, h_px=lines * px * leading, measure_px=measure
+    )
+
 
 
 #: The sheet's grid: twelve units, which every region of a page spans (DK0298).
@@ -122,10 +288,10 @@ class PageGrid:
     gutter: float
     measure_w: float
     characters: float
+    rule: tuple[int, int]
     why: str
 
     def as_dict(self) -> dict[str, object]:
-        rule = (30, 45) if self.columns > 1 else (52, 62)
         return {
             "span": self.span,
             "columns": self.columns,
@@ -133,19 +299,55 @@ class PageGrid:
             "gutter": round(self.gutter, 2),
             "measure_w": round(self.measure_w, 2),
             "characters": round(self.characters, 1),
-            "rule": list(rule),
+            "rule": list(self.rule),
             "why": self.why,
         }
 
 
+#: The roles whose body is set at the stance's **display** measure: the pages that open a piece's
+#: breadth rather than carry the paper reading. The measure is a per-role number, not a universal
+#: band (`docs/paper-north-star.md` demotes 52-62 characters to one study's measurement): a
+#: newspaper column runs narrow, three of them at the display measure, two at the reading one.
+#: The three-column measure cannot be read off a page's `movement` (showcase / deeper), because a
+#: movement is decided after the pages exist and this count decides how full a page is before it is
+#: placed (`harness-local/questions.md` Q7).
+DISPLAY_MEASURE_ROLES: Final[frozenset[str]] = frozenset(
+    {"feature", "department", "briefs", "index"}
+)
+
+
+def _band(box: PageBox, count: int) -> tuple[int, int]:
+    """The stance's band for a body of `count` columns, or `(0, 0)` when it states none."""
+    return box.rule_single if count < 2 else box.rule_multi
+
+
+def _clears(box: PageBox, count: int) -> bool:
+    """Would `count` columns hold what the stance's band asks for in one line?"""
+    low, high = _band(box, count)
+    if count < 2 or high <= 0:
+        return True
+    width = (box.content_w - (count - 1) * box.gutter) / count
+    return low <= chars_in(width, box.font_px) <= high
+
+
 def grid_columns(box: PageBox, role: str, number: int | None = None) -> int:
-    """How many columns this page's body takes. One author for a question two callers ask."""
+    """How many columns this page's body takes, from its role and the stance's own candidates.
+    A page that opens a piece's breadth takes the **widest** count the stance offers that clears
+    its band; a page that carries the paper reading takes the **narrowest** count of two or more
+    that does. The band is the stance's, so this function states no measure number of its own.
+    """
     if box.columns < 2 or role in ONE_COLUMN_ROLES:
         return 1
-    # A reading page is the stance's columns. The wide single-column body belongs to a `turn`, and
-    # a turn earns its change (`archetypes.revalidate` refuses one whose page carries no device
-    # spanning both columns, TASK-DK0320): a page that narrowed its body with nothing to justify it
-    # was the reviewer's "the role styles vary but the track template does not".
+    candidates = sorted(
+        (count for count in box.counts_multi if count >= 2),
+        reverse=role in DISPLAY_MEASURE_ROLES,
+    )
+    for count in candidates:
+        if _clears(box, count):
+            return count
+    # Nothing the stance offers clears its band in this box: the count `grid_of` resolved is the
+    # page this paper can draw, and a cell that invented another count would be a paper nobody
+    # asked for.
     return box.columns
 
 
@@ -157,13 +359,24 @@ def page_grid(box: PageBox, role: str, number: int | None = None) -> PageGrid:
         why = "one column: a front, a turn, a close and a picture page read wide"
     else:
         width = (box.content_w - (columns - 1) * box.gutter) / columns
-        why = f"{columns} columns: the stance's count, each a newspaper measure"
+        if columns == box.columns:
+            why = f"{columns} columns: the stance's count, each a newspaper measure"
+        elif role in DISPLAY_MEASURE_ROLES:
+            why = (
+                f"{columns} columns: the role opens a piece's breadth, so it takes the stance's "
+                "display measure - a newspaper column, narrower than the reading one"
+            )
+        else:
+            why = f"{columns} columns: the role carries the paper reading, so it takes the wider"
     return PageGrid(
         columns=columns,
         span=GRID_SPAN,
         column_w=width,
         gutter=box.gutter if columns > 1 else 0.0,
         measure_w=width * columns + (columns - 1) * box.gutter,
+        # The band is the stance's own, carried on the box: a page that stated one of its own would
+        # be the second author of the measure rule, and it was (30-45 here, 26-45 in `signal`).
+        rule=_band(box, columns),
         # The body's drawn size, through `stance.measure.chars_in`: a column's characters and a
         # block's lines are then the same arithmetic (TASK-DK0326).
         characters=chars_in(width, box.font_px),

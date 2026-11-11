@@ -392,6 +392,7 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
                 "drop_cap_block": drop_cap_block,
             },
             "pull_quote": pull,
+            **furniture.region_head(contract.box, page.role, title),
             # The drop cap is a page decision: the renderer reads it here, not from the item's
             # metadata.
             "drop_cap_block": drop_cap_block,
@@ -519,7 +520,7 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
                 )
                 if reason is not None
             },
-            "head_px": round(chosen_box.line_px * 2, 1),
+            **furniture.page_head(chosen_box, page.role, page.head[0]),
             "masthead_rows": masthead_rows(chosen_box, page.role),
             "text_w": round(chosen_box.text_w, 1),
             "remainder_px": round(max(0.0, chosen_box.content_w - chosen_box.text_w), 1),

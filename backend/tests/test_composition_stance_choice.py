@@ -119,8 +119,11 @@ def test_the_same_material_in_two_voices_differs_by_the_voice_and_its_grid():
     assert plans["broadside"]["pages"][0]["item"] == plans["field-notes"]["pages"][0]["item"], (
         "the voice does not choose which story leads"
     )
-    for name, columns in (("broadside", 2), ("field-notes", 1)):
+    # The widest count a body takes is the stance's **display** measure, not its reading one: a page
+    # that opens a piece's breadth draws the newspaper's three columns (TASK-DK0352). `field-notes`
+    # offers one count, so three is not among its candidates and its widest is still one.
+    for name, columns in (("broadside", 3), ("field-notes", 1)):
         widest = max(row["grid"]["columns"] for row in plans[name]["pages"] if row.get("grid"))
-        assert widest == columns, f"{name}: the stance's count is the widest the body takes"
+        assert widest == columns, f"{name}: the stance's display measure is the widest body"
     # An override carries no choice reason: nobody's evidence picked it, and the plan says null.
     assert plans["field-notes"]["stance"]["reason"] is None

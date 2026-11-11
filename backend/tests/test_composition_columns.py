@@ -53,7 +53,7 @@ def test_a_stance_asking_for_two_to_four_columns_gets_two_on_a4() -> None:
     assert picked.column_w == 316.82
     assert picked.gutter == 24.0
     assert picked.characters == 42.2
-    assert picked.rule == (30, 45)
+    assert picked.rule == (26, 45), "the stance's own band, not a second copy"
     # The evidence, in the stance-choice shape: every count the stance offered, and its score.
     assert [row["columns"] for row in picked.tried] == [2]
     assert picked.tried[0]["legal"] is True
@@ -65,12 +65,27 @@ def test_the_widest_legal_count_wins_and_the_rest_are_not_tried() -> None:
     assert len(tried) == 1, "a count that is legal ends the list; later counts are not evidence"
 
 
-# --- 2. Three columns is refused with its own number, not quietly reduced to two ----------
+# --- 2. Three columns clears the stance's floor, and states the number it clears ----------------
+def test_three_columns_clears_the_stance_floor_with_its_own_number() -> None:
+    """3 x 203.2px is 27.1 characters, and broadside states 26-45, so three columns prints.
+
+    It used to be refused: the shipped band was 30-45, and no A4 page clears 30 in three columns at
+    any gutter (657.64/3 = 219.2px = 29.2 characters with **no** gutter at all). `signal` carried
+    that arithmetic and the number 26; the direction asks for the newspaper's three columns on the
+    pages that open a piece's breadth, so `broadside` carries it too
+    (`harness-local/questions.md` Q8).
+    """
+    picked = grid(replace(BROADSIDE.measure, columns=(3,)))
+    assert picked.columns == 3
+    assert picked.column_w == 203.21
+    assert picked.characters == 27.1
+    assert picked.rule == (26, 45)
 
 
-def test_three_columns_is_refused_with_the_number_that_refuses_it() -> None:
+def test_three_columns_is_still_refused_by_a_band_that_does_not_reach_it() -> None:
+    """The refusal is the band's, not the count's: state 30-45 and three columns is refused."""
     with pytest.raises(ScaleError) as refused:
-        grid(replace(BROADSIDE.measure, columns=(3,)))
+        grid(replace(BROADSIDE.measure, columns=(3,), characters_multi=(30, 45)))
     reason = refused.value.reason
     assert reason["kind"] == "columns"
     assert reason["code"] == "below_floor"
@@ -240,12 +255,13 @@ def test_the_phone_is_one_column_by_definition() -> None:
 def test_the_shipped_stance_files_are_still_one_home_for_the_rule() -> None:
     """A stance's multi-column band is the paper's, or states its own and why (TASK-DK0344).
 
-    `signal` is the one exception, and it is named here rather than read loosely: three columns of
+    Two stances state 26-45, and they are named here rather than read loosely: three columns of
     A4's 657.6px box are 203.2px, which is 27.1 characters at the drawn 15px body, and 30 would need
-    3x225 + 2x24 = 723px. The stance states 26-45 in its own file with that arithmetic, and
-    `test_composition_stance_signal.py` holds every column it draws to the band it states.
+    3x225 + 2x24 = 723px. `signal` states it because three columns are its grid; `broadside` states
+    it because the direction asks for the newspaper's three columns on the pages that open a
+    piece's breadth, and no A4 page clears 30 in three at any gutter (`questions.md` Q8).
     """
-    stated = {"signal": (26, 45)}
+    stated = {"signal": (26, 45), "broadside": (26, 45)}
     for path in sorted(Path(STANCE_DIR).glob("*.toml")):
         band = load_stance(path).measure.characters_multi
         assert band == stated.get(path.stem, (30, 45)), path.stem

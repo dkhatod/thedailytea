@@ -318,7 +318,12 @@ def test_the_page_states_the_head_step_and_the_nameplate_rows():
     assert plan["pages"][0]["head_px"] > 0
     assert plan["pages"][0]["masthead_rows"] > 0, "the front page reserves its nameplate"
     for page in plan["pages"]:
-        assert page["head_px"] == plan["pages"][0]["head_px"], "one head step for the paper"
+        # One step per **role**, not one for the paper: a front leads at the display step and an
+        # inside page at the title step, and each page states its own box (`head`). Charging 45 for
+        # every page was a font size drawn as a height (TASK-DK0352).
+        step = furniture.head_step(_contract.box, page["role"])
+        assert page["head_px"] == round(step[1], 1), (page["role"], page["head_px"])
+        assert page["head"]["lines"] >= 1
         if page["role"] != "front":
             assert page["masthead_rows"] == 0, page["number"]
 
