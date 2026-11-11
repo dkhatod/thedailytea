@@ -12,15 +12,17 @@ Failure classes at risk, named before the tests were written (`evidence-discipli
   that `build.py` re-writes from the DOM afterwards (the second writer must not erase why), and the
   freeze gate, which must fail rather than be talked about.
 * **8, stale record** — the pass is written under the derivation `build.py` computes, so the
-  existing refusal still protects it. The falsifier changes the normalisation and asserts the
-  pass's own output is refused, by the same check the cache already uses.
+  existing refusal still protects it. The falsifier changes how a size is *read* and asserts the
+  pass's own output is refused, by the same check the cache already uses; an identity change must
+  not refuse it, because the store is keyed by URL (Q53).
 * **2, unbound claim** — `verified: true` must mean *every source picture* has a shape. Completeness
-  is claimed per source URL, not per collapsed identity: `?w=cat` and `?w=dog` land on one identity
-  because a resize parameter is dropped by name, and an identity-keyed claim lets one picture
-  answer for another. The falsifier measures one of the two and asserts the other is unmeasured.
+  is claimed per source URL, not per collapsed identity: two URLs that one asset-identity covers
+  must each be measured, and an identity-keyed claim lets one picture answer for another. No host
+  is known to size by query, so the collapsing pair is made by an entry the test injects (Q52);
+  the falsifier measures one of the two and asserts the other is unmeasured.
 * **1, two authors** — the pass must not re-derive identity or the derivation in JavaScript. The
   falsifier gives one asset two wrapper URLs and asserts one identity and two occurrences, and
-  changes the normalisation and asserts the written derivation moved with it.
+  asserts the derivation the work order carries is the one `build.py` computes.
 """
 
 from __future__ import annotations
@@ -35,9 +37,10 @@ from app.composition.intent import identity
 
 ROOT = Path(__file__).resolve().parents[2]
 
-#: Two URLs for one asset: the Substack fetch wrapper differs only in its resize width, which the
-#: identity rule drops. The pass must measure both — a resize token is where a collision is likely,
-#: and `?w=cat` / `?w=dog` collapse for the same reason.
+#: Two URLs for one asset: the Substack fetch wrapper differs only in its resize width, and the
+#: wrapper is the one transformation that is trusted, because it states the asset it serves. The
+#: pass must measure both — an occurrence is a URL, and a resize token is where a collision is most
+#: likely (Q52, Q53).
 WRAPPED = (
     "https://substackcdn.com/image/fetch/w_1456,c_limit,f_auto/https%3A%2F%2Fcdn.example%2Fa.png",
     "https://substackcdn.com/image/fetch/w_800,c_limit,f_auto/https%3A%2F%2Fcdn.example%2Fa.png",
@@ -172,25 +175,45 @@ def test_the_dom_rewrite_does_not_erase_why_a_picture_has_no_shape(monkeypatch, 
     assert record["searched"] == ["dom-1440.json"], "the sources are this pass's, not the old one's"
 
 
-def test_a_picture_whose_own_url_was_measured_nowhere_is_unmeasured_whatever_shares_its_identity(
-    monkeypatch, tmp_path
-):
-    """Class 2: completeness is claimed per source picture, not per collapsed identity.
+def colliding(monkeypatch: Any) -> tuple[str, str]:
+    """Two URLs for one asset, and the evidence entry that makes them one.
 
-    `?w=cat` and `?w=dog` collapse to one identity because a resize parameter is dropped by name,
-    so the first URL's shape could answer for the second. It must not: a picture nobody measured is
-    unmeasured, and the store is not verified. This is the falsifier for the reviewer's finding.
+    No host is known to size by query, so `?w=cat` and `?w=dog` are **two pictures** today (Q52).
+    The pair still collapses when a host has an entry, and the entry is made here rather than
+    shipped: a host we cannot evidence is a false statement about somebody's CDN, and the same rule
+    has to hold for the known and the unknown branch.
     """
-    build = load_build()
-    monkeypatch.setattr(build, "OUT", tmp_path)
     first, second = (
         "https://cdn.example/photo.png?w=cat",
         "https://cdn.example/photo.png?w=dog",
     )
+    monkeypatch.setattr(
+        identity,
+        "RESIZE_EVIDENCE",
+        {"cdn.example": identity.ResizeEvidence(query_parameters=frozenset({"w"}))},
+    )
+    return first, second
+
+
+def test_a_picture_whose_own_url_was_measured_nowhere_is_unmeasured_whatever_shares_its_identity(
+    monkeypatch, tmp_path, capsys
+):
+    """Class 2: completeness is claimed per source picture, not per collapsed identity.
+
+    Two URLs of one asset collapse to one identity on a host that is known to size by `w`, so the
+    first URL's shape could answer for the second. It must not: a picture nobody measured is
+    unmeasured, the store is not verified, and the check stays red. The falsifier is the identity
+    that is *known* to be one asset — the known-host branch — so a producer cannot hide behind
+    "the identities differ anyway".
+    """
+    build = load_build()
+    monkeypatch.setattr(build, "OUT", tmp_path)
+    first, second = colliding(monkeypatch)
     assert build.asset_identity(first) == build.asset_identity(second), (
         "the fixture only bites while the two URLs really do collide"
     )
     carried = material(first, second)
+    monkeypatch.setattr(build, "material_for", lambda name: (carried, "test"))
 
     summary = build.record_shapes(
         "shapes", carried, measured={first: [1230, 296]}, failed={}, searched=("measure-shapes",)
@@ -201,6 +224,8 @@ def test_a_picture_whose_own_url_was_measured_nowhere_is_unmeasured_whatever_sha
     assert record["verified"] is False
     assert summary["verified"] is False
     assert summary["unmeasured_count"] == 1
+    assert build.main(["--shapes-check", "shapes"]) == 1
+    assert second in capsys.readouterr().out, "the unmeasured picture is named by the gate too"
 
 
 def test_the_check_fails_while_a_picture_has_no_measured_shape(monkeypatch, tmp_path, capsys):
@@ -262,7 +287,7 @@ def test_an_identity_two_different_shapes_share_is_not_given_to_the_plan(
     """
     build = load_build()
     monkeypatch.setattr(build, "OUT", tmp_path)
-    first, second = "https://cdn.example/photo.png?w=cat", "https://cdn.example/photo.png?w=dog"
+    first, second = colliding(monkeypatch)
     carried = material(first, second)
     monkeypatch.setattr(build, "material_for", lambda name: (carried, "test"))
 
@@ -311,12 +336,13 @@ def test_a_failed_fetch_does_not_erase_the_shape_already_measured(monkeypatch, t
     assert record["verified"] is True
 
 
-def test_the_pass_output_is_refused_when_the_derivation_changes(monkeypatch, tmp_path):
+def test_the_pass_output_is_refused_when_the_measurement_changes(monkeypatch, tmp_path):
     """Class 8 and class 1: one derivation, computed by `build.py`, checked by its own reader.
 
-    The store the pass writes must be refused by `_load_evidence` after the normalisation changes
-    — the same check, not a second copy of it — and the derivation in the file must move with the
-    rule, which is what proves the pass did not hard-code one.
+    The store the pass writes must be refused by `_load_evidence` after the way a size is read
+    changes — the same check, not a second copy of it — and the derivation in the file must move
+    with the reader, which is what proves the pass did not hard-code one. What it must **not** move
+    for is the identity rule: the store is keyed by URL, so an identity change is not its business.
     """
     build = load_build()
     monkeypatch.setattr(build, "OUT", tmp_path)
@@ -326,10 +352,24 @@ def test_the_pass_output_is_refused_when_the_derivation_changes(monkeypatch, tmp
     build.record_shapes(
         "shapes", material(url), measured={url: [4, 2]}, failed={}, searched=("measure-shapes",)
     )
-    assert store_of(tmp_path)["derivation"] == build._identity_derivation()
+    record = store_of(tmp_path)
+    assert record["derivation"] == build._shape_derivation()
+    assert record["schema"] == build.SHAPE_SCHEMA
     assert build._load_evidence(path) == ({url: [4, 2]}, None)
 
-    monkeypatch.setattr(identity, "RESIZE_PARAMS", frozenset())
+    monkeypatch.setattr(
+        identity, "RESIZE_EVIDENCE", {"cdn.example": identity.ResizeEvidence(path_tokens=True)}
+    )
+    assert build._load_evidence(path) == ({url: [4, 2]}, None), (
+        "an identity change does not invalidate a URL-keyed store"
+    )
+
+    reads = build.shape_evidence_from_dom
+
+    def half(drawn: Any) -> dict[str, list[int]]:
+        return {key: [size[0] // 2, size[1]] for key, size in reads(drawn).items()}
+
+    monkeypatch.setattr(build, "shape_evidence_from_dom", half)
     assert build._load_evidence(path) == ({}, "another derivation")
 
 
@@ -390,7 +430,7 @@ def test_the_pass_is_told_the_column_width_and_the_derivation(monkeypatch, tmp_p
 
     order = build.shape_work(material(url), "shapes")
 
-    assert order["derivation"] == build._identity_derivation()
+    assert order["derivation"] == build._shape_derivation()
     assert order["width"] == build.box("a4").content_w
     assert order["pictures"] == [{"url": url, "identity": build.asset_identity(url)}]
     assert order["store"].endswith("shapes/image-shapes.json")

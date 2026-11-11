@@ -23,15 +23,18 @@ Writes, per snapshot, into `harness-local/slice/out/<snapshot>/`:
 
 and prints the counts. Exit code is non-zero if any finding is not empty.
 
-Two flags serve the **shape pass** (`scripts/slice/measure-shapes.mjs`), and one commands the
-freeze. They exist so the store, its keys and the derivation it is refusable under have one author
-— this module — and the browser script only measures:
+Two flags serve the **shape pass** (`scripts/slice/measure-shapes.mjs`), one commands the
+freeze, and one adopts an archive. They exist so the store, its keys and the derivation it is
+refusable under have one author — this module — and the browser script only measures:
 
     --shapes-plan <snapshot>    the work order: every picture URL the material carries, with its
                                 identity, the derivation and the column width, as JSON
     --shapes-record <snapshot>  read `{"measured": {url: [w, h]}, "failed": {url: why}}` from
                                 stdin and write `image-shapes.json`; prints the store's verdict
     --shapes-check <snapshot>…  the freeze gate: exit 1 while any picture has no measured shape
+    --shapes-adopt <path>       re-stamp an archived store under this pass's derivation, after
+                                checking its keys are source URLs and its sizes plausible. A
+                                person runs this once; no build, pass or check calls it
 
 `--shapes-plan` and `--shapes-record` accept `--material <path>` in place of a snapshot name.
 """
@@ -46,11 +49,12 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 
-from app.composition.intent import identity, slice_report  # noqa: E402
+from app.composition.intent import slice_report  # noqa: E402
 from app.composition.intent.folding import (  # noqa: E402
     PageIdentity,
     candidate_key,
@@ -65,9 +69,6 @@ from app.composition.intent.report import (  # noqa: E402
     shape_evidence_from_dom,
 )
 from app.composition.intent.terms import Finding, Reason, asset_identity  # noqa: E402
-
-#: Bump only when the *meaning* of an identity key changes; the source hash covers the rest.
-IDENTITY_SCHEMA = 1
 
 FIXTURES = ROOT / "scripts" / "slice" / "fixtures"
 FREEZE = ROOT / "harness-local" / "freeze"
@@ -291,38 +292,65 @@ def measured_from_dom(snapshot: str, material: Mapping[str, Any]) -> dict[str, d
     return {"heights": heights, "devices": devices, "furniture": furniture, "pages": pages}
 
 
-#: The normalisation's own answers, not its source: a patched helper or constant changes these even
-#: when no file changed, and hashing only `asset_identity` (a wrapper over `identity_of`) missed
-#: every edit to the rule it wraps. Covers host case, path case, a resize token, a resize
-#: parameter, an identity-bearing query, an encoded separator, the provider wrapper and a bare name.
-IDENTITY_VECTOR = (
-    "https://CDN.Example/Art.png?w=800&id=1",
-    "https://cdn.example/art.png?id=1",
-    "https://cdn.example/a/w_1456/b-1100x100.png",
-    "https://cdn.example/p%2fq.png",
-    "https://substackcdn.com/image/fetch/w_1456/https%3A%2F%2Fcdn.example%2Fx.png",
-    "cover.jpg",
-)
+#: The shape store's schema: a source URL names a picture, and its value is the intrinsic
+#: `[width, height]` the browser reported. Bump when the *meaning* of a stored record changes, and
+#: say what moved; the derivation below covers the method that produced the number.
+SHAPE_SCHEMA = 2
+
+#: The browser pass that measures a picture, in source: one of the two places a stored size is read
+#: from, and therefore part of what a stored size means.
+MEASURE_SCRIPT = "scripts/slice/measure-shapes.mjs"
+
+#: The DOM reader's own answers on a fixed DOM, not only its source: a patched helper changes these
+#: even when no file changed. `IDENTITY_VECTOR` recorded the lesson — hashing a wrapper's source
+#: missed every edit to the rule it called — so the reader is asked, not only read.
+#:
+#: The vector repeats one picture at two sizes and pairs it with a `0x0`, so the reader's two
+#: decisions are visible in the answer: the first size of an asset wins, and a zero is not a size.
+SHAPE_DOM_VECTOR = {
+    "pages": [
+        {
+            "pictures": [
+                {"src": "https://cdn.example/a.png", "w": 1200, "h": 800},
+                {"src": "https://cdn.example/zero.png", "w": 0, "h": 300},
+            ]
+        },
+        {"pictures": [{"src": "https://cdn.example/a.png", "w": 640, "h": 480}]},
+    ]
+}
 
 
-def _identity_derivation() -> str:
-    """What this pass's picture identities were derived from: the whole rule, not a wrapper.
+def _shape_derivation() -> str:
+    """What a stored shape depends on: what measured it, and nothing else.
 
-    `image-shapes.json` is keyed by source URL and its shapes are collapsed onto
-    `asset_identity` for the plan. If the rule behind that key changes - the case-only, query or
-    encoded-delimiter decisions of ADR-0075 amendment 03 - a stored shape silently answers a
-    question that now means something else. Measured once: a cache written before that change lost
-    a banner's shape, the advertisement printed, and `image-heavy` went 14 -> 17.
+    The store maps a **source URL** to the size the browser reported for that picture. So the
+    derivation hashes the URL-keyed schema and the measurement method — the browser pass that
+    reads a picture's natural size, the DOM reader that takes the pair a probe recorded, and the
+    reader's own answers on a fixed DOM — and **not** the identity rule.
 
-    So the derivation is the identity module's own source, the schema, and what the normalisation
-    answers for a fixed vector of URLs: a change to a helper, a constant or the file invalidates
-    the store. A mismatch discards the cache instead of merging it; a stale record is not evidence.
+    That narrowing is a measurement, not a preference. Every stored shape is keyed by URL, so the
+    identity rule decides only which stored shape the *plan* asks by; it never decides which number
+    is stored. Hashing the rule made an identity change refuse evidence it does not depend on: when
+    ADR-0075 amendment 03 landed, all four snapshots' stores were refused, and the only copy of 15
+    `long-read` and 17 `image-heavy` shapes left is
+    `harness-local/slice/shapes-archive/20261110-2006/`, whose sponsor asset now answers 404 and
+    cannot be measured again (Q53).
+
+    A change to how a size is *measured* still refuses the store, because a measured pair then
+    answers a question it was not taken for. The conversion of a stored pair into a page height is
+    deliberately outside this: it happens at read time, at the plan's own column width
+    (`content_w * h / w`), and it never changes a stored number. So is the identity the reader keys
+    its answer by: the vector below is hashed by **size**, because a stored size must not depend on
+    which identity the plan later asks by. Identity may change freely; a measurement may not.
     """
-    digest = hashlib.sha256(inspect.getsource(identity).encode())
-    digest.update(str(IDENTITY_SCHEMA).encode())
-    for url in IDENTITY_VECTOR:
-        found = identity.identity_of(url)
-        digest.update(f"{found.asset}\0{found.why}".encode())
+    digest = hashlib.sha256(str(SHAPE_SCHEMA).encode())
+    digest.update(inspect.getsource(shape_evidence_from_dom).encode())
+    digest.update((ROOT / MEASURE_SCRIPT).read_bytes())
+    digest.update(
+        json.dumps(
+            sorted(shape_evidence_from_dom(SHAPE_DOM_VECTOR).values()), sort_keys=True
+        ).encode()
+    )
     return digest.hexdigest()[:16]
 
 
@@ -496,10 +524,12 @@ class Stored:
 
 
 def _read_store(store: Path) -> Stored:
-    """Read the store, refusing one written under another derivation.
+    """Read the store, refusing one written under another schema or another derivation.
 
     A refused store contributes neither shapes nor reasons: it speaks for keys that now mean
-    something else, and a measured size is evidence while a refusal to load is not.
+    something else, and a measured size is evidence while a refusal to load is not. The schema is
+    checked first because a payload without it is not a store this module wrote, whatever its
+    derivation says.
     """
     if not store.exists():
         return Stored({}, {}, None)
@@ -509,7 +539,9 @@ def _read_store(store: Path) -> Stored:
         return Stored({}, {}, "unreadable")
     if not isinstance(payload, dict) or "shapes" not in payload:
         return Stored({}, {}, "unversioned")
-    if payload.get("derivation") != _identity_derivation():
+    if payload.get("schema") != SHAPE_SCHEMA:
+        return Stored({}, {}, f"another schema: {payload.get('schema')!r}")
+    if payload.get("derivation") != _shape_derivation():
         return Stored({}, {}, "another derivation")
     shapes = payload.get("shapes")
     reasons = payload.get("unmeasured")
@@ -537,7 +569,7 @@ def shape_work(material: Mapping[str, Any], snapshot: str) -> dict[str, Any]:
     return {
         "snapshot": snapshot,
         "store": str(OUT / snapshot / "image-shapes.json"),
-        "derivation": _identity_derivation(),
+        "derivation": _shape_derivation(),
         "width": box("a4").content_w,
         "pictures": [
             {"url": url, "identity": asset_identity(url)} for url in shape_targets(material)
@@ -577,7 +609,7 @@ def record_shapes(
     summary: dict[str, Any] = {
         "snapshot": snapshot,
         "store": str(store),
-        "derivation": _identity_derivation(),
+        "derivation": _shape_derivation(),
         "searched": list(searched),
     }
     if not targets:
@@ -607,7 +639,8 @@ def record_shapes(
     verdict = _completeness(material, shapes, {**previous.reasons, **failed, **refused_load})
     verified = not verdict["missing"] and not verdict["conflicts"]
     written = {
-        "derivation": _identity_derivation(),
+        "schema": SHAPE_SCHEMA,
+        "derivation": _shape_derivation(),
         "verified": verified,
         "missing": verdict["missing"],
         "unmeasured": verdict["unmeasured"],
@@ -666,6 +699,142 @@ def shape_check(snapshots: Sequence[str]) -> int:
     return 0 if all(row["verified"] for row in rows) else 1
 
 
+def _is_url(key: str) -> bool:
+    """Does this key name a source URL? The store's key, and the only thing it can re-stamp.
+
+    An absolute URL names its own scheme: `https://…` is a picture on a host, and `data:…` is the
+    picture itself, which `synthetic`'s invented material uses. A filename (`cover.jpg`) and a
+    normalised identity (`cdn.example/a.png`) carry no scheme, so neither names an asset.
+    """
+    return bool(urlsplit(key).scheme)
+
+
+def _positive_pair(size: Any) -> bool:
+    """Two positive whole pixels: a measured size, not a `0x0`, a one-number pair or a string."""
+    return (
+        isinstance(size, list)
+        and len(size) == 2
+        and all(
+            isinstance(value, int) and not isinstance(value, bool) and value > 0 for value in size
+        )
+    )
+
+
+@dataclass(frozen=True)
+class Adopted:
+    """One archived store as this pass would write it, or why it was refused.
+
+    `was` and `now` are the two derivations, named together because an adoption is exactly the
+    claim that they describe one measurement: the store was taken under `was`, the method has not
+    changed, and the record now speaks under `now`.
+    """
+
+    snapshot: str
+    source: Path
+    was: str
+    now: str
+    shapes: int
+    payload: dict[str, Any] | None
+    refused: str | None
+
+
+def _archived(source: Path) -> list[tuple[str, Path, Any]]:
+    """The stores an archive path holds: one file, or every store in a directory, by name."""
+    paths = sorted(source.glob("*.json")) if source.is_dir() else [source]
+    found: list[tuple[str, Path, Any]] = []
+    for path in paths:
+        try:
+            payload = json.loads(path.read_text())
+        except json.JSONDecodeError:
+            found.append((path.stem, path, "unreadable"))
+            continue
+        if not isinstance(payload, dict) or "shapes" not in payload:
+            # An archive may carry its own `INDEX.json`; a payload with no shapes is not a store.
+            continue
+        found.append((path.stem, path, payload))
+    return found
+
+
+def adopt_shapes(
+    source: Path, *, out: Path | None = None, announce: bool = True
+) -> tuple[Adopted, ...]:
+    """Re-stamp an archived shape store under this pass's derivation. A person runs this, once.
+
+    An archive holds shapes measured under a derivation this pass no longer writes, and the store
+    they came from may be gone: `harness-local/slice/shapes-archive/20261110-2006/` is the only
+    copy of 15 `long-read` and 17 `image-heavy` picture shapes, and the sponsor's asset now answers
+    404, so it cannot be measured again (Q51, Q53). Adopting is not measuring, and it must not look
+    like measuring: this is a command of its own, it never runs inside a build, the shape pass or
+    the freeze gate, and it refuses the **whole** archive rather than adopting part of it, because
+    a half-adopted archive reads as a complete one.
+
+    What it checks before it re-stamps anything: the payload is a store this module wrote, every
+    key is a source URL, and every size is two positive whole pixels. A key that is not a URL
+    cannot be a picture, and a size that is not plausible is not one either. The reasons a picture
+    has no shape travel with it, because a reason is a fact about a request.
+    """
+    target = out or OUT
+    now = _shape_derivation()
+    adopted: list[Adopted] = []
+    for snapshot, path, payload in _archived(source):
+        was = str(payload.get("derivation") or "none") if isinstance(payload, dict) else "none"
+        refused: str | None = None
+        shapes: dict[str, list[int]] = {}
+        if not isinstance(payload, dict):
+            refused = "not a store"
+        else:
+            for key, size in (payload.get("shapes") or {}).items():
+                if not _is_url(str(key)):
+                    refused = f"key is not a source URL: {key!r}"
+                    break
+                if not _positive_pair(size):
+                    refused = f"size is not two positive whole pixels: {key} = {size!r}"
+                    break
+                shapes[str(key)] = [int(size[0]), int(size[1])]
+            if refused is None and not shapes:
+                refused = "no shapes to adopt"
+        kept = payload if isinstance(payload, dict) else {}
+        kept = {
+            key: kept.get(key)
+            for key in ("verified", "missing", "unmeasured", "conflicts", "searched")
+        }
+        written = {
+            "schema": SHAPE_SCHEMA,
+            "derivation": now,
+            "verified": bool(kept["verified"]),
+            "missing": list(kept["missing"] or ()),
+            "unmeasured": dict(kept["unmeasured"] or {}),
+            "conflicts": list(kept["conflicts"] or ()),
+            "searched": list(kept["searched"] or ()),
+            "adopted": {"from": str(path), "derivation": was},
+            "shapes": shapes,
+        }
+        adopted.append(
+            Adopted(snapshot, path, was, now, len(shapes), None if refused else written, refused)
+        )
+    if not adopted:
+        return ()
+    if any(row.refused for row in adopted):
+        if announce:
+            for row in adopted:
+                if row.refused:
+                    print(f"{row.snapshot}: refused: {row.refused}")
+            print("nothing was adopted: an archive is adopted whole or not at all")
+        return tuple(adopted)
+    for row in adopted:
+        store = target / row.snapshot / "image-shapes.json"
+        store.parent.mkdir(parents=True, exist_ok=True)
+        if row.payload is None:
+            continue
+        store.write_text(json.dumps(row.payload, indent=2, sort_keys=True) + "\n")
+        if announce:
+            print(
+                f"{row.snapshot}: adopted {row.shapes} shape(s) from {row.source}\n"
+                f"  derivation {row.was} -> {row.now}\n  store {store}"
+            )
+    return tuple(adopted)
+
+
 def _shape_request(argv: Sequence[str]) -> tuple[dict[str, Any], str]:
     """The material and the snapshot name a `--shapes-*` request names.
 
@@ -712,6 +881,17 @@ def main(argv: list[str]) -> int:
             [row for row in argv if not row.startswith("--")]
             or ["long-read", "image-heavy", "sparse", "synthetic"]
         )
+    if "--shapes-adopt" in argv:
+        # A person, once. It re-stamps an archive under this pass's derivation after checking what
+        # it holds; no build, pass or check ever calls it.
+        at = argv.index("--shapes-adopt")
+        if at + 1 >= len(argv):
+            raise SystemExit("--shapes-adopt needs the path of an archived store or archive")
+        adopted = adopt_shapes(Path(argv[at + 1]))
+        if not adopted:
+            print(f"{argv[at + 1]}: no shape store in that path")
+            return 1
+        return 0 if all(row.refused is None for row in adopted) else 1
 
     use_measured = "--measured" in argv
     check_only = "--check" in argv

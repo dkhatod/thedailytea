@@ -49,35 +49,87 @@ def load_build() -> Any:
     return module
 
 
-def stored(build: Any, tmp_path: Path) -> Path:
-    """A store written under the derivation this pass would write."""
+def stored(build: Any, tmp_path: Path, *, shapes: dict[str, Any] | None = None) -> Path:
+    """A store written under the schema and derivation this pass would write."""
     store = tmp_path / "image-shapes.json"
-    payload = {"derivation": build._identity_derivation(), "shapes": {"a.example/x.png": [4, 2]}}
+    payload = {
+        "schema": build.SHAPE_SCHEMA,
+        "derivation": build._shape_derivation(),
+        "shapes": shapes if shapes is not None else {"https://a.example/x.png": [4, 2]},
+    }
     store.write_text(json.dumps(payload))
     return store
 
 
-def test_a_change_to_the_normalisation_constant_refuses_the_store(monkeypatch, tmp_path):
-    """Class 8: the derivation is the rule, not the name of its wrapper.
+def test_an_identity_change_does_not_refuse_the_store(monkeypatch, tmp_path):
+    """Class 8, the narrowing: the store depends on the measurement, not on the identity rule.
 
-    `asset_identity` only calls `identity_of`; hashing that wrapper's source left every edit to the
-    query rule, the resize set or a helper invisible, so a stale key survived the change.
+    Every key is a source URL, so `asset_identity` decides only which stored shape the plan *asks
+    by*; it never decides which number is stored. Hashing the rule refused evidence the store does
+    not depend on: when the identity value-rule changed, all four snapshots' stores were refused,
+    and the sponsor asset behind 15 `long-read` and 17 `image-heavy` shapes now answers 404, so it
+    cannot be measured again (Q53). The falsifier is that same identity change, twice: a new
+    evidenced host, and a patched normalisation helper.
     """
     build = load_build()
     store = stored(build, tmp_path)
-    assert build._load_evidence(store) == ({"a.example/x.png": [4, 2]}, None)
+    assert build._load_evidence(store) == ({"https://a.example/x.png": [4, 2]}, None)
 
-    monkeypatch.setattr(identity, "RESIZE_PARAMS", frozenset())
-    assert build._load_evidence(store) == ({}, "another derivation")
+    monkeypatch.setattr(
+        identity, "RESIZE_EVIDENCE", {"a.example": identity.ResizeEvidence(path_tokens=True)}
+    )
+    assert build._load_evidence(store) == ({"https://a.example/x.png": [4, 2]}, None)
+
+    monkeypatch.setattr(identity, "_normalise_path", lambda path, evidence: path.lower())
+    assert build._load_evidence(store) == ({"https://a.example/x.png": [4, 2]}, None), (
+        "an identity change is not a measurement change"
+    )
 
 
-def test_a_change_to_a_normalisation_helper_refuses_the_store(monkeypatch, tmp_path):
-    """The same class from the other direction: a helper's behaviour, not only a constant."""
+def test_a_change_to_the_measurement_refuses_the_store(monkeypatch, tmp_path):
+    """Class 8, the other direction: a stored size is evidence only for the method that read it.
+
+    The stored pair is the picture's intrinsic size, and two places read it: the browser pass and
+    the DOM reader. A reader that swaps the pair, or that accepts a zero, means something else by
+    every stored number, so the store is refused rather than re-interpreted. The falsifier patches
+    the reader itself, not a constant beside it.
+    """
     build = load_build()
     store = stored(build, tmp_path)
+    assert build._load_evidence(store) == ({"https://a.example/x.png": [4, 2]}, None)
 
-    monkeypatch.setattr(identity, "_normalise_path", lambda path: path.lower())
+    reads = build.shape_evidence_from_dom
+
+    def swapped(drawn: Any) -> dict[str, list[int]]:
+        return {key: [size[1], size[0]] for key, size in reads(drawn).items()}
+
+    monkeypatch.setattr(build, "shape_evidence_from_dom", swapped)
     assert build._load_evidence(store) == ({}, "another derivation")
+
+
+def test_a_store_written_under_another_schema_is_refused_and_named(monkeypatch, tmp_path):
+    """The schema is the part of the derivation that says what a record *is*.
+
+    A bump is explicit, so the refusal names the schema it found instead of reporting a derivation
+    mismatch that could equally be a changed reader. Falsifier: an archived payload with no schema
+    at all, which is what the pre-narrowing stores look like.
+    """
+    build = load_build()
+    store = tmp_path / "image-shapes.json"
+    store.write_text(
+        json.dumps(
+            {
+                "schema": build.SHAPE_SCHEMA - 1,
+                "derivation": build._shape_derivation(),
+                "shapes": {"https://a.example/x.png": [4, 2]},
+            }
+        )
+    )
+
+    assert build._load_evidence(store) == ({}, f"another schema: {build.SHAPE_SCHEMA - 1}")
+
+    store.write_text(json.dumps({"derivation": build._shape_derivation(), "shapes": {}}))
+    assert build._load_evidence(store) == ({}, "another schema: None")
 
 
 def test_a_refused_cache_cannot_be_rebuilt_from_doms_that_omit_a_picture(
@@ -109,7 +161,9 @@ def test_a_refused_cache_cannot_be_rebuilt_from_doms_that_omit_a_picture(
     out = tmp_path / "out"
     (out / snapshot).mkdir(parents=True)
     (out / snapshot / "image-shapes.json").write_text(
-        json.dumps({"derivation": "written under another rule", "shapes": {}})
+        json.dumps(
+            {"schema": build.SHAPE_SCHEMA, "derivation": "written under another rule", "shapes": {}}
+        )
     )
     (out / snapshot / "dom-1440.json").write_text(
         json.dumps(
@@ -144,6 +198,161 @@ def test_a_refused_cache_cannot_be_rebuilt_from_doms_that_omit_a_picture(
     # normalised identity it collapses to.
     assert record["missing"] == ["https://cdn.example/banner.png"]
     assert record["searched"] == ["dom-1440.json"]
+
+
+# Adopting an archive: a person re-stamps a measurement, once -----------------------
+
+
+#: The derivation the archived stores carry. They were measured under the identity-hashing rule
+#: this narrowing replaces, and the store is otherwise unchanged: same URLs, same sizes.
+PRE_NARROWING = "28b36ca987c54ecb"
+
+
+def archive(tmp_path: Path, **stores: Any) -> Path:
+    """A directory of archived stores, and the `INDEX.json` an archive also carries."""
+    path = tmp_path / "shapes-archive"
+    path.mkdir()
+    (path / "INDEX.json").write_text(json.dumps({"long-read": {"shapes": 2}}))
+    for snapshot, payload in stores.items():
+        (path / f"{snapshot}.json").write_text(json.dumps(payload))
+    return path
+
+
+def one_picture(url: str) -> dict[str, Any]:
+    """A material carrying one picture, so a store can be judged against the material it serves."""
+    return {
+        "schema": 1,
+        "name": "shapes",
+        "items": [
+            {
+                "id": "item-00",
+                "body": [
+                    {"kind": "image", "url": url},
+                    {"kind": "paragraph", "text": "A sentence the surface can draw."},
+                ],
+            }
+        ],
+    }
+
+
+def archived(**shapes: Any) -> dict[str, Any]:
+    """One archived store as the shape pass wrote it: shapes, reasons, no schema."""
+    return {
+        "derivation": PRE_NARROWING,
+        "verified": True,
+        "missing": [],
+        "unmeasured": {},
+        "conflicts": [],
+        "searched": ["measure-shapes"],
+        "shapes": shapes or {"https://cdn.example/a.png": [1200, 800]},
+    }
+
+
+def test_adoption_refuses_a_key_that_is_not_a_source_url(monkeypatch, tmp_path, capsys):
+    """Class 2: a store is only adopted for the pictures it names.
+
+    The key is a source URL, and nothing else can be checked against an asset: a normalised
+    identity or a filename names no picture, and re-stamping it would file a size under a key no
+    measurement could ever be taken for. Two falsifiers, one archive each, and the whole archive is
+    refused either way — half an archive reads as a whole one.
+    """
+    build = load_build()
+    out = tmp_path / "out"
+    monkeypatch.setattr(build, "OUT", out)
+    assert build._is_url("https://cdn.example/a.png"), "a picture on a host"
+    inline = "data:image/svg+xml;utf8,<svg width='600' height='300'/>"
+    assert build._is_url(inline), "`synthetic`'s invented picture is an inline URL, not a file"
+    for index, bad in enumerate(("cover.jpg", "cdn.example/b.png")):
+        assert not build._is_url(bad)
+        tmp = tmp_path / f"case-{index}"
+        tmp.mkdir()
+        payload = archived(**{"https://cdn.example/a.png": [1200, 800]})
+        payload["shapes"] = {"https://cdn.example/a.png": [1200, 800], bad: [4, 2]}
+        path = archive(tmp, **{"long-read": archived(), "image-heavy": payload})
+
+        assert build.main(["--shapes-adopt", str(path)]) == 1
+        printed = capsys.readouterr().out
+        assert bad in printed and "not a source URL" in printed
+        assert "nothing was adopted" in printed
+        assert not (out / "long-read" / "image-shapes.json").exists(), (
+            "the good store is not adopted beside a bad one"
+        )
+
+
+def test_adoption_refuses_a_size_that_is_not_two_positive_pixels(monkeypatch, tmp_path, capsys):
+    """Class 2: a `0x0`, a one-number pair or a negative is not a measured size.
+
+    A zero pair is what a broken asset fires `load` with, and a negative or a one-number pair is
+    not a size at all. Each is refused by name, and the store is written nowhere.
+    """
+    build = load_build()
+    out = tmp_path / "out"
+    monkeypatch.setattr(build, "OUT", out)
+    for index, size in enumerate(([0, 2], [4], [-4, 2], ["4", 2], [4, 2, 1], 4)):
+        tmp = tmp_path / f"case-{index}"
+        tmp.mkdir()
+        path = archive(tmp, **{"long-read": archived(**{"https://cdn.example/a.png": size})})
+
+        assert build.main(["--shapes-adopt", str(path)]) == 1, f"{size!r} is not a measured size"
+        assert "two positive whole pixels" in capsys.readouterr().out
+        assert not (out / "long-read" / "image-shapes.json").exists()
+
+
+def test_adoption_prints_the_old_and_the_new_derivation(monkeypatch, tmp_path, capsys):
+    """Class 8: an adoption is a re-stamp, and both derivations are named when it happens.
+
+    The record says which derivation it was measured under and which one it now speaks under, so a
+    reader can see that one measurement was re-filed and not a second one taken. The reasons a
+    picture has no shape travel with it: a reason is a fact about a request, not an interpretation.
+    """
+    build = load_build()
+    out = tmp_path / "out"
+    monkeypatch.setattr(build, "OUT", out)
+    gone = "https://offline.example/gone.png"
+    payload = archived(**{"https://cdn.example/a.png": [1200, 800]})
+    payload["unmeasured"] = {gone: "http 404"}
+    path = archive(tmp_path, **{"long-read": payload})
+
+    assert build.main(["--shapes-adopt", str(path)]) == 0
+    printed = capsys.readouterr().out
+    assert PRE_NARROWING in printed and build._shape_derivation() in printed
+
+    store = json.loads((out / "long-read" / "image-shapes.json").read_text())
+    assert store["derivation"] == build._shape_derivation()
+    assert store["schema"] == build.SHAPE_SCHEMA
+    assert store["shapes"] == {"https://cdn.example/a.png": [1200, 800]}
+    assert store["unmeasured"] == {gone: "http 404"}
+    assert store["adopted"] == {"from": str(path / "long-read.json"), "derivation": PRE_NARROWING}
+    assert build._load_evidence(out / "long-read" / "image-shapes.json") == (
+        {"https://cdn.example/a.png": [1200, 800]},
+        None,
+    ), "the adopted store is one this pass reads"
+
+
+def test_a_pass_never_adopts_an_archive_it_finds(monkeypatch, tmp_path):
+    """Class 8: the freeze stays blocked instead of being papered over with an archive.
+
+    Adopting is a person's decision about one archive. A build that finds a store it cannot read
+    must record the pictures as unmeasured and leave the gate red: a 404 is the honest result, and
+    an automatic adoption would turn a missing witness into a green freeze.
+    """
+    build = load_build()
+    out = tmp_path / "out"
+    monkeypatch.setattr(build, "OUT", out)
+    url = "https://cdn.example/a.png"
+    carried = one_picture(url)
+    monkeypatch.setattr(build, "material_for", lambda name: (carried, "test"))
+    store = out / "shapes" / "image-shapes.json"
+    store.parent.mkdir(parents=True)
+    store.write_text(json.dumps(archived(**{url: [1200, 800]})))
+    before = store.read_bytes()
+
+    assert build.main(["--shapes-check", "shapes"]) == 1, "an unread store blocks the freeze"
+    assert store.read_bytes() == before, "nothing was re-stamped by a check"
+    assert build.main(["shapes"]) == 0
+    after = json.loads(store.read_text())
+    assert "adopted" not in after, "a build rewrites the store; it does not adopt one"
+    assert after["verified"] is False, "and it says the picture is still unmeasured"
 
 
 # The page key: one page, one identity, stated by the producer and by the consumer ------
