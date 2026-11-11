@@ -1,5 +1,8 @@
 # ADR-0085 amendment 01: An advertisement's picture is the same class as its text
-- **Status:** accepted by the owner (2026-11-11)
+- **Status:** **accepted on the owner's rulings of 2026-11-11** — *"remove 'Also from this publisher'"* and *"it has a powered by
+  chargebee ad"* — with this amendment as their extension: an advertisement's **picture** is the same class as its text. The
+  picture half was not stated in a sentence of its own, so it is recorded here as **an inference from two rulings, reversible in
+  one line**: if the owner wants a banner to print, this record reverts and the rule with it.
 - **Date:** 2026-11-11
 - **Deciders:** Dhruv Khatod
 - **Amends:** ADR-0085 (a publisher's promotion is not the paper's content)
