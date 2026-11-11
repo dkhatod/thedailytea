@@ -200,15 +200,13 @@ def own_title(segment: Segment | None) -> str:
 def region_label(segment: Segment | None) -> str | None:
     """The chip a region prints under, when it is not the item's own words.
 
-    A closing run that keeps only material the rules prove is the item's (its photograph) is named
-    by the item (`own_title`) and prints no chip: the label would say the platform wrote it while
-    the page prints the item's own picture (TASK-DK0270 review). A run that keeps a block nothing
-    proves is the item's text takes no title at all, so it is named by `LABELS[KIND_CLOSING]`
-    instead — the page says the words are the publisher's (TASK-DK0288).
+    **A closing run prints under no chip at all** (TASK-DK0327, ADR-0085): the label named a
+    publisher over material the reader was already reading, so `LABELS` has no entry for
+    `KIND_CLOSING` and this returns None for every closing run. What prints there is the item's own
+    words or its own photograph, and the page head names the item from `heads`. A promotion in that
+    run is excluded and recorded (`excluded.promo-run`, `position: "closing"`), not relabelled.
     """
-    if segment is None:
-        return None
-    if segment.kind == KIND_CLOSING and segment.title:
+    if segment is None or segment.kind == KIND_CLOSING:
         return None
     return LABELS.get(str(segment.kind))
 
@@ -858,7 +856,8 @@ def _kept_under_the_items_name(
     A photograph the item owns is not that: its identity is evidence. A page must not say "the
     platform wrote this" while it prints the item's own picture (TASK-DK0270 review), so a run
     whose kept blocks are pictures keeps the item's name. A run that keeps text the rules cannot
-    read takes no title at all, and `LABELS[KIND_CLOSING]` names it instead (TASK-DK0288).
+    read takes no title at all and prints under no label: `LABELS` has no closing entry since
+    TASK-DK0327 removed the publisher's chip (ADR-0085).
     """
     if not item_title:
         return tuple(rows)

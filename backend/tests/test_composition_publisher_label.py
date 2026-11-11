@@ -5,7 +5,8 @@ articles. The per-block rule cannot prove they are furniture, so they print — 
 run that keeps them took the item's title, so the paper said the article wrote them.
 
 The rule here is a **label**, not a classification: a closing run that keeps a block nothing
-proves is the item's *text* takes no title, and `LABELS[KIND_CLOSING]` says whose material it is.
+proves is the item's *text* takes no title — and, since TASK-DK0327, no label either: the
+publisher's chip was removed (ADR-0085), so a closing run prints under the item's head or nothing.
 It never says what the block is, and nothing is excluded, so what prints is unchanged.
 
 Falsifiers, one test each: the kept blocks are labelled; the label is not used where it does not
@@ -52,20 +53,23 @@ def page_blocks(page: dict) -> set[int]:
 
 
 def test_the_run_that_keeps_the_recommendations_does_not_take_the_item_title():
-    """Falsifier 1: blocks 46-49 print under the publisher's label, not the article's name."""
+    """The run takes **no label and no title** (TASK-DK0327, ADR-0085: the chip is gone).
+
+    This test used to assert the opposite — that the run was named by
+    `LABELS[KIND_CLOSING]` and printed as a chip. The owner removed that chip ("it doesn't add
+    anything and kinda reads like an ad"), so the honest assertions now are that no label exists
+    to claim those words and that the plan states no label for the run: a closing run prints
+    under the item's own head or under nothing, never under a publisher's name this paper can no
+    longer prove.
+    """
     material = lead_item(corpus("long-read"))
-    item_title = str(material["items"][0]["title"])
     contract = build_intent(material)
     holder = next(
         run for run in closing_runs(contract) if {46, 47, 48, 49} <= set(run.blocks)
     )
-    assert own_title(holder) == LABELS[KIND_CLOSING], "the run is named by the publisher's label"
-    assert own_title(holder) != item_title, "and never by the article it did not write"
-    assert region_label(holder) == LABELS[KIND_CLOSING], "so the page prints it as a chip"
-    # The words are the publisher's, and the label does not claim to know what they are.
-    assert "promo" not in LABELS[KIND_CLOSING].lower()
-    assert "advert" not in LABELS[KIND_CLOSING].lower()
-    # Stated where the block starts, so the reader meets it even on a page the item heads.
+    assert KIND_CLOSING not in LABELS, "the publisher's chip is removed, not merely hidden"
+    assert own_title(holder) == "", "no label names the run, and it invents no title"
+    assert region_label(holder) is None, "and no chip prints over it"
     plan = surface_plan(contract)
     rows = {
         row["block"]: row
@@ -73,8 +77,9 @@ def test_the_run_that_keeps_the_recommendations_does_not_take_the_item_title():
         for region in page.get("regions") or ()
         for row in (region.get("blocks") or {}).get("body") or ()
     }
-    assert rows[46].get("material_label") == LABELS[KIND_CLOSING], "named at the block"
-    assert not rows[47].get("material_label"), "and not once per paragraph of the same run"
+    assert all(not row.get("material_label") for row in rows.values()), (
+        "no row of the plan claims a label for the publisher"
+    )
 
 
 def test_no_page_headed_with_the_items_name_prints_those_blocks_unlabelled():
