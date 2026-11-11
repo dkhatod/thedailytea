@@ -39,7 +39,7 @@ from app.composition.intent.folding import earn_pages, stated_pages
 from app.composition.intent.furniture import role_for
 from app.composition.intent.geometry import PageBox, box
 from app.composition.intent.heads import head_rule, page_heads, prints_the_deck
-from app.composition.intent.holds import held_blocks_of, holds, settled
+from app.composition.intent.holds import closes, held_blocks_of, holds, settled
 from app.composition.intent.material_digest import material_sha256
 from app.composition.intent.pagination import (
     Item,
@@ -1089,9 +1089,7 @@ def build_intent(
         identity_uncertain=found.identity_uncertain,
         sequence=sequence,
         schedule=roles,
-        accounting=found.accounting(
-            index for page in pages for span in page.ranges for index in range(span.start, span.end)
-        ),
+        accounting=closes(found, pages),
     )
 
 

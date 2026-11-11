@@ -13,22 +13,61 @@ unprinted blocks then surface as `body.omitted`, which is a finding rather than 
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from typing import Protocol
 
+from app.composition.intent.devices import BlockRange
 from app.composition.intent.pagination import Fitted
-from app.composition.intent.segments import Gap
+from app.composition.intent.segments import Exclusion, Gap, Segmentation
 from app.composition.intent.terms import Finding
 
 HELD: str = "segment.held"
 
 
-def held_blocks_of(exclusions: Sequence[object]) -> frozenset[int]:
+def held_blocks_of(exclusions: Sequence[Exclusion]) -> frozenset[int]:
     """The blocks a hold took out of the paper, read from the exclusions it made."""
     return frozenset(
         block
         for row in exclusions
         for block in getattr(row, "blocks", ())
         if getattr(getattr(row, "reason", None), "code", "") == HELD
+    )
+
+
+def accounted(accounting: Mapping[str, Mapping[str, int]]) -> dict[str, dict[str, int]]:
+    """The accounting after the pages: what the reader did not get is what did not print.
+
+    `segmentation.accounting` counts only the blocks its own rules dropped, so a block the fold held
+    after placement — or one a closing run's seam named but no page took — is counted in *neither*
+    column and the round stops closing against its ledger (`image-heavy` a4: excluded 2, the ledger
+    says 4). A hold is decided from the pages, so the closure is too: `excluded = source - printed`.
+    Every block behind that number still carries its own record, which the plan's checks assert.
+    """
+    rows = {kind: dict(row) for kind, row in accounting.items()}
+    for row in rows.values():
+        row["excluded"] = row.get("source", 0) - row.get("printed", 0)
+    return rows
+
+
+class Ranged(Protocol):
+    """The one field the accounting reads from a page: the source spans it prints."""
+
+    @property
+    def ranges(self) -> Sequence[BlockRange]: ...
+
+
+def closes(
+    segmentation: Segmentation, pages: Sequence[Ranged]
+) -> dict[str, dict[str, int]]:
+    """What the edition closes on: the pages decide printed, and the closure decides excluded.
+
+    One call, so a reader of the contract cannot take `segmentation.accounting` — the count taken
+    before the pages decided — by mistake.
+    """
+    return accounted(
+        segmentation.accounting(
+            index for page in pages for span in page.ranges for index in range(span.start, span.end)
+        )
     )
 
 
