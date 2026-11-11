@@ -219,6 +219,19 @@ def _text_lines(blocks: Sequence[int], items: Mapping[int, Item], box: PageBox) 
     return sum(_lines_of(items[block], box) for block in blocks if items[block].kind != "image")
 
 
+def _rows_by_block(items: Sequence[Item]) -> dict[int, Item]:
+    """The row that *is* each source block: one block, one row, and never a device row.
+
+    A device is a second row carrying the **source block's id** (`_with_devices` appends
+    `Item(source_block, "device", ...)`), so a plain `{item.block: item}` map lost the race: for a
+    paragraph that carries a pull quote it answered with the quote. `by_block[block].height` was
+    then the quote's height and `_text_lines` counted the paragraph as one line, which fed the
+    balance predicate, `pagination.short-page`, `pagination.front-short` and every line check
+    (TASK-DK0282). A device owns no block, so it is not a candidate answer here.
+    """
+    return {item.block: item for item in items if item.kind != "device"}
+
+
 def front_start_cost(rest: Sequence[Item], box: PageBox) -> float:
     """What a front picture must leave behind it: the notes, and the first real paragraph.
 
@@ -356,7 +369,7 @@ def paginate(
     findings: list[Finding] = []
     pages: list[Fitted] = []
     remaining = list(items)
-    by_block = {item.block: item for item in items}
+    by_block = _rows_by_block(items)
 
     # Pictures that did not fit at or above their floor on the page they arrived at. They
     # print on the next page, behind the paragraph it continues if there is one, so a picture is
