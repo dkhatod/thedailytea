@@ -1,24 +1,21 @@
 <script lang="ts">
 	import type { WeatherTheme } from './weather';
+	import NightSky from './NightSky.svelte';
+	import { cloudCounts, particleCounts, cloudyThemes, wetThemes, snowyThemes, slots, spread } from './effects';
+	import './night-weather.css';
 	let { theme = 'neutral' }: { theme?: WeatherTheme } = $props();
 	let paused = $state(false);
-	const slots = (count: number) => Array.from({ length: count }, (_, index) => index);
-	const spread = (index: number, seed: number) => ((index + 1) * seed % 997) / 997;
-	const cloudCounts: Partial<Record<WeatherTheme, number>> = { cloudy: 5, rain: 5, thunder: 6, wind: 3 };
-	const particleCounts: Partial<Record<WeatherTheme, number>> = { rain: 80, thunder: 140, snow: 60, blizzard: 170 };
 	let cloudSlots = $derived(slots(cloudCounts[theme] ?? 0));
 	let particleSlots = $derived(slots(particleCounts[theme] ?? 0));
 	const windSlots = slots(26);
 	const leafSlots = slots(12);
 	const fogSlots = slots(3);
 	const leafColors = ['#a4472d', '#c9873a', '#7a6a2c'];
-	const cloudyThemes: WeatherTheme[] = ['cloudy', 'rain', 'thunder', 'wind'];
-	const wetThemes: WeatherTheme[] = ['rain', 'thunder'];
-	const snowyThemes: WeatherTheme[] = ['snow', 'blizzard'];
-	let animated = $derived(['cloudy', 'rain', 'thunder', 'snow', 'blizzard', 'fog', 'wind'].includes(theme));
+	let animated = $derived(cloudyThemes.includes(theme) || snowyThemes.includes(theme) || theme === 'fog');
 </script>
 
 <div class="backdrop" data-weather={theme} data-paused={paused} aria-hidden="true">
+	<NightSky {theme} />
 	<div class="wash"></div>
 	{#if cloudyThemes.includes(theme)}
 		{#each cloudSlots as index (index)}

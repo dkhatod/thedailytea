@@ -11,6 +11,7 @@
 	import DeliveryScene from './DeliveryScene.svelte';
 		import { getDeliveryLifecycle } from '../../lib/delivery';
 	import type { HomePageData } from './+page.server';
+	import { nightCopy } from './night-copy';
 
 	let { data }: { data: HomePageData } = $props();
 	let view = $state<'covers' | 'list'>('covers');
@@ -89,6 +90,7 @@
 							<h1 class="greeting" id="papers" bind:this={heading} tabindex="-1">{salutation}{data.username ? `, ${data.username}` : ''}</h1>
 				<div class="seg" role="group" aria-label="Choose view"><button aria-pressed={view === 'covers'} onclick={() => view = 'covers'}>Covers</button><button aria-pressed={view === 'list'} onclick={() => view = 'list'}>List</button></div>
 			</div>
+			<p class="night-greeting">{nightCopy[theme].greeting}</p>
 			<p class="section-head" title="Editions composed today for your current paper: new contains items; quiet contains none.">Today’s editions{localNow ? '' : ' (UTC)'} · {totals ? `${totals.fresh} new, ${totals.quiet} quiet` : 'Counts unavailable'}</p>
 
 			{#if data.error}

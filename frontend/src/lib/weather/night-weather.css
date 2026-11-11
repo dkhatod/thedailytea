@@ -1,0 +1,10 @@
+body[data-time='night'] .backdrop .wash { background: none; }
+body[data-time='night'] .backdrop[data-weather='heat'] .wash { background: radial-gradient(circle at 90% -8%, rgba(255, 150, 60, .22), transparent 50%); }
+body[data-time='night'] .backdrop .cloud { background: #3b475a; }
+body[data-time='night'] .backdrop[data-weather='cloudy'] .cloud { opacity: .55; }
+body[data-time='night'] .backdrop:is([data-weather='rain'], [data-weather='thunder']) .cloud { opacity: .6; }
+body[data-time='night'] .backdrop:is([data-weather='rain'], [data-weather='thunder']) .particle { background: linear-gradient(transparent, #a9c3dc); }
+body[data-time='night'] .backdrop:is([data-weather='snow'], [data-weather='blizzard']) .particle { box-shadow: 0 0 6px rgba(255, 255, 255, .9); }
+body[data-time='night'] .backdrop .fogband { background: rgba(150, 160, 172, .26); opacity: 1; }
+body[data-time='night'] .backdrop .ground-snow { filter: brightness(.18) drop-shadow(0 -2px 6px rgba(160, 190, 230, .3)); opacity: 1; }
+body[data-time='night'] .backdrop[data-weather='wind'] .streak { background: linear-gradient(90deg, transparent, rgba(220, 230, 240, .35), transparent); }
