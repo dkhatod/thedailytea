@@ -35,6 +35,10 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from slice.build import measure_coverage  # noqa: E402
+
 from app.composition.intent.claims import (  # noqa: E402
     accounting_balance,
     accounting_balance_of,
@@ -262,6 +266,18 @@ def capture_records(
     return [rows[number] for number in sorted(rows)]
 
 
+def measure_coverage_for(snapshot: str, width: int) -> dict[str, int] | None:
+    """`build.measure_coverage` over this shape's DOM, or `None` when there is no DOM.
+
+    One author for what a DOM drew and what the binder costed: the build's own reading, imported
+    rather than copied, because a second count of the same thing is how the two drift.
+    """
+    path = OUT / snapshot / f"dom-{width}.json"
+    if not path.exists():
+        return None
+    return measure_coverage(json.loads(path.read_text()))
+
+
 def accounting_record(snapshot: str, shape: str, plan: Mapping[str, Any] | None) -> dict[str, Any]:
     """The plan's sums against **its own shape's** source ledger, both sides written down.
 
@@ -325,6 +341,18 @@ def build() -> dict[str, Any]:
             )
             findings, findings_why = findings_for(snapshot, shape)
             record["findings"] = findings
+            # How much of this shape the measured round actually costed, counted from the DOM's own
+            # rows. A partition of a page printed under a measured label is a mixture nobody can
+            # see: the bound-total pair is filed here so the number has its denominator beside it
+            # (TASK-DK0318).
+            coverage = measure_coverage_for(snapshot, width)
+            record["measurement"] = coverage
+            partial = (
+                f"{coverage['bound']} of {coverage['drawn']} blocks costed; the rest keep the"
+                f" paginator's estimate"
+                if coverage and 0 < coverage["bound"] < coverage["drawn"]
+                else None
+            )
             # The file the findings came from, so "no findings" and "not read" differ.
             record["findings_from"] = file_record(OUT / snapshot / f"contract-{shape}.json")
             # Everything this record could not measure, in one list, with what was missing.
@@ -338,6 +366,7 @@ def build() -> dict[str, Any]:
                         else None,
                     ),
                     ("findings", findings_why),
+                    ("measurement", partial),
                 )
                 if why
             ]

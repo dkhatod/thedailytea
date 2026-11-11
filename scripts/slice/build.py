@@ -611,6 +611,45 @@ def reprobe_command(snapshot: str, width: int, mobile: int) -> str:
     )
 
 
+def measure_coverage(drawn: Mapping[str, Any]) -> dict[str, int]:
+    """What a DOM drew, and how much of it the binder could cost.
+
+    Three numbers from the DOM's **own rows** — never the plan's page count, which is a different
+    quantity and confusing the two is what bit `TASK-DK0306`: `drawn` is the distinct source
+    blocks the browser printed, `bound` is how many of them `block_costs` could cost, and `rows`
+    is every drawn row (a split paragraph prints twice for one block).
+    """
+    rows = [row for page in drawn.get("pages") or () for row in page.get("blocks") or ()]
+    drawn_blocks = {row["block"] for row in rows if row.get("block") is not None}
+    return {"drawn": len(drawn_blocks), "bound": len(block_costs(drawn)), "rows": len(rows)}
+
+
+def measure_flags(snapshot: str, measured: Mapping[str, Any]) -> list[str]:
+    """The shapes whose round bound fewer blocks than their DOM drew, named with both counts.
+
+    A round that binds **none** of a shape refuses (`measured_refusals`): it would report estimate
+    numbers under a measured label. A round that binds **part** of one is the same lie told
+    quietly — the plan is half measured and half estimated, and every number drawn from it
+    inherits a mixture nobody can see. So it is a named line, not silence, and the caller writes
+    it into the record it files (`TASK-DK0318`).
+    """
+    rows: list[str] = []
+    for shape, width, mobile in DOM_WIDTHS:
+        path = OUT / snapshot / f"dom-{width}.json"
+        if not path.exists():
+            continue
+        coverage = measure_coverage(json.loads(path.read_text()))
+        if coverage["bound"] == 0 or coverage["bound"] >= coverage["drawn"]:
+            continue
+        rows.append(
+            f"{snapshot} {shape}: partial measurement — {coverage['bound']} of {coverage['drawn']}"
+            f" blocks costed from {coverage['rows']} drawn rows;"
+            f" {coverage['drawn'] - coverage['bound']} block(s) keep the paginator's estimate."
+            f" Re-probe:\n    {reprobe_command(snapshot, width, mobile)}"
+        )
+    return rows
+
+
 def measured_refusals(snapshot: str, measured: Mapping[str, Any]) -> list[str]:
     """Why a `--measured` round cannot claim its numbers, one line per shape; empty when it can.
 
@@ -645,15 +684,19 @@ def measured_refusals(snapshot: str, measured: Mapping[str, Any]) -> list[str]:
 
 
 def pass_label(snapshot: str, measured: Mapping[str, Any], use_measured: bool) -> str:
-    """What kind of round this is, and — when measured — how many heights it actually bound."""
+    """What kind of round this is, and — when measured — how much of each shape it costed."""
     if not use_measured:
         return (
             f"{snapshot}: estimate pass (no --measured): every height is the paginator's estimate"
         )
-    counts = ", ".join(
-        f"{len(measured['heights'].get(shape) or {})} {shape}" for shape, _w, _m in DOM_WIDTHS
-    )
-    return f"{snapshot}: measured pass — block heights bound from the DOM: {counts}"
+    counted = []
+    for shape, width, _mobile in DOM_WIDTHS:
+        path = OUT / snapshot / f"dom-{width}.json"
+        if not path.exists():
+            continue
+        coverage = measure_coverage(json.loads(path.read_text()))
+        counted.append(f"{coverage['bound']}/{coverage['drawn']} {shape}")
+    return f"{snapshot}: measured pass — block heights bound from the DOM: {', '.join(counted)}"
 
 
 #: The shape store's schema: a source URL names a picture, and its value is the intrinsic

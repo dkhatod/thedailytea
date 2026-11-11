@@ -451,3 +451,35 @@ def test_a_duplicate_inside_a_second_item_does_not_close() -> None:
     assert [gap["what"] for gap in gaps] == ["duplicated-block"], gaps
     assert gaps[0]["blocks"] == [0], "the block a reader would look for"
     assert gaps[0]["item"] == "item-01", "and the item it belongs to"
+
+
+# 8 · the bound count reaches the record, with its denominator (TASK-DK0318)
+def test_a_partial_measurement_is_filed_beside_the_number(
+    manifest_under_test: tuple[Any, Path],
+) -> None:
+    """A half-measured shape names both counts in the record, not only in a log."""
+    module, out = manifest_under_test
+    for shape in ("a4", "phone"):
+        write_plan(out, shape, accounting=CLOSED, blocks=[0, 1])
+        write_ledger(out, shape, reading=[0, 1])
+        write_contract(out, shape, [])
+    (out / "probe" / "dom-1440.json").write_text(
+        json.dumps(
+            {
+                "pages": [
+                    {
+                        "id": "page-1",
+                        "blocks": [
+                            {"block": 0, "height": 120.0},
+                            {"block": 1, "height": None},
+                        ],
+                    }
+                ]
+            }
+        )
+    )
+    record = next(row for row in module.build()["records"] if row["shape"] == "a4")
+    assert record["measurement"] == {"drawn": 2, "bound": 1, "rows": 2}, record["measurement"]
+    named = [row for row in record["not_compared"] if row["what"] == "measurement"]
+    assert named, record["not_compared"]
+    assert "1 of 2 blocks" in named[0]["why"], named[0]

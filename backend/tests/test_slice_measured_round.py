@@ -14,6 +14,9 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
+from typing import Any
+
+import pytest
 
 from tests import test_slice_build_cache as cache
 
@@ -264,3 +267,66 @@ def test_a_page_box_states_no_grid_and_a_stanced_plan_still_binds(tmp_path: Path
         assert build.plan_refusal(plan, material, shape) is None, "a stanced plan binds"
         # And a grid on the pages is still stated, by its one author.
         assert any(page.get("grid") for page in plan["pages"]), "the pages state their grid"
+
+
+# 8 · a round that binds part of a shape says so (TASK-DK0318)
+def _dom(rows: Any, pages: int = 1) -> dict:
+    """A drawn document from `(block, height)` rows, split over `pages` pages."""
+    per_page = max(1, len(rows) // pages)
+    pages_rows = [rows[i : i + per_page] for i in range(0, len(rows), per_page)] or [[]]
+    return {
+        "pages": [
+            {"id": f"page-{index}", "blocks": [
+                {"block": block, "height": height, "cost": height} for block, height in chunk
+            ]}
+            for index, chunk in enumerate(pages_rows, start=1)
+        ]
+    }
+
+
+def _with_doms(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, doms: dict[str, Any]) -> Any:
+    """`build` pointed at a snapshot whose DOMs are `doms` ({'1440': doc, '390': doc})."""
+    build = cache.load_build()
+    out = tmp_path / "out"
+    (out / "probe").mkdir(parents=True, exist_ok=True)
+    for width, doc in doms.items():
+        (out / "probe" / f"dom-{width}.json").write_text(json.dumps(doc))
+    monkeypatch.setattr(build, "OUT", out)
+    return build
+
+
+def test_a_partial_measurement_is_named_with_both_counts(tmp_path, monkeypatch) -> None:
+    """Falsifier 1: three blocks drawn, two costed — the round says 2 of 3, by shape."""
+    build = _with_doms(
+        tmp_path, monkeypatch, {"1440": _dom([(0, 120.0), (1, None), (2, 80.0)])}
+    )
+    flags = build.measure_flags("probe", {})
+    assert len(flags) == 1, flags
+    assert "partial measurement" in flags[0] and "2 of 3" in flags[0], flags[0]
+    assert "probe a4" in flags[0]
+
+
+def test_a_complete_measurement_says_nothing(tmp_path, monkeypatch) -> None:
+    """Falsifier 2: every drawn block costed — no flag, and the label carries both counts."""
+    build = _with_doms(tmp_path, monkeypatch, {"1440": _dom([(0, 120.0), (1, 60.0)])})
+    assert build.measure_flags("probe", {}) == []
+    label = build.pass_label("probe", {}, use_measured=True)
+    assert "2/2 a4" in label, label
+
+
+def test_a_shape_that_binds_nothing_still_refuses(tmp_path, monkeypatch) -> None:
+    """Falsifier 3: the DK0292 refusal is untouched — zero costed blocks is not a partial round."""
+    build = _with_doms(tmp_path, monkeypatch, {"1440": _dom([(0, None), (1, None)])})
+    assert build.measure_flags("probe", {}) == [], "a refusal is not also a flag"
+    refusals = build.measured_refusals("probe", {"heights": {}, "unverified": {}})
+    assert refusals, "a round that binds nothing must still refuse"
+
+
+def test_the_counts_come_from_the_doms_rows_not_the_plans_pages(tmp_path, monkeypatch) -> None:
+    """Falsifier 4: one page, four blocks, five rows — drawn 4, rows 5, pages 1."""
+    rows = [(0, 100.0), (1, 50.0), (1, 60.0), (2, 40.0), (3, 30.0)]
+    build = _with_doms(tmp_path, monkeypatch, {"1440": _dom(rows)})
+    drawn = json.loads((tmp_path / "out" / "probe" / "dom-1440.json").read_text())
+    coverage = build.measure_coverage(drawn)
+    assert coverage == {"drawn": 4, "bound": 4, "rows": 5}, coverage
+    assert len(drawn["pages"]) == 1, "the page count is not the denominator"
