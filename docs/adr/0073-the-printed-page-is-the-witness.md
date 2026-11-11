@@ -1,6 +1,8 @@
 # ADR-0073: the printed page is the witness
 
-- **Status:** proposed — needs the owner's acceptance with the code it describes.
+- **Status:** **accepted by the owner** (2026-11-11). Acceptance is not implementation: the chain below
+  is what the code does, and its limits are named in `docs/studies/slice-state.md` - the phone plans
+  cycle, the intermediate surface, no edition, and the identity rules that are still evidence-gated.
 - **Date:** 2026-11-10.
 - **Deciders:** the owner (acceptance), the S1 slice work (drafting).
 - **Related:** ADR-0072 (build alongside), ADR-0070 (a body prints only when it is whole),
