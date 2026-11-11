@@ -20,6 +20,7 @@ from app.composition.intent.briefs import (
     held_briefs,
     held_rows,
 )
+from app.composition.intent.contents import contents_for
 from app.composition.intent.contract import (
     Contract,
     Device,
@@ -689,6 +690,10 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
     # The curve, stated: how many sheets of each movement, and the day's two ends by their own
     # numbers. A reviewer argues with a page number; a reader feels a rhythm (TASK-DK0340).
     plan["curve"] = curve_for(pages, chosen_box)
+    # What the edition says it is, resolved from the sheets above: a listing's page number is the
+    # page the reader turns to, and it moves with the artifact (TASK-DK0340). The index **sheet**
+    # that reads this record is the next step; the record is what makes it honest.
+    plan["index"] = contents_for(pages, contract)
     monotone = monotone_runs(pages)
     if monotone:
         plan["review"] = {"monotone": monotone}
