@@ -430,7 +430,7 @@
 					<!-- A placement that names its own text prints only that range
 					     (ADR-0013 §11). Drawing the whole body would print the story twice. -->
 					{@const type = ROLES[role]}
-					<!-- The head this row prints, or none: the rule and the reason are `headOf`'s. -->
+					<!-- The head (`headOf`), wrapping at the plan's measure (`headMeasurePx`), never the container. -->
 					{#if showsTitle(item) && attributionOf(item, sectionTitle)}
 						<p class="font-label mt-1 tracking-[0.26em] text-(--accent) uppercase" style="font-size: {microPx}px;" data-attribution="">{attributionOf(item, sectionTitle)}</p>
 					{/if}
@@ -438,7 +438,7 @@
 						<!-- svelte-ignore a11y_no_noninteractive_tabindex (a headline is the keyboard handle for its article) -->
 						<h3
 							class="story-headline font-headline mt-1 font-bold"
-							style="font-size: {headSizeOf(placement, sheetGrid.row_px)}px; line-height: {item.display?.brief?.compact ? '16px' : type.titleLeading};"
+							style="font-size: {headSizeOf(placement, sheetGrid.row_px)}px; line-height: {item.display?.brief?.compact ? '16px' : type.titleLeading}; {placement.headMeasurePx ? `width: ${placement.headMeasurePx}px;` : ''}"
 							tabindex="0"
 						>
 							{headOf(item)}
