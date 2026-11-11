@@ -169,13 +169,28 @@ def test_only_certain_evidence_may_exclude_a_block():
     assert 2 not in {index for row in contract.exclusions for index in row.blocks}
 
 
-def test_a_link_line_needs_three_name_parts_and_a_caption_prints():
-    """One pipe is a caption; a list of names is a link line. Both shapes, both directions."""
-    assert LINK_LINE.match("In her natural habitat | Getty")
-    decision = prompt_evidence("In her natural habitat | Getty")
-    assert decision is not None and decision.confidence == AMBIGUOUS
-    decision = prompt_evidence("YouTube | Apple | Spotify | RSS | NPR")
+def test_a_separator_line_needs_a_fact_about_its_parts():
+    """Separator count is a shape. Deletion needs a second fact, and both are named here."""
+    for text in (
+        "Paris \u00b7 France \u00b7 1944",  # a dateline
+        "The sea | The sky | The shore",  # a caption
+        "Politics | Money | Sport",  # a three-part heading
+        "In her natural habitat | Getty",  # one pipe: a photo credit
+        "Apple | Pear | Plum",  # names, and not platforms
+    ):
+        assert LINK_LINE.match(text), f"the shape must fire on {text!r}"
+        decision = prompt_evidence(text)
+        assert decision is not None and decision.confidence == AMBIGUOUS, (text, decision)
+    strip = "YouTube | Apple | Spotify | RSS | NPR"
+    decision = prompt_evidence(strip)
+    assert decision is not None and decision.confidence == CERTAIN, strip
+    # Fact 1: every part is a target, whatever the words are.
+    dateline = [{"text": "Paris"}, {"text": "France"}, {"text": "1944"}]
+    decision = prompt_evidence("Paris \u00b7 France \u00b7 1944", dateline)
     assert decision is not None and decision.confidence == CERTAIN
+    # A partial covering is not a covering.
+    decision = prompt_evidence("Paris \u00b7 France \u00b7 1944", dateline[:2])
+    assert decision is not None and decision.confidence == AMBIGUOUS
 
 
 def test_both_captions_of_long_read_item_26_print():
@@ -218,6 +233,47 @@ DISPOSITIONS: Final[tuple[tuple[str, str, int, str, str], ...]] = (
 )
 
 
+#: Hand-written, from what a reader meets in the wild: a navigation strip the platform prints, and
+#: three separator lines that are a sentence's citation or a picture's. Not derived from the rule.
+NAVIGATION: Final[tuple[tuple[str, str], ...]] = (
+    ("YouTube | Apple | Spotify | RSS | NPR", "excluded"),
+    ("Paris \u00b7 France \u00b7 1944", "unresolved"),
+    ("The sea | The sky | The shore", "unresolved"),
+    ("Politics | Money | Sport", "unresolved"),
+)
+
+
+def test_a_separator_line_in_a_run_is_decided_by_this_table(tmp_path: Path):
+    """The table is the witness: the strip leaves; the dateline, caption and heading print."""
+    lines = [text for text, _expected in NAVIGATION]
+    lede = "The harbour clock is wrong on purpose, and the town keeps it that way."
+    body = [base.paragraph(lede)]
+    body.append(base.paragraph("Share"))  # opens the run; every line below it is inside it
+    body += [base.paragraph(text) for text in lines]
+    payload = base.material()
+    payload["items"] = [base.item("item-00", "The clock that is wrong on purpose", body)]
+    written = tmp_path / "navigation.json"
+    written.write_text(json.dumps(surface_plan(build_intent(payload, shape="a4"))))
+    plan = json.loads(written.read_text())
+    printed = _printed(plan)
+    excluded = {
+        index: row["reason"]["code"]
+        for row in plan["exclusions"]
+        for index in range(row["start"], row["end"])
+    }
+    named = {row["at"] for row in plan["unresolved"] if row["reason"]["kind"] == "exclusion"}
+    for offset, (text, expected) in enumerate(NAVIGATION):
+        block = 2 + offset
+        assert body[block]["text"] == text, "the table names the block by its words"
+        if expected == "excluded":
+            assert excluded.get(block) == "excluded.closing-furniture", (text, excluded.get(block))
+            assert block not in printed, text
+        else:
+            assert block in printed, (text, "must print")
+            assert block in named, (text, "must be named")
+            assert block not in excluded, text
+
+
 def test_the_plan_matches_hand_written_dispositions(tmp_path: Path):
     """The table is the witness; the plan, built here, is the thing under test — both ways.
 
@@ -257,7 +313,9 @@ def test_the_plan_matches_hand_written_dispositions(tmp_path: Path):
                 # may take it off the paper.
                 assert block in printed, (block, "printed", why)
                 assert block not in excluded, (block, "excluded", why)
-        # Backwards: no prose leaves the paper as furniture.
+        # Consistency, not independence: this asks the production predicate whether the block it
+        # excluded was certain, so it approves whatever the predicate approves. The table above is
+        # the independent witness; this line only refuses an exclusion with no stated evidence.
         for block, code in excluded.items():
             if code != "excluded.closing-furniture":
                 continue

@@ -63,6 +63,7 @@ from app.composition.intent.records import block_text as _text
 from app.composition.intent.terms import Reason
 from app.composition.intent.trailer import CLOSING_MARKER as CLOSING_MARKER
 from app.composition.intent.trailer import closing_exclusions, closing_seams, prompt_evidence
+from app.composition.intent.trailer import normalise as _normalise
 from app.plugins.feedparse import is_ad_marker
 
 KIND_LEDE: Final[str] = "lede"
@@ -387,9 +388,6 @@ class Segmentation:
             "exclusions": [row.as_dict() for row in self.excluded()],
         }
 
-
-def _normalise(text: str) -> str:
-    return " ".join(text.strip().lower().split()).rstrip(".!…")
 
 
 def _title_like(block: Mapping[str, Any]) -> bool:

@@ -76,13 +76,53 @@ CLOSING_PROMPT: Final[re.Pattern[str]] = re.compile(r"(?ix)^\s*" + _PROMPT + r"[
 #: platform, which prints where the writer put it. ADR-0068 uses the same reasoning.
 CLOSING_MAX_CHARS: Final[int] = 80
 
-#: A link line: short link names the platform prints as one block ("YouTube | Apple | Spotify |
-#: RSS"). One pipe is a caption — `long-read` item-26 carries "In her natural habitat | Getty" and
-#: "Regrettable circumstances | Getty" — so the shape alone is no proof; a list of names is.
+#: A link line: short names the platform prints as one block ("YouTube | Apple | Spotify | RSS").
+#: Separator **count** is not evidence: "Paris · France · 1944" (a dateline), "The sea | The sky |
+#: The shore" (a caption) and "Politics | Money | Sport" (a heading) have the same shape. The shape
+#: locates a boundary; deleting the block needs a second, independent fact about *what the parts
+#: are* (`_link_line_confidence` names which one).
 LINK_LINE: Final[re.Pattern[str]] = re.compile(r"^[^|·]{1,30}(?:\s*[|·]\s*[^|·]{1,30}){1,}$")
 LINK_LINE_PARTS: Final[int] = 3
-LINK_LINE_PART_MAX_WORDS: Final[int] = 4
 LINK_LINE_SPLIT: Final[re.Pattern[str]] = re.compile(r"\s*[|·]\s*")
+
+#: The platforms a publisher lists its feed on. This is one of the two facts a separator line may
+#: rest on: every part is a distribution target, which no dateline, caption or heading is. A
+#: closed, audited list, because a wrong entry here deletes a block (`YouTube | Apple | Spotify`
+#: stays furniture; "Apple | Pear | Plum" does not become one).
+PLATFORMS: Final[frozenset[str]] = frozenset(
+    {
+        "amazon music",
+        "apple",
+        "apple music",
+        "apple podcasts",
+        "bluesky",
+        "castbox",
+        "deezer",
+        "facebook",
+        "ghost",
+        "google podcasts",
+        "iheartradio",
+        "instagram",
+        "mastodon",
+        "npr",
+        "overcast",
+        "patreon",
+        "pocket casts",
+        "rss",
+        "rss feed",
+        "soundcloud",
+        "spotify",
+        "stitcher",
+        "substack",
+        "threads",
+        "tidal",
+        "tiktok",
+        "tunein",
+        "twitter",
+        "youtube",
+        "youtube music",
+    }
+)
 
 #: The two confidences. `CERTAIN` is the only one that may exclude a block.
 CERTAIN: Final[str] = "certain"
@@ -97,12 +137,16 @@ class Prompt:
     code: str
 
 
-def prompt_evidence(text: str) -> Prompt | None:
+def prompt_evidence(
+    text: str, links: Sequence[Mapping[str, Any]] | None = None
+) -> Prompt | None:
     """How strongly this block's own text claims to be the platform's furniture.
 
     A heading can be closing matter, so the rule reads the text and not the element. `CERTAIN`
-    means the whole block is a prompt or a list of names; `AMBIGUOUS` means a shape fired at the
-    start of a block that says more than the shape covers. None means the text says nothing.
+    means the whole block is a prompt, or a separator line whose parts are shown to be targets;
+    `AMBIGUOUS` means a shape fired and the block says more than the shape covers. None means the
+    text says nothing. `links` is the block's own anchor evidence (`ADR-0010 amendment 01`), passed
+    only by the pass that decides exclusion: locating a boundary never needs it.
     """
     text = text.strip()
     if not text or len(text) > CLOSING_MAX_CHARS:
@@ -112,22 +156,37 @@ def prompt_evidence(text: str) -> Prompt | None:
     if CLOSING_MARKER.search(text):
         return Prompt(AMBIGUOUS, "boundary.closing")
     if LINK_LINE.match(text):
-        return Prompt(_link_line_confidence(text), "boundary.closing-link-line")
+        return Prompt(
+            _link_line_confidence(text, links), "boundary.closing-link-line"
+        )
     return None
 
 
-def _link_line_confidence(text: str) -> str:
-    """A list of names is furniture; two parts joined by one pipe is a caption."""
-    parts = LINK_LINE_SPLIT.split(text.strip())
+def _link_line_confidence(
+    text: str, links: Sequence[Mapping[str, Any]] | None
+) -> str:
+    """Why a separator line may be deleted, and never the shape's own count.
+
+    Two facts, each named: **a target per part** (the block carries an anchor for every part, so
+    the line is a list of links, whatever the words are), or **a platform per part** (every part is
+    a known distribution name). With neither, the line is `AMBIGUOUS` and prints: a dateline is a
+    sentence's citation and a caption is the picture's, and no separator count tells them apart.
+    """
+    parts = [part.strip() for part in LINK_LINE_SPLIT.split(text.strip())]
     if len(parts) < LINK_LINE_PARTS:
         return AMBIGUOUS
-    for part in parts:
-        words = part.split()
-        if not 0 < len(words) <= LINK_LINE_PART_MAX_WORDS:
-            return AMBIGUOUS
-        if part.endswith((".", "!", "?", ",")):
-            return AMBIGUOUS
-    return CERTAIN
+    if links and len(links) == len(parts):
+        targets = {normalise(str(link.get("text") or "")) for link in links}
+        if all(normalise(part) in targets for part in parts):
+            return CERTAIN  # fact 1: every part is a target
+    if all(normalise(part) in PLATFORMS for part in parts):
+        return CERTAIN  # fact 2: every part is a platform name
+    return AMBIGUOUS
+
+
+def normalise(text: str) -> str:
+    """One spelling for comparing a part with a name: case, runs of space, trailing stop."""
+    return " ".join(text.strip().lower().split()).rstrip(".!\u2026")
 
 
 def closing_exclusions(
@@ -146,7 +205,9 @@ def closing_exclusions(
             continue
         run: list[int] = []
         for index in row.blocks:
-            evidence = prompt_evidence(block_text(body[index]))
+            evidence = prompt_evidence(
+                block_text(body[index]), body[index].get("links")
+            )
             if evidence is None or evidence.confidence != CERTAIN:
                 if run:
                     found.append(_closing_row(row, run, kind))
@@ -198,7 +259,9 @@ def closing_seams(
         for index in row.blocks:
             if index in claimed:
                 continue
-            evidence = prompt_evidence(block_text(body[index]))
+            evidence = prompt_evidence(
+                block_text(body[index]), body[index].get("links")
+            )
             seams.append(
                 Gap(
                     at=index,
