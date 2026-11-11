@@ -314,7 +314,7 @@ function statView(region) {
   return wrap;
 }
 
-function why(page, total) {
+function why(page, total, plan) {
   const box = el("div", { class: "why" });
   const reason = page.reason ?? {};
   box.append(el("b", {}, `Why this page is a ${page.role}`));
@@ -325,10 +325,14 @@ function why(page, total) {
     return `${region.role} · ${region.span}/12 · ${blocks} block${blocks === 1 ? "" : "s"}${at ? ` · ${at}` : ""}`;
   });
   box.append(el("ol", {}, moves.map((line) => el("li", {}, line))));
-  for (const [name, verdict] of Object.entries({ ...(page.structure ?? {}), ...(page.devices ?? {}) })) {
+  // Whether a device printed is one decision for the whole paper, and the plan states it once,
+  // at the edition level, where the record carries `used` beside its reason. A page's own copy
+  // carried the reason alone; read here, it labelled every device that printed as "withheld".
+  for (const [name, record] of Object.entries({ ...(plan.structure ?? {}), ...(plan.devices ?? {}) })) {
+    const verdict = record.reason ?? {};
     box.append(
       el("p", {},
-        el("b", {}, verdict.used ? `${name}: used` : `${name}: withheld`), " ",
+        el("b", {}, record.used ? `${name}: used` : `${name}: withheld`), " ",
         el("code", {}, `${verdict.kind}:${verdict.code} ${JSON.stringify(verdict.params ?? {})}`)),
     );
   }
@@ -345,7 +349,7 @@ function why(page, total) {
   return box;
 }
 
-function pageView(page, total) {
+function pageView(page, total, plan) {
   const section = el("section", { class: "page", id: `page-${page.number}`, "data-role": page.role ?? "" });
   const head = el("div", { class: "page-head" });
   // The head's line, in reading order: the paper's name, the page's role, the story's running
@@ -366,7 +370,7 @@ function pageView(page, total) {
   // printed a continuation mark, while the plan said every page had one.
   section.append(head);
 
-  const drawer = why(page, total);
+  const drawer = why(page, total, plan);
   section.append(drawer);
   toggle.addEventListener("click", () => {
     const open = drawer.hasAttribute("data-open");
@@ -464,7 +468,7 @@ function render(plan) {
   $("#shape").textContent = plan.label ?? "";
   $("#sub").textContent = `${plan.pages.length} pages · ${plan.renderer?.kind ?? ""} renderer`;
   const main = $("#paper");
-  main.replaceChildren(...plan.pages.map((page) => pageView(page, plan.pages.length)));
+  main.replaceChildren(...plan.pages.map((page) => pageView(page, plan.pages.length, plan)));
   pageCues();
   placeContinued();
   observe();

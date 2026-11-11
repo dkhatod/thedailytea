@@ -463,10 +463,10 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
                 envelope.get("source") or contract.source.get("name") or "The Daily Tea"
             ),
             "reason": page.reason.as_dict(),
-            "devices": {name: device.reason.as_dict() for name, device in contract.devices.items()},
-            "structure": {
-                name: device.reason.as_dict() for name, device in contract.structure.items()
-            },
+            # No device verdict here: whether a device printed is one decision for the edition,
+            # stated once at the top level with the `used` the drawer reads. A per-page copy
+            # carried the reason alone, so the drawer labelled every printed device "withheld"
+            # (harness-local/answers.md Q82 §2). A page's own is its reason and its regions.
             "ranges": [r.as_dict() for r in page.ranges],
             "passages": [p.as_dict() for p in page.passages],
             "pictures": list(page.pictures),
