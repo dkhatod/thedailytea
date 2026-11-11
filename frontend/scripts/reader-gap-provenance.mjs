@@ -12,7 +12,7 @@
  * quietly reporting numbers from two populations.
  */
 import { createHash } from 'node:crypto';
-import { readFile, readdir } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, readdir } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 
@@ -72,4 +72,61 @@ export function movedSince(before, after) {
   if (!before || !after) return null;
   const changed = Object.keys(after.modules).filter((one) => before.modules[one] !== after.modules[one]);
   return { head: before.head === after.head ? null : { before: before.head, after: after.head }, modules: changed };
+}
+
+/**
+ * One run's numbers, small enough to compare: the page verdicts and each placement's ink.
+ *
+ * A single run cannot show agreement; three can, and only if their numbers are written down where
+ * the next run can find them. The record is derived from the report it describes — never typed in.
+ */
+export function runRecord({ tree, planSha, shape, faults = [], pages }) {
+  return {
+    tree,
+    plan_sha256: planSha,
+    shape,
+    faults: [...faults].sort(),
+    pages: (pages ?? []).map((page) => ({
+      page: page.page,
+      mechanical: page.mechanical,
+      overflow_px: page.evidence?.overflow_px ?? null,
+      read: page.evidence?.readings ?? null,
+      unstable: (page.unstable ?? []).length,
+      ink: (page.regions ?? []).map((region) => [region.item, region.ink_px ?? null])
+    }))
+  };
+}
+
+/** The runs this one can be compared with: same tree, same plan, same shape, same faults. */
+const samePopulation = (a, b) => a.tree === b.tree && a.plan_sha256 === b.plan_sha256 &&
+  a.shape === b.shape && JSON.stringify(a.faults) === JSON.stringify(b.faults);
+
+/**
+ * Record this run and say how many runs of its own population agree with it.
+ *
+ * `agreeing` counts the records whose page verdicts and inks are identical, this run included, so a
+ * reader sees `3/3` instead of inferring it from three reports. The record lives in the owner's
+ * untracked directory: it is evidence about runs, not part of the product.
+ */
+export async function agreement(root, record, { keep = 40 } = {}) {
+  const file = path.join(root, 'harness-local', 'audit-runs',
+    `${record.shape}-${record.plan_sha256.slice(0, 12)}.jsonl`);
+  await mkdir(path.dirname(file), { recursive: true });
+  await appendFile(file, `${JSON.stringify(record)}\n`);
+  const lines = (await readFile(file, 'utf8')).split('\n').filter(Boolean);
+  if (lines.length > keep) {
+    const { writeFile } = await import('node:fs/promises');
+    await writeFile(file, `${lines.slice(-keep).join('\n')}\n`);
+  }
+  const recorded = lines.map((line) => JSON.parse(line));
+  const population = recorded.filter((one) => samePopulation(one, record));
+  const agreeing = population.filter((one) => JSON.stringify(one.pages) === JSON.stringify(record.pages)).length;
+  // A tree that changed under the runs makes each its own population, and 1/1 is then the honest
+  // answer — so the plan-wide counts are stated too, and the reason is visible instead of implied.
+  const planWide = recorded.filter((one) => one.plan_sha256 === record.plan_sha256 && one.shape === record.shape &&
+    JSON.stringify(one.faults) === JSON.stringify(record.faults));
+  const trees = [...new Set(planWide.map((one) => one.tree))];
+  return { agreeing, compared: population.length, plan_runs: planWide.length, trees: trees.length,
+    field: 'page verdicts and placement inks',
+    same: 'tree_sha256 + plan_sha256 + shape + faults', record: path.relative(root, file) };
 }

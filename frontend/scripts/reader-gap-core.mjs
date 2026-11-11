@@ -55,21 +55,58 @@ export function findRegionOverflow(page, regions, tolerance = TOLERANCE_PX) {
     if (!Number.isFinite(region?.allocated_px) || !Number.isFinite(region?.ink_px)) continue;
     measured += 1;
     const over = region.ink_px - region.allocated_px;
-    if (over > tolerance) {
-      failures.push({
-        code: 'reader.region-overflow',
-        page,
-        item: region.item ?? null,
-        role: region.role ?? null,
-        row: region.row ?? null,
-        // Both numbers, because a reader of the finding has to be able to check the arithmetic.
-        allocated_px: round(region.allocated_px),
-        ink_px: round(region.ink_px),
-        over_px: round(over)
-      });
-    }
+    if (over <= tolerance) continue;
+    failures.push({
+      code: 'reader.region-overflow',
+      page,
+      item: region.item ?? null,
+      role: region.role ?? null,
+      row: region.row ?? null,
+      // Both numbers, because a reader of the finding has to be able to check the arithmetic.
+      allocated_px: round(region.allocated_px),
+      ink_px: round(region.ink_px),
+      over_px: round(over),
+      // The terms a page total hides: what the placement was given, what it printed, the row unit,
+      // and the per-row cost. A 2.3x short allocation and a row unit 1.5px too small are different
+      // faults, and only these three numbers tell them apart.
+      row_px: rowUnit(region) === null ? null : round(rowUnit(region)),
+      rows_allocated: Number.isFinite(region.rows_allocated) ? region.rows_allocated : null,
+      rows_needed: Number.isFinite(region.rows_needed) ? region.rows_needed : null,
+      px_per_row: Number.isFinite(region.px_per_row) ? round(region.px_per_row) : null,
+      // And the row where the ink first passes the row it was given: the unit of the repair.
+      first_row: firstOverfullRow(region, tolerance)
+    });
   }
   return { failures, measured };
+}
+
+/** The height one allocated row is worth: the grid's own unit, or the allocation divided by it. */
+function rowUnit(region) {
+  if (Number.isFinite(region?.row_px) && region.row_px > 0) return region.row_px;
+  if (Number.isFinite(region?.rows_allocated) && region.rows_allocated > 0 &&
+      Number.isFinite(region?.allocated_px)) return region.allocated_px / region.rows_allocated;
+  return null;
+}
+
+/**
+ * The first row that printed more than its own row unit.
+ *
+ * A placement can be short by ten rows and every row can be exact: then no row is named and the
+ * shortfall is the allocation's. It can also be short by a pixel and a half on every row of thirty
+ * — the row unit is wrong, and this names the first row where that is visible, with what the row
+ * carried. A row the browser did not measure is skipped, never counted as empty.
+ */
+export function firstOverfullRow(region, tolerance = TOLERANCE_PX) {
+  const unit = rowUnit(region);
+  if (unit === null) return null;
+  for (const row of region.rows ?? []) {
+    if (!Number.isFinite(row?.ink_px)) continue;
+    if (row.ink_px <= unit + tolerance) continue;
+    return { row: row.row ?? null, ink_px: round(row.ink_px), over_px: round(row.ink_px - unit),
+      lines: Number.isFinite(row.lines) ? row.lines : null,
+      carried: Array.isArray(row.carried) ? [...row.carried] : [] };
+  }
+  return null;
 }
 
 /**
@@ -137,6 +174,18 @@ export function findTextOverlap(page, entries, tolerance = TOLERANCE_PX, bounds 
     }
   }
   return { failures, measured: read.filter((row) => row.whole).length, unmeasured };
+}
+
+/**
+ * The report's one list of findings.
+ *
+ * A report whose summary can disagree with its detail is a report nobody can quote: a page could
+ * fail while `mechanical.findings` stayed empty, and the two readers of the same fact would be two
+ * authors. So the list is derived here, once, from the plan half and the pages — same objects, page
+ * order, nothing accumulated separately. Anything that wants to count findings counts this.
+ */
+export function unionFindings(planFindings, pages) {
+  return [...(planFindings ?? []), ...(pages ?? []).flatMap((page) => page?.failures ?? [])];
 }
 
 /**

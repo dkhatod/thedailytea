@@ -15,8 +15,9 @@ import test from 'node:test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { assessPage, findUnstableMeasurement } from './reader-gap-core.mjs';
-import { binding, movedSince } from './reader-gap-provenance.mjs';
+import { assessPage, findUnstableMeasurement, findRegionOverflow, firstOverfullRow, unionFindings } from './reader-gap-core.mjs';
+import { agreement, binding, movedSince, runRecord } from './reader-gap-provenance.mjs';
+import { randomUUID } from 'node:crypto';
 import { FAULTS, describeFaults, parseFaultArgs } from './reader-gap-faults.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -250,4 +251,112 @@ test('clipping is judged beside the other checks, not instead of them', () => {
 
   assert.equal(result.mechanical, 'fail');
   assert.deepEqual(result.failures.map((one) => one.code), ['reader.text-overlap']);
+});
+
+// --- the report's summary and its detail are one fact -------------------------------------------
+
+test('one failing page is exactly one finding, and the same object the page holds', () => {
+  const collided = { ...page(), entries: [...page().entries,
+    { text: 'A second headline', tag: 'h3', cls: 'story-headline', ancestors: [], rects: [[20, 15, 120, 35]] }] };
+  const failing = assessPage(collided);
+  const clean = assessPage(page());
+
+  const findings = unionFindings([], [clean, failing]);
+  assert.equal(failing.mechanical, 'fail');
+  assert.equal(findings.length, 1, 'the summary cannot be empty while a page fails');
+  assert.equal(findings[0], failing.failures[0], 'the same object, not a copy of the same words');
+
+  assert.deepEqual(unionFindings([], [clean, assessPage({ ...page(), page: 2 })]), [], 'no fault, no finding');
+  assert.deepEqual(unionFindings(undefined, undefined), []);
+});
+
+test('the plan half and the pages are one list, in page order', () => {
+  const planFinding = { code: 'plan.block-unaccounted', page: 1 };
+  const first = assessPage({ ...page(), entries: [...page().entries,
+    { text: 'A', tag: 'h3', cls: 'x', ancestors: [], rects: [[20, 15, 120, 35]] }] });
+  const second = assessPage({ ...page(), page: 2, entries: [...page().entries,
+    { text: 'B', tag: 'p', cls: 'y', ancestors: [], rects: [[20, 15, 120, 35]] }] });
+
+  const findings = unionFindings([planFinding], [first, second]);
+  assert.deepEqual(findings.map((one) => one.code),
+    ['plan.block-unaccounted', 'reader.text-overlap', 'reader.text-overlap']);
+  assert.equal(findings[0], planFinding);
+});
+
+test('agreement counts the runs of one population, so a reader sees 3/3', async () => {
+  // A fresh plan digest per test run: the record file is shared, so a fixed key would make the
+  // second test run start from four previous runs and prove nothing about this one.
+  const key = { tree: 'a'.repeat(64), planSha: randomUUID().replace(/-/g, '').padEnd(64, '0'),
+    shape: 'probe-agreement', faults: [] };
+  const same = runRecord({ ...key, pages: [assessPage(page())] });
+  const different = runRecord({ ...key, pages: [assessPage({ ...page(), overflowPx: 40 })] });
+
+  const first = await agreement(root, same);
+  const second = await agreement(root, same);
+  const third = await agreement(root, same);
+  assert.deepEqual([first.agreeing, first.compared], [1, 1]);
+  assert.deepEqual([second.agreeing, second.compared], [2, 2]);
+  assert.deepEqual([third.agreeing, third.compared], [3, 3], 'three runs, three agreeing');
+
+  const odd = await agreement(root, different);
+  assert.deepEqual([odd.agreeing, odd.compared], [1, 4], 'the run that differs is not counted as agreeing');
+  assert.equal(odd.plan_runs, 4);
+  assert.equal(odd.trees, 1, 'one tree, four runs: agreement can be claimed or refused');
+  assert.match(odd.record, /harness-local\/audit-runs\/probe-agreement-/);
+
+  // A faulted run is its own population: it is not compared with the clean runs.
+  const faulted = await agreement(root, runRecord({ ...key, faults: ['clip-ancestor'], pages: [assessPage(page())] }));
+  assert.deepEqual([faulted.agreeing, faulted.compared], [1, 1]);
+});
+
+// --- per-row provenance: which row, not just which page ----------------------------------------
+
+/** One placement, as the browser states it: 13 rows of 22.5px, every row exact, ink 9 rows short. */
+const placement = (over = {}) => ({
+  item: 'item-12:8', role: 'reading', row_px: 22.5, allocated_px: 292.5,
+  rows_allocated: 13, rows_needed: 30, ink_px: 663, px_per_row: 51,
+  rows: Array.from({ length: 13 }, (_, i) => ({ row: i + 1, lines: 2, ink_px: 51, carried: ['b3 text'] })),
+  ...over
+});
+
+test('an overflow names the row where the ink first passes its row unit, and what it carried', () => {
+  const { failures } = findRegionOverflow(9, [placement()]);
+
+  assert.equal(failures.length, 1);
+  const [finding] = failures;
+  assert.equal(finding.rows_allocated, 13);
+  assert.equal(finding.rows_needed, 30);
+  assert.equal(finding.px_per_row, 51);
+  assert.equal(finding.row_px, 22.5);
+  assert.deepEqual(finding.first_row, { row: 1, ink_px: 51, over_px: 28.5, lines: 2, carried: ['b3 text'] });
+});
+
+test('a doctored plan that overfills one row names that row and not the page', () => {
+  const rows = Array.from({ length: 5 }, (_, i) => ({ row: i + 1, lines: 1, ink_px: 22, carried: ['b1 text'] }));
+  rows[2] = { row: 3, lines: 3, ink_px: 48, carried: ['b4 picture', 'b5 text'] };
+  const { failures } = findRegionOverflow(2, [placement({ rows, rows_allocated: 5, allocated_px: 112.5,
+    ink_px: 134, rows_needed: 6, px_per_row: 26.8 })]);
+
+  assert.equal(failures[0].first_row.row, 3);
+  assert.equal(failures[0].first_row.over_px, 25.5);
+  assert.deepEqual(failures[0].first_row.carried, ['b4 picture', 'b5 text']);
+  assert.equal(failures[0].first_row.lines, 3);
+});
+
+test('a placement short by rows but exact per row names no row: the allocation is the fault', () => {
+  // Ten rows of ink, every row within its own unit, allocated five: nothing is overfull.
+  const rows = Array.from({ length: 5 }, (_, i) => ({ row: i + 1, lines: 2, ink_px: 22, carried: ['b1 text'] }));
+  const region = placement({ rows, rows_allocated: 5, allocated_px: 112.5, ink_px: 220,
+    rows_needed: 10, px_per_row: 44 });
+
+  assert.equal(firstOverfullRow(region), null);
+  assert.equal(findRegionOverflow(3, [region]).failures[0].first_row, null);
+  assert.equal(findRegionOverflow(3, [region]).failures[0].rows_needed, 10);
+});
+
+test('the per-row record is arithmetic that can be checked: rows_allocated x px_per_row is the ink', () => {
+  const region = placement();
+  assert.equal(Math.round(region.rows_allocated * region.px_per_row * 10) / 10, region.ink_px);
+  assert.equal(Math.round(region.rows_allocated * region.row_px * 10) / 10, region.allocated_px);
+  assert.equal(region.rows.length, region.rows_allocated, 'one entry per allocated row, empty rows included');
 });

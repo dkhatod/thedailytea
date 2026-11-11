@@ -12,11 +12,11 @@ import { createHash, randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { assessPage } from './reader-gap-core.mjs';
+import { assessPage, unionFindings } from './reader-gap-core.mjs';
 import { checkPlan } from './reader-gap-plan.mjs';
 import { editorialReport } from './reader-gap-editorial.mjs';
 import { startReaderSnapshot } from './reader-audit-snapshot.mjs';
-import { binding, movedSince } from './reader-gap-provenance.mjs';
+import { agreement, binding, movedSince, runRecord } from './reader-gap-provenance.mjs';
 import { FAULTS, describeFaults, parseFaultArgs } from './reader-gap-faults.mjs';
 
 // `--fault=<name>` breaks the page on purpose. It is filtered out before the positional args are
@@ -253,14 +253,53 @@ function readSheet(element) {
     const boxPx = [at((own.left - box.left) / scale), at((own.top - box.top) / scale),
       at((own.right - box.left) / scale), at((own.bottom - box.top) / scale)];
     const span = Number(/span (\d+)/.exec(getComputedStyle(node).gridRow)?.[1] ?? 0);
-    let deepest = 0;
+    const round1 = (n) => Math.round(n * 10) / 10;
+    /**
+     * Every line the placement printed, in the placement's own pixels, with the block that carried
+     * it. A page total says a placement is short; only the row says which rows carried the ink, and
+     * a composer cannot fix a term it cannot see.
+     */
+    // Which block a line came from. The reader publishes no block index in the DOM, so the block is
+    // named by its print order inside the body, its kind and the start of its words — enough for a
+    // composer to find the block, and not a claim to be the plan's block index.
+    const blockOf = (child) => {
+      const body = child.closest('.story-body');
+      let carrier = child;
+      while (body && carrier.parentElement && carrier.parentElement !== body) carrier = carrier.parentElement;
+      const order = body ? [...body.children].indexOf(carrier) + 1 : null;
+      const said = carrier.textContent.trim().replace(/\s+/g, ' ').slice(0, 18);
+      return `#${order ?? '?'} ${carrier.tagName.toLowerCase()}${said ? ` "${said}"` : ''}`;
+    };
+    const printed = [];
     for (const child of [node, ...node.querySelectorAll('*')]) {
-      for (const rect of lineRects(child, own)) deepest = Math.max(deepest, rect[3]);
+      const carrier = blockOf(child);
+      for (const rect of lineRects(child, own)) printed.push({ top: rect[1], bottom: rect[3], carrier });
+    }
+    let deepest = 0;
+    for (const line of printed) deepest = Math.max(deepest, line.bottom);
+    // One entry per allocated row, empty rows included: slack is as much a fact as overflow.
+    const rows = Array.from({ length: span }, (_, index) => ({ row: index + 1, lines: 0, ink_px: 0, carried: [] }));
+    for (const line of printed) {
+      // A line below the last allocated row is not in a row: it is the shortfall, and `rows_needed`
+      // is where it is reported. Clamping it into the last row would invent a 370px row.
+      const index = Math.floor(line.top / rowPx);
+      if (index < 0 || index >= span) continue;
+      const cell = rows[index];
+      cell.lines += 1;
+      cell.ink_px = round1(Math.max(cell.ink_px, line.bottom - index * rowPx));
+      if (!cell.carried.includes(line.carrier)) cell.carried.push(line.carrier);
     }
     return { item: node.dataset.item ?? null, role: node.dataset.role ?? null, box: boxPx,
       row: getComputedStyle(node).gridRow, row_px: rowPx,
       allocated_px: span > 0 ? Math.round(span * rowPx * 10) / 10 : null,
-      ink_px: Math.round(deepest * 10) / 10 };
+      ink_px: round1(deepest),
+      // The three terms a composer needs: what the placement was given, what it printed, and the
+      // per-row cost that separates a wrong row unit from a wrong measurement.
+      rows_allocated: span || null,
+      rows_needed: rowPx > 0 ? Math.ceil(round1(deepest) / rowPx) : null,
+      // Two decimals: a row unit 1.5px too small must not hide inside a rounded average.
+      px_per_row: span > 0 ? Math.round((deepest / span) * 100) / 100 : null,
+      rows };
   });
   // Every element on the sheet that owns printed words, with the ancestors that are also on
   // this list, so the findings can tell containment from collision.
@@ -449,7 +488,7 @@ try {
   const moved = movedSince(before, after);
 
   faultEffects.push(...perSheet);
-  const mechanical = checkPlan(plan, {
+  const planned = checkPlan(plan, {
     name: scopeName,
     shape,
     drawn: { labels: drawn, count: drawn.length },
@@ -463,12 +502,17 @@ try {
       rects: (row.unmeasured ?? []).filter((one) => one.code === 'reader.rect-not-measured'),
       fonts: (row.unmeasured ?? []).filter((one) => one.code === 'reader.font-not-loaded'),
       unstable: row.unstable ?? [] }));
+  // The report has one list of findings, derived from the plan half and the pages in page order. A
+  // page that fails while the summary is empty is two authors on one fact; this is one.
+  const findings = unionFindings(planned.findings, assessments);
   const failed = assessments.some((row) => row.mechanical === 'fail');
+  const runs = await agreement(root, runRecord({ tree: before.tree, planSha: digest(bytes), shape,
+    faults, pages: assessments }));
   const unstable = assessments.filter((row) => (row.unstable ?? []).length > 0)
     .map((row) => ({ page: row.page, readings: row.evidence?.readings ?? null, unstable: row.unstable }));
   const result = {
     // This first check cannot yet prove that a whole edition is good.
-    overall: `${snapshot ? 'snapshot' : 'historical'}-${mechanical.findings.length || failed ? 'fail' : 'incomplete'}`,
+    overall: `${snapshot ? 'snapshot' : 'historical'}-${findings.length ? 'fail' : 'incomplete'}`,
     header: { revision, final_revision: after.head, working_tree_dirty: dirty, tree_sha256: before.tree,
       page_reloads: reloads, faults,
       plan_sha256: digest(bytes), material_sha256: plan.material_sha256 ?? null, shape, pass,
@@ -480,14 +524,14 @@ try {
       // every audit module and reader file. The same tree twice, the same record; a moved tree names
       // itself in `moved` instead of leaving the reviewer to notice.
       measured_through: { head: before.head, tree_sha256: before.tree, dirty_paths: before.dirty_paths,
-        moving: before.moving, modules: before.modules, moved, page_reloads: reloads },
+        moving: before.moving, modules: before.modules, moved, page_reloads: reloads, runs_agree: runs },
       // Empty on a clean run. A faulted run names its fault, why it was injected, and what the audit
       // must show because of it — so a reader cannot mistake a broken page for a bad paper.
       faults: describeFaults(faults), fault_effects: faultEffects },
     scope: snapshot ? 'private reader snapshot; input currentness, external resources and browser executable are not bound' :
       'historical plan observed in an unbound development reader; not evidence about the current build or historical renderer',
-    mechanical: { ...mechanical, unmeasured_pages: unmeasured, unstable_measurements: unstable,
-      verdict: verdictOf(mechanical, unmeasured, failed, moved, reloads, faults.length) },
+    mechanical: { ...planned, findings, unmeasured_pages: unmeasured, unstable_measurements: unstable,
+      verdict: verdictOf({ ...planned, findings }, unmeasured, failed, moved, reloads, faults.length) },
     editorial: editorialReport(plan, { name: scopeName, shape, observations: assessments.map((row) => ({ page: row.page, missing: row.missing === true })) }),
     pages: assessments,
     not_checked: [
@@ -503,7 +547,7 @@ try {
     ]
   };
   console.log(JSON.stringify(result, null, 2));
-  process.exitCode = result.mechanical.findings.length || failed ? 1 : 2;
+  process.exitCode = result.mechanical.findings.length ? 1 : 2;
 } catch (error) {
   console.error(`Reader gap check incomplete: ${error instanceof Error ? error.message : String(error)}`);
   process.exitCode = 2;

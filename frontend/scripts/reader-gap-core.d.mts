@@ -6,6 +6,15 @@ export interface PlacementEvidence {
   ink_px: number | null;
   /** The placement's own box in the sheet's pixels, `[l, t, r, b]`: the second reading compares it. */
   box?: number[] | null;
+  /** The height one allocated row is worth, as the grid declares it. */
+  row_px?: number | null;
+  rows_allocated?: number | null;
+  /** `ceil(ink_px / row_px)`: how many rows the ink actually needs. */
+  rows_needed?: number | null;
+  /** `ink_px / rows_allocated`: the per-row cost that separates a wrong unit from a short plan. */
+  px_per_row?: number | null;
+  /** One entry per allocated row, empty rows included: what the row carried and how tall it ran. */
+  rows?: { row: number; lines: number; ink_px: number; carried: string[] }[];
 }
 export interface TextEntryEvidence {
   text: string;
@@ -68,6 +77,8 @@ export interface TextClipped extends Finding {
   chars_lost: number | null;
   hidden: string | null;
 }
+export function unionFindings(planFindings: Finding[] | null | undefined,
+  pages: { failures?: Finding[] }[] | null | undefined): Finding[];
 export function findTextClipped(page: number, entries: TextEntryEvidence[] | null | undefined, tolerance?: number): {
   failures: TextClipped[];
 };
@@ -94,6 +105,14 @@ export interface RectNotMeasured extends Finding {
   reason: 'truncated-rect' | 'non-finite-side' | 'reversed-horizontal' | 'reversed-vertical' | 'empty-line-box' | 'cut-by-the-sheet' | 'no-line-boxes';
   rect: number[] | null;
 }
+/** The first row whose ink passes its own row unit, with what the row carried. */
+export function firstOverfullRow(region: PlacementEvidence, tolerance?: number): {
+  row: number | null;
+  ink_px: number;
+  over_px: number;
+  lines: number | null;
+  carried: string[];
+} | null;
 export function findRegionOverflow(page: number, regions: PlacementEvidence[] | null | undefined, tolerance?: number): {
   failures: Finding[];
   measured: number;

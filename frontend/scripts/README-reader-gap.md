@@ -143,6 +143,35 @@ CHROME_BIN='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
   node --test frontend/scripts/reader-gap-browser-falsifiers.browser.mjs   # the external falsifiers
 ```
 
+## Per row, not per page
+
+A page total says a placement is short; it cannot say which of three terms is wrong. Every placement
+therefore states `row_px` (the row unit), `rows_allocated`, `rows_needed` (`ceil(ink / row_px)`),
+`ink_px`, `px_per_row` (`ink / rows_allocated`) and `rows`: one entry per allocated row, empty rows
+included, each with the lines it drew, the height they took (`ink_px` from the row's own top) and what
+it carried — the block's print order inside the body, its kind and the start of its words, because the
+reader publishes no block index in the DOM.
+
+`reader.region-overflow` names the first row whose ink passes its own row unit
+(`first_row {row, ink_px, over_px, lines, carried}`) beside those totals. Two faults read the same on
+a page and differently here: 13 rows allocated against 30 needed is a short allocation, and every row
+at 51px against a 22.5px unit is a wrong unit. A placement short by rows whose every row is exact
+names **no** row — the shortfall is the allocation's, and `rows_needed` says so.
+
+## How many runs agreed
+
+`provenance.measured_through.runs_agree` records, beside the tree hash, how many runs of the same
+tree, plan, shape and fault set produced the same page verdicts and inks: `{agreeing, compared,
+plan_runs, trees}`. On a tree that moves under the runs each run is its own population and the field
+says `1/1` — the honest answer — while `plan_runs` and `trees` say why the comparison is refused
+rather than leaving a reader to infer it. Records live in `harness-local/audit-runs/`.
+
+## The summary and the detail are one fact
+
+`mechanical.findings` is derived once, by `unionFindings`: the plan half's findings and every page's
+findings, in page order, the same objects. `overall`, the exit code and `mechanical.verdict` all read
+that one list, so a page cannot fail while the summary stays empty.
+
 ## The five mechanical invariants
 
 1. `plan.block-unaccounted` — the lead item's body, as the plan's own segmentation states it, is
