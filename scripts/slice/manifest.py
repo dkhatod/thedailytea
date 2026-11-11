@@ -278,6 +278,35 @@ def measure_coverage_for(snapshot: str, width: int) -> dict[str, int] | None:
     return measure_coverage(json.loads(path.read_text()))
 
 
+def by_body(plan: Mapping[str, Any]) -> dict[str, Any]:
+    """The plan with **one pseudo-page per body**, so the accounting cannot mix two items' indices.
+
+    A block index is meaningful only inside one body (`TASK-DK0291`): a page that carries a second
+    placement prints `block 0` and `block 1` **of two different stories**, and the accounting, which
+    keys an occurrence on the page's item, read those as a duplicate that does not exist and a lost
+    block that was never lost — `image-heavy phone` reported exactly that (DK0345).
+
+    The page's own item is `page["item"]`, and a second story's region states `region["item"]`. Two
+    stories on one page is therefore two bodies: this hands the accounting one page per body, each
+    with its own item and its own rows. The real pages, their numbers and everything else are the
+    caller's; only the copy the accounting reads is split.
+
+    The durable fix is one line in `claims._occurrences` — read `region["item"]` before the page's
+    — and it lives in `backend/app/composition/`, which another writer holds tonight.
+    """
+    split: list[dict[str, Any]] = []
+    for page in plan.get("pages") or ():
+        regions = page.get("regions") or ()
+        bodies = [one for one in regions if (one.get("blocks") or {}).get("body")]
+        if len(bodies) < 2:
+            split.append(page)
+            continue
+        for region in regions:
+            item = region.get("item") or page.get("item")
+            split.append({**page, "item": item, "regions": [region]})
+    return {**plan, "pages": split}
+
+
 def accounting_record(snapshot: str, shape: str, plan: Mapping[str, Any] | None) -> dict[str, Any]:
     """The plan's sums against **its own shape's** source ledger, both sides written down.
 
@@ -295,12 +324,14 @@ def accounting_record(snapshot: str, shape: str, plan: Mapping[str, Any] | None)
     # per-shape file is the fallback for a snapshot written before there were item ledgers.
     per_item = sorted((OUT / snapshot).glob(f"ledger-{shape}-*.json"))
     if per_item:
-        return accounting_balance_of(plan, [json.loads(path.read_text()) for path in per_item])
+        return accounting_balance_of(
+            by_body(plan), [json.loads(path.read_text()) for path in per_item]
+        )
     ledger_path = OUT / snapshot / f"ledger-{shape}.json"
     if not ledger_path.exists():
         return {"closes": None, "why": f"no {ledger_path.name} beside the plan", "sums": None,
                 "ledger": None, "gaps": []}
-    return accounting_balance(plan, json.loads(ledger_path.read_text()))
+    return accounting_balance(by_body(plan), json.loads(ledger_path.read_text()))
 
 
 def findings_for(
