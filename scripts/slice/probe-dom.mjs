@@ -196,7 +196,7 @@ const probe = await send("Runtime.evaluate", {
             // against the page instead of against the plan that asked for it.
             part: node.dataset.part === undefined ? null : Number(node.dataset.part),
             // How many pieces this block was cut into, and the line the first piece ends on, as
-            // the plan declared them (`data-parts`, `data-split-after`). The height of a continued
+            // the plan declared them (data-parts, data-split-after). The height of a continued
             // paragraph depends on where it was cut, so a page that drew another cut is another
             // page: without these two the match could only compare block indices, and a page that
             // split the paragraph elsewhere holds the same indices.

@@ -13,6 +13,7 @@ from typing import Final
 from app.composition.intent.vocabulary import (
     EXERCISED,
     MISSING,
+    OBSERVED,
     PROPOSAL,
     PROPOSED,
     TRIAGE,
@@ -50,7 +51,8 @@ GROWTH: Final[tuple[Row, ...]] = (
     # Declared and named by the emitters, emitted by nothing yet: the plan does not print a
     # page's earned role (geometry and the plan are both at budget). Proposed, not kept.
     Row.one(
-        "H", TRIAGE, "page.earned", PROPOSED, "declared in archetypes.py; no emitter prints it yet"
+        "H", TRIAGE, "page.earned", OBSERVED,
+        "bound: a plan key `earned`"
     ),
     # M · source fidelity and corruption
     Row(
