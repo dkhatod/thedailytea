@@ -99,6 +99,10 @@ h2.head { margin: .1rem 0 .4rem; font-size: clamp(1.6rem, 4.2vw, 2.5rem); line-h
   line-height: var(--line-h, 1.5);
 }
 .body p { margin: 0 0 .78em; hyphens: auto; }
+/* The words of a run nothing proves is the item's. It reads as furniture, not as a paragraph: the
+   head above it names the item, and this line says whose the words are (TASK-DK0288). */
+.body .material-label { font-family: var(--sans); font-size: .66rem; letter-spacing: .2em; text-transform: uppercase; color: var(--accent); margin: .9em 0 .3em; text-indent: 0; }
+.body p.material-label + p { text-indent: 0; }
 .body p + p { text-indent: 1.1em; }
 .body h3 { font-size: clamp(1.05rem, 1.3vw, 1.25rem); margin: 1.5em 0 .4em; line-height: 1.2; }
 /* One rule for every picture. The height comes from the plan (inline, in px); the width is

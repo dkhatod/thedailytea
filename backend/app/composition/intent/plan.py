@@ -26,7 +26,7 @@ from app.composition.intent.cues import continues_on_next
 from app.composition.intent.geometry import box as page_box
 from app.composition.intent.heads import prints_the_deck
 from app.composition.intent.pagination import is_stub
-from app.composition.intent.segments import own_title, region_label
+from app.composition.intent.segments import KIND_CLOSING, label_for_page, own_title, region_label
 
 RENDERER: Final[dict[str, Any]] = {
     "name": "paper-surface",
@@ -332,13 +332,31 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
     # under could not state it either way.
     title, deck, byline = page.head
     starts_piece = page.opens
+    # What the page states about whose words it prints. The piece it opens names it; a page
+    # that opens nothing and prints one run's material states the run's label
+    # (`segments.label_for_page`), so the publisher's words never reach the reader under the
+    # item's head.
+    carried = [contract.segmentation.owner(row["block"]) for row in body_rows]
+    label = label_for_page(page.segment, carried, opens=bool(starts_piece))
+    # The material a labelled run contributes is named **where it starts**, not only at the page
+    # head: on a page that also holds the item's text the head names the item, and these are not
+    # its words (TASK-DK0288). One row per run, so the chip is not repeated down the page.
+    named: set[int] = set()
+    for row, owner in zip(body_rows, carried, strict=True):
+        if owner is None or owner.kind != KIND_CLOSING or owner.start in named:
+            continue
+        words = region_label(owner)
+        if words is None:
+            continue
+        named.add(owner.start)
+        row["material_label"] = words
     regions: list[dict[str, Any]] = [
         {
             "role": "lead" if page.role == "front" else "continuation",
             "span": shape["span"],
             "blocks": {
                 "title": title,
-                "label": region_label(page.segment) if page.segment and starts_piece else None,
+                "label": label,
                 "kind": str(page.segment.kind) if page.segment else None,
                 "deck": deck,
                 "byline": byline,

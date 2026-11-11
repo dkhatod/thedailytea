@@ -173,11 +173,15 @@ def short_block_kind(kind: str, text: str | None) -> str | None:
 
 
 #: A piece of material that has no title of its own prints under a label, not the lead's
-#: title. A label names the material ("closing matter"), the way `ledger.REPEAT_LABEL` names
-#: a repeat; it never claims to be the source's words. One home, because the page head, the
-#: section opener and the ledger's identity check must name the same material the same way.
+#: title. A label names **whose** material it is, the way `ledger.REPEAT_LABEL` names a repeat;
+#: it never claims to be the source's words, and it never says what the material *is* — "another
+#: item" is where the words sit, not a classification of them. One home, because the page head,
+#: the section opener and the ledger's identity check must name the same material the same way.
 LABELS: Final[dict[str, str]] = {
-    KIND_CLOSING: "closing matter",
+    # The material of a closing run the rules cannot prove is the item's own text. It says whose
+    # words these are and stops there: nothing in the payload proves the block is a promo, so the
+    # label does not call it one (TASK-DK0288).
+    KIND_CLOSING: "Also from this publisher",
     KIND_OTHER: "another item",
     KIND_SPONSOR: "sponsor copy",
 }
@@ -193,15 +197,36 @@ def own_title(segment: Segment | None) -> str:
 def region_label(segment: Segment | None) -> str | None:
     """The chip a region prints under, when it is not the item's own words.
 
-    A closing run that keeps a block of the item's material is named by the item (`own_title`), and
-    then it prints no chip: "closing matter" would say the platform wrote it while the page prints
-    the item's photograph (TASK-DK0270 review).
+    A closing run that keeps only material the rules prove is the item's (its photograph) is named
+    by the item (`own_title`) and prints no chip: the label would say the platform wrote it while
+    the page prints the item's own picture (TASK-DK0270 review). A run that keeps a block nothing
+    proves is the item's text takes no title at all, so it is named by `LABELS[KIND_CLOSING]`
+    instead — the page says the words are the publisher's (TASK-DK0288).
     """
     if segment is None:
         return None
     if segment.kind == KIND_CLOSING and segment.title:
         return None
     return LABELS.get(str(segment.kind))
+
+
+def label_for_page(
+    segment: Segment | None, carried: Sequence[Segment], *, opens: bool
+) -> str | None:
+    """The chip a page prints: the piece it opens names it, or the run the page **is**.
+
+    A page that opens a piece states that piece's label. A page that opens nothing and prints only
+    blocks of one labelled run states the run's label: those blocks are the publisher's material,
+    and the head above them names something else. A page that mixes the run with the item's text
+    prints no chip — one chip over two kinds of material would claim the whole page for one of
+    them, and `identity.mixed` already records the mix.
+    """
+    if opens:
+        return region_label(segment)
+    if not carried:
+        return None
+    labels = {region_label(row) for row in carried}
+    return labels.pop() if len(labels) == 1 else None
 
 
 #: The rule codes this module emits. A code not declared here is a test failure, so a
@@ -812,10 +837,6 @@ def segment(
     # blocks 5-6 carries the item's own picture. The blocks the marker does not speak for keep
     # their owner and are named (`exclusion.unresolved`), never omitted (TASK-DK0270).
     furniture = closing_exclusions(body, segments, kind=KIND_CLOSING)
-    # A run that keeps a block the marker does not prove is furniture is the item's material, and it
-    # prints under the item's name: a page must not say "the platform wrote this" while it prints
-    # the item's own photograph (TASK-DK0270 review).
-    segments = _kept_under_the_items_name(segments, furniture, item_title)
     # Every picture rule here is decided against what **prints**, so the blocks another rule
     # already dropped are known first: the sponsor unit's rows, the paid runs the walk above
     # found (`_assemble` gives them kind `sponsor`), and the prompts this pass claims. An image
@@ -854,6 +875,9 @@ def segment(
         for index in row.blocks
     }
     seams = closing_seams(body, segments, claimed, kind=KIND_CLOSING)
+    # A run that keeps unproven material must not be named by the item, which is what the seams just
+    # said about it — so the naming comes after them, not before.
+    segments = _kept_under_the_items_name(segments, furniture, seams, body, item_title)
     return Segmentation(
         segments,
         tuple(gaps) + seams,
@@ -886,21 +910,34 @@ def _closing_run(
 
 
 def _kept_under_the_items_name(
-    rows: Sequence[Segment], furniture: Sequence[Exclusion], item_title: str
+    rows: Sequence[Segment],
+    furniture: Sequence[Exclusion],
+    seams: Sequence[Gap],
+    body: Sequence[Mapping[str, Any]],
+    item_title: str,
 ) -> tuple[Segment, ...]:
-    """A closing run that keeps a block of the item's material takes the item's title.
+    """A closing run takes the item's title only while every block it keeps is proven the item's.
 
-    `LABELS[KIND_CLOSING]` says "closing matter", which is true of a run that is only the platform's
-    words. Once a run keeps a block the marker does not prove — the item's picture, a blurb the
-    rules cannot read — the label is false for the page that prints it, so the run is named by the
-    item whose material it carries.
+    A run that keeps a block nothing in the payload proves — the recommendations a newsletter
+    prints after its article — would carry the item's own title over words the item never wrote,
+    and the reader is told the article wrote them (`long-read` item-0, blocks 46-49). The
+    disposition already says exactly that: the block is `exclusion.unresolved`, kept because the
+    rules cannot read it, and a name is a claim the rules did not earn.
+
+    A photograph the item owns is not that: its identity is evidence. A page must not say "the
+    platform wrote this" while it prints the item's own picture (TASK-DK0270 review), so a run
+    whose kept blocks are pictures keeps the item's name. A run that keeps text the rules cannot
+    read takes no title at all, and `LABELS[KIND_CLOSING]` names it instead (TASK-DK0288).
     """
     if not item_title:
         return tuple(rows)
     dropped = {index for row in furniture for index in row.blocks}
+    unproven = {gap.at for gap in seams if picture_identity(body[gap.at]) is None}
     return tuple(
         replace(row, title=item_title)
-        if row.kind == KIND_CLOSING and set(row.blocks) - dropped
+        if row.kind == KIND_CLOSING
+        and (set(row.blocks) - dropped)
+        and not (set(row.blocks) & unproven)
         else row
         for row in rows
     )

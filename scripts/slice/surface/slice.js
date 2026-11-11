@@ -294,9 +294,14 @@ function story(region, page) {
       if (dropCapBlock !== null && row.block === dropCapBlock) node.classList.add("start");
       // The material that starts here is named where it starts, not by the page head: the
       // reader is in the story the head names, and this is a different one.
-      if (!row.section_opener) return [node];
+      const before = row.material_label
+        // A run whose blocks nothing proves are the item's words. The head above them names the
+        // item, so the words say whose they are at the block that starts the run (TASK-DK0288).
+        ? [el("p", { class: "material-label", "data-material-label": "" }, row.material_label)]
+        : [];
+      if (!row.section_opener) return [...before, node];
       if (row.section_opener.prints === "as-title") return [openerView(row.section_opener, row)];
-      return [openerView(row.section_opener, row), node];
+      return [openerView(row.section_opener, row), ...before, node];
     }));
   wrap.append(body);
   // Where the story goes next, after the last block of the page: the folio carries it, at the
