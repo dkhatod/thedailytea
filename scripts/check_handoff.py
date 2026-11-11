@@ -35,6 +35,8 @@ BACKTICK = re.compile(r"`([^`\n]+)`")
 TASK_ID = re.compile(r"(?<![A-Za-z-])(DK\d{4})(?![0-9])")
 ADR_ID = re.compile(r"ADR-(\d{4})")
 LINE_SUFFIX = re.compile(r":\d+$")
+# The frontend's one bundler alias: `#lib/x` is `frontend/src/lib/x`.
+ALIASES = {"#lib/": "frontend/src/lib/"}
 ROOTS = ("docs/", "backend/", "frontend/", "scripts/", "harness/", "harness-local/", "models/")
 SUFFIXES = (".md", ".py", ".mjs", ".ts", ".svelte", ".json", ".toml", ".yaml", ".yml", ".html")
 
@@ -71,6 +73,13 @@ def parse_state(text: str) -> dict[str, str]:
     return pairs
 
 
+def resolved(token: str) -> Path:
+    for alias, target in ALIASES.items():
+        if token.startswith(alias):
+            return ROOT / (target + token[len(alias) :])
+    return ROOT / token
+
+
 def looks_like_path(token: str) -> bool:
     """A token that names a file or directory: not a flag, an expression or a placeholder."""
     if not token or " " in token or any(ch in token for ch in "<>*{}|$`"):
@@ -79,7 +88,11 @@ def looks_like_path(token: str) -> bool:
         return False
     if token.endswith(":"):
         return False
-    if not token.startswith(ROOTS) and not any(token.endswith(s) for s in SUFFIXES):
+    if (
+        not token.startswith(ROOTS)
+        and not token.startswith("#lib/")
+        and not any(token.endswith(s) for s in SUFFIXES)
+    ):
         return False
     return "/" in token or any(token.endswith(s) for s in SUFFIXES)
 
@@ -92,7 +105,7 @@ def check_paths(text: str) -> tuple[list[str], int]:
         if token in seen or not looks_like_path(token):
             continue
         seen.add(token)
-        if not (ROOT / token).exists():
+        if not resolved(token).exists():
             wrong.append(f"path does not exist: {token}")
     return wrong, len(seen)
 
