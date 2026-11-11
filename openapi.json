@@ -7996,6 +7996,17 @@
               }
             ],
             "title": "Timeout S"
+          },
+          "auth_provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auth Provider"
           }
         },
         "type": "object",

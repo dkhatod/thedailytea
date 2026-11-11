@@ -33,6 +33,7 @@ from app.services.connections import (
     complete_sign_in,
     disconnect,
     list_connections,
+    provider_apps,
     start_sign_in,
 )
 
@@ -94,14 +95,10 @@ def _out(connection: Connection) -> ConnectionOut:
 def _app(provider: str, settings: Settings) -> ProviderApp:
     """The instance's app at `provider`, or an error that says Connect is not offered."""
     ensure_provider(provider)
-    if provider == SPOTIFY and settings.spotify_configured:
-        secret = settings.spotify_client_secret
-        return ProviderApp(
-            client_id=settings.spotify_client_id or "",
-            client_secret=secret.get_secret_value() if secret else "",
-            redirect_uri=settings.connection_redirect_uri(provider),
-        )
-    raise ProviderNotConfiguredError(f"{provider} is not set up on this instance")
+    app = provider_apps(settings).get(provider)
+    if app is None:
+        raise ProviderNotConfiguredError(f"{provider} is not set up on this instance")
+    return app
 
 
 @router.get("/connections/providers", response_model=list[ProviderOut])

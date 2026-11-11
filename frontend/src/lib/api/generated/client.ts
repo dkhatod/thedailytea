@@ -2407,6 +2407,8 @@ export interface components {
             };
             /** Timeout S */
             timeout_s?: number | null;
+            /** Auth Provider */
+            auth_provider?: string | null;
         };
         /** ProfileTagReportOut */
         ProfileTagReportOut: {

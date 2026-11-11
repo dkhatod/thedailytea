@@ -30,6 +30,7 @@ from collections.abc import Awaitable, Callable, Mapping
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.core.connections import ProviderApp
 from app.plugins.host import LoadedPlugin
 from app.plugins.sdk import RenderedPage
 from app.repositories.sources import LinkedSource, SourceRepository
@@ -53,6 +54,7 @@ async def refresh_profile_sources(
     fresh_since: dt.datetime | None = None,
     secrets_key: str | None = None,
     render: Callable[[str], Awaitable[RenderedPage]] | None = None,
+    provider_apps: Mapping[str, ProviderApp] | None = None,
 ) -> list[IngestResult]:
     """Ingest every enabled, unmuted source linked to the paper. See module doc.
 
@@ -86,6 +88,7 @@ async def refresh_profile_sources(
                     now=now,
                     secrets_key=secrets_key,
                     render=render,
+                    provider_apps=provider_apps,
                 )
                 await session.commit()
                 return result

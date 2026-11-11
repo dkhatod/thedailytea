@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app import db
 from app.config import Settings, load_settings
+from app.core.connections import ProviderApp
 from app.fetch import build_client
 from app.fetch.render import RenderService
 from app.logging_utils import safe_exception
@@ -167,6 +168,7 @@ async def work_tick(
     lead: timedelta = DEFAULT_LEAD,
     secrets_key: str | None = None,
     render: RenderService | None = None,
+    provider_apps: Mapping[str, ProviderApp] | None = None,
 ) -> None:
     """One worker pass: reap stale jobs, schedule due papers, then run one
     claimable job for every user that has one.
@@ -262,6 +264,7 @@ async def work_tick(
                     secrets_key,
                     claim.attempt,
                     render,
+                    provider_apps,
                 )
             else:
                 await _run_compose(
@@ -277,6 +280,7 @@ async def work_tick(
                     secrets_key,
                     claim.attempt,
                     render,
+                    provider_apps,
                 )
             await session.commit()
 
@@ -290,6 +294,7 @@ async def _refresh(
     fresh_since: datetime | None,
     secrets_key: str | None,
     render: RenderService | None = None,
+    provider_apps: Mapping[str, ProviderApp] | None = None,
 ) -> None:
     from app.services.refresh import refresh_profile_sources
 
@@ -305,6 +310,7 @@ async def _refresh(
             fresh_since=fresh_since,
             secrets_key=secrets_key,
             render=render.render if render else None,
+            provider_apps=provider_apps,
         )
 
 
@@ -316,6 +322,7 @@ async def _fetch_one(
     http: httpx.AsyncClient | None,
     secrets_key: str | None,
     render: RenderService | None = None,
+    provider_apps: Mapping[str, ProviderApp] | None = None,
 ) -> None:
     """Fetch one source now ("Fetch now"). It writes a run row and health; no edition."""
     from app.services.ingest import run_ingest
@@ -332,6 +339,7 @@ async def _fetch_one(
                 http=client,
                 secrets_key=secrets_key,
                 render=render.render if render else None,
+                provider_apps=provider_apps,
             )
             await session.commit()
         except Exception as exc:  # a database error on this source stays here
@@ -352,13 +360,21 @@ async def _run_ingest(
     secrets_key: str | None,
     attempt: int,
     render: RenderService | None = None,
+    provider_apps: Mapping[str, ProviderApp] | None = None,
 ) -> None:
     from app.services.jobs import finish_job
 
     # Never raises for a source failure: each source records its own run.
     if job.source_id is not None:
         await _fetch_one(
-            session_factory, user_id, job.source_id, plugins, http, secrets_key, render
+            session_factory,
+            user_id,
+            job.source_id,
+            plugins,
+            http,
+            secrets_key,
+            render,
+            provider_apps,
         )
     else:
         await _refresh(
@@ -370,6 +386,7 @@ async def _run_ingest(
             now - lead,
             secrets_key,
             render,
+            provider_apps,
         )
     finished = await finish_job(
         session,
@@ -397,6 +414,7 @@ async def _run_compose(
     secrets_key: str | None,
     attempt: int,
     render: RenderService | None = None,
+    provider_apps: Mapping[str, ProviderApp] | None = None,
 ) -> None:
     from app.composition.errors import EditionPageLimitError
     from app.services.compose import ComposeService
@@ -420,6 +438,7 @@ async def _run_compose(
                 None,
                 secrets_key,
                 render,
+                provider_apps,
             )
         stage = "compose"
         trigger = effective_trigger(job.trigger, slot=job.slot, now=now, lead=lead)
@@ -497,6 +516,7 @@ def work_tick_blocking(
     lead: timedelta = DEFAULT_LEAD,
     secrets_key: str | None = None,
     render: RenderService | None = None,
+    provider_apps: Mapping[str, ProviderApp] | None = None,
 ) -> None:
     import asyncio
 
@@ -509,6 +529,7 @@ def work_tick_blocking(
             lead=lead,
             secrets_key=secrets_key,
             render=render,
+            provider_apps=provider_apps,
         ),
         loop_factory=db.event_loop_factory(),
     )
@@ -528,6 +549,7 @@ def worker_main() -> None:
         )
     settings = load_settings()
     from app.main import setup_logging
+    from app.services.connections import provider_apps as connection_apps
 
     setup_logging()
     wid = worker_id()
@@ -550,6 +572,7 @@ def worker_main() -> None:
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
     lead = timedelta(minutes=settings.ingest_lead_time_minutes)
     secrets_key = settings.secrets_key.get_secret_value()
+    provider_apps = connection_apps(settings)  # the instance's outside-account apps (ADR-0111)
     render = RenderService()  # the worker's stealth door (ADR-0036); never rendered by the API
     try:
         catalog_blocking(session_factory, loaded)
@@ -568,6 +591,7 @@ def worker_main() -> None:
                 lead=lead,
                 secrets_key=secrets_key,
                 render=render,
+                provider_apps=provider_apps,
             )
             for _ in range(WORK_POLL_S):
                 if stop["flag"]:

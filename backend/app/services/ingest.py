@@ -27,15 +27,18 @@ import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.composition.versions import content_hash, should_insert_version
+from app.core.connections import NeedsReconnectError, ProviderApp, ProviderUnavailableError
 from app.core.source_secrets import SecretsUnreadableError, decrypt_secrets
 from app.core.sources.canonical import CANONICAL_URL_VERSION, canonical_url
 from app.fetch.render import RenderError
 from app.fetch.scrape import ScrapeError, ScrapeService
 from app.plugins.host import LoadedPlugin
 from app.plugins.sdk import RenderedPage, ScrapedPage, ScrapeRecipe, TypedFailure
+from app.repositories.errors import NotFoundError
 from app.repositories.pool import PoolRepository
 from app.repositories.sources import SourceRepository
 from app.services.clock import utcnow
+from app.services.connections import access_token
 
 logger = logging.getLogger("app.ingest")
 
@@ -166,6 +169,54 @@ async def _plugin_config(
         return TypedFailure("auth_required", "source secrets unreadable")
 
 
+async def _with_access_token(
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    provider: str,
+    config: dict[str, Any],
+    http: httpx.AsyncClient,
+    secrets_key: str | None,
+    provider_apps: Mapping[str, ProviderApp] | None,
+    now: dt.datetime,
+) -> dict[str, Any] | TypedFailure:
+    """The config plus a fresh `access_token` for the source's connected account.
+
+    The source's `connection_id` is looked up **through its owner**, so a source
+    can never borrow someone else's account. The token lives in this call's
+    config only: it is not stored, and the plugin never sees the refresh token
+    or the app's secret (docs/adr/0111). A connection that needs signing in
+    again is `auth_required`; the provider being down is `unreachable`.
+    """
+    raw = config.get("connection_id")
+    try:
+        connection_id = uuid.UUID(str(raw))
+    except ValueError:
+        return TypedFailure("auth_required", "no connected account")
+    app = (provider_apps or {}).get(provider)
+    if app is None or secrets_key is None:
+        return TypedFailure("auth_required", f"{provider} is not set up on this instance")
+    try:
+        token = await access_token(
+            session,
+            user_id=user_id,
+            connection_id=connection_id,
+            app=app,
+            secrets_key=secrets_key,
+            http=http,
+            now=now,
+        )
+    except NeedsReconnectError:
+        return TypedFailure("auth_required", f"reconnect {provider}")
+    except NotFoundError:
+        return TypedFailure("auth_required", "no connected account")
+    except ProviderUnavailableError:
+        return TypedFailure("unreachable", f"{provider} account service unavailable")
+    except SecretsUnreadableError:
+        return TypedFailure("auth_required", "connection tokens unreadable")
+    return {**config, "access_token": token}
+
+
 async def _no_render(url: str) -> RenderedPage:
     """A render call in a process without the capability (tests, API-side paths)."""
     raise RenderError("unreachable", "render capability unavailable in this process")
@@ -200,12 +251,17 @@ async def run_ingest(
     now: Callable[[], dt.datetime] = utcnow,
     secrets_key: str | None = None,
     render: Callable[[str], Awaitable[RenderedPage]] | None = None,
+    provider_apps: Mapping[str, ProviderApp] | None = None,
 ) -> IngestResult:
     """Fetch one source and write what changed. The caller commits.
 
     `secrets_key` decrypts the source's secrets for the plugin (docs/adr/0014).
     A source with secrets and no key, or a key that does not fit, fails as
     `auth_required` without calling the plugin.
+
+    A plugin whose manifest declares an `[auth] provider` gets a fresh
+    `access_token` for the source's `connection_id`, using the instance's app
+    from `provider_apps` (docs/adr/0111).
     """
     sources = SourceRepository(session, user_id=user_id)
     pool = PoolRepository(session, user_id=user_id)
@@ -219,10 +275,23 @@ async def run_ingest(
         return IngestResult(source_id, "skipped", None, 0, 0, 0)
 
     clock = time.monotonic()
-    run_id = await pool.start_run(source_id, started_at=now())
-
     plugin = plugins.get(source.plugin_id)
     config = await _plugin_config(sources, source_id, dict(source.config), secrets_key)
+    provider = plugin.manifest.auth_provider if plugin is not None else None
+    if provider and not isinstance(config, TypedFailure):
+        # Before the run row: getting a token commits, or rolls back, its transaction.
+        config = await _with_access_token(
+            session,
+            user_id=user_id,
+            provider=provider,
+            config=config,
+            http=http,
+            secrets_key=secrets_key,
+            provider_apps=provider_apps,
+            now=now(),
+        )
+    run_id = await pool.start_run(source_id, started_at=now())
+
     if plugin is None:
         outcome: list[Any] | TypedFailure = TypedFailure(
             "plugin_crash", f"plugin not loaded: {source.plugin_id}"

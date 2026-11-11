@@ -36,6 +36,8 @@ class PluginOut(BaseModel):
     config_schema: dict[str, Any]
     # The plugin's own fetch budget; a client can say how long a check may take.
     timeout_s: int | None = None
+    # An outside account the plugin reads ("spotify"): the page offers Connect for it.
+    auth_provider: str | None = None
 
 
 @router.get("/plugins", response_model=list[PluginOut])

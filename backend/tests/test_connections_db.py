@@ -11,106 +11,33 @@ import asyncio
 import datetime as dt
 import logging
 import uuid
-from collections.abc import AsyncIterator
-from dataclasses import dataclass
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import urlsplit
 
 import httpx
 import pytest
-from fastapi import FastAPI
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.connections import NeedsReconnectError, ProviderApp, ProviderUnavailableError
 from app.core.source_secrets import decrypt_secrets
 from app.db import Database
-from app.main import create_app
 from app.services.connections import access_token
+from tests.connect_support import (
+    Stack,
+    approve,
+    connect,
+    expire_access_token,
+    query_of,
+    signed_in,
+    start,
+)
 from tests.feeds import sign_up
-from tests.spotify_fake import CLIENT_ID, CLIENT_SECRET, REDIRECT_URI, FakeSpotify
-from tests.support import app_settings
+from tests.spotify_fake import CLIENT_ID, CLIENT_SECRET, REDIRECT_URI
 
 pytestmark = pytest.mark.slow
 
 SECRETS_KEY = "k" * 32
 APP = ProviderApp(client_id=CLIENT_ID, client_secret=CLIENT_SECRET, redirect_uri=REDIRECT_URI)
-
-
-@dataclass
-class Stack:
-    app: FastAPI
-    fake: FakeSpotify
-    clients: list[httpx.AsyncClient]
-
-    def new_client(self) -> httpx.AsyncClient:
-        """A browser: its own cookie jar, so its own signed-in user."""
-        client = httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=self.app), base_url="http://test"
-        )
-        self.clients.append(client)
-        return client
-
-
-@pytest.fixture()
-async def stack(database: Database) -> AsyncIterator[Stack]:
-    """The app with Spotify set up on the instance, and a fake Spotify behind it."""
-    app = create_app(app_settings(connections=True))
-    fake = FakeSpotify()
-    app.state.provider_http_factory = fake.client
-    stack = Stack(app, fake, [])
-    yield stack
-    for client in stack.clients:
-        await client.aclose()
-    await app.state.engine.dispose()
-
-
-async def _signed_in(stack: Stack, users: list[str]) -> tuple[httpx.AsyncClient, uuid.UUID]:
-    client = stack.new_client()
-    return client, await sign_up(client, users)
-
-
-def _query(url: str) -> dict[str, str]:
-    return {k: v[0] for k, v in parse_qs(urlsplit(url).query).items()}
-
-
-async def _start(client: httpx.AsyncClient, **body: str) -> dict[str, str]:
-    r = await client.post("/v1/connections/spotify/start", json=body)
-    assert r.status_code == 200, r.text
-    return _query(r.json()["authorize_url"])
-
-
-def _approve(stack: Stack, query: dict[str, str], account: str, name: str) -> str:
-    """What the browser carries back from Spotify once the user approves."""
-    return stack.fake.issue_code(
-        account,
-        name,
-        challenge=query["code_challenge"],
-        redirect_uri=query["redirect_uri"],
-    )
-
-
-async def _connect(
-    stack: Stack,
-    client: httpx.AsyncClient,
-    account: str = "spotify_ada",
-    name: str = "Ada",
-    **body: str,
-) -> httpx.Response:
-    query = await _start(client, **body)
-    code = _approve(stack, query, account, name)
-    return await client.post(
-        "/v1/connections/spotify/callback", json={"code": code, "state": query["state"]}
-    )
-
-
-async def _expire_access_token(session: AsyncSession, connection_id: str) -> None:
-    await session.execute(
-        text(
-            "UPDATE connections SET access_expires_at = now() - interval '1 minute' WHERE id = :id"
-        ),
-        {"id": connection_id},
-    )
-    await session.commit()
 
 
 # --- is it offered ------------------------------------------------------------------
@@ -131,13 +58,13 @@ async def test_spotify_is_not_offered_when_the_instance_has_no_spotify_app(
 async def test_spotify_is_offered_when_the_instance_has_set_it_up(
     stack: Stack, users: list[str]
 ) -> None:
-    client, _ = await _signed_in(stack, users)
+    client, _ = await signed_in(stack, users)
     providers = (await client.get("/v1/connections/providers")).json()
     assert providers == [{"provider": "spotify", "configured": True}]
 
 
 async def test_an_unknown_provider_is_a_404(stack: Stack, users: list[str]) -> None:
-    client, _ = await _signed_in(stack, users)
+    client, _ = await signed_in(stack, users)
     r = await client.post("/v1/connections/myspace/start", json={})
     assert r.status_code == 404
 
@@ -162,11 +89,11 @@ async def test_every_route_needs_a_signed_in_user(stack: Stack) -> None:
 async def test_the_sign_in_starts_on_spotify_with_our_app_state_and_pkce(
     stack: Stack, users: list[str]
 ) -> None:
-    client, _ = await _signed_in(stack, users)
+    client, _ = await signed_in(stack, users)
     r = await client.post("/v1/connections/spotify/start", json={})
     url = urlsplit(r.json()["authorize_url"])
     assert (url.netloc, url.path) == ("accounts.spotify.com", "/authorize")
-    query = _query(r.json()["authorize_url"])
+    query = query_of(r.json()["authorize_url"])
     assert query["client_id"] == CLIENT_ID
     assert query["redirect_uri"] == REDIRECT_URI  # the 127.0.0.1 address, exactly
     assert query["response_type"] == "code"
@@ -178,8 +105,8 @@ async def test_the_sign_in_starts_on_spotify_with_our_app_state_and_pkce(
 async def test_connecting_stores_the_account_and_shows_no_tokens(
     stack: Stack, users: list[str]
 ) -> None:
-    client, _ = await _signed_in(stack, users)
-    r = await _connect(stack, client, account="spotify_ada", name="Ada Listener")
+    client, _ = await signed_in(stack, users)
+    r = await connect(stack, client, account="spotify_ada", name="Ada Listener")
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["return_to"] == "/sources"
@@ -202,8 +129,8 @@ async def test_connecting_stores_the_account_and_shows_no_tokens(
 async def test_the_display_name_falls_back_to_the_account_id(
     stack: Stack, users: list[str]
 ) -> None:
-    client, _ = await _signed_in(stack, users)
-    query = await _start(client)
+    client, _ = await signed_in(stack, users)
+    query = await start(client)
     code = stack.fake.issue_code(
         "anon_account", "", challenge=query["code_challenge"], redirect_uri=query["redirect_uri"]
     )
@@ -227,17 +154,17 @@ async def test_the_display_name_falls_back_to_the_account_id(
 async def test_the_user_is_returned_to_a_page_on_this_site_only(
     stack: Stack, users: list[str], asked: str, returned: str
 ) -> None:
-    client, _ = await _signed_in(stack, users)
-    r = await _connect(stack, client, return_to=asked)
+    client, _ = await signed_in(stack, users)
+    r = await connect(stack, client, return_to=asked)
     assert r.json()["return_to"] == returned
 
 
 async def test_tokens_are_stored_encrypted_and_the_state_only_as_a_hash(
     stack: Stack, session: AsyncSession, users: list[str]
 ) -> None:
-    client, user_id = await _signed_in(stack, users)
-    query = await _start(client)
-    code = _approve(stack, query, "spotify_ada", "Ada")
+    client, user_id = await signed_in(stack, users)
+    query = await start(client)
+    code = approve(stack, query, "spotify_ada", "Ada")
     await client.post(
         "/v1/connections/spotify/callback", json={"code": code, "state": query["state"]}
     )
@@ -276,9 +203,9 @@ async def test_the_callback_keeps_secrets_out_of_the_logs(
     stack: Stack, users: list[str], caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level(logging.DEBUG)
-    client, _ = await _signed_in(stack, users)
-    query = await _start(client)
-    code = _approve(stack, query, "spotify_ada", "Ada")
+    client, _ = await signed_in(stack, users)
+    query = await start(client)
+    code = approve(stack, query, "spotify_ada", "Ada")
     await client.post(
         "/v1/connections/spotify/callback", json={"code": code, "state": query["state"]}
     )
@@ -291,16 +218,16 @@ async def test_the_callback_keeps_secrets_out_of_the_logs(
 
 
 async def test_a_state_can_be_used_once(stack: Stack, users: list[str]) -> None:
-    client, _ = await _signed_in(stack, users)
-    query = await _start(client)
-    first = _approve(stack, query, "spotify_ada", "Ada")
+    client, _ = await signed_in(stack, users)
+    query = await start(client)
+    first = approve(stack, query, "spotify_ada", "Ada")
     assert (
         await client.post(
             "/v1/connections/spotify/callback", json={"code": first, "state": query["state"]}
         )
     ).status_code == 200
 
-    second = _approve(stack, query, "spotify_ada", "Ada")
+    second = approve(stack, query, "spotify_ada", "Ada")
     r = await client.post(
         "/v1/connections/spotify/callback", json={"code": second, "state": query["state"]}
     )
@@ -309,7 +236,7 @@ async def test_a_state_can_be_used_once(stack: Stack, users: list[str]) -> None:
 
 
 async def test_an_unknown_state_is_refused(stack: Stack, users: list[str]) -> None:
-    client, _ = await _signed_in(stack, users)
+    client, _ = await signed_in(stack, users)
     r = await client.post(
         "/v1/connections/spotify/callback", json={"code": "x", "state": "never-issued"}
     )
@@ -321,13 +248,13 @@ async def test_an_unknown_state_is_refused(stack: Stack, users: list[str]) -> No
 async def test_an_expired_state_is_refused(
     stack: Stack, session: AsyncSession, users: list[str]
 ) -> None:
-    client, _ = await _signed_in(stack, users)
-    query = await _start(client)
+    client, _ = await signed_in(stack, users)
+    query = await start(client)
     await session.execute(
         text("UPDATE connection_states SET expires_at = now() - interval '1 minute'")
     )
     await session.commit()
-    code = _approve(stack, query, "spotify_ada", "Ada")
+    code = approve(stack, query, "spotify_ada", "Ada")
     r = await client.post(
         "/v1/connections/spotify/callback", json={"code": code, "state": query["state"]}
     )
@@ -338,10 +265,10 @@ async def test_an_expired_state_is_refused(
 async def test_another_users_sign_in_cannot_be_completed_by_someone_else(
     stack: Stack, users: list[str]
 ) -> None:
-    ada, _ = await _signed_in(stack, users)
-    mallory, _ = await _signed_in(stack, users)
-    query = await _start(ada)
-    code = _approve(stack, query, "spotify_ada", "Ada")
+    ada, _ = await signed_in(stack, users)
+    mallory, _ = await signed_in(stack, users)
+    query = await start(ada)
+    code = approve(stack, query, "spotify_ada", "Ada")
 
     # Mallory sends Ada's state and code (say, from a link she tricked Ada into).
     stolen = await mallory.post(
@@ -361,8 +288,8 @@ async def test_another_users_sign_in_cannot_be_completed_by_someone_else(
 async def test_cancelling_on_spotify_connects_nothing_and_spends_the_state(
     stack: Stack, users: list[str]
 ) -> None:
-    client, _ = await _signed_in(stack, users)
-    query = await _start(client)
+    client, _ = await signed_in(stack, users)
+    query = await start(client)
     r = await client.post(
         "/v1/connections/spotify/callback", json={"error": "access_denied", "state": query["state"]}
     )
@@ -370,7 +297,7 @@ async def test_cancelling_on_spotify_connects_nothing_and_spends_the_state(
     assert r.json()["code"] == "connection_refused"
     assert (await client.get("/v1/connections")).json() == []
 
-    code = _approve(stack, query, "spotify_ada", "Ada")
+    code = approve(stack, query, "spotify_ada", "Ada")
     retry = await client.post(
         "/v1/connections/spotify/callback", json={"code": code, "state": query["state"]}
     )
@@ -380,8 +307,8 @@ async def test_cancelling_on_spotify_connects_nothing_and_spends_the_state(
 async def test_a_code_spotify_will_not_accept_is_a_refused_sign_in(
     stack: Stack, users: list[str]
 ) -> None:
-    client, _ = await _signed_in(stack, users)
-    query = await _start(client)
+    client, _ = await signed_in(stack, users)
+    query = await start(client)
     # A code issued against a different PKCE challenge: the verifier will not match.
     code = stack.fake.issue_code(
         "spotify_ada", "Ada", challenge="not-this-one", redirect_uri=query["redirect_uri"]
@@ -395,9 +322,9 @@ async def test_a_code_spotify_will_not_accept_is_a_refused_sign_in(
 
 
 async def test_spotify_being_down_connects_nothing(stack: Stack, users: list[str]) -> None:
-    client, _ = await _signed_in(stack, users)
-    query = await _start(client)
-    code = _approve(stack, query, "spotify_ada", "Ada")
+    client, _ = await signed_in(stack, users)
+    query = await start(client)
+    code = approve(stack, query, "spotify_ada", "Ada")
     stack.fake.down = True
     r = await client.post(
         "/v1/connections/spotify/callback", json={"code": code, "state": query["state"]}
@@ -411,8 +338,8 @@ async def test_spotify_being_down_connects_nothing(stack: Stack, users: list[str
 
 
 async def _connected(stack: Stack, users: list[str]) -> tuple[httpx.AsyncClient, uuid.UUID, str]:
-    client, user_id = await _signed_in(stack, users)
-    r = await _connect(stack, client)
+    client, user_id = await signed_in(stack, users)
+    r = await connect(stack, client)
     assert r.status_code == 200, r.text
     return client, user_id, r.json()["connection"]["id"]
 
@@ -443,7 +370,7 @@ async def test_an_expired_token_is_refreshed_and_the_new_one_stored(
     stack: Stack, database: Database, session: AsyncSession, users: list[str]
 ) -> None:
     _, user_id, connection_id = await _connected(stack, users)
-    await _expire_access_token(session, connection_id)
+    await expire_access_token(session, connection_id)
 
     token = await _token(database, stack, user_id, connection_id)
     assert stack.fake.refresh_calls == 1
@@ -459,7 +386,7 @@ async def test_a_rotated_refresh_token_replaces_the_stored_one(
 ) -> None:
     stack.fake.rotate_refresh = True
     _, user_id, connection_id = await _connected(stack, users)
-    await _expire_access_token(session, connection_id)
+    await expire_access_token(session, connection_id)
     await _token(database, stack, user_id, connection_id)
 
     stored = (
@@ -478,7 +405,7 @@ async def test_two_fetches_at_once_refresh_the_token_once(
     stack: Stack, database: Database, session: AsyncSession, users: list[str]
 ) -> None:
     _, user_id, connection_id = await _connected(stack, users)
-    await _expire_access_token(session, connection_id)
+    await expire_access_token(session, connection_id)
 
     tokens = await asyncio.gather(
         *(_token(database, stack, user_id, connection_id) for _ in range(5))
@@ -491,7 +418,7 @@ async def test_a_revoked_connection_must_be_connected_again(
     stack: Stack, database: Database, session: AsyncSession, users: list[str]
 ) -> None:
     client, user_id, connection_id = await _connected(stack, users)
-    await _expire_access_token(session, connection_id)
+    await expire_access_token(session, connection_id)
     stack.fake.revoke_account("spotify_ada")  # the user removed the app at spotify.com
 
     with pytest.raises(NeedsReconnectError):
@@ -524,7 +451,7 @@ async def test_spotify_being_down_does_not_disconnect_anyone(
     stack: Stack, database: Database, session: AsyncSession, users: list[str]
 ) -> None:
     client, user_id, connection_id = await _connected(stack, users)
-    await _expire_access_token(session, connection_id)
+    await expire_access_token(session, connection_id)
     stack.fake.down = True
 
     with pytest.raises(ProviderUnavailableError):
@@ -539,7 +466,7 @@ async def test_another_users_connection_gives_no_token(
     stack: Stack, database: Database, users: list[str]
 ) -> None:
     _, _, connection_id = await _connected(stack, users)
-    _, mallory_id = await _signed_in(stack, users)
+    _, mallory_id = await signed_in(stack, users)
     from app.repositories.errors import NotFoundError
 
     with pytest.raises(NotFoundError):
@@ -576,7 +503,7 @@ async def test_connecting_the_same_account_again_brings_the_connection_back(
     client, _, connection_id = await _connected(stack, users)
     await client.post(f"/v1/connections/{connection_id}/disconnect")
 
-    again = await _connect(stack, client, account="spotify_ada", name="Ada Renamed")
+    again = await connect(stack, client, account="spotify_ada", name="Ada Renamed")
     assert again.status_code == 200, again.text
     connection = again.json()["connection"]
     assert connection["id"] == connection_id  # the same row: sources that point at it work again
@@ -588,7 +515,7 @@ async def test_a_different_spotify_account_is_a_separate_connection(
     stack: Stack, users: list[str]
 ) -> None:
     client, _, first = await _connected(stack, users)
-    other = await _connect(stack, client, account="spotify_grace", name="Grace")
+    other = await connect(stack, client, account="spotify_grace", name="Grace")
     assert other.json()["connection"]["id"] != first
     assert len((await client.get("/v1/connections")).json()) == 2
 
@@ -598,7 +525,7 @@ async def test_a_different_spotify_account_is_a_separate_connection(
 
 async def test_a_connection_belongs_to_one_user(stack: Stack, users: list[str]) -> None:
     ada, _, connection_id = await _connected(stack, users)
-    mallory, _ = await _signed_in(stack, users)
+    mallory, _ = await signed_in(stack, users)
 
     assert (await mallory.get("/v1/connections")).json() == []
     r = await mallory.post(f"/v1/connections/{connection_id}/disconnect")
@@ -610,8 +537,8 @@ async def test_the_same_spotify_account_can_be_connected_by_two_users(
     stack: Stack, users: list[str]
 ) -> None:
     _ada, _, first = await _connected(stack, users)
-    grace, _ = await _signed_in(stack, users)
-    r = await _connect(stack, grace, account="spotify_ada", name="Ada")
+    grace, _ = await signed_in(stack, users)
+    r = await connect(stack, grace, account="spotify_ada", name="Ada")
     assert r.status_code == 200, r.text
     assert r.json()["connection"]["id"] != first
 
@@ -620,7 +547,7 @@ async def test_deleting_an_account_deletes_its_connections(
     stack: Stack, session: AsyncSession, users: list[str]
 ) -> None:
     client, user_id, _ = await _connected(stack, users)
-    await _start(client)  # leaves a pending sign-in too
+    await start(client)  # leaves a pending sign-in too
 
     await session.execute(text("DELETE FROM sessions WHERE user_id = :u"), {"u": user_id})
     await session.execute(text("DELETE FROM users WHERE id = :u"), {"u": user_id})
@@ -639,14 +566,14 @@ async def test_deleting_an_account_deletes_its_connections(
 async def test_a_started_sign_in_is_swept_when_the_next_one_starts(
     stack: Stack, session: AsyncSession, users: list[str]
 ) -> None:
-    client, user_id = await _signed_in(stack, users)
-    await _start(client)
+    client, user_id = await signed_in(stack, users)
+    await start(client)
     await session.execute(
         text("UPDATE connection_states SET expires_at = :past WHERE user_id = :u"),
         {"past": dt.datetime.now(dt.UTC) - dt.timedelta(days=1), "u": user_id},
     )
     await session.commit()
-    await _start(client)
+    await start(client)
     remaining = (
         await session.execute(
             text("SELECT count(*) FROM connection_states WHERE user_id = :u"), {"u": user_id}
