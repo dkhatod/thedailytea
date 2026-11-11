@@ -80,6 +80,17 @@ the parent revision printed the paragraph: that is a **regression in the composi
 often it happens in real feeds, and not a claim about the production path. The two captions were exercised by composing
 item-26 as the lead; they were not observed disappearing in the multi-item reader.
 
+**Reopened again on review (P1, second round).** Separator count is not evidence of navigation: at `7b26246`,
+`Paris · France · 1944`, `The sea | The sky | The shore` and `YouTube | Apple | Spotify` are all `certain`, and the first
+two are excluded. A dateline and a caption have the shape of a navigation strip. **A shape-only separator line is
+`ambiguous` unless a second, independent fact establishes what the parts are** (known platform names, or link evidence
+showing every part is a target). Not another veto list.
+
+**The inverse assertion was still circular.** `test_the_plan_matches_hand_written_dispositions` asks the production
+`prompt_evidence` whether each excluded block is certain — the same predicate that excluded it. It is a consistency
+check, and it is labelled as one now; the witness is the hand-written table, which gained cases in both directions
+(a genuine navigation strip, a dateline, a caption, a three-part heading).
+
 **Falsifiers** (write them before the fix; each must fail first):
 
 1. Synthetic payload, `opening prose → "Share" → substantive prose → image → heading`: the prose and the image are
@@ -92,7 +103,9 @@ item-26 as the lead; they were not observed disappearing in the multi-item reade
    is not enough.
 4. Accounting: `body.omitted` empty, `body.excluded-and-printed` empty, and the number of dispositions equals the number
    of blocks in the run.
-5. **The prose counterexamples print.** `Share prices fell 12% after the announcement.` and `Check out the old oak at the
+5. **The shape counterexamples print.** `Paris · France · 1944` and `The sea | The sky | The shore` are
+   `exclusion.unresolved` and print; `YouTube | Apple | Spotify | RSS | NPR` still leaves, with the second fact named.
+6. **The prose counterexamples print.** `Share prices fell 12% after the announcement.` and `Check out the old oak at the
    edge of the village.` are `exclusion.unresolved` and appear on a page — with `Share`, `Subscribe now`, `Leave a
    comment` and `Give a gift subscription` still excluded, so the fix does not stop finding furniture.
 6. **Both captions print**: item-26 blocks 8 and 11.
