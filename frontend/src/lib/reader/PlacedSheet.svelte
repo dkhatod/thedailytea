@@ -116,6 +116,13 @@
 	}: Props = $props();
 
 	const sheetGrid = $derived(pageGrid(edition, page.key));
+
+	/**
+	 * The head runs at the size the plan reserved for it (`head_px`, DK0338), and at nothing when
+	 * the plan states none: an invented 38px was the reader deciding what the plan had not.
+	 */
+	const headSize = (placement: { headPx?: number | null } | undefined): number =>
+		placement?.headPx ?? sheetGrid.row_px;
 	const letter = $derived(page.key.replace(/\d+$/, ''));
 	/** Rows above the first block that the composer reserved for the band. */
 	const headRows = $derived(page.sectionBandRows ?? 0);
@@ -379,7 +386,7 @@
 						{#if showsTitle(item)}
 							<h3
 								class="story-headline font-headline font-bold"
-								style="font-size: {ROLES[role]?.titlePx ?? 17}px; line-height: 1.14;"
+								style="font-size: {headSize(placement)}px; line-height: 1.14;"
 							>
 								{headlineOf(item) ?? 'Sample story'}
 							</h3>

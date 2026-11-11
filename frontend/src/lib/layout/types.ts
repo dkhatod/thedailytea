@@ -62,6 +62,8 @@ export interface Reason {
  * on editions composed before schema 3, which the reader still flows.
  */
 export interface Placement {
+  /** The page's head size, from the plan's row; null when the plan states none (DK0338). */
+  headPx?: number | null;
   /** The page as stored, e.g. "A1": the section letter and the page number. */
   page: string;
   /** A page row. 0 is the paper's top edge, so the masthead band counts. */
@@ -116,6 +118,10 @@ export interface PageContract {
 /** `editions.geometry`: the frozen page box, as the composer measured it. */
 export interface PageGeometry {
   page: string;
+  /** The head size the plan reserved for this page's furniture, px; null when it states none. */
+  headPx?: number | null;
+  /** Rows reserved for the nameplate on this page; 0 is a stated fact, not a default. */
+  mastheadRows?: number;
   columns: number;
   gutterPx: number;
   widthPx: number;

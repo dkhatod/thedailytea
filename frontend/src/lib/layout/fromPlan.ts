@@ -95,6 +95,10 @@ export interface PlanPage {
   item: string;
   grid?: PlanGrid | null;
   regions?: PlanRegion[];
+  /** The head size this page's furniture reserved, in px (`DK0338`): null when it states none. */
+  head_px?: number | null;
+  /** Rows the page reserves for the nameplate: 8 on a front, 0 on a reading page. */
+  masthead_rows?: number | null;
   /** The stories the edition could not fit, as doors (`briefs.py`, TASK-DK0297/0336). */
   briefs?: PlanBrief[];
   /** The stories held for length, as the plan's ledger states them. Read, never rewritten. */
@@ -417,6 +421,8 @@ export function editionFromPlan(plan: Plan): AdaptedPlan {
     }
     perPage[label] = {
       columns: grid.columns,
+      headPx: Number.isFinite(Number(page.head_px)) && Number(page.head_px) > 0 ? Number(page.head_px) : null,
+      mastheadRows: Math.max(0, Math.round(Number(page.masthead_rows ?? 0)) || 0),
       gutterPx: grid.gutter,
       widthPx: geometry.page_w,
       heightPx: geometry.page_h,
@@ -424,7 +430,10 @@ export function editionFromPlan(plan: Plan): AdaptedPlan {
       contentHeightPx: geometry.content_h
     };
 
-    let row = 0;
+    // The rows the plan reserved for the page's furniture come first: the nameplate sits in them,
+    // so the first item starts below them. Starting at 0 left `headRows` 0 and the nameplate was
+    // never drawn, for a plan that had reserved eight rows for it (DK0338).
+    let row = perPage[label]?.mastheadRows ?? 0;
     let wrote = 0;
     for (const region of page.regions ?? []) {
       // The placement's own item (DK0341): a shared page carries a second placement with its own
@@ -457,6 +466,7 @@ export function editionFromPlan(plan: Plan): AdaptedPlan {
         sectionKey: owner,
         blockKey: owner,
         role: page.role ?? region.role ?? null,
+        headPx: perPage[label]?.headPx ?? null,
         part: piece.part,
         parts: piece.parts,
         blockStart: 0,
