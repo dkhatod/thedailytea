@@ -250,7 +250,11 @@ def test_the_fallback_rule_names_a_front_and_a_reading_page() -> None:
 def test_a_plan_with_no_sequence_is_the_same_paper_as_before() -> None:
     day = material(story("a", blocks=20), story("b", blocks=20))
     bare = build_intent(day)
-    assert [page.role for page in bare.pages] == [FRONT, READING, "close"][: len(bare.pages)]
+    # Two items print now (TASK-DK0291): page one is the front, every other content page reads,
+    # and the edition ends on the close page. The claim - no sequence, no refusal, no proposal -
+    # is unchanged; only the number of reading pages is.
+    middle = [READING] * (len(bare.pages) - 2)
+    assert [page.role for page in bare.pages] == [FRONT, *middle, "close"]
     assert all(page.refused is None for page in bare.pages)
     assert bare.as_dict()["sequence"] is None
 

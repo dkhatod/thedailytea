@@ -298,6 +298,10 @@ class Contract:
         }
 
 
+#: The owner's page budget for one edition: 4 to 16 pages by material (TASK-DK0291).
+MIN_EDITION_PAGES: Final[int] = 4
+MAX_EDITION_PAGES: Final[int] = 16
+
 CONSTRAINTS: Final[tuple[Constraint, ...]] = (
     Constraint("text.verbatim", "Every printed sentence is a sentence the source states."),
     Constraint(
@@ -673,14 +677,57 @@ def build_intent(
         rendered_pages=rendered_pages,
         roles=roles,
     )
-    # The item's pages, numbered after the edition's so far, and the records they make.
-    unit_pages, unit_findings = pages_of(
-        placed, offset=0, sequence=sequence, proposed=proposed, roles=roles
+    # The edition, one item at a time (TASK-DK0291).
+    order = [lead_index, *(index for index in range(len(items)) if index != lead_index)]
+    pages: list[Page] = []
+    unit_findings: list[Finding] = []
+    held_extra: list[Held] = []
+    held_indices: list[int] = []
+    printed_items: list[int] = []
+    units: list[tuple[Any, list[Page]]] = []
+    item_devices: dict[str, Mapping[str, Device]] = {}
+    for index in order:
+        unit = placed if index == lead_index else place_item(
+            items[index], _body(items[index]), items, lead_index, material,
+            shape=shape, heights=heights, image_shapes=image_shapes,
+            device_heights=device_heights, rendered_pages=rendered_pages, roles=(),
+        )
+        # The ceiling counts the close page. The lead is never refused.
+        if printed_items and len(pages) + len(unit.pages) + 1 > MAX_EDITION_PAGES:
+            held_extra.append(
+                _held_for_budget(items[index], len(pages), lead_only=len(printed_items) == 1)
+            )
+            held_indices.append(index)
+            continue
+        new_pages, records = pages_of(
+            unit, offset=len(pages), sequence=sequence,
+            proposed=proposed if index == lead_index else None, roles=roles,
+        )
+        pages.extend(new_pages)
+        unit_findings.extend(records)
+        printed_items.append(index)
+        units.append((unit, new_pages))
+        printed_names = frozenset(name for page in unit.pages for name, _px in page.repeats)
+        item_devices[str(items[index]["id"])] = {
+            "figure": _as_placed(unit.figure, printed_names, "figure"),
+            "pull_quote": _as_placed(unit.quote, printed_names, "pull_quote"),
+        }
+
+    under_floor = (
+        Finding(
+            "edition.under-floor",
+            {"pages": len(pages), "floor": MIN_EDITION_PAGES, "items": len(printed_items),
+             "why": "the material is this thin: the edition is not padded by repeating stories"},
+        )
+        if len(pages) < MIN_EDITION_PAGES
+        else None
     )
-    pages: list[Page] = list(unit_pages)
 
     page_box = placed.box
-    found, exclusions = placed.found, placed.exclusions
+    found = placed.found
+    # Every item's exclusions, and every item's accounting: a unit's blocks are only accounted for
+    # against that unit's own segmentation (TASK-DK0291).
+    exclusions = tuple(row for unit, _pages in units for row in unit.exclusions)
     shapes_for_item = placed.shapes
     chosen_figure, chosen_quote = placed.figure, placed.quote
     fitted, page_findings = placed.pages, placed.findings
@@ -729,8 +776,9 @@ def build_intent(
             ),
         )
         for index, other in enumerate(items)
-        if index != lead_index
+        if index not in printed_items and index not in held_indices
     )
+    held = tuple(sorted([*held_extra, *held], key=lambda row: row.item))
 
     # A close page must spend or fold. A one-page edition has no close page: the story ends
     # and the paper ends. A close page that exists carries something a reader could keep.
@@ -821,7 +869,7 @@ def build_intent(
             overridden=overridden,
         ),
         pages=tuple(pages),
-        item_devices={lead_id: devices},
+        item_devices=item_devices or {lead_id: devices},
         structure=structure,
         held=held,
         constraints=CONSTRAINTS,
@@ -831,7 +879,13 @@ def build_intent(
             index: item.height
             for index, item in enumerate(page_items(body, page_box, heights, shapes_for_item))
         },
-        findings=(*page_findings, *unit_findings, *closing, *unbalanced),
+        findings=(
+            *page_findings,
+            *unit_findings,
+            *closing,
+            *unbalanced,
+            *([under_floor] if under_floor is not None else []),
+        ),
         segmentation=found,
         exclusions=exclusions,
         unresolved=settled(found.gaps, held_blocks_of(exclusions)),
@@ -839,7 +893,7 @@ def build_intent(
         identity_uncertain=found.identity_uncertain,
         sequence=sequence,
         schedule=roles,
-        accounting=closes(found, pages),
+        accounting=_edition_accounting(units),
     )
 
 
@@ -897,6 +951,35 @@ def _page_role(
         else None
     )
     return role, earned, refused
+
+
+def _held_for_budget(envelope: Mapping[str, Any], pages: int, *, lead_only: bool) -> Held:
+    """An item the edition's ceiling kept out, with the room that took it named, in numbers."""
+    return Held(
+        item=str(envelope.get("id")),
+        title=str(envelope.get("title") or ""),
+        reason=Reason(
+            "held",
+            "held.lead-fills" if lead_only else "held.not-in-this-edition",
+            {"blocks": len(_paragraphs(_body(envelope))), "pages": pages,
+             "budget": MAX_EDITION_PAGES,
+             "why": "the lead filled the edition's budget" if lead_only
+             else "the edition reached its budget"},
+        ),
+    )
+
+
+def _edition_accounting(
+    units: Sequence[tuple[Any, Sequence[Page]]],
+) -> dict[str, dict[str, int]]:
+    """Per kind: source, printed and excluded, summed over items, each against its own segments."""
+    total: dict[str, dict[str, int]] = {}
+    for unit, unit_pages in units:
+        for kind, row in closes(unit.found, unit_pages).items():
+            here = total.setdefault(kind, {"source": 0, "printed": 0, "excluded": 0})
+            for key in ("source", "printed", "excluded"):
+                here[key] += row[key]
+    return total
 
 
 def reconciled(
@@ -999,6 +1082,18 @@ def check_contract(contract: Contract, material: Mapping[str, Any]) -> list[Find
             rows.extend(range(span.start, span.end))
 
     for item_id, source in bodies.items():
+        # A device's range is unit-local (`devices.BlockRange`): every device this item chose must
+        # point inside this item's body, or a page prints one item's quote under another's head.
+        for name, device in contract.devices_of(item_id).items():
+            payload = device.payload
+            span = getattr(payload, "range", None)
+            if span is not None and not (0 <= span.start < len(source)):
+                findings.append(
+                    Finding(
+                        "range.device-not-in-source",
+                        {"item": item_id, "device": name, "block": span.start},
+                    )
+                )
         if item_id not in per_item:
             # An item with no page is accounted for by its `held` record, not by this audit.
             continue

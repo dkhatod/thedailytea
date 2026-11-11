@@ -25,6 +25,7 @@ from app.composition.intent import (
     reconcile,
     surface_plan,
 )
+from tests._multi import filling_lead
 
 
 def item(ident, *, title, blocks, image=None, source="A Source", deck=""):
@@ -483,13 +484,12 @@ def test_a_repeated_url_is_suppressed_and_a_divider_is_named_as_one():
 
 
 def test_a_held_item_is_a_justified_omission_with_a_reason():
-    source = material(
-        with_pictures()["items"][0],
-        item("item-01", title="Second", blocks=[paragraph("A short second item.")]),
-    )
+    # A second item prints now unless the ceiling stops it (TASK-DK0291): a lead that fills the
+    # budget keeps the claim - a held item carries a reason.
+    source = material(filling_lead(), item("item-01", title="Second", blocks=[paragraph("x")]))
     ledger = emission_ledger(build_intent(source))
     assert [row.item for row in ledger.omissions] == ["item-01"]
-    assert ledger.omissions[0].reason.code == "held.not-in-this-edition"
+    assert ledger.omissions[0].reason.code == "held.lead-fills"
     assert ledger.omissions[0].reason.params
 
 
@@ -518,7 +518,7 @@ def test_a_plan_that_declares_coverage_and_emits_nothing_is_a_finding():
 
 
 def test_a_held_item_without_a_destination_prints_no_link():
-    source = material(long_item(), item("item-01", title="Second", blocks=[paragraph("x")]))
+    source = material(filling_lead(), item("item-01", title="Second", blocks=[paragraph("x")]))
     plan = surface_plan(build_intent(source))
     held = [row for page in plan["pages"] for row in page.get("list") or ()]
 
@@ -532,13 +532,13 @@ def test_a_held_item_without_a_destination_prints_no_link():
 
 def test_a_held_item_names_the_edition_not_a_slice():
     """Q84: the close page says "Not in this edition", and no page says "slice" (Q82 §6)."""
-    source = material(long_item(), item("item-01", title="Second", blocks=[paragraph("x")]))
+    source = material(filling_lead(), item("item-01", title="Second", blocks=[paragraph("x")]))
     contract = build_intent(source)
     plan = surface_plan(contract)
     held = [row for page in plan["pages"] for row in page.get("list") or ()]
 
     assert held, "the held item must be stated, not dropped"
-    assert {row["code"] for row in held} == {"held.not-in-this-edition"}, (
+    assert {row["code"] for row in held} == {"held.lead-fills"}, (
         "the plan names a product reason, not a slice of a demo"
     )
     surface = (

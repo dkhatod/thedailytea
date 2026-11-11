@@ -454,25 +454,40 @@ def test_no_plan_prints_certain_furniture(tmp_path: Path):
             continue
         measured.append(snapshot)
         for shape in ("a4", "phone"):
-            plan = surface_plan(build_intent(corpus, shape=shape))
+            contract = build_intent(corpus, shape=shape)
+            plan = surface_plan(contract, shape=shape)
+            page_items = {page.number: page.item for page in contract.pages}
             written = tmp_path / f"{snapshot}-{shape}.json"
             written.write_text(json.dumps(plan, sort_keys=True))
             drawn = json.loads(written.read_text())
-            excluded = {
-                index
-                for row in drawn["exclusions"]
-                if row["reason"]["code"] == "excluded.closing-furniture"
-                for index in range(row["start"], row["end"])
-            }
-            printed = _printed(drawn)
-            assert not (excluded & printed), (snapshot, shape, sorted(excluded & printed))
-            for index in excluded:
-                assert index not in printed
+            # Per item: two items share block indices, so a flat set compares item A's exclusion
+            # with item B's page (TASK-DK0291). The claim - furniture never prints, and a named
+            # seam does - is the same, checked against the body it belongs to.
+            for page in drawn["pages"]:
+                item = page_items[page["number"]]
+                mine = {
+                    row["block"]
+                    for region in page.get("regions") or ()
+                    for row in (region.get("blocks") or {}).get("body") or ()
+                }
+                gone = {
+                    index
+                    for row in drawn["exclusions"]
+                    if (row.get("item") or "") == item
+                    and row["reason"]["code"] == "excluded.closing-furniture"
+                    for index in range(row["start"], row["end"])
+                }
+                assert not (mine & gone), (snapshot, shape, page["number"], sorted(mine & gone))
             named = {
                 row["at"]
                 for row in drawn["unresolved"]
                 if row["reason"]["kind"] == "exclusion"
             }
-            for index in named:
-                assert index in printed, (snapshot, shape, index, "named but not printed")
+            printed = {
+                row["block"]
+                for page in drawn["pages"]
+                for region in page.get("regions") or ()
+                for row in (region.get("blocks") or {}).get("body") or ()
+            }
+            assert named <= printed, (snapshot, shape, sorted(named - printed))
     assert measured, "no material is present, so this asserts nothing"

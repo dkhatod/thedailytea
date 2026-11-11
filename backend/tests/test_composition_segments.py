@@ -158,7 +158,12 @@ def test_printed_plus_excluded_equals_source_per_kind():
     for kind, row in accounting.items():
         assert row["printed"] + row["excluded"] == row["source"], kind
     assert accounting[KIND_SPONSOR] == {"source": 3, "printed": 0, "excluded": 3}
-    assert sum(row["printed"] for row in accounting.values()) == len(LEAD) - 3 - 1
+    # Both items print now (TASK-DK0291): `printed` is every item's rows less what each dropped.
+    # The per-kind closure above is the invariant; this is its total, counted from the pages.
+    printed_rows = sum(
+        len(range(span.start, span.end)) for page in contract.pages for span in page.ranges
+    )
+    assert sum(row["printed"] for row in accounting.values()) == printed_rows
 
 
 def test_no_page_prints_material_under_a_title_that_is_not_its_own():
@@ -179,9 +184,15 @@ def test_no_page_prints_material_under_a_title_that_is_not_its_own():
                 assert title == OTHER_TITLE, "another story prints under its own title"
             if title in (lead_title, OTHER_TITLE):
                 # A closing run that keeps the item's material is named by the item (TASK-DK0270).
-                assert (title == lead_title) == (
-                    segment["kind"] in (KIND_LEDE, KIND_SECTION, KIND_CLOSING)
-                )
+                # Since TASK-DK0291 every item opens its own `lede`, so the rule is stated per
+                # item: a page's head names the piece it opens, whichever item owns that piece.
+                item_of = {row.number: row.item for row in contract.pages}[page["number"]]
+                own = {i["id"]: str(i.get("title") or "") for i in material()["items"]}
+                assert title == own.get(item_of) or segment["kind"] in (
+                    KIND_OTHER,
+                    KIND_SECTION,
+                    KIND_CLOSING,
+                ), (page["number"], item_of, title, segment["kind"])
     # A fold gives one page two pieces; the later one names itself where it starts (Q44 item 5).
     assert seen <= {KIND_LEDE, KIND_SECTION, KIND_OTHER, KIND_CLOSING}
     openers = {

@@ -76,6 +76,14 @@ GROWTH: Final[tuple[Row, ...]] = (
         EXERCISED,
         "test_the_front_plate_gives_its_place_to_the_start_and_the_plan_says_so",
     ),
+    # J · the edition's page budget (TASK-DK0291), and the range a device may cite. The loop is
+    # what changed these witnesses: before it, one item printed and the codes could not fire.
+    Row.one("J", TRIAGE, "held.lead-fills", EXERCISED,
+            "test_a_lead_that_fills_the_budget_holds_the_rest_with_a_reason"),
+    Row.one("J", TRIAGE, "edition.under-floor", EXERCISED,
+            "test_a_thin_day_says_it_is_thin_instead_of_repeating_stories"),
+    Row.one("J", TRIAGE, "range.device-not-in-source", EXERCISED,
+            "test_a_devices_range_is_inside_its_own_items_body"),
     # C · the exclusion record: the platform's own closing furniture (TASK-DK0270). The run is
     # labelled `boundary.closing` and never printed; the reason says which loss it was, so a
     # reader who does not meet "Subscribe now" is owed the record that says why.

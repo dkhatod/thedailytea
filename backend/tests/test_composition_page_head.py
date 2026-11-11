@@ -285,7 +285,9 @@ def test_a_page_of_a_second_item_states_that_items_head() -> None:
     assert contract.lead.item == "second"
     assert contract.pages[0].head[0] == "Story second"
     assert plan["pages"][0]["regions"][0]["blocks"]["title"] == "Story second"
-    assert "first" in [row.item for row in contract.held], "the other item is named, not dropped"
+    # The other item prints now (TASK-DK0291): it is stated by the page that opens it, which is a
+    # stronger form of the same claim - nothing is dropped in silence.
+    assert "Story first" in {page.head[0] for page in contract.pages}
 
 
 def story_item(ident: str, *, blocks: int) -> dict[str, Any]:

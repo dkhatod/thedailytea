@@ -11,7 +11,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from app.composition.intent import build_intent, emission_ledger, reconcile, surface_plan
+from app.composition.intent import build_intent, emission_ledger, surface_plan
+from app.composition.intent.contract import reconciled
 from app.composition.intent.geometry import A4, BOXES, PHONE, box
 from app.composition.intent.pagination import Item, paginate
 from app.composition.intent.report import RECORDED_CODES
@@ -233,7 +234,7 @@ def test_the_ledger_still_holds_across_the_capacity_breaks():
 
     assert [row.block for row in ledger.reading] == list(range(40))
     for shape in ("a4", "phone"):
-        assert reconcile(ledger, plan=surface_plan(contract, shape=shape)) == []
+        assert reconciled(contract, plan=surface_plan(contract, shape=shape)) == []
 
 
 def test_the_tracked_fixture_paginates_without_findings_on_both_shapes():
@@ -242,12 +243,11 @@ def test_the_tracked_fixture_paginates_without_findings_on_both_shapes():
     )
     for shape in ("a4", "phone"):
         contract = build_intent(material_json, shape=shape)
-        ledger = emission_ledger(contract)
         # A recorded outcome is not a defect. One list decides which is which (`report.py`),
         # so a new check cannot be added here and quietly allowed there.
         allowed = RECORDED_CODES
         assert not [f.code for f in contract.findings if f.code not in allowed]
-        assert reconcile(ledger, plan=surface_plan(contract, shape=shape)) == []
+        assert reconciled(contract, plan=surface_plan(contract, shape=shape)) == []
         for page in contract.pages:
             assert page.fits, f"{shape} page {page.number} does not fit its content box"
 

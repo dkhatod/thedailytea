@@ -683,7 +683,13 @@ def test_a_held_list_page_survives_and_names_every_held_story():
     as source body blocks read that sheet as empty. This asserts the page survives the fold of the
     page before it, prints the held list, and says how many pages the edition has.
     """
-    contract = build_intent(closing_edition())
+    # The edition prints several items now (TASK-DK0291); a day whose lead fills the ceiling is
+    # what still has a held list for the close page to print.
+    scenario = closing_edition()
+    items = scenario["items"]
+    filler = [{"kind": "paragraph", "text": "Filler. " * 14}] * 170
+    lead = {**items[0], "body": [*items[0]["body"], *filler]}
+    contract = build_intent({**scenario, "items": [lead, *items[1:]]})
     plan = surface_plan(contract)
     close = plan["pages"][-1]
 

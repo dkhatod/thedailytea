@@ -51,24 +51,21 @@ def test_the_fixture_repeats_emphasis_without_replacing_paragraphs():
     material = fixture()
     contract = build_intent(material)
     plan = surface_plan(contract)
-    body = material["items"][0]["body"]
 
     assert {repeat.device for repeat in emission_ledger(contract).repeats} == {
         "pull_quote",
         "figure",
     }
-    drawn = {
-        block["block"]: block["text"]
-        for page in plan["pages"]
-        for region in page.get("regions", ())
-        for block in region.get("blocks", {}).get("body", ())
-        if block["kind"] == "paragraph"
-    }
-    for index, text in drawn.items():
-        assert text == body[index]["text"], "a drawn paragraph is the whole source block"
-    assert any(
-        region.get("repeat") is True for page in plan["pages"] for region in page.get("regions", ())
-    )
+    bodies = {str(i["id"]): i["body"] for i in material["items"]}
+    own = {p.number: p.item for p in contract.pages}
+    for page in plan["pages"]:
+        body = bodies[own[page["number"]]]
+        for region in page.get("regions", ()):
+            for block in region.get("blocks", {}).get("body", ()):
+                if block["kind"] == "paragraph":
+                    assert block["text"] == body[block["block"]]["text"], "a whole block prints"
+    repeats = [region for p in plan["pages"] for region in p.get("regions", ())]
+    assert any(region.get("repeat") is True for region in repeats)
 
 
 def test_the_fixture_prints_each_picture_once_and_records_the_divider():
@@ -93,9 +90,8 @@ def test_the_fixture_prints_each_picture_once_and_records_the_divider():
     )
     rows = [row for row in contract.exclusions if row.reason.code == "separator.divider"]
     assert [row.blocks for row in rows] == [(21,)]
-    body = material["items"][0]["body"]
     assert rows[0].reason.params == {
-        "identity": asset_identity(str(body[2]["url"])),
+        "identity": asset_identity(str(material["items"][0]["body"][2]["url"])),
         "block": 21,
         "height_px": None,
         "ratio": None,
@@ -140,6 +136,10 @@ def test_a_picture_that_already_printed_is_a_repeat_exclusion_not_a_second_print
 
 
 def test_the_fixture_holds_an_item_and_says_so():
-    ledger = emission_ledger(build_intent(fixture()))
+    # Items print now (TASK-DK0291) until the ceiling stops them: the claim is unchanged.
+    material = fixture()  # a lead that fills the ceiling: the item after it is held
+    body = material["items"][0]["body"] = [{"kind": "paragraph", "text": "A. " * 14}] * 320
+    lead = {**material["items"][0], "body": body}
+    ledger = emission_ledger(build_intent({**material, "items": [lead, *material["items"][1:]]}))
     assert [row.item for row in ledger.omissions] == ["item-01"]
-    assert ledger.omissions[0].reason.code == "held.not-in-this-edition"
+    assert ledger.omissions[0].reason.code == "held.lead-fills"

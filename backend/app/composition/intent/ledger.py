@@ -212,7 +212,7 @@ def emission_ledger(contract: Contract, item: str | None = None) -> Ledger:
 
     repeats: list[Repeat] = []
     for name in ("pull_quote", "figure"):
-        device = contract.devices.get(name)
+        device = contract.devices_of(wanted).get(name)
         payload = device.payload if device else None
         if device is None or not device.used or payload is None:
             continue

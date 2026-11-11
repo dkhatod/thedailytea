@@ -25,6 +25,7 @@ from app.composition.intent.folding import candidate_key, earn_pages
 from app.composition.intent.geometry import A4
 from tests._fold_support import fit_with, folded, stated, thin
 from tests._goldens import ONE_ITEM, digest
+from tests._multi import day, filling_lead, item
 
 FREEZE = Path(__file__).resolve().parents[2] / "harness-local" / "freeze"
 
@@ -82,3 +83,72 @@ def test_a_one_item_plan_prints_byte_for_byte_what_it_printed():
 
 
 
+
+
+
+
+def test_a_devices_range_is_inside_its_own_items_body():
+    """The invariant `devices.BlockRange` promises: a device cites its own item's blocks."""
+    from app.composition.intent.contract import check_contract
+
+    material = day(item("b", blocks=6), item("a", blocks=1))
+    contract = build_intent(material)
+
+    for name, devices in contract.item_devices.items():
+        body = next(row["body"] for row in material["items"] if row["id"] == name)
+        for device in devices.values():
+            span = getattr(device.payload, "range", None)
+            if span is not None:
+                assert 0 <= span.start < len(body), (name, device, span)
+    assert check_contract(contract, material) == []
+
+
+def test_a_two_item_day_prints_item_as_first_paragraph_under_item_as_head():
+    """The corruption case, live: the *text* is resolved through `Page.item`."""
+    from app.composition.intent.contract import check_contract, reconciled
+    from app.composition.intent.plan import _blocks
+
+    material = day(item("b", blocks=6), item("a", blocks=1))
+    contract = build_intent(material)
+
+    (page,) = [row for row in contract.pages if row.item == "item-a"]
+    assert [row["text"] for row in _blocks(page, contract)] == [
+        item("a", blocks=1)["body"][0]["text"]
+    ]
+    assert page.head[0] == "Story a"
+    assert check_contract(contract, material) == [], "the ranges are A's own"
+    assert reconciled(contract, plan=surface_plan(contract)) == [], "and so is the ledger"
+
+
+def test_a_lead_that_fills_the_budget_holds_the_rest_with_a_reason():
+    """The ceiling binds: the held item names the room the lead took, in numbers."""
+    contract = build_intent(day(filling_lead(), item("next", blocks=2)))
+
+    (held,) = contract.held
+    assert held.reason.code == "held.lead-fills", held.reason.code
+    assert held.reason.params["budget"] == 16
+    assert held.reason.params["pages"] > held.reason.params["budget"]
+    assert {page.item for page in contract.pages if page.role != "close"} == {"item-big"}
+
+
+def test_a_thin_day_says_it_is_thin_instead_of_repeating_stories():
+    """A day under the floor is named, not padded."""
+    contract = build_intent(day(item("thin", blocks=1)))
+
+    assert "edition.under-floor" in [finding.code for finding in contract.findings]
+    assert len(contract.pages) < 4, "nothing was invented to reach the floor"
+
+
+def test_an_item_whose_first_block_is_a_picture_prints_it_under_its_own_head():
+    """The picture opens its item's page, below that item's head."""
+    pictures = item("pics", blocks=3)
+    pictures["body"] = [
+        {"kind": "image", "url": "https://i.example/pics.jpg", "alt": ""},
+        *pictures["body"],
+    ]
+    contract = build_intent(day(item("lead", blocks=8), pictures))
+
+    opening = next(page for page in contract.pages if page.item == "item-pics")
+    assert opening.blocks[0] == 0, "the item's own first block is the picture"
+    assert opening.head[0] == "Story pics"
+    assert opening.role != "front", "only page one is the front"

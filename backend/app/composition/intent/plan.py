@@ -269,7 +269,10 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
     envelope = next(i for i in contract.source["items"] if str(i["id"]) == wanted)
     # A repeat prints on the page that made room for it: the paginator placed it, so the page
     # says so. Reading the page's ranges to guess was a second author for the same decision.
-    device = contract.devices.get("pull_quote")
+    # The page's own item's device: two items share block indices, so the edition's map printed one
+    # item's quote on another item's page (TASK-DK0291).
+    own_devices = contract.devices_of(page.item or contract.lead.item)
+    device = own_devices.get("pull_quote")
     repeats_px = dict(page.repeats)
     pull = None
     payload = device.payload if device else None
@@ -382,7 +385,7 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
         }
     ]
 
-    figure = contract.devices.get("figure")
+    figure = contract.devices_of(page.item or contract.lead.item).get("figure")
     if figure and figure.used and "figure" in repeats_px:
         regions.append(_figure_region(figure, shape["span"]))
     return {"regions": regions, "wide": shape["wide"]}
