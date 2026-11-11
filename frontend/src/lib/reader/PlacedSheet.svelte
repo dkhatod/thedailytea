@@ -27,6 +27,7 @@
 		gridStyle,
 		headlineOf,
 		isCut,
+		pageBox,
 		pageContract,
 		partBlocks,
 		printedBlocks,
@@ -121,6 +122,18 @@
 	}: Props = $props();
 
 	const letter = $derived(page.key.replace(/\d+$/, ''));
+	/**
+	 * This page's own grid, when the edition states one (TASK-DK0310).
+	 *
+	 * An intent plan sets a one-column front and a two-column reading page, so the edition's one
+	 * number would draw every page as the same paper. The sheet asks for the page it is drawing;
+	 * an edition whose pages agree answers with the edition's number, which is every stored one.
+	 */
+	const own = $derived(pageBox(edition, page.key));
+	const cols = $derived(own?.columns ?? columns);
+	const gap = $derived(own?.gutter_px ?? gutter);
+	const rowHeight = $derived(own?.row_px ?? rowPx);
+	const rowsOnPage = $derived(own?.rows ?? rows);
 	/** Rows above the first block that the composer reserved for the band. */
 	const headRows = $derived(page.sectionBandRows ?? 0);
 	// The nameplate describes the edition, so it counts every placed story and
@@ -223,7 +236,7 @@
 	     spanning the rows it reserved. No arithmetic, no duplicated constants. -->
 	<div
 		class="grid h-full w-full px-(--page-margin-x) py-(--page-margin-y)"
-		style="grid-template-columns: repeat({columns}, minmax(0, 1fr)); grid-template-rows: repeat({rows}, {rowPx}px); column-gap: {gutter}px;"
+		style="grid-template-columns: repeat({cols}, minmax(0, 1fr)); grid-template-rows: repeat({rowsOnPage}, {rowHeight}px); column-gap: {gap}px;"
 	>
 		{#if page.mastheadRows > 0}
 			<div style="grid-row: 1 / span {page.mastheadRows}; grid-column: 1 / -1;">

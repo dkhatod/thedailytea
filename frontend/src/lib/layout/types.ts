@@ -124,6 +124,13 @@ export interface PageGeometry {
   contentHeightPx: number;
   /** Absent on editions composed before the page contract. */
   contract?: PageContract;
+  /**
+   * Each page's own box, keyed by page label, when the pages differ
+   * (TASK-DK0310). An intent plan states a grid per page — a one-column front,
+   * a two-column reading page — and `pageBox(edition, page)` prefers this over
+   * the edition's one number. Absent on stored editions, whose pages agree.
+   */
+  pages?: Record<string, Omit<PageGeometry, 'page' | 'pages' | 'contract'>>;
 }
 
 /** `editions.type_spec`: the frozen type, in px. */

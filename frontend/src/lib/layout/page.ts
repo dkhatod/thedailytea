@@ -436,9 +436,13 @@ export function placedPages(edition: Edition): DrawnPage[] {
  * Null when the edition has no placement, which is the caller's signal to use
  * the flow layout instead.
  */
-export function pageBox(edition: Edition): PageBox | null {
+export function pageBox(edition: Edition, page?: string): PageBox | null {
   if (!edition.items.some((item) => item.placement)) return null;
-  const geometry = edition.geometry;
+  // A page's own grid wins when the edition states one (TASK-DK0310): an intent plan sets a
+  // one-column front and a two-column reading page, so the edition's single number would draw
+  // every page as the same paper. The reader asks for the page it is drawing, not the edition.
+  const own = page ? edition.geometry?.pages?.[page] : undefined;
+  const geometry = own ? { ...edition.geometry, ...own } : edition.geometry;
   const spec = edition.typeSpec;
   const rowPx =
     spec?.leadingPx && spec.leadingPx > 0
