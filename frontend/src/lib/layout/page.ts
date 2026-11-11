@@ -372,6 +372,12 @@ export function placedPages(edition: Edition): DrawnPage[] {
     if (list) list.push({ item, placement });
     else byPage.set(placement.page, [{ item, placement }]);
   }
+  // A page the plan states is a drawn page, even with no placement on it: the close page carries
+  // counts, the held list and the doors, and none of them is a region. Without this the reader
+  // drew 12 sheets for a 13-page plan and the edition had no ending (TASK-DK0342).
+  for (const label of Object.keys(edition.geometry?.pages ?? {})) {
+    if (!byPage.has(label)) byPage.set(label, []);
+  }
   if (byPage.size === 0) return [];
 
   const keys = [...byPage.keys()].sort((a, b) => pageOrder(a) - pageOrder(b));

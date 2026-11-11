@@ -55,16 +55,12 @@ describe('a plan drawn in the reader', () => {
           rows.push(`${label}:${grid!.columns}c/${grid!.measure_w}px`);
         });
 
-        // The DTO's pages are the plan's pages: one per plan page that prints, no extras. A page
-        // that prints only doors also carries items now - the stories an edition could not fit are
-        // rows a reader can open (TASK-DK0336) - so the close page counts as drawn.
+        // The DTO's pages are the plan's pages: one per page the plan states, no extras. A page
+        // whose rows are not regions - the close page's counts, held list and doors - is a drawn
+        // sheet too, so the reader's count equals the plan's (TASK-DK0342).
         const drawn = placedPages(edition);
-        const printed = plan.pages.filter(
-          (page) =>
-            (page.regions ?? []).some((region) => (region.blocks?.body ?? []).length > 0) ||
-            (page.briefs ?? []).length > 0
-        );
-        expect(drawn.length, `${snapshot} ${shape}: pages drawn`).toBe(printed.length);
+        expect(drawn.length, `${snapshot} ${shape}: pages drawn`).toBe(plan.pages.length);
+        expect(drawn.map((page) => page.key)).toEqual(plan.pages.map((_page, index) => pageLabel(index)));
         expect(rows.length).toBe(plan.pages.length);
       });
     }

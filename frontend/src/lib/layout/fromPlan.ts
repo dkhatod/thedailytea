@@ -77,6 +77,11 @@ interface PlanRow {
 
 interface PlanRegion {
   role?: string;
+  /**
+   * The item this placement's words belong to. A page can carry a second placement (`role:
+   * "opening"`, DK0341) with its own item; keying a region's blocks by the page dropped them.
+   */
+  item?: string;
   span?: number;
   continued?: boolean;
   repeat?: boolean;
@@ -240,7 +245,7 @@ function collectParts(pages: PlanPage[]): Map<string, BlockParts> {
         const part = row.part;
         const index = Math.round(Number(part?.index));
         if (!part || !Number.isFinite(index) || index < 1 || typeof row.block !== 'number') continue;
-        const key = `${page.item}#${row.block}`;
+        const key = `${region.item ?? page.item}#${row.block}`;
         const entry = found.get(key) ?? {
           of: 0,
           split: 0,
@@ -422,13 +427,16 @@ export function editionFromPlan(plan: Plan): AdaptedPlan {
     let row = 0;
     let wrote = 0;
     for (const region of page.regions ?? []) {
+      // The placement's own item (DK0341): a shared page carries a second placement with its own
+      // blocks, and resolving them against the page's item dropped every row of it.
+      const owner = region.item ?? page.item;
       const body = region.blocks?.body ?? [];
       const blocks: BodyBlock[] = [];
       let lines = 0;
       for (const entry of body) {
         const block = blockOf(
           entry,
-          typeof entry.block === 'number' ? parts.get(`${page.item}#${entry.block}`) : undefined
+          typeof entry.block === 'number' ? parts.get(`${owner}#${entry.block}`) : undefined
         );
         if (!block) continue;
         blocks.push(block);
@@ -446,8 +454,8 @@ export function editionFromPlan(plan: Plan): AdaptedPlan {
         colSpan: grid.columns,
         rowSpan: Math.max(1, lines),
         lines: Math.max(1, lines),
-        sectionKey: page.item,
-        blockKey: page.item,
+        sectionKey: owner,
+        blockKey: owner,
         role: page.role ?? region.role ?? null,
         part: piece.part,
         parts: piece.parts,
@@ -458,7 +466,7 @@ export function editionFromPlan(plan: Plan): AdaptedPlan {
           page.continued_from_page == null ? null : pageLabel(page.continued_from_page - 1)
       };
       items.push({
-        sectionKey: page.item,
+        sectionKey: owner,
         position: items.length,
         type: 'article',
         title: title || (page.opens ? page.section ?? null : null),
@@ -471,6 +479,52 @@ export function editionFromPlan(plan: Plan): AdaptedPlan {
         placement
       });
       row += placement.rowSpan;
+      wrote += 1;
+    }
+    // The close page's own rows: what the edition did, what it held, and that it ends. They are
+    // not regions, so before TASK-DK0342 the page drew nothing at all.
+    const counts = (page as { counts?: Record<string, unknown> }).counts;
+    const ledger = (page as { list?: { title?: string }[] }).list ?? [];
+    if (page.role === 'close' && (counts || ledger.length)) {
+      const said: string[] = [];
+      if (counts) {
+        const pages = Number(counts.edition_pages ?? 0);
+        const blocks = Number(counts.blocks ?? 0);
+        const held = Number(counts.held ?? 0);
+        said.push(`${pages} pages · ${blocks} source blocks · ${held} held`);
+      }
+      for (const row of ledger) if (row.title) said.push(row.title);
+      const placement: Placement = {
+        page: label,
+        row,
+        col: 0,
+        colSpan: 1,
+        rowSpan: 2,
+        lines: 2,
+        sectionKey: page.item,
+        blockKey: `${page.item}#close`,
+        role: 'close',
+        part: 1,
+        parts: 1,
+        blockStart: null,
+        blockEnd: null,
+        continuesOnPage: null,
+        continuedFromPage: null
+      };
+      items.push({
+        sectionKey: page.item,
+        position: items.length,
+        type: 'article',
+        title: 'This edition',
+        url: null,
+        publishedAt: null,
+        source: '',
+        summary: said.join(' · '),
+        body: [],
+        reasons: [],
+        placement
+      });
+      row += 2;
       wrote += 1;
     }
     // The stories held for length: a row a reader can open, on the page that states what the
