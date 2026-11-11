@@ -287,6 +287,14 @@ export interface ItemDisplay {
    * recomputes it.
    */
   pointer?: string;
+  /**
+   * A sheet that states the edition's contents and prints no story (the index sheet).
+   *
+   * The plan states it (`contents.attach`) and the stored edition writes it a row
+   * (`plan_rows.index_page`), so both routes draw one sheet from one shape: a head and the
+   * listing, whose page numbers are the printed ones (`TASK-DK0340`).
+   */
+  index?: { headline: string; text: string };
 }
 
 /** The closed set of body block kinds the RSS plugin emits (ADR-0010 §1). */

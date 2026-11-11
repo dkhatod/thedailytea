@@ -469,6 +469,18 @@ function displayFrom(
   // A pointer, not the story's printing (ADR-0065, proposed). Kept, not
   // recomputed: the composer resolved the target page after the solve.
   if (raw.summary === true) display.summary = true;
+  // The index sheet's own head and listing (`TASK-DK0340`). The stored edition writes them a row
+  // whose `display.index` is the plan's record in words, and the drawer prints what it states.
+  const index =
+    raw.index && typeof raw.index === "object"
+      ? (raw.index as Record<string, unknown>)
+      : null;
+  if (index) {
+    display.index = {
+      headline: text(index.headline) ?? "",
+      text: text(index.text) ?? "",
+    };
+  }
   const runs = runsFrom(raw.runs);
   if (runs) display.runs = runs;
   return Object.keys(display).length > 0 ? display : undefined;

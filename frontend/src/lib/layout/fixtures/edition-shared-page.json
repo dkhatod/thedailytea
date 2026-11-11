@@ -2,7 +2,7 @@
 	"_source": {
 		"composer_version": "intent/1",
 		"normalised": "every uuid is named by the marker it prints (version-/item-/source-<alias>); the edition id, profile id and composed_at are fixed strings; items are sorted by (page, row) and not by section uuid; the plan digest drops `material_sha256` and `params.order`, which name the run",
-		"plan_sha256": "e89721dd391b9a5e",
+		"plan_sha256": "3290a35bc5e32e0b",
 		"test": "backend/tests/test_compose_intent_fixture.py::test_the_reader_fixture_is_the_api_body"
 	},
 	"composed_at": "2026-11-11T12:00:00+00:00",
@@ -136,7 +136,7 @@
 			"col": 0,
 			"col_span": 12,
 			"continued_from_page": null,
-			"continues_on_page": "A2",
+			"continues_on_page": null,
 			"display": {},
 			"facets": {
 				"art": null,
@@ -155,7 +155,7 @@
 			"lines": 6,
 			"page": "A1",
 			"part": 1,
-			"parts": 2,
+			"parts": 1,
 			"position": 0,
 			"published_at": "2026-11-11T12:00:00Z",
 			"reasons": [
@@ -341,6 +341,95 @@
 		{
 			"author": null,
 			"block_end": 6,
+			"block_key": "version-alpha#index",
+			"block_start": 6,
+			"body": [
+				{
+					"kind": "paragraph",
+					"text": "alpha 00 marker of the shared page"
+				},
+				{
+					"kind": "paragraph",
+					"text": "alpha 01 marker of the shared page"
+				},
+				{
+					"kind": "paragraph",
+					"text": "alpha 02 marker of the shared page"
+				},
+				{
+					"kind": "paragraph",
+					"text": "alpha 03 marker of the shared page"
+				},
+				{
+					"kind": "paragraph",
+					"text": "alpha 04 marker of the shared page"
+				},
+				{
+					"kind": "paragraph",
+					"text": "alpha 05 marker of the shared page"
+				}
+			],
+			"col": 0,
+			"col_span": 12,
+			"continued_from_page": null,
+			"continues_on_page": null,
+			"display": {
+				"index": {
+					"headline": "Inside this edition",
+					"text": "1  alpha story 0 · 2  beta story 1"
+				}
+			},
+			"facets": {
+				"art": null,
+				"badge": null,
+				"duration_s": null,
+				"place": null,
+				"subtitle": null,
+				"summary": "alpha deck",
+				"title": "alpha story 0",
+				"when": "2026-11-11T12:00:00Z",
+				"when_kind": "published"
+			},
+			"image": null,
+			"item_id": "item-alpha",
+			"item_version_id": "version-alpha",
+			"lines": 2,
+			"page": "A3",
+			"part": 1,
+			"parts": 1,
+			"position": 1,
+			"published_at": "2026-11-11T12:00:00Z",
+			"reasons": [
+				{
+					"code": "placed-by-plan",
+					"kind": "composer",
+					"params": {
+						"engine": "intent",
+						"page": "A3"
+					}
+				},
+				{
+					"code": "matched_feed",
+					"kind": "rule",
+					"params": {
+						"alias": "alpha"
+					}
+				}
+			],
+			"role": "main",
+			"row": 0,
+			"row_span": 2,
+			"section_key": "version-alpha",
+			"sketch": false,
+			"source": "alpha",
+			"summary": "alpha deck",
+			"title": "alpha story 0",
+			"type": "article",
+			"url": "https://example.invalid/story-a"
+		},
+		{
+			"author": null,
+			"block_end": 6,
 			"block_key": "version-alpha#close",
 			"block_start": 6,
 			"body": [
@@ -378,7 +467,7 @@
 					"body_lines": 1,
 					"headline": "This edition",
 					"headline_lines": 1,
-					"text": "2 pages · 7 source blocks · 0 held",
+					"text": "3 pages · 7 source blocks · 0 held",
 					"truncated": false
 				}
 			},
@@ -397,10 +486,10 @@
 			"item_id": "item-alpha",
 			"item_version_id": "version-alpha",
 			"lines": 2,
-			"page": "A3",
+			"page": "A4",
 			"part": 1,
 			"parts": 1,
-			"position": 1,
+			"position": 2,
 			"published_at": "2026-11-11T12:00:00Z",
 			"reasons": [
 				{
@@ -408,7 +497,7 @@
 					"kind": "composer",
 					"params": {
 						"engine": "intent",
-						"page": "A3"
+						"page": "A4"
 					}
 				},
 				{
@@ -433,7 +522,8 @@
 	],
 	"notes": [],
 	"number": 1,
-	"page_count": 3,
+	"page_count": 4,
+	"plan_index_rows": 1,
 	"profile_id": "profile-1",
 	"quiet_sections": [],
 	"status": "ready",
