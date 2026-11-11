@@ -4,7 +4,8 @@
 > supersedes this proposal's repeat and divider-classification policy; its implementation is
 > pending. This document preserves the earlier reasoning and measurements.
 
-- **Status:** proposed. The owner decided the rule (`harness-local/answers.md` Q24); this file
+- **Status:** **superseded** by accepted [amendment 03](0075-amendment-03-image-repeats.md). Historical
+  record; its measurements and reasoning stay, its rule does not.
   records it, and a human merges it with the code. It amends
   [ADR-0075](0075-a-repeat-prints-unless-it-proves-itself-a-divider.md); it does not replace it.
 - **Date:** 2026-11-11

@@ -1,6 +1,8 @@
 # ADR-0076: A block's settings describe intent; the look, width and height are the composer's
 
-- **Status:** proposed
+- **Status:** **accepted by the owner** (2026-11-11). Acceptance is not implementation: the derived
+  look/width/height, the silent save and the conditional wording are proved by tests, and no rendered
+  page has been judged.
 - **Date:** 2026-11-10
 - **Deciders:** Dhruv Khatod
 - **Related:** Q49, Q50 (`harness-local/answers.md`); ADR-0038, ADR-0039, ADR-0040, ADR-0044;

@@ -4,7 +4,8 @@
 > [amendment 03](0075-amendment-03-image-repeats.md). Its implementation is pending. This document
 > remains the record of the earlier reasoning.
 
-- **Status:** proposed; **amended 2026-11-11 by
+- **Status:** **superseded** by accepted [amendment 03](0075-amendment-03-image-repeats.md). Historical
+  record of the earlier reasoning; do not implement from this file.
   [amendment 1](0075-amendment-01-a-divider-is-deleted-wherever-it-appears.md)** — a divider is
   deleted wherever it appears, not only after a first print
 - **Date:** 2026-11-11
