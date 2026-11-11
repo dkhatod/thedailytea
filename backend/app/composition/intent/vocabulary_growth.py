@@ -96,6 +96,31 @@ GROWTH: Final[tuple[Row, ...]] = (
         EXERCISED,
         "test_only_certain_evidence_may_exclude_a_block",
     ),
+    # H · the voice a day is set in (TASK-DK0294). The choice names its evidence: how many items
+    # the day prints, and the roles the material earns. Two codes for the two directions, because a
+    # reader of the record must be able to tell "one subject" from "many sources".
+    Row.one(
+        "H",
+        TRIAGE,
+        "stance.many-sources",
+        EXERCISED,
+        "test_two_materials_reach_two_stances",
+    ),
+    Row.one(
+        "H",
+        TRIAGE,
+        "stance.one-subject",
+        EXERCISED,
+        "test_two_materials_reach_two_stances",
+    ),
+    # H · a day no standing voice can print: the roles are named and so is every voice tried.
+    Row.one(
+        "H",
+        TRIAGE,
+        "stance.roles-refused",
+        MISSING,
+        "counterexample needed: no frozen material earns a role every voice refuses",
+    ),
     # M · source fidelity and corruption
     Row(
         "M",
@@ -106,7 +131,11 @@ GROWTH: Final[tuple[Row, ...]] = (
                 EXERCISED,
                 "test_a_continued_block_is_not_a_duplicate_in_the_contract",
             ),
-            Code("body.excluded-and-printed", MISSING, "counterexample needed"),
+            Code(
+                "body.excluded-and-printed",
+                EXERCISED,
+                "test_a_block_the_contract_prints_and_excludes_is_a_finding",
+            ),
             Code(
                 "body.omitted",
                 EXERCISED,
@@ -114,7 +143,11 @@ GROWTH: Final[tuple[Row, ...]] = (
             ),
             Code("range.item-not-in-source", MISSING, "counterexample needed"),
             Code("range.length-mismatch", MISSING, "counterexample needed"),
-            Code("range.out-of-source", MISSING, "counterexample needed"),
+            Code(
+                "range.out-of-source",
+                EXERCISED,
+                "test_a_range_that_runs_past_the_source_is_a_finding",
+            ),
             Code(
                 "range.picture-count",
                 EXERCISED,
@@ -202,7 +235,11 @@ GROWTH: Final[tuple[Row, ...]] = (
                 EXERCISED,
                 "test_the_second_half_opens_flush_and_without_a_cap",
             ),
-            Code("page.continuation-missing", MISSING, "counterexample needed"),
+            Code(
+                "page.continuation-missing",
+                EXERCISED,
+                "test_a_plan_piece_the_page_never_printed_is_a_finding",
+            ),
             Code(
                 "page.continuation-too-short",
                 EXERCISED,

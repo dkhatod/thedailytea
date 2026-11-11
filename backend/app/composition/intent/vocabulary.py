@@ -366,13 +366,13 @@ SPINE: Final[tuple[Row, ...]] = (
     )),
     # I · the ledger: the plan and the drawn page reconciled against the source
     Row('I', KEPT, (
-        Code('ledger.missing', MISSING, 'test_a_source_block_the_plan_drops_is_a_finding'),
-        Code('ledger.drawn.missing', MISSING, 'test_a_source_block_the_dom_drops_is_a_finding'),
+        Code('ledger.missing', EXERCISED, 'test_a_source_block_the_plan_drops_is_a_finding'),
+        Code('ledger.drawn.missing', EXERCISED, 'test_a_source_block_the_dom_drops_is_a_finding'),
     )),
     # I · the ledger: the plan and the drawn page reconciled against the source
     Row('I', KEPT, (
-        Code('ledger.order', MISSING, 'test_a_plan_that_reorders_two_blocks_is_a_finding'),
-        Code('ledger.drawn.order', MISSING,
+        Code('ledger.order', EXERCISED, 'test_a_plan_that_reorders_two_blocks_is_a_finding'),
+        Code('ledger.drawn.order', EXERCISED,
               'test_a_drawn_order_that_differs_from_the_source_is_a_finding'),
     )),
     # I · the ledger: the plan and the drawn page reconciled against the source
@@ -385,7 +385,8 @@ SPINE: Final[tuple[Row, ...]] = (
     # I · the ledger: the plan and the drawn page reconciled against the source
     Row('I', KEPT, (
         Code('ledger.text-missing', EXERCISED, 'test_an_emptied_paragraph_is_a_finding'),
-        Code('ledger.drawn.text-missing', MISSING, 'test_an_emptied_drawn_paragraph_is_a_finding'),
+        Code('ledger.drawn.text-missing', EXERCISED,
+              'test_an_emptied_drawn_paragraph_is_a_finding'),
     )),
     # I · the ledger: the plan and the drawn page reconciled against the source
     Row('I', KEPT, (
@@ -395,7 +396,7 @@ SPINE: Final[tuple[Row, ...]] = (
     )),
     # I · the ledger: the plan and the drawn page reconciled against the source
     Row('I', KEPT, (
-        Code('ledger.text-mismatch', MISSING,
+        Code('ledger.text-mismatch', EXERCISED,
               'test_a_plan_paragraph_replaced_by_a_sentence_is_a_finding'),
         Code('ledger.drawn.text-mismatch', EXERCISED,
               'test_the_ledger_reconciles_what_the_renderer_draws'),
@@ -415,7 +416,7 @@ SPINE: Final[tuple[Row, ...]] = (
     )),
     # I · the ledger: the plan and the drawn page reconciled against the source
     Row('I', PROPOSAL, (
-        Code('ledger.duplicated', MISSING, 'test_a_block_printed_twice_is_a_finding'),
+        Code('ledger.duplicated', EXERCISED, 'test_a_block_printed_twice_is_a_finding'),
         Code('ledger.drawn.duplicated', EXERCISED,
               'test_a_two_page_block_without_a_record_is_refused'),
     )),
@@ -471,7 +472,7 @@ SPINE: Final[tuple[Row, ...]] = (
     )),
     # I · the ledger: the plan and the drawn page reconciled against the source
     Row('I', PROPOSAL, (
-        Code('ledger.omission-unstated', MISSING,
+        Code('ledger.omission-unstated', EXERCISED,
               'test_a_plan_omission_with_no_reason_is_a_finding'),
         Code('ledger.drawn.omission-unstated', MISSING,
               'counterexample: a drawn omission with no reason'),
@@ -522,7 +523,8 @@ SPINE: Final[tuple[Row, ...]] = (
     Row.one('K', KEPT, 'unbound', EXERCISED,
       'test_a_snapshot_that_cannot_be_trusted_is_reported_not_reconciled_to_zero'),
     # K · the gate: whether a capture counts as evidence at all
-    Row.one('K', KEPT, 'stale-plan', MISSING, 'counterexample needed'),
+    Row.one('K', KEPT, 'stale-plan', EXERCISED,
+            'test_a_snapshot_drawn_from_another_plan_is_not_evidence'),
     # K · the gate: whether a capture counts as evidence at all
     Row.one('K', KEPT, 'stale-surface', EXERCISED,
       'test_a_changed_surface_invalidates_the_record_too'),
