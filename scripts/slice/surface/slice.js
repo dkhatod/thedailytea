@@ -118,12 +118,29 @@ function applyBodyHeight(root = document) {
     const body = page.querySelector(".body");
     if (!sheet || !body) continue;
     if (page.dataset.columns === "1") continue;
-    const above = body.getBoundingClientRect().top - sheet.getBoundingClientRect().top;
+    // The sheet's own top margin is room too: it sits between the content box's first row and
+    // the sheet's rect, so measuring from the rect understates what sits above the body.
+    const marginTop = parseFloat(getComputedStyle(sheet).marginTop) || 0;
+    const above =
+      body.getBoundingClientRect().top - (sheet.getBoundingClientRect().top - marginTop);
     // Whatever sits *below* the body's region (a stat, a held list) is not the body's room: a
     // page with two stacked regions grows when the body takes the whole content box.
     const region = body.closest(".region");
     const later = [...sheet.children].slice([...sheet.children].indexOf(region) + 1);
-    const below = later.reduce((sum, node) => sum + node.getBoundingClientRect().height, 0);
+    // The gap *between* regions is room too. Counting only the stacked regions' heights let a
+    // page draw 40px of grid gap plus a trailing margin the body was never charged for:
+    // `image-heavy` A4 page 7's sheet stood 937px in an 881px box, so the page reported
+    // `over-box` +53.2 while every plan number said `fits` (TASK-DK0331). The gap is the
+    // stylesheet's own constant, read from the computed style, never from the live box, so the
+    // definite height still cannot feed back into the page.
+    const gap = later.length ? (parseFloat(getComputedStyle(sheet).rowGap) || 0) : 0;
+    const below =
+      later.reduce(
+        (sum, node) =>
+          sum + node.getBoundingClientRect().height + (parseFloat(getComputedStyle(node).marginBottom) || 0),
+        0,
+      ) +
+      gap * later.length;
     const height = contentH - above - below;
     if (height > 0) body.style.setProperty("--body-h", `${Math.round(height * 100) / 100}px`);
   }
