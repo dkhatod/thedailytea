@@ -421,7 +421,7 @@
   "frontend/src/lib/settings/PropertyIcon.svelte": 47,
   "frontend/src/lib/settings/SettingsPanels.svelte": 19,
   "frontend/src/lib/settings/SettingsPopup.svelte": 28,
-  "frontend/src/lib/settings/SettingsSurface.svelte": 1634,
+  "frontend/src/lib/settings/SettingsSurface.svelte": 1637,
   "frontend/src/lib/settings/SourceLookMenu.svelte": 155,
   "frontend/src/lib/settings/SourcePicker.svelte": 82,
   "frontend/src/lib/settings/SourceSettingsCard.svelte": 395,
