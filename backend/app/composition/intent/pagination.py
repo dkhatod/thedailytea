@@ -994,3 +994,24 @@ def deferred_from(findings: Sequence[Finding]) -> dict[int, tuple[int, bool]]:
         kept = seen[1] or bool(params.get("reserved_px"))
         left[int(block)] = (min(seen[0], int(from_page)), kept)
     return left
+
+
+class OverfullPlan(ValueError):
+    """A plan some page of which already says it is taller than its room.
+
+    Refused rather than reported: a field that records a defect nobody reads is how
+    `overflow_px > 0` survived five rounds of a report saying "no page over". The plan is the only
+    author of this number, so the plan is where it must be impossible.
+    """
+
+
+def refuse_overfull(plan: Any) -> None:
+    """Raise when any page states `overflow_px > 0`, naming the page and the number."""
+    for page in plan.get("pages") or ():
+        over = float(page.get("overflow_px") or 0.0)
+        if over <= PAGE_FIT_TOLERANCE_PX:
+            continue
+        raise OverfullPlan(
+            f"page {page.get('number')} ({page.get('role')}) states overflow_px {round(over, 1)}: "
+            f"a page taller than its room is not a plan"
+        )

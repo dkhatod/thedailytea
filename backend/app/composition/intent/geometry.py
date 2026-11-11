@@ -235,14 +235,9 @@ A4: Final[PageBox] = PageBox(
     # 25-character title (190.2 + 138.9 of 468.5) but not for `image-heavy`'s 48-character one
     # (356 + 139 of 468.5). A cue in the column is a line of furniture: 16.8px of type at its own
     # margin-free box plus its 8.8px bottom margin = 25.6, measured on the rendered page. So the
-    # reading reserve is 51.5 + 25.6 = 77.1 and the front is unchanged (page 1 has no cue to
-    # continue from). A human changes this constant and records both numbers; the render compares
-    # itself with it and fails when the page prints **taller** than the box.
-    # 2026-11-11 (fourth value) from the measured round on `468a3c2d`: every A4 reading page drew
-    # 1176px into a 1123px box with `scroll_height` 1175 — +53.2px, the same number on both shapes,
-    # while the front measured 1122.5 against 1122.52. So the front's room was right and a reading
-    # page's was 53.2px too generous, in one constant: 77.1 + 53.2 = 130.3. The chrome band is not
-    # the cause (`chrome_px` is 0 on one over-page and 59 on another, both +53.2).
+    # reading reserve is 51.5 + 25.6 = 77.1, and 130.3 after the round on `468a3c2d` (+53.2 on
+    # every A4 reading page). A human changes this constant and records both numbers; the render
+    # compares itself with it and fails when the page prints **taller** than the box.
     furniture_front=303.4,
     furniture_reading=130.3,
     # Calibrated from the rendered page: the first paginated render was 32px over the box

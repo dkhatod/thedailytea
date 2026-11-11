@@ -158,10 +158,27 @@ def split_at_boundaries(
                 )
             )
 
+    # A page that holds **half** a paragraph is charged for its half: the split record states the
+    # lines each side carries, and `height_of` would charge the whole block to whichever page holds
+    # it — over-charging one page and under-charging the other, which is how an overflow could be
+    # recorded for a page the paginator had already made fit (TASK-DK0321 review).
+    halves: dict[tuple[int, int], float] = {}
+    for finding in findings:
+        if finding.code != "paragraph.continued":
+            continue
+        block = finding.params.get("block")
+        where = (finding.params.get("from_page"), finding.params.get("to_page"))
+        lines = (finding.params.get("lines_before"), finding.params.get("lines_after"))
+        if block is None or None in (*where, *lines):
+            continue
+        halves[(int(where[0]), int(block))] = float(lines[0]) * box.line_px
+        halves[(int(where[1]), int(block))] = float(lines[1]) * box.line_px
     out: list[Fitted] = []
     for number, (blocks, reason, shrunk, pictures, repeats, sources) in enumerate(rows, start=1):
-        # What the page holds: its blocks, and the repeats it made room for.
-        used = sum(height_of(block) for block in blocks) + sum(px for _name, px in repeats)
+        # What the page holds: its blocks (a half by its half), and the repeats it made room for.
+        used = sum(
+            halves.get((number, block), height_of(block)) for block in blocks
+        ) + sum(px for _name, px in repeats)
         seen.update(blocks)
         out.append(
             Fitted(
