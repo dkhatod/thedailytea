@@ -22,6 +22,7 @@
 		fieldValue,
 		isChosen,
 		isSized,
+		overrideNote,
 		type GeometryField
 	} from './blockGeometry';
 
@@ -40,6 +41,7 @@
 
 	const bodyId = $derived(`${prefix.replaceAll('.', '-')}-geometry`);
 	const sized = $derived(isSized(block));
+	const overruled = $derived(overrideNote(block));
 	const chose = $derived(
 		isChosen(block, 'look') || isChosen(block, 'width') || isChosen(block, 'height')
 	);
@@ -69,6 +71,11 @@
 
 		<div class="field">
 			<span class="k">Look</span>
+			{#if overruled}
+				<!-- The choice and the page, in one sentence: a tile chosen for a lead prints as
+				     a story, and the panel may not show the choice alone (Q70). -->
+				<p class="now overrule" data-testid="look-override">{overruled}</p>
+			{/if}
 			<p class="now" data-testid="look-now">{derivedSentence(block, 'look')}</p>
 			<label class="derive">
 				<input
@@ -225,6 +232,11 @@
 		font-size: 0.82rem;
 		line-height: 1.35;
 		color: var(--pp-ink-3);
+	}
+	/* The one line that states a difference between what the reader chose and
+	   what prints: darker, so it reads as a fact and not as a hint. */
+	.overrule {
+		color: var(--pp-ink-2);
 	}
 	/* The resting option: silence, named as what the paper will print. */
 	.derive {

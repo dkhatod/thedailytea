@@ -1813,7 +1813,17 @@ export interface components {
                 [key: string]: unknown;
             };
         };
-        /** LayoutOut */
+        /**
+         * LayoutOut
+         * @description A layout read: the stored paper, the presets, and each block's answers.
+         *
+         *     `layout` stays free-form (Q72): the stored paper is authored data with its own
+         *     validator, and only the answers this route adds are held to a model. The
+         *     check runs here, so a broken answer is a `ValidationError` naming
+         *     `sections.0.blocks.0.resolved` — not a field a reader's surface discovers.
+         *     A preset is checked too: the surface clones a preset's block, so a missing
+         *     answer there would reach the page by a second road.
+         */
         LayoutOut: {
             /** Layout */
             layout: {

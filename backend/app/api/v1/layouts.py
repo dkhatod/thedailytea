@@ -12,35 +12,18 @@ next edition: a printed edition keeps the placements it was composed with.
 from __future__ import annotations
 
 import uuid
-from typing import Any
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import current_user, get_session, require_same_origin
 from app.core.auth.service import AuthenticatedUser
 from app.core.papers import LAYOUT_PRESETS
+from app.schemas.layouts import LayoutIn, LayoutOut
 from app.services.layout_resolved import resolved_presets
 from app.services.layouts import get_layout, set_layout
 
 router = APIRouter(prefix="/v1", tags=["papers"], dependencies=[Depends(require_same_origin)])
-
-
-class LayoutIn(BaseModel):
-    """The wrapper exists so an unknown top-level key is refused before the
-    validator runs, and so the free-form part is contained."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    layout: dict[str, Any]
-
-
-class LayoutOut(BaseModel):
-    layout: dict[str, Any]
-    # The named presets, so the editor can add a section from one and "Reset"
-    # without hardcoding a shape the backend owns (design §9: add from a preset).
-    presets: dict[str, dict[str, Any]]
 
 
 @router.get("/profiles/{profile_id}/layout", response_model=LayoutOut)

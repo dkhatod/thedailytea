@@ -111,6 +111,54 @@ describe('the geometry disclosure, opened', () => {
 		expect(html).toContain('Look, width and size');
 	});
 
+	it('states a look the paper moved, beside the one the reader chose', () => {
+		// A tile chosen for a lead prints as a story. The panel may not show the
+		// choice alone, and may not hide it when it differs (Q70).
+		const html = page(
+			{
+				key: 'lead',
+				style: 'lead',
+				max: 1,
+				look: 'tile',
+				chosen: { look: 'tile', width: null, height: null },
+				resolved: {
+					look: 'story',
+					width: 'auto',
+					height: 'auto',
+					because: 'role',
+					adjusted_from: 'tile'
+				}
+			},
+			true
+		);
+		expect(html).toContain('data-testid="look-override"');
+		expect(html).toContain('You chose Covers; a lead prints as Story.');
+		// The tile is still the checked option: the choice is stored, and shown.
+		expect(around(html, 'value="tile"')).toContain('checked');
+	});
+
+	it('says nothing about a move when the paper kept the choice', () => {
+		const html = page(
+			{
+				key: 'brief',
+				style: 'brief',
+				max: 1,
+				look: 'row',
+				chosen: { look: 'row', width: null, height: null },
+				resolved: {
+					look: 'row',
+					width: 'auto',
+					height: 'auto',
+					because: 'explicit',
+					adjusted_from: null
+				}
+			},
+			true
+		);
+		expect(html).not.toContain('data-testid="look-override"');
+		expect(html).not.toContain('You chose');
+	});
+
 	it('offers a size only where a size can stop the block', () => {
 		const story = page(silent, true);
 		expect(story).not.toContain('name="sections.0.blocks.0.height"');

@@ -6529,7 +6529,8 @@
           "layout",
           "presets"
         ],
-        "title": "LayoutOut"
+        "title": "LayoutOut",
+        "description": "A layout read: the stored paper, the presets, and each block's answers.\n\n`layout` stays free-form (Q72): the stored paper is authored data with its own\nvalidator, and only the answers this route adds are held to a model. The\ncheck runs here, so a broken answer is a `ValidationError` naming\n`sections.0.blocks.0.resolved` \u2014 not a field a reader's surface discovers.\nA preset is checked too: the surface clones a preset's block, so a missing\nanswer there would reach the page by a second road."
       },
       "LoginRequest": {
         "properties": {

@@ -9,6 +9,7 @@ import {
 	isChosen,
 	isSized,
 	lookClaim,
+	overrideNote,
 	printedLook,
 	printedWidth
 } from './blockGeometry';
@@ -29,6 +30,22 @@ const pinned = (kind: string, look: string): Partial<Block> => ({
 /** The server declining to name a geometry, with the reason it cannot (Q65). */
 const declined = (because: 'depends-on-items' | 'nothing-to-print'): Partial<Block> => ({
 	resolved: { look: null, width: null, height: null, because }
+});
+
+/**
+ * A look the composer moved: the reader chose a tile, and the block's role printed
+ * something else (Q70). Both facts come from the server, in the composer's words.
+ */
+const moved = (prints: string): Partial<Block> => ({
+	look: 'tile',
+	chosen: { look: 'tile', width: null, height: null },
+	resolved: {
+		look: prints,
+		width: 'auto',
+		height: 'auto',
+		because: 'role',
+		adjusted_from: 'tile'
+	}
 });
 
 describe('what a block prints as', () => {
@@ -130,6 +147,55 @@ describe('the words the panel uses', () => {	it('names the resting option, and w
 		expect(derivedSentence(lead(resolvedLead()), 'height')).toBe(
 			'As needed: the entries decide how tall it is.'
 		);
+	});
+});
+
+describe('the choice and the page are two facts (Q70)', () => {
+	it('reads a moved look as a move, not as the reader’s choice', () => {
+		const block = lead(moved('story'));
+		expect(lookClaim(block).kind).toBe('moved');
+		expect(printedLook(block)).toBe('story');
+	});
+
+	it('states the choice and what prints in one sentence, never the choice alone', () => {
+		const block = lead(moved('story'));
+		expect(overrideNote(block)).toBe('You chose Covers; a lead prints as Story.');
+		// Both facts in the same sentence, so neither stands for the other.
+		expect(overrideNote(block)).toContain('Covers');
+		expect(overrideNote(block)).toContain('Story');
+	});
+
+	it('names the rail that moved a tile to a list', () => {
+		expect(overrideNote({ ...lead(), style: 'rail', ...moved('row') })).toBe(
+			'You chose Covers; a rail prints as List with pictures.'
+		);
+	});
+
+	it('does not call a choice the composer kept a move', () => {
+		const kept = lead({
+			look: 'row',
+			chosen: { look: 'row', width: null, height: null },
+			resolved: { look: 'row', width: 'auto', height: 'auto', because: 'explicit', adjusted_from: null }
+		});
+		expect(lookClaim(kept).kind).toBe('stated');
+		expect(overrideNote(kept)).toBeNull();
+	});
+
+	it('reads a payload from before the two facts as a plain answer', () => {
+		// No `chosen`, no `adjusted_from`: the older shape, and nothing claims a move.
+		expect(lookClaim(lead({ look: 'tile', ...resolvedLead() })).kind).toBe('stated');
+		expect(overrideNote(lead({ look: 'tile', ...resolvedLead() }))).toBeNull();
+	});
+
+	it('states in the row what prints, not what was chosen', () => {
+		const block = lead(moved('story'));
+		expect(derivedNote(block)).toBe('prints as Story, not covers · automatic width');
+	});
+
+	it('keeps the resting option’s words as a fact, not a shrug', () => {
+		const block = lead(moved('story'));
+		expect(derivedLabel(block, 'look')).toBe('No choice — the paper prints Story');
+		expect(derivedSentence(block, 'look')).toBe('Prints as Story. The page may still narrow it.');
 	});
 });
 

@@ -52,15 +52,16 @@ def _authored() -> dict:
 def _written(layout: dict) -> dict:
     """The layout a save stored, out of the layout a response answered with.
 
-    A read and a save both answer with what each block prints at (`resolved`,
-    ADR-0076), which is beside the layout rather than part of it: the store holds
-    only what a person chose, so a test that speaks about the stored paper drops
-    the answer first.
+    A read and a save both answer with what each block prints at and what a person
+    chose (`resolved`, `chosen`, ADR-0076; Q70), which are beside the layout rather
+    than part of it: the store holds only what a person chose, so a test that
+    speaks about the stored paper drops both answers first.
     """
     clean = copy.deepcopy(layout)
     for section in clean.get("sections", []):
         for block in section.get("blocks", []):
             block.pop("resolved", None)
+            block.pop("chosen", None)
     return clean
 
 

@@ -1,18 +1,22 @@
 /**
- * What a block prints as, in the reader's words (ADR-0076; Q49, Q50, Q54, Q57, Q65).
+ * What a block prints as, in the reader's words (ADR-0076; Q49, Q50, Q54, Q57, Q65, Q70).
  *
  * A block's look, width and height are the composer's unless a person chooses
  * them. The answer is not computed here: the server sends it beside the layout
  * as `resolved`, with `composition/block_defaults.py` as the one author, so the
  * row and the page cannot disagree and this file holds no second table to drift.
  *
- * Two words carry the model:
+ * Three words carry the model:
  *
  * - **derived** — the block names nothing, so the composer decides. Nothing is
  *   stored, and a save leaves the key absent.
  * - **chosen** — the reader picked a value, and it is stored exactly as written.
+ * - **moved** — the reader picked a look and the composer printed another. A lead
+ *   is a story, so a tile chosen for one prints as a story. The server sends both
+ *   facts (`chosen` and `resolved`, with `because` and `adjusted_from`), and the
+ *   surface says both in words: it may never show the choice alone (Q70).
  *
- * The answer has a third case the words must respect: the server may name a look
+ * The answer has two more cases the words must respect: the server may name a look
  * *conditionally* (`selection-pins:<kind>`, which holds only if the block prints)
  * or decline it (`because` of `depends-on-items` or `nothing-to-print`).
  * `lookClaim` is the one reading of that vocabulary; every sentence here asks it.
@@ -32,23 +36,38 @@ export type GeometryField = 'look' | 'width' | 'height';
 
 /**
  * How sure the server is about the look, which decides how the surface says it
- * (Q65). Two of its five `because` values leave the answer open:
+ * (Q65). Three of its values leave the choice and the page as two facts:
  *
  * - `selection-pins:<kind>` is a **conditional**: the block prints as that kind
  *   decides *if it prints at all*, because the composer reads the kinds of the
  *   items it placed, not the kinds the selection names (Q63).
+ * - `moved` is the composer overruling the reader: `adjusted_from` names the look
+ *   they asked for, and the sentence must name both (Q70).
  * - `depends-on-items` and `nothing-to-print` name no look at all: the day's items
  *   decide, or the block is capped at no items and nothing can print.
  */
 type LookClaim =
 	| { kind: 'stated'; label: string }
 	| { kind: 'pinned'; label: string }
+	| { kind: 'moved'; label: string; chosen: string; reason: string }
 	| { kind: 'items' }
 	| { kind: 'nothing' };
 
 /** The `because` prefix of a conditional answer, and the two that decline. */
 const PINS = 'selection-pins:';
 const NOTHING_TO_PRINT = 'nothing-to-print';
+
+/** The composer's own code for "a role moved it" (`composition.looks.Because`). */
+const BY_ROLE = 'role';
+
+/** A role's name as a person reads it, so a sentence can say "a lead prints as". */
+const ROLE_WORDS: Record<string, string> = {
+	lead: 'a lead',
+	story: 'a story',
+	brief: 'a brief',
+	rail: 'a rail',
+	panel: 'a panel'
+};
 
 type Named = { value: string; label: string };
 
@@ -96,9 +115,46 @@ export function lookClaim(block: Block): LookClaim {
 		return { kind: resolved?.because === NOTHING_TO_PRINT ? 'nothing' : 'items' };
 	}
 	const label = lookLabel(resolved.look);
+	const chosen = chosenLook(block);
+	// `adjusted_from` is the look the reader asked for, sent only when the
+	// composer moved it, so this is the one reading of "a choice is not an
+	// outcome" (Q70). It must also differ from what prints: a value moved to
+	// itself is not a move.
+	if (chosen !== null && resolved.adjusted_from && resolved.adjusted_from !== resolved.look) {
+		return { kind: 'moved', label, chosen: lookLabel(chosen), reason: resolved.because };
+	}
 	return resolved.because.startsWith(PINS)
 		? { kind: 'pinned', label }
 		: { kind: 'stated', label };
+}
+
+/**
+ * What the person set for the look, or `null` when they set none.
+ *
+ * The server's `chosen` wins when it is there; an older payload has no such key,
+ * so the stored value answers instead. `auto` is the composer's own word for
+ * "you decide" and is not a choice (Q70).
+ */
+function chosenLook(block: Block): string | null {
+	const chosen = block.chosen ? block.chosen.look : (block.look ?? null);
+	return chosen && chosen !== 'auto' ? chosen : null;
+}
+
+/**
+ * The sentence for a look the composer moved, or `null` when it kept the choice.
+ *
+ * Both facts, in one sentence: *you chose Covers; a lead prints as Story*. The
+ * reader's choice is never shown alone, and never hidden when it differs (Q70).
+ * The reason is the composer's own code, so only `role` has a role to name.
+ */
+export function overrideNote(block: Block): string | null {
+	const claim = lookClaim(block);
+	if (claim.kind !== 'moved') return null;
+	if (claim.reason === BY_ROLE) {
+		const role = ROLE_WORDS[block.style ?? ''] ?? 'its role';
+		return `You chose ${claim.chosen}; ${role} prints as ${claim.label}.`;
+	}
+	return `You chose ${claim.chosen}; it prints as ${claim.label}.`;
 }
 
 export function printedWidth(block: Block): string {
@@ -123,15 +179,18 @@ export function isSized(block: Block): boolean {
  */
 export function derivedNote(block: Block): string {
 	const parts: string[] = [];
-	if (!isChosen(block, 'look')) parts.push(lookNote(block));
+	// A look the composer moved is the paper's answer, so the row states it even
+	// though the reader chose the value `summarizeBlock` already names (Q70).
+	if (!isChosen(block, 'look') || lookClaim(block).kind === 'moved') parts.push(lookNote(block));
 	if (!isChosen(block, 'width')) parts.push(`${widthLabel(printedWidth(block)).toLowerCase()} width`);
 	return parts.join(' · ');
 }
 
-/** What the note says about a look the reader left to the paper. */
+/** What the note says about a look the reader left to the paper, or had moved. */
 function lookNote(block: Block): string {
 	const claim = lookClaim(block);
 	if (claim.kind === 'pinned') return `prints as ${claim.label} if it prints`;
+	if (claim.kind === 'moved') return `prints as ${claim.label}, not ${claim.chosen.toLowerCase()}`;
 	if (claim.kind === 'stated') return `prints as ${claim.label}`;
 	if (claim.kind === 'nothing') return 'prints nothing';
 	return `prints as ${lookLabel(printedLook(block))}`;
@@ -141,7 +200,10 @@ function lookNote(block: Block): string {
 export function derivedLabel(block: Block, field: GeometryField): string {
 	if (field === 'look') {
 		const claim = lookClaim(block);
-		if (claim.kind === 'stated') return `No choice — the paper prints ${claim.label}`;
+		// A moved look is still a fact about the page: it prints as the role says.
+		if (claim.kind === 'stated' || claim.kind === 'moved') {
+			return `No choice — the paper prints ${claim.label}`;
+		}
 		// The condition is the sentence's, not a footnote: a block with no items
 		// prints nothing at all, so the look is a promise only for a day it fills.
 		if (claim.kind === 'pinned') return `No choice — prints as ${claim.label} if it prints`;
@@ -156,7 +218,7 @@ export function derivedLabel(block: Block, field: GeometryField): string {
 export function derivedSentence(block: Block, field: GeometryField): string {
 	if (field === 'look') {
 		const claim = lookClaim(block);
-		if (claim.kind === 'stated') {
+		if (claim.kind === 'stated' || claim.kind === 'moved') {
 			return `Prints as ${claim.label}. The page may still narrow it.`;
 		}
 		if (claim.kind === 'pinned') {

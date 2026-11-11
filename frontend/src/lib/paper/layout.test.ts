@@ -681,13 +681,18 @@ describe('the geometry a block leaves to the composer (ADR-0076)', () => {
 
 	it('never sends the default the server resolved back to the paper', () => {
 		const resolved = { look: 'story', width: 'auto', height: 'auto', because: 'style:lead' };
-		const block = savedBlock({ key: 'lead', style: 'lead', max: 1, resolved });
+		const chosen = { look: null, width: null, height: null };
+		const block = savedBlock({ key: 'lead', style: 'lead', max: 1, resolved, chosen });
 		expect('resolved' in block).toBe(false);
+		// The choice is its own stored key (`look`, `width`, `height`), never this
+		// answer beside it, so a save cannot freeze one (Q70).
+		expect('chosen' in block).toBe(false);
 		// The draft a preview sends carries the same answer; `composable` strips it
 		// even when a form submitted no block at all.
 		const draft = stored();
-		draft.sections[0].blocks = [{ key: 'lead', style: 'lead', max: 1, resolved }];
+		draft.sections[0].blocks = [{ key: 'lead', style: 'lead', max: 1, resolved, chosen }];
 		expect(composable(draft).sections[0].blocks?.[0]).not.toHaveProperty('resolved');
+		expect(composable(draft).sections[0].blocks?.[0]).not.toHaveProperty('chosen');
 	});
 });
 

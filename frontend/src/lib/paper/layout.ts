@@ -61,23 +61,49 @@ export type Block = {
 	 * answer had a reason in it; the surface reads it as a decline.
 	 */
 	resolved?: ResolvedBlock | null;
+	/**
+	 * What a person set, and `null` for each key they left to the paper (Q70).
+	 *
+	 * A choice is not an outcome: the composer reads a block's role first, so a
+	 * tile chosen for a lead prints as a story. The two facts travel separately
+	 * and the surface never lets one stand for the other. Read, never written.
+	 */
+	chosen?: ChosenBlock | null;
 	[key: string]: unknown;
 };
 
 /**
- * What a silent block prints at, and why (ADR-0076; Q65).
+ * What a silent block prints at, and why (ADR-0076; Q65, Q71).
  *
  * `look`, `width` and `height` are `null` together when the server declines: the
  * day's items decide a geometry, so naming half of one would be a guess. `because`
  * is always present — it is what lets the surface say *why* it cannot predict —
  * and it is one of `explicit`, `style:<style>`, `selection-pins:<kind>`,
- * `depends-on-items` or `nothing-to-print`. Read, never written.
+ * `depends-on-items` or `nothing-to-print`, or the composer's own code (`role`,
+ * `too_narrow`) when it moved the reader's choice. `adjusted_from` is the look
+ * the reader asked for, and is `null` unless the composer moved it. Read, never
+ * written.
  */
 export type ResolvedBlock = {
 	look: string | null;
 	width: string | null;
 	height: string | null;
 	because: string;
+	adjusted_from?: string | null;
+};
+
+/**
+ * What a person set on a block, and nothing else (Q70).
+ *
+ * It is a separate fact from `resolved` on purpose: `style: "lead"` with
+ * `look: "tile"` stores the tile and prints a story, so the panel says both in
+ * words. A key the person left alone is `null`, never the value the composer will
+ * use. Read, never written.
+ */
+export type ChosenBlock = {
+	look: string | null;
+	width: string | null;
+	height: string | null;
 };
 
 export type Section = {
@@ -267,9 +293,10 @@ export function composable(layout: Layout): Layout {
 			if (section.blocks) {
 				clean.blocks = section.blocks.map((block) => {
 					const next: Block = { ...block };
-					// A server-sent default is not part of the layout (ADR-0076): a save
-					// writes only what a person chose, so it never travels back.
+					// A server-sent answer is not part of the layout (ADR-0076): a save
+					// writes only what a person chose, so neither fact travels back.
 					delete next.resolved;
+					delete next.chosen;
 					if (!block.selection) return next;
 					const selection: BlockSelection = { ...block.selection };
 					delete selection.types;
@@ -559,9 +586,10 @@ function readBlocks(section: Section, data: FormData, index: number): Block[] | 
 		if (!key) throw new LayoutFormError('a block lost its key');
 		const base = section.blocks?.find((block) => block.key === key);
 		const block: Block = base ? { ...base } : { key };
-		// The server's default is read from the layout, never written back into it
+		// The server's answers are read from the layout, never written back into it
 		// (ADR-0076): a saved paper holds what a person chose and nothing else.
 		delete block.resolved;
+		delete block.chosen;
 		const max = int(data, `${prefix}.max`);
 		if (max !== null) block.max = max;
 		// A field the form does not show keeps the stored value. A field it shows
