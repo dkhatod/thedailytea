@@ -56,27 +56,45 @@ def short_pages(
             continue
         following = numbered.get(page.number + 1)
         first = by_block.get(following.blocks[0]) if following and following.blocks else None
-        rows.append(
-            Finding(
-                "page.short-for-material",
-                {
-                    "page": page.number,
-                    "used_px": round(page.used_px, 1),
-                    "capacity_px": round(room, 1),
-                    "free_px": round(free, 1),
-                    "share": round(free / room, 3),
-                    "why": page.reason.code,
-                    "next": None
-                    if first is None
-                    else {
-                        "block": first.block,
-                        "kind": first.kind,
-                        "height_px": round(first.height, 1),
-                    },
-                },
-            )
-        )
+        # The four-step order (`ADR-0071` amendment 01 §3), asked in order and answered with the
+        # step that was reached. A hole is not a licence for a device: a device is step 3 and only
+        # when it has a job, so this pass never places one.
+        params: dict[str, Any] = {
+            "page": page.number,
+            "used_px": round(page.used_px, 1),
+            "capacity_px": round(room, 1),
+            "free_px": round(free, 1),
+            "share": round(free / room, 3),
+            "why": page.reason.code,
+            "next": None
+            if first is None
+            else {
+                "block": first.block,
+                "kind": first.kind,
+                "height_px": round(first.height, 1),
+            },
+        }
+        params["step"] = _step_code(page, first, free).split(".")[1]
+        params["step_code"] = _step_code(page, first, free)
+        rows.append(Finding("page.short-for-material", params))
     return tuple(rows)
+
+
+def _step_code(page: Any, first: Item | None, free: float) -> str:
+    """Which of the four steps this hole reached (`ADR-0071` amendment 01 §3).
+
+    **Step 1** (lay it out better) leaves nothing to say: the paginator already filled the page
+    with what fit, and a column that is short by a block is the page's measure, not a decision.
+    **Step 2** is the next story's opening: today the page cannot take it, because a page's ranges
+    index one item's body (`Page.item`) and a page of two stories is a model this planner does not
+    have. So the record states what the opening needed and what the room was — the number that
+    makes the missing step visible instead of silent. **Step 3** (a device) is never used to fill a
+    hole: a repeat needs a job. **Step 4** is the honest one: the material is spent, and the page
+    says so.
+    """
+    if first is not None and page.reason.code != "break.source-exhausted":
+        return "page.next-story-refused"
+    return "page.paced-short"
 
 
 def grid_of(page_box: PageBox, sequence: Any) -> PageBox:
@@ -206,9 +224,7 @@ def place_item(
         page_h=page_box.page_h,
         content_w=page_box.content_w,
     )
-    exclusions = tuple(
-        replace(row, item=str(envelope.get("id"))) for row in found.excluded()
-    )
+    exclusions = tuple(replace(row, item=str(envelope.get("id"))) for row in found.excluded())
     excluded = {index for row in exclusions for index in row.blocks}
     # One call, two views: what prints, and what every block costs (a second call to `page_items`
     # would be a second author for one list).
@@ -262,7 +278,9 @@ def place_item(
     fit = paginate(
         _with_devices(printable, {"figure": chosen_figure, "pull_quote": chosen_quote}),
         page_box,
-        roles=roles, owner=owner, offset=offset,
+        roles=roles,
+        owner=owner,
+        offset=offset,
     )
     # A boundary inside a page starts a new page, and the page numbers move with it: the findings
     # are renamed here, so a record written before the split names the page the artifact prints.

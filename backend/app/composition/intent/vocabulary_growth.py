@@ -51,10 +51,7 @@ GROWTH: Final[tuple[Row, ...]] = (
     ),
     # Declared and named by the emitters, emitted by nothing yet: the plan does not print a
     # page's earned role (geometry and the plan are both at budget). Proposed, not kept.
-    Row.one(
-        "H", TRIAGE, "page.earned", OBSERVED,
-        "bound: a plan key `earned`"
-    ),
+    Row.one("H", TRIAGE, "page.earned", OBSERVED, "bound: a plan key `earned`"),
     # H · a page's repeat whose source the page does not state. A boundary split has to choose
     # the piece that prints it and cannot read the association, so it keeps the repeat on the
     # piece the page begins with and names the state: printing it twice spends the reader's
@@ -79,14 +76,29 @@ GROWTH: Final[tuple[Row, ...]] = (
     ),
     # J · the edition's page budget (TASK-DK0291), and the range a device may cite. The loop is
     # what changed these witnesses: before it, one item printed and the codes could not fire.
-    Row.one("J", TRIAGE, "edition.under-floor", EXERCISED,
-            "test_a_thin_day_says_it_is_thin_instead_of_repeating_stories"),
-    Row.one("J", TRIAGE, "range.device-not-in-source", EXERCISED,
-            "test_a_devices_range_is_inside_its_own_items_body"),
+    Row.one(
+        "J",
+        TRIAGE,
+        "edition.under-floor",
+        EXERCISED,
+        "test_a_thin_day_says_it_is_thin_instead_of_repeating_stories",
+    ),
+    Row.one(
+        "J",
+        TRIAGE,
+        "range.device-not-in-source",
+        EXERCISED,
+        "test_a_devices_range_is_inside_its_own_items_body",
+    ),
     # J · a story prints whole or it is held (TASK-DK0300). The held record states the pages it
     # needed, the ceiling and what was left, so a story that would have been cut is accounted for.
-    Row.one("J", TRIAGE, "held.needs-block", EXERCISED,
-            "test_a_story_that_does_not_fit_whole_is_held_with_its_cost"),
+    Row.one(
+        "J",
+        TRIAGE,
+        "held.needs-block",
+        EXERCISED,
+        "test_a_story_that_does_not_fit_whole_is_held_with_its_cost",
+    ),
     # C · the exclusion record: the platform's own closing furniture (TASK-DK0270). The run is
     # labelled `boundary.closing` and never printed; the reason says which loss it was, so a
     # reader who does not meet "Subscribe now" is owed the record that says why.
@@ -118,6 +130,30 @@ GROWTH: Final[tuple[Row, ...]] = (
         "page.short-for-material",
         EXERCISED,
         "test_a_short_page_states_the_material_and_never_hides_a_fit",
+    ),
+    # D · the four-step order (ADR-0071 amendment 01 §3), one code per step a hole reached: step 4
+    # when the material is spent and the page is short on purpose, step 2 when the next story's
+    # opening is what the room was for and the page did not take it (TASK-DK0330).
+    Row(
+        "D",
+        TRIAGE,
+        (
+            Code(
+                "page.paced-short",
+                EXERCISED,
+                "test_a_page_whose_material_is_spent_says_it_is_paced",
+            ),
+            Code(
+                "page.laid-out-short",
+                EXERCISED,
+                "test_a_hole_the_paginator_made_names_the_break_that_made_it",
+            ),
+            Code(
+                "page.next-story-refused",
+                EXERCISED,
+                "test_a_hole_that_the_next_story_could_fill_says_what_it_needed",
+            ),
+        ),
     ),
     # C · the publisher's promotion in a story's opening (TASK-DK0314). The position is the
     # evidence: after the story's first block and before its first section mark, a promotional run

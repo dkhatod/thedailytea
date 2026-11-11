@@ -135,7 +135,9 @@ def test_agreement_records_no_override():
 #: states `page.short-for-material`, so the contract carries the statement as well as the page.
 #: It moved for TASK-DK0326: the page box states the 15px body it draws rather than 18px, so every
 #: estimated block height and line count in the contract is the drawn one.
-NO_SEQUENCE = "34fac21aee307fb1563204131d69f5f2a98ba6732ab626589ef3137155ac8b13"
+#: It moved for TASK-DK0330: every conspicuous short page now also states the step of the four-step
+#: order it reached and that step's code, so the hole can be argued with instead of noticed.
+NO_SEQUENCE = "1d0924e043d28269fd949f5e8ef643b40b2f3792091c900501d43bede9e42850"
 
 
 def test_no_sequence_is_the_whole_contract_a_caller_without_one_already_got():

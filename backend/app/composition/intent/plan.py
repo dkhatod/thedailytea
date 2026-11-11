@@ -10,6 +10,7 @@ Two shapes, one plan: the width decides the measure, not the page's contents.
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
 from app.composition.intent import furniture, pagination, subheads
@@ -76,6 +77,99 @@ def _remainder_use(page: Page) -> str | None:
     """
     has_device = any(region.get("role") == "stat" or region.get("pull_quote") for region in ())
     return "margin-column" if has_device else None
+
+
+#: The lines of the next story's opening a page must be able to take for step 2 to be answered
+#: `page.next-story-refused`: its head and this many lines of its first paragraph.
+OPENING_LINES: Final[int] = 4
+
+
+def step_for(index: int, pages: Sequence[Mapping[str, Any]], box: Any, contract: Any) -> dict:
+    """Which of the four steps this page's foot reached, with the numbers (TASK-DK0330).
+
+    The order is `ADR-0071` amendment 01 §3 and it is not a menu. This answers it at the only
+    place that can see the whole edition: a page whose story ended and whose *next page* opens
+    another story is a step-2 hole — the opening is what the room was for — and it states what the
+    opening needed and what the room was. Every other conspicuous hole is step 4: the material is
+    spent, the page is short on purpose, and the paper says so (`ADR-0060`).
+
+    Step 1 has nothing to say: the paginator already placed everything that fit. Step 3, a device,
+    is **never** the answer to a hole — a repeat needs a job, and "it balances the column" is not
+    one — so no branch here can reach for a quote.
+    """
+    from app.composition.intent.placement import SHORT_SHARE
+
+    page = pages[index]
+    grid = page.get("grid")
+    if not page.get("regions") or not grid:
+        return {}
+    room = furniture.capacity_for(box, page["role"], page["number"])
+    free = room - float(page.get("used_px") or 0.0)
+    if room <= 0 or free < room * SHORT_SHARE:
+        return {}
+    following = pages[index + 1] if index + 1 < len(pages) else None
+    opens = following is not None and following.get("item") != page.get("item")
+    params = {
+        "page": page["number"],
+        "used_px": round(float(page.get("used_px") or 0.0), 1),
+        "room_px": round(room, 1),
+        "free_px": round(free, 1),
+        "share": round(free / room, 3),
+        "why": (page.get("reason") or {}).get("code", ""),
+    }
+    if opens:
+        blocks = (following.get("regions") or [{}])[0].get("blocks", {})
+        head = next(iter(blocks.get("body") or ()), None)
+        lines = box.line_px * OPENING_LINES
+        # The head is a display step, so its height is not the body's: two body lines is the
+        # bootstrap the paginator states elsewhere for a head before anything is measured.
+        head_px = box.line_px * 2
+        return {
+            "step": 2,
+            "code": "page.next-story-refused",
+            **params,
+            "next_item": following.get("item"),
+            "needed_px": round(head_px + lines, 1),
+            "lines": OPENING_LINES,
+            "head": None
+            if head is None
+            else {"block": head.get("block"), "kind": head.get("kind")},
+        }
+    why = params["why"]
+    if why == "break.source-exhausted":
+        return {"step": 4, "code": "page.paced-short", **params}
+    # A hole the paginator made — a section boundary that moved, a paragraph that would not split —
+    # is step 1's question and the boundary rule's answer. The page states which break decided it,
+    # so a reviewer can argue with the rule instead of the page (TASK-DK0330).
+    return {"step": 1, "code": "page.laid-out-short", **params}
+
+
+#: How many consecutive content pages of one shape a reader feels as monotony.
+MONOTONE_RUN: Final[int] = 3
+
+
+def monotone_runs(pages: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """The runs of same-shape content pages, as page numbers. Named, never refused.
+
+    A page's shape is the grid it draws (its columns and its span), which is what a reader sees
+    when they turn: three pages of two columns of one story is not a variation of pace.
+    """
+    runs: list[dict[str, Any]] = []
+    shape: tuple[int, int] | None = None
+    numbers: list[int] = []
+    for page in pages:
+        grid = page.get("grid")
+        if not page.get("regions") or not grid:
+            continue
+        this = (int(grid["columns"]), int(grid["span"]))
+        if this != shape:
+            if len(numbers) >= MONOTONE_RUN:
+                runs.append({"shape": list(shape or ()), "pages": numbers})
+            shape, numbers = this, []
+        numbers.append(int(page["number"]))
+    if len(numbers) >= MONOTONE_RUN:
+        runs.append({"shape": list(shape or ()), "pages": numbers})
+    return runs
 
 
 def _shape(shape: str) -> dict[str, Any]:
@@ -165,12 +259,18 @@ def _blocks(page: Page, contract: Contract) -> list[dict[str, Any]]:
         continued_parts.setdefault(block, {}).update(
             {
                 int(params["from_page"]): {
-                    "index": 1, "of": 2, "split_after_lines": split,
-                    "lines": int(params.get("lines_before") or split), **cut,
+                    "index": 1,
+                    "of": 2,
+                    "split_after_lines": split,
+                    "lines": int(params.get("lines_before") or split),
+                    **cut,
                 },
                 int(params["to_page"]): {
-                    "index": 2, "of": 2, "split_after_lines": split,
-                    "lines": int(params.get("lines_after") or 0), **cut,
+                    "index": 2,
+                    "of": 2,
+                    "split_after_lines": split,
+                    "lines": int(params.get("lines_after") or 0),
+                    **cut,
                 },
             }
         )
@@ -496,7 +596,7 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
                 # `list` still names every held story, one line each. The plan says which doors
                 # it printed and which it could not, so the cut is a record and not a silence.
                 row["briefs"] = kept
-                row["briefs_capped"] = [b["item"] for b in doors[len(kept):]]
+                row["briefs_capped"] = [b["item"] for b in doors[len(kept) :]]
             briefs_px = briefs_height(chosen_box, kept)
             if briefs_px:
                 row["briefs_px"] = briefs_px
@@ -609,6 +709,17 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
     # The edition's grid, for the surface and for a reader asking what the paper is set in.
     if voice is not None:
         plan["body_grid"] = furniture.body_grid_dict(chosen_box, voice)
+    # The monotony a reviewer is asked to judge, named by page: three or more consecutive content
+    # pages of one shape is the page-as-a-slot a reader feels as "the same article again". It is a
+    # review line, never a gate: a paper may repeat a shape on purpose, and the record says which
+    # pages did rather than refusing the build (TASK-DK0330).
+    for index, row in enumerate(pages):
+        step = step_for(index, pages, chosen_box, contract)
+        if step:
+            row["step"] = step
+    monotone = monotone_runs(pages)
+    if monotone:
+        plan["review"] = {"monotone": monotone}
     if contract.sequence is not None:
         plan["stance"] = {
             "name": contract.sequence.stance,
