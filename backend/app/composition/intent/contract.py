@@ -68,6 +68,7 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
 # page and a stated refusal; two thin pages are a layout with a hole in it.
 MIN_PAGE_BLOCKS: Final[int] = 8
 
+
 class ContractError(ValueError):
     """The material cannot be composed into this contract, and saying so is better."""
 
@@ -236,6 +237,7 @@ class Contract:
         instead, or a reader draws story B's row under story A's title (TASK-DK0300).
         """
         return self.segmentations.get(item, self.segmentation)
+
     exclusions: tuple[Exclusion, ...] = ()
     #: The seams that still stand, after a hold has taken its blocks out of the paper: one block,
     #: one disposition. Every reader of the unresolved seams asks this, not `segmentation.gaps`.
@@ -483,6 +485,10 @@ def page_items(
         kind = str(block.get("kind") or "")
         rows = len(block.get("items") or ()) if kind == "list" else 0
         text = str(block.get("text") or "")
+        if kind == "list" and not text:
+            # A list's words are its items, not a count of them (TASK-DK0338): three items of
+            # 221, 248 and 366 characters are eighteen lines on a 390px page.
+            text = " ".join(str(row) for row in block.get("items") or ())
         # A measured height is what the block costs the page: its box and the margins that
         # separate it from its neighbours, which the probe reads from the style sheet. The
         # estimate adds `para_gap` for the same reason. Both are what the page spends, so the
@@ -698,7 +704,8 @@ def build_intent(
     # continuation until the paginator prints a second item.
     lead_id = str(envelope.get("id"))
     proposed = {
-        page.items[0]: page.role for page in (sequence.pages if sequence is not None else ())
+        page.items[0]: page.role
+        for page in (sequence.pages if sequence is not None else ())
         if page.items
     }.get(lead_id)
     roles = (proposed,) if proposed else ()
@@ -713,7 +720,10 @@ def build_intent(
             # The pin cannot be honoured, and the two names are the point: the pin, and the field
             # the material offers instead.
             raise PinRefused(
-                "lead", pinned, pin.at if pin else "", {"why": "no-blocks-to-print"},
+                "lead",
+                pinned,
+                pin.at if pin else "",
+                {"why": "no-blocks-to-print"},
                 stories_of(items).get(pinned),
             )
         raise ContractError(f"item {envelope.get('id')!r} has no paragraph blocks to print")
@@ -754,7 +764,8 @@ def build_intent(
             device_heights=device_heights,
             rendered_pages=rendered_pages,
             roles=roles if index == lead_index else (),
-            sequence=sequence, offset=offset,
+            sequence=sequence,
+            offset=offset,
         )
         if first_unit is None:
             first_unit = unit
@@ -818,8 +829,12 @@ def build_intent(
     under_floor = (
         Finding(
             "edition.under-floor",
-            {"pages": len(pages), "floor": MIN_EDITION_PAGES, "items": len(printed_items),
-             "why": "the material is this thin: the edition is not padded by repeating stories"},
+            {
+                "pages": len(pages),
+                "floor": MIN_EDITION_PAGES,
+                "items": len(printed_items),
+                "why": "the material is this thin: the edition is not padded by repeating stories",
+            },
         )
         if len(pages) < MIN_EDITION_PAGES
         else None
@@ -944,12 +959,18 @@ def build_intent(
         drawn = furniture.page_grid(page_box, page.role, page.number).measure_w
         if drawn >= page_box.content_w - 1:
             continue
-        unbalanced.append(Finding("page.unbalanced", {
-            "page": page.number, "measure_px": round(drawn, 1),
-            "content_px": round(page_box.content_w, 1),
-            "remainder_px": round(page_box.content_w - drawn, 1),
-            "why": "the body does not fill the content box and nothing is designed for the rest",
-        }))
+        unbalanced.append(
+            Finding(
+                "page.unbalanced",
+                {
+                    "page": page.number,
+                    "measure_px": round(drawn, 1),
+                    "content_px": round(page_box.content_w, 1),
+                    "remainder_px": round(page_box.content_w - drawn, 1),
+                    "why": "the body does not fill the content box and nothing is designed for the rest",
+                },
+            )
+        )
     return Contract(
         material_sha256=material_sha256(material),
         lead=Lead(
@@ -962,9 +983,7 @@ def build_intent(
             if pin is not None and pinned is not None
             else Reason(
                 "source" if opened is not None else "lead",
-                "sequence"
-                if opened is not None
-                else "lead.most-paragraphs",
+                "sequence" if opened is not None else "lead.most-paragraphs",
                 {"page_one": opened}
                 if opened is not None
                 else {
@@ -1045,9 +1064,7 @@ def _page_role(
         # rest read, exactly as the fallback names them. Recorded as no proposal rather than as a
         # role chosen silently (`role_for`'s own rule for a page past the schedule's end).
         return role_for(page.number), None, None
-    material = page_material(
-        lead_profile, body, tuple((run.start, run.end) for run in runs)
-    )
+    material = page_material(lead_profile, body, tuple((run.start, run.end) for run in runs))
     role, refused = revalidate(proposed, material, sequence.voice)
     if first_printed not in page.blocks:
         return READING, None, refused
@@ -1218,9 +1235,7 @@ def check_contract(contract: Contract, material: Mapping[str, Any]) -> list[Find
         }
         both = sorted(set(rows) & excluded)
         if both:
-            findings.append(
-                Finding("body.excluded-and-printed", {"item": item_id, "blocks": both})
-            )
+            findings.append(Finding("body.excluded-and-printed", {"item": item_id, "blocks": both}))
         missing = sorted(set(range(len(source))) - set(rows) - excluded)
         if missing:
             findings.append(Finding("body.omitted", {"item": item_id, "blocks": missing}))

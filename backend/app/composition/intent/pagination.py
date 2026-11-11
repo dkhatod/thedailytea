@@ -218,7 +218,11 @@ def estimate_height(kind: str, text: str | None, box: PageBox, *, rows: int = 0)
     if kind == "image":
         return box.content_h * 0.4
     if kind == "list":
-        return rows * box.line_px * 2 + box.para_gap
+        # Every item takes a line at least, and the block's own words wrap: a constant two lines
+        # an item charged `image-heavy`'s phone page 7 six lines where the page drew eighteen
+        # (135px against 414, the +279 that made the page 1.21x its box; TASK-DK0338).
+        lines = max(rows, math.ceil(len(text or "") / drawn_chars(box)))
+        return lines * box.line_px + box.para_gap
     chars = len(text or "")
     lines = max(1, math.ceil(chars / drawn_chars(box)))
     if kind == "heading":
@@ -400,6 +404,24 @@ def renumbered(findings: Sequence[Finding], renumber: Mapping[int, int]) -> tupl
     return tuple(rows)
 
 
+def _carried_devices(withheld: Sequence[Item], kept: Sequence[int], room: float) -> list[Item]:
+    """The repeats a rebuild may print beside the block the move brought to this page.
+
+    A repeat that a page had no room for is not that page's last word. The balance move below
+    empties a page and prints its last block on the page after it; when that block is the one a
+    repeat names, the repeat has never had a page with room for it, and a page that is rebuilt is
+    rebuilt whole (TASK-DK0280). It travels with its block, and it is placed only if it fits: a
+    repeat still costs its own height on the page that receives it (TASK-DK0337).
+    """
+    carried: list[Item] = []
+    for item in withheld:
+        if item.block not in kept or item.height > room:
+            continue
+        carried.append(item)
+        room -= item.height
+    return carried
+
+
 def paginate(
     items: Sequence[Item],
     box: PageBox,
@@ -435,6 +457,9 @@ def paginate(
     # print on the next page, behind the paragraph it continues if there is one, so a picture is
     # never dropped and never printed as a slit. The record names both pages.
     deferred: list[Item] = []
+    # Repeats a page had no room for beside their own block. They are not spent: a page rebuilt
+    # below may print the block on a page with room, and the repeat goes with it (TASK-DK0337).
+    withheld: list[Item] = []
 
     while remaining or deferred:
         if len(pages) >= max_pages:
@@ -623,6 +648,7 @@ def paginate(
                             },
                         )
                     )
+                    withheld.append(item)
                     remaining.pop(0)
                     continue
                 repeats.append((item.device or "device", height))
@@ -933,6 +959,37 @@ def paginate(
             )
             used_before = charge(kept_previous, pictures_before, repeats_before, by_block)
             used_after = charge(kept_last, pictures_after, repeats_after, by_block)
+            # A repeat withheld for space on the page this move empties gets the try the move
+            # created. Its room is the receiving page's, after the rows it will print, and it is
+            # read from the records above because a picture costs the box it was given.
+            carried = _carried_devices(
+                withheld,
+                kept_last,
+                furniture.room(box, offset + last.number, roles) - used_after,
+            )
+            if carried and len(whole.repeats) == len(whole.repeats_from):
+                whole = replace(
+                    whole,
+                    repeats=whole.repeats
+                    + tuple((item.device or "device", item.height) for item in carried),
+                    repeats_from=whole.repeats_from + tuple(item.block for item in carried),
+                )
+                shrunk_after, pictures_after, repeats_after, sources_after = records_for(
+                    whole, kept_last, first=False
+                )
+                used_after = charge(kept_last, pictures_after, repeats_after, by_block)
+                # The page that withheld it no longer holds a refusal the artifact contradicts:
+                # the repeat prints, so the record of it not fitting beside its block is stale.
+                printed = {item.block for item in carried}
+                findings = [
+                    row
+                    for row in findings
+                    if not (
+                        row.code == "device.withheld-for-space"
+                        and row.params.get("block") in printed
+                    )
+                ]
+                withheld = [item for item in withheld if item.block not in printed]
             pages[-2] = Fitted(
                 number=previous.number,
                 blocks=kept_previous,
