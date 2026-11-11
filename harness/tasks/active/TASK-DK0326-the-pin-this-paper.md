@@ -127,7 +127,7 @@ refuses an unknown key; accepting `pin` costs that validator a split).
 ## Artifacts
 - `backend/app/composition/intent/pin.py`, `intent/lead.py`, `intent/media_art.py`
 - `backend/tests/test_composition_pin.py`
-- `docs/adr/0085-the-pin-is-this-paper.md` (draft: `backend/app/composition/` is a gated tier)
+- `docs/adr/0086-the-pin-is-this-paper.md` (draft: `backend/app/composition/` is a gated tier)
 
 ## Claims
 <!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even

@@ -1,4 +1,4 @@
-# ADR-0085 — a pin is this paper, decided by the owner and remembered
+# ADR-0086 — a pin is this paper, decided by the owner and remembered
 
 - **Status:** proposed (draft; a human merges it with the code)
 - **Date:** 2026-11-11
