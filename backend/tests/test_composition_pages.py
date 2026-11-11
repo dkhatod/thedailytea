@@ -25,11 +25,13 @@ from pathlib import Path
 
 import pytest
 
-from app.composition.intent.contract import build_intent, check_contract
+from app.composition.intent.contract import MIN_PAGE_BLOCKS, build_intent, check_contract
 from app.composition.intent.pages import (
+    EARNED,
     MAX_ITEMS_PER_PAGE,
     MIN_ITEMS_PER_PAGE,
     POINTS,
+    REFUSED,
     ROLE_ORDER,
     ROLES,
     SEQUENCE_CODES,
@@ -145,7 +147,7 @@ def test_a_page_states_what_it_is_for_and_its_reason_is_structured() -> None:
     for page in plan.pages:
         reason = page.reason.as_dict()
         assert reason["kind"] == "page"
-        assert reason["code"] in {"earned", "refused"}
+        assert reason["code"] in {EARNED, REFUSED}
         assert reason["params"]["role"] == page.role
         assert "items" in reason["params"]
 
@@ -186,7 +188,7 @@ def test_a_role_the_material_cannot_meet_is_refused_by_name() -> None:
     assert "feature" in by_role, "five short items cannot make a feature, and the plan says so"
     refusal = by_role["feature"]
     assert refusal.kind == "page"
-    assert refusal.code == "refused"
+    assert refusal.code == REFUSED
     wanted = refusal.params["wanted"]
     lacked = refusal.params["lacked"]
     assert set(lacked) <= set(wanted), "a refusal names only what it asked for"
@@ -286,12 +288,12 @@ def test_a_page_takes_between_one_and_three_items() -> None:
         assert MIN_ITEMS_PER_PAGE <= len(page.items) <= MAX_ITEMS_PER_PAGE or page.role == "close"
 
 
-def test_a_thin_material_earns_no_page_and_says_why() -> None:
-    """Refusing is allowed; silence is not. A two-block item is not a page of anything."""
+def test_a_thin_material_earns_the_page_it_can_carry_and_refuses_the_rest() -> None:
+    """A two-block item is one brief: page one says so, and the front is refused by name."""
     material = built(item("thin", blocks=2))
     plan = plan_sequence(material, BROADSIDE)
-    assert plan.pages == ()
-    assert plan.unplaced == ("thin",), "nothing is dropped on the floor"
+    assert [page.role for page in plan.pages] == ["briefs"]
+    assert plan.pages[0].items == ("thin",)
     assert {reason.params["role"] for reason in plan.refusals} >= {"front", "reading"}
 
 
@@ -449,3 +451,62 @@ def test_the_paginator_still_fits_every_page_under_a_plan() -> None:
         assert page.role in ROLES
         assert set(page.items) <= ids
         assert page.role not in BROADSIDE.refuses
+
+
+# --- The reviewer's five, each with its reproduction -----------------------------------------
+def test_a_close_ends_the_edition_and_is_placed_once() -> None:
+    """A back page is terminal: the search stops there, whatever allowance is left."""
+    day = built(item("long", blocks=80))
+    plan = plan_sequence(day, wide(), pages=6)
+    roles = [page.role for page in plan.pages]
+    assert roles.count("close") == 1, roles
+    assert roles[-1] == "close", roles
+
+
+def test_a_briefs_page_is_judged_on_the_items_it_takes() -> None:
+    """A five-item rule for a page that takes three is a false reason, and a digest behind the
+    first item is not the page's material."""
+    day = built(item("long", blocks=12), *[item(f"b{n}", blocks=2) for n in range(5)])
+    plan = plan_sequence(day, wide(devices=frozenset()), pages=4)
+    for page in plan.pages:
+        if page.role == "briefs":
+            assert all(day[ident].blocks < MIN_PAGE_BLOCKS for ident in page.items), page.items
+    only_digest = built(item("story", blocks=2), item("gate", blocks=2))
+    digest_row = only_digest["gate"]
+    only_digest["gate"] = replace(
+        digest_row, shape=replace(digest_row.shape, kind="digest")
+    )
+    behind = plan_sequence(only_digest, wide(devices=frozenset()), pages=2)
+    for page in behind.pages:
+        if page.role == "briefs":
+            assert "gate" in page.items, "a digest behind the page is not the page's material"
+
+
+def test_a_stance_that_refuses_front_and_close_gets_neither() -> None:
+    """`refuses` applies to every role: a page inserted by the search does not outrank it."""
+    day = built(*[item(f"s{n}", blocks=2) for n in range(6)])
+    stance = wide(devices=frozenset(), refuses=("front", "close"))
+    plan = plan_sequence(day, stance, pages=4)
+    assert all(page.role not in {"front", "close"} for page in plan.pages), [
+        page.role for page in plan.pages
+    ]
+
+
+def test_a_refused_item_is_accounted_for_beside_the_unplaced_ones() -> None:
+    """`plan_sequence` may not drop an item: every input id is placed, unplaced, or refused."""
+    day = built(item("lead", blocks=12), {"id": "empty", "title": "Nothing", "body": []})
+    plan = plan_sequence(day, wide(devices=frozenset()), pages=2)
+    placed = [ident for page in plan.pages for ident in page.items]
+    accounted = placed + list(plan.unplaced) + [row.params["item"] for row in plan.refused_items]
+    assert sorted(accounted) == ["empty", "lead"], accounted
+    assert [row.code for row in plan.refused_items] == ["nothing-to-print"]
+
+
+def test_the_gesture_budget_follows_the_edition_and_not_the_allowance() -> None:
+    """A six-page paper may not spend a seven-page budget: the length is the plan's own."""
+    day = built(*[item(f"s{n}", blocks=2) for n in range(5)])
+    stance = wide(devices=frozenset({"band"}), refuses=())
+    for pages in (7, 9, 12):
+        plan = plan_sequence(day, stance, pages=pages)
+        length = len(plan.pages)
+        assert plan.gestures <= stance.air.gestures(length), (pages, length, plan.gestures)

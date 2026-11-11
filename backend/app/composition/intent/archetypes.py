@@ -40,8 +40,8 @@ reading and get the same answer the search got when it planned it.
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, replace
 from typing import Any, Final
 
 from app.composition.intent.contract import MIN_PAGE_BLOCKS
@@ -63,15 +63,19 @@ __all__ = [
     "MAX_ITEMS_PER_PAGE",
     "MIN_ITEMS_PER_PAGE",
     "ONCE",
+    "READING",
     "REFUSED",
     "ROLES",
     "ROLE_ORDER",
     "TAKES",
     "TURN",
     "Ask",
+    "PageMaterial",
     "ask",
     "candidate_roles",
     "known",
+    "page_material",
+    "revalidate",
     "signature",
 ]
 
@@ -91,15 +95,20 @@ ONCE: Final[frozenset[str]] = frozenset({"turn", "photo_essay"})
 CONTINUING: Final[frozenset[str]] = frozenset({"reading", "catch-up"})
 
 FRONT: Final[str] = "front"
+READING: Final[str] = "reading"
 CLOSE: Final[str] = "close"
 TURN: Final[str] = "turn"
 ESSAY: Final[str] = "photo_essay"
 CATCH_UP: Final[str] = "catch-up"
 
-#: The two verbs, and the kind they are spoken in. Never one word for both.
+#: The two verbs, and the kind they are spoken in. Never one word for both. The codes are spelled
+#: with their kind, as `page.close` is, and they are the two the register does not hold yet: the
+#: register task adds `page.earned`/`page.refused` with their witnesses, and until it does the
+#: register test is red on exactly these two names (`harness-local/answers.md`, Q88 §1.4). A red
+#: that names a missing row is the register working; a green that hid them would not be.
 KIND: Final[str] = "page"
-EARNED: Final[str] = "earned"
-REFUSED: Final[str] = "refused"
+EARNED: Final[str] = "page.earned"
+REFUSED: Final[str] = "page.refused"
 #: The fact that says the ask below it is an alternative, not a requirement on its own.
 FAILED: Final[str] = "lacked"
 
@@ -231,19 +240,31 @@ def _feature(rest: tuple[MaterialProfile, ...], take: int, stance: Stance) -> As
 
 
 def _catch_up(rest: tuple[MaterialProfile, ...], take: int, stance: Stance) -> Ask:
-    """Two or more short stories in flight: continuations of pieces the paper already carries."""
-    stories = _run(rest)
-    short = () if stories >= max(CATCH_UP_STORIES, take) else ("stories",)
+    """Two or more short stories in flight: continuations of pieces the paper already carries.
+
+    Judged on the items the page **takes**: a rule that counts the rest of the day and then takes
+    three of it is a reason for material the page does not print (Q90 §2, defect 3).
+    """
+    window = rest[:take]
+    stories = _run(window)
+    short = () if stories >= max(CATCH_UP_STORIES, len(window)) else ("stories",)
     return Ask({"stories": CATCH_UP_STORIES}, {"stories": stories}, short)
 
 
 def _briefs(rest: tuple[MaterialProfile, ...], take: int, stance: Stance) -> Ask:
-    """Five or more short items in the run, or a digest: an index of the day, not a story."""
-    items = _run(rest)
-    digest = any(row.shape.kind == DIGEST for row in rest)
-    short = () if (items >= BRIEFS_ITEMS or digest) else ("short_items", "digest")
+    """An index of the day: the page takes a run of short items, or the digest it prints.
+
+    Judged on the page's own window (Q90 §2, defect 3). A briefs page takes at most three items,
+    so a five-item bar would be a promise about material on other pages; `docs/paper-pages.md`'s
+    five is what makes a *day* brief-heavy, and a page that cannot hold five is a design change
+    to the page, not a looser reason. The digest must be in the window, not merely behind it.
+    """
+    window = rest[:take]
+    items = _run(window)
+    digest = any(row.shape.kind == DIGEST for row in window)
+    short = () if (items >= len(window) or digest) else ("short_items", "digest")
     return Ask(
-        {"short_items": BRIEFS_ITEMS, "digest": True},
+        {"short_items": len(window), "digest": True},
         {"short_items": items, "digest": digest},
         short,
     )
@@ -315,6 +336,98 @@ def ask(
     asking *could this day carry this page at all*.
     """
     return _CHECKS[role](rest, take, stance)
+
+
+@dataclass(frozen=True)
+class PageMaterial:
+    """What one fitted page prints, as the facts a role reads.
+
+    Not the item: the **page**. Its item identities, its block ranges, and a profile scoped to its
+    own blocks — a paragraph may state the quotation on page four while the picture sits on page
+    two, and a role judged on the item answers a question about a page nobody is printing (Q90).
+    """
+
+    items: tuple[str, ...]
+    ranges: tuple[tuple[int, int], ...]
+    profile: MaterialProfile
+
+    @property
+    def blocks(self) -> int:
+        """How many blocks this page prints."""
+        return self.profile.blocks
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "items": list(self.items),
+            "ranges": [list(row) for row in self.ranges],
+            "blocks": self.blocks,
+            "pictures": len(self.profile.printable_pictures),
+            "quotation": self.profile.quotation is not None,
+            "figures": len(self.profile.figures),
+            "kind": self.profile.kind,
+        }
+
+
+def page_material(
+    profile: MaterialProfile,
+    body: Sequence[Mapping[str, Any]],
+    ranges: Sequence[tuple[int, int]],
+    *,
+    items: Sequence[str] = (),
+) -> PageMaterial:
+    """Scope an item's profile to what one page prints: its blocks, quotation, pictures, figures.
+
+    The profile is *re-scoped*, never copied into a second set of rules: `ask` still reads one
+    shape of facts, so the earn rule has one author and the page and the sequence cannot disagree
+    about what "a picture" means.
+    """
+    blocks = [index for start, end in ranges for index in range(start, end)]
+    inside = frozenset(blocks)
+    scoped = replace(
+        profile,
+        blocks=len(blocks),
+        words=sum(
+            len(str(body[index].get("text") or "").split())
+            for index in blocks
+            if 0 <= index < len(body)
+        ),
+        headings=tuple(index for index in profile.headings if index in inside),
+        printable_pictures=tuple(
+            row for row in profile.printable_pictures if row.block in inside
+        ),
+        quotation=(
+            profile.quotation
+            if profile.quotation is not None and profile.quotation.block in inside
+            else None
+        ),
+        figures=tuple(row for row in profile.figures if row.block in inside),
+    )
+    return PageMaterial(
+        items=tuple(items) or (profile.id,),
+        ranges=tuple((start, end) for start, end in ranges),
+        profile=scoped,
+    )
+
+
+def revalidate(role: str, material: PageMaterial, stance: Stance) -> tuple[str, Reason | None]:
+    """The role a fitted page carries, and the refusal when its own material cannot carry it.
+
+    The sequence proposes a role for a unit of material; the paginator decides what a page prints.
+    This is where the two meet, and it is one-directional on purpose: a proposal this page's
+    material cannot carry becomes `reading` — the page that always prints — and the refusal names
+    what the proposal wanted and what this page had. Never the item's material on another page
+    (Q90 §1): a `feature` earned by a picture on page five is a label for material nobody prints.
+    """
+    if role in (FRONT, READING, CLOSE):
+        # `front` is a positional claim — *this page opens the item* — and the contract has
+        # already decided it by choosing a page that holds the item's first block; a front page
+        # that happens to hold seven blocks instead of eight is still page one. `reading` and
+        # `close` are the fallbacks: one always prints, the other needs nothing.
+        return role, None
+    offer = ask(role, (material.profile,), stance)
+    if offer.ok:
+        return role, None
+    return READING, offer.reason(role)
 
 
 def known(role: str) -> bool:

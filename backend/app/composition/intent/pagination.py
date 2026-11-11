@@ -28,6 +28,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, Final
 
+from app.composition.intent import furniture
+from app.composition.intent.furniture import role_for
 from app.composition.intent.geometry import MIN_END_LINES, PageBox
 from app.composition.intent.terms import Finding, Reason
 
@@ -322,11 +324,22 @@ def renumbered(findings: Sequence[Finding], renumber: Mapping[int, int]) -> tupl
     return tuple(rows)
 
 
-def paginate(items: Sequence[Item], box: PageBox, *, max_pages: int = MAX_PAGES) -> PageFit:
+def paginate(
+    items: Sequence[Item],
+    box: PageBox,
+    *,
+    max_pages: int = MAX_PAGES,
+    roles: Sequence[str] = (),
+) -> PageFit:
     """Greedy capacity fill with the boundary rules above. Deterministic, and it advances.
 
     Progress guarantee: every iteration consumes at least one item or stops with a finding.
     An empty page is never emitted, so a rule that cannot be satisfied cannot loop.
+
+    `roles` is the sequence's schedule, in page order: a page is cut against the capacity its
+    *role* leaves, so a feature page holds fewer rows than a reading page before a single row is
+    placed. With no schedule every page falls back to `role_for`'s front/reading rule, which is
+    the paper this paginator printed before a sequence existed.
     """
     findings: list[Finding] = []
     pages: list[Fitted] = []
@@ -349,7 +362,7 @@ def paginate(items: Sequence[Item], box: PageBox, *, max_pages: int = MAX_PAGES)
             break
 
         page_number = len(pages) + 1
-        capacity = box.capacity(page_number)
+        capacity = furniture.capacity_for(box, role_for(page_number, roles))
         blocks: list[int] = []
         pictures: list[tuple[int, float, float]] = []
         repeats: list[tuple[str, float]] = []
@@ -761,7 +774,7 @@ def paginate(items: Sequence[Item], box: PageBox, *, max_pages: int = MAX_PAGES)
             and len(previous.blocks) > 1
             and sum(by_block[block].height for block in last.blocks)
             + by_block[previous.blocks[-1]].height
-            <= box.capacity(last.number)
+            <= furniture.capacity_for(box, role_for(last.number, roles))
         ):
             moved = previous.blocks[-1]
             pages[-2] = Fitted(
@@ -769,7 +782,10 @@ def paginate(items: Sequence[Item], box: PageBox, *, max_pages: int = MAX_PAGES)
                 blocks=previous.blocks[:-1],
                 used_px=previous.used_px - by_block[moved].height,
                 overflow_px=max(
-                    0.0, previous.used_px - by_block[moved].height - box.capacity(previous.number)
+                    0.0,
+                    previous.used_px
+                    - by_block[moved].height
+                    - furniture.capacity_for(box, role_for(previous.number, roles)),
                 ),
                 reason=Reason("break", "break.balanced", {"moved": moved, "to": last.number}),
                 shrunk=tuple(row for row in previous.shrunk if row[0] != moved),
@@ -828,6 +844,7 @@ def split_at_boundaries(
     heights: Mapping[int, float],
     box: PageBox,
     findings: Sequence[Finding] = (),
+    roles: Sequence[str] = (),
 ) -> PageFit:
     """A page holds one piece of material: a boundary inside a page starts a new page.
 
@@ -913,7 +930,7 @@ def split_at_boundaries(
                 number=number,
                 blocks=blocks,
                 used_px=used,
-                overflow_px=max(0.0, used - box.capacity(number)),
+                overflow_px=max(0.0, used - furniture.capacity_for(box, role_for(number, roles))),
                 reason=reason,
                 shrunk=shrunk,
                 pictures=pictures,

@@ -17,6 +17,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any, Final
 
+from app.composition.intent import furniture
+from app.composition.intent.furniture import role_for
 from app.composition.intent.geometry import PageBox
 from app.composition.intent.identity import asset_identity
 from app.composition.intent.pagination import (
@@ -265,16 +267,6 @@ def candidate_key(candidate: PageIdentity) -> str:
     return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()[:16]
 
 
-def page_role(number: int) -> str:
-    """A sheet's job: the first page is the front, and every page after it reads.
-
-    One home. `contract.py` names the `Page` role with this, the plan prints it, and a fold's
-    identity binds it: a front page's furniture reserve and a reading page's differ by 204px, so
-    the same blocks are not the same page on the two.
-    """
-    return "front" if number == 1 else "reading"
-
-
 def stated_pages(
     pages: PageFit,
     *,
@@ -282,6 +274,7 @@ def stated_pages(
     starts: frozenset[int],
     box: PageBox,
     head: tuple[str, str, str] = ("", "", ""),
+    roles: Sequence[str] = (),
 ) -> dict[int, PageIdentity]:
     """State every page as it will print, keyed by number, so a height can be bound to it.
 
@@ -328,7 +321,7 @@ def stated_pages(
         cues.setdefault(ends, set()).add("cue-in")
     stated: dict[int, PageIdentity] = {}
     for page in pages.pages:
-        role = page_role(page.number)
+        role = role_for(page.number, roles)
         stubs = tuple(block for block in page.blocks if _is_stub(body, block))
         furniture = set(cues.get(page.number, ()))
         if page.blocks and page.blocks[0] in starts:
@@ -439,6 +432,7 @@ def earn_pages(
     kinds_that_may_be_held: frozenset[str] = frozenset({"closing", "sponsor", "other"}),
     rendered_pages: Mapping[str, float] | None = None,
     page_identities: Mapping[int, PageIdentity] | None = None,
+    roles: Sequence[str] = (),
 ) -> PageFit:
     """A boundary does not automatically earn a sheet.
 
@@ -483,7 +477,7 @@ def earn_pages(
     identities: dict[int, PageIdentity] = dict(page_identities or {})
     rebuilt: list[Fitted] = [pages[0]]
     for index, page in enumerate(pages[1:], start=2):
-        capacity = box.capacity(page.number)
+        capacity = furniture.capacity_for(box, role_for(page.number, roles))
         share = page.used_px / capacity if capacity else 1.0
         if share >= MIN_PAGE_SHARE:
             rebuilt.append(page)
@@ -533,7 +527,7 @@ def earn_pages(
             )
             rebuilt.append(page)
             continue
-        if planned <= box.capacity(previous.number):
+        if planned <= furniture.capacity_for(box, role_for(previous.number, roles)):
             # The page folds into the one before it: its number becomes that page's, and `verified`
             # says whether this candidate was the page the browser drew.
             findings.append(

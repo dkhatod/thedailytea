@@ -48,7 +48,7 @@ overflows. Each of those is a test in `test_composition_pages.py`.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Final
 
 from app.composition.intent.archetypes import (
@@ -62,6 +62,7 @@ from app.composition.intent.archetypes import (
     MAX_ITEMS_PER_PAGE,
     MIN_ITEMS_PER_PAGE,
     ONCE,
+    REFUSED,
     ROLE_ORDER,
     ROLES,
     TAKES,
@@ -80,10 +81,12 @@ from app.composition.stance import Stance
 
 __all__ = [
     "BEAM",
+    "EARNED",
     "GESTURES",
     "MAX_ITEMS_PER_PAGE",
     "MIN_ITEMS_PER_PAGE",
     "POINTS",
+    "REFUSED",
     "ROLES",
     "ROLE_ORDER",
     "SEQUENCE_CODES",
@@ -245,15 +248,27 @@ def _rest_of(ctx: _Ctx) -> tuple[str, ...]:
     return tuple(role for role in ctx.candidates if role not in {FRONT, CLOSE})
 
 
+def _closing(ctx: _Ctx) -> tuple[tuple[str, int], ...]:
+    """The back page ends the edition, when this voice prints one.
+
+    A stance's `refuses` applies to every role, the two the search inserts included (Q90 §2,
+    defect 4): a page written in directly is still a page the stance has to own.
+    """
+    return ((CLOSE, 0),) if CLOSE in ctx.candidates else ()
+
+
 def _moves(state: _State, ctx: _Ctx) -> tuple[tuple[str, int], ...]:
     """Every legal move, in the declared order: a role and the items it takes."""
-    if state.placed >= ctx.pages:
+    if state.placed >= ctx.pages or CLOSE in state.roles:
+        # The back page is terminal: once it is placed the edition has ended, whatever the
+        # allowance still holds (Q90 §2, defect 2).
         return ()
     if state.placed == 0:
         # Page one is the front — unless the day has no lead, and then page one earns what the
         # day has. The front's refusal is recorded either way, so the downgrade is legible. A day
         # that earns no page at all plans none, and the refusals are the answer.
-        roles = (FRONT,) if _takes(FRONT, state, ctx) else _rest_of(ctx)
+        front = FRONT in ctx.candidates and bool(_takes(FRONT, state, ctx))
+        roles = (FRONT,) if front else _rest_of(ctx)
         return tuple(
             (role, take)
             for role in roles
@@ -261,9 +276,9 @@ def _moves(state: _State, ctx: _Ctx) -> tuple[tuple[str, int], ...]:
             for take in _takes(role, state, ctx)
         )
     if state.at >= len(ctx.rest):
-        return ((CLOSE, 0),)  # the material is spent; the edition ends on its back page
+        return _closing(ctx)  # the material is spent; the edition ends on its back page
     if state.placed + 1 == ctx.pages:
-        return ((CLOSE, 0),)  # the last page is the back page
+        return _closing(ctx)  # the last page is the back page
     moves = tuple(
         (role, take)
         for role in _rest_of(ctx)
@@ -273,7 +288,7 @@ def _moves(state: _State, ctx: _Ctx) -> tuple[tuple[str, int], ...]:
     # A page the position forbids (a second briefs page in a row, a gesture next to a gesture)
     # ends the edition rather than printing a repeat of the page before: a shorter paper, not a
     # duller one.
-    return moves or ((CLOSE, 0),)
+    return moves or _closing(ctx)
 
 
 def _advance(plan: _Plan, role: str, take: int, ctx: _Ctx) -> _Plan:
@@ -428,8 +443,16 @@ class PageSequence:
     pages: tuple[PlannedPage, ...]
     refusals: tuple[Reason, ...]
     unplaced: tuple[str, ...]
+    #: The items the material itself refused before any page could be planned: nothing to print.
+    #: Beside `unplaced`, so a consumer can account for the whole input — placed, unplaced or
+    #: refused — and no item leaves the plan without a trace (Q90 §2, defect 5).
+    refused_items: tuple[Reason, ...]
     budget: int
+    #: The voice's name, which the edition records and an archive reprints. The object rides
+    #: alongside it because the paginator re-asks the material question of a page it has fitted
+    #: (`archetypes.revalidate`), and that question reads the stance's devices.
     stance: str
+    voice: Stance | None = None
 
     @property
     def gestures(self) -> int:
@@ -454,6 +477,7 @@ class PageSequence:
                 for page in self.pages
             ],
             "refusals": [reason.as_dict() for reason in self.refusals],
+            "refused_items": [reason.as_dict() for reason in self.refused_items],
             "unplaced": list(self.unplaced),
         }
 
@@ -493,6 +517,13 @@ def plan_sequence(
         raise SequenceError("page-count", {"pages": available, "ceiling": EDITION_PAGES_MAX})
     if beam < 1:
         raise SequenceError("beam", {"beam": beam})
+    # An item the profile refused is not unplaced material: it was never material (Q90 §2, 5).
+    # It is carried beside `unplaced` so the input is accounted for from end to end.
+    refused_items = tuple(
+        Reason(row.refusal.kind, row.refusal.code, {**dict(row.refusal.params), "item": row.id})
+        for row in profiles.values()
+        if row.refusal is not None
+    )
     rest = tuple(row for row in profiles.values() if row.refusal is None)
     ctx = _Ctx(
         rest=rest,
@@ -503,20 +534,33 @@ def plan_sequence(
         budget=stance.air.gestures(available),
         candidates=candidate_roles(stance),
     )
-    winner = _search(ctx)
-    refusals = _refusals(winner, ctx)
-    if winner is None:
-        return PageSequence(
-            pages=(),
-            refusals=refusals,
-            unplaced=tuple(row.id for row in rest),
-            budget=ctx.budget,
-            stance=stance.name,
-        )
+    # The gesture budget and the turn's bound are the **edition's**, and its length is only known
+    # once the material is exhausted (Q90 §4). Plan for the allowance; if the paper ends short and
+    # its own length buys fewer gestures, plan again for that length. Each pass is strictly
+    # shorter than the last, so the loop terminates and the answer stays deterministic.
+    while True:
+        winner = _search(ctx)
+        if winner is None:
+            return PageSequence(
+                pages=(),
+                refusals=_refusals(None, ctx),
+                unplaced=tuple(row.id for row in rest),
+                refused_items=refused_items,
+                budget=ctx.budget,
+                stance=stance.name,
+                voice=stance,
+            )
+        length = len(winner.pages)
+        spent = sum(1 for page in winner.pages if page.gesture)
+        if length >= ctx.pages or spent <= stance.air.gestures(length):
+            break
+        ctx = replace(ctx, pages=length, budget=stance.air.gestures(length))
     return PageSequence(
         pages=winner.pages,
-        refusals=refusals,
-        unplaced=tuple(row.id for row in rest[winner.state.at :]),
+        refusals=_refusals(winner, ctx),
+        unplaced=tuple(row.id for row in ctx.rest[winner.state.at :]),
+        refused_items=refused_items,
         budget=ctx.budget,
         stance=stance.name,
+        voice=stance,
     )

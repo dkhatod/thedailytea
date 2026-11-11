@@ -111,8 +111,6 @@ def furniture_findings(plan: Mapping[str, Any], drawn: Mapping[str, Any]) -> lis
     the reserve is short: the page prints taller than its paper.
     """
     geometry = plan.get("geometry") or {}
-    # Every role's reserve, when the plan states them (`PageBox.as_dict`). A plan written before
-    # a role had a reserve of its own carries the two measured numbers only.
     declared = geometry.get("furniture") or {
         "front": geometry.get("furniture_front"),
         "reading": geometry.get("furniture_reading"),

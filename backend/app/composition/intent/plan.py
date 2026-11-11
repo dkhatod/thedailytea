@@ -448,7 +448,7 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
     if contract.box is not None and contract.box.format != shape:
         # Heights belong to a format. A different page format gets its own estimate-driven
         # pagination; the caller re-measures it (measure → place → re-measure).
-        contract = build_intent(contract.source, shape=shape)
+        contract = build_intent(contract.source, shape=shape, sequence=contract.sequence)
     envelope = next(i for i in contract.source["items"] if i["id"] == contract.lead.item)
 
     pages: list[dict[str, Any]] = []
@@ -527,7 +527,7 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
     content = [
         (row, page)
         for row, page in zip(pages, contract.pages, strict=True)
-        if page.role in ("front", "reading")
+        if page.role != "close"
     ]
     for index, (page, source_page) in enumerate(content):
         body = _source_body(contract)

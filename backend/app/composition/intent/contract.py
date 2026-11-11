@@ -21,6 +21,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Final
 
+from app.composition.intent import furniture
 from app.composition.intent.devices import (
     BlockRange,
     Device,
@@ -33,7 +34,8 @@ from app.composition.intent.devices import (
 from app.composition.intent.devices import (
     Sentence as Sentence,
 )
-from app.composition.intent.folding import earn_pages, page_role, stated_pages
+from app.composition.intent.folding import earn_pages, stated_pages
+from app.composition.intent.furniture import role_for
 from app.composition.intent.geometry import PageBox, box
 from app.composition.intent.material_digest import material_sha256
 from app.composition.intent.pagination import (
@@ -116,6 +118,10 @@ class Page:
     repeats: tuple[tuple[str, float], ...] = ()
     jump_head: str | None = None
     note: str | None = None
+    #: The role this page was planned to have and could not keep, with what it wanted and what the
+    #: page's own material had. `role` above is then the fallback (`reading`), and this is why —
+    #: a downgrade a reader can audit, never a silent one (ADR-0071 §7, Q88 §1.3).
+    refused: Reason | None = None
     used_px: float = 0.0
     overflow_px: float = 0.0
     shrunk: tuple[tuple[int, float, float], ...] = ()
@@ -148,6 +154,7 @@ class Page:
             "repeats": [[name, round(height, 1)] for name, height in self.repeats],
             "jump_head": self.jump_head,
             "note": self.note,
+            "refused": None if self.refused is None else self.refused.as_dict(),
             "used_px": round(self.used_px, 1),
             "overflow_px": round(self.overflow_px, 1),
             "fits": self.fits,
@@ -206,6 +213,10 @@ class Contract:
     #: Repeats that printed because identity could not prove sameness (Q34): the opposite
     #: observation to `exclusions`, since the reader gets this picture.
     identity_uncertain: tuple[Reason, ...] = ()
+    #: The sequence this edition was composed under, when one was given: what each page is for,
+    #: what was refused and what was left unplaced. Frozen with the contract, because a page's
+    #: role is part of what it prints and an archived edition keeps the roles it was printed with.
+    sequence: Any = None
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -225,6 +236,7 @@ class Contract:
                 "name": self.source.get("name"),
                 "items": [i["id"] for i in self.source["items"]],
             },
+            "sequence": None if self.sequence is None else self.sequence.as_dict(),
             "material_sha256": self.material_sha256,
             "geometry": self.box.as_dict() if self.box is not None else None,
             "findings": [finding.as_dict() for finding in self.findings],
@@ -545,6 +557,7 @@ def build_intent(
     | None = None,
     device_heights: Mapping[str, float] | None = None,
     rendered_pages: Mapping[str, float] | None = None,
+    sequence: Any = None,
 ) -> Contract:
     """Read the frozen material, then paginate it by capacity for one page format.
 
@@ -552,6 +565,12 @@ def build_intent(
     estimate stands and the caller re-measures: measure → place → re-measure. `rendered_pages` is
     the whole-page re-measure, keyed by `folding.candidate_key`; the fold pass decides a merge on
     it, and this file only hands it on.
+
+    `sequence` is the plan from `pages.plan_sequence` (pass 3): it says what each page is *for*,
+    and every page is cut against the capacity its role leaves and takes that role for its
+    position. Without it the paginator is the one this engine printed before roles existed — page
+    one is the front and every page after it reads (`geometry.role_for`) — so all 176 existing
+    call sites keep their answer.
     """
     items = list(material.get("items") or ())
     if not items:
@@ -565,6 +584,21 @@ def build_intent(
     from app.composition.intent.profile import profile_material
 
     lead_profile = profile_material(material)[str(envelope.get("id"))]
+    # Same seam, one pass up: `pages` reaches `archetypes`, which imports this module for the page
+    # floor, so the role rules come in locally. The schedule is a plan of content pages only: the
+    # contract appends the back page itself, and a page past the schedule is a continuation.
+    # Q90 §1: the sequence proposes a role **per item**; the paginator chooses what a fitted page
+    # carries. The proposal binds to the item the planned page is named for, and only the page
+    # that opens that item may carry it — a continuation of the lead has no proposal of its own
+    # and is a reading page unless its own material earns better. The reserve for cutting follows
+    # the same fact, and only page one is ever cut for a proposal: every later page is a
+    # continuation until the paginator prints a second item.
+    lead_id = str(envelope.get("id"))
+    proposed = {
+        page.items[0]: page.role for page in (sequence.pages if sequence is not None else ())
+        if page.items
+    }.get(lead_id)
+    roles = (proposed,) if proposed else ()
     body = _body(envelope)
     if not _paragraphs(body):
         raise ContractError(f"item {envelope.get('id')!r} has no paragraph blocks to print")
@@ -641,12 +675,19 @@ def build_intent(
         device_heights,
     )
     fit = paginate(
-        _with_devices(printable, {"figure": chosen_figure, "pull_quote": chosen_quote}), page_box
+        _with_devices(printable, {"figure": chosen_figure, "pull_quote": chosen_quote}),
+        page_box,
+        roles=roles,
     )
     # A boundary inside a page starts a new page, and the page numbers move with it: the findings
     # are renamed here, so a record written before the split names the page the artifact prints.
     split = split_at_boundaries(
-        fit.pages, owner=owner, heights=heights_by_block, box=page_box, findings=fit.findings
+        fit.pages,
+        owner=owner,
+        heights=heights_by_block,
+        box=page_box,
+        findings=fit.findings,
+        roles=roles,
     )
     # A boundary does not buy a sheet: fold or hold what cannot fill one, and decide a fold on the
     # height the browser drew for this candidate (`rendered_pages`). The pages are stated as they
@@ -665,9 +706,15 @@ def build_intent(
             str(envelope.get("deck") or ""),
             str(envelope.get("byline") or ""),
         ),
+        roles=roles,
     )
     earned = earn_pages(
-        split, owner=owner, box=page_box, rendered_pages=rendered_pages, page_identities=stated
+        split,
+        owner=owner,
+        box=page_box,
+        rendered_pages=rendered_pages,
+        page_identities=stated,
+        roles=roles,
     )
     # A continuation's two pages are the pages its block prints on, resolved against the finished
     # artifact: a boundary split can move one half without the other, and a shifted page number
@@ -714,15 +761,24 @@ def build_intent(
         for finding in (*fit.findings, *page_findings)
         if finding.code == "pagination.picture-deferred" and "block" in finding.params
     }
+    first_printed = printable[0].block
     pages: list[Page] = []
     for page in fitted:
         runs = _runs(page.blocks)
+        # The page's **own** material decides its role (Q90 §1). The proposal reaches only the page
+        # that opens the item it was made for; every other page of that item is a continuation,
+        # and a continuation is a reading page. A proposal this page cannot carry falls back to
+        # `reading` with `page.refused` naming what it wanted and what this page had.
+        role, refused = _page_role(
+            page, runs, sequence, proposed, first_printed, lead_profile, body
+        )
         span = BlockRange(page.blocks[0], page.blocks[-1] + 1)
         identity_block = _identity_block(found, page.blocks, body)
         pages.append(
             Page(
                 number=page.number,
-                role=page_role(page.number),
+                role=role,
+                refused=refused,
                 reason=page.reason,
                 blocks=tuple(page.blocks),
                 ranges=runs,
@@ -897,7 +953,7 @@ def build_intent(
                     "held.omitted-for-space",
                     {
                         "rows": [row.title for row in held],
-                        "would_need_px": round(page_box.capacity(1), 1),
+                        "would_need_px": round(furniture.capacity_for(page_box, "front"), 1),
                         "why": "no page has space to fill after the story ends",
                     },
                 )
@@ -950,10 +1006,39 @@ def build_intent(
         exclusions=exclusions,
         short_blocks=short_blocks(body),
         identity_uncertain=found.identity_uncertain,
+        sequence=sequence,
         accounting=found.accounting(
             index for page in pages for span in page.ranges for index in range(span.start, span.end)
         ),
     )
+
+
+def _page_role(
+    page: Any,
+    runs: Sequence[BlockRange],
+    sequence: Any,
+    proposed: str | None,
+    first_printed: int,
+    lead_profile: Any,
+    body: Sequence[Mapping[str, Any]],
+) -> tuple[str, Reason | None]:
+    """The role this fitted page carries, and the refusal when its material cannot carry it.
+
+    No sequence: the front/reading rule, exactly as before (`geometry.role_for`). With one: the
+    proposal for the item the page opens, revalidated against the page's own blocks — its own
+    pictures, its own quotation, its own figures (Q90 §1). A page that opens nothing new is a
+    continuation and reads.
+    """
+    from app.composition.intent.archetypes import page_material, revalidate
+
+    if sequence is None or sequence.voice is None:
+        return role_for(page.number), None
+    if proposed is None or first_printed not in page.blocks:
+        return "reading", None
+    material = page_material(
+        lead_profile, body, tuple((run.start, run.end) for run in runs)
+    )
+    return revalidate(proposed, material, sequence.voice)
 
 
 def check_contract(contract: Contract, material: Mapping[str, Any]) -> list[Finding]:

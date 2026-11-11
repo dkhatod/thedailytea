@@ -30,6 +30,8 @@ import math
 from dataclasses import dataclass
 from typing import Final
 
+from app.composition.intent import furniture
+
 MM: Final[float] = 96 / 25.4  # CSS px per millimetre at 96dpi
 
 # --- Pictures ---------------------------------------------------------------
@@ -119,9 +121,7 @@ class PageBox:
         return max(1, int(self.text_w // (self.font_px * 0.5)))
 
     def capacity(self, page_number: int) -> float:
-        """What a page can hold after its own furniture. Front pages carry more."""
-        furniture = self.furniture_front if page_number == 1 else self.furniture_reading
-        return max(1.0, self.content_h - furniture)
+        return furniture.capacity_for(self, furniture.role_for(page_number))
 
     def display_px(self, kind: str, chars: int) -> float:
         """What a display repeat costs the page it prints on, before anything is measured.

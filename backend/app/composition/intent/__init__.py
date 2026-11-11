@@ -49,6 +49,7 @@ from app.composition.intent.ledger import (
     emission_ledger,
     reconcile,
 )
+from app.composition.intent.pages import PageSequence, earned, plan_sequence
 from app.composition.intent.plan import surface_plan
 
 # `Figure` is the contract's record (value, clause, block range) and already answers to the
@@ -96,6 +97,7 @@ __all__ = [
     "MaterialProfile",
     "Omission",
     "Page",
+    "PageSequence",
     "Passage",
     "Quotation",
     "Reason",
@@ -109,7 +111,9 @@ __all__ = [
     "build_intent",
     "check_contract",
     "dom_check",
+    "earned",
     "emission_ledger",
+    "plan_sequence",
     "profile_material",
     "reconcile",
     "segment",
