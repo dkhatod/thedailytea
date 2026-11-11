@@ -650,9 +650,20 @@ describe('which plugin takes a pasted link', () => {
 
 	it('names a platform that has no plugin yet', () => {
 		expect(detectSource('vimeo.com/123')).toEqual({ error: 'No plugin found for vimeo.com.' });
-		expect(detectSource('https://open.spotify.com/show/1')).toEqual({
-			error: 'No plugin found for open.spotify.com.'
-		});
+	});
+
+	it('sends a Spotify link to Connect Spotify instead of reading it as a feed', () => {
+		for (const link of ['https://open.spotify.com/show/1', 'spotify.com/artist/2']) {
+			const result = detectSource(link);
+			expect('error' in result && result.error).toMatch(/Spotify is added by connecting/);
+		}
+	});
+
+	it('groups and explains Spotify sources', () => {
+		const spotify = src({ plugin_id: 'spotify', feed_url: null });
+		expect(groupOf(spotify)).toEqual({ key: 'music', label: 'Spotify' });
+		const failing = { ...spotify, health: 'failed', last_run_status: 'failed' };
+		expect(errorNote({ ...failing, last_run_error: 'auth_required' })).toMatch(/connected again/);
 	});
 
 	it('refuses common sites that can never be a feed, with no fetch', () => {

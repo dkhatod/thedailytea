@@ -239,7 +239,6 @@ def test_a_feed_link_that_cannot_be_public_is_rejected(raw: str) -> None:
     [
         "https://www.youtube.com/@someone",
         "youtu.be/abc",
-        "https://open.spotify.com/show/1",
         "vimeo.com/123",
         "https://www.facebook.com/somepage",
         "https://www.facebook.com/feed",  # a page called "feed", not a feed

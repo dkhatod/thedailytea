@@ -37,7 +37,8 @@ export const PLUGIN_GROUPS: Record<string, { key: string; label: string }> = {
 	all_events: { key: 'events', label: 'Local events' },
 	anilist: { key: 'anime', label: 'Anime & manga' },
 	youtube: { key: 'video', label: 'Video' },
-	google_news: { key: 'news', label: 'News' }
+	google_news: { key: 'news', label: 'News' },
+	spotify: { key: 'music', label: 'Spotify' }
 };
 
 /** The container a source belongs to. Substack is a tag; the rest is its plugin. */
@@ -92,7 +93,6 @@ export function isAdded(entry: StarterSource, sources: Source[]): boolean {
 const UNSUPPORTED_HOSTS = [
 	'youtube.com',
 	'youtu.be',
-	'spotify.com',
 	'vimeo.com',
 	'twitch.tv',
 	'netflix.com',
@@ -213,6 +213,14 @@ export function detectSource(typed: string): Detected {
 	const news = parseGoogleNewsLink(value);
 	if (news !== null) {
 		return 'error' in news ? { error: news.error } : { kind: 'google_news', feed: news.feed };
+	}
+	// Spotify is added by connecting an account, not by a link (ADR-0111): a link
+	// names one artist or show, and the source reads everything the account follows.
+	if (onList(host, ['spotify.com'])) {
+		return {
+			error:
+				'Spotify is added by connecting your account: open Add a source, then Spotify, then Connect Spotify.'
+		};
 	}
 	if (
 		onList(host, UNSUPPORTED_HOSTS) &&
@@ -656,6 +664,14 @@ const PLUGIN_ERRORS: Record<string, Record<string, ErrorNote>> = {
 		},
 		not_found: {
 			text: 'YouTube says this channel, playlist or video is missing or private.',
+			retries: false
+		}
+	},
+	// `auth_required` here is the connection, not a login typed into the source: it
+	// was disconnected or revoked, or the account is not allowed for this app.
+	spotify: {
+		auth_required: {
+			text: 'Spotify needs to be connected again. Use Add a source, then Spotify, then Reconnect.',
 			retries: false
 		}
 	}

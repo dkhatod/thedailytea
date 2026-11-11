@@ -38,7 +38,6 @@ UNSUPPORTED_HOSTS = (
     # source of a YouTube feed prints nothing: the feed has no article text).
     "youtube.com",
     "youtu.be",
-    "spotify.com",
     "vimeo.com",
     "twitch.tv",
     "netflix.com",
