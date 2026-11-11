@@ -12,7 +12,6 @@ next edition: a printed edition keeps the placements it was composed with.
 from __future__ import annotations
 
 import uuid
-from copy import deepcopy
 from typing import Any
 
 from fastapi import APIRouter, Depends
@@ -22,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import current_user, get_session, require_same_origin
 from app.core.auth.service import AuthenticatedUser
 from app.core.papers import LAYOUT_PRESETS
+from app.services.layout_resolved import resolved_presets
 from app.services.layouts import get_layout, set_layout
 
 router = APIRouter(prefix="/v1", tags=["papers"], dependencies=[Depends(require_same_origin)])
@@ -51,7 +51,7 @@ async def get_paper_layout(
 ) -> LayoutOut:
     return LayoutOut(
         layout=await get_layout(session, user_id=user.id, profile_id=profile_id),
-        presets=deepcopy(LAYOUT_PRESETS),
+        presets=resolved_presets(LAYOUT_PRESETS),
     )
 
 
@@ -64,4 +64,4 @@ async def put_paper_layout(
 ) -> LayoutOut:
     layout = await set_layout(session, user_id=user.id, profile_id=profile_id, layout=body.layout)
     await session.commit()
-    return LayoutOut(layout=layout, presets=deepcopy(LAYOUT_PRESETS))
+    return LayoutOut(layout=layout, presets=resolved_presets(LAYOUT_PRESETS))

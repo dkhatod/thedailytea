@@ -43,6 +43,7 @@ from app.composition.widths import WIDTHS
 from app.core.errors import AppError
 from app.rankers import RANKERS
 from app.repositories.profiles import ProfileRepository
+from app.services.layout_resolved import with_resolved
 
 # --- The vocabulary the composer reads -------------------------------------
 
@@ -143,8 +144,14 @@ class InvalidLayoutError(AppError):
 async def get_layout(
     session: AsyncSession, *, user_id: uuid.UUID, profile_id: uuid.UUID
 ) -> dict[str, Any]:
-    """The paper's stored layout. Another user's paper is `NotFoundError`."""
-    return (await ProfileRepository(session, user_id=user_id).get(profile_id)).layout
+    """The paper's layout, with what each block prints at.
+
+    Another user's paper is `NotFoundError`. The answer is added to a copy on the
+    way out (`services.layout_resolved`), so the stored layout is what the caller
+    holds and the next save writes it back unchanged.
+    """
+    stored = await ProfileRepository(session, user_id=user_id).get(profile_id)
+    return with_resolved(stored.layout)
 
 
 async def set_layout(
@@ -154,18 +161,22 @@ async def set_layout(
     profile_id: uuid.UUID,
     layout: Mapping[str, Any],
 ) -> dict[str, Any]:
-    """Store a validated layout. The next edition reads it; printed ones do not.
+    """Store a validated layout, and answer with the paper just written.
 
     The 404 comes before validation: whether a paper exists is not a fact a
     validation message may leak. A layout saved before schema 3 is normalised
     first, so a paper the reader already owns can be saved again.
+
+    The answer carries the same `resolved` a read does, so a surface that updates
+    itself from a save stays truthful without reloading; the store holds only what
+    the caller sent, because `validate_layout` refuses a block that carries it.
     """
     profiles = ProfileRepository(session, user_id=user_id)
     await profiles.get(profile_id)
     clean = without_legacy_feed_keys(layout)
     validate_layout(clean)
     stored = await profiles.update_layout(profile_id, layout=clean)
-    return stored.layout
+    return with_resolved(stored.layout)
 
 
 def without_legacy_feed_keys(layout: Mapping[str, Any]) -> dict[str, Any]:

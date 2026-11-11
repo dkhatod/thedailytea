@@ -7,12 +7,15 @@
  * schedule" is how a page and a dialog start disagreeing.
  *
  * A save answers with the paper it just wrote, so a container updates its own
- * snapshot instead of re-loading and hoping the two agree.
+ * snapshot instead of re-loading and hoping the two agree. That answer is the
+ * layout the API stored, which carries what each block prints at (`resolved`,
+ * ADR-0076). The answer is display only: `composable` strips it before anything
+ * is sent back, and the API refuses it, so it never reaches a stored paper.
  */
 import { error, redirect, type RequestEvent } from '@sveltejs/kit';
 import { apiFetch, messageFor } from './api';
 import { parseScheduleForm, type PaperSchedule } from '../paper/schedule';
-import { applyLayoutForm, describeLayoutFault, type Layout } from '../paper/layout';
+import { applyLayoutForm, composable, describeLayoutFault, type Layout } from '../paper/layout';
 import type { Paper } from '../paper/types';
 import type { DraftCoverage, PaperSettingsData, SearchPage, SourceChoice } from '../settings/data';
 
@@ -125,7 +128,7 @@ export async function savePaperSettings(
 			message: `Layout saved. The schedule was not: ${messageFor(timed.code)}`
 		};
 	}
-	return { ok: true, layout: parsed.layout, schedule: timed.data };
+	return { ok: true, layout: written.layout, schedule: timed.data };
 }
 
 /** Replace the layout with the Front page preset. The schedule is untouched. */
@@ -148,18 +151,18 @@ export async function resetPaperLayout(event: RequestEvent): Promise<WriteResult
 	if (!preset) {
 		return { ok: false, status: 502, message: 'The paper preset is not available.' };
 	}
-	const written = await writeLayout(event, preset);
+	const written = await writeLayout(event, composable(preset));
 	if (!written.ok) {
 		return { ...written, message: `The layout was not reset: ${written.message}` };
 	}
-	return { ok: true, layout: preset, schedule: schedule.data };
+	return { ok: true, layout: written.layout, schedule: schedule.data };
 }
 
 /** Write a layout, and say why if the backend refuses it. */
 async function writeLayout(
 	event: RequestEvent,
 	layout: Layout
-): Promise<{ ok: true } | { ok: false; status: number; message: string }> {
+): Promise<{ ok: true; layout: Layout } | { ok: false; status: number; message: string }> {
 	const result = await apiFetch<PaperLayout>(event, layoutPath(event.params.slug!), {
 		method: 'PUT',
 		body: { layout }
@@ -175,5 +178,5 @@ async function writeLayout(
 			message: fault ? describeLayoutFault(fault) : messageFor(result.code)
 		};
 	}
-	return { ok: true };
+	return { ok: true, layout: result.data.layout };
 }

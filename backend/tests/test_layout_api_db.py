@@ -49,6 +49,21 @@ def _authored() -> dict:
     return layout
 
 
+def _written(layout: dict) -> dict:
+    """The layout a save stored, out of the layout a response answered with.
+
+    A read and a save both answer with what each block prints at (`resolved`,
+    ADR-0076), which is beside the layout rather than part of it: the store holds
+    only what a person chose, so a test that speaks about the stored paper drops
+    the answer first.
+    """
+    clean = copy.deepcopy(layout)
+    for section in clean.get("sections", []):
+        for block in section.get("blocks", []):
+            block.pop("resolved", None)
+    return clean
+
+
 async def test_a_new_paper_starts_from_the_front_page_preset(
     api: httpx.AsyncClient, users: list[str]
 ) -> None:
@@ -70,8 +85,12 @@ async def test_put_stores_the_layout_the_next_edition_reads(
 
     r = await api.put(f"/v1/profiles/{paper}/layout", json={"layout": layout})
     assert r.status_code == 200, r.text
-    assert r.json()["layout"] == layout
-    assert (await api.get(f"/v1/profiles/{paper}/layout")).json()["layout"] == layout
+    # The answer travels beside the layout: what it says about each block is
+    # stated, and the paper it describes is the one that was saved.
+    written = r.json()["layout"]
+    assert written["sections"][0]["blocks"][0]["resolved"]["because"] == "style:lead"
+    assert _written(written) == layout
+    assert _written((await api.get(f"/v1/profiles/{paper}/layout")).json()["layout"]) == layout
 
     async with database.session_factory() as s:
         stored = (
@@ -98,7 +117,7 @@ async def test_put_refuses_an_invalid_layout_and_names_the_field(
     api: httpx.AsyncClient, users: list[str]
 ) -> None:
     paper = await _paper(api, users)
-    before = (await api.get(f"/v1/profiles/{paper}/layout")).json()["layout"]
+    before = _written((await api.get(f"/v1/profiles/{paper}/layout")).json()["layout"])
     bad = copy.deepcopy(before)
     bad["sections"][0]["pages"] = 0
 
@@ -108,7 +127,7 @@ async def test_put_refuses_an_invalid_layout_and_names_the_field(
     body = r.json()
     assert body["code"] == "invalid_layout"
     assert body["errors"] == [{"field": "sections[0].pages", "code": "out_of_range"}]
-    assert (await api.get(f"/v1/profiles/{paper}/layout")).json()["layout"] == before
+    assert _written((await api.get(f"/v1/profiles/{paper}/layout")).json()["layout"]) == before
 
 
 async def test_a_paper_saved_before_schema_3_re_saves_and_the_retired_key_is_dropped(
@@ -127,14 +146,15 @@ async def test_a_paper_saved_before_schema_3_re_saves_and_the_retired_key_is_dro
         )
         await s.commit()
 
-    # The paper as it is read back — a stored layout, key and all.
-    read_back = (await api.get(f"/v1/profiles/{paper}/layout")).json()["layout"]
+    # The paper as it is read back — a stored layout, key and all. The answer
+    # beside each block is the payload's, so this test speaks about the paper.
+    read_back = _written((await api.get(f"/v1/profiles/{paper}/layout")).json()["layout"])
     assert read_back["sections"][0]["feed"]["types"] == ["article"]
 
     r = await api.put(f"/v1/profiles/{paper}/layout", json={"layout": read_back})
 
     assert r.status_code == 200, r.text
-    saved = r.json()["layout"]
+    saved = _written(r.json()["layout"])
     assert saved["sections"][0]["feed"] == {"tags": ["news"]}
     # Nothing else moved: the save wrote the paper the reader authored.
     assert saved["sections"][1:] == read_back["sections"][1:]
@@ -179,7 +199,7 @@ async def test_block_look_round_trips(api: httpx.AsyncClient, users: list[str]) 
     r = await api.put(f"/v1/profiles/{paper}/layout", json={"layout": layout})
     assert r.status_code == 200, r.text
 
-    stored = (await api.get(f"/v1/profiles/{paper}/layout")).json()["layout"]
+    stored = _written((await api.get(f"/v1/profiles/{paper}/layout")).json()["layout"])
     first = stored["sections"][0]["blocks"][0]
     assert (first["look"], first["width"]) == ("row", "half")
 
@@ -196,7 +216,7 @@ async def test_unknown_look_refused_on_save(
 ) -> None:
     """A value the composer cannot print is refused, and the paper is untouched."""
     paper = await _paper(api, users)
-    before = (await api.get(f"/v1/profiles/{paper}/layout")).json()["layout"]
+    before = _written((await api.get(f"/v1/profiles/{paper}/layout")).json()["layout"])
     bad = copy.deepcopy(before)
     bad["sections"][0]["blocks"][0].update(block)
 
@@ -204,7 +224,7 @@ async def test_unknown_look_refused_on_save(
 
     assert r.status_code == 422, r.text
     assert r.json()["errors"] == [{"field": field, "code": "bad_value"}]
-    assert (await api.get(f"/v1/profiles/{paper}/layout")).json()["layout"] == before
+    assert _written((await api.get(f"/v1/profiles/{paper}/layout")).json()["layout"]) == before
 
 
 async def test_another_users_paper_is_404(api: httpx.AsyncClient, users: list[str]) -> None:

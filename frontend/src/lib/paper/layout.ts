@@ -53,8 +53,12 @@ export type Block = {
 	 * composer's answer instead of a table of its own. It is a *default*, never a
 	 * stored choice: it is stripped before a draft is saved, because writing it
 	 * back would freeze today's answer into every saved paper.
+	 *
+	 * `null` is an answer too: the block's own definition does not decide the look,
+	 * so the day's items do, and a settings response has not seen them (Q63). The
+	 * surface then says the paper decides rather than naming a look.
 	 */
-	resolved?: ResolvedBlock;
+	resolved?: ResolvedBlock | null;
 	[key: string]: unknown;
 };
 
