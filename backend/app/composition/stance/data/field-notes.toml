@@ -15,16 +15,25 @@ paper = "#f5f0e3"
 accent = "#8c2a1c"
 
 [type]
-caption_px = 10.5
-brief_px = 13.5
-body_px = 15.0
-deck_px = 18.0
-second_px = 24.0
-section_px = 30.0
-title_px = 46.0
-feature_px = 68.0
-display_px = 104.0
-turn_px = 112.0
+# Sheet 4 of docs/studies/directions-scale.html states three of these ten: 46px for the head
+# (line 86, italic), 15px for the body (line 87, set left), 11.5px for the margin note (line 90).
+# The other seven are the reading scale the study gives every sheet on purpose: "Same material,
+# same five grammars, rebuilt at the reading scale: 15px body at 1.5, decks at 18px, captions at
+# 10.5px, a ten-step scale" (lines 111-112). The earlier study did carry a smaller voice
+# (docs/studies/directions.html lines 65-68: 42px head, 12px body, 10px note), and the reading
+# floor is what harmonised it. So this voice differs in face, alignment, ink and the margin, not
+# in size; TASK-DK0295 records why the one size sheet 4 could justify (`brief_px = 11.5`) is not
+# spent. A changed step here is a design decision, and the surface reads it from this block.
+caption_px = 10.5  # under floor as the sheet's 9.5 note label (line 91); the 10.5px floor wins
+brief_px = 13.5  # not on sheet 4: its 11.5 margin note (line 90) is a device's size, not a step
+body_px = 15.0  # sheet 4 line 87
+deck_px = 18.0  # not on sheet 4 (this voice prints no deck)
+second_px = 24.0  # not on sheet 4; the shared pull quote is 24 (line 24)
+section_px = 30.0  # not on sheet 4
+title_px = 46.0  # sheet 4 line 86, italic there: the size is Broadside's title step too
+feature_px = 68.0  # not on sheet 4: this voice prints no statistic ([devices] statistic = false)
+display_px = 104.0  # not on sheet 4: its largest type is its 46px head
+turn_px = 112.0  # not on sheet 4
 
 [measure]
 # One column, wide enough to hold the same characters per line as broadside's
