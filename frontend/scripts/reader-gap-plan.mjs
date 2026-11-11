@@ -52,17 +52,32 @@ export function itemOf(page, lead) {
   return page?.item ?? lead;
 }
 
+/**
+ * Which item a **region's** rows index: the region's own, else the page's.
+ *
+ * A block index is meaningful only inside one body (`TASK-DK0291`), and a page may carry a second
+ * placement: page 6 of `long-read` A4 prints `item-00`'s blocks 40..43 in its first region and
+ * `item-09`'s blocks 0..2 in its second. Keying the rows on the page's item attributed another
+ * body's indices to the page's story and reported a reading-order inversion and a duplicate that do
+ * not exist. Every reader of a plan needs this one answer, so it is answered here once.
+ */
+export function regionItem(page, region, lead) {
+  return region?.item ?? itemOf(page, lead);
+}
+
 /** The edition's lead item: the one whose segmentation the plan publishes. */
 export function leadItem(plan) {
   return plan.lead?.item ?? null;
 }
 
 /** Every row a page prints, in drawing order, with the region it sits in. */
-export function bodyRows(page) {
+export function bodyRows(page, lead = null) {
   const rows = [];
   for (const region of page?.regions ?? []) {
     for (const row of region.blocks?.body ?? []) {
-      if (typeof row.block === 'number') rows.push({ ...row, region });
+      if (typeof row.block === 'number') {
+        rows.push({ ...row, region, item: regionItem(page, region, lead) });
+      }
     }
   }
   return rows;
@@ -101,8 +116,8 @@ export function checkAccounting(plan, scope) {
   const lead = leadItem(plan);
   const printed = new Map();
   for (const page of plan.pages ?? []) {
-    const item = itemOf(page, lead);
-    for (const row of bodyRows(page)) {
+    for (const row of bodyRows(page, lead)) {
+      const item = row.item;
       if (!printed.has(item)) printed.set(item, new Set());
       printed.get(item).add(row.block);
     }
@@ -191,9 +206,11 @@ export function checkReadingOrder(plan, scope) {
   const lead = leadItem(plan);
   const order = [];
   plan.pages?.forEach((page, index) => {
-    const item = itemOf(page, lead);
-    if (!order[item]) order[item] = [];
-    for (const row of bodyRows(page)) order[item].push({ page: index + 1, row });
+    for (const row of bodyRows(page, lead)) {
+      const item = row.item;
+      if (!order[item]) order[item] = [];
+      order[item].push({ page: index + 1, row });
+    }
   });
   for (const [item, rows] of Object.entries(order)) {
     for (let at = 1; at < rows.length; at += 1) {
@@ -281,22 +298,31 @@ export function checkReadingOrder(plan, scope) {
 export function checkHeads(plan, scope, drawn = null) {
   const findings = [];
   const lead = leadItem(plan);
-  const seenItems = new Set();
   plan.pages?.forEach((page, index) => {
-    const rows = bodyRows(page);
-    const item = itemOf(page, lead);
-    const first = !seenItems.has(item);
-    if (rows.length) seenItems.add(item);
+    const rows = bodyRows(page, lead);
     if (!rows.length) return;
+    // **A region says whether it opens a piece.** A continuation region carries no title and does
+    // not open anything, even when it is the first page that prints its item: page 7 of `long-read`
+    // A4 continues `item-09` whose opening was page 6, and reading "this page's item is new" as
+    // "this page opens it" asked a continuation for a head it must not have (`TASK-DK0349`).
+    const opening = rows.find((row) => (row.region?.role ?? '') !== 'continuation') ?? null;
+    if (!opening) return;
+    const item = opening.item;
+    const first = true;
     const label = labelOf(plan, index);
     const heads = headsOf(plan, index, drawn?.[index]).filter((one) => one);
     const stated = (page.regions ?? []).map((region) => (region.blocks?.title ?? '').trim()).filter(Boolean);
-    // The title the plan states for this piece elsewhere on the page: the head that is right.
-    const expected = [...new Set([
-      (page.segment?.title ?? '').trim(),
-      (page.running_title ?? '').trim(),
-      item === plan.lead?.item ? (plan.lead?.title ?? '').trim() : ''
-    ].filter(Boolean))];
+    // The head that is right: the opening placement's own title, and only that. Falling back to
+    // the page's segment or the edition's lead would accept the *page's* story on a page that
+    // opens another one, which is the disagreement this check exists to catch.
+    const openingTitle = (opening.region?.blocks?.title ?? '').trim();
+    const expected = openingTitle
+      ? [openingTitle]
+      : [...new Set([
+          (page.segment?.title ?? '').trim(),
+          (page.running_title ?? '').trim(),
+          item === plan.lead?.item ? (plan.lead?.title ?? '').trim() : ''
+        ].filter(Boolean))];
     if (first && page.role && PRINTING_ROLES.has(page.role)) {
       if (heads.length === 0) {
         findings.push({
@@ -323,8 +349,16 @@ export function checkHeads(plan, scope, drawn = null) {
     }
     const placements = (page.regions ?? []).filter((region) => (region.blocks?.body ?? []).length);
     if (placements.length < 2) return;
+    // A title is expected **where a placement opens a piece**, not once per placement: a
+    // continuation carries no title, and one title on a page of two placements is correct
+    // (`long-read` A4 page 6: a continuation and an opening) (`TASK-DK0349`).
+    const openings = placements.filter((region) => (region.role ?? '') !== 'continuation');
+    const named = openings.filter((region) => (region.blocks?.title ?? '').trim());
     const distinct = [...new Set(stated)];
-    if (stated.length && distinct.length !== placements.length) {
+    // An **opening** that states no title is a piece that arrived unnamed. A continuation is
+    // allowed its own section head, so counting titles against placements asked a page for a head
+    // its continuation must not have (`mixed-day` A4 page 8: one opening, two titles) (DK0349).
+    if (named.length !== openings.length) {
       findings.push({
         code: 'plan.head-collapsed',
         scope,
@@ -332,7 +366,7 @@ export function checkHeads(plan, scope, drawn = null) {
         label,
         placements: placements.length,
         stated,
-        detail: `page ${index + 1} (${label}) carries ${placements.length} placements and ${distinct.length} title(s): ${stated.map((head) => `“${head}”`).join(', ')}`
+        detail: `page ${index + 1} (${label}) carries ${placements.length} placement(s), ${openings.length} of them opening a piece, and ${named.length} of those state a title: ${stated.map((head) => `“${head}”`).join(', ')}`
       });
     }
     const headsDrawn = drawn ? [...new Set(heads)] : heads;

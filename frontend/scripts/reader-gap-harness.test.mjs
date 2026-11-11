@@ -119,3 +119,69 @@ test('a plan with no refused opening renders none and says so', () => {
   assert.equal(report.asks.openings_declined.answer, 'none');
   assert.match(report.asks.openings_declined.sentence, /no page refused an opening/);
 });
+
+
+// --- the plan reader: a page's second body, and what "opens" means (TASK-DK0349) -------------
+
+const { checkPlan: check } = await import('./reader-gap-plan.mjs');
+
+/** A mixed page: a continuation of one story, then another story's opening. */
+function mixedPage(number, { openingTitle = 'Six places open before seven', dropTitle = false } = {}) {
+  const body = (block) => ({ block, kind: 'paragraph', text: `Block ${block}.` });
+  return {
+    number,
+    item: 'item-00',
+    role: 'reading',
+    grid: { columns: 1 },
+    reserve_px: 100,
+    used_px: 700,
+    overflow_px: 0,
+    fits: true,
+    ranges: [{ start: 40, end: 43 }],
+    regions: [
+      { item: 'item-00', role: 'continuation', blocks: { title: '', body: [body(40), body(41), body(42)] } },
+      {
+        item: 'item-09',
+        role: 'opening',
+        blocks: { title: dropTitle ? '' : openingTitle, body: [body(0), body(1)] }
+      }
+    ]
+  };
+}
+
+function mixedPlan() {
+  return {
+    schema: 1,
+    label: 'mixed',
+    geometry: GEOMETRY,
+    lead: { item: 'item-00', title: 'The lead' },
+    accounting: { printed: 5, excluded: 0, held: 0, dropped: 0 },
+    pages: [mixedPage(6)]
+  };
+}
+
+test('a page carrying two bodies reports no reading-order, duplicate or head finding', () => {
+  const checked = check(mixedPlan(), { name: 'mixed', shape: 'a4' });
+
+  assert.deepEqual(checked.findings, [], 'the second body is its own body, and a continuation opens nothing');
+});
+
+test('a block really drawn twice on one page still reddens', () => {
+  const doctored = mixedPlan();
+  const rows = doctored.pages[0].regions[0].blocks.body;
+  doctored.pages[0].regions[0].blocks.body = [...rows, { ...rows[0] }];
+
+  const codes = check(doctored, { name: 'mixed', shape: 'a4' }).findings.map((one) => one.code);
+
+  assert.ok(codes.includes('plan.block-drawn-twice'), codes);
+  assert.ok(codes.includes('plan.reading-order'), codes);
+});
+
+test('a page that really opens a piece without a head still reddens', () => {
+  const doctored = mixedPlan();
+  doctored.pages[0].regions[1].blocks.title = '';
+
+  const codes = check(doctored, { name: 'mixed', shape: 'a4' }).findings.map((one) => one.code);
+
+  assert.ok(codes.includes('plan.head-collapsed'), codes);
+});
