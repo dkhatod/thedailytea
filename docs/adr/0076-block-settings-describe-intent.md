@@ -112,8 +112,9 @@ has one home, so surface, validator and tests agree with the composer by constru
 ### Negative
 
 "Why this look" is read from the frozen `presented_as` record, not a saved key; and the derivation
-is silent about spans, so a block the page narrowed prints a narrower look with
-`look_because: too_narrow`.
+is silent about spans, so a block the page narrowed prints a narrower look — and the answer now
+says so in one place: `resolved.because: "too_narrow"` with `adjusted_from` naming what the person
+chose (amendment 01 replaced the earlier `look_because` spelling with the typed reason).
 
 ### Neutral
 
