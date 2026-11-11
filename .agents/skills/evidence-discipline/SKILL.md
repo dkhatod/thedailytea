@@ -35,6 +35,7 @@ list; add a class only when a real defect fits none of them.
 | 9 | **silent omission** | an expected input or result disappears without the required accounting | remove an item and assert the consumer or audit names what is missing and why |
 | 10 | **broken association (orphan or widow)** | related information becomes detached, leaving a misleading or unusable fragment | split or move the related parts across a boundary; assert the relationship survives or is explicitly accounted for |
 | 11 | **order and continuity** | all units exist, but their required order or continuity changes | cross a processing boundary with a continuing unit followed by another; assert the required sequence is preserved |
+| 12 | **label outranks evidence** | a shape, prefix, label or boundary that *locates* something is used as authority to **delete** or **promote** it | feed the rule inputs from other domains that share the shape; assert each is handled, not absorbed |
 
 Two rules for using the list:
 
@@ -42,3 +43,44 @@ Two rules for using the list:
   add a class only when it changes how a future failure would be found.
 - Record each material claim with its probe, result and limits. Follow the host project's evidence
   format when it has one; do not assume a particular task tracker or command exists.
+
+## Why a reviewer finds the root cause first, and the five-minute sweep that closes the gap
+
+A reviewer wins for one structural reason: **it generates inputs from other domains; we generate them from the domain of
+our own rule.** A rule written for newsletter prompts is probed by us with newsletter prompts, and by a reviewer with
+datelines, captions, verse lines, sports results, bylines and price lists. It also has no stake in the story we already
+told. Both advantages are reproducible; do them before the review, not after.
+
+**1 · The shape-swap ledger.** For any rule that classifies, keeps or removes, list the shapes it matches and then fill
+every shape with **three owners**: platform chrome (must go), editorial text (must stay), structural furniture (ambiguous
+by default). A shape with only one owner filled is untested.
+
+| shape | chrome | editorial | structural |
+|---|---|---|---|
+| three short parts, `|` or `·` | `YouTube | Apple | Spotify` | `Paris · France · 1944` · `The sea | The sky | The shore` | a nav row with no links |
+| starts with a verb | `Subscribe now` | `Share prices fell 12%` | — |
+| whole block is a link | `…is here.` | a cited source line | a caption credit `In her natural habitat | Getty` |
+| a numbered paragraph | — | `1 — Sacred margins` | `1. The council approved the budget…` |
+| a picture | — | the item's own image | a divider |
+
+Every row above was a real defect or a real false positive in one session. The left column passes; the middle column is
+where deletion happens.
+
+**2 · A destructive decision needs a second, independent fact.** Removal, promotion to a heading, or treating a block as
+furniture is destructive. One fact — a prefix, a shape, a label, a separator count — is never enough; require a second
+fact that does not share the first's source (the target of every part, an audited name list, the source element kind).
+A constructive decision (print it, keep it) needs one fact.
+
+**3 · Attribute every number to the stage that produced it.** A pipeline that fills, cuts, folds and re-measures produces
+numbers from different stages. Before explaining a number, trace the stages and say which one each came from; a break
+record from stage *a* and a page use from stage *b* can contradict each other innocently. Name the formula too:
+`content − used` and `content − used − reserve` are different quantities, and mixing them is a silent error.
+
+**4 · Refute before you claim.** Before writing a claim to the owner, name what would make it false and run the cheapest
+probe that would show it. Five minutes here beats a review round. In one session, five confident claims were refuted by
+measurement — "no banker is the cause", "a section always opens a page", "the device lookup causes the air", a mixed
+subtraction, and a test that proved itself.
+
+**5 · Audit the review too, including your own.** State what the probe does not establish: which revision, which pass,
+which inputs, which path. A counterexample proves a loss exists; it does not prove how often, nor that the production
+path is affected.
