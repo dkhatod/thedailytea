@@ -1,6 +1,8 @@
 # ADR-0082: the composer flag, and the plan stored beside the layout
 
-- **Status:** proposed (drafted with TASK-DK0323; a human merges it with the code).
+- **Status:** **accepted by the owner** (2026-11-11). The code is `00d497fe` · `2b46c8fa` · `a0fc14cc` ·
+  `0226feac`; the flag is a profile setting, the plan is stored beside the layout, and a refusal falls back with a
+  reason.
 - **Date:** 11 November 2026.
 - **Related:** ADR-0072 (build alongside, option C), ADR-0013 §11 (a placement names its own text), ADR-0047.
 

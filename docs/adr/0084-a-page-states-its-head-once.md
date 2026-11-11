@@ -1,5 +1,6 @@
 # ADR-0084: A page states its head once, and a boundary may locate but not outrank
-- **Status:** proposed
+- **Status:** **accepted by the owner** (2026-11-11). The code is `716ee0df` · `eba987fc` · `1f9532ce` ·
+  `f45d4bc1` · `3f5fce17`; each of the four rules has its falsifier and its sweep.
 - **Date:** 2026-11-11
 - **Deciders:** Dhruv Khatod
 - **Related:** TASK-DK0321, ADR-0079 (a boundary locates, it does not decide), ADR-0083 (a split block reaches the reader as written pieces), `docs/composition.md`, `frontend/src/lib/layout/fromPlan.ts`, `scripts/slice/surface/slice.{js,css}`

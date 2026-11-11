@@ -1,5 +1,6 @@
 # ADR-0083: A split block's pieces reach the reader as written pieces
-- **Status:** proposed
+- **Status:** **accepted by the owner** (2026-11-11). The code is `db5a31c9` · `468a3c2d`; a continued block's
+  pieces carry `split_offset_utf16`, the adapter cuts there, and the joined pieces equal the whole text byte for byte.
 - **Date:** 2026-11-11
 - **Deciders:** Dhruv Khatod
 - **Related:** TASK-DK0321, ADR-0010 (block kinds), ADR-0013 §11 (block ranges), `docs/composition.md`, `pagination.paragraph.continued`
