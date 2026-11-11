@@ -11,12 +11,12 @@ const solar = { observedAt: Date.now(), isDay: false, transitions: [], validUnti
 const weather = { observedAt: Date.now(), temperature: 20, condition: 'Rain', theme: 'rain' as const, solar };
 function store() {
 	const data = new Map<string, string>();
-	return { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => { data.set(key, value); } } as Storage;
+	return { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => { data.set(key, value); }, removeItem: (key: string) => { data.delete(key); } } as Storage;
 }
-beforeEach(() => { vi.resetAllMocks(); vi.mocked(fetchWeather).mockResolvedValue(weather); vi.mocked(loadPreferences).mockResolvedValue({ location: place, unit: 'F', mode: 'manual', writeToken: 'token-a' }); });
+beforeEach(() => { vi.resetAllMocks(); vi.mocked(fetchWeather).mockResolvedValue(weather); vi.mocked(loadPreferences).mockResolvedValue({ location: place, unit: 'F', mode: 'manual', userId: 'reader-a', writeToken: 'token-a' }); });
 describe('shared weather session', () => {
 	it('restores through the supplied layout preference owner', async () => {
-		const load = vi.fn().mockResolvedValue({ location: null, unit: 'F', mode: 'manual', writeToken: 'layout-token' });
+		const load = vi.fn().mockResolvedValue({ location: null, unit: 'F', mode: 'manual', userId: 'reader-a', writeToken: 'layout-token' });
 		const session = createWeatherSession(null, vi.fn(), { load, save: vi.fn(), invalidate: vi.fn(), subscribe: vi.fn(() => () => {}), claimDeviceRefresh: vi.fn() });
 		await session.restore();
 		expect(load).toHaveBeenCalledOnce();
@@ -34,6 +34,46 @@ describe('shared weather session', () => {
 		expect(fetchWeather).toHaveBeenCalledTimes(1);
 		expect(update).toHaveBeenLastCalledWith(solar);
 	});
+	it('hides solar during revalidation and reuses fresh weather for the same session', async () => {
+		const update = vi.fn();
+		const session = createWeatherSession(store(), update);
+		await session.restore();
+		expect(fetchWeather).toHaveBeenCalledTimes(1);
+		session.suspend();
+		expect(update).toHaveBeenLastCalledWith(null);
+		session.verifyIdentity('reader-a', 'token-a');
+		session.setLocation(place);
+		await session.get(place, new AbortController().signal);
+		expect(update).toHaveBeenLastCalledWith(solar);
+		expect(fetchWeather).toHaveBeenCalledTimes(1);
+	});
+	it.each([['reader-b', 'token-b'], ['reader-a', 'token-b']])(
+		'does not reuse another session cache for %s',
+		async (userId, writeToken) => {
+			const update = vi.fn();
+			const session = createWeatherSession(store(), update);
+			await session.restore();
+			session.suspend();
+			session.verifyIdentity(userId, writeToken);
+			session.setLocation(place);
+			expect(update).toHaveBeenLastCalledWith(null);
+			await session.get(place, new AbortController().signal);
+			expect(fetchWeather).toHaveBeenCalledTimes(2);
+		}
+	);
+	it('rejects a prior account tab cache after reload, even at the same place', async () => {
+		const storage = store();
+		await createWeatherSession(storage, vi.fn()).restore();
+		vi.mocked(loadPreferences).mockResolvedValue({ location: place, unit: 'F', mode: 'manual', userId: 'reader-b', writeToken: 'token-b' });
+		const { promise, resolve } = Promise.withResolvers<typeof weather>();
+		vi.mocked(fetchWeather).mockReturnValueOnce(promise);
+		const update = vi.fn();
+		const loading = createWeatherSession(storage, update).restore();
+		await vi.waitFor(() => expect(fetchWeather).toHaveBeenCalledTimes(2));
+		expect(update).toHaveBeenLastCalledWith(null);
+		resolve(weather);
+		await loading;
+	});
 	it('reports unavailable solar data when the weather provider omits it', async () => {
 		vi.mocked(fetchWeather).mockResolvedValue({ observedAt: Date.now(), temperature: 20, condition: 'Rain', theme: 'rain', solar: null });
 		const update = vi.fn();
@@ -50,7 +90,7 @@ describe('shared weather session', () => {
 		const loading = session.restore();
 		await Promise.resolve();
 		session.setLocation(other);
-		finish({ location: place, unit: 'F', mode: 'manual', writeToken: 'token-a' });
+		finish({ location: place, unit: 'F', mode: 'manual', userId: 'reader-a', writeToken: 'token-a' });
 		await loading;
 		expect(fetchWeather).not.toHaveBeenCalled();
 		await session.get(other, new AbortController().signal);

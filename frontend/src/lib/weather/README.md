@@ -106,6 +106,10 @@ surfaces; text on light newspaper and source cards keeps its dark ink.
   signals contain no account or location data;
   BroadcastChannel and storage notifications are best-effort, with visibility
   refresh as a fallback.
+- The tab-local observation cache includes the account ID and rounded-coordinate
+  key, never the write token. Navigation hides it until the session is verified.
+  A changed session or account discards the in-memory observation; a cache
+  restored after a page reload is used only for the same verified account.
 - Display units default to Fahrenheit. `onunit` reports restoration and changes
   so the parent can format its weather chip consistently. Use the shared
   `formatTemperature` helper; provider data and theme thresholds stay in Celsius.

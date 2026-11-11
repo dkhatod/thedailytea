@@ -14,6 +14,7 @@
 
 	import { formatTemperature, locationRecord, MAX_AGE_MS, type City, type TemperatureUnit, type Weather, type WeatherLocation, type WeatherTheme } from './weather';
 
+	const weatherContext = homeWeather();
 	let { onweather, onobservation, onunit, onlocation, fetchweather = fetchWeather }: WeatherPanelProps = $props();
 	const inputId = $props.id();
 	let place = $state<WeatherLocation | null>(null);
@@ -121,13 +122,14 @@
 			}
 		}, restore);
 	}
-	const panelPreferences = createPanelPreferences(homeWeather()?.preferences ?? createPreferenceOwner(), {
+	const panelPreferences = createPanelPreferences(weatherContext?.preferences ?? createPreferenceOwner(), {
 		reset(resetUnit) {
 			cancel(); neutral(); place = null; mode = 'manual'; choosing = true; cities = []; query = ''; message = '';
 			if (resetUnit) { unit = 'F'; onunit?.(unit); }
-			onlocation?.(null);
+			if (resetUnit && weatherContext?.suspendWeather) weatherContext.suspendWeather(); else onlocation?.(null);
 		},
 		restore(preferences, refreshDevice) {
+			weatherContext?.verifyWeatherIdentity?.(preferences.userId, preferences.writeToken);
 			mode = preferences.mode;
 			unit = preferences.unit;
 			onunit?.(unit);

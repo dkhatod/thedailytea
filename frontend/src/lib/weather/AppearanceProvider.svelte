@@ -48,12 +48,14 @@
 		const activeSession = createWeatherSession(storage, (value) => { solar = value; update(); }, weather?.preferences);
 		session = activeSession;
 		const unsubscribeWeather = weather?.preferences?.subscribe(() => {
-			activeSession.setLocation(null);
+			activeSession.suspend();
 			void activeSession.restore();
 		});
 		identitySync = startWeatherIdentitySync(() => weather?.preferences?.invalidate());
 		identitySync.publish();
 		if (weather) {
+			weather.suspendWeather = () => { activeSession.suspend(); };
+			weather.verifyWeatherIdentity = (userId, token) => { activeSession.verifyIdentity(userId, token); };
 			weather.setSolarLocation = (location) => { session?.setLocation(location); };
 			weather.getWeather = (location, signal) => activeSession.get(location, signal);
 			weather.setSolar = (value) => { solar = value; update(); };
@@ -71,7 +73,7 @@
 			identitySync?.destroy();
 			identitySync = undefined;
 			owner.destroy();
-			if (weather) { delete weather.setSolarLocation; delete weather.setSolar; delete weather.getWeather; }
+			if (weather) { delete weather.setSolarLocation; delete weather.setSolar; delete weather.getWeather; delete weather.suspendWeather; delete weather.verifyWeatherIdentity; }
 		};
 	});
 </script>

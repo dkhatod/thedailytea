@@ -185,6 +185,41 @@ test('another tab invalidates a pending old-account weather read', async ({ page
   await other.close();
 });
 
+test('a switched account cannot reuse the prior account forecast at the same place', async ({ page, context }) => {
+  await mockWeather(page, { location: PARIS, unit: 'F', mode: 'manual' });
+  await page.goto('/home');
+  await skipEntrance(page);
+  await openWeather(page);
+  await expectTheme(page, 'rain');
+  const { promise, resolve } = Promise.withResolvers<void>();
+  let newForecasts = 0;
+  await page.route('https://api.open-meteo.com/**', async (route) => {
+    newForecasts++;
+    await promise;
+    await route.fulfill({ json: {
+      current: { temperature_2m: 21, weather_code: 0, wind_speed_10m: 5, time: Math.floor(Date.now() / 1000) }
+    } });
+  });
+  await page.route('**/api/weather/prefs', (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    return route.fulfill({ json: {
+      user_id: 'reader-b', write_token: 'token-b', saved: true,
+      preferences: { location: PARIS, unit: 'F', mode: 'manual' }
+    } });
+  });
+  await context.addCookies([{ name: 'tdt_session', value: 'e2e-b', url: 'http://localhost:4173' }]);
+  await page.evaluate(() => {
+    const channel = new BroadcastChannel('dailytea.weather.session-changed');
+    channel.postMessage('switch-to-reader-b');
+    channel.close();
+  });
+  await expect.poll(() => newForecasts).toBe(1);
+  await expectTheme(page, 'neutral');
+  await expect(page.locator('summary.wxchip')).toHaveAccessibleName('Local weather: set location');
+  resolve();
+  await expectTheme(page, 'clear');
+});
+
 test("weather provider failure resets both homepage themes without blocking the edition", async ({
   page,
 }) => {

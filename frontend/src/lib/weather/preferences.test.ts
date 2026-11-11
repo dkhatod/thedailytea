@@ -3,14 +3,14 @@ import { createPreferenceOwner, loadPreferences } from './preferences';
 
 const place = { version: 1 as const, label: 'Paris', latitude: 48.86, longitude: 2.35 };
 const prefs = { location: place, unit: 'C' as const, mode: 'manual' as const };
-const envelope = (token = 'token-a') => ({ saved: true, write_token: token, preferences: prefs });
+const envelope = (token = 'token-a') => ({ user_id: 'reader-a', saved: true, write_token: token, preferences: prefs });
 
 describe('account weather preferences', () => {
 	it('requires a valid session token on reads', async () => {
 		const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(envelope())));
-		await expect(loadPreferences(fetcher)).resolves.toEqual({ ...prefs, writeToken: 'token-a' });
+		await expect(loadPreferences(fetcher)).resolves.toEqual({ ...prefs, userId: 'reader-a', writeToken: 'token-a' });
 		expect(fetcher).toHaveBeenCalledWith('/api/weather/prefs', { cache: 'no-store' });
-		for (const data of [{ ...envelope(), write_token: '' }, { ...envelope(), write_token: undefined }, { ...envelope(), preferences: { ...prefs, mode: 'other' } }]) {
+		for (const data of [{ ...envelope(), user_id: '' }, { ...envelope(), write_token: '' }, { ...envelope(), write_token: undefined }, { ...envelope(), preferences: { ...prefs, mode: 'other' } }]) {
 			await expect(loadPreferences(vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(data))))).rejects.toThrow();
 		}
 	});
@@ -18,7 +18,7 @@ describe('account weather preferences', () => {
 		const data = { ...envelope(), preferences: { location: place, unit: 'C' } };
 		const device = { ...envelope(), preferences: { ...prefs, mode: 'device' } };
 		await expect(loadPreferences(vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(device))))).resolves.toMatchObject({ mode: 'device' });
-		await expect(loadPreferences(vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(data))))).resolves.toEqual({ ...prefs, writeToken: 'token-a' });
+		await expect(loadPreferences(vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(data))))).resolves.toEqual({ ...prefs, userId: 'reader-a', writeToken: 'token-a' });
 		for (const response of [new Response('', { status: 503 }), new Response(JSON.stringify({ ...envelope(), preferences: { unit: 'F' } }))]) {
 			await expect(loadPreferences(vi.fn<typeof fetch>().mockResolvedValue(response))).rejects.toThrow();
 		}
