@@ -130,7 +130,7 @@ HEAD_ALWAYS: Final[frozenset[str]] = frozenset(
 
 #: The display steps a page's head may print at, in the order the plan reports them. One list, so
 #: the box carries exactly the steps a head can use and `grid_of` records no others.
-HEAD_MEASURE_STEPS: Final[tuple[str, ...]] = ("display", "feature", "title", "section")
+HEAD_MEASURE_STEPS: Final[tuple[str, ...]] = ("display", "feature", "title", "section", "deck")
 
 #: The step each role's head prints at. A head is **one** piece of furniture at one size, and the
 #: page's job decides which: a front leads with the paper's display step, a feature opener with its
@@ -171,9 +171,9 @@ ROLE_HEAD_LINES: Final[dict[str, int]] = {
 def page_head(box: PageBox, role: str, title: str = "") -> dict[str, object]:
     """The one field a plan page states about its head: the size of the step it prints at.
     `head_px` used to be 45 on every page — a font size charged as a height, and one size for a
-    front, a second lead and a brief (`harness-local/arch-bench/target/gaps.md` row 1). It is now the
+    front, a second lead and a brief (`arch-bench/target/gaps.md` row 1). It is now the
     stance's step for the page's role, and the reader prints titles at it.
-    **The box is the region's, and only the region's.** A page row already states `head` as the three
+    **The box is the region's, and only the region's.** A page row already states `head` as the
     **words** a sheet prints (`printed_head`, on a page that carries two pieces). Stating the box
     under the same key overwrote them, so a mixed page declared a size where the measured round
     reads a title. `region_head` below is the box; this is the page's summary of its size.
@@ -183,13 +183,13 @@ def page_head(box: PageBox, role: str, title: str = "") -> dict[str, object]:
     return {"head_px": round(head_block(box, role, title=title or None).px, 1)}
 
 
-def region_head(box: PageBox, role: str, title: str = "") -> dict[str, object]:
+def region_head(box: PageBox, role: str, title: str = "", deck: str = "") -> dict[str, object]:
     """The head a reader draws above one region: a box, from its own words and this page's role.
     `reserve` charged the page's head by role before pagination, so a page cannot be over its box by
     its own head; this states the height those words really cost, and the region's own is
     authoritative over the page's summary (`page_head`).
     """
-    return {"head": head_block(box, role, title=title or None).as_dict()}
+    return {"head": head_block(box, role, title=title or None, deck=deck).as_dict()}
 
 
 @dataclass(frozen=True)
@@ -238,8 +238,19 @@ def head_step(box: PageBox, role: str) -> tuple[str, float, float]:
     return "", head_bootstrap(box), 1.0
 
 
+#: The line an attribution prints on, in px: the reader's own `ATTRIBUTION_PX`
+#: (`frontend/src/lib/layout/fromPlan.ts`). It is furniture the head owns and nothing else charges,
+#: so the plan states it rather than leaving the sheet to invent it.
+ATTRIBUTION_PX: Final[float] = 18.0
+
+
 def head_block(
-    box: PageBox, role: str, title: str | None = None, *, measure_px: float | None = None
+    box: PageBox,
+    role: str,
+    title: str | None = None,
+    *,
+    deck: str = "",
+    measure_px: float | None = None,
 ) -> HeadBlock:
     """The box a page's head charges, from the stance's step for its role and the page's measure.
     `title=None` asks what the paginator must reserve before the words are chosen: the role's
@@ -263,9 +274,34 @@ def head_block(
     else:
         per_line = max(1.0, measure / (px * CHARS_PER_EM))
         lines = max(1, math.ceil(len(" ".join(title.split())) / per_line))
-    return HeadBlock(
-        step=step, px=px, lines=lines, h_px=lines * px * leading, measure_px=measure
-    )
+    # **The whole head, not the title alone.** A reader draws three things above the body: the
+    # title at its step, the deck at *its* step, and the attribution line in micro type. Charging it
+    # and leaving the other two to the sheet is how a page the plan called full drew past its
+    # region on six of `long-read` A4's pages. The attribution is a line, not a step: it has no size
+    # of its own in the scale, and `ATTRIBUTION_PX` is the reader's own number for it.
+    deck_line = deck_step(box)
+    deck_lines = 0
+    if deck.strip():
+        per_deck = max(1.0, measure / (deck_line[0] * CHARS_PER_EM))
+        deck_lines = max(1, math.ceil(len(" ".join(deck.split())) / per_deck))
+    h_px = lines * px * leading
+    if deck_lines:
+        h_px += deck_lines * deck_line[0] * deck_line[1]
+    # A role whose head prints on every page of its role always pays the attribution line, even when
+    # the paginator is pricing it before the words exist: it is the line under the title, not a
+    # property of the words.
+    if title is not None or role in HEAD_ALWAYS:
+        h_px += ATTRIBUTION_PX
+    return HeadBlock(step=step, px=px, lines=lines, h_px=h_px, measure_px=measure)
+
+
+def deck_step(box: PageBox) -> tuple[float, float]:
+    """The `(px, leading)` the deck prints at, or the title step when the stance states no deck."""
+    for step, px, leading in box.head_steps:
+        if step == "deck":
+            return px, leading
+    _name, px, leading = head_step(box, "reading")
+    return (px, leading) if px > 0 else (box.font_px, box.line_h)
 
 
 

@@ -392,7 +392,7 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
                 "drop_cap_block": drop_cap_block,
             },
             "pull_quote": pull,
-            **furniture.region_head(contract.box, page.role, title),
+            **furniture.region_head(contract.box, page.role, title, deck),
             # The drop cap is a page decision: the renderer reads it here, not from the item's
             # metadata.
             "drop_cap_block": drop_cap_block,
