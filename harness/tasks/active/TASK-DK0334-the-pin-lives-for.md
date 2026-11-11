@@ -33,6 +33,14 @@ by a successful write**. (3) A pin names either an **item identity** (follows up
 owner's choice, recorded on the pin and stated in the refusal when a newer version exists. (4) Two concurrent attempts on one pin
 must not both print it; the loser refuses by name.
 
+**Owner rulings (2026-11-11), which settle assumption 3 and the failure case:**
+
+1. **A pin names the item, not the version.** A story that updates is still the story the reader wanted; when a newer version
+   exists the plan records `pin.version-newer {pinned, available}` and prints the current one. An exact-version pin is not built —
+   if the wording ever matters it is a separate decision, not a second mode.
+2. **A pin is consumed by the successful write.** *"This matters today"* means today, once. It **survives a failed attempt**,
+   because a failure is not a change of mind, and it is gone after the edition is written — in the same transaction.
+
 **Rewritten ask.** The pin carries a target shape (`item` | `version`, the id, the edition it belongs to). Compose compares the
 target with the attempt, consumes the pin **in the same transaction that writes the edition**, and leaves it intact when the
 write does not happen. The plan records what was pinned, which edition consumed it, and whether a newer version existed.
