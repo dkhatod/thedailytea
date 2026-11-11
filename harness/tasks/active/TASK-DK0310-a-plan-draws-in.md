@@ -52,6 +52,29 @@ invent geometry, because a fabricated row height is the class this codebase has 
 prove it on the four snapshots at A4 and phone, and put the two papers side by side — the legacy edition's route and this one —
 so the owner can compare the same day.
 
+**Owner's instruction, 2026-11-11: this is an overhaul, so cut the fat rather than adapt to it.** *"If there's bloat we have to
+adapt to by adapting our engine to legacy we can also cut that fat and annoyance, this is also an overhaul."*
+
+So the adapter is **not** a translator of legacy furniture into plan semantics. The test for every reader field the plan is
+expected to fill:
+
+> **Does the plan have a source for this field, or does only the old composer?** If only the old composer, the field becomes
+> **optional** (or the component derives it) — the adapter must not fabricate it, and the plan must not be bent to provide it.
+
+First pass over the reader's model, with what I checked:
+
+| field | source today | decision |
+|---|---|---|
+| `PageContract{mastheadRows, sectionBandRows, sharedLabelRows, panelHeaderRows, panelFooterRows, entryMax, textColumnsMinSpan}` | the old composer's furniture arithmetic | **`PageGeometry.contract` is already optional** — the plan states furniture its own way (`furniture.role_for`, `room()`); supply nothing |
+| `Placement.sectionKey` | already `?: string \| null` | optional; a plan's region role is not a section key |
+| `PageContract.typeLadder` / `typePx` | the stance's step tokens | **plan provides** — from `typography`/stance, not fabricated |
+| `CutCounts`, `QuietSection`, `EditionNote`, `EditionLink` | edition-level accounting from the old composer | **out of scope for a plan**; the plan's `held`/`accounting` are its own shape |
+
+**Two limits on the cutting, both from immutability:** (1) an archived edition keeps its `frozen_layout`, so the reader must keep
+drawing the legacy shape — "cut" means *the new path stops needing it*, not that the type is deleted; (2) where the plan states
+the same fact in its own shape (`grid`, `furniture`, `held`, `accounting`), the adapter maps it rather than translating the old
+vocabulary into a new one.
+
 **Falsifiers.**
 
 1. `plan-a4.json` for `long-read` renders in `Reader.svelte` with the plan's page count, and every page's **columns, gutter and
@@ -61,6 +84,9 @@ so the owner can compare the same day.
 3. Nothing composes and nothing writes: no `editions` row, no `edition_items`, no API call. The route is `DEV`-only and says so.
 4. The four snapshots render at A4, and at phone width where the plan exists.
 5. The comparison is stated: what the new paper shows that the legacy one does not, and what it lacks.
+6. **The fat table**: every reader field the adapter fills is listed with its source (plan / derived / legacy-only), and each
+   legacy-only field is **left absent** with a line saying the component copes — or a defect in the component if it does not.
+   A field fabricated to satisfy a type is a failure of this task.
 
 ## Budget
 - max_attempts: 3
