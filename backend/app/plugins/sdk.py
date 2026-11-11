@@ -199,3 +199,7 @@ class PluginManifest:
     data_class: Literal["public", "personal"] = "public"  # reserved
     timeout_s: int = 30  # capped by the instance; reserved
     config_schema: dict[str, object] | None = None  # parsed config.schema.json, if present
+    # An outside account the host signs the plugin in with (ADR-0111). The host
+    # hands the plugin `access_token` in its config for one fetch; it never sees
+    # the refresh token or the app's secret.
+    auth_provider: str | None = None

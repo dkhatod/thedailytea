@@ -31,12 +31,15 @@ _KNOWN_FIELDS = frozenset(
         "data_class",
         "timeout_s",
         "config",
+        "auth",
     }
 )
 _REQUIRED_FIELDS = ("id", "name", "version", "sdk", "produces")
 _ID_RE = re.compile(r"^[a-z][a-z0-9_]{0,31}$")  # max 32 chars
 _PRODUCES_RE = re.compile(r"^[a-z][a-z0-9]*@\d+$")
 _VALID_DATA_CLASSES = ("public", "personal")
+# Outside accounts a plugin may ask the host for a token from (docs/adr/0111).
+_VALID_AUTH_PROVIDERS = ("spotify",)
 
 
 @dataclass(frozen=True)
@@ -45,7 +48,7 @@ class ManifestError(Exception):
 
     `kind` is a closed set of machine-readable reasons:
     missing_field, unknown_field, bad_id, bad_produces, bad_data_class,
-    sdk_incompatible, bad_sdk_range, unreadable, bad_config_schema. `detail`
+    sdk_incompatible, bad_sdk_range, unreadable, bad_config_schema, bad_auth. `detail`
     names the offending field. Together they form the "skipped" record the
     host writes.
     Subclasses Exception so the host can `except ManifestError` at the call
@@ -165,6 +168,18 @@ def load_manifest(path: Path) -> PluginManifest:
             raise ManifestError("unknown_field", "config must be a table with a 'schema' string")
         config_schema = load_config_schema(path.parent / config["schema"])
 
+    auth_provider = None
+    if "auth" in raw:
+        auth = raw["auth"]
+        provider = auth.get("provider") if isinstance(auth, dict) else None
+        if not isinstance(auth, dict) or set(auth) != {"provider"}:
+            raise ManifestError("unknown_field", "auth must be a table with only 'provider'")
+        if provider not in _VALID_AUTH_PROVIDERS:
+            raise ManifestError(
+                "bad_auth", f"auth provider {provider!r} is not one of {_VALID_AUTH_PROVIDERS}"
+            )
+        auth_provider = provider
+
     check_sdk_range(raw["sdk"])
 
     return PluginManifest(
@@ -176,4 +191,5 @@ def load_manifest(path: Path) -> PluginManifest:
         data_class=data_class,
         timeout_s=timeout_s,
         config_schema=config_schema,
+        auth_provider=auth_provider,
     )
