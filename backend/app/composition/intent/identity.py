@@ -11,7 +11,8 @@ the asset is normalised:
 - the host is lower-cased, because DNS is case-insensitive;
 - the path keeps its case, because `Art.png` and `art.png` may be two uploads;
 - a resize token (`w_1456`, `c_fill`, `1100x100`) is stripped, because it asks for another size of
-  one asset, and a resize parameter (`?w=800`) is dropped for the same reason;
+  one asset, and a resize parameter (`?w=800`) is dropped for the same reason — but only when its
+  **value** asks for another rendering, because `?w=cat` is a name, not a width;
 - every other query parameter is identity-bearing, so `?id=1` and `?id=2` are two pictures.
 
 A bare filename is **not** an identity: `a.example/cover.jpg` and `b.example/cover.jpg` are two
@@ -22,6 +23,7 @@ reading is doubtful the identity says so, and the repeat rule then prints rather
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from urllib.parse import unquote, urlsplit
 
@@ -33,10 +35,132 @@ SUBSTACK_FETCH = re.compile(r"substackcdn\.com/image/fetch/(.+)$", re.IGNORECASE
 #: A path segment that only encodes a size: `w_1456`, `h_600`, `c_fill`, `1100x100`.
 RESIZE_TOKEN = re.compile(r"(?:^|[-_/])(?:w_\d+|h_\d+|c_[a-z]+|\d{2,5}x\d{2,5})(?=[-_/.]|$)")
 
-#: Query parameters that ask a CDN for another rendering of the same asset: size, crop, format,
-#: quality, density. Two URLs that differ only in these are one picture; any other parameter is
-#: identity-bearing.
-RESIZE_PARAMS = frozenset({"w", "h", "q", "fit", "crop", "auto", "fm", "dpr"})
+#: A value that measures something: `800`, `1200`, `0.5`. A CDN takes a bare number; a unit
+#: (`800px`), a sign or an empty value is not a size it would render.
+NUMBER = re.compile(r"\d+(?:\.\d+)?")
+
+
+@dataclass(frozen=True)
+class ResizeValues:
+    """The values one query parameter accepts, and therefore what its value can prove.
+
+    Two kinds of resize parameter, and the difference is load-bearing. `numbers` says the parameter
+    takes a measurement: any number is a size, and the number itself is not part of the name, so
+    `?w=800` and `?w=1200` are one photograph. `modes` is the closed set of names *that parameter*
+    defines, because a name is only a rendering when the parameter takes modes: `fit=cover` renders
+    one picture twice, `fit=cat` names something this parameter does not define. A mode parameter
+    may take a comma-separated list of its names (`auto=format,compress`), so a value is a resize
+    value when every token is one — one unknown token is enough to make the value a name.
+
+    A value outside the domain is not evidence of another size, and the rule then prefers
+    identity-bearing: a duplicate prints rather than a picture being suppressed (Q34's last clause).
+    """
+
+    numbers: bool = False
+    modes: frozenset[str] = frozenset()
+
+    def accepts(self, value: str) -> bool:
+        if self.numbers and NUMBER.fullmatch(value):
+            return True
+        return all(token.strip().lower() in self.modes for token in value.split(","))
+
+
+#: What each resize parameter accepts. The domains are written per parameter rather than shared,
+#: because a shared guess is what collapsed `?w=cat` and `?w=dog` (answers Q47 item 2).
+RESIZE_VALUES: Mapping[str, ResizeValues] = {
+    # Measurements.
+    "w": ResizeValues(numbers=True),
+    "h": ResizeValues(numbers=True),
+    # Density: a number, or Cloudinary's `auto` for the requesting device's own ratio.
+    "dpr": ResizeValues(numbers=True, modes=frozenset({"auto"})),
+    # Quality: a number, or Cloudinary's `auto` with an optional strategy.
+    "q": ResizeValues(
+        numbers=True, modes=frozenset({"auto", "auto:best", "auto:good", "auto:eco", "auto:low"})
+    ),
+    # Rendering modes: how to fit the asset into the requested box.
+    "fit": ResizeValues(
+        modes=frozenset(
+            {
+                "clip",
+                "contain",
+                "cover",
+                "crop",
+                "facearea",
+                "fill",
+                "fillmax",
+                "fit",
+                "limit",
+                "lfill",
+                "lpad",
+                "max",
+                "min",
+                "pad",
+                "scale",
+                "thumb",
+            }
+        )
+    ),
+    # Which part of the asset to keep when the box is a different shape.
+    "crop": ResizeValues(
+        modes=frozenset(
+            {
+                "auto",
+                "bottom",
+                "center",
+                "closest",
+                "default",
+                "east",
+                "edges",
+                "entropy",
+                "face",
+                "faces",
+                "fill",
+                "fit",
+                "focalpoint",
+                "left",
+                "limit",
+                "north",
+                "northeast",
+                "northwest",
+                "scale",
+                "south",
+                "southeast",
+                "southwest",
+                "thumb",
+                "top",
+                "west",
+            }
+        )
+    ),
+    # A flag list: which automatic decisions to take.
+    "auto": ResizeValues(
+        modes=frozenset({"breakpoints", "compress", "format", "quality", "red-eye", "redeye"})
+    ),
+    # The output format.
+    "fm": ResizeValues(
+        modes=frozenset(
+            {
+                "avif",
+                "bmp",
+                "auto",
+                "gif",
+                "jpeg",
+                "jpg",
+                "json",
+                "mp4",
+                "pdf",
+                "png",
+                "svg",
+                "tiff",
+                "webm",
+                "webp",
+            }
+        )
+    ),
+}
+
+#: The names above: a query parameter outside this set is identity-bearing whatever its value.
+RESIZE_PARAMS = frozenset(RESIZE_VALUES)
 
 #: A percent-encoded separator. Decoding it merges two path segments, so the identity stops being
 #: a statement about one asset: sameness is uncertain, and an uncertain sameness prints.
@@ -48,12 +172,28 @@ def _normalise_path(path: str) -> str:
     return re.sub(r"-{2,}", "-", stripped).strip("-/")
 
 
-def _identity_query(query: str) -> str:
-    """The parameters that name the asset, sorted; a resize parameter is the same asset."""
-    named = [
-        part for part in query.split("&") if part and part.split("=", 1)[0] not in RESIZE_PARAMS
-    ]
-    return "&".join(sorted(named))
+def _identity_query(query: str) -> tuple[str, str | None]:
+    """The parameters that name the asset, sorted, and the first value that refused reading.
+
+    The **value** decides, not the parameter name. `?w=800` and `?w=1200` are one photograph at two
+    sizes, so the parameter is dropped; `?w=cat` and `?w=dog` are two names, so it stays. The doubt
+    is a fact worth recording (`non-numeric-resize:<parameter>`), not a reason to delete: a repeat
+    on an unread value prints rather than risk suppressing a different picture.
+    """
+    named: list[str] = []
+    doubt: str | None = None
+    for part in query.split("&"):
+        if not part:
+            continue
+        name, _, value = part.partition("=")
+        if name not in RESIZE_PARAMS:
+            named.append(part)
+        elif RESIZE_VALUES[name].accepts(value):
+            continue
+        else:
+            doubt = doubt or f"non-numeric-resize:{name}"
+            named.append(part)
+    return "&".join(sorted(named)), doubt
 
 
 @dataclass(frozen=True)
@@ -102,10 +242,12 @@ def identity_of(url: str) -> AssetIdentity:
         return AssetIdentity(f"{host}/", "no-path")
     path = _normalise_path(unquote(parts.path))
     asset = f"{host}/{path}"
-    query = _identity_query(parts.query)
+    query, unreadable = _identity_query(parts.query)
     if query:
         asset = f"{asset}?{query}"
-    why = "encoded-separator" if ENCODED_SEPARATOR.search(parts.path) else None
+    why = unreadable
+    if ENCODED_SEPARATOR.search(parts.path):
+        why = "encoded-separator"
     return AssetIdentity(asset, why)
 
 
