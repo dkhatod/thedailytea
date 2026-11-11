@@ -32,13 +32,26 @@ does an intent edition store, and what happens when the new engine refuses?
    `page_count` is the pages it draws, and a `pages-without-rows` reason names the
    difference.
 
-## 3. Consequences
+## 3. What this does not do
+
+- **One grid per edition.** The stored `geometry` carries a single page grid, so
+  a plan's per-page column counts (a front, a turn and a close read wide; a
+  reading page takes the stance's columns) flatten to that one measure when the
+  edition is drawn. The reading order and the page count survive; the plan's
+  typography does not.
+- **A page with no rows cannot be drawn.** The reader draws a page from its
+  placements, so the plan's closing page (counts, archive, held briefs, no
+  regions) has nothing to draw. The edition prints the pages it has rows for and
+  records `pages-without-rows {plan, drawn}` on the edition, so the difference is
+  visible in the data rather than papered over.
+- Both are rung 3's work — a per-page `geometry`, and a page kind that prints
+  without an item — and belong on the ladder, not in a fallback.
+
+## 4. Consequences
 
 - The flag is a settings decision, so it obeys the configurability rule: one
   sentence, a good default, and the paper reads well with it ignored.
-- Rung 3 (the plan's own typography: per-page grids, regions with their own spans)
-  needs a reader change — `geometry` must become per page. Rung 4 (an archive that
-  dual-types on `composer`) is untouched: the legacy composer still prints and
+- Rung 4 (an archive that dual-types on `composer`) is untouched: the legacy composer still prints and
   re-renders every stored edition.
 - A fallback is provable: deleting it turns `backend/tests/test_compose_intent.py`
   red (recorded in the task), and the reason survives in the row for days of
