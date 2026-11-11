@@ -71,6 +71,24 @@ def _repo(tmp_path: Path, name: str = "Dhruv Khatod", email: str = "d@t") -> Pat
     return tmp_path
 
 
+@pytest.mark.parametrize("fallback", [False, True], ids=["tracked", "fallback"])
+def test_new_task_prompts_proportional_evidence_before_plan(tmp_path: Path, fallback: bool) -> None:
+    repo = _repo(tmp_path)
+    if fallback:
+        (repo / "harness/tasks/TEMPLATE.md").unlink()
+    result = _run(repo, "task", "new", "--title", "evidence")
+    assert result.returncode == 0, result.stderr
+    task = next((repo / "harness/tasks/active").glob("TASK-*.md")).read_text()
+    assert task.index("## Evidence plan\n") < task.index("## Plan\n")
+    evidence = task.split("## Evidence plan\n", 1)[1].split("\n## Plan", 1)[0]
+    assert "evidence-discipline" in evidence
+    assert "proportional" in evidence
+    assert "mechanical" in evidence
+    assert "Consumer and outcome" in evidence
+    assert "Plausible failure" in evidence
+    assert "Falsifier" in evidence
+
+
 # ---------- initial derivation ----------
 
 

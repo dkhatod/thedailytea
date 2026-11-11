@@ -1,6 +1,6 @@
 ---
 name: evidence-discipline
-description: Expose weak assumptions and design independent, falsifiable evidence for changes or reviews. Use when implementing or reviewing behavior that transforms, selects, stores, renders, reports, or validates data.
+description: Expose weak assumptions and design independent, falsifiable evidence for non-trivial implementation, bug fixes, refactors, integrations, verification claims, or reviews. Scale the effort to the risk and the real consumer.
 ---
 
 # Evidence discipline
