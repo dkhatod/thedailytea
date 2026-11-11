@@ -34,7 +34,6 @@ from app.composition.walk_state import (
     BLOCK_LABEL,
     REASON_OPENING,
     Walk,
-    open_page,
 )
 from app.composition.walk_story import drain_block_tail, drain_parts, place_story
 from app.composition.walk_tiles import place_tile
@@ -127,15 +126,14 @@ def walk_section(
         for index, run in enumerate(runs):
             if index:
                 # The run before this one may have deferred a continuation. It
-                # finishes first: the same block reads in source order, whatever
-                # looks its items print in (`walk_story.drain_block_tail`).
-                deferred, drained = drain_block_tail(
+                # finishes first, and this run then takes the room it left: the
+                # same block reads in source order, whatever looks its items
+                # print in (`walk_story.drain_block_tail`). No page is opened
+                # here — the placement path opens one only when something does
+                # not fit, which is the rule Q104 decided.
+                deferred, _drained = drain_block_tail(
                     walk, deferred, block_key=block.key, section=section
                 )
-                if drained:
-                    opened, _why = open_page(walk)
-                    if opened is not None:
-                        walk.paper = opened
             part = block if len(runs) == 1 else replace(block, items=run.items, look=run.look)
             if run.look in ("line", "row", "agenda", "contents"):
                 place_entries(walk, part, section=section, span=span, look=run.look)

@@ -51,7 +51,11 @@ def drain_parts(walk: Walk, parts: Sequence[Part], *, section: Section) -> None:
                     section=part.section_key,
                     block=part.block_key,
                     partial=True,
-                    **({} if why == "ceiling" else {"reason": why}),
+                    # The reason travels whether or not the page ceiling caused
+                    # it: a tail stopped by the paper's last page is not the same
+                    # fact as one that ran out of space, and the Left out page
+                    # must be able to say which (Q105 §2).
+                    reason=why,
                 )
                 break
             walk.paper = opened

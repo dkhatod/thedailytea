@@ -469,14 +469,122 @@ def test_a_grid_look_is_still_refused_for_the_whole_block() -> None:
 # it may share the band with that tail: that is the sheet's business.
 
 
-def _long_story(title: str = "Long one") -> BlockItem:
+def _long_story(paragraphs: int = 7, title: str = "Long one") -> BlockItem:
+    """A story long enough to run onto a second page, whose tail is short.
+
+    Seven paragraphs puts 37 rows on the first page and a 7-row tail on the
+    second, so the tail's page has room for one more item: the case where a
+    block that splits must *not* open a page for its next run.
+    """
+    blocks = tuple({"kind": "paragraph", "text": "Sentence. " * 40} for _ in range(paragraphs))
     return BlockItem(
         item_version_id=uuid.uuid4(),
-        text=f"{title}\n" + "\n".join("Sentence." * 40 for _ in range(30)),
-        blocks=tuple({"kind": "paragraph", "text": "Sentence. " * 40} for _ in range(30)),
+        text="\n".join([title, *[str(block["text"]) for block in blocks]]),
+        blocks=blocks,
         title=title,
         item_type="article",
     )
+
+
+def _split_block_plan(thin: BlockItem, text: BlockItem):  # type: ignore[no-untyped-def]
+    return solve(
+        sections=[Section(key="front", pages=None, blocks=(Block(key="one", items=(text, thin)),))],
+        geometry=PageGeometry(),
+        type_spec=SPEC,
+        masthead=False,
+    )
+
+
+def test_a_deferred_tail_finishes_before_the_next_item_of_the_same_block() -> None:
+    """Order *and* economy: the tail first, and the next item in the room it left.
+
+    The rule Q104 decided has two halves and a test that checks only the first
+    (order) passes while the paper spends a page it did not need. Both are
+    asserted here, with the row numbers, so a future change cannot satisfy one
+    and quietly break the other.
+    """
+    text = _long_story()
+    thin = _story("Thin one", None)
+    plan = _split_block_plan(thin, text)
+    printed = [
+        (
+            placement.page,
+            "long" if placement.item_version_id == text.item_version_id else "thin",
+            placement.row,
+            placement.row_span,
+        )
+        for placement in plan.placements
+    ]
+    parts = [index for index, one in enumerate(printed) if one[1] == "long"]
+    thin_parts = [index for index, one in enumerate(printed) if one[1] == "thin"]
+    assert len(parts) > 1, f"the long story continued, which is the case under test: {printed}"
+    assert thin_parts, f"the thin item printed: {printed}"
+    assert max(parts) < min(thin_parts), (
+        f"a later item's headline printed above the tail: {printed}"
+    )
+    tail = printed[parts[-1]]
+    thin_at = printed[min(thin_parts)]
+    assert thin_at[0] == tail[0], (
+        f"the thin item was sent to another page although the tail's page had room: {printed}"
+    )
+    assert thin_at[2] == tail[2] + tail[3], (
+        f"the thin item did not take the room directly under the tail: {printed}"
+    )
+    assert thin_at[2] + thin_at[3] <= _page_rows(), f"the thin item overran its page: {printed}"
+    # And each unit keeps its own frozen facts: a past edition says which is which.
+    for placement in plan.placements:
+        facts = cast(dict[str, Any], placement.display["presented_as"])
+        if placement.item_version_id == text.item_version_id:
+            assert facts["look"] == "story"
+        else:
+            assert facts["look"] == "line"
+            assert facts["look_adjusted_from"] == "story"
+            assert facts["look_because"] == "unmet"
+
+
+def _page_rows() -> int:
+    return int(PageGeometry().rows_per_page(SPEC.leading_px))
+
+
+def test_the_editions_page_ceiling_says_why_the_tail_stopped(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """At the ceiling the ledger names the item and the reason, and nothing overruns.
+
+    A deferred tail that cannot reach another page is a *ceiling* cut. The item
+    is named (by its id, on the cut), the reason travels with it, and no
+    placement crosses its page's last row — a run that continued as if a page had
+    opened would be the silent overrun this binds.
+    """
+    import app.composition.sheet as sheet
+
+    text = _long_story(13)
+    thin = _story("Thin one", None)
+    monkeypatch.setattr(sheet, "EDITION_PAGES_MAX", 2)
+    plan = solve(
+        sections=[Section(key="front", pages=None, blocks=(Block(key="one", items=(text, thin)),))],
+        geometry=PageGeometry(),
+        type_spec=SPEC,
+        masthead=False,
+        allow_ceiling_loss=True,
+    )
+    cut = [one for one in plan.cuts if one.item_version_id == text.item_version_id]
+    assert cut, f"the tail that did not print is named: {plan.cuts}"
+    assert cut[0].code == "cut_moved_for_space", cut[0]
+    assert cut[0].params.get("reason") == "ceiling", (
+        f"the ceiling is not recorded as the reason: {cut[0].params}"
+    )
+    assert cut[0].params.get("partial") is True
+    # No continuation on a full page: every placement ends inside its page.
+    printed = [(placement.page, placement.row, placement.row_span) for placement in plan.placements]
+    per_page: dict[str, int] = {}
+    for page, row, span in printed:
+        per_page[page] = max(per_page.get(page, 0), row + span)
+    assert all(rows <= _page_rows() for rows in per_page.values()), (printed, per_page)
+
+
+def _page_rows() -> int:
+    return int(PageGeometry().rows_per_page(SPEC.leading_px))
 
 
 class _Row:
@@ -526,43 +634,3 @@ def test_the_production_path_refuses_a_tile_for_an_item_with_no_art() -> None:
     assert (resolved.look, resolved.because, resolved.missing) == ("row", "unmet", ("art",))
     assert [run.look for run in runs] == ["row"]
     assert _fields_of_placements(_solve(block)) == ["row"]
-
-
-def test_a_deferred_tail_finishes_before_the_next_item_of_the_same_block() -> None:
-    """The interrupt the split introduced: a line printed above a story's tail."""
-    long_story = _long_story()
-    thin = _story("Thin one", None)
-    plan = solve(
-        sections=[
-            Section(key="front", pages=None, blocks=(Block(key="one", items=(long_story, thin)),))
-        ],
-        geometry=PageGeometry(),
-        type_spec=SPEC,
-        masthead=False,
-    )
-    order = [placement.item_version_id for placement in plan.placements]
-    parts = [index for index, item in enumerate(order) if item == long_story.item_version_id]
-    thin_parts = [index for index, item in enumerate(order) if item == thin.item_version_id]
-    assert parts, "the long story printed"
-    assert thin_parts, "the thin item printed"
-    assert len(parts) > 1, "the long story continued, which is the case under test"
-    printed = [
-        (
-            placement.page,
-            "long" if placement.item_version_id == long_story.item_version_id else "thin",
-        )
-        for placement in plan.placements
-    ]
-    assert max(parts) < min(thin_parts), (
-        "a later item's headline printed above the story's tail: " + repr(printed)
-    )
-    # The continuation keeps its own frozen facts, and the thin item keeps its
-    # narrower one: a past edition says which unit is which.
-    for placement in plan.placements:
-        facts = cast(dict[str, Any], placement.display["presented_as"])
-        if placement.item_version_id == long_story.item_version_id:
-            assert facts["look"] == "story"
-        else:
-            assert facts["look"] == "line"
-            assert facts["look_adjusted_from"] == "story"
-            assert facts["look_because"] == "unmet"
