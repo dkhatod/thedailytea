@@ -296,7 +296,7 @@
   "backend/tests/test_looks_fixture.py": 67,
   "backend/tests/test_main.py": 218,
   "backend/tests/test_migrate.py": 320,
-  "backend/tests/test_migration_edition_status.py": 179,
+  "backend/tests/test_migration_edition_status.py": 185,
   "backend/tests/test_migration_graph.py": 33,
   "backend/tests/test_migration_substack.py": 97,
   "backend/tests/test_next_compose_at.py": 216,
