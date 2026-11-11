@@ -111,3 +111,94 @@ def test_no_opener_lands_on_a_pictures_credit_in_any_plan():
                     ), f"{path.name} p{page['number']}: opener splits a credit"
                     checked += 1
     assert checked > 0, f"no `prints: before` opener in {len(found)} plans: nothing checked"
+
+
+def test_a_stated_caption_is_bound_to_its_picture_and_asserted():
+    """The source said it: the credit keeps its picture and the plan claims nothing it did not
+    get. The shape heuristic is not consulted at all (TASK-DK0321)."""
+    from app.composition.intent.subheads import carries_opener, credit_of, opener_block
+
+    rows = [
+        {"kind": "image", "block": 7, "url": "https://example.test/photo.jpg"},
+        {"kind": "paragraph", "block": 8, "text": "In her natural habitat", "caption": True},
+        {"kind": "paragraph", "block": 9, "text": "None of this is to excuse where it landed."},
+    ]
+
+    class Run:
+        start, end = 8, 12
+
+    assert credit_of(rows[1], rows[0]) == {
+        "stated": True,
+        "params": {"block": 8, "under": 7, "chars": 22},
+    }
+    assert opener_block(rows, Run) == 9
+    assert "unverified" not in rows[1], "the source stated it: there is nothing to be unsure of"
+    assert [carries_opener(rows, at, Run) for at in range(3)] == [False, False, True]
+
+
+def test_a_shape_only_credit_is_recorded_as_unverified_and_still_moves_the_opener():
+    """The source said nothing: the plan states the inference instead of asserting it, and the
+    behaviour the opener fix landed does not regress (TASK-DK0321)."""
+    from app.composition.intent.subheads import opener_block
+
+    rows = [
+        {"kind": "image", "block": 7, "url": "https://example.test/photo.jpg"},
+        {"kind": "paragraph", "block": 8, "text": "In her natural habitat | Getty"},
+        {"kind": "paragraph", "block": 9, "text": "None of this is to excuse where it landed."},
+    ]
+
+    class Run:
+        start, end = 8, 12
+
+    assert opener_block(rows, Run) == 9, "the credit keeps its picture: the opener waits"
+    assert rows[1]["unverified"] == {
+        "kind": "unverified",
+        "code": "credit.shape-only",
+        "params": {"block": 8, "under": 7, "chars": 30},
+    }
+
+
+def test_a_run_that_opens_with_a_stated_credit_is_not_unverified():
+    """A credit under no picture is the run's own first row. When the source states it, the
+    opener stays with it and nothing is marked (TASK-DK0321)."""
+    from app.composition.intent.subheads import opener_block
+
+    rows = [
+        {"kind": "paragraph", "block": 2, "text": "A paragraph of the story above."},
+        {"kind": "paragraph", "block": 9, "text": "Photo: The Daily Tea", "credit": "Tea"},
+        {"kind": "paragraph", "block": 10, "text": "The run continues here."},
+    ]
+
+    class Run:
+        start, end = 9, 12
+
+    assert opener_block(rows, Run) == 9
+    assert "unverified" not in rows[1]
+
+
+def test_the_sweep_reports_how_many_credits_are_unverified_today():
+    """The number is the point: how many credits does the paper print on a shape alone? Prints
+    it, and refuses a record that states no reason (TASK-DK0321)."""
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    found = [path for path in (root / name for name in _PLANS) if path.exists()]
+    if not found:
+        return
+    counted: list[str] = []
+    for path in found:
+        plan = json.loads(path.read_text())
+        for page in plan.get("pages") or []:
+            for region in page.get("regions") or []:
+                for row in (region.get("blocks") or {}).get("body") or []:
+                    record = row.get("unverified") or {}
+                    if record.get("code") != "credit.shape-only":
+                        continue
+                    assert record["params"]["block"] == row["block"], "the record names its row"
+                    assert isinstance(record["params"]["under"], int), "and its picture"
+                    counted.append(f"{path.parent.name}/{path.stem} p{page['number']}")
+    print(f"\ncredits unverified (shape only): {len(counted)}")
+    for name in counted:
+        print(f"  {name}")
+    assert counted, "no credit in any plan is marked unverified: the record is not wired"

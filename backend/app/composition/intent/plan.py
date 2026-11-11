@@ -305,9 +305,9 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
         if subheads.is_subhead(row, owner):
             continue
         if (
-            page.segment is not None
+            subheads.carries_opener(body_rows, at, owner)
+            and page.segment is not None
             and owner.start != page.segment.start
-            and subheads.carries_opener(body_rows, at, owner)
         ):
             # A lead-in that the next piece names at once prints no opener of its own
             # (`contract.redundant_opener`; the contract records the collapse). The pair is a

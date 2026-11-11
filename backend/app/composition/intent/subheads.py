@@ -23,7 +23,14 @@ from typing import Any, Final
 
 from app.composition.intent.segments import KIND_SECTION
 
-__all__ = ["SUBHEAD_KIND", "carries_opener", "is_subhead", "opener_block"]
+__all__ = [
+    "SHAPE_ONLY",
+    "SUBHEAD_KIND",
+    "carries_opener",
+    "credit_of",
+    "is_subhead",
+    "opener_block",
+]
 
 #: The block kind a subhead prints as: a heading, never a paragraph.
 SUBHEAD_KIND: Final[str] = "heading"
@@ -60,24 +67,42 @@ _CREDIT_WORDS: Final = re.compile(
     re.IGNORECASE,
 )
 
+#: The fields a source could use to say "this block is my picture's caption". Reading them is
+#: not inventing them: the paper's parser writes none today (`kind`, `text`, `url` only), so
+#: every credit on disk is a shape — and says so. A new field is a seam and needs an ADR
+#: (`docs/extension-seams.md`), which is why none is added here.
+_STATED: Final[tuple[str, ...]] = ("caption", "credit", "figcaption")
 
-def _credit(row: Mapping[str, Any], above: Mapping[str, Any] | None) -> bool:
-    """Is this row a picture's credit: the plate's words, not the run's?
+#: The record a credit carries when only its shape suggests it is one. Structured, not prose:
+#: a renderer, a probe or a reviewer can read it. ADR-0079's rule is the reason it exists —
+#: shape may *locate* something, never decide it — so the plan states what it inferred.
+SHAPE_ONLY: Final[dict[str, str]] = {"kind": "unverified", "code": "credit.shape-only"}
 
-    Bound to the block above it. A short line under a picture is that picture's credit
-    — a caption row, a photographer, a wire — and it belongs there (TASK-DK0321).
+
+def credit_of(row: Mapping[str, Any], above: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """What this row is as a picture's credit: `{"stated": bool, "params": {...}}`, or None.
+
+    Bound to the block above it. A short line under a picture is that picture's credit — a
+    caption row, a photographer, a wire — and it belongs there (TASK-DK0321). Whether the
+    *source* said so is a separate question, and the answer travels with the row: a stated
+    caption is a fact; a shape-only credit is an inference the plan records as unverified.
     """
     if above is None or str(above.get("kind") or "") != "image":
-        return False
+        return None
     if str(row.get("kind") or "") not in _MARKABLE:
-        return False
+        return None
+    stated = any(row.get(key) for key in _STATED)
     text = str(row.get("text") or "").strip()
-    if len(text) > _CREDIT_MAX_CHARS:
-        return False
-    return " | " in text or bool(_CREDIT_WORDS.search(text))
+    if not stated and (
+        len(text) > _CREDIT_MAX_CHARS
+        or not (" | " in text or _CREDIT_WORDS.search(text))
+    ):
+        return None
+    params = {"block": row.get("block"), "under": above.get("block"), "chars": len(text)}
+    return {"stated": stated, "params": params}
 
 
-def opener_block(rows: Sequence[Mapping[str, Any]], owner: Any) -> Any:
+def opener_block(rows: Sequence[MutableMapping[str, Any]], owner: Any) -> Any:
     """The block that carries the opener naming the run `owner`.
 
     The run's first row carries it — unless that row is the credit of the picture above,
@@ -85,17 +110,26 @@ def opener_block(rows: Sequence[Mapping[str, Any]], owner: Any) -> Any:
     association: the reader meets photograph, run label, then the photograph's own words.
     The opener lands on the first row of the run a reader reads *as* the run. A run that
     opens with its own credit keeps the credit as its first row and the opener with it.
+
+    Every shape-only credit in the run is stamped `unverified: credit.shape-only` on the way
+    past, wherever it sits: the plan says what the shape suggests and that the source did not
+    say it, rather than asserting a caption the payload never carried. Idempotent — the plan
+    asks this for every row of a page, and the same record is written each time.
     """
     start, end = getattr(owner, "start", 0), getattr(owner, "end", 0)
+    opens = None
     for at, row in enumerate(rows):
         block = row.get("block")
         if not isinstance(block, int) or not start <= block < end:
             continue
-        if not _credit(row, rows[at - 1] if at else None):
-            return block
-    return start
+        credit = credit_of(row, rows[at - 1] if at else None)
+        if credit is not None and not credit["stated"]:
+            row["unverified"] = {**SHAPE_ONLY, "params": credit["params"]}
+        if credit is None and opens is None:
+            opens = block
+    return start if opens is None else opens
 
 
-def carries_opener(rows: Sequence[Mapping[str, Any]], at: int, owner: Any) -> bool:
+def carries_opener(rows: Sequence[MutableMapping[str, Any]], at: int, owner: Any) -> bool:
     """Does the row at `at` carry the opener for the run `owner`? One answer for the plan."""
     return rows[at].get("block") == opener_block(rows, owner)
