@@ -13,7 +13,12 @@ from __future__ import annotations
 from typing import Any, Final
 
 from app.composition.intent import furniture, pagination, subheads
-from app.composition.intent.briefs import held_briefs, held_rows
+from app.composition.intent.briefs import (
+    briefs_height,
+    briefs_that_fit,
+    held_briefs,
+    held_rows,
+)
 from app.composition.intent.contract import (
     Contract,
     Device,
@@ -478,6 +483,26 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
             # The stories held for length, as doors: their own words and their own links, while
             # the `held` record above stays as it was (`briefs.held_briefs`, TASK-DK0297).
             row["briefs"] = held_briefs(contract.held, contract.source)
+            # A door is content, and a close page with no regions was charged nothing for the
+            # rows the reader draws: three doors on the phone measured 903.3px on a page whose
+            # whole box is 683.1, and the plan said `used_px: 0`. The height is charged here, so
+            # the page states what it spends and an over-full close is refused like any other
+            # (TASK-DK0339).
+            room = furniture.capacity_for(chosen_box, row["role"], row["number"])
+            doors = row["briefs"]
+            kept = briefs_that_fit(chosen_box, doors, room)
+            if len(kept) != len(doors):
+                # A door the page cannot hold is not a held story the reader loses: the page's
+                # `list` still names every held story, one line each. The plan says which doors
+                # it printed and which it could not, so the cut is a record and not a silence.
+                row["briefs"] = kept
+                row["briefs_capped"] = [b["item"] for b in doors[len(kept):]]
+            briefs_px = briefs_height(chosen_box, kept)
+            if briefs_px:
+                row["briefs_px"] = briefs_px
+                row["used_px"] = round(row["used_px"] + briefs_px, 1)
+                row["overflow_px"] = round(max(0.0, row["used_px"] - room), 1)
+                row["fits"] = row["overflow_px"] <= 0.0
             pages.append(row)
             continue
         story = _story(page, contract, chosen)

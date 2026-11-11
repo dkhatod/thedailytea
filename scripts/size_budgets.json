@@ -33,7 +33,7 @@
   "backend/app/composition/intent/folding.py": 611,
   "backend/app/composition/intent/ledger.py": 950,
   "backend/app/composition/intent/pagination.py": 1070,
-  "backend/app/composition/intent/plan.py": 596,
+  "backend/app/composition/intent/plan.py": 621,
   "backend/app/composition/intent/report.py": 1082,
   "backend/app/composition/intent/segments.py": 1057,
   "backend/app/composition/intent/terms.py": 94,

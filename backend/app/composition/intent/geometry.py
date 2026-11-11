@@ -277,7 +277,7 @@ PHONE: Final[PageBox] = PageBox(
     # cue in the column is 16.8px of type plus its 8.8px bottom margin = 25.6, measured on the
     # rendered page; the reading reserve is 64.6 + 25.6 = 90.2 and the front is unchanged (page 1
     # has no cue to continue from).
-    furniture_front=221.4,
+    furniture_front=221.4,  # drew 347.1 of chrome (+72.3); 221.4 is 125.7 short. See DK0339.
     furniture_reading=90.2,
     folio_h=75.9,
 )

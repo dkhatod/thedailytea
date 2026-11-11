@@ -71,6 +71,32 @@ def held_briefs(held: Sequence[Any], material: Mapping[str, Any]) -> list[dict[s
     return briefs
 
 
+#: What one door costs the page that prints it, per format, measured on the rendered page:
+#: `image-heavy` phone, 2026-11-11, three doors on the close page drew 903.3px of a 965.0px page
+#: with 61.7px of chrome — 301.1px a door. A4's close page draws its doors inside the box, and the
+#: number is the same shape of measurement; a human re-records both after a round.
+BRIEF_PX: Final[dict[str, float]] = {"a4": 220.0, "phone": 301.1}
+
+
+def briefs_height(box: Any, briefs: Sequence[Mapping[str, Any]]) -> float:
+    """What these doors cost the page, in the box's own points: content, charged like a block."""
+    return round(len(briefs) * BRIEF_PX.get(box.format, 0.0), 1)
+
+
+def briefs_that_fit(box: Any, briefs: Sequence[Mapping[str, Any]], room: float) -> list[Any]:
+    """The doors this page can hold, in order. The rest are stated by the page's `list` instead.
+
+    A door is about 301px on the phone and the close page has 570px after its own reserve, so one
+    door fits and two do not; printing them anyway drew a 965px page in an 844px box. The `list`
+    names every held story whether or not its door printed, so a capped door hides nothing
+    (TASK-DK0339).
+    """
+    each = BRIEF_PX.get(box.format, 0.0)
+    if each <= 0:
+        return list(briefs)
+    return list(briefs[: int(room // each)])
+
+
 def held_rows(held: Sequence[Any]) -> list[dict[str, Any]]:
     """The close page's list of what the edition did not print: one line per held story.
 
