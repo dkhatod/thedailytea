@@ -65,3 +65,8 @@ value only where equivalence has been demonstrated on that feed.
   promotional remains unclassified until a suitability decision is reviewed on this evidence.
 - **One acceptance test is a version test**, not a text test: the arithmetic of `content_hash` and `should_insert_version`
   has been fooled before by a payload that looked unchanged.
+- **The extractor reads a copy whose anchors are text** (`_links_as_text`, `dd48432`'s successor `d99491d`). Keeping the
+  anchor *text* is the same intent as keeping the link evidence, one step earlier: no flag lifts trafilatura's rule that a
+  paragraph made only of a link is chrome, and flipping `include_links` regresses inline paragraphs by leaving a gap where
+  the tag was. The copy is input only — the plain conversion still reads the real HTML, so the target still arrives as
+  evidence. This is the mechanism; the decision above is unchanged.
