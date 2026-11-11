@@ -44,10 +44,17 @@ than it consulted them, and nothing compared a rule's existence to its use.
 2. **An item declares what it has.** `fields_of(item)` reads the payload and the blocks: `title`, `body` (non-empty text
    beyond the headline, or a paragraph/quote/heading block with text), `art`, `when`, `byline`, `summary`. A blank string
    is not a body. A picture block is `art`, never prose.
-3. **Eligible means `needs ⊆ fields`.** Checked **first**, before narrowing by span or role, in `resolve_look`.
-4. **A refusal is structured and names the lack**: `{kind: "device", code: "look.unmet", params: {look, missing, has}}`,
-   frozen on the placement as `presented_as["look_refused"]`. The next eligible look is tried; the reader is never told
-   "the paper decided". `look.unmet` is a registered code, exercised by tests.
+3. **Eligible means `needs ⊆ fields`, checked on the candidate the role adjustment produced.** A role may change the
+   candidate (a lead is a story); capability then refuses *that* candidate, and the record names both (§4). The order
+   matters: checking the requested look first would produce a refusal about a look the page never tried.
+4. **A refusal describes the candidate it refused**, and it distinguishes three facts: what the person asked for
+   (`requested`), what a role adjustment produced (`adjusted_from`, `because: "role"`), and **the candidate the check
+   refused**, with that candidate's own `missing` and `has`:
+   `{kind: "device", code: "look.unmet", params: {requested, look, adjusted_from, missing, has}}`. When the deciding
+   subject is a **block** rather than an item, the reason says so and names the item that caused it
+   (`subject: {kind: "block", block, item}`), so a placement never claims a lack that belongs to its neighbour. The next
+   eligible look is tried; the reader is never told "the paper decided". `look.unmet` is a registered code, exercised by
+   tests.
 5. **A stacked look resolves per item; a grid or grouped look resolves per block.** `story`, `brief`, `line` and `row`
    draw each item on its own rows, so a weak item narrows in place and its neighbours keep their look. `tile` and `agenda`
    draw one unit, so the block takes the **intersection** — one art-less item still refuses a grid rather than printing a
@@ -55,16 +62,18 @@ than it consulted them, and nothing compared a rule's existence to its use.
 6. **`ALLOWED_LOOKS` and `allowed_looks` are deleted.** The derivation and the table named a different set for every kind,
    and the table was never consulted: a `release` carries no art yet the table allowed a `row`, and every kind carries a
    `when`, so `agenda` is derivable where the table refused it.
-7. **A plugin, and a recipe, declare only the fields they fill** — never a look. A recipe's capability is the fields it
-   declares **intersected with the payload it actually returns**, so a recipe promising a body that arrives empty is
-   refused like any other bodyless item.
+7. **A plugin, and a recipe, declare only the fields they fill — and "declare" means they fill a payload.** There is no
+   separate declaration constraining runtime: `fields_of` reads the constructed item, so a recipe whose body arrives
+   empty is refused like any other bodyless item. A manifest key that promised fields without filling them would be a
+   second author for the same fact, and is deliberately not introduced.
 
 ## Consequences
 
 ### Positive
 
-- A streaming track, a video and a title-only recipe item can no longer print as authored stories, and the reason names
-  the missing field.
+- **A track, a video and a title-only recipe item with no body can no longer print as an authored story**, and the reason
+  names the missing field. (A video *with* a body still resolves to `story` — correctly, since capability is
+  kind-independent. What stops promotional copy becoming editorial is **suitability**, not capability: `TASK-DK0250`.)
 - **One author for eligibility.** The table that disagreed with the derivation, and the per-kind maintenance it implied,
   are gone; a new kind with new fields needs no code change.
 - The refusal is **evidence a reviewer can read**: `missing: ["body"], has: ["title", "art"]` is a claim that can be
@@ -96,6 +105,16 @@ than it consulted them, and nothing compared a rule's existence to its use.
   kind, not a promise of prose, and the payload is the truth about the payload.
 - **Intersection for every look.** Rejected by the edition it produced: one bodyless item demoted a block of stories to
   lines. It is right only where the look draws one unit.
+
+## Revisions after review
+
+A reviewer reproduced four cases against this draft. Two produced **implementation** tasks rather than text changes —
+a refusal that named the wrong look and the wrong missing fields, and a block-level refusal presented as each item's
+facts (`TASK-DK0265`). Three sentences here were narrowed because the code does not establish them: the positive claim
+about videos (a video with a body *is* eligible), the "checked before narrowing by role" ordering (the role adjustment
+comes first, and the refusal names the candidate it produced), and the recipe declaration (a recipe declares by filling a
+payload; there is no runtime declaration). One requirement goes the other way: `tile` needs a title as well as art, so
+`LOOKS["tile"]` is corrected to match this document.
 
 ## What this does not prove
 
