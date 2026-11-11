@@ -133,7 +133,9 @@ def test_agreement_records_no_override():
 #: more exclusion, with the position that decided it, and the front page prints the story instead.
 #: It moved again for TASK-DK0317: a page that ends with more than `SHORT_SHARE` of its room free
 #: states `page.short-for-material`, so the contract carries the statement as well as the page.
-NO_SEQUENCE = "966c8b250ae92afb6fdaf28c208c64b63223bc87faa2aaa81e2fb2c1da0e71b9"
+#: It moved for TASK-DK0326: the page box states the 15px body it draws rather than 18px, so every
+#: estimated block height and line count in the contract is the drawn one.
+NO_SEQUENCE = "34fac21aee307fb1563204131d69f5f2a98ba6732ab626589ef3137155ac8b13"
 
 
 def test_no_sequence_is_the_whole_contract_a_caller_without_one_already_got():
