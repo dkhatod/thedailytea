@@ -21,29 +21,17 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def _material() -> dict:
-    """One invented item: enough to plan, so the estimate pass can be run without the corpus."""
-    return {
-        "schema": 1,
-        "name": "probe",
-        "blurb": "Invented text, so the case reproduces from the repository alone.",
-        "sections": [],
-        "items": [
-            {
-                "id": "item-00",
-                "title": "A story about a clock",
-                "source": "The Harbour Gazette",
-                "byline": "A. Correspondent",
-                "deck": "",
-                "kind": "article",
-                "url": "https://example.invalid/probe",
-                "body": [
-                    {"kind": "paragraph", "text": "The harbour clock is wrong on purpose."},
-                    {"kind": "paragraph", "text": "We counted the chimes before dawn."},
-                ],
-                "image": None,
-            }
-        ],
-    }
+    """The frozen `sparse` material: real, tiny, and legal in both boxes.
+
+    Invented prose is not enough here: the stance's measure has a floor, and a two-paragraph day
+    is refused by it at 390px — a real question about the choice, not this round's subject.
+    """
+    path = ROOT / "harness-local" / "freeze" / "sparse" / "material.json"
+    if not path.exists():
+        from pytest import skip
+
+        skip("harness-local/freeze/sparse is absent: the private corpus is git-ignored")
+    return json.loads(path.read_text())
 
 
 def _rigged(tmp_path: Path) -> tuple[Path, Path]:
@@ -146,3 +134,34 @@ def test_a_refused_round_writes_nothing(tmp_path, monkeypatch, capsys):
     printed = capsys.readouterr()
     assert "refused before writing" in printed.err
     assert "0" * 12 in printed.err and "probe-dom.mjs" in printed.err
+
+
+def test_a_miss_names_the_page_the_field_and_both_values():
+    """A refusal that says "these blocks, fragments and devices together" hides its own cause.
+
+    The closest plan page is the one holding these blocks, so the miss names that page, the field
+    it disagrees about, and the two values — the difference between re-probing and re-paginating
+    (`TASK-DK0299`).
+    """
+    build = cache.load_build()
+    from app.composition.intent.folding import PageIdentity, head_digests
+    from app.composition.intent.geometry import box
+
+    identity = PageIdentity(
+        blocks=((0, "a"), (1, "b")),
+        role="reading",
+        box=box("a4").as_dict(),
+        head=head_digests("Be outside for the sunrise", "A deck", "A byline"),
+    )
+    drawn = build.DrawnPage(
+        blocks=(0, 1),
+        fragments=(),
+        devices=(),
+        head=head_digests("Be outside for the sunrise", "", ""),
+    )
+    message = build._miss({9: identity}, drawn)
+    assert message.startswith("head:"), message
+    assert "plan page 9" in message, message
+    assert "deck" in message and "byline" in message, "the differing lines are named"
+    assert "title" not in message, "the line that agrees is not blamed"
+    assert "blocks: no plan page holds" in build._miss({}, drawn), "an unheld page says so"

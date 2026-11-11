@@ -408,6 +408,38 @@ def _disagrees(identity: PageIdentity, drawn: DrawnPage) -> str | None:
     return None
 
 
+def _miss(stated: Mapping[int, PageIdentity], drawn: DrawnPage) -> str:
+    """Name the page, the material and the field that stopped a drawn page binding.
+
+    A refusal that says "no plan page draws these blocks, fragments and devices together" hides
+    the cause it was written to reveal. The closest plan page is the one holding these blocks, so
+    the miss names **that page, that field, and the two values** — which is the difference between
+    re-probing and re-paginating (`TASK-DK0299`).
+    """
+    blocks = ", ".join(str(block) for block in drawn.blocks) or "no block"
+    holding = [
+        (number, identity)
+        for number, identity in stated.items()
+        if tuple(block for block, _digest in identity.blocks) == drawn.blocks
+    ]
+    if not holding:
+        return f"blocks: no plan page holds blocks [{blocks}]"
+    number, identity = holding[0]
+    field = _disagrees(identity, drawn) or "blocks"
+    if field == "head":
+        names = ("title", "deck", "byline")
+        differ = [
+            names[index]
+            for index in range(3)
+            if identity.head[index] != drawn.head[index]
+        ]
+        return (
+            f"head: plan page {number} states a different {', '.join(differ)} than the page drew "
+            f"(plan {list(identity.head)}, drawn {list(drawn.head)})"
+        )
+    return f"{field}: plan page {number} and the drawing disagree, blocks [{blocks}]"
+
+
 def _page_holding(
     stated: Mapping[int, PageIdentity], drawn: DrawnPage
 ) -> tuple[PageIdentity | None, str | None]:
@@ -518,7 +550,7 @@ def measured_from_dom(snapshot: str, material: Mapping[str, Any]) -> dict[str, d
                     _unverified(
                         page.get("id"),
                         disagreed or "blocks",
-                        "no plan page draws these blocks, fragments and devices together",
+                        _miss(stated, read),
                     )
                 )
                 continue

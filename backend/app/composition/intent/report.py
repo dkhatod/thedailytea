@@ -34,7 +34,7 @@ from app.composition.intent.pagination import PAGE_FIT_TOLERANCE_PX
 from app.composition.intent.plan import surface_plan
 from app.composition.intent.terms import Finding, asset_identity
 
-SURFACE_FILES: tuple[str, ...] = ("index.html", "slice.css", "slice.js")
+SURFACE_FILES: tuple[str, ...] = ("index.html", "stance.css", "slice.css", "slice.js")
 
 
 def shape_evidence_from_dom(drawn: Mapping[str, Any]) -> dict[str, list[int]]:

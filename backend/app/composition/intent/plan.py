@@ -25,8 +25,10 @@ from app.composition.intent.contract import (
 from app.composition.intent.cues import continues_on_next
 from app.composition.intent.geometry import box as page_box
 from app.composition.intent.heads import head_words, prints_the_deck
+from app.composition.intent.pages import page_label
 from app.composition.intent.pagination import is_stub
 from app.composition.intent.segments import KIND_CLOSING, label_for_page, own_title, region_label
+from app.composition.stance.measure import derive_body_grid
 
 RENDERER: Final[dict[str, Any]] = {
     "name": "paper-surface",
@@ -62,18 +64,6 @@ def _remainder_use(page: Page) -> str | None:
     """
     has_device = any(region.get("role") == "stat" or region.get("pull_quote") for region in ())
     return "margin-column" if has_device else None
-
-
-def _page_label(shape: str, number: int) -> str:
-    """A4 paper names its pages A1..; the phone names screens S1.. — no scrolling implied.
-
-    The one home for the spelling of a page's number. The folio prints it and every cue quotes
-    it, so a cue never names a page by a label the reader cannot find on that page: the phone
-    folio printed "1 / 16" while the cue said "continued on S2", and the destination the reader
-    was sent to carried no "S2" anywhere. Both sides read this function, and
-    `report.cue_findings` refuses a drawn cue whose label is not the destination's folio label.
-    """
-    return f"A{number}" if shape == "a4" else f"S{number}"
 
 
 def _shape(shape: str) -> dict[str, Any]:
@@ -345,9 +335,7 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
     # title and no deck or byline — the front page is the one region the renderer draws those for.
     # Stating them here anyway made the plan declare words the drawing does not carry, and the
     # measured round could not bind the page (`TASK-DK0299`).
-    title, deck, byline = head_words(
-        *page.head, opens=bool(page.opens), lead=page.role == "front"
-    )
+    title, deck, byline = head_words(*page.head, opens=bool(page.opens), lead=page.role == "front")
     starts_piece = page.opens
     # What the page states about whose words it prints. The piece it opens names it; a page
     # that opens nothing and prints one run's material states the run's label
@@ -397,6 +385,7 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
         regions.append(_figure_region(figure, shape["span"]))
     return {"regions": regions, "wide": shape["wide"]}
 
+
 def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
     """The plan the intermediate surface draws. Deterministic for a given shape."""
     chosen = _shape(shape)
@@ -425,7 +414,7 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
             "reserve_px": round(furniture.reserve(chosen_box, page.role), 1),
             # The page's own name, printed in its folio. The plan states it so the surface
             # cannot spell it a second way, and a cue quotes the same function's answer.
-            "folio": {"label": _page_label(shape, page.number), "of": str(len(contract.pages))},
+            "folio": {"label": page_label(shape, page.number), "of": str(len(contract.pages))},
             "section": str(
                 envelope.get("source") or contract.source.get("name") or "The Daily Tea"
             ),
@@ -492,16 +481,14 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
     # The incoming cue names where the page's own piece came from; the outgoing cue names the
     # material that continues, and that is not always the page's own piece (Q19).
     content = [
-        (row, page)
-        for row, page in zip(pages, contract.pages, strict=True)
-        if page.role != "close"
+        (row, page) for row, page in zip(pages, contract.pages, strict=True) if page.role != "close"
     ]
     for index, (page, source_page) in enumerate(content):
         body = _source_body(contract, source_page.item)
         # `continues_from`: the page a piece came from when another story interrupted it.
         from_page = source_page.continues_from or page["number"] - 1
         page["jump_in"] = (
-            None if source_page.opens else f"continued from {_page_label(shape, from_page)}"
+            None if source_page.opens else f"continued from {page_label(shape, from_page)}"
         )
         # The block that continues on the next page, read from the block and not the identity.
         following = content[index + 1][1] if index + 1 < len(content) else None
@@ -510,7 +497,7 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
         if source_page.continues_on is not None:
             continuing = continuing or source_page.blocks[-1]
         page["jump_out"] = (
-            None if continuing is None else f"Continued on {_page_label(shape, to_page)}"
+            None if continuing is None else f"Continued on {page_label(shape, to_page)}"
         )
         page["jump_out_block"] = continuing
 
@@ -585,6 +572,19 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
     # was planned: a contract with no sequence made no choice, and a `null` would be a claim that
     # one was considered. Absent keeps every such plan byte-identical to what it printed before —
     # the property the multi-item loop relies on while it re-cuts the same pages.
+    # The body's column geometry: the stance's own count list against the box's content width.
+    # The surface draws exactly these numbers (`column-count`, `column-gap`), so plan and page
+    # cannot disagree about how many columns the paper has. Placing blocks *into* them is the
+    # paginator's (TASK-DK0298 Phase B): stated here, nothing re-cuts a page to fill it.
+    voice = None if contract.sequence is None else contract.sequence.voice
+    if voice is not None:
+        plan["body_grid"] = derive_body_grid(
+            voice.measure,
+            content_w=chosen_box.content_w,
+            body_px=voice.scale.size("body"),
+            # A phone is one column by definition; the stance's list is about paper.
+            counts=(1,) if chosen_box.format == "phone" else voice.measure.columns,
+        ).as_dict()
     if contract.sequence is not None:
         plan["stance"] = {
             "name": contract.sequence.stance,
