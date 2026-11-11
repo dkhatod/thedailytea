@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DERIVED, type Block, type Layout } from '../paper/layout';
 import {
-	carryResolved,
 	chooseGeometry,
 	derivedLabel,
 	derivedNote,
@@ -9,6 +8,7 @@ import {
 	fieldValue,
 	isChosen,
 	isSized,
+	lookClaim,
 	printedLook,
 	printedWidth
 } from './blockGeometry';
@@ -19,6 +19,16 @@ const lead = (extra: Partial<Block> = {}): Block => ({ key: 'lead', style: 'lead
 /** The server's answer for that block (ADR-0076): story, and automatic geometry. */
 const resolvedLead = (): Partial<Block> => ({
 	resolved: { look: 'story', width: 'auto', height: 'auto', because: 'style:lead' }
+});
+
+/** A block whose selection pins one kind: the answer holds only if it prints (Q63). */
+const pinned = (kind: string, look: string): Partial<Block> => ({
+	resolved: { look, width: 'auto', height: 'auto', because: `selection-pins:${kind}` }
+});
+
+/** The server declining to name a geometry, with the reason it cannot (Q65). */
+const declined = (because: 'depends-on-items' | 'nothing-to-print'): Partial<Block> => ({
+	resolved: { look: null, width: null, height: null, because }
 });
 
 describe('what a block prints as', () => {
@@ -40,7 +50,11 @@ describe('what a block prints as', () => {
 
 	it('offers a size only on a look of whole entries', () => {
 		expect(isSized(lead(resolvedLead()))).toBe(false);
-		expect(isSized(lead({ resolved: { look: 'tile', width: 'auto', height: 'auto' } }))).toBe(true);
+		expect(
+			isSized(
+				lead({ resolved: { look: 'tile', width: 'auto', height: 'auto', because: 'explicit' } })
+			)
+		).toBe(true);
 		expect(isSized(lead({ look: 'contents' }))).toBe(true);
 	});
 
@@ -119,39 +133,47 @@ describe('the words the panel uses', () => {	it('names the resting option, and w
 	});
 });
 
-describe('carrying the server’s answer across a save', () => {
-	const layoutOf = (block: Block): Layout => ({
-		schema: 3,
-		name: 'The daily tea',
-		sections: [{ key: 'front', title: 'Front', pages: 1, blocks: [block] }]
-	});
-	const saved = layoutOf(lead(resolvedLead()));
-
-	it('keeps the answer a written layout does not repeat', () => {
-		const written = layoutOf({ key: 'lead', style: 'lead', max: 3 });
-		const carried = carryResolved(saved, written);
-		expect(carried.sections[0].blocks?.[0]?.resolved?.look).toBe('story');
-	});
-
-	it('does not lend an answer to a block that reused the key for another role', () => {
-		const replaced = layoutOf({ key: 'lead', style: 'panel', max: 1 });
-		expect(carryResolved(saved, replaced).sections[0].blocks?.[0]?.resolved).toBeUndefined();
+/**
+ * Q65: the surface reads `because` to say how much the answer is worth. A pinned
+ * look is a conditional — the composer reads the kinds of the items it placed, not
+ * the kinds the selection names — and a declined one has to say why.
+ */
+describe('how much the answer is worth', () => {
+	it('reads each because value as one kind of claim', () => {
+		expect(lookClaim(lead(resolvedLead())).kind).toBe('stated');
+		expect(lookClaim(lead(pinned('video', 'tile'))).kind).toBe('pinned');
+		expect(lookClaim(lead(declined('depends-on-items'))).kind).toBe('items');
+		expect(lookClaim(lead(declined('nothing-to-print'))).kind).toBe('nothing');
+		// A payload from before the answer carried a reason is read as a decline:
+		// the words are the same ones a reader saw yesterday.
+		expect(lookClaim(lead()).kind).toBe('items');
 	});
 
-	it('does not lend an answer to another style of the same key', () => {
-		const mediaOf = (media: string): Layout =>
-			layoutOf({ key: 'lead', style: 'panel', max: 1, selection: { media } });
-		const video = carryResolved(mediaOf('video'), mediaOf('audio'));
-		expect(video.sections[0].blocks?.[0]?.resolved).toBeUndefined();
+	it('never prints a conditional as a flat “prints as”', () => {
+		const conditional = lead(pinned('video', 'tile'));
+		expect(derivedNote(conditional)).toBe('prints as Covers if it prints · automatic width');
+		expect(derivedNote(conditional)).toContain('if it prints');
+		expect(derivedLabel(conditional, 'look')).toBe('No choice — prints as Covers if it prints');
+		expect(derivedSentence(conditional, 'look')).toBe(
+			'Prints as Covers if it prints: the paper picks from the items it finds.'
+		);
+		// A fact still reads as a fact: the condition belongs to the pin alone.
+		expect(derivedNote(lead(resolvedLead()))).not.toContain('if it prints');
 	});
 
-	it('leaves an answer the new layout already carries', () => {
-		const fresh = layoutOf({
-			key: 'lead',
-			style: 'lead',
-			max: 1,
-			resolved: { look: 'brief', width: 'auto', height: 'auto' }
-		});
-		expect(carryResolved(saved, fresh).sections[0].blocks?.[0]?.resolved?.look).toBe('brief');
+	it('says why it cannot name a look the day’s items decide', () => {
+		const open = lead(declined('depends-on-items'));
+		expect(printedLook(open)).toBe('auto');
+		expect(derivedLabel(open, 'look')).toBe('No choice — the paper decides');
+		expect(derivedSentence(open, 'look')).toBe('The composer picks the look the items suit.');
+	});
+
+	it('says a block that can print nothing prints nothing', () => {
+		// `max: 0` is a bound, not a prediction: “the paper decides” would promise a
+		// look on a slot that never fills.
+		const barren = lead(declined('nothing-to-print'));
+		expect(derivedNote(barren)).toBe('prints nothing · automatic width');
+		expect(derivedLabel(barren, 'look')).toBe('No choice — this block prints nothing');
+		expect(derivedSentence(barren, 'look')).toBe('Prints nothing: this block allows no items.');
 	});
 });

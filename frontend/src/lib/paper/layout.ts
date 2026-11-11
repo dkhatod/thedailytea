@@ -54,21 +54,30 @@ export type Block = {
 	 * stored choice: it is stripped before a draft is saved, because writing it
 	 * back would freeze today's answer into every saved paper.
 	 *
-	 * `null` is an answer too: the block's own definition does not decide the look,
-	 * so the day's items do, and a settings response has not seen them (Q63). The
-	 * surface then says the paper decides rather than naming a look.
+	 * The answer is always an object. A `null` look is an answer too: the block's
+	 * own definition does not decide it, so the day's items do, and a settings
+	 * response has not seen them (Q63, Q65). `because` then names the rule that
+	 * declined. The `null` form of this key is only a payload from before the
+	 * answer had a reason in it; the surface reads it as a decline.
 	 */
 	resolved?: ResolvedBlock | null;
 	[key: string]: unknown;
 };
 
-/** The look, width and height a silent block prints at, and why (ADR-0076). */
+/**
+ * What a silent block prints at, and why (ADR-0076; Q65).
+ *
+ * `look`, `width` and `height` are `null` together when the server declines: the
+ * day's items decide a geometry, so naming half of one would be a guess. `because`
+ * is always present — it is what lets the surface say *why* it cannot predict —
+ * and it is one of `explicit`, `style:<style>`, `selection-pins:<kind>`,
+ * `depends-on-items` or `nothing-to-print`. Read, never written.
+ */
 export type ResolvedBlock = {
-	look: string;
-	width: string;
-	height: string;
-	/** Which rule decided the look, e.g. `style:lead`. Read, never written. */
-	because?: string;
+	look: string | null;
+	width: string | null;
+	height: string | null;
+	because: string;
 };
 
 export type Section = {

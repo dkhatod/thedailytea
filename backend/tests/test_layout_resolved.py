@@ -129,7 +129,7 @@ def test_a_value_the_catalogue_does_not_know_is_read_as_absent() -> None:
     """A hand-edited layout composes with a stale value ignored; so does the answer."""
     by_style = _payload({"key": "a", "look": "hologram", "style": "brief"})["resolved"]
     assert by_style["because"] == "style:brief"
-    assert _payload({"key": "a", "look": "hologram"})["resolved"] is None
+    assert _payload({"key": "a", "look": "hologram"})["resolved"]["because"] == "depends-on-items"
 
 
 def test_a_selection_that_pins_one_kind_states_that_kinds_look() -> None:
@@ -149,7 +149,12 @@ def test_a_media_panel_pins_the_look_the_media_buys() -> None:
     assert answer["look"] == block_defaults(media="video").look
     assert answer["because"] == "selection-pins:video"
     # `text` is a legal selection media and not a panel: nothing is pinned.
-    assert _payload({"key": "a", "selection": {"media": "text"}})["resolved"] is None
+    assert _payload({"key": "a", "selection": {"media": "text"}})["resolved"] == {
+        "look": None,
+        "width": None,
+        "height": None,
+        "because": "depends-on-items",
+    }
 
 
 def test_a_block_inherits_the_selection_of_the_section_it_names_none_for() -> None:
@@ -159,6 +164,10 @@ def test_a_block_inherits_the_selection_of_the_section_it_names_none_for() -> No
 
 
 # --- What it declines to predict ------------------------------------------
+#
+# The two `because` values a decline may state. They are written as literals here,
+# because they are the payload's vocabulary: the surface reads the words, so a
+# constant renamed in the module is a change to the contract.
 
 
 @pytest.mark.parametrize(
@@ -171,27 +180,74 @@ def test_a_block_inherits_the_selection_of_the_section_it_names_none_for() -> No
         {"key": "a", "selection": {"tags": ["photo", "video"]}},
     ],
 )
-def test_a_block_its_items_decide_answers_nothing(block: dict) -> None:
+def test_a_block_its_items_decide_states_no_geometry_and_names_the_reason(
+    block: dict,
+) -> None:
     """The response has not seen the day's material, so it does not guess a look.
 
     A selection that names several kinds, or none, leaves the look to the items the
     composer placed — and an empty selection takes the whole pool, which is not the
-    same as "prints nothing".
+    same as "prints nothing". The payload is still an object, so it carries the
+    rule that declined (`harness-local/answers.md` Q65).
     """
-    assert _payload(block)["resolved"] is None
+    assert _payload(block)["resolved"] == {
+        "look": None,
+        "width": None,
+        "height": None,
+        "because": "depends-on-items",
+    }
 
 
-def test_a_block_with_no_items_to_print_answers_nothing() -> None:
-    """`max: 0` is the one bound that settles it: nothing can print."""
-    assert _payload({"key": "a", "style": "lead", "max": 0})["resolved"] is None
+def test_a_block_with_no_items_to_print_states_the_bound_and_the_reason() -> None:
+    """`max: 0` is the one bound that settles it: nothing can print.
+
+    A write cannot reach this today (`validate_layout` refuses a `max` below 1), so
+    the payload is held to the reason a *stored* layout can still ask for.
+    """
+    assert _payload({"key": "a", "style": "lead", "max": 0})["resolved"] == {
+        "look": None,
+        "width": None,
+        "height": None,
+        "because": "nothing-to-print",
+    }
 
 
-def test_the_field_is_present_and_null_so_the_surface_reads_it_as_an_answer() -> None:
-    """`resolved: null` is "the paper decides"; a missing field is an old payload."""
-    block = _payload({"key": "a"})
-    assert "resolved" in block
-    assert block["resolved"] is None
-    assert json.loads(json.dumps(block))["resolved"] is None
+def test_a_block_that_cannot_print_does_not_name_its_roles_look() -> None:
+    """A look the block never prints is not a fact about the page, so the bound wins."""
+    answer = _payload({"key": "a", "style": "panel", "max": 0})["resolved"]
+    assert answer["because"] == "nothing-to-print"
+    assert answer["look"] is None
+
+
+def test_the_answer_is_always_an_object_so_a_reader_is_always_told_why() -> None:
+    """Every `because` the payload may state, on a block it states it for (Q65)."""
+    stated = [
+        _payload({"key": "a", "style": "lead"})["resolved"],
+        _payload({"key": "a", "style": "lead", "look": "row"})["resolved"],
+        _payload({"key": "a", "selection": {"tags": ["podcast"]}})["resolved"],
+        _payload({"key": "a"})["resolved"],
+        _payload({"key": "a", "max": 0})["resolved"],
+    ]
+    assert {one["because"] for one in stated} == {
+        "style:lead",
+        "explicit",
+        "selection-pins:podcast",
+        "depends-on-items",
+        "nothing-to-print",
+    }
+    for answer in stated:
+        assert set(answer) == {"look", "width", "height", "because"}
+        # A missing field is an old payload; `null` is this one's answer.
+        declined = answer["because"] in {"depends-on-items", "nothing-to-print"}
+        for name in ("look", "width", "height"):
+            assert (answer[name] is None) == declined
+    # And it survives the wire as the same object, `null`s included.
+    assert json.loads(json.dumps(stated[-1])) == {
+        "look": None,
+        "width": None,
+        "height": None,
+        "because": "nothing-to-print",
+    }
 
 
 # --- The kinds a selector admits ------------------------------------------
@@ -215,9 +271,15 @@ def test_the_order_carries_no_meaning_because_the_composer_reads_the_items() -> 
 def test_the_projection_reads_one_block_and_says_when_it_cannot() -> None:
     """`resolved_for` is the whole rule on one block; the layout form is a map."""
     answer = resolved_for(BlockSpec(key="lead", style="lead"), ())
-    assert answer is not None
+    assert answer.look == "story"
     assert answer.as_dict()["look"] == "story"
-    assert resolved_for(BlockSpec(key="main"), ()) is None
+    # It says *why* it cannot, rather than returning nothing (Q65).
+    assert resolved_for(BlockSpec(key="main"), ()).as_dict() == {
+        "look": None,
+        "width": None,
+        "height": None,
+        "because": "depends-on-items",
+    }
 
 
 # --- The layout the surface reads -----------------------------------------
@@ -362,6 +424,43 @@ async def test_the_save_response_carries_the_answer_so_no_reload_is_needed(
         "height": AUTOMATIC_HEIGHT,
         "because": "explicit",
     }
+
+
+@pytest.mark.slow
+async def test_the_save_response_speaks_for_a_block_whose_answer_declines(
+    api: httpx.AsyncClient, users: list[str]
+) -> None:
+    """The response that closed the carrying window also answers a declined block.
+
+    The surface used to keep an older answer alive across a save, because a
+    written layout came back without one; that is why a block whose answer became
+    `null` kept a look it no longer printed as. The carrying is gone and the
+    surface copies this response instead, so the response has to speak for the
+    blocks it *cannot* predict too — an object with a reason, never a missing key
+    (`harness-local/answers.md` Q65).
+    """
+    paper = await _paper(api, users)
+    authored = _authored()
+    authored["sections"][0]["blocks"] = [
+        {"key": "open", "max": 3, "selection": {"aliases": ["demo"]}},
+    ]
+
+    r = await api.put(f"/v1/profiles/{paper}/layout", json={"layout": authored})
+    assert r.status_code == 200, r.text
+
+    stated = r.json()["layout"]["sections"][0]["blocks"]
+    assert stated[0]["resolved"] == {
+        "look": None,
+        "width": None,
+        "height": None,
+        "because": "depends-on-items",
+    }
+
+
+# `nothing-to-print` has no path through a write: `validate_layout` refuses a
+# `max` below `BLOCK_MAX_MIN` (1), so the bound is only met by a layout stored
+# before that rule. The payload is held to it above, which is where the surface
+# reads it from.
 
 
 @pytest.mark.slow

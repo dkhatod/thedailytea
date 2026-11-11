@@ -1,5 +1,5 @@
 /**
- * What a block prints as, in the reader's words (ADR-0076; Q49, Q50, Q54, Q57).
+ * What a block prints as, in the reader's words (ADR-0076; Q49, Q50, Q54, Q57, Q65).
  *
  * A block's look, width and height are the composer's unless a person chooses
  * them. The answer is not computed here: the server sends it beside the layout
@@ -12,6 +12,11 @@
  *   stored, and a save leaves the key absent.
  * - **chosen** — the reader picked a value, and it is stored exactly as written.
  *
+ * The answer has a third case the words must respect: the server may name a look
+ * *conditionally* (`selection-pins:<kind>`, which holds only if the block prints)
+ * or decline it (`because` of `depends-on-items` or `nothing-to-print`).
+ * `lookClaim` is the one reading of that vocabulary; every sentence here asks it.
+ *
  * The words are the menus' own, so a look is called Story wherever it is named.
  */
 import {
@@ -19,14 +24,31 @@ import {
 	LOOK_CHOICES,
 	SIZED_LOOKS,
 	WIDTH_CHOICES,
-	type Block,
-	type Layout,
-	type ResolvedBlock,
-	type Section
+	type Block
 } from '../paper/layout';
 
 /** One of the three keys a block may leave to the composer. */
 export type GeometryField = 'look' | 'width' | 'height';
+
+/**
+ * How sure the server is about the look, which decides how the surface says it
+ * (Q65). Two of its five `because` values leave the answer open:
+ *
+ * - `selection-pins:<kind>` is a **conditional**: the block prints as that kind
+ *   decides *if it prints at all*, because the composer reads the kinds of the
+ *   items it placed, not the kinds the selection names (Q63).
+ * - `depends-on-items` and `nothing-to-print` name no look at all: the day's items
+ *   decide, or the block is capped at no items and nothing can print.
+ */
+type LookClaim =
+	| { kind: 'stated'; label: string }
+	| { kind: 'pinned'; label: string }
+	| { kind: 'items' }
+	| { kind: 'nothing' };
+
+/** The `because` prefix of a conditional answer, and the two that decline. */
+const PINS = 'selection-pins:';
+const NOTHING_TO_PRINT = 'nothing-to-print';
 
 type Named = { value: string; label: string };
 
@@ -60,6 +82,25 @@ export function printedLook(block: Block): string {
 	return block.resolved?.look ?? block.look ?? 'auto';
 }
 
+/**
+ * The block's look as the surface may say it: a fact, a conditional, or neither.
+ *
+ * A `null` look is the server declining, and `because` says which way: a block the
+ * day's items decide has no look to name, and one capped at no items has none to
+ * print either. Reading `because` here rather than at each menu keeps one
+ * translation of the payload's vocabulary.
+ */
+export function lookClaim(block: Block): LookClaim {
+	const resolved = block.resolved;
+	if (!resolved?.look) {
+		return { kind: resolved?.because === NOTHING_TO_PRINT ? 'nothing' : 'items' };
+	}
+	const label = lookLabel(resolved.look);
+	return resolved.because.startsWith(PINS)
+		? { kind: 'pinned', label }
+		: { kind: 'stated', label };
+}
+
 export function printedWidth(block: Block): string {
 	return block.resolved?.width ?? block.width ?? 'auto';
 }
@@ -75,20 +116,37 @@ export function isSized(block: Block): boolean {
  * already, so this says each one once — silence and a choice are different
  * statements, and the reader should see which is which without opening
  * anything.
+ *
+ * A pinned look carries its condition here too. The note is the one place most
+ * readers meet the answer, so a flat "prints as Covers" there is the same
+ * overclaim the panel was fixed for.
  */
 export function derivedNote(block: Block): string {
 	const parts: string[] = [];
-	if (!isChosen(block, 'look')) parts.push(`prints as ${lookLabel(printedLook(block))}`);
+	if (!isChosen(block, 'look')) parts.push(lookNote(block));
 	if (!isChosen(block, 'width')) parts.push(`${widthLabel(printedWidth(block)).toLowerCase()} width`);
 	return parts.join(' · ');
+}
+
+/** What the note says about a look the reader left to the paper. */
+function lookNote(block: Block): string {
+	const claim = lookClaim(block);
+	if (claim.kind === 'pinned') return `prints as ${claim.label} if it prints`;
+	if (claim.kind === 'stated') return `prints as ${claim.label}`;
+	if (claim.kind === 'nothing') return 'prints nothing';
+	return `prints as ${lookLabel(printedLook(block))}`;
 }
 
 /** The "no choice" option's name: what it means, and what it prints as. */
 export function derivedLabel(block: Block, field: GeometryField): string {
 	if (field === 'look') {
-		return block.resolved
-			? `No choice — the paper prints ${lookLabel(printedLook(block))}`
-			: 'No choice — the paper decides';
+		const claim = lookClaim(block);
+		if (claim.kind === 'stated') return `No choice — the paper prints ${claim.label}`;
+		// The condition is the sentence's, not a footnote: a block with no items
+		// prints nothing at all, so the look is a promise only for a day it fills.
+		if (claim.kind === 'pinned') return `No choice — prints as ${claim.label} if it prints`;
+		if (claim.kind === 'nothing') return 'No choice — this block prints nothing';
+		return 'No choice — the paper decides';
 	}
 	if (field === 'width') return 'No choice — the composer chooses the width';
 	return 'No choice — the entries decide the height';
@@ -97,9 +155,15 @@ export function derivedLabel(block: Block, field: GeometryField): string {
 /** One sentence stating what a derived field prints as, under its name. */
 export function derivedSentence(block: Block, field: GeometryField): string {
 	if (field === 'look') {
-		return block.resolved
-			? `Prints as ${lookLabel(printedLook(block))}. The page may still narrow it.`
-			: 'The composer picks the look the items suit.';
+		const claim = lookClaim(block);
+		if (claim.kind === 'stated') {
+			return `Prints as ${claim.label}. The page may still narrow it.`;
+		}
+		if (claim.kind === 'pinned') {
+			return `Prints as ${claim.label} if it prints: the paper picks from the items it finds.`;
+		}
+		if (claim.kind === 'nothing') return 'Prints nothing: this block allows no items.';
+		return 'The composer picks the look the items suit.';
 	}
 	if (field === 'width') return 'Automatic: the composer chooses the width.';
 	return 'As needed: the entries decide how tall it is.';
@@ -119,44 +183,4 @@ export function fieldValue(block: Block, field: GeometryField): string {
 export function chooseGeometry(block: Block, field: GeometryField, value: string): void {
 	if (value === DERIVED) delete block[field];
 	else block[field] = value;
-}
-
-/**
- * Carry the server's answer across a save.
- *
- * A save answers with the layout it wrote, and a written layout holds only what
- * a person chose, so `resolved` comes back absent. The answer is the composer's
- * statement about the block's role and media, and this surface never edits
- * either, so the one already read is still true and stays on screen — display
- * only, never saved. A block the answer does not cover (a block just added, or
- * the preset a reset wrote) has none until the page is read again, and says the
- * composer decides.
- */
-export function carryResolved(previous: Layout, next: Layout): Layout {
-	const known = new Map<string, { block: Block; resolved: ResolvedBlock }>();
-	for (const section of previous.sections ?? []) {
-		for (const block of section.blocks ?? []) {
-			if (!block.resolved) continue;
-			known.set(`${section.key}:${block.key}`, { block, resolved: block.resolved });
-		}
-	}
-	if (known.size === 0) return next;
-	return {
-		...next,
-		sections: (next.sections ?? []).map(
-			(section: Section): Section => ({
-				...section,
-				blocks: section.blocks?.map((block) => {
-					const before = known.get(`${section.key}:${block.key}`);
-					// The same role and media are the same question: a preset that reused
-					// a key for another style is a different block.
-					if (!before || block.resolved) return block;
-					const same = before.block.style === block.style;
-					const sameMedia =
-						(before.block.selection?.media ?? null) === (block.selection?.media ?? null);
-					return same && sameMedia ? { ...block, resolved: before.resolved } : block;
-				})
-			})
-		)
-	};
 }

@@ -17,20 +17,30 @@ stores what a person chose and nothing else, and a round trip
 placed (`arrange.look_at` passes the kinds of the ordered items), and a settings
 response has not seen the day's material. So the answer splits:
 
-| the block | `resolved` | `because` |
+| the block | `look`, `width`, `height` | `because` |
 |---|---|---|
 | names the look itself | that look | `explicit` |
 | names a role | the role's look | `style:<style>` |
 | names no role, and its selection pins one kind | that kind's look | `selection-pins:<kind>` |
-| names no role, and the day's items decide | `null` | — |
-| cannot print at all (`max` of zero) | `null` | — |
+| names no role, and the day's items decide | `null` each | `depends-on-items` |
+| cannot print at all (`max` of zero) | `null` each | `nothing-to-print` |
 
-`null` is the honest answer, not a shrug: the surface says *the paper decides*
-and keeps the style-level facts it already knows. The two ways of declining are
-`depends-on-items` (the selection admits several kinds, or none) and
-`nothing-to-print` (the block is capped at no items); they are stated here rather
-than shipped, because a `null` answer has no field to carry a reason
-(`harness-local/answers.md` Q63).
+`nothing-to-print` is defensive and legacy-only: `services.layouts` refuses a
+`max` below one, so no new write can produce such a block. A layout stored before
+that rule, or an API client of its own, can still present one, and a read has to
+answer it honestly rather than invent a look. A placeholder block is a settings
+decision with its own reason; it is not reached by relaxing that floor.
+
+**`resolved` is always an object; a value may be `null`.** A declined answer is
+not a missing one: the surface has to say *why* it cannot name a look, and a
+missing object has nowhere to put the reason. So the two ways of declining are
+shipped as `because` values — `depends-on-items` (the selection admits several
+kinds, or none) and `nothing-to-print` (the block is capped at no items) — and
+`look`, `width` and `height` are `null` together, because a geometry the items
+decide is not half known (`harness-local/answers.md` Q63, Q65).
+
+A `null` look is the honest answer, not a shrug: the surface says *the paper
+decides* and keeps the style-level facts it already knows.
 
 `selection-pins:<kind>` is a **conditional**: the answer holds if the block
 prints at all. It is not the composer's own reading, which sees the items; it is
@@ -50,22 +60,37 @@ from app.composition.feed import feed_of
 from app.composition.kinds import KIND_WORDS
 from app.composition.widths import AUTOMATIC
 
+#: The block names no role, and its selection does not pin one kind: the day's
+#: items decide, and a settings response has not seen them.
+DEPENDS_ON_ITEMS = "depends-on-items"
+
+#: The block is capped at no items, so nothing can print whatever the day brings.
+NOTHING_TO_PRINT = "nothing-to-print"
+
 
 @dataclass(frozen=True, slots=True)
 class Resolved:
-    """The look, width and height a block prints at, and which rule decided it.
+    """What a block prints at, or which rule leaves the answer to the items.
 
-    `because` names the rule: `explicit`, `style:<style>`, or
-    `selection-pins:<kind>` for an answer the block's own definition decides.
-    `width` and `height` are the block's own when it names one.
+    `because` names the rule: `explicit`, `style:<style>` or
+    `selection-pins:<kind>` for an answer the block's own definition decides, and
+    `DEPENDS_ON_ITEMS` or `NOTHING_TO_PRINT` for one it declines with. The three
+    values are `None` exactly when the rule declines, so a decline is still an
+    object with a reason in it (Q65). `width` and `height` are the block's own
+    when it names one.
     """
 
-    look: str
-    width: str
-    height: str
+    look: str | None
+    width: str | None
+    height: str | None
     because: str
 
-    def as_dict(self) -> dict[str, str]:
+    @classmethod
+    def declined(cls, because: str) -> Resolved:
+        """The answer that names no geometry, with the reason it cannot."""
+        return cls(look=None, width=None, height=None, because=because)
+
+    def as_dict(self) -> dict[str, str | None]:
         """The payload's form, in the order the surface reads it."""
         return {
             "look": self.look,
@@ -78,8 +103,8 @@ class Resolved:
 # --- One block -------------------------------------------------------------
 
 
-def resolved_for(spec: BlockSpec, kinds: Sequence[str]) -> Resolved | None:
-    """What one block prints at, or `None` when only the day's items can say.
+def resolved_for(spec: BlockSpec, kinds: Sequence[str]) -> Resolved:
+    """What one block prints at, or the rule that leaves it to the day's items.
 
     `spec` is the block as the composer reads it (`arrange.blocks_of`, so an
     unknown role or look is already absent) and `kinds` the item kinds its
@@ -87,13 +112,17 @@ def resolved_for(spec: BlockSpec, kinds: Sequence[str]) -> Resolved | None:
     `block_defaults`, so the surface and the page cannot disagree on a value; the
     reader's own values are echoed as written, because a choice is not a default.
 
-    `None` is returned where the answer depends on the items the composer placed:
-    a block with no role of its own and no single kind its selection pins, or one
-    capped at no items at all.
+    A declined answer is returned as a `Resolved` whose three values are `None`,
+    because the payload must always have somewhere to put the reason: a block with
+    no role of its own and no single kind its selection pins (`DEPENDS_ON_ITEMS`),
+    or one capped at no items at all (`NOTHING_TO_PRINT`).
     """
     if spec.max_items == 0:
         # Nothing can print, whatever the day brings: not a prediction, a bound.
-        return None
+        # It outranks the role, because a look nothing ever prints is no fact
+        # about the page. Legacy-only: `services.layouts` refuses `max: 0`, so a
+        # stored layout is the only thing that can ask this.
+        return Resolved.declined(NOTHING_TO_PRINT)
     derived = block_defaults(style=spec.style, item_types=kinds, media=spec.media)
     width = spec.width or derived.width
     height = spec.height or derived.height
@@ -106,7 +135,7 @@ def resolved_for(spec: BlockSpec, kinds: Sequence[str]) -> Resolved | None:
         )
     pin = _pin(spec, kinds)
     if pin is None:
-        return None
+        return Resolved.declined(DEPENDS_ON_ITEMS)
     return Resolved(look=derived.look, width=width, height=height, because=f"selection-pins:{pin}")
 
 
@@ -148,9 +177,9 @@ def with_resolved(layout: Mapping[str, Any]) -> dict[str, Any]:
     """`layout` with each block's answer beside it, ready to answer a settings read.
 
     A copy, because the caller's layout is the stored one: the answer travels
-    beside it and never into it, so nothing here can reach a save. A block the
-    answer declines is written as `resolved: null`, which is the field saying
-    "the paper decides" rather than the field being missing. A section that
+    beside it and never into it, so nothing here can reach a save. Every block the
+    composer reads gets an object, so a declined answer still says why it cannot
+    name a look. A section that
     declares no blocks is left as it is — the composer prints one `main` block for
     it, which the surface has no row for and no name to show.
     """
@@ -187,7 +216,7 @@ def _block_resolved(block: object, specs: Mapping[str, BlockSpec]) -> object:
     if spec is None:
         return dict(block)
     answer = resolved_for(spec, admitted_kinds(spec.selection))
-    return {**block, "resolved": None if answer is None else answer.as_dict()}
+    return {**block, "resolved": answer.as_dict()}
 
 
 def resolved_presets(
@@ -204,6 +233,8 @@ def resolved_presets(
 
 
 __all__ = [
+    "DEPENDS_ON_ITEMS",
+    "NOTHING_TO_PRINT",
     "Resolved",
     "admitted_kinds",
     "resolved_for",

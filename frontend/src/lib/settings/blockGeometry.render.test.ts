@@ -115,7 +115,10 @@ describe('the geometry disclosure, opened', () => {
 		const story = page(silent, true);
 		expect(story).not.toContain('name="sections.0.blocks.0.height"');
 		const tile = page(
-			{ ...silent, resolved: { look: 'tile', width: 'auto', height: 'auto' } },
+			{
+				...silent,
+				resolved: { look: 'tile', width: 'auto', height: 'auto', because: 'explicit' }
+			},
 			true
 		);
 		expect(tile).toContain('name="sections.0.blocks.0.height"');
@@ -126,6 +129,53 @@ describe('the geometry disclosure, opened', () => {
 		const html = page({ key: 'lead', style: 'lead', max: 1 }, true);
 		expect(html).toContain('No choice — the paper decides');
 		expect(html).toContain('The composer picks the look the items suit.');
+	});
+
+	it('reads a conditional answer as a conditional', () => {
+		// `selection-pins:video` means “prints as Covers if it prints”: the composer
+		// reads the kinds of the items it placed, and a settings page has not seen
+		// them. The rendered words must carry the condition (Q65).
+		const html = page(
+			{
+				key: 'watch',
+				max: 1,
+				selection: { media: 'video' },
+				resolved: {
+					look: 'tile',
+					width: 'auto',
+					height: 'auto',
+					because: 'selection-pins:video'
+				}
+			},
+			true
+		);
+		expect(html).toContain('No choice — prints as Covers if it prints');
+		expect(html).toContain('Prints as Covers if it prints: the paper picks from the items it finds.');
+		// The reason travels with the control, so the words can be traced to the
+		// rule that decided them.
+		expect(around(html, 'data-because')).toContain('data-because="selection-pins:video"');
+		// And not the flat promise the surface used to make.
+		expect(html).not.toContain('No choice — the paper prints Covers');
+	});
+
+	it('says a block that can print nothing prints nothing', () => {
+		const html = page(
+			{
+				key: 'lead',
+				style: 'lead',
+				max: 0,
+				resolved: {
+					look: null,
+					width: null,
+					height: null,
+					because: 'nothing-to-print'
+				}
+			},
+			true
+		);
+		expect(html).toContain('No choice — this block prints nothing');
+		expect(html).toContain('Prints nothing: this block allows no items.');
+		expect(html).not.toContain('No choice — the paper decides');
 	});
 });
 

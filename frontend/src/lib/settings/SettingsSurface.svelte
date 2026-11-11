@@ -34,7 +34,7 @@
 	import { splitTags } from '../paper/layout';
 	import PaperOutline from './PaperOutline.svelte';
 	import BlockGeometry from './BlockGeometry.svelte';
-	import { carryResolved, derivedNote } from './blockGeometry';
+	import { derivedNote } from './blockGeometry';
 	import DeskResetDialog from './DeskResetDialog.svelte';
 	import DrawnPreview from './DrawnPreview.svelte';
 	import SourcePicker from './SourcePicker.svelte';
@@ -203,13 +203,13 @@
 	}
 
 	/**
-	 * The draft a save or a reset answers with, keeping the look, width and height
-	 * the server already resolved for the blocks that survived it (ADR-0076). A
-	 * written layout holds only what a person chose, and the composer's answer is
-	 * display only: it is never saved.
+	 * The draft a save or a reset answers with (ADR-0076). The answer arrives with
+	 * it: both writes reply with the `resolved` a read does, so the surface copies
+	 * the response rather than keeping an older answer alive. Carrying one was a bug:
+	 * a block whose look stopped being predictable kept its old look on screen.
 	 */
 	function draftOf(layout: Layout): Section[] {
-		return structuredClone(carryResolved({ ...layout, sections }, layout).sections);
+		return structuredClone(layout.sections);
 	}
 
 	/** The saved copy, serialized once: the base every comparison uses. */

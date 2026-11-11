@@ -810,7 +810,7 @@ describe('appearancesOf', () => {
 		withDefault.sections[0].blocks![0] = {
 			key: 'podcasts',
 			selection: { aliases: ['spotify'] },
-			resolved: { look: 'row', width: 'auto', height: 'auto', because: 'type:podcast' }
+			resolved: { look: 'row', width: 'auto', height: 'auto', because: 'selection-pins:podcast' }
 		};
 		expect(appearancesOf(withDefault, { alias: 'spotify' })[0]?.look).toBe('row');
 		// Without the server's answer nothing is invented: `auto` is what the page
@@ -849,7 +849,7 @@ describe('setBlockLook', () => {
 						{
 							key: 'podcasts',
 							max: 4,
-							resolved: { look: 'row', width: 'auto', height: 'auto' }
+							resolved: { look: 'row', width: 'auto', height: 'auto', because: 'explicit' }
 						}
 					]
 				}
