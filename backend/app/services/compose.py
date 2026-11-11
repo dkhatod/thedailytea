@@ -253,13 +253,9 @@ class ComposeService:
         """
         from app.services import compose_intent  # local: it reads `Composed` here
 
-        decided = await compose_intent.decide(
-            self,
-            profile_id=profile_id,
-            now=now,
-            trigger=trigger,
-            layout=layout,
-            legacy=lambda: self.plan(
+        async def legacy() -> Composed:
+            """The paper's own engine, with the question the caller asked it."""
+            return await self.plan(
                 profile_id,
                 now=now,
                 trigger=trigger,
@@ -267,13 +263,17 @@ class ComposeService:
                 fullest=fullest,
                 sketch=sketch,
                 subject=subject,
-            ),
+            )
+
+        decided = await compose_intent.decide(
+            self,
+            profile_id=profile_id,
+            now=now,
+            trigger=trigger,
+            layout=layout,
+            legacy=legacy,
         )
-        return (
-            decided
-            if decided is not None
-            else await self.plan(profile_id, now=now, trigger=trigger)
-        )
+        return decided if decided is not None else await legacy()
 
     async def plan(
         self,
