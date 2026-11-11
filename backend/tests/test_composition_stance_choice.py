@@ -47,7 +47,10 @@ def test_every_plan_carries_a_stance_and_a_registered_reason():
         schedule = voice.plan_shapes(corpus, shapes)
         plan = surface_plan(build_intent(corpus, shape=shapes[0], sequence=schedule[shapes[0]]))
     stance = plan["stance"]
-    assert set(stance) == {"name", "label", "reason"}, stance
+    assert set(stance) == {"name", "label", "reason", "gestures"}, stance
+    # The gesture budget and what it spent: a spanning device is drawn from it, so a plan with no
+    # spanning device can say why (TASK-DK0298 Phase B, falsifier 3).
+    assert stance["gestures"] == {"spent": 0, "budget": 2}, stance["gestures"]
     assert stance["name"] == schedule["a4"].stance
     assert stance["label"] in {"Broadside", "Field Notes"}, stance["label"]
     reason = stance["reason"]
@@ -96,8 +99,14 @@ def test_a_voice_that_refuses_a_role_the_day_earns_is_not_chosen():
     assert "briefs" not in allowed, "the test's premise: field-notes does not allow briefs"
 
 
-def test_the_same_material_in_two_voices_differs_only_by_the_voice():
-    """Falsifier 4: two plan digests, and the stance is the whole difference."""
+def test_the_same_material_in_two_voices_differs_by_the_voice_and_its_grid():
+    """Two voices, two plans: the stance names itself, and its count reaches the paginator.
+
+    Before Phase B the pages were identical either side of the voice, because a stance could not
+    reach the paginator. It reaches it now (TASK-DK0298): broadside sets two columns, field-notes
+    one, and what fits on a page - including which device it can carry - follows the grid. What
+    the voice does not choose is which story leads: that is the sequence's, and it stays.
+    """
     corpus = _material()
     alone = _one_item(corpus)
     plans = {}
@@ -107,23 +116,11 @@ def test_the_same_material_in_two_voices_differs_only_by_the_voice():
     assert plans["broadside"]["stance"]["name"] == "broadside"
     assert plans["field-notes"]["stance"]["name"] == "field-notes"
     assert json.dumps(plans["broadside"]) != json.dumps(plans["field-notes"])
-    def without_voice(plan: dict) -> str:
-        """The plan with the voice's name removed from both places that state it.
-
-        `stance` is the choice; `geometry.reserve_from` is the same name as the provenance of the
-        reserve table (Q96). One voice, named twice on purpose, so both go.
-        """
-        copy = json.loads(json.dumps(plan))
-        copy.pop("stance")
-        # The reserve table and the body column grid are the voice's *consequences*, stated as
-        # numbers so a plan can be drawn: the column count is derived from `columns_body`, which
-        # is the stance's own field (TASK-DK0298).
-        copy.pop("body_grid")
-        copy["geometry"].pop("reserve_from")
-        return json.dumps(copy)
-
-    assert without_voice(plans["broadside"]) == without_voice(plans["field-notes"]), (
-        "the voice is the only difference between the two plans"
+    assert plans["broadside"]["pages"][0]["item"] == plans["field-notes"]["pages"][0]["item"], (
+        "the voice does not choose which story leads"
     )
+    for name, columns in (("broadside", 2), ("field-notes", 1)):
+        widest = max(row["grid"]["columns"] for row in plans[name]["pages"] if row.get("grid"))
+        assert widest == columns, f"{name}: the stance's count is the widest the body takes"
     # An override carries no choice reason: nobody's evidence picked it, and the plan says null.
     assert plans["field-notes"]["stance"]["reason"] is None

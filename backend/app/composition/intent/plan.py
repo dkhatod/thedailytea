@@ -27,8 +27,8 @@ from app.composition.intent.geometry import box as page_box
 from app.composition.intent.heads import head_words, prints_the_deck
 from app.composition.intent.pages import page_label
 from app.composition.intent.pagination import is_stub
+from app.composition.intent.placement import grid_of
 from app.composition.intent.segments import KIND_CLOSING, label_for_page, own_title, region_label
-from app.composition.stance.measure import drawn_grid
 
 RENDERER: Final[dict[str, Any]] = {
     "name": "paper-surface",
@@ -389,12 +389,15 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
 def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
     """The plan the intermediate surface draws. Deterministic for a given shape."""
     chosen = _shape(shape)
-    chosen_box = page_box(shape)
+    chosen_box = grid_of(page_box(shape), contract.sequence)
     if contract.box is not None and contract.box.format != shape:
         # Heights belong to a format. A different page format gets its own estimate-driven
         # pagination; the caller re-measures it (measure → place → re-measure).
         contract = build_intent(contract.source, shape=shape, sequence=contract.sequence)
     envelope = next(i for i in contract.source["items"] if i["id"] == contract.lead.item)
+    # The voice is asked once, before the pages: each page states the grid it is set in.
+    voice = None if contract.sequence is None else contract.sequence.voice
+    grid_for = furniture.page_grid
 
     pages: list[dict[str, Any]] = []
     for page in contract.pages:
@@ -415,6 +418,9 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
             # measurement. The measured numbers are `used_px` and the gate's box comparison, and
             # the gate is what checks this claim (`geometry.reserve` is the whole table).
             "reserve_px": round(furniture.reserve(chosen_box, page.role), 1),
+            # A front, a turn and a close read wide; a reading page takes the stance's columns
+            # (TASK-DK0298 Phase B). One author for the page's grid: `furniture.page_grid`.
+            **({"grid": grid_for(chosen_box, page.role, page.number).as_dict()} if voice else {}),
             # The page's own name, printed in its folio. The plan states it so the surface
             # cannot spell it a second way, and a cue quotes the same function's answer.
             "folio": {"label": page_label(shape, page.number), "of": str(len(contract.pages))},
@@ -571,20 +577,13 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
         },
         "pages": pages,
     }
-    # Which voice the material is set in, and why (`TASK-DK0294`). Stated only for an edition that
-    # was planned: a contract with no sequence made no choice, and a `null` would be a claim that
-    # one was considered. Absent keeps every such plan byte-identical to what it printed before —
-    # the property the multi-item loop relies on while it re-cuts the same pages.
-    # The body's columns: `drawn_grid` states one and the earned count as `would_be` (DK0298 B).
-    voice = None if contract.sequence is None else contract.sequence.voice
+    # Which voice the material is set in, why (`TASK-DK0294`), and what it spent on gestures —
+    # the budget a spanning device is drawn from, so a plan without one can say why (`DK0298`).
+    # Stated only for an edition that was planned: a `null` would claim one was considered, and
+    # absent keeps every such plan byte-identical to what it printed before.
+    # The edition's grid, for the surface and for a reader asking what the paper is set in.
     if voice is not None:
-        plan["body_grid"] = drawn_grid(
-            voice.measure,
-            content_w=chosen_box.content_w,
-            body_px=voice.scale.size("body"),
-            # A phone is one column by definition; the stance's list is about paper.
-            counts=(1,) if chosen_box.format == "phone" else voice.measure.columns,
-        )
+        plan["body_grid"] = furniture.body_grid_dict(chosen_box, voice)
     if contract.sequence is not None:
         plan["stance"] = {
             "name": contract.sequence.stance,
@@ -592,5 +591,6 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
             "reason": None
             if contract.sequence.stance_reason is None
             else contract.sequence.stance_reason.as_dict(),
+            "gestures": {"spent": contract.sequence.gestures, "budget": contract.sequence.budget},
         }
     return plan

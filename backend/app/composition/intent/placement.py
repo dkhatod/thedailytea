@@ -25,6 +25,37 @@ from app.composition.intent.holds import holds
 from app.composition.intent.pagination import Fitted, Item, paginate, relocated, renumbered
 from app.composition.intent.segments import Exclusion, Segmentation, segment
 from app.composition.intent.terms import Finding, Reason
+from app.composition.stance.measure import derive_body_grid
+
+
+def grid_of(page_box: PageBox, sequence: Any) -> PageBox:
+    """The box with the stance's column grid, when the edition is set in one (TASK-DK0298).
+
+    `columns_body` is tried in the stance's order and the first count whose column clears
+    `characters_multi` wins — `derive_body_grid` is the one author of that rule and the plan
+    states it. A caller with no sequence has no stance, so its body is one column of the box's
+    own measure: every such plan keeps the pages it printed.
+    """
+    voice = None if sequence is None else sequence.voice
+    if voice is None:
+        return page_box
+    counts = (1,) if page_box.format == "phone" else voice.measure.columns
+    body_px = voice.scale.size("body")
+    grid = derive_body_grid(
+        voice.measure, content_w=page_box.content_w, body_px=body_px, counts=counts
+    )
+    # A page that takes one column draws the stance's measure, which is narrower than the box:
+    # it is the same trial with one count, so the two can never disagree.
+    wide = derive_body_grid(
+        voice.measure, content_w=page_box.content_w, body_px=body_px, counts=(1,)
+    )
+    return replace(
+        page_box,
+        columns=grid.columns,
+        gutter=grid.gutter,
+        measure_w=wide.column_w,
+        body_px=body_px,
+    )
 
 
 @dataclass(frozen=True)
@@ -64,6 +95,7 @@ def place_item(
     device_heights: Mapping[str, float] | None = None,
     rendered_pages: Mapping[str, float] | None = None,
     roles: Sequence[str] = (),
+    sequence: Any = None,
 ) -> Placed:
     """Place one item's rows on pages and state them. The edition is `build_intent`'s job."""
     # Contract-local helpers, imported here because `contract` imports this module: one-way arrow.
@@ -98,7 +130,7 @@ def place_item(
     # map once, at the top, so no layer below asks which form it was handed).
     heights_by_block = (heights or {}).get(str(envelope.get("id")))
 
-    page_box = box(shape)
+    page_box = grid_of(box(shape), sequence)
     # One payload is not one story: find the pieces first, then place what prints.
     # Shapes may arrive per item (from a DOM measurement) or flat (from a test). Normalise once.
     shapes_for_item: Mapping[int, tuple[int, int]] = {}

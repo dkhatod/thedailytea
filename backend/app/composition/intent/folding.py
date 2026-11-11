@@ -479,7 +479,7 @@ def earn_pages(
     identities: dict[int, PageIdentity] = dict(page_identities or {})
     rebuilt: list[Fitted] = [pages[0]]
     for index, page in enumerate(pages[1:], start=2):
-        capacity = furniture.capacity_for(box, role_for(page.number, roles))
+        capacity = furniture.room(box, page.number, roles)
         share = page.used_px / capacity if capacity else 1.0
         if share >= MIN_PAGE_SHARE:
             rebuilt.append(page)
@@ -531,7 +531,7 @@ def earn_pages(
             )
             rebuilt.append(page)
             continue
-        if planned <= furniture.capacity_for(box, role_for(previous.number, roles)):
+        if planned <= furniture.room(box, previous.number, roles):
             # The page folds into the one before it: its number becomes that page's, and `verified`
             # says whether this candidate was the page the browser drew.
             findings.append(

@@ -25,7 +25,10 @@ and the first rendered page of each role is what corrects the number (M4).
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Final
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, Final
+
+from app.composition.stance.measure import derive_body_grid
 
 if TYPE_CHECKING:  # the box is imported for its type only: this module imports nothing at runtime
     from app.composition.intent.geometry import PageBox
@@ -93,15 +96,120 @@ def reserve(box: PageBox, role: str) -> float:
     return base + ROLE_FURNITURE_LINES.get(role, 0) * box.line_px
 
 
-def capacity_for(box: PageBox, role: str) -> float:
-    """What a page of this role can hold after its own furniture.
+#: The sheet's grid: twelve units, which every region of a page spans (DK0298).
+GRID_SPAN: Final[int] = 12
+
+#: The roles that read wide whatever the stance sets: the front is an invitation, a close is a
+#: note, a `turn` changes gear by definition, and a photo essay is the picture (DK0298-B).
+ONE_COLUMN_ROLES: Final[frozenset[str]] = frozenset({FRONT, "close", "turn", "photo_essay"})
+
+#: A reading page takes the stance's columns, except one page in three - the third, the sixth -
+#: which takes the wide single-column measure: the inside changes gear instead of running two
+#: columns to the close (TASK-DK0298, "it should vary, feel curated"). The period counts the
+#: edition's pages, not the reading ones, so no three pages in a row share a grid whatever role
+#: the first two carry. One number, and every page states its own answer with this reason.
+TURN_EVERY: Final[int] = 3
+
+
+@dataclass(frozen=True)
+class PageGrid:
+    """How one page's body is set: the region's span, the columns inside it, and the measure.
+
+    `column_w` is a drawn column's width and `characters` what it holds at the body type step —
+    the two numbers the surface and the measure rule agree on. `measure_w` is what the body draws
+    at: the stance's single-column measure for one column, the whole content box for two.
+    """
+
+    columns: int
+    span: int
+    column_w: float
+    gutter: float
+    measure_w: float
+    characters: float
+    why: str
+
+    def as_dict(self) -> dict[str, object]:
+        rule = (30, 45) if self.columns > 1 else (52, 62)
+        return {
+            "span": self.span,
+            "columns": self.columns,
+            "column_w": round(self.column_w, 2),
+            "gutter": round(self.gutter, 2),
+            "measure_w": round(self.measure_w, 2),
+            "characters": round(self.characters, 1),
+            "rule": list(rule),
+            "why": self.why,
+        }
+
+
+def grid_columns(box: PageBox, role: str, number: int | None = None) -> int:
+    """How many columns this page's body takes. One author for a question two callers ask."""
+    if box.columns < 2 or role in ONE_COLUMN_ROLES:
+        return 1
+    if role == READING and number is not None and number % TURN_EVERY == 0:
+        return 1
+    return box.columns
+
+
+def page_grid(box: PageBox, role: str, number: int | None = None) -> PageGrid:
+    """One page's body grid, from the box the stance set and the role the page carries."""
+    columns = grid_columns(box, role, number)
+    if columns < 2:
+        width = box.measure_w or box.text_w
+        why = "one column: a front, a turn, a close and a picture page read wide"
+    else:
+        width = (box.content_w - (columns - 1) * box.gutter) / columns
+        why = f"{columns} columns: the stance's count, each a newspaper measure"
+    return PageGrid(
+        columns=columns,
+        span=GRID_SPAN,
+        column_w=width,
+        gutter=box.gutter if columns > 1 else 0.0,
+        measure_w=width * columns + (columns - 1) * box.gutter,
+        characters=width / ((box.body_px or box.font_px) * 0.5),
+        why=why,
+    )
+
+
+def capacity_for(box: PageBox, role: str, number: int | None = None) -> float:
+    """What a page of this role can hold after its own furniture, in the measure's heights.
 
     A feature reserves four lines more than a reading page, so it holds four rows fewer before
     anything is placed: the page is composed *for* its job rather than filled and then named.
+
+    The columns come in here, and only here (TASK-DK0298 Phase B): a page of N columns holds N
+    columns of `column_w`, which in the heights the estimator works in is `column_w / text_w` of
+    a full-width unit each. A one-column page holds the stance's measure, not the box, so the
+    paper plans the column it draws.
     """
-    return max(1.0, box.content_h - reserve(box, role))
+    height = max(1.0, box.content_h - reserve(box, role))
+    grid = page_grid(box, role, number)
+    return height * grid.columns * (grid.column_w / box.text_w)
+
+
+def room(box: PageBox, number: int, roles: Sequence[str] = ()) -> float:
+    """The room page `number` has, after its role's furniture and its own columns.
+
+    One home for the question every caller asks with the same two facts in hand: the number
+    decides the role (`role_for`) and the grid (`page_grid`), and a caller that resolved either
+    itself could disagree with the page the reader gets.
+    """
+    return capacity_for(box, role_for(number, roles), number)
 
 
 def table(box: PageBox) -> dict[str, float]:
     """Every role's reserve in this box, for the plan: an authored number a reader can audit."""
     return {role: round(reserve(box, role), 1) for role in ROLE_FURNITURE_LINES}
+
+
+def body_grid_dict(box: PageBox, voice: Any) -> dict[str, object]:
+    """The edition's body grid as the plan states it (TASK-DK0298): the stance's count, tried.
+
+    A phone is one column by definition, because the stance's list is about paper. The trial
+    table comes with it: a count the box refused is evidence a reader can re-argue.
+    """
+    measure = voice.measure
+    counts = (1,) if box.format == "phone" else measure.columns
+    return derive_body_grid(
+        measure, content_w=box.content_w, body_px=voice.scale.size("body"), counts=counts
+    ).as_dict()

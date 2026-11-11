@@ -93,6 +93,9 @@ class PageBox:
     line_h: float
     para_gap: float
     columns: int = 1
+    gutter: float = 0.0  # between the body's columns; the stance's grid sets both (DK0298-B)
+    measure_w: float = 0.0  # what a one-column body draws at; 0 means `text_w`
+    body_px: float = 0.0  # the stance's body step, which a column's characters are counted in
     # The page carries furniture that is not a source block: on the front page the kicker,
     # head, deck, byline, any plate and the stat; on a continuation the kicker, head and
     # jump. Capacity that ignores them measures the text and overflows the page.
@@ -121,7 +124,7 @@ class PageBox:
         return max(1, int(self.text_w // (self.font_px * 0.5)))
 
     def capacity(self, page_number: int) -> float:
-        return furniture.capacity_for(self, furniture.role_for(page_number))
+        return furniture.room(self, page_number)
 
     def display_px(self, kind: str, chars: int) -> float:
         """What a display repeat costs the page it prints on, before anything is measured.

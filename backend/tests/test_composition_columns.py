@@ -183,27 +183,29 @@ def _planned(shape: str = "a4", stance: str | None = None):
     return build_intent(corpus, shape=shape, sequence=schedule[shape]), shape
 
 
-def test_the_plan_states_the_grid_it_may_draw_and_the_one_it_earned() -> None:
-    """The interim shape: one column drawn, the stance's count beside it, the gate named.
+def test_the_plan_states_the_reading_grid_and_each_page_states_its_own() -> None:
+    """Phase B: the count the stance earns is the count the paper is set in.
 
-    The paginator cannot fill a column grid yet, and a plan drawn in two half-height columns is
-    worse than one column with an empty right half (TASK-DK0298). So the numbers the paper was
-    measured with are the single-column ones, and the count the stance earns travels as `would_be`
-    with the pass that will apply it.
+    The gate is gone. `body_grid` is the reading page's grid — the edition's answer — and every
+    page states its own, because a front, a turn and a close read wide (TASK-DK0298).
     """
     contract, shape = _planned(stance="broadside")
-    grid_row = surface_plan(contract, shape=shape)["body_grid"]
+    plan = surface_plan(contract, shape=shape)
+    grid_row = plan["body_grid"]
     assert set(grid_row) >= {"columns", "column_w", "gutter", "characters", "rule", "tried"}
-    assert grid_row["columns"] == 1, "a page cannot be drawn in columns its paginator cannot fill"
-    assert grid_row["column_w"] == 465.0
-    assert grid_row["gutter"] == 0.0
-    assert grid_row["characters"] == 62.0
-    earned = grid_row["would_be"]
-    assert earned["columns"] == 2
-    assert earned["column_w"] == 316.82
-    assert earned["gutter"] == 24.0
-    assert earned["characters"] == 42.2
-    assert grid_row["pending"] == "dk0298-phase-b"
+    assert grid_row["columns"] == 2, "the stance's count is the count the paper is set in"
+    assert grid_row["column_w"] == 316.82
+    assert grid_row["gutter"] == 24.0
+    assert grid_row["characters"] == 42.2
+    assert "would_be" not in grid_row and "pending" not in grid_row, "the gate is retired"
+
+    # Every content page answers for itself, and the front is never two columns.
+    pages = [row for row in plan["pages"] if row.get("grid")]
+    assert pages, "every page states its grid"
+    assert pages[0]["grid"]["columns"] == 1, "the front is one column"
+    assert pages[0]["grid"]["measure_w"] == 465.0, "and it is the stance's measure"
+    reading = [row for row in pages if row["role"] == "reading"]
+    assert any(row["grid"]["columns"] == 2 for row in reading), "the inside takes two columns"
 
 
 def test_a_grid_that_is_one_column_needs_no_gate() -> None:

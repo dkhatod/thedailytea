@@ -11,7 +11,6 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 
 from app.composition.intent import furniture
-from app.composition.intent.furniture import role_for
 from app.composition.intent.geometry import PageBox
 from app.composition.intent.page_records import records_for
 from app.composition.intent.pagination import JOINING_KINDS, Fitted, PageFit, renumbered
@@ -168,7 +167,7 @@ def split_at_boundaries(
                 number=number,
                 blocks=blocks,
                 used_px=used,
-                overflow_px=max(0.0, used - furniture.capacity_for(box, role_for(number, roles))),
+                overflow_px=max(0.0, used - furniture.room(box, number, roles)),
                 reason=reason,
                 shrunk=shrunk,
                 pictures=pictures,

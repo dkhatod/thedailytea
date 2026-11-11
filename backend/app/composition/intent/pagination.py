@@ -400,7 +400,7 @@ def paginate(
             break
 
         page_number = len(pages) + 1
-        capacity = furniture.capacity_for(box, role_for(page_number, roles))
+        capacity = furniture.room(box, page_number, roles)
         blocks: list[int] = []
         pictures: list[tuple[int, float, float]] = []
         repeats: list[tuple[str, float]] = []
@@ -861,7 +861,7 @@ def paginate(
             and len(previous.blocks) > 1
             and sum(by_block[block].height for block in last.blocks)
             + by_block[previous.blocks[-1]].height
-            <= furniture.capacity_for(box, role_for(last.number, roles))
+            <= furniture.room(box, last.number, roles)
         ):
             moved = previous.blocks[-1]
             # Both pages are stated again from the records of the material they will hold, and
@@ -893,7 +893,7 @@ def paginate(
                 overflow_px=max(
                     0.0,
                     used_before
-                    - furniture.capacity_for(box, role_for(previous.number, roles)),
+                    - furniture.room(box, previous.number, roles),
                 ),
                 reason=Reason("break", "break.balanced", {"moved": moved, "to": last.number}),
                 shrunk=shrunk_before,

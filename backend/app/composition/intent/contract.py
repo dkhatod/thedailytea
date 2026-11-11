@@ -761,6 +761,7 @@ def build_intent(
             device_heights=device_heights,
             rendered_pages=rendered_pages,
             roles=roles if index == lead_index else (),
+            sequence=sequence,
         )
         if first_unit is None:
             first_unit = unit
