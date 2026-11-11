@@ -271,6 +271,86 @@
     }
    ],
    "image": null
+  },
+  {
+   "id": "item-08",
+   "title": "The pier that was built for a trade that stopped",
+   "source": "The Quay",
+   "byline": "The Quay",
+   "deck": "One gate, one lamp worth the name, and a rail in three standards",
+   "kind": "article",
+   "url": "https://example.invalid/mixed-day/pier",
+   "body": [
+    {
+     "kind": "image",
+     "url": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='760' height='500'><rect width='760' height='500' fill='%23c8bda8'/><text x='36' y='250' font-family='Georgia' font-size='40' fill='%23241f1a'>plate: the east pier rail</text></svg>",
+     "alt": "the east pier rail"
+    },
+    {
+     "kind": "paragraph",
+     "text": "The east pier was built for a trade that stopped, and it has been finding work ever since."
+    },
+    {
+     "kind": "paragraph",
+     "text": "In the summer it holds the queue for the ferry, and in the winter it holds the wind. The council's maintenance schedule describes both as weather."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The pier has one gate, one lamp worth the name, and a rail that was replaced after the winter in three sections, each to a different standard."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The engineer who wrote the standard for the third section retired before the second was finished, and her notes are in the pier office, in a drawer with the tide tables."
+    },
+    {
+     "kind": "paragraph",
+     "text": "Nobody has compared the three sections since. The rail is continuous, and continuity is what a hand wants."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The pier's trade now is people walking to the end of it and turning round. In August that is several thousand people a day, and the rail is the only thing between them and the water."
+    },
+    {
+     "kind": "paragraph",
+     "text": "In February it is one man with a notebook, the retired teacher, marking the wall."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The harbourmaster argues the pier should be closed when the wind is over a number he keeps in his head, and the council argues that a number in a head is not a policy."
+    },
+    {
+     "kind": "paragraph",
+     "text": "They are both right, and the pier stays open, and the rail holds."
+    },
+    {
+     "kind": "paragraph",
+     "text": "This is the second long piece in today's paper, and the reason the paper has to be edited rather than assembled: two long reads and a morning of short items cannot all be printed whole."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The east pier was built for a trade that stopped, and it has been finding work ever since."
+    },
+    {
+     "kind": "paragraph",
+     "text": "In the summer it holds the queue for the ferry, and in the winter it holds the wind. The council's maintenance schedule describes both as weather."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The pier has one gate, one lamp worth the name, and a rail that was replaced after the winter in three sections, each to a different standard."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The engineer who wrote the standard for the third section retired before the second was finished, and her notes are in the pier office, in a drawer with the tide tables."
+    },
+    {
+     "kind": "paragraph",
+     "text": "Nobody has compared the three sections since. The rail is continuous, and continuity is what a hand wants."
+    }
+   ],
+   "image": {
+    "url": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='760' height='500'><rect width='760' height='500' fill='%23c8bda8'/><text x='36' y='250' font-family='Georgia' font-size='40' fill='%23241f1a'>plate: the east pier rail</text></svg>",
+    "alt": "the east pier rail"
+   }
   }
  ]
 }
