@@ -6,6 +6,12 @@
 > means **that** decision; this document is **ADR-0071**, the composition stance
 > proposal. Both numbers now exist and mean different things.
 
+> **Amended by [amendment 01](0071-amendment-01-the-ambition-stands-the-prescription-becomes-experiments.md).**
+> The ambition stands — one edition-wide voice, a job for every page, material honesty, frozen decisions, and a real proof
+> loop. **The prescription does not:** gesture budgets, required roles, exact type sizes, the banker's ordering and the
+> critic's negative labels are **candidate techniques and experiments**, not obligations the paper must satisfy. Read the
+> amendment before implementing anything from this document.
+
 **Status:** proposed. **Date:** January 2027. **Owner:** Dhruv.
 **Supersedes:** nothing. **Constrains:** the composition engine that replaces
 `app/composition/` (the legacy solver) — not the reader's views, which stay.

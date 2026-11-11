@@ -1,0 +1,60 @@
+# ADR-0085 — a pin is this paper, decided by the owner and remembered
+
+- **Status:** proposed (draft; a human merges it with the code)
+- **Date:** 2026-11-11
+- **Task:** `TASK-DK0326` (design approved in `TASK-DK0301` §"The pin")
+- **Supersedes:** nothing. Amends ADR-0071 §3 (three authorities) with the owner's own reason.
+
+## Context
+
+ADR-0071 gives the paper three authorities: the **material** decides, the **stance** decides, and
+the **owner pins**. The first two are implemented and record why they decided. The third was a
+name: `pinned-by-owner` existed in the docs as a *block* reason, and nothing in the engine accepted
+an owner's decision about an edition.
+
+Two questions had no author. **Which story leads** is decided by the sequence's page one, or by the
+most-paragraphs heuristic when no sequence was supplied (`contract._choose_lead`, Q103 §1). **Which
+stories must print** is decided by the banker: the stories that fit, in ranked order. An owner who
+knows the paper wanted story A up front, or that story C must run today, had no way to say so, and
+no way for an archived edition to remember that they had.
+
+A setting is a **rule for every edition**. A pin is **this edition's exception**. They are not the
+same object, and a slider that reached into the lead would be a second author over the material's
+half.
+
+## Decision
+
+1. **The pin is one record.** `{kind: "owner", code: "pinned-by-owner", params: {what, value, at}}`
+   where `what` is `"lead"` or `"must-print"`, `value` is the item, and `at` is the edition the
+   owner pinned. `at` is required: a record with no edition cannot be replayed by an archive.
+2. **The pin is the documented authority.** It outranks the sequence, which may not override it.
+   The answer it displaced is recorded in `Lead.overridden` (`{"code": "sequence"|"most-paragraphs",
+   "item": ...}`), so an override is a sentence a reviewer reads, never a silence.
+3. **The record is bound to the field the pin decided.** The lead's record is `Lead.reason`; a
+   must-print story's record is on the page that prints it (`pages[].pins`). Nothing is asserted
+   beside the field it decided.
+4. **A pin that cannot be honoured refuses with both names.** `PinRefused` carries the pin and what
+   the material offered (the held record with its cost, or the stories that printed instead). The
+   plan does not fall back to "the material decided", and it does not hold the story quietly.
+5. **A must-print story is reserved before the material fills.** Ranked order is lead, then the
+   pinned stories in the owner's order, then everything else: a story placed last gets what is
+   left, which is the same defect as holding it.
+6. **No pin, no record.** A settings mapping with no `pin`, or a pin that names nothing, decides
+   nothing and records nothing. The no-pin contract is byte-identical to the one this engine
+   printed before (proved by digest in `tests/test_composition_pin.py`).
+
+The mechanism lives in `backend/app/composition/intent/pin.py`; the record it produces is
+`backend/app/composition/intent/lead.py`. The contract states it; it does not decide it.
+
+## Consequences
+
+- A paper can now print what its owner meant, and a stranger can read *why* it printed.
+- The composer reads the pin from the paper's setting (`profile.layout["pin"]`) and reports a
+  refused pin as `pin-refused` with both names, instead of the generic `plan-failed`.
+- **What a pin still cannot do:** it cannot override the stance (`voice.py`, `stance.owner-pin` —
+  a follow-up), name a page (`pages[].role` beyond what roles already decide), pick a device, or
+  change media. It decides the lead and the stories that must print, and nothing else.
+- The setting cannot be **written** yet: `services/layouts.validate_layout` refuses unknown keys,
+  so `pin` is not an accepted layout key. Accepting it costs that module a split of its validator,
+  and it is the settings seam's pass, not this one. Until then a pin is reachable only by writing
+  `profiles.layout` directly.
