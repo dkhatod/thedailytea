@@ -109,7 +109,7 @@ def test_the_fixture_prints_each_picture_once_and_records_the_divider():
 def test_a_picture_that_already_printed_is_a_repeat_exclusion_not_a_second_print(tmp_path):
     """The adopted image policy (Q33, amendment 03): one print per article, later copies suppressed.
 
-    This occurrence, its divider `alt` removed, used to print and be counted in `identity_uncertain`:
+    This occurrence, its divider `alt` removed, printed and counted in `identity_uncertain`:
     identity alone was not evidence of intent, so the reader got the picture twice. It is now a
     `picture.repeat` exclusion naming the block that printed first, and the gate stays green.
     """

@@ -225,4 +225,4 @@ def test_an_inline_payload_is_certain_because_the_url_is_the_picture():
     contract = contract_of({4: payload, 11: payload})
     assert suppressed(contract) == [11]
     assert drawn(contract) == [4]
-    assert contract.identity_uncertain == (), "the payload is the picture, so sameness is not in doubt"
+    assert contract.identity_uncertain == (), "payload is the picture: no doubt"

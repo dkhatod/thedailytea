@@ -226,7 +226,7 @@ def test_a_repeat_without_divider_evidence_is_suppressed_as_a_picture_repeat():
         "first_printed_at_block": 4,
     }
     assert rows[0].evidence is None, "a repeat claims no boundary"
-    assert contract.segmentation.identity_uncertain == (), "the suppression is proved, not uncertain"
+    assert contract.segmentation.identity_uncertain == (), "proved, not uncertain"
     printed = [row["block"] for row in drawn_blocks(surface_plan(contract))]
     assert 4 in printed and 11 not in printed, "the first prints, the second does not"
     assert printed.index(12) == printed.index(10) + 1, "class 6: the space closes up with no mark"
