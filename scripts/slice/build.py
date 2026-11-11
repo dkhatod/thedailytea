@@ -51,15 +51,20 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 
 from app.composition.intent import identity, slice_report  # noqa: E402
-from app.composition.intent.folding import candidate_key  # noqa: E402
+from app.composition.intent.folding import (  # noqa: E402
+    PageIdentity,
+    candidate_key,
+    stated_pages,
+)
 from app.composition.intent.geometry import box  # noqa: E402
+from app.composition.intent.pagination import Fitted, PageFit  # noqa: E402
 from app.composition.intent.report import (  # noqa: E402
     blocking,
     image_shapes_from_evidence,
     page_costs_from_dom,
     shape_evidence_from_dom,
 )
-from app.composition.intent.terms import asset_identity  # noqa: E402
+from app.composition.intent.terms import Finding, Reason, asset_identity  # noqa: E402
 
 #: Bump only when the *meaning* of an identity key changes; the source hash covers the rest.
 IDENTITY_SCHEMA = 1
@@ -80,12 +85,13 @@ def material_for(snapshot: str) -> tuple[dict, str]:
     return json.loads(fixture.read_text()), f"scripts/slice/fixtures/{snapshot}.json"
 
 
-def _plan_geometry(drawn: Mapping[str, Any]) -> dict[str, Any] | None:
-    """The geometry that drew this DOM, or None when the plan on disk is not the one it names.
+def _named_plan(drawn: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The plan this DOM was drawn from, or None when the file no longer hashes to its digest.
 
-    A page height is evidence for the box it was drawn in. The DOM names the plan it came from
-    (`plan_path`, `plan_sha256`); if that file no longer hashes to the recorded digest, the
-    geometry is unknown and its pages are not offered as evidence for a fold.
+    A page height is evidence for the page it measured, in the box it was drawn in. The DOM names
+    the plan it came from (`plan_path`, `plan_sha256`); if that file no longer hashes to the
+    recorded digest, neither the geometry nor the material is this DOM's, and its pages are not
+    offered as evidence for a fold.
     """
     named = str(drawn.get("plan_path") or "")
     path = ROOT / named.lstrip("/")
@@ -93,18 +99,152 @@ def _plan_geometry(drawn: Mapping[str, Any]) -> dict[str, Any] | None:
         return None
     if hashlib.sha256(path.read_bytes()).hexdigest() != drawn.get("plan_sha256"):
         return None
-    return json.loads(path.read_text()).get("geometry")
+    return json.loads(path.read_text())
 
 
-def measured_from_dom(snapshot: str) -> dict[str, dict]:
+def _lead_body(plan: Mapping[str, Any], material: Mapping[str, Any]) -> Sequence[Mapping[str, Any]]:
+    """The blocks the plan's pages are cut from: the lead item's body, in source order.
+
+    The plan names its lead (`lead.item`), so this reads the material the way the consumer did
+    instead of guessing which item leads. Block numbers are indices into this list.
+    """
+    lead = str((plan.get("lead") or {}).get("item") or "")
+    for envelope in material.get("items") or ():
+        if str(envelope.get("id")) == lead:
+            return list(envelope.get("body") or ())
+    raise SystemExit(f"the plan names lead item {lead!r}, which this material does not carry")
+
+
+def _plan_rows(page: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """The body rows the plan page draws, in the order it placed them."""
+    return [
+        row
+        for region in page.get("regions") or ()
+        for row in (region.get("blocks") or {}).get("body") or ()
+    ]
+
+
+def _plan_repeats(page: Mapping[str, Any]) -> tuple[tuple[str, float], ...]:
+    """The display repeats this plan page carries, by name.
+
+    The plan states a repeat where it prints: a pull quote is the lead region's `pull_quote` text,
+    and a number-with-clause is a `stat` region of its own. `Fitted.repeats` carries a cost as
+    well; the identity binds the name only, so the cost is not invented here.
+    """
+    names: list[str] = []
+    for region in page.get("regions") or ():
+        if str(region.get("role")) == "stat":
+            names.append("figure")
+        elif region.get("pull_quote"):
+            names.append("pull_quote")
+    return tuple((name, 0.0) for name in names)
+
+
+def plan_fit(plan: Mapping[str, Any]) -> PageFit:
+    """The plan's pages as the paginator's own record, so the fold can state them again.
+
+    This rebuilds the `PageFit` the plan was cut from out of what the plan draws: the blocks each
+    page holds, the display repeats it carries, and the two halves of every continued paragraph —
+    which are the `paragraph.continued` records the fold reads. A page whose paragraph continued
+    onto the next page names the cut line, so the page's identity binds the fragment.
+
+    One derivation and not two: `folding.stated_pages` states these pages, exactly as
+    `contract.py` does before it folds. A second way of deriving an identity is how a key stops
+    matching its own producer.
+    """
+    pages: list[Fitted] = []
+    halves: dict[int, dict[int, tuple[int, int]]] = {}
+    for page in plan.get("pages") or ():
+        rows = _plan_rows(page)
+        number = int(page["number"])
+        reason = page.get("reason") or {}
+        pages.append(
+            Fitted(
+                number=number,
+                blocks=tuple(int(row["block"]) for row in rows),
+                used_px=float(page.get("used_px") or 0.0),
+                overflow_px=float(page.get("overflow_px") or 0.0),
+                reason=Reason(
+                    str(reason.get("kind") or "page"),
+                    str(reason.get("code") or "page.unknown"),
+                    dict(reason.get("params") or {}),
+                ),
+                repeats=_plan_repeats(page),
+            )
+        )
+        for row in rows:
+            part = row.get("part") or {}
+            if not part:
+                continue
+            block = int(row["block"])
+            halves.setdefault(block, {})[int(part["index"])] = (
+                number,
+                int(part.get("split_after_lines") or 0),
+            )
+    findings = tuple(
+        Finding(
+            "paragraph.continued",
+            {
+                "block": block,
+                "from_page": sides[1][0],
+                "to_page": sides[2][0],
+                "split_after_lines": sides[1][1],
+            },
+        )
+        for block, sides in halves.items()
+        if {1, 2} <= set(sides)
+    )
+    return PageFit(tuple(pages), findings)
+
+
+def plan_identities(
+    plan: Mapping[str, Any], material: Mapping[str, Any], shape: str
+) -> dict[int, PageIdentity]:
+    """One identity per plan page: what that page prints, as the fold stated it before folding.
+
+    Keyed by page number and derived from the plan the DOM names, so a rendered height can be
+    filed under the page it measured. The box is the plan's geometry for this shape: a plan drawn
+    under another box does not state these pages, so {} says that instead of borrowing today's
+    box. Nothing is substituted when a fact is absent: a page the plan shows no block for is
+    stated with the blocks it does show, and every bound field comes from the plan.
+    """
+    page_box = box(shape)
+    if (plan.get("geometry") or {}) != page_box.as_dict():
+        return {}
+    return stated_pages(
+        plan_fit(plan),
+        body=_lead_body(plan, material),
+        starts=frozenset(int(row["start"]) for row in plan.get("segments") or () if "start" in row),
+        box=page_box,
+    )
+
+
+def _page_holding(stated: Mapping[int, PageIdentity], blocks: Sequence[int]) -> PageIdentity | None:
+    """The plan page that holds these blocks: the page this height measured.
+
+    Matched on the material, never on the folio: the plan numbers its pages after the fold, and a
+    height belongs to the blocks a page held. Two plan pages holding the same blocks are not one
+    identity — the height could be either — so neither is claimed for it.
+    """
+    wanted = sorted({int(block) for block in blocks})
+    found = [
+        identity
+        for identity in stated.values()
+        if sorted({block for block, _digest in identity.blocks}) == wanted
+    ]
+    return found[0] if len(found) == 1 else None
+
+
+def measured_from_dom(snapshot: str, material: Mapping[str, Any]) -> dict[str, dict]:
     """What the previous pass's DOM snapshots measured, per shape: the re-measure half.
 
     Four numbers come from one walk: each source block's height, what each display repeat
     costs the page it prints on, what the page's own words (kicker, head, deck, byline, jump)
     cost, and what each whole page drew. The first two feed the plan on the `--measured`
     channel block heights already use; the third is a *reserve*, which stays authored and is
-    checked by the render; the fourth is keyed by `folding.candidate_key`, because a height
-    belongs to the blocks a page held and the box it was drawn in, never to a folio.
+    checked by the render; the fourth is keyed by `folding.candidate_key` over the identity of the
+    plan page that holds the page's blocks, because a height belongs to what a page prints and the
+    box it was drawn in, never to a folio.
     """
     heights: dict[str, dict[int, float]] = {}
     devices: dict[str, dict[str, float]] = {}
@@ -133,14 +273,21 @@ def measured_from_dom(snapshot: str) -> dict[str, dict]:
             devices[shape] = costs["repeats"]
         if costs["furniture"]:
             furniture[shape] = costs["furniture"]
-        geometry = _plan_geometry(drawn)
-        if geometry:
-            for page in drawn.get("pages") or ():
-                if page.get("height") is None:
-                    continue
-                held = [row["block"] for row in page.get("blocks") or ()]
-                key = candidate_key(held, geometry)
-                pages.setdefault(shape, {})[key] = float(page["height"])
+        plan = _named_plan(drawn)
+        if plan is None:
+            continue
+        # The producer's end of the seam. The identity of a page is stated from the plan, and the
+        # height comes from the page the browser drew for it: a fold may then look up the
+        # candidate `earn_pages` computes, because both ends hash one `PageIdentity`.
+        stated = plan_identities(plan, material, shape)
+        for page in drawn.get("pages") or ():
+            if page.get("height") is None:
+                continue
+            held = [row["block"] for row in page.get("blocks") or ()]
+            identity = _page_holding(stated, held)
+            if identity is None:
+                continue
+            pages.setdefault(shape, {})[candidate_key(identity)] = float(page["height"])
     return {"heights": heights, "devices": devices, "furniture": furniture, "pages": pages}
 
 
@@ -591,7 +738,7 @@ def main(argv: list[str]) -> int:
             searched=found.searched,
         )
         shapes = image_shapes_from_evidence(material, found.evidence)
-        measured = measured_from_dom(snapshot)
+        measured = measured_from_dom(snapshot, material)
         report = slice_report(
             material,
             snapshot=snapshot,
