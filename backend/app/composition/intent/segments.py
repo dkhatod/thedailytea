@@ -186,7 +186,6 @@ LABELS: Final[dict[str, str]] = {
     # The material of a closing run the rules cannot prove is the item's own text. It says whose
     # words these are and stops there: nothing in the payload proves the block is a promo, so the
     # label does not call it one (TASK-DK0288).
-    KIND_CLOSING: "Also from this publisher",
     KIND_OTHER: "another item",
     KIND_SPONSOR: "sponsor copy",
 }
@@ -846,7 +845,7 @@ def segment(
     furniture = closing_exclusions(body, segments, kind=KIND_CLOSING)
     # A promotion in the story's opening is not the story (`DK0314`): the position rule reads the
     # blocks between the opening and the first section, and claims the ones whose shape is a promo.
-    promo = promo_runs(body, segments, section_kind=KIND_SECTION)
+    promo = promo_runs(body, segments, section_kind=KIND_SECTION, closing_kind=KIND_CLOSING)
     # Every picture rule here is decided against what **prints**, so the blocks another rule
     # already dropped are known first: the sponsor unit's rows, the paid runs the walk above
     # found (`_assemble` gives them kind `sponsor`), and the prompts this pass claims. An image

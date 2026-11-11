@@ -313,7 +313,11 @@ def closing_seams(
 
 
 def promo_runs(
-    body: Sequence[Mapping[str, Any]], segments: Sequence[Segment], *, section_kind: str
+    body: Sequence[Mapping[str, Any]],
+    segments: Sequence[Segment],
+    *,
+    section_kind: str,
+    closing_kind: str | None = None,
 ) -> tuple[Exclusion, ...]:
     """The publisher's promotional run between a story's opening and its first section.
 
@@ -344,10 +348,33 @@ def promo_runs(
             run = []
     if run:
         rows.append(_promo_row(segments[0].kind, run, len(body)))
+    # A **closing** run of the same publisher: the story has ended, and the publisher's own
+    # promotion takes the space after it (`boundary.closing`). Same two facts, same detector: the
+    # shape is `trailer.promo_evidence`, the position is this run. A picture's credit is not the
+    # promotion (its shape is a caption), and the writer's own closing words are not either, so
+    # both print. The owner's ruling is one sentence: a publisher's promotion is not the paper's
+    # content (ADR-0085).
+    for segment in segments:
+        if closing_kind is None or segment.kind != closing_kind:
+            continue
+        run = []
+        for index in range(segment.start, min(segment.end, len(body))):
+            block = body[index]
+            prose = str(block.get("kind") or "") in ("paragraph", "heading")
+            if prose and promo_evidence(block_text(block)):
+                run.append(index)
+                continue
+            if run:
+                rows.append(_promo_row(closing_kind, run, len(body), position="closing"))
+                run = []
+        if run:
+            rows.append(_promo_row(closing_kind, run, len(body), position="closing"))
     return tuple(rows)
 
 
-def _promo_row(kind: str, run: Sequence[int], blocks: int) -> Exclusion:
+def _promo_row(
+    kind: str, run: Sequence[int], blocks: int, *, position: str = "before-first-section"
+) -> Exclusion:
     span = [run[0], run[-1] + 1]
     return Exclusion(
         kind=kind,
@@ -357,10 +384,14 @@ def _promo_row(kind: str, run: Sequence[int], blocks: int) -> Exclusion:
             "exclusion",
             "excluded.promo-run",
             {
-                "position": "before-first-section",
+                "position": position,
                 "run": span,
                 "blocks": len(run),
-                "why": "the publisher's promotion, before the story's first section",
+                "why": (
+                    "the publisher's promotion, before the story's first section"
+                    if position == "before-first-section"
+                    else "the publisher's promotion, in the closing run of the same publisher"
+                ),
             },
         ),
         # The evidence is the exclusion's own record: the position is what located the run, and a
