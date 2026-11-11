@@ -750,7 +750,7 @@ def build_intent(
     drift: Finding | None = None
     if pin is not None:
         item_ids = [str(r.get("item_id") or r.get("id")) for r in items]
-        pin, drift = resolve(pin, ids=ids, item_ids=item_ids)
+        pin, drift = resolve(pin, ids=ids, item_ids=item_ids, stories=stories_of(items))
     pinned = None if pin is None else pinned_lead(ids, pin=pin, stories=stories_of(items))
     if pinned is not None:
         # The documented authority wins, and the answer it displaced is named rather than dropped.

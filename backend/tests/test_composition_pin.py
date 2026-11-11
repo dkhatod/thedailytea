@@ -306,7 +306,7 @@ def test_a_pin_the_composer_could_not_replay_is_refused_by_the_save():
     ):
         with pytest.raises(InvalidLayoutError) as refused:
             validate_layout(paper_layout(pin=bad))
-        assert [row["field"] for row in refused.value.errors] == ["pin"], bad
+        assert refused.value.errors[0]["field"].startswith("pin"), bad
 
 
 # The pin names the item, and a newer version is a record, not a refusal (DK0334). -----------
@@ -330,7 +330,13 @@ def test_a_pin_that_names_an_item_prints_the_version_the_pool_holds_and_states_t
     assert contract.lead.item == "a-v2", "the current version prints: there is no exact mode"
     drift = [row for row in contract.findings if row.code == "pin.version-newer"]
     assert [dict(row.params) for row in drift] == [
-        {"item": "story-a", "pinned": "a-v1", "available": "a-v2"}
+        {
+            "item": "story-a",
+            "title": "Story story-a",
+            "source": "A Source",
+            "pinned": "a-v1",
+            "available": "a-v2",
+        }
     ]
     assert contract.lead.reason.params["at"] == "1@2026-11-11"
 
@@ -346,3 +352,74 @@ def test_a_pin_by_item_with_no_drift_records_no_version_record():
 
     assert contract.lead.item == "a-v1"
     assert [row.code for row in contract.findings if row.code.startswith("pin.")] == []
+
+
+# A malformed pin fails at save, and absent is not malformed (DK0335). ---------------------
+
+
+def test_every_one_of_the_reviewers_three_cases_is_refused_at_save_with_key_and_value():
+    """Falsifier 1: the table from the review, through the real validator.
+
+    Each case names the key and the value it was given, so a form can mark the field. None of them
+    may be read as "no pin": a typo that silently becomes a missing pin is the defect, not the
+    symptom.
+    """
+    for bad, key in (
+        ("yes", "pin"),  # a pin that is a string
+        ({"leadx": "item-a"}, "pin.leadx"),  # a key no reader honours
+        ({"must_print": [None, 7], "at": "today"}, "pin.must_print"),  # ids are strings
+    ):
+        with pytest.raises(InvalidLayoutError) as refused:
+            validate_layout(paper_layout(pin=bad))
+        [only] = refused.value.errors
+        assert only["field"] == key, (bad, only)
+        assert only["code"] == "bad_value"
+
+
+def test_a_malformed_pin_names_the_value_it_was_given():
+    """The message a reader meets: the key, and the thing they actually typed."""
+    with pytest.raises(InvalidLayoutError) as refused:
+        validate_layout(paper_layout(pin={"must_print": [None, 7], "at": "today"}))
+
+    detail = refused.value.errors[0]["detail"]
+    assert "pin.must_print" in detail
+    assert "None" in detail, "the first bad entry is named as it was supplied"
+
+
+def test_absent_is_not_malformed():
+    """`None` and `{}` are "no pin". Anything else that looks like one is refused above."""
+    validate_layout(paper_layout())
+    validate_layout(paper_layout(pin=None))
+    validate_layout(paper_layout(pin={}))
+    assert read_pin({"pin": None}) is None
+    assert read_pin({"pin": {}}) is None
+
+
+def test_every_refusal_names_the_story_by_title_and_source_beside_its_id():
+    """Falsifier 3: `pin-refused` and `pin.version-newer` both carry all three."""
+    day = material(
+        itemised("story-a", version="a-v2", blocks=4),
+        itemised("story-b", version="b-v1", blocks=20),
+    )
+    contract = build_intent(day, pin=Pin(lead="story-a", version="a-v1", at="1@2026-11-11"))
+
+    drift = [dict(row.params) for row in contract.findings if row.code == "pin.version-newer"]
+    assert drift == [
+        {
+            "item": "story-a",
+            "title": "Story story-a",
+            "source": "A Source",
+            "pinned": "a-v1",
+            "available": "a-v2",
+        }
+    ]
+
+    with pytest.raises(PinRefused) as refused:
+        build_intent(
+            material(itemised("story-a", version="a-v2", blocks=4)),
+            pin=Pin(must_print=("911-not-today",), at="1@2026-11-11"),
+        )
+    assert refused.value.story == {"id": "911-not-today", "title": None, "source": None}, (
+        "a story the material does not carry says so, and still carries the three keys"
+    )
+    assert "does not carry" in str(refused.value)

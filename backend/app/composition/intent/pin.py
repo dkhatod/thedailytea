@@ -23,7 +23,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
-from typing import Any
+from typing import Any, cast
 
 from app.composition.intent.terms import Finding, Reason
 
@@ -53,14 +53,14 @@ class PinRefused(ValueError):
         story: Mapping[str, Any] | None = None,
     ) -> None:
         self.pin = {"what": what, "value": value, "at": at}
-        self.story = {"id": value, **dict(story or {})}
+        self.story = {"id": value, "title": None, "source": None, **dict(story or {})}
         self.offered = dict(offered)
-        where = self.story.get("title") or value
+        where = self.story.get("title") or "a story this edition's material does not carry"
         source = self.story.get("source")
         super().__init__(
-            f"the owner pinned {where!r}{f' from {source}' if source else ''} as {what} for "
-            f"edition {at!r}, and the material offered {dict(offered)}: the pin is refused, not "
-            "quietly dropped"
+            f"the owner pinned {where!r}{f' from {source}' if source else ''}"
+            f"{f' ({value})' if self.story.get('title') else ''} as {what} for edition {at!r}, "
+            f"and the material offered {dict(offered)}: the pin is refused, not quietly dropped"
         )
 
     @property
@@ -107,43 +107,68 @@ class Pin:
         }
 
 
+class PinShapeError(ValueError):
+    """The setting carries something that looks like a pin and is not one (`TASK-DK0335`).
+
+    **Absent is not malformed.** `None` or a deliberately empty object means "no pin"; anything
+    else that names itself a pin and cannot be honoured is refused **at save**, naming the key and
+    the value it was given. A typo must never quietly become "no pin", and an identifier is never
+    coerced: `None` is not an item, and `7` is not one either.
+    """
+
+    def __init__(self, key: str, value: object, why: str) -> None:
+        self.key = key
+        self.value = value
+        super().__init__(f"{f'pin.{key}' if key else 'pin'} is {value!r}: {why}")
+
+
 def read_pin(settings: object) -> Pin | None:
     """The pin a paper's settings carry, or `None` when they carry none.
 
     The pin sits under its own key (`{"pin": {...}, ...}`) and nowhere else: a key that merely
-    looks like one is not a pin, because a pin is never inferred. An absent, empty or non-mapping
-    pin is **no pin**: nothing is decided, and nothing is recorded. A pin with no `at` is refused
-    at the door (`ValueError`), because a record with no edition cannot be replayed.
+    looks like one is not a pin. `None` and `{}` are **no pin**; everything else must be a pin this
+    engine can honour, or it is a `PinShapeError` naming the key and the value.
     """
     if not isinstance(settings, Mapping):
         return None
     claimed = settings.get("pin")
+    if claimed is None:
+        return None
     if not isinstance(claimed, Mapping):
+        raise PinShapeError("", claimed, "a pin is an object, or absent")
+    if not claimed:
         return None
-    raw = claimed
-    lead = raw.get("lead")
-    listed = raw.get("must_print") or ()
-    at = raw.get("at")
-    if lead is None and not listed and at is None:
-        return None
-    if at is not None and not isinstance(at, str):
-        raise ValueError("a pin's `at` is the edition the composer names")
     unknown = sorted(set(claimed) - PIN_KEYS)
     if unknown:
-        raise ValueError(f"a pin says {sorted(PIN_KEYS)}, not {unknown}")
+        raise PinShapeError(unknown[0], claimed[unknown[0]], f"a pin has no key {unknown[0]!r}")
+    lead = claimed.get("lead")
+    listed = claimed.get("must_print")
+    at = claimed.get("at")
+    version = claimed.get("version")
     if lead is not None and (not isinstance(lead, str) or not lead.strip()):
-        raise ValueError("a pinned lead is an item id (`lead: <item>`)")
-    version = raw.get("version")
+        raise PinShapeError("lead", lead, "a pinned lead is an item id, as a string")
     if version is not None and (not isinstance(version, str) or not version.strip()):
-        raise ValueError("a pin's `version` is the version id the reader saw")
-    if isinstance(listed, (str, bytes)) or not isinstance(listed, Sequence):
-        raise ValueError("a pin's `must_print` is a list of item ids")
-    ordered = tuple(dict.fromkeys(str(row) for row in listed))
+        raise PinShapeError("version", version, "the version the reader saw is an item id")
+    if at is not None and not isinstance(at, str):
+        raise PinShapeError("at", at, "the edition is a string")
+    wrong = isinstance(listed, (str, bytes)) or not isinstance(listed, Sequence)
+    if listed is not None and wrong:
+        raise PinShapeError("must_print", listed, "a pin's must_print is a list of item ids")
+    for value in listed or ():
+        if not isinstance(value, str) or not value.strip():
+            raise PinShapeError("must_print", value, "every entry is an item id, as a string")
+    if lead is None and at is None and version is None and not listed:
+        return None
+    ordered = tuple(dict.fromkeys(cast(str, row) for row in listed or ()))
     return Pin(lead=lead, must_print=ordered, version=version, at=(at or "").strip())
 
 
 def resolve(
-    pin: Pin, *, ids: Sequence[str], item_ids: Sequence[str]
+    pin: Pin,
+    *,
+    ids: Sequence[str],
+    item_ids: Sequence[str],
+    stories: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> tuple[Pin, Finding | None]:
     """The pin as this material can honour it, and the drift it states.
 
@@ -157,10 +182,17 @@ def resolve(
     index = next((i for i, ident in enumerate(item_ids) if ident == pin.lead), None)
     if index is None:
         return pin, None
+    named = (stories or {}).get(ids[index]) or {}
     drift = (
         Finding(
             "pin.version-newer",
-            {"item": pin.lead, "pinned": pin.version, "available": ids[index]},
+            {
+                "item": pin.lead,
+                "title": named.get("title"),
+                "source": named.get("source"),
+                "pinned": pin.version,
+                "available": ids[index],
+            },
         )
         if pin.version and pin.version != ids[index]
         else None

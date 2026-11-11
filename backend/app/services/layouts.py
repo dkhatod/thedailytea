@@ -24,7 +24,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from app.composition.arrange import HEIGHTS
-from app.composition.intent.pin import read_pin
+from app.composition.intent.pin import PinShapeError, read_pin
 from app.composition.looks import LOOK_NAMES
 from app.composition.measure import BLOCK_STYLES, PANEL_MEDIA
 from app.composition.page_bounds import EDITION_PAGES_MAX
@@ -377,6 +377,9 @@ def _pin(value: object, errors: list[dict[str, str]]) -> None:
         return
     try:
         read_pin({"pin": value})
+    except PinShapeError as reason:
+        field = f"pin.{reason.key}" if reason.key else "pin"
+        errors.append({"field": field, "code": "bad_value", "detail": str(reason)})
     except ValueError as reason:
         errors.append({"field": "pin", "code": "bad_value", "detail": str(reason)})
 

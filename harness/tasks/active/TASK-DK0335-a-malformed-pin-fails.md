@@ -4,7 +4,7 @@ title: "a malformed pin fails at save, and a refusal names the story"
 owner: "Dhruv Khatod"
 branch: ""
 base: "7483415fbf93ad8bd9cf31716e82c58cb571e97b"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: READY_FOR_REVIEW
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -17,32 +17,31 @@ A supplied value that looks like a pin and is malformed **fails at save**, loudl
 
 ## Non-goals
 
-<What this task deliberately does NOT touch.>
+The pin's lifetime (`TASK-DK0334`, landed) and the stance pin (`voice.py`, the box agent's). Not
+`contract.py`'s line count: its 1350/1331 overrun is `0119ec2a`'s, and this task's diff to it is one
+line.
 
 ## Definition
 
-**Reading.** The reviewer tried malformed values through the real validator and `read_pin()`:
-
-| supplied | today's result |
-|---|---|
-| `"yes"` | **accepted, then read as no pin** |
-| `{"leadx": "item-a"}` | **accepted, then read as no pin** |
-| `{"must_print": [null, 7], "at": "today"}` | **accepted; coerced to the strings `"None"` and `"7"`** |
-
-That is the principle broken in three ways: a request that *looks* like a pin disappears, an unknown key is ignored, and list
-entries are string-coerced. For the reader, a UUID and a raw reason code are also not a refusal — they need recognizable names,
-with the structured details preserved.
-
-**Assumptions.** (1) **Absent** (`None`, or a deliberately empty object) is not **malformed**; the first means "no pin", the second
-is an error. (2) Unknown keys are rejected, never ignored — a typo must not silently become "no pin". (3) Identifiers are
-non-empty `str` (or the item-id type), never coerced from `None`/`int`. (4) A refusal carries both the structured identifiers
-**and** human names (item title, source), because the reader acts on names.
-
-**Rewritten ask.** `read_pin` distinguishes absent from malformed, rejects unknown keys and coerced types with a message naming
-the key and the value, and every refusal path renders the story's title beside its id.
-
-**Ambition.** Goal beyond the goal: a control this important cannot fail silently in either direction — not when it is honoured,
-not when it is written wrong.
+- **Assumptions and readings:** **absent is not malformed.** `None` and `{}` mean "no pin" and stay
+  passing; everything else that names itself a pin must be one this engine can honour, or it is an
+  error **at save** naming the key and the value. A typo must never quietly become "no pin", and an
+  identifier is never coerced: `None` is not an item and `7` is not one either. The second half is
+  what a reader meets: a refusal carries the story's **title, source and id**, not a UUID.
+- **Questions asked:** none needed; the review supplied the table and the rule. One judgement taken:
+  the drift finding (`pin.version-newer`) is not a refusal, but it names the story the same way, so
+  a surface can present both without a second lookup.
+- **Beyond the ask:** the error is a **type** with `key` and `value`, not a formatted string, so the
+  form marks the field it belongs to (`pin.must_print`) and the message quotes what was typed.
+- **Raw material:** the reviewer's table (`"yes"`, `{"leadx": ...}`, `{"must_print": [null, 7]}`);
+  `pin.read_pin`; `layouts._pin` and `InvalidLayoutError`'s `{field, code}` shape; `PinRefused.story`
+  and the `pin.version-newer` finding.
+- **Method and tools:** the reviewer's three cases through the **real** validator, plus the absent
+  cases; a mutation that restores the lenient return, which must redden the unknown-key case.
+- **Independent proof:** `validate_layout` is the save path the API calls — the test goes through it,
+  not through `read_pin` alone.
+- **Rewritten ask:** refuse a malformed pin at save, naming the key and the value, keep absent pins
+  passing, and make every pin refusal name the story.
 
 **Falsifiers.**
 
@@ -78,7 +77,17 @@ not when it is written wrong.
 3. Names in refusals: find where a refusal is rendered and add the title.
 
 ## Progress
-- <date>: <what happened, what was decided>
+- 2026-11-11: `read_pin` raises `PinShapeError` (a `ValueError` with `key` and `value`) for: a pin
+  that is not an object, an unknown key, a non-string or empty `lead`/`version`/`at`, a `must_print`
+  that is not a list, and any entry that is not a non-empty string. `None` and `{}` still mean no pin.
+- 2026-11-11: `layouts._pin` maps it to `{field: "pin.<key>", code: "bad_value", detail: <message
+  quoting the value>}`, so a form marks the field rather than the whole object.
+- 2026-11-11: every refusal and the drift record name the story: `PinRefused.story` always carries
+  `{id, title, source}` (title/source `None` when the material does not carry it, and the message
+  then says "a story this edition's material does not carry"), and `pin.version-newer` carries
+  `title` and `source` beside `item`, `pinned` and `available`.
+- 2026-11-11: mutation — restoring `return None` for unknown keys reddened exactly the unknown-key
+  case (`test_every_one_of_the_reviewers_three_cases_is_refused_at_save_with_key_and_value`).
 
 ## Recall
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
@@ -95,7 +104,10 @@ not when it is written wrong.
 
 | claim | probe | result | not proved |
 |---|---|---|---|
-| <one sentence a reader would recognise> | `<exact command>` or `path/to/artifact.json` -> `<field>` | <the number or the pass count> | <what this does not cover> |
+| The reviewer's three cases are refused at save, naming key and value. | `cd backend && uv run pytest -q tests/test_composition_pin.py -k reviewers` | 1 passed: `pin` / `pin.leadx` / `pin.must_print`, each `bad_value`, detail quoting the value | the API's 422 body is the route's shape, not asserted here |
+| Absent is not malformed, and a valid pin still saves and composes. | `-k absent` plus `tests/test_compose_intent.py -k saved_pin` | 19 passed in `test_composition_pin.py`; the end-to-end compose is green | a pin written through the HTTP route is not exercised (no pin control yet) |
+| Every refusal names the story by title, source and id. | `-k names_the_story` | `pin.version-newer` carries `{item, title, source, pinned, available}`; `pin-refused`'s `story` has all three keys, `None` where unknown | a *held* must-print refusal's title comes from the hold record; asserted for the lead and drift only |
+| Unknown keys are not ignored. | mutation: `return None` after the unknown-key check | 1 failed (the unknown-key case), restored -> 19 passed | recorded manual run |
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran
@@ -111,11 +123,12 @@ not when it is written wrong.
 -->
 
 ## Blockers
-- none
+- none for this task. Named: `contract.py` is 1350 against 1331 and `geometry.py` 313/296 in this
+  tree — both other writers' files (`0119ec2a`, `a0ed49f5`); this task's contract diff is one line.
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
+- **Current state:** the save refuses a malformed pin by key and value; every refusal names the story.
+- **Next action:** the three pin gaps the reviewer found are closed; the stance pin stays the follow-up.
 - **PR:**
 - **Merge commit:**
 
