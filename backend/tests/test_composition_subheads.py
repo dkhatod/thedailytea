@@ -307,3 +307,20 @@ def test_a_credit_with_its_picture_on_its_own_page_is_not_separated():
         {"kind": "paragraph", "block": 2, "text": "In her natural habitat | Getty"},
     ]
     assert separated_credit(body[1], body, [Page(11, 1, 3)], 11) is None
+
+
+def test_a_section_numeral_alone_is_a_subhead():
+    """`long-read` A4 page 9 printed `I.` as body copy at 15px, and the paragraph under it read
+    as floating because nothing anchored it. Two facts: the block *is* the numeral
+    (`segments.MARK_NUMERAL`), and it is alone — the whole block, no sentence around it."""
+    owner = _owners()["lede"]
+    row = {"kind": "paragraph", "block": 3, "text": "I."}
+    assert is_subhead(row, owner) is True
+    assert row["kind"] == "heading"
+
+
+def test_a_numeral_inside_a_sentence_stays_a_paragraph():
+    owner = _owners()["lede"]
+    row = {"kind": "paragraph", "block": 3, "text": "I. was not there."}
+    assert is_subhead(row, owner) is False
+    assert row["kind"] == "paragraph"

@@ -22,7 +22,7 @@ from typing import Any, Final
 
 from app.composition.intent.credits import credit_of as credit_of
 from app.composition.intent.credits import credit_shaped
-from app.composition.intent.segments import KIND_SECTION, own_title
+from app.composition.intent.segments import KIND_SECTION, MARK_NUMERAL, own_title
 
 __all__ = [
     "SHAPE_ONLY",
@@ -49,6 +49,16 @@ def is_subhead(row: MutableMapping[str, Any], owner: Any) -> bool:
     handed to a renderer as the name of new material, and it states the kind the
     surface knows how to set as a subhead.
     """
+    # A section numeral alone — `I.`, `II.` — is a subhead, not body copy. Two facts: the block
+    # **is** the numeral (`segments.MARK_NUMERAL`, the engine's own spelling for it) and it is
+    # alone — the whole block, with no sentence round it. `"I. was not there."` fails the first
+    # and stays a paragraph; a numeral mid-page is still a numeral, so its aloneness, not a
+    # boundary the engine does not record, is the second fact (ADR-0085 amendment 01).
+    if str(row.get("kind") or "") == "paragraph" and MARK_NUMERAL.fullmatch(
+        str(row.get("text") or "").strip()
+    ):
+        row["kind"] = "heading"
+        return True
     if getattr(owner, "kind", None) != KIND_SECTION:
         return False
     if row.get("block") != getattr(owner, "start", None):
