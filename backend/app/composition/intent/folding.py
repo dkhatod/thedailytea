@@ -39,6 +39,11 @@ def _owner_kind(owner: Mapping[int, Any], block: int) -> str:
     return str(getattr(row, "kind", ""))
 
 
+def _prints(page: Fitted) -> bool:
+    """Does this page put anything on paper? A folio with no row and no repeat is not paper."""
+    return bool(page.blocks or page.repeats)
+
+
 def _thin(
     page: Fitted, kinds: set[str], share: float, why: str, *, short: str, **numbers: Any
 ) -> Finding:
@@ -90,9 +95,9 @@ def earn_pages(
     findings.extend(
         Finding("page.empty", {"page": page.number, "why": "no row and no repeat: nothing printed"})
         for page in fit.pages
-        if not page.blocks
+        if not _prints(page)
     )
-    pages: list[Fitted] = [page for page in fit.pages if page.blocks]
+    pages: list[Fitted] = [page for page in fit.pages if _prints(page)]
     if not pages:
         return PageFit((), tuple(findings))
     rebuilt: list[Fitted] = [pages[0]]

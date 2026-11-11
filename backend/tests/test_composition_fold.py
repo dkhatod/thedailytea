@@ -163,3 +163,87 @@ def test_the_measured_page_height_reaches_the_fold_through_build_intent():
     assert record.params["page"] == into + 1, "the sheet that stayed is the one after the merge"
     assert record.params["measured_px"] == round(A4.page_h + 12.0, 1)
     assert record.params["class"] == "accidental"
+
+
+# 2. `page.empty`, both directions ----------------------------------------------
+
+
+def test_a_sheet_that_prints_nothing_is_removed_and_named():
+    """Class 9: a sheet that prints nothing may not be dropped in silence, and may not be kept."""
+    fit = PageFit(
+        (
+            Fitted(1, (0,), A4.capacity(1) - 40.0, 0.0, Reason("break", "break.capacity", {})),
+            Fitted(2, (), 0.0, 0.0, Reason("break", "break.capacity", {})),
+        ),
+        (),
+    )
+    earned = earn_pages(fit, owner=owners("section"), box=A4)
+
+    assert [page.blocks for page in earned.pages] == [(0,)]
+    record = next(row for row in earned.findings if row.code == "page.empty")
+    assert record.params["page"] == 2, "the record names the sheet the reader will not find"
+    assert record.params["why"]
+
+
+def test_a_sheet_that_prints_a_repeat_is_not_empty():
+    """Class 3: a page is judged by what it prints, not by how many body rows it holds."""
+    fit = PageFit(
+        (
+            Fitted(1, (0,), A4.capacity(1) - 40.0, 0.0, Reason("break", "break.capacity", {})),
+            Fitted(
+                2,
+                (),
+                A4.capacity(2) * 0.5,
+                0.0,
+                Reason("break", "break.capacity", {}),
+                repeats=(("pull_quote", A4.capacity(2) * 0.5),),
+            ),
+        ),
+        (),
+    )
+    earned = earn_pages(fit, owner=owners("section"), box=A4)
+
+    assert not [row for row in earned.findings if row.code == "page.empty"], (
+        "a display repeat is paper: the sheet prints a quote, not a folio"
+    )
+    assert [page.blocks for page in earned.pages] == [(0,), ()]
+
+
+def test_a_held_list_page_survives_and_names_every_held_story():
+    """Class 3 and class 9: the close page prints no body row and is still material.
+
+    `long-read` A4 carries 3 held stories on its close page and `image-heavy` 4. Counting "rows"
+    as source body blocks read that sheet as empty. This asserts the page survives the fold of the
+    page before it, prints the held list, and says how many pages the edition has.
+    """
+    contract = build_intent(closing_edition())
+    plan = surface_plan(contract)
+    close = plan["pages"][-1]
+
+    assert close["role"] == "close"
+    assert not close.get("regions"), "the close page draws no body rows: that was the doubt"
+    assert [row["title"] for row in close["list"]] == [held.title for held in contract.held]
+    assert close["counts"]["held"] == len(contract.held) > 0
+    assert close["counts"]["edition_pages"] == len(plan["pages"]) - 1
+    assert not [
+        row for row in contract.findings if row.code == "held.omitted-for-space"
+    ], "a page printed the list, so nothing was omitted for space"
+    assert not [row for row in contract.findings if row.code == "page.empty"]
+
+
+def test_every_page_of_a_plan_prints_something_a_reader_can_use():
+    """The invariant behind `page.empty`: a sheet earns its place with rows, a list or counts.
+
+    Read from the plan, not from the contract's block lists: the close page's list and counts are
+    what it prints, and a page carrying only a folio would fail here.
+    """
+    plan = surface_plan(build_intent(closing_edition()))
+
+    for page in plan["pages"]:
+        rows = [
+            row
+            for region in page.get("regions") or ()
+            for row in region.get("blocks", {}).get("body") or ()
+        ]
+        prints = rows or page.get("list") or page.get("counts") or page.get("note")
+        assert prints, f"page {page['number']} prints nothing but its folio"
