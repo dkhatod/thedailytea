@@ -52,9 +52,9 @@ def frozen(snapshot: str) -> dict[str, Any]:
 
 
 def sigma_free(pages: tuple[Page, ...], box: Any) -> float:
-    """`sum(capacity_for(box, role, number) - used_px)` over the pages that carry regions."""
+    """`sum(capacity_for(box, role) - used_px)` over the pages that carry regions."""
     return sum(
-        furniture.capacity_for(box, page.role, page.number) - page.used_px
+        furniture.capacity_for(box, page.role) - page.used_px
         for page in pages
         if page.blocks or page.repeats
     )

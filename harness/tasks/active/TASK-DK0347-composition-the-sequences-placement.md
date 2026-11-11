@@ -82,6 +82,19 @@ writes still equals the slice's, field by field.
 4. Move the fixtures whose pin named a story the day had never placed; restore the 400-block one.
 
 ## Progress
+- 2026-11-11: **the front is page one, and the charge follows the role.** Two authors made a front
+  at page 2: the search could open a front anywhere and would not open one at all on a day with no
+  eight-block story, and `_page_role` labelled a page front by the block index it held — a deferred
+  plate moved block 0 to page 2, so `mixed-day` A4 labelled page 2 the front and charged a
+  one-column front 424.6px for 1324.4px of reading. `_takes` no longer asks the front's material
+  question at page one; `_page_role` takes the page's own `opens` (the fact the head is drawn from)
+  and the unit's first page; `capacity_for`/`page_grid`/`grid_columns` no longer take a page
+  number, and every caller passes the role it means. The allowance's floor is the smallest edition
+  (`MIN_EDITION_PAGES - 2` content sheets), because a one-sheet floor is a front and nothing else.
+- 2026-11-11: two consequences, reported not absorbed: a one-story day now chooses `field-notes`
+  (`sparse` was `broadside` only because the day's earned roles included `briefs`, which
+  `field-notes` refuses — the designed voice for one item now fires), and five fixtures that assert
+  roles/pages on the moved papers stay red with their reasons named.
 - 2026-11-11: the authority is in `build_intent`. Differential run (tree vs tree-minus-patch): the
   change introduces **no** new failure and turns 5 reds green — the four falsifiers and the restored
   400-block fixture.
@@ -121,6 +134,10 @@ writes still equals the slice's, field by field.
 | `pages_for` estimates the sheets from the day's blocks, not from its item count | `pytest backend/tests/test_composition_placement_authority.py -q` | 2-item / 206-block day: `pages_for` 2 -> 15, both stories placed and printed; 2-item / 12-block day: `pages_for` 2, one content sheet, not padded | the cap (>= 16 sheets) is only reachable with a day of 128+ blocks, measured not asserted |
 | The equivalence is unmoved by the new allowance | `pytest backend/tests/test_compose_intent_sequence_db.py -m slow -q` | 1 passed: still 12 pages, 0 differing leaves | the real corpus |
 | Fixtures `pages_for` moves are named, not re-baselined | `pytest -q -m "not slow" -k "compose or composition"` | 7 new reds, all page-number/stance assertions: `test_composition_pages.py::test_a_thin_material_earns_the_page_it_can_carry_and_refuses_the_rest` (`['briefs']` -> `['briefs', 'close']`), `test_composition_stance_choice.py::test_every_plan_carries_a_stance_and_a_registered_reason` (gestures `{0,2}` -> `{1,3}`), both `test_composition_stance_signal.py` cases, and the two `test_compose_intent.py` pin days | the re-baseline is its own change |
+| The front is page one on every paper of the corpus | `uv run pytest backend/tests/test_composition_placement_authority.py -q` | 12 passed: `mixed-day`'s front moved 2 -> 1; all 8 papers of the four snapshots (a4 + phone) open on `front`, exactly one front each | a day whose voice prints no front at all (none on disk) |
+| No page prints more ink than its own role is charged | same file, `test_every_page_prints_inside_the_room_its_own_role_charges` | every page of `mixed-day` fits; the 424.6-against-1324.4 page is gone | the audit's own nine findings: the owner re-reads them |
+| `capacity_for` cannot be told a page number that contradicts the role | same file, `test_capacity_is_the_roles_and_no_number_can_contradict_it` | no `number` parameter on `capacity_for`/`page_grid`/`grid_columns`; `long-read` A4 page 1 unchanged (`used_px` 405.9, `reserve_px` 456.4, `head_px` 104.0, 17 pages) with and without this change | a caller that resolves a role from a number on purpose (`room`, for a position with no role yet) |
+| The three red falsifier tests | `uv run pytest backend/tests/test_composition_measure_and_head.py -q` | 8 passed; `test_the_opening_page_of_the_mixed_day_is_inked` stays red: the front page's air is 60.1px of 424.6 (**14.16%**), under `placement.SHORT_SHARE` 0.15, so `steps.step_for` states no `step` for it | whether that page should state its air anyway: `steps.py` is another agent's |
 | No new failure anywhere in the composition suite | tree vs tree-minus-patch, `pytest -q -m "not slow" -k "compose or composition"` | 18 failed at baseline, 14 with the change, `only mine: none` (the count moves as the other agent edits `intent/plan.py`/`furniture.py`) | the 14 foreign reds are not fixed by this task |
 
 ## Blockers

@@ -290,31 +290,49 @@ def test_a_page_takes_between_one_and_three_items() -> None:
         assert MIN_ITEMS_PER_PAGE <= len(page.items) <= MAX_ITEMS_PER_PAGE or page.role == "close"
 
 
-def test_a_thin_material_earns_the_page_it_can_carry_and_refuses_the_rest() -> None:
-    """A two-block item is one brief: page one says so, and the front is refused by name.
+def test_a_thin_material_earns_its_front_and_refuses_the_rest() -> None:
+    """A two-block item is one front page: page one says so, and what it lacked is recorded.
 
-    **The day earns two sheets now, and the allowance is why (TASK-DK0347, `5791e4dd`).**
-    `pages_for` asked for `len(printable)` — one sheet, because a page took a whole item. It asks
-    for one sheet per `MIN_PAGE_BLOCKS` of the day's blocks, reserving the index and the close out
-    of the ceiling and returning those content sheets plus the close: 2 blocks earn
-    `budget = ceil(2 / 8) = 1`, `content = max(1, 1 - 2) = 1`, and the plan is given
-    `content + 1 = 2` sheets. So `['briefs']` is `['briefs', 'close']`, and the close is the
-    edition's own sheet, not a page the material earned.
+    **The front is a position, not a material claim (TASK-DK0347).** This used to read
+    `['briefs', 'close']` with the front refused by name: a two-block day has no eight-block story,
+    so the search would not open a front and page one carried a brief. Page one is the paper's front
+    whether or not the day earns one — `archetypes.revalidate` already ruled that a front holding
+    seven blocks instead of eight is still page one — and the ask it fell short of is on the page's
+    own reason, so the record survives without a role both printed and refused.
+
+    **The allowance is arithmetic about the blocks.** Two blocks earn `budget = ceil(2/8) = 1`
+    sheet; the index and the close are reserved out of it and the floor is the smallest edition, so
+    the plan is given two content sheets plus the close it states. One story uses one of them.
     """
     material = built(item("thin", blocks=2))
     plan = plan_sequence(material, BROADSIDE)
-    assert [page.role for page in plan.pages] == ["briefs", "close"]
+    assert [page.role for page in plan.pages] == ["front", "close"]
     assert plan.pages[0].items == ("thin",)
-    assert {reason.params["role"] for reason in plan.refusals} >= {"front", "reading"}
+    assert plan.pages[0].reason.params["short"] == ["blocks"], "it says what the day lacked"
+    assert "front" not in {reason.params["role"] for reason in plan.refusals}, (
+        "a front the plan prints is not also a role it refused"
+    )
+    assert {reason.params["role"] for reason in plan.refusals} >= {"reading"}
 
 
 # --- The tie-break, which is what makes the search a decision and not a score ---------------
-def test_the_search_needs_an_earned_lead_before_page_one() -> None:
-    """With no eight-block story the front is refused, and page one earns what the day has."""
+def test_page_one_is_the_front_even_when_no_story_earns_one() -> None:
+    """The opposite of the rule this replaces: a day of five briefs opens on its front page.
+
+    "With no eight-block story the front is refused, and page one earns what the day has" let a
+    paper open on a briefs sheet and put its front on page **two**, where the plan charged a
+    one-column front's room for a reading page's ink — `mixed-day` A4 read 424.6px against
+    1324.4px (`TASK-DK0347`). A plan has one front and it is page one; what the day could not earn
+    is stated on that page's reason, not as a refusal of a page the plan then prints.
+    """
     material = built(*[item(f"b{n}", blocks=2) for n in range(5)])
-    plan = plan_sequence(material, wide(devices=frozenset()), pages=2)
-    assert plan.pages[0].role == "briefs", "the day is five briefs; page one is a briefs page"
-    assert "front" in {reason.params["role"] for reason in plan.refusals}
+    plan = plan_sequence(material, wide(devices=frozenset()), pages=3)
+    assert plan.pages[0].role == "front", "the paper's first sheet is its front"
+    assert plan.pages[0].reason.params["short"] == ["blocks"], "and it says what it lacked"
+    assert [page.role for page in plan.pages[1:]] == ["catch-up", "close"], (
+        "then the page that catches the rest up: a page of briefs one item each is a catch-up"
+    )
+    assert not any(page.role == "front" for page in plan.pages[1:]), "one front, on page one"
 
 
 def test_the_tie_break_decides_when_two_roles_score_the_same() -> None:

@@ -919,7 +919,7 @@ def build_intent(
     for page in pages:
         if page.role == "close":  # the edition's page, not a story's: it carries only the list
             continue
-        drawn = furniture.page_grid(page_box, page.role, page.number).measure_w
+        drawn = furniture.page_grid(page_box, page.role).measure_w
         if drawn >= page_box.content_w - 1:
             continue
         unbalanced.append(
@@ -996,7 +996,8 @@ def _page_role(
     material: Any,
     sequence: Any,
     proposed: str | None,
-    first_printed: int,
+    *,
+    opens: bool,
 ) -> tuple[str, Reason | None, Reason | None]:
     """The role this fitted page carries, what it earned, and the refusal when it could not.
 
@@ -1023,7 +1024,13 @@ def _page_role(
         # role chosen silently (`role_for`'s own rule for a page past the schedule's end).
         return role_for(page.number), None, None
     role, refused = revalidate(proposed, material, sequence.voice)
-    if first_printed not in page.blocks:
+    # **The page that opens the item carries the proposal** — its position, not the block index it
+    # happens to hold. It used to be read off "this page holds the item's first block", and a
+    # deferred plate moved that block to the next page: `mixed-day` A4 then printed its front's
+    # head on page 1 and labelled page **2** the front, where the plan charged a one-column front
+    # 424.6px for 1324.4px of reading (`TASK-DK0347`). `opens` is the same fact the head, the deck
+    # and the byline are drawn from (`heads.page_heads`), so the label and the page agree.
+    if not opens:
         return READING, None, refused
     # `front` is a positional claim and `reading`/`close` are the fallbacks: the role a material
     # carried is the only one that was *earned* by what the page prints.

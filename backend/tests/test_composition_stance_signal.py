@@ -197,10 +197,10 @@ def test_hard_coding_the_paper_grid_under_signal_puts_the_run_back(monkeypatch) 
     """
     real = furniture.grid_columns
 
-    def paper_grid(box, role, number=None):
+    def paper_grid(box, role):
         if box.columns >= 3 and role not in furniture.ONE_COLUMN_ROLES:
             return 2
-        return real(box, role, number)
+        return real(box, role)
 
     monkeypatch.setattr(furniture, "grid_columns", paper_grid)
     plan = planned("long-read", stance="signal")
@@ -292,5 +292,4 @@ def test_the_default_plan_is_the_plan_it_was() -> None:
 
     wide = replace(A4, columns=2, gutter=24.0, measure_w=465.0)
     for role in ("reading", "briefs", "catch-up", "department"):
-        for number in range(1, 17):
-            assert furniture.grid_columns(wide, role, number) == 2, (role, number)
+        assert furniture.grid_columns(wide, role) == 2, role

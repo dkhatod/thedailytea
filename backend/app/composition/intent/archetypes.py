@@ -395,7 +395,7 @@ def page_blocks(box: PageBox, profile: MaterialProfile) -> int:
     height = estimate_height("paragraph", sample, box)
     if height <= 0:  # a box with no height: nothing fits, so ask for a page of material
         return 1
-    return max(1, math.ceil(furniture.capacity_for(box, READING, 2) / height))
+    return max(1, math.ceil(furniture.capacity_for(box, READING) / height))
 
 
 @dataclass(frozen=True)

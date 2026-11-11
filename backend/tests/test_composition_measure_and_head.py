@@ -75,8 +75,8 @@ def test_a_page_that_opens_a_piece_draws_the_stance_display_measure() -> None:
     """
     contract, plan = edition()
     box = contract.box
-    display = furniture.page_grid(box, "index", 2)
-    reading = furniture.page_grid(box, "reading", 2)
+    display = furniture.page_grid(box, "index")
+    reading = furniture.page_grid(box, "reading")
     assert display.columns == 3, display.as_dict()
     assert reading.columns == 2, reading.as_dict()
     # The stance's candidates and band, not a number in `furniture`: three is legal at 26-45 and
@@ -162,7 +162,8 @@ def test_a_two_line_display_head_costs_the_target_height() -> None:
     assert abs(block.lines * block.px * 0.865385 - TARGET_OPENING_HEAD_PX) <= 2.0, block.as_dict()
     assert block.h_px > block.lines * block.px * 0.865385 + 17.0, block.as_dict()
     # The stated numbers, on the plan the reader draws.
-    _contract, plan = edition()
+    contract, plan = edition()
+    box = contract.box
     front = plan["pages"][0]
     assert front["role"] == "front"
     assert front["head_px"] == 104.0, "the step's size, which the reader prints the title at"
@@ -210,7 +211,7 @@ def test_no_page_is_over_its_box_because_of_its_own_head() -> None:
     for page in plan["pages"]:
         charged = furniture.reserve(box, page["role"])
         assert page["reserve_px"] == round(charged, 1), page["number"]
-        capacity = furniture.capacity_for(box, page["role"], page["number"])
+        capacity = furniture.capacity_for(box, page["role"])
         # The head the region states is what the reserve charges: no page may state a head taller
         # than the furniture it paid for it.
         for region in page.get("regions") or ():
@@ -263,8 +264,8 @@ def test_mutation_hard_coding_two_columns_fails_the_measure() -> None:
     piece's breadth, and this goes red.
     """
     box = stance_box()
-    counts = {role: furniture.grid_columns(box, role, 2) for role in DISPLAY_MEASURE_ROLES}
-    counts["reading"] = furniture.grid_columns(box, "reading", 2)
+    counts = {role: furniture.grid_columns(box, role) for role in DISPLAY_MEASURE_ROLES}
+    counts["reading"] = furniture.grid_columns(box, "reading")
     assert set(counts.values()) == {3, 2}, counts
     assert counts["reading"] == 2
     assert all(value == 3 for role, value in counts.items() if role != "reading"), counts

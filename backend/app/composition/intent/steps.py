@@ -45,7 +45,7 @@ def step_for(index: int, pages: Sequence[Mapping[str, Any]], box: Any, contract:
     grid = page.get("grid")
     if not page.get("regions") or not grid:
         return {}
-    room = furniture.capacity_for(box, page["role"], page["number"])
+    room = furniture.capacity_for(box, page["role"])
     free = room - float(page.get("used_px") or 0.0)
     if room <= 0 or free < room * SHORT_SHARE:
         return {}
@@ -219,7 +219,7 @@ def curve_for(pages: Sequence[Mapping[str, Any]], box: Any) -> dict[str, Any]:
                 "placements": placements,
                 "movement": movement,
             }
-        room = furniture.capacity_for(box, str(page.get("role")), int(page["number"]))
+        room = furniture.capacity_for(box, str(page.get("role")))
         # A page's charge is in the heights of the columns it **draws**, and the row already states
         # its grid (the same source the monotony check reads): the box's own `columns` is the
         # stance's count, not the grid this page drew, so multiplying by it read a two-column page

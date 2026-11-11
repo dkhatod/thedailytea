@@ -18,6 +18,7 @@ gives each shape its own sequence and its stance). A checkout without `harness-l
 
 from __future__ import annotations
 
+import inspect
 import json
 from dataclasses import replace
 from pathlib import Path
@@ -147,16 +148,16 @@ def test_the_grid_table_is_the_roles_and_the_box() -> None:
     `pagination.drawn_chars` cannot disagree (TASK-DK0326).
     """
     dense = replace(A4, columns=2, gutter=24.0, measure_w=439.89)
-    reading = furniture.page_grid(dense, "reading", 2)
+    reading = furniture.page_grid(dense, "reading")
     assert (reading.columns, reading.span) == (2, 12)
     assert furniture.GRID_SPAN == 12, "the sheet's grid is twelve units, which every region spans"
     assert round(reading.column_w, 2) == 316.82
     assert (reading.gutter, round(reading.characters, 1)) == (24.0, 44.7)
-    front = furniture.page_grid(dense, "front", 1)
+    front = furniture.page_grid(dense, "front")
     assert (front.columns, front.measure_w, round(front.characters, 1)) == (1, 439.89, 62.0)
-    close = furniture.page_grid(dense, "close", 9)
+    close = furniture.page_grid(dense, "close")
     assert close.columns == 1, "a close page is a note, not a column of text"
-    phone = furniture.page_grid(PHONE, "reading", 2)
+    phone = furniture.page_grid(PHONE, "reading")
     assert phone.columns == 1, "a phone is one column by definition"
 
 
@@ -169,8 +170,10 @@ def test_the_turn_is_a_role_and_not_a_period() -> None:
     and a turn is a role that has to be earned, not a page number that happens to divide by three.
     """
     dense = replace(A4, columns=2, gutter=24.0, measure_w=439.89)
-    for number in range(2, 14):
-        assert furniture.grid_columns(dense, "reading", number) == 2, (
-            f"page {number}: a reading body is the stance's columns"
-        )
+    assert furniture.grid_columns(dense, "reading") == 2, (
+        "a reading body is the stance's columns"
+    )
+    # There is no page number in the signature at all: a count that could move with the position
+    # is the period wearing a grid's clothes (`TASK-DK0347`).
+    assert "number" not in inspect.signature(furniture.grid_columns).parameters
     assert not hasattr(furniture, "TURN_EVERY"), "the period is gone, not merely unused"

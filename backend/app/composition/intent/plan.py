@@ -456,7 +456,6 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
     envelope = next(i for i in contract.source["items"] if i["id"] == contract.lead.item)
     # The voice is asked once, before the pages: each page states the grid it is set in.
     voice = None if contract.sequence is None else contract.sequence.voice
-    grid_for = furniture.page_grid
 
     pages: list[dict[str, Any]] = []
     for page in contract.pages:
@@ -479,7 +478,7 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
             "reserve_px": round(furniture.reserve(chosen_box, page.role), 1),
             # A front, a turn and a close read wide; a reading page takes the stance's columns
             # (TASK-DK0298 Phase B). One author for the page's grid: `furniture.page_grid`.
-            **({"grid": grid_for(chosen_box, page.role, page.number).as_dict()} if voice else {}),
+            **({"grid": furniture.page_grid(chosen_box, page.role).as_dict()} if voice else {}),
             # The page's own name, printed in its folio. The plan states it so the surface
             # cannot spell it a second way, and a cue quotes the same function's answer.
             "folio": {"label": page_label(shape, page.number), "of": str(len(contract.pages))},
@@ -565,7 +564,7 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
             # whole box is 683.1, and the plan said `used_px: 0`. The height is charged here, so
             # the page states what it spends and an over-full close is refused like any other
             # (TASK-DK0339).
-            room = furniture.capacity_for(chosen_box, row["role"], row["number"])
+            room = furniture.capacity_for(chosen_box, row["role"])
             doors = row["briefs"]
             kept = briefs_that_fit(chosen_box, doors, room)
             if len(kept) != len(doors):

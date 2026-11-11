@@ -142,7 +142,7 @@ def opening_join(
         it reports what a page considered and what it became, and never becomes a gate, because
         a page may rightly stay short.
         """
-        here = furniture.capacity_for(box, receiving.role, receiving.number)
+        here = furniture.capacity_for(box, receiving.role)
         drawn = float(receiving.used_px or 0.0)
         pages[-1] = replace(
             receiving,
@@ -165,7 +165,7 @@ def opening_join(
         # The owner's pin decided which sheet introduces this story. A producer does not move that
         # decision to the previous sheet to fill a foot (TASK-DK0326, TASK-DK0341).
         return decline("the owner pinned this story's place, so its head stays on its own page")
-    capacity = furniture.capacity_for(box, receiving.role, receiving.number)
+    capacity = furniture.capacity_for(box, receiving.role)
     room = capacity - receiving.used_px
     needed = opening_price(box)
     own_last_block = receiving.blocks[-1] if receiving.blocks else None

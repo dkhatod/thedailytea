@@ -43,8 +43,8 @@ def test_the_floor_covers_four_lines_at_the_widest_measure_a_stance_draws():
     from app.composition.intent import furniture
 
     dense = replace(A4, columns=2, gutter=24.0, measure_w=465.0)
-    wide_chars = furniture.page_grid(dense, "front", 1).characters  # 62.0
-    column_chars = furniture.page_grid(dense, furniture.READING, 2).characters  # 42.2
+    wide_chars = furniture.page_grid(dense, "front").characters  # 62.0
+    column_chars = furniture.page_grid(dense, furniture.READING).characters  # 42.2
     four_wide_lines = 4 * wide_chars / column_chars
     assert round(four_wide_lines, 1) == 5.9, (
         f"four wide lines are {four_wide_lines:.1f} column lines"

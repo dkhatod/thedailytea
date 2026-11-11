@@ -74,7 +74,7 @@ from app.composition.intent.archetypes import (
     known,
     signature,
 )
-from app.composition.intent.contract import MAX_EDITION_PAGES, MIN_PAGE_BLOCKS
+from app.composition.intent.contract import MAX_EDITION_PAGES, MIN_EDITION_PAGES, MIN_PAGE_BLOCKS
 from app.composition.intent.profile import MaterialProfile
 from app.composition.intent.terms import Reason
 from app.composition.page_bounds import EDITION_PAGES_MAX
@@ -236,11 +236,22 @@ def _admissible(role: str, state: _State, ctx: _Ctx) -> bool:
 
 
 def _takes(role: str, state: _State, ctx: _Ctx) -> tuple[int, ...]:
-    """The item counts this page could take: the role's own, and only where the material fits."""
+    """The item counts this page could take: the role's own, and only where the material fits.
+
+    **The front is a position, not a material claim.** Page one is the paper's front whatever the
+    day's opening story has, because a paper has a first page whether or not its first story earns
+    a front: `archetypes.revalidate` already rules that a front holding seven blocks instead of
+    eight is still page one, and the search asking `ask()` here made the two disagree — a day whose
+    opening story was short opened on a `briefs` page and had no front at all. The ask's answer is
+    still recorded on the page's own reason (`_advance`), so a thin front is legible.
+    """
     left = len(ctx.rest) - state.at
     window = ctx.rest[state.at :]
     return tuple(
-        take for take in TAKES[role] if take <= left and ask(role, window, ctx.stance, take=take).ok
+        take
+        for take in TAKES[role]
+        if take <= left
+        and (role == FRONT or ask(role, window, ctx.stance, take=take).ok)
     )
 
 
@@ -265,9 +276,9 @@ def _moves(state: _State, ctx: _Ctx) -> tuple[tuple[str, int], ...]:
         # allowance still holds (Q90 §2, defect 2).
         return ()
     if state.placed == 0:
-        # Page one is the front — unless the day has no lead, and then page one earns what the
-        # day has. The front's refusal is recorded either way, so the downgrade is legible. A day
-        # that earns no page at all plans none, and the refusals are the answer.
+        # Page one is the front — unless the voice does not print one, or the day has no item to
+        # put on it; then page one earns what the day has. A day that earns no page at all plans
+        # none, and the refusals are the answer.
         front = FRONT in ctx.candidates and bool(_takes(FRONT, state, ctx))
         roles = (FRONT,) if front else _rest_of(ctx)
         return tuple(
@@ -295,7 +306,7 @@ def _moves(state: _State, ctx: _Ctx) -> tuple[tuple[str, int], ...]:
 def _advance(plan: _Plan, role: str, take: int, ctx: _Ctx) -> _Plan:
     """One move: state the page, its reason, and the state it leaves behind."""
     state = plan.state
-    met = ask(role, ctx.rest[state.at :], ctx.stance, take=take).have
+    offer = ask(role, ctx.rest[state.at :], ctx.stance, take=take)
     window = ctx.rest[state.at : state.at + take]
     gesture = role in GESTURES
     page = PlannedPage(
@@ -310,8 +321,11 @@ def _advance(plan: _Plan, role: str, take: int, ctx: _Ctx) -> _Plan:
             {
                 "role": role,
                 "items": [row.id for row in window],
-                "met": dict(met),
+                "met": dict(offer.have),
                 "gesture": gesture,
+                # What the role asked and the material did not have. A front records it here
+                # rather than as a refusal: page one is the front whether or not the day earns it.
+                **({"short": list(offer.short)} if offer.short else {}),
             },
         ),
     )
@@ -529,14 +543,19 @@ def pages_for(profiles: Mapping[str, MaterialProfile]) -> int:
 
     **The back matter is reserved out of the ceiling, not spent from it.** The index sheet and the
     close are the edition's own, so the stories may fill every sheet above them; the plan is then
-    given those content sheets plus the close sheet it states for itself. A thin day still asks for
-    one sheet, so that the refusals have somewhere to speak.
+    given those content sheets plus the close sheet it states for itself.
+
+    **The floor is the smallest edition, not one sheet.** Page one is the front and takes one story
+    (`TASK-DK0347`), so a day allowed a single content sheet can print nothing else: a floor of one
+    left four thin stories with three of them placed nowhere. `MIN_EDITION_PAGES - 2` content
+    sheets — the edition's own floor, less the index and the close — is a front page and a page
+    after it, which is what a paper is.
     """
     printable = [row for row in profiles.values() if row.refusal is None]
     blocks = sum(row.blocks for row in printable)
     budget = min(-(-blocks // MIN_PAGE_BLOCKS), MAX_EDITION_PAGES)
     # The index sheet and the close: two sheets of the ceiling that no story may fill.
-    content = max(1, budget - 2)
+    content = max(MIN_EDITION_PAGES - 2, budget - 2)
     return content + 1
 
 

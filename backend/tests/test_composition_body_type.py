@@ -90,7 +90,7 @@ def audit(page: PageBox) -> list[str]:
                 f"{page.format}: stance {stance.name} draws {step.px}px in a {step.line_px}px "
                 f"line, the box states {page.font_px}px in {page.line_px}px"
             )
-    column = furniture.page_grid(page, furniture.READING, 2)
+    column = furniture.page_grid(page, furniture.READING)
     if round(drawn_chars(page), 1) != round(column.characters, 1):
         wrong.append(
             f"{page.format}: estimates {drawn_chars(page):.1f} characters a column against the "
@@ -146,7 +146,7 @@ def test_the_column_characters_have_one_author() -> None:
     with no stance reads wide, at the content box's whole measure.
     """
     dense = replace(A4, columns=2, gutter=24.0, measure_w=439.89)
-    reading = furniture.page_grid(dense, furniture.READING, 2)
+    reading = furniture.page_grid(dense, furniture.READING)
     assert round(reading.column_w, 2) == 316.82
     assert round(reading.characters, 1) == DRAWN_COLUMN_CHARS
     assert round(drawn_chars(dense), 1) == DRAWN_COLUMN_CHARS
@@ -155,7 +155,7 @@ def test_the_column_characters_have_one_author() -> None:
         "a box with no stance reads at its whole measure, which is what such a page draws"
     )
     assert round(drawn_chars(PHONE), 1) == 50.5
-    phone = furniture.page_grid(PHONE, furniture.READING, 2)
+    phone = furniture.page_grid(PHONE, furniture.READING)
     assert phone.columns == 1, "a phone is one column by definition"
     assert round(phone.characters, 1) == round(PHONE.text_w / (DRAWN_FONT_PX * CHARS_PER_EM), 1)
 

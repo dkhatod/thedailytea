@@ -29,7 +29,6 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Final
 
 from app.composition.intent import furniture
-from app.composition.intent.furniture import role_for
 from app.composition.intent.geometry import MIN_END_LINES, PageBox
 from app.composition.intent.page_records import (
     charge,
@@ -210,7 +209,7 @@ def drawn_chars(box: PageBox) -> float:
     box's whole measure) made every block a third shorter than the paper draws it, and the capacity
     multiplier was a second correction over that mistake.
     """
-    return max(1.0, furniture.page_grid(box, furniture.READING, 2).characters)
+    return max(1.0, furniture.page_grid(box, furniture.READING).characters)
 
 
 def estimate_height(kind: str, text: str | None, box: PageBox, *, rows: int = 0) -> float:
@@ -1008,13 +1007,7 @@ def paginate(
                 number=last.number,
                 blocks=kept_last,
                 used_px=used_after,
-                overflow_px=max(
-                    0.0,
-                    used_after
-                    - furniture.capacity_for(
-                        box, role_for(offset + last.number, roles), offset + last.number
-                    ),
-                ),
+                overflow_px=max(0.0, used_after - furniture.room(box, offset + last.number, roles)),
                 reason=Reason("break", "break.balanced", {"from": previous.number}),
                 shrunk=shrunk_after,
                 pictures=pictures_after,

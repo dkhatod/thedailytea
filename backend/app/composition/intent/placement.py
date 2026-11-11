@@ -476,7 +476,6 @@ def pages_of(
     found = placed.found
     body, envelope = placed.body, placed.envelope
     fitted, deferred = placed.pages, set(placed.deferred)
-    first_printed = placed.first_printed
     pages: list[Page] = []
     # The unit's pages as the edition numbers them: a record's two pages are resolved against
     # these, never against the item's own count from one (TASK-DK0300).
@@ -489,6 +488,16 @@ def pages_of(
         page = replace(page, number=offset + local)
         printed.append(page)
         runs = _runs(page.blocks)
+        # Whether this page begins the piece it prints, from the heads stated per unit: the front's
+        # head, the deck and the byline are drawn on it, so the role it carries is decided here too
+        # (`_page_role`), rather than from the block index the page happens to hold.
+        opens, head = placed.heads[local]
+        # The page the sequence's proposal was made for: the **first** page of the unit that placed
+        # the item, when the piece begins there. A piece can begin twice inside one unit (`opens`
+        # is a fact about the blocks a page holds — the phone's lead states it on pages 1 and 6),
+        # and only the first of those is the page the proposal belongs to: a second "front" on
+        # page six is the page-two defect moved down the paper (TASK-DK0347).
+        carries = bool(opens) and local == 1
         # The page's **own** material decides its role (Q90 §1). The proposal reaches only the page
         # that opens the item it was made for; every other page of that item is a continuation,
         # and a continuation is a reading page. A proposal this page cannot carry falls back to
@@ -503,11 +512,10 @@ def pages_of(
             ),
             sequence,
             proposed,
-            first_printed,
+            opens=carries,
         )
         span = BlockRange(page.blocks[0], page.blocks[-1] + 1)
         identity_block = _identity_block(found, page.blocks, body)
-        opens, head = placed.heads[local]
         # The words the page **draws**, not the item's words: a page that opens a piece mid-edition
         # prints a title and no deck or byline, because the front page is the one region the
         # renderer draws those for (`heads.head_words`). Stating them anyway made the contract
@@ -521,7 +529,7 @@ def pages_of(
                 role=role,
                 item=str(placed.envelope.get("id")),
                 refused=refused,
-                proposed=proposed if first_printed in page.blocks else None,
+                proposed=proposed if carries else None,
                 earned=earned,
                 opens=opens,
                 head=head,

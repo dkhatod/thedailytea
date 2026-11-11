@@ -25,11 +25,15 @@ authoritative and wrong. Those two cases are pinned below.
 
 from __future__ import annotations
 
+import inspect
+import json
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 import pytest
 
+from app.composition.intent import furniture
 from app.composition.intent.contract import build_intent
 from app.composition.intent.pages import pages_for, plan_sequence
 from app.composition.intent.pin import Pin, PinRefused
@@ -40,6 +44,8 @@ from app.composition.stance import ARCHETYPES, STANCE_DIR, load_stance
 
 ALL_PAGES = replace(load_stance(STANCE_DIR / "broadside.toml"), pages=tuple(ARCHETYPES))
 AT = "2026-11-11"
+FIXTURES = Path(__file__).resolve().parents[2] / "scripts" / "slice" / "fixtures"
+FREEZE = Path(__file__).resolve().parents[2] / "harness-local" / "freeze"
 
 
 def paragraph(text: str) -> dict[str, Any]:
@@ -67,15 +73,16 @@ def material(*items: dict[str, Any]) -> dict[str, Any]:
 
 
 def unplaced_day() -> tuple[dict[str, Any], Any]:
-    """A day whose fourth story is placed on no page: four thin stories, three to a briefs sheet.
+    """A day whose fifth story is placed on no page: five thin stories.
 
-    Twelve blocks earn two sheets, one of which the close takes, so one content sheet holds three
-    stories and the fourth has nowhere to go. This is a placement the day really cannot make —
-    not a story that could have printed and was left out.
+    Page one is the front and takes one story; the second sheet is a briefs page and takes three
+    (`archetypes.MAX_ITEMS_PER_PAGE`), and the close is the third. The fifth story has nowhere to
+    go. This is a placement the day really cannot make — not a story that could have printed and
+    was left out.
     """
-    day = material(*(story(f"thin{index}", 3) for index in range(4)))
+    day = material(*(story(f"thin{index}", 2) for index in range(5)))
     sequence = plan_shapes(day, ("a4",))["a4"]
-    assert sequence.unplaced == ("thin3",), "the premise: the day places 'thin3' on no page"
+    assert sequence.unplaced == ("thin4",), "the premise: the day places 'thin4' on no page"
     return day, sequence
 
 
@@ -92,19 +99,19 @@ def test_a_story_the_sequence_placed_nowhere_is_held_and_not_printed() -> None:
     day, sequence = unplaced_day()
     plan = surface_plan(build_intent(day, shape="a4", sequence=sequence), shape="a4")
 
-    assert printed(plan, "thin3") == [], "the paginator does not print what the day did not place"
-    for placed in ("thin0", "thin1", "thin2"):
-        assert printed(plan, placed), f"{placed} is on the briefs sheet and prints"
+    assert printed(plan, "thin4") == [], "the paginator does not print what the day did not place"
+    for placed in ("thin0", "thin1", "thin2", "thin3"):
+        assert printed(plan, placed), f"{placed} is placed and prints"
 
-    (held,) = [row for row in plan["held"] if row["item"] == "thin3"]
+    (held,) = [row for row in plan["held"] if row["item"] == "thin4"]
     assert held["reason"]["code"] == "held.not-in-this-edition", "held, with a product code"
     params = held["reason"]["params"]
-    assert params["blocks"] == 3, "the number of blocks the story carries"
+    assert params["blocks"] == 2, "the number of blocks the story carries"
     assert params["why"] == "placed on no page", "and why it is not in the edition"
     assert params["pages"] == len(sequence.pages), "against the sheets the day planned"
     # The close page is where a held story is stated: the record reaches the reader's paper.
     close = next(page for page in plan["pages"] if page["role"] == "close")
-    assert any(row.get("title") == "Story thin3" for row in close["list"]), (
+    assert any(row.get("title") == "Story thin4" for row in close["list"]), (
         "the story the edition does not carry is named on its last page"
     )
 
@@ -119,7 +126,7 @@ def test_the_hold_states_the_placement_and_not_only_that_it_did_not_fit() -> Non
     day, sequence = unplaced_day()
     plan = surface_plan(build_intent(day, shape="a4", sequence=sequence), shape="a4")
 
-    (held,) = [row for row in plan["held"] if row["item"] == "thin3"]
+    (held,) = [row for row in plan["held"] if row["item"] == "thin4"]
     assert held["reason"]["code"] == "held.not-in-this-edition"
     assert "needs-block" not in str(held), "the fit of a story the day never placed is not a reason"
 
@@ -133,19 +140,19 @@ def test_a_pin_naming_a_story_the_sequence_placed_nowhere_refuses_with_both_name
 ) -> None:
     """Falsifier 2: never printed anyway. Both names: the story, and the stories that offer."""
     day, sequence = unplaced_day()
-    pin = Pin(lead="thin3", at=AT) if what == "lead" else Pin(must_print=("thin3",), at=AT)
+    pin = Pin(lead="thin4", at=AT) if what == "lead" else Pin(must_print=("thin4",), at=AT)
 
     with pytest.raises(PinRefused) as refused:
         build_intent(day, shape="a4", sequence=sequence, pin=pin)
 
     params = refused.value.params
-    assert params["pin"] == {"what": what, "value": "thin3", "at": AT}, "the pin names itself"
-    assert params["story"]["title"] == "Story thin3", "the story, by the name a reader knows"
+    assert params["pin"] == {"what": what, "value": "thin4", "at": AT}, "the pin names itself"
+    assert params["story"]["title"] == "Story thin4", "the story, by the name a reader knows"
     assert params["story"]["source"] == "A Source"
-    assert params["offered"] == {"placed": ["thin0", "thin1", "thin2"]}, (
+    assert params["offered"] == {"placed": ["thin0", "thin1", "thin2", "thin3"]}, (
         "and what the edition could print: the stories the day placed"
     )
-    assert "Story thin3" in str(refused.value), "the refusal reads as a sentence"
+    assert "Story thin4" in str(refused.value), "the refusal reads as a sentence"
 
 
 # --- 3. A pin naming a placed story still leads, and still prints ------------------------------
@@ -220,8 +227,104 @@ def test_a_two_story_day_of_twelve_blocks_still_earns_a_small_edition() -> None:
     day = material(story("a", 6), story("b", 6))
     profiles = profile_material(day)
 
-    assert pages_for(profiles) == 2, "one content sheet plus the close: the floor, not the cap"
+    # The floor is the smallest edition: a front and one page after it, plus the close the plan
+    # states — `MIN_EDITION_PAGES - 1`. One content sheet would be a front page and nothing else.
+    assert pages_for(profiles) == 3, "two content sheets plus the close: the floor, not the cap"
     sequence = plan_shapes(day, ("a4",))["a4"]
-    assert len(sequence.pages) <= 3, "a sparse day's plan is a sheet or two, not a padded paper"
+    assert len(sequence.pages) <= 4, "a sparse day's plan is a sheet or two, not a padded paper"
     plan = surface_plan(build_intent(day, shape="a4", sequence=sequence), shape="a4")
-    assert len([page for page in plan["pages"] if page.get("regions")]) <= 2
+    assert len([page for page in plan["pages"] if page.get("regions")]) <= 3
+    assert printed(plan, "a") and printed(plan, "b"), "and both thin stories still print"
+
+
+# --- The front is page one, and the charge follows the role, not the number --------------------
+
+
+def mixed_day() -> tuple[Any, dict[str, Any]]:
+    """The tracked fixture the audit reads, through the call the slice and the worker make."""
+    source = json.loads((FIXTURES / "mixed-day.json").read_text())
+    sequence = plan_shapes(source, ("a4",))["a4"]
+    contract = build_intent(source, shape="a4", sequence=sequence)
+    return contract, surface_plan(contract, shape="a4")
+
+
+def snapshot_material(name: str) -> dict[str, Any] | None:
+    """A corpus day from the private freeze, or `None` when this checkout has no corpus."""
+    path = FREEZE / name / "material.json"
+    return json.loads(path.read_text()) if path.exists() else None
+
+
+def test_the_front_is_page_one_and_page_one_is_the_front() -> None:
+    """Falsifier A, on the day the audit read: its front sat on page **two**.
+
+    `mixed-day` A4 printed page 1 as a `reading` page (364.5px) and labelled page 2 — the page the
+    deferred plate moved the item's first block to — the `front`, where a one-column front's room
+    of 424.6px was set against 1324.4px of reading ink. A plan has one front, and it is the sheet
+    the paper opens on.
+    """
+    _contract, plan = mixed_day()
+
+    assert plan["pages"][0]["role"] == "front", "the paper opens on its front"
+    assert [page["number"] for page in plan["pages"] if page["role"] == "front"] == [1], (
+        "one front, and it is page one"
+    )
+    # The head the reader draws for the opening is on that page, at the display step it charges.
+    assert plan["pages"][0]["regions"][0]["head"]["step"] == "display"
+
+
+def test_every_paper_of_the_corpus_opens_on_its_front_page() -> None:
+    """Falsifier A over the four snapshots, both shapes: `directory` and `sparse` had no front."""
+    checked = 0
+    for name in ("long-read", "image-heavy", "directory", "sparse"):
+        source = snapshot_material(name)
+        if source is None:
+            continue
+        for shape in ("a4", "phone"):
+            plan = surface_plan(
+                build_intent(source, shape=shape, sequence=plan_shapes(source, (shape,))[shape]),
+                shape=shape,
+            )
+            roles = [page["role"] for page in plan["pages"]]
+            assert roles[0] == "front", (name, shape, roles[:3])
+            assert roles.count("front") == 1, (name, shape, "one front per paper")
+            assert "front" not in roles[1:], (name, shape, roles)
+            checked += 1
+    if not checked:
+        pytest.skip("harness-local/freeze is absent: no corpus in this checkout")
+
+
+def test_capacity_is_the_roles_and_no_number_can_contradict_it() -> None:
+    """Falsifier B: the grid's authors are the role and the stance's candidates, and nothing else.
+
+    The number is gone from the signature rather than merely ignored, because a parameter a caller
+    can pass is an author a caller can pick: `capacity_for(box, "front", 2)` charged a front 424.6px
+    and the page it named drew a reading page's 1324.4px (`TASK-DK0347`).
+    """
+    for function in (furniture.capacity_for, furniture.page_grid, furniture.grid_columns):
+        assert "number" not in inspect.signature(function).parameters, function.__name__
+
+    contract, _plan = mixed_day()
+    front = furniture.capacity_for(contract.box, "front")
+    reading = furniture.capacity_for(contract.box, "reading")
+    assert front < reading, "a front is one wide column; a reading page is the stance's count"
+    assert furniture.capacity_for(contract.box, "front") == front, "and no number can move it"
+
+
+def test_every_page_prints_inside_the_room_its_own_role_charges() -> None:
+    """Falsifier B, as the audit asks it: the ink of a page against the charge for its role.
+
+    This is `79bc097e`'s finding written as an assertion: `p2 (front) uses 1324.4 of 424.6`. On the
+    day the audit read, every page now fits; the one page that states no regions (the index sheet)
+    is not asked.
+    """
+    contract, plan = mixed_day()
+    checked = 0
+    for page in plan["pages"]:
+        if not page.get("regions"):
+            continue
+        capacity = furniture.capacity_for(contract.box, page["role"])
+        assert page["used_px"] <= capacity, (
+            f"p{page['number']} ({page['role']}) uses {page['used_px']} of {capacity}"
+        )
+        checked += 1
+    assert checked >= 6, "the premise: the day prints pages"

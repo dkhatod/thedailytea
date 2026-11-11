@@ -371,11 +371,16 @@ def _clears(box: PageBox, count: int) -> bool:
     return low <= chars_in(width, box.font_px) <= high
 
 
-def grid_columns(box: PageBox, role: str, number: int | None = None) -> int:
+def grid_columns(box: PageBox, role: str) -> int:
     """How many columns this page's body takes, from its role and the stance's own candidates.
     A page that opens a piece's breadth takes the **widest** count the stance offers that clears
     its band; a page that carries the paper reading takes the **narrowest** count of two or more
     that does. The band is the stance's, so this function states no measure number of its own.
+
+    **The role is the only author of the grid.** There is no page number in this signature: a
+    number that could contradict the role is how a front at page two was charged a reading page's
+    room while the plan named it a front (TASK-DK0347). A caller that has only a position asks
+    `room`, which resolves the position to a role first.
     """
     if box.columns < 2 or role in ONE_COLUMN_ROLES:
         return 1
@@ -392,9 +397,9 @@ def grid_columns(box: PageBox, role: str, number: int | None = None) -> int:
     return box.columns
 
 
-def page_grid(box: PageBox, role: str, number: int | None = None) -> PageGrid:
+def page_grid(box: PageBox, role: str) -> PageGrid:
     """One page's body grid, from the box the stance set and the role the page carries."""
-    columns = grid_columns(box, role, number)
+    columns = grid_columns(box, role)
     if columns < 2:
         width = box.measure_w or box.text_w
         why = "one column: a front, a turn, a close and a picture page read wide"
@@ -425,7 +430,7 @@ def page_grid(box: PageBox, role: str, number: int | None = None) -> PageGrid:
     )
 
 
-def capacity_for(box: PageBox, role: str, number: int | None = None) -> float:
+def capacity_for(box: PageBox, role: str) -> float:
     """What a page of this role can hold after its own furniture, in the measure's heights.
 
     A feature reserves four lines more than a reading page, so it holds four rows fewer before
@@ -437,7 +442,7 @@ def capacity_for(box: PageBox, role: str, number: int | None = None) -> float:
     paper plans the column it draws.
     """
     height = max(1.0, box.content_h - reserve(box, role))
-    grid = page_grid(box, role, number)
+    grid = page_grid(box, role)
     # N columns of the height the estimate states (a drawn column's height), which is why there is
     # no `column_w / text_w` share here any more: that share was the *second* correction for an
     # estimate counted at the box instead of the column (TASK-DK0321 review).
@@ -450,8 +455,12 @@ def room(box: PageBox, number: int, roles: Sequence[str] = ()) -> float:
     One home for the question every caller asks with the same two facts in hand: the number
     decides the role (`role_for`) and the grid (`page_grid`), and a caller that resolved either
     itself could disagree with the page the reader gets.
+
+    **Use this only when the page's role is not yet decided** — a position the paginator is about
+    to fill. A page that already carries a role asks `capacity_for`, so its charge cannot come
+    from a number that says something else.
     """
-    return capacity_for(box, role_for(number, roles), number)
+    return capacity_for(box, role_for(number, roles))
 
 
 def table(box: PageBox) -> dict[str, float]:

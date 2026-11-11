@@ -118,7 +118,7 @@ def test_a_reading_page_is_never_the_wide_body_without_earning_it():
     for page in contract.pages:
         if page.role in ("front", "close", TURN):
             continue
-        grid = furniture.page_grid(contract.box, page.role, page.number)
+        grid = furniture.page_grid(contract.box, page.role)
         # The count is the role's, not the stance's single resolved one: a page that opens a piece's
         # breadth takes the display measure, and the rest keep the reading one (TASK-DK0352).
         expected = (
