@@ -101,10 +101,12 @@ three tests that found them.
   750.66), not by the guard. `RENUMBERING[3]` 700 -> 660 (merge 730.0px) makes it fold;
   `page.folded {page: 3, into: 2, share: 0.093}`, and the test now asserts that record and the
   fit refusal at 700.
-- 2026-11-11: feature bar not fixed. Sweep: bar 16/21/31/40/42 red, 22/26/28/30 green, so the test
-  pins [22,30] (one page), not the brief's `2 x` (>=42). The two callers disagree on scale (a
-  20-block item must earn, a 21-block page must be refused) and the drawn box does not reach
-  `revalidate` without `contract.py`. Reverted; question in `harness-local/questions.md` Q1.
+- 2026-11-11: feature bar **split** on the owner's answer (B, further than B): `FEATURE_BLOCKS`
+  deleted; `FEATURE_ITEM_BLOCKS` (item scale, paper-blind, two of the contract's page floor) and
+  `page_blocks(box, profile)` (page scale, the blocks a reading page holds on the box it is drawn
+  on). A `PageMaterial` now carries its `box`; `_page_role` receives the material the caller built,
+  because the paper is unknown where it was built. Measured 22 blocks on A4, 11 on the phone for the
+  same 60-block read. `-k composition`: 910 passed, 9 skipped, 0 failed. `contract.py` 1250 -> 1245.
 
 ## Recall
 ### 2026-11-11T18:07:53+00:00 composition: RULE-006, INBOX, INBOX, INBOX, INBOX
@@ -131,7 +133,9 @@ three tests that found them.
 | The fold's guard is not what refuses the reproduction | same run -> the 700 variant assertion | `page.thin.accidental`, "it does not fit into the page before it", no `page.folded` | not proved that no other shape folds; one shape does, and it is now the fixture |
 | The fold test binds its subject | `python /tmp/dk0337/mut2.py` (700 restored) -> 1 failed | the head test is red without the fold | nothing beyond that fixture |
 | The feature bar cannot fire at 16 blocks | `uv run pytest -k composition -q` -> 1 failed, 907 passed | the only red is `test_the_second_half_of_a_long_story_cannot_carry_the_lead_s_feature` | **not fixed**: the bar's computation needs the drawn box, which this seam does not carry |
-| Ruff, Pyrefly and the size budget | `uv run ruff check`, `uv run pyrefly check`, `python3 scripts/check_sizes.py` | clean; 0 problems, 604 files | does not run the round or `-m slow` (the owner does) |
+| The feature bar is two computed thresholds, one per scale, and neither is a literal | `uv run pytest -k composition -q` -> 910 passed, 9 skipped | `page_blocks` = 22 on A4 / 11 on the phone for the same 60-block read; `FEATURE_ITEM_BLOCKS` = 2 x the contract floor | the stance carries no page height, so the item bar is the contract's floor rather than a stance size; a stance-shaped bar would need a page in the stance |
+| Patching one threshold reddens only its own test | `python /tmp/dk0337/split.py item` -> 1 failed, 11 passed; `python /tmp/dk0337/split.py page` -> 2 failed, 10 passed | item bar -> 999 reddens only the tie-break; page bar -> 999 reddens only the two page-scale feature tests | nothing beyond those two tests; other roles were not probed |
+| Ruff, Pyrefly and the size budget | `uv run ruff check` (my four files), `uv run pyrefly check` (three modules), `python3 scripts/check_sizes.py` | 0 errors in my code; 604 files, 0 problems; `contract.py` 1245/1251 | `ruff check` on `contract.py` still reports one pre-existing E501 at line 970 (the pin agent's, unchanged by this task) |
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran
@@ -147,14 +151,12 @@ three tests that found them.
 -->
 
 ## Blockers
-- The feature bar (`archetypes.FEATURE_BLOCKS`) needs the drawn box inside `revalidate`, i.e. a
-  `contract.py` change (the pin agent's file), and a decision between two scales. See
-  `harness-local/questions.md` Q1.
+- none. The feature bar's seam was answered (owner's Q1 answer: thread the box, delete the shared
+  constant, two named scales) and landed in `96fbd5db`.
 
 ## Terminal Status
-- **Current state:** two of three guards fixed and proven; the third measured, blocked on a seam.
-- **Next action:** owner rules on Q1 (thread the box, or split the bar by caller), then the bar is
-  one computed number in `archetypes.py`.
+- **Current state:** all three guards fixed or measured; `-k composition` green (910 passed).
+- **Next action:** the round (the owner runs it). `DK0340` waits for `plan.py` to be free.
 - **PR:** none yet.
 - **Merge commit:** none.
 
