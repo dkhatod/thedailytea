@@ -4,7 +4,7 @@ title: "Fix weather solar type errors"
 owner: "Prajakta Gadhamsetty"
 branch: ""
 base: "2e8d48aa7e5fe1f3da7abc96c66514d0cd16b548"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: BLOCKED
+status: READY_FOR_REVIEW
 subproject: "foundation"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -86,14 +86,14 @@ Do not ship or redesign the unfinished solar appearance feature.
 -->
 
 ## Blockers
-- The full gate stops at existing size budgets for backend/app/main.py, frontend/src/lib/weather/WeatherPanel.svelte, and frontend/src/routes/+layout.svelte.
+- none
 
 ## Terminal Status
-- **Current state:** Reported type errors repaired; full gate blocked by separate size-budget failures.
-- **Next action:** Refactor the three over-budget modules, then rerun the full gate.
+- **Current state:** Reported type errors and size-budget blockers are resolved.
+- **Next action:** Review the PR.
 - **PR:** none
 - **Merge commit:** none
 
 ## Verification
 
-`npm run check` and six focused Vitest tests passed. `make verify-full` stopped at the size check.
+`make verify-full` passed on commit `0597a02`, including frontend type checking and the size gate.

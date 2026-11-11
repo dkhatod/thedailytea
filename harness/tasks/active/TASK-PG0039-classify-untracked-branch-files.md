@@ -4,7 +4,7 @@ title: "Classify untracked branch files"
 owner: "Prajakta Gadhamsetty"
 branch: ""
 base: "f12fca7a5609be06c5c98ee2f3da235e05816fe2"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: BLOCKED
+status: READY_FOR_REVIEW
 subproject: "frontend"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -89,14 +89,14 @@ Do not discard ambiguous personal work or alter product behavior unnecessarily.
 -->
 
 ## Blockers
-- Full review gate not rerun after cleanup; a real-backend account test still needs disposable credentials.
+- none
 
 ## Terminal Status
-- **Current state:** Untracked work classified and tracked-only frontend checks passed.
-- **Next action:** Run the full review gate and the opt-in real-backend test when disposable credentials are available.
+- **Current state:** Untracked work classified; tracked-only and full-gate checks passed.
+- **Next action:** Review the PR.
 - **PR:** none
 - **Merge commit:** none
 
 ## Verification
 
-Tracked-only export at commit `e1767c8`: `npm ci --ignore-scripts`, `npm run check`, and the isolated fake-account appearance browser test passed. Full gate not rerun.
+Tracked-only export at `e1767c8` passed frontend install, type checking and fake-account browser checks. `make verify-full` passed on commit `0597a02`; a real-backend browser test passed separately using a disposable local account.

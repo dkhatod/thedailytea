@@ -4,7 +4,7 @@ title: "Bind weather writes to sessions"
 owner: "Prajakta Gadhamsetty"
 branch: ""
 base: "d4df25a979f5aaac13ec74bd3e745fa32ef82147"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "frontend"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -91,13 +91,11 @@ Do not change weather settings or expose a new user-facing choice.
 - none
 
 ## Terminal Status
-- **Current state:** Session-bound weather changes implemented; focused checks passed.
-- **Next action:** Finish full gate and human review of the draft ADR.
+- **Current state:** Session-bound weather changes and full gate passed.
+- **Next action:** Review the PR and draft ADR.
 - **PR:** none
 - **Merge commit:** none
 
 ## Verification
 
-``` bash
-make verify-fast
-```
+`make verify-full` passed on commit `0597a02` with 575 browser tests passed and one skipped. `make docs-drift` passed before the final test-only and module-split changes.

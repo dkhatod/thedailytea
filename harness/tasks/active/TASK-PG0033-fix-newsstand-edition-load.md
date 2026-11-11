@@ -4,7 +4,7 @@ title: "Fix newsstand edition load failure"
 owner: "Prajakta Gadhamsetty"
 branch: ""
 base: "f24ad247406fb33d355a009c9c205ea1730f7fc8"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: ""        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -88,14 +88,14 @@ Do not change the edition design or unrelated features.
 -->
 
 ## Blockers
-- Frontend `npm run check` fails on ten errors in pre-existing untracked solar and session files. Those files were left unchanged.
+- none
 
 ## Terminal Status
-- **Current state:** Reader repaired and main merged into feat/smt-homepage; frontend type checking remains blocked by untracked work.
-- **Next action:** Resolve the separate untracked solar and session type errors before the full gate.
+- **Current state:** Reader repair and frontend type checks pass.
+- **Next action:** Review the PR and apply migrations during deployment.
 - **PR:** none
 - **Merge commit:** e2eb8a1
 
 ## Verification
 
-Authenticated HTTP checks against both local edition detail and reader routes: 200 for each.
+Authenticated HTTP checks against both local edition detail and reader routes: 200 for each. `make verify-full` passed on commit `0597a02` with 575 browser tests passed and one skipped.

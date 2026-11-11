@@ -4,7 +4,7 @@ title: "Add profile day night auto appearance"
 owner: "Prajakta Gadhamsetty"
 branch: ""
 base: "78aea02a3dbcdccbb6214fad039ba12a8f9b0ffd"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: BLOCKED
+status: READY_FOR_REVIEW
 subproject: ""        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -93,14 +93,14 @@ Do not request a new location permission or change weather conditions.
 -->
 
 ## Blockers
-- Full browser gate is not green. Many untracked night-scene tests expect moon and delivery artwork not implemented on this branch. The existing native source-settings test still times out without JavaScript.
+- none
 
 ## Terminal Status
-- **Current state:** Appearance feature and focused browser checks pass; full browser gate is blocked.
-- **Next action:** Reconcile the separate night-scene experiments and native source-settings fallback before the full gate.
+- **Current state:** Appearance feature, real-backend sign-in and full gate passed.
+- **Next action:** Review the PR and apply migrations during deployment.
 - **PR:** none
 - **Merge commit:** none
 
 ## Verification
 
-`make verify-full` reached browser tests and failed; focused appearance tests passed after fixes.
+`make verify-full` passed on commit `0597a02` with 575 browser tests passed and one skipped. A separate real-backend login test passed with a disposable local account.

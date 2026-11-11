@@ -4,7 +4,7 @@ title: "Apply night mode homepage mockup"
 owner: "Prajakta Gadhamsetty"
 branch: ""
 base: "4d719119e6efd003d938b09c9d54943b4ace4004"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: BLOCKED
+status: READY_FOR_REVIEW
 subproject: ""        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -89,14 +89,14 @@ Do not change account appearance settings, weather selection, or day mode behavi
 -->
 
 ## Blockers
-- The full gate was not rerun. The prior full gate failed on untracked night-scene experiments and the unrelated no-JavaScript source-settings test.
+- none
 
 ## Terminal Status
-- **Current state:** Mockup treatment and focused checks complete; full review gate remains unverified.
-- **Next action:** Reconcile the outstanding full-gate browser failures before review.
+- **Current state:** Mockup treatment, focused checks and full gate passed.
+- **Next action:** Review the PR.
 - **PR:** none
 - **Merge commit:** none
 
 ## Verification
 
-Focused frontend, size, delivery, weather, and browser visual checks passed. The full gate was not rerun.
+Focused visual checks passed. `make verify-full` passed on commit `0597a02` with 575 browser tests passed and one skipped.

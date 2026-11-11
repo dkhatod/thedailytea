@@ -4,7 +4,7 @@ title: "Fix night page heading contrast"
 owner: "Prajakta Gadhamsetty"
 branch: ""
 base: "c2e5b469ec267b17a761fba06e5fb83d754572a1"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: BLOCKED
+status: READY_FOR_REVIEW
 subproject: ""        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -86,14 +86,14 @@ Do not change day mode or dark text on light newspaper and source cards.
 -->
 
 ## Blockers
-- Full review gate not rerun; the prior gate reported separate browser-suite failures.
+- none
 
 ## Terminal Status
-- **Current state:** Requested heading contrast fixed and visually verified.
-- **Next action:** Resolve the existing browser-suite blockers before the full review gate.
+- **Current state:** Heading contrast fixed and visually verified; full gate passed.
+- **Next action:** Review the PR.
 - **PR:** none
 - **Merge commit:** none
 
 ## Verification
 
-Browser checks covered all three pages and Home in day and night modes, plus mobile screenshots. No full gate was run.
+Browser checks covered all three pages and Home in day and night modes, plus mobile screenshots. `make verify-full` passed on commit `0597a02`.

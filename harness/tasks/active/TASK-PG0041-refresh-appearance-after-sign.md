@@ -4,7 +4,7 @@ title: "Refresh appearance after sign in"
 owner: "Prajakta Gadhamsetty"
 branch: ""
 base: "d4df25a979f5aaac13ec74bd3e745fa32ef82147"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "frontend"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -91,13 +91,11 @@ Do not alter preference semantics or unrelated authentication behavior.
 - none
 
 ## Terminal Status
-- **Current state:** Enhanced sign-in and activity fixes implemented; focused and real-backend checks passed.
-- **Next action:** Finish full gate.
+- **Current state:** Enhanced sign-in, real-backend login and full gate passed.
+- **Next action:** Review the PR.
 - **PR:** none
 - **Merge commit:** none
 
 ## Verification
 
-``` bash
-make verify-fast
-```
+`make verify-full` passed on commit `0597a02` with 575 browser tests passed and one skipped. The real-backend login test passed separately with a disposable local account.
