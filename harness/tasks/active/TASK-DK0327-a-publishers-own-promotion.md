@@ -77,6 +77,13 @@ authority: here the *second fact* is what authorises the omission, and the ADR m
 - **Plausible failure:** What could look correct here but fail at the boundary?
 - **Falsifier:** What independent check would catch it, and what valid case must pass?
 
+
+**Follow-up, found by the pin re-derivation (2026-11-11):** `segments.LABELS` no longer holds a `KIND_CLOSING` key, and
+`region_label`'s docstring still says it does — so a reader-visible string is described in prose and absent in data. Either the
+key returns (if a closing run may still print under a label) or the docstring and every reader of that key say plainly that a
+promo run prints under no label at all. The test that found it:
+`test_the_run_that_keeps_the_recommendations_does_not_take_the_item_title`.
+
 ## Plan
 
 1. The two facts, named, then the position rule extended for a closing run.
