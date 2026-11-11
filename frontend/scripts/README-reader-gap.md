@@ -83,6 +83,66 @@ rect may not restore it — a page is not measured because most of it was readab
 marks only itself: a collision between two observed line boxes still fails the page even when
 another observation on the page is malformed, so a bad rect can neither launder nor hide a real one.
 
+## What an ancestor hides
+
+A line box says where text was laid out, not whether the reader can see it. An ancestor whose
+`overflow` is not `visible` on either axis (or that declares `contain: paint`) paints only the part of
+the glyph inside its own box, so each element's glyph boxes are intersected with the whole chain
+between it and the sheet. If a glyph is cut, the finding is `reader.text-clipped`: the element, the
+ancestor that cut it, the line box, the ancestor's box, the visible intersection, the pixels lost in
+each direction, and the characters whose own box the ancestor swallowed. Clipped text is text a
+reader cannot read, so it is a **mechanical failure**, not an advisory.
+
+The other direction matters as much: the comparison uses **glyph** boxes, not line boxes, so an
+ancestor that cuts only leading, whitespace or padding removes no glyph and does not fire. A layout
+that clips harmlessly stays green, and a line fully inside every ancestor passes. The sheet itself is
+not in the chain — a line the sheet cuts is `reader.rect-not-measured`, and one line must not be two
+findings.
+
+## Is a number a measurement?
+
+Every sheet is read **twice**, a wait apart, after its fonts, its images and two frames have settled.
+The page's own ink and each placement's ink, allocation and box must agree within a pixel. When they
+do not, the page is `incomplete` and `reader.unstable-measurement` names the item, which number
+disagreed and **both** numbers. A single reading is a sample, not a fact, so `evidence.readings`
+states how many readings the page rests on.
+
+A typeface that failed to load is `reader.font-not-loaded` and the page is `incomplete`: the sheet was
+drawn, but not in the face it was composed for.
+
+## What the numbers passed through
+
+`provenance.measured_through` records the commit, the paths that were dirty, and the sha256 of every
+audit module and every file of the reader surface that drew the sheet, twice per run. `moved` names
+the modules that changed while the run held them, `page_reloads` counts the dev-server reloads that
+destroyed an execution context mid-read (each is retried and recorded), and `tree_sha256` is carried
+on every page. A measurement without its provenance is a sample of an unknown population.
+
+## Breaking a page on purpose
+
+`--fault=<name>` injects one defect into the drawn plan before any rect is read, for end-to-end
+falsifiers of the browser observation itself. Nothing changes without the flag: a clean run takes the
+same path and reads the same pixels.
+
+| fault | what it breaks | finding that must appear |
+| --- | --- | --- |
+| `overlap-headline` | every headline is pulled down over the body text below it | `reader.text-overlap` |
+| `region-overflow` | one placement prints past the rows it was allocated | `reader.region-overflow` |
+| `clip-ancestor` | every placement body is cut to 6px by `overflow: hidden` | `reader.text-clipped` |
+| `missing-page` | the last sheet the plan states is not drawn | page `incomplete` |
+| `missing-font` | every font request is aborted | `reader.font-not-loaded` |
+
+A faulted run records `header.faults`, `provenance.faults` (what each fault breaks and what it must
+cause) and `provenance.fault_effects` (which sheet it actually touched), and it can never return
+`mechanical-clear`: the page it looked at is not the page the plan asked for.
+
+```sh
+node frontend/scripts/reader-gap-check.mjs harness-local/slice/out/long-read/plan-a4.json a4 measured \
+  http://localhost:5199 --historical --fault=clip-ancestor
+CHROME_BIN='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
+  node --test frontend/scripts/reader-gap-browser-falsifiers.browser.mjs   # the external falsifiers
+```
+
 ## The five mechanical invariants
 
 1. `plan.block-unaccounted` — the lead item's body, as the plan's own segmentation states it, is
@@ -147,7 +207,8 @@ gap: the plan's own numbers are not the page.
 - **Mechanical failure:** a finding above, or a page the browser measured that breaks the plan's
   column count or draws a line outside the sheet. Missing pages and unmeasurable pages are
   **incomplete**, not passes. A page that draws a rect the audit cannot read as a line box is
-  `incomplete` too, and `mechanical.unmeasured_pages` names the rect.
+  `incomplete` too, and `mechanical.unmeasured_pages` names the rect, the typeface that failed
+  (`fonts`) or the two readings that disagreed (`unstable`).
 - **Editorial advisory:** the report always renders; it cannot fail the run.
 - **Overall:** snapshot or historical mode returns `<mode>-fail` if the mechanical half found
   anything; otherwise `<mode>-incomplete`. Reference mode returns `stale` or `incomplete`. No mode can
@@ -155,8 +216,8 @@ gap: the plan's own numbers are not the page.
 - **Exit code:** `1` means a mechanical finding — in every mode. `2` means stale, incomplete, or a
   setup error.
 
-Harness checks: `node --test frontend/scripts/` (the advisory rule for free space, and the six
-facts of a refused opening, including both shapes).
+Harness checks: `node --test frontend/scripts/` (the advisory rule for free space, the six facts of
+a refused opening, the measurement-stability rules, the provenance record and the fault seam).
 
 Unit checks: `npm run test:unit -- --run src/lib/layout/readerGapAudit.test.ts
 src/lib/layout/readerGapInvariants.test.ts src/lib/layout/readerSnapshot.test.ts

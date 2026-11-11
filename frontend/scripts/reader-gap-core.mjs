@@ -87,9 +87,9 @@ export function findRegionOverflow(page, regions, tolerance = TOLERANCE_PX) {
  *
  * Every rect is read by `readLineBox` before it is compared. An element whose rects are not all
  * observations is unmeasured: `measured` does not count it, `unmeasured` names the reason and the
- * rect, and a rect that was not read is compared with nothing. The element's readable line boxes
- * are still compared, so a malformed sibling cannot launder a collision between the elements that
- * were measured, and it cannot hide one either.
+ * rect, and a rect that was not read is compared with nothing. Decided: an element we cannot fully
+ * read is not an element we can clear, so its readable line boxes stay in the comparison — dropping
+ * them would let one unreadable line erase a printed collision.
  *
  * `measured` is sticky-false per element: one unreadable line box makes the element incomplete for
  * the page, whatever a later rect says. A page is not measured because most of it was readable, and
@@ -139,6 +139,90 @@ export function findTextOverlap(page, entries, tolerance = TOLERANCE_PX, bounds 
   return { failures, measured: read.filter((row) => row.whole).length, unmeasured };
 }
 
+/**
+ * Text an ancestor cuts away.
+ *
+ * A line box is where the text was laid out, not what the reader can see: an ancestor with
+ * `overflow` other than `visible` paints only the part of the glyph inside its own box. The browser
+ * measures that — per line, the clipping ancestor, both boxes, and the characters whose own box the
+ * ancestor swallows — and this check turns each cut line into a finding. Clipped text is text a
+ * reader cannot read, so it is a mechanical failure, not a note for an editor.
+ *
+ * One direction matters as much as the other: an ancestor that cuts only leading, whitespace or
+ * padding removes no glyph, and the browser reports it as uncut (it compares glyph boxes). A layout
+ * that clips harmlessly therefore does not fire, and a line fully inside every ancestor passes.
+ */
+export function findTextClipped(page, entries, tolerance = TOLERANCE_PX) {
+  const failures = [];
+  for (const entry of Array.isArray(entries) ? entries : []) {
+    for (const cut of entry?.clipped ?? []) {
+      const lostX = Number.isFinite(cut?.lost_px?.x) ? cut.lost_px.x : 0;
+      const lostY = Number.isFinite(cut?.lost_px?.y) ? cut.lost_px.y : 0;
+      if (lostX <= tolerance && lostY <= tolerance) continue;
+      failures.push({
+        code: 'reader.text-clipped',
+        page,
+        text: prefix(entry.text),
+        element: describe(entry),
+        by: cut.by ?? null,
+        line: Array.isArray(cut.line) ? cut.line : null,
+        ancestor: Array.isArray(cut.ancestor) ? cut.ancestor : null,
+        visible: Array.isArray(cut.visible) ? cut.visible : null,
+        lost_px: { x: round(lostX), y: round(lostY) },
+        chars_lost: Number.isFinite(cut.chars_lost) ? cut.chars_lost : null,
+        hidden: typeof cut.hidden === 'string' ? cut.hidden : null,
+        measured: 'glyph boxes against every clipping ancestor'
+      });
+    }
+  }
+  return { failures };
+}
+
+/**
+ * Two readings of one sheet, taken a wait apart: is either of them a fact?
+ *
+ * A rectangle read while the page is still moving is a sample, and one sample is not evidence. The
+ * audit therefore reads each sheet twice and requires the two readings to agree: the page's ink
+ * (`overflowPx`) and, for every placement, what it was allocated, the ink inside it, and its own
+ * box. Agreement within `tolerance` is a measurement; disagreement is
+ * `reader.unstable-measurement`, which names the item, which number disagreed, and **both** numbers,
+ * so a reader of the finding can see the size of the doubt instead of a verdict.
+ *
+ * `first` and `second` are `{ overflowPx, regions }`. A field either reading did not fill in is not
+ * compared: `incomplete` already says so elsewhere, and two absences agree with each other.
+ */
+export function findUnstableMeasurement(page, first, second, tolerance = TOLERANCE_PX) {
+  const findings = [];
+  const drifts = (a, b) => {
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return false;
+    return Math.abs(a - b) > tolerance;
+  };
+  // Both numbers, both named, and `null` for a number the reading did not have — never a zero.
+  const shown = (value) => (Number.isFinite(value) ? round(value) : null);
+  const note = (item, what, before, after) => findings.push({
+    code: 'reader.unstable-measurement', page, item: item ?? null, what,
+    first: Array.isArray(before) ? before : shown(before),
+    second: Array.isArray(after) ? after : shown(after) });
+  if (drifts(first?.overflowPx, second?.overflowPx)) note(null, 'page-ink', first.overflowPx, second.overflowPx);
+  const rows = (one) => new Map((one?.regions ?? []).map((region) => [region?.item ?? '', region]));
+  const before = rows(first);
+  const after = rows(second);
+  for (const [item, a] of before) {
+    const b = after.get(item);
+    if (!b) { note(item, 'placement', a.ink_px ?? null, null); continue; }
+    for (const [what, field] of [['allocated', 'allocated_px'], ['ink', 'ink_px']]) {
+      if (drifts(a[field], b[field])) note(item, what, a[field], b[field]);
+    }
+    const boxA = Array.isArray(a.box) ? a.box : null;
+    const boxB = Array.isArray(b.box) ? b.box : null;
+    if (boxA && boxB && boxA.some((side, i) => drifts(side, boxB[i]))) note(item, 'box', boxA, boxB);
+  }
+  for (const item of after.keys()) {
+    if (!before.has(item)) note(item, 'placement', null, after.get(item).ink_px ?? null);
+  }
+  return { findings, stable: findings.length === 0 };
+}
+
 /** `a` is an ancestor of `b` (or the same element): containment, which is not a collision. */
 function inside(a, b, bIndex, aIndex) {
   if (!Array.isArray(b?.ancestors)) return false;
@@ -174,7 +258,15 @@ function round(value) {
   return Math.round(value * 10) / 10;
 }
 
-/** Assess browser facts. This heuristic flags a page for editorial review; it never fails for taste. */
+/**
+ * Assess browser facts. This heuristic flags a page for editorial review; it never fails for taste.
+ *
+ * `again` is the caller's second reading of the same sheet — `{ overflowPx, regions }` — taken a
+ * wait after the first. When it is given and disagrees, the page is `incomplete` and
+ * `reader.unstable-measurement` names both numbers: an unstable sheet is not a page with a defect,
+ * it is a page nobody measured. When it is absent the audit makes no stability claim and says so in
+ * `evidence.readings`.
+ */
 export function assessPage({
   page,
   plannedColumns,
@@ -184,7 +276,9 @@ export function assessPage({
   overflowPx,
   regions,
   entries,
-  bounds = null
+  bounds = null,
+  again = null,
+  fontsFailed = 0
 }) {
   const failures = [];
   const editorial = [];
@@ -199,7 +293,13 @@ export function assessPage({
   // elements sharing one place, and vice versa. A page that fires both proves neither.
   const bound = findRegionOverflow(page, regions);
   const collided = findTextOverlap(page, entries, TOLERANCE_PX, bounds);
-  failures.push(...bound.failures, ...collided.failures);
+  const cut = findTextClipped(page, entries);
+  failures.push(...bound.failures, ...collided.failures, ...cut.failures);
+  // A second reading is the difference between a measurement and a sample.
+  const unstable = again ? findUnstableMeasurement(page, { overflowPx, regions }, again) : null;
+  // A typeface that never loaded measured text in a face the paper does not use: the sheet was
+  // drawn, but not with the font it was composed for, so its line boxes are not the reader's.
+  const fonts = fontsFailed > 0 ? [{ code: 'reader.font-not-loaded', page, fonts_failed: fontsFailed }] : [];
   if (plannedColumns === 2 && continuedOnNextPage === true && columnLines?.length === 2 &&
       columnLines[0] >= 8 && columnLines[1] <= 3) {
     editorial.push({ code: 'column.possible-avoidable-gap', page, column_lines: columnLines,
@@ -209,14 +309,19 @@ export function assessPage({
   const complete = Number.isFinite(plannedColumns) && Number.isFinite(drawnColumns) &&
     Number.isFinite(overflowPx) && Array.isArray(columnLines) &&
     Array.isArray(regions) && regions.length > 0 && bound.measured === regions.length &&
-    Array.isArray(entries) && collided.measured === entries.length;
+    Array.isArray(entries) && collided.measured === entries.length &&
+    (unstable === null || unstable.stable) && fonts.length === 0;
   return { page, mechanical: failures.length ? 'fail' : complete ? 'pass' : 'incomplete', failures, editorial,
-    // A rect that was not an observation is a reason, never a zero: it names the element, the
-    // reason and the rect, and it makes this page `incomplete` (unless a real finding fails it).
-    unmeasured: collided.unmeasured,
+    // A rect that was not an observation is a reason, never a zero: it names the element, the reason
+    // and the rect, and it makes this page `incomplete` (unless a real finding fails it).
+    unmeasured: [...collided.unmeasured, ...fonts],
+    // And so is a number the second reading did not confirm, on its own channel: it names what
+    // disagreed and both numbers, and it makes this page `incomplete` in the same way.
+    unstable: unstable?.findings ?? [],
     evidence: { planned_columns: plannedColumns, drawn_columns: drawnColumns, column_lines: columnLines,
       continued_on_next_page: continuedOnNextPage, overflow_px: Number.isFinite(overflowPx) ? Math.round(overflowPx * 10) / 10 : null,
       regions_measured: bound.measured, text_elements_measured: collided.measured,
       text_elements_unmeasured: (Array.isArray(entries) ? entries.length : 0) - collided.measured,
+      readings: again ? 2 : 1, unstable_measurements: unstable?.findings.length ?? null, fonts_failed: fontsFailed,
       fit_by: 'visible line boxes against the placement rows the sheet was given' } };
 }
