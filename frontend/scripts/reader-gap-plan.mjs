@@ -495,7 +495,7 @@ export function compareFreeSpace(plan, scope, reference, referenceScope) {
       page_count: rows,
       reference_page_count: referenceRows,
       unit: mine.unit,
-      detail: `${scope}: free space rose by ${Math.round(rose * 10) / 10} px of ${mine.unit} (${mine.free_px} against ${theirs.free_px}; pages with regions ${mine.pages} against ${theirs.pages}) while the page count did not fall (${rows} against ${referenceRows}). Advisory: a plan may spend more room on a day that earned it, and this comparison is conserved only when the candidate and the constraints are the same.`
+      detail: `${scope}: free space rose by ${Math.round(rose * 10) / 10} px (${mine.free_px} against ${theirs.free_px}, unit: ${mine.unit}; pages with regions ${mine.pages} against ${theirs.pages}) while the page count did not fall (${rows} against ${referenceRows}). Advisory: a plan may spend more room on a day that earned it, and this comparison is conserved only when the candidate and the constraints are the same.`
     });
   } else {
     notes.push({

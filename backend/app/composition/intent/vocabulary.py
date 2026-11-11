@@ -269,7 +269,6 @@ SPINE: Final[tuple[Row, ...]] = (
     Row.one('F', AMENDED, 'page.unbalanced', EXERCISED,
       'test_a_reading_page_set_narrower_than_its_box_reports_the_widths_it_left'),
     # F · the gate: a page-level failure a reader would meet as a defect
-    # F · the gate: a page-level failure a reader would meet as a defect
     # The pin named a story, and the story was updated before the edition printed: the current
     # version prints and the drift is a record, not a refusal (TASK-DK0334). A reader can produce
     # it today — two versions of one item and a pin that names the item — and the row's witness is
@@ -277,12 +276,9 @@ SPINE: Final[tuple[Row, ...]] = (
     Row.one('F', KEPT, 'pin.version-newer', EXERCISED,
       'test_a_pin_that_names_an_item_prints_the_version_the_pool_holds_and_states_the_drift'),
     # F · the gate: a page-level failure a reader would meet as a defect
-    # One code, two consumers, and both say the same thing: the page's own reason says why the
-    # sheet exists, and the index's `showcase_reason` says the sheet's reason to be a showcase is
-    # that it is the index (TASK-DK0340, ADR-0087). The paper produces it today — a planned
-    # edition always gains the sheet, held stories or none — and the witness is the test that
-    # asserts the sheet and its folio with nothing held (`contract.py` reasons the page,
-    # `steps.py` reasons its movement). A fixture-only consumer would say so here; neither is.
+    # One code, two consumers: the page's own reason, and the index's `showcase_reason` — the
+    # sheet's reason to be a showcase is that it is the index (TASK-DK0340, ADR-0087). The paper
+    # produces it today; `contract.py` reasons the page and `steps.py` its movement.
     Row.one('F', KEPT, 'page.index', EXERCISED,
       'test_an_edition_with_nothing_held_still_has_an_index_sheet'),
     Row.one('F', KEPT, 'page.orphan-opener', EXERCISED,
@@ -673,15 +669,10 @@ def emitterless(source: str) -> tuple[str, ...]:
     (`picture/fetch-failed`) is unbuilt on purpose — Q82 §5 keeps it `missing` until the drawing
     path fetches. This is the mechanical form of that search, so the list cannot rot.
 
-    **An emitter is necessary and not sufficient.** `page.unbalanced` passed this sweep — the
-    string is in `contract.py` — and could never fire, because its guard compared
-    `page_box.content_w` with `page_box.text_w` and the engine's only two page boxes have them
-    equal (657.6 each, 358 each). So a `missing` row owes two answers, not one: *is there an
-    emitter* (this function) **and** *can a fixture make it true* (a counterexample, which is what
-    the witness names). The second has no mechanical check yet; where it is known to fail, the
-    row's witness says so. `TASK-DK0328` answered it for `page.unbalanced` — the guard measures
-    the drawn width now and the row is `exercised` — and that is what moving a row out of
-    `missing` means: the counterexample exists, not just the string.
+    **An emitter is necessary and not sufficient.** A `missing` row owes two answers: *is there
+    an emitter* (this function) **and** *can a fixture make it true* (the counterexample the
+    witness names). Only the first is mechanical; where the second is known to fail, the row's
+    witness says so — `page.unbalanced` carried that caveat until `TASK-DK0328`.
 
     `source` is every module outside `vocabulary*.py`, joined: passing it in is what lets a test
     delete one emitter and ask this question again.

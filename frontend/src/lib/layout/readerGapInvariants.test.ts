@@ -259,18 +259,43 @@ describe('invariant 5: the edition\'s free space', () => {
     expect(free.unit).toContain('px');
   });
 
-  it('fails a plan whose free space rose against a reference while its page count did not fall', () => {
+  it('reports a plan whose free space rose as an advisory note, and never fails it', () => {
+    // A rise in Σ free is conserved only under this move's assumptions — same candidate, same
+    // constraints, a page that did not fall — so it reports and leaves the exit code alone. The
+    // runner's code is `findings.length ? 1 : 2`; no finding here is the whole claim.
     const tighter = cleanPlan();
     tighter.pages[1].used_px = 1400;
     const fuller = checkPlan(tighter, { name: 'mixed-day', shape: 'a4', reference: cleanPlan(), referenceName: 'reference' });
     expect(fuller.findings).toEqual([]);
 
     const looser = checkPlan(cleanPlan(), { name: 'mixed-day', shape: 'a4', reference: tighter, referenceName: 'reference' });
-    const finding = looser.findings.find((row) => row.code === 'plan.free-space-rose');
-    expect(finding).toBeDefined();
-    expect(finding).toMatchObject({ free_px: 820, reference_free_px: 120, rose_px: 700 });
-    expect(finding?.detail).toContain('unit:');
-    expect(finding?.detail).toContain('did not fall');
+    expect(looser.findings).toEqual([]);
+    expect(looser.findings.length ? 1 : 2).toBe(2);
+
+    const note = looser.notes.find((row) => row.code === 'plan.free-space-rose');
+    expect(note).toBeDefined();
+    expect(note).toMatchObject({
+      advisory: true,
+      scope: 'mixed-day a4',
+      free_px: 820,
+      reference_free_px: 120,
+      rose_px: 700
+    });
+    expect(note?.unit).toContain('px');
+    expect(note?.detail).toContain('unit:');
+    expect(note?.detail).toContain('did not fall');
+  });
+
+  it('still fails a real defect in the same run, so the advisory cannot hide one', () => {
+    const broken = cleanPlan();
+    const twice = (broken.pages[1].regions?.[0]?.blocks?.body ?? [])[0];
+    if (!twice) throw new Error('the fixture states no body row, so this test would be vacuous');
+    broken.pages[1].regions[0].blocks.body = [...broken.pages[1].regions[0].blocks.body, { ...twice }];
+
+    const checked = checkPlan(broken, { name: 'mixed-day', shape: 'a4', reference: cleanPlan(), referenceName: 'reference' });
+
+    expect(checked.findings.map((row) => row.code)).toContain('plan.block-drawn-twice');
+    expect(checked.findings.length ? 1 : 2).toBe(1);
   });
 
   it('does not fail free space that rose because the plan lost a page', () => {
