@@ -28,7 +28,7 @@ from app.composition.intent.heads import head_words, prints_the_deck
 from app.composition.intent.pages import page_label
 from app.composition.intent.pagination import is_stub
 from app.composition.intent.segments import KIND_CLOSING, label_for_page, own_title, region_label
-from app.composition.stance.measure import derive_body_grid
+from app.composition.stance.measure import drawn_grid
 
 RENDERER: Final[dict[str, Any]] = {
     "name": "paper-surface",
@@ -400,6 +400,9 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
     for page in contract.pages:
         row: dict[str, Any] = {
             "number": page.number,
+            # The item whose body this page's blocks index (`Page.item`), so a reader of the plan
+            # resolves them against that body and never the lead's (TASK-DK0299).
+            "item": page.item,
             "role": page.role,
             # The sequence's word for the material this page opens, the role the page carries, and
             # which way it got there: `earned` when its own material carried the proposal,
@@ -572,19 +575,16 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
     # was planned: a contract with no sequence made no choice, and a `null` would be a claim that
     # one was considered. Absent keeps every such plan byte-identical to what it printed before —
     # the property the multi-item loop relies on while it re-cuts the same pages.
-    # The body's column geometry: the stance's own count list against the box's content width.
-    # The surface draws exactly these numbers (`column-count`, `column-gap`), so plan and page
-    # cannot disagree about how many columns the paper has. Placing blocks *into* them is the
-    # paginator's (TASK-DK0298 Phase B): stated here, nothing re-cuts a page to fill it.
+    # The body's columns: `drawn_grid` states one and the earned count as `would_be` (DK0298 B).
     voice = None if contract.sequence is None else contract.sequence.voice
     if voice is not None:
-        plan["body_grid"] = derive_body_grid(
+        plan["body_grid"] = drawn_grid(
             voice.measure,
             content_w=chosen_box.content_w,
             body_px=voice.scale.size("body"),
             # A phone is one column by definition; the stance's list is about paper.
             counts=(1,) if chosen_box.format == "phone" else voice.measure.columns,
-        ).as_dict()
+        )
     if contract.sequence is not None:
         plan["stance"] = {
             "name": contract.sequence.stance,

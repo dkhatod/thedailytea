@@ -199,3 +199,36 @@ def derive_body_grid(
             "tried": tried,
         },
     )
+
+
+#: The gate between the arithmetic and the drawing. The paginator still gives a page *one*
+#: column's height (TASK-DK0298 Phase B), so a plan that stated two columns today would make the
+#: surface balance one column's text into two half-height columns, re-wrap every block narrower,
+#: and hide the second column's rows from the drawn probe. The stance's count is not un-decided -
+#: it is un-applied, and the plan carries both so the next reader can tell which is which.
+COLUMN_GATE: Final = "dk0298-phase-b"
+
+
+def drawn_grid(
+    measure: Measure,
+    *,
+    content_w: float,
+    body_px: float,
+    gutter: float = GUTTER_PX,
+    counts: tuple[int, ...] | None = None,
+) -> dict[str, object]:
+    """The grid a plan may state today, with the one the stance earns beside it.
+
+    `columns` is what the surface draws; `would_be` is what the stance's own list earns, and
+    `pending` names the pass that will make them the same. One column earns no `would_be`:
+    nothing is waiting.
+    """
+    earned = derive_body_grid(
+        measure, content_w=content_w, body_px=body_px, gutter=gutter, counts=counts
+    )
+    if earned.columns == 1:
+        return earned.as_dict()
+    drawn = derive_body_grid(
+        measure, content_w=content_w, body_px=body_px, gutter=gutter, counts=(1,)
+    )
+    return {**drawn.as_dict(), "would_be": earned.as_dict(), "pending": COLUMN_GATE}

@@ -183,16 +183,35 @@ def _planned(shape: str = "a4", stance: str | None = None):
     return build_intent(corpus, shape=shape, sequence=schedule[shape]), shape
 
 
-def test_the_plan_states_the_column_grid() -> None:
-    """The interface Phase B builds on: `{columns, column_w, gutter}` and the arithmetic."""
+def test_the_plan_states_the_grid_it_may_draw_and_the_one_it_earned() -> None:
+    """The interim shape: one column drawn, the stance's count beside it, the gate named.
+
+    The paginator cannot fill a column grid yet, and a plan drawn in two half-height columns is
+    worse than one column with an empty right half (TASK-DK0298). So the numbers the paper was
+    measured with are the single-column ones, and the count the stance earns travels as `would_be`
+    with the pass that will apply it.
+    """
     contract, shape = _planned(stance="broadside")
     grid_row = surface_plan(contract, shape=shape)["body_grid"]
     assert set(grid_row) >= {"columns", "column_w", "gutter", "characters", "rule", "tried"}
-    # Broadside is the voice a day of several items gets; its list starts at two columns.
-    assert grid_row["columns"] == 2
-    assert grid_row["column_w"] == 316.82
-    assert grid_row["gutter"] == 24.0
-    assert grid_row["characters"] == 42.2
+    assert grid_row["columns"] == 1, "a page cannot be drawn in columns its paginator cannot fill"
+    assert grid_row["column_w"] == 465.0
+    assert grid_row["gutter"] == 0.0
+    assert grid_row["characters"] == 62.0
+    earned = grid_row["would_be"]
+    assert earned["columns"] == 2
+    assert earned["column_w"] == 316.82
+    assert earned["gutter"] == 24.0
+    assert earned["characters"] == 42.2
+    assert grid_row["pending"] == "dk0298-phase-b"
+
+
+def test_a_grid_that_is_one_column_needs_no_gate() -> None:
+    """Field Notes earns one column, so nothing is pending and there is no `would_be`."""
+    contract, shape = _planned(stance="field-notes")
+    grid_row = surface_plan(contract, shape=shape)["body_grid"]
+    assert grid_row["columns"] == 1
+    assert "would_be" not in grid_row and "pending" not in grid_row
 
 
 def test_a_plan_with_no_sequence_states_no_grid() -> None:
