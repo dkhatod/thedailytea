@@ -64,59 +64,44 @@ No change to which look a page prints, beyond the `tile` requirement's own conse
 - on_budget_exhausted: block_with_incomplete_list
 
 ## Plan
-1. Inventory universal, personal, and ambiguous instructions; ask before changing an unclear obligation.
-2. Compact root guidance, move only personal coordination locally, and broaden evidence-skill invocation.
-3. Compare the inventory to the result and run link checks and the docs gate.
+1. Reproduce both reviewer cases through `solve()` and paste the current JSON here.
+2. Carry the refused candidate through `Resolution` (not `adjusted_from`) and record `requested`/`adjusted_from` beside it.
+3. Give the block-level case a `subject` naming the block and the causing item; the placement's reason stops claiming it.
+4. Add `title` to `LOOKS["tile"].needs`; run the suite and report what the stricter requirement demotes.
+5. Three falsifiers (Q106 §1-2); the register row for `look.unmet` keeps its witness.
 
 ## Progress
-- 2026-11-11: Owner confirmed every contributor must create and maintain a harness task. Moved personal delegation to local instructions; kept the universal workflow in root and broadened the evidence skill trigger.
-- 2026-11-11: Owner approved a second pass that favors scan-friendly, explicit instructions. Merged repeated alignment and gate guidance, fixed the task-creation order and stale references, and narrowed local document-location guidance to personal notes.
+- 2026-11-11: opened from the ADR-0078 review (Q106). The refusal named a look the page never tried, and a
+  block-level lack was reported as each item's own. This task was briefly contaminated by a manager script that
+  left another task's tail below its head; the body was split back on 2026-11-11 and `TASK-DK0265` restored.
 
 ## Recall
-### 2026-11-11T12:11:08+00:00 tooling: RULE-016, RULE-013, RULE-011, RULE-008, INBOX
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- `AGENTS.md`, `.agents/skills/evidence-discipline/SKILL.md`
-- Local: `harness-local/AGENTS.md`, `harness-local/agent-workflow/handoffs/agents-instruction-inventory.md`
+- (none yet)
 
 ## Claims
 <!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even
      if it says "nothing beyond this row" - a claim without its negative is the defect this
-     column exists to stop. `make audit-tasks` checks this file and every other.
-     Legacy files still use the structured `- kind:` list below; both shapes are accepted. -->
+     column exists to stop. `make audit-tasks` checks this file and every other. -->
 
 | claim | probe | result | not proved |
 |---|---|---|---|
-| Universal task, invariants and gate anchors remain visible in root | Focused Python anchor checks and `harness-local/agent-workflow/handoffs/agents-instruction-inventory.md` | 10/10 focused checks pass; root 199 -> 141 lines | Anchor checks do not prove every nuance is preserved or that agents will read instructions |
-| Tracked diff has no whitespace errors | `git diff --check -- AGENTS.md .agents/skills/evidence-discipline/SKILL.md` | pass | Does not check untracked local files or full docs gate |
-| Docs gate is ready for review | `make verify-docs` before final condensation | blocked: checker calls TASK-DK0225 Independent proof unfilled even though it is answered | The answer starts with `(1)`, which `harness/bin/tasks.py` treats as a placeholder; remaining stages did not run and the final revision was not gated |
-
-<!-- Legacy shape, still accepted:
-- kind: command_ran
-  command: make verify-fast
-  result: pass
-- kind: file_exists
-  path: backend/app/plugins/rss.py
-- kind: criterion_met
-  criterion: <text from Goal>
-  evidence: <link or command output>
-- kind: criterion_not_met
-  criterion: <text from Goal>
--->
+|  |  |  |  |
 
 ## Blockers
-- `make verify-docs` fails on concurrent `TASK-DK0225`: its Independent proof is filled, but starts `(1)` and the placeholder check rejects every value starting `(`. Do not edit another agent's task. Its owner can rephrase it; the gate heuristic merits a separate fix.
+- none
 
 ## Terminal Status
-- **Current state:** IN_PROGRESS; focused checks pass, docs gate blocked by a separate task.
-- **Next action:** After the false placeholder blocker is resolved, run the docs gate on the final revision and update to READY_FOR_REVIEW.
+- **Current state:** NOT_STARTED.
+- **Next action:** implement the three-way refusal record and the `tile` title requirement.
 - **PR:**
 - **Merge commit:**
 
 ## Verification
 
 ``` bash
-make verify-fast
+uv run pytest backend/tests/test_composition_look_capability.py -q
 ```

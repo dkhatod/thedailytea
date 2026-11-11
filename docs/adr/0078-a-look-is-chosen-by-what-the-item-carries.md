@@ -47,7 +47,9 @@ than it consulted them, and nothing compared a rule's existence to its use.
    needs a when; `line` needs a title. Declared beside the look, in one place.
 2. **An item declares what it has.** `fields_of(item)` reads the payload and the blocks: `title`, `body` (non-empty text
    beyond the headline, or a paragraph/quote/heading block with text), `art`, `when`, `byline`, `summary`. A blank string
-   is not a body. A picture block is `art`, never prose.
+   is not a body. **`art` is the item's art facet**, which is what a look draws from: a picture *block* with no facet is
+   prose-free but not yet art, and a `tile` refusal naming `art` is therefore truthful about what the look can draw. The
+   path from a body picture to a drawable plate is `TASK-DK0268`, deliberately not assumed here.
 3. **Eligible means `needs ⊆ fields`, checked on the candidate the role adjustment produced.** A role may change the
    candidate (a lead is a story); capability then refuses *that* candidate, and the record names both (§4). The order
    matters: checking the requested look first would produce a refusal about a look the page never tried.
@@ -114,7 +116,7 @@ than it consulted them, and nothing compared a rule's existence to its use.
 
 A reviewer reproduced four cases against this draft. Two produced **implementation** tasks rather than text changes —
 a refusal that named the wrong look and the wrong missing fields, and a block-level refusal presented as each item's
-facts (`TASK-DK0265`). Three sentences here were narrowed because the code does not establish them: the positive claim
+facts (`TASK-DK0266`). Three sentences here were narrowed because the code does not establish them: the positive claim
 about videos (a video with a body *is* eligible), the "checked before narrowing by role" ordering (the role adjustment
 comes first, and the refusal names the candidate it produced), and the recipe declaration (a recipe declares by filling a
 payload; there is no runtime declaration). One requirement goes the other way: `tile` needs a title as well as art, so

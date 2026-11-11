@@ -4,34 +4,66 @@ title: "Clarify universal and personal agent instructions"
 owner: "Dhruv Khatod"
 branch: ""
 base: "98c1de6a0ced699790646eb75d3b1b7047700f19"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: BLOCKED
+status: IN_PROGRESS
 subproject: "foundation"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
 updated: "2026-11-11"
 ---
-## Goal
-
-(restore me)
-
-## Non-goals
-
-(restore me)
-
-## Definition
-
-- **Assumptions and readings:** this task's body was overwritten by a manager scripting error on 2026-11-11 — a fill
-  script matched this file instead of the new one by its id prefix. The title, status and dates are as they were; the Goal,
-  Non-goals, Definition and Plan are gone, so every remaining field is a placeholder rather than an answer.
-- **Questions asked:** owner asked whether the body can be restored; it cannot from git (the file was never tracked), so
-  the answer is the owner's copy or a rewrite.
-- **Beyond the ask:** a fill script that matches a file by id prefix is the defect; it must match the exact id and refuse
-  when the file already has a body. Recorded in the workflow card.
-- **Raw material:** this file's front matter, the manager's error, and the AGENTS.md edit the title names.
-- **Method and tools:** restore from the owner's copy, or rewrite the Definition for the AGENTS.md change the title names.
-- **Independent proof:** the Definition reads as answered again and `harness check` stops naming this file.
-- **Rewritten ask:** "Restore this task's body, which the manager's scripting error destroyed; the title, status and dates
-  are intact." 
+## Plan
+1. Inventory universal, personal, and ambiguous instructions; ask before changing an unclear obligation.
+2. Compact root guidance, move only personal coordination locally, and broaden evidence-skill invocation.
+3. Compare the inventory to the result and run link checks and the docs gate.
 
 ## Progress
-- 2026-11-11: body lost; flagged to the owner.
+- 2026-11-11: Owner confirmed every contributor must create and maintain a harness task. Moved personal delegation to local instructions; kept the universal workflow in root and broadened the evidence skill trigger.
+- 2026-11-11: Owner approved a second pass that favors scan-friendly, explicit instructions. Merged repeated alignment and gate guidance, fixed the task-creation order and stale references, and narrowed local document-location guidance to personal notes.
+
+## Recall
+### 2026-11-11T12:11:08+00:00 tooling: RULE-016, RULE-013, RULE-011, RULE-008, INBOX
+<!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
+     The gate (check --fail-on-seam) requires a line per touched seam domain. -->
+
+## Artifacts
+- `AGENTS.md`, `.agents/skills/evidence-discipline/SKILL.md`
+- Local: `harness-local/AGENTS.md`, `harness-local/agent-workflow/handoffs/agents-instruction-inventory.md`
+
+## Claims
+<!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even
+     if it says "nothing beyond this row" - a claim without its negative is the defect this
+     column exists to stop. `make audit-tasks` checks this file and every other.
+     Legacy files still use the structured `- kind:` list below; both shapes are accepted. -->
+
+| claim | probe | result | not proved |
+|---|---|---|---|
+| Universal task, invariants and gate anchors remain visible in root | Focused Python anchor checks and `harness-local/agent-workflow/handoffs/agents-instruction-inventory.md` | 10/10 focused checks pass; root 199 -> 141 lines | Anchor checks do not prove every nuance is preserved or that agents will read instructions |
+| Tracked diff has no whitespace errors | `git diff --check -- AGENTS.md .agents/skills/evidence-discipline/SKILL.md` | pass | Does not check untracked local files or full docs gate |
+| Docs gate is ready for review | `make verify-docs` before final condensation | blocked: checker calls TASK-DK0225 Independent proof unfilled even though it is answered | The answer starts with `(1)`, which `harness/bin/tasks.py` treats as a placeholder; remaining stages did not run and the final revision was not gated |
+
+<!-- Legacy shape, still accepted:
+- kind: command_ran
+  command: make verify-fast
+  result: pass
+- kind: file_exists
+  path: backend/app/plugins/rss.py
+- kind: criterion_met
+  criterion: <text from Goal>
+  evidence: <link or command output>
+- kind: criterion_not_met
+  criterion: <text from Goal>
+-->
+
+## Blockers
+- `make verify-docs` fails on concurrent `TASK-DK0225`: its Independent proof is filled, but starts `(1)` and the placeholder check rejects every value starting `(`. Do not edit another agent's task. Its owner can rephrase it; the gate heuristic merits a separate fix.
+
+## Terminal Status
+- **Current state:** IN_PROGRESS; focused checks pass, docs gate blocked by a separate task.
+- **Next action:** After the false placeholder blocker is resolved, run the docs gate on the final revision and update to READY_FOR_REVIEW.
+- **PR:**
+- **Merge commit:**
+
+## Verification
+
+``` bash
+make verify-fast
+```
