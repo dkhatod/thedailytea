@@ -140,9 +140,9 @@ def test_a_baseline_that_is_not_a_length_is_refused_before_leading(baseline: flo
 
 # --- The stance files ------------------------------------------------------
 
-
-def test_the_two_shipped_stances_are_the_ones_we_ship() -> None:
-    assert [path.stem for path in SHIPPED] == ["broadside", "field-notes"]
+def test_the_shipped_stances_are_the_ones_we_ship() -> None:
+    """In name order. `signal` (TASK-DK0344) is not the default and states a band of its own."""
+    assert [path.stem for path in SHIPPED] == ["broadside", "field-notes", "signal"]
 
 
 @pytest.mark.parametrize("path", SHIPPED, ids=lambda p: p.stem)

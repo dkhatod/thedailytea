@@ -238,5 +238,14 @@ def test_the_phone_is_one_column_by_definition() -> None:
 
 
 def test_the_shipped_stance_files_are_still_one_home_for_the_rule() -> None:
+    """A stance's multi-column band is the paper's, or states its own and why (TASK-DK0344).
+
+    `signal` is the one exception, and it is named here rather than read loosely: three columns of
+    A4's 657.6px box are 203.2px, which is 27.1 characters at the drawn 15px body, and 30 would need
+    3x225 + 2x24 = 723px. The stance states 26-45 in its own file with that arithmetic, and
+    `test_composition_stance_signal.py` holds every column it draws to the band it states.
+    """
+    stated = {"signal": (26, 45)}
     for path in sorted(Path(STANCE_DIR).glob("*.toml")):
-        assert load_stance(path).measure.characters_multi == (30, 45), path.stem
+        band = load_stance(path).measure.characters_multi
+        assert band == stated.get(path.stem, (30, 45)), path.stem
