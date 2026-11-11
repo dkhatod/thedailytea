@@ -77,6 +77,9 @@
 				sources={data.sources}
 				catalog={data.catalog}
 				plugins={data.plugins}
+				providers={data.providers}
+				connections={data.connections}
+				notice={data.notice}
 				{form}
 				actionPath="/sources"
 				showHeading={false}

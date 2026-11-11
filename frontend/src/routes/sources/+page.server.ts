@@ -23,6 +23,8 @@ import {
 	type PaperOverview,
 	type Source,
 	type PluginOut,
+	type Connection,
+	type ProviderStatus,
 	type StarterSource
 } from '../../lib/paper/types';
 import {
@@ -33,6 +35,8 @@ import {
 } from '../../lib/settings/schemaForm';
 import type { FieldError } from '../../lib/settings/validate';
 import { sourceActions } from '../../lib/server/sourceActions';
+import { connectionActions } from '../../lib/server/connectionActions';
+import { noticeFromQuery } from '../../lib/paper/connections';
 import { readerPath } from '../../lib/paper/routes';
 import {
 	LOOK_CHOICES,
@@ -104,6 +108,9 @@ async function loadPaperOverview(event: ApiEvent): Promise<PaperOverview> {
 			tags: [],
 			catalog: [],
 			plugins: [],
+			providers: null,
+			connections: null,
+			notice: null,
 			job: null,
 			latest: null,
 			appearances: {},
@@ -115,10 +122,13 @@ async function loadPaperOverview(event: ApiEvent): Promise<PaperOverview> {
 	// makes this page's data carry a scene. Plain `?job=` stays a quiet,
 	// bookmarkable job indicator.
 	const jobId = event.url.searchParams.get('build') ?? event.url.searchParams.get('job');
-	const [sources, catalog, plugins, job, editions, layout, pageLimitFailures] = await Promise.all([
+	const [sources, catalog, plugins, providers, connections, job, editions, layout, pageLimitFailures] =
+		await Promise.all([
 		apiFetch<Source[]>(event, `/v1/profiles/${paper.id}/sources`),
 		apiFetch<StarterSource[]>(event, '/v1/onboarding/catalog'),
 		apiFetch<PluginOut[]>(event, '/v1/plugins'),
+		apiFetch<ProviderStatus[]>(event, '/v1/connections/providers'),
+		apiFetch<Connection[]>(event, '/v1/connections'),
 		jobId && /^[\w-]{1,64}$/.test(jobId)
 			? apiFetch<JobStatus>(event, `/v1/jobs/${jobId}`)
 			: Promise.resolve(null),
@@ -142,6 +152,11 @@ async function loadPaperOverview(event: ApiEvent): Promise<PaperOverview> {
 		catalog: catalog.ok ? catalog.data : [],
 		// The setup card opens on one; like the catalog, it is a convenience.
 		plugins: plugins.ok ? plugins.data : [],
+		// Connected accounts: null means "could not be read", which the card says
+		// plainly instead of offering a Connect that cannot work.
+		providers: providers.ok ? providers.data : null,
+		connections: connections.ok ? connections.data : null,
+		notice: noticeFromQuery(event.url.searchParams),
 		job: job?.ok ? job.data : null,
 		pageLimitFailure: pageLimitFailures.ok && pageLimitFailures.data.items.length > 0,
 		latest,
@@ -390,6 +405,7 @@ export const actions: Actions = {
 	},
 
 	...sourceActions,
+	...connectionActions,
 
 	generate: async (event) => {
 		const paper = await defaultPaper(event);

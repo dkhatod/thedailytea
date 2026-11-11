@@ -3,6 +3,7 @@
 	import { onMount } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { sourceSettingsPath } from './routes';
+	import { cardState, providerName } from './connections';
 	import {
 		asSourceResult,
 		detectSource,
@@ -17,7 +18,7 @@
 		statusLabel,
 		type ActionResultLike
 	} from './sources';
-	import type { PluginOut, Source, StarterSource } from './types';
+	import type { Connection, PluginOut, ProviderStatus, Source, StarterSource } from './types';
 
 	/**
 	 * The paper's sources: a container per platform with the creators followed
@@ -31,6 +32,9 @@
 		sources,
 		catalog,
 		plugins = [],
+		providers,
+		connections,
+		notice = null,
 		form,
 		actionPath = '',
 		showHeading = true,
@@ -43,6 +47,12 @@
 		catalog: StarterSource[];
 		/** The loaded plugins: each gets its own platform and setup card. */
 		plugins?: PluginOut[];
+		/** Which outside accounts the instance has set up. Omit where they were not loaded. */
+		providers?: ProviderStatus[] | null;
+		/** This user's connected accounts. Omit where they were not loaded. */
+		connections?: Connection[] | null;
+		/** What to say after a return from a provider's sign-in. */
+		notice?: { kind: 'connected' | 'error'; message: string } | null;
 		form?: ActionResultLike | null;
 		/** The route that owns the actions: '' for the current page, '/sources' from another. */
 		actionPath?: string;
@@ -69,8 +79,12 @@
 	let creatorQuery = $state('');
 	let browseQuery = $state('');
 	let onlyAdded = $state(false);
+	/** The account whose Connect, Add or Disconnect is waiting on the server. */
+	let acting = $state<string | null>(null);
 	/** Which platform's sources the add panel is showing; null is the list of platforms. */
-	let platform = $state<string | null>(null);
+	// A return from a sign-in opens on that platform, so the notice is next to its card.
+	// svelte-ignore state_referenced_locally
+	let platform = $state<string | null>(notice ? 'spotify' : null);
 
 	/**
 	 * The card copy for a plugin the catalog offers. A plugin with no entry
@@ -112,6 +126,13 @@
 			host: 'Your recipe box',
 			blurb:
 				'Follow a page that has no feed. Use a saved recipe, or write one that points at the list and the fields inside each story.'
+		},
+		spotify: {
+			label: 'Spotify',
+			genre: 'Music & podcasts',
+			host: 'spotify.com',
+			blurb:
+				'New releases from the artists you follow and new episodes of the podcasts you have saved. Connect your Spotify account to add it.'
 		}
 	};
 	const copyFor = (plugin: PluginOut) =>
@@ -123,7 +144,11 @@
 		};
 
 	/** Platforms people ask for. A plugin adds its own; these have none yet. */
-	const SOON = [{ key: 'spotify', label: 'Spotify' }];
+	const WANTED = [{ key: 'spotify', label: 'Spotify' }];
+	/** The ones still without a loaded plugin (Spotify leaves once its plugin is loaded). */
+	const SOON = $derived(
+		WANTED.filter((option) => !configurable.some((plugin) => plugin.id === option.key))
+	);
 
 	/** Loaded plugins without a platform of their own (not `substack`). */
 	const configurable = $derived(setupPlugins(plugins));
@@ -181,7 +206,7 @@
 	/** The tags typed with the link; blank keeps the platform's own tag. */
 	let tagsDraft = $state('');
 	// svelte-ignore state_referenced_locally
-	let addOpen = $state(addError !== null);
+	let addOpen = $state(addError !== null || notice !== null);
 	// Later rejections restore the field and open the panel the same way.
 	$effect(() => {
 		if (addError?.source) draft = addError.source;
@@ -357,6 +382,133 @@
 					{:else}
 						{#each configurable.filter((plugin) => plugin.id === shown) as plugin (plugin.id)}
 							{@const copy = copyFor(plugin)}
+							{#if plugin.auth_provider}
+								{@const provider = plugin.auth_provider}
+								{@const name = providerName(provider)}
+								{@const state = cardState(provider, providers, connections)}
+								<div class="acct" data-provider={provider}>
+									<div class="card-top">
+										<strong class="card-name">{plugin.name}</strong>
+									</div>
+									<span class="genre">{copy.genre}</span>
+									<p class="desc">{copy.blurb}</p>
+									{#if notice}
+										<p
+											role={notice.kind === 'error' ? 'alert' : 'status'}
+											class={notice.kind === 'error' ? 'err' : 'status'}
+										>
+											{notice.message}
+										</p>
+									{/if}
+									{#if form?.action === 'connectProvider' || form?.action === 'disconnectProvider' || form?.action === 'addConnected'}
+										{#if 'message' in form && form.message}
+											<p role="alert" class="err">{form.message}</p>
+										{/if}
+									{/if}
+									{#if state.kind === 'elsewhere'}
+										<p class="acct-note">
+											Connect {name} from <a href="/sources">your Sources page</a>.
+										</p>
+									{:else if state.kind === 'not_set_up'}
+										<p class="acct-note">
+											{name} is not set up on this instance. Ask whoever runs it.
+										</p>
+									{:else if state.kind === 'connect'}
+										<form
+											method="POST"
+											action={`${actionPath}?/connectProvider`}
+											use:enhance={() => {
+												acting = `connect:${provider}`;
+												return async ({ update }) => {
+													await update({ reset: false });
+													acting = null;
+												};
+											}}
+										>
+											<input type="hidden" name="provider" value={provider} />
+											<button class="card-add" disabled={acting === `connect:${provider}`}>
+												{acting === `connect:${provider}` ? 'Opening…' : `Connect ${name}`}
+											</button>
+										</form>
+										<p class="acct-note">
+											You sign in on {name}'s own page. We keep a read-only link to your account,
+											never your password.
+										</p>
+									{:else}
+										<ul class="acct-list">
+											{#each state.accounts as account (account.id)}
+												<li class="acct-row" data-status={account.status}>
+													{#if account.status === 'connected'}
+														<p class="acct-who">
+															Connected as <strong>{account.display_name}</strong>
+														</p>
+														<div class="acct-acts">
+															<form
+																method="POST"
+																action={`${actionPath}?/addConnected`}
+																use:enhance={() => {
+																	acting = `add:${account.id}`;
+																	return async ({ update }) => {
+																		await update({ reset: false });
+																		acting = null;
+																	};
+																}}
+															>
+																<input type="hidden" name="provider" value={provider} />
+																<input type="hidden" name="connection_id" value={account.id} />
+																<input type="hidden" name="display_name" value={account.display_name} />
+																<button class="card-add" disabled={acting === `add:${account.id}`}>
+																	{acting === `add:${account.id}` ? 'Adding…' : `Add ${name} source`}
+																</button>
+															</form>
+															<form
+																method="POST"
+																action={`${actionPath}?/disconnectProvider`}
+																use:enhance={() => {
+																	acting = `disconnect:${account.id}`;
+																	return async ({ update }) => {
+																		await update({ reset: false });
+																		acting = null;
+																	};
+																}}
+															>
+																<input type="hidden" name="connection_id" value={account.id} />
+																<button
+																	class="act"
+																	disabled={acting === `disconnect:${account.id}`}
+																>
+																	{acting === `disconnect:${account.id}` ? 'Disconnecting…' : 'Disconnect'}
+																</button>
+															</form>
+														</div>
+													{:else}
+														<p class="acct-who">
+															<strong>{account.display_name}</strong> needs to be connected again.
+															Your {name} sources keep their settings.
+														</p>
+														<form
+															method="POST"
+															action={`${actionPath}?/connectProvider`}
+															use:enhance={() => {
+																acting = `connect:${provider}`;
+																return async ({ update }) => {
+																	await update({ reset: false });
+																	acting = null;
+																};
+															}}
+														>
+															<input type="hidden" name="provider" value={provider} />
+															<button class="card-add" disabled={acting === `connect:${provider}`}>
+																{acting === `connect:${provider}` ? 'Opening…' : `Reconnect ${name}`}
+															</button>
+														</form>
+													{/if}
+												</li>
+											{/each}
+										</ul>
+									{/if}
+								</div>
+							{:else}
 							<ul class="cards">
 								<li class="card">
 									<div class="card-top">
@@ -381,6 +533,7 @@
 									{/if}
 								</li>
 							</ul>
+							{/if}
 						{/each}
 					{/if}
 				{/if}
@@ -1235,5 +1388,52 @@
 	.sm :global(:focus-visible) {
 		outline: 2px solid var(--sm-red);
 		outline-offset: 3px;
+	}
+	/* ---- a connected account's card (Spotify) ---- */
+	.acct {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		max-width: 520px;
+		box-sizing: border-box;
+		margin-top: 10px;
+		padding: 12px 14px 14px;
+		background: #fff;
+		border: 1px solid var(--sm-line);
+		border-radius: 8px;
+	}
+	.acct .desc {
+		display: block;
+		margin: 6px 0 6px;
+	}
+	.acct .card-add {
+		margin-top: 6px;
+	}
+	.acct-note {
+		margin: 8px 0 0;
+		font-size: 12.5px;
+		line-height: 1.4;
+		color: var(--sm-soft);
+	}
+	.acct-list {
+		margin: 6px 0 0;
+		padding: 0;
+		list-style: none;
+		display: grid;
+		gap: 10px;
+	}
+	.acct-row {
+		padding-top: 8px;
+		border-top: 1px solid var(--sm-line);
+	}
+	.acct-who {
+		margin: 0;
+		font-size: 14px;
+	}
+	.acct-acts {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px;
+		align-items: center;
 	}
 </style>
