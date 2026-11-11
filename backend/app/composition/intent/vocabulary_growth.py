@@ -25,6 +25,14 @@ GROWTH: Final[tuple[Row, ...]] = (
     Row.one("H", TRIAGE, 'quote.block-claimed', EXERCISED,
             'test_every_candidate_claimed_is_its_own_refusal'),
 
+    # H · the sequence's two page-level spellings (Q88 §1.4)
+    Row.one("H", TRIAGE, 'page.refused', EXERCISED,
+            'test_a_proposal_the_page_cannot_carry_falls_back_with_its_refusal'),
+    # Declared and named by the emitters, emitted by nothing yet: the plan does not print a
+    # page's earned role (geometry and the plan are both at budget). Proposed, not kept.
+    Row.one("H", TRIAGE, 'page.earned', PROPOSED,
+            'declared in archetypes.py; no emitter prints it yet'),
+
     # M · source fidelity and corruption
     Row('M', TRIAGE, (
         Code('body.duplicated', EXERCISED,
