@@ -60,11 +60,17 @@ from typing import Any
 #: so no key was added or removed — the estimate-driven rows and the reserve table moved with it.
 #: Held back one commit on purpose: `long-read`'s plan was the input to `DK0327`'s label ruling, and
 #: a digest over it would have pinned a chip the owner has since removed.
+#:
+#: **Two of six moved at `DK0338`**, and only the two with a list in them: `image-heavy` a4
+#: `bdb88bb5` -> `2faddea9` and phone `cf0b1e62` -> `8bcff943` (11 pages, was 10). A list is now
+#: wrapped by its words instead of charged two lines an item — the phone page 7 that drew 18 lines
+#: and was charged 6. `long-read` and `sparse` are unchanged, which is what a fix at one source
+#: looks like: they carry no list that wraps past two lines.
 ONE_ITEM: Mapping[tuple[str, str], str] = {
     ("long-read", "a4"): "a4f118e7d66f216e",
     ("long-read", "phone"): "1cee30f0aeea8961",
-    ("image-heavy", "a4"): "bdb88bb595f41f39",
-    ("image-heavy", "phone"): "cf0b1e620ec3e047",
+    ("image-heavy", "a4"): "2faddea91c2b2190",
+    ("image-heavy", "phone"): "8bcff943d8f50858",
     ("sparse", "a4"): "d62d1278deee4bf9",
     ("sparse", "phone"): "92b8ff7a8ba68d55",
 }
