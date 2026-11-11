@@ -3,16 +3,20 @@
 </script>
 
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
-	import { fetchWeather, reverseLocation, searchCities } from './provider';
+	import { onMount } from 'svelte';
+	import { fetchWeather } from './provider';
+	import { locateDevice } from './device-location';
+	import { searchForCities } from './city-search';
+	import { createFocusPreserver } from './preserve-focus';
 	import { loadPreferences, preferenceWriter, type WeatherMode } from './preferences';
 
 	import { formatTemperature, locationRecord, MAX_AGE_MS, type City, type TemperatureUnit, type Weather, type WeatherLocation, type WeatherTheme } from './weather';
 
-	let { onweather, onobservation, onunit }: {
+	let { onweather, onobservation, onunit, onlocation }: {
 			onweather?: (theme: WeatherTheme) => void;
 						onunit?: (unit: TemperatureUnit) => void;
 			onobservation?: (observation: { weather: Weather; place: WeatherLocation } | null) => void;
+			onlocation?: (location: WeatherLocation | null) => void;
 		} = $props();
 	const inputId = $props.id();
 	let place = $state<WeatherLocation | null>(null);
@@ -45,17 +49,7 @@
 		let cityInput: HTMLInputElement | undefined = $state();
 		let changeButton: HTMLButtonElement | undefined = $state();
 
-		function preserveRemovedFocus() {
-			if (!mounted) return;
-			const active = document.activeElement;
-			if (!active || !panel?.contains(active)) return;
-			// Only repair focus lost by this update, never move focus from a surviving
-			// control or from another part of the page during background work.
-			void tick().then(() => {
-				if (!mounted || active.isConnected || document.activeElement !== document.body) return;
-				(choosing ? cityInput : changeButton)?.focus({ preventScroll: true });
-			});
-		}
+		const preserveFocus = createFocusPreserver(() => mounted, () => panel, () => choosing ? cityInput : changeButton);
 
 	function cancel() {
 		generation += 1;
@@ -71,10 +65,11 @@
 		if (preferencesLoaded) savePreferences({ location: place, unit, mode });
 	}
 	async function select(location: WeatherLocation, remember = true, selectedMode: WeatherMode = 'manual') {
-		preserveRemovedFocus();
+		preserveFocus();
 		const ticket = cancel();
 		neutral();
 		place = locationRecord(location.label, location.latitude, location.longitude);
+		onlocation?.(place);
 		if (remember) { mode = selectedMode; persist(); }
 		choosing = false;
 		cities = [];
@@ -84,7 +79,7 @@
 		try {
 			const result = await fetchWeather(place, controller.signal);
 			if (!mounted || ticket !== generation) return;
-			preserveRemovedFocus();
+			preserveFocus();
 			weather = result;
 			onweather?.(result.theme);
 			if (place) onobservation?.({ weather: result, place });
@@ -100,65 +95,39 @@
 		} finally { if (mounted && ticket === generation) busy = false; }
 	}
 	function change() {
-		preserveRemovedFocus();
+		preserveFocus();
 		cancel(); neutral(); choosing = true; cities = []; message = '';
 	}
 	function clear() {
-		preserveRemovedFocus();
+		preserveFocus();
 		cancel(); neutral(); place = null; mode = 'manual'; choosing = true; cities = []; query = ''; message = ''; persist();
+		onlocation?.(null);
 	}
 	function editQuery() {
 		cancel(); cities = []; message = '';
 	}
-	async function search(event: SubmitEvent) {
+	function search(event: SubmitEvent) {
 		event.preventDefault();
-		const ticket = cancel();
-		cities = []; message = ''; busy = true;
-		controller = new AbortController();
-		try {
-			const results = await searchCities(query, controller.signal);
-			if (!mounted || ticket !== generation) return;
-			cities = results;
-			if (!results.length) message = 'No matching cities. Try a nearby city or another spelling.';
-		} catch {
-			if (mounted && ticket === generation) { neutral(); message = 'City search is unavailable. Check the city name and try again.'; }
-		} finally { if (mounted && ticket === generation) busy = false; }
+		void searchForCities(query, {
+			cancel, neutral, current: ticket => mounted && ticket === generation,
+			reset: () => { cities = []; message = ''; }, setController: value => { controller = value; },
+			setCities: value => { cities = value; }, setMessage: value => { message = value; },
+			setBusy: value => { busy = value; }
+		});
 	}
 	function locate(restore = false) {
-		const ticket = cancel(); neutral(); cities = []; message = '';
-		const fallback = place;
-		const fail = () => {
-			if (!mounted || ticket !== generation) return;
-			if (restore && fallback) {
-				void select(fallback, false);
-				message = 'Location was not available or permission was denied. Showing your saved location instead.';
-			} else {
-				cancel();
-				message = 'Location was not available or permission was denied. Search for a city instead.';
+		locateDevice({
+			cancel, neutral, select, current: ticket => mounted && ticket === generation,
+			reset: () => { cities = []; message = ''; }, getPlace: () => place,
+			setMessage: value => { message = value; }, setBusy: () => { busy = true; },
+			setTimer: value => { geoTimer = value; }, clearTimer: () => clearTimeout(geoTimer),
+			getGeneration: () => generation, setReverseController: value => { reverseController = value; },
+			updateLabel: (label, location) => {
+				place = locationRecord(label, location.latitude, location.longitude);
+				persist();
+				if (weather) onobservation?.({ weather, place });
 			}
-		};
-		if (!navigator.geolocation) { fail(); return; }
-		busy = true;
-
-		geoTimer = setTimeout(fail, 12000);
-		try {
-			navigator.geolocation.getCurrentPosition(position => {
-				if (!mounted || ticket !== generation) return;
-				clearTimeout(geoTimer);
-				try {
-					const location = locationRecord('Your selected area', position.coords.latitude, position.coords.longitude);
-					void select(location, true, 'device');
-					const selected = generation;
-					reverseController = new AbortController();
-					void reverseLocation(location, reverseController.signal).then((label) => {
-						if (!mounted || selected !== generation || !label || !place) return;
-						place = locationRecord(label, location.latitude, location.longitude);
-						persist();
-						if (weather) onobservation?.({ weather, place });
-					}).catch(() => { /* Weather remains usable without a place name. */ });
-				} catch { fail(); }
-			}, fail, { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 });
-		} catch { fail(); }
+		}, restore);
 	}
 	onMount(() => {
 		mounted = true;

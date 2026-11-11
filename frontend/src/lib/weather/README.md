@@ -91,9 +91,9 @@ attributes are changed. Panel background can be customized with
 - A failed device refresh retains the saved location and informs the reader. A
   successful refresh saves rounded coordinates and the resolved label. Clear resets
   mode to manual. Device location is never watched continuously.
-- A restored/selected place triggers one forecast request, with a ten-second
-  timeout. No polling, watch, or automatic retry. Search requires submit; choosing
-  a result requires a separate button activation.
+- A restored/selected place triggers a forecast request, with a ten-second
+  timeout. Search requires submit; choosing a result requires a separate button
+  activation.
 - Observations older than 90 minutes or over five minutes in the future are
   rejected. A one-shot expiry timer resets a displayed observation to neutral;
   it does not fetch. Errors offer manual retry.
@@ -103,6 +103,10 @@ attributes are changed. Panel background can be customized with
 - Open-Meteo supplies WMO codes, not hazard alerts. `heat` uses >=32°C for otherwise
   dry/non-fog conditions; `wind` uses >=40 km/h; `blizzard` is a decorative snow
   plus >=50 km/h theme, not a claim of an official blizzard warning.
+- Profile appearance is stored per account as Auto, Day, or Night. Auto uses
+  sunrise and sunset for the saved weather location and refreshes solar data
+  when its forecast expires. If solar data is unavailable, it uses the device's
+  local clock: day from 6 a.m. to 6 p.m. No new location permission is requested.
 
 `weather.ts` exports pure location validation/rounding, WMO mapping, observation
 validation, freshness helpers, and shared types. `preferences.ts` loads account

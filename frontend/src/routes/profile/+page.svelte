@@ -2,6 +2,8 @@
 	import { enhance } from '$app/forms';
 	import type { SubmitFunction } from '$app/forms';
 	import type { PageProps } from './$types';
+	import AppearanceSettings from '#lib/weather/AppearanceSettings.svelte';
+	import { prepareAvatar } from './prepareAvatar';
 	let { data, form }: PageProps = $props();
 	let uploadError = $state('');
 	let uploading = $state(false);
@@ -18,19 +20,8 @@
 		uploading = true;
 		avatarBusy = true;
 		try {
-			const image = await createImageBitmap(file);
-			try {
-				const scale = Math.min(1, 1024 / image.width, 1024 / image.height);
-				const canvas = document.createElement('canvas');
-				canvas.width = Math.max(1, Math.round(image.width * scale));
-				canvas.height = Math.max(1, Math.round(image.height * scale));
-				const context = canvas.getContext('2d');
-				if (!context) throw new Error();
-				context.drawImage(image, 0, 0, canvas.width, canvas.height);
-				const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(), 'image/png'));
-				if (blob.size > 2 * 1024 * 1024) throw new Error();
-				formData.set('avatar', blob, 'avatar.png');
-			} finally { image.close(); }
+			const blob = await prepareAvatar(file);
+			formData.set('avatar', blob, 'avatar.png');
 		} catch {
 			uploadError = 'This image could not be prepared. Try a smaller PNG, no larger than 1024 × 1024 pixels.';
 			uploading = false; avatarBusy = false; cancel(); return;
@@ -81,8 +72,12 @@
 				<button>Save details</button>
 			</form>
 		</section>
+		<section aria-labelledby="appearance-heading">
+			<div><p class="eyebrow">03 / Reading</p><h2 id="appearance-heading">Appearance</h2><p>Choose how your paper looks throughout the day.</p></div>
+			<AppearanceSettings />
+		</section>
 		<section aria-labelledby="password-heading">
-			<div><p class="eyebrow">03 / Security</p><h2 id="password-heading">Change password</h2><p>Changing your password signs out all other sessions. This session stays signed in.</p></div>
+			<div><p class="eyebrow">04 / Security</p><h2 id="password-heading">Change password</h2><p>Changing your password signs out all other sessions. This session stays signed in.</p></div>
 			<form method="POST" action="?/password" use:enhance>
 				<label for="current-password">Current password</label><input id="current-password" name="current_password" type="password" autocomplete="current-password" required />
 				<label for="new-password">New password</label><input id="new-password" name="new_password" type="password" autocomplete="new-password" minlength="12" maxlength="1024" required aria-describedby="password-help" />
