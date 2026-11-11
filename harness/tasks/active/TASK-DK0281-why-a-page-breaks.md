@@ -109,69 +109,83 @@ air by px and name, for each, the smallest credible fix and whether a banker wou
 
 ## Artifacts
 
-**Attribution.** Measured pass, `build.py --measured` + `probe-dom.mjs`: `long-read` A4 plan
-`b09bea35e51f`, `image-heavy` A4 plan `0426029d2be6`, DOM `dom-1440.json` (surface `01d7c415e6`).
-No artifact was rebuilt. The pre-split pages were recovered by re-running `paginate` in-process on
-the same inputs and capturing `split_at_boundaries`' argument (read-only; nothing written).
+**Attribution.** Measured pass (`build.py --measured` + `probe-dom.mjs`): `long-read` A4 plan
+`b09bea35e51f`, `image-heavy` A4 plan `0426029d2be6`, DOM `dom-1440.json` (surface `01d7c415e6`),
+revision `df2369d`. No artifact rebuilt. Stages: **(a) `paginate`** = the sheet as filled,
+**(b) `split_at_boundaries`** = the plan's pages, `used_px` recomputed per piece, the first piece
+keeps the sheet's reason and later pieces get `break.segment-start`, **(c) `fold`** = nothing: no
+page carries `break.folded` and a `Fitted` trace shows only round (a) and round (b).
 
-**1. Charged vs drawn (`long-read` A4).** Every block a page prints is *measured* (`Item.measured
-= True`): charged − drawn = **0.0 px for all 45**. Pictures are sized from the image-shape store,
-not the DOM (block 6: charged = drawn 484.5, estimate 352.4, −132.1). The 12 blocks absent from the
-table are excluded from print. The one citation that does not re-derive from the bound DOM: `p2`
-`needed_px` **34.4** for block 10 where the DOM cost is **41.0** (+6.6) — the plan was written from
-the DOM that preceded the one on disk; `build.py --check` does not rewrite plans. Every other
-`needed_px` matches exactly (16→230.0, 32→95.0, 38→149.0). `image-heavy` A4: same, 35/35 measured,
-delta 0.0, no mismatched citation.
+**1. Charged vs drawn.** Every printed block is measured (`Item.measured=True`); charged − drawn =
+**0.0 px** on all 45 (`long-read`) and 35 (`image-heavy`) blocks. Pictures are sized from the shape
+store, not the DOM (block 6: 484.5 both, estimate 352.4). One citation does not re-derive: p2
+`needed_px` **34.4** vs DOM cost **41.0** for block 10 (+6.6) — the plan was written from the DOM
+that preceded the one on disk. Every other `needed_px` matches (16→230.0, 32→95.0, 38→149.0).
 
-**2. Pages, `long-read` A4** (capacity = 880.96 − reserve; reserve reading 77.1, front 303.4):
+**2. Pages.** `free = content_h − used`, `free−res = capacity − used = content_h − used − reserve`;
+`content_h` 880.96; reserve front 303.4, reading 77.1.
 
-| p | used | cap | free | break |
+| `long-read` | used | free | free−res | break (stage) |
 |---|---|---|---|---|
-| 1 | 563.4 | 577.6 | 14.2 | paragraph-continued b8 3/2 |
-| 2 | 192.6 | 803.9 | **611.3** | capacity next 10 need 34.4 room 4.7 |
-| 3 | 484.5 | 803.9 | **319.4** | segment-start at 6 closing |
-| 4 | 122.0 | 803.9 | **681.9** | segment-start at 9 section |
-| 5 | 590.4 | 803.9 | 213.5 | capacity next 16 need 230.0 room 213.5 |
-| 6 | 793.9 | 803.9 | 10.0 | paragraph-continued b22 3/3 |
-| 7 | 782.3 | 803.9 | 21.6 | paragraph-continued b24 4/3 |
-| 8 | 803.9 | 803.9 | 0.0 | capacity next 32 need 95.0 room 0.0 |
-| 9 | 678.0 | 803.9 | 125.9 | capacity next 38 need 149.0 room 125.9 |
-| 10 | 462.5 | 803.9 | 341.4 | source-exhausted |
-| 11 | 218.0 | 803.9 | **585.9** | segment-start at 46 closing |
+| p1 | 563.4 | 317.6 | 14.2 | paragraph-continued b8 3/2 (a) |
+| p2 | 192.6 | 688.4 | 611.3 | capacity next 10 need 34.4 room 4.7 **(a, kept by b)** |
+| p3 | 484.5 | 396.5 | 319.4 | segment-start 6 closing **(b)** |
+| p4 | 122.0 | 759.0 | 681.9 | segment-start 9 section **(b)** |
+| p5 | 590.4 | 290.6 | 213.5 | capacity next 16 need 230.0 room 213.5 (a) |
+| p6 | 793.9 | 87.1 | 10.0 | paragraph-continued b22 3/3 (a) |
+| p7 | 782.3 | 98.7 | 21.6 | paragraph-continued b24 4/3 (a) |
+| p8 | 803.9 | 77.1 | −0.0 | capacity next 32 need 95.0 room 0.0 (a) |
+| p9 | 678.0 | 203.0 | 125.9 | capacity next 38 need 149.0 room 125.9 (a) |
+| p10 | 462.5 | 418.5 | 341.4 | source-exhausted **(a, kept by b)** |
+| p11 | 218.0 | 663.0 | 585.9 | segment-start 46 closing **(b)** |
 
-`image-heavy` A4: p7 free **626.9** (`source-exhausted`, 177.0); p1–p6 free 3.7/0/33.1/0/0/57.9.
+`image-heavy`: p1 577.6/303.4/−0.0 (capacity b5); p2 800.2/80.8/3.7 (continued b9); p3
+803.9/77.1/−0.0; p4 770.8/110.2/33.1; p5 803.9/77.1/−0.0; p6 746.0/135.0/57.9; **p7 177.0/704.0/626.9
+(source-exhausted)**. The owner's "318 for p1" is the `free` column; the reserved figure is 14.2.
 
-**p2 is not self-contradictory: the two numbers are about different objects.** The paginator filled
-one page `[8, 6, 9]` to `used 799.13` of `803.86` → room **4.7** (that is the cited number, and it
-matches). `split_at_boundaries` then cut it into three pieces at story boundaries and *recomputed*
-each piece's use: p2 `[8]` 192.6, p3 `[6]` 484.5, p4 `[9]` 122.0 — the first piece **keeps the
-page's reason** while its `used_px` is recomputed for what it now holds. `used_px` = what p2
-prints; `room 4.7` = what the unsplit sheet had. Both true, neither about the other.
+**3. The p2 contradiction, resolved.** Two stages, two objects, both numbers correct. Stage (a)
+filled one sheet `[8, 6, 9]` to `used 799.13` of `803.86` → **room 4.7**, and that citation is what
+p2 carries. Stage (b) cut that sheet into three pieces at story boundaries and **recomputed** each
+piece's use: p2 `[8]` **192.6**, p3 `[6]` 484.5, p4 `[9]` 122.0. `used_px` is what p2 prints now;
+`room 4.7` is the sheet before the cut. No single page ever held 688 px of room and 4.7 px at once.
 
-**3. Causes ranked by free px (long-read A4).**
+**4. Causes ranked (long-read, `free−res`).**
 
 | px | pages | cause | smallest fix | banker conceals? |
 |---|---|---|---|---|
-| 1293.2 | p2 611.3 + p4 681.9 | the **deferred** picture 6 landed between two pieces of one story (`[8]`, then `[6]`, then `[9]`), so the cut made three pages of one | place the deferred picture above the continued tail, or let the same story's next block follow it | yes — reads as pacing |
-| 927.3 | p11 585.9 + p10 341.4 | `_story_key` gives a closing run its own key, so the 218 px preserved tail took a sheet (pre-page 680.5 of 803.9) | a closing run with no *certain* furniture takes the item's key (P1b already names it) | yes |
-| 319.4 | p3 | the picture alone on a sheet — consequence of cause 1 | none of its own | yes |
-| 0 | p5, p9 | genuine capacity breaks (need 230 > 213.5; 149 > 125.9) | — | no |
-| 0 | p1, p6, p7, p8 | 98.5–100% full | — | no |
+| 1293.2 | p2 611.3 (b) + p4 681.9 (b) | the **deferred** picture 6 landed between two pieces of one story (`[8]`, `[6]`, `[9]`); the cut made three pages of one sheet | place the deferred picture above the continued tail, or let the same story's next block follow it | yes — reads as pacing |
+| 927.3 | p11 585.9 (b) + p10 341.4 (a) | `_story_key` gives a closing run its own key, so the 218 px preserved tail took a sheet off a 680.5 px page | a closing run with no *certain* furniture takes the item's key | yes |
+| 319.4 | p3 (b) | the picture alone — consequence of row 1 | none of its own | yes |
+| 0 | p5, p9 | genuine capacity breaks: need 230.0 > 213.5, 149.0 > 125.9 | — | no |
+| 0 | p1, p6, p7, p8 | 98.3–100% of capacity | — | no |
 
-`image-heavy` p7 (626.9) is cause 2 alone: the preserved tail is its own page.
+`image-heavy` p7 (626.9) is row 2 alone.
 
-**Page 3 is confirmed as both**: a *deferred picture* (`pagination.picture-deferred` on p1; block 6
-prints behind the tail by the deferral rule) that is *owned by the closing run* (`segment-start at
-6, kind closing`) and so is cut onto its own sheet. **Page 4 is confirmed** as the second piece of
-that same cut (`segment-start at 9` because the picture interrupts the group), not a boundary in
-the text.
+**5. Pages 4 and 11 are stage-(b) cuts, not "a new section opens a page".** The rule is false: p6
+spans sections 2 and 3, p8 spans 3 and 4 — `_story_key` maps every lead section to the lead's key,
+so a section boundary never cuts. p4 is piece 3 of sheet `[8, 6, 9]` (grouped `[8]`/`[6]`/`[9]`,
+the picture interrupting the story run); p11 is piece 2 of sheet `[38..42, 46..49]`, cut where the
+closing run's story key changes at 46.
 
-**4. `by_block` device mapping (DK0282): refuted as the cause of the air, live where devices are.**
-The air pages carry no device: `long-read` p2/p3/p4/p10/p11 and `image-heavy` p7 have none, and p2's
-break is the unsplit page's capacity break (799.13/803.86), which `by_block` does not feed. The bug
-does touch `long-read` p1 and p2 (pull quote repeats block 8) and p7 (figure repeats block 23), so
-any `_text_lines`, `pagination.short-page`, `pagination.front-short` or balance verdict on those
-pages is computed from the device's height — a separate defect, not this air.
+**6. Page 3 confirmed, both ways.** `geometry`/plan: p3 = block 6, `segment-start at 6, kind
+closing`. Deferral: the DOM row for block 6 carries **`deferred_from: 1`** and the picture draws on
+`page-3` only; the contract records `pagination.picture-deferred` (front withheld room for the
+reader's start). It is a deferred picture *and* a closing-run segment start; either alone leaves it
+on p1.
+
+**7. Reading order (correctness, not space).** Source order is 6 (picture) then 7, 8 (the section's
+first paragraphs). It prints as p1 `[0..4, 7, 8]` then p3 `[6]` then p4 `[9]`: **the picture is
+deferred past material that follows it in the source**, so a reader meets two paragraphs of the
+section before the photograph the section follows. Verified from the DOM (`deferred_from: 1`) and
+the plan's `pictures` (block 6 on p3 only). This is the deferral rule printing text before a
+picture it precedes; it needs an owner ruling, not a measurement.
+
+**8. `by_block` device mapping (DK0282): refuted as the cause of the air.** No air page carries a
+device (`long-read` p2/p3/p4/p10/p11, `image-heavy` p7), and p2's break is stage (a)'s capacity break
+(799.13/803.86), which `by_block` does not feed. The bug is live where devices are: `long-read` p1–p2
+(pull quote repeats block 8) and p7 (figure repeats block 23), so `_text_lines`,
+`pagination.short-page`, `pagination.front-short` and the balance predicate read the device's height
+there — a separate defect.
 
 ## Claims
 <!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even

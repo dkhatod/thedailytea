@@ -63,7 +63,8 @@ Do not change composition code, other contributors' work, or the owner's editori
 3. Inspect the browser surface and report evidence.
 
 ## Progress
-- 2026-11-11: Started an independent review of the named commits.
+- 2026-11-11: Reviewed the named commits, probed the parent and current code, and inspected the intermediate surface. Shared artifacts changed during review; their generator was not independently established.
+- 2026-11-11: Reviewed 7b26246 in an isolated git archive. A three-part editorial line remains falsely excluded, and the inverse witness still calls the production predicate. Page records mix reserve-adjusted and unadjusted space in the proposed diagnosis.
 
 ## Recall
 ### 2026-11-11T13:14:54+00:00 composition: RULE-006, INBOX, INBOX, INBOX, INBOX
@@ -71,7 +72,8 @@ Do not change composition code, other contributors' work, or the owner's editori
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- <PR URL, migration files, ADR links>
+- Review target: `0ada00b` and `3f9c5b0`.
+- Browser captures: `/tmp/tea-slice-front.jpg` and `/tmp/tea-slice-page3.jpg` (local temporary files).
 
 ## Claims
 <!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even
@@ -81,7 +83,9 @@ Do not change composition code, other contributors' work, or the owner's editori
 
 | claim | probe | result | not proved |
 |---|---|---|---|
-| <one sentence a reader would recognise> | `<exact command>` or `path/to/artifact.json` -> `<field>` | <the number or the pass count> | <what this does not cover> |
+| A short ordinary sentence can be excluded as platform furniture. | `PYTHONPATH=backend uv run python` with the segment test helpers and `Share prices fell 12% after the announcement.` | Excluded at block 1; the same probe using `git archive 0ada00b^ backend` printed block 1. | Does not establish its frequency in production. |
+| The shared A4 artifact changed during review. | `uv run pytest backend/tests/test_composition_dispositions.py backend/tests/test_composition_segments.py -q` | First run 17 passed; after a concurrent rebuild 16 passed, one failed because A4 has 12 pages, not 11. | Does not establish that the reviewed commit originally produced 12 pages. |
+| The current intermediate front prioritizes promotional material. | Isolated Chrome at the supplied URL, 1500px viewport. | The first five paragraphs promote the publisher; the story begins below them. | Does not prove the production reader behaves the same. |
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran
@@ -97,13 +101,13 @@ Do not change composition code, other contributors' work, or the owner's editori
 -->
 
 ## Blockers
-- none
+- The focused test currently fails on concurrently rebuilt shared artifacts. The review does not modify the other contributor's artifacts or code.
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
-- **PR:**
-- **Merge commit:**
+- **Current state:** Review findings reported; the focused suite currently has an artifact-count failure.
+- **Next action:** Coordinate revision-bound artifacts and address the review findings.
+- **PR:** none
+- **Merge commit:** none
 
 ## Verification
 
