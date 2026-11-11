@@ -41,3 +41,24 @@ stance files: the measure is settled. Not the index sheet and not the close.
 - max_attempts: 3
 - max_duration: 4h
 - max_tool_calls: 50
+## Provenance measured by the audit round at `f0b08556`, parked here for the next pass
+The audit names four `region-overflow` findings on `long-read` A4. **p8 is not diagnosable from the
+plan** and is parked until the audit's owner lands per-row provenance; the numbers are:
+`p8` has **1645 characters** of text in 1 image + 1 heading + 5 paragraphs, at
+`grid.characters = 44.7` in 2 columns of 316.82px = **37 column-lines**, which is **19 rows,
+427.5px of body**, plus a **65.5px** head; the audit allocated **13 rows (292.5px)** and measured
+**663.0px of ink (+370.5)**. Three candidates fit the gap and none is proved: the picture row, the
+paragraph gaps (7 x 11.7 = **81.9px**), and the reader's `ceil(estimated / columns)` division.
+## The row unit is a global 22.5px and the front draws 24.0px  (p1's 51.2px)
+`p1` allocated **34 rows x 22.5 = 765.0** and inked **816.2**; `816.2 / 34 = 24.0px` per allocated
+row. The front's body draws at a **24.0px** line, and the plan states **one** leading for the whole
+paper (`geometry.line_px` 22.5, from `PageBox.line_h`), never per role. The page row must state its
+own **`row_px`**, and the front's six roles differ: this is the same class as `capacity_for` taking a
+page number and assuming one unit.
+## The dateline is a reserve defect  (p1's 7.6px overlap)
+`steps.masthead_rows` returns `round((furniture_front - furniture_reading) / line_px)` = **8 rows
+(180.0px)** from 173.1px. The crown draws *masthead, motto and dateline*, and a reading page has no
+dateline: the difference of the two reserves cannot contain that extra line, which is why
+`The Daily Tea · No. 1` sits **7.6px** into the body's first line. It is short by the dateline's own
+line (~14.5px at this measure), not by a rounding. Falsifier: no element of the crown shares a row
+with the body's first line, on all four snapshots.
