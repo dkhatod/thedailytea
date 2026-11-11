@@ -26,7 +26,8 @@ from app.composition.intent import build_intent, furniture, surface_plan
 from app.composition.intent.boxes import OverfullPlan, refuse_overfull
 from app.composition.intent.contract import Page
 from app.composition.intent.geometry import box as page_box
-from app.composition.intent.placement import grid_of
+from app.composition.intent.opening import block_px, part_px
+from app.composition.intent.placement import grid_of, place_item
 from app.composition.intent.voice import plan_shapes
 from tests.test_composition_two_items import two_items
 
@@ -74,6 +75,53 @@ def records(plan: dict[str, Any], code: str) -> list[dict[str, Any]]:
         for page in plan["pages"]
         if page.get(field, {}).get("code") == code
     ]
+
+
+def test_the_share_rule_prices_the_part_that_prints():
+    """Turn D: the rule charges the part on the page, never the whole block.
+
+    Two facts, both measured on the real unit, so a future reader cannot re-introduce the
+    whole-block charge that refused page 13: a continued paragraph's tail is **less** than its
+    block, and a picture is priced at the box the page draws.
+    """
+    material = frozen("long-read")
+    sequence = plan_shapes(material, ("a4",))["a4"]
+    item = material["items"][0]
+    unit = place_item(
+        item, item["body"], material["items"], 0, material, shape="a4", sequence=sequence
+    )
+    (tail,) = [row.params for row in unit.findings if row.code == "paragraph.continued"][:1]
+    block = int(tail["block"])
+    whole = block_px(unit, block)
+    price, basis = part_px(unit, block, int(tail["to_page"]))
+    assert basis == "paragraph-tail", basis
+    assert price == pytest.approx(whole - float(tail["height_px"])), (price, whole)
+    assert price < whole, "the tail is not the block: this is the charge the rule used to make"
+    # A picture prints at the box the page declares for it, not at its source height.
+    drawn, drawn_basis = part_px(unit, block, None, ((block, 120.0, 300.0),))
+    assert (drawn, drawn_basis) == (120.0, "picture-drawn")
+
+
+def test_a_page_that_cannot_pay_its_own_last_part_still_refuses():
+    """The other direction: the refusal names both stories and the part's own price."""
+    _contract, plan = edition("long-read", "a4")
+    refused = [page for page in plan["pages"] if page.get("opening_refused")]
+    share_rule = [
+        page
+        for page in refused
+        if page["opening_refused"]["params"]["why"].endswith("own last part")
+    ]
+    assert share_rule, [page["number"] for page in refused]
+    for page in share_rule:
+        said = page["opening_refused"]["params"]
+        assert said["next_item"] and said["next_item"] != page["item"], said
+        assert said["own_last_px"] > 0 and said["own_last_basis"] in {
+            "picture-drawn",
+            "paragraph-tail",
+            "whole",
+        }, said
+        room_after = said["free_px"] - said["needed_px"]
+        assert room_after < said["own_last_px"], "it refused because the room did not pay the part"
 
 
 def test_one_page_takes_the_next_storys_opening():

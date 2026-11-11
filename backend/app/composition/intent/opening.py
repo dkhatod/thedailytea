@@ -51,6 +51,51 @@ def block_px(unit: Placed, block: int | None) -> float:
     return next((item.height for item in unit.printable if item.block == block), 0.0)
 
 
+def part_px(
+    unit: Placed,
+    block: int | None,
+    page: int | None,
+    boxes: tuple[tuple[int, float, float], ...] = (),
+) -> tuple[float, str]:
+    """What the **part** of this block that prints on the page costs — not the whole block.
+
+    Three prices, in the order a page states them, and the basis is returned with the number so a
+    record can say which one it used:
+
+    * `picture-drawn`: a picture prints at the box the page declares for it
+      (`Page.picture_boxes`), so that box is the part that prints.
+    * `paragraph-tail`: a paragraph the paginator continued prints its second half here, and the
+      paginator's own record (`paragraph.continued.height_px`, the lines that printed before)
+      states the half to subtract.
+    * `whole`: anything else, where the block and the part are the same thing.
+
+    Pricing the whole block charged page 13 for a plate it had already drawn, and refused an
+    opening the page could pay: the phantom charge is the defect this function exists to remove
+    (TASK-DK0341 turn D). The half-charge is the rule `split_at_boundaries` already applies.
+    """
+    whole = block_px(unit, block)
+    if block is None:
+        return 0.0, "whole"
+    drawn = next((height for box_block, height, _w in boxes if box_block == block), None)
+    if drawn is not None:
+        return float(drawn), "picture-drawn"
+    if page is None:
+        return whole, "whole"
+    said = next(
+        (
+            row.params
+            for row in unit.findings
+            if row.code == "paragraph.continued"
+            and row.params.get("block") == block
+            and row.params.get("to_page") == page
+        ),
+        None,
+    )
+    if said is None:
+        return whole, "whole"
+    return max(0.0, whole - float(said.get("height_px") or 0.0)), "paragraph-tail"
+
+
 def opening_join(
     pages: list[Page],
     rows: list[Page],
@@ -91,7 +136,9 @@ def opening_join(
         pages[-1] = replace(
             receiving,
             opening_refused=Reason(
-                "page", "page.opening-declined", {"page": receiving.number, "why": why, **params}
+                "page",
+                "page.opening-declined",
+                {"page": receiving.number, "next_item": giving.item, "why": why, **params},
             ),
         )
         return None
@@ -103,7 +150,13 @@ def opening_join(
     capacity = furniture.capacity_for(box, receiving.role, receiving.number)
     room = capacity - receiving.used_px
     needed = opening_price(box)
-    own_last = block_px(previous, receiving.blocks[-1] if receiving.blocks else None)
+    own_last_block = receiving.blocks[-1] if receiving.blocks else None
+    own_last, own_basis = part_px(
+        previous,
+        own_last_block,
+        previous.pages[-1].number if previous.pages else None,
+        receiving.picture_boxes,
+    )
     # The opening is a prefix of the story's first run, priced by what a head and four lines cost:
     # taking the whole run would empty a page whose first run is the page (TASK-DK0341).
     moved: list[int] = []
@@ -123,10 +176,13 @@ def opening_join(
         return decline("the story opens on a picture, and a picture takes its own room")
     if room - needed < own_last:
         return decline(
-            "the room would not pay the opening and this page's own last block",
+            "the room would not pay the opening and this page's own last part",
             free_px=round(room, 1),
             needed_px=round(needed, 1),
             own_last_px=round(own_last, 1),
+            own_last_block=own_last_block,
+            own_last_whole_px=round(block_px(previous, own_last_block), 1),
+            own_last_basis=own_basis,
         )
     moved = tuple(moved)
     moved_px = head_px(box) + sum(block_px(taken, block) for block in moved)

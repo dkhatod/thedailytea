@@ -105,6 +105,12 @@ difference between a chapter and a page, and it is the single cheapest change to
 ## Progress
 - turn A (`e9f3d093`, `2632f55b`): the page states its placements (one, byte-identical) and the
   ledger walks them. Six one-item digests unchanged.
+- turn D: the share rule prices **the part that prints** (`opening.part_px`, basis stated in the
+  record: `picture-drawn` / `paragraph-tail` / `whole`). Measured, and it corrects turn C's
+  diagnosis: page 13's last block is not a continued paragraph — it is a **plate drawn at 352.4px**,
+  so 296.6 − 135.0 = 161.6 < 352.4 and the refusal stands, at the part's price. The phantom charge
+  was real for a continued paragraph and is gone; image-heavy also takes openings (pages 5, 6, 11),
+  which turn C's measurement missed because it read the record after it became a page field.
 - turn C: the sheet's movement (`showcase|deeper|quiet|close`), `head_px`/`masthead_rows` on every
   page row, and the producer's opening is now a **prefix** of the story's first run (priced by the
   head and four lines) instead of the whole run. `long-read` A4: 3 showcase, 12 deeper, 1 close;
