@@ -45,6 +45,7 @@ from app.composition.intent.vocabulary import (
     SPINE,
     Code,
     classed,
+    emitterless,
     entries,
     spellings,
 )
@@ -401,13 +402,67 @@ def test_the_agenda_is_reported_not_hidden() -> None:
     counts = Counter(code.kind for row in entries() for code in row.codes)
     lookup = by_code()
     missing = sorted(code for code, entry in lookup.items() if entry.kind == MISSING)
+    # `missing` states two different defects, and only one of them is about a test: a row whose
+    # code no module names has no check behind it at all. Printed apart, because "add a test" and
+    # "write the check first" are different next actions (see `emitterless`).
+    silent = sorted(code for code in emitterless(app_source()))
+    untested = [code for code in missing if code not in silent]
     warnings.warn(
         Agenda(
             f"register: {len(entries())} rows, {len(spellings())} spellings, "
-            f"{dict(sorted(counts.items()))}. {len(missing)} implemented names have no "
-            "counterexample yet: " + ", ".join(missing)
+            f"{dict(sorted(counts.items()))}. {len(untested)} implemented names have no "
+            "counterexample yet: " + ", ".join(untested) + f". {len(silent)} more have no "
+            "emitter at all, so they are not codes yet and the register says so: "
+            + ", ".join(silent)
         ),
         stacklevel=2,
     )
     assert len(lookup) == len(spellings()), "a spelling is held by two rows: one author per name"
     assert sum(counts.values()) == len(lookup)
+
+
+def app_source() -> str:
+    """Every module outside the register, joined: the search space a code has to appear in.
+
+    `vocabulary*.py` is excluded on purpose. The register names every code it holds, so counting
+    its own text would make every row look emitted, which is the silence this sweep exists to end.
+    """
+    return "\n".join(
+        path.read_text(encoding="utf-8")
+        for path in sorted((ROOT / "backend" / "app").rglob("*.py"))
+        if not path.name.startswith("vocabulary")
+    )
+
+
+def test_a_missing_row_says_whether_any_module_emits_its_code() -> None:
+    """A `missing` row states a half-truth unless it says whether the check exists at all.
+
+    Two directions, and both are needed: `emitter=False` on a code some module names would hide a
+    working check from the agenda (the row would never be asked for its counterexample), and
+    `emitter=True` on a code no module names is the lie that started this — a row saying
+    "implemented" about code that was never written.
+    """
+    silent = set(emitterless(app_source()))
+    claimed = {code.code for code in classed(MISSING) if not code.emitter}
+    assert silent == claimed, (
+        "the register and the tree disagree about which codes exist: "
+        f"unemitted but called implemented: {sorted(silent - claimed)}; "
+        f"recorded as unbuilt while a module names them: {sorted(claimed - silent)}"
+    )
+
+
+def test_the_sweep_names_the_row_it_loses_an_emitter_for() -> None:
+    """The test of the test: remove one emitter from the source and the sweep names that code.
+
+    Without this, `emitterless` could be a function that returns nothing and the guard above could
+    never fail. The removal is textual and in memory, so the tree is not touched.
+    """
+    source = app_source()
+    victim = "page.unbalanced"
+    assert source.count(victim) > 0, f"{victim} must be emitted, or this test removes nothing"
+    before = set(emitterless(source))
+    after = set(emitterless(source.replace(victim, "page.no-longer-emitted")))
+    assert after == before | {victim}, (
+        "one deleted emitter must name one code: "
+        f"gained {sorted(after - before)}, lost {sorted(before - after)}"
+    )

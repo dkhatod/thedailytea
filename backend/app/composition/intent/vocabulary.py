@@ -84,11 +84,23 @@ FAMILY_CONSUMER: Final[dict[str, str]] = {
 
 @dataclass(frozen=True)
 class Code:
-    """One spelling, its class, and the thing that shows it."""
+    """One spelling, its class, and the thing that shows it.
+
+    `emitter` is asked of a `missing` row and answers one question: does any module outside this
+    register name this code? `False` means no check was ever written for it, so `missing` — "no
+    test reaches it" — understates the defect: the code is a claim about code that does not exist.
+    It is `True` for every other class, where the question does not arise: an `exercised` row is
+    proved by a test that made the code appear, and `historical`, `proposed` and `necessary` rows
+    say in their own class that nothing emits them or that nothing needs to.
+
+    A hand-written field can lie, so `test_composition_vocabulary.py` recomputes it from the tree
+    and fails when the two disagree, in either direction.
+    """
 
     code: str
     kind: str
     witness: str
+    emitter: bool = True
 
 
 @dataclass(frozen=True)
@@ -337,13 +349,20 @@ SPINE: Final[tuple[Row, ...]] = (
     Row.one('H', KEPT, 'quote.no-verbatim-sentence', EXERCISED,
       'test_a_lead_without_a_quotable_sentence_withholds_the_quote'),
     # H · the device record: what printed, what was withheld, and why
-    Row.one('H', KEPT, 'plate.lead-image', MISSING,
-      'counterexample: a plan whose plate device printed'),
+    Row('H', KEPT, (
+        Code('plate.lead-image', MISSING,
+             'counterexample: a plan whose plate device printed', emitter=False),
+    )),
     # H · the device record: what printed, what was withheld, and why
-    Row.one('H', KEPT, 'plate.no-image', MISSING, 'counterexample: a sparse plan with no plate'),
+    Row('H', KEPT, (
+        Code('plate.no-image', MISSING, 'counterexample: a sparse plan with no plate',
+             emitter=False),
+    )),
     # H · the device record: what printed, what was withheld, and why
-    Row.one('H', KEPT, 'plate.already-in-body', MISSING,
-      'counterexample: a picture already in the body'),
+    Row('H', KEPT, (
+        Code('plate.already-in-body', MISSING, 'counterexample: a picture already in the body',
+             emitter=False),
+    )),
     # H · the device record: what printed, what was withheld, and why
     Row.one('H', KEPT, 'device.withheld-for-space', OBSERVED,
       'bound: image-heavy/contract-a4.json'),
@@ -620,6 +639,33 @@ def spellings() -> frozenset[str]:
 def classed(*kinds: str) -> tuple[Code, ...]:
     """Every spelling in any of these classes."""
     return tuple(code for row in entries() for code in row.codes if code.kind in kinds)
+
+
+def emitterless(source: str) -> tuple[str, ...]:
+    """The `missing` codes no module names: a claim about a check nobody wrote.
+
+    A `missing` row states that the code is implemented and only its counterexample is absent. If
+    no module outside this register names the code, the second half is false and the row is worse
+    than an untested guard: the next person trusts it. Three such rows were found by hand
+    (`plate.lead-image`, `plate.no-image`, `plate.already-in-body`), and a fourth
+    (`picture/fetch-failed`) is unbuilt on purpose — Q82 §5 keeps it `missing` until the drawing
+    path fetches. This is the mechanical form of that search, so the list cannot rot.
+
+    `source` is every module outside `vocabulary*.py`, joined: passing it in is what lets a test
+    delete one emitter and ask this question again.
+    """
+    found: list[str] = []
+    for code in classed(MISSING):
+        if code.code in source:
+            continue
+        # A ledger code is spelled by its scope: `f"{scope}.text-missing"` is both spellings.
+        suffix = code.code[len("ledger.drawn.") :] if code.code.startswith("ledger.drawn.") else ""
+        if not suffix and code.code.startswith("ledger."):
+            suffix = code.code[len("ledger.") :]
+        if suffix and "{scope}." + suffix in source:
+            continue
+        found.append(code.code)
+    return tuple(found)
 
 
 def consumer_of(code: str) -> tuple[str, str]:

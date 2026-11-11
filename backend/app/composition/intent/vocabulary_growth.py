@@ -12,6 +12,7 @@ from typing import Final
 
 from app.composition.intent.vocabulary import (
     EXERCISED,
+    KEPT,
     MISSING,
     OBSERVED,
     PROPOSAL,
@@ -380,8 +381,19 @@ GROWTH: Final[tuple[Row, ...]] = (
                 MISSING,
                 "counterexample: a 404 on a picture URL keeps the source occurrence and records "
                 "a retryable rendering failure with its status (Q82 5)",
+                emitter=False,
             ),
         ),
+    ),
+    # N · a credit the source never stated (TASK-DK0321). One author per name: the DK0321 owner
+    # registered this code, and a duplicate spelling fails the register's own rule.
+    Row.one(
+        "N",
+        KEPT,
+        "credit.shape-only",
+        EXERCISED,
+        "test_a_shape_only_credit_is_recorded_as_unverified_and_still_moves_the_opener "
+        "(no parser writes a caption field today, so only a fixture makes it fire)",
     ),
     # R · a number is data
     Row.one("R", PROPOSAL, "stance-field", PROPOSED, "not implemented: a number is data"),

@@ -94,6 +94,27 @@ def _occurrences(
     return found
 
 
+def _held_items(plan: Mapping[str, Any]) -> frozenset[str]:
+    """The items the edition states it holds: accounted, never lost.
+
+    A held story reached no page on purpose, and the plan says so with its cost in `held`. Its
+    source blocks are still in a ledger — the contract paginated the story before the budget
+    refused it, so the file exists — and comparing them with a plan that prints them nowhere
+    reported a whole story as a silent omission: `long-read phone lost-block [0,1,6,...]` named
+    eleven blocks of a held `item-09`. A denominator carries its item, and a held item is
+    accounted. Block-level exclusions need nothing here: those rows are already on the `excluded`
+    side of the same ledger.
+
+    `held_omitted` needs nothing either: it carries the titles of held stories whose *list* found
+    no page, and every one of those items is already in `held`.
+    """
+    return frozenset(
+        str(row["item"])
+        for row in plan.get("held") or ()
+        if isinstance(row, Mapping) and row.get("item")
+    )
+
+
 def accounting_balance(
     plan: Mapping[str, Any], ledger: Mapping[str, Any]
 ) -> dict[str, Any]:
@@ -120,18 +141,26 @@ def accounting_balance_of(
     Counts are counts of **occurrences**: a block split across a page break prints its fragments,
     and the plan's own `part` record says how many to expect (`reconcile` remains the authority on
     what each fragment says; this is the accounting's own count).
+
+    **The comparison runs on the items the plan prints.** An item the plan holds is accounted, not
+    missing: its ledger exists because the contract paginated it, and a story held for the budget
+    reached no page on purpose. Counting it read a complete paper as one with eleven lost blocks
+    (`long-read phone`), which is worse than silence — a checker that cries loss on a paper that
+    lost nothing teaches its reader to ignore it.
     """
     lead = _lead_item(plan)
     occurrences = _occurrences(plan.get("pages") or (), lead)
     on_page = set(occurrences)
+    held = _held_items(plan)
+    printed = [one for one in ledgers if _item_of(one, lead) not in held]
     reading = {
         (_item_of(one, lead), int(row["block"]))
-        for one in ledgers
+        for one in printed
         for row in one.get("reading") or ()
     }
     excluded = {
         (_item_of(one, lead), int(row["block"]))
-        for one in ledgers
+        for one in printed
         for row in one.get("excluded") or ()
     }
     accounting = plan.get("accounting") or {}
@@ -177,7 +206,8 @@ def accounting_balance_of(
                 item=item or None,
             )
         )
-    return {"closes": not gaps, "sums": sums, "ledger": measured, "gaps": gaps}
+    return {"closes": not gaps, "sums": sums, "ledger": measured, "gaps": gaps,
+            "held": sorted(held)}
 
 
 def continuation_cause(pages: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
