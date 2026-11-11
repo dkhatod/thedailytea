@@ -66,7 +66,7 @@
   "backend/app/composition/walk.py": 328,
   "backend/app/composition/walk_entries.py": 173,
   "backend/app/composition/walk_state.py": 371,
-  "backend/app/composition/walk_story.py": 279,
+  "backend/app/composition/walk_story.py": 283,
   "backend/app/composition/walk_tiles.py": 189,
   "backend/app/composition/widths.py": 87,
   "backend/app/config.py": 360,

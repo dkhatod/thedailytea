@@ -1,6 +1,10 @@
 # ADR-0078: a look is chosen by what the item carries
 
-- **Status:** proposed — needs the owner's acceptance with the code it describes.
+- **Status:** **accepted by the owner** (2026-11-11), after a review that corrected four cases. Acceptance is not
+  implementation: the derivation, the per-item rule and the picture policy are proved by tests, while §4's truthful
+  refusal (`requested` / `adjusted_from` / the refused candidate, and a block's `subject`) is **TASK-DK0266** and is not
+  built yet; `LOOKS["tile"].needs` gains `title` in the same task. No rendered page has been judged, and suitability
+  (`TASK-DK0250`) remains the only thing that stops promotional copy being printed as editorial.
 - **Date:** 2026-11-11.
 - **Deciders:** the owner (acceptance; the Spotify case and the "homes for plugins and recipes" question in
   `harness-local/answers.md` Q97 §2), four review rounds (the reproductions below).
