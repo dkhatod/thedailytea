@@ -65,7 +65,17 @@ export interface Placement {
   /** The page's head size, from the plan's row; null when the plan states none (DK0338). */
   headPx?: number | null;
   /** The head's measure, from the composer's `head.measure_px` (DK0346). */
-  headMeasurePx?: number | null;
+  headMeasurePx?: number;
+  /** The line box the composer charged for the head. Carried, never re-derived (DK0346). */
+  headLinePx?: number;
+  /** The lines the composer charged for the head. */
+  headLines?: number;
+  /** The head's whole box (`h_px`): line boxes, deck and attribution. */
+  headPxBox?: number;
+  /** The deck's height inside the head box. */
+  headDeckPx?: number;
+  /** The attribution's height inside the head box. */
+  headAttributionPx?: number;
   /** The page as stored, e.g. "A1": the section letter and the page number. */
   page: string;
   /** A page row. 0 is the paper's top edge, so the masthead band counts. */

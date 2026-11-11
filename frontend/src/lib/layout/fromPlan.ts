@@ -99,7 +99,20 @@ interface PlanRegion {
    * is 108.1px tall and the sheet drew it inside the body's **first 22.5px row**, because the head's
    * rows were never in the placement's span. `ceil(h_px / row_px)` is that span.
    */
-  head?: { step?: string; px?: number; lines?: number; h_px?: number; measure_px?: number } | null;
+  head?: {
+    step?: string;
+    px?: number;
+    lines?: number;
+    /** The line box the composer charged, px. Never re-derived from `px` (DK0346). */
+    line_px?: number;
+    /** The head's whole box: `line_px x lines`, deck and attribution included. */
+    h_px?: number;
+    measure_px?: number;
+    /** The deck's height inside `h_px`; absent when the source states no deck. */
+    deck_h_px?: number;
+    /** The attribution's height inside `h_px`. */
+    attribution_px?: number;
+  } | null;
 }
 
 export interface PlanPage {
@@ -414,10 +427,12 @@ function pagePieces(pages: PlanPage[]): Map<number, { part: number; parts: numbe
  * `line_px` is the plan's line height. A picture takes the rows its declared box
  * costs, which the plan does state (`picture_boxes` are the drawn height).
  */
-/** The width the composer measured this placement's head at, or null when it states none. */
-function headMeasureOf(region: PlanRegion): number | null {
-  const stated = Number(region.head?.measure_px);
-  return Number.isFinite(stated) && stated > 0 ? stated : null;
+/** A number the plan states, or undefined: a field the plan omits is absent, never 0. */
+function stated(value: unknown): number | undefined {
+  const number = Number(value);
+  return value === undefined || value === null || !Number.isFinite(number) || number <= 0
+    ? undefined
+    : number;
 }
 
 function linesOf(block: BodyBlock, page: PlanGrid, linePx: number): number {
@@ -550,7 +565,7 @@ export function editionFromPlan(plan: Plan): AdaptedPlan {
       // The plan's own line counts are authoritative; only the estimate is rescaled by the
       // columns, and only for a body of more than one block (a single paragraph is not split
       // across a multicol; it sits in one column and its own lines are its height).
-      let stated = 0;
+      let declared = 0;
       let estimated = 0;
       for (const entry of body) {
         const block = blockOf(
@@ -560,7 +575,7 @@ export function editionFromPlan(plan: Plan): AdaptedPlan {
         if (!block) continue;
         blocks.push(block);
         const said = Math.round(Number(entry.part?.lines));
-        if (Number.isFinite(said) && said > 0) stated += said;
+        if (Number.isFinite(said) && said > 0) declared += said;
         else estimated += linesOf(block, grid, linePxPerRow);
       }
       if (blocks.length === 0) continue;
@@ -569,7 +584,7 @@ export function editionFromPlan(plan: Plan): AdaptedPlan {
       // stacked (`textColumnsFor` answers with the page's grid on an intent plan). Charging the
       // sum drew page 3's second placement past the foot of the sheet.
       const columns = Math.max(1, grid.columns);
-      const lines = Math.max(1, stated + (columns > 1 && blocks.length > 1
+      const lines = Math.max(1, declared + (columns > 1 && blocks.length > 1
         ? Math.max(1, Math.ceil(estimated / columns))
         : estimated));
       const title = (region.blocks?.title ?? '').trim();
@@ -612,7 +627,14 @@ export function editionFromPlan(plan: Plan): AdaptedPlan {
         // The head's measure, from the composer's `furniture.head_measure` (439.89 on an A4 front,
         // 657.64 on a reading page, 358 on the phone). The sheet drew 382 against a plan of 439.89
         // because nothing carried this number; it must read it, not measure its own container.
-        headMeasurePx: headMeasureOf(region),
+        // The head's terms as the composer states them: carried, never derived, and `undefined`
+        // where the plan is silent so the sheet falls back - absent is not zero (DK0346).
+        headLinePx: stated(region.head?.line_px),
+        headLines: stated(region.head?.lines),
+        headPxBox: stated(region.head?.h_px),
+        headMeasurePx: stated(region.head?.measure_px),
+        headDeckPx: stated(region.head?.deck_h_px),
+        headAttributionPx: stated(region.head?.attribution_px),
         part: piece.part,
         parts: piece.parts,
         blockStart: 0,
