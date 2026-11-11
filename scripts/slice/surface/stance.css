@@ -33,18 +33,20 @@
   --dt-section-line: 32.5px;
   --dt-title-px: 46px;
   --dt-title-line: 47.5px;
-  --dt-feature-px: 68px;
-  --dt-feature-line: 65px;
+  --dt-feature-px: 58px;
+  --dt-feature-line: 55px;
   --dt-display-px: 104px;
   --dt-display-line: 90px;
   --dt-turn-px: 112px;
   --dt-turn-line: 100px;
   --dt-measure-px: 465px;
+  --dt-justify: above-floor;
   --dt-justify-floor: 230.4px;
+  --dt-title-style: normal;
   --dt-body-leading: 1.5;
   --dt-pull-px: 24px;
   --dt-pull-line: 30px;
-  --dt-token-names: --dt-ink --dt-paper --dt-accent --dt-baseline --dt-caption-px --dt-caption-line --dt-brief-px --dt-brief-line --dt-body-px --dt-body-line --dt-deck-px --dt-deck-line --dt-second-px --dt-second-line --dt-section-px --dt-section-line --dt-title-px --dt-title-line --dt-feature-px --dt-feature-line --dt-display-px --dt-display-line --dt-turn-px --dt-turn-line --dt-measure-px --dt-justify-floor --dt-body-leading --dt-pull-px --dt-pull-line;
+  --dt-token-names: --dt-ink --dt-paper --dt-accent --dt-baseline --dt-caption-px --dt-caption-line --dt-brief-px --dt-brief-line --dt-body-px --dt-body-line --dt-deck-px --dt-deck-line --dt-second-px --dt-second-line --dt-section-px --dt-section-line --dt-title-px --dt-title-line --dt-feature-px --dt-feature-line --dt-display-px --dt-display-line --dt-turn-px --dt-turn-line --dt-measure-px --dt-justify --dt-justify-floor --dt-title-style --dt-body-leading --dt-pull-px --dt-pull-line;
 }
 
 :root[data-stance="field-notes"] {
@@ -66,16 +68,18 @@
   --dt-section-line: 32.5px;
   --dt-title-px: 46px;
   --dt-title-line: 47.5px;
-  --dt-feature-px: 68px;
-  --dt-feature-line: 65px;
+  --dt-feature-px: 58px;
+  --dt-feature-line: 55px;
   --dt-display-px: 104px;
   --dt-display-line: 90px;
   --dt-turn-px: 112px;
   --dt-turn-line: 100px;
   --dt-measure-px: 465px;
+  --dt-justify: never;
   --dt-justify-floor: 230.4px;
+  --dt-title-style: italic;
   --dt-body-leading: 1.5;
   --dt-pull-px: 24px;
   --dt-pull-line: 30px;
-  --dt-token-names: --dt-ink --dt-paper --dt-accent --dt-baseline --dt-caption-px --dt-caption-line --dt-brief-px --dt-brief-line --dt-body-px --dt-body-line --dt-deck-px --dt-deck-line --dt-second-px --dt-second-line --dt-section-px --dt-section-line --dt-title-px --dt-title-line --dt-feature-px --dt-feature-line --dt-display-px --dt-display-line --dt-turn-px --dt-turn-line --dt-measure-px --dt-justify-floor --dt-body-leading --dt-pull-px --dt-pull-line;
+  --dt-token-names: --dt-ink --dt-paper --dt-accent --dt-baseline --dt-caption-px --dt-caption-line --dt-brief-px --dt-brief-line --dt-body-px --dt-body-line --dt-deck-px --dt-deck-line --dt-second-px --dt-second-line --dt-section-px --dt-section-line --dt-title-px --dt-title-line --dt-feature-px --dt-feature-line --dt-display-px --dt-display-line --dt-turn-px --dt-turn-line --dt-measure-px --dt-justify --dt-justify-floor --dt-title-style --dt-body-leading --dt-pull-px --dt-pull-line;
 }

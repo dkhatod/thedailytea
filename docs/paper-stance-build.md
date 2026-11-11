@@ -161,22 +161,24 @@ paper = "#f7f2e5"
 accent = "#8c2a1c"
 
 [type]
-body_px = 15.0        # /1.5
-body_leading = 1.5
+# sizes only: leading is derived by `typography.py`, snapped to the 2.5px grid
+caption_px = 10.5     # the floor: nothing a reader reads is smaller
 brief_px = 13.5
+body_px = 15.0
 deck_px = 18.0
 second_px = 24.0
 section_px = 30.0
 title_px = 46.0
-feature_px = 68.0
+feature_px = 58.0     # every direction sheet sets the statistic at 58 (directions-scale.html:30)
 display_px = 104.0
 turn_px = 112.0
-caption_px = 10.5     # the floor: nothing a reader reads is smaller
+title_italic = false  # a face, not a size: Field Notes sets its head italic (sheet 4:86)
 
 [measure]
 justify_floor_in = 2.4
 columns_body = [2, 3, 4]
 characters = [52, 62]
+justify = true        # a voice may refuse justification at every width (Field Notes, sheet 4:87)
 
 [pages]
 allowed = ["front", "reading", "briefs", "close"]

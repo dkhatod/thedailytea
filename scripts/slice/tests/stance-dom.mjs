@@ -193,6 +193,8 @@ async function computed(browser, url) {
         deck: token("--dt-deck-px"),
         display: token("--dt-display-px"),
         bodyLeading: token("--dt-body-leading"),
+        face: token("--dt-title-style"),
+        justify: token("--dt-justify"),
         measure: token("--dt-measure-px"),
         floor: token("--dt-justify-floor"),
       },
@@ -204,11 +206,13 @@ async function computed(browser, url) {
         bodyMeasure: document.querySelector(".region.lead .body")?.dataset.measure ?? null,
         head: style(".region.lead h2.head", "font-size"),
         headLine: style(".region.lead h2.head", "line-height"),
+        headFace: style(".region.lead h2.head", "font-style"),
         deck: style(".region.lead .deck", "font-size"),
         deckLine: style(".region.lead .deck", "line-height"),
         pull: style(".region.lead .pull p", "font-size"),
         pullLine: style(".region.lead .pull p", "line-height"),
         stat: style(".region.stat .value", "font-size"),
+        statLine: style(".region.stat .value", "line-height"),
         caption: style(".kicker", "font-size"),
         byline: style(".byline", "font-size"),
         running: style(".page-head .running", "font-size"),
@@ -255,7 +259,11 @@ test("the surface computes the stance's type, not the browser's", { skip: SKIP }
     assert.equal(wide.computed.deckLine, "25px");
     assert.equal(wide.computed.pull, "24px", "a pull quote is 1.6x body");
     assert.equal(wide.computed.pullLine, "30px");
-    assert.equal(wide.computed.stat, "68px", "the statistic takes the feature step");
+    assert.equal(wide.computed.stat, "58px", "the statistic is the sheet's number, not STUDY_PX's 68");
+    assert.equal(wide.computed.statLine, "55px", "58 x 0.96 asks for 22 rows of 2.5px");
+    assert.equal(wide.computed.headFace, "normal", "this voice's head is roman (sheet 1)");
+    assert.equal(wide.tokens.face, "normal");
+    assert.equal(wide.tokens.justify, "above-floor");
     assert.equal(wide.computed.caption, "10.5px", "the caption is the floor, not smaller");
     assert.equal(wide.computed.byline, "10.5px");
     assert.equal(wide.computed.running, "13.5px");
@@ -322,9 +330,17 @@ test("one plan, two stances: the computed values that differ, and the ones that 
     assert.notEqual(broadside.computed.ink, fieldNotes.computed.ink);
     assert.notEqual(broadside.computed.page, fieldNotes.computed.page);
 
-    // What does not: both files declare the same [type] block, and they say why ("the type scale
-    // is the paper's, not the stance's"). If a stance starts moving its scale, this goes red and
-    // the pair has to be re-argued rather than quietly diverging.
+    // What differs, as the reader meets it: a face and an alignment, not a size. These are the
+    // computed declarations a reviewer can check in a browser without knowing the scale.
+    assert.equal(broadside.computed.headFace, "normal");
+    assert.equal(fieldNotes.computed.headFace, "italic", "Field Notes' head is italic (sheet 4:86)");
+    assert.equal(broadside.computed.bodyAlign, "justify");
+    assert.equal(fieldNotes.computed.bodyAlign, "start", "Field Notes' body is left (sheet 4:87)");
+    assert.equal(fieldNotes.computed.bodyMeasure, "ragged");
+    assert.equal(fieldNotes.tokens.justify, "never");
+
+    // What does not: the ten sizes. The study harmonised them on purpose (lines 111-112), so a
+    // stance that starts moving its scale goes red here rather than quietly diverging.
     for (const role of ["bodyFont", "bodyLine", "bodyLeading", "head", "headLine", "deck", "stat", "caption"]) {
       assert.equal(
         broadside.computed[role],
@@ -338,6 +354,7 @@ test("one plan, two stances: the computed values that differ, and the ones that 
     assert.equal(broadside.tokens.deck, fieldNotes.tokens.deck);
     assert.equal(broadside.tokens.floor, fieldNotes.tokens.floor);
     assert.equal(broadside.tokens.bodyLeading, fieldNotes.tokens.bodyLeading);
+    assert.equal(broadside.computed.stat, fieldNotes.computed.stat, "one scale, one statistic size");
     assert.notEqual(broadside.tokens.ink, fieldNotes.tokens.ink);
   } finally {
     await chromiumApi.close();

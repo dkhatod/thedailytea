@@ -21,16 +21,22 @@ deck_px = 18.0
 second_px = 24.0
 section_px = 30.0
 title_px = 46.0
-feature_px = 68.0
+# From the sheet, not from the study's default: `directions-scale.html` line 30 sets every sheet's
+# statistic at `.stat .v{font:700 58px/.84}`. `typography.STUDY_PX` says 68 and no sheet does.
+feature_px = 58.0
 display_px = 104.0
 turn_px = 112.0
+# A face, not a size: the head is roman here (sheet 1, line 38: `700 104px`), italic in Field Notes.
+title_italic = false
 
 [measure]
 # The three-column measure is the study's; four is allowed on a quiet page,
-# two on a page that must breathe. Every column may justify.
+# two on a page that must breathe. Every column may justify: sheet 1's body is
+# `text-align: justify` (line 20), and the floor below is what keeps a narrow one out of it.
 justify_floor_in = 2.4
 columns_body = [2, 3, 4]
 characters = [52, 62]
+justify = true
 
 [pages]
 # No `feature` and no `department`: those archetypes exist for pictures and

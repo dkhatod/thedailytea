@@ -62,9 +62,18 @@ function missingTokens(read) {
   return roster.filter((name) => !(read(name) || "").trim());
 }
 
-/** Justify only above the stance's floor: below it the word spaces gape. */
-function justifies(widthPx, floorPx) {
-  return Number.isFinite(widthPx) && Number.isFinite(floorPx) && widthPx >= floorPx;
+/** Justify only above the stance's floor, and only if the stance justifies at all.
+ *
+ * Two facts, and both are the stance's: the floor is physical (below 2.4in the word spaces gape)
+ * and the refusal is a voice (Field Notes sets its body left at every width).
+ */
+function justifies(widthPx, floorPx, allowed = true) {
+  return (
+    allowed &&
+    Number.isFinite(widthPx) &&
+    Number.isFinite(floorPx) &&
+    widthPx >= floorPx
+  );
 }
 
 /** Name the stance, or say on the page exactly which token is missing. */
@@ -89,9 +98,12 @@ function applyStance(name, root = document.documentElement) {
 /** Set each column's verdict; `.body[data-measure="justify"]` is the stylesheet's answer. */
 function applyMeasure(read, root = document) {
   const floor = parseFloat(read("--dt-justify-floor"));
+  // `never` is a stance that refuses justification; a missing token is refused before this runs,
+  // so an empty read here means the roster check already spoke.
+  const allowed = (read("--dt-justify") || "").trim() !== "never";
   for (const body of root.querySelectorAll(".body")) {
     const width = body.getBoundingClientRect().width;
-    body.dataset.measure = justifies(width, floor) ? "justify" : "ragged";
+    body.dataset.measure = justifies(width, floor, allowed) ? "justify" : "ragged";
   }
 }
 

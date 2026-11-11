@@ -83,7 +83,7 @@ def test_every_type_token_is_emitted_at_the_toml_value(path: Path) -> None:
     """The sheet the browser loads, not one rendered here: a hand-edited token is a drift too."""
     stance = load_stance(path)
     emitted = sheet_tokens((SURFACE / "stance.css").read_text(encoding="utf-8"), stance.name)
-    declared = toml_type(path)
+    declared = {key: value for key, value in toml_type(path).items() if key.endswith("_px")}
     assert sorted(declared) == sorted(f"{name}_px" for name in STEP_NAMES)
     for step in STEP_NAMES:
         assert px(emitted[f"--dt-{step}-px"]) == declared[f"{step}_px"], step
@@ -215,13 +215,14 @@ def test_a_stance_that_changes_sizes_changes_the_block() -> None:
 
 
 def test_two_stances_on_one_plan_compared() -> None:
-    """The written comparison. Falsifier 5 says "different title/body/deck"; it does not.
+    """The written comparison, restated to the data: same scale, different voice.
 
-    The two stance files declare the same `[type]` block on purpose — the stance files say so
-    themselves ("The type scale is the paper's, not the stance's: reading comfort does not vary
-    with the voice"). So the difference a reader can point at is the ink, the paper and the
-    measure policy, and this test pins both halves of that: what must differ, and what must not.
-    A stance that starts changing its scale changes the equal-set too, and this test says so.
+    The study harmonised the reading scale deliberately (directions-scale.html lines 111-112:
+    "rebuilt at the reading scale: 15px body at 1.5, decks at 18px, captions at 10.5px, a
+    ten-step scale"), so a test that demanded different sizes would be demanding the sheets
+    contradict themselves. What a reader can actually point at is the ink, the paper, the head's
+    **face** and the column's **alignment** — and this pins both halves: what must differ, and
+    what must not, so a stance that starts moving its scale goes red instead of quietly diverging.
     """
     broadside = sheet_tokens(
         stance_tokens.render_css([load_stance(BROADSIDE)]), "broadside"
@@ -238,6 +239,12 @@ def test_two_stances_on_one_plan_compared() -> None:
     # Same paper, same reading comfort: the scale does not move with the voice.
     assert scaled(broadside) == scaled(field_notes)
 
+    # The voice: a face and an alignment, which no size can carry.
+    assert broadside["--dt-title-style"] == "normal"
+    assert field_notes["--dt-title-style"] == "italic"
+    assert broadside["--dt-justify"] == "above-floor"
+    assert field_notes["--dt-justify"] == "never"
+
     # The voice is in the ink and the paper. These are the numbers a computed style can name.
     assert broadside["--dt-ink"] == "#12100d" and field_notes["--dt-ink"] == "#1d1a15"
     assert broadside["--dt-paper"] == "#f7f2e5" and field_notes["--dt-paper"] == "#f5f0e3"
@@ -245,6 +252,32 @@ def test_two_stances_on_one_plan_compared() -> None:
         field_notes["--dt-ink"],
         field_notes["--dt-paper"],
     )
+
+
+def test_the_statistic_is_the_sheets_number_not_the_studys() -> None:
+    """Every sheet sets its statistic at 58px; `typography.STUDY_PX` says 68 and no sheet does.
+
+    A stance value with no line behind it is the drift these files exist to stop, so the number is
+    checked against the sheet, not against a memory of the study.
+    """
+    sheet = ROOT / "docs" / "studies" / "directions-scale.html"
+    line = sheet.read_text(encoding="utf-8").splitlines()[29]
+    assert "58px" in line, "the sheet's statistic rule moved; re-read it before trusting 58"
+    for path in (BROADSIDE, FIELD_NOTES):
+        stance = load_stance(path)
+        assert stance.scale.size("feature") == 58.0, path.stem
+        # And the grid still decides the line box: 58 x 0.96 = 55.68 asks for 22 rows.
+        assert stance.scale.grid_rows("feature") == 22
+
+
+def test_the_two_voices_differ_in_face_and_alignment_not_in_size() -> None:
+    """The falsifier, stated as the reader meets it: font-style and text-align, not px."""
+    broadside = load_stance(BROADSIDE)
+    field_notes = load_stance(FIELD_NOTES)
+    assert (broadside.title_italic, broadside.justify) == (False, True)
+    assert (field_notes.title_italic, field_notes.justify) == (True, False)
+    broadside_px = [step.px for step in broadside.scale.steps]
+    assert broadside_px == [step.px for step in field_notes.scale.steps]
 
 
 # --- The drift gate: the committed sheet is what the reader renders now --------------------

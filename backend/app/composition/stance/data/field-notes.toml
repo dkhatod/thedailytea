@@ -30,17 +30,21 @@ body_px = 15.0  # sheet 4 line 87
 deck_px = 18.0  # not on sheet 4 (this voice prints no deck)
 second_px = 24.0  # not on sheet 4; the shared pull quote is 24 (line 24)
 section_px = 30.0  # not on sheet 4
-title_px = 46.0  # sheet 4 line 86, italic there: the size is Broadside's title step too
-feature_px = 68.0  # not on sheet 4: this voice prints no statistic ([devices] statistic = false)
+title_px = 46.0  # sheet 4 line 86: the size is Broadside's title step too
+feature_px = 58.0  # sheet 4 shares the statistic rule (line 30), as every sheet does
 display_px = 104.0  # not on sheet 4: its largest type is its 46px head
 turn_px = 112.0  # not on sheet 4
+title_italic = true  # sheet 4 line 86: `font:italic 400 46px`. A face, not a size
 
 [measure]
 # One column, wide enough to hold the same characters per line as broadside's
 # three. The band is the reader's and does not widen because the page is quiet.
+# This voice never justifies: sheet 4 line 87 sets the body `text-align: left`,
+# and a ragged column is the notebook's whole reading manner, not a width effect.
 justify_floor_in = 2.4
 columns_body = [1, 2]
 characters = [52, 62]
+justify = false
 
 [pages]
 # `catch-up` is refused on purpose: a page of competing heads fights the note

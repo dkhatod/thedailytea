@@ -13,6 +13,11 @@ reader imports this package yet — F2..F5 do.
 
 from __future__ import annotations
 
+from app.composition.stance.registry import (
+    ARCHETYPES,
+    DEVICES,
+    SHORT_EDITION_PAGES,
+)
 from app.composition.stance.stance_file import (
     STANCE_DIR,
     dump_stance,
@@ -20,9 +25,6 @@ from app.composition.stance.stance_file import (
     parse_stance,
 )
 from app.composition.stance.stances import (
-    ARCHETYPES,
-    DEVICES,
-    SHORT_EDITION_PAGES,
     STANCE_CODES,
     GestureBudget,
     Stance,

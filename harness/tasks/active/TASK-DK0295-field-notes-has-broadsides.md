@@ -4,7 +4,7 @@ title: "Field Notes has broadside's type scale"
 owner: "Dhruv Khatod"
 branch: ""
 base: "f00e82ff60f35372d13d47b9fba17cec4abbfcd5"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: BLOCKED
+status: IN_PROGRESS
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -78,6 +78,11 @@ values. Keep `broadside` as it is unless a sheet says otherwise.
 3. Assert the three-role difference through the token emitter; report the phone reserve separately.
 
 ## Progress
+- 2026-11-11 (2): the owner answered **A**, and gave the 58. `[type] title_italic` and `[measure] justify` are read,
+  refused when wrong, and drawn: Field Notes renders an italic head over a ragged column, Broadside a roman head
+  justified. `feature_px = 58.0` in both, cited to the sheet. The falsifier is restated to the data — face and
+  alignment differ, sizes do not — and asserted as computed `font-style`/`text-align`. Two files were over budget
+  (381/352, 147/142); both were split, no ceiling raised.
 - 2026-11-11: read all five sheets. Sheet 4 fixes three of the ten steps and inherits the other seven from the
   reading scale the study sets for every sheet on purpose. Proposal recorded, numbers **not** landed (a scale is a
   design decision). `field-notes.toml`'s `[type]` now carries the citation for each value; no number moved, and
@@ -122,9 +127,9 @@ the same 15. The
 sheet's difference is a **face** (italic), an **alignment** (left), and the **margin** — none of which `[type]` can
 express. That matches ADR-0071 §1: Broadside's personality is *the type*; Field Notes' is *the margin*.
 
-**Proposal, two options — nothing landed.**
+**Landed, on the owner's answer (A): the two facts, not a scale.**
 
-- **A (recommended). No new scale.** Record the finding where the next reader finds it (done: `[type]` in
+- **A, taken.** Record the finding where the next reader finds it (done: `[type]` in
   `field-notes.toml` now cites sheet 4 line by line, values unchanged). The design fix is in the model, not the toml:
   a `[type]` **face** (`title_italic = true`) and a `[measure]` **justify flag** (`justify = false`, sheet 4 line 87).
   Both are schema changes in `stance_file.py`/`stances.py`, so they are a backend task, not this one.
@@ -143,7 +148,44 @@ spending the voice on 2px.*
 `typography.STUDY_PX`, not a sheet number. `feature_px = 58` is a one-line change with a citation — but it moves
 **Broadside**, which this task may not churn, so it is the owner's call, not mine.
 
-**What changed:** `backend/app/composition/stance/data/field-notes.toml` `[type]` — comments only, no value moved.
+**The falsifier, as computed in a browser** (`scripts/slice/tests/stance-dom.mjs`, one plan, 1440px):
+
+| role | broadside | field-notes | differs? |
+|---|---|---|---|
+| `.region.lead h2.head` `font-style` | `normal` | `italic` | **yes** — the face |
+| `.region.lead .body` `text-align` | `justify` | `start` | **yes** — the alignment |
+| `.region.lead .body` `data-measure` | `justify` | `ragged` | **yes** — the refusal wins over the floor |
+| head `font-size` | 46px | 46px | no |
+| body `font-size` / `line-height` | 15px / 22.5px | 15px / 22.5px | no |
+| `.stat .value` | 58px / 55px | 58px / 55px | no — one scale, one statistic |
+
+**The emitted sheet** (`surface/stance.css`, field-notes block) — the whole falsifier:
+
+```diff
+   --dt-title-px: 46px;
+   --dt-title-line: 47.5px;
+-  --dt-feature-px: 68px;
+-  --dt-feature-line: 65px;
++  --dt-feature-px: 58px;
++  --dt-feature-line: 55px;
+   --dt-display-px: 104px;
+   --dt-turn-px: 112px;
+   --dt-measure-px: 465px;
++  --dt-justify: never;        # broadside: above-floor
+   --dt-justify-floor: 230.4px;
++  --dt-title-style: italic;   # broadside: normal
+```
+
+**Split rather than raised.** `stance_file.py` 381 -> 316 (budget 352): the typed field readers, including the new
+flag reader, are `fields.py`. `stances.py` 147 -> 114 (budget 142): the closed sets (`ARCHETYPES`, `DEVICES`,
+`SHORT_EDITION_PAGES`) are `registry.py`. `typography.py` is untouched (389/394): `Measure` keeps the validated facts,
+and the face and the alignment stay on the voice, where nothing validates them. No assertion was edited to make the
+move pass.
+
+**What changed:** `stance/{fields,registry}.py` (new), `stance/{stances,stance_file,__init__}.py`,
+`intent/archetypes.py` (comment), both `data/*.toml`, `docs/paper-stance-build.md`'s file sample, the surface
+(`stance_tokens.py`, `slice.css`, `slice.js`), the three slice test modules, and
+`backend/tests/test_composition_stance_voice.py` (new).
 `scripts/slice/stance_tokens.py --write` regenerates `scripts/slice/surface/stance.css` **byte-identical**.
 
 ## Claims
@@ -156,8 +198,10 @@ spending the voice on 2px.*
 |---|---|---|---|
 | The two shipped stances declare the same ten type sizes. | `PYTHONPATH=backend uv run python -c "…load_stance(both); print([s.px for s in …])"` -> both lists | 10/10 equal (10.5, 13.5, 15, 18, 24, 30, 46, 68, 104, 112) | equal sizes, not equal voices: ink, measure, columns, pages and devices differ |
 | Sheet 4 states three of the ten steps, and two of those are Broadside's own numbers. | `grep -n '^\.fn h2\|^\.fn \.body \.body\|^\.fn \.note' docs/studies/directions-scale.html` -> 86, 87, 90 | 46 (+italic), 15 (+left), 11.5 | the sheet's *face* and *alignment* have no field in the stance model |
-| No type number moved in this task. | `scripts/slice/stance_tokens.py --write` then `diff` against the committed sheet | byte-identical (0 lines) | the comments in the toml are not read by any test |
-| The surface draws a changed step, so the emitter is data-driven, not constant. | `node --test scripts/slice/tests/…` + `pytest scripts/slice/tests` | 13 passed, 8 passed, 3 passed; a synthetic `body_px = 17` stance emits 17px / 25px | none of this makes *these two* stances differ |
+| `feature` is 58 in both stances, and the sheet says so. | `docs/studies/directions-scale.html` line 30 -> `58px`; `pytest backend/tests/test_composition_stance_voice.py` | 58.0 in both, line box 55px (22 rows) | the earlier study set its statistic the same way; no sheet says 68 |
+| The two stances differ in a face and an alignment, computed, not in a size. | `node --test scripts/slice/tests/stance-dom.mjs` -> `headFace`, `bodyAlign`, and every size | 3 passed: `normal`/`italic`, `justify`/`start`, sizes equal (46/15/18/58/10.5) | a reader cannot see more difference than this; the sheets state no more |
+| A wrong flag is refused by name, and a missing one is not defaulted. | `uv run pytest backend/tests/test_composition_stance_voice.py -q` | 8 passed (`bad_value: type.title_italic`, `bad_value: measure.justify`, `missing_key`) | the refusal is per field; a stance with two wrong keys reports the first |
+| The move was a move: no assertion changed to fit it. | `git diff -- backend/app/composition/stance/` -> test files absent; `uv run pytest backend/tests/test_composition_stance.py -q` | tests unchanged, 22 passed | the two new modules have no tests of their own beyond the loader's |
 | No A4 page overflow is introduced (falsifier 4). | Playwright over `harness-local/slice/out/{synthetic,long-read,sparse,image-heavy}` at 1440px, both stances -> page height vs `min-height` | 0 pages over, before and after (the phone's 880/844 is named, not fixed) | the phone format |
 | The statement to the owner (finding, not a number) | this file, "One line for the owner" | 1 sentence | a reader cannot see a face the model cannot say |
 
@@ -175,15 +219,13 @@ spending the voice on 2px.*
 -->
 
 ## Blockers
-- **The owner's decision (Option A or B above).** A stance's scale is a design decision; the sheets do not settle it in
-  this task's favour, so the answer is a judgement about what a voice is, not a number I can read off a line.
+- none. (`backend/app/composition/` is a `gated` doc trigger: a two-key format extension with no new reason code. An
+  ADR for it is owed by a human; this session does not draft one and no code depends on it.)
 
 ## Terminal Status
-- **Current state:** proposed, nothing landed except the citation comments in `field-notes.toml`; `[type]` values and
-  the generated `surface/stance.css` are unchanged.
-- **Next action:** the owner answers A or B. On A, open the schema task (`[type]` face, `[measure]` justify). On B,
-  `brief_px = 11.5` is a one-line edit plus `stance_tokens.py --write` and the three-role assertion in
-  `scripts/slice/tests/stance-dom.mjs`.
+- **Current state:** implemented. Two stances, two voices: same scale, different face and alignment, both drawn and
+  both asserted as computed values.
+- **Next action:** review, then a PR. No harness gate was run from this session.
 - **PR:** none yet.
 - **Merge commit:** none.
 

@@ -12,7 +12,7 @@ plate, had 3 blocks and no picture* — instead of a quiet downgrade. A silent d
 paper becomes a feed: the reader is told a page is a reading page when a feature was wanted and
 nothing said so.
 
-**The role table.** Seven archetypes from `stances.ARCHETYPES`, plus the two pages ADR-0071 §2
+**The role table.** Seven archetypes from `registry.ARCHETYPES`, plus the two pages ADR-0071 §2
 allows once an edition. Each row states the facts it reads.
 
 | role | earns | refuses (in the role's words) |
@@ -79,7 +79,7 @@ __all__ = [
     "signature",
 ]
 
-#: The seven archetypes are the stance's closed registry (`stances.ARCHETYPES`); `turn` and the
+#: The seven archetypes are the stance's closed registry (`registry.ARCHETYPES`); `turn` and the
 #: `photo_essay` are the two pages ADR-0071 §2 allows once an edition, and neither is an
 #: archetype there — a stance permits the essay as a *device* and rations the turn by its gesture
 #: budget. One order, declared: it is the editorial order (a paper reaches for a reading page

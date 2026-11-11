@@ -140,15 +140,16 @@ body {
    three lines instead of two. Type may not grow a page past its paper, so every story head is
    the `title` step and `display` and `turn` stay unused here. `--dt-display-px` is still emitted:
    geoemetry, not type, is what would have to move. */
-h2.head { margin: .1rem 0 .4rem; font-size: var(--dt-title-px); line-height: var(--dt-title-line); text-wrap: balance; letter-spacing: -.01em; }
+h2.head { margin: .1rem 0 .4rem; font-size: var(--dt-title-px); line-height: var(--dt-title-line); font-style: var(--dt-title-style); text-wrap: balance; letter-spacing: -.01em; }
 .region.continuation h2.head { font-size: var(--dt-second-px); line-height: var(--dt-second-line); }
 .deck { margin: .55rem 0 0; font-size: var(--dt-deck-px); line-height: var(--dt-deck-line); color: var(--ink); max-width: var(--measure); }
 .byline { font-family: var(--sans); font-size: var(--dt-caption-px); letter-spacing: .06em; color: var(--quiet); margin: .5rem 0 1rem; }
 
 /* The body column, at the stance's size and on its grid. Ragged right until `slice.js` measures
-   the column and sets `data-measure`: below the stance's justify floor the word spaces gape, so a
-   narrow column keeps this reading and is never justified. Justified text gets the word-space
-   correction that keeps a serif column from showing rivers. */
+   the column and sets `data-measure`, which takes two facts: the stance's justify floor (below it
+   the word spaces gape) and the stance's own refusal (`--dt-justify: never`, a voice whose sheet
+   sets its body left). Justified text gets the word-space correction that keeps a serif column
+   from showing rivers. */
 .body {
   max-width: var(--measure);
   font-size: var(--dt-body-px);

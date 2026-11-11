@@ -124,7 +124,12 @@ def tokens(stance: Stance) -> tuple[tuple[str, str], ...]:
             # The widest column the stance's character range allows at its body size. The page
             # takes the narrower of this and the column the plan drew.
             ("--dt-measure-px", _px(measure.characters[1] * CHARS_PER_EM * body.px)),
+            # The voice's own alignment, which wins over the floor: Field Notes' sheet sets its
+            # body left (directions-scale.html line 87) and is ragged at every width.
+            ("--dt-justify", "above-floor" if stance.justify else "never"),
             ("--dt-justify-floor", _px(measure.justify_floor_in * INCH_PX)),
+            # The head's face. A face is not a size, so it is not a step: one token, two values.
+            ("--dt-title-style", "italic" if stance.title_italic else "normal"),
             # The body's leading as a ratio, for the lines that scale with their element
             # instead of sitting on the grid: an inherited *pixel* line box would hand the
             # 10.5px folio the body's 22.5px and grow every page by seven.

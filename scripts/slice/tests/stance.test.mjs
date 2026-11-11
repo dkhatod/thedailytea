@@ -83,11 +83,14 @@ function styleOf(tokens) {
 }
 
 const WHOLE = {
-  "--dt-token-names": "--dt-ink --dt-body-px --dt-body-line --dt-justify-floor",
+  "--dt-token-names":
+    "--dt-ink --dt-body-px --dt-body-line --dt-justify --dt-justify-floor --dt-title-style",
   "--dt-ink": "#12100d",
   "--dt-body-px": "15px",
   "--dt-body-line": "22.5px",
+  "--dt-justify": "above-floor",
   "--dt-justify-floor": "230.4px",
+  "--dt-title-style": "normal",
 };
 
 test("the stance is the plan's, and ?stance= re-rolls it", () => {
@@ -136,6 +139,10 @@ test("justify is on above the floor and off below it", () => {
   // A column the browser has not laid out (or a sheet that lost the floor) is not justified.
   assert.equal(api.justifies(Number.NaN, 230.4), false);
   assert.equal(api.justifies(465, Number.NaN), false);
+  // And a voice that refuses justification is ragged however wide the column grows: the floor is
+  // physical, the refusal is a voice (Field Notes' sheet sets its body left).
+  assert.equal(api.justifies(465, 230.4, false), false);
+  assert.equal(api.justifies(1200, 230.4, false), false);
 });
 
 test("each column gets the verdict its own width earns", () => {
@@ -149,5 +156,17 @@ test("each column gets the verdict its own width earns", () => {
   bodies.push(wide, narrow);
   api.applyMeasure((name) => WHOLE[name] ?? "");
   assert.equal(wide.dataset.measure, "justify");
+  assert.equal(narrow.dataset.measure, "ragged");
+});
+
+test("a stance that refuses justification is ragged at every width", () => {
+  const refusing = { ...WHOLE, "--dt-justify": "never" };
+  const { api, bodies } = surfaceWith({ getComputedStyle: styleOf(refusing) });
+  const column = (width) => ({ dataset: {}, getBoundingClientRect: () => ({ width }) });
+  const wide = column(1200);
+  const narrow = column(180);
+  bodies.push(wide, narrow);
+  api.applyMeasure((name) => refusing[name] ?? "");
+  assert.equal(wide.dataset.measure, "ragged");
   assert.equal(narrow.dataset.measure, "ragged");
 });
