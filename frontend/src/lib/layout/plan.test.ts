@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
 	buildPagePlan,
 	clampSpan,
-	gridColumnsClass,
 	normalizeStyle,
 	packRows,
 	PARTIAL_NOTICE,
@@ -11,7 +10,6 @@ import {
 	assignColumns,
 	sectionMeta,
 	sheetLetter,
-	spanClass,
 	storySpans,
 	summariseSources
 } from './plan';
@@ -83,10 +81,6 @@ describe('normalizeStyle and spanClass', () => {
 		expect(normalizeStyle('carousel')).toBe('list');
 	});
 
-	it('maps every span to a literal class', () => {
-		expect(spanClass(8)).toBe('min-[720px]:col-span-8');
-		expect(spanClass(100)).toBe('min-[720px]:col-span-12');
-	});
 });
 
 describe('buildPagePlan', () => {
@@ -224,12 +218,6 @@ describe('notices and sources', () => {
 		]);
 	});
 
-	it('chooses grid columns from the number of cells', () => {
-		expect(gridColumnsClass(1)).toBe('');
-		expect(gridColumnsClass(2)).toBe('@xl:grid-cols-2');
-		expect(gridColumnsClass(3)).toBe('@xl:grid-cols-3');
-		expect(gridColumnsClass(4)).toContain('@4xl:grid-cols-4');
-	});
 });
 
 describe('invariants over many layouts', () => {

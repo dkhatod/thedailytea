@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-	domainOf,
 	formatClock,
 	formatItemWhen,
 	formatLongDate,
@@ -37,12 +36,6 @@ describe('times in the owner timezone', () => {
 });
 
 describe('links', () => {
-	it('extracts a domain without www', () => {
-		expect(domainOf('https://www.example.com/a/b')).toBe('example.com');
-		expect(domainOf('not a url')).toBeNull();
-		expect(domainOf(null)).toBeNull();
-	});
-
 	it('only allows http and https hrefs', () => {
 		expect(safeHref('https://example.com/x')).toBe('https://example.com/x');
 		expect(safeHref('http://example.com')).toBe('http://example.com/');

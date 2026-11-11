@@ -267,8 +267,6 @@ export function blockStyle(
 
 /** Rows the composer reserves above a panel's first tile for its header. */
 export const PANEL_HEADER_ROWS = CONTRACT.panelHeaderRows;
-/** Rows reserved below a panel's last tile for its footer line. */
-export const PANEL_FOOTER_ROWS = CONTRACT.panelFooterRows;
 
 /** A media panel on a page: one block, drawn as one unit (ADR-0017). */
 export interface PanelGroup {
@@ -460,9 +458,6 @@ export function pageBox(edition: Edition, page?: string): PageBox | null {
     rows: Math.floor(contentHeightPx / rowPx),
   };
 }
-
-/** Rows the composer reserves above a section that starts below another one. */
-export const SHARED_LABEL_ROWS = CONTRACT.sharedLabelRows;
 
 /** A department label on a sheet that holds the end of one section and the start of another. */
 export interface SectionLabel {

@@ -146,40 +146,6 @@ export function buildPagePlan(edition: Edition): PagePlan {
 	return { format: 'full', notice, rows, narrow: false, itemCount, sourceCount };
 }
 
-/**
- * Tailwind only emits classes it can see as whole strings, so the twelve span
- * classes are written out rather than built from a number.
- */
-const SPAN_CLASSES: Record<number, string> = {
-	1: 'min-[720px]:col-span-1',
-	2: 'min-[720px]:col-span-2',
-	3: 'min-[720px]:col-span-3',
-	4: 'min-[720px]:col-span-4',
-	5: 'min-[720px]:col-span-5',
-	6: 'min-[720px]:col-span-6',
-	7: 'min-[720px]:col-span-7',
-	8: 'min-[720px]:col-span-8',
-	9: 'min-[720px]:col-span-9',
-	10: 'min-[720px]:col-span-10',
-	11: 'min-[720px]:col-span-11',
-	12: 'min-[720px]:col-span-12'
-};
-
-export function spanClass(span: number): string {
-	return SPAN_CLASSES[clampSpan(span)];
-}
-
-/**
- * Column count for a `grid` section, from how many cells it holds. Literal
- * class strings, for the same reason as the span classes.
- */
-export function gridColumnsClass(cells: number): string {
-	if (cells <= 1) return '';
-	if (cells === 2) return '@xl:grid-cols-2';
-	if (cells === 3) return '@xl:grid-cols-3';
-	return '@xl:grid-cols-2 @4xl:grid-cols-4';
-}
-
 export interface SourceSummary {
 	/** The platform when known ("Substack"), otherwise the source's own name. */
 	name: string;

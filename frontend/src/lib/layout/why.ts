@@ -161,11 +161,6 @@ export function whyFor(item: EditionItem): WhyFacts {
 	return { source, deciding, supporting, presented };
 }
 
-/** The section title a placement belongs to, for the popover's own heading. */
-export function sectionTitleFor(item: EditionItem, layout: FrozenLayout): string {
-	return layout.sections.find((section) => section.key === item.sectionKey)?.title ?? item.sectionKey;
-}
-
 /**
  * Whether an open popover owns the Escape key right now.
  *

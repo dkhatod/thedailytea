@@ -59,16 +59,6 @@ export function formatItemWhen(
 	}).format(new Date(iso));
 }
 
-/** The host to print beside a link on paper. Null when the URL is unusable. */
-export function domainOf(url: string | null): string | null {
-	if (!url) return null;
-	try {
-		return new URL(url).hostname.replace(/^www\./, '');
-	} catch {
-		return null;
-	}
-}
-
 /** Only http(s) links become anchors; anything else is rendered as plain text. */
 export function safeHref(url: string | null): string | null {
 	if (!url) return null;
