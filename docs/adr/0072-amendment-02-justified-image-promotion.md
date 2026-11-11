@@ -1,8 +1,7 @@
 # ADR-0072 amendment 02: a justified image promotion
 
-- **Status:** **proposed.** The owner approved the capability
-  (`harness-local/answers.md`, "Two decisions the accepted ADRs must be amended for"). This file
-  states it as a rule with a falsifier. A human merges it with the code.
+- **Status:** **accepted by the owner.** This decision is not proof of implementation; the
+  changes and rendered evidence below remain required before the capability is claimed.
 - **Date:** 2026-11-11.
 - **Amends:** [amendment 01](0072-amendment-01-vocabulary.md) §1a item 4 — "a move is recorded with a
   direction that may only be later". It **narrows** that invariant for one case and leaves the rest

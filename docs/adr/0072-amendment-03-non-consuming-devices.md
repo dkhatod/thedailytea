@@ -1,8 +1,7 @@
 # ADR-0072 amendment 03: non-consuming devices
 
-- **Status:** **proposed.** The owner approved the capability
-  (`harness-local/answers.md`, "Two decisions the accepted ADRs must be amended for"). This file
-  states it as a rule with a falsifier. A human merges it with the code.
+- **Status:** **accepted by the owner.** This decision is not proof of implementation; the
+  changes and rendered evidence below remain required before the capability is claimed.
 - **Date:** 2026-11-11.
 - **Amends:** [amendment 01](0072-amendment-01-vocabulary.md) §1a item 5 — "nothing is printed twice
   and nothing silently disappears". It **narrows** that invariant: a source block consumes its
@@ -80,9 +79,10 @@ as a device — Q33 suppresses a repeated picture, and this amendment does not r
 consumes, a text device does not.
 
 **Why the narrowing is bounded.** "Nothing prints twice" exists so a reader is not given the same
-words twice as if they were two things. A device does not claim two things: it prints a label, cites
-the block it came from, its passage prints in full in the same edition, and the counts do not move.
-Remove any of the four and it is a duplicate again, refused by the same checks.
+words twice as if they were two things. A device does not claim two things: it is recognizably a
+device, cites the block it came from, its passage prints in full in the same edition, and the counts
+do not move. The reader-visible treatment is not required to use a literal label. Remove any of these
+conditions and the device is no longer justified by this exception.
 
 ## The claims, and the tests that prove them
 

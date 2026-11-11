@@ -36,6 +36,13 @@ ornamental dividers printed. These are separate decisions and need separate reas
 This policy does not decide how to select a lead image, promote it, crop it, or place it. It does
 not classify an advertisement as a divider. Other exclusion rules retain their own reasons.
 
+## Tradeoff
+
+An unnamed divider without reliable divider evidence may print once as an ordinary image. That can
+leave unwanted decoration in a page; repetition alone cannot identify it as a divider. Review the
+rendered edition and the source evidence before widening the detector. This is a known tradeoff,
+not a claim that every unnamed image is content.
+
 ## Evidence required for implementation
 
 - A named divider is suppressed even on its first occurrence and remains in source accounting.
