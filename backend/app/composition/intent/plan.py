@@ -10,7 +10,7 @@ Two shapes, one plan: the width decides the measure, not the page's contents.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from typing import Any, Final
 
 from app.composition.intent import furniture, pagination, subheads
@@ -42,6 +42,12 @@ from app.composition.intent.segments import (
     own_title,
     region_label,
 )
+from app.composition.intent.steps import (
+    monotone_runs as monotone_runs,
+)
+from app.composition.intent.steps import (
+    step_for as step_for,
+)
 
 RENDERER: Final[dict[str, Any]] = {
     "name": "paper-surface",
@@ -67,109 +73,6 @@ def _remainder_use_for_regions(regions: list[dict[str, Any]]) -> str | None:
         if region.get("role") == "stat" or region.get("pull_quote"):
             return "margin-column"
     return None
-
-
-def _remainder_use(page: Page) -> str | None:
-    """What uses the space beside the body column, or None when the body fills the box.
-
-    A margin column is a designed element only when something is printed in it: a stat, a
-    repeated quote, or a picture. Otherwise the leftover is dead air, and the page says so.
-    """
-    has_device = any(region.get("role") == "stat" or region.get("pull_quote") for region in ())
-    return "margin-column" if has_device else None
-
-
-#: The lines of the next story's opening a page must be able to take for step 2 to be answered
-#: `page.next-story-refused`: its head and this many lines of its first paragraph.
-OPENING_LINES: Final[int] = 4
-
-
-def step_for(index: int, pages: Sequence[Mapping[str, Any]], box: Any, contract: Any) -> dict:
-    """Which of the four steps this page's foot reached, with the numbers (TASK-DK0330).
-
-    The order is `ADR-0071` amendment 01 §3 and it is not a menu. This answers it at the only
-    place that can see the whole edition: a page whose story ended and whose *next page* opens
-    another story is a step-2 hole — the opening is what the room was for — and it states what the
-    opening needed and what the room was. Every other conspicuous hole is step 4: the material is
-    spent, the page is short on purpose, and the paper says so (`ADR-0060`).
-
-    Step 1 has nothing to say: the paginator already placed everything that fit. Step 3, a device,
-    is **never** the answer to a hole — a repeat needs a job, and "it balances the column" is not
-    one — so no branch here can reach for a quote.
-    """
-    from app.composition.intent.placement import SHORT_SHARE
-
-    page = pages[index]
-    grid = page.get("grid")
-    if not page.get("regions") or not grid:
-        return {}
-    room = furniture.capacity_for(box, page["role"], page["number"])
-    free = room - float(page.get("used_px") or 0.0)
-    if room <= 0 or free < room * SHORT_SHARE:
-        return {}
-    following = pages[index + 1] if index + 1 < len(pages) else None
-    opens = following is not None and following.get("item") != page.get("item")
-    params = {
-        "page": page["number"],
-        "used_px": round(float(page.get("used_px") or 0.0), 1),
-        "room_px": round(room, 1),
-        "free_px": round(free, 1),
-        "share": round(free / room, 3),
-        "why": (page.get("reason") or {}).get("code", ""),
-    }
-    if opens:
-        blocks = (following.get("regions") or [{}])[0].get("blocks", {})
-        head = next(iter(blocks.get("body") or ()), None)
-        lines = box.line_px * OPENING_LINES
-        # The head is a display step, so its height is not the body's: two body lines is the
-        # bootstrap the paginator states elsewhere for a head before anything is measured.
-        head_px = box.line_px * 2
-        return {
-            "step": 2,
-            "code": "page.next-story-refused",
-            **params,
-            "next_item": following.get("item"),
-            "needed_px": round(head_px + lines, 1),
-            "lines": OPENING_LINES,
-            "head": None
-            if head is None
-            else {"block": head.get("block"), "kind": head.get("kind")},
-        }
-    why = params["why"]
-    if why == "break.source-exhausted":
-        return {"step": 4, "code": "page.paced-short", **params}
-    # A hole the paginator made — a section boundary that moved, a paragraph that would not split —
-    # is step 1's question and the boundary rule's answer. The page states which break decided it,
-    # so a reviewer can argue with the rule instead of the page (TASK-DK0330).
-    return {"step": 1, "code": "page.laid-out-short", **params}
-
-
-#: How many consecutive content pages of one shape a reader feels as monotony.
-MONOTONE_RUN: Final[int] = 3
-
-
-def monotone_runs(pages: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
-    """The runs of same-shape content pages, as page numbers. Named, never refused.
-
-    A page's shape is the grid it draws (its columns and its span), which is what a reader sees
-    when they turn: three pages of two columns of one story is not a variation of pace.
-    """
-    runs: list[dict[str, Any]] = []
-    shape: tuple[int, int] | None = None
-    numbers: list[int] = []
-    for page in pages:
-        grid = page.get("grid")
-        if not page.get("regions") or not grid:
-            continue
-        this = (int(grid["columns"]), int(grid["span"]))
-        if this != shape:
-            if len(numbers) >= MONOTONE_RUN:
-                runs.append({"shape": list(shape or ()), "pages": numbers})
-            shape, numbers = this, []
-        numbers.append(int(page["number"]))
-    if len(numbers) >= MONOTONE_RUN:
-        runs.append({"shape": list(shape or ()), "pages": numbers})
-    return runs
 
 
 def _shape(shape: str) -> dict[str, Any]:
@@ -493,6 +396,42 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
     return {"regions": regions, "wide": shape["wide"]}
 
 
+
+def _opening_region(
+    page: Page, placed: Any, contract: Contract, shape: dict[str, Any]
+) -> dict[str, Any]:
+    """The page's second placement, drawn as the page it would have been: its own item, its head.
+
+    Built by the one function that draws a placement (`_story`) from a page that states it alone, so
+    the opening's rows, opener, note flags and ranges cannot disagree with the page's own. Its role
+    is `opening`: the renderer draws it after the page's material, and the reader meets a new story
+    under its own title rather than under the page's running head (TASK-DK0341).
+    """
+    head = placed.head[1] if placed.head[0] else ("", "", "")
+    alone = replace(
+        page,
+        item=placed.item,
+        role="reading",
+        blocks=placed.blocks,
+        ranges=placed.ranges,
+        passages=placed.passages,
+        pictures=(),
+        picture_boxes=(),
+        deferred_blocks=(),
+        repeats=(),
+        shrunk=(),
+        segment=placed.segment,
+        opens=placed.opens,
+        head=head,
+        identity=(),
+        identity_block=placed.blocks[0],
+        used_px=placed.used_px,
+        extra=(),
+    )
+    opening = _story(alone, contract, shape)["regions"][0]
+    return {**opening, "role": "opening", "continued": False, "item": placed.item}
+
+
 def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
     """The plan the intermediate surface draws. Deterministic for a given shape."""
     chosen = _shape(shape)
@@ -557,6 +496,8 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
             # The owner's pin, on the page that prints the story it decided prints. Absent on an
             # edition with no pin, so that plan is byte-identical (TASK-DK0326).
             **({"pins": [reason.as_dict() for reason in page.pins]} if page.pins else {}),
+            # Each placement, with its own item and head: a piece that opens names itself.
+            **({"placements": [p.as_dict() for p in page.placements]} if page.extra else {}),
             "text_w": round(chosen_box.text_w, 1),
             "remainder_px": round(max(0.0, chosen_box.content_w - chosen_box.text_w), 1),
             "remainder_use": None,
@@ -606,6 +547,9 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
             pages.append(row)
             continue
         story = _story(page, contract, chosen)
+        story["regions"].extend(
+            _opening_region(page, placed, contract, chosen) for placed in page.extra
+        )
         row["regions"] = story["regions"]
         row["wide"] = story["wide"]
         row["remainder_use"] = _remainder_use_for_regions(story["regions"])

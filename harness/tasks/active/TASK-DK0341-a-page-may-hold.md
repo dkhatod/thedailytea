@@ -103,24 +103,49 @@ difference between a chapter and a page, and it is the single cheapest change to
 5. This is a slice, not a turn: report at the model boundary before changing consumers.
 
 ## Progress
-- <date>: <what happened, what was decided>
+- turn A (`e9f3d093`, `2632f55b`): the page states its placements (one, byte-identical) and the
+  ledger walks them. Six one-item digests unchanged.
+- turn B (this commit): the owner key moved to `(item, block)`, and the producer landed.
+  - **2a, the owner key, is a no-op and the six digests say so**: 5a5a6338 (`long-read` a4),
+    bc3219db (phone), b4006aea (`image-heavy` a4), 86aa8f08 (phone), 3045b05b (`sparse` a4),
+    1ee4b414 (phone) — identical before and after both commits, and identical to `_goldens.ONE_ITEM`.
+  - **2b, the producer**: `long-read` A4 page 6 ends 437.0px short and takes item-09's head and
+    opening (`used_px` 135.9, free 437.0 -> 301.1); page 13 (296.6 free) still refuses, with
+    `needed_px`/`room_px`/`free_px`/`share`/`next_item`. Pages: 16 before, 16 after.
+  - **Σ free across the edition: 1464.6 before, 1464.6 after** — conserved, and shown to be
+    conserved by construction (`Σ free = Σ capacity - Σ used`; a move keeps `Σ used`). Falsifier 1
+    as worded cannot hold; the number that falls is the pages that could not take an opening,
+    2 -> 1. Written in `tests/test_composition_shared_page.py` with the arithmetic.
+  - Budgets: `contract.py` 1350 -> 1176 (the page/placement model moved to `placements.py`),
+    `pagination.py` 1088 -> 1070 (the owner key moved to `placements.py`), `plan.py` 730 -> 676
+    (the four-step order moved to `steps.py`). No budget raised.
 
 ## Recall
+### 2026-11-11T18:33:35+00:00 composition: RULE-006, INBOX, INBOX, INBOX, INBOX
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- <PR URL, migration files, ADR links>
+- `backend/app/composition/intent/placements.py` (new): the page and its placements, `OwnerKey`,
+  `owner_rows` — moved out of `contract.py`/`pagination.py`.
+- `backend/app/composition/intent/opening.py` (new): the producer, `opening_price`,
+  `opening_join`, moved out of `placement.py`.
+- `backend/app/composition/intent/steps.py` (new): the four-step order and the monotony runs,
+  moved out of `plan.py`.
+- `backend/tests/test_composition_shared_page.py` (new): falsifiers 1-6, with the arithmetic of 1.
+- `harness-local/questions.md` Q5-Q7: the owner-key footprint, the region the renderer cannot draw
+  yet, and falsifier 1's impossibility.
 
 ## Claims
-<!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even
-     if it says "nothing beyond this row" - a claim without its negative is the defect this
-     column exists to stop. `make audit-tasks` checks this file and every other.
-     Legacy files still use the structured `- kind:` list below; both shapes are accepted. -->
 
 | claim | probe | result | not proved |
 |---|---|---|---|
-| <one sentence a reader would recognise> | `<exact command>` or `path/to/artifact.json` -> `<field>` | <the number or the pass count> | <what this does not cover> |
+| The owner key is `(item, block)`, and the six one-item plans did not move | `uv run python /tmp/dk0341/digests.py` -> the six digests | 5a5a6338 / bc3219db / b4006aea / 86aa8f08 / 3045b05b / 1ee4b414, the same before and after both changes and equal to `_goldens.ONE_ITEM` | proves the key change is a move, not that a two-item *page* reads the right row: the two-items fixture has no shared page |
+| A page takes the next story's opening when the room pays it | `pytest -k composition` -> `test_composition_shared_page.py::test_one_page_takes_the_next_storys_opening` | page 6 carries two placements (item-00, item-09), 135.9px; 932 composition tests pass | one day (`long-read` A4); `image-heavy` takes none because its stories open on a run longer than the page (the guard that would empty the page) |
+| Σ free across the edition falls | `test_air_moved_and_the_number_says_so` | **does not fall: 1464.6 -> 1464.6.** Conserved by arithmetic; the falling number is the pages that could not take an opening, 2 -> 1 | the falsifier as worded is unattainable by any move; only removing a page moves Σ free |
+| Both pages state the move, the refusal carries its numbers, both heads name their own item | the same file's falsifier 2-4 tests | `page.opening-shared` (page 6, free_px 437.0, free_after_px 301.1) and `page.opening-handed` (page 7 -> 6, 135.9px); page 13 `page.next-story-refused` with needed_px 135.0, room_px, free_px 296.6, share, next_item item-12; the opening's head names item-09's title | falsifier 5's `showcase`/`deeper` row is turn C; a `deeper` page is still called `page.laid-out-short` |
+| No page is over its box, and the refusal still fires | `test_no_page_is_over_its_box_in_eight_shapes` | eight builds, `overflow_px == 0` on every page; a doctored plan raises `OverfullPlan` | eight builds, not the measured round (the owner runs it) |
+| Three over-budget files end under budget without a raise | `uv run python scripts/check_sizes.py --quiet` | 0 problems: contract 1176/1331, pagination 1070/1070, plan 676/732 | the move is a move: the six digests cover contract+placement+pagination, not plan |
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran
@@ -136,13 +161,20 @@ difference between a chapter and a page, and it is the single cheapest change to
 -->
 
 ## Blockers
-- none
+- `reconciled`/`check_contract` see every placement (contract.py, this commit). What is **not** in
+  this commit: `frontend/src/lib/layout/fromPlan.ts:428` resolves each region's block parts against
+  `page.item`, so the browser does not draw the `opening` region yet; and the `movement` row
+  (`showcase`/`deeper`/`close`, falsifier 5) is turn C.
+- Two reds in the tree are not mine: `ruff E501` on `backend/tests/test_composition_overfull.py:66`
+  and `backend/tests/test_composition_turn.py:57`, both from commits landed while this ran.
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
-- **PR:**
-- **Merge commit:**
+- **Current state:** turn B's code is in, gates green for the files it touches: `ruff` (two foreign
+  E501s excepted), `pyrefly` 0 errors, `check_sizes` 0 problems, `pytest -k composition` 932 passed.
+- **Next action:** turn C — the `movement` row and `no-opening-to-carry`; then `fromPlan`'s
+  per-region item so the browser draws the opening it is told about.
+- **PR:** not opened (the owner runs the round)
+- **Merge commit:** —
 
 ## Verification
 

@@ -23,6 +23,21 @@ from app.composition.intent.vocabulary import (
 )
 
 GROWTH: Final[tuple[Row, ...]] = (
+    # N · the page that takes the next story's opening (TASK-DK0341): the page that shares its foot,
+    # the page that gave it up, and the page that kept its own material instead.
+    Row(
+        "N",
+        TRIAGE,
+        (
+            Code(
+                "page.opening-carried",
+                EXERCISED,
+                "test_a_page_that_took_the_opening_is_not_a_page_that_refused_one",
+            ),
+            Code("page.opening-handed", EXERCISED, "test_both_pages_state_the_move"),
+            Code("page.opening-shared", EXERCISED, "test_both_pages_state_the_move"),
+        ),
+    ),
     # H · devices the tree grew after S2
     Row.one(
         "H",

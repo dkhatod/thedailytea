@@ -101,7 +101,7 @@ STUB_PATTERN: Final[re.Pattern[str]] = re.compile(
 #: page), not a paragraph's length: it does not re-base with the column.
 MIN_LAST_LINES: Final[int] = 2
 
-# A step budget is a guard against a defect, not a plan. If it trips, the caller hears it.
+# A step budget is a guard against a defect, not a plan; if it trips, the caller hears it.
 MAX_PAGES: Final[int] = 64
 
 
@@ -441,12 +441,12 @@ def paginate(
     placed. With no schedule every page falls back to `role_for`'s front/reading rule, which is
     the paper this paginator printed before a sequence existed.
 
-    `owner` maps a block to the story it belongs to: `(story key, kind, title)`. With it, a page
-    holds one piece of material — a block from another story starts a new page *as it is placed*,
-    so a full page stays full and the rows after the boundary keep filling it. The same boundary
-    applied as a cut afterwards leaves each piece alone on the page the cut created, which is air
-    the reader paid a sheet for (TASK-DK0285); `split_at_boundaries` keeps the cut for material
-    that straddles for any other reason.
+    `owner` maps a block to the story it belongs to: `(story key, kind, title)`, narrowed from
+    a map keyed `(item, block)` by `owner_rows`. With it, a page holds one piece of material —
+    a block from another story starts a new page *as it is placed*, so a full page stays full
+    and the rows after the boundary keep filling it; the same boundary applied as a cut
+    afterwards leaves each piece alone on its page, which is air the reader paid a sheet for
+    (TASK-DK0285). `split_at_boundaries` keeps the cut for material that straddles.
     """
     findings: list[Finding] = []
     pages: list[Fitted] = []

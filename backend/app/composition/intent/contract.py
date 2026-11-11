@@ -50,6 +50,15 @@ from app.composition.intent.pin import (
     resolve,
     stories_of,
 )
+from app.composition.intent.placements import (
+    Page,
+)
+from app.composition.intent.placements import (
+    Passage as Passage,
+)
+from app.composition.intent.placements import (
+    Placement as Placement,
+)
 from app.composition.intent.segments import (
     Exclusion,
     Gap,
@@ -71,213 +80,6 @@ MIN_PAGE_BLOCKS: Final[int] = 8
 
 class ContractError(ValueError):
     """The material cannot be composed into this contract, and saying so is better."""
-
-
-@dataclass(frozen=True)
-class Passage:
-    """A run of paragraph blocks shown on one page, with the text it shows."""
-
-    range: BlockRange
-    texts: tuple[str, ...]
-
-    def as_dict(self) -> dict[str, Any]:
-        return {"range": self.range.as_dict(), "texts": list(self.texts)}
-
-
-@dataclass(frozen=True)
-class Placement:
-    """One piece of material on a page: the words, their ranges, and how they got there.
-
-    A page may carry **more than one** (TASK-DK0341): after a story ends its sheet may take the
-    next story's head and opening lines, and the next story still prints whole — a page never
-    carries a teaser. Today every page carries exactly one, derived by `Page.placements` from the
-    page's own fields, so the plan is byte-identical and every consumer keeps reading `Page` while
-    the model gains the room for the second.
-
-    One placement is the unit a reader resolves: `item` is the body its `ranges` index, `role` is
-    the job this material does on this page (a page's own role is its first placement's), and
-    `used_px` is what it spends. `Page.used_px` is the sum.
-    """
-
-    item: str
-    role: str
-    used_px: float
-    blocks: tuple[int, ...] = ()
-    ranges: tuple[BlockRange, ...] = ()
-    passages: tuple[Passage, ...] = ()
-    pictures: tuple[str, ...] = ()
-    picture_boxes: tuple[tuple[int, float, float], ...] = ()
-    deferred_blocks: tuple[int, ...] = ()
-    repeats: tuple[tuple[str, float], ...] = ()
-    shrunk: tuple[tuple[int, float, float], ...] = ()
-    segment: Segment | None = None
-    opens: bool = False
-    head: tuple[bool, tuple[str, str, str]] = (False, ("", "", ""))
-    refused: Reason | None = None
-    proposed: str | None = None
-    earned: Reason | None = None
-
-    def as_dict(self) -> dict[str, Any]:
-        """The placement as data. Key names are the page's, so a reader of one reads both."""
-        return {
-            "item": self.item,
-            "role": self.role,
-            "used_px": round(self.used_px, 1),
-            "blocks": list(self.blocks),
-            "ranges": [span.as_dict() for span in self.ranges],
-            "passages": [row.as_dict() for row in self.passages],
-            "pictures": list(self.pictures),
-            "picture_boxes": [list(row) for row in self.picture_boxes],
-            "deferred_blocks": list(self.deferred_blocks),
-            "repeats": [[name, round(height, 1)] for name, height in self.repeats],
-            "shrunk": [list(row) for row in self.shrunk],
-            "segment": None if self.segment is None else self.segment.as_dict(),
-            "opens": self.opens,
-            "head": list(self.head),
-            "refused": None if self.refused is None else self.refused.as_dict(),
-            "proposed": self.proposed,
-            "earned": None if self.earned is None else self.earned.as_dict(),
-        }
-
-
-@dataclass(frozen=True)
-class Page:
-    """One page of the slice: what it prints, and why it prints that."""
-
-    number: int
-    role: str
-    reason: Reason
-    # The item whose body `blocks` and `ranges` index. An edition prints several items, and a block
-    # index is only meaningful inside one body: a reader that resolves it against the lead's body
-    # draws another item's text under this page's head (TASK-DK0291).
-    item: str = ""
-    # The blocks the page prints, in the order the paginator put them down. Not derivable from
-    # `ranges`: a deferred picture can print behind the tail of a continued paragraph, and a set
-    # of runs cannot say which of the two comes first. One author for the order — the paginator —
-    # and the plan draws it.
-    blocks: tuple[int, ...] = ()
-    ranges: tuple[BlockRange, ...] = ()
-    passages: tuple[Passage, ...] = ()
-    pictures: tuple[str, ...] = ()
-    # The declared box of every picture on the page: (block, height_px, width_px). One number
-    # for the plan, the renderer and the gate, so the drawn box can be compared with it.
-    picture_boxes: tuple[tuple[int, float, float], ...] = ()
-    # Pictures that did not fit at or above their floor where they arrived, and print here.
-    deferred_blocks: tuple[int, ...] = ()
-    # The display repeats this page carries ("pull_quote", "figure"), with what each costs it.
-    # A repeat costs the page its height, so the page that prints it is the page that made
-    # room for it. Not `devices`: the plan's `devices` is the verdict for every device, used
-    # or withheld, and one name for two facts is how a claim starts disagreeing with itself.
-    repeats: tuple[tuple[str, float], ...] = ()
-    jump_head: str | None = None
-    #: Removed with the cap-and-tail rule (TASK-DK0300): a story prints whole, so no page continues
-    #: past another story. Kept as `None` on the plan for one revision; nothing sets it.
-    continues_from: int | None = None
-    continues_on: int | None = None
-    note: str | None = None
-    #: The role this page was planned to have and could not keep, with what it wanted and what the
-    #: page's own material had. `role` above is then the fallback (`reading`), and this is why —
-    #: a downgrade a reader can audit, never a silent one (ADR-0071 §7, Q88 §1.3).
-    refused: Reason | None = None
-    #: The role the sequence proposed for the material this page opens, and `None` on a page that
-    #: opens nothing new (a continuation). Beside `role`, so a reader can compare what was proposed
-    #: with what the page carries without re-planning the sequence (Q98 §2).
-    proposed: str | None = None
-    #: The proposal this page's own material carried, with the facts that carried it. `refused` is
-    #: its mirror: a page records one or the other, or neither when there was no proposal.
-    earned: Reason | None = None
-    #: Does this page **begin** the piece it prints? One author for the question: the contract asks
-    #: it of the pages it has already built (`cues.prints_piece`), and the head the page prints, the
-    #: section opener and the incoming cue all read this answer instead of asking again.
-    opens: bool = False
-    #: The three lines this page prints above its body — its own piece's title where it begins one,
-    #: and the deck and byline only on the page that introduces the story (`heads.head_words`).
-    #: Stated on the page because it is a fact about the page: the fold states it in the key a
-    #: measured height is filed under, and a plan that re-derived it would be a second author.
-    head: tuple[str, str, str] = ("", "", "")
-    used_px: float = 0.0
-    overflow_px: float = 0.0
-    shrunk: tuple[tuple[int, float, float], ...] = ()
-    # Which piece of material the page prints: its own title, or the label of a kind.
-    segment: Segment | None = None
-    # The block the page is named for: its first substantive one, in the contract's own words.
-    # One author for the fact, because the ledger compares the running title with it and the
-    # reader reads the title. `None` on a page that prints no body block (the back page).
-    identity_block: int | None = None
-    # Every piece of material the page prints, in reading order. One page can carry the tail
-    # of one story and the start of the next; the reader is told where the second begins
-    # instead of being handed it under the first story's name.
-    identity: tuple[Segment, ...] = ()
-    #: The owner's pins this page honours, on the page that prints the story they decided prints:
-    #: `pinned-by-owner {what, value, at}`. Bound to the field it decided — this page carries this
-    #: story — rather than asserted beside it. Absent from `as_dict` when empty, so an edition with
-    #: no pin is byte-identical to the one this engine printed before (TASK-DK0326).
-    pins: tuple[Reason, ...] = ()
-
-    @property
-    def fits(self) -> bool:
-        return self.overflow_px <= 0.5
-
-    @property
-    def placements(self) -> tuple[Placement, ...]:
-        """The material on this page, in reading order. One, until the second placement lands.
-
-        Derived from the page's own fields today, which is what makes the refactor a move: a
-        caller that reads placements now reads the same numbers `Page` states, and when a page
-        carries an opening the tuple grows and the page's totals become the sum (TASK-DK0341).
-        """
-        return (
-            Placement(
-                item=self.item,
-                role=self.role,
-                used_px=self.used_px,
-                blocks=self.blocks,
-                ranges=self.ranges,
-                passages=self.passages,
-                pictures=self.pictures,
-                picture_boxes=self.picture_boxes,
-                deferred_blocks=self.deferred_blocks,
-                repeats=self.repeats,
-                shrunk=self.shrunk,
-                segment=self.segment,
-                opens=self.opens,
-                head=self.head,
-                refused=self.refused,
-                proposed=self.proposed,
-                earned=self.earned,
-            ),
-        )
-
-    def as_dict(self) -> dict[str, Any]:
-        row: dict[str, Any] = {
-            "number": self.number,
-            "role": self.role,
-            "reason": self.reason.as_dict(),
-            "blocks": list(self.blocks),
-            "ranges": [r.as_dict() for r in self.ranges],
-            "passages": [p.as_dict() for p in self.passages],
-            "pictures": list(self.pictures),
-            "picture_boxes": [list(row) for row in self.picture_boxes],
-            "deferred_blocks": list(self.deferred_blocks),
-            "repeats": [[name, round(height, 1)] for name, height in self.repeats],
-            "jump_head": self.jump_head,
-            "note": self.note,
-            "refused": None if self.refused is None else self.refused.as_dict(),
-            "proposed": self.proposed,
-            "earned": None if self.earned is None else self.earned.as_dict(),
-            "opens": self.opens,
-            "head": list(self.head),
-            "used_px": round(self.used_px, 1),
-            "overflow_px": round(self.overflow_px, 1),
-            "fits": self.fits,
-            "shrunk": [list(row) for row in self.shrunk],
-            "segment": None if self.segment is None else self.segment.as_dict(),
-            "identity_block": self.identity_block,
-            "identity": [piece.as_dict() for piece in self.identity],
-        }
-        if self.pins:
-            row["pins"] = [reason.as_dict() for reason in self.pins]
-        return row
 
 
 @dataclass(frozen=True)
@@ -730,6 +532,7 @@ def build_intent(
     that cannot be honoured raises `PinRefused` with its three names, never a quiet fallback.
     """
     # Imported here: `placement` reads this module for the per-page rules, so the arrow is local.
+    from app.composition.intent.opening import opening_join
     from app.composition.intent.placement import pages_of, place_item
 
     # One normalisation, before anything reads a body: a media item's own `image` is a source
@@ -883,6 +686,14 @@ def build_intent(
             continue
         if first:
             placed = unit
+        # The producer: the next story's opening on the page that ended short (TASK-DK0341). It is
+        # asked here because this is the only place the last page of one story and the first page
+        # of the next are both in hand, and it answers `()` when the share rule says the room does
+        # not pay it — the refusal is `plan.step_for`'s record, with its four numbers.
+        if pages and units:
+            unit_findings.extend(
+                opening_join(pages, rows, box=unit.box, previous=units[-1][0], taken=unit)
+            )
         pages.extend(rows)
         # Every record a placed story earned, named in the edition's numbering by `pages_of`:
         # one list, so no story's records can be appended where they were written and name a
@@ -1213,9 +1024,24 @@ def reconciled(
         }
         own = None
         if plan is not None:
+            # A page's row is cut per placement too: a mixed page's second region indexes this
+            # item's neighbour's body, and a ledger handed it counts one item's rows against the
+            # other's page — the duplicate and the drop it would invent (TASK-DK0341).
+            kept = [
+                {
+                    **row,
+                    "regions": [
+                        region
+                        for region in row.get("regions") or ()
+                        if (region.get("item") or row.get("item") or contract.lead.item) == item
+                    ],
+                }
+                for row in plan.get("pages") or ()
+                if row.get("number") in numbers
+            ]
             own = {
                 **plan,
-                "pages": [row for row in plan.get("pages") or () if row.get("number") in numbers],
+                "pages": kept,
                 "held": [],
                 "unresolved": [
                     row
@@ -1294,15 +1120,15 @@ def check_contract(contract: Contract, material: Mapping[str, Any]) -> list[Find
     held = {row.item for row in contract.held}  # printed, excluded, held: the third state
     per_item: dict[str, list[int]] = {}
     for page in contract.pages:
-        # The close page belongs to the edition, not to a story's body: it carries the held list and
-        # no block, so counting it as a page of its item made a story held whole read as printed
-        # with nothing drawn, and `body.omitted` named every block of it (TASK-DK0300).
-        if not page.blocks:
-            continue
-        page_item = page.item or contract.lead.item
-        rows = per_item.setdefault(page_item, [])
-        for span in page.ranges:
-            rows.extend(range(span.start, span.end))
+        # Every **placement**, not the page's first (TASK-DK0341). The close page carries the held
+        # list and no block, so counting it as a page of its item made a story held whole read as
+        # printed with nothing drawn (TASK-DK0300); and a block that moved onto the page before its
+        # own story is printed there, so a reader of the page's own ranges alone calls it omitted —
+        # the silent drop this check exists to refuse.
+        for placed in page.placements:
+            rows = per_item.setdefault(placed.item or contract.lead.item, [])
+            for span in placed.ranges:
+                rows.extend(range(span.start, span.end))
 
     for item_id, source in bodies.items():
         # A device's range is unit-local (`devices.BlockRange`): every device this item chose must

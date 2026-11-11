@@ -1,0 +1,209 @@
+"""The page that takes the next story's opening: the producer's six falsifiers (TASK-DK0341).
+
+The edition moves in three movements (the owner's ruling): a page that ends short is the room the
+next story's head was for, and a page that takes it carries **two placements**. This module is the
+first commit that makes a page hold more than one piece, so it asserts the six falsifiers the owner
+set, in the owner's order — and it says where one of them cannot hold, with the number.
+
+Falsifier 1 is worded "Σ free across the edition falls". A move cannot do that: Σ free is
+`Σ capacity - Σ used`, and a placement moved from one page to another leaves `Σ used` unchanged.
+`test_air_moved_and_the_number_says_so` measures it and asserts conservation, then asserts the
+number that **does** fall: the pages that could not take an opening. An improvement that costs
+something elsewhere is not an improvement; an improvement that is arithmetically impossible is a
+wrong falsifier, and the measurement is how a reviewer tells the two apart.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from app.composition.intent import build_intent, furniture, surface_plan
+from app.composition.intent.boxes import OverfullPlan, refuse_overfull
+from app.composition.intent.contract import Page
+from app.composition.intent.geometry import box as page_box
+from app.composition.intent.placement import grid_of
+from app.composition.intent.voice import plan_shapes
+from tests.test_composition_two_items import two_items
+
+FREEZE = Path(__file__).resolve().parents[2] / "harness-local" / "freeze"
+SHAPES = ("a4", "phone")
+
+
+def edition(snapshot: str, shape: str) -> tuple[Any, dict[str, Any]]:
+    """The edition this engine prints for a frozen day, with the sequence that names its pages."""
+    path = FREEZE / snapshot / "material.json"
+    if not path.exists():
+        pytest.skip(f"harness-local/freeze/{snapshot} is absent: no corpus in this checkout")
+    material = json.loads(path.read_text())
+    sequence = plan_shapes(material, (shape,))[shape]
+    contract = build_intent(material, shape=shape, sequence=sequence)
+    return contract, surface_plan(contract, shape=shape)
+
+
+def frozen(snapshot: str) -> dict[str, Any]:
+    return json.loads((FREEZE / snapshot / "material.json").read_text())
+
+
+def sigma_free(pages: tuple[Page, ...], box: Any) -> float:
+    """`sum(capacity_for(box, role, number) - used_px)` over the pages that carry regions."""
+    return sum(
+        furniture.capacity_for(box, page.role, page.number) - page.used_px
+        for page in pages
+        if page.blocks or page.repeats
+    )
+
+
+def records(contract: Any, code: str) -> list[dict[str, Any]]:
+    return [dict(row.params) for row in contract.findings if row.code == code]
+
+
+def test_one_page_takes_the_next_storys_opening():
+    """The producer's premise: on `long-read` A4, page 6 ends 437.0 short and takes the opening."""
+    contract, plan = edition("long-read", "a4")
+    mixed = [page for page in contract.pages if page.extra]
+    assert len(mixed) == 1, [page.number for page in mixed]
+    (sharing,) = mixed
+    assert sharing.number == 6, sharing.number
+    (opening,) = sharing.extra
+    assert opening.item != sharing.item, "the opening is another story's material"
+    assert opening.opens, "a piece that opens here opens here"
+    assert opening.blocks and opening.ranges, "it carries words, and the ranges that name them"
+    row = next(page for page in plan["pages"] if page["number"] == sharing.number)
+    assert [placed["item"] for placed in row["placements"]] == [sharing.item, opening.item]
+
+
+def test_both_pages_state_the_move():
+    """Falsifier 2: the page that hands air and the page that takes it each say so."""
+    contract, _plan = edition("long-read", "a4")
+    (shared,) = records(contract, "page.opening-shared")
+    (handed,) = records(contract, "page.opening-handed")
+    assert shared["page"] == 6 and shared["next_item"] == handed["item"]
+    assert handed["page"] == 7 and handed["to_page"] == 6
+    assert handed["blocks"] == shared["blocks"], "both records name the rows that moved"
+    assert shared["free_px"] > shared["free_after_px"] > 0, "the foot it left, and what it kept"
+    assert handed["px"] == shared["used_px"], "one number for the move, on both pages"
+
+
+def test_the_refusal_carries_its_four_numbers():
+    """Falsifier 3: a page that could not take the opening says what it needed and what it had."""
+    _contract, plan = edition("long-read", "a4")
+    refused = [
+        page
+        for page in plan["pages"]
+        if (page.get("step") or {}).get("code") == "page.next-story-refused"
+    ]
+    assert refused, "the day has a page that ends short with another story after it"
+    for page in refused:
+        step = page["step"]
+        assert step["needed_px"] > 0, step
+        assert step["room_px"] > step["free_px"] >= 0, step
+        assert 0 <= step["share"] <= 1, step
+        assert step["next_item"] and step["next_item"] != page["item"], step
+    assert [page["number"] for page in refused] == [13], [page["number"] for page in refused]
+
+
+def test_both_heads_on_a_mixed_page_name_their_own_item():
+    """Falsifier 4: per placement, never per page. Neither head may name the other's story."""
+    contract, plan = edition("long-read", "a4")
+    titles = {str(row["id"]): str(row.get("title") or "") for row in contract.source["items"]}
+    row = next(page for page in plan["pages"] if len(page.get("placements") or ()) > 1)
+    mine, opening = row["placements"][0], row["placements"][1]
+    # The page's own head names its own piece where it opens one, and its running title always
+    # does; neither may name the story that starts later on the same sheet.
+    assert row["regions"][0]["blocks"]["title"] in ("", titles[mine["item"]])
+    assert row["running_title"] != titles[opening["item"]]
+    assert opening["head"][1][0] == titles[opening["item"]], opening["head"]
+    assert opening["head"][1][0] != titles[mine["item"]]
+    assert opening["item"] != mine["item"]
+
+
+def test_a_page_that_took_the_opening_is_not_a_page_that_refused_one():
+    """Falsifier 5's half that can hold before the `movement` row exists (turn C)."""
+    _contract, plan = edition("long-read", "a4")
+    for page in plan["pages"]:
+        step = page.get("step") or {}
+        if len(page.get("placements") or ()) > 1:
+            assert step.get("code") == "page.opening-carried", step
+            assert step.get("next_item") == page["placements"][1]["item"], step
+        assert step.get("code") != "page.laid-out-short" or len(page.get("placements") or ()) == 1
+
+
+def test_air_moved_and_the_number_says_so():
+    """Falsifier 1, measured: Σ free is **conserved** by a move, and the refusals fall.
+
+    Σ free = Σ capacity - Σ used, and the placement that moved keeps its words. So the arithmetic
+    is the point of the test: an owner who wants air removed needs a page removed, and the producer
+    that only moves air must not be called a failure for a number no correct producer can move.
+    What does move is the count of pages that end short **and could not take the opening**: two on
+    this day before the producer, one after it, and the one that gave up the air is a page that
+    printed the next story's head instead of white.
+    """
+    contract, _plan = edition("long-read", "a4")
+    chosen = grid_of(page_box("a4"), contract.sequence)
+    after = sigma_free(contract.pages, chosen)
+    (shared,) = records(contract, "page.opening-shared")
+    (handed,) = records(contract, "page.opening-handed")
+    px = shared["used_px"]
+    receiving = next(page for page in contract.pages if page.number == shared["page"])
+    giving = next(page for page in contract.pages if page.number == handed["page"])
+    # Undo the move on the same pages, and the air is exactly where it was.
+    undone = tuple(
+        replace(page, used_px=page.used_px - px, extra=())
+        if page.number == receiving.number
+        else replace(page, used_px=page.used_px + px)
+        if page.number == giving.number
+        else page
+        for page in contract.pages
+    )
+    assert sigma_free(undone, chosen) == pytest.approx(after), "air moved, and none was removed"
+    refused = [
+        page
+        for page in surface_plan(contract, shape="a4")["pages"]
+        if (page.get("step") or {}).get("code") == "page.next-story-refused"
+    ]
+    assert len(refused) == 1, "one page still ends short with another story after it"
+    assert shared["free_px"] == pytest.approx(437.0, abs=0.2), shared
+    assert shared["free_after_px"] == pytest.approx(437.0 - px, abs=0.2), shared
+
+
+def _every_shape() -> list[tuple[str, dict[str, Any]]]:
+    """The eight builds: three frozen days on both papers, and the two-item one on both."""
+    material = two_items()
+    builds: list[tuple[str, dict[str, Any]]] = []
+    for snapshot in ("long-read", "image-heavy", "sparse"):
+        for shape in SHAPES:
+            path = FREEZE / snapshot / "material.json"
+            if not path.exists():
+                continue
+            builds.append((f"{snapshot} {shape}", {**frozen(snapshot), "shape": shape}))
+    for shape in SHAPES:
+        builds.append((f"two-items {shape}", {**material, "shape": shape}))
+    return builds
+
+
+def test_no_page_is_over_its_box_in_eight_shapes():
+    """Falsifier 6: `overflow_px == 0` on every page, and the refusal fires on a doctored plan."""
+    checked = 0
+    for name, material in _every_shape():
+        shape = str(material.pop("shape"))
+        many = len(material["items"]) > 2
+        sequence = plan_shapes(material, (shape,))[shape] if many else None
+        plan = surface_plan(build_intent(material, shape=shape, sequence=sequence), shape=shape)
+        over = [
+            (page["number"], page["overflow_px"])
+            for page in plan["pages"]
+            if page["overflow_px"] > 0
+        ]
+        assert over == [], f"{name}: {over}"
+        refuse_overfull(plan)
+        checked += 1
+    assert checked == 8, checked
+    # The refusal is not dead code: a plan whose page states more than its room is refused by name.
+    doctored = {"pages": [{"number": 3, "role": "reading", "overflow_px": 12.0}]}
+    with pytest.raises(OverfullPlan):
+        refuse_overfull(doctored)

@@ -23,7 +23,19 @@ from app.composition.intent.folding import earn_pages, stated_pages
 from app.composition.intent.geometry import PageBox, box
 from app.composition.intent.heads import head_rule, head_words, page_heads
 from app.composition.intent.holds import holds
-from app.composition.intent.pagination import Fitted, Item, paginate, relocated, renumbered
+from app.composition.intent.pagination import (
+    Fitted,
+    Item,
+    paginate,
+    relocated,
+    renumbered,
+)
+from app.composition.intent.placements import (
+    OwnerKey,
+    OwnerRow,
+    Page,
+    owner_rows,
+)
 from app.composition.intent.segments import Exclusion, Segmentation, segment
 from app.composition.intent.terms import Finding, Reason
 from app.composition.stance.measure import derive_body_grid
@@ -134,7 +146,7 @@ class Placed:
     box: PageBox
     body: Sequence[Mapping[str, Any]]
     found: Segmentation
-    owner: Mapping[int, tuple[str, str, str | None]]
+    owner: Mapping[OwnerKey, OwnerRow]
     printable: Sequence[Item]
     exclusions: tuple[Exclusion, ...]
     figure: Device
@@ -246,11 +258,16 @@ def place_item(
         ]
     if not printable:
         raise ContractError("every block was excluded: there is nothing to print, which is no page")
+    this_item = str(envelope.get("id"))
+    # Keyed `(item, block)`: a page may hold the next story's opening, and a block index alone then
+    # names two stories' material (TASK-DK0341). The map is the fact; every reader below works on
+    # one item's pages, so it is narrowed once (this line) and never by a reader of its own.
     owner = {
-        index: _story_key(row, lead_title=str(envelope.get("title") or ""))
+        (this_item, index): _story_key(row, lead_title=str(envelope.get("title") or ""))
         for row in found.segments
         for index in row.blocks
     }
+    mine = owner_rows(owner, this_item)
     heights_by_block = {item.block: item.height for item in paged}
     # A display repeat is chosen from the blocks that print, before any page is cut: its
     # choice must not depend on where a page break falls. Then it is placed as a block, so the
@@ -279,14 +296,14 @@ def place_item(
         _with_devices(printable, {"figure": chosen_figure, "pull_quote": chosen_quote}),
         page_box,
         roles=roles,
-        owner=owner,
+        owner=mine,
         offset=offset,
     )
     # A boundary inside a page starts a new page, and the page numbers move with it: the findings
     # are renamed here, so a record written before the split names the page the artifact prints.
     split = split_at_boundaries(
         fit.pages,
-        owner=owner,
+        owner=mine,
         heights=heights_by_block,
         box=page_box,
         findings=fit.findings,
@@ -335,7 +352,7 @@ def place_item(
     )
     earned = earn_pages(
         split,
-        owner=owner,
+        owner=mine,
         box=page_box,
         rendered_pages=rendered_pages,
         page_identities=stated,
