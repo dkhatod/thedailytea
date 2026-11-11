@@ -1,13 +1,9 @@
 """Turning a decided paper into rows (docs/composition.md §7).
 
-`ComposeService.plan()` decides; this module writes the shape of what it
-decided. Two jobs live here and nowhere else:
-
-- **the columns** — an item row is a page (a placement becomes `page`, `row`,
-  `col`, `span`, `part`), a cut row is a reason list, a seen row is a URL
-  watermark;
-- **the order of the writes** — edition, then items, then cuts, then seen rows,
-  then the counters and the geometry, inside the caller's transaction.
+`ComposeService` decides; this module writes the shape of what it decided.
+Two jobs live here and nowhere else: **the columns** (an item row is a page, a
+cut row is a reason list, a seen row is a URL watermark) and **the order of the
+writes** (edition, items, cuts, seen rows, then the counters and the geometry).
 
 The repositories own the statements; this module owns the values. It never
 commits: the caller (worker, test) owns the transaction, so a failure un-writes
@@ -22,13 +18,15 @@ from typing import TYPE_CHECKING
 from app.composition.layout import Placement
 from app.composition.pipeline import ItemRef
 from app.repositories.editions import EditionWriteRepo, PoolCandidate
+from app.services.composer_record import check_binding
 
 if TYPE_CHECKING:
     from app.services.compose import Composed
 
 
 async def write_edition(writes: EditionWriteRepo, composed: Composed) -> uuid.UUID:
-    """Write a decided edition. One transaction, as before."""
+    """Write a decided edition, and refuse a version whose plan is not stored."""
+    check_binding(composed.composer_version, composed.composer_plan)
     await writes.insert_edition(
         edition_id=composed.edition_id,
         profile_id=composed.profile_id,
@@ -41,6 +39,8 @@ async def write_edition(writes: EditionWriteRepo, composed: Composed) -> uuid.UU
         composer_version=composed.composer_version,
         user_id=composed.user_id,
         notes=composed.notes,
+        composer_plan=composed.composer_plan,
+        composer_reasons=composed.composer_reasons,
     )
     await writes.add_items(composed.item_rows)
     await writes.add_cuts(composed.cut_rows)

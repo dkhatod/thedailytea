@@ -56,13 +56,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.composition.arrange import CUT_MOVED_FOR_SPACE, reason
 from app.composition.contents import fill, refresh, reserve
 from app.composition.layout import (
-    LayoutPlan,
     geometry_from_layout,
     pages_of,
     solve,
     type_spec_from_layout,
 )
-from app.composition.paywall import HeldBack
 from app.composition.pipeline import (
     CutReason,
     ItemRef,
@@ -78,8 +76,8 @@ from app.repositories.editions import (
     Profile,
     Source,
 )
+from app.services.compose_sections import quiet_notes, section_fill
 from app.services.edition_writer import cut_row, item_row, write_edition
-from app.services.editions import DEFAULT_QUIET
 from app.services.selection import Selected, select_sections
 
 logger = logging.getLogger("app.services.compose")
@@ -133,6 +131,14 @@ class Composed:
     # stored edition prints them, so a reader of a past paper also learns that
     # Books had nothing, instead of wondering where it went.
     notes: tuple[Mapping[str, object], ...] = ()
+    # The intent engine's plan, stored beside the layout the reader draws
+    # (ADR-0082). The legacy engine keeps none, and that absence is what makes
+    # `composer_version` a checkable claim instead of a label.
+    composer_plan: Mapping[str, object] | None = None
+    # Why this edition's engine composed it, as `{kind, code, params}`. A
+    # fallback records `composer` / `fell-back` here; a new engine that composed
+    # the paper records nothing, because the plan is its record.
+    composer_reasons: tuple[Mapping[str, object], ...] = ()
 
     @property
     def item_version_ids(self) -> tuple[uuid.UUID, ...]:
@@ -142,102 +148,6 @@ class Composed:
             for version in (row.get("item_version_id") for row in self.item_rows)
             if isinstance(version, uuid.UUID)
         )
-
-
-def _fill(
-    layout: Mapping[str, object],
-    plan: LayoutPlan,
-    available: Mapping[str, int],
-    held_back: Mapping[str, tuple[HeldBack, ...]],
-    *,
-    schema: int,
-) -> tuple[Mapping[str, object], ...]:
-    """What each section may spend, spent and had to choose from.
-
-    The preview turns this into the sentence under the sheet ("2 of 4 pages —
-    your sources hold 9 items since 12 October"), which is what separates a quiet
-    section from a broken source (TASK-DK0123). `pages_used` counts the pages a
-    section *starts* a unit on, the same rule its allowance is measured by
-    (`_over_budget`), so the two numbers are comparable: a page it merely shares
-    with the section above, or a page a story continues onto, is not its spend.
-
-    `starts_on` is the letter the section begins at, which is the only thing a
-    reader can navigate by. It is derived after the page is solved, never
-    authored, and it is `None` for a quiet section: the paper charges it no page
-    (ADR-0047), so claiming one would be a map to nowhere.
-    """
-    started: dict[str, set[str]] = {}
-    placed: dict[str, set[uuid.UUID]] = {}
-    first_page: dict[str, str] = {}
-    for placement in plan.placements:
-        if placement.block_start in (0, None):
-            started.setdefault(placement.section_key, set()).add(placement.page)
-        placed.setdefault(placement.section_key, set()).add(placement.item_version_id)
-        # The solve emits placements in reading order, so a section's first
-        # placement names the page it starts on.
-        first_page.setdefault(placement.section_key, placement.page)
-
-    sections = layout.get("sections")
-    out: list[Mapping[str, object]] = []
-    for section in sections if isinstance(sections, list) else []:
-        if not isinstance(section, Mapping):
-            continue
-        key = section.get("key")
-        if not isinstance(key, str):
-            continue
-        title = section.get("title")
-        used = started.get(key, set())
-        out.append(
-            {
-                "section_key": key,
-                "title": title if isinstance(title, str) else key,
-                "pages_allowance": pages_of(section, schema),
-                "pages_used": len(used),
-                "starts_on": first_page.get(key),
-                "items_placed": len(placed.get(key, set())),
-                "items_available": available.get(key, 0),
-                "held_back": [
-                    {
-                        "source": one.source,
-                        "name": one.name,
-                        "paid": one.paid,
-                        "unverified": one.unverified,
-                    }
-                    for one in held_back.get(key, ())
-                ],
-                "quiet": not placed.get(key),
-            }
-        )
-    return tuple(out)
-
-
-def _notes(layout: Mapping[str, object], plan: LayoutPlan) -> tuple[Mapping[str, object], ...]:
-    """The quiet sections' lines, with the copy the layout already owns.
-
-    The composer knows *where* a note goes; the layout knows *what it says*. A
-    note repeats neither: its title and its sentence are read from the section,
-    so the paper and the settings surface never disagree.
-    """
-    by_key: dict[str, Mapping[str, object]] = {}
-    sections = layout.get("sections")
-    for section in sections if isinstance(sections, list) else []:
-        if isinstance(section, Mapping) and isinstance(section.get("key"), str):
-            by_key[section["key"]] = section
-    out: list[Mapping[str, object]] = []
-    for note in plan.notes:
-        section = by_key.get(note.section_key, {})
-        title = section.get("title")
-        empty = section.get("empty")
-        out.append(
-            {
-                "section_key": note.section_key,
-                "title": title if isinstance(title, str) else note.section_key,
-                "text": empty if isinstance(empty, str) else DEFAULT_QUIET,
-                "page": note.page,
-                "row": note.row,
-            }
-        )
-    return tuple(out)
 
 
 PROBE_PAGES = 1
@@ -315,9 +225,36 @@ class ComposeService:
         self._reads = EditionReadRepo(session)
         self._writes = EditionWriteRepo(session)
 
+    @property
+    def reads(self) -> EditionReadRepo:
+        """The compose reads, for the engine the paper names (ADR-0082)."""
+        return self._reads
+
     async def compose(self, profile_id: uuid.UUID, *, now: datetime, trigger: str) -> uuid.UUID:
         """Compose one edition and write it."""
-        return await self.persist(await self.plan(profile_id, now=now, trigger=trigger))
+        return await self.persist(await self.decide(profile_id, now=now, trigger=trigger))
+
+    async def decide(self, profile_id: uuid.UUID, *, now: datetime, trigger: str) -> Composed:
+        """The engine this paper names decides, once per edition (ADR-0082).
+
+        The paper's own setting picks the engine. The intent engine decides or
+        refuses; a refusal falls back to the legacy path *and records why*, so a
+        broken new path is visible in the edition instead of silently restored.
+        """
+        from app.services import compose_intent  # local: it reads `Composed` here
+
+        decided = await compose_intent.decide(
+            self,
+            profile_id=profile_id,
+            now=now,
+            trigger=trigger,
+            legacy=lambda: self.plan(profile_id, now=now, trigger=trigger),
+        )
+        return (
+            decided
+            if decided is not None
+            else await self.plan(profile_id, now=now, trigger=trigger)
+        )
 
     async def plan(
         self,
@@ -407,7 +344,7 @@ class ComposeService:
         cand_by_version = {cand.ref.item_version_id: cand for cand in (*pool, *copies)}
 
         edition_id = uuid.uuid4()
-        number, local_date, frozen_sources = await self._header(
+        number, local_date, frozen_sources = await self.header(
             profile=profile,
             sources=sources,
             pool=pool,
@@ -662,8 +599,8 @@ class ComposeService:
             for item_id in claimed
         ]
         return Composed(
-            fill=_fill(layout, plan, available, chosen.held_back, schema=schema),
-            notes=_notes(layout, plan),
+            fill=section_fill(layout, plan, available, chosen.held_back, schema=schema),
+            notes=quiet_notes(layout, plan),
             edition_id=edition_id,
             profile_id=profile_id,
             user_id=user_id,
@@ -697,7 +634,7 @@ class ComposeService:
         """Write a decided edition. One transaction, as before."""
         return await write_edition(self._writes, composed)
 
-    async def _header(
+    async def header(
         self,
         *,
         profile: Profile,

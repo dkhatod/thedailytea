@@ -284,7 +284,9 @@ CREATE TABLE profiles (
     archived_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    composer TEXT DEFAULT 'legacy' NOT NULL,
     PRIMARY KEY (id),
+    CHECK ((composer = ANY (ARRAY['legacy'::text, 'intent'::text]))),
     UNIQUE (id, user_id),
     CHECK ((jsonb_typeof(layout) = 'object'::text)),
     CHECK ((jsonb_typeof(schedule) = 'object'::text))
@@ -495,6 +497,8 @@ CREATE TABLE editions (
     type_spec JSONB,
     layout_schema INT GENERATED ALWAYS AS ... STORED,
     notes JSONB,
+    composer_plan JSONB,
+    composer_reasons JSONB,
     PRIMARY KEY (id),
     CHECK ((cut_seen_count >= 0)),
     CHECK ((cut_window_count >= 0)),
@@ -801,6 +805,21 @@ CREATE TABLE reader_prefs (
     CHECK ((pages = ANY (ARRAY[1, 2]))),
     CHECK (((text_size_px >= (14)::numeric) AND (text_size_px <= (26)::numeric))),
     CHECK ((turn = ANY (ARRAY['none'::text, 'slide'::text])))
+);
+```
+
+``` sql
+CREATE TABLE recipes (
+    id UUID DEFAULT gen_random_uuid() NOT NULL,
+    user_id UUID NOT NULL,
+    name TEXT NOT NULL,
+    recipe JSONB NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (id),
+    CHECK ((name <> ''::text)),
+    CHECK ((jsonb_typeof(recipe) = 'object'::text)),
+    UNIQUE (user_id, name)
 );
 ```
 
