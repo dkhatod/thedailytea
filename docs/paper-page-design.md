@@ -2,7 +2,9 @@
 
 > Source of truth for: the page shape (columns, hierarchy, media panels). The
 > enforced, machine-checkable statement is `docs/page-contract.md`; this
-> document is the design record behind it.
+> document is the design record behind it. For the owner-aligned visual
+> direction for future editions, see [Editorial direction](editorial-direction.md).
+> That direction does not change this document's implemented contract.
 
 **Status:** implemented by TASK-DK0038 and the tasks after it.
 **Scope:** newly composed editions. Old editions keep their frozen contract.
@@ -13,6 +15,14 @@ design and ADR still stand.
 measure or prints at its own size, and a part prints as runs); the foot margin
 is 10 mm (ADR-0019 era), not 14 mm; the plate crops (`object-cover`) instead of
 containing. Rules 4, 5 and 6 below are corrected inline to say so.
+
+**Revised November 2026, by the owner:** rules 5, 6 and 11 now allow an edition
+one loud page and require a close to close. The owner approved the change in
+session, without a separate ADR, because the work it unblocks lives in the
+workbench first. The *implemented* contract has not changed:
+`docs/page-contract.md` still describes the frozen page, and it follows when the
+page model is ported (a later task, with an ADR and a composer version). Until
+then a benchmark page may use these freedoms; a published edition may not.
 
 ## Intent
 
@@ -113,7 +123,8 @@ a headline's size — and therefore the rows it costs — cannot disagree.
    picture (a fixed box with a real aspect ratio), the caption, the pull-quote,
    the float clearance beside a cut, and the jump line. A block that would cross
    its cell is not placed; the story continues on the next page instead.
-4. **Charge what prints, where it prints.** Measurement follows the renderer:
+4. **Charge what prints, where it prints, and say what it could not print.**
+   Measurement follows the renderer:
    - the jump line exists only when a story actually continues, so the solver
      charges it when a part splits and charges nothing for a story that fits;
    - a spanning picture ends the text run above it: the composer charges each
@@ -122,15 +133,52 @@ a headline's size — and therefore the rows it costs — cannot disagree.
      (ADR-0021; the earlier floated cut is gone);
    - a heading is measured in the bold headline face, a pull-quote at the 16px
      it is set in, and a list at the measure left by its hanging indent.
-5. **A picture prints by its own size.** A lead plate spans the story at the
-   frozen 3:2 box, cropped. A body picture spans the measure and breaks the
-   text, capped at 14 rows; a divider (aspect ≥ 6:1) prints as a thin line of
-   one row; a small picture (≤ 300 px wide) prints at its own size, never
-   upscaled. The composer measures the class and stores the runs, so the page
-   never overflows (`docs/page-contract.md` §6).
+   A page whose foot cannot be filled — because the next block needs more rows than
+   are free — may end short and must record why
+   (`{kind: page, code: short-for-material}`). A page that ends short while a
+   remaining block *would* have fitted is a composer defect, not a quiet page.
+   See [ADR-0064](adr/0064-a-page-may-end-short-and-a-voice-is-judged-by-its-reasons.md).
+### The calibration contract
+
+A row count is a prediction. The drawn page is the measurement. When the two
+disagree, a measured page may constrain the model **for the conditions under
+which it was measured** — the corpus, the item, the span, the type step, the
+block range, and whether the region prints a picture. It never constrains
+anything else.
+
+Three rules keep that honest:
+
+- A measurement is evidence, not law. A region measure that clips is refused,
+  because it says nothing about what the region needs.
+- Rows are adopted **upward**: a region that drew 4.4 rows reserves 5. Rounding
+  down is how a measured table buys its neatness with a clip.
+- An adoption is kept only if the re-drawn plan clips no more than the plan it
+  replaced, and the edition records which round it kept
+  (`{kind: edition, code: calibrated, params: {rounds, clips, adopted}}`).
+
+A table that would reserve less than the page needs is not adopted at all. Air
+that the model over-reserves is a charge defect to fix in the model, not a
+number to launder through a measurement of the wrong conditions.
+
+5. **A picture spends rows, and the page holds the budget.** A lead plate spans
+   the story at the frozen 3:2 box, cropped. A body picture spans the measure and
+   breaks the text. Its default budget is 14 rows. A picture that is the page's
+   one gesture may spend up to half the sheet, and the page says so with
+   `{kind: page, code: picture-lead, params: {rows}}`; an edition carries at most
+   one such page. A divider (aspect ≥ 6:1) prints as a thin line of one row; a
+   small picture (≤ 300 px wide) prints at its own size, never upscaled. The
+   composer charges the rows the picture draws — the box is the charge and the
+   picture is cropped into it — so nothing overflows and a tall hero is legal.
 6. **A page has an edge.** The foot rule prints in the bottom margin — it costs no
    grid row — and the bottom margin is 10 mm against the head's 18 mm, so a page
-   whose type ends a row or two short reads as a newspaper page, not a gap.
+   whose type ends a row or two short reads as a newspaper page, not a gap. A page
+   may end short when its material cannot fill it (rule 4). The last page of an
+   edition is a **close**, and a close must close: it spends what the edition has
+   left (a wider measure, the last picture, a numbered end mark, a quiet
+   single-column page) or records `{kind: page, code: close-short,
+   params: {rows_free, why}}`. A close that neither spends nor explains is a
+   composer defect, not a quiet page. The fill number stays reported rather than
+   gated (ADR-0064).
 7. **Divisions are drawn, not implied.** A rail stands behind a rule and its
    entries are separated by hairlines; a subhead carries a row of clearance; the
    lead's opening paragraph takes a drop cap. Each rule is drawn outside the
@@ -145,8 +193,13 @@ a headline's size — and therefore the rows it costs — cannot disagree.
    it continues.
 10. **A tile is one item.** No item appears twice in one edition; a panel and a
    story cannot both hold the same item.
-11. **Hierarchy is measurable.** A page with a story must place its largest block
-   first. The rail or panel may not out-rank the lead on the same page.
+11. **Hierarchy is measurable, and an edition may take one risk.** A page with a
+   story must place its largest block first, and the rail or panel may not
+   out-rank the lead on the same page. One page per edition may invert that
+   order — a picture, a colour field, a single line across the sheet — and must
+   say so with `{kind: page, code: turn, params: {gesture, why}}`. Its neighbours
+   are quieter: no page adjacent to a turn may carry a second loud event. One
+   turn, or none.
 12. **Reading order is DOM order is page order**, including panels and rails.
     Without JavaScript the page prints as a vertical stack in that order.
 13. **No clipping, ever.** If the renderer and the composer disagree, the page is

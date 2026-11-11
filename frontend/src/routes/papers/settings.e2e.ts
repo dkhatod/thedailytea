@@ -15,40 +15,40 @@ test.beforeEach(async ({ context }) => {
 test.describe('without JavaScript', () => {
 	test.use({ javaScriptEnabled: false });
 
-	test('shows the schedule and the next edition @smoke', async ({ page }) => {
+	test('shows the schedule without redundant summaries @smoke', async ({ page }) => {
 		await page.goto(`/papers/${PROFILE}/settings`);
-		await expect(page.getByTestId('next-edition')).toHaveText(
-			'Next edition: Tuesday, October 13 at 7:00 AM'
-		);
-		await expect(page.getByText('Weekdays at 07:00, America/New_York time.')).toBeVisible();
+		await expect(page.getByTestId('next-edition')).toHaveCount(0);
+		await expect(page.getByText('Weekdays · 07:00 · America/New_York')).toHaveCount(0);
 		for (const day of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']) {
 			await expect(page.getByRole('checkbox', { name: day })).toBeChecked();
 		}
 		await expect(page.getByRole('checkbox', { name: 'Sat' })).not.toBeChecked();
 	});
 
-	test('saves new days and a new time', async ({ page }) => {
+	test('saves new days and a new time', async ({ page, request }) => {
+		const reset = await request.post(`http://localhost:4180/__layout-reset?profile=${SETTINGS_PROFILE}`, {
+			headers: { cookie: 'tdt_session=e2e' }
+		});
+		expect(reset.ok()).toBe(true);
 		await page.goto(`/papers/${SETTINGS_PROFILE}/settings`);
 		for (const day of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']) {
-			await page.getByRole('checkbox', { name: day }).uncheck();
+			await page.locator('label.day-pick', { hasText: day }).click();
 		}
-		await page.getByRole('checkbox', { name: 'Sat' }).check();
-		await page.getByLabel('Time (America/New_York)').fill('09:30');
-		await page.getByRole('button', { name: 'Save schedule' }).click();
+		await page.locator('label.day-pick', { hasText: 'Sat' }).click();
+		await page.getByLabel('Press runs at').fill('09:30');
+		await page.getByRole('button', { name: 'Save' }).click();
 
-		await expect(page.getByText('Schedule saved.')).toBeVisible();
-		await expect(page.getByTestId('next-edition')).toHaveText(
-			'Next edition: Saturday, October 17 at 9:30 AM'
-		);
-		await expect(page.getByText('Sat at 09:30, America/New_York time.')).toBeVisible();
+		await expect(page.getByTestId('save-hint')).toContainText('Saved · applies to the edition');
+		await expect(page.getByLabel('Press runs at')).toHaveValue('09:30');
+		await expect(page.getByRole('checkbox', { name: 'Sat' })).toBeChecked();
 	});
 
 	test('asks for at least one day', async ({ page }) => {
 		await page.goto(`/papers/${PROFILE}/settings`);
 		for (const day of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']) {
-			await page.getByRole('checkbox', { name: day }).uncheck();
+			await page.locator('label.day-pick', { hasText: day }).click();
 		}
-		await page.getByRole('button', { name: 'Save schedule' }).click();
+		await page.getByRole('button', { name: 'Save' }).click();
 		await expect(page.getByRole('alert')).toHaveText('Pick at least one day.');
 	});
 

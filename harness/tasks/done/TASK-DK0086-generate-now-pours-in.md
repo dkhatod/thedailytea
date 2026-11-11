@@ -94,3 +94,4 @@ cd frontend && npx playwright test src/routes/sources/generate.e2e.ts
 
 ## Recall
 ### 2026-10-31T18:40:13+00:00 frontend: RULE-010, RULE-009, INBOX, INBOX, INBOX
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

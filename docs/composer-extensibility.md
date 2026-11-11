@@ -1,8 +1,9 @@
 # Composer extensibility: what the reader can change, and in what order
 
 > **Accepted 2026-11-01.** Source of truth for: the composer's capability
-> roadmap, the reader's composer settings, holdover promotion, filler, density,
-> and the measurement registry. It is the design deliverable of TASK-DK0075.
+> roadmap, the reader's composer settings, density, and the measurement registry.
+> It is the design deliverable of TASK-DK0075. §5 (holdovers) and §6 (filler) are
+> **not planned** — they are kept as the record of a rejected design (ADR-0060).
 >
 > Item looks, block width and the solver are owned by
 > `docs/looks-and-arrangement-design.md`. This document refers to them and does
@@ -19,8 +20,8 @@
 2. Findings
 3. Decisions
 4. Capability 1 — density and the digest section
-5. Capability 2 — holdover promotion
-6. Capability 3 — filler and the soft bottom
+5. Capability 2 — holdover promotion (not planned)
+6. Capability 3 — filler and the soft bottom (dropped)
 7. Capability 4 — the measurement registry
 8. Capability 5 — arranged layouts
 9. The settings surface
@@ -56,7 +57,8 @@ Read from the code on 2026-11-01, not from the documents.
    schedule only.
 3. **Section matching is broken two ways** (capture b75c22a0, proven by a
    direct `_feed_match` call):
-   - `_feed_match` reads `types` only at the section's top level. The preset
+   - `_feed_match` (now `app.composition.feed.matches`, ADR-0054) reads `types`
+     only at the section's top level. The preset
      writes `feed.types: ["article"]`, so the front page admits every type.
    - `editions.Source` has no `tags`, so `set(source.name) & tags` compares
      tags with the *letters* of the source name. A real tag never matches; a
@@ -65,7 +67,8 @@ Read from the code on 2026-11-01, not from the documents.
    A reader cannot route a source to a section by tag until this is fixed.
 4. **Two hidden couplings** (from the DK0075 design round):
    - `services/compose.py` assumes every placement came from a selected
-     `(section, block)` pair (`pending_by_version[...]`). An item placed
+     `(section, block)` pair (`pending_by_version[...]`; selection and recovery
+     both write that map, ADR-0054). An item placed
      without selection — a promoted holdover, a filler — has no row path.
    - `_enforce_contract` derives the role from `display.unit`, and
      `ROLE_TYPE_PX` falls back to `"story"`. A new reading unit prints at the
@@ -186,7 +189,14 @@ This reverses the DK0075 draft recommendation, for these reasons:
 **Chosen:** the digest as a preset of `brief`/`line` blocks, plus a dominance
 penalty on `lead`/`story` blocks with a measured threshold.
 
-## 5. Capability 2 — holdover promotion
+## 5. Capability 2 — holdover promotion (not planned)
+
+> **Not planned (ADR-0060).** No task, no stage, no reason code. Kept because it
+> is the better answer for a paper with pages to close and nothing to close them
+> with, and because the analysis below is what that work would cost. Reviving it
+> needs a new ADR: the write path accepts only placements that came from a
+> selected `(section, block)` pair, and admission needs an age rule applied
+> before the window filter.
 
 | Option | How | Pros | Costs |
 |---|---|---|---|
@@ -208,7 +218,12 @@ penalty on `lead`/`story` blocks with a measured threshold.
   reason code needs a contract test and the reason appendix (gated).
 - **Internal constants:** gap ≥ 3 rows; at most one promoted item per gap.
 
-## 6. Capability 3 — filler and the soft bottom
+## 6. Capability 3 — filler and the soft bottom (dropped)
+
+> **Dropped (ADR-0060).** Nothing here is built or planned. A short page stays
+> short: `page_fill` is advisory, and the paper does not invent content to close
+> a gap. The case that motivated filler — a module left thin on a slow day — is
+> answered by a block's archive fill instead (ADR-0059).
 
 | Option | How | Pros | Costs |
 |---|---|---|---|
@@ -256,17 +271,44 @@ before the new looks (TASK-DK0093), which also edit `measure.py`.
 
 What a reader sees. Everything has a default; a reader can ignore all of it.
 
-| Where | Setting | Values | Default |
-|---|---|---|---|
-| Paper | Sections | add (from a preset), rename, reorder, remove | the preset |
-| Section | Sources | chosen by name or type | the preset's types |
-| Section | Pages | 1–24; the last section may be *As needed* | the preset |
-| Section | Look back | 24 hours · 3 days · 7 days | 7 days |
-| Block | Order, Most items | drag handle or arrows; 1–30 | the preset |
-| Block | Look, Width | looks design §2 | Automatic |
-| Paper | Fill spare space with unread stories | on · off | on |
-| Paper | Close short pages with briefs and quotes | on · off | on |
-| Advanced | Holdover maximum age; most holdovers per edition | 1–30 days; 0–8 | 7; 4 |
+What a reader sees. Everything has a default; a reader can ignore all of it.
+
+This table lists what the surface **offers today**, which is not the same as the
+plan §10 describes: holdovers (§5) and filler (§6) are not planned (ADR-0060), so
+no control for them exists. The `allow_archive` row is the reserved "older items for a
+slow-news day" fallback, built at block scope (ADR-0059).
+
+| Where | Setting | Key | Values | Default |
+|---|---|---|---|---|
+| Paper | Name | `name` | free text | the preset's |
+| Paper | Sections | `sections` | add (from a preset), rename, reorder, remove | the preset |
+| Paper | What a full section does | `overflow` | `strict` · `continue` (ADR-0047) | `continue` |
+| Paper | Page size, margins | `type.page`, `type.margin_mm` | the closed page set; 5–25 mm per edge | Letter, 12 mm |
+| Section | Sources | `feed.aliases` | chosen by name | the preset's |
+| Section | Tags | `feed.tags` | free text, one word each | the preset's |
+| Section | Pages | `pages` | 1–24; the last section may be *As needed* | the preset |
+| Section | Look back | `window` | 24 hours · 3 days · 7 days | 7 days |
+| Section | Order | `rank` | newest first · starting soonest · source order (`docs/composition.md` §3) | newest first |
+| Section | When quiet | `empty` | one sentence, 120 characters at most | "Nothing new today." |
+| Block | Order | `blocks` order | drag handle or arrows | the preset |
+| Block | Items / Pointers | `max` | 1–30 | the preset |
+| Block | Look | `look` | looks design §2 | `auto` |
+| Block | Width | `width` | `narrow` · `half` · `wide` · `full` | `auto` |
+| Block | Size | `height` | `quarter` · `half` · `page` (ADR-0044) | as needed |
+| Block | Also use the archive | `allow_archive` | on · off (ADR-0059) | off |
+| Block | Contents targets | `from`, `tags` | the sections it points at, and the tags it keeps (contents look only) | — |
+
+**Author-only keys.** These validate and compose, and the surface deliberately
+does not offer them: they are the preset's shape, not a reader's choice. A form
+that does not send them keeps the stored value (`layout.ts`).
+
+| Key | What it decides |
+|---|---|
+| section `cap` | the most items one section may take |
+| section `repeat` | reprint the same items every edition |
+| section `span`, block `style` | a section's grid span and a block's role |
+| block `selection` | the block's own source/tag/media filter |
+| `type.family`, `type.weight`, `type.size_px`, `type.leading_px`, `type.column_px` | the paper's frozen typography |
 
 Not settings (internal): the dominance threshold, gap minimums, scoring
 weights, budgets.
@@ -284,12 +326,14 @@ weights, budgets.
 | 7 | TASK-DK0094 | Look and width on a block (looks T4) | DK0093, DK0098 |
 | 8 | TASK-DK0095 | "Why here?" (looks T5) | DK0093 |
 | 9 | TASK-DK0099 | Digest preset and the dominance rule (§4) | DK0093, DK0098 |
-| 10 | TASK-DK0100 | Holdovers fill spare space (§5) | DK0098 |
-| 11 | TASK-DK0101 | Filler and pull-quotes (§6) | DK0100 |
-| 12 | TASK-DK0076 | The solver (looks T6) | DK0093, DK0095 |
+| 10 | TASK-DK0076 | The solver (looks T6) | DK0093, DK0095 |
 
 Tracks 2–5 (looks, backend) and 6 (editor, frontend and API) can run in
 parallel after task 1.
+
+**Withdrawn:** TASK-DK0100 (holdovers fill spare space) and TASK-DK0101 (filler
+and pull-quotes) are not planned; ADR-0060 records why, and §5/§6 above stand as
+the rejected design.
 
 ## 11. Proof
 
@@ -309,6 +353,8 @@ Each task lists its test names before code. Programme-level proof:
   `docs/` doc trigger is gated.
 - **Editor scope creep.** Slice 1 has no free positioning, no JSON, no live
   preview. Anything else is a later slice.
-- **Holdovers feel stale.** The 7-day limit, the per-edition cap and the
-  reason line ("From 3 days ago") keep them honest.
-- **Filler feels forced.** The restraint rules, and an off switch.
+- **Holdovers feel stale.** Not applicable: not planned (ADR-0060). If they are
+  ever built, the age limit, the per-edition cap and the reason line
+  ("From 3 days ago") are the mitigations.
+- **Filler feels forced.** This risk is why filler was dropped rather than
+  built (ADR-0060): every mitigation was a rule about not looking fake.

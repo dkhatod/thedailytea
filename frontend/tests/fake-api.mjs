@@ -34,17 +34,39 @@ const ALL_EVENTS_SCHEMA = JSON.parse(
 );
 export const PROFILE = '00000000-0000-4000-8000-000000000001';
 export const SETTINGS_PROFILE = '00000000-0000-4000-8000-000000000002';
+/** A paper of its own for the save-path spec (TASK-DK0108). */
+export const SAVE_PROFILE = '00000000-0000-4000-8000-000000000003';
+/** A paper of its own for the layout editor spec (TASK-DK0098, DK0108). */
+export const LAYOUT_PROFILE = '00000000-0000-4000-8000-000000000004';
+/** A paper of its own for the tag spec (TASK-DK0102). */
+export const TAGS_PROFILE = '00000000-0000-4000-8000-000000000005';
+/** A paper of its own for the outline spec (TASK-DK0104). */
+export const OUTLINE_PROFILE = '00000000-0000-4000-8000-000000000006';
+/** A paper of its own for the page-settings spec (TASK-DK0121). */
+export const PAGE_PROFILE = '00000000-0000-4000-8000-000000000007';
+/** Papers of their own for the two other specs that WRITE a layout: parallel
+ *  files cannot reset one another's paper mid-test (TASK-DK0098). */
+export const WORKSPACE_PROFILE = '00000000-0000-4000-8000-000000000009';
+export const PREVIEW_PROFILE = '00000000-0000-4000-8000-00000000000a';
+/** A paper saved before ADR-0046: it still carries `feed.types`, which the
+ *  validator refuses and the preview must not send. */
+export const LEGACY_PROFILE = '00000000-0000-4000-8000-000000000008';
 
 // Separate mutable settings for enhanced and native form submissions.
 /** Sources the setup card created in this fake: the e2e asserts the create. */
 const createdSources = [];
 
 const sourceSettings = Object.fromEntries(
-	['30000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000002'].map((id) => [id, {
+	[
+		'30000000-0000-4000-8000-000000000001',
+		'30000000-0000-4000-8000-000000000002',
+		'30000000-0000-4000-8000-000000000003'
+	].map((id, index) => [id, {
 		id,
-		name: 'Settings test source',
+		name: ['Settings test source', 'Second test source', 'Tag test source'][index],
 		plugin_id: 'test.feed',
 		tags: ['test'],
+		channels: [],
 		health: 'ok',
 		config_schema: {
 			type: 'object',
@@ -67,6 +89,13 @@ const sourceSettings = Object.fromEntries(
 	}])
 );
 
+const defaultSchedule = () => ({
+	days: [1, 2, 3, 4, 5],
+	time: '07:00',
+	timezone: 'America/New_York',
+	next_compose_at: '2026-10-13T11:00:00Z'
+});
+
 const schedules = {
 	[PROFILE]: {
 		days: [1, 2, 3, 4, 5],
@@ -75,6 +104,56 @@ const schedules = {
 		next_compose_at: '2026-10-13T11:00:00Z'
 	},
 	[SETTINGS_PROFILE]: {
+		days: [1, 2, 3, 4, 5],
+		time: '07:00',
+		timezone: 'America/New_York',
+		next_compose_at: '2026-10-13T11:00:00Z'
+	},
+	// A paper of its own for the save-path spec, so no other file's reset can
+	// land in the middle of a save (TASK-DK0108).
+	[SAVE_PROFILE]: {
+		days: [1, 2, 3, 4, 5],
+		time: '07:00',
+		timezone: 'America/New_York',
+		next_compose_at: '2026-10-13T11:00:00Z'
+	},
+	[LAYOUT_PROFILE]: {
+		days: [1, 2, 3, 4, 5],
+		time: '07:00',
+		timezone: 'America/New_York',
+		next_compose_at: '2026-10-13T11:00:00Z'
+	},
+	[TAGS_PROFILE]: {
+		days: [1, 2, 3, 4, 5],
+		time: '07:00',
+		timezone: 'America/New_York',
+		next_compose_at: '2026-10-13T11:00:00Z'
+	},
+	[WORKSPACE_PROFILE]: {
+		days: [1, 2, 3, 4, 5],
+		time: '07:00',
+		timezone: 'America/New_York',
+		next_compose_at: '2026-10-13T11:00:00Z'
+	},
+	[PREVIEW_PROFILE]: {
+		days: [1, 2, 3, 4, 5],
+		time: '07:00',
+		timezone: 'America/New_York',
+		next_compose_at: '2026-10-13T11:00:00Z'
+	},
+	[PAGE_PROFILE]: {
+		days: [1, 2, 3, 4, 5],
+		time: '07:00',
+		timezone: 'America/New_York',
+		next_compose_at: '2026-10-13T11:00:00Z'
+	},
+	[LEGACY_PROFILE]: {
+		days: [1, 2, 3, 4, 5],
+		time: '07:00',
+		timezone: 'America/New_York',
+		next_compose_at: '2026-10-13T11:00:00Z'
+	},
+	[OUTLINE_PROFILE]: {
 		days: [1, 2, 3, 4, 5],
 		time: '07:00',
 		timezone: 'America/New_York',
@@ -98,13 +177,23 @@ const ONBOARDING_CATALOG = [
 const ONBOARDING_JOB = 7;
 /** Job ids for the paper controls' Generate button (never 1, 2 or 3). */
 let generatedJobId = 500;
-const onboardingJobTicks = new Map();
-function onboardingJobStatus(id) {
+/**
+ * How long a job stays `running` after its first poll. Time, not a poll count:
+ * the server load and the client's first poll can consume a count in one frame,
+ * so a counting job flipped to `succeeded` before a spec could look at the
+ * preparing scene. The first poll of a job starts its clock.
+ */
+const RUNNING_MS = 1500;
+const onboardingJobStarted = new Map();
+/** Track a job's age per session, so one spec's reset cannot stall another's. */
+function onboardingJobStatus(id, session) {
 	if (id === 2) return { status: 'succeeded', error: null };
 	if (id === 3) return { status: 'failed', error: 'the worker stopped' };
-	const tick = (onboardingJobTicks.get(id) ?? 0) + 1;
-	onboardingJobTicks.set(id, tick);
-	return tick < 3 ? { status: 'running', error: null } : { status: 'succeeded', error: null };
+	const key = `${session ?? ''}:${id}`;
+	const started = onboardingJobStarted.get(key) ?? Date.now();
+	onboardingJobStarted.set(key, started);
+	if (Date.now() - started < RUNNING_MS) return { status: 'running', error: null };
+	return { status: 'succeeded', error: null };
 }
 
 /**
@@ -218,6 +307,262 @@ const sources = {
 	'new-river': { name: 'New River Dispatch', priority: 3, fresh: true }
 };
 
+/**
+ * The keys schema 3 no longer reads, reported the way the validator reports them
+ * (`docs/adr/0046-tags-replace-item-kinds.md`). `feed.types` is the only one a
+ * paper can still carry: it was in every preset before the filter was dropped.
+ */
+function deadKeys(layout) {
+	const out = [];
+	(layout.sections ?? []).forEach((section, index) => {
+		if (section && typeof section === 'object') {
+			if ('types' in section) out.push({ field: `sections[${index}].types`, code: 'unknown_key' });
+			if (section.feed && 'types' in section.feed) {
+				out.push({ field: `sections[${index}].feed.types`, code: 'unknown_key' });
+			}
+			(section.blocks ?? []).forEach((block, at) => {
+				if (block?.selection && 'types' in block.selection) {
+					out.push({ field: `sections[${index}].blocks[${at}].selection.types`, code: 'unknown_key' });
+				}
+			});
+		}
+	});
+	return out;
+}
+
+/**
+ * Paper layouts (ADR-0038; TASK-DK0098). The page saves through the SvelteKit
+ * action, which merges the form into the stored layout and PUTs it. This double
+ * stores what is saved and refuses a section titled "taken" so a test can see
+ * the field sentence the API's `{field, code}` list produces. It does not
+ * re-implement the rules: `backend/tests/test_layout_service.py` owns those.
+ */
+const paperLayout = () => ({
+	schema: 3,
+	name: 'Front page',
+	// A preset paper fills its pages (ADR-0047): a section past its allowance
+	// continues at the back instead of being cut.
+	overflow: 'continue',
+	sections: [
+		{
+			key: 'front',
+			title: 'Front Page',
+			pages: 1,
+			// No `types`: ADR-0046 dropped the item-kind filter, and the validator
+			// refuses the key. The legacy paper below keeps it on purpose.
+			feed: {},
+			window: '7d',
+			rank: 'newest_first',
+			cap: 20,
+			empty: 'Nothing new since your last edition.',
+			blocks: [
+				{ key: 'lead', style: 'lead', max: 1 },
+				{ key: 'rail', style: 'brief', max: 4 }
+			]
+		},
+		{
+			key: 'latest',
+			title: 'Latest',
+			feed: {},
+			window: '7d',
+			rank: 'newest_first',
+			cap: 20,
+			empty: 'Nothing else in this window.',
+			// One block names a source, so a source card has somewhere to point
+			// at (TASK-DK0094: the look shortcut).
+			blocks: [
+				// The source card's look shortcut needs a block that names a source
+				// this fake can also open a settings card for (TASK-DK0094).
+				{ key: 'picks', selection: { aliases: ['Settings test source'] }, max: 4 }
+			]
+		}
+	]
+});
+/**
+ * A paper saved before ADR-0046 dropped the item-kind filter: the stored layout
+ * still carries `feed.types` and a block's `selection.types`. The real validator
+ * refuses that key and the composer ignores it, so this shape is what proves the
+ * preview strips it instead of answering 422.
+ */
+const legacyLayout = () => {
+	const layout = paperLayout();
+	layout.sections[0].feed = { ...layout.sections[0].feed, types: ['article'] };
+	layout.sections[1].blocks[0].selection = {
+		...layout.sections[1].blocks[0].selection,
+		types: ['article']
+	};
+	return layout;
+};
+const presets = { front_page: paperLayout() };
+const paperLayouts = {
+	[PROFILE]: paperLayout(),
+	[SETTINGS_PROFILE]: paperLayout(),
+	[SAVE_PROFILE]: paperLayout(),
+	[LAYOUT_PROFILE]: paperLayout(),
+	[TAGS_PROFILE]: paperLayout(),
+	[OUTLINE_PROFILE]: paperLayout(),
+	[PAGE_PROFILE]: paperLayout(),
+	[WORKSPACE_PROFILE]: paperLayout(),
+	[PREVIEW_PROFILE]: paperLayout(),
+	[LEGACY_PROFILE]: legacyLayout()
+};
+const paperSources = {
+	[SETTINGS_PROFILE]: [
+		{ id: '50000000-0000-4000-8000-000000000001', alias: 'long-margin', name: 'The Long Margin', tags: [], channels: [] },
+		{ id: '50000000-0000-4000-8000-000000000002', alias: 'new-river', name: 'New River Dispatch', tags: [], channels: [] }
+	],
+	[SAVE_PROFILE]: [
+		{ id: '50000000-0000-4000-8000-000000000001', alias: 'long-margin', name: 'The Long Margin', tags: [], channels: [] },
+		{ id: '50000000-0000-4000-8000-000000000002', alias: 'new-river', name: 'New River Dispatch', tags: [], channels: [] }
+	],
+	// One source carries a channel, so a section's tag can reach it and the
+	// settings surface can prove its grouping (TASK-DK0107).
+	[LAYOUT_PROFILE]: [
+		{ id: '50000000-0000-4000-8000-000000000001', alias: 'long-margin', name: 'The Long Margin', tags: ['substack'], channels: [] },
+		{ id: '50000000-0000-4000-8000-000000000002', alias: 'new-river', name: 'New River Dispatch', tags: [], channels: [] }
+	]
+};
+
+
+/**
+ * A deterministic stand-in for the composer's preview (TASK-DK0103, DK0104).
+ *
+ * The real endpoint composes the draft through the solver; this one places the
+ * draft's own blocks on a page so the drawn preview has frozen placements to
+ * render. It is a double, so it does not try to be clever: a block's look and
+ * width decide its span and height, which is enough to prove that a control
+ * changes the drawing. The solver's arithmetic is proved in the backend tests.
+ */
+const PREVIEW_COLUMNS = 12;
+const PREVIEW_ROWS = 37;
+const PREVIEW_ROW_PX = 26;
+
+function previewEdition(draft, mode = 'today') {
+	const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+	const items = [];
+	// One section's blocks, packed into pages from `pageOffset`. Pulled out so
+	// the sketch can draw the same section again on the next sheet: the real
+	// composer copies the pool to fill an allowance, and the double mimics that
+	// by repeating the section until the allowance is spent.
+	const draw = (section, letter, pageOffset) => {
+		const drawn = [];
+		let page = 1 + pageOffset;
+		let row = 0;
+		for (const block of section.blocks ?? []) {
+			const look = block.look ?? 'auto';
+			const width = block.width ?? 'auto';
+			const span =
+				width === 'half' || look === 'tile' || look === 'row' ? 6 : width === 'third' ? 4 : 12;
+			const high =
+				look === 'line' ? 2 : look === 'tile' ? 8 : look === 'agenda' ? 6 : block.style === 'lead' ? 8 : 3;
+			const count = Math.max(1, Math.min(block.max ?? 1, 3));
+			let col = 0;
+			for (let at = 0; at < count; at += 1) {
+				if (col + span > PREVIEW_COLUMNS) {
+					col = 0;
+					row += high;
+				}
+				if (row + high > PREVIEW_ROWS) {
+					page += 1;
+					row = 0;
+					col = 0;
+				}
+				drawn.push({
+					section_key: section.key,
+					// Renumbered after every sheet is drawn: a sketch repeats a
+					// section, so a per-sheet index would collide.
+					position: 0,
+					title: `${section.title}: ${block.key} ${at + 1}`,
+					url: `https://example.com/${section.key}/${block.key}/${at + 1}?sketch=${pageOffset}`,
+					type: 'article',
+					// A sketch sends no prose: the pane draws placeholders in the
+					// rows the composer measured (ADR-0047 §4).
+					body:
+						mode === 'sketch'
+							? []
+							: [{ kind: 'paragraph', text: 'A paragraph of the composed draft.' }],
+					sketch: mode === 'sketch',
+					reasons: [{ kind: 'source', code: 'section', params: { alias: 'long-margin' } }],
+					display: { look },
+					page: `${letter}${page}`,
+					row,
+					col,
+					col_span: span,
+					row_span: high,
+					lines: high,
+					block_key: block.key,
+					role: block.style ?? 'story',
+					part: 1,
+					parts: 1
+				});
+				col += span;
+				if (col >= PREVIEW_COLUMNS) {
+					col = 0;
+					row += high;
+				}
+			}
+			if (col > 0) row += high;
+		}
+		return drawn;
+	};
+
+	draft.sections.forEach((section, sectionIndex) => {
+		const letter = letters[sectionIndex] ?? 'Z';
+		// The form sends numbers as strings, as the real API's model coerces them.
+		const allowance = Math.min(Number(section.pages) || 1, 20);
+		const sheets = mode === 'sketch' ? allowance : 1;
+		for (let sheet = 0; sheet < sheets; sheet += 1) {
+			items.push(...draw(section, letter, sheet));
+		}
+	});
+	items.forEach((one, at) => (one.position = at));
+	// The fill reading (`docs/paper-flow-design.md` §5). The double cannot
+	// compose, so it counts what it drew: pages a section starts a unit on, and
+	// the items it placed. `fullest` answers with one more item per section, which
+	// is how a test sees that the two tabs ask two different questions.
+	const fill = draft.sections.map((section) => {
+		const own = items.filter((one) => one.section_key === section.key);
+		const pages = new Set();
+		for (const one of own) {
+			if (!one.row || one.row === 0) pages.add(one.page);
+		}
+		const placed = own.length;
+		return {
+			section_key: section.key,
+			title: section.title ?? section.key,
+			pages_allowance: Number(section.pages) || null,
+			pages_used: pages.size,
+			items_placed: placed,
+			items_available: placed + (mode === 'fullest' ? 1 : 0),
+			quiet: placed === 0
+		};
+	});
+	return {
+		id: '',
+		profile_id: PROFILE,
+		number: 0,
+		composed_at: '2026-11-01T11:00:00+00:00',
+		status: 'preview',
+		mode,
+		fill,
+		frozen_layout: draft,
+		frozen_sources: sources,
+		cut_window_count: 0,
+		cut_seen_count: 0,
+		items,
+		page_count: new Set(items.map((one) => one.page)).size || 1,
+		geometry: {
+			columns: PREVIEW_COLUMNS,
+			gutter_px: 12,
+			content_width_px: 674,
+			content_height_px: PREVIEW_ROWS * PREVIEW_ROW_PX
+		},
+		type_spec: { size_px: 17, leading_px: PREVIEW_ROW_PX },
+		composer_version: 'e2e',
+		ms: 120
+	};
+}
+
 const DETAILS = {
 	'10000000-0000-4000-8000-000000000002': {
 		id: '10000000-0000-4000-8000-000000000002',
@@ -226,6 +571,12 @@ const DETAILS = {
 		composed_at: '2026-10-13T10:02:00+00:00',
 		status: 'ready',
 		frozen_layout: layout,
+		quiet_sections: [{ section_key: 'latest', title: 'Latest', empty: 'Nothing else in this window.' }],
+		// The same section as the printed line the composer charged (ADR-0047):
+		// below the Front Page's blocks, in one row of its own.
+		notes: [
+			{ section_key: 'latest', title: 'Latest', text: 'Nothing else in this window.', page: 'A1', row: 14 }
+		],
 		frozen_sources: sources,
 		cut_window_count: 0,
 		cut_seen_count: 0,
@@ -306,6 +657,28 @@ function send(res, status, body) {
 
 // Per-session state keeps profile browser cases independent of archive/home.
 const accounts = new Map();
+let inspections = 0;
+let probes = 0;
+const RECIPES = [
+	{
+		id: '11111111-1111-4111-8111-111111111111',
+		name: 'The Harbour Times',
+		recipe: {
+			url: 'https://example.com/news',
+			items: 'article',
+			mode: 'http',
+			limit: 50,
+			fields: {
+				title: { selector: 'h2 a' },
+				url: { selector: 'h2 a', attr: 'href' },
+				body: { selector: 'p', html: true, required: false },
+				author: { selector: '.byline', required: false }
+			}
+		},
+		created_at: new Date(0).toISOString(),
+		updated_at: new Date(0).toISOString()
+	}
+];
 const server = http.createServer(async (req, res) => {
 	const url = new URL(req.url ?? '/', 'http://localhost');
 	if (url.pathname === '/healthz') return send(res, 200, { status: 'ok' });
@@ -317,10 +690,43 @@ const server = http.createServer(async (req, res) => {
 	// session that asked for it: parallel files cannot wipe one another's fixtures.
 	if (url.pathname === '/__reset' && req.method === 'POST') {
 		notebooks.set(storeKeyOf(sessionOf(req)), emptyNotebook());
-		// The onboarding job counter is the one global fixture; the spec that
-		// owns it resets it here so a run never inherits a finished job.
-		onboardingJobTicks.clear();
+		// The onboarding job counter is per session, and only the caller's counts
+		// are cleared: a spec that resets its own fixtures mid-run must not stall
+		// another spec's reveal, which is still polling the same job id.
+		const prefix = `${sessionOf(req) ?? ''}:`;
+		for (const key of [...onboardingJobStarted.keys()]) {
+			if (key.startsWith(prefix)) onboardingJobStarted.delete(key);
+		}
 		return send(res, 200, { reset: true });
+	}
+	// `__reset` clears the shared onboarding job counter, so a spec that only
+	// needs a fresh layout must ask for that alone: clearing the counter while
+	// the onboarding reveal polls stalls its first paper forever.
+	if (url.pathname === '/__layout-reset' && req.method === 'POST') {
+		// `?profile=` resets one paper, so a spec that owns its own paper cannot
+		// disturb another file mid-test.
+		const only = url.searchParams.get('profile');
+		const ids = only
+			? [only]
+			: [
+					PROFILE,
+					SETTINGS_PROFILE,
+					SAVE_PROFILE,
+					LAYOUT_PROFILE,
+					TAGS_PROFILE,
+					OUTLINE_PROFILE,
+					PAGE_PROFILE,
+					WORKSPACE_PROFILE,
+					PREVIEW_PROFILE,
+					LEGACY_PROFILE
+				];
+		for (const id of ids) {
+			if (paperLayouts[id]) paperLayouts[id] = paperLayout();
+			// The schedule is settings too, and a spec that saves one must not
+			// change what another file reads next (TASK-DK0108).
+			if (schedules[id]) schedules[id] = defaultSchedule();
+		}
+		return send(res, 200, { reset: ids });
 	}
 	// Test-only fault switch: browser routing cannot intercept the SSR load.
 	if (url.pathname === '/__notebook-prefs-status' && req.method === 'POST') {
@@ -521,12 +927,189 @@ const server = http.createServer(async (req, res) => {
 		return send(res, 200, { id: '40000000-0000-4000-8000-000000000001', username: account.username, timezone: account.timezone, role: 'user', onboarded: true, avatar_url: account.avatar ? '/v1/me/avatar' : null });
 	}
 	if (url.pathname === '/v1/profiles/default') return send(res, 200, { id: PROFILE, name: 'Popup test paper' });
-	if (url.pathname === `/v1/profiles/${PROFILE}/sources`) return send(res, 200,
-		Object.values(sourceSettings).map((source) => ({ id: source.id, alias: source.name, name: source.name, plugin_id: source.plugin_id, health: source.health, tags: source.tags })));
+	const settingsSearch = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/settings\/(sources(?:\/lookup)?|tags|coverage)$/);
+	if (settingsSearch) {
+		const [, id, kind] = settingsSearch;
+		if (![PROFILE, TAGS_PROFILE, OUTLINE_PROFILE, PAGE_PROFILE, WORKSPACE_PROFILE, PREVIEW_PROFILE, LEGACY_PROFILE].includes(id) && !paperSources[id]) return send(res, 404, { code: 'not_found' });
+		const sources = paperSources[id] ?? Object.values(sourceSettings).map((source) => ({
+			id: source.id, alias: source.name, name: source.name, tags: source.tags, channels: source.channels
+		}));
+		if (kind === 'sources/lookup' && req.method === 'POST') {
+			const body = await readJson(req);
+			return send(res, 200, { items: sources.filter((source) => body.aliases.includes(source.alias)) });
+		}
+		if (kind === 'coverage' && req.method === 'POST') {
+			const body = await readJson(req);
+			const matches = (section, source) => (!section.aliases.length && !section.tags.length) ||
+				section.aliases.includes(source.alias) || section.tags.some((tag) => source.tags.some((channel) => channel.toLowerCase() === tag.toLowerCase()));
+			const routed = sources.filter((source) => body.sections.some((section) => matches(section, source))).length;
+			return send(res, 200, { total: sources.length, routed, silent: sources.length - routed,
+				sections: body.sections.map((section) => ({ key: section.key, sources: sources.filter((source) => matches(section, source)).length })) });
+		}
+		if (req.method === 'GET') {
+			const q = (url.searchParams.get('q') ?? '').toLowerCase();
+			const offset = Number(url.searchParams.get('cursor') ?? 0);
+			const choices = kind === 'tags'
+				? [...new Set(sources.flatMap((source) => source.channels))].filter((tag) => tag.toLowerCase().includes(q)).sort()
+				: sources.filter((source) => `${source.name} ${source.alias} ${source.channels.join(' ')}`.toLowerCase().includes(q));
+			return send(res, 200, { items: choices.slice(offset, offset + 25), next_cursor: choices.length > offset + 25 ? String(offset + 25) : null });
+		}
+	}
+	const paperSourceList = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/sources$/);
+	if (paperSourceList && paperSources[paperSourceList[1]]) return send(res, 200, paperSources[paperSourceList[1]]);
+	const anySources = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/sources$/);
+	if (anySources && [PROFILE, TAGS_PROFILE, OUTLINE_PROFILE, PAGE_PROFILE, WORKSPACE_PROFILE, PREVIEW_PROFILE, LEGACY_PROFILE].includes(anySources[1])) return send(res, 200,
+		Object.values(sourceSettings).map((source) => ({ id: source.id, alias: source.name, name: source.name, plugin_id: source.plugin_id, health: source.health, tags: source.tags, channels: source.channels })));
 	if (url.pathname === '/v1/onboarding/catalog') return send(res, 200, [
 		{ alias: 'platformer', name: 'Platformer', genre: 'technology', description: 'Technology and the platforms that shape it.', feed_url: 'https://platformer.news/feed' },
 		{ alias: 'doomberg', name: 'Doomberg', genre: 'finance', description: 'Energy, markets and geopolitics, explained plainly.', feed_url: 'https://newsletter.doomberg.com/feed' }
 	]);
+	// --- the recipe box: one page, read once, asked many times (ADR-0069) ---
+	if (url.pathname === '/v1/recipes' && req.method === 'GET') return send(res, 200, RECIPES);
+	if (url.pathname === '/v1/recipes/inspect' && req.method === 'POST') {
+		inspections += 1;
+		return send(res, 200, {
+			token: 'tab-e2e',
+			live: true,
+			page_url: 'https://example.com/news',
+			status: 200,
+			mode: 'http',
+			fetched_at: new Date(0).toISOString(),
+			elapsed_ms: 18,
+			bytes: 24_000,
+			items: [
+				{
+					selector: 'article',
+					count: 12,
+					sample: 'The council votes on the harbour plan',
+					fragile: false,
+					reason: {
+						code: 'repeated_blocks',
+						params: { count: 12, with_links: 12, with_headline: 12, sampled: 8, text_chars: 140 }
+					}
+				},
+				{
+					selector: 'li.headline',
+					count: 4,
+					sample: 'Letters to the editor',
+					fragile: false,
+					reason: {
+						code: 'repeated_blocks',
+						params: { count: 4, with_links: 4, with_headline: 0, sampled: 4, text_chars: 60 }
+					}
+				}
+			]
+		});
+	}
+	if (url.pathname === '/v1/recipes/probe' && req.method === 'POST') {
+		probes += 1;
+		const body = await readJson(req);
+		const recipe = body?.recipe ?? {};
+		// The stand-in answers like a page would: the right selectors read twelve
+		// stories, anything else reads none. No selector engine needed to prove
+		// that the surface shows what the API said.
+		const reads = recipe.items === 'article' && recipe.fields?.title?.selector === 'h2 a';
+		return send(res, 200, {
+			token: body?.token ?? 'tab-e2e',
+			page_url: 'https://example.com/news',
+			status: 200,
+			mode: 'http',
+			fetched_at: new Date(0).toISOString(),
+			elapsed_ms: 2,
+			item_count: reads ? 3 : 0,
+			page_item_count: reads ? 12 : 0,
+			items: reads
+				? [0, 1, 2].map((index) => ({
+						title: `Harbour plan, story ${index + 1}`,
+						url: `https://example.com/story-${index + 1}`,
+						body_text: 'The council met on Tuesday and voted seven to four.',
+						summary: '',
+						author: 'Ada Lovelace',
+						published_at: '2026-11-09',
+						image: '',
+						found: { title: true, url: true, body: true, author: true }
+					}))
+				: [],
+			fields: reads ? ['title', 'url', 'body', 'author'] : [],
+			field_status: reads
+				? {
+						title: { matched: 12, total: 12 },
+						url: { matched: 12, total: 12 },
+						body: { matched: 11, total: 12 },
+						author: { matched: 12, total: 12 }
+					}
+				: { title: { matched: 0, total: 0 }, url: { matched: 0, total: 0 } },
+			outline: body?.outline
+				? {
+						items: [
+							{
+								selector: 'article',
+								count: 12,
+								sample: 'The council votes on the harbour plan',
+								fragile: false,
+								reason: {
+									code: 'repeated_blocks',
+									params: { count: 12, with_links: 12, with_headline: 12, sampled: 8, text_chars: 140 }
+								}
+							},
+							{
+								selector: 'li.headline',
+								count: 4,
+								sample: 'Letters to the editor',
+								fragile: false,
+								reason: {
+									code: 'repeated_blocks',
+									params: { count: 4, with_links: 4, with_headline: 0, sampled: 4, text_chars: 60 }
+								}
+							}
+						],
+						fields: {
+							title: [
+								{
+									key: 'title',
+									selector: 'h2 a',
+									attr: null,
+									html: false,
+									sample: 'The council votes on the harbour plan',
+									fragile: false,
+									matched: 12,
+									sampled: 12,
+									reason: { code: 'role_match', params: { tag: 'a', matched: 12, sampled: 12 } }
+								},
+								{
+									key: 'title',
+									selector: 'h2',
+									attr: null,
+									html: false,
+									sample: 'The council votes on the harbour plan',
+									fragile: false,
+									matched: 12,
+									sampled: 12,
+									reason: { code: 'role_match', params: { tag: 'h2', matched: 12, sampled: 12 } }
+								}
+							],
+							url: [
+								{
+									key: 'url',
+									selector: 'h2 a',
+									attr: 'href',
+									html: false,
+									sample: 'https://example.com/harbour',
+									fragile: false,
+									matched: 12,
+									sampled: 12,
+									reason: { code: 'role_match', params: { tag: 'a', matched: 12, sampled: 12 } }
+								}
+							]
+						}
+					}
+				: null
+		});
+	}
+	// The recipe page counts its own reads, so a browser case can prove that a
+	// keystroke never fetched the page again.
+	if (url.pathname === '/__recipe-calls') return send(res, 200, { inspections, probes });
+
 	if (url.pathname === '/v1/plugins') return send(res, 200, [
 		{
 			id: 'all_events',
@@ -565,6 +1148,40 @@ const server = http.createServer(async (req, res) => {
 		});
 	}
 	if (url.pathname === '/v1/jobs/popup-working') return send(res, 200, { id: 'popup-working', status: 'running' });
+	const oneTags = url.pathname.match(/^\/v1\/sources\/([^/]+)\/tags$/);
+	if (oneTags && req.method === 'PUT') {
+		const body = await readJson(req);
+		const source = sourceSettings[oneTags[1]] ?? Object.values(paperSources).flat().find((entry) => entry.id === oneTags[1]);
+		if (!source) return send(res, 404, { code: 'not_found' });
+		if (!Array.isArray(body?.tags) || body.tags.some((tag) => typeof tag !== 'string')) {
+			return send(res, 422, { code: 'validation_error' });
+		}
+		const next = [...new Set(body.tags.map((tag) => tag.trim()).filter(Boolean))];
+		if (next.length > 12) return send(res, 422, { code: 'too_many_channels' });
+		if (next.some((tag) => tag.length > 40)) return send(res, 422, { code: 'invalid_channel' });
+		source.channels = next;
+		source.tags = [...(source.tags ?? []).filter((tag) => tag.toLowerCase() === 'substack'), ...next];
+		// The real API answers with the reader's channels, not the markers.
+		return send(res, 200, { source_id: source.id, channels: next });
+	}
+	if (url.pathname === '/v1/sources/tags' && req.method === 'PUT') {
+		const body = await readJson(req);
+		const ids = Array.isArray(body?.source_ids) ? body.source_ids : [];
+		const all = [...Object.values(sourceSettings), ...Object.values(paperSources).flat()];
+		const found = all.filter((entry) => ids.includes(entry.id));
+		if (found.length !== ids.length) return send(res, 404, { code: 'not_found' });
+		const add = Array.isArray(body?.add) ? body.add : [];
+		const remove = new Set((Array.isArray(body?.remove) ? body.remove : []).map((tag) => tag.toLowerCase()));
+		let updated = 0;
+		for (const source of found) {
+			const kept = (source.channels ?? []).filter((tag) => !remove.has(tag.toLowerCase()));
+			const merged = [...kept, ...add.filter((tag) => !kept.some((one) => one.toLowerCase() === tag.toLowerCase()))];
+			if (merged.join(',') !== (source.channels ?? []).join(',')) updated += 1;
+			source.channels = merged;
+			source.tags = [...(source.tags ?? []).filter((tag) => tag.toLowerCase() === 'substack'), ...merged];
+		}
+		return send(res, 200, { updated });
+	}
 	const settings = url.pathname.match(/^\/v1\/sources\/([^/]+)\/settings$/);
 	if (settings && sourceSettings[settings[1]]) {
 		const current = sourceSettings[settings[1]];
@@ -620,6 +1237,48 @@ const server = http.createServer(async (req, res) => {
 			return send(res, 200, schedules[id]);
 		}
 	}
+	const paperLayoutPath = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/layout$/);
+	if (paperLayoutPath && paperLayouts[paperLayoutPath[1]]) {
+		const id = paperLayoutPath[1];
+		if (req.method === 'GET') return send(res, 200, { layout: paperLayouts[id], presets });
+		if (req.method === 'PUT') {
+			const body = await readJson(req);
+			const sections = body?.layout?.sections;
+			if (!Array.isArray(sections) || sections.length === 0) {
+				return send(res, 422, { code: 'invalid_layout', errors: [{ field: 'sections', code: 'required' }] });
+			}
+			const dropped = deadKeys(body.layout);
+			if (dropped.length) {
+				return send(res, 422, { code: 'invalid_layout', errors: dropped });
+			}
+			if (sections.some((section) => section.title === 'taken')) {
+				return send(res, 422, {
+					code: 'invalid_layout',
+					errors: [{ field: 'sections[0].pages', code: 'out_of_range' }]
+				});
+			}
+			paperLayouts[id] = body.layout;
+			return send(res, 200, { layout: paperLayouts[id], presets });
+		}
+	}
+	const previewRoute = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/editions\/preview$/);
+	if (previewRoute && req.method === 'POST') {
+		const body = await readJson(req);
+		const draft = body && typeof body === 'object' ? body.layout : null;
+		if (!draft || !Array.isArray(draft.sections)) return send(res, 422, { code: 'invalid_layout' });
+		// The real API validates the draft before composing it, so a key the model
+		// dropped is refused here too: a preview that quietly accepted it would hide
+		// a draft the save path will reject.
+		const dropped = deadKeys(draft);
+		if (dropped.length) {
+			return send(res, 422, { code: 'invalid_layout', errors: dropped });
+		}
+		const mode = body.mode ?? 'today';
+		if (mode !== 'today' && mode !== 'fullest' && mode !== 'sketch') {
+			return send(res, 422, { code: 'invalid_preview_mode' });
+		}
+		return send(res, 200, previewEdition(draft, mode));
+	}
 	const detail = url.pathname.match(/^\/v1\/editions\/([^/]+)$/);
 	if (detail && req.method === 'GET') {
 		const found = DETAILS[detail[1]];
@@ -638,7 +1297,7 @@ const server = http.createServer(async (req, res) => {
 	}
 	const job = url.pathname.match(/^\/v1\/jobs\/(\d+)$/);
 	if (job && req.method === 'GET') {
-		return send(res, 200, onboardingJobStatus(Number(job[1])));
+		return send(res, 200, onboardingJobStatus(Number(job[1]), sessionOf(req)));
 	}
 	return send(res, 404, { code: 'not_found' });
 });

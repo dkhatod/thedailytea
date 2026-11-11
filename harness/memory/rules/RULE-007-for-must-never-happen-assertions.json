@@ -8,7 +8,7 @@
     "assertions",
     "transient-state"
   ],
-  "rule": "For invariants about forbidden transient behavior, assert on the transition, not only the before/after state; a regression can occur and then disappear before either endpoint is checked.",
+  "rule": "To assert that transient behavior never occurs, observe the transition, not just its endpoints.",
   "rationale": "A before/after layout assertion missed temporary DOM moves. Observing mutations during hydration detected the moves and made the regression test fail on the broken implementation.",
   "source_refs": [
     "docs/testing-and-deployment.md"
@@ -36,6 +36,6 @@
   ],
   "added": "2026-10-21",
   "added_by": "dkhatod",
-  "amended": "2026-10-21",
+  "amended": "2026-11-07",
   "amended_by": "Dhruv Khatod"
 }

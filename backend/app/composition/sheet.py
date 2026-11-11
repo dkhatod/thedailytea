@@ -70,6 +70,13 @@ PAGE_SIZES_MM: dict[str, tuple[int, int]] = {
     "letter": (216, 279),
 }
 
+#: The margins a page can print. Below the floor the foot rule and its label do
+#: not fit; above the ceiling an A4 page keeps 130 x 217 mm of type, which is
+#: still a page a reader recognises. The save path refuses the rest, so a client
+#: cannot blank a paper by asking for 300 mm margins.
+MARGIN_MIN_MM = 10
+MARGIN_MAX_MM = 40
+
 
 @dataclass(frozen=True, slots=True)
 class Margins:
@@ -218,6 +225,22 @@ class Placement:
 
 
 @dataclass(frozen=True, slots=True)
+class Note:
+    """A quiet section's line, at the place the section would have printed.
+
+    A note is not a placement: it names no item, cuts nothing, and no block owns
+    it. It costs one row of the paper, and the composer records the page and row
+    so a stored edition prints it where it was charged (ADR-0047). The title and
+    the sentence come from the layout at compose time, so the note never repeats
+    the section's own copy.
+    """
+
+    section_key: str
+    page: str
+    row: int
+
+
+@dataclass(frozen=True, slots=True)
 class Part:
     """One part of a story that still needs a page of its own.
 
@@ -306,14 +329,8 @@ class Paper:
 
     # --- moving ------------------------------------------------------------
 
-    def start_section(self, letter: str, geometry: PageGeometry, leading_px: int) -> Paper | None:
-        """Begin a section on the sheet the previous one left.
-
-        A sheet is a sheet: a section that ends a page short does not open a
-        fresh page above a hole (ADR-0018). But a page carries one department
-        heading: only a page whose first band is inside the furniture budget
-        may take a shared label, so the page's first placement never sits below
-        the contract's allowance (page-contract §7).
+    def start_section(self, letter: str) -> Paper | None:
+        """Begin a non-empty section on a fresh sheet (ADR-0051).
 
         Returns `None` at the paper's ceiling: nothing more can print.
         """
@@ -333,20 +350,6 @@ class Paper:
                 band_height=0,
                 col=0,
                 first_band=band,
-            )
-            return replace(self, page=page, printed=printed, own_pages=0, section_letter=letter)
-
-        room_left = page.capacity(geometry, leading_px) - (page.band_top + page.band_height)
-        if page.first_band == 0 and room_left > SHARED_LABEL_ROWS + 1:
-            # A page that opened without a band can take a two-row department
-            # label below what is already printed on it.
-            page = replace(
-                page,
-                band_top=page.band_top + page.band_height + SHARED_LABEL_ROWS,
-                band_row=0,
-                band_height=0,
-                col=0,
-                section_label=True,
             )
             return replace(self, page=page, printed=printed, own_pages=0, section_letter=letter)
 

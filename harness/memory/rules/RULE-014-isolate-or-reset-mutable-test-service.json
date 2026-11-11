@@ -1,0 +1,47 @@
+{
+  "id": "RULE-014",
+  "domain": "testing",
+  "subproject": "harness",
+  "tags": [
+    "test-service",
+    "isolation",
+    "reset"
+  ],
+  "rule": "Isolate or reset mutable test-service state, and verify that resets succeed.",
+  "rationale": "Shared mutable service state can leak between tests; an unsuccessful reset does not provide isolation.",
+  "status": "active",
+  "supersedes": null,
+  "promotion_evidence": {
+    "occurrences": 1,
+    "sessions": [
+      "TASK-DK0165"
+    ],
+    "first_seen": "2026-11-07T04:53:19+00:00",
+    "last_seen": "2026-11-07T04:53:19+00:00",
+    "independent_sources": false,
+    "uses": 0,
+    "recalls": 0
+  },
+  "evidence": [
+    {
+      "id": "5267c529-9f79-4dfb-a7b4-df36f2df102d",
+      "ts": "2026-11-07T04:53:19+00:00",
+      "task": "TASK-DK0165",
+      "type": "lesson",
+      "domain": "testing",
+      "subproject": "harness",
+      "tags": [
+        "test-service",
+        "isolation",
+        "reset"
+      ],
+      "summary": "Isolate or reset mutable test-service state, and verify that resets succeed.",
+      "resolution": "Owner-directed rule; no specific incident asserted."
+    }
+  ],
+  "added": "2026-11-07",
+  "added_by": "Dhruv Khatod",
+  "source_refs": [
+    "docs/testing-and-deployment.md"
+  ]
+}

@@ -7,7 +7,7 @@
     "theme",
     "css"
   ],
-  "rule": "For a theme change confined to one region, override the semantic colour tokens on that region's container and leave root tokens alone. Root tokens are shared by the ribbon, library and controls, so editing them recolours surfaces the brief never mentioned.",
+  "rule": "For a region-specific theme change, override semantic color tokens on that region, not at the root.",
   "rationale": "A pane-scoped override brought the margin within 5 colour channels of the document while leaving outside Sepia colours byte-identical; the earlier root edit had moved the writing/margin gap by 26 channels and leaked into the other panes.",
   "status": "active",
   "supersedes": null,
@@ -40,5 +40,7 @@
   "source_refs": [
     "frontend/src/lib/studies/notebook/study.css",
     "docs/reader-rebuild-design.md"
-  ]
+  ],
+  "amended": "2026-11-07",
+  "amended_by": "Dhruv Khatod"
 }

@@ -1,0 +1,36 @@
+name = "assured"
+label = "A: the assured newspaper"
+
+# Direction A: strong typography and exact alignment do the work. Pictures are
+# used sparingly and at a size that matters; the contrast is between a dense page
+# and a quiet one. This is the everyday voice, and the one that has to survive a
+# thin week.
+description = "Type and alignment carry the page. Pictures are rare and large. Density is the argument."
+
+[palette]
+paper = "#f2ece0"
+ink = "#1a1815"
+muted = "#5f574a"
+rule = "#9d927e60"
+hair = "#1a1815"
+accent = "#2f3e34"
+
+[weights]
+variety = 80
+extra_item = 18
+crowd = 10
+unfinished = 2
+leftovers = 14
+opening = 44
+bands = 8
+picture = 18
+close = 34
+panel = 26
+page = 70
+role_change = 46
+role_repeat = 260
+event = 8
+
+[enabled]
+events = ["drop-cap", "pull-quote"]
+max_events_per_page = 1

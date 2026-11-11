@@ -427,6 +427,24 @@ test('fitted magazine drag lifts only the leaf, not the whole book', async ({ pa
 	await expect(page.locator('.range')).toHaveText('A2–B1', { timeout: 2500 });
 });
 
+test('a canceled magazine drag retracts the leaf and permits another turn', async ({ page, baseURL }) => {
+	await openReader(page, baseURL);
+	await page.getByRole('button', { name: 'Magazine' }).click();
+	await expect(page.locator('.world')).not.toHaveClass(/smooth/);
+	const book = await page.locator('.magazine-book').boundingBox();
+	const start = { x: book!.x + book!.width * 0.8, y: book!.y + book!.height * 0.5 };
+	await page.mouse.move(start.x, start.y);
+	await page.mouse.down();
+	await page.mouse.move(start.x - 35, start.y, { steps: 3 });
+	await expect(page.locator('.leaf')).toHaveCount(1);
+	await page.locator('.stage').dispatchEvent('pointercancel', { pointerId: 1, pointerType: 'mouse', bubbles: true });
+	await page.mouse.up();
+	await expect(page.locator('.leaf')).toHaveCount(0);
+	await expect(page.locator('.range')).toHaveText('A1');
+	await page.keyboard.press('ArrowRight');
+	await expect(page.locator('.range')).toHaveText('A2–B1', { timeout: 2500 });
+});
+
 test('a horizontal magazine trackpad swipe lifts a leaf and turns just once', async ({ page, baseURL }) => {
 	await openReader(page, baseURL);
 	await page.getByRole('button', { name: 'Magazine' }).click();

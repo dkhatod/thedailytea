@@ -78,3 +78,4 @@ No redesign, auth behavior changes, light tuning, or reversal of the component e
 - Screenshot inspected: harness-local/scratch/auth-restored.png.
 - PR preparation: automatic fast gate re-run passed; all 6 production Chromium login tests re-run passed. User confirmed the visual fix.
 - Root-cause lesson captured: 6e5204e1-f6b9-40c2-8e1f-c1dd3a070628. Alternate-port lesson: e4883e7c-0a81-42ca-9de2-61ffe01adb7a.
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

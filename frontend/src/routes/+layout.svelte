@@ -110,14 +110,18 @@
 	let departureTimer: ReturnType<typeof setTimeout> | null = null;
 	onDestroy(stopDeparture);
 
-	// A standalone desk (a notebook) renders its own chrome, not the paper's
-	// masthead, and fills the viewport. The reader keeps the masthead — it *is*
-	// the paper.
+	// Standalone workspaces and edition readers supply their own navigation.
 	const DESK_PATHS = ['/notes'];
 	const desk = $derived(
 		DESK_PATHS.some((p) => page.url.pathname === p || page.url.pathname.startsWith(`${p}/`))
 	);
 
+	// The recipe box is a workspace too: writing a recipe needs the room, and a
+	// fifth primary destination would crowd the four the paper already has.
+	const settingsWorkspace = $derived(
+		page.route.id === '/papers/[slug]/settings' || page.route.id === '/recipes'
+	);
+	const editionReader = $derived(page.route.id === '/papers/[slug]/editions/[number]');
 	let { children }: LayoutProps = $props();
 </script>
 
@@ -125,7 +129,7 @@
 	<link rel="icon" href={favicon} />
 </svelte:head>
 
-{#if !desk && page.url.pathname !== '/login'}
+{#if !desk && !settingsWorkspace && !editionReader && page.url.pathname !== '/login' && page.url.pathname !== '/onboarding'}
 <Mastbar inert={(page.url.pathname === '/home' && weather.delivering) || phase !== 'idle'}>
 	{#snippet weatherControl()}
 		{#if page.url.pathname === '/home'}
@@ -134,7 +138,7 @@
 	{/snippet}
 </Mastbar>
 {/if}
-<div class="app-content" class:auth-route={page.url.pathname === '/login' || page.url.pathname === '/register'} class:desk={desk} inert={phase !== 'idle'}>
+<div class="app-content" class:auth-route={page.url.pathname === '/login' || page.url.pathname === '/register'} class:onboarding={page.url.pathname === '/onboarding'} class:desk={desk} class:settings-workspace={settingsWorkspace || editionReader} inert={phase !== 'idle'}>
 	{@render children()}
 </div>
 
@@ -158,6 +162,7 @@
 		}
 	}
 
+	.app-content.settings-workspace { --masthead-space: 0rem; }
 	.app-content {
 		--masthead-space: 14rem;
 		padding-top: var(--masthead-space);
@@ -165,15 +170,23 @@
 
 	/* Reserve space inside the route surface so its background also paints
 	   behind the transparent masthead, including Home's weather effects. */
-	.app-content:has(> :global(.newsstand, .archive, .profile-desk, .sources-desk, .paper-screen)) {
+	.app-content:has(
+		> :global(.newsstand, .archive, .profile-desk, .sources-desk, .recipe-desk, .paper-screen, .paper-ground)
+	) {
 		padding-top: 0;
 	}
 
 	.app-content > :global(.newsstand),
 	.app-content > :global(.archive),
 	.app-content > :global(.sources-desk),
-	.app-content > :global(.paper-screen) {
+	.app-content > :global(.recipe-desk),
+	.app-content > :global(.paper-screen),
+	.app-content > :global(.paper-ground) {
 		padding-top: var(--masthead-space);
+	}
+
+	.app-content.onboarding > :global(.paper-screen) {
+		padding-top: 40px;
 	}
 
 	.app-content > :global(.profile-desk) {

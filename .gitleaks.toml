@@ -1,0 +1,25 @@
+# Gitleaks configuration: the allowlist, and the reasoning for it.
+#
+# Gitleaks scans the commits a pull request adds, so a finding stays reported even
+# after the line is fixed in a later commit. That is the right default: a real key
+# must be revoked, not renamed. This file exists for the one case where the
+# scanner is wrong about what it found, and it is deliberately narrow.
+
+[allowlist]
+description = "A localStorage key NAME, not a credential"
+
+# `scripts/composition_workbench/experimental/proof.py` builds a page whose inline
+# script remembers a reader's decisions:
+#
+#     const STORAGE = "daily-tea-curation-v1";   (was: const KEY = "...")
+#
+# `generic-api-key` fires on the identifier `KEY` with a high-entropy string, and
+# entropy is the only signal it has: "daily-tea-curation-v1" scores 3.75. The
+# string addresses a browser's local storage; presenting it grants nothing and it
+# is not accepted by any service.
+#
+# The identifier was renamed to `STORAGE` in the same branch, which removes the
+# pattern from new code. The history still carries the old spelling, so this
+# allowlist matches the *content* - that one string - and nothing else. No path or
+# rule is allowlisted wholesale: a real key in that file would still be reported.
+regexes = ['''daily-tea-curation-v1''']

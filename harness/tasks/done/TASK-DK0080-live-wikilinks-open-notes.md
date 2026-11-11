@@ -93,3 +93,4 @@ In the notebook, a `[[link]]` in the live editor opens the note it names when th
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

@@ -1,0 +1,47 @@
+{
+  "id": "RULE-015",
+  "domain": "testing",
+  "subproject": "harness",
+  "tags": [
+    "ui",
+    "readiness",
+    "assertions"
+  ],
+  "rule": "Wait for the specific state an assertion requires; do not treat initial visibility or elapsed time as readiness.",
+  "rationale": "Visible UI may still be loading or initializing; assertions must wait for their actual prerequisites.",
+  "status": "active",
+  "supersedes": null,
+  "promotion_evidence": {
+    "occurrences": 1,
+    "sessions": [
+      "TASK-DK0165"
+    ],
+    "first_seen": "2026-11-07T04:53:19+00:00",
+    "last_seen": "2026-11-07T04:53:19+00:00",
+    "independent_sources": false,
+    "uses": 0,
+    "recalls": 0
+  },
+  "evidence": [
+    {
+      "id": "52ad8338-ca7b-4146-b4e2-8e06836f607b",
+      "ts": "2026-11-07T04:53:19+00:00",
+      "task": "TASK-DK0165",
+      "type": "lesson",
+      "domain": "testing",
+      "subproject": "harness",
+      "tags": [
+        "ui",
+        "readiness",
+        "assertions"
+      ],
+      "summary": "Wait for the specific state an assertion requires; do not treat initial visibility or elapsed time as readiness.",
+      "resolution": "Owner-directed rule; no specific incident asserted."
+    }
+  ],
+  "added": "2026-11-07",
+  "added_by": "Dhruv Khatod",
+  "source_refs": [
+    "docs/testing-and-deployment.md"
+  ]
+}

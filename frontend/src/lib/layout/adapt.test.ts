@@ -7,7 +7,8 @@ import {
 	localDateOf,
 	neighbours,
 	sourceNameFor,
-	toEdition
+	toEdition,
+	facetsFrom
 } from './adapt';
 
 const DETAIL: EditionDetailDto = {
@@ -285,6 +286,40 @@ describe('the frozen page reaches the reader', () => {
 		]
 	} as unknown as Parameters<typeof toEdition>[0];
 
+	it('maps a quiet section so the page can say it was quiet', () => {
+		const edition = toEdition({
+			...detail,
+			quiet_sections: [
+				{ section_key: 'local', title: 'Local', empty: 'Nothing local today.' }
+			]
+		});
+		expect(edition.quietSections).toEqual([
+			{ key: 'local', title: 'Local', empty: 'Nothing local today.' }
+		]);
+	});
+
+	it('reads the quiet sections\' printed lines, with the row they were charged', () => {
+		// ADR-0047: the composer charges one row for a quiet section, and stores
+		// where. The sheet draws it there without measuring anything.
+		const edition = toEdition({
+			...detail,
+			notes: [
+				{ section_key: 'books', title: 'Books', text: 'Nothing new today.', page: 'A2', row: 41 }
+			]
+		});
+		expect(edition.notes).toEqual([
+			{ key: 'books', title: 'Books', text: 'Nothing new today.', page: 'A2', row: 41 }
+		]);
+	});
+
+	it('leaves notes off when the API reports none', () => {
+		expect(toEdition(detail).notes).toBeUndefined();
+	});
+
+	it('leaves quietSections off when the API reports none', () => {
+		expect(toEdition(detail).quietSections).toBeUndefined();
+	});
+
 	it('maps the placement so a page can be drawn, not guessed', () => {
 		const edition = toEdition(detail);
 		expect(edition.items[0].placement).toEqual({
@@ -337,5 +372,45 @@ describe('the frozen page reaches the reader', () => {
 		expect(edition.geometry).toBeUndefined();
 		expect(edition.pageCount).toBeUndefined();
 		expect(edition.items[0].placement).toBeUndefined();
+	});
+});
+
+describe('facetsFrom', () => {
+	it('maps the API view to the page shape', () => {
+		expect(
+			facetsFrom({
+				title: 'Autumn lecture',
+				place: 'The Old Hall',
+				when: '2026-11-14T19:30:00+00:00',
+				when_kind: 'starts',
+				duration_s: 90,
+				art: { url: 'https://img.test/a.png', aspect: [4, 3] }
+			})
+		).toEqual({
+			title: 'Autumn lecture',
+			subtitle: undefined,
+			art: { url: 'https://img.test/a.png', aspect: [4, 3] },
+			when: '2026-11-14T19:30:00+00:00',
+			whenKind: 'starts',
+			durationS: 90,
+			place: 'The Old Hall',
+			badge: undefined,
+			summary: undefined
+		});
+	});
+
+	it('stands a bad aspect and an unknown time kind back to the default', () => {
+		const facets = facetsFrom({
+			title: 'x',
+			when_kind: 'sometime',
+			art: { url: 'https://img.test/a.png', aspect: ['wide', 9] }
+		});
+		expect(facets?.whenKind).toBe('published');
+		expect(facets?.art?.aspect).toEqual([16, 9]);
+	});
+
+	it('is undefined when the API sends none', () => {
+		expect(facetsFrom(null)).toBeUndefined();
+		expect(facetsFrom({ art: { url: '' } })?.art).toBeUndefined();
 	});
 });

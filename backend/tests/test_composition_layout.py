@@ -14,7 +14,9 @@ import uuid
 
 import pytest
 
+from app.composition.errors import EditionPageLimitError
 from app.composition.layout import (
+    INSIDE_ROWS,
     MASTHEAD_ROWS,
     SECTION_BAND_ROWS,
     SHARED_LABEL_ROWS,
@@ -23,6 +25,7 @@ from app.composition.layout import (
     BlockItem,
     PageGeometry,
     Section,
+    geometry_from_layout,
     item_text,
     place,
     solve,
@@ -33,12 +36,12 @@ from app.composition.page_contract import (
     BRIEF_HEADLINE_LINES,
     BRIEF_ROWS_MAX,
     BRIEF_SOURCE_ROWS,
-    EDITION_PAGES_MAX,
     ROLE_TYPE_PX,
 )
 from app.composition.typography import TypeSpec, lines_of
 
 SPEC = TypeSpec()
+GEO = geometry_from_layout({})
 
 
 def _text(words: int) -> str:
@@ -89,6 +92,40 @@ def test_letter_is_shorter_than_a4() -> None:
     assert PageGeometry(page="letter").content_height_px < (
         PageGeometry(page="a4").content_height_px
     )
+
+
+def test_the_layout_s_margins_decide_how_much_type_a_page_holds() -> None:
+    """Compose reads the page from the layout, so the reader's margins move the type.
+
+    The save path refuses a margin outside the printable band; inside it, a wider
+    margin prints fewer rows on the same paper, which is what a reader asking for
+    a calmer page is asking for.
+    """
+    tight = geometry_from_layout({"type": {"page": "a4"}})
+    wide = geometry_from_layout(
+        {
+            "type": {
+                "page": "a4",
+                "margin_mm": {"top": 40, "right": 40, "bottom": 40, "left": 40},
+            }
+        }
+    )
+    assert wide.content_width_px < tight.content_width_px
+    assert wide.rows_per_page(SPEC.leading_px) < tight.rows_per_page(SPEC.leading_px)
+
+
+def test_a_layout_asking_for_nothing_printable_still_composes() -> None:
+    """A stored layout must never make composing fail, so a bad size falls back."""
+    geometry = geometry_from_layout(
+        {
+            "type": {
+                "page": "tabloid",
+                "margin_mm": {"top": 0, "right": 0, "bottom": 0, "left": 0},
+            }
+        }
+    )
+    assert geometry.page == "a4"
+    assert geometry.rows_per_page(SPEC.leading_px) > 0
 
 
 def test_an_unknown_page_size_is_rejected() -> None:
@@ -143,7 +180,38 @@ def test_the_masthead_band_follows_the_page_the_paper_starts_on() -> None:
     )
     only = plan.placements[0]
     assert only.page == "A1"
-    assert only.row == MASTHEAD_ROWS
+    # The empty front section still says so (ADR-0047): its one-line note takes
+    # the row just under the masthead, and the first story starts below it.
+    assert [note.section_key for note in plan.notes] == ["front"]
+    # Two sections means the paper prints an index row under the nameplate, so
+    # the note and the first story sit one row lower than on a one-section paper.
+    assert plan.notes[0].row == MASTHEAD_ROWS + INSIDE_ROWS
+    assert only.row == MASTHEAD_ROWS + INSIDE_ROWS + 1
+
+
+def test_an_index_row_is_charged_when_the_paper_names_two_sections() -> None:
+    """The index line costs one row of the paper's first page.
+
+    It is charged before the solve, because the number of sections is known up
+    front and a row taken afterwards would shift every page below it — the map
+    would be wrong on the only day it is printed (ADR-0047). A paper with one
+    section pays nothing: an index of one entry is noise.
+    """
+    blocks = [_block("lead", _item(80), _item(80))]
+    single = place(
+        sections=[_section("front", blocks)],
+        geometry=PageGeometry(),
+        type_spec=SPEC,
+        spans=[[12]],
+    )
+    double = place(
+        sections=[_section("front", blocks), _section("quiet", [], pages=1)],
+        geometry=PageGeometry(),
+        type_spec=SPEC,
+        spans=[[12], []],
+    )
+    assert single.placements[0].row == MASTHEAD_ROWS
+    assert double.placements[0].row == MASTHEAD_ROWS + INSIDE_ROWS
 
 
 # --- Blocks and bands ------------------------------------------------------
@@ -170,7 +238,7 @@ def test_two_blocks_can_share_a_band() -> None:
     assert (narrow.col, narrow.col_span) == (8, 4)
 
 
-def test_a_section_that_shares_a_sheet_prints_its_label() -> None:
+def test_a_section_opens_with_its_own_band() -> None:
     plan = place(
         sections=[
             _section("front", [_block("lead", _item(10))], pages=1),
@@ -182,10 +250,8 @@ def test_a_section_that_shares_a_sheet_prints_its_label() -> None:
         masthead=False,
     )
     first, second = plan.placements
-    # The second section starts below the first, under its two-row label
-    # (ADR-0018); it does not get a band on a sheet it did not open.
-    assert second.page == first.page
-    assert second.row == first.row + first.row_span + SHARED_LABEL_ROWS
+    assert second.page != first.page
+    assert second.row == SECTION_BAND_ROWS
 
 
 def test_a_third_block_wraps_below_the_band() -> None:
@@ -380,9 +446,8 @@ def test_the_block_label_yields_to_the_section_band() -> None:
     assert "label" not in dict(first.display)
 
 
-def test_the_block_label_yields_to_the_shared_label() -> None:
-    """A section that starts below another on the same sheet is named by its
-    shared label; its first brief does not print a second one."""
+def test_the_block_label_yields_to_a_fresh_section_band() -> None:
+    """A short section still opens with a band, not a duplicate block label."""
     plan = place(
         sections=[
             _section("front", [_block("lead", _item(10))], pages=1),
@@ -396,19 +461,16 @@ def test_the_block_label_yields_to_the_shared_label() -> None:
     rail = [p for p in plan.placements if p.block_key == "rail"]
     assert rail
     first = rail[0]
-    assert first.page == "A1"
+    assert first.page == "B1"
     assert "label" not in dict(first.display)
-    # It still stacks below the shared label the section opens with.
-    lead = next(p for p in plan.placements if p.block_key == "lead")
-    assert first.row == lead.row + lead.row_span + SHARED_LABEL_ROWS
+    assert first.row == SECTION_BAND_ROWS
 
 
 # --- Pages -----------------------------------------------------------------
 
 
-def test_a_section_starts_below_the_previous_one_on_the_same_sheet() -> None:
-    # A sheet is a sheet: two short sections share A1 instead of leaving a hole
-    # under the first (ADR-0018). The second keeps the sheet's letter.
+def test_a_section_starts_on_a_fresh_sheet() -> None:
+    # Non-empty sections start on distinct sheets (ADR-0051).
     plan = place(
         sections=[
             _section("front", [_block("lead", _item())]),
@@ -418,10 +480,8 @@ def test_a_section_starts_below_the_previous_one_on_the_same_sheet() -> None:
         type_spec=SPEC,
         spans=[[12], [12]],
     )
-    assert [p.page for p in plan.placements] == ["A1", "A1"]
-    assert plan.page_count == 1
-    front, wire = plan.placements
-    assert wire.row > front.row
+    assert [p.page for p in plan.placements] == ["A1", "B1"]
+    assert plan.page_count == 2
 
 
 def test_a_section_that_needs_a_new_page_takes_its_own_letter() -> None:
@@ -455,6 +515,62 @@ def test_a_declared_page_count_is_a_budget_not_a_floor() -> None:
         if cut.item_version_id in plan.dropped
     )
     assert all(p.display.get("truncated") is None for p in plan.placements)
+
+
+def test_a_quiet_section_records_one_note_where_it_would_have_printed() -> None:
+    """A section with nothing to print charges no band and no page, but it is not
+    silent: it records a one-row note (ADR-0047), at the top of the next section
+    that does print — the place it would have stood."""
+    sections = [
+        _section("front", [_block("lead", _item(120))]),
+        _section("books", []),
+        _section("latest", [_block("lead", _item(120))]),
+    ]
+    plan = place(sections=sections, geometry=GEO, type_spec=SPEC, spans=[[12], [], [12]])
+
+    assert [note.section_key for note in plan.notes] == ["books"]
+    note = plan.notes[0]
+    first_latest = next(one for one in plan.placements if one.section_key == "latest")
+    # The note stands above the section that took its place, on that page.
+    assert (note.page, note.row) < (first_latest.page, first_latest.row)
+    assert note.page == first_latest.page
+
+
+def test_a_trailing_quiet_section_closes_the_paper_with_its_note() -> None:
+    """No section follows, so there is no band to stand at the top of: the note
+    closes the paper instead of being dropped."""
+    sections = [
+        _section("front", [_block("lead", _item(120))]),
+        _section("books", []),
+    ]
+    plan = place(sections=sections, geometry=GEO, type_spec=SPEC, spans=[[12], []])
+    assert [note.section_key for note in plan.notes] == ["books"]
+    last = plan.placements[-1]
+    assert plan.notes[0].page == last.page or plan.notes[0].page > last.page
+
+
+def test_overflow_cuts_the_extra_stories_by_default() -> None:
+    """A section that runs past its allowance sheds the weakest items, and says
+    why (ADR-0047 §4: `strict` is what an absent key means)."""
+    sections = [_section("front", [_block("lead", *[_item(120) for _ in range(6)])], pages=1)]
+    plan = place(sections=sections, geometry=GEO, type_spec=SPEC, spans=[[12]])
+    budget_cuts = [cut for cut in plan.cuts if cut.params.get("reason") == "budget"]
+    assert budget_cuts, "the paper had no room, so something had to give"
+    assert plan.page_count == 1
+
+
+def test_overflow_continue_prints_the_extra_stories_at_the_back() -> None:
+    """`overflow: "continue"` keeps them: they print after the last section, in
+    pages the rest of the paper did not use, and nothing is cut for budget."""
+    six = [_item(120) for _ in range(6)]
+    sections = [_section("front", [_block("lead", *six)], pages=1)]
+    strict = place(sections=sections, geometry=GEO, type_spec=SPEC, spans=[[12]])
+    continued = place(sections=sections, geometry=GEO, type_spec=SPEC, spans=[[12]], overflow=True)
+    assert not [cut for cut in continued.cuts if cut.params.get("reason") == "budget"]
+    assert len(continued.placements) > len(strict.placements)
+    assert continued.page_count >= strict.page_count
+    # Every row still belongs to the section that selected it.
+    assert {placement.section_key for placement in continued.placements} == {"front"}
 
 
 def test_a_dynamic_section_grows_its_own_pages() -> None:
@@ -561,31 +677,19 @@ def test_filler_rows_are_reserved_in_the_objective() -> None:
     assert 3 <= STRIP_ROWS <= 6
 
 
-def test_the_ceiling_cuts_the_next_story_when_a_tail_fills_the_last_page() -> None:
-    # A story's continuation drains to the edition's page ceiling; the next
-    # item in the same block would then need a fresh page. Before the fix that
-    # page was the 25th and failed the page contract; now the item is cut and
-    # the edition prints exactly the ceiling. (compose ceiling regression)
-    #
-    # `first` is a normal story: many short paragraphs, so its tail splits and
-    # drains page by page (a lone block taller than a page would be dropped
-    # whole, not drained). It is long enough that the drain reaches the ceiling.
+def test_the_ceiling_rejects_a_tail_and_following_story() -> None:
+    # A long story's continuation reaches the ceiling, leaving another story.
+    # The paper must fail rather than return either story incomplete.
     first = BlockItem(
         item_version_id=uuid.uuid4(),
         text="x",
-        blocks=tuple(
-            {"kind": "paragraph", "text": " ".join(["word"] * 100)} for _ in range(200)
-        ),
+        blocks=tuple({"kind": "paragraph", "text": " ".join(["word"] * 100)} for _ in range(200)),
     )
     second = _item(words=200)
-    plan = _place_one(
-        [_block("story", first, second)],
-        [12],
-        pages=None,
-        masthead=False,
-    )
-    assert plan.page_count == EDITION_PAGES_MAX
-    # The draining story is cut at the ceiling (printed, not dropped); the next
-    # item, which had no page left, is the one that is dropped.
-    assert second.item_version_id in plan.dropped
-    assert first.item_version_id not in plan.dropped
+    with pytest.raises(EditionPageLimitError):
+        _place_one(
+            [_block("story", first, second)],
+            [12],
+            pages=None,
+            masthead=False,
+        )

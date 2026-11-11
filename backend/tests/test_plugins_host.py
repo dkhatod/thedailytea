@@ -192,6 +192,7 @@ def test_repo_builtin_rss_plugin_loads() -> None:
         "anilist",
         "rss",
         "substack",
+        "web_recipe",
         "youtube",
     ]
     for plugin in (p for p in loaded if p.manifest.id in ("rss", "substack")):

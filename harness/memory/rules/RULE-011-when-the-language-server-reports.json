@@ -7,7 +7,7 @@
     "lsp",
     "svelte"
   ],
-  "rule": "When the language server reports a missing export or interface member, re-read the current declaration and run the project's own compiler before editing. A stale server module graph keeps resolving the previous surface, so its diagnostics describe source that no longer exists.",
+  "rule": "When the language server reports a missing export or member, reread the declaration and run the project compiler before editing.",
   "rationale": "Three occasions in one task where svelte-check, the official autofixer and compiled browser runs all passed while the server reported absent exports and cascading implicit any; dispositioning them cost 27 tool operations and changed no source.",
   "status": "active",
   "supersedes": null,
@@ -74,5 +74,7 @@
   "source_refs": [
     "docs/testing-and-deployment.md",
     "frontend/package.json"
-  ]
+  ],
+  "amended": "2026-11-07",
+  "amended_by": "Dhruv Khatod"
 }

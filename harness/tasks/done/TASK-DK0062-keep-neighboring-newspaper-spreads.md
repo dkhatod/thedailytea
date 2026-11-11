@@ -88,3 +88,4 @@ No magazine or single-page rendering change; no image cache, blanket all-pages l
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

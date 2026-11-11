@@ -1,0 +1,12 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+await page.goto('http://localhost:4173/papers/00000000-0000-4000-8000-000000000001/settings', { waitUntil: 'networkidle' });
+await page.waitForTimeout(800);
+console.log('url', page.url());
+console.log('title', await page.title());
+console.log('sheet', await page.locator('.settings-sheet').count(), 'folios', await page.locator('.folio').count());
+console.log('hidden folios', await page.locator('.folio[hidden]').count());
+await page.screenshot({ path: '/tmp/desk.png', fullPage: false });
+await browser.close();

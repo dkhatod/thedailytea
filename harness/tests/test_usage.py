@@ -55,7 +55,13 @@ def _key(repo: Path, summary: str) -> str:
 def harness_repo(tmp_path: Path) -> Path:
     for d in ("harness/bin", "harness/memory/rules", "harness/tasks"):
         (tmp_path / d).mkdir(parents=True)
-    _copy(REPO / "harness" / "bin" / "harness.py", tmp_path / "harness" / "bin")
+    shutil.copytree(
+        REPO / "harness" / "bin",
+        tmp_path / "harness" / "bin",
+        dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    assert _run(tmp_path, "task", "list").stdout == ""
     _copy(REPO / "harness" / "harness.toml", tmp_path / "harness")
     (tmp_path / "docs").mkdir(exist_ok=True)
     (tmp_path / "docs/x.md").write_text("test evidence")

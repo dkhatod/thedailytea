@@ -1,9 +1,27 @@
 <script lang="ts">
+	import { page as currentPage } from '$app/state';
+
+	/**
+	 * Where a pointer's target lives, when the surface can address a page.
+	 *
+	 * The workbench addresses a sheet with `?sheet=`; a production edition has no
+	 * such route, so the pointer prints as text there rather than as a dead link.
+	 */
+	function pointerHref(target: string | undefined): string | null {
+		if (!target) return null;
+		const url = currentPage.url;
+		if (!url.searchParams.has('experiment')) return null;
+		const params = new URLSearchParams(url.searchParams.toString());
+		params.set('sheet', target);
+		return `${url.pathname}?${params.toString()}`;
+	}
+
 	/**
 	 * One frozen page, drawn where the composer put it (docs/reader-rebuild-design.md (Layout and opening),
 	 * §10). Every number comes from the edition; this component measures nothing.
 	 */
-	import type { Edition } from '../layout/types';
+	import type { Snippet } from 'svelte';
+	import type { Edition, EditionItem, Placement } from '../layout/types';
 	import {
 		briefOf,
 		gridStyle,
@@ -22,10 +40,17 @@
 		panelGroups,
 		roleOf,
 		ROLES,
+		quietNotes,
 		sectionLabels,
 		blockLabels,
 		type DrawnPage
 	} from '../layout/page';
+	import Agenda from '../looks/Agenda.svelte';
+	import Contents from '../looks/Contents.svelte';
+	import Line from '../looks/Line.svelte';
+	import Row from '../looks/Row.svelte';
+	import Tile from '../looks/Tile.svelte';
+	import { isEntryLook, lookFor } from '../looks';
 	import Media from '../renderers/Media.svelte';
 	import { rendererFor } from '../renderers';
 	import Blocks from '../renderers/Blocks.svelte';
@@ -45,6 +70,12 @@
 		/** Where this sheet sits in the reader's coordinate space. */
 		x: number;
 		y: number;
+		/**
+		 * Extra grid items drawn over the page, in the sheet's own rows and
+		 * columns. The settings preview puts one target per block here
+		 * (TASK-DK0104); the reader passes nothing.
+		 */
+		overlay?: Snippet;
 		/** True for a sheet hidden altogether, so no sliver of the next row peeks in. */
 		off?: boolean;
 		/** Keep this sheet laid out and paint-ready while reading nearby. */
@@ -82,6 +113,7 @@
 		ready = false,
 		sectionTitle = '',
 		labelVisible = false,
+		overlay,
 		labelScale = 1,
 		onFollow,
 		highlight = false,
@@ -102,9 +134,57 @@
 	// The page contract the composer froze (docs/page-contract.md): the band,
 	// the department label, the panel furniture and every reading size.
 	const contract = $derived(pageContract(edition));
+	/** The quiet sections' lines that print on this sheet, in row order. */
+	const notes = $derived(quietNotes(page, edition));
 	const labelPx = $derived(typePx(edition, 'label'));
 	const microPx = $derived(typePx(edition, 'micro'));
 	const sources = $derived(new Set(edition.items.map((item) => item.source).filter(Boolean)).size);
+
+	/**
+	 * The stacked looks draw a whole block as one continuous flow, not one cell
+	 * per entry: the composer charges a block's entries by summing their pixels
+	 * and rounding once, so an entry may own half a row while drawing more than
+	 * that. Placing each entry in its own cell would overlap them
+	 * (TASK-DK0093 calibration).
+	 */
+	interface Stack {
+		key: string;
+		look: 'line' | 'row' | 'agenda' | 'contents';
+		entries: { item: EditionItem; placement: Placement }[];
+		style: string;
+	}
+
+	const stacks = $derived.by(() => {
+		const seen = new Set<string>();
+		const groups: Stack[] = [];
+		for (const entry of page.items) {
+			const look = lookFor(entry.item.display);
+			if (!isEntryLook(look) || look === 'tile') continue;
+			const blockKey = entry.placement.blockKey ?? '';
+			const groupKey = `${entry.placement.page ?? ''}:${blockKey}`;
+			if (seen.has(groupKey)) continue;
+			seen.add(groupKey);
+			const entries = page.items.filter(
+				(other) =>
+					(other.placement.blockKey ?? '') === blockKey &&
+					(other.placement.page ?? '') === (entry.placement.page ?? '')
+			);
+			const first = entries[0].placement;
+			const rows = entries.reduce((total, one) => total + one.placement.rowSpan, 0);
+			groups.push({
+				key: groupKey,
+				look: look as Stack['look'],
+				entries,
+				style: `grid-row: ${first.row + 1} / span ${rows}; grid-column: ${first.col + 1} / span ${first.colSpan}`
+			});
+		}
+		return groups;
+	});
+
+	/** Entries drawn inside a stack must not be drawn again as their own cell. */
+	const inStack = $derived(
+		new Set(stacks.flatMap((stack) => stack.entries.map((one) => `${one.item.sectionKey}:${one.item.position}`)))
+	);
 </script>
 
 <article
@@ -157,13 +237,36 @@
 				/>
 			</div>
 		{/if}
+		{#if page.insideRows && page.inside?.length}
+			<!-- The index line: where each section begins, drawn in the row the
+			     composer charged for it. A reader navigates by letter, and the
+			     letter is derived from the placement rows, so this line cannot
+			     disagree with the page it names (ADR-0047). It clips nothing: a
+			     section list too long for the charged row grows instead, because a
+			     hidden entry is a section the reader cannot find, and the composer
+			     charges rows — a taller row is a composition question, not a CSS
+			     trick (production-t5e, first gap). -->
+			<p
+				data-inside-line={page.key}
+				class="inside-line font-label flex flex-wrap items-baseline gap-x-3 gap-y-0 border-y border-(--rule) py-0.5 tracking-[0.14em] uppercase"
+				style="grid-row: {page.mastheadRows + 1} / span {page.insideRows}; grid-column: 1 / -1; font-size: {microPx}px;"
+			>
+				<span class="tracking-[0.28em] font-bold">Inside</span>
+				{#each page.inside as entry, index (entry.letter + entry.title)}
+					<span class="text-(--muted)" data-inside-entry>
+						{index > 0 ? '· ' : ''}{entry.title}
+						<span class="font-bold text-(--ink)">{entry.letter}</span>
+					</span>
+				{/each}
+			</p>
+		{/if}
 		{#if page.sectionStart && headRows > 0}
 			<!-- The band the composer reserved follows the nameplate on A1. It is
 			     label type and a rule, not a display letter: a 64px glyph is four
 			     rows of the page spent on one character (docs/page-contract.md §7). -->
 			<div
 				class="section-band flex items-baseline gap-2"
-				style="grid-row: {page.mastheadRows + 1} / span {headRows}; grid-column: 1 / -1; font-size: {labelPx}px;"
+				style="grid-row: {page.mastheadRows + (page.insideRows ?? 0) + 1} / span {headRows}; grid-column: 1 / -1; font-size: {labelPx}px;"
 			>
 				<span class="section-band-letter font-label font-bold">{letter}</span>
 				<span class="tracking-[0.28em] uppercase">{sectionTitle || page.sectionKey}</span>
@@ -191,6 +294,20 @@
 			</div>
 		{/each}
 
+		{#each notes as note (note.key)}
+			<!-- A section that printed nothing still says so, in the one row the
+			     composer charged it (ADR-0047). The row comes from the edition, so
+			     the sheet measures nothing and a past paper reads the same. -->
+			<div
+				class="quiet-note"
+				style="grid-row: {note.row + 1}; grid-column: 1 / -1; font-size: {microPx}px;"
+				data-testid="quiet-note"
+			>
+				<span class="quiet-note-title font-label">{note.title}</span>
+				<span class="quiet-note-text">{note.text}</span>
+			</div>
+		{/each}
+
 		{#each sectionLabels(page, edition.layout, contract) as label (label.title)}
 			<!-- A section that starts below another one on this sheet names itself,
 			     in the rows the composer reserved above its first block. -->
@@ -214,18 +331,80 @@
 			</div>
 		{/each}
 
+		{#each stacks as stack (stack.key)}
+			<!-- One stacked block: its entries flow, in the rows the block owns. -->
+			<div
+				style={stack.style}
+				data-block={stack.key}
+				data-look={stack.look}
+				data-stacked="true"
+				class="stacked-look"
+			>
+				{#each stack.entries as { item } (item.sectionKey + ':' + item.position)}
+					{#if stack.look === 'line'}
+						<Line {item} />
+					{:else if stack.look === 'contents'}
+						<Contents {item} />
+					{:else if stack.look === 'row'}
+						<Row {item} span={stack.entries[0].placement.colSpan} />
+					{:else}
+						<Agenda {item} timezone={edition.timezone} />
+					{/if}
+				{/each}
+			</div>
+		{/each}
+
 		{#each page.items as { item, placement } (`${item.sectionKey}:${item.position}`)}
 			{@const part = placement.part ?? 1}
 			{@const jump = jumpLine(item)}
 			{@const role = roleOf(edition, item)}
+			{@const look = lookFor(item.display)}
+			{@const stacked = inStack.has(`${item.sectionKey}:${item.position}`)}
+			{@const aspect: [number, number] = item.display?.aspect ?? [1, 1]}
 			<div
 				style={gridStyle(placement)}
 				data-item={`${item.sectionKey}:${item.position}`}
 				data-role={placement.role ?? 'main'}
+				data-look={stacked ? '' : (look ?? '')}
 				class:rail={role === 'rail' || role === 'brief'}
 				class:compact-brief={item.display?.brief?.compact === true}
 			>
-				{#if placement.role === 'tile'}
+				{#if stacked}
+					<!-- Drawn once, inside its block's stack above. -->
+				{:else if item.sketch}
+					<!-- A sketch sample, not a story (ADR-0047 §4). Its rows are the
+					     composer's, measured on real text of the same length; only the
+					     words are missing, because they were borrowed to measure and
+					     were never stored or printed. Placeholder rules stand in for
+					     the body, so the shape stays honest without invented prose. -->
+					<div class="sketch-item">
+						{#if showsTitle(item)}
+							<h3
+								class="story-headline font-headline font-bold"
+								style="font-size: {ROLES[role]?.titlePx ?? 17}px; line-height: 1.14;"
+							>
+								{headlineOf(item) ?? 'Sample story'}
+							</h3>
+						{/if}
+						<div
+							class="sketch-body"
+							data-testid="sketch-lines"
+							style="--sketch-line: 0.4em;"
+							aria-hidden="true"
+						>
+							{#each Array(role === 'brief' || role === 'rail' ? 3 : 7) as _, line (line)}
+								<span
+									class="sketch-line"
+									style="width: {line === 2 || line === 6 ? 44 : 92 + ((line * 7) % 8)}%;"
+								></span>
+							{/each}
+						</div>
+					</div>
+				{:else if look === 'tile'}
+					<!-- The tile look: the picture in the block's one aspect, under
+					     it a caption of the two lines the composer charged. -->
+					<Tile {item} {aspect} />
+				{:else if placement.role === 'tile'}
 					<!-- A panel tile is a picture and its duration, nothing else:
 					     the title belongs to the item view. -->
 					<div class="relative h-full w-full">
@@ -286,7 +465,12 @@
 					{@const partBody = brief ? split.rest : partBlocks(item)}
 					<!-- A contract edition prints the item's own picture as the
 					     plate on part 1. A pre-contract edition keeps the old
-					     lifted cut. Body pictures print in their column. -->
+					     lifted cut. Body pictures print in their column.
+					     The body's copy of a picture is skipped only when that
+					     picture is the one drawn above it: skipping on the item's
+					     cover alone lost four pictures per edition, because a cover
+					     the contract refuses to promote (`plate === false`) is
+					     charged in the flow and never drawn as a plate. -->
 					{@const plate = plateAspect
 						? (part === 1 &&
 								columns > 1 &&
@@ -296,6 +480,16 @@
 								: null)
 						: split.plate}
 					{@const rest = plateAspect ? partBody : split.rest}
+					<!-- The body's copy of the plate is skipped on *every* part, because the
+					     plate prints once on part 1. A cover the contract refuses to promote
+					     (`display.plate === false`) is not drawn as a plate at all, so its
+					     body copy must print where the story put it: skipping on the item's
+					     cover alone lost four pictures per edition. -->
+					{@const skipCover = plateAspect
+						? item.display?.plate === false
+							? undefined
+							: item.image?.url
+						: plate?.url}
 					<!-- The composer's drawing plan: text runs, spanning figures and
 					     the inline pictures it measured (docs/page-contract.md §6).
 					     An older edition has none and prints one column flow. -->
@@ -332,7 +526,7 @@
 										{rowPx}
 										preview
 										imageAspect={plateAspect}
-										skipImageUrl={plateAspect ? item.image?.url : plate?.url}
+										skipImageUrl={skipCover}
 									/>
 								</div>
 							{:else if run.kind === 'figure'}
@@ -369,7 +563,7 @@
 								blocks={rest}
 								preview
 								imageAspect={plateAspect}
-								skipImageUrl={plateAspect ? item.image?.url : plate?.url}
+								skipImageUrl={skipCover}
 							/>
 						</div>
 					{/if}
@@ -383,6 +577,23 @@
 							style="font-size: {microPx}px;"
 						>
 							{brief.source}
+						</p>
+					{/if}
+					{#if item.display?.summary && item.display?.pointer}
+						<!-- A pointer, not a brief that stands for the story (ADR-0065,
+						     proposed). It says where the story itself starts, so a clipped
+						     excerpt cannot be mistaken for the whole of it, and the page in
+						     the workbench is one click away. -->
+						<p
+							class="font-label mt-1 tracking-[0.14em] text-(--muted) uppercase brief-pointer"
+							style="font-size: {microPx}px;"
+						>
+							Full story, page
+							{#if pointerHref(item.display.pointer)}
+								<a href={pointerHref(item.display.pointer)}>{item.display.pointer}</a>
+							{:else}
+								<span>{item.display.pointer}</span>
+							{/if}
 						</p>
 					{/if}
 				{:else}
@@ -421,6 +632,8 @@
 				{/if}
 			</div>
 		{/each}
+
+		{@render overlay?.()}
 	</div>
 </article>
 
@@ -517,6 +730,24 @@
 		white-space: nowrap;
 	}
 	/* A department label for a section that starts below another one. */
+	.quiet-note {
+		align-self: center;
+		display: flex;
+		gap: 0.4em;
+		align-items: baseline;
+		color: var(--ink-3);
+	}
+
+	.quiet-note-title {
+		letter-spacing: 0.18em;
+		text-transform: uppercase;
+		color: var(--accent);
+	}
+
+	.quiet-note-text {
+		font-style: italic;
+	}
+
 	.section-label {
 		align-self: end;
 		border-top: 1px solid var(--rule-strong);
@@ -543,6 +774,30 @@
 	   body face, at a leading that fits its charged rows (docs/in-brief-rail-
 	design.md): the double class outranks the reader-size utilities above.
 	   The reader setting keeps acting on lead and story, never on the rail. */
+	.sketch-item {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5em;
+	}
+
+	.sketch-body {
+		display: flex;
+		flex-direction: column;
+		gap: 0.55em;
+		overflow: hidden;
+		color: var(--ink);
+	}
+
+	.sketch-line {
+		display: block;
+		height: var(--sketch-line);
+		border-radius: 1px;
+		/* Placeholder text, not a rule: soft enough to read as unset type, solid
+		   enough to show where the lines land. */
+		background: currentColor;
+		opacity: 0.22;
+	}
+
 	.story-body.brief-body {
 		font-size: 13px;
 		line-height: 1.42;

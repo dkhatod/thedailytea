@@ -1,6 +1,7 @@
 # ADR-0044: A reader's own Substack login brings paid posts in full
 
-- **Status:** accepted
+- **Status:** accepted; "on without a login: free previews" is superseded by
+  ADR-0070 (a preview is stored and never printed)
 - **Date:** 2026-11-05
 - **Deciders:** Andy Chang (review: Dhruv Khatod)
 - **Related:** TASK-AC0004, ADR-0043 (the `substack` plugin), ADR-0014

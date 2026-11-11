@@ -10,6 +10,7 @@
  * `plan.ts`, which is still the right page for them.
  */
 import type {
+  EditionNote,
   BodyBlock,
   BriefDisplay,
   Edition,
@@ -65,6 +66,9 @@ const CONTRACT: PageContract = {
 /** The band the composer used before the contract existed (four rows). */
 const LEGACY_BAND_ROWS = 4;
 
+/** The row the composer charges for the index line (`INSIDE_ROWS`). */
+export const INSIDE_ROWS = 1;
+
 /** The contract frozen on an edition, or the pre-contract defaults. */
 export function pageContract(edition: Edition): PageContract {
   const frozen = edition.geometry?.contract;
@@ -111,6 +115,17 @@ export interface PlacedItem {
   placement: Placement;
 }
 
+/**
+ * One entry of the paper's index: a section and the letter it begins at. The
+ * letter is read from the placement rows, never from the section's order.
+ */
+export interface InsideEntry {
+  /** The section's own name, as the layout froze it. */
+  title: string;
+  /** The page the section starts on, e.g. "B1". */
+  letter: string;
+}
+
 export interface DrawnPage {
   /** The page as stored, e.g. "A1". */
   key: string;
@@ -121,6 +136,14 @@ export interface DrawnPage {
   mastheadRows: number;
   /** Rows following the nameplate reserved for the section title. */
   sectionBandRows?: number;
+  /**
+   * Rows under the nameplate reserved for the index line. The composer charges
+   * them on A1 when the paper has more than one section (`INSIDE_ROWS`), so the
+   * renderer draws the line in rows the composer already took.
+   */
+  insideRows?: number;
+  /** The index line's entries, in reading order. Absent on a one-section paper. */
+  inside?: InsideEntry[];
   /** True when this page is the first page of its section. */
   sectionStart: boolean;
 }
@@ -339,6 +362,27 @@ export function placedPages(edition: Edition): DrawnPage[] {
 
   const keys = [...byPage.keys()].sort((a, b) => pageOrder(a) - pageOrder(b));
   const contract = pageContract(edition);
+  const titles = new Map(
+    (edition.layout?.sections ?? []).map((section) => [section.key, section.title]),
+  );
+  // Where each section begins, in reading order. A section that printed nothing
+  // is not in `byPage`, so it is not in the index: a map to nowhere is worse
+  // than a shorter map (ADR-0047).
+  // A section begins where its first item prints, which is not always the
+  // first item of the page: two sections can share a sheet (ADR-0018).
+  const starts = new Map<string, string>();
+  for (const key of keys) {
+    for (const { item } of byPage.get(key) ?? []) {
+      if (!starts.has(item.sectionKey)) starts.set(item.sectionKey, key);
+    }
+  }
+  const inside: InsideEntry[] =
+    starts.size > 1
+      ? [...starts].map(([sectionKey, letter]) => ({
+          title: titles.get(sectionKey) ?? sectionKey,
+          letter,
+        }))
+      : [];
   let previousSection = "";
   return keys.map((key, index) => {
     // `key` came from this map, so the list exists; ?? [] says so without an
@@ -360,13 +404,28 @@ export function placedPages(edition: Edition): DrawnPage[] {
       : 0;
     const mastheadRows =
       index === 0 ? Math.min(contract.mastheadRows, headRows) : 0;
-    const sectionBandRows = sectionStart ? headRows - mastheadRows : 0;
+    // The index line sits between the nameplate and the section band on A1. It
+    // draws only when the paper has more than one section to name, and it takes
+    // a row the composer reserved — so the band gets what is left, not a row
+    // borrowed from the band.
+    const insideRows =
+      index === 0 && inside.length > 0 && headRows >= mastheadRows + INSIDE_ROWS
+        ? INSIDE_ROWS
+        : 0;
+    // The nameplate already names the paper, so the composer charges no band on
+    // it (page-contract §7). Any rows between the furniture and the first block
+    // are the block's own header, and drawing a band over them printed two
+    // labels on one row. Editions composed before the frozen contract did
+    // charge a band there, and they keep the band they paid for.
+    const banded = mastheadRows === 0 || !edition.geometry?.contract;
+    const sectionBandRows = sectionStart && banded ? headRows - mastheadRows - insideRows : 0;
     return {
       key,
       sectionKey,
       items,
       mastheadRows,
       sectionBandRows,
+      ...(insideRows > 0 ? { insideRows, inside } : {}),
       sectionStart,
     };
   });
@@ -416,6 +475,19 @@ export interface SectionLabel {
  * the reader has to see the department change, so every section after the first
  * one on a sheet gets a label in the rows the composer reserved for it.
  */
+/**
+ * The quiet sections' lines that print on this sheet, in row order.
+ *
+ * The composer charges one row for a section that printed nothing and stores
+ * where (ADR-0047). The sheet draws each note at that row and measures nothing,
+ * so a past edition reads exactly as it printed.
+ */
+export function quietNotes(page: DrawnPage, edition: Edition): EditionNote[] {
+  return (edition.notes ?? [])
+    .filter((note) => note.page === page.key)
+    .sort((a, b) => a.row - b.row);
+}
+
 export function sectionLabels(
   page: DrawnPage,
   layout?: FrozenLayout,

@@ -155,3 +155,4 @@ the e2e suite (354 tests) stay green after every stage.
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

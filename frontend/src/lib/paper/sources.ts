@@ -151,6 +151,30 @@ export type Detected =
  * taken as a feed and shows a failing status if it is not one. A platform
  * with no plugin is named.
  */
+/**
+ * The tags a reader typed while adding a source: one per comma, trimmed, with
+ * blanks dropped. The paper trims, deduplicates and bounds them again, so this
+ * only spares the reader a second pass.
+ */
+export function parseTags(text: string): string[] {
+	return text
+		.split(',')
+		.map((part) => part.trim())
+		.filter(Boolean);
+}
+
+/**
+ * The tag a new source starts with, so the add form can show what leaving the
+ * field blank will do. It mirrors the service's seed: `substack`, `feed`, or
+ * the plugin's own id.
+ */
+export function seedTagFor(kind: 'substack' | 'feed' | 'allevents' | 'anilist' | 'youtube'): string {
+	if (kind === 'substack') return 'substack';
+	if (kind === 'allevents') return 'all_events';
+	// A plugin's own kind seeds its own tag, which is what a blank field means.
+	return kind;
+}
+
 export function detectSource(typed: string): Detected {
 	// A protocol-relative paste ("//allevents.in/blacksburg") is the same link.
 	const value = typed.trim().replace(/^\/\//, 'https://');
@@ -427,32 +451,75 @@ export function statusLabel(source: Pick<Source, 'health' | 'last_run_status'>):
 }
 
 /** A typed failure in a sentence, and what the reader can do about it. */
-const ERRORS: Record<string, { text: string; retries: boolean }> = {
-	timeout: { text: 'Timed out.', retries: true },
-	unreachable: { text: 'Could not be reached.', retries: true },
-	rate_limited: { text: 'Asked us to slow down.', retries: true },
-	plugin_crash: { text: 'Failed unexpectedly.', retries: true },
+const ERRORS: Record<string, ErrorNote> = {
+	timeout: { text: 'Timed out', retries: true },
+	unreachable: { text: 'Could not be reached', retries: true },
+	rate_limited: { text: 'Asked us to slow down', retries: true },
+	plugin_crash: { text: 'Failed unexpectedly', retries: true },
+	// The host answered and refused, so the note names the status it answered
+	// with and promises nothing about retrying (docs/adr/0061).
+	refused: {
+		text: 'Refused our request',
+		detail: true,
+		then: 'Nothing on your side will fix it.',
+		retries: false
+	},
 	not_found: {
-		text: 'Address not found. Check it in Settings.',
+		text: 'Address not found. Check it in Settings',
 		retries: false
 	},
 	parse_error: {
-		text: 'Did not return a readable feed. Check the address in Settings.',
+		text: 'Did not return a readable feed. Check the address in Settings',
 		retries: false
 	},
-	auth_required: { text: 'Needs a login. Add it in Settings.', retries: false },
+	auth_required: { text: 'Needs a login. Add it in Settings', retries: false },
 	schema_violation: {
-		text: 'Its settings are not valid. Check them in Settings.',
+		text: 'Its settings are not valid. Check them in Settings',
 		retries: false
 	}
 };
+
+/**
+ * A YouTube source that did not answer. The fact only: the plugin reads the
+ * public feed when a configured key's API call fails, and it also resolves a
+ * channel page, so a key may already be the thing that failed and adding one is
+ * never promised to help.
+ */
+const YOUTUBE_DOWN =
+	'YouTube did not answer. This is usually their outage; the next fetch will try again.';
+
+/**
+ * The sentence for a YouTube `unreachable`, chosen from what the detail names.
+ * The kind says "did not answer"; only the detail says which path did, and each
+ * path has its own remedy.
+ */
+function youTubeUnreachable(detail: string): ErrorNote {
+	const named = detail.toLowerCase();
+	// The API failed: a key is what stopped answering, so clearing it is the fix.
+	if (/\bapi\b|\bquota\b/.test(named)) {
+		return {
+			text: 'The API key was refused or the quota is spent. Clearing it returns this source to the public feed.',
+			retries: false
+		};
+	}
+	// The public feed failed: the API is an option, never a promise.
+	if (/\bfeed\b/.test(named)) {
+		return {
+			text: YOUTUBE_DOWN,
+			retries: false,
+			then: 'A key in Settings may read the API instead.'
+		};
+	}
+	// A detail that names neither path (a bare `http 503`) leaves the fact alone.
+	return { text: YOUTUBE_DOWN, retries: false };
+}
 
 /**
  * Where a code means something more specific for one plugin. AniList has no
  * login here (public profiles only, ADR-0045): `auth_required` is a private
  * profile, which only the reader can change, on AniList.
  */
-const PLUGIN_ERRORS: Record<string, Record<string, { text: string; retries: boolean }>> = {
+const PLUGIN_ERRORS: Record<string, Record<string, ErrorNote>> = {
 	anilist: {
 		auth_required: {
 			text: 'This AniList profile is private. Make it public on AniList to follow it.',
@@ -462,12 +529,9 @@ const PLUGIN_ERRORS: Record<string, Record<string, { text: string; retries: bool
 	},
 	// The API key is the only thing a YouTube source can have refused (ADR-0046).
 	youtube: {
-		// The public feed has outages of hours (ADR-0046); the source is kept
-		// and retried, and a key in Settings reads the API instead.
-		unreachable: {
-			text: 'YouTube’s public feed is down right now. An API key in Settings avoids it.',
-			retries: true
-		},
+		// The public feed has outages of hours (ADR-0046). Which path failed is in
+		// the run's detail, so the sentence reads it (`youTubeUnreachable`).
+		unreachable: { text: YOUTUBE_DOWN, retries: false, byDetail: youTubeUnreachable },
 		auth_required: {
 			text: 'Google refused the YouTube API key. Replace it in Settings, or clear it to use the public feed.',
 			retries: false
@@ -481,27 +545,78 @@ const PLUGIN_ERRORS: Record<string, Record<string, { text: string; retries: bool
 
 const RETRY = 'It will be tried again before your next edition.';
 
+/** One entry of the error tables: what to say, whether it is retried, and what to add. */
+type ErrorNote = {
+	text: string;
+	retries: boolean;
+	detail?: boolean;
+	then?: string;
+	/** A sentence read off the run's detail, for a kind the detail says more about. */
+	byDetail?: (detail: string) => ErrorNote;
+};
+
 /** The "Last error" line, or null when the source is fine or has no error. */
 export function errorNote(
-	source: Pick<Source, 'health' | 'last_run_status' | 'last_run_error'> & { plugin_id?: string }
+	source: Pick<Source, 'health' | 'last_run_status' | 'last_run_error'> & {
+		plugin_id?: string;
+		last_run_error_detail?: string | null;
+	}
 ): string | null {
 	if (source.health === 'ok' || source.last_run_status !== 'failed') return null;
+	// A plugin may explain its own codes better than the host can (ADR-0045, 0046),
+	// and the host's table is the fallback so an unlisted plugin still says something.
 	const own = source.plugin_id ? PLUGIN_ERRORS[source.plugin_id] : undefined;
 	const code = source.last_run_error;
-	const known = code ? (own?.[code] ?? ERRORS[code]) : undefined;
-	const text = known?.text ?? 'Could not be fetched.';
-	return known?.retries && source.health === 'degraded' ? `${text} ${RETRY}` : text;
+	const entry = code ? (own?.[code] ?? ERRORS[code]) : undefined;
+	if (!entry) return 'Could not be fetched.';
+	const detail = source.last_run_error_detail ?? null;
+	// A kind the detail can explain further (YouTube's `unreachable`) says so here.
+	const refined = detail ? entry.byDetail?.(detail) : null;
+	const known = refined ?? entry;
+	// A plugin's line is a sentence already; the host's is a phrase. Only the phrase
+	// needs the full stop, and a status detail belongs inside it, not after it.
+	let text = known.text;
+	if (known.detail && detail) {
+		text = `${text.replace(/\.$/, '')} (${detail}).`;
+	} else if (!text.endsWith('.')) {
+		text = `${text}.`;
+	}
+	if (known.then) text = `${text} ${known.then}`;
+	if (known.retries && source.health === 'degraded') text = `${text} ${RETRY}`;
+	return text;
 }
 
+/** What an empty feed says: the paper keeps only items it has the full text of. */
+const EMPTY_FEED = 'No full articles in this feed, so it adds nothing to your paper.';
+
+/** What an empty plugin source says when the plugin has no wording of its own. */
+const EMPTY_PLUGIN = 'Nothing to print from this source yet.';
+
 /**
- * The note for a source that reads fine but gives the paper nothing: the reader
- * keeps only entries with full article text, so a feed of headlines and links
- * yields no items. Null for any other source.
+ * What an empty source says, per plugin. A healthy source with no items is
+ * allowed (`allow_empty`), so a quiet plugin source states its own fact and
+ * never a problem: AllEvents has no event in the reader's window, YouTube no
+ * video since the last edition, AniList nothing new on the list.
  */
-export function emptyNote(source: Pick<Source, 'health' | 'last_run_items'>): string | null {
-	return source.health === 'ok' && source.last_run_items === 0
-		? 'No full articles in this feed, so it adds nothing to your paper.'
-		: null;
+const EMPTY_NOTES: Record<string, string> = {
+	all_events: 'No events in your window right now.',
+	youtube: 'No videos since the last edition.',
+	anilist: 'Nothing new on this list.'
+};
+
+/**
+ * The note for a source that reads fine but gives the paper nothing: a feed of
+ * headlines and links yields no items, and a plugin's own sentence says what it
+ * would have printed. Null for any other source.
+ */
+export function emptyNote(
+	source: Pick<Source, 'health' | 'last_run_items'> & { plugin_id?: string }
+): string | null {
+	if (source.health !== 'ok' || source.last_run_items !== 0) return null;
+	const plugin = source.plugin_id;
+	// A feed, and a Substack (a feed too, ADR-0043), has articles to have none of.
+	if (!plugin || plugin === 'rss' || plugin === 'substack') return EMPTY_FEED;
+	return EMPTY_NOTES[plugin] ?? EMPTY_PLUGIN;
 }
 
 /** "Never" for a source that has not worked yet, otherwise the formatted time. */
@@ -535,12 +650,14 @@ export type SourceFormResult =
 	| { action: 'fetchNow'; id: string; message: string }
 	| { action: 'fetchNow'; id: string; finished: boolean }
 	| { action: 'removeSource'; id: string; message: string }
-	| { action: 'removeSource'; removed: string };
+	| { action: 'removeSource'; removed: string }
+	| { action: 'channels'; message: string }
+	| { action: 'channels'; saved: boolean; message: string };
 
 /** A page's whole form result, which may also hold another action's answer. */
 export type ActionResultLike = { action?: unknown; [key: string]: unknown };
 
-const SOURCE_ACTIONS = ['addSource', 'fetchNow', 'removeSource'];
+const SOURCE_ACTIONS = ['addSource', 'fetchNow', 'removeSource', 'channels'];
 
 /** The part of a page's form result that is about sources, or null. */
 export function asSourceResult(form: ActionResultLike | null | undefined): SourceFormResult | null {

@@ -13,6 +13,7 @@ required, and the existing gate tests keep passing.
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -53,7 +54,13 @@ def _repo(tmp_path: Path, name: str = "Dhruv Khatod", email: str = "d@t") -> Pat
     """A harness repo whose git identity is set, as a real clone would be."""
     for d in ("harness/bin", "harness/memory/rules", "harness/tasks"):
         (tmp_path / d).mkdir(parents=True)
-    _copy(REPO / "harness" / "bin" / "harness.py", tmp_path / "harness" / "bin")
+    shutil.copytree(
+        REPO / "harness" / "bin",
+        tmp_path / "harness" / "bin",
+        dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    assert _run(tmp_path, "task", "list").stdout == ""
     _copy(REPO / "harness" / "harness.toml", tmp_path / "harness")
     _copy(REPO / "harness" / "tasks" / "TEMPLATE.md", tmp_path / "harness" / "tasks")
     _git(tmp_path, "init", "-q", "-b", "main")

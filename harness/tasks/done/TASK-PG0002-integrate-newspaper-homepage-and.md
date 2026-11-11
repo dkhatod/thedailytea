@@ -82,3 +82,4 @@ Backend changes, account location storage, continuous tracking, reader layout ch
 - **Current state:** READY_FOR_REVIEW; make verify-full passed and the automatic make verify-fast transition gate passed.
 - **Next action:** Human review and manual Firefox check. No commit or PR requested.
 - **PR:** https://github.com/dkhatod/thedailytea/pull/89
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

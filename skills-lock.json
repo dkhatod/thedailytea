@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "skills": {
+    "faster-chrome-devtools-skill": {
+      "source": "zeke/faster-chrome-devtools-skill",
+      "sourceType": "github",
+      "skillPath": "skills/faster-chrome-devtools-skill/SKILL.md",
+      "computedHash": "00feed1bf95b8c05efd3575675b6206258f718d8f2546a2b4bd29ed13c9e9930"
+    },
+    "pr-writing": {
+      "source": "hugorcd.com",
+      "sourceUrl": "https://hugorcd.com",
+      "sourceType": "well-known",
+      "computedHash": "3a50e00dae141dfd1c6122ef1ed72e0923b13658f427ade2c8f797e93490f0b0",
+      "wellKnownDigest": "sha256:e601463391c7b82e8e53045c5b812616db5521e61e2bf3b9c507fbaabc5e7f85"
+    }
+  }
+}

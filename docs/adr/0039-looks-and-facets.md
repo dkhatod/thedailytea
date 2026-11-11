@@ -37,6 +37,14 @@ choose where things go.
    `display.facets` (short strings and the art box, never the body) are stored
    with each placement, so a past edition prints identically after an adapter
    changes.
+6. **A group's header belongs to the entry that opens it.** An agenda entry
+   carries its frozen day label (`display.day`) in the rows it was charged, so
+   the reader draws a header without needing the owner's timezone on the wire.
+7. **A block is drawn as one flow.** A look that charges its entries as a
+   summed pixel total is drawn in one container per block, not one cell per
+   entry: a per-entry share of a row would overlap its neighbours. A tile freezes
+   the block's one aspect (`display.aspect`) so the page crops every picture to
+   the box that was charged.
 
 ## Consequences
 
@@ -53,6 +61,38 @@ choose where things go.
 
 ### Neutral
 - `COMPOSER_VERSION` rises to 8 with the new looks (TASK-DK0093).
+- Every placement gains `display.presented_as`. It is additive, so the version
+  does not rise for it: a reader of an older edition simply finds no key.
+
+## As built (TASK-DK0094)
+
+Two implementation choices the decision above did not settle, both made while
+building the reader's menus:
+
+1. **A width overrides a recipe's span; it does not filter recipes.** The
+   solver still enumerates the six recipes and still scores them, but
+   `spans_with_widths` replaces the span of each block the reader pinned. A
+   recipe whose spans contradict a pin is not discarded, because a pin could
+   otherwise leave no legal candidate and the section would drop its items.
+   A narrower block leaves columns that the next block takes when it fits, so
+   two `Half` blocks share a band with no new recipe.
+2. **The role clamp is stated once.** `widths.resolve_width` floors a span at
+   the resolved look's `min_span` and caps an authored rail at `RAIL_SPAN`.
+   `because` is `role` when a role bound moved it and `too_narrow` when the
+   look did. The walk and the solver call the same function, so the printed
+   span and the frozen reason cannot disagree.
+
+The save path validates both closed sets (`services.layouts`); `blocks_of`
+still reads tolerantly, so a hand-edited layout prints Automatic instead of
+failing. `test_unknown_look_refused_on_save` proves a bad value never reaches
+a page.
+
+**A layout gotcha worth recording:** the source card is a single `<form>`, and
+the browser drops a nested `<form>` start tag. The look menu therefore renders
+as a *sibling* of the card inside the same `<dialog>`. Putting it inside the
+card rendered correct HTML on the server and then failed hydration with
+`e.hasAttribute is not a function`, because the parsed DOM no longer matched
+what Svelte expected.
 
 ## Alternatives considered
 

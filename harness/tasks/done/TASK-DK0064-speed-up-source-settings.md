@@ -157,3 +157,4 @@ background task with a cooldown, so the user never waits for it.
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

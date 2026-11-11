@@ -164,3 +164,4 @@ uv run ruff check . ; uv run pyrefly check . ; uv run lint-imports
 uv run pytest backend/tests -q
 cd frontend ; npm run check ; npx vitest --run
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

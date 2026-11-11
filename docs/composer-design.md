@@ -1,8 +1,15 @@
 # Composer engine: from the pool to the printed page
 
+> **Superseded: [ADR-0073](adr/0073-the-printed-page-is-the-witness.md) — the printed page is
+> the witness; and [ADR-0072](adr/0072-composition-architecture-draft.md) for the path (build
+> alongside, not replace).** Kept as the record of the legacy authoring model.
+>
 > Design document. Source of truth for: the authoring model, the layout solve,
-> jumps and continuation pages, holdovers, filler, typography and measurement,
-> schema-3 layouts, and the composer's new reason codes.
+> jumps and continuation pages, typography and measurement, schema-3 layouts, and
+> the composer's new reason codes. Holdovers and filler (§6, §10) are **not
+> planned**: they are kept as the record of a rejected design (ADR-0060).
+> For the owner-aligned visual direction for future editions, see
+> [Editorial direction](editorial-direction.md). It does not change this contract.
 >
 > Supersedes `docs/layout-and-rendering.md` §1–§4 and §9, and
 > `docs/composition.md` §2 steps 5 and 8 plus §5. ADR-0013 records those core
@@ -14,9 +21,9 @@
 > **Amended by the page contract.** `docs/page-contract.md` is the enforced
 > statement of a page, and it overrides this document where they differ:
 > - §5.1 (the grid): no section band on page 1; margins 18/16/10/16 mm.
-> - §5 constraint 1 and §9: the paper *does* grow to fit the content. A
->   section's declared `pages` is a floor, and the paper's ceiling is
->   `EDITION_PAGES_MAX = 24` (ADR-0019).
+> - §5 constraint 1 and §9: a section's declared `pages` is a budget for
+>   starting reading units (ADR-0033). Story continuations may exceed it;
+>   the paper's internal ceiling is `EDITION_PAGES_MAX = 24` (ADR-0051).
 > - §5 constraint 5 and §11: a picture may crop to its declared box
 >   (`object-cover`); it is never distorted. Pictures print by size class
 >   (ADR-0021).
@@ -74,6 +81,17 @@ engine makes from it each morning.
 A source has an alias, tags, and a priority (reserved, not used by the MVP
 composer). Tags are the vocabulary the sections select with.
 
+The reader sets a source's tags in one field on its settings card
+(`PUT /v1/sources/{id}/tags`; TASK-DK0102). A section then offers the paper's
+own tag names as a list, so the reader never types raw tag syntax there. Tags
+are the routing primitive that survives thousands of sources: a new source
+costs one classification instead of a per-section decision. `PUT
+/v1/sources/tags` assigns one tag across many sources in one request; no
+surface uses it yet (TASK-DK0102 keeps the list free of bulk controls).
+
+The sources page searches by name, host and tag, so a tag is also how a reader
+finds a source again.
+
 A source also carries its **display preference** for media: `thumbnail` or
 `text`. This is a property of the channel, not of the story, so two blocks
 drawing from one source can never disagree. It is frozen into the edition's
@@ -90,16 +108,30 @@ selection rule.
 |---|---|
 | `key` | stable identifier |
 | `title` | display name |
-| `selection` | `tags`, `types`, `window`, `rank`, `repeat` |
+| `selection` | `tags`, `window`, `rank`, `repeat` |
 | `pages` | a fixed count, or `"dynamic"` for the last section only |
 | `blocks` | ordered list; order is priority (§3.3) |
 
-**The stored form is flat.** A section carries `feed: {aliases, tags, types}`,
+A section routes in two layers: by **tag** (its `feed.tags`), and by a **pinned
+alias** (`feed.aliases`) as the exception. A pin wins over a tag, and a section
+that names neither takes every source. The editor leads with tags and folds the
+source list behind "Individual sources", because a flat list is the control
+that stops working at scale.
+
+The editor also shows **coverage**: how many sources each section reaches, and
+which sources no section selects. At scale the failure mode is silence — a
+source nothing selects never prints — so the count is a promise, not decoration.
+Auto-placement by the content itself (a ranker that decides routing) is a later
+task; it must carry structured reasons like every other ranker (§7).
+
+**The stored form is flat.** A section carries `feed: {aliases, tags}`,
 `window`, `rank`, `cap`, `repeat` and `empty` as top-level keys; a block
 carries them under `selection`. A block with no `selection` inherits the
-section's. The reader also accepts the older top-level `tags` and `types`
-(`services/compose._selection_as_section`), so an existing layout keeps
-working. Writers emit the flat form with `feed`.
+section's. A block can explicitly select a linked source outside the section's
+feed; only that block can take items solely eligible through its selection.
+The reader also accepts the older top-level `aliases` and `tags`
+(`services/compose._feed_of`). A stored `types` key is ignored (ADR-0046).
+Writers emit the flat form with `feed`.
 
 Sections appear in the paper in the user's order. Letters (A, B, C…) are
 assigned at compose time from that order and frozen into the edition.
@@ -112,7 +144,7 @@ shown. It never says where it sits.
 | Field | Meaning |
 |---|---|
 | `key` | stable identifier |
-| `selection` | which items it takes: tags, types, window, and `media` (`any`, `text`, `video`, `audio`) — the kinds it accepts, never how they draw |
+| `selection` | which items it takes: tags, window, and `media` (`any`, `text`, `video`, `audio`) — the item's media, never how it draws |
 | `max` | the most items it will show |
 | `allow_archive` | whether old, never-printed items may fill it |
 | `style` | the block's **role**, from the closed set `lead`, `story`, `brief`, `rail`, `panel`. A role is a role, not a look: the composer chooses the look, and a role can rule a look out (a lead is always a story) |
@@ -122,8 +154,11 @@ shown. It never says where it sits.
 That is the whole model. No position, no coordinates. The engine picks the
 measure, the band and the page.
 
-**Priority is the only lever that moves a block.** Order is priority: the
-first block in a section gets the room, the last block gives it up first.
+**Order is priority.** For a section with a content cap, selection first
+reserves one eligible item per block in order, then fills blocks in order up to
+their limits and the cap. Contents pointers do not reserve an item. For an
+uncapped section, blocks take eligible items in order. Placement can still fail
+for lack of room; a reservation is not a page-space guarantee.
 
 **A role is not a look.** `style` says what the block is for, and it can
 forbid a look (a lead is never a tile grid; a rail never holds three-up
@@ -225,13 +260,10 @@ page that cannot be computed twice is not a page.
   one page each, and at the section's own column offset for their first part and
   the full width after. A story that continues must never take the band a rail
   beside it still needs: that is what puts a lead and its rail on the same page.
-- **Sections are independent, sheets are not.** Each section owns its *selection*
-  and its page budget, so the best arrangement of one section depends on no other
-  section's content. But a sheet is a sheet: when a section ends a page short, the
-  next section starts below it rather than opening a fresh page above a hole
-  (ADR-0018). A section that starts mid-sheet keeps the sheet's letter, prints a
-  two-row department label, and does not spend its own page budget on the space it
-  borrows. The masthead is still the single cross-section fact.
+- **Sections open on fresh sheets.** Each non-empty section owns its selection
+  and page budget and starts on a fresh sheet (ADR-0051). A quiet section spends
+  no sheet. Sparse section sharing is a later design; the masthead remains on
+  the first printed page.
 - **The sheet is carried, not rebuilt (ADR-0032).** Arrangement is solved section
   by section, on the sheet the previous section's winner left. A candidate is laid
   out exactly as it would print, scored on *that* sheet, and thrown away if it
@@ -254,7 +286,7 @@ Every item in play belongs to exactly one pool at the moment of composition.
 |---|---|---|
 | **Fresh** | in the section's window, unseen | yes |
 | **Holdover** | qualified but not printed in an earlier edition | yes, on a quiet page |
-| **Filler** | short items and pull-quotes available for gaps | no, filler placement only |
+| ~~**Filler**~~ | ~~short items and pull-quotes available for gaps~~ | dropped (ADR-0060) |
 
 **Holdover.** Cut as `cut_cap`, `cut_quality` or `cut_no_jump_home`, and never
 printed since. The age limit depends on what the item is, because a market
@@ -272,12 +304,11 @@ exists. Ageing out of the holdover pool only removes it from competition; it
 never removes the record. Quality still decides order inside the pool, through the
 section's ranker.
 
-**Filler.** Two sources, in order:
-
-1. Today's paper: short items that did not win a slot, and pull-quotes lifted
-   from stories on the page.
-2. The archive: items never printed, up to **30 days** old, in blocks that set
-   `allow_archive`.
+**Filler — dropped (ADR-0060).** Nothing below is built. The archive half of it
+did land, but as a block's own fill rather than a page-closing pass, and its
+reach follows the sentence the surface prints — an item outside the section's
+window that never printed — not the 30-day bound this section used to state
+(ADR-0059).
 
 A block may never be filled by an item whose own section already printed it.
 
@@ -328,19 +359,14 @@ A story that does not fit its block splits. Its first part stays; the rest
 continues. Splits fall on block boundaries (a paragraph, a list item), never
 mid-sentence.
 
-**Destination order.**
-
-1. The first later section whose selection rule also accepts the item.
-2. Otherwise, one **appended continuation page** inside the claiming section.
-
 **Rules.**
 
-- A section appends as many continuation pages as the story needs; the paper's
-  ceiling is `EDITION_PAGES_MAX = 24`, and only there is a story cut
-  (ADR-0019).
+- A story continues within its claiming section before the next section opens.
+  It may use more pages than the section's target (ADR-0051).
+- If the internal `EDITION_PAGES_MAX = 24` ceiling prevents it from finishing,
+  composition fails with `edition_page_limit`; no partial edition is returned
+  or stored.
 - Declared pages are never removed or reordered.
-- A tail that lands nowhere means the item is not chosen: `cut_no_jump_home`,
-  visible on the Left out page.
 - The jump line is generated from the placement: `continues_on_page` and
   `continued_from_page` are written at pagination, so the printed line cannot
   drift from where the tail actually is.
@@ -349,32 +375,28 @@ mid-sentence.
 
 ## 9. Overflow: cut by name
 
-The paper is finite: `EDITION_PAGES_MAX = 24` (ADR-0019, restated by ADR-0032).
-When an item finds no page, it is **cut for space, and the cut says which**:
+### 9.1 Quiet sections
 
-1. A story that does not fit keeps the parts that print and continues onto the
-   next page of its section. A tail that stops at the paper's ceiling keeps its
-   printed parts and is marked `display.truncated`, so the page prints the foot
-   line. Its cut is recorded with `params.partial = true`; it is not on the Left
-   out page, because it printed.
-2. An item with no placement at all is `cut_moved_for_space`, with `params.block`
-   and `params.reason`: `"budget"` when its section has spent its pages,
-   `"ceiling"` when the paper is full, `"front_page"` when it cannot start under
-   the nameplate. The item stays unseen, so a later edition may print it.
-3. One indivisible body block taller than a whole page is `cut_unplaceable`
-   (ADR-0016); no page could hold it.
+A section with no items prints no band and no page: paper and ink are for news.
+Quiet is therefore reported on screen instead, in the section's own `empty`
+copy (`EditionDetailResponse.quiet_sections`; TASK-DK0102), so quiet never looks
+like broken.
+
+The internal page ceiling is `EDITION_PAGES_MAX = 24`. If it prevents a
+selected item or story tail from printing, the whole composition fails with
+`edition_page_limit` (ADR-0051). The preview explains the limit; a failed job
+stores the code and leaves prior editions unchanged. Budget cuts remain distinct
+and keep their existing `cut_moved_for_space` reason. An indivisible body block
+or entry taller than a whole page is `cut_unplaceable` (ADR-0016). Historical
+editions may still contain their original partial placements.
 
 ### The section's budget
 
 `pages` is a budget the section honours, not a label (ADR-0033). A section may
 **start new reading units on that many pages**; the rest of it is cut for space.
-Two pages do not count, and neither is the section's to spend:
-
-- a page it only shares with the section above (ADR-0018), because it borrows
-  rather than spends;
-- a page a story continues onto (ADR-0019), because the story finishes inside the
-  paper and its ink is the story's, not the section's greed. A long lead keeps its
-  continuation pages and the briefs beside it still print.
+A page a story continues onto does not count against that budget (ADR-0019):
+the story finishes inside the section, and a long lead keeps its continuation
+pages while the briefs beside it still print.
 
 What gives way is the weakest item, and the layout already says which that is:
 **order is the only priority lever**. The last block sheds before the first, and
@@ -390,7 +412,11 @@ terminates.
 A section whose budget is `null` — the last section, by the schema rule — grows
 with its content, and only the paper's ceiling bounds it.
 
-## 10. Filler and the soft bottom
+## 10. Filler and the soft bottom (dropped, ADR-0060)
+
+> **Dropped.** This section is the record of a design that was not built and is
+> not planned. A short page stays short; `page_fill` is advisory. Read it when
+> asking what filler would have cost, not as a specification.
 
 The bottom of a page is soft. The inside is hard.
 
@@ -501,11 +527,11 @@ that was charged. A cover that is really a banner prints no plate
 - `pages` is a positive integer, or `"dynamic"` for the last section only. A
   dynamic budget is content-driven; a continuation page is jump-driven. They
   do not mix.
-- A section's `feed` selects items: `aliases` (source aliases), `tags` (source
-  tags) and `types` (item kinds). A block's `selection` may override it. When
-  `feed` names neither `aliases` nor `tags`, the section takes every linked
-  source and `types` filters by kind. (The matcher reads `feed.types`; the
-  older top-level `types` is still accepted.)
+- A section's `feed` selects items by `aliases` (source aliases) and `tags`
+  (source tags, compared case-folded). A block's `selection` may override it.
+  When `feed` names neither, the section takes every linked source. Item kinds
+  are not a filter (ADR-0046): a stored `types` key is ignored, and an older
+  top-level `types` is read as nothing.
 - A block with no `selection` inherits the section's.
 - A block's optional `style` is a role (§3.3). Its optional `look` and `width`
   are the reader's choice, absent by default.
@@ -564,8 +590,8 @@ a second source of truth for "what was printed".
 |---|---|---|
 | `placed_by_block` | included | `params.block` names the block |
 | `rank_quality` | included | `params.ranker`, `params.percentile` |
-| `holdover_promoted` | included | `params.cut_in` names the edition that cut it |
-| `filler_from_archive` | included | `params.first_seen_at` |
+| `holdover_promoted` | included | never written (ADR-0060); would name the edition that cut it |
+| `filler_from_archive` | included | never written (ADR-0060); would carry `params.first_seen_at` |
 | `cut_quality` | cut | `params.ranker`, `params.keep_fraction` |
 | `cut_moved_for_space` | cut | `params.block`, `params.reason`; `params.partial` when the item printed and its tail did not |
 | `cut_no_jump_home` | cut | the tail had nowhere to continue |
@@ -594,8 +620,8 @@ still renders the sentence from a template.
 | `test_shrink_lowest_priority_first` | the last block sheds before the first |
 | `test_a_section_honours_the_pages_it_was_given` | a section's `pages` is a cap: what it cannot start is cut `reason: "budget"` |
 | `test_a_section_never_sheds_the_story_that_opens_it` | a lead's continuation pages are the story's, not the budget's |
-| `test_holdover_can_lead` | a quiet day promotes a holdover to lead, dated |
-| `test_archive_filler_labeled` | every archive filler carries the block label |
+| `test_holdover_can_lead` | *withdrawn with holdovers (ADR-0060)* |
+| `test_archive_filler_labeled` | *withdrawn with filler (ADR-0060); the archive fill is proved by `test_archive_fill.py` and `test_archive_compose.py`* |
 | `test_no_text_rewritten` | every rendered string is a source substring |
 | `test_deterministic_compose` | golden-file page plan for a fixture pool |
 | `test_schema2_migrates` | a schema-2 layout renders unchanged in meaning |
@@ -609,10 +635,9 @@ still renders the sentence from a template.
 - The exact arrangement candidate set per section shape, and its ordering.
 - The integer weights of the four soft goals, within the stated priority.
 - The bundled typeface list and the metric-table format.
-- The 3–6 line bottom-strip rule per page size.
-- The threshold that promotes a holdover to lead on a quiet day.
-- Whether pull-quote extraction lives in the composer or the reserved
-  `Summarizer` seam (recommended: the seam, so it is cached per item version).
+**Withdrawn with filler and holdovers (ADR-0060):** the 3–6 line bottom-strip
+rule per page size, the threshold that promotes a holdover to lead on a quiet
+day, and where pull-quote extraction would live.
 
 ## 19. Implementation slices
 
@@ -624,6 +649,8 @@ Each slice is its own task and branch, in this order.
 3. **Layout solve** — blocks, sizes, rows, arrangement scoring. Placement rows
    written; the frontend renders them instead of computing.
 4. **Pagination and jumps** — parts, continuation pages, jump lines.
-5. **Overflow and holdovers** — shrink by priority, holdover query, promotion.
-6. **Filler** — bottom strip, row gaps, pull-quotes, archive filler.
+5. **Overflow** — shrink by priority (built: ADR-0047). The holdover half of this
+   slice is not planned (ADR-0060).
+6. ~~**Filler** — bottom strip, row gaps, pull-quotes, archive filler.~~ Dropped
+   (ADR-0060); a block's archive fill covers the archive half (ADR-0059).
 7. **Quality gate** — ranker `keep_fraction`, `cut_quality`, Left out page.

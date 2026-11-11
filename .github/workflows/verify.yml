@@ -130,12 +130,15 @@ jobs:
       - name: verify-fast, Python half (ruff, pyrefly, import-linter, fast tests)
         run: |
           uv run ruff check .
-          # The two excludes are the Makefile's: harness-local/ is gitignored scratch
+          # The three excludes are the Makefile's: harness-local/ is gitignored scratch
           # under a separate interpreter; frontend/scripts/ is hand-run tooling
-          # (font subsetting) that imports deps the project env does not install.
+          # (font subsetting) that imports deps the project env does not install;
+          # scripts/composition_workbench/ is the dev-only composition studio, which
+          # runs under its own PYTHONPATH (``PYTHONPATH=backend:scripts``) and is
+          # exempt by name from the size gate for the same reason.
           # Pyrefly 1.3 ignores project-excludes in pyproject.toml (pyrefly#1389),
           # so the list must stay identical to verify-fast or CI drifts from it.
-          uv run pyrefly check . --project-excludes 'harness-local/**' --project-excludes 'frontend/scripts/**'
+          uv run pyrefly check . --project-excludes 'harness-local/**' --project-excludes 'frontend/scripts/**' --project-excludes 'scripts/composition_workbench/**'
           uv run lint-imports
           uv run pytest backend/tests harness/tests -x -q -m "not slow"
       # The seam gate the job description promises: a diff that touches a

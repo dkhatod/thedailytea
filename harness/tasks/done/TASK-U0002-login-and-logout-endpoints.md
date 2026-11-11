@@ -99,3 +99,4 @@ Change password. A frontend logout button.
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

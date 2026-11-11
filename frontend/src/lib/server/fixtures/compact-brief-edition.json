@@ -34,7 +34,11 @@
         "brief": 13,
         "rail": 13,
         "panel": 17,
-        "tile": 10
+        "line": 13,
+        "row": 13,
+        "agenda": 13,
+        "tile": 10,
+        "contents": 13
       },
       "typeLadder": [
         38,
@@ -133,6 +137,7 @@
       "reasons": [],
       "display": {
         "unit": "lead",
+        "look": "story",
         "plate": false,
         "runs": [
           {
@@ -140,13 +145,18 @@
             "from": 0,
             "to": 2
           }
-        ]
+        ],
+        "presented_as": {
+          "look": "story",
+          "width": "auto",
+          "span": 8
+        }
       },
       "placement": {
         "sectionKey": "front",
         "blockKey": "lead",
         "page": "A1",
-        "row": 6,
+        "row": 7,
         "col": 0,
         "colSpan": 8,
         "rowSpan": 30,
@@ -191,6 +201,7 @@
         },
         "label": "In Brief",
         "unit": "brief",
+        "look": "brief",
         "plate": false,
         "runs": [
           {
@@ -198,13 +209,18 @@
             "from": 0,
             "to": 0
           }
-        ]
+        ],
+        "presented_as": {
+          "look": "brief",
+          "width": "auto",
+          "span": 4
+        }
       },
       "placement": {
         "sectionKey": "front",
         "blockKey": "rail",
         "page": "A1",
-        "row": 8,
+        "row": 9,
         "col": 8,
         "colSpan": 4,
         "rowSpan": 6,
@@ -214,7 +230,7 @@
         "parts": 1,
         "blockStart": 0,
         "blockEnd": 0,
-        "continuesOnPage": "A2",
+        "continuesOnPage": "B1",
         "continuedFromPage": null
       }
     },
@@ -248,6 +264,7 @@
           "source": "Local desk"
         },
         "unit": "brief",
+        "look": "brief",
         "plate": false,
         "runs": [
           {
@@ -255,13 +272,18 @@
             "from": 0,
             "to": 0
           }
-        ]
+        ],
+        "presented_as": {
+          "look": "brief",
+          "width": "auto",
+          "span": 4
+        }
       },
       "placement": {
         "sectionKey": "front",
         "blockKey": "rail",
         "page": "A1",
-        "row": 14,
+        "row": 15,
         "col": 8,
         "colSpan": 4,
         "rowSpan": 6,
@@ -271,7 +293,7 @@
         "parts": 1,
         "blockStart": 0,
         "blockEnd": 0,
-        "continuesOnPage": "A2",
+        "continuesOnPage": "B1",
         "continuedFromPage": null
       }
     },
@@ -305,6 +327,7 @@
           "source": "Local desk"
         },
         "unit": "brief",
+        "look": "brief",
         "plate": false,
         "runs": [
           {
@@ -312,13 +335,18 @@
             "from": 0,
             "to": 0
           }
-        ]
+        ],
+        "presented_as": {
+          "look": "brief",
+          "width": "auto",
+          "span": 4
+        }
       },
       "placement": {
         "sectionKey": "front",
         "blockKey": "rail",
         "page": "A1",
-        "row": 20,
+        "row": 21,
         "col": 8,
         "colSpan": 4,
         "rowSpan": 6,
@@ -361,6 +389,7 @@
       "reasons": [],
       "display": {
         "unit": "lead",
+        "look": "story",
         "plate": false,
         "runs": [
           {
@@ -368,7 +397,12 @@
             "from": 3,
             "to": 3
           }
-        ]
+        ],
+        "presented_as": {
+          "look": "story",
+          "width": "auto",
+          "span": 8
+        }
       },
       "placement": {
         "sectionKey": "front",
@@ -409,6 +443,7 @@
       "reasons": [],
       "display": {
         "unit": "story",
+        "look": "story",
         "plate": false,
         "runs": [
           {
@@ -416,13 +451,18 @@
             "from": 0,
             "to": 1
           }
-        ]
+        ],
+        "presented_as": {
+          "look": "story",
+          "width": "auto",
+          "span": 12
+        }
       },
       "placement": {
         "sectionKey": "latest",
         "blockKey": "stories",
-        "page": "A2",
-        "row": 8,
+        "page": "B1",
+        "row": 2,
         "col": 0,
         "colSpan": 12,
         "rowSpan": 12,
@@ -457,6 +497,7 @@
       "reasons": [],
       "display": {
         "unit": "story",
+        "look": "story",
         "plate": false,
         "runs": [
           {
@@ -464,13 +505,18 @@
             "from": 0,
             "to": 1
           }
-        ]
+        ],
+        "presented_as": {
+          "look": "story",
+          "width": "auto",
+          "span": 12
+        }
       },
       "placement": {
         "sectionKey": "latest",
         "blockKey": "stories",
-        "page": "A2",
-        "row": 20,
+        "page": "B1",
+        "row": 14,
         "col": 0,
         "colSpan": 12,
         "rowSpan": 12,
@@ -505,6 +551,7 @@
       "reasons": [],
       "display": {
         "unit": "story",
+        "look": "story",
         "plate": false,
         "runs": [
           {
@@ -512,13 +559,18 @@
             "from": 0,
             "to": 1
           }
-        ]
+        ],
+        "presented_as": {
+          "look": "story",
+          "width": "auto",
+          "span": 12
+        }
       },
       "placement": {
         "sectionKey": "latest",
         "blockKey": "stories",
         "page": "B1",
-        "row": 2,
+        "row": 26,
         "col": 0,
         "colSpan": 12,
         "rowSpan": 12,

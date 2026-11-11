@@ -134,3 +134,4 @@ edit, delete. `docs/schema.md`, OpenAPI and the generated client are regenerated
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

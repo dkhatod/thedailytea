@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { segmentBlock, type Mark } from './marks';
+import { isMarkable, segmentBlock, type Mark } from './marks';
 
 function mark(over: Partial<Mark> = {}): Mark {
 	return {
@@ -95,5 +95,19 @@ describe('segmentBlock whitespace', () => {
 		const segments = segmentBlock('one  two', [mark({ startOffset: 3, endOffset: 5 })]);
 		expect(segments.some((segment) => segment.markId)).toBe(false);
 		expect(segments.map((segment) => segment.text).join('')).toBe('one  two');
+	});
+});
+
+describe('which blocks a mark can anchor to', () => {
+	it('takes prose, headings and quotes', () => {
+		expect(isMarkable({ kind: 'paragraph', text: 'words' })).toBe(true);
+		expect(isMarkable({ kind: 'heading', level: 2, text: 'A heading' })).toBe(true);
+		expect(isMarkable({ kind: 'quote', text: 'A quote' })).toBe(true);
+	});
+
+	it('leaves the blocks that are drawn, not annotated', () => {
+		expect(isMarkable({ kind: 'list', ordered: false, items: ['one'] })).toBe(false);
+		expect(isMarkable({ kind: 'code', text: 'run --now' })).toBe(false);
+		expect(isMarkable({ kind: 'image', url: 'https://x.test/a.png', alt: 'a' })).toBe(false);
 	});
 });

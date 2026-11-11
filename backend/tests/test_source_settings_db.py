@@ -93,7 +93,8 @@ async def test_get_returns_schema_and_config(
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["plugin_id"] == "substack"
-    assert body["tags"] == ["substack"]
+    # Where it came from, then the kind the plugin emits (ADR-0046 §3).
+    assert body["tags"] == ["substack", "article"]
     assert body["health"] == "unknown"  # not fetched yet
     assert body["config"] == {"url": added["feed_url"]}
     assert body["config_schema"]["properties"]["url"]["readOnly"] is True

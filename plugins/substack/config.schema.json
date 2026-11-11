@@ -16,7 +16,7 @@
       "type": "boolean",
       "default": false,
       "title": "Include paid posts",
-      "description": "Off: posts for paid subscribers are skipped. On: their free preview is included."
+      "description": "Off: posts for paid subscribers are not kept. On: they are kept, and printed in full only when your login can read them; a free preview is never printed."
     },
     "session_cookie": {
       "type": "string",

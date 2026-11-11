@@ -1,15 +1,18 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { onMount } from 'svelte';
+	import { SvelteMap } from 'svelte/reactivity';
 	import { sourceSettingsPath } from './routes';
 	import {
 		asSourceResult,
+		detectSource,
 		emptyNote,
 		errorNote,
 		feedHost,
 		groupSources,
 		isAdded,
 		lastSuccessText,
+		seedTagFor,
 		setupPlugins,
 		statusLabel,
 		type ActionResultLike
@@ -62,8 +65,7 @@
 	/** The catalog card being added. */
 	let addingCard = $state<string | null>(null);
 	/** The source whose "Fetch now" is waiting for the worker. */
-	let fetching = $state<string | null>(null);
-	let removing = $state<string | null>(null);
+	const pendingActions = new SvelteMap<string, 'fetching' | 'removing'>();
 	let creatorQuery = $state('');
 	let browseQuery = $state('');
 	let onlyAdded = $state(false);
@@ -96,6 +98,13 @@
 			host: 'youtube.com',
 			blurb:
 				'New videos from a channel or playlist. Works with no setup; an optional API key adds length, comments, tags and more.'
+		},
+		web_recipe: {
+			label: 'Web recipe',
+			genre: 'Any page',
+			host: 'Your recipe box',
+			blurb:
+				'Follow a page that has no feed. Use a saved recipe, or write one that points at the list and the fields inside each story.'
 		}
 	};
 	const copyFor = (plugin: PluginOut) =>
@@ -132,6 +141,15 @@
 	const shown = $derived(platform ?? 'substack');
 
 	const result = $derived(asSourceResult(form));
+
+	/**
+	 * What a blank tag field will do, so the reader sees the default before
+	 * saving: the platform's tag for what they typed so far.
+	 */
+	const tagHint = $derived.by(() => {
+		const found = detectSource(draft);
+		return 'error' in found ? 'feed' : seedTagFor(found.kind);
+	});
 	const addFail = $derived(
 		result?.action === 'addSource' && 'message' in result ? result : null
 	);
@@ -153,6 +171,8 @@
 	// entry the server sent back, so a page without JavaScript keeps it too.
 	// svelte-ignore state_referenced_locally
 	let draft = $state(addError?.source ?? '');
+	/** The tags typed with the link; blank keeps the platform's own tag. */
+	let tagsDraft = $state('');
 	// svelte-ignore state_referenced_locally
 	let addOpen = $state(addError !== null);
 	// Later rejections restore the field and open the panel the same way.
@@ -169,7 +189,9 @@
 			...group,
 			shown: group.sources.filter((source) => {
 				const q = creatorQuery.trim().toLowerCase();
-				return !q || `${source.name} ${feedHost(source.feed_url)}`.toLowerCase().includes(q);
+				// A tag is how a reader finds a source again, so search covers it.
+				const haystack = `${source.name} ${feedHost(source.feed_url)} ${(source.channels ?? []).join(' ')}`;
+				return !q || haystack.toLowerCase().includes(q);
 			})
 		}))
 	);
@@ -203,7 +225,10 @@
 					return async ({ result, update }) => {
 						// Clears the field after an add; an error keeps what was typed.
 						await update();
-						if (result.type === 'success') draft = '';
+						if (result.type === 'success') {
+							draft = '';
+							tagsDraft = '';
+						}
 						adding = false;
 					};
 				}}
@@ -224,6 +249,19 @@
 					/>
 					<button class="btn" disabled={adding}>{adding ? 'Checking…' : 'Add'}</button>
 				</div>
+				<div class="tags-row">
+					<label for="sm-tags" class="lbl">Tags</label>
+					<input
+						id="sm-tags"
+						name="tags"
+						autocomplete="off"
+						autocapitalize="none"
+						placeholder={tagHint}
+						aria-describedby="sm-tags-hint"
+						bind:value={tagsDraft}
+					/>
+				</div>
+				<p id="sm-tags-hint" class="hint">Comma separated. Blank uses {tagHint}.</p>
 				{#if addError}
 					<p id="sm-link-error" role="alert" class="err">{addError.message}</p>
 				{/if}
@@ -320,13 +358,20 @@
 									<span class="genre">{copy.genre}</span>
 									<span class="host" title={copy.host}>{copy.host}</span>
 									<p class="desc">{copy.blurb}</p>
-									<a
-										class="card-add"
-										href={`${actionPath || '/sources'}?setup=${plugin.id}`}
-										rel="nofollow"
-									>
-										Add
-									</a>
+									{#if plugin.id === 'web_recipe'}
+										<a class="card-add" href="/recipes">Recipe box</a>
+										<a class="card-link" href={`${actionPath || '/sources'}?setup=${plugin.id}`} rel="nofollow">
+											Set up manually
+										</a>
+									{:else}
+										<a
+											class="card-add"
+											href={`${actionPath || '/sources'}?setup=${plugin.id}`}
+											rel="nofollow"
+										>
+											Add
+										</a>
+									{/if}
 								</li>
 							</ul>
 						{/each}
@@ -376,6 +421,11 @@
 							<div class="who">
 								<strong class="name">{source.name}</strong>
 								<span class="host">{feedHost(source.feed_url)}</span>
+								{#if source.channels?.length}
+									<span class="tags">
+										{#each source.channels as tag (tag)}<span class="tag-chip">{tag}</span>{/each}
+									</span>
+								{/if}
 							</div>
 							<span class="chip" data-health={source.health}>{statusLabel(source)}</span>
 							<p class="when">
@@ -386,17 +436,21 @@
 								<form
 									method="POST"
 									action={`${actionPath}?/fetchNow`}
-									use:enhance={() => {
-										fetching = source.id;
+									use:enhance={({ cancel }) => {
+										if (pendingActions.has(source.id)) return cancel();
+										pendingActions.set(source.id, 'fetching');
 										return async ({ update }) => {
-											await update({ reset: false });
-											fetching = null;
+											try {
+												await update({ reset: false });
+											} finally {
+												pendingActions.delete(source.id);
+											}
 										};
 									}}
 								>
 									<input type="hidden" name="id" value={source.id} />
-									<button class="act" disabled={fetching === source.id}>
-										{fetching === source.id ? 'Fetching…' : 'Fetch now'}
+									<button class="act" disabled={pendingActions.has(source.id)}>
+										{pendingActions.get(source.id) === 'fetching' ? 'Fetching…' : 'Fetch now'}
 									</button>
 								</form>
 								<!-- The settings-only prefetch owns this link; do not preload the whole route. -->
@@ -433,11 +487,15 @@
 										method="POST"
 										action={`${actionPath}?/removeSource`}
 										class="remove-panel"
-										use:enhance={() => {
-											removing = source.id;
+										use:enhance={({ cancel }) => {
+											if (pendingActions.has(source.id)) return cancel();
+											pendingActions.set(source.id, 'removing');
 											return async ({ update }) => {
-												await update({ reset: false });
-												removing = null;
+												try {
+													await update({ reset: false });
+												} finally {
+													pendingActions.delete(source.id);
+												}
 											};
 										}}
 									>
@@ -447,7 +505,7 @@
 											Remove <strong>{source.name}</strong>? Its posts will not appear in your next
 											edition. Editions you already have are not changed.
 										</p>
-										<button class="btn small" disabled={removing === source.id}>Remove</button>
+										<button class="btn small" disabled={pendingActions.has(source.id)}>Remove</button>
 									</form>
 								</details>
 							</div>
@@ -620,6 +678,35 @@
 	}
 	.link-row input[aria-invalid='true'] {
 		border-bottom-color: var(--sm-red);
+	}
+	.tags-row {
+		margin-top: 14px;
+	}
+	.tags-row input {
+		width: 100%;
+		min-width: 0;
+		box-sizing: border-box;
+		margin-top: 6px;
+		border: 0;
+		border-bottom: 1.5px solid var(--sm-soft);
+		background: transparent;
+		padding: 6px 0;
+		font: 14px 'Source Serif 4', Georgia, serif;
+		color: var(--sm-ink);
+	}
+	.tags-row input::placeholder {
+		color: var(--sm-muted);
+		font-style: italic;
+	}
+	.tags-row input:focus {
+		outline: none;
+		border-bottom-color: var(--sm-tea);
+		box-shadow: 0 1px 0 var(--sm-tea);
+	}
+	.hint {
+		margin: 6px 0 0;
+		font-size: 12px;
+		color: var(--sm-muted);
 	}
 	.err {
 		margin: 8px 0 0;
@@ -840,6 +927,15 @@
 		opacity: 0.55;
 		cursor: default;
 	}
+	.card-link {
+		margin-top: 8px;
+		align-self: flex-start;
+		color: var(--sm-soft);
+		font: 600 10px/1.3 'Inter', system-ui, sans-serif;
+		letter-spacing: 0.08em;
+		text-underline-offset: 3px;
+		text-transform: uppercase;
+	}
 	.none,
 	.empty {
 		padding: 14px 0;
@@ -895,6 +991,20 @@
 	.container[open] > summary::after {
 		rotate: 225deg;
 		translate: 0 2px;
+	}
+	/* A source's tags, under its name: what a section matches. */
+	.tags {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+		margin-top: 3px;
+	}
+	.tag-chip {
+		font-size: 10px;
+		padding: 0 5px;
+		border: 1px solid #d9cdb9;
+		border-radius: 3px;
+		color: #5a4a35;
 	}
 	.c-name {
 		flex: 1;

@@ -10,8 +10,6 @@ refusal of a plan that has one.
 
 """
 
-
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -59,6 +57,7 @@ class PageSnapshot:
     columns: int = GRID_COLUMNS
     content_width_px: int = 0
     gutter_px: int = GRID_GUTTER_PX
+    notes: tuple[tuple[str, int], ...] = ()
 
     def __post_init__(self) -> None:
         if self.section_pages is None:
@@ -81,6 +80,7 @@ class PageSnapshot:
             "content_width_px": self.content_width_px,
             "gutter_px": self.gutter_px,
             "section_pages": dict(self.section_pages),
+            "notes": [{"page": page, "row": row} for page, row in self.notes],
             "rows": [
                 {
                     "item": row.item,
@@ -125,6 +125,16 @@ class PageSnapshot:
             else ()
         )
         section_pages = payload.get("section_pages")
+        raw_notes = payload.get("notes")
+        notes = (
+            tuple(
+                (str(entry["page"]), int(entry["row"]))  # type: ignore[arg-type]
+                for entry in raw_notes
+                if isinstance(entry, Mapping)
+            )
+            if isinstance(raw_notes, list)
+            else ()
+        )
         return cls(
             rows=rows,
             page_count=int(payload.get("page_count", 0)),  # type: ignore[arg-type]
@@ -140,6 +150,7 @@ class PageSnapshot:
             columns=int(payload.get("columns", GRID_COLUMNS)),  # type: ignore[arg-type]
             content_width_px=int(payload.get("content_width_px", 0)),  # type: ignore[arg-type]
             gutter_px=int(payload.get("gutter_px", GRID_GUTTER_PX)),  # type: ignore[arg-type]
+            notes=notes,
         )
 
 

@@ -46,8 +46,13 @@ items or a typed failure. `ctx` provides:
   and keep it out of hot paths. The host gives it the plugin's `timeout_s`
   as the budget; the entry-point SSRF guard is the caller's URL only, not
   every redirect.
+- `ctx.scrape(recipe)`: the host-owned selector resolver (ADR-0069). It
+  fetches through `ctx.http` or `ctx.render`, then returns
+  `ScrapedPage {url, status, items}`. Recipes and plugins never import
+  Scrapling.
 - `ctx.state`: a small per-source value persisted between runs (ETag, cursor,
-  last-seen ID), so fetches are incremental.
+  last-seen ID), so fetches are incremental. The host reads it from
+  `source_state.state` and writes it back after the fetch.
 - `ctx.log` and `ctx.now`.
 
 Plugins have **no database access**.
@@ -62,14 +67,14 @@ Plugins import the SDK, never each other, so code two plugins need lives here
 **First-party plugins.**
 
 - `rss` — any RSS / Atom feed.
-- `substack` — a Substack publication's feed. Unless the source sets
-  `include_paid`, it skips posts Substack's archive endpoint
-  (`/api/v1/archive`) marks as paid-only, and fails the run rather than
-  guess when the archive can't be read (docs/adr/0043). With
-  `include_paid` and the reader's own login (`session_cookie`, a write-only
-  secret), paid posts they subscribe to come in full from
-  `/api/v1/posts/<slug>`; a refused login fails the run as `auth_required`
-  (docs/adr/0044).
+- `substack` — a Substack publication's feed. It asks Substack's archive
+  endpoint (`/api/v1/archive`) what each post costs and stores that on the item
+  (`payload.paywall`, §3.2). The paper prints only a body it can prove is whole,
+  so a paid preview never prints; with the reader's own login (`session_cookie`,
+  a write-only secret), paid posts they subscribe to come in full from
+  `/api/v1/posts/<slug>` and do print. Unless the source sets `include_paid`,
+  proven paid posts are not stored at all. A refused login fails the run as
+  `auth_required` (docs/adr/0043, 0044, 0061, 0070).
 - `anilist` — one public AniList user, through AniList's public GraphQL API
   (no key). New episodes of the shows on their Watching list, a daily
   "Coming up on your list" box, and trending anime and manga, all `article`
@@ -83,6 +88,12 @@ Plugins import the SDK, never each other, so code two plugins need lives here
   comments, tags, category, live status, captions and channel stats. A feed
   404 is `unreachable` (YouTube's feed has on-and-off outages); a refused key
   is `auth_required`; a spent quota falls back to the feed (docs/adr/0046).
+- `web_recipe` — a declarative web adapter (ADR-0069). Its config is a JSON
+  recipe: `url`, `mode` (`http` or `render`), `items`, `fields` and `limit`.
+  `title` and `url` are required fields; `body`, `summary`, `author`, `image`,
+  `published_at` and `external_id` are optional. The host resolves the
+  selectors and the plugin maps the fields to `article@1`. Users can add this
+  source without installing code.
 
 ## 3. Items
 
@@ -108,6 +119,36 @@ populate it when the source provides the data — word count for text, duration
 in seconds for audio and video. The composer uses `length_hint` for pagination
 measurement; items without it are measured conservatively (see
 `docs/composition.md` §2 step 8).
+
+### 3.2 A paywall claim
+
+A paywalled item type says what the source charges for the post, and whether the
+stored text is all of it, under `payload.paywall` (ADR-0070):
+
+``` json
+{"state": "free" | "paid" | "unverified",
+ "body":  "full" | "preview" | "unknown",
+ "audience": "<the source's own word, or null>"}
+```
+
+`state` is the classification, `body` is the printability fact, and `audience`
+is evidence that decides nothing. **The paper prints only `body: "full"`** — a
+free post, or a paid post the reader's own login read in full. A "full" paid
+body is only claimed when the signed-in read carried **more text than the feed
+did**: the endpoint serves the anonymous preview or the whole post, so a login
+accepted but not entitled to the publication gets the preview back and the claim
+stays `preview`. A preview is half a story and an `unknown` body is a post whose
+proof was lost; neither prints. A claim that is present but unreadable — an
+explicit `null`, a string, a pair of values nobody defined — is refused too,
+while an **absent** key is "this type has no paywall". The rule lives in
+`app.composition.paywall` and is applied at the pool, at the measure step and at
+the edition read. The claim is part of the content hash, so a change in it
+appends a version (docs/adr/0070).
+
+The key is **absent** on a type with no paywall, so no other plugin needs to
+write it. A plugin that can meet a paywall writes these exact keys and values;
+`backend/tests/test_plugin_substack.py` parses them back with
+`app.composition.paywall`, so the writer and the reader cannot drift.
 
 **The `longform` type tag** marks items above roughly 1500 words or 20 minutes.
 It is populated by the plugin when the source's metadata supports the estimate,
@@ -208,9 +249,24 @@ following:
 ## 6. Failure handling
 
 Every ingest writes a `source_runs` row. The row records the status (`ok`,
-`partial`, `failed`), a typed error (`timeout`, `unreachable`, `not_found`, `parse_error`,
-`auth_required`, `rate_limited`, `plugin_crash`, `schema_violation`), the
-duration and the counts.
+`partial`, `failed`), a typed error (`timeout`, `unreachable`, `refused`,
+`not_found`, `parse_error`, `auth_required`, `rate_limited`, `plugin_crash`,
+`schema_violation`), the duration and the counts. The row also records a short
+`error_detail` note (`http 400`) so a card can name the evidence. The detail
+never holds item content or a secret (§13).
+
+The kind says whose problem it is. `unreachable` means the network or the host
+failed, so the same request can work next time. `refused` means the host
+answered and refused the request: the address is right, the request is what it
+will not take, and waiting changes nothing. `auth_required` is a wall,
+`rate_limited` is politeness, and `not_found` is a missing address (ADR-0061).
+A status we cannot classify is `refused`, never `unreachable`.
+
+An advisory lookup is not a failure of the source. When a plugin cannot read
+metadata it only uses to improve a run (the Substack archive says which posts
+are paid), the run keeps what it did read and logs the loss with `ctx.log`.
+The filter may remove an entry it can prove is unwanted. It may not remove one
+it cannot prove.
 
 Items that fail validation are dropped and counted. This makes the run
 `partial`. Repeated failures back the source off and mark it degraded. The
@@ -239,4 +295,5 @@ in-process. This is accepted for trusted plugins.
 
 The `fetch()` contract does not assume trust. Moving plugins into subprocesses
 or a sandbox later does not change the contract. **End users never install
-code.**
+code.** They install recipes: a URL plus selectors, executed by the host
+(ADR-0069). A code plugin is an operator decision; a recipe is a user decision.

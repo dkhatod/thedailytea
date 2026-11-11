@@ -58,10 +58,17 @@
 		if (restoreFocus) heading?.focus({ preventScroll: true });
 	}
 	const date = $derived(new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(data.today)));
+	// The server cannot know the reader's timezone. Start with UTC for hydration,
+	// then format the edition date in the browser's timezone after mounting.
+	let readerTimezone = $state('UTC');
 	const composed = $derived(data.latest?.composed_at && Number.isFinite(Date.parse(data.latest.composed_at))
-		? new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(new Date(data.latest.composed_at)) : null);
+		? new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: readerTimezone }).format(new Date(data.latest.composed_at)) : null);
 	const href = $derived(data.paper && data.latest ? readerPath(data.paper.id, data.latest.number) : null);
 	const count = $derived(data.latest?.item_count);
+
+	onMount(() => {
+		readerTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+	});
 </script>
 
 <svelte:window onstorage={readStorageChanged} onpageshow={refreshReadStatus} onfocus={refreshReadStatus} />
@@ -90,14 +97,17 @@
 				{#if view === 'covers'}
 					<div class="hero">
 						<div class="hero-left"><div class="shelf">
-							<a class="cover" {href} aria-label={`Read ${data.paper.name}, edition ${data.latest.number}`}>
+							<div class="cover">
+							<a class="cover-read" {href} aria-label={`Read ${data.paper.name}, edition ${data.latest.number}`}>
 								<span class={['stamp', { 'is-read': readStatus === 'read' }]}>{readLabel}</span><div class="c-top"><span>Independent by design</span><span>No. {data.latest.number}</span></div>
 								<h3 class="c-name">{data.paper.name}</h3><div class="c-rule"></div>
 								<div class="c-img" aria-hidden="true"><div class="cup">♨</div><span>THE DAILY TEA</span></div>
 								<p class="c-head">A paper of your own.</p><p class="c-dek">A composed edition from the sources you chose. Ready when you are.</p>
 								<div class="print-lines" aria-hidden="true"></div>
-								<div class="c-foot"><span>{count !== undefined ? `${count} item${count === 1 ? '' : 's'}` : `Edition ${data.latest.number}`}</span><span>Open paper →</span></div>
+								<span class="cover-open">Open paper →</span>
 							</a>
+							<div class="c-foot"><span>{composed ?? 'Date unavailable'}</span><a href={`/papers/${encodeURIComponent(data.paper.id)}/settings`}>Settings</a></div>
+							</div>
 						</div><div class="rail"></div><p class="rail-label">Your paper · Your pace</p></div>
 						<aside class="hero-side" aria-label="Edition details">
 							<svg class="teacup" viewBox="0 0 120 100" width="90" height="75" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 40h60v25a30 22 0 0 1-60 0ZM82 44h10q20 14-9 23M12 90h90M40 28q-12-12 0-23M58 28q12-12 0-23"/></svg>
@@ -107,10 +117,10 @@
 						</aside>
 					</div>
 				{:else}
-					<div class="list"><a class="row" {href}><span class="sw" aria-hidden="true">{data.paper.name.slice(0, 1)}</span><span><h3>{data.paper.name}</h3><span class="r-tag">Edition No. {data.latest.number}{composed ? ` · ${composed}` : ''}</span>{#if count !== undefined}<span class="r-src">{count} item{count === 1 ? '' : 's'}</span>{/if}</span><span class={['chip', { 'is-read': readStatus === 'read' }]} title="Read means opened in this browser, not necessarily finished.">{readLabel}</span><span class="r-go">Read →</span></a></div>
+					<div class="list"><a class="row" {href}><span class="sw" aria-hidden="true">{data.paper.name.slice(0, 1)}</span><span><h3>{data.paper.name}</h3><span class="r-tag">Edition No. {data.latest.number}{composed ? ` · ${composed}` : ''}</span>{#if count !== undefined}<span class="r-src">{count} item{count === 1 ? '' : 's'}</span>{/if}</span><span class={['chip', { 'is-read': readStatus === 'read' }]} title="Read means opened in this browser, not necessarily finished.">{readLabel}</span><span class="r-go">Read →</span></a><a class="paper-settings-link" href={`/papers/${encodeURIComponent(data.paper.id)}/settings`}>Settings</a></div>
 				{/if}
 			{:else}
-				<section class="empty" aria-labelledby="empty-title"><svg viewBox="0 0 160 100" width="160" height="100" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 90V30h120v60M10 30 30 6h100l20 24ZM50 90V50h60v40M12 95h136M35 19h90"/><path d="M40 6v24M65 6v24M90 6v24M115 6v24"/></svg><h3 id="empty-title">Your newsstand is waiting.</h3><p>{data.paper ? 'Your first edition starts with the sources you choose. Add a source and compose your paper.' : 'Set up your paper to make this little corner of the world your own.'}</p><a class="btn" href="/sources">{data.paper ? 'Prepare your first edition' : 'Set up your paper'}</a></section>
+				<section class="empty" aria-labelledby="empty-title"><svg viewBox="0 0 160 100" width="160" height="100" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 90V30h120v60M10 30 30 6h100l20 24ZM50 90V50h60v40M12 95h136M35 19h90"/><path d="M40 6v24M65 6v24M90 6v24M115 6v24"/></svg><h3 id="empty-title">Your newsstand is waiting.</h3>{#if data.paper}<p>No editions yet</p>{/if}<p>{data.paper ? 'Your first edition starts with the sources you choose. Add a source and compose your paper.' : 'Set up your paper to make this little corner of the world your own.'}</p><a class="btn" href="/sources">{data.paper ? 'Prepare your first edition' : 'Set up your paper'}</a>{#if data.paper}<br /><a class="paper-settings-link" href={`/papers/${encodeURIComponent(data.paper.id)}/settings`}>Settings</a>{/if}</section>
 			{/if}
 			<footer class="colophon"><b aria-hidden="true">❧</b><p>All the news you chose. And then, a little quiet.</p><a href="/sources">Tend to your sources</a></footer>
 		</main>
@@ -141,7 +151,10 @@
 	.hero { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(260px, 1fr); gap: 70px; align-items: center; max-width: 900px; margin: auto; }
 	.shelf { display: flex; justify-content: center; padding: 30px 16px 18px; }
 	.cover { position: relative; width: 300px; max-width: 100%; aspect-ratio: 3/4.15; background: radial-gradient(#3f241709 1px, transparent 1px) 0 0/5px 5px, var(--home-sheet); border: 1px solid var(--home-line); border-radius: 3px; padding: 16px; display: flex; flex-direction: column; text-decoration: none; rotate: -1.2deg; box-shadow: 3px 3px 0 -.5px #f1ebdd, 3px 3px var(--home-line), 6px 6px 0 -.5px #ece4d2, 6px 6px var(--home-line), 0 20px 26px -12px #3f241780; transition: translate .3s, rotate .3s; }
-	.cover:hover, .cover:focus-visible { translate: 0 -10px; rotate: 0deg; }
+	.cover:hover, .cover:focus-within { translate: 0 -10px; rotate: 0deg; }
+	.cover-read { display: flex; flex: 1; flex-direction: column; color: inherit; text-decoration: none; }
+	.cover-open { margin-top: auto; font: 600 9px system-ui, sans-serif; text-transform: uppercase; }
+	.c-foot a { border: 0; padding: 4px 0; background: transparent; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 	.stamp { position: absolute; top: -10px; right: 12px; rotate: 4deg; padding: 3px 7px; border: 1px solid #a4472d; color: #a4472d; background: var(--home-sheet); font: 700 9px system-ui, sans-serif; letter-spacing: .13em; text-transform: uppercase; }
 	.c-top, .c-foot { display: flex; justify-content: space-between; gap: 8px; font: 600 8px system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--home-soft); }
 	.c-name { font: 800 30px/1.05 'Playfair Display', Georgia, serif; text-align: center; margin: 12px 0 9px; overflow-wrap: anywhere; }
@@ -162,6 +175,29 @@
 	dl { margin: 0 0 24px; }
 	dl div { display: flex; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--home-line); padding: 10px 0; }
 	dt { font-style: italic; color: var(--home-soft); } dd { margin: 0; }
+	/* The shelf's one quiet door into settings: a ruled link, not a button kit. */
+	.paper-settings-link {
+		align-self: start;
+		margin-top: 0.75rem;
+		padding: 0.35rem 0;
+		border: 0;
+		border-bottom: 1px solid var(--home-line);
+		background: none;
+		color: var(--home-soft);
+		font-family: 'Source Serif 4', Georgia, serif;
+		font-size: 14px;
+		font-style: italic;
+		cursor: pointer;
+	}
+	.paper-settings-link:hover {
+		color: var(--home-ink);
+		border-bottom-color: var(--home-ink);
+	}
+	.paper-settings-link:focus-visible {
+		outline: 2px solid var(--home-ink);
+		outline-offset: 3px;
+	}
+
 	.read-link { font: 600 12px system-ui, sans-serif; letter-spacing: .06em; text-underline-offset: 5px; }
 	.meta { font-size: 13px; font-style: italic; color: var(--home-muted); margin-top: 18px; }
 	.list { max-width: 880px; margin: 30px auto; }

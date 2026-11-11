@@ -40,6 +40,8 @@ export interface EditionItemEntryDto {
 	author?: string | null;
 	/** `payload.image`: `{url, alt?}`. */
 	image?: Record<string, unknown> | null;
+	/** The item's one typed view (ADR-0039 §4); `facetsFrom` validates it. */
+	facets?: Record<string, unknown> | null;
 	/** The version a mark in the margin is anchored to (ADR-0014). */
 	item_version_id?: string | null;
 	/** The item itself; keeping the whole article attaches by this id. */
@@ -61,6 +63,27 @@ export interface EditionItemEntryDto {
 	continued_from_page?: string | null;
 	/** What a bounded reading unit prints (docs/page-contract.md). */
 	display?: Record<string, unknown> | null;
+	/**
+	 * A sample the preview's sketch composed, not a stored story (ADR-0047 §4).
+	 * It carries no body: the pane draws placeholder type in the measured rows.
+	 */
+	sketch?: boolean;
+}
+
+/** A section that printed nothing, from `GET /v1/editions/{id}`. */
+export interface QuietSectionDto {
+	section_key: string;
+	title: string;
+	empty: string;
+}
+
+/** A quiet section's printed line, from `GET /v1/editions/{id}` (ADR-0047). */
+export interface EditionNoteDto {
+	section_key: string;
+	title: string;
+	text: string;
+	page: string;
+	row: number;
 }
 
 /** `GET /v1/editions/{id}`. */
@@ -75,6 +98,10 @@ export interface EditionDetailDto {
 	cut_window_count: number;
 	cut_seen_count: number;
 	items: EditionItemEntryDto[];
+	/** Sections the layout had that printed nothing (`title` + the sentence). */
+	quiet_sections?: QuietSectionDto[];
+	/** The same sections as a line each, with the page and row they print on. */
+	notes?: EditionNoteDto[];
 	/** The frozen page grid (ADR-0013). Absent on editions before schema 3. */
 	page_count?: number | null;
 	geometry?: Record<string, unknown> | null;

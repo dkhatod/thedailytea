@@ -70,3 +70,4 @@ No data migrations, removal of stored legacy notes/comments, backend or API cont
 
 ## Verification
 Focused flow tests, Svelte compiler/autofixer, runtime screenshots and synthetic walkthrough; no production-ready claim from prototype checks. Full final-revision verification remains mandatory if retained for merge.
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

@@ -81,6 +81,29 @@ BRIEF_ROWS_MAX = BRIEF_HEADLINE_LINES + BRIEF_BODY_LINES + BRIEF_SOURCE_ROWS + 1
 # A pointer prints a headline and nothing else: no body, no deck, no byline.
 POINTER_MAX_LINES = 2
 
+# A listings line is one entry of a `line` block: title, subtitle and the
+# badge on one line, wrapped to at most two. It is the narrowest look, and the
+# floor every other look narrows to (design §5.3).
+LINE_MAX_LINES = 2
+
+# A `row` entry is a thumbnail beside a title of at most two lines and a meta
+# line of at most one (design §5.4). The summary prints only at span 8+.
+ROW_TITLE_LINES = 2
+ROW_META_LINES = 1
+ROW_SUMMARY_LINES = 1
+
+# A `tile` is a picture at the block's one aspect, then a caption: a title of
+# at most two lines and a subtitle of one (design §5.5).
+TILE_TITLE_LINES = 2
+TILE_SUBTITLE_LINES = 1
+
+# An `agenda` entry is a time stub beside a title of at most two lines and a
+# meta line of one, under a day header that costs a row on each day change
+# (design §5.6).
+AGENDA_TITLE_LINES = 2
+AGENDA_META_LINES = 1
+DAY_HEADER_ROWS = 1
+
 # --- 5. Measure and type ---------------------------------------------------
 
 # A line of type narrower than this is not readable at arm's length. The
@@ -111,7 +134,15 @@ ROLE_TYPE_PX: dict[str, int] = {
     "brief": 13,
     "rail": 13,
     "panel": 17,
+    # Each look names its own key, so no look borrows another role's size and
+    # a later change to one cannot move the other (lesson 99120574).
+    "line": 13,
+    "row": 13,
+    "agenda": 13,
     "tile": 10,
+    # A contents line is a listings line: same step, so a page that mixes them
+    # does not pay a second reading size (ADR-0045 §5).
+    "contents": 13,
 }
 
 # --- 6. Furniture and the foot ---------------------------------------------
@@ -127,6 +158,13 @@ FURNITURE_ROWS_MAX = 3
 # paper's, the band is a section's first page, the label is a section that
 # starts below another one on a shared sheet.
 MASTHEAD_ROWS = 6
+# The index line under the nameplate: "Inside · Front Page A1 · Art B3". It is
+# one row of the paper's own furniture, and the composer reserves it before the
+# page is solved because the number of sections is known up front. It comes out
+# of FURNITURE_ROWS_MAX, so a first page still spends at most 6 + 3 rows above
+# its first block. Skipped when the paper has one section: an index of one entry
+# is noise, and the paper would pay a row for it (ADR-0047).
+INSIDE_ROWS = 1
 SECTION_BAND_ROWS = 2
 SHARED_LABEL_ROWS = 2
 

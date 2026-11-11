@@ -90,3 +90,19 @@ test('the add field keeps its line the same height whether or not it has focus',
 	await field.focus();
 	expect((await field.boundingBox())!.height).toBe(resting);
 });
+
+test('a tag typed with the link names the channel, and blank shows the default', async ({
+	page
+}) => {
+	const tags = page.getByLabel('Tags');
+	// The field says what leaving it blank will do, and it follows what was typed.
+	await expect(tags).toHaveAttribute('placeholder', 'feed');
+	await expect(page.locator('#sm-tags-hint')).toHaveText('Comma separated. Blank uses feed.');
+
+	await page.getByLabel('Paste a link').fill('platformer');
+	await expect(tags).toHaveAttribute('placeholder', 'substack');
+
+	// A typed value is kept, so it goes with the add.
+	await tags.fill('tech, design');
+	await expect(tags).toHaveValue('tech, design');
+});

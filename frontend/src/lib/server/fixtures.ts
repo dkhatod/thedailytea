@@ -12,6 +12,7 @@
  */
 import contractEdition from "./fixtures/page-contract-edition-no1.json";
 import compactBriefEdition from "./fixtures/compact-brief-edition.json";
+import looksEdition from "./fixtures/looks-edition-no1.json";
 import type {
   BodyBlock,
   Edition,
@@ -705,3 +706,33 @@ FIXTURES.columns = COLUMNS;
 // SAFETY: the backend fixture helper produces Edition-shaped JSON and a pytest
 // regeneration check pins it; JSON imports widen body-kind and role literals.
 FIXTURES.compact = compactBriefEdition as unknown as Edition;
+// The composer's own output for one block of each new look (TASK-DK0093), so
+// the browser calibration measures real placements rather than a hand page.
+FIXTURES.looks = looksEdition as unknown as Edition;
+
+/**
+ * The columns edition under longer section names, so the index line is one row
+ * too short for the lead token it carries (production-t5d, fourth defect).
+ *
+ * Two sections and a lead that runs A1 to A2, as `columns` has: the entries
+ * with their letters fit one line of label type (77 characters), the lead token
+ * (12 more) does not. Only the two titles differ, so the token is the variable.
+ */
+const LONG_TITLES: Record<string, string> = {
+  front: "Metropolitan Desk and the Morning Report",
+  watch: "Culture, Books and the Long Read",
+};
+
+export const WIDE_LINE: Edition = {
+  ...COLUMNS,
+  number: 8,
+  layout: {
+    ...COLUMNS_LAYOUT,
+    sections: COLUMNS_LAYOUT.sections.map((section) => ({
+      ...section,
+      title: LONG_TITLES[section.key] ?? section.title,
+    })),
+  },
+};
+
+FIXTURES.wideline = WIDE_LINE;

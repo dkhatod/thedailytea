@@ -23,8 +23,9 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
+from app.composition.facets import Facets
 from app.composition.page_contract import (
     BODY_PX,
     BRIEF_SOURCE_ROWS,
@@ -122,6 +123,12 @@ class BlockItem:
     # even when the body repeats it further down: the composer charges the box
     # once, on the first block, so the front page always carries a picture.
     image_url: str | None = None
+    # The item's type, which decides its default look when a block names none.
+    item_type: str = "article"
+    # The one typed view a look draws (ADR-0039 §4). Built once by the compose
+    # service and frozen on the placement, so the measure step and the page
+    # read the same strings.
+    facets: Facets | None = None
 
 
 def item_blocks(payload: Mapping[str, object]) -> tuple[Mapping[str, object], ...]:
@@ -151,8 +158,14 @@ def item_text(title: str | None, payload: Mapping[str, object]) -> str:
 
 @dataclass(frozen=True, slots=True)
 class Role:
-    """The type a block prints, which is the type the composer measures."""
+    """The type a block prints, which is the type the composer measures.
 
+    `name` is the role's own key, so a role can say what it is without a caller
+    comparing object identity (design §15 T1). Two roles with the same name are
+    the same role; a constructed equal value still answers with its name.
+    """
+
+    name: str = field(default="story", compare=False)
     title_px: int = 22
     title_leading: float = 1.12
     plate_aspect: tuple[int, int] = LEAD_ASPECT
@@ -164,15 +177,22 @@ class Role:
 # The closed set of roles. `story` is the default a block falls back to.
 ROLES: dict[str, Role] = {
     "lead": Role(
+        name="lead",
         title_px=ROLE_TYPE_PX["lead"],
         title_leading=1.04,
         plate_aspect=FRONT_PLATE_ASPECT,
         kicker=True,
     ),
-    "story": Role(title_px=ROLE_TYPE_PX["story"]),
-    "brief": Role(title_px=ROLE_TYPE_PX["brief"], title_leading=1.2, deck=False, byline=False),
-    "rail": Role(title_px=ROLE_TYPE_PX["rail"], title_leading=1.2, deck=False, byline=False),
-    "panel": Role(title_px=ROLE_TYPE_PX["panel"], title_leading=1.2, deck=False, byline=False),
+    "story": Role(name="story", title_px=ROLE_TYPE_PX["story"]),
+    "brief": Role(
+        name="brief", title_px=ROLE_TYPE_PX["brief"], title_leading=1.2, deck=False, byline=False
+    ),
+    "rail": Role(
+        name="rail", title_px=ROLE_TYPE_PX["rail"], title_leading=1.2, deck=False, byline=False
+    ),
+    "panel": Role(
+        name="panel", title_px=ROLE_TYPE_PX["panel"], title_leading=1.2, deck=False, byline=False
+    ),
 }
 
 
@@ -183,11 +203,17 @@ def role_name(role: Role) -> str:
     renderer read the unit the composer measured instead of re-deriving it from
     an authored style that may not exist (the paper's opening block is a lead
     by position, not by authoring).
+
+    Name-keyed: a role that knows its name answers with it, and a role
+    constructed by hand is matched by value, so an equal role is never renamed
+    (`test_roles_are_name_keyed`).
     """
+    if ROLES.get(role.name) == role:
+        return role.name
     for name, known in ROLES.items():
-        if known is role:
+        if known == role:
             return name
-    return "story"
+    return role.name if role.name in ROLES else "story"
 
 
 def role_of(style: str | None, span: int) -> Role:
@@ -509,7 +535,38 @@ def part_runs(
             runs.append({"kind": "inline", "block": index, "rows": printed.rows})
     if run_start is not None:
         runs.append({"kind": "text", "from": run_start, "to": last})
-    return runs
+    return _drawable(runs)
+
+
+def _drawable(
+    runs: list[dict[str, object]],
+) -> list[dict[str, object]]:
+    """An inline picture needs text around it, and a part can hold it alone.
+
+    The reader draws an ``inline`` run inside the column flow of a text run: that
+    is what "a small picture inside a column" means. A part whose whole content is
+    one picture — a banner that opens the story, a divider beside nothing — has no
+    text run, so the renderer had nothing to attach the picture to and drew
+    nothing. Two banners in one edition were charged a row each and printed
+    nowhere, which no total can show. Such a run prints as a figure instead: the
+    same measured rows, drawn standalone.
+    """
+    spans = [
+        (int(str(run["from"])), int(str(run["to"])))
+        for run in runs
+        if run.get("kind") == "text" and "from" in run and "to" in run
+    ]
+    repaired: list[dict[str, object]] = []
+    for run in runs:
+        if run.get("kind") != "inline":
+            repaired.append(run)
+            continue
+        index = int(str(run["block"]))
+        if any(start <= index <= end for start, end in spans):
+            repaired.append(run)
+            continue
+        repaired.append({**run, "kind": "figure"})
+    return repaired
 
 
 def reading_unit(

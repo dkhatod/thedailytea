@@ -312,7 +312,7 @@ def test_summary_from_blocks_reads_first_readable_block(rss) -> None:
     ],
 )
 def test_ad_marker_recognises_short_label_forms(rss, text: str) -> None:
-    assert rss._is_ad_marker({"kind": "paragraph", "text": text})
+    assert rss.is_ad_marker({"kind": "paragraph", "text": text})
 
 
 @pytest.mark.parametrize(
@@ -327,7 +327,7 @@ def test_ad_marker_recognises_short_label_forms(rss, text: str) -> None:
     ],
 )
 def test_ad_marker_does_not_fire_inside_prose(rss, text: str) -> None:
-    assert not rss._is_ad_marker({"kind": "paragraph", "text": text})
+    assert not rss.is_ad_marker({"kind": "paragraph", "text": text})
 
 
 def test_now_a_word_from_our_sponsor_is_pruned(rss) -> None:

@@ -35,7 +35,9 @@ from app.composition.layout import (
     place,
 )
 from app.composition.page_contract import EDITION_PAGES_MAX
+from app.composition.plan import _place_once
 from app.composition.typography import TypeSpec
+from app.core.errors import AppError
 
 SPEC = TypeSpec()
 GEOM = PageGeometry()
@@ -148,6 +150,88 @@ def test_page_refs_are_contiguous_from_a1() -> None:
         )
 
 
+def test_each_nonempty_section_starts_on_a_fresh_page() -> None:
+    sections = [
+        Section(key="news", pages=1, blocks=(Block(key="news_block", items=(_story(15),)),)),
+        Section(key="sport", pages=1, blocks=(Block(key="sport_block", items=(_story(15),)),)),
+    ]
+    plan = place(
+        sections=sections,
+        geometry=GEOM,
+        type_spec=SPEC,
+        spans=[[GEOM.columns], [GEOM.columns]],
+        masthead=True,
+    )
+    pages = {
+        key: {placement.page for placement in plan.placements if placement.section_key == key}
+        for key in ("news", "sport")
+    }
+    assert pages["news"] and pages["sport"]
+    assert pages["news"].isdisjoint(pages["sport"])
+
+
+def test_story_continuation_finishes_before_the_next_section() -> None:
+    long_story = _story(*([100] * 16))
+    next_story = _story(15)
+    sections = [
+        Section(key="news", pages=1, blocks=(Block(key="lead", items=(long_story,)),)),
+        Section(key="sport", pages=1, blocks=(Block(key="sport", items=(next_story,)),)),
+    ]
+    plan = place(
+        sections=sections,
+        geometry=GEOM,
+        type_spec=SPEC,
+        spans=[[GEOM.columns], [GEOM.columns]],
+        masthead=True,
+    )
+    news = [placement for placement in plan.placements if placement.section_key == "news"]
+    sport = [placement for placement in plan.placements if placement.section_key == "sport"]
+    assert len(news) > 1
+    assert sport and all(placement.page != sport[0].page for placement in news)
+    assert max(plan.placements.index(placement) for placement in news) < plan.placements.index(
+        sport[0]
+    )
+    assert not plan.cuts
+
+
+def test_media_grid_opens_on_a_fresh_section_page() -> None:
+    sections = [
+        Section(key="news", pages=1, blocks=(Block(key="news", items=(_story(15),)),)),
+        Section(
+            key="watch", pages=1, blocks=(Block(key="videos", items=(_story(15),), media="video"),)
+        ),
+    ]
+    plan = place(
+        sections=sections,
+        geometry=GEOM,
+        type_spec=SPEC,
+        spans=[[GEOM.columns], [GEOM.columns]],
+        masthead=True,
+    )
+    assert {
+        placement.page for placement in plan.placements if placement.section_key == "watch"
+    } == {"B1"}
+
+
+def test_quiet_section_does_not_spend_an_opening_page() -> None:
+    sections = [
+        Section(key="news", pages=1, blocks=(Block(key="news", items=(_story(15),)),)),
+        Section(key="quiet", pages=1, blocks=(Block(key="empty", items=()),)),
+        Section(key="quiet2", pages=1, blocks=(Block(key="empty2", items=()),)),
+        Section(key="sport", pages=1, blocks=(Block(key="sport", items=(_story(15),)),)),
+    ]
+    plan = place(
+        sections=sections,
+        geometry=GEOM,
+        type_spec=SPEC,
+        spans=[[GEOM.columns]] * 4,
+        masthead=True,
+    )
+    assert _pages(plan) == ["A1", "B1"]
+    assert plan.page_count == 2
+    assert [(note.page, note.row) for note in plan.notes] == [("B1", 2), ("B1", 3)]
+
+
 # --- B/C. the ceiling -------------------------------------------------------
 
 
@@ -157,14 +241,29 @@ def _full_paper(count: int = EDITION_PAGES_MAX + 16) -> list[Section]:
     return [Section(key="wire", pages=None, blocks=(Block(key="all", items=items),))]
 
 
+def test_page_ceiling_fails_instead_of_returning_a_partial_paper() -> None:
+    with pytest.raises(AppError) as error:
+        place(
+            sections=_full_paper(),
+            geometry=GEOM,
+            type_spec=SPEC,
+            spans=[[GEOM.columns]],
+            masthead=True,
+        )
+    assert error.value.code == "edition_page_limit"
+
+
 def test_the_ceiling_cuts_instead_of_stacking_placements() -> None:
     """At the ceiling the next item is cut, never drawn over the last page."""
-    plan = place(
+    plan = _place_once(
         sections=_full_paper(),
         geometry=GEOM,
         type_spec=SPEC,
         spans=[[GEOM.columns]],
         masthead=True,
+        timezone=None,
+        overflow=False,
+        inside_rows=0,
     )
 
     assert plan.page_count <= EDITION_PAGES_MAX
@@ -175,12 +274,15 @@ def test_the_ceiling_cuts_instead_of_stacking_placements() -> None:
 
 def test_an_overflowing_item_is_cut_moved_for_space() -> None:
     """`cut_moved_for_space` is the overflow code, and it names the block."""
-    plan = place(
+    plan = _place_once(
         sections=_full_paper(),
         geometry=GEOM,
         type_spec=SPEC,
         spans=[[GEOM.columns]],
         masthead=True,
+        timezone=None,
+        overflow=False,
+        inside_rows=0,
     )
 
     assert plan.dropped, "the ceiling must cut something"

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { NotebookStore } from './store.svelte';
+import { DeletionOutbox } from './deletionOutbox';
 
 /** Answer `/api/notes` and `/api/notes/{id}` with canned shapes. */
 function stubFetch(handler: (url: string, init?: RequestInit) => Response | Promise<Response>) {
@@ -49,6 +50,137 @@ describe('NotebookStore', () => {
 		expect(store.unsaved).toBe(0);
 	});
 
+	it('keeps a new note and its edits when a load finishes during its create', async () => {
+		let finishCreate!: (response: Response) => void;
+		const createResponse = new Promise<Response>((resolve) => { finishCreate = resolve; });
+		const fetchMock = stubFetch((_url, init) => {
+			if (init?.method === 'POST') return createResponse;
+			if (init?.method === 'PATCH') return json({ id: 'n1' });
+			return json({ items: [] });
+		});
+		const store = new NotebookStore();
+		const draft = store.create('Keep me');
+		store.edit(draft.key, { body: 'Unfinished words' });
+		await store.load();
+		expect(store.notes).toMatchObject([{ key: draft.key, body: 'Unfinished words', pending: true }]);
+		finishCreate(json({ id: 'n1' }, 201));
+		await store.save();
+		expect(store.notes).toMatchObject([{ key: draft.key, id: 'n1', body: 'Unfinished words', pending: false }]);
+		expect(fetchMock).toHaveBeenCalledWith('/api/notes/n1', expect.objectContaining({ method: 'PATCH' }));
+	});
+	it('keeps a newly saved note when an older load finishes afterward', async () => {
+		let finishLoad!: (response: Response) => void;
+		const loadResponse = new Promise<Response>((resolve) => { finishLoad = resolve; });
+		stubFetch((_url, init) => {
+			if (init?.method === 'POST') return json({ id: 'n1' }, 201);
+			return loadResponse;
+		});
+		const store = new NotebookStore();
+		const loading = store.load();
+		store.create('Saved while loading');
+		await store.save();
+		finishLoad(json({ items: [] }));
+		await loading;
+		expect(store.notes).toMatchObject([{ id: 'n1', title: 'Saved while loading' }]);
+	});
+	it('does not let an older load overwrite a newer load', async () => {
+		let finishFirst!: (response: Response) => void;
+		const first = new Promise<Response>((resolve) => { finishFirst = resolve; });
+		let reads = 0;
+		stubFetch(() => {
+			reads += 1;
+			return reads === 1 ? first : json({ items: [] });
+		});
+		const store = new NotebookStore();
+		const older = store.load();
+		await store.load();
+		finishFirst(json({ items: [{ id: 'n1', title: 'Old', body: '', properties: [] }] }));
+		await older;
+		expect(store.notes).toEqual([]);
+	});
+	it('ignores a superseded load failure and keeps loading until the latest load ends', async () => {
+		let finishFirst!: (response: Response) => void;
+		let finishSecond!: (response: Response) => void;
+		const first = new Promise<Response>((resolve) => { finishFirst = resolve; });
+		const second = new Promise<Response>((resolve) => { finishSecond = resolve; });
+		let reads = 0;
+		stubFetch(() => ++reads === 1 ? first : second);
+		const store = new NotebookStore();
+		const older = store.load();
+		const newer = store.load();
+		finishFirst(json({}, 500));
+		await older;
+		expect(store.loading).toBe(true);
+		expect(store.unreachable).toBe(false);
+		finishSecond(json({ items: [] }));
+		await newer;
+		expect(store.loading).toBe(false);
+		expect(store.unreachable).toBe(false);
+	});
+	it('blocks deletion if durable storage is not available', () => {
+		const fetchMock = stubFetch(() => json({}));
+		const store = new NotebookStore();
+		store.adopt([{ id: 'n1', title: 'Keep', body: '', properties: [] }], false);
+		store.remove('n1');
+		expect(store.notes).toHaveLength(1);
+		expect(store.deletionError).toBeTruthy();
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+	it('does not send a delete if writing the intent fails', async () => {
+		const storage: Storage = {
+			length: 0, clear: () => {}, key: () => null, getItem: () => null,
+			setItem: () => { throw new Error('blocked'); }, removeItem: () => {}
+		};
+		const fetchMock = stubFetch(() => json({}));
+		const store = new NotebookStore();
+		await store.configureDeletions(new DeletionOutbox(storage, 'user-1'));
+		store.adopt([{ id: 'n1', title: 'Keep', body: '', properties: [] }], false);
+		store.remove('n1');
+		expect(store.notes).toHaveLength(1);
+		expect(store.deletionError).toBeTruthy();
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+	it('retries a persisted deletion after a new store starts', async () => {
+		const entries = new Map<string, string>();
+		const storage: Storage = {
+			get length() { return entries.size; }, clear: () => entries.clear(),
+			key: (i) => [...entries.keys()][i] ?? null,
+			getItem: (k) => entries.get(k) ?? null,
+			setItem: (k, v) => { entries.set(k, v); },
+			removeItem: (k) => { entries.delete(k); }
+		};
+		const outbox = new DeletionOutbox(storage, 'user-1');
+		let online = false;
+		const fetchMock = stubFetch((_url, init) => init?.method === 'DELETE' ? json({}, online ? 200 : 500) : json({ items: [] }));
+		const first = new NotebookStore();
+		await first.configureDeletions(outbox);
+		first.adopt([{ id: 'n1', title: 'Delete', body: '', properties: [] }], false);
+		first.remove('n1');
+		await first.save();
+		expect(outbox.list()).toEqual(['n1']);
+		online = true;
+		const restarted = new NotebookStore();
+		restarted.adopt([{ id: 'n1', title: 'Delete', body: '', properties: [] }], false);
+		await restarted.configureDeletions(new DeletionOutbox(storage, 'user-1'));
+		expect(restarted.notes).toEqual([]);
+		expect(outbox.list()).toEqual([]);
+		expect(fetchMock).toHaveBeenCalledWith('/api/notes/n1', expect.objectContaining({ method: 'DELETE' }));
+	});
+	it('acknowledges a persisted deletion when the note is already gone', async () => {
+		const entries = new Map<string, string>();
+		const storage: Storage = {
+			get length() { return entries.size; }, clear: () => entries.clear(),
+			key: (i) => [...entries.keys()][i] ?? null, getItem: (k) => entries.get(k) ?? null,
+			setItem: (k, v) => { entries.set(k, v); }, removeItem: (k) => { entries.delete(k); }
+		};
+		const outbox = new DeletionOutbox(storage, 'user-1');
+		outbox.add('n1');
+		stubFetch(() => json({}, 404));
+		const store = new NotebookStore();
+		await store.configureDeletions(outbox);
+		expect(outbox.list()).toEqual([]);
+		expect(store.deletionError).toBeNull();
+	});
 	it('keeps the page usable when the server does not answer', async () => {
 		stubFetch(() => json({ detail: 'nope' }, 500));
 		const store = new NotebookStore();

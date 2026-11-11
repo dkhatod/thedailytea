@@ -46,6 +46,7 @@ from html.parser import HTMLParser
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from app.plugins.feedparse import http_failure
 from app.plugins.sdk import FetchResult, Item, TypedFailure
 
 _DATE_RE = re.compile(
@@ -268,12 +269,14 @@ async def fetch(ctx, config: dict[str, object]) -> FetchResult:
     if isinstance(clean, TypedFailure):
         return clean
     page = await ctx.render(f"https://allevents.in/{clean.city}/all")
-    if page.status >= 400:
-        return TypedFailure("unreachable", f"http {page.status}")
-    if "Just a moment" in page.html[:4000]:
+    head = page.html[:4000].lower()
+    if "just a moment" in head or "cf challenge" in head or "cloudflare" in head:
         return TypedFailure("unreachable", "cloudflare challenge page")
+    failure = http_failure(page.status)
+    if failure is not None:
+        return failure
     now = ctx.now()
     items = extract_events(page.html, now, clean.timezone)
     if not items:
-        return TypedFailure("parse_error", "no event cards found")
+        return []  # a quiet city day is a normal answer, not a parse error
     return select(items, clean.window, clean.limit, now, clean.timezone)

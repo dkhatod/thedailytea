@@ -27,6 +27,7 @@
 | 20 | Pages are the unit of layout; the 12-column grid is scoped to a page, not the viewport | Fixed geometry makes print free, makes the spread and zoom views possible, and freezes page assignment into the edition. Supersedes the viewport-scoped grid reading of decision #4. |
 | 21 | Pagination and pointer resolution are composer stages; they are I/O-free and run after selection | Continuation and pointer targets must be frozen into the edition, not computed at read time. They are core changes, not extension seams, because they change the shape of the composed output. |
 | 22 | The Wire respects the global ceiling and states any overage on the last page | "Finite" is a principle, not a paper size. An edition that hides cuts violates "Transparent" (principle 2). The user can raise their own ceiling in settings; the default stays at 200. |
+| 23 | No filler and no pull-quotes; holdovers stay a design note, and a block's archive fill takes the slow-day case | A short page is honest. Filler's every mitigation was a rule about not looking manufactured, and the archive reaches real unread stories through a control the reader already had (ADR-0059, ADR-0060) |
 
 Long-form records for gated and spec changes live in `docs/adr/`. Each ADR
 number does not need to match a decision number above; the log records the

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { actions } from './+page.server';
+import { actions, load } from './+page.server';
 
 const fetchMock = vi.hoisted(() => vi.fn());
 
@@ -22,6 +22,22 @@ function makeEvent(formData: FormData) {
 
 beforeEach(() => {
 	fetchMock.mockReset();
+});
+
+describe('scheduled compose status', () => {
+	it('loads an unresolved page-limit failure for the current paper', async () => {
+		fetchMock.mockImplementation(async (_event: unknown, path: string) => {
+			if (path === '/v1/profiles/default') return { ok: true, data: { id: 'paper-1' } };
+			if (path.includes('/v1/jobs/failures?')) return { ok: true, data: { items: [{ id: 42 }] } };
+			if (path.endsWith('/layout')) return { ok: false, status: 404 };
+			return { ok: true, data: [] };
+		});
+		const event = { ...makeEvent(new FormData()), url: new URL('http://localhost/sources') };
+		const result = await load(event as Parameters<typeof load>[0]);
+		expect(result).toMatchObject({ pageLimitFailure: true });
+		expect(fetchMock).toHaveBeenCalledWith(expect.anything(),
+			'/v1/jobs/failures?profile_id=paper-1&unresolved=true&error_code=edition_page_limit&limit=1');
+	});
 });
 
 describe('the generate action', () => {

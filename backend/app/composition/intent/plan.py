@@ -1,0 +1,596 @@
+"""Draw the contract: the plan an intermediate renderer reads (S1, not F5).
+
+The real reader has no seam for a stance page yet (F5 is a proposal, `paper-surface`
+is the intermediate renderer), so this module emits the plan that surface already
+knows how to draw: pages, regions, blocks. It adds nothing the surface cannot show
+and it invents no text: every string comes from the contract's source ranges.
+
+Two shapes, one plan: the width decides the measure, not the page's contents.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from typing import Any, Final
+
+from app.composition.intent.contract import (
+    Contract,
+    Device,
+    Page,
+    Sentence,
+    build_intent,
+    prints_the_deck,
+    redundant_opener,
+    segment_index,
+)
+from app.composition.intent.geometry import box as page_box
+from app.composition.intent.pagination import is_stub
+from app.composition.intent.segments import LABELS, Segment, is_substantive, own_title
+
+RENDERER: Final[dict[str, Any]] = {
+    "name": "paper-surface",
+    "kind": "intermediate",
+    "label": "intermediate renderer: harness-local/paper-surface, not the reader",
+}
+
+
+#: A kind of material that has no title of its own prints under a label, not the lead's
+#: title. `segments.own_title` is the one home for that rule: the page head, the section
+#: opener and the ledger's identity check must name the same material the same way.
+def _own_headline(segment: Any) -> str:
+    """The story head for a page: only the material's own words, never a label.
+
+    A label is page furniture, not a headline: closing matter prints with its running
+    head naming what it is, and with no story title above it to borrow.
+    """
+    return "" if segment is None else str(segment.title or "")
+
+
+def _remainder_use_for_regions(regions: list[dict[str, Any]]) -> str | None:
+    for region in regions:
+        if region.get("role") == "stat" or region.get("pull_quote"):
+            return "margin-column"
+    return None
+
+
+def _remainder_use(page: Page) -> str | None:
+    """What uses the space beside the body column, or None when the body fills the box.
+
+    A margin column is a designed element only when something is printed in it: a stat, a
+    repeated quote, or a picture. Otherwise the leftover is dead air, and the page says so.
+    """
+    has_device = any(region.get("role") == "stat" or region.get("pull_quote") for region in ())
+    return "margin-column" if has_device else None
+
+
+def _page_label(shape: str, number: int) -> str:
+    """A4 paper names its pages A1..; the phone names screens S1.. — no scrolling implied.
+
+    The one home for the spelling of a page's number. The folio prints it and every cue quotes
+    it, so a cue never names a page by a label the reader cannot find on that page: the phone
+    folio printed "1 / 16" while the cue said "continued on S2", and the destination the reader
+    was sent to carried no "S2" anywhere. Both sides read this function, and
+    `report.cue_findings` refuses a drawn cue whose label is not the destination's folio label.
+    """
+    return f"A{number}" if shape == "a4" else f"S{number}"
+
+
+def _shape(shape: str) -> dict[str, Any]:
+    if shape == "phone":
+        # The phone keeps the lead plate: a front page without its photograph is a different
+        # front page, and the phone is not a lesser edition.
+        return {"label": "phone paper", "wide": False, "span": 12, "plate": True}
+    if shape == "a4":
+        return {"label": "a4 paper", "wide": True, "span": 12, "plate": True}
+    raise ValueError(f"unknown shape {shape!r}: this slice draws a4 and phone only")
+
+
+def _flag_notes(rows: list[dict[str, Any]], *, front: bool) -> list[dict[str, Any]]:
+    """The front page's credit line is a note, not the opening paragraph.
+
+    A disclosure or a numeral takes lines without giving the reader a start. It keeps its place
+    in the reading flow — a small note under the byline — and the body begins at the first
+    substantive paragraph, which is where the drop cap belongs. The row stays in the flow: a
+    second list of the same blocks is a second author for one decision.
+    """
+    if not front:
+        return rows
+    for row in rows:
+        if row["kind"] in ("paragraph", "heading") and is_stub(row["kind"], row.get("text")):
+            row["note"] = True
+    return rows
+
+
+def _page_boxes(page: Page) -> dict[int, tuple[float, float]]:
+    """The declared box of each picture on the page: (height_px, width_px)."""
+    return {block: (height, width) for block, height, width in page.picture_boxes}
+
+
+def _source_body(contract: Contract) -> list[dict[str, Any]]:
+    """The lead item's body: the blocks the pages are cut from, in source order."""
+    return contract.source["items"][
+        [i["id"] for i in contract.source["items"]].index(contract.lead.item)
+    ]["body"]
+
+
+def _blocks(page: Page, contract: Contract) -> list[dict[str, Any]]:
+    """Every block this page draws, whole, in source order.
+
+    Nothing is skipped because a device repeats it: a pull quote and a figure are
+    display text *on top of* the reading flow, and the ledger checks that both them
+    and the paragraph they came from are accounted for.
+    """
+    body = _source_body(contract)
+    drawn: list[dict[str, Any]] = []
+    drawn_indices = _drawn_indices(page)
+    # An excluded picture never draws and never takes an occurrence number: the ledger
+    # counts the pictures that print, and a number spent on paid placement is a lie.
+    excluded = {index for row in contract.exclusions for index in range(row.start, row.end)}
+    boxes = _page_boxes(page)
+    deferred = set(page.deferred_blocks)
+    # The page each deferred picture left the source order on: the first record for that
+    # block, not `page.number - 1`. A picture may defer twice (`with_pictures`: the front's
+    # plate leaves page 1, page 2 has no room for it either, it prints on page 3), and the
+    # reader's start that justified the first hop is the fact the ledger's order check reads.
+    # One author for the move: the pagination record, not a number derived from where it landed.
+    left_on: dict[int, int] = {}
+    for finding in contract.findings:
+        if finding.code != "pagination.picture-deferred":
+            continue
+        block, from_page = finding.params.get("block"), finding.params.get("from_page")
+        if block is None or from_page is None:
+            continue
+        left_on[int(block)] = min(int(from_page), left_on.get(int(block), int(from_page)))
+    # A paragraph the paginator continued prints as two pieces of one block. The record is the
+    # one author of where the cut is (`pagination.paragraph.continued`): this reads it, rather
+    # than deciding again from the room each page happens to have.
+    continued_parts: dict[int, dict[int, dict[str, Any]]] = {}
+    for finding in contract.findings:
+        if finding.code != "paragraph.continued":
+            continue
+        params = finding.params
+        if "block" not in params:
+            continue
+        block = int(params["block"])
+        split = int(params.get("split_after_lines") or params.get("lines_before") or 0)
+        continued_parts.setdefault(block, {}).update(
+            {
+                int(params["from_page"]): {
+                    "index": 1,
+                    "of": 2,
+                    "split_after_lines": split,
+                    "lines": int(params.get("lines_before") or split),
+                },
+                int(params["to_page"]): {
+                    "index": 2,
+                    "of": 2,
+                    "split_after_lines": split,
+                    "lines": int(params.get("lines_after") or 0),
+                },
+            }
+        )
+    # The plate is the front page's first printing picture. It is flagged on its own row,
+    # not copied into a second field: one row, one drawing path, one declared box.
+    plate_block: int | None = None
+    # A picture's occurrence number is its place among the source's pictures, counted before
+    # anything moves, so a deferral cannot renumber the picture that stayed.
+    occurrence_of: dict[int, int] = {}
+    for index, block in enumerate(body):
+        if index in excluded:
+            continue
+        if block.get("kind") == "image" and block.get("url"):
+            occurrence_of[index] = len(occurrence_of)
+    # The order the rows print in. The paginator placed these blocks (`page.blocks`, in the order
+    # it put them down), and the plan draws what it placed: a deferred picture can print *behind*
+    # the tail of a continued paragraph, and reading the source order instead would draw it above
+    # the sentence it must follow. A row in the page's ranges that the placement does not name
+    # keeps its source place at the end — the plan may never drop a row by an ordering rule.
+    placed = [index for index in page.blocks if index in drawn_indices]
+    placed_set = set(placed)
+    order = placed + [index for index in sorted(drawn_indices) if index not in placed_set]
+    for index in order:
+        block = body[index]
+        if block.get("kind") == "image" and block.get("url"):
+            height, width = boxes.get(index, (None, None))
+            if page.role == "front" and plate_block is None:
+                plate_block = index
+            drawn.append(
+                {
+                    "kind": "image",
+                    "url": block["url"],
+                    "block": index,
+                    "occurrence": occurrence_of[index],
+                    # The declared box: the renderer applies this height and no other.
+                    "height_px": None if height is None else round(height, 1),
+                    "width_px": None if width is None else round(width, 1),
+                    # The lead picture is a flag on the row, not a second drawing path.
+                    "plate": index == plate_block,
+                    # It did not fit where it arrived; it prints here instead, having
+                    # left the source order on the page the record names.
+                    "deferred_from_page": left_on.get(index) if index in deferred else None,
+                }
+            )
+        else:
+            kind = str(block.get("kind") or "")
+            if kind in ("paragraph", "heading", "quote") and block.get("text"):
+                drawn.append(
+                    {
+                        "kind": kind,
+                        "text": block["text"],
+                        "block": index,
+                        # One block in two pieces: the same text on both rows, and the row says
+                        # which half this page holds. The renderer cuts it; the ledger joins it.
+                        "part": continued_parts.get(index, {}).get(page.number),
+                    }
+                )
+            elif kind == "list" and block.get("items"):
+                drawn.append(
+                    {
+                        "kind": "list",
+                        "items": [str(row) for row in block["items"]],
+                        "block": index,
+                    }
+                )
+            else:
+                # Name it on the page as well as in the ledger: a block kind the engine
+                # cannot render must not leave a gap that reads as normal typography.
+                drawn.append(
+                    {"kind": "unsupported", "source_kind": kind or "unknown", "block": index}
+                )
+    return drawn
+
+
+def _drawn_indices(page: Page) -> frozenset[int]:
+    return frozenset(index for span in page.ranges for index in range(span.start, span.end))
+
+
+def _figure_region(device: Device, span: int) -> dict[str, Any]:
+    payload = device.payload
+    return {
+        "role": "stat",
+        "span": span,
+        "repeat": device.repeats,
+        "value": getattr(payload, "value", ""),
+        "clause": getattr(payload, "clause", ""),
+        "range": payload.range.as_dict() if payload else None,
+        "reason": device.reason.as_dict(),
+    }
+
+
+def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, Any]:
+    envelope = next(i for i in contract.source["items"] if i["id"] == contract.lead.item)
+    # A repeat prints on the page that made room for it: the paginator placed it, so the page
+    # says so. Reading the page's ranges to guess was a second author for the same decision.
+    device = contract.devices.get("pull_quote")
+    repeats_px = dict(page.repeats)
+    pull = None
+    payload = device.payload if device else None
+    if "pull_quote" in repeats_px and isinstance(payload, Sentence):
+        pull = payload.text
+
+    # Every row this page draws, whole, in source order. The plate is one of them, flagged;
+    # there is no second list of notes and no second copy of the picture.
+    body_rows = _flag_notes(_blocks(page, contract), front=page.role == "front")
+    auto_plate = next((row["block"] for row in body_rows if row.get("plate")), None)
+    plate_block = auto_plate if shape["plate"] else None
+    for row in body_rows:
+        row["plate"] = row["block"] == plate_block
+    # The drop cap belongs to the first *substantive* paragraph: a note is not a start, and the
+    # second half of a continued paragraph is not a start either - the paragraph began on the
+    # page before, and a cap on its tail would say it began here.
+    drop_cap_block = next(
+        (
+            row["block"]
+            for row in body_rows
+            if row["kind"] == "paragraph"
+            and not row.get("note")
+            and (row.get("part") or {}).get("index") != 2
+        ),
+        None,
+    )
+    # A page that prints two pieces of material names the second one where it starts. The
+    # reader is already in the story the page head names; the material that begins later is
+    # not handed to them under that story's title, and the page head is not rewritten to the
+    # title of a story the reader has not reached. A section mark that a story title follows at
+    # once prints no opener of its own: two openers in a row say one thing twice.
+    for row in body_rows:
+        owner = contract.segmentation.owner(row["block"])
+        if (
+            page.segment is not None
+            and owner.start != page.segment.start
+            and owner.start == row["block"]
+        ):
+            # A lead-in that the next piece names at once prints no opener of its own
+            # (`contract.redundant_opener`; the contract records the collapse). The pair is a
+            # property of the source, so the whole segmentation decides it, not this page.
+            if redundant_opener(
+                contract.segmentation.segments, segment_index(contract.segmentation, owner)
+            ):
+                continue
+            name = own_title(owner)
+            # The device is the plan's decision, stated in the row: when the piece's own first
+            # block already prints its name, that row **is** the opener (drawn as one, still a
+            # source block for the ledger); otherwise the name prints before the row. Naming it
+            # twice is the defect this avoids.
+            named = prints_the_deck(name, row["kind"], row.get("text"))
+            row["section_opener"] = {
+                "title": name,
+                "prints": "as-title" if named else "before",
+            }
+
+    # A deck the page already prints as a note is not printed twice. The note keeps its place
+    # in the reading flow; the deck gives way, and the contract records the collapse
+    # (`deck.repeated-in-note`). One rule for "these are the same sentence":
+    # `contract.prints_the_deck`.
+    deck = str(envelope.get("deck") or "")
+    if any(prints_the_deck(deck, row["kind"], row.get("text")) for row in body_rows):
+        deck = ""
+
+    # The page head already names the story the reader is in. Printing the display head again on
+    # a page that continues it is the same words twice - and it is how a later section's opener
+    # came to look like a second title. The head prints once, where the piece begins.
+    # "Begins here" means **no earlier page printed any of this piece**. Asking instead whether
+    # the previous page's *head* names another piece was false in exactly the case that matters:
+    # a piece that opened at the foot of the previous page (its title printed there as an opener)
+    # while that page's head named the story before it. `long-read` A4 then printed "The OpenAI
+    # Saudi spy caper" as the display head on page 7 under a running head that already said it.
+    before, _ = _piece_around(contract, page, _source_body(contract))
+    starts_piece = page.segment is None or not before
+    regions: list[dict[str, Any]] = [
+        {
+            "role": "lead" if page.role == "front" else "continuation",
+            "span": shape["span"],
+            "blocks": {
+                "title": _own_headline(page.segment) if starts_piece else "",
+                "label": LABELS.get(str(page.segment.kind))
+                if page.segment and starts_piece
+                else None,
+                "kind": str(page.segment.kind) if page.segment else None,
+                "deck": deck,
+                "byline": str(envelope.get("byline") or ""),
+                "source": str(envelope.get("source") or "") if starts_piece else "",
+                "body": body_rows,
+                "drop_cap_block": drop_cap_block,
+            },
+            "pull_quote": pull,
+            # The drop cap is a page decision: the renderer reads it here, not from the item's
+            # metadata.
+            "drop_cap_block": drop_cap_block,
+            "repeat": bool(pull) and device.repeats if device else False,
+            "continued": page.role != "front",
+            "range": page.ranges[0].as_dict() if page.ranges else None,
+            "ranges": [r.as_dict() for r in page.ranges],
+        }
+    ]
+
+    figure = contract.devices.get("figure")
+    if figure and figure.used and "figure" in repeats_px:
+        regions.append(_figure_region(figure, shape["span"]))
+    return {"regions": regions, "wide": shape["wide"]}
+
+
+def _prints_piece(page: Page, piece: Segment | None, body: Sequence[Mapping[str, Any]]) -> bool:
+    """Does this page print the piece's own words?
+
+    A divider, a rule or the plate that closes a story is not the story: a page that printed
+    nothing of a piece but its closing divider has finished it, and a cue from that page would
+    promise a continuation the reader will not find.
+    """
+    if piece is None:
+        return False
+    return any(
+        is_substantive(body[index])
+        for span in page.ranges
+        for index in range(max(span.start, piece.start), min(span.end, piece.end))
+    )
+
+
+def _piece_around(
+    contract: Contract, page: Page, body: Sequence[Mapping[str, Any]]
+) -> tuple[bool, bool]:
+    """(an earlier page printed the piece its head names, a later page prints it).
+
+    One fact, two users. The display head prints only where the piece begins - no earlier page
+    printed any of it - and the incoming cue says where that piece came from. Asking "does the
+    previous page's *head* name this piece" instead was false for a piece that opened at the foot
+    of a page whose head named the story before it: `long-read` A4 printed "The OpenAI Saudi spy
+    caper" as a display head under a running head that already said it, and then dropped the
+    reader into its middle with no "continued from".
+
+    The *outgoing* cue is no longer this function's business: an out-cue belongs to any material
+    on the page that continues on the next one, not to the page's own piece
+    (`_continues_on_next`).
+    """
+    before = any(
+        _prints_piece(row, page.segment, body) for row in contract.pages if row.number < page.number
+    )
+    after = any(
+        _prints_piece(row, page.segment, body) for row in contract.pages if row.number > page.number
+    )
+    return before, after
+
+
+def _continues_on_next(
+    page: Page, following: Page | None, body: Sequence[Mapping[str, Any]]
+) -> int | None:
+    """The block on the next page that continues material this page prints, or None.
+
+    Owner's Q19: a page prints an out-cue **when any material on it continues on the next page**,
+    naming that material's page. The old rule asked whether the page's *own* piece went on, so
+    `long-read` A4 page 6 — which ends story A and starts story B, continuing on page 7 — printed
+    only "continued from A5", and the reader had nothing telling them B went on. Two shapes
+    count, and both are read from blocks rather than from the page's name: a block printed on
+    both pages (a continued paragraph), or a substantive block of a piece this page also prints.
+    A divider or a plate is not the story (`_prints_piece`), so it never promises a page.
+    """
+    if following is None:
+        return None
+    pieces = {(piece.start, piece.end) for piece in page.identity}
+    shared = [piece for piece in following.identity if (piece.start, piece.end) in pieces]
+    if not shared:
+        return None
+    printed_twice = set(page.blocks) & set(following.blocks)
+    for block in following.blocks:
+        if block in printed_twice and is_substantive(body[block]):
+            return block
+    for block in following.blocks:
+        if is_substantive(body[block]) and any(
+            piece.start <= block < piece.end for piece in shared
+        ):
+            return block
+    return None
+
+
+def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
+    """The plan the intermediate surface draws. Deterministic for a given shape."""
+    chosen = _shape(shape)
+    chosen_box = page_box(shape)
+    if contract.box is not None and contract.box.format != shape:
+        # Heights belong to a format. A different page format gets its own estimate-driven
+        # pagination; the caller re-measures it (measure → place → re-measure).
+        contract = build_intent(contract.source, shape=shape)
+    envelope = next(i for i in contract.source["items"] if i["id"] == contract.lead.item)
+
+    pages: list[dict[str, Any]] = []
+    for page in contract.pages:
+        row: dict[str, Any] = {
+            "number": page.number,
+            "role": page.role,
+            # The page's own name, printed in its folio. The plan states it so the surface
+            # cannot spell it a second way, and a cue quotes the same function's answer.
+            "folio": {"label": _page_label(shape, page.number), "of": str(len(contract.pages))},
+            "section": str(
+                envelope.get("source") or contract.source.get("name") or "The Daily Tea"
+            ),
+            "reason": page.reason.as_dict(),
+            "devices": {name: device.reason.as_dict() for name, device in contract.devices.items()},
+            "structure": {
+                name: device.reason.as_dict() for name, device in contract.structure.items()
+            },
+            "ranges": [r.as_dict() for r in page.ranges],
+            "passages": [p.as_dict() for p in page.passages],
+            "pictures": list(page.pictures),
+            "used_px": round(page.used_px, 1),
+            "overflow_px": round(page.overflow_px, 1),
+            "fits": page.fits,
+            "shrunk": [list(row) for row in page.shrunk],
+            # A page prints under the name of the material it opens with, never under the
+            # name of a story that starts later on it: the material's own title when it has
+            # one, an explicit label when it has none.
+            "running_title": own_title(page.segment),
+            "segment": page.segment.as_dict() if page.segment else None,
+            # Every piece the page prints, in reading order. More than one is a mixed page,
+            # and the second piece prints its own opener where it starts.
+            "identity": [piece.as_dict() for piece in page.identity],
+            "text_w": round(chosen_box.text_w, 1),
+            "remainder_px": round(max(0.0, chosen_box.content_w - chosen_box.text_w), 1),
+            "remainder_use": None,
+            "unresolved": [
+                gap.as_dict()
+                for gap in contract.segmentation.gaps
+                if any(span.start <= gap.at < span.end for span in page.ranges)
+            ],
+        }
+        if page.role == "close":
+            content_pages = [p for p in contract.pages if p.role != "close"]
+            row["counts"] = {
+                "edition_pages": len(content_pages),
+                "blocks": sum(span.end - span.start for p in content_pages for span in p.ranges),
+                "pictures": sum(len(p.pictures) for p in content_pages),
+                "held": len(contract.held),
+                "excluded": [excluded.as_dict() for excluded in contract.exclusions],
+            }
+            row["archive"] = [
+                {"label": "earlier editions", "detail": "kept, not reprinted here"},
+            ]
+            row["note"] = None
+            row["list"] = [
+                {
+                    "title": held.title,
+                    "url": None,
+                    "blocks": held.reason.params.get("blocks", 0),
+                    "code": held.reason.code,
+                    "reason": held.reason.as_dict(),
+                }
+                for held in contract.held
+            ]
+            pages.append(row)
+            continue
+        story = _story(page, contract, chosen)
+        row["regions"] = story["regions"]
+        row["wide"] = story["wide"]
+        row["remainder_use"] = _remainder_use_for_regions(story["regions"])
+        pages.append(row)
+
+    # The incoming cue names where the page's own piece came from; the outgoing cue names the
+    # material that continues, and that is not always the page's own piece (Q19).
+    content = [
+        (row, page)
+        for row, page in zip(pages, contract.pages, strict=True)
+        if page.role in ("front", "reading")
+    ]
+    for index, (page, source_page) in enumerate(content):
+        body = _source_body(contract)
+        same_before, _ = _piece_around(contract, source_page, body)
+        page["jump_in"] = (
+            None if not same_before else f"continued from {_page_label(shape, page['number'] - 1)}"
+        )
+        # Read from the block that continues on the next page, not from the page's identity:
+        # `long-read` A4 page 6 ends story A and starts B, whose next page continues it.
+        following = content[index + 1][1] if index + 1 < len(content) else None
+        continuing = _continues_on_next(source_page, following, body)
+        page["jump_out"] = (
+            None if continuing is None else f"Continued on {_page_label(shape, page['number'] + 1)}"
+        )
+        page["jump_out_block"] = continuing
+
+    return {
+        "schema": 1,
+        # The material this plan was cut from, copied and not computed. The DOM names the plan it
+        # was drawn from, so the material arrives with the record the browser verified.
+        "material_sha256": contract.material_sha256,
+        "title": "The Daily Tea",
+        "label": chosen["label"],
+        "renderer": RENDERER,
+        "lead": contract.lead.as_dict(),
+        "devices": {name: device.as_dict() for name, device in contract.devices.items()},
+        "structure": {name: device.as_dict() for name, device in contract.structure.items()},
+        "constraints": [rule.as_dict() for rule in contract.constraints],
+        "held": [row.as_dict() for row in contract.held],
+        # Every short source block and what the classifier made of it. Nothing draws differently.
+        "short_blocks": [row.as_dict() for row in contract.short_blocks],
+        # A picture whose sameness was uncertain, so it printed (amendment 03 item 4). The plan
+        # carries the reason beside the exclusions that take a repeated picture away.
+        "identity_uncertain": [row.as_dict() for row in contract.identity_uncertain],
+        "held_omitted": [
+            row.params.get("rows", [])
+            for row in contract.findings
+            if row.code == "held.omitted-for-space"
+        ],
+        # The seams this plan could establish, the ones it could not, and what it left out.
+        "segments": [row.as_dict() for row in contract.segmentation.segments],
+        "unresolved": [gap.as_dict() for gap in contract.segmentation.gaps],
+        "exclusions": [row.as_dict() for row in contract.exclusions],
+        "accounting": {kind: dict(row) for kind, row in contract.accounting.items()},
+        "geometry": chosen_box.as_dict(),
+        "pagination": {
+            "method": "capacity + reading boundary",
+            "content_h": round(chosen_box.content_h, 1),
+            "pages": [
+                {
+                    "number": page["number"],
+                    "blocks": [
+                        row.get("block")
+                        for region in page.get("regions", ())
+                        for row in region.get("blocks", {}).get("body", [])
+                    ],
+                    "used_px": page.get("used_px"),
+                    "overflow_px": page.get("overflow_px"),
+                    "fits": page.get("fits"),
+                }
+                for page in pages
+                if page.get("regions")
+            ],
+        },
+        "pages": pages,
+    }

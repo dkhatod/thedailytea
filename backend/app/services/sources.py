@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -20,6 +21,7 @@ from app.core.sources.settings import (
     validate_create,
 )
 from app.core.sources.substack import normalize_substack
+from app.repositories.errors import NotFoundError
 from app.repositories.profiles import ProfileRepository
 from app.repositories.sources import ALIAS_MAX, Source, SourceRepository
 from app.repositories.sources import LinkedSource as LinkedSource
@@ -34,6 +36,132 @@ from app.services.plugins import (
 RSS_PLUGIN = "rss"
 SUBSTACK_PLUGIN = "substack"
 SUBSTACK_TAG = "substack"
+# A source starts with tags that say where it came from and what it carries, so a
+# section can route to it before the reader has named a channel. Substack keeps
+# its own word; any other feed is a `feed`; a configured plugin is tagged with its
+# id. The reader can rename or drop any of them on the source, so none of these is
+# reserved.
+FEED_TAG = "feed"
+
+
+def kind_tags(produces: Sequence[str] | None) -> list[str]:
+    """The item kinds a plugin emits, as tags a section can route by.
+
+    A manifest declares `produces = ["article@1"]`; the part before the `@` is the
+    item kind, which is also the word the settings surface offers. ADR-0046
+    dropped the kind *filter* and kept the kinds as a vocabulary, so a source's
+    kind is a tag like any other and the composer needs no special case.
+    """
+    kinds: list[str] = []
+    for entry in produces or ():
+        kind = entry.split("@", 1)[0].strip()
+        if kind and kind not in kinds:
+            kinds.append(kind)
+    return kinds
+
+
+#: What an RSS or Atom feed carries. The plugin's own `produces` says the same;
+#: it is written here because following a feed never loads the manifest.
+RSS_KINDS = ["article"]
+
+# A channel is a reader-named word, not a taxonomy path. These bounds keep the
+# list readable in the editor and refuse a paste that is really a document.
+CHANNEL_MAX = 40
+CHANNELS_MAX = 12
+
+# Tags the paper writes itself (the source manager groups a Substack by
+# `substack`). A reader never sees or edits them, so the channel API keeps them
+# and refuses the name.
+RESERVED_TAGS = frozenset({SUBSTACK_TAG})
+
+
+class ChannelError(AppError):
+    """A channel name the paper refuses, in the reader's terms.
+
+    `code` is `invalid_channel` (blank or too long) or `too_many_channels`
+    (more than `CHANNELS_MAX` on one source). The value is never echoed.
+    """
+
+    http_status = 422
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+def normalize_channels(names: list[str]) -> list[str]:
+    """Trim each name, drop blanks, and drop a repeat that differs in case.
+
+    The first spelling wins, so the reader keeps what they typed: `Tech` and
+    `tech` are one channel, shown as the first. Routing compares case-folded
+    names (`services.compose`), so a section written `tech` still matches.
+    """
+    out: list[str] = []
+    seen: set[str] = set()
+    for name in names:
+        clean = " ".join(name.split())
+        if not clean:
+            continue
+        if len(clean) > CHANNEL_MAX:
+            raise ChannelError("invalid_channel", f"a channel name is at most {CHANNEL_MAX}")
+        key = clean.casefold()
+        if key in RESERVED_TAGS:
+            raise ChannelError("reserved_channel", f"`{clean}` is set by the paper")
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(clean)
+    if len(out) > CHANNELS_MAX:
+        raise ChannelError("too_many_channels", f"a source has at most {CHANNELS_MAX} channels")
+    return out
+
+
+async def set_source_channels(
+    session: AsyncSession, *, user_id: uuid.UUID, source_id: uuid.UUID, tags: list[str]
+) -> list[str]:
+    """Replace one source's channels, keeping the paper's own tags. The caller commits."""
+    repo = SourceRepository(session, user_id=user_id)
+    channels = normalize_channels(tags)
+    current = await repo.tags_of([source_id])
+    kept = [tag for tag in current.get(source_id, []) if tag.casefold() in RESERVED_TAGS]
+    await repo.set_tags(source_id, [*kept, *channels])
+    return channels
+
+
+async def assign_channels(
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    source_ids: list[uuid.UUID],
+    add: list[str],
+    remove: list[str],
+) -> int:
+    """Add and remove channels on many sources; returns sources changed.
+
+    One missing, archived or foreign source refuses the whole request with
+    `NotFoundError`, so a bulk write is all-or-nothing. The caller commits.
+    """
+    repo = SourceRepository(session, user_id=user_id)
+    wanted = list(dict.fromkeys(source_ids))
+    current = await repo.tags_of(wanted)
+    if len(current) != len(wanted):
+        raise NotFoundError("source")
+    adding = normalize_channels(add)
+    dropping = {name.casefold() for name in normalize_channels(remove)}
+    updates: dict[uuid.UUID, list[str]] = {}
+    for source_id in wanted:
+        reserved = [
+            tag for tag in current[source_id] if tag.casefold() in RESERVED_TAGS
+        ]
+        channels = [
+            tag for tag in current[source_id] if tag.casefold() not in RESERVED_TAGS
+        ]
+        kept = [tag for tag in channels if tag.casefold() not in dropping]
+        merged = [*reserved, *normalize_channels([*kept, *adding])]
+        if merged != current[source_id]:
+            updates[source_id] = merged
+    await repo.set_tags_many(updates)
+    return len(updates)
 
 
 @dataclass(frozen=True)
@@ -57,8 +185,12 @@ async def add_substack(
     profile_id: uuid.UUID | None = None,
     alias: str | None = None,
     name: str | None = None,
+    tags: list[str] | None = None,
 ) -> FollowResult:
     """Follow a Substack in a paper (the default paper when none is given).
+
+    `tags` are the reader's channels, given while adding. They are kept beside
+    the paper's own `substack` marker, never instead of it.
 
     Following the same publication twice reuses the source row (total unique
     index on config hash). Nothing is fetched here — the API never fetches;
@@ -74,7 +206,7 @@ async def add_substack(
         config={"url": substack.feed_url},
         name=name or substack.name,
         alias=alias or substack.alias,
-        tags=[SUBSTACK_TAG],
+        tags=[SUBSTACK_TAG, *RSS_KINDS, *(normalize_channels(tags) if tags else [])],
         feed_url=substack.feed_url,
     )
 
@@ -85,8 +217,13 @@ async def add_feed(
     user_id: uuid.UUID,
     url: str,
     profile_id: uuid.UUID | None = None,
+    tags: list[str] | None = None,
 ) -> FollowResult:
-    """Follow any RSS or Atom feed by its link, the same way as `add_substack`."""
+    """Follow any RSS or Atom feed by its link, the same way as `add_substack`.
+
+    Without `tags` the source starts as `feed`, so a section can route to it
+    before the reader names a channel.
+    """
     feed = normalize_feed(url)
     return await _follow(
         session,
@@ -96,7 +233,7 @@ async def add_feed(
         config={"url": feed.feed_url},
         name=feed.name,
         alias=feed.alias,
-        tags=[],
+        tags=[*(normalize_channels(tags) if tags else [FEED_TAG]), *RSS_KINDS],
         feed_url=feed.feed_url,
     )
 
@@ -110,8 +247,11 @@ async def add_configured(
     name: str,
     profile_id: uuid.UUID | None = None,
     alias: str | None = None,
+    tags: list[str] | None = None,
 ) -> FollowResult:
     """Follow a plugin source whose identity lives in its config document.
+
+    Without `tags` the source starts under the plugin's own id.
 
     `all_events` is the first: the config is `{"city": "blacksburg"}` and the
     city is read-only afterwards (a different city is a different source), so
@@ -141,7 +281,10 @@ async def add_configured(
         config=stored,
         name=name,
         alias=alias,
-        tags=[],
+        tags=[
+            *(normalize_channels(tags) if tags else [plugin_id]),
+            *kind_tags(manifest.get("produces")),
+        ],
         feed_url=None,
     )
 
@@ -322,6 +465,7 @@ _CHECK_CODES = {
     "schema_violation": "unsupported_source",
     "auth_required": "unsupported_source",
     "plugin_crash": "unsupported_source",
+    "refused": "unsupported_source",
     "not_found": "source_not_found",
     "unreachable": "source_unreachable",
     "timeout": "source_unreachable",
@@ -342,6 +486,9 @@ class SourceCheckError(AppError):
     The `code` says why, in the user's terms: the link is not something a plugin
     can read (`unsupported_source`), the address does not exist
     (`source_not_found`), or it could not be reached (`source_unreachable`).
+    A refusal is `unsupported_source`, not `source_unreachable`: the host
+    answered, so the address is right and the link is what cannot be read
+    (docs/adr/0061).
     """
 
     http_status = 422

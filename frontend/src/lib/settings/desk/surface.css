@@ -1,0 +1,495 @@
+/* The composing bench and the rows of fields on it. */
+
+.settings-sheet .surface {
+	grid-template-columns: minmax(0, 1fr);
+	align-items: start;
+	gap: 0;
+	display: grid;
+}
+
+.settings-sheet .draft > section {
+	animation: 0.15s area-in;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.settings-sheet .draft > section {
+		animation: none;
+	}
+}
+
+.settings-sheet [hidden] {
+	display: none !important;
+}
+
+.settings-sheet .folio:not([hidden]) {
+	animation: 0.17s cubic-bezier(0.2, 0.7, 0.2, 1) folio-in;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.settings-sheet .folio:not([hidden]) {
+		animation: none;
+	}
+}
+
+.settings-sheet .draft {
+	order: 1;
+	min-width: 0;
+	background: var(--desk-rail);
+	border-left: 1px solid var(--pp-edge-2);
+	min-height: calc(100vh - 3.75rem);
+	padding: 1.75rem clamp(1rem, 3vw, 2.5rem) 3rem;
+}
+
+.settings-sheet .drawing {
+	order: 0;
+	min-width: 0;
+}
+
+.settings-sheet .panehead {
+	border-bottom: 1px solid var(--pp-edge-2);
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: center;
+	gap: 0.5rem;
+	margin-bottom: 0.75rem;
+	padding-bottom: 0.5rem;
+	display: flex;
+}
+
+.settings-sheet .page-overflow {
+	border-top: 1px dotted var(--pp-edge-2);
+	margin-top: 1.1rem;
+	padding-top: 0.9rem;
+}
+
+.settings-sheet .overflow-choices {
+	border: 0;
+	flex-wrap: wrap;
+	gap: 0.4rem;
+	margin: 0.35rem 0 0;
+	padding: 0;
+	display: flex;
+}
+
+.settings-sheet .overflow-choice {
+	border: 1px solid var(--pp-edge-2);
+	background: var(--pp-paper);
+	color: var(--pp-ink-2);
+	cursor: pointer;
+	padding: 0.3rem 0.65rem;
+	font-size: 0.8rem;
+	position: relative;
+}
+
+.settings-sheet .overflow-choice.is-chosen {
+	border-color: var(--pp-mark);
+	background: var(--pp-wash);
+	color: var(--pp-mark);
+	box-shadow: inset 0 -2px var(--pp-mark);
+}
+
+.settings-sheet .overflow-choice:has(input:focus-visible) {
+	outline: 2px solid var(--pp-mark);
+	outline-offset: 2px;
+}
+
+.settings-sheet .overflow-choice input {
+	opacity: 0;
+	cursor: pointer;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	position: absolute;
+	inset: 0;
+}
+
+.settings-sheet .fillline {
+	color: var(--pp-ink-2);
+	font-variant-numeric: tabular-nums;
+	margin: 0;
+	padding: 0.35rem 0 0;
+	font-size: 0.78rem;
+	line-height: 1.45;
+}
+
+.settings-sheet .panehint {
+	font-family: var(--font-body);
+	color: var(--pp-ink-3);
+	margin: 0;
+	font-size: 0.8rem;
+	font-style: italic;
+}
+/* The view a section's folio asked for, named where the drawing is, with the way
+   back. A note, not a tab: it answers "why does this page look like that?" */
+.settings-sheet .mode-note {
+	border: 1px solid var(--pp-edge-2);
+	background: color-mix(in srgb, var(--pp-mark) 6%, var(--pp-paper));
+	color: var(--pp-ink-2);
+	font-family: var(--font-body);
+	font-size: 0.8rem;
+	line-height: 1.45;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 0.35rem 0.75rem;
+	margin: 0 0 0.75rem;
+	padding: 0.45rem 0.65rem;
+	display: flex;
+}
+/* The paper's own group closes the sections rail and rolls upward: the body is
+   drawn above the summary, so opening it grows the group into the space above
+   the line the reader clicked instead of pushing that line out of view. */
+.settings-sheet .page-group {
+	margin-top: 0.5rem;
+	flex-direction: column-reverse;
+	display: flex;
+}
+/* The reverse order makes `margin-bottom` on the summary a bottom edge, so the
+   gap between the body and the line it belongs to moves to the body. */
+.settings-sheet .page-group[open] > summary {
+	margin-bottom: 0;
+}
+.settings-sheet .page-group > .page-body {
+	margin-bottom: 0.875rem;
+}
+.settings-sheet .page-group > summary {
+	flex-wrap: wrap;
+	gap: 0.15rem 0.6rem;
+}
+.settings-sheet .page-group > summary > .page-shape {
+	color: var(--pp-ink-2);
+	font-family: var(--font-body);
+	font-size: 0.8rem;
+	font-variant-numeric: tabular-nums;
+	margin-left: auto;
+	white-space: nowrap;
+}
+.settings-sheet .mode-back {
+	border: 0;
+	background: none;
+	color: var(--pp-mark);
+	cursor: pointer;
+	font-family: var(--font-ui);
+	font-size: 0.78rem;
+	text-decoration: underline;
+	white-space: nowrap;
+	padding: 0;
+}
+
+/* Scope: a quiet link beside the view switch, so the sheet has two choices and
+   one exception instead of four equal ones. */
+.settings-sheet .scope-link {
+	background: none;
+	border: 0;
+	color: var(--pp-mark);
+	cursor: pointer;
+	font-family: var(--font-ui);
+	font-size: 0.75rem;
+	letter-spacing: 0.02em;
+	margin: 0 0 0.75rem;
+	padding: 0;
+	text-decoration: underline;
+}
+.settings-sheet .scope-link[aria-pressed="true"] {
+	color: var(--pp-ink-2);
+}
+/* The paper's ceiling, stated where the sections are listed. */
+.settings-sheet .ceiling-line {
+	margin: 0 0 0.75rem;
+	color: var(--pp-ink-2);
+	font-family: var(--font-body);
+	font-size: 0.82rem;
+	line-height: 1.45;
+}
+.settings-sheet .ceiling-line strong {
+	color: var(--pp-ink);
+	font-variant-numeric: tabular-nums;
+}
+.settings-sheet .seg {
+	border: 1px solid var(--pp-rule-2);
+	flex-wrap: wrap;
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	display: inline-flex;
+}
+
+.settings-sheet .seg-opt {
+	min-width: 0;
+	display: inline-flex;
+	position: relative;
+}
+
+.settings-sheet .seg-opt input {
+	opacity: 0;
+	width: 1px;
+	height: 1px;
+	margin: 0;
+	position: absolute;
+}
+
+.settings-sheet .seg-opt > span {
+	border-left: 1px solid var(--pp-rule-2);
+	min-height: 36px;
+	font-family: var(--font-ui);
+	letter-spacing: 0.02em;
+	white-space: nowrap;
+	color: var(--pp-ink-2);
+	cursor: pointer;
+	align-items: center;
+	padding: 0 0.65rem;
+	font-size: 0.7rem;
+	font-weight: 600;
+	transition:
+		background 0.12s,
+		color 0.12s;
+	display: inline-flex;
+}
+
+.settings-sheet .seg-opt:first-child > span {
+	border-left: 0;
+}
+
+.settings-sheet .seg-opt:hover > span {
+	background: var(--pp-wash);
+}
+
+.settings-sheet .seg-opt input:checked + span {
+	background: var(--pp-wash);
+	box-shadow: inset 0 -2px var(--pp-mark);
+	color: var(--pp-mark);
+}
+
+.settings-sheet .seg-opt input:focus-visible + span {
+	outline: 2px solid var(--pp-mark);
+	outline-offset: -2px;
+}
+
+.settings-sheet .prop {
+	flex-wrap: wrap;
+	border-top: 1px solid var(--pp-rule-3);
+	justify-content: space-between;
+	align-items: center;
+	gap: 0.75rem;
+	padding: 0.65rem 0;
+	display: flex;
+}
+
+.settings-sheet .prop > .seg {
+	box-sizing: border-box;
+	flex: 0 auto;
+	justify-content: flex-end;
+	width: fit-content;
+	max-width: 100%;
+}
+
+.settings-sheet .seg button {
+	border: 0;
+	border-left: 1px solid var(--pp-rule-2);
+	min-height: 28px;
+	font-family: var(--font-ui);
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	color: var(--pp-ink-2);
+	cursor: pointer;
+	background: 0 0;
+	border-bottom: 2px solid #0000;
+	border-radius: 0;
+	padding: 0 10px;
+	font-size: 0.62rem;
+	font-weight: 600;
+	transition:
+		color 0.14s,
+		border-color 0.14s,
+		transform 0.1s ease-out;
+}
+
+.settings-sheet .seg button:first-child {
+	border-left: 0;
+}
+
+.settings-sheet .seg button:not(:disabled):active {
+	transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.settings-sheet .seg button {
+		transition: none;
+	}
+	.settings-sheet .seg button:not(:disabled):active {
+		transform: none;
+	}
+}
+
+.settings-sheet .seg button[aria-pressed="true"] {
+	color: var(--pp-mark);
+	border-bottom-color: var(--pp-mark);
+	font-weight: 700;
+}
+
+.settings-sheet .seg button:hover:not([aria-pressed="true"]) {
+	color: var(--pp-ink);
+}
+
+.settings-sheet .seg button:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+
+@media (width>=900px) {
+	.settings-sheet .surface {
+		grid-template-columns: minmax(320px, 0.95fr) minmax(360px, 1.05fr);
+		gap: clamp(1.75rem, 4.5vw, 4rem);
+	}
+	.settings-sheet .drawing {
+		padding-bottom: 6rem;
+		position: sticky;
+		top: 1rem;
+	}
+}
+
+/* A field is a name and a value on one line. The value answers the pointer
+   with a wash instead of an underline, so a row of fields never reads as a
+   ruled table. */
+
+.settings-sheet .props {
+	border: 0;
+}
+
+.settings-sheet .props > .prop:first-child {
+	border-top: 0;
+}
+
+.settings-sheet .k {
+	min-width: 5.25rem;
+	font-family: var(--font-ui);
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: var(--pp-ink-2);
+	flex: none;
+	font-size: 0.7rem;
+	font-weight: 600;
+}
+
+.settings-sheet .prop > input:not([type="checkbox"]) {
+	min-width: 0;
+	max-width: 15rem;
+	font-family: var(--font-body);
+	color: var(--pp-ink);
+	background: 0 0;
+	border: 0;
+	border-radius: 0;
+	flex: 0 auto;
+	margin-right: 0.1rem;
+	padding: 0.15rem 0.3rem;
+	font-size: 0.95rem;
+	transition: background 0.12s;
+}
+
+.settings-sheet .prop > input:not([type="checkbox"]):hover,
+.settings-sheet .prop > input:not([type="checkbox"]):focus {
+	background: color-mix(in srgb, var(--pp-ink) 5%, transparent);
+}
+
+.settings-sheet .length {
+	align-items: baseline;
+	gap: 0.35rem;
+	display: inline-flex;
+}
+
+.settings-sheet .length-field {
+	width: 3.1rem;
+	font-family: var(--font-body);
+	text-align: center;
+	color: var(--pp-ink);
+	background: 0 0;
+	border: 0;
+	border-radius: 0;
+	padding: 0.1rem 0.3rem;
+	font-size: 0.95rem;
+	transition: background 0.12s;
+}
+
+.settings-sheet .length-field:hover,
+.settings-sheet .length-field:focus {
+	background: color-mix(in srgb, var(--pp-ink) 5%, transparent);
+}
+
+.settings-sheet .length-field::placeholder {
+	color: var(--pp-ink-3);
+	font-style: italic;
+}
+
+.settings-sheet .length-field:focus-visible {
+	outline: 2px solid var(--pp-mark);
+	outline-offset: 2px;
+}
+
+.settings-sheet .unit {
+	font-family: var(--font-body);
+	color: var(--pp-ink-3);
+	font-size: 0.85rem;
+	font-style: italic;
+}
+
+.settings-sheet .length-hint {
+	margin: 0 0 0.35rem;
+}
+
+.settings-sheet .prop.look-prop {
+	padding: 0.55rem 0 0.65rem;
+	display: block;
+}
+
+.settings-sheet .prop.look-prop > .k {
+	margin-bottom: 0.35rem;
+	display: block;
+}
+
+.settings-sheet .prop > input[type="checkbox"] {
+	width: 16px;
+	height: 16px;
+	accent-color: var(--pp-mark);
+	flex: none;
+	margin: 0;
+}
+
+.settings-sheet :is(input[type="checkbox"], input[type="radio"]) {
+	accent-color: var(--pp-mark);
+}
+
+.settings-sheet .prop.archive {
+	flex-wrap: nowrap;
+	align-items: flex-start;
+}
+
+.settings-sheet .prop.archive > span {
+	color: var(--pp-ink-2);
+	flex: auto;
+	order: 1;
+	font-size: 0.8rem;
+}
+
+.settings-sheet .prop.archive > input[type="checkbox"] {
+	order: 2;
+}
+
+.settings-sheet .prop > input:focus-visible {
+	outline: 2px solid var(--pp-mark);
+	outline-offset: 1px;
+}
+
+.settings-sheet .prop input[type="number"] {
+	text-align: right;
+	max-width: 4.5rem;
+	margin-left: auto;
+}
+
+.settings-sheet .field-legend {
+	font-family: var(--font-ui);
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+	color: var(--pp-ink-3);
+	font-size: 0.62rem;
+	display: block;
+}

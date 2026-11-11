@@ -15,6 +15,8 @@ import json
 import uuid
 from collections.abc import Mapping
 from datetime import UTC, datetime
+from time import perf_counter
+from typing import Any, Literal, cast
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
@@ -22,6 +24,9 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_session, require_same_origin, require_user
+from app.composition.facets import facets_of
+from app.composition.page_bounds import EDITION_PAGES_MAX
+from app.composition.paywall import printable
 from app.core.auth import service as auth_service
 from app.core.errors import AppError
 from app.schemas.editions import (
@@ -30,11 +35,123 @@ from app.schemas.editions import (
     EditionDetailResponse,
     EditionItemEntry,
     EditionListResponse,
+    EditionNote,
+    EditionPreviewResponse,
     EditionSummary,
+    FacetArt,
+    FacetView,
+    FailedPaperJobResponse,
+    FailedPaperJobsResponse,
     JobStatusResponse,
+    SectionFill,
 )
+from app.services.compose import Composed, ComposeService
 from app.services.editions import list_editions as query_editions
-from app.services.jobs import enqueue_compose
+from app.services.editions import quiet_sections
+from app.services.job_lifecycle import active_state_literals
+from app.services.jobs import enqueue_compose, recent_failed_paper_jobs
+from app.services.layouts import validate_layout, without_legacy_feed_keys
+
+# The questions a preview answers (ADR-0047). `today` is the paper as the next
+# edition will print it; `fullest` is each section with the window and the seen
+# set off, so a reader can see the shape rather than the day's harvest; `sketch`
+# composes the shape with sample type, so a reader with three stories can still
+# judge a ten-page section (`docs/paper-flow-design.md` §5).
+PREVIEW_MODES = frozenset({"today", "fullest", "sketch"})
+
+
+class PreviewModeError(AppError):
+    """A preview mode the route does not answer."""
+
+    code = "invalid_preview_mode"
+    http_status = 422
+
+
+class PreviewSectionError(AppError):
+    """A question about a section, asked without naming one (TASK-DK0180)."""
+
+    code = "preview_section_required"
+    http_status = 422
+
+
+def _facets_of(
+    item_type: object,
+    title: object,
+    payload: Mapping[str, object],
+    published_at: datetime | None,
+) -> FacetView:
+    """The item's one typed view, derived from the stored version on read."""
+    view = facets_of(
+        item_type if isinstance(item_type, str) and item_type else "article",
+        title if isinstance(title, str) else None,
+        payload,
+        published_at=published_at,
+    )
+    return FacetView(
+        title=view.title,
+        subtitle=view.subtitle,
+        art=FacetArt(url=view.art.url, aspect=view.art.aspect) if view.art else None,
+        when=view.when,
+        when_kind=view.when_kind,
+        duration_s=view.duration_s,
+        place=view.place,
+        badge=view.badge,
+        summary=view.summary,
+    )
+
+
+def _entry(r: Mapping[str, Any]) -> EditionItemEntry:
+    """One item row, as the reader receives it.
+
+    A stored edition reads the row from a join; a preview builds the same keys
+    from the plan. Both call this, so the two paths cannot drift.
+    """
+    payload = r["payload"] if isinstance(r["payload"], dict) else {}
+    reasons = r["reasons"] if isinstance(r["reasons"], list) else []
+    frozen_sources = r["frozen_sources"] if isinstance(r["frozen_sources"], dict) else {}
+    published_at = r["published_at"] if isinstance(r["published_at"], datetime) else None
+    item_type = r["type"] if isinstance(r["type"], str) and r["type"] else "article"
+    # The last gate before a body reaches a browser: a story the pool refused
+    # cannot be in this row, and one that somehow is must not hand over text the
+    # paper cannot prove is the whole post (`app.composition.paywall`,
+    # docs/adr/0070). The summary, the deck and the plate do print: they are what
+    # the source publishes to everyone.
+    body = payload.get("body") if printable(payload) else None
+    entry = EditionItemEntry(
+        section_key=cast("str", r["section_key"]),
+        position=cast("int", r["position"]),
+        type=r["type"],
+        title=r["title"],
+        url=r["url"],
+        published_at=published_at,
+        source=_source_name(reasons, frozen_sources),
+        summary=payload.get("summary"),
+        body=body,
+        author=payload.get("author"),
+        image=payload.get("image"),
+        reasons=reasons,
+        sketch=bool(r.get("sketch")),
+        page=r["page"],
+        row=r["row"],
+        col=r["col"],
+        col_span=r["col_span"],
+        row_span=r["row_span"],
+        block_key=r["block_key"],
+        role=r["role"],
+        part=r["part"],
+        parts=r["parts"],
+        continues_on_page=r["continues_on_page"],
+        continued_from_page=r["continued_from_page"],
+        block_start=r["block_start"],
+        block_end=r["block_end"],
+        lines=r["lines"],
+        display=r["display"] if isinstance(r["display"], dict) else None,
+        facets=_facets_of(item_type, r["title"], payload, published_at),
+    )
+    entry.item_id = str(r["item_id"]) if r.get("item_id") else None
+    entry.item_version_id = str(r["item_version_id"]) if r.get("item_version_id") else None
+    return entry
+
 
 router = APIRouter(prefix="/v1", tags=["editions"], dependencies=[Depends(require_same_origin)])
 
@@ -100,8 +217,8 @@ async def post_editions(
     key = f"compose:{profile_id}:manual"
     existing = await session.scalar(
         text(
-            "SELECT id FROM jobs"
-            " WHERE user_id = :u AND dedupe_key = :k AND state IN ('pending', 'running')"
+            "SELECT id FROM jobs"  # noqa: S608
+            f" WHERE user_id = :u AND dedupe_key = :k AND state IN ({active_state_literals()})"
         ),
         {"u": user.id, "k": key},
     )
@@ -113,6 +230,147 @@ async def post_editions(
     )
     await session.commit()
     return JSONResponse({"job_id": job_id}, status_code=202)
+
+
+@router.post(
+    "/profiles/{profile_id}/editions/preview",
+    response_model=EditionPreviewResponse,
+)
+async def post_edition_preview(
+    profile_id: uuid.UUID,
+    request: Request,
+    session: AsyncSession = Depends(get_session),
+    user: auth_service.AuthenticatedUser = Depends(require_user),
+) -> JSONResponse:
+    """Draw the edition a submitted layout would make, and write nothing.
+
+    The plan runs through the same reads and the same solver as a real compose,
+    so a preview cannot promise a page the scheduler will not print. A layout
+    that would not save is refused here for the same reason: the preview is not
+    a place to test a value the paper may not hold.
+
+    `mode` chooses the question: `today` (default) shows what the next edition
+    prints; `fullest` shows each section when it is full, with the window and the
+    seen set off and every cap kept; `sketch` fills each allowance with sample
+    type from the reader's own items, copied, so the shape can be judged before
+    the stories exist. All of them answer with `fill`, so a short section can say
+    *why* it is short instead of looking broken (TASK-DK0123).
+    """
+    await _own_profile_id(session, user.id, profile_id)
+    body = await request.json()
+    draft = body.get("layout") if isinstance(body, dict) else None
+    mode = body.get("mode", "today") if isinstance(body, dict) else "today"
+    if mode not in PREVIEW_MODES:
+        raise PreviewModeError()
+    # Every question but "today" is about one section (TASK-DK0180). A preview
+    # that names none would have to open the whole paper, which is how one
+    # section with no length used to drag the drawing into the page ceiling.
+    section = body.get("section") if isinstance(body, dict) else None
+    if mode != "today" and not isinstance(section, str):
+        raise PreviewSectionError()
+    # A draft echoing a stored layout still carries a retired `feed.types`, which
+    # the composer ignores. Drop it before the gate, or a reader is told their own
+    # paper cannot be drawn for a key nobody reads (services/layouts.py).
+    if isinstance(draft, Mapping):
+        draft = without_legacy_feed_keys(draft)
+    validate_layout(draft)
+    started = perf_counter()
+    composed = await ComposeService(session).plan(
+        profile_id,
+        now=datetime.now(UTC),
+        trigger="preview",
+        layout=cast("Mapping[str, Any]", draft),
+        fullest=mode in ("fullest", "sketch"),
+        sketch=mode == "sketch",
+        subject=section,
+    )
+    ms = int((perf_counter() - started) * 1000)
+    entries = await _preview_entries(session, user.id, composed)
+    seen_sections = {entry.section_key for entry in entries}
+    body = EditionPreviewResponse(
+        id="",
+        profile_id=str(profile_id),
+        number=0,
+        composed_at=composed.composed_at,
+        status="preview",
+        frozen_layout=cast("dict[str, Any]", composed.frozen_layout),
+        frozen_sources=cast("dict[str, Any]", composed.frozen_sources),
+        cut_window_count=composed.window_cuts,
+        cut_seen_count=composed.seen_cuts,
+        items=entries,
+        quiet_sections=quiet_sections(composed.frozen_layout, seen_sections),
+        notes=cast("list[EditionNote]", composed.notes),
+        page_count=composed.page_count,
+        geometry=cast("dict[str, Any]", composed.geometry),
+        type_spec=cast("dict[str, Any]", composed.type_spec),
+        composer_version=composed.composer_version,
+        ms=ms,
+        mode=mode,
+        fill=cast("list[SectionFill]", composed.fill),
+        page_ceiling=EDITION_PAGES_MAX,
+        ceiling_cuts=composed.ceiling_cuts,
+    )
+    # A preview is not addressable and must not sit in a cache.
+    return JSONResponse(body.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
+
+
+async def _preview_entries(
+    session: AsyncSession, user_id: uuid.UUID, composed: Composed
+) -> list[EditionItemEntry]:
+    """The plan's rows, with the item content the page needs to draw them."""
+    versions = composed.item_version_ids
+    if not versions:
+        return []
+    rows = await session.execute(
+        text(
+            "SELECT id, item_id, title, url, type, published_at, payload"
+            " FROM item_versions WHERE id = ANY(:ids) AND user_id = :u"
+        ),
+        {"ids": list(versions), "u": user_id},
+    )
+    content = {row["id"]: row for row in rows.mappings()}
+    entries: list[EditionItemEntry] = []
+    for row in composed.item_rows:
+        if row.get("sketch"):
+            # A sample has no stored version: the plan carried what the row needs
+            # and the reader draws placeholder type. Sending invented words would
+            # be content the paper never printed (ADR-0047 §4).
+            entries.append(
+                _entry({**row, "payload": {}, "frozen_sources": composed.frozen_sources})
+            )
+            continue
+        version = row.get("item_version_id")
+        source = content.get(version)
+        if source is None:
+            # A version the plan named but the read cannot see: the preview
+            # drops it rather than draw half an item.
+            continue
+        merged: dict[str, Any] = {**row, "frozen_sources": composed.frozen_sources}
+        merged.update(cast("Mapping[str, Any]", source))
+        entries.append(_entry(merged))
+    return entries
+
+
+@router.get("/jobs/failures")
+async def list_failed_paper_jobs(
+    session: AsyncSession = Depends(get_session),
+    user: auth_service.AuthenticatedUser = Depends(require_user),
+    limit: int = Query(default=20, ge=1, le=100),
+    profile_id: uuid.UUID | None = None,
+    unresolved: bool = False,
+    error_code: Literal["edition_page_limit"] | None = None,
+) -> FailedPaperJobsResponse:
+    if profile_id is not None:
+        await _own_profile_id(session, user.id, profile_id)
+    jobs = await recent_failed_paper_jobs(
+        session,
+        user_id=user.id,
+        limit=limit,
+        profile_id=profile_id,
+        unresolved=unresolved,
+        error_code=error_code,
+    )
+    return FailedPaperJobsResponse(items=[FailedPaperJobResponse(**job) for job in jobs])
 
 
 @router.get("/jobs/{job_id}")
@@ -179,7 +437,7 @@ async def get_edition(
         text(
             "SELECT e.id, e.profile_id, e.number, e.composed_at, e.status, e.frozen_layout,"
             " e.frozen_sources, e.cut_window_count, e.cut_seen_count, e.page_count,"
-            " e.geometry, e.type_spec, e.composer_version"
+            " e.geometry, e.type_spec, e.composer_version, e.notes"
             " FROM editions e WHERE e.id = :id AND e.user_id = :u"
         ),
         {"id": edition_id, "u": user.id},
@@ -201,41 +459,10 @@ async def get_edition(
         ),
         {"id": edition_id, "u": user.id},
     )
-    entries = []
-    for r in items.mappings():
-        payload = r["payload"] if isinstance(r["payload"], dict) else {}
-        entry = EditionItemEntry(
-            section_key=r["section_key"],
-            position=r["position"],
-            type=r["type"],
-            title=r["title"],
-            url=r["url"],
-            published_at=r["published_at"],
-            source=_source_name(r["reasons"], edition["frozen_sources"]),
-            summary=payload.get("summary"),
-            body=payload.get("body"),
-            author=payload.get("author"),
-            image=payload.get("image"),
-            reasons=r["reasons"],
-            page=r["page"],
-            row=r["row"],
-            col=r["col"],
-            col_span=r["col_span"],
-            row_span=r["row_span"],
-            block_key=r["block_key"],
-            role=r["role"],
-            part=r["part"],
-            parts=r["parts"],
-            continues_on_page=r["continues_on_page"],
-            continued_from_page=r["continued_from_page"],
-            block_start=r["block_start"],
-            block_end=r["block_end"],
-            lines=r["lines"],
-            display=r["display"] if isinstance(r["display"], dict) else None,
-        )
-        entry.item_id = str(r["item_id"]) if r["item_id"] else None
-        entry.item_version_id = str(r["item_version_id"]) if r["item_version_id"] else None
-        entries.append(entry)
+    entries = [
+        _entry({**cast("Mapping[str, Any]", r), "frozen_sources": edition["frozen_sources"]})
+        for r in items.mappings()
+    ]
     body = EditionDetailResponse(
         id=str(edition_id),
         profile_id=str(edition["profile_id"]),
@@ -251,6 +478,10 @@ async def get_edition(
         geometry=edition["geometry"],
         type_spec=edition["type_spec"],
         composer_version=edition["composer_version"],
+        quiet_sections=quiet_sections(
+            edition["frozen_layout"], {entry.section_key for entry in entries}
+        ),
+        notes=cast("list[EditionNote]", edition["notes"] or []),
     )
     return await _etag_body(body.model_dump(mode="json"), _IMMUTABLE_CACHE)
 

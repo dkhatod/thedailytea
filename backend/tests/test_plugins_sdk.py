@@ -7,7 +7,7 @@ database appears here, import-linter cannot stop a plugin from using it.
 from __future__ import annotations
 
 import typing
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable
 from dataclasses import FrozenInstanceError
 from datetime import UTC, datetime
 
@@ -21,6 +21,8 @@ from app.plugins.sdk import (
     Item,
     PluginManifest,
     RenderedPage,
+    ScrapedPage,
+    ScrapeRecipe,
     TypedFailure,
     failure_kinds,
 )
@@ -64,6 +66,7 @@ def test_failure_kinds_are_the_doc_kinds() -> None:
     assert failure_kinds() == {
         "timeout",
         "unreachable",
+        "refused",
         "not_found",
         "parse_error",
         "auth_required",
@@ -95,15 +98,15 @@ def test_fetch_result_is_items_or_failure() -> None:
     assert isinstance(fail, TypedFailure)
 
 
-def test_context_protocol_has_exactly_five_members() -> None:
-    """§2: ctx provides http, render, state, log and now — and nothing else.
+def test_context_protocol_has_exactly_six_members() -> None:
+    """§2: ctx provides http, render, scrape, state, log and now — nothing else.
 
     This is the mechanical half of the plugin boundary invariant: no DB
     handle anywhere in the type. A new member here is a boundary change
-    requiring an ADR (ADR-0036 added `render`).
+    requiring an ADR (ADR-0036 added `render`; ADR-0069 added `scrape`).
     """
     hints = typing.get_type_hints(FetchContext)
-    assert set(hints) == {"http", "render", "state", "log", "now"}
+    assert set(hints) == {"http", "render", "scrape", "state", "log", "now"}
 
 
 def test_context_members_have_no_database_type() -> None:
@@ -127,10 +130,17 @@ class FakeCtx:
 
     def __init__(self) -> None:
         self.http = httpx.AsyncClient()
-        self.state: Mapping[str, object] = {"etag": "x"}
+        self.state: dict[str, object] = {"etag": "x"}
         self.log: Callable[..., None] = print
         self.now = lambda: datetime.now(UTC)
         self.render: Callable[[str], Awaitable[RenderedPage]] = self.render_factory()
+        self.scrape = self.scrape_factory()
+
+    def scrape_factory(self) -> Callable[[ScrapeRecipe], Awaitable[ScrapedPage]]:
+        async def scrape(recipe: ScrapeRecipe) -> ScrapedPage:
+            return ScrapedPage(url=recipe.url, status=200, items=())
+
+        return scrape
 
     def render_factory(self) -> Callable[[str], Awaitable[RenderedPage]]:
         async def render(url: str) -> RenderedPage:

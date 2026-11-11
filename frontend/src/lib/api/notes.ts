@@ -142,12 +142,22 @@ export async function editNote(id: string, patch: NotePatch): Promise<NoteRecord
 	}
 }
 
-export async function deleteNote(id: string): Promise<boolean> {
+export type DeleteNoteResult = 'deleted' | 'account-changed' | 'failed';
+
+export async function deleteNote(id: string, userId: string): Promise<DeleteNoteResult> {
 	try {
-		const response = await fetch(`/api/notes/${id}`, { method: 'DELETE' });
-		return response.ok;
+		const response = await fetch(`/api/notes/${id}`, {
+			method: 'DELETE', headers: { 'x-note-owner': userId }
+		});
+		// Retrying an acknowledged delete can find the note already gone.
+		if (response.ok || response.status === 404) return 'deleted';
+		if (response.status === 409) {
+			const body = await response.json();
+			if (body?.code === 'account_changed') return 'account-changed';
+		}
+		return 'failed';
 	} catch {
-		return false;
+		return 'failed';
 	}
 }
 

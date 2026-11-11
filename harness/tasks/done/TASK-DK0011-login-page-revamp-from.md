@@ -102,3 +102,4 @@ username+password; register keeps username, password, email, timezone.
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

@@ -87,14 +87,15 @@ async def seed_source(
     user_id: uuid.UUID,
     alias: str,
     enabled: bool = True,
+    tags: Sequence[str] = (),
 ) -> uuid.UUID:
     config_hash = f"{alias}-{uuid.uuid4().hex}"
     row = await session.execute(
         text(
-            "INSERT INTO sources (user_id, plugin_id, name, config, enabled, config_hash)"
-            " VALUES (:u, 'test', :name, '{}'::jsonb, :e, :h) RETURNING id"
+            "INSERT INTO sources (user_id, plugin_id, name, config, enabled, config_hash, tags)"
+            " VALUES (:u, 'test', :name, '{}'::jsonb, :e, :h, :tags) RETURNING id"
         ),
-        {"u": user_id, "name": alias, "e": enabled, "h": config_hash},
+        {"u": user_id, "name": alias, "e": enabled, "h": config_hash, "tags": list(tags)},
     )
     await session.flush()
     return row.scalar_one()
@@ -152,7 +153,7 @@ async def seed_item(
             "INSERT INTO item_versions"
             " (item_id, type, schema_version, title, url, canonical_url, canonical_url_version,"
             "  published_at, payload, content_hash, content_hash_version, user_id)"
-            " VALUES (:i, :t, 1, :title, :url, :c, 1, :p, CAST(:payload AS jsonb),"
+            " VALUES (:i, :t, 1, :title, :url, :c, :cv, :p, CAST(:payload AS jsonb),"
             "  CAST(:h AS bytea), 1, :u) RETURNING id"
         ),
         {
@@ -161,6 +162,10 @@ async def seed_item(
             "title": title,
             "url": url,
             "c": canonical_url if canonical_url is not None else url,
+            # `item_versions_canonical_version_pairing`: the version is NULL
+            # exactly when the URL is, so a null-URL item (a `status_event`)
+            # seeds without inventing a canonical form.
+            "cv": 1 if (canonical_url if canonical_url is not None else url) is not None else None,
             "p": published_at,
             "payload": json.dumps(payload or {}),
             "h": _content_hash(title),

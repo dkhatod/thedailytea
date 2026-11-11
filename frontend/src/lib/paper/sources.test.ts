@@ -17,6 +17,8 @@ import {
 	groupSources,
 	isAdded,
 	lastSuccessText,
+	parseTags,
+	seedTagFor,
 	setupPlugins,
 	statusLabel
 } from './sources';
@@ -45,7 +47,12 @@ describe('plugins that get a generic setup card', () => {
 	});
 });
 
-const base = { health: 'ok', last_run_status: 'ok', last_run_error: null };
+const base = {
+	health: 'ok',
+	last_run_status: 'ok',
+	last_run_error: null,
+	last_run_error_detail: null
+};
 
 describe('status label', () => {
 	it('names each health in a word', () => {
@@ -70,17 +77,6 @@ describe('error note', () => {
 			last_run_error: 'auth_required'
 		};
 		expect(errorNote({ ...failed, plugin_id: 'youtube' })).toMatch(/refused the YouTube API key/);
-		// A kept YouTube source waiting on the feed says why, and that it retries.
-		expect(
-			errorNote({
-				health: 'degraded',
-				last_run_status: 'failed',
-				last_run_error: 'unreachable',
-				plugin_id: 'youtube'
-			})
-		).toBe(
-			'YouTube’s public feed is down right now. An API key in Settings avoids it. It will be tried again before your next edition.'
-		);
 		expect(errorNote({ ...failed, plugin_id: 'anilist' })).toBe(
 			'This AniList profile is private. Make it public on AniList to follow it.'
 		);
@@ -98,7 +94,8 @@ describe('error note', () => {
 			errorNote({
 				health: 'degraded',
 				last_run_status: 'failed',
-				last_run_error: 'timeout'
+				last_run_error: 'timeout',
+				last_run_error_detail: null
 			})
 		).toBe('Timed out. It will be tried again before your next edition.');
 	});
@@ -108,7 +105,8 @@ describe('error note', () => {
 			errorNote({
 				health: 'degraded',
 				last_run_status: 'failed',
-				last_run_error: 'not_found'
+				last_run_error: 'not_found',
+				last_run_error_detail: null
 			})
 		).toBe('Address not found. Check it in Settings.');
 	});
@@ -118,7 +116,8 @@ describe('error note', () => {
 			errorNote({
 				health: 'failed',
 				last_run_status: 'failed',
-				last_run_error: 'timeout'
+				last_run_error: 'timeout',
+				last_run_error_detail: null
 			})
 		).toBe('Timed out.');
 	});
@@ -128,9 +127,81 @@ describe('error note', () => {
 			errorNote({
 				health: 'failed',
 				last_run_status: 'failed',
-				last_run_error: 'something_new'
+				last_run_error: 'something_new',
+				last_run_error_detail: null
 			})
 		).toBe('Could not be fetched.');
+	});
+
+	it('names the status a refusing host answered with', () => {
+		expect(
+			errorNote({
+				health: 'degraded',
+				last_run_status: 'failed',
+				last_run_error: 'refused',
+				last_run_error_detail: 'http 400'
+			})
+		).toBe('Refused our request (http 400). Nothing on your side will fix it.');
+	});
+
+	it('never promises a retry for a refusal, even while it is retrying', () => {
+		expect(
+			errorNote({
+				health: 'failed',
+				last_run_status: 'failed',
+				last_run_error: 'refused',
+				last_run_error_detail: 'http 405'
+			})
+		).not.toContain('tried again');
+	});
+
+	it('says a refusal that carried no detail', () => {
+		expect(
+			errorNote({
+				health: 'failed',
+				last_run_status: 'failed',
+				last_run_error: 'refused',
+				last_run_error_detail: null
+			})
+		).toBe('Refused our request. Nothing on your side will fix it.');
+	});
+});
+
+describe('a YouTube source that did not answer', () => {
+	// The plugin reads the public feed when a configured key's API call fails,
+	// so the kind alone cannot say what to do: the run's detail does.
+	const DOWN =
+		'YouTube did not answer. This is usually their outage; the next fetch will try again.';
+	const unreachable = (last_run_error_detail: string | null) =>
+		errorNote({
+			health: 'degraded',
+			last_run_status: 'failed',
+			last_run_error: 'unreachable',
+			last_run_error_detail,
+			plugin_id: 'youtube'
+		});
+
+	it('states the fact, with no advice, when no detail says which path failed', () => {
+		expect(unreachable(null)).toBe(DOWN);
+		expect(unreachable('http 503')).toBe(DOWN);
+	});
+
+	it('offers the API key as a possibility when the public feed is the one that failed', () => {
+		expect(unreachable('youtube feed answered 404')).toBe(
+			`${DOWN} A key in Settings may read the API instead.`
+		);
+	});
+
+	it('names clearing the key when the API is the one that failed', () => {
+		expect(unreachable('youtube api answered 429')).toBe(
+			'The API key was refused or the quota is spent. Clearing it returns this source to the public feed.'
+		);
+	});
+
+	it('never promises that a key avoids it', () => {
+		for (const detail of [null, 'http 503', 'youtube feed answered 404']) {
+			expect(unreachable(detail)).not.toMatch(/avoids it|will fix|always/i);
+		}
 	});
 });
 
@@ -196,10 +267,12 @@ const src = (over: Partial<Source>): Source => ({
 	name: 'A',
 	plugin_id: 'rss',
 	tags: [],
+	channels: [],
 	feed_url: 'https://a.example/feed',
 	health: 'ok',
 	last_run_status: 'ok',
 	last_run_error: null,
+	last_run_error_detail: null,
 	last_run_at: null,
 	last_success_at: null,
 	last_run_items: 5,
@@ -543,16 +616,62 @@ describe('which plugin takes a pasted link', () => {
 	});
 });
 
-describe('a feed that reads fine but gives the paper nothing', () => {
-	it('says so, plainly', () => {
-		expect(emptyNote({ health: 'ok', last_run_items: 0 })).toBe(
-			'No full articles in this feed, so it adds nothing to your paper.'
+describe('a source that reads fine but gives the paper nothing', () => {
+	const FEED = 'No full articles in this feed, so it adds nothing to your paper.';
+
+	// One table keyed by plugin id: a quiet plugin source says what it would
+	// have printed, and a feed keeps the sentence that is true of a feed.
+	const OWN_WORDS: [string, string][] = [
+		['all_events', 'No events in your window right now.'],
+		['youtube', 'No videos since the last edition.'],
+		['anilist', 'Nothing new on this list.']
+	];
+
+	for (const [plugin, sentence] of OWN_WORDS) {
+		it(`gives a quiet ${plugin} source its own sentence`, () => {
+			expect(emptyNote({ health: 'ok', last_run_items: 0, plugin_id: plugin })).toBe(sentence);
+		});
+	}
+
+	it('keeps the feed sentence for a feed and for a Substack', () => {
+		expect(emptyNote({ health: 'ok', last_run_items: 0 })).toBe(FEED);
+		expect(emptyNote({ health: 'ok', last_run_items: 0, plugin_id: 'rss' })).toBe(FEED);
+		expect(emptyNote({ health: 'ok', last_run_items: 0, plugin_id: 'substack' })).toBe(FEED);
+	});
+
+	it('gives a plugin with no wording of its own a sentence about printing', () => {
+		expect(emptyNote({ health: 'ok', last_run_items: 0, plugin_id: 'letterboxd' })).toBe(
+			'Nothing to print from this source yet.'
 		);
+	});
+
+	it('never says "articles" about a plugin source', () => {
+		for (const plugin_id of ['all_events', 'youtube', 'anilist', 'letterboxd']) {
+			expect(emptyNote({ health: 'ok', last_run_items: 0, plugin_id })).not.toMatch(/article/i);
+		}
 	});
 
 	it('says nothing for a feed with items, one not yet fetched, or one that is failing', () => {
 		expect(emptyNote({ health: 'ok', last_run_items: 5 })).toBeNull();
 		expect(emptyNote({ health: 'ok', last_run_items: null })).toBeNull();
 		expect(emptyNote({ health: 'failed', last_run_items: 0 })).toBeNull();
+	});
+});
+
+describe('tags typed while adding', () => {
+	it('splits on commas, trims each name and drops blanks', () => {
+		expect(parseTags('tech, design ,,  ')).toEqual(['tech', 'design']);
+		expect(parseTags('#tech, #design')).toEqual(['#tech', '#design']);
+	});
+
+	it('gives nothing back for an empty field, so the seed stands', () => {
+		expect(parseTags('')).toEqual([]);
+		expect(parseTags('   ,  ')).toEqual([]);
+	});
+
+	it('names the tag a blank field leaves behind', () => {
+		expect(seedTagFor('substack')).toBe('substack');
+		expect(seedTagFor('feed')).toBe('feed');
+		expect(seedTagFor('allevents')).toBe('all_events');
 	});
 });

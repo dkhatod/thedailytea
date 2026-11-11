@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import SourceManager from '../../lib/paper/SourceManager.svelte';
 	import { readerPath } from '../../lib/paper/routes';
+	import { pageLimitMessage } from '../../lib/paper/composeErrors';
 	import type { PaperOverview } from '../../lib/paper/types';
 
 	/**
@@ -48,6 +49,7 @@
 			<div>
 				<p class="eyebrow">{data.paper?.name ?? 'Your paper'}</p>
 				<h1>Your sources</h1>
+				<a class="recipe-link" href="/recipes">Recipe box <span aria-hidden="true">→</span></a>
 			</div>
 
 			{#if !data.error}
@@ -58,9 +60,11 @@
 					{#if working}
 						<p role="status">Fetching your sources and composing. This page updates by itself.</p>
 					{:else if jobFailed}
-						<p role="alert" class="err">Your paper could not be composed. Try again.</p>
+						<p role="alert" class="err">{pageLimitMessage(data.job?.error) ?? 'Your paper could not be composed. Try again.'}</p>
 					{:else if generateError}
 						<p role="alert" class="err">{generateError.message}</p>
+					{:else if data.pageLimitFailure}
+						<p role="alert" class="err">{pageLimitMessage('edition_page_limit')}</p>
 					{/if}
 				</form>
 			{/if}
@@ -149,6 +153,21 @@
 	h1 {
 		margin: 0;
 		font: 800 clamp(34px, 6vw, 48px) / 1.05 'Playfair Display', Georgia, serif;
+	}
+	.recipe-link {
+		display: inline-block;
+		margin-top: 7px;
+		color: #5c4a3d;
+		font: 600 10px/1 'Inter', system-ui, sans-serif;
+		letter-spacing: 0.12em;
+		text-decoration: none;
+		text-transform: uppercase;
+		text-underline-offset: 4px;
+	}
+	.recipe-link:hover {
+		color: #2c4a3b;
+		text-decoration: underline;
+		text-decoration-color: #2c4a3b;
 	}
 	.generate {
 		display: flex;

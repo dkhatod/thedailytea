@@ -218,33 +218,66 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
   });
 }
 
+/**
+ * Advance the fake clock in fixed steps until `done()` holds, and report how many
+ * milliseconds of page time that took. Fake time is exact, so the only slack is
+ * the sampling step: the boundary lies in the last step's window.
+ */
+async function advanceUntil(
+  page: import("@playwright/test").Page,
+  done: () => Promise<boolean>,
+  step = 16,
+  limit = 12000,
+): Promise<number> {
+  let elapsed = 0;
+  while (elapsed < limit) {
+    if (await done()) return elapsed;
+    await page.clock.runFor(step);
+    elapsed += step;
+  }
+  throw new Error(`the page never reached the state after ${elapsed} ms`);
+}
+
 test("delivery naturally unfolds at 4.7 seconds then fades for 0.7 seconds", async ({
   page,
 }) => {
-  await page.clock.install();
+  // Time here belongs to the page, not the wall: the clock is installed before
+  // the first byte and only these steps move it. Sampling a running clock made
+  // the test race page load, and a loaded machine is what flaked.
+  await page.clock.install({ time: new Date("2026-11-01T09:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-11-01T09:00:00Z"));
   await queueDelivery(page);
   await page.goto("/home");
+
+  const scene = page.locator(".delivery-scene");
+  // The entrance starts when the scene begins playing; that is the instant the
+  // 4.7 s timer is scheduled from.
+  await advanceUntil(page, () =>
+    scene.evaluate((element) => element.classList.contains("play")),
+  );
   await expect(delivery(page)).toBeVisible();
-  await page.clock.pauseAt(new Date());
-  await page.clock.runFor(4600);
-  await expect(page.locator(".delivery-scene")).not.toHaveClass(/done/);
-  await expect(page.locator(".homepage-content")).toHaveAttribute("inert", "");
-  await page.clock.runFor(100);
-  await expect(page.locator(".delivery-scene")).toHaveClass(/done/);
-  await expect(page.locator(".delivery-scene")).toHaveCSS(
-    "transition-duration",
-    "0.7s, 0.7s",
+  const entered = await page.evaluate(() => Date.now());
+
+  // The entrance ends 4.7 s later, inside one sampling step of it.
+  const untilDone = await advanceUntil(page, () =>
+    scene.evaluate((element) => element.classList.contains("done")),
   );
+  expect(Math.abs(untilDone - 4700)).toBeLessThanOrEqual(32);
+  // The scene was painted through the whole entrance, and the page was inert.
+  expect(await page.evaluate(() => Date.now()) - entered).toBeGreaterThan(4000);
   await expect(page.locator(".homepage-content")).toHaveAttribute("inert", "");
-  await expect(page.locator('.mastbar')).toHaveAttribute('inert', '');
-  await page.clock.runFor(700);
-  await expect(page.locator(".homepage-content")).not.toHaveAttribute(
-    "inert",
-    "",
+  await expect(page.locator(".mastbar")).toHaveAttribute("inert", "");
+
+  // The fade is 0.7 s of transition on both layers, and the page stays inert for
+  // all of it, then the paper is released.
+  await expect(scene).toHaveCSS("transition-duration", "0.7s, 0.7s");
+  const untilReleased = await advanceUntil(page, async () =>
+    (await page.locator(".homepage-content").getAttribute("inert")) === null,
   );
+  expect(Math.abs(untilReleased - 700)).toBeLessThanOrEqual(32);
   await expect(delivery(page)).toBeHidden();
-  await expect(page.locator('.mastbar')).not.toHaveAttribute('inert', '');
-  await expect(page.locator('.mastbar .brand')).toBeVisible();
+  await expect(page.locator(".mastbar")).not.toHaveAttribute("inert", "");
+  await expect(page.locator(".mastbar .brand")).toBeVisible();
   await page.getByRole("button", { name: "List", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "List", exact: true }),

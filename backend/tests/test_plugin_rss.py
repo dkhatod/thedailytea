@@ -275,7 +275,15 @@ async def test_fetch_threads_extraction_settings_from_config(rss) -> None:
         (403, "auth_required"),
         (429, "rate_limited"),
         (404, "not_found"),
+        # A host that answered and refused, not a host we could not reach: 400
+        # is Substack refusing `offset`, 405 a blocked verb, 418 anything else
+        # unusual (docs/adr/0061).
+        (400, "refused"),
+        (405, "refused"),
+        (418, "refused"),
+        # 5xx is the host failing, so the same request can work next time.
         (500, "unreachable"),
+        (503, "unreachable"),
     ],
 )
 async def test_http_errors_are_typed(rss, status: int, kind: str) -> None:

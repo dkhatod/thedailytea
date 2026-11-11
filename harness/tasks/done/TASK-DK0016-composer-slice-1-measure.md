@@ -121,3 +121,4 @@ make verify-fast
 uv run pytest backend/tests/test_composition_typography.py -q
 uv run python scripts/gen_font_metrics.py   # then: git diff --exit-code
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

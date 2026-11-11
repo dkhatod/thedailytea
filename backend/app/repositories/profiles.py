@@ -41,6 +41,18 @@ class ProfileRepository(BaseRepository):
             raise NotFoundError("paper")
         return _profile(record)
 
+    async def list_live(self) -> list[Profile]:
+        """Every live paper of this user, oldest first."""
+        rows = await self._session.execute(
+            text(
+                "SELECT id, name, layout, schedule, next_compose_at FROM profiles"
+                " WHERE user_id = :user_id AND archived_at IS NULL"
+                " ORDER BY created_at, id"
+            ),
+            {"user_id": self.user_id},
+        )
+        return [_profile(record) for record in rows.mappings()]
+
     async def first(self) -> Profile | None:
         """The user's oldest live paper, or None."""
         row = await self._session.execute(
@@ -98,6 +110,25 @@ class ProfileRepository(BaseRepository):
             },
         )
         return _profile(row.mappings().one())
+
+    async def update_layout(self, profile_id: uuid.UUID, *, layout: dict[str, Any]) -> Profile:
+        """Store an authored layout. The composer reads it for the next edition.
+
+        The caller validates it first (`services.layouts.validate_layout`): a
+        layout the composer cannot read must never reach this column.
+        """
+        row = await self._session.execute(
+            text(
+                "UPDATE profiles SET layout = CAST(:layout AS jsonb)"
+                " WHERE id = :id AND user_id = :user_id AND archived_at IS NULL"
+                " RETURNING id, name, layout, schedule, next_compose_at"
+            ),
+            {"id": profile_id, "user_id": self.user_id, "layout": json.dumps(layout)},
+        )
+        record = row.mappings().first()
+        if record is None:
+            raise NotFoundError("paper")
+        return _profile(record)
 
     async def update_schedule(
         self, profile_id: uuid.UUID, *, schedule: dict[str, Any], next_compose_at: datetime | None

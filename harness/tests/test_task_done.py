@@ -51,7 +51,12 @@ g
 def task_repo(tmp_path: Path) -> Path:
     (tmp_path / "harness" / "bin").mkdir(parents=True)
     (tmp_path / "tasks" / "active").mkdir(parents=True)
-    shutil.copy(ROOT / "harness" / "bin" / "harness.py", tmp_path / "harness" / "bin")
+    shutil.copytree(
+        ROOT / "harness" / "bin",
+        tmp_path / "harness" / "bin",
+        dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
     (tmp_path / "harness" / "harness.toml").write_text(
         f'[paths]\nrules = "{tmp_path}/rules"\ndigests = "{tmp_path}/digests"\n'
         f'tasks = "{tmp_path}/tasks"\ninbox = "{tmp_path}/inbox"\n'
@@ -60,6 +65,8 @@ def task_repo(tmp_path: Path) -> Path:
         '\n[verify]\nfast = "true"\n'
         '\n[domains]\nvalues = ["frontend"]\n'
     )
+    # ROOT comes from the harness's own location: prove it is this repo.
+    assert _run(tmp_path, "task", "list").stdout == ""
     return tmp_path
 
 

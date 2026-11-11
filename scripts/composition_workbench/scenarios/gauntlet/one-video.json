@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "name": "one-video",
+ "blurb": "A single video with a poster and two lines of description. The test is a media-led issue that does not pretend to be a feature.",
+ "sections": [
+  {
+   "key": "front",
+   "title": "Watch",
+   "blocks": [
+    {
+     "key": "lead",
+     "style": "lead",
+     "items": [
+      "crossing"
+     ]
+    }
+   ]
+  }
+ ],
+ "items": [
+  {
+   "id": "crossing",
+   "title": "The nightly crossing",
+   "source": "Ashport Films",
+   "kind": "video",
+   "duration_s": 364,
+   "image": {
+    "url": "art://gauntlet-crossing",
+    "width": 1920,
+    "height": 1080
+   },
+   "body": [
+    {
+     "kind": "image",
+     "url": "art://gauntlet-crossing",
+     "alt": "The crossing at dusk",
+     "width": 1920,
+     "height": 1080
+    },
+    {
+     "kind": "paragraph",
+     "text": "Six minutes across the harbour from the bow, unedited."
+    }
+   ]
+  }
+ ]
+}

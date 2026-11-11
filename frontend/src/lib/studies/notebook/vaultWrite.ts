@@ -90,8 +90,7 @@ function stamp(date = new Date()): string {
 export async function writeVault(dir: string, notes: VaultNote[], renames = new Map<string, string>(), prune = true, force = new Set<string>()): Promise<VaultResult> {
 	await mkdir(dir, { recursive: true });
 
-	const index = await readIndex(dir);
-	const existing = await readMarkdown(dir);
+	const [index, existing] = await Promise.all([readIndex(dir), readMarkdown(dir)]);
 	const decisions = decideWrites(notes, existing, index, stamp(), force);
 	const result: VaultResult = { created: [], written: [], skipped: [], removed: [], resolved: [], conflicts: [] };
 
@@ -159,9 +158,9 @@ export interface ExternalChange {
  * This is what a two-way review is built on.
  */
 export async function readExternalChanges(dir: string): Promise<ExternalChange[]> {
-	const index = await readIndex(dir);
+	const [index, files] = await Promise.all([readIndex(dir), readMarkdown(dir)]);
 	const changes: ExternalChange[] = [];
-	for (const [file, content] of Object.entries(await readMarkdown(dir))) {
+	for (const [file, content] of Object.entries(files)) {
 		if (CONFLICT_FILE.test(file)) continue;
 		const recorded = index.files[file];
 		if (!recorded) continue;

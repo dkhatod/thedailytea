@@ -239,6 +239,9 @@ async def test_following_something_already_followed_is_not_checked_again(
         ("unreachable", "source_unreachable"),
         ("timeout", "source_unreachable"),
         ("rate_limited", "source_unreachable"),
+        # A refusal reached the host, so the address is right and the link is
+        # what cannot be read (docs/adr/0061).
+        ("refused", "unsupported_source"),
         ("something_new", "unsupported_source"),
         (None, "unsupported_source"),
     ],

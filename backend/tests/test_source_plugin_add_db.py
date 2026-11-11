@@ -10,6 +10,7 @@ render: `work_tick` takes a render object, and the plugin never touches
 from __future__ import annotations
 
 import asyncio
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
 
@@ -127,6 +128,9 @@ async def test_a_valid_city_is_added_and_fetched(
     assert [(s["name"], s["plugin_id"], s["health"], s["last_run_items"]) for s in listed] == [
         ("Blacksburg", "all_events", "ok", 2)
     ]
+    # The source arrives with the tag of where it came from, so a section can
+    # filter by it before the reader names a channel.
+    assert listed[0]["tags"] == ["all_events", "event"]
 
 
 @pytest.mark.usefixtures("worker_alive", "catalog")
@@ -184,9 +188,14 @@ async def test_a_quiet_day_with_the_today_window_keeps_the_source(
     "no print-ready article" refusal must not delete a quiet city."""
     await sign_up(api, users)
 
-    # Both listing events are days away, so `window: today` keeps nothing.
+    # Keep the fixture away from today even when the calendar reaches Nov 6.
+    future = datetime.now(UTC) + timedelta(days=4)
+    later = future + timedelta(days=1)
+    listing = LISTING.replace("Fri, 06 Nov", future.strftime("%a, %d %b")).replace(
+        "Sat, 07 Nov", later.strftime("%a, %d %b")
+    )
     r = await _post_with_worker(
-        api, database, web, plugins, fake_render(),
+        api, database, web, plugins, fake_render(listing),
         {
             "plugin_id": "all_events",
             "config": {"city": "blacksburg", "window": "today"},
@@ -266,24 +275,51 @@ async def test_a_city_the_site_did_not_answer_for_is_kept_to_retry(
 
 
 @pytest.mark.usefixtures("worker_alive", "catalog")
-async def test_a_city_page_with_nothing_to_read_is_still_refused(
+async def test_a_city_page_the_site_refuses_is_still_refused(
     api: httpx.AsyncClient,
     database: Database,
     web: FakeWeb,
     plugins: dict[str, LoadedPlugin],
     users: list[str],
 ) -> None:
-    """Only a site that did not answer is kept: a page the plugin cannot read
-    (`parse_error`) still refuses the add and leaves nothing behind."""
+    """A page the site will not give up is not a quiet day: `not_found` refuses
+    the add and leaves nothing behind. (A page that reads and lists no events is
+    a different answer, and it is kept — see the test below.)"""
+    await sign_up(api, users)
+
+    r = await _post_with_worker(
+        api, database, web, plugins, fake_render(error=RenderError("not_found", "no such city")),
+        {"plugin_id": "all_events", "config": {"city": "blacksburg"}, "name": "Blacksburg"},
+    )
+    assert r.status_code == 422, r.text
+    # The code names what went wrong for the reader: the page was not found.
+    assert r.json()["code"] == "source_not_found"
+    assert await _listed(api) == []
+
+
+@pytest.mark.usefixtures("worker_alive", "catalog")
+async def test_a_quiet_city_day_is_kept_not_refused(
+    api: httpx.AsyncClient,
+    database: Database,
+    web: FakeWeb,
+    plugins: dict[str, LoadedPlugin],
+    users: list[str],
+) -> None:
+    """`allow_empty`: a configured plugin source whose first fetch legitimately
+    holds nothing — an events listing with no events today — is kept. Refusing it
+    would make a quiet city impossible to follow, and the next fetch would find
+    the events it has."""
     await sign_up(api, users)
 
     r = await _post_with_worker(
         api, database, web, plugins, fake_render(html="<html><body>No events.</body></html>"),
         {"plugin_id": "all_events", "config": {"city": "blacksburg"}, "name": "Blacksburg"},
     )
-    assert r.status_code == 422, r.text
-    assert r.json()["code"] == "unsupported_source"
-    assert await _listed(api) == []
+    assert r.status_code == 201, r.text
+    assert r.json()["checked"] is True
+    assert [(s["name"], s["last_run_status"], s["last_run_error"]) for s in await _listed(api)] == [
+        ("Blacksburg", "ok", None)
+    ]
 
 
 @pytest.mark.usefixtures("worker_alive", "catalog")

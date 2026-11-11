@@ -1,0 +1,774 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Press Room, round 2 — paper settings in the home palette</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,800;1,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* the home family, verbatim */
+    --ground: #f6f2ea;
+    --sheet: #fbf9f4;
+    --ink: #2a1a10;
+    --soft: #5c4a3d;
+    --muted: #786758;
+    --line: #d9cdb9;
+    --sienna: #a4472d;
+    --coffee: #3f2417;
+    --body: 'Source Serif 4', Georgia, serif;
+    --display: 'Playfair Display', Georgia, serif;
+    --ui: system-ui, -apple-system, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: var(--body); color: var(--ink); font-size: 15px; line-height: 1.5;
+    background:
+      radial-gradient(ellipse at 20% 0%, #fffaf0, transparent 60%),
+      radial-gradient(ellipse at 100% 100%, #e9dfcc, transparent 55%),
+      var(--ground);
+    min-height: 100vh;
+  }
+
+  /* ============ header: the stamp, the name, the next edition ============ */
+  header.phead { max-width: 1240px; margin: 0 auto; padding: 30px clamp(18px, 4vw, 44px) 8px; display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+  .stamp {
+    flex: none; margin-top: 6px; rotate: 4deg; padding: 5px 10px;
+    border: 1.5px solid var(--sienna); color: var(--sienna); background: var(--sheet);
+    font: 700 9px/1 var(--ui); letter-spacing: .13em; text-transform: uppercase; border-radius: 2px;
+    display: inline-flex; align-items: center; gap: 6px; box-shadow: 2px 2px 0 var(--line);
+  }
+  .h-left { min-width: 0; }
+  .kicker { font: 600 10px/1 var(--ui); letter-spacing: .2em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
+  h1.pname { font-family: var(--display); font-weight: 800; font-size: clamp(26px, 3.4vw, 36px); line-height: 1.05; letter-spacing: -0.01em; margin: 0; }
+  h1.pname .the { font-family: var(--body); font-style: italic; font-weight: 400; font-size: .5em; color: var(--muted); margin-right: .25em; }
+  .p-sub { margin: 6px 0 0; font-style: italic; color: var(--soft); font-size: 13.5px; }
+  .h-right { margin-left: auto; text-align: right; }
+  .next-edition { font-size: 14.5px; }
+  .next-edition strong { font-weight: 600; }
+  .back { display: inline-block; margin-top: 8px; font: 500 11.5px var(--ui); color: var(--soft); text-decoration: none; border-bottom: 1px solid var(--line); padding-bottom: 1px; }
+  .back:hover { color: var(--ink); border-color: var(--ink); }
+
+  /* ============ the desk layout ============ */
+  .desk { max-width: 1240px; margin: 0 auto; padding: 20px clamp(18px, 4vw, 44px) 130px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 470px); gap: clamp(24px, 4vw, 48px); align-items: start; }
+
+  /* blocks on the ground: hairline, soft lift */
+  .block { border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--sheet) 72%, transparent); padding: 16px 18px; }
+  .block + .block { margin-top: 18px; }
+  .b-kicker { font: 600 10px/1 var(--ui); letter-spacing: .18em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+
+  /* schedule */
+  .sched-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; }
+  .days { display: flex; gap: 6px; flex-wrap: wrap; }
+  .day {
+    min-width: 34px; padding: 6px 4px; text-align: center; cursor: pointer;
+    border: 1px solid var(--line); border-radius: 8px; background: var(--sheet);
+    font: 500 11px var(--ui); color: var(--soft); user-select: none;
+  }
+  .day.on { background: var(--coffee); border-color: var(--coffee); color: var(--sheet); }
+  .day:focus-visible { outline: 2px solid var(--sienna); outline-offset: 1px; }
+  .input {
+    font-family: var(--body); font-size: 14px; color: var(--ink); background: var(--sheet);
+    border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px;
+  }
+  .input:focus-visible { outline: 2px solid var(--sienna); outline-offset: 1px; }
+
+  /* coverage */
+  .coverage { font-size: 14px; }
+  .coverage .ok { color: var(--soft); }
+  .coverage .warn { display: flex; gap: 8px; margin-top: 8px; padding: 9px 12px; border: 1px solid color-mix(in srgb, var(--sienna) 45%, var(--line)); background: color-mix(in srgb, var(--sienna) 7%, var(--sheet)); border-radius: 8px; font-size: 13px; color: var(--soft); }
+  .coverage .warn b { color: var(--sienna); }
+  .coverage .warn a { color: var(--sienna); }
+
+  /* ledger */
+  .ledger { padding: 0; overflow: hidden; }
+  .sec-row { border-bottom: 1px solid var(--line); }
+  .sec-row:last-child { border-bottom: 0; }
+  .sec-head { display: grid; grid-template-columns: 40px minmax(0,1fr) auto; gap: 12px; align-items: center; width: 100%; padding: 13px 18px; background: none; border: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+  .sec-head:hover { background: color-mix(in srgb, var(--coffee) 4%, transparent); }
+  .sec-head:focus-visible { outline: 2px solid var(--sienna); outline-offset: -2px; }
+  .folio { font: 600 10px var(--ui); letter-spacing: .15em; color: var(--muted); }
+  .sec-title { font-size: 16.5px; font-weight: 600; letter-spacing: -0.01em; }
+  .sec-title .count { font: 400 11px var(--ui); color: var(--muted); }
+  .sec-sent { grid-column: 2 / 4; margin-top: 1px; font-size: 13px; font-style: italic; color: var(--muted); }
+  .sec-open { font: 600 10px var(--ui); letter-spacing: .12em; text-transform: uppercase; color: var(--sienna); }
+  .sec-row.active .sec-head { background: color-mix(in srgb, var(--sienna) 5%, transparent); box-shadow: inset 3px 0 0 var(--sienna); }
+
+  /* the section editor, grouped by question */
+  .editor { padding: 4px 20px 22px; background: color-mix(in srgb, var(--coffee) 3%, transparent); }
+  .qgroup { padding: 14px 0 4px; border-top: 1px solid var(--line); }
+  .qgroup:first-of-type { border-top: 0; }
+  .q { margin: 0 0 4px; font-size: 12.5px; font-style: italic; color: var(--soft); }
+  .q b { font-style: normal; font-weight: 600; color: var(--ink); }
+  .q .why { color: var(--muted); }
+  .frow { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; margin-top: 10px; }
+  .flabel { display: block; font: 600 9.5px/1 var(--ui); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+  .hint { font-size: 12px; font-style: italic; color: var(--muted); margin: 6px 0 0; }
+
+  .tagsrow { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+  .tagstamp {
+    font: 600 10px var(--ui); letter-spacing: .12em; text-transform: uppercase;
+    color: var(--sienna); border: 1px solid color-mix(in srgb, var(--sienna) 55%, var(--line)); background: color-mix(in srgb, var(--sienna) 6%, var(--sheet));
+    padding: 3px 9px; border-radius: 20px; rotate: -1deg;
+  }
+  .tagstamp.empty { color: var(--muted); border-style: dashed; rotate: none; font-weight: 500; }
+  .pinned { margin-top: 10px; }
+  .pinned .search { width: 100%; }
+  .pins { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+  .pin {
+    display: inline-flex; gap: 7px; align-items: center; padding: 5px 10px; cursor: pointer;
+    border: 1px solid var(--line); border-radius: 20px; background: var(--sheet);
+    font: 400 12px var(--body); color: var(--soft);
+  }
+  .pin input { accent-color: var(--sienna); }
+  .pin.on { border-color: var(--sienna); background: color-mix(in srgb, var(--sienna) 6%, var(--sheet)); color: var(--ink); }
+
+  /* kinds */
+  .kinds { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  .kind {
+    display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; cursor: pointer;
+    border: 1px solid var(--line); border-radius: 8px; background: var(--sheet); font-size: 13px; color: var(--soft);
+  }
+  .kind input { accent-color: var(--sienna); }
+  .kind .glyph { width: 16px; height: 16px; color: var(--muted); }
+  .kind.on { border-color: var(--sienna); background: color-mix(in srgb, var(--sienna) 6%, var(--sheet)); color: var(--ink); }
+  .kind.on .glyph { color: var(--sienna); }
+
+  /* look picker: glyph tiles */
+  .looks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  .look {
+    width: 64px; padding: 8px 6px 6px; text-align: center; cursor: pointer;
+    border: 1px solid var(--line); border-radius: 8px; background: var(--sheet);
+    font: 500 9.5px/1.25 var(--ui); color: var(--soft); letter-spacing: .02em;
+  }
+  .look .lk { height: 30px; display: grid; place-items: center; margin-bottom: 5px; color: var(--muted); }
+  .look:hover { border-color: var(--soft); }
+  .look.on { border-color: var(--sienna); background: color-mix(in srgb, var(--sienna) 6%, var(--sheet)); color: var(--ink); box-shadow: 0 0 0 1px var(--sienna) inset; }
+  .look.on .lk { color: var(--sienna); }
+  .look:focus-visible { outline: 2px solid var(--sienna); outline-offset: 1px; }
+  .lookcap { font-size: 12px; font-style: italic; color: var(--muted); margin-top: 8px; min-height: 18px; }
+
+  /* width picker: drawn spans */
+  .widths { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  .width-opt {
+    padding: 8px 10px; cursor: pointer; border: 1px solid var(--line); border-radius: 8px; background: var(--sheet);
+    font: 500 10px var(--ui); color: var(--soft); display: grid; gap: 6px; justify-items: start;
+  }
+  .wbar { display: grid; grid-template-columns: repeat(12, 1fr); gap: 1.5px; width: 96px; }
+  .wbar i { height: 8px; background: color-mix(in srgb, var(--line) 60%, var(--sheet)); border-radius: 1px; }
+  .wbar i.on { background: var(--sienna); }
+  .wbar i.rail { background: color-mix(in srgb, var(--soft) 25%, var(--sheet)); }
+  .width-opt.on { border-color: var(--sienna); background: color-mix(in srgb, var(--sienna) 6%, var(--sheet)); color: var(--ink); box-shadow: 0 0 0 1px var(--sienna) inset; }
+  .width-opt:focus-visible { outline: 2px solid var(--sienna); outline-offset: 1px; }
+
+  /* blocks */
+  .blocklist { margin-top: 12px; display: flex; flex-direction: column; gap: 12px; }
+  .bcard { border: 1px solid var(--line); border-radius: 10px; background: var(--sheet); padding: 13px 15px; position: relative; }
+  .bcard.sel { box-shadow: 0 0 0 1.5px var(--sienna); }
+  .bcard .penmark { position: absolute; top: -9px; right: 12px; color: var(--sienna); font-size: 13px; display: none; background: var(--ground); padding: 0 3px; }
+  .bcard.sel .penmark { display: block; }
+  .bname { font-weight: 600; font-size: 14.5px; margin: 0; }
+  .bsent { font-size: 12.5px; font-style: italic; color: var(--muted); margin: 2px 0 10px; }
+  .bgrid { display: grid; grid-template-columns: auto auto 1fr; gap: 14px 20px; align-items: start; }
+  .num { width: 64px; }
+  .archive-line { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); display: flex; gap: 9px; align-items: baseline; font-size: 13px; flex-wrap: wrap; }
+  .archive-line input { accent-color: var(--sienna); }
+  .archive-line .why { font-style: italic; color: var(--muted); font-size: 12px; }
+  .bmove { display: flex; gap: 6px; margin-top: 12px; }
+  .iconbtn { min-width: 26px; min-height: 26px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
+  .iconbtn:hover { color: var(--ink); border-color: var(--soft); }
+
+  /* ============ the sheet ============ */
+  .drawing { position: sticky; top: 20px; }
+  .dlabel { font: 600 10px/1 var(--ui); letter-spacing: .2em; text-transform: uppercase; color: var(--muted); text-align: center; margin: 0 0 12px; }
+  .sheet {
+    background:
+      radial-gradient(#3f241709 1px, transparent 1px) 0 0/5px 5px,
+      var(--sheet);
+    border: 1px solid var(--line); border-radius: 3px; padding: 20px 20px 24px;
+    box-shadow: 3px 3px 0 -.5px #f1ebdd, 3px 3px var(--line), 6px 6px 0 -.5px #ece4d2, 6px 6px var(--line), 0 22px 28px -14px #3f241780;
+    rotate: -0.6deg;
+  }
+  .smast { text-align: center; }
+  .smast .nm { font-family: var(--display); font-weight: 800; font-size: 30px; line-height: 1; }
+  .smast .tg { font-size: 9.5px; font-style: italic; color: var(--muted); margin-top: 4px; }
+  .smast .dl { display: flex; justify-content: space-between; font: 600 8px var(--ui); letter-spacing: .12em; text-transform: uppercase; color: var(--soft); border-top: 3px double var(--ink); border-bottom: 1px solid var(--sienna); height: 8px; padding-top: 4px; margin: 9px 0 14px; }
+  .sblock { cursor: pointer; border-radius: 3px; transition: box-shadow .15s ease; }
+  .sblock:hover { box-shadow: inset 0 0 0 1px var(--soft); }
+  .sblock:focus-visible { outline: 2px solid var(--sienna); outline-offset: 2px; }
+  .sblock.sel { box-shadow: inset 0 0 0 1.5px var(--sienna); }
+  .sblock .bk { font: 600 7.5px var(--ui); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }
+  .sblock h4 { margin: 0 0 3px; font-size: 12.5px; line-height: 1.25; font-weight: 600; }
+  .sblock .dek { font-size: 10px; line-height: 1.3; color: var(--soft); }
+  .sblock .txt { height: 8px; margin-top: 5px; background: repeating-linear-gradient(90deg, rgba(42,26,16,.5) 0 26px, transparent 26px 34px); opacity: .5; }
+  .scols { display: grid; gap: 12px; }
+  .s2 { grid-template-columns: 1fr 1fr; }
+  .s3 { grid-template-columns: 1fr 1fr 1fr; border-left: 1px solid var(--line); border-right: 1px solid var(--line); padding: 0 10px; }
+  .sruldbl { border-top: 3px double var(--ink); margin: 10px 0; }
+  .sec-cap { display: flex; justify-content: center; gap: 8px; align-items: center; margin: 13px 0 9px; font: 600 8.5px var(--ui); letter-spacing: .25em; text-transform: uppercase; color: var(--ink); }
+  .sec-cap::before, .sec-cap::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
+  .colophon-s { text-align: center; margin-top: 14px; font-size: 9px; color: var(--muted); font-style: italic; }
+
+  /* ============ save bar ============ */
+  .savebar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: color-mix(in srgb, var(--ground) 88%, transparent); backdrop-filter: blur(6px); border-top: 1px solid var(--line); box-shadow: 0 -10px 24px -18px #3f241780; padding: 11px clamp(18px, 4vw, 44px); }
+  .savebar .inner { max-width: 1240px; margin: 0 auto; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--sienna); flex: none; }
+  .savehint { font-size: 13.5px; font-style: italic; }
+  .savehint b { font-style: normal; font-weight: 600; }
+  .savehint .quiet { color: var(--muted); }
+  .saveacts { margin-left: auto; display: flex; gap: 16px; align-items: center; }
+  .discard { font: 500 12px var(--ui); color: var(--muted); background: none; border: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .discard:hover { color: var(--ink); }
+  .save-btn {
+    display: inline-flex; align-items: center; gap: 9px;
+    font: 600 12.5px var(--ui); letter-spacing: .02em;
+    background: var(--sienna); color: #fff; border: 1px solid var(--coffee);
+    padding: 9px 18px; border-radius: 8px; cursor: pointer; box-shadow: 2px 2px 0 var(--line);
+  }
+  .save-btn:hover { background: #b5543a; }
+  .save-btn:disabled { opacity: .6; cursor: default; }
+  .save-btn:focus-visible { outline: 2px solid var(--coffee); outline-offset: 2px; }
+  .addrow { display: flex; gap: 18px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
+  .addsec {
+    display: inline-flex; gap: 8px; align-items: center;
+    font: 600 11px var(--ui); letter-spacing: .1em; text-transform: uppercase;
+    color: var(--sienna); background: none; border: 1px dashed var(--sienna); border-radius: 8px; padding: 8px 14px; cursor: pointer;
+  }
+  .addsec:hover { background: color-mix(in srgb, var(--sienna) 6%, transparent); }
+  .addsec:focus-visible { outline: 2px solid var(--sienna); outline-offset: 2px; }
+
+  @media (max-width: 900px) {
+    .desk { grid-template-columns: 1fr; }
+    .drawing { position: static; order: -1; }
+    .h-right { margin-left: 0; text-align: left; }
+    .bgrid { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+  /* ================= lab variants ================= */
+  /* header: one of three, switched by data-h */
+  .h-stamp { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+  .h-mast, .h-quiet { display: none; }
+  body[data-h="mast"] .h-stamp, body[data-h="quiet"] .h-stamp { display: none; }
+  body[data-h="mast"] .h-mast { display: block; }
+  body[data-h="quiet"] .h-quiet { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  .mast-card { border: 1px solid var(--line); border-radius: 10px; background: var(--sheet); padding: 14px 20px 12px; box-shadow: 2px 2px 0 var(--line); }
+  .mm-name { font-family: var(--display); font-weight: 800; font-size: 30px; line-height: 1; margin-top: 6px; }
+  .mm-tg { font-size: 12px; font-style: italic; color: var(--muted); margin-top: 4px; }
+  .mm-dl { display: flex; gap: 14px; font: 600 9px var(--ui); letter-spacing: .18em; text-transform: uppercase; color: var(--soft); border-top: 3px double var(--ink); border-bottom: 1px solid var(--sienna); height: 9px; padding-top: 5px; margin-top: 10px; }
+  .q-lead { margin: 4px 0 0; font-size: 20px; font-style: italic; color: var(--soft); }
+  .q-name { font-family: var(--display); font-style: normal; font-weight: 800; font-size: 24px; color: var(--ink); letter-spacing: -0.01em; }
+
+  /* sheet: tilted (default) / flat / tray */
+  body[data-sheet="flat"] .sheet { rotate: 0deg; box-shadow: 0 16px 26px -16px #3f241780, 0 0 0 1px var(--line); }
+  body[data-sheet="tray"] .sheet { position: relative; }
+  body[data-sheet="tray"] .sheet::before, body[data-sheet="tray"] .sheet::after {
+    content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 3px; border: 1px solid var(--line);
+  }
+  body[data-sheet="tray"] .sheet::before { background: #f1ebdd; rotate: 1.6deg; translate: 6px 5px; }
+  body[data-sheet="tray"] .sheet::after { background: #ece4d2; rotate: -1.2deg; translate: -6px 9px; }
+  body[data-theme="night"][data-sheet="tray"] .sheet::before { background: #332f29; }
+  body[data-theme="night"][data-sheet="tray"] .sheet::after { background: #2d2924; }
+
+  /* days: pills (default) / beads */
+  .days.beads { display: none; align-items: center; gap: 0; position: relative; width: 100%; }
+  body[data-days="beads"] .days.pills { display: none; }
+  body[data-days="beads"] .days.beads { display: flex; }
+  .bead {
+    width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line); background: var(--sheet);
+    display: grid; place-items: center; cursor: pointer; font: 600 10px var(--ui); color: var(--muted); flex: none;
+    position: relative; z-index: 1; transition: background .12s ease, color .12s ease;
+  }
+  .bead + .bead { margin-left: -8px; }
+  .bead.on { background: var(--coffee); border-color: var(--coffee); color: var(--sheet); }
+  .bead:focus-visible { outline: 2px solid var(--sienna); outline-offset: 2px; }
+  .bead .tip { position: absolute; bottom: 130%; left: 50%; translate: -50% 0; background: var(--coffee); color: var(--sheet); font-size: 10px; padding: 3px 7px; border-radius: 4px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .12s ease; }
+  .bead:hover .tip { opacity: 1; }
+
+  /* tags: stamps (default) / chips */
+  body[data-tags="chips"] .tagstamp { rotate: none; text-transform: none; font: 400 12px var(--body); letter-spacing: 0; color: var(--soft); border-color: var(--line); background: color-mix(in srgb, var(--soft) 8%, var(--sheet)); }
+  body[data-tags="chips"] .tagstamp.empty { color: var(--muted); }
+
+  /* ground: paper (default) / sepia / night */
+  body[data-theme="sepia"] {
+    --ground: #f8efdb; --sheet: #f3e9d4; --ink: #35271f; --soft: #65503f; --muted: #65503f;
+    --line: #d8c6a5; --sienna: #783b3b; --coffee: #35271f;
+    background: radial-gradient(ellipse at 20% 0%, #fdf6e6, transparent 60%), radial-gradient(ellipse at 100% 100%, #e8d5ac, transparent 55%), var(--ground);
+  }
+  body[data-theme="night"] {
+    --ground: #1c1a17; --sheet: #282521; --ink: #e9e0ce; --soft: #b7aa94; --muted: #9c907c;
+    --line: #3a352c; --sienna: #d0a35a; --coffee: #3a352c;
+    background: radial-gradient(ellipse at 20% 0%, #26221d, transparent 60%), radial-gradient(ellipse at 100% 100%, #14120e, transparent 55%), var(--ground);
+  }
+  body[data-theme="night"] .sblock .txt { background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink) 50%, transparent) 0 26px, transparent 26px 34px); }
+  body[data-theme="night"] .sheet { background: radial-gradient(#e9e0ce09 1px, transparent 1px) 0 0/5px 5px, var(--sheet); }
+  body[data-theme="night"] .savebar { box-shadow: 0 -10px 24px -18px #000; }
+
+  /* lab panel */
+  .lab {
+    position: fixed; right: 16px; bottom: 66px; z-index: 30; width: 224px;
+    background: color-mix(in srgb, var(--coffee) 94%, black); color: #efe7d6;
+    border-radius: 10px; font-family: var(--ui); font-size: 12px;
+    box-shadow: 0 16px 40px -12px rgba(0,0,0,.6); overflow: hidden;
+  }
+  .lab summary { cursor: pointer; padding: 10px 12px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #cfc5ac; list-style: none; display: flex; justify-content: space-between; }
+  .lab summary::-webkit-details-marker { display: none; }
+  .lab .lab-body { padding: 4px 12px 12px; }
+  .lab-row { margin: 9px 0; }
+  .lab-row .lr-name { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #a89c85; margin-bottom: 5px; }
+  .lab-pills { display: flex; flex-wrap: wrap; gap: 5px; }
+  .lab-pills button {
+    font: 500 11px var(--ui); padding: 4px 9px; border-radius: 20px; cursor: pointer;
+    border: 1px solid #5a5243; background: none; color: #cfc5ac;
+  }
+  .lab-pills button[aria-pressed="true"] { background: #d0a35a; border-color: #d0a35a; color: #26211a; font-weight: 600; }
+  .lab-copy { width: 100%; margin-top: 10px; font: 500 11px var(--ui); padding: 6px; border-radius: 6px; border: 1px solid #5a5243; background: none; color: #cfc5ac; cursor: pointer; }
+  .lab-copy:hover { border-color: #cfc5ac; }
+  @media (max-width: 900px) { .lab { bottom: auto; top: 12px; right: 12px; } }
+</style>
+</head>
+<body>
+  <header class="phead">
+  <div class="h-stamp">
+    <span class="stamp" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20h16M6 20v-5h12v5M8 15V9h8v6M12 9V5M9 5h6"/></svg>Press room</span>
+    <div class="h-left">
+      <p class="kicker">Paper settings</p>
+      <h1 class="pname"><span class="the">the</span>Daily Tea</h1>
+      <p class="p-sub">The room behind the counter — shape what the next edition prints.</p>
+    </div>
+  </div>
+  <div class="h-mast">
+    <div class="mast-card">
+      <p class="kicker" style="margin:0">Paper settings</p>
+      <div class="mm-name">The Daily Tea</div>
+      <div class="mm-tg">A finite paper for people who follow things</div>
+      <div class="mm-dl"><span>Editing</span><span>Mon 12 Oct 2026</span><span>No. 47</span></div>
+    </div>
+  </div>
+  <div class="h-quiet">
+    <span class="stamp" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20h16M6 20v-5h12v5M8 15V9h8v6M12 9V5M9 5h6"/></svg>Press room</span>
+    <p class="q-lead">Editing <span class="q-name">The Daily Tea</span></p>
+  </div>
+  <div class="h-right">
+    <p class="kicker">Next edition</p>
+    <p class="next-edition"><strong>Tomorrow</strong> · 07:00 · the new shape takes effect then</p>
+    <a class="back" href="#">← Back to your paper</a>
+  </div>
+</header>
+
+<div class="desk">
+  <div class="draftcol">
+    <section class="block" aria-labelledby="sched-h">
+      <p class="b-kicker" id="sched-h">The press’s clock</p>
+      <p class="coverage" style="margin:0 0 14px">Next edition: <strong>Tomorrow, 07:00</strong> — a new edition waits for you the next time you visit.</p>
+      <div class="sched-grid">
+        <div>
+          <span class="flabel">Days</span>
+          <div class="days pills" id="daysPills">
+            <button class="day on" type="button" aria-pressed="true">Mon</button>
+            <button class="day on" type="button" aria-pressed="true">Tue</button>
+            <button class="day on" type="button" aria-pressed="true">Wed</button>
+            <button class="day on" type="button" aria-pressed="true">Thu</button>
+            <button class="day on" type="button" aria-pressed="true">Fri</button>
+            <button class="day" type="button" aria-pressed="false">Sat</button>
+            <button class="day" type="button" aria-pressed="false">Sun</button>
+          </div>
+          <div class="days beads" id="daysBeads">
+            <button class="bead on" type="button" aria-label="Monday" aria-pressed="true">M<span class="tip">Monday</span></button>
+            <button class="bead on" type="button" aria-label="Tuesday" aria-pressed="true">T<span class="tip">Tuesday</span></button>
+            <button class="bead on" type="button" aria-label="Wednesday" aria-pressed="true">W<span class="tip">Wednesday</span></button>
+            <button class="bead on" type="button" aria-label="Thursday" aria-pressed="true">T<span class="tip">Thursday</span></button>
+            <button class="bead on" type="button" aria-label="Friday" aria-pressed="true">F<span class="tip">Friday</span></button>
+            <button class="bead" type="button" aria-label="Saturday" aria-pressed="false">S<span class="tip">Saturday</span></button>
+            <button class="bead" type="button" aria-label="Sunday" aria-pressed="false">S<span class="tip">Sunday</span></button>
+          </div>
+        </div>
+        <div>
+          <span class="flabel">Time · your time</span>
+          <input class="input" type="time" value="07:00" step="60" style="width:120px">
+          <p class="hint">The press runs while you sleep.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" aria-labelledby="cov-h">
+      <p class="b-kicker" id="cov-h">Your sources</p>
+      <p class="coverage" style="margin:0"><span class="ok"><strong>9 of 9</strong> sources print in a section.</span></p>
+      <div class="coverage warn" hidden><b>1 source</b> is in no section, so it will not print. Give it a tag on <a href="#">the sources page</a>, or leave a section open to every source.</div>
+    </section>
+
+    <section class="block ledger" aria-labelledby="layout-h">
+      <p class="b-kicker" id="layout-h" style="padding:16px 18px 10px">The layout — printed in this order</p>
+      <div class="sec-row active" data-sec="0">
+        <button class="sec-head" type="button" aria-expanded="true">
+          <span class="folio">A1</span>
+          <span class="sec-title">Front Page <span class="count">· 9 sources reach it</span></span>
+          <span class="sec-open">Close</span>
+          <span class="sec-sent">About 4 articles, at most 1 page.</span>
+        </button>
+        <div class="editor">
+          <div class="qgroup">
+            <p class="q"><b>Who writes here?</b> <span class="why">Tags group your sources; pin the ones that belong regardless.</span></p>
+            <span class="flabel" style="display:block; margin-top:8px">Tags</span>
+            <div class="tagsrow">
+              <span class="tagstamp empty">No tags — every source can reach this section</span>
+              <input class="input" style="flex:1; min-width:150px" placeholder="Add a tag, e.g. Tech, Local" list="paper-tags">
+              <datalist id="paper-tags"></datalist>
+            </div>
+            <span class="flabel" style="display:block; margin-top:14px">Pinned sources</span>
+            <input class="input search" type="search" placeholder="Search by name or tag">
+            <div class="pins"><span class="pin"><input type="checkbox"> The Batch</span><span class="pin"><input type="checkbox"> Harvest &amp; Home</span><span class="pin"><input type="checkbox"> The Ledger</span></div>
+            <p class="hint">None pinned. A tag already groups sources — pin one only when it belongs here and no tag says so.</p>
+          </div>
+
+          <div class="qgroup">
+            <p class="q"><b>What kinds print?</b> <span class="why">Nothing ticked prints every kind.</span></p>
+            <div class="kinds">
+              <label class="kind on"><input type="checkbox" checked><span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 6h14M5 10h14M5 14h9M5 18h6"/></svg></span>Articles</label>
+              <label class="kind on"><input type="checkbox" checked><span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M10 9.5l5 2.5-5 2.5z"/></svg></span>Videos</label>
+              <label class="kind"><input type="checkbox"><span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12h2l2-5 3 10 2.5-7 1.5 2h5"/></svg></span>Audio</label>
+              <label class="kind"><input type="checkbox"><span class="glyph" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M4 10h16M9 4v4M15 4v4"/></svg></span>Events</label>
+            </div>
+          </div>
+
+          <div class="qgroup">
+            <p class="q"><b>How much?</b> <span class="why">The section’s budget, and its blocks in reading order.</span></p>
+            <div class="frow">
+              <div><span class="flabel">Length</span>
+                <select class="input" style="width:100%"><option selected>1 page</option><option>2 pages</option><option>As long as the items need</option></select></div>
+              <div><span class="flabel">How far back</span>
+                <select class="input" style="width:100%"><option>24 hours</option><option selected>7 days</option><option>3 days</option></select></div>
+            </div>
+            <div class="blocklist">
+              <div class="bcard sel" data-block="lead">
+                <span class="penmark" aria-hidden="true">✎</span>
+                <p class="bname">Lead story</p>
+                <p class="bsent">One story, the size of the room.</p>
+                <div class="bgrid">
+                  <div>
+                    <span class="flabel">Look</span>
+                    <div class="looks" data-lookgroup="lead">
+                      <button class="look" type="button" data-cap="The composer picks what the type suits."><span class="lk" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z"/></svg></span>Auto</button>
+                      <button class="look on" type="button" data-cap="A headline, a deck and running text."><span class="lk" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 5h11" stroke-width="3"/><path d="M5 10h14M5 13h14M5 16h14M5 19h9"/></svg></span>Story</button>
+                      <button class="look" type="button" data-cap="Short items stacked under one heading."><span class="lk" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 4h8" stroke-width="2.5"/><path d="M5 9h12M5 12h9M5 16h12M5 19h9"/></svg></span>Brief</button>
+                      <button class="look" type="button" data-cap="One line each, like an index."><span class="lk" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 6h14M5 10h14M5 14h14M5 18h14"/></svg></span>Headlines</button>
+                      <button class="look" type="button" data-cap="A line and a small picture each."><span class="lk" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="5" width="5" height="5"/><path d="M12 7h8M4 15h5M12 17h8"/></svg></span>List + pic</button>
+                      <button class="look" type="button" data-cap="A grid of pictures with captions."><span class="lk" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/></svg></span>Covers</button>
+                      <button class="look" type="button" data-cap="Grouped by day, with a date header."><span class="lk" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4h16" stroke-width="2.5"/><path d="M4 9h5M4 13h5M4 17h5M12 9h8M12 13h8M12 17h8"/></svg></span>Calendar</button>
+                    </div>
+                  </div>
+                  <div>
+                    <span class="flabel">Width</span>
+                    <div class="widths" data-widthgroup="lead">
+                      <button class="width-opt" type="button"><span class="wbar" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Auto</button>
+                      <button class="width-opt on" type="button"><span class="wbar" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="rail"></i><i class="rail"></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Narrow</button>
+                      <button class="width-opt" type="button"><span class="wbar" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Half</button>
+                      <button class="width-opt" type="button"><span class="wbar" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="rail"></i><i class="rail"></i><i class="rail"></i><i class="rail"></i></span>Wide</button>
+                      <button class="width-opt" type="button"><span class="wbar" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>Full</button>
+                    </div>
+                  </div>
+                  <div>
+                    <span class="flabel">Items</span>
+                    <input class="input num" type="number" min="1" max="30" value="1">
+                  </div>
+                </div>
+                <label class="archive-line"><input type="checkbox"><span>Also use the archive</span><span class="why">— 3 stories older than 7 days could print here.</span></label>
+              </div>
+              <div class="bcard" data-block="rest">
+                <span class="penmark" aria-hidden="true">✎</span>
+                <p class="bname">The rest</p>
+                <p class="bsent">The remaining stories, in columns.</p>
+                <div class="bgrid">
+                  <div>
+                    <span class="flabel">Look</span>
+                    <div class="looks" data-lookgroup="rest">
+                      <button class="look" type="button" data-cap="The composer picks what the type suits."><span class="lk" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z"/></svg></span>Auto</button>
+                      <button class="look on" type="button" data-cap="A headline, a deck and running text."><span class="lk" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 5h11" stroke-width="3"/><path d="M5 10h14M5 13h14M5 16h14M5 19h9"/></svg></span>Story</button>
+                      <button class="look" type="button" data-cap="Short items stacked under one heading."><span class="lk" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 4h8" stroke-width="2.5"/><path d="M5 9h12M5 12h9M5 16h12M5 19h9"/></svg></span>Brief</button>
+                      <button class="look" type="button" data-cap="One line each, like an index."><span class="lk" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 6h14M5 10h14M5 14h14M5 18h14"/></svg></span>Headlines</button>
+                      <button class="look" type="button" data-cap="A line and a small picture each."><span class="lk" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="5" width="5" height="5"/><path d="M12 7h8M4 15h5M12 17h8"/></svg></span>List + pic</button>
+                      <button class="look" type="button" data-cap="A grid of pictures with captions."><span class="lk" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/></svg></span>Covers</button>
+                      <button class="look" type="button" data-cap="Grouped by day, with a date header."><span class="lk" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4h16" stroke-width="2.5"/><path d="M4 9h5M4 13h5M4 17h5M12 9h8M12 13h8M12 17h8"/></svg></span>Calendar</button>
+                    </div>
+                  </div>
+                  <div>
+                    <span class="flabel">Width</span>
+                    <div class="widths" data-widthgroup="rest">
+                      <button class="width-opt on" type="button"><span class="wbar" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Auto</button>
+                      <button class="width-opt" type="button"><span class="wbar" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="rail"></i><i class="rail"></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Narrow</button>
+                      <button class="width-opt" type="button"><span class="wbar" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></span>Half</button>
+                      <button class="width-opt" type="button"><span class="wbar" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="rail"></i><i class="rail"></i><i class="rail"></i><i class="rail"></i></span>Wide</button>
+                      <button class="width-opt" type="button"><span class="wbar" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>Full</button>
+                    </div>
+                  </div>
+                  <div>
+                    <span class="flabel">Items</span>
+                    <input class="input num" type="number" min="1" max="30" value="4">
+                  </div>
+                </div>
+                <div class="bmove"><button class="iconbtn" type="button" aria-label="Move The rest up">↑</button><button class="iconbtn" type="button" aria-label="Move The rest down" disabled>↓</button></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="sec-row" data-sec="1">
+        <button class="sec-head" type="button" aria-expanded="false">
+          <span class="folio">A2</span>
+          <span class="sec-title">The Batch <span class="count">· 5 sources reach it</span></span>
+          <span class="sec-open">Edit</span>
+          <span class="sec-sent">3 articles, 1 page.</span>
+        </button>
+        <div class="editor" hidden>
+          <div class="qgroup">
+            <p class="q"><b>Who writes here?</b></p>
+            <div class="tagsrow"><span class="tagstamp">Tech</span></div>
+          </div>
+          <div class="qgroup">
+            <p class="q"><b>How much?</b></p>
+            <div class="frow">
+              <div><span class="flabel">Length</span><select class="input" style="width:100%"><option selected>1 page</option><option>2 pages</option></select></div>
+              <div><span class="flabel">How far back</span><select class="input" style="width:100%"><option>24 hours</option><option selected>7 days</option><option>3 days</option></select></div>
+            </div>
+            <p class="hint">This section prints as one block. Widen its area on the sheet to split it.</p>
+          </div>
+        </div>
+      </div>
+      <div class="sec-row" data-sec="2">
+        <button class="sec-head" type="button" aria-expanded="false">
+          <span class="folio">A3</span>
+          <span class="sec-title">Harvest &amp; Home <span class="count">· 2 sources reach it</span></span>
+          <span class="sec-open">Edit</span>
+          <span class="sec-sent">2 articles, 1 page.</span>
+        </button>
+        <div class="editor" hidden>
+          <div class="qgroup">
+            <p class="q"><b>Who writes here?</b></p>
+            <div class="tagsrow"><span class="tagstamp">Food</span><span class="tagstamp">Local</span></div>
+          </div>
+          <div class="qgroup">
+            <p class="q"><b>How much?</b></p>
+            <div class="frow">
+              <div><span class="flabel">Length</span><select class="input" style="width:100%"><option selected>1 page</option><option>2 pages</option></select></div>
+              <div><span class="flabel">How far back</span><select class="input" style="width:100%"><option>24 hours</option><option selected>7 days</option><option>3 days</option></select></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="sec-row" data-sec="3">
+        <button class="sec-head" type="button" aria-expanded="false">
+          <span class="folio">A4</span>
+          <span class="sec-title">Markets <span class="count">· 2 sources reach it</span></span>
+          <span class="sec-open">Edit</span>
+          <span class="sec-sent">2 articles, as long as the items need.</span>
+        </button>
+        <div class="editor" hidden>
+          <div class="qgroup">
+            <p class="q"><b>Who writes here?</b></p>
+            <div class="tagsrow"><span class="tagstamp">Money</span></div>
+          </div>
+          <div class="qgroup">
+            <p class="q"><b>How much?</b></p>
+            <div class="frow">
+              <div><span class="flabel">Length</span><select class="input" style="width:100%"><option>1 page</option><option>2 pages</option><option selected>As long as the items need</option></select></div>
+              <div><span class="flabel">How far back</span><select class="input" style="width:100%"><option>24 hours</option><option>3 days</option><option selected>7 days</option></select></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="addrow">
+      <button class="addsec" type="button" id="addSec">+ Add a section</button>
+      <button class="discard" type="button" id="resetLink">Reset to the Front page preset</button>
+    </div>
+  </div>
+
+  <aside class="drawing" aria-label="The paper, drawn">
+    <p class="dlabel">The paper, drawn from your draft</p>
+    <div class="sheet">
+      <div class="smast">
+        <div class="nm">The Daily Tea</div>
+        <div class="tg">A finite paper for people who follow things</div>
+        <div class="dl"><span>Monday 12 October 2026</span><span>No. 47</span><span>A1</span></div>
+      </div>
+      <div class="sblock sel" data-sec="0" data-block="lead" tabindex="0" role="button" aria-label="Lead story block">
+        <div class="bk">Lead · story · 1</div>
+        <h4>Local model beats frontier on tea-leaf classification, at 1/40th the cost</h4>
+        <p class="dek">And what the small labs are doing about it — a field report from the batch floor.</p>
+        <div class="txt" style="width:96%"></div>
+        <div class="txt" style="width:92%"></div>
+      </div>
+      <div class="sruldbl"></div>
+      <div class="sblock" data-sec="0" data-block="rest" tabindex="0" role="button" aria-label="The rest block">
+        <div class="scols s2">
+          <div><div class="bk">Column</div><h4 style="font-size:10.5px">The patch that outlived three vendors</h4><div class="txt" style="width:98%"></div><div class="txt" style="width:94%"></div></div>
+          <div><div class="bk">Column</div><h4 style="font-size:10.5px">Quince season, defended</h4><div class="txt" style="width:98%"></div><div class="txt" style="width:90%"></div></div>
+        </div>
+      </div>
+      <div class="sec-cap">The Batch</div>
+      <div class="sblock" data-sec="1" tabindex="0" role="button" aria-label="The Batch section">
+        <div class="scols s3">
+          <div><h4 style="font-size:9.5px">A changelog older than the company</h4><div class="txt" style="width:95%"></div><div class="txt" style="width:99%"></div><div class="txt" style="width:88%"></div></div>
+          <div><h4 style="font-size:9.5px">Notes from the build floor</h4><div class="txt" style="width:99%"></div><div class="txt" style="width:93%"></div><div class="txt" style="width:97%"></div></div>
+          <div><h4 style="font-size:9.5px">The quiet migration</h4><div class="txt" style="width:96%"></div><div class="txt" style="width:91%"></div><div class="txt" style="width:98%"></div></div>
+        </div>
+      </div>
+      <div class="sec-cap">Harvest &amp; Home</div>
+      <div class="sblock" data-sec="2" tabindex="0" role="button" aria-label="Harvest and Home section">
+        <div class="scols s2">
+          <div><h4 style="font-size:10px">A cook keeps the last crate out of the jam pot</h4><div class="txt" style="width:97%"></div><div class="txt" style="width:92%"></div></div>
+          <div><h4 style="font-size:10px">Orchard, late: picking by moonlight</h4><div class="txt" style="width:99%"></div><div class="txt" style="width:89%"></div></div>
+        </div>
+      </div>
+      <div class="sec-cap">Markets</div>
+      <div class="sblock" data-sec="3" tabindex="0" role="button" aria-label="Markets section">
+        <div class="scols s2">
+          <div><h4 style="font-size:10px">Small funds, long hold: the case for staying put</h4><div class="txt" style="width:96%"></div><div class="txt" style="width:94%"></div></div>
+          <div><h4 style="font-size:10px">Twelve years of quiet compounding</h4><div class="txt" style="width:98%"></div><div class="txt" style="width:91%"></div></div>
+        </div>
+      </div>
+      <p class="colophon-s">❧ &nbsp;All the news you chose. And then, a little quiet.</p>
+    </div>
+  </aside>
+</div>
+
+<div class="savebar">
+  <div class="inner">
+    <span class="dot" aria-hidden="true"></span>
+    <p class="savehint" role="status" id="savehint"><b>Unsaved changes</b> — <span class="quiet">2 blocks and a kind edited. Saved settings take effect on the next edition.</span></p>
+    <div class="saveacts">
+      <button type="button" class="discard" id="discardBtn">Discard</button>
+      <button type="button" class="save-btn" id="saveBtn">Save changes</button>
+    </div>
+  </div>
+</div>
+
+<details class="lab" id="lab">
+  <summary>Play with it <span>▾</span></summary>
+  <div class="lab-body">
+    <div class="lab-row"><div class="lr-name">Header</div><div class="lab-pills" data-axis="h"><button type="button" data-v="stamp" aria-pressed="true">Stamp</button><button type="button" data-v="mast" aria-pressed="false">Masthead</button><button type="button" data-v="quiet" aria-pressed="false">Quiet</button></div></div>
+    <div class="lab-row"><div class="lr-name">Sheet</div><div class="lab-pills" data-axis="sheet"><button type="button" data-v="tilt" aria-pressed="true">Tilted</button><button type="button" data-v="flat" aria-pressed="false">Flat</button><button type="button" data-v="tray" aria-pressed="false">Paper tray</button></div></div>
+    <div class="lab-row"><div class="lr-name">Days</div><div class="lab-pills" data-axis="days"><button type="button" data-v="pills" aria-pressed="true">Pills</button><button type="button" data-v="beads" aria-pressed="false">Beads</button></div></div>
+    <div class="lab-row"><div class="lr-name">Tags</div><div class="lab-pills" data-axis="tags"><button type="button" data-v="stamps" aria-pressed="true">Stamps</button><button type="button" data-v="chips" aria-pressed="false">Chips</button></div></div>
+    <div class="lab-row"><div class="lr-name">Ground</div><div class="lab-pills" data-axis="theme"><button type="button" data-v="paper" aria-pressed="true">Paper</button><button type="button" data-v="sepia" aria-pressed="false">Sepia</button><button type="button" data-v="night" aria-pressed="false">Night</button></div></div>
+    <button class="lab-copy" id="copyPicks" type="button">Copy my picks</button>
+  </div>
+</details>
+
+<script>
+  const body = document.body;
+  body.dataset.h = 'stamp'; body.dataset.sheet = 'tilt'; body.dataset.days = 'pills'; body.dataset.tags = 'stamps'; body.dataset.theme = 'paper';
+
+  /* lab panel */
+  document.querySelectorAll('.lab-pills').forEach(group => {
+    group.addEventListener('click', (e) => {
+      const btn = e.target.closest('button'); if (!btn) return;
+      group.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+      body.dataset[group.dataset.axis] = btn.dataset.v;
+    });
+  });
+  document.getElementById('copyPicks').addEventListener('click', async () => {
+    const picks = {};
+    document.querySelectorAll('.lab-pills').forEach(g => picks[g.dataset.axis] = g.querySelector('[aria-pressed="true"]').dataset.v);
+    try { await navigator.clipboard.writeText(JSON.stringify(picks)); document.getElementById('lab').open = false; }
+    catch { prompt('Copy your picks:', JSON.stringify(picks)); }
+  });
+
+  /* ledger open/close */
+  function setSection(i, open) {
+    const rs = Array.from(document.querySelectorAll('.sec-row'));
+    rs.forEach((r, j) => {
+      const ed = r.querySelector('.editor');
+      const hd = r.querySelector('.sec-head');
+      const o = j === i ? open : false;
+      ed.hidden = !o;
+      hd.setAttribute('aria-expanded', String(o));
+      r.querySelector('.sec-open').textContent = o ? 'Close' : 'Edit';
+      r.classList.toggle('active', o);
+    });
+  }
+  document.querySelector('.ledger').addEventListener('click', (e) => {
+    const head = e.target.closest('.sec-head'); if (!head) return;
+    const row = head.parentElement;
+    const i = Array.from(row.parentElement.children).filter(c => c.classList.contains('sec-row')).indexOf(row);
+    setSection(i, row.querySelector('.editor').hidden);
+  });
+
+  /* sheet <-> ledger sync */
+  const sheetBlocks = Array.from(document.querySelectorAll('.sblock'));
+  function selectBlock(sec, block) {
+    setSection(sec, true);
+    Array.from(document.querySelectorAll('.bcard')).forEach(b => b.classList.toggle('sel', !!block && b.dataset.block === block));
+    sheetBlocks.forEach(b => b.classList.toggle('sel', b.dataset.sec === String(sec) && (block ? b.dataset.block === block : true)));
+    if (block) {
+      const row = Array.from(document.querySelectorAll('.bcard')).find(b => b.dataset.block === block);
+      if (row) row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  }
+  sheetBlocks.forEach(b => {
+    const go = () => selectBlock(Number(b.dataset.sec), b.dataset.block || null);
+    b.addEventListener('click', go);
+    b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+  });
+  document.querySelector('.draftcol').addEventListener('click', (e) => {
+    const b = e.target.closest('.bcard');
+    if (b && !e.target.closest('button, input, select')) selectBlock(0, b.dataset.block);
+  });
+
+  /* look / width / kind / day / pin toggles */
+  document.querySelectorAll('.looks').forEach(g => g.addEventListener('click', (e) => {
+    const btn = e.target.closest('.look'); if (!btn) return;
+    g.querySelectorAll('.look').forEach(b => b.classList.toggle('on', b === btn));
+    let cap = g.parentElement.querySelector('.lookcap');
+    if (!cap) { cap = document.createElement('p'); cap.className = 'lookcap'; g.parentElement.appendChild(cap); }
+    cap.textContent = btn.dataset.cap;
+  }));
+  document.querySelectorAll('.widths').forEach(g => g.addEventListener('click', (e) => {
+    const btn = e.target.closest('.width-opt'); if (!btn) return;
+    g.querySelectorAll('.width-opt').forEach(b => b.classList.toggle('on', b === btn));
+  }));
+  document.querySelectorAll('.kind').forEach(k => k.addEventListener('click', (e) => {
+    if (e.target.tagName !== 'INPUT') return;
+    k.classList.toggle('on', e.target.checked);
+  }));
+  document.querySelectorAll('.pin').forEach(p => p.addEventListener('click', (e) => {
+    if (e.target.tagName !== 'INPUT') return;
+    p.classList.toggle('on', e.target.checked);
+  }));
+  document.getElementById('daysPills').addEventListener('click', (e) => {
+    const d = e.target.closest('.day'); if (!d) return;
+    d.classList.toggle('on'); d.setAttribute('aria-pressed', String(d.classList.contains('on')));
+  });
+  document.getElementById('daysBeads').addEventListener('click', (e) => {
+    const d = e.target.closest('.bead'); if (!d) return;
+    d.classList.toggle('on'); d.setAttribute('aria-pressed', String(d.classList.contains('on')));
+  });
+
+  /* save / discard */
+  const hint = document.getElementById('savehint');
+  const saveBtn = document.getElementById('saveBtn');
+  const dot = document.querySelector('.savebar .dot');
+  function setClean() {
+    hint.innerHTML = '<span class="quiet">No unsaved changes. The paper keeps the shape it was printed with.</span>';
+    dot.style.background = 'var(--muted)';
+    document.getElementById('discardBtn').style.display = 'none';
+  }
+  saveBtn.addEventListener('click', () => {
+    saveBtn.disabled = true; saveBtn.textContent = 'Saving…';
+    setTimeout(() => { saveBtn.disabled = false; saveBtn.textContent = 'Saved'; setClean(); }, 700);
+  });
+  document.getElementById('discardBtn').addEventListener('click', setClean);
+  document.getElementById('resetLink').addEventListener('click', () => alert('This would replace 4 sections and 3 blocks with the Front page preset. Your schedule stays.'));
+  document.getElementById('addSec').addEventListener('click', () => {
+    const row = document.createElement('div');
+    row.className = 'sec-row'; row.dataset.sec = '4';
+    row.innerHTML = '<button class="sec-head" type="button" aria-expanded="false"><span class="folio">A5</span><span class="sec-title">New section <span class="count">· no sources yet</span></span><span class="sec-open">Edit</span><span class="sec-sent">Give it a tag or a pinned source and it will print.</span></button><div class="editor" hidden><div class="qgroup"><p class="q"><b>Who writes here?</b></p><div class="tagsrow"><span class="tagstamp empty">No tags yet</span></div></div></div>';
+    document.querySelector('.ledger').appendChild(row);
+    row.querySelector('.sec-head').click();
+  });
+</script>
+</body>
+</html>

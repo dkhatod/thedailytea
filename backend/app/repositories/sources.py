@@ -20,6 +20,7 @@ from app.repositories.base import BaseRepository, rowcount
 from app.repositories.errors import NotFoundError
 
 ALIAS_MAX = 32
+SOURCE_FAILURE_THRESHOLD = 3
 
 
 @dataclass(frozen=True)
@@ -50,6 +51,9 @@ class LinkedSource:
     # Entries the latest run produced. 0 on an OK run: the feed read fine but held
     # nothing the paper can print (no full article text).
     last_run_items: int | None = None
+    # The short technical note the run recorded (e.g. "http 400"), so the card
+    # can name the evidence instead of only the kind (docs/adr/0061).
+    last_run_error_detail: str | None = None
 
 
 @dataclass(frozen=True)
@@ -228,6 +232,26 @@ class SourceRepository(BaseRepository):
         )
         return chosen
 
+    async def tag_context(self) -> list[dict[str, object]]:
+        """Every live link of this user, with the source's tags and plugin.
+
+        One row per (paper, source). The tag dry run needs the source's own
+        tags and the plugin that decides which kinds it may emit; it must never
+        read another user's rows.
+        """
+        rows = await self._session.execute(
+            text(
+                "SELECT ps.profile_id, ps.alias, s.id AS source_id, s.plugin_id, s.tags"
+                " FROM profile_sources ps"
+                " JOIN sources s ON s.id = ps.source_id AND s.user_id = ps.user_id"
+                " WHERE ps.user_id = :user_id AND s.enabled AND s.archived_at IS NULL"
+                "   AND NOT ps.muted"
+                " ORDER BY ps.profile_id, ps.alias"
+            ),
+            {"user_id": self.user_id},
+        )
+        return [dict(record) for record in rows.mappings()]
+
     async def list_for_profile(self, profile_id: uuid.UUID) -> list[LinkedSource]:
         """The paper's live sources with their latest run, in alias order."""
         rows = await self._session.execute(
@@ -237,7 +261,8 @@ class SourceRepository(BaseRepository):
                 " coalesce(st.health, 'unknown') AS health,"
                 " coalesce(st.consecutive_failures, 0) AS consecutive_failures,"
                 " ps.alias, ps.priority, ps.muted,"
-                " r.status AS run_status, r.error_code AS run_error, r.started_at AS run_at,"
+                " r.status AS run_status, r.error_code AS run_error,"
+                " r.error_detail AS run_error_detail, r.started_at AS run_at,"
                 " r.items_seen AS run_items,"
                 " (SELECT max(started_at) FROM source_runs"
                 "   WHERE source_id = s.id AND user_id = :user_id"
@@ -246,7 +271,8 @@ class SourceRepository(BaseRepository):
                 " JOIN sources s ON s.id = ps.source_id AND s.user_id = ps.user_id"
                 " LEFT JOIN source_state st ON st.source_id = s.id"
                 " LEFT JOIN LATERAL ("
-                "   SELECT status, error_code, started_at, items_seen FROM source_runs"
+                "   SELECT status, error_code, error_detail, started_at, items_seen"
+                "   FROM source_runs"
                 "   WHERE source_id = s.id AND user_id = :user_id"
                 "   ORDER BY started_at DESC LIMIT 1"
                 " ) r ON true"
@@ -264,6 +290,7 @@ class SourceRepository(BaseRepository):
                 muted=record["muted"],
                 last_run_status=record["run_status"],
                 last_run_error=record["run_error"],
+                last_run_error_detail=record["run_error_detail"],
                 last_run_at=record["run_at"],
                 last_success_at=record["success_at"],
                 last_run_items=record["run_items"],
@@ -330,6 +357,40 @@ class SourceRepository(BaseRepository):
             raise NotFoundError("source")
         return record[0]
 
+    async def get_plugin_state(self, source_id: uuid.UUID) -> dict[str, Any]:
+        """The plugin's small per-source state (ETag, cursor), scoped by the join.
+
+        A source that exists but has no state row reads as `{}`. Another user's
+        source is `NotFoundError`, as everywhere else in this repository.
+        """
+        row = await self._session.execute(
+            text(
+                "SELECT st.state FROM sources s"
+                " LEFT JOIN source_state st ON st.source_id = s.id"
+                " WHERE s.id = :id AND s.user_id = :user_id"
+            ),
+            {"id": source_id, "user_id": self.user_id},
+        )
+        record = row.first()
+        if record is None:
+            raise NotFoundError("source")
+        value = record[0]
+        return dict(value) if isinstance(value, dict) else {}
+
+    async def set_plugin_state(self, source_id: uuid.UUID, state: dict[str, Any]) -> None:
+        """Write the plugin's state back through the source's scope."""
+        result = await self._session.execute(
+            text(
+                "INSERT INTO source_state (source_id, state)"
+                " SELECT s.id, CAST(:state AS jsonb) FROM sources s"
+                " WHERE s.id = :id AND s.user_id = :user_id"
+                " ON CONFLICT (source_id) DO UPDATE SET state = EXCLUDED.state"
+            ),
+            {"id": source_id, "user_id": self.user_id, "state": json.dumps(state)},
+        )
+        if rowcount(result) == 0:
+            raise NotFoundError("source")
+
     async def update_settings(
         self, source_id: uuid.UUID, *, config: dict[str, Any], secrets_encrypted: bytes | None
     ) -> Source:
@@ -356,6 +417,65 @@ class SourceRepository(BaseRepository):
             raise NotFoundError("source")
         return await self.get(source_id)
 
+    async def set_tags(self, source_id: uuid.UUID, tags: list[str]) -> None:
+        """Replace a source's channels. Another user's source is `NotFoundError`.
+
+        `channels` and `tags` are the same column: a channel is a tag, named
+        by the reader. A set replaces; assign-across-many is `set_tags_many`.
+        """
+        result = await self._session.execute(
+            text(
+                "UPDATE sources SET tags = :tags, updated_at = now()"
+                " WHERE id = :id AND user_id = :user_id"
+                " AND archived_at IS NULL"
+            ),
+            {"id": source_id, "user_id": self.user_id, "tags": tags},
+        )
+        if rowcount(result) == 0:
+            raise NotFoundError("source")
+
+    async def tags_of(self, source_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[str]]:
+        """The live sources among `source_ids` and their channels, in one query.
+
+        A source that is gone, archived, or another user's is simply absent, so
+        the caller can refuse the whole request with one 404.
+        """
+        if not source_ids:
+            return {}
+        rows = await self._session.execute(
+            text(
+                "SELECT id, tags FROM sources"
+                " WHERE id = ANY(string_to_array(:ids, ',')::uuid[])"
+                " AND user_id = :user_id AND archived_at IS NULL"
+            ),
+            {"ids": ",".join(str(i) for i in source_ids), "user_id": self.user_id},
+        )
+        return {record["id"]: list(record["tags"]) for record in rows.mappings()}
+
+    async def set_tags_many(self, updates: dict[uuid.UUID, list[str]]) -> int:
+        """Write several sources' channels in one statement; returns rows changed.
+
+        A bulk assign over hundreds of sources would otherwise be one
+        round-trip each.
+        """
+        if not updates:
+            return 0
+        result = await self._session.execute(
+            text(
+                "UPDATE sources AS s SET tags = u.tags, updated_at = now()"
+                " FROM jsonb_to_recordset(CAST(:updates AS jsonb)) AS u(id uuid, tags text[])"
+                " WHERE s.id = u.id AND s.user_id = :user_id"
+                " AND s.archived_at IS NULL"
+            ),
+            {
+                "updates": json.dumps(
+                    [{"id": str(i), "tags": tags} for i, tags in updates.items()]
+                ),
+                "user_id": self.user_id,
+            },
+        )
+        return rowcount(result)
+
     async def record_outcome(self, source_id: uuid.UUID, *, ok: bool) -> None:
         """Update fetch health after an ingest (docs/plugins.md §6).
 
@@ -368,12 +488,18 @@ class SourceRepository(BaseRepository):
                 " consecutive_failures ="
                 "   CASE WHEN :ok THEN 0 ELSE consecutive_failures + 1 END,"
                 " health = CASE WHEN :ok THEN 'ok'"
-                "   WHEN consecutive_failures + 1 >= 3 THEN 'failed' ELSE 'degraded' END"
+                "   WHEN consecutive_failures + 1 >= :failure_threshold THEN 'failed'"
+                "   ELSE 'degraded' END"
                 " WHERE source_id = ("
                 "   SELECT id FROM sources WHERE id = :id AND user_id = :user_id"
                 " )"
             ),
-            {"id": source_id, "user_id": self.user_id, "ok": ok},
+            {
+                "id": source_id,
+                "user_id": self.user_id,
+                "ok": ok,
+                "failure_threshold": SOURCE_FAILURE_THRESHOLD,
+            },
         )
 
 

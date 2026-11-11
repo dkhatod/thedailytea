@@ -29,6 +29,7 @@ import {
 	printedBlocks,
 	plateAndCuts,
 	sectionLabels,
+	quietNotes,
 	showsTitle,
 	textColumns,
 	type DrawnPage
@@ -134,6 +135,100 @@ describe('the pages the composer froze', () => {
 	it('returns nothing for an edition composed before schema 3', () => {
 		// The reader still has the flow layout for these; that is the fallback.
 		expect(placedPages(paper([{ ...placed(), placement: undefined }]))).toEqual([]);
+	});
+
+	it('names each section on the index line, with the letter it printed at', () => {
+		// The letter comes from the page's own placement, so the index cannot
+		// name a page the section is not on. Here Books starts on B1 because the
+		// front section spent A1.
+		const pages = placedPages(
+			paper(
+				[
+					// Nine rows: the nameplate, the index line, and the section band.
+					placed({ page: 'A1', row: 9 }),
+					placed({ page: 'B1', row: 2 }, { sectionKey: 'books' })
+				],
+				{
+					layout: {
+						schema: 1,
+						name: 'The Daily',
+						sections: [
+							{ key: 'front', title: 'Front Page', span: 12, style: 'lead' },
+							{ key: 'books', title: 'Books', span: 12, style: 'story' }
+						]
+					}
+				}
+			)
+		);
+		expect(pages[0].inside).toEqual([
+			{ title: 'Front Page', letter: 'A1' },
+			{ title: 'Books', letter: 'B1' }
+		]);
+		expect(pages[0].insideRows).toBe(1);
+		// This edition predates the frozen contract, so it keeps the band that
+		// composer charged on the first page (see the contract cases below).
+		expect(pages[0].sectionBandRows).toBe(2);
+	});
+
+	it('carries no lead extent on any page', () => {
+		// The lead token was a probe for the old composer's page 1 (T5c). The
+		// overhaul designs page 1 properly, so the reader carries no extent at
+		// all: no extent can be wrong, and an extent the composer did not charge
+		// for cannot make the index row clip a section entry (production-t5e).
+		const pages = placedPages(
+			paper(
+				[
+					placed({ page: 'A1', row: 9 }, { title: 'The lead' }),
+					placed({ page: 'A3', row: 0, part: 1 }, { title: 'A different story', position: 1 }),
+					placed({ page: 'B1', row: 2, blockKey: 'main' }, { sectionKey: 'books' })
+				],
+				{
+					layout: {
+						schema: 1,
+						name: 'The Daily',
+						sections: [
+							{ key: 'front', title: 'Front Page', span: 12, style: 'lead' },
+							{ key: 'books', title: 'Books', span: 12, style: 'story' }
+						]
+					}
+				}
+			)
+		);
+		for (const page of pages) expect(Object.keys(page)).not.toContain('lead');
+	});
+
+	it('names a section that begins mid-page, where it really begins', () => {
+		// Two sections can share a sheet (ADR-0018). The second one starts below
+		// the first, and the index still names the sheet it printed on.
+		const pages = placedPages(
+			paper(
+				[
+					placed({ page: 'A1', row: 9 }),
+					placed({ page: 'A1', row: 20 }, { sectionKey: 'books' })
+				],
+				{
+					layout: {
+						schema: 1,
+						name: 'The Daily',
+						sections: [
+							{ key: 'front', title: 'Front Page', span: 12, style: 'lead' },
+							{ key: 'books', title: 'Books', span: 12, style: 'story' }
+						]
+					}
+				}
+			)
+		);
+		expect(pages[0].inside ?? []).toEqual([
+			{ title: 'Front Page', letter: 'A1' },
+			{ title: 'Books', letter: 'A1' }
+		]);
+	});
+
+	it('prints no index for a paper with one section', () => {
+		// An index of one entry is noise, and the paper would pay a row for it.
+		const [first] = placedPages(paper([placed({ page: 'A1', row: 6 })]));
+		expect(first.inside).toBeUndefined();
+		expect(first.insideRows).toBeUndefined();
 	});
 
 	it('separates the first page section band from the masthead', () => {
@@ -342,6 +437,26 @@ describe('section labels on a shared sheet', () => {
 	});
 });
 
+describe('quietNotes', () => {
+	it('keeps only the notes charged to this page, in row order', () => {
+		const edition = {
+			notes: [
+				{ key: 'books', title: 'Books', text: 'Nothing new today.', page: 'A1', row: 42 },
+				{ key: 'local', title: 'Local', text: 'Quiet.', page: 'A2', row: 3 },
+				{ key: 'sport', title: 'Sport', text: 'Quiet.', page: 'A1', row: 9 }
+			]
+		} as unknown as Edition;
+		expect(quietNotes({ key: 'A1' } as DrawnPage, edition).map((note) => note.key)).toEqual([
+			'sport',
+			'books'
+		]);
+	});
+
+	it('says nothing for an edition composed before notes existed', () => {
+		expect(quietNotes({ key: 'A1' } as DrawnPage, {} as Edition)).toEqual([]);
+	});
+});
+
 // --- The page contract, as the renderer reads it (docs/page-contract.md) ----
 
 describe('the page contract', () => {
@@ -359,7 +474,10 @@ describe('the page contract', () => {
 		brief: { headlineLines: 2, bodyLines: 6 }
 	};
 
-	it('splits the head rows the composer reserved into nameplate and band', () => {
+	it('gives the first page a nameplate and no band, as the composer charges it', () => {
+		// The opening section's first page is the paper's, so the composer
+		// charges no band there. A band drawn anyway printed two labels on one
+		// row — the sheet's, and the block's own header.
 		const pages = placedPages(
 			paper([placed({ row: 8 })], {
 				composerVersion: '5',
@@ -367,7 +485,18 @@ describe('the page contract', () => {
 			})
 		);
 		expect(pages[0].mastheadRows).toBe(6);
-		expect(pages[0].sectionBandRows).toBe(2);
+		expect(pages[0].sectionBandRows).toBe(0);
+	});
+
+	it('gives a section its band on the page it opens inside the paper', () => {
+		const pages = placedPages(
+			paper([placed({ page: 'A1', row: 8 }), placed({ page: 'B1', row: 2 }, { sectionKey: 'more' })], {
+				composerVersion: '5',
+				geometry: { ...GEOMETRY, contract: CONTRACT }
+			})
+		);
+		expect(pages[1].mastheadRows).toBe(0);
+		expect(pages[1].sectionBandRows).toBe(2);
 	});
 
 	it('keeps the four-row band of an edition composed before the contract', () => {
