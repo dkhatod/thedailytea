@@ -22,6 +22,7 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Final
 
 from app.composition.intent import furniture
+from app.composition.intent.boundaries import split_at_boundaries
 from app.composition.intent.devices import (
     BlockRange,
     Device,
@@ -44,7 +45,6 @@ from app.composition.intent.pagination import (
     estimate_height,
     paginate,
     relocated,
-    split_at_boundaries,
 )
 from app.composition.intent.segments import (
     Exclusion,
@@ -722,7 +722,7 @@ def build_intent(
     fit = paginate(
         _with_devices(printable, {"figure": chosen_figure, "pull_quote": chosen_quote}),
         page_box,
-        roles=roles,
+        roles=roles, owner=owner,
     )
     # A boundary inside a page starts a new page, and the page numbers move with it: the findings
     # are renamed here, so a record written before the split names the page the artifact prints.

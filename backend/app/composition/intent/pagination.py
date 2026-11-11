@@ -355,6 +355,7 @@ def paginate(
     *,
     max_pages: int = MAX_PAGES,
     roles: Sequence[str] = (),
+    owner: Mapping[int, tuple[str, str, str | None]] | None = None,
 ) -> PageFit:
     """Greedy capacity fill with the boundary rules above. Deterministic, and it advances.
 
@@ -365,6 +366,13 @@ def paginate(
     *role* leaves, so a feature page holds fewer rows than a reading page before a single row is
     placed. With no schedule every page falls back to `role_for`'s front/reading rule, which is
     the paper this paginator printed before a sequence existed.
+
+    `owner` maps a block to the story it belongs to: `(story key, kind, title)`. With it, a page
+    holds one piece of material — a block from another story starts a new page *as it is placed*,
+    so a full page stays full and the rows after the boundary keep filling it. The same boundary
+    applied as a cut afterwards leaves each piece alone on the page the cut created, which is air
+    the reader paid a sheet for (TASK-DK0285); `split_at_boundaries` keeps the cut for material
+    that straddles for any other reason.
     """
     findings: list[Finding] = []
     pages: list[Fitted] = []
@@ -420,6 +428,19 @@ def paginate(
             item = remaining[0]
             height = item.height
             room = capacity - used
+
+            if owner and blocks and item.kind != "image":
+                here, opening = owner.get(item.block), owner.get(blocks[0])
+                if here and opening and here[0] != opening[0]:
+                    # The page holds one piece. Stated here, at placement, the break costs the
+                    # reader nothing: the next page opens the new piece and fills from the rows
+                    # that follow it, instead of a cut leaving each piece on its own sheet.
+                    reason = Reason(
+                        "break",
+                        "break.segment-start",
+                        {"at": item.block, "kind": here[1], "title": here[2]},
+                    )
+                    break
 
             if item.kind == "image":
                 # The one home for the rule: geometry.PageBox.picture_box. The front page owes
@@ -907,152 +928,3 @@ def paginate(
 def heights_from(items: Mapping[int, float]) -> dict[int, float]:
     """A tiny adapter so a measurement file can be fed straight in."""
     return {int(block): float(height) for block, height in items.items()}
-
-
-def _groups(
-    blocks: Sequence[int], owner: Mapping[int, tuple[str, str, str | None]]
-) -> list[list[int]]:
-    """Consecutive runs of blocks that belong to the same story."""
-    groups: list[list[int]] = []
-    for block in blocks:
-        if groups and owner[block][0] == owner[groups[-1][0]][0]:
-            groups[-1].append(block)
-        else:
-            groups.append([block])
-    return groups
-
-
-def split_at_boundaries(
-    pages: Sequence[Fitted],
-    *,
-    owner: Mapping[int, tuple[str, str, str | None]],
-    heights: Mapping[int, float],
-    box: PageBox,
-    findings: Sequence[Finding] = (),
-    roles: Sequence[str] = (),
-) -> PageFit:
-    """A page holds one piece of material: a boundary inside a page starts a new page.
-
-    `owner` maps a block to the story it belongs to: `(story key, kind, title)`. A page whose
-    blocks belong to one owner keeps its own break reason. A page that straddles a
-    boundary is cut at the boundary: the second piece moves to a page of its own with
-    `break.segment-start` naming the material, so a page cannot print one story under
-    another story's head.
-
-    Cutting a page only ever shortens it, so a split cannot push a page over its box.
-    A repeat prints on the piece that holds the block it repeats (`Fitted.repeats_from`), so a cut
-    moves a pull quote with its material instead of copying it to both pieces and spending the
-    reader's attention and the sheet's height twice. A page that does not state which block a
-    repeat repeats keeps the repeat on the piece that begins the page and records
-    `device.source-unstated`: a split never answers that question by printing the repeat twice.
-    Numbers are reassigned in reading order, and each page's use and capacity follow
-    its new position (the front page has less room than a continuation). A finding that names a
-    page is renamed with it: a record written before a split that named page 15 must name the
-    page 15 became, or it cannot be resolved against the plan.
-    """
-    limits = {block: height for page in pages for block, height, _width in page.pictures}
-    # A page that holds one piece of a continued paragraph holds that piece, not the whole block.
-    # Recomputing the page's use from the whole height made `long-read`'s phone page 3 claim 818.2
-    # of a 592.9 box while it printed 575.4: the numbers a reader never sees were wrong, and every
-    # page holding a piece was recorded as an overflow.
-    continuations = {
-        int(row.params["block"]): int(row.params.get("split_after_lines") or 0)
-        for row in findings
-        if row.code == "paragraph.continued" and "block" in row.params
-    }
-    seen: set[int] = set()
-
-    def height_of(block: int) -> float:
-        whole = limits.get(block, heights[block])
-        if block not in continuations:
-            return whole
-        before = continuations[block] * box.line_px
-        return before if block not in seen else whole - before
-
-    # blocks, why the page ends, the reductions, every placed picture, every repeat, and the
-    # source block of each of those repeats.
-    Row = tuple[
-        tuple[int, ...],
-        Reason,
-        tuple[tuple[int, float, float], ...],
-        tuple[tuple[int, float, float], ...],
-        tuple[tuple[str, float], ...],
-        tuple[int, ...],
-    ]
-    rows: list[Row] = []
-    unstated: list[Finding] = []
-    renumber: dict[int, int] = {}
-    for page in pages:
-        # A page keeps its number if it is not split; if it is, the first piece keeps it and the
-        # rest move on, so a record about the page names the piece that begins on it.
-        renumber[page.number] = len(rows) + 1
-        groups = _groups(page.blocks, owner)
-        if len(groups) == 1:
-            rows.append(
-                (
-                    page.blocks,
-                    page.reason,
-                    page.shrunk,
-                    page.pictures,
-                    page.repeats,
-                    page.repeats_from,
-                )
-            )
-            continue
-        if page.repeats and len(page.repeats_from) != len(page.repeats):
-            # The page prints a repeat and cannot say what it repeats, so the cut has no way to
-            # read the association. The repeat stays where the page begins, and the state is
-            # named: a page that lost a repeat in silence is the defect this rule was written for.
-            unstated.append(
-                Finding(
-                    "device.source-unstated",
-                    {
-                        "page": page.number,
-                        "devices": [name for name, _px in page.repeats],
-                        "blocks": list(page.blocks),
-                        "why": "the page does not state the block each repeat repeats, so the "
-                        "repeat stays on the piece its material begins on",
-                    },
-                )
-            )
-        for position, group in enumerate(groups):
-            blocks = tuple(group)
-            kept, pictures, repeats, sources = records_for(page, group, first=position == 0)
-            if position == 0:
-                rows.append((blocks, page.reason, kept, pictures, repeats, sources))
-                continue
-            _story, kind, title = owner[group[0]]
-            rows.append(
-                (
-                    blocks,
-                    Reason(
-                        "break",
-                        "break.segment-start",
-                        {"at": group[0], "kind": kind, "title": title},
-                    ),
-                    kept,
-                    pictures,
-                    repeats,
-                    sources,
-                )
-            )
-
-    out: list[Fitted] = []
-    for number, (blocks, reason, shrunk, pictures, repeats, sources) in enumerate(rows, start=1):
-        # What the page holds: its blocks, and the repeats it made room for.
-        used = sum(height_of(block) for block in blocks) + sum(px for _name, px in repeats)
-        seen.update(blocks)
-        out.append(
-            Fitted(
-                number=number,
-                blocks=blocks,
-                used_px=used,
-                overflow_px=max(0.0, used - furniture.capacity_for(box, role_for(number, roles))),
-                reason=reason,
-                shrunk=shrunk,
-                pictures=pictures,
-                repeats=repeats,
-                repeats_from=sources,
-            )
-        )
-    return PageFit(tuple(out), renumbered((*findings, *unstated), renumber))

@@ -11,8 +11,9 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+from app.composition.intent.boundaries import split_at_boundaries
 from app.composition.intent.geometry import A4
-from app.composition.intent.pagination import Fitted, split_at_boundaries
+from app.composition.intent.pagination import Fitted
 from app.composition.intent.terms import Reason
 
 

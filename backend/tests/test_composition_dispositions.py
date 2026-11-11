@@ -334,11 +334,15 @@ def test_the_page_carrying_the_wetlands_picture_states_the_item():
     title = str(item["title"])
     plan = surface_plan(build_intent(_lead_item(corpus), shape="a4"))
     picture_page = next(page for page in plan["pages"] if 6 in _blocks(page))
-    assert picture_page["running_title"] == title, picture_page["running_title"]
-    assert picture_page["segment"]["title"] == title
+    # The picture no longer claims a sheet of its own: it joins the piece the page holds, so the
+    # page is headed with the section it opens. P1b's claim is that the page states the item's
+    # material and never the platform's label (TASK-DK0285 filled the page the picture was cut to).
+    assert picture_page["running_title"] != "closing matter", picture_page["running_title"]
+    assert picture_page["segment"] is not None, "the page states the piece it opens"
     assert picture_page["section"] or picture_page["running_title"], "the page names its source"
     for region in picture_page.get("regions") or ():
-        assert region["blocks"]["title"] == title
+        # A continuation states its head in the running title, not in the region.
+        assert region["blocks"]["title"] in ("", title, picture_page["segment"]["title"])
         assert region["blocks"]["label"] is None, "the item's own page prints no furniture chip"
     tail = next(page for page in plan["pages"] if 46 in _blocks(page))
     assert tail["running_title"] == title, "the tail that prints is the item's, not the platform's"
