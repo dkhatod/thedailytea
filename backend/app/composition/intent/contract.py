@@ -122,6 +122,13 @@ class Page:
     #: page's own material had. `role` above is then the fallback (`reading`), and this is why —
     #: a downgrade a reader can audit, never a silent one (ADR-0071 §7, Q88 §1.3).
     refused: Reason | None = None
+    #: The role the sequence proposed for the material this page opens, and `None` on a page that
+    #: opens nothing new (a continuation). Beside `role`, so a reader can compare what was proposed
+    #: with what the page carries without re-planning the sequence (Q98 §2).
+    proposed: str | None = None
+    #: The proposal this page's own material carried, with the facts that carried it. `refused` is
+    #: its mirror: a page records one or the other, or neither when there was no proposal.
+    earned: Reason | None = None
     used_px: float = 0.0
     overflow_px: float = 0.0
     shrunk: tuple[tuple[int, float, float], ...] = ()
@@ -155,6 +162,8 @@ class Page:
             "jump_head": self.jump_head,
             "note": self.note,
             "refused": None if self.refused is None else self.refused.as_dict(),
+            "proposed": self.proposed,
+            "earned": None if self.earned is None else self.earned.as_dict(),
             "used_px": round(self.used_px, 1),
             "overflow_px": round(self.overflow_px, 1),
             "fits": self.fits,
@@ -217,6 +226,11 @@ class Contract:
     #: what was refused and what was left unplaced. Frozen with the contract, because a page's
     #: role is part of what it prints and an archived edition keeps the roles it was printed with.
     sequence: Any = None
+    #: The roles the pages were **cut against**, in page order: the sequence's schedule, which is
+    #: shorter than the pages when later ones are continuations. It is the reserve every page paid
+    #: and the key a measured height is filed under (`folding.stated_pages`), so a reader of the
+    #: plan needs it stated rather than re-derived — `plan["schedule"]` copies it.
+    schedule: tuple[str, ...] = ()
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -237,6 +251,7 @@ class Contract:
                 "items": [i["id"] for i in self.source["items"]],
             },
             "sequence": None if self.sequence is None else self.sequence.as_dict(),
+            "schedule": list(self.schedule),
             "material_sha256": self.material_sha256,
             "geometry": self.box.as_dict() if self.box is not None else None,
             "findings": [finding.as_dict() for finding in self.findings],
@@ -769,7 +784,7 @@ def build_intent(
         # that opens the item it was made for; every other page of that item is a continuation,
         # and a continuation is a reading page. A proposal this page cannot carry falls back to
         # `reading` with `page.refused` naming what it wanted and what this page had.
-        role, refused = _page_role(
+        role, earned, refused = _page_role(
             page, runs, sequence, proposed, first_printed, lead_profile, body
         )
         span = BlockRange(page.blocks[0], page.blocks[-1] + 1)
@@ -779,6 +794,8 @@ def build_intent(
                 number=page.number,
                 role=role,
                 refused=refused,
+                proposed=proposed if first_printed in page.blocks else None,
+                earned=earned,
                 reason=page.reason,
                 blocks=tuple(page.blocks),
                 ranges=runs,
@@ -1007,6 +1024,7 @@ def build_intent(
         short_blocks=short_blocks(body),
         identity_uncertain=found.identity_uncertain,
         sequence=sequence,
+        schedule=roles,
         accounting=found.accounting(
             index for page in pages for span in page.ranges for index in range(span.start, span.end)
         ),
@@ -1021,24 +1039,52 @@ def _page_role(
     first_printed: int,
     lead_profile: Any,
     body: Sequence[Mapping[str, Any]],
-) -> tuple[str, Reason | None]:
-    """The role this fitted page carries, and the refusal when its material cannot carry it.
+) -> tuple[str, Reason | None, Reason | None]:
+    """The role this fitted page carries, what it earned, and the refusal when it could not.
 
     No sequence: the front/reading rule, exactly as before (`geometry.role_for`). With one: the
-    proposal for the item the page opens, revalidated against the page's own blocks — its own
-    pictures, its own quotation, its own figures (Q90 §1). A page that opens nothing new is a
-    continuation and reads.
+    proposal for the item is re-asked of the page's **own** blocks — its own pictures, its own
+    quotation, its own figures — so a page is never labelled for material it does not print
+    (Q90 §1). Only the page that opens the item can *carry* the proposal: its neighbours were cut
+    against the reading page's reserve, and a role that reserves more would print taller than its
+    box. The question is still asked of every page that prints the item, because the refusal is
+    the record of what the sequence wanted and this page lacked — the second half of a long story
+    is asked for a feature and reads, saying it has neither a picture nor a quotation (Q98 §3).
     """
-    from app.composition.intent.archetypes import page_material, revalidate
+    from app.composition.intent.archetypes import (
+        CLOSE,
+        EARNED,
+        FRONT,
+        READING,
+        page_material,
+        revalidate,
+    )
 
     if sequence is None or sequence.voice is None:
-        return role_for(page.number), None
-    if proposed is None or first_printed not in page.blocks:
-        return "reading", None
+        return role_for(page.number), None, None
+    if proposed is None:
+        # The sequence did not plan a page that opens this material: page one is the front and the
+        # rest read, exactly as the fallback names them. Recorded as no proposal rather than as a
+        # role chosen silently (`role_for`'s own rule for a page past the schedule's end).
+        return role_for(page.number), None, None
     material = page_material(
         lead_profile, body, tuple((run.start, run.end) for run in runs)
     )
-    return revalidate(proposed, material, sequence.voice)
+    role, refused = revalidate(proposed, material, sequence.voice)
+    if first_printed not in page.blocks:
+        return READING, None, refused
+    # `front` is a positional claim and `reading`/`close` are the fallbacks: the role a material
+    # carried is the only one that was *earned* by what the page prints.
+    earned = (
+        Reason(
+            "page",
+            EARNED,
+            {"role": role, "because": material.as_dict()},
+        )
+        if role == proposed and role not in (FRONT, READING, CLOSE)
+        else None
+    )
+    return role, earned, refused
 
 
 def check_contract(contract: Contract, material: Mapping[str, Any]) -> list[Finding]:

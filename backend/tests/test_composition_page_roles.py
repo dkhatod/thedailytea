@@ -41,6 +41,9 @@ FEATURE_DAY = replace(
     pages=tuple(ARCHETYPES),
     devices=frozenset({"band", "placard_index", "statistic", "picture", "plate"}),
 )
+#: The same day, with the pull quote permitted: the falsifier's first half carries a picture **and**
+#: a quotable sentence, so neither half of `plate_or_quote` may be the one that saves the page.
+QUOTE_DAY = replace(FEATURE_DAY, devices=FEATURE_DAY.devices | {"pull_quote"})
 
 
 def paragraph(text: str) -> dict:
@@ -146,6 +149,83 @@ def test_a_proposal_the_page_cannot_carry_falls_back_with_its_refusal() -> None:
     assert page.refused.params["lacked"]["plate_or_quote"] is False
     assert contract.as_dict()["pages"][0]["refused"]["code"] == REFUSED
     assert page.reason.code != REFUSED, "the page's break reason is not the refusal"
+
+
+# --- Q98 §3: the revalidation may not inherit an item-wide shape ---------------------------------
+def test_the_second_half_of_a_long_story_cannot_carry_the_lead_s_feature() -> None:
+    """A page is judged on the material it prints, never on the item's other pages.
+
+    The reviewer's falsifier (Q98 §3): a 60-block story whose first half carries the picture and
+    the quotable sentence earns a `feature` **for the item**. The page whose ranges are the second
+    half prints neither, so it must not carry `feature`: it reads, and its refusal names the
+    picture and the quotation as absent. The page that does print the picture is refused for its
+    block count alone — the difference between the two refusals is the re-scoping.
+    """
+    body = [
+        paragraph(f"Block {n} of the long story, long enough to be a paragraph of prose.")
+        for n in range(60)
+    ]
+    body[13] = paragraph(
+        "The harbour clock is wrong by eleven minutes every morning, and nobody has been able "
+        "to say for certain which of the two the town obeys."
+    )
+    body[20] = {"kind": "image", "url": "https://example.invalid/long-1.jpg"}
+    day = material(
+        {
+            "id": "long",
+            "title": "The long story",
+            "source": "A Source",
+            "byline": "A Source",
+            "deck": "",
+            "kind": "article",
+            "url": "https://example.invalid/long",
+            "body": body,
+        }
+    )
+    profiles = profile_material(day)
+    quotation = profiles["long"].quotation
+    assert quotation is not None and quotation.block == 13, "the premise needs a quotation"
+    assert profiles["long"].printable_pictures, "the premise needs a picture"
+    first_half = page_material(profiles["long"], body, ((0, 30),), items=("long",))
+    assert revalidate("feature", first_half, QUOTE_DAY) == ("feature", None), (
+        "the first half alone must earn the feature, or the falsifier tests nothing"
+    )
+
+    sequence = plan_sequence(profiles, QUOTE_DAY, pages=2)
+    proposed = replace(sequence.pages[0], role="feature")
+    contract = build_intent(day, sequence=replace(sequence, pages=(proposed,)))
+    second = [
+        page
+        for page in contract.pages
+        if page.role != "close" and page.ranges and page.ranges[0].start >= 30
+    ]
+    assert second, "the story must span pages, or the boundary proves nothing"
+    for page in second:
+        blocks = {index for span in page.ranges for index in range(span.start, span.end)}
+        assert page.role == READING, f"page {page.number} carried {page.role} for material it lacks"
+        assert page.refused is not None and page.refused.params["role"] == "feature"
+        assert page.refused.params["lacked"]["plate_or_quote"] is False, (
+            "the refusal names the picture and the quotation as absent"
+        )
+        assert not [index for index in blocks if body[index]["kind"] == "image"]
+        assert quotation.block not in blocks
+        row = contract.as_dict()["pages"][page.number - 1]
+        assert row["refused"]["code"] == REFUSED, "the artifact carries the refusal, not the code"
+
+    # The page that prints the picture is refused for its block count alone: it has a device, and
+    # the second half does not. One rule, two answers, both read from the page's own ranges.
+    pictured = [
+        page
+        for page in contract.pages
+        if any(
+            body[index]["kind"] == "image"
+            for span in page.ranges
+            for index in range(span.start, span.end)
+        )
+    ]
+    assert pictured, "the picture must print somewhere"
+    assert pictured[0].refused is not None
+    assert "plate_or_quote" not in pictured[0].refused.params["lacked"]
 
 
 def test_a_feature_page_reserves_more_than_a_reading_page_and_holds_fewer_rows() -> None:

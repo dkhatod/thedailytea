@@ -21,7 +21,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, Final
 
-from app.composition.intent import furniture
+from app.composition.intent import furniture, pages
 from app.composition.intent.claims import continuation_cause
 from app.composition.intent.contract import Contract, build_intent, check_contract
 from app.composition.intent.ledger import (
@@ -599,12 +599,12 @@ def continuation_findings(plan: Mapping[str, Any], drawn: Mapping[str, Any]) -> 
                     {"block": block, "page": number, "piece": part},
                 )
             )
-    for block, pages in sorted(pieces.items()):
-        numbers = sorted(pages)
+    for block, printed in sorted(pieces.items()):
+        numbers = sorted(printed)
         if len(numbers) != 2:
             continue
         first_page, second_page = numbers
-        first, second = pages[first_page], pages[second_page]
+        first, second = printed[first_page], printed[second_page]
         if second_page - first_page != 1 or part_index(second) != 2:
             findings.append(
                 Finding(
@@ -841,10 +841,12 @@ def slice_report(
     from the DOM: a fold is decided on the page the browser drew, not on two planned sums.
     """
     measured = heights or {}
+    schedules = pages.plan_shapes(material, shapes)
     contracts = {
         shape: build_intent(
             material,
             shape=shape,
+            sequence=schedules[shape],
             heights=measured.get(shape) or None,
             image_shapes=image_shapes,
             device_heights=(device_heights or {}).get(shape) or None,

@@ -229,7 +229,13 @@ def plan_refusal(
         return _unverified(None, "material", "the plan records no material_sha256")
     if recorded != material_sha256(material):
         return _unverified(None, "material", "the plan was cut from other material")
-    if (plan.get("geometry") or {}) != box(shape).as_dict():
+    drawn = plan.get("geometry") or {}
+    today = box(shape).as_dict()
+    if any(drawn.get(key) != value for key, value in today.items()):
+        # Every field of the box, and not the whole record: `geometry` also states the reserve
+        # table and the stance it came from (Q96), which are the page's economy and not its
+        # measure. Comparing the whole record would refuse every plan the day a key is added —
+        # a version nobody reads, with the version read too strictly.
         return _unverified(None, "geometry", f"the plan draws {shape} in another box than today's")
     if _plan_head(plan) is None:
         return _unverified(None, "head", "the plan states no title, deck or byline to bind")
@@ -244,9 +250,14 @@ def _plan_head(plan: Mapping[str, Any]) -> tuple[str, str, str] | None:
     where it opens the piece (`folding.head_digests`). A lead region that states none of the three
     is not a page with no head — it is a plan that cannot say what the head says — so the caller
     refuses the shape and names `head` (Q68).
+
+    The page is the first one that draws a body, not the page whose role is `front`: once a
+    sequence is planned, page one may be a `briefs` page (a short lead is an index entry), and a
+    search for `front` would then file no height for the whole shape while the page in front of
+    the reader stated its head (`TASK-DK0244`).
     """
-    front = next((row for row in plan.get("pages") or () if row.get("role") == "front"), None)
-    regions = (front or {}).get("regions") or ()
+    opening = next((row for row in plan.get("pages") or () if row.get("regions")), None)
+    regions = (opening or {}).get("regions") or ()
     if not regions:
         return None
     blocks = regions[0].get("blocks") or {}
@@ -281,6 +292,10 @@ def plan_identities(
         starts=frozenset(int(row["start"]) for row in plan.get("segments") or () if "start" in row),
         box=box(shape),
         head=head,
+        # The schedule the pages were cut against, as the plan states it: a page's role is part of
+        # the key a height is filed under, so a producer that re-derived it would file every page
+        # the sequence moved (`stated_pages`, Q47 #1, TASK-DK0244).
+        roles=tuple(plan.get("schedule") or ()),
     )
 
 

@@ -56,9 +56,9 @@ def long_body(n=40):
 def test_the_geometry_is_one_home_and_the_plan_carries_it():
     contract = build_intent(material(long_body(12)))
     plan = surface_plan(contract, shape="a4")
-
-    assert plan["geometry"] == A4.as_dict()
-    assert surface_plan(contract, shape="phone")["geometry"] == PHONE.as_dict()
+    # The box's own fields, unchanged. `geometry` also states the reserve table + its stance.
+    assert plan["geometry"].items() >= A4.as_dict().items()
+    assert surface_plan(contract, shape="phone")["geometry"].items() >= PHONE.as_dict().items()
     assert box("a4") is A4 and BOXES["phone"] is PHONE
 
 
