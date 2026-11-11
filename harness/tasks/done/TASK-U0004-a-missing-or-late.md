@@ -147,6 +147,16 @@ status: DONE
   clock race (the scene starts before `clock.pauseAt`): 10 repeats failed
   6/10 on this branch and 8/10 on `main`.
 
+- 2026-11-11: CI slow job (`pytest -m slow`) red on PR #95. Cause was on
+  `main`, not this task: `test_migration_edition_status.py` ran alembic in a
+  subprocess without `SECRETS_KEY` and passed only where a `.env` existed.
+  Reproduced with no `.env` (PR head merged with `a380003^`: 4 failed, pydantic
+  `missing`). Fixed on `main` by `a380003`/`f24ad24`; merged `origin/main` in.
+  Merge work: resolved `/home` conflict (status line + main's Settings link),
+  regenerated OpenAPI and TS client, reordered loader-test mocks to main's new
+  `/v1/me` order, raised size budgets for `api/v1/schedules.py` (74 -> 105)
+  and `home/+page.svelte` (226 -> 242). Playwright not re-run after merge.
+
 ## Recall
 ### 2026-11-06T07:40:25+00:00 composition: RULE-006, INBOX, INBOX
 ### 2026-11-06T07:40:25+00:00 api: none
@@ -192,6 +202,10 @@ status: DONE
 - kind: command_ran
   command: make docs-drift
   result: pass (exit 0 after commit; no drift)
+
+- kind: command_ran
+  command: (2026-11-11, after merging origin/main) make verify-fast; npx vitest run; TEST_DATABASE_URL=<fresh migrated DB> uv run pytest backend/tests harness/tests -q -m slow (no .env, CI env vars)
+  result: pass (verify-fast exit 0; Vitest 1333 passed; slow pytest 535 passed)
 
 ## Blockers
 - none
