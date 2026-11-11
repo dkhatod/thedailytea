@@ -4,8 +4,7 @@
 placed. It is the one home for the fold pass (`earn_pages`) and for the two words that describe a
 short page, so a page that is short carries a reason and a page that could move is not stranded.
 It is a module because `pagination.py` was two jobs — placing blocks, and deciding which sheets
-earn their paper — at 1,100 lines against a 700-line ceiling. The tests were the oracle for the
-move: not one of them changed.
+earn their paper — at 1,100 lines against a 700-line ceiling; the tests were its oracle.
 """
 
 from __future__ import annotations
@@ -223,7 +222,6 @@ def earn_pages(
     # record names. One map for every finding that names a page: `image-heavy` phone once recorded
     # a continuation 16 -> 17 on 18 -> 19, and the plan found the paragraph on neither.
     renumber: dict[int, int] = {page.number: index + 1 for index, page in enumerate(rebuilt)}
-    # Renumber after folding or holding. `replace` reads the fields from the one definition of
-    # the page, so a field added later cannot be dropped here by a hand-written constructor.
+    # Renumber after folding or holding; `replace` reads every field, so none is dropped by hand.
     numbered = [replace(page, number=index + 1) for index, page in enumerate(rebuilt)]
     return PageFit(tuple(numbered), renumbered(findings, renumber))
