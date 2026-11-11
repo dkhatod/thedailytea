@@ -180,7 +180,23 @@ export function textColumns(span: number, minSpan = 6): number {
 export function textColumnsFor(edition: Edition, span: number): number {
   const frozen = edition.geometry?.contract;
   if (frozen) return textColumns(span, frozen.textColumnsMinSpan);
+  // An intent plan states the body's columns per page (`pages[].grid`) and the adapter copies
+  // that count into the placement's `colSpan`, so the span is the answer. The reader used to fall
+  // through to 1 and draw a two-column page as one wide column: the empty second column the gap
+  // audit found (TASK-DK0317).
+  if (edition.geometry?.pages) return Math.max(1, span);
   return edition.composerVersion === "4" ? textColumns(span) : 1;
+}
+
+/**
+ * The box one page draws in: its own grid when the plan states one, the edition's otherwise.
+ *
+ * `pageBox(edition)` answers for the edition. A plan sets a grid per page role - a one-column
+ * front, a two-column reading page - so every sheet asks for the page it is drawing, and no
+ * component has to know which page it is (TASK-DK0317).
+ */
+export function pageGrid(edition: Edition, page: string): PageBox {
+  return pageBox(edition, page) ?? FALLBACK_BOX;
 }
 
 /**

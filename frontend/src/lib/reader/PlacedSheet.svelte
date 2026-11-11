@@ -30,6 +30,7 @@
 		pageContract,
 		partBlocks,
 		printedBlocks,
+		pageGrid,
 		sheetGridStyle,
 		showsTitle,
 		jumpLine,
@@ -120,6 +121,15 @@
 		highlight = false,
 		galleryCurrent = false
 	}: Props = $props();
+
+	// The page's own grid when the plan states one (`geometry.pages`): a two-column reading page
+	// and a one-column front are one edition, and the props carry the edition's number. A caller
+	// that passes its own numbers (the settings preview) keeps them (TASK-DK0317).
+	const own = $derived(edition.geometry?.pages ? pageGrid(edition, page.key) : null);
+	const sheetColumns = $derived(own?.columns ?? columns);
+	const sheetGutter = $derived(own?.gutter_px ?? gutter);
+	const sheetRows = $derived(own?.rows ?? rows);
+	const sheetRowPx = $derived(own?.row_px ?? rowPx);
 
 	const letter = $derived(page.key.replace(/\d+$/, ''));
 	/** Rows above the first block that the composer reserved for the band. */
@@ -223,7 +233,12 @@
 	<!-- The page's rows are the paper's rows, and its grid is the page's own (TASK-DK0310). -->
 	<div
 		class="grid h-full w-full px-(--page-margin-x) py-(--page-margin-y)"
-		style={sheetGridStyle(edition, page.key, { columns, gutter_px: gutter, rows, row_px: rowPx })}
+		style={sheetGridStyle(edition, page.key, {
+		columns: sheetColumns,
+		gutter_px: sheetGutter,
+		rows: sheetRows,
+		row_px: sheetRowPx
+	})}
 	>
 		{#if page.mastheadRows > 0}
 			<div style="grid-row: 1 / span {page.mastheadRows}; grid-column: 1 / -1;">
@@ -517,7 +532,7 @@
 								<div
 									class="story-body font-body text-[length:var(--reader-size)] leading-(--reader-leading)"
 									class:drop={role === 'lead' && part === 1 && run.from === 0}
-									style="column-count: {columns}; column-gap: {gutter}px; column-rule: 1px solid var(--rule-faint);"
+									style="column-count: {columns}; column-gap: {sheetGutter}px; column-rule: 1px solid var(--rule-faint);"
 								>
 									<Blocks
 										blocks={runBlocks(item, run.from, run.to)}
@@ -557,7 +572,7 @@
 							class="story-body font-body text-[length:var(--reader-size)] leading-(--reader-leading)"
 							class:brief-body={brief !== null}
 							class:drop={role === 'lead' && part === 1}
-							style="column-count: {columns}; column-gap: {gutter}px; column-rule: 1px solid var(--rule-faint);"
+							style="column-count: {columns}; column-gap: {sheetGutter}px; column-rule: 1px solid var(--rule-faint);"
 						>
 							<Blocks
 								blocks={rest}
