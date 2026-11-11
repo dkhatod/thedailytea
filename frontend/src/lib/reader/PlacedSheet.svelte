@@ -56,6 +56,7 @@
 	import Tile from '../looks/Tile.svelte';
 	import { isEntryLook, lookFor } from '../looks';
 	import Door from './Door.svelte';
+	import StoryPlate from './StoryPlate.svelte';
 	import IndexList from './IndexList.svelte';
 	import Media from '../renderers/Media.svelte';
 	import { rendererFor } from '../renderers';
@@ -495,16 +496,15 @@
 					     An older edition has none and prints one column flow. -->
 					{@const runs = brief ? null : (item.display?.runs ?? null)}
 					{#if plate}
-						<!-- The plate spans the story in its reserved box; the
-						     composer charged the same rows (docs/page-contract.md §6). -->
-						<figure class="mt-2 mb-2">
-							<Media
-								image={{ url: plate.url, alt: plate.alt ?? '' }}
-								ratio={type.plateAspect}
-								aspectRatio={plateAspect}
-								fit={plateAspect ? 'cover' : 'contain'}
-							/>
-						</figure>
+						<!-- The picture that opens the story, in the box the plan charged: the box suits the
+						     image, and `contain` never crops it (`StoryPlate`). -->
+						<StoryPlate
+							url={plate.url}
+							alt={plate.alt ?? ''}
+							box={'box' in plate ? plate.box : undefined}
+							ratio={type.plateAspect}
+							aspectRatio={plateAspect}
+						/>
 					{/if}
 					{#if runs}
 						{@const inline = new Map(
