@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	DERIVED,
 	HEIGHT_CHOICES,
 	LOOK_CHOICES,
 	SIZED_LOOKS,
@@ -604,6 +605,92 @@ describe('applyLayoutForm', () => {
 	});
 });
 
+describe('the geometry a block leaves to the composer (ADR-0076)', () => {
+	/** The one block of the front section, after a save that posted these fields. */
+	function savedBlock(
+		block: Record<string, unknown>,
+		fields: Record<string, string> = {}
+	): Record<string, unknown> {
+		const layout = stored();
+		layout.sections[0].blocks = [block as never];
+		const parsed = applyLayoutForm(
+			layout,
+			presets,
+			form({
+				'sections.0.key': 'front',
+				'sections.0.title': 'Front',
+				'sections.0.pages': '1',
+				'sections.0.blocks.0.key': 'lead',
+				'sections.0.blocks.0.max': '2',
+				...fields
+			})
+		);
+		expect(parsed.ok).toBe(true);
+		if (!parsed.ok) throw new Error(parsed.message);
+		return (parsed.layout.sections[0].blocks ?? [])[0] as Record<string, unknown>;
+	}
+
+	it('saves a block that chose nothing without the three keys', () => {
+		// The surface posts `derived` for each field it left to the composer. None
+		// of it becomes a key: a stored default would freeze today's answer into
+		// every saved paper, which is the way ADR-0076 says this change is wrong.
+		const block = savedBlock(
+			{ key: 'lead', style: 'lead', max: 1, allow_archive: false },
+			{
+				'sections.0.blocks.0.look': DERIVED,
+				'sections.0.blocks.0.width': DERIVED,
+				'sections.0.blocks.0.height': DERIVED
+			}
+		);
+		expect(block).toEqual({ key: 'lead', style: 'lead', max: 2, allow_archive: false });
+		expect(Object.keys(block).sort()).toEqual(['allow_archive', 'key', 'max', 'style']);
+	});
+
+	it('deletes a key the reader returned to the composer', () => {
+		const block = savedBlock(
+			{ key: 'lead', style: 'lead', max: 1, look: 'tile', width: 'full', height: 'quarter' },
+			{
+				'sections.0.blocks.0.look': DERIVED,
+				'sections.0.blocks.0.width': DERIVED,
+				'sections.0.blocks.0.height': DERIVED
+			}
+		);
+		expect(block).toEqual({ key: 'lead', style: 'lead', max: 2, allow_archive: false });
+	});
+
+	it('stores the one field the reader chose, and leaves the others silent', () => {
+		const block = savedBlock(
+			{ key: 'lead', style: 'lead', max: 1 },
+			{
+				'sections.0.blocks.0.look': 'tile',
+				'sections.0.blocks.0.width': DERIVED,
+				'sections.0.blocks.0.height': DERIVED
+			}
+		);
+		expect(block.look).toBe('tile');
+		expect('width' in block).toBe(false);
+		expect('height' in block).toBe(false);
+	});
+
+	it('keeps a stored key when the form does not show the field', () => {
+		// An older page, or a surface without these controls, must save the paper
+		// whole: silence in the form is not a request to clear anything.
+		const block = savedBlock({ key: 'lead', style: 'lead', max: 1, look: 'tile' });
+		expect(block.look).toBe('tile');
+	});
+
+	it('never sends the default the server resolved back to the paper', () => {
+		const resolved = { look: 'story', width: 'auto', height: 'auto', because: 'style:lead' };
+		const block = savedBlock({ key: 'lead', style: 'lead', max: 1, resolved });
+		expect('resolved' in block).toBe(false);
+		// The draft a preview sends carries the same answer; `composable` strips it
+		// even when a form submitted no block at all.
+		const draft = stored();
+		draft.sections[0].blocks = [{ key: 'lead', style: 'lead', max: 1, resolved }];
+		expect(composable(draft).sections[0].blocks?.[0]).not.toHaveProperty('resolved');
+	});
+});
+
 describe('describeLayoutFault', () => {
 	it('names the section, the block and the field in one sentence', () => {
 		expect(describeLayoutFault({ field: 'sections[1].blocks[2].max', code: 'out_of_range' })).toBe(
@@ -717,6 +804,19 @@ describe('appearancesOf', () => {
 	it('finds nothing for a source no block mentions', () => {
 		expect(appearancesOf(layout(), { alias: 'nowhere' })).toEqual([]);
 	});
+
+	it('names the look the composer resolved for a block that chose none', () => {
+		const withDefault = layout();
+		withDefault.sections[0].blocks![0] = {
+			key: 'podcasts',
+			selection: { aliases: ['spotify'] },
+			resolved: { look: 'row', width: 'auto', height: 'auto', because: 'type:podcast' }
+		};
+		expect(appearancesOf(withDefault, { alias: 'spotify' })[0]?.look).toBe('row');
+		// Without the server's answer nothing is invented: `auto` is what the page
+		// will decide, and the source card says so.
+		expect(appearancesOf(layout(), { alias: 'spotify' })[0]?.look).toBe('auto');
+	});
 });
 
 describe('setBlockLook', () => {
@@ -737,6 +837,32 @@ describe('setBlockLook', () => {
 	it('refuses a name the paper cannot print', () => {
 		const parsed = setBlockLook(layout, 0, 'podcasts', 'hologram');
 		expect(parsed.ok).toBe(false);
+	});
+
+	it('posts back no resolved default, because its answer is posted whole', () => {
+		const withDefault: Layout = {
+			...layout,
+			sections: [
+				{
+					...layout.sections[0],
+					blocks: [
+						{
+							key: 'podcasts',
+							max: 4,
+							resolved: { look: 'row', width: 'auto', height: 'auto' }
+						}
+					]
+				}
+			]
+		};
+		const parsed = setBlockLook(withDefault, 0, 'podcasts', 'line');
+		expect(parsed.ok).toBe(true);
+		if (!parsed.ok) return;
+		expect(parsed.layout.sections[0].blocks?.[0]).toEqual({
+			key: 'podcasts',
+			max: 4,
+			look: 'line'
+		});
 	});
 
 	it('refuses a block that is gone', () => {
