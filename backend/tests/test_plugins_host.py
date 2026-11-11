@@ -192,6 +192,7 @@ def test_repo_builtin_rss_plugin_loads() -> None:
         "anilist",
         "google_news",
         "rss",
+        "spotify",
         "substack",
         "web_recipe",
         "youtube",

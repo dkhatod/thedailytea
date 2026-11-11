@@ -211,6 +211,7 @@ def test_worker_registers_the_plugin_host() -> None:
         "anilist",
         "google_news",
         "rss",
+        "spotify",
         "substack",
         "web_recipe",
         "youtube",
