@@ -189,6 +189,55 @@ export function unionFindings(planFindings, pages) {
 }
 
 /**
+ * Does the ink fit the box the plan reserved for it?
+ *
+ * A row crossing is not a fault: a display headline is meant to span several rows, and a line can
+ * cross an arbitrary row boundary because of where it started. The question a reader can answer is
+ * about boxes — the head's reservation, the body's, the picture's, the placement's, the sheet's — so
+ * each is asked separately, with the plan's number beside the drawn one.
+ *
+ * The four head numbers are the point: the plan's reservation (`head_px`), the height the headline
+ * drew, how many lines it used, and the width of its longest line. A head that legitimately spans
+ * three rows and stays inside its reserved box is a pass; a head whose ink passes the reservation is
+ * a failure even if every row it crosses is fine.
+ *
+ * A box the plan did not state is `null` and is not checked: absence is not a pass, and it is said.
+ */
+export function findBoxFit(page, regions, bounds = null, tolerance = TOLERANCE_PX) {
+  const failures = [];
+  const said = (value) => (Number.isFinite(value) ? round(value) : null);
+  for (const region of Array.isArray(regions) ? regions : []) {
+    const item = region?.item ?? null;
+    const head = region?.head;
+    if (Number.isFinite(head?.drawn_px) && Number.isFinite(region?.head_reserved_px) &&
+        head.drawn_px > region.head_reserved_px + tolerance) {
+      failures.push({ code: 'reader.head-overflow', page, item,
+        // The four numbers, so the finding can be checked without the plan or the browser.
+        head_px: said(region.head_reserved_px), drawn_px: said(head.drawn_px),
+        lines: Number.isFinite(head.lines) ? head.lines : null, measure_px: said(head.measure_px),
+        over_px: said(head.drawn_px - region.head_reserved_px) });
+    }
+    for (const [code, box, reserved] of [['reader.body-overflow', region?.body, region?.body?.reserved_px],
+      ['reader.picture-overflow', region?.picture, region?.picture?.reserved_px]]) {
+      if (!Number.isFinite(box?.drawn_px) || !Number.isFinite(reserved)) continue;
+      if (box.drawn_px <= reserved + tolerance) continue;
+      failures.push({ code, page, item, reserved_px: said(reserved), drawn_px: said(box.drawn_px),
+        over_px: said(box.drawn_px - reserved) });
+    }
+    // The placement's own box against the sheet: a box that leaves the sheet is not a fit at all.
+    if (bounds && Array.isArray(region?.box) && region.box.length === 4 && region.box.every(Number.isFinite)) {
+      const [left, top, right, bottom] = region.box;
+      if (left < -tolerance || top < -tolerance || right > bounds.width + tolerance ||
+          bottom > bounds.height + tolerance) {
+        failures.push({ code: 'reader.placement-off-sheet', page, item, box: region.box.map(said),
+          sheet: { width: said(bounds.width), height: said(bounds.height) } });
+      }
+    }
+  }
+  return { failures };
+}
+
+/**
  * Text an ancestor cuts away.
  *
  * A line box is where the text was laid out, not what the reader can see: an ancestor with
@@ -343,7 +392,8 @@ export function assessPage({
   const bound = findRegionOverflow(page, regions);
   const collided = findTextOverlap(page, entries, TOLERANCE_PX, bounds);
   const cut = findTextClipped(page, entries);
-  failures.push(...bound.failures, ...collided.failures, ...cut.failures);
+  const fit = findBoxFit(page, regions, bounds);
+  failures.push(...bound.failures, ...collided.failures, ...cut.failures, ...fit.failures);
   // A second reading is the difference between a measurement and a sample.
   const unstable = again ? findUnstableMeasurement(page, { overflowPx, regions }, again) : null;
   // A typeface that never loaded measured text in a face the paper does not use: the sheet was

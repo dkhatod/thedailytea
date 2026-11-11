@@ -289,7 +289,33 @@ function readSheet(element) {
       cell.ink_px = round1(Math.max(cell.ink_px, line.bottom - index * rowPx));
       if (!cell.carried.includes(line.carrier)) cell.carried.push(line.carrier);
     }
+    /**
+     * The three boxes a placement owns, each measured on its own: the head the plan reserved, the
+     * body, the pictures. A row crossing is not a fault — a headline is meant to span rows — so the
+     * question asked here is whether each block's ink fits the box the plan gave it.
+     */
+    const boxOf = (el) => el.getBoundingClientRect();
+    const metrics = (el) => {
+      if (!el) return { drawn_px: null, lines: null, measure_px: null };
+      const rects = lineRects(el, own);
+      if (!rects.length) return { drawn_px: null, lines: 0, measure_px: null };
+      const top = Math.min(...rects.map((rect) => rect[1]));
+      const bottom = Math.max(...rects.map((rect) => rect[3]));
+      return { drawn_px: round1(bottom - top), lines: rects.length,
+        measure_px: round1(Math.max(...rects.map((rect) => rect[2] - rect[0]))) };
+    };
+    const head = metrics(node.querySelector('.story-headline'));
+    const bodyNode = node.querySelector('.story-body');
+    const body = bodyNode ? { drawn_px: metrics(bodyNode).drawn_px } : { drawn_px: null };
+    const figures = [...node.querySelectorAll('figure')].filter((figure) => {
+      const rect = boxOf(figure);
+      return rect.height > 0;
+    });
+    const picture = figures.length
+      ? { drawn_px: round1(figures.reduce((sum, figure) => sum + boxOf(figure).height / scale, 0)) }
+      : { drawn_px: null };
     return { item: node.dataset.item ?? null, role: node.dataset.role ?? null, box: boxPx,
+      head, body, picture,
       row: getComputedStyle(node).gridRow, row_px: rowPx,
       allocated_px: span > 0 ? Math.round(span * rowPx * 10) / 10 : null,
       ink_px: round1(deepest),
@@ -463,6 +489,31 @@ try {
     const label = pageLabel(i);
     try {
       const { observation, again, fontsFailed } = await measure(label);
+      // What the plan reserved for each block. A reservation the plan does not state stays `null`
+      // and is not checked; absence must not read as a fit.
+      const reserved = new Map();
+      for (const region of planned.regions ?? []) {
+        const rows = region?.blocks?.body ?? [];
+        const statedPicture = rows.filter((row) => row?.kind === 'image' && Number.isFinite(row.height_px))
+          .reduce((sum, row) => sum + row.height_px, 0);
+        const hasPicture = rows.some((row) => row?.kind === 'image');
+        reserved.set(region?.item ?? null, {
+          head_reserved_px: Number.isFinite(planned.head_px) && region?.blocks?.head ? planned.head_px : null,
+          picture: hasPicture ? (Number.isFinite(statedPicture) && statedPicture > 0 ? statedPicture : null) : null,
+          hasPicture
+        });
+      }
+      for (const region of observation.regions ?? []) {
+        const plan = reserved.get(region.item);
+        if (!plan) continue;
+        if (plan.head_reserved_px !== null) region.head_reserved_px = plan.head_reserved_px;
+        if (plan.picture !== null && region.picture) region.picture.reserved_px = plan.picture;
+        // The body gets what the placement was given, less the head and any picture it must hold.
+        if (Number.isFinite(region.allocated_px)) {
+          region.body.reserved_px = Math.max(0, region.allocated_px - (plan.head_reserved_px ?? 0) -
+            (plan.picture ?? 0));
+        }
+      }
       const next = plan.pages[i + 1];
       const continuedOnNextPage = Boolean(next && next.item === planned.item && (next.regions ?? []).some((r) => (r.blocks?.body ?? []).length));
       assessments.push({ ...assessPage({ page: i + 1, plannedColumns: planned.grid?.columns ?? null, ...observation,

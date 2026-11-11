@@ -15,6 +15,11 @@ export interface PlacementEvidence {
   px_per_row?: number | null;
   /** One entry per allocated row, empty rows included: what the row carried and how tall it ran. */
   rows?: { row: number; lines: number; ink_px: number; carried: string[] }[];
+  /** What the plan reserved for the head, and what the headline actually drew. */
+  head_reserved_px?: number;
+  head?: { drawn_px: number | null; lines: number | null; measure_px: number | null };
+  body?: { reserved_px?: number; drawn_px: number | null };
+  picture?: { reserved_px?: number; drawn_px: number | null };
 }
 export interface TextEntryEvidence {
   text: string;
@@ -105,6 +110,12 @@ export interface RectNotMeasured extends Finding {
   reason: 'truncated-rect' | 'non-finite-side' | 'reversed-horizontal' | 'reversed-vertical' | 'empty-line-box' | 'cut-by-the-sheet' | 'no-line-boxes';
   rect: number[] | null;
 }
+/**
+ * Does each block's ink fit the box the plan reserved for it? A head finding carries four numbers:
+ * the plan's `head_px`, the height drawn, the line count and the longest line's measure.
+ */
+export function findBoxFit(page: number, regions: PlacementEvidence[] | null | undefined,
+  bounds?: { width: number; height: number } | null, tolerance?: number): { failures: Finding[] };
 /** The first row whose ink passes its own row unit, with what the row carried. */
 export function firstOverfullRow(region: PlacementEvidence, tolerance?: number): {
   row: number | null;

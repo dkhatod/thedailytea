@@ -143,6 +143,26 @@ CHROME_BIN='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
   node --test frontend/scripts/reader-gap-browser-falsifiers.browser.mjs   # the external falsifiers
 ```
 
+## Box fit, not row crossing
+
+A row crossing is not a fault: a display headline is meant to span several rows, and any line can
+cross an arbitrary row boundary because of where it started. So the gate is box fit, asked of each
+box the plan states, separately:
+
+1. **the head** — the plan's reservation (`head_px`), the height the headline drew, its line count
+   and the width of its longest line. `reader.head-overflow` carries those four numbers and the
+   excess, so a head that spans three rows inside its box passes and a head whose ink passes the
+   reservation fails;
+2. **the body** inside what is left of the placement after the head and any picture with a stated
+   height — `reader.body-overflow` with `reserved_px`, `drawn_px`, `over_px`;
+3. **the picture** inside its own stated height — `reader.picture-overflow`, same three numbers;
+4. **the placement** inside the sheet — `reader.placement-off-sheet` with its box and the sheet;
+5. and unreadable or unstable evidence stays `incomplete` (the rect and stability rules above).
+
+A box the plan does not state is `null` in the record and is **not** checked: absence is not a fit.
+`rows_allocated >= rows_needed` and the per-row record below are the *explanation* of a bad fit, never
+the verdict.
+
 ## Per row, not per page
 
 A page total says a placement is short; it cannot say which of three terms is wrong. Every placement

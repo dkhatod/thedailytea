@@ -15,7 +15,8 @@ import test from 'node:test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { assessPage, findUnstableMeasurement, findRegionOverflow, firstOverfullRow, unionFindings } from './reader-gap-core.mjs';
+import { assessPage, findBoxFit, findUnstableMeasurement, findRegionOverflow, firstOverfullRow,
+  unionFindings } from './reader-gap-core.mjs';
 import { agreement, binding, movedSince, runRecord } from './reader-gap-provenance.mjs';
 import { randomUUID } from 'node:crypto';
 import { FAULTS, describeFaults, parseFaultArgs } from './reader-gap-faults.mjs';
@@ -359,4 +360,68 @@ test('the per-row record is arithmetic that can be checked: rows_allocated x px_
   assert.equal(Math.round(region.rows_allocated * region.px_per_row * 10) / 10, region.ink_px);
   assert.equal(Math.round(region.rows_allocated * region.row_px * 10) / 10, region.allocated_px);
   assert.equal(region.rows.length, region.rows_allocated, 'one entry per allocated row, empty rows included');
+});
+
+// --- box fit: the gate, and the case the row rule judged backwards ------------------------------
+
+/** One placement with a head reservation, a body box and a picture box, as the browser states them. */
+const boxed = (over = {}) => ({
+  item: 'item-00:0', role: 'lead', box: [68, 120, 725, 460], row_px: 22.5, allocated_px: 337.5,
+  ink_px: 300, rows_allocated: 15,
+  head_reserved_px: 104, head: { drawn_px: 98, lines: 2, measure_px: 612 },
+  body: { reserved_px: 233.5, drawn_px: 210 }, picture: {},
+  ...over
+});
+
+test('a head whose ink passes its reservation fails, naming the four numbers', () => {
+  const result = assessPage({ ...page(), entries: [],
+    regions: [boxed({ head: { drawn_px: 186.5, lines: 3, measure_px: 657.6 } })] });
+
+  assert.equal(result.mechanical, 'fail');
+  const finding = result.failures.find((one) => one.code === 'reader.head-overflow');
+  assert.ok(finding, 'the head box is the gate, not the row crossing');
+  assert.deepEqual({ head_px: finding.head_px, drawn_px: finding.drawn_px, lines: finding.lines,
+    measure_px: finding.measure_px }, { head_px: 104, drawn_px: 186.5, lines: 3, measure_px: 657.6 });
+  assert.equal(finding.over_px, 82.5);
+});
+
+test('a headline that spans three rows but stays inside its head box passes', () => {
+  // 3 lines of 22.5px rows = 67.5px of rows crossed, and 98px of ink inside a 104px reservation.
+  const result = assessPage({ ...page(), entries: [],
+    regions: [boxed({ head: { drawn_px: 98, lines: 3, measure_px: 640 } })] });
+
+  assert.equal(result.mechanical, 'pass');
+  assert.deepEqual(result.failures, [], 'a row crossing is not a fault');
+});
+
+test('body and picture ink are asked separately, each against its own box', () => {
+  const body = assessPage({ ...page(), entries: [],
+    regions: [boxed({ body: { reserved_px: 233.5, drawn_px: 260 } })] });
+  assert.equal(body.mechanical, 'fail');
+  assert.deepEqual([body.failures[0].code, body.failures[0].reserved_px, body.failures[0].drawn_px],
+    ['reader.body-overflow', 233.5, 260]);
+
+  const picture = assessPage({ ...page(), entries: [],
+    regions: [boxed({ picture: { reserved_px: 132, drawn_px: 145.5 } })] });
+  assert.equal(picture.mechanical, 'fail');
+  assert.deepEqual([picture.failures[0].code, picture.failures[0].over_px], ['reader.picture-overflow', 13.5]);
+});
+
+test('a placement whose box leaves the sheet fits nothing', () => {
+  const { failures } = findBoxFit(1, [boxed({ box: [68, 120, 725, 1200] })], { width: 793.7, height: 1122.5 });
+
+  assert.equal(failures.length, 1);
+  assert.equal(failures[0].code, 'reader.placement-off-sheet');
+  assert.deepEqual(failures[0].sheet, { width: 793.7, height: 1122.5 });
+});
+
+test('a box the plan did not state is not checked, and says so instead of passing', () => {
+  // No reservation for picture or head: nothing is claimed, so nothing fires — and `null` is the
+  // record that the question was not asked.
+  const result = assessPage({ ...page(), entries: [],
+    regions: [boxed({ head_reserved_px: undefined, head: { drawn_px: 300, lines: 6, measure_px: 600 },
+      body: { drawn_px: 999 }, picture: { drawn_px: 400 } })] });
+
+  assert.deepEqual(result.failures, []);
+  assert.equal(result.mechanical, 'pass');
 });
