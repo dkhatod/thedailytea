@@ -1,44 +1,78 @@
-"""S1g/2: a closing label is evidence about a boundary, not authority to omit (TASK-DK0270).
+"""S1g/3: how strong a closing label is, and what it may delete (TASK-DK0270).
 
-The defect, measured: `long-read` A4 page 11 held exactly blocks 43-49 of item 0 — "Leave a
-comment", "Share", "Subscribe now" and four blurb lines — as a page of prose under a running
-title of "closing matter". The first rule tried was to exclude the whole `closing` segment, and
-it was wrong: a closing run's extent is a *boundary* claim (marker … next structure), not
-evidence about the blocks inside it. In the same item that rule deleted block 6, the wetlands
-picture, and took item-0 A4 from 12 sheets to 9 while `range.picture-count` stayed green — an
-omission the ledger could not see.
+A closing run's extent is a **boundary** claim: the platform's marker, plus every block up to the
+next structure. It says where a run starts and ends, and nothing about the blocks inside it —
+`long-read` item-0's run at `5-6` carries the item's own photograph, and the run at `43-49` carries
+four blurb lines. So the disposition is per block, and the decision is a **confidence**:
 
-So the disposition is per block: a block leaves the paper only when its **own text** is
-prompt-shaped (`CLOSING_MARKER` / `LINK_LINE`, the one vocabulary), and every other block in a
-run keeps its owner, prints where it printed, and is named `exclusion.unresolved` — the marker
-is no evidence about it. The tests below are the review counterexamples: prose and a picture
-after a prompt, the item's own first picture, the seven-block tail, and the ledger.
+* `certain` — the whole block is a prompt (`CLOSING_PROMPT`) or a list of names (`LINK_LINE`).
+  Only this confidence may exclude a block; the record is `excluded.closing-furniture`.
+* `ambiguous` — a prompt-shaped **prefix**, or a two-part pipe list. The shape found the boundary
+  and says nothing more: the block prints and is named `exclusion.unresolved`.
+
+The three cases the review reproduced, and which the first two rules got wrong: a party label at
+the head of a story is not its photograph, `Share prices fell 12%…` is a sentence, and
+`In her natural habitat | Getty` is a caption. Each has a test below, in both directions.
 """
 from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Final
 
-from app.composition.intent import build_intent, check_contract, surface_plan
+import pytest
+
+from app.composition.intent import (
+    build_intent,
+    check_contract,
+    emission_ledger,
+    reconcile,
+    surface_plan,
+)
 from app.composition.intent.segments import EXCLUSION_CODES, KIND_CLOSING
+from app.composition.intent.trailer import (
+    AMBIGUOUS,
+    CERTAIN,
+    CLOSING_MARKER,
+    CLOSING_PROMPT,
+    LINK_LINE,
+    prompt_evidence,
+)
 from tests import test_composition_segments as base
 
 ROOT = Path(__file__).resolve().parents[2]
-#: The frozen corpus, git-ignored: the case runs where it is present and says so where it is not.
+#: The real frozen corpus and its invented twin, both git-ignored or tracked as noted.
 FROZEN = ROOT / "harness-local" / "freeze"
-SLICE_OUT = ROOT / "harness-local" / "slice" / "out"
+FIXTURES = ROOT / "scripts" / "slice" / "fixtures"
 
 
-def _frozen(snapshot: str) -> dict | None:
-    path = FROZEN / snapshot / "material.json"
-    return json.loads(path.read_text()) if path.exists() else None
+def _material(snapshot: str) -> dict | None:
+    """The material for a snapshot: the frozen corpus when present, else the tracked fixture."""
+    frozen = FROZEN / snapshot / "material.json"
+    if frozen.exists():
+        return json.loads(frozen.read_text())
+    fixture = FIXTURES / f"{snapshot}.json"
+    if fixture.exists():
+        return json.loads(fixture.read_text())
+    return None
 
 
-def _lead_item(material: dict) -> dict:
-    item = next(row for row in material["items"] if row["id"] == "item-00")
-    # The material with one item, so the item under test is the lead: `build_intent` chooses a
-    # lead by paragraphs, and a one-item payload names this one.
-    return {**material, "items": [item]}
+def _corpus(snapshot: str) -> dict:
+    """The material, or a skip that says what is missing and why the test cannot run."""
+    material = _material(snapshot)
+    if material is None:
+        pytest.skip(
+            f"harness-local/freeze/{snapshot}/material.json and scripts/slice/fixtures/"
+            f"{snapshot}.json are both absent: the private corpus is git-ignored, so this "
+            f"measurement has no input here"
+        )
+    return material
+
+
+def _lead_item(corpus: dict, item_id: str = "item-00") -> dict:
+    """The material with one item, so the item under test is the lead."""
+    item = next(row for row in corpus["items"] if row["id"] == item_id)
+    return {**corpus, "items": [item]}
 
 
 def _blocks(page: dict) -> set[int]:
@@ -55,22 +89,61 @@ def _disposition(contract) -> dict[int, str]:
     # The segmentation partitions every block of the payload, so its last end is the block count.
     total = max(row.end for row in contract.segmentation.segments)
     found = dict.fromkeys(range(total), "printed")
-    for row in contract.exclusions:
-        for index in row.blocks:
-            found[index] = f"excluded: {row.reason.code}"
     for gap in contract.segmentation.gaps:
         if gap.reason.kind == "exclusion":
             found[gap.at] = f"unresolved: {gap.reason.code}"
+    for row in contract.exclusions:
+        for index in row.blocks:
+            found[index] = f"excluded: {row.reason.code}"
     return found
 
 
-def test_prose_and_a_picture_after_a_prompt_are_kept_and_only_the_prompt_leaves():
-    """Review's counterexample: opening prose -> "Share" -> prose -> image -> heading."""
+def test_the_whole_block_is_proof_and_a_prefix_is_only_a_place_to_look():
+    """The review's six cases, in both directions, on the rule itself."""
+    certain = [
+        "Share",
+        "Subscribe now",
+        "Leave a comment",
+        "Give a gift subscription",
+        "share.",
+        "  LIKE & SUBSCRIBE  ",
+        "YouTube | Apple | Spotify | RSS | NPR",
+    ]
+    ambiguous = [
+        "Share prices fell 12% after the announcement.",
+        "Check out the old oak at the edge of the village.",
+        "In her natural habitat | Getty",
+        "Regrettable circumstances | Getty",
+        "Send us a tip if you liked the walk.",
+        "Subscribe to our newsletter for more of this, every week.",
+    ]
+    prompts = [text for text in certain + ambiguous if not LINK_LINE.match(text)]
+    for text in certain:
+        evidence = prompt_evidence(text)
+        assert evidence is not None, text
+        assert evidence.confidence == CERTAIN, (text, evidence)
+    for text in ambiguous:
+        evidence = prompt_evidence(text)
+        assert evidence is not None, text
+        assert evidence.confidence == AMBIGUOUS, (text, evidence)
+    assert prompt_evidence("The harbour clock is wrong on purpose.") is None
+    # The two anchors are one vocabulary: the proof anchor is the locator with a whole-block end.
+    assert CLOSING_PROMPT.pattern.endswith(r"[\s.!\u2026]*$")
+    assert CLOSING_PROMPT.pattern.startswith(CLOSING_MARKER.pattern[:-2]), (
+        "a block that is proof of furniture is also a boundary; the reverse is not true"
+    )
+    for text in prompts:
+        assert CLOSING_MARKER.search(text.strip()), f"the locator must still fire on {text!r}"
+
+
+def test_only_certain_evidence_may_exclude_a_block():
+    """End to end: the six cases in one closing run, two dispositions, one record each."""
     body = [
         base.paragraph("The harbour clock is wrong on purpose, and the town keeps it that way."),
         base.paragraph("Share"),
-        base.paragraph("We walked the seawall before dawn and counted the chimes."),
-        {"kind": "image", "url": "https://example.invalid/seawall.png", "alt": "seawall"},
+        base.paragraph("Share prices fell 12% after the announcement."),
+        base.paragraph("Subscribe now"),
+        base.paragraph("In her natural habitat | Getty"),
         base.heading("The keeper of the dial"),
         base.paragraph("He has had the key since the ferry stopped running in the spring."),
     ]
@@ -78,100 +151,212 @@ def test_prose_and_a_picture_after_a_prompt_are_kept_and_only_the_prompt_leaves(
     payload["items"] = [base.item("item-00", "The clock that is wrong on purpose", body)]
     contract = build_intent(payload)
     dispositions = _disposition(contract)
-    assert dispositions[1].startswith("excluded: "), "the prompt is the one block that leaves"
     assert dispositions[1] == "excluded: excluded.closing-furniture"
-    # The blocks the run carries and the marker does not speak for are preserved and named. They
-    # print, which the plan below proves; "unresolved" is the record, not a withholding.
-    for index in (2, 3):
+    assert dispositions[3] == "excluded: excluded.closing-furniture"
+    for index in (2, 4):
         assert dispositions[index] == "unresolved: exclusion.unresolved", dispositions[index]
-    # Outside the run nothing is named at all: the rules decided these.
-    for index in (0, 4, 5):
-        assert dispositions[index] == "printed", (index, dispositions[index])
-    # The run's extent is a boundary claim and it is unchanged: the marker at 1 runs to the
-    # heading at 4. The exclusion does not follow it.
-    run = next(row for row in contract.segmentation.segments if row.kind == KIND_CLOSING)
-    assert (run.start, run.end) == (1, 4)
     plan = surface_plan(contract)
-    assert {0, 1, 2, 3, 4, 5} - {1} <= _printed(plan), "the prose and the image print"
-    assert 1 not in _printed(plan), "the prompt does not print"
-    # And the row names the marker that earned it.
-    row = next(row for row in contract.exclusions if row.start == 1)
-    assert row.reason.params["marker"] == 1
-    assert set(row.evidence_codes) == {"boundary.closing", "excluded.closing-furniture"}
+    printed = _printed(plan)
+    assert {2, 4} <= printed, "an ambiguous shape prints"
+    assert not ({1, 3} & printed), "a certain prompt does not"
+    # The record carries the confidence and the shape that fired, so a reader of the record can
+    # tell "not furniture" from "furniture, unproven".
+    named = {gap.at: gap.reason.params for gap in contract.segmentation.gaps
+             if gap.reason.kind == "exclusion"}
+    assert named[2]["confidence"] == AMBIGUOUS and named[2]["shape"] == "boundary.closing"
+    assert named[4]["confidence"] == AMBIGUOUS
+    assert named[4]["shape"] == "boundary.closing-link-line"
+    assert 2 not in {index for row in contract.exclusions for index in row.blocks}
+
+
+def test_a_link_line_needs_three_name_parts_and_a_caption_prints():
+    """One pipe is a caption; a list of names is a link line. Both shapes, both directions."""
+    assert LINK_LINE.match("In her natural habitat | Getty")
+    decision = prompt_evidence("In her natural habitat | Getty")
+    assert decision is not None and decision.confidence == AMBIGUOUS
+    decision = prompt_evidence("YouTube | Apple | Spotify | RSS | NPR")
+    assert decision is not None and decision.confidence == CERTAIN
+
+
+def test_both_captions_of_long_read_item_26_print():
+    """The frozen captions, composed as the lead: `8` and `11` are the item's, not furniture."""
+    corpus = _corpus("long-read")
+    payload = _lead_item(corpus, "item-26")
+    contract = build_intent(payload, shape="a4")
+    dispositions = _disposition(contract)
+    plan = surface_plan(contract)
+    printed = _printed(plan)
+    assert "| Getty" in corpus["items"][3]["body"][8]["text"]
+    assert "| Getty" in corpus["items"][3]["body"][11]["text"]
+    for index in (8, 11):
+        assert dispositions[index] == "unresolved: exclusion.unresolved", dispositions[index]
+        assert index in printed, f"caption {index} is the item's picture credit, and it prints"
+        assert index not in {i for row in contract.exclusions for i in row.blocks}
+    # The run still has furniture at its end, and that block is certain.
+    assert dispositions[13] == "excluded: excluded.closing-furniture"
+
+
+
+#: Hand-written from the frozen material, block by block: what must happen to each, and why a human
+#: says so. The plan is the thing under test; this table is the witness. Nothing in it is derived
+#: from the plan, so a rule that deletes the wrong block cannot satisfy it by agreeing with itself.
+DISPOSITIONS: Final[tuple[tuple[str, str, int, str, str], ...]] = (
+    ("item-00", "excluded", 5, "Give a gift subscription", "a UI prompt"),
+    ("item-00", "excluded", 43, "Leave a comment", "a UI prompt"),
+    ("item-00", "excluded", 45, "Subscribe now", "a UI prompt"),
+    ("item-00", "unresolved", 46, "Understand and resist Broke Behavior.", "a headline"),
+    (
+        "item-00",
+        "unresolved",
+        49,
+        "Check out our newly launched Swaggy Parents Intel Zone.",
+        "a promo sentence, not a prompt",
+    ),
+    ("item-00", "printed", 6, "", "the item's own photograph: prints, and no rule excludes it"),
+    ("item-26", "printed", 8, "In her natural habitat | Getty", "a caption: one pipe, no proof"),
+    ("item-26", "printed", 11, "Regrettable circumstances | Getty", "a caption"),
+)
+
+
+def test_the_plan_matches_hand_written_dispositions(tmp_path: Path):
+    """The table is the witness; the plan, built here, is the thing under test — both ways.
+
+    Forwards: each named block has the disposition a human gave it. Backwards: every block the
+    plan excludes as closing furniture has text the vocabulary proves is a prompt, so a prose
+    block cannot leave the paper without this test failing.
+    """
+    for item_id in ("item-00", "item-26"):
+        corpus = _corpus("long-read")
+        payload = _lead_item(corpus, item_id)
+        written = tmp_path / f"{item_id}-a4.json"
+        written.write_text(json.dumps(surface_plan(build_intent(payload, shape="a4"))))
+        plan = json.loads(written.read_text())
+        printed = _printed(plan)
+        excluded = {
+            index: row["reason"]["code"]
+            for row in plan["exclusions"]
+            for index in range(row["start"], row["end"])
+        }
+        named = {row["at"] for row in plan["unresolved"] if row["reason"]["kind"] == "exclusion"}
+        body = next(row for row in corpus["items"] if row["id"] == item_id)["body"]
+        rows = [row for row in DISPOSITIONS if row[0] == item_id]
+        assert rows, "the table names this item"
+        for _owner, expected, block, words, why in rows:
+            if words:
+                assert words in str(body[block].get("text") or ""), (block, words, "not this block")
+            if expected == "excluded":
+                assert excluded.get(block) == "excluded.closing-furniture", (block, expected, why)
+                assert block not in printed, (block, "excluded and printed", why)
+            elif expected == "unresolved":
+                assert block in named, (block, "the rules must say they cannot decide", why)
+                assert block in printed, (block, "named but not printed", why)
+                assert block not in excluded, (block, "named and excluded", why)
+            else:
+                # "printed, no exclusion": it may still be *named* — a picture inside a run
+                # prints and says the marker is no evidence about it (`unresolved`) — but nothing
+                # may take it off the paper.
+                assert block in printed, (block, "printed", why)
+                assert block not in excluded, (block, "excluded", why)
+        # Backwards: no prose leaves the paper as furniture.
+        for block, code in excluded.items():
+            if code != "excluded.closing-furniture":
+                continue
+            evidence = prompt_evidence(str(body[block].get("text") or ""))
+            assert evidence is not None and evidence.confidence == CERTAIN, (
+                block,
+                body[block].get("text"),
+                "excluded as a prompt, and its own text does not prove it one",
+            )
+
+
+def test_the_page_carrying_the_wetlands_picture_states_the_item():
+    """P1b: a page that prints preserved material is not headed "closing matter"."""
+    corpus = _corpus("long-read")
+    item = next(row for row in corpus["items"] if row["id"] == "item-00")
+    title = str(item["title"])
+    plan = surface_plan(build_intent(_lead_item(corpus), shape="a4"))
+    picture_page = next(page for page in plan["pages"] if 6 in _blocks(page))
+    assert picture_page["running_title"] == title, picture_page["running_title"]
+    assert picture_page["segment"]["title"] == title
+    assert picture_page["section"] or picture_page["running_title"], "the page names its source"
+    for region in picture_page.get("regions") or ():
+        assert region["blocks"]["title"] == title
+        assert region["blocks"]["label"] is None, "the item's own page prints no furniture chip"
+    tail = next(page for page in plan["pages"] if 46 in _blocks(page))
+    assert tail["running_title"] == title, "the tail that prints is the item's, not the platform's"
+    headings = {page["running_title"] for page in plan["pages"] if page.get("ranges")}
+    assert "closing matter" not in headings, (
+        "no page is headed with the platform's label while it prints the item's material"
+    )
+
+
+def test_counts_never_float_off_the_source():
+    material_payload = base.material()
+    contract = build_intent(material_payload, shape="a4")
+    ledger = emission_ledger(contract)
+    assert [row.block for row in ledger.excluded] == [4, 5, 6, 13]
+    assert reconcile(ledger, plan=surface_plan(contract)) == []
+    assert check_contract(contract, material_payload) == []
+    assert not [row for row in ledger.reading if row.block in {4, 5, 6, 13}], (
+        "an excluded block is never also printed"
+    )
 
 
 def test_long_read_block_6_still_prints_and_block_5_is_named():
     """The measured counterexample: item 0's first run is `5-6`, and block 6 is a picture."""
-    corpus = _frozen("long-read")
-    if corpus is None:
-        return
+    corpus = _corpus("long-read")
     item = next(row for row in corpus["items"] if row["id"] == "item-00")
     assert item["image"]["url"] == item["body"][6]["url"], "block 6 is the item's own picture"
     payload = _lead_item(corpus)
     contract = build_intent(payload, shape="a4")
-    plan = surface_plan(contract)
-    printed = _printed(plan)
+    printed = _printed(surface_plan(contract))
     assert 6 in printed, "the wetlands picture prints: a boundary label is not authority to omit"
     row = next(row for row in contract.exclusions if row.start == 5)
     assert (row.start, row.end) == (5, 6), "block 5 is excluded on its own text"
     assert row.reason.code in EXCLUSION_CODES
     assert 5 not in printed
     assert 6 not in {index for row in contract.exclusions for index in row.blocks}
-    # The ledger: nine closing blocks, five prompts out, four kept and printed.
-    assert contract.accounting[KIND_CLOSING] == {"source": 9, "printed": 4, "excluded": 5}
+    assert contract.accounting[KIND_CLOSING] == {"source": 9, "printed": 5, "excluded": 4}
 
 
 def test_every_block_of_the_tail_has_its_own_disposition():
     """The seven-block tail: each block answers for itself, and the marker cannot speak for it."""
-    corpus = _frozen("long-read")
-    if corpus is None:
-        return
-    payload = _lead_item(corpus)
-    contract = build_intent(payload, shape="a4")
+    corpus = _corpus("long-read")
+    contract = build_intent(_lead_item(corpus), shape="a4")
     dispositions = _disposition(contract)
     tail = range(43, 50)
-    # One disposition per block, and every disposition is a code the module declares.
     assert set(tail) <= set(dispositions)
     assert len({dispositions[index] for index in tail}) > 1, "the tail is not one judgement"
     for index in tail:
         code = dispositions[index].partition(": ")[2]
         if code:
             assert code in EXCLUSION_CODES, (index, dispositions[index])
-    # 43-45 are the platform's prompts, by their own text.
+    # 43-45 are the platform's prompts, and each is the whole block.
     assert {dispositions[index] for index in (43, 44, 45)} == {
         "excluded: excluded.closing-furniture"
     }
-    # The recommendation-shaped headlines are not proven by the marker. They print, and each is
-    # named: 46-48 are no prompt of their own, so the record says the rules cannot decide.
-    for index in (46, 47, 48):
+    # The blurb lines are not proven by the marker: 46-48 carry no shape at all, and 49 starts with
+    # `check out`, which locates the run and proves nothing about the sentence. All four print.
+    for index in (46, 47, 48, 49):
         assert dispositions[index] == "unresolved: exclusion.unresolved", dispositions[index]
-    # 49 answers by itself: "Check out our newly launched…" is the vocabulary's `check out`, so it
-    # leaves on its own evidence, not because it sat under the marker at 43.
-    assert dispositions[49] == "excluded: excluded.closing-furniture"
-    row = next(row for row in contract.exclusions if row.start == 49)
-    assert row.reason.params["marker"] == 43, "the boundary it arrived under is still named"
+    named = {gap.at: gap.reason.params for gap in contract.segmentation.gaps
+             if gap.reason.kind == "exclusion"}
+    assert named[49]["shape"] == "boundary.closing"
+    assert named[49]["marker"] == 43, "the boundary it arrived under is still named"
+    assert named[46]["confidence"] == "none", "no shape fired on it at all"
     printed = _printed(surface_plan(contract))
-    assert {46, 47, 48} <= printed, "the named blocks are printed, not held back"
-    assert not ({43, 44, 45, 49} & printed)
+    assert {46, 47, 48, 49} <= printed, "the named blocks are printed, not held back"
+    assert not ({43, 44, 45} & printed)
 
 
 def test_the_dispositions_account_for_every_block_of_the_run():
-    """Accounting: a disposition per block, nothing in both columns, nothing in neither.
-
-    Before the fix the tail was printed and excluded nowhere; a wholesale exclusion would have
-    moved all seven into `excluded` and printed none. This test refuses both: the run's blocks
-    partition into printed and excluded, and the run's unresolved seams are exactly the blocks
-    that print.
-    """
-    corpus = _frozen("long-read")
-    if corpus is None:
-        return
+    """A disposition per block, nothing in both columns, nothing in neither."""
+    corpus = _corpus("long-read")
     payload = _lead_item(corpus)
     for shape in ("a4", "phone"):
         contract = build_intent(payload, shape=shape)
-        plan = surface_plan(contract)
         excluded = {index for row in contract.exclusions for index in row.blocks}
-        printed = _printed(plan)
+        printed = _printed(surface_plan(contract))
         assert not (excluded & printed), (shape, sorted(excluded & printed))
         findings = {finding.code for finding in check_contract(contract, payload)}
         assert "body.omitted" not in findings, "a block in neither column is a finding"
@@ -180,63 +365,46 @@ def test_the_dispositions_account_for_every_block_of_the_run():
         assert runs, "the payload carries closing runs"
         seams = {gap.at for gap in contract.segmentation.gaps if gap.reason.kind == "exclusion"}
         for run in runs:
-            dispositions = set(run.blocks) & (excluded | printed)
-            assert dispositions == set(run.blocks), (shape, run.start, run.end)
+            assert set(run.blocks) <= (excluded | printed), (shape, run.start, run.end)
             assert set(run.blocks) & printed == set(run.blocks) & seams, (
                 f"{shape}: a block in a closing run prints without the record saying why "
                 f"{sorted(set(run.blocks) & printed)}"
             )
 
 
-def test_no_rebuilt_plan_prints_a_prompt():
-    """The drawing, not the code: every snapshot, both shapes, read back from the artifacts.
+def test_no_plan_prints_certain_furniture(tmp_path: Path):
+    """The plan, built here from the material, for every snapshot and both shapes.
 
-    Measured before the fix (all four snapshots, both shapes): synthetic 4/5, long-read 12/18,
-    sparse 1/1, image-heavy 8/14 sheets. After it: 4/5, 11/18, 1/1, 8/13. The sheets that go are
-    the ones the prompts paid for; the picture the first rule would have deleted still prints on
-    long-read A4 p3, and the tail page shrinks to the three blocks the marker cannot speak for
-    rather than vanishing, because those blocks are `exclusion.unresolved` and print.
+    Bound to this revision by construction: nothing is read from `harness-local/slice/out/`, so a
+    concurrent rebuild cannot move the evidence under the assertion. The plans are written to
+    `tmp_path` and asserted as JSON, which is what the surface draws.
     """
-    before = {
-        ("synthetic", "a4"): 4, ("synthetic", "phone"): 5,
-        ("long-read", "a4"): 12, ("long-read", "phone"): 18,
-        ("sparse", "a4"): 1, ("sparse", "phone"): 1,
-        ("image-heavy", "a4"): 8, ("image-heavy", "phone"): 14,
-    }
-    # A measurement of the rebuilt artifacts; re-measure both columns when the paginator changes.
-    after = {
-        ("synthetic", "a4"): 4, ("synthetic", "phone"): 5,
-        ("long-read", "a4"): 11, ("long-read", "phone"): 18,
-        ("sparse", "a4"): 1, ("sparse", "phone"): 1,
-        ("image-heavy", "a4"): 8, ("image-heavy", "phone"): 13,
-    }
-    if not (SLICE_OUT / "manifest.json").exists():
-        return
-    recorded = 0
-    for key, count in before.items():
-        snapshot, shape = key
-        plan = json.loads((SLICE_OUT / snapshot / f"plan-{shape}.json").read_text())
-        excluded = {
-            index
-            for row in plan["exclusions"]
-            if row["reason"]["code"] == "excluded.closing-furniture"
-            for index in range(row["start"], row["end"])
-        }
-        named = {
-            row["at"]
-            for row in plan["unresolved"]
-            if row["reason"]["kind"] == "exclusion"
-        }
-        printed = _printed(plan)
-        assert not (excluded & printed), (snapshot, shape, sorted(excluded & printed))
-        for index in excluded:
-            assert index not in printed
-        if not excluded and not named:
-            continue  # this snapshot's lead carries no closing run
-        recorded += 1
-        assert named or snapshot == "synthetic", (snapshot, shape, "no seam named")
-        assert len(plan["pages"]) == after[key], (
-            f"{snapshot} {shape}: {len(plan['pages'])} sheets, {count} before the fix, "
-            f"{after[key]} expected"
-        )
-    assert recorded, "no artifact records a closing disposition: the rebuild did not run"
+    measured: list[str] = []
+    for snapshot in ("synthetic", "long-read", "sparse", "image-heavy"):
+        corpus = _material(snapshot)
+        if corpus is None:
+            continue
+        measured.append(snapshot)
+        for shape in ("a4", "phone"):
+            plan = surface_plan(build_intent(corpus, shape=shape))
+            written = tmp_path / f"{snapshot}-{shape}.json"
+            written.write_text(json.dumps(plan, sort_keys=True))
+            drawn = json.loads(written.read_text())
+            excluded = {
+                index
+                for row in drawn["exclusions"]
+                if row["reason"]["code"] == "excluded.closing-furniture"
+                for index in range(row["start"], row["end"])
+            }
+            printed = _printed(drawn)
+            assert not (excluded & printed), (snapshot, shape, sorted(excluded & printed))
+            for index in excluded:
+                assert index not in printed
+            named = {
+                row["at"]
+                for row in drawn["unresolved"]
+                if row["reason"]["kind"] == "exclusion"
+            }
+            for index in named:
+                assert index in printed, (snapshot, shape, index, "named but not printed")
+    assert measured, "no material is present, so this asserts nothing"

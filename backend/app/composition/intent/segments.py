@@ -46,7 +46,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Container, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Final
 
 from app.composition.intent.dividers import (
@@ -62,7 +62,7 @@ from app.composition.intent.records import Segment as Segment
 from app.composition.intent.records import block_text as _text
 from app.composition.intent.terms import Reason
 from app.composition.intent.trailer import CLOSING_MARKER as CLOSING_MARKER
-from app.composition.intent.trailer import closing_exclusions, closing_seams, prompt_rule
+from app.composition.intent.trailer import closing_exclusions, closing_seams, prompt_evidence
 from app.plugins.feedparse import is_ad_marker
 
 KIND_LEDE: Final[str] = "lede"
@@ -187,6 +187,20 @@ def own_title(segment: Segment | None) -> str:
     if segment is None:
         return ""
     return str(segment.title or LABELS.get(str(segment.kind), ""))
+
+
+def region_label(segment: Segment | None) -> str | None:
+    """The chip a region prints under, when it is not the item's own words.
+
+    A closing run that keeps a block of the item's material is named by the item (`own_title`), and
+    then it prints no chip: "closing matter" would say the platform wrote it while the page prints
+    the item's photograph (TASK-DK0270 review).
+    """
+    if segment is None:
+        return None
+    if segment.kind == KIND_CLOSING and segment.title:
+        return None
+    return LABELS.get(str(segment.kind))
 
 
 #: The rule codes this module emits. A code not declared here is a test failure, so a
@@ -729,8 +743,8 @@ def segment(
             index += 1
             continue
 
-        closing = prompt_rule(text)
-        if closing is not None:
+        prompt = prompt_evidence(text)
+        if prompt is not None:
             end = _closing_run(body, index, by_title)
             marks.append(
                 _Mark(
@@ -740,7 +754,7 @@ def segment(
                     None,
                     Reason(
                         "boundary",
-                        closing,
+                        prompt.code,
                         {
                             "marker": index,
                             "label": text[:60],
@@ -800,9 +814,10 @@ def segment(
     # blocks 5-6 carries the item's own picture. The blocks the marker does not speak for keep
     # their owner and are named (`exclusion.unresolved`), never omitted (TASK-DK0270).
     furniture = closing_exclusions(body, segments, kind=KIND_CLOSING)
-    seams = closing_seams(
-        body, segments, {index for row in furniture for index in row.blocks}, kind=KIND_CLOSING
-    )
+    # A run that keeps a block the marker does not prove is furniture is the item's material, and it
+    # prints under the item's name: a page must not say "the platform wrote this" while it prints
+    # the item's own photograph (TASK-DK0270 review).
+    segments = _kept_under_the_items_name(segments, furniture, item_title)
     # Every picture rule here is decided against what **prints**, so the blocks another rule
     # already dropped are known first: the sponsor unit's rows, the paid runs the walk above
     # found (`_assemble` gives them kind `sponsor`), and the prompts this pass claims. An image
@@ -833,6 +848,14 @@ def segment(
         column_w=content_w,
         sponsor_identities=sponsor_identities,
     )
+    # A seam means "it prints, and the rules cannot say what it is". A block another rule dropped is
+    # not that, so the closing seams are claimed last, when every exclusion is known.
+    claimed = {
+        index
+        for row in (*furniture, *picture_rows, *sponsor_rows)
+        for index in row.blocks
+    }
+    seams = closing_seams(body, segments, claimed, kind=KIND_CLOSING)
     return Segmentation(
         segments,
         tuple(gaps) + seams,
@@ -862,6 +885,27 @@ def _closing_run(
             break
         end += 1
     return end
+
+
+def _kept_under_the_items_name(
+    rows: Sequence[Segment], furniture: Sequence[Exclusion], item_title: str
+) -> tuple[Segment, ...]:
+    """A closing run that keeps a block of the item's material takes the item's title.
+
+    `LABELS[KIND_CLOSING]` says "closing matter", which is true of a run that is only the platform's
+    words. Once a run keeps a block the marker does not prove — the item's picture, a blurb the
+    rules cannot read — the label is false for the page that prints it, so the run is named by the
+    item whose material it carries.
+    """
+    if not item_title:
+        return tuple(rows)
+    dropped = {index for row in furniture for index in row.blocks}
+    return tuple(
+        replace(row, title=item_title)
+        if row.kind == KIND_CLOSING and set(row.blocks) - dropped
+        else row
+        for row in rows
+    )
 
 
 def _assemble(

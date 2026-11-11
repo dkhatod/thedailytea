@@ -26,7 +26,7 @@ from app.composition.intent.cues import continues_on_next
 from app.composition.intent.geometry import box as page_box
 from app.composition.intent.heads import prints_the_deck
 from app.composition.intent.pagination import is_stub
-from app.composition.intent.segments import LABELS, own_title
+from app.composition.intent.segments import own_title, region_label
 
 RENDERER: Final[dict[str, Any]] = {
     "name": "paper-surface",
@@ -338,9 +338,7 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
             "span": shape["span"],
             "blocks": {
                 "title": title,
-                "label": LABELS.get(str(page.segment.kind))
-                if page.segment and starts_piece
-                else None,
+                "label": region_label(page.segment) if page.segment and starts_piece else None,
                 "kind": str(page.segment.kind) if page.segment else None,
                 "deck": deck,
                 "byline": byline,

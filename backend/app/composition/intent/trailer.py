@@ -1,17 +1,25 @@
-"""The platform's own furniture: what it looks like, and which blocks of it a reader is spared.
+"""The platform's own furniture: how strong the evidence is, and which blocks it may delete.
 
 A newsletter payload ends with the platform's trailer — "Leave a comment", "Share", "Subscribe
 now", then a few promo lines. `segments.py` finds where that run **starts and ends**, which is a
 claim about a boundary and nothing more: the run also carries ordinary prose and pictures, and in
 `long-read` item 0 it carries the item's own photograph. So who leaves the paper is decided here,
-**per block**, by the block's own text (TASK-DK0270):
+**per block**, and the decision is a **confidence**, because a shape that locates a boundary is not
+proof about the block it located (TASK-DK0270 review):
 
-* a block whose own text is a prompt does not print (`excluded.closing-furniture`);
-* every other block of the run keeps its owner, prints where it printed, and is named
-  (`exclusion.unresolved`) — the marker is no evidence about it.
+* `certain` — the **whole** block is a prompt (`CLOSING_PROMPT`), or the whole block is a list of
+  names (`LINK_LINE`, three parts or more). Only this confidence may exclude a block, and it
+  prints nothing: the record is `excluded.closing-furniture`.
+* `ambiguous` — a prompt-shaped **prefix** (`CLOSING_MARKER`) or a two-part pipe list. The shape
+  found the boundary; it says nothing about this block, which prints and is named
+  (`exclusion.unresolved`) with the confidence and the shape that fired.
 
-The vocabulary is `CLOSING_MARKER` and `LINK_LINE`, anchored and short, and it is the only copy:
-`scripts/composition_workbench/directions.py`'s `CHROME` list is the prototype a test holds it to.
+Anchoring only the start is what broke: "Share prices fell 12% after the announcement." and
+"In her natural habitat | Getty" are not furniture, and a reader is owed them.
+
+One vocabulary, two anchors: `_PROMPT` is the alternation source, `CLOSING_MARKER` anchors it at
+the start of a block and `CLOSING_PROMPT` anchors it over the whole block. `scripts/composition_
+workbench/directions.py`'s `CHROME` list is the prototype a test holds the start anchor to.
 """
 
 from __future__ import annotations
@@ -19,6 +27,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 from collections.abc import Set as AbstractSet
+from dataclasses import dataclass
 from typing import Any, Final
 
 from app.composition.intent.records import Exclusion, Gap, Segment, block_text
@@ -32,16 +41,13 @@ UNRESOLVED_WHY: Final[str] = (
     "text, and the marker is no evidence about this block"
 )
 
-#: Closing furniture: the platform's own prompt, not the story. The pattern is anchored
-#: and the text must be short (`CLOSING_MAX_CHARS`), so a sentence that merely mentions
-#: subscribing is not a boundary. The phrases follow ADR-0068 and the workbench list.
-CLOSING_MARKER: Final[re.Pattern[str]] = re.compile(
-    r"""(?ix)
-    ^\s*(?:
+#: The prompts, once. The two patterns below are this alternation with two different anchors: one
+#: finds where a run starts, the other proves the whole block. ADR-0068 and the workbench list.
+_PROMPT: Final[str] = r"""(?:
         (?:like\s*(?:&|and)\s*)?subscribe\b
       | subscribe\s+(?:now|to|for|here)
       | share(?:\s+(?:this|the)\s+(?:post|article|piece|issue))?
-      | leave\s+a\s+comment
+      | leave\s+a\s+comment(?:\s+below)?
       | comment(?:\s+below)?
       | support\s+us
       | read\s+more
@@ -56,46 +62,83 @@ CLOSING_MARKER: Final[re.Pattern[str]] = re.compile(
       | upgrade\s+(?:your\s+)?(?:subscription|plan)
       | check\s+out\b
       | become\s+a\s+(?:paid|founding)\s+subscriber
-    )\b
-    """
-)
+    )"""
+
+#: The shape that **locates** a closing run: a prompt at the start of a short block. A prefix is a
+#: place to look, and that is all it is.
+CLOSING_MARKER: Final[re.Pattern[str]] = re.compile(r"(?ix)^\s*" + _PROMPT + r"\b")
+
+#: The shape that **proves** a block is the platform's: the whole block is the prompt, with at most
+#: trailing punctuation after it. This is the only closing evidence that may delete a block.
+CLOSING_PROMPT: Final[re.Pattern[str]] = re.compile(r"(?ix)^\s*" + _PROMPT + r"[\s.!\u2026]*$")
 
 #: A prompt is a label, not prose. Longer than this and it is a sentence about the
 #: platform, which prints where the writer put it. ADR-0068 uses the same reasoning.
 CLOSING_MAX_CHARS: Final[int] = 80
 
-#: A link line: two or more short link names the platform prints as one block
-#: ("YouTube | Apple | Spotify | RSS"). It is furniture, not a sentence, so it is a
-#: closing boundary wherever it appears.
+#: A link line: short link names the platform prints as one block ("YouTube | Apple | Spotify |
+#: RSS"). One pipe is a caption — `long-read` item-26 carries "In her natural habitat | Getty" and
+#: "Regrettable circumstances | Getty" — so the shape alone is no proof; a list of names is.
 LINK_LINE: Final[re.Pattern[str]] = re.compile(r"^[^|·]{1,30}(?:\s*[|·]\s*[^|·]{1,30}){1,}$")
+LINK_LINE_PARTS: Final[int] = 3
+LINK_LINE_PART_MAX_WORDS: Final[int] = 4
+LINK_LINE_SPLIT: Final[re.Pattern[str]] = re.compile(r"\s*[|·]\s*")
+
+#: The two confidences. `CERTAIN` is the only one that may exclude a block.
+CERTAIN: Final[str] = "certain"
+AMBIGUOUS: Final[str] = "ambiguous"
 
 
-def prompt_rule(text: str) -> str | None:
-    """The closing rule this block's own text fires, or None.
+@dataclass(frozen=True)
+class Prompt:
+    """What a block's own text says: how strongly, and which rule saw it."""
 
-    A heading can be closing matter, so the rule reads the text and not the element. The pattern
-    is anchored and the text must be short: a sentence that merely mentions subscribing is prose.
+    confidence: str
+    code: str
+
+
+def prompt_evidence(text: str) -> Prompt | None:
+    """How strongly this block's own text claims to be the platform's furniture.
+
+    A heading can be closing matter, so the rule reads the text and not the element. `CERTAIN`
+    means the whole block is a prompt or a list of names; `AMBIGUOUS` means a shape fired at the
+    start of a block that says more than the shape covers. None means the text says nothing.
     """
     text = text.strip()
     if not text or len(text) > CLOSING_MAX_CHARS:
         return None
+    if CLOSING_PROMPT.match(text):
+        return Prompt(CERTAIN, "boundary.closing")
     if CLOSING_MARKER.search(text):
-        return "boundary.closing"
+        return Prompt(AMBIGUOUS, "boundary.closing")
     if LINK_LINE.match(text):
-        return "boundary.closing-link-line"
+        return Prompt(_link_line_confidence(text), "boundary.closing-link-line")
     return None
+
+
+def _link_line_confidence(text: str) -> str:
+    """A list of names is furniture; two parts joined by one pipe is a caption."""
+    parts = LINK_LINE_SPLIT.split(text.strip())
+    if len(parts) < LINK_LINE_PARTS:
+        return AMBIGUOUS
+    for part in parts:
+        words = part.split()
+        if not 0 < len(words) <= LINK_LINE_PART_MAX_WORDS:
+            return AMBIGUOUS
+        if part.endswith((".", "!", "?", ",")):
+            return AMBIGUOUS
+    return CERTAIN
 
 
 def closing_exclusions(
     body: Sequence[Mapping[str, Any]], rows: Sequence[Segment], *, kind: str
 ) -> tuple[Exclusion, ...]:
-    """The blocks inside a closing run whose **own text** is a platform prompt.
+    """The blocks inside a closing run whose **own text** is certain furniture.
 
-    One row per contiguous run of prompts, carrying the closing boundary as its evidence: the
-    block does not print because the prompt is the platform's, and the record names the boundary
-    it arrived under (`boundary.closing` or `boundary.closing-link-line`). The predicate is
-    `prompt_rule`, the same anchored vocabulary that opened the run, so there is one notion of
-    "prompt" and no second list to drift.
+    One row per contiguous run, carrying the closing boundary as its evidence: the block does not
+    print because the whole block is the platform's prompt, and the record names the boundary it
+    arrived under (`boundary.closing` or `boundary.closing-link-line`). `AMBIGUOUS` evidence is
+    not here: it prints, and `closing_seams` names it.
     """
     found: list[Exclusion] = []
     for row in rows:
@@ -103,7 +146,8 @@ def closing_exclusions(
             continue
         run: list[int] = []
         for index in row.blocks:
-            if prompt_rule(block_text(body[index])) is None:
+            evidence = prompt_evidence(block_text(body[index]))
+            if evidence is None or evidence.confidence != CERTAIN:
                 if run:
                     found.append(_closing_row(row, run, kind))
                     run = []
@@ -139,11 +183,12 @@ def closing_seams(
     *,
     kind: str,
 ) -> tuple[Gap, ...]:
-    """The blocks a closing run carries that its marker is no evidence about.
+    """The blocks a closing run carries that its marker does not prove are furniture.
 
     The run's extent says a boundary is here; it says nothing about a picture or a paragraph
-    inside it. Those keep their owner and print where they printed, and each one is named: the
-    rules cannot tell the platform's trailer from the item's text, and saying so is the answer
+    inside it, and an ambiguous shape says no more. Those blocks keep their owner and print where
+    they printed, and each one is named with the confidence it earned and the shape that fired:
+    the rules cannot tell the platform's trailer from the item's text, and saying so is the answer
     (TASK-DK0270). A seam per block, because a disposition is per block.
     """
     seams: list[Gap] = []
@@ -153,6 +198,7 @@ def closing_seams(
         for index in row.blocks:
             if index in claimed:
                 continue
+            evidence = prompt_evidence(block_text(body[index]))
             seams.append(
                 Gap(
                     at=index,
@@ -163,6 +209,8 @@ def closing_seams(
                             "block": index,
                             "marker": row.evidence.params.get("marker"),
                             "on": str(body[index].get("kind") or "unknown"),
+                            "confidence": evidence.confidence if evidence else "none",
+                            "shape": evidence.code if evidence else None,
                             "why": UNRESOLVED_WHY,
                         },
                     ),

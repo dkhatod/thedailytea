@@ -83,7 +83,7 @@ GROWTH: Final[tuple[Row, ...]] = (
         TRIAGE,
         "exclusion.unresolved",
         EXERCISED,
-        "test_prose_and_a_picture_after_a_prompt_are_kept_and_only_the_prompt_leaves",
+        "test_only_certain_evidence_may_exclude_a_block",
     ),
     # M · source fidelity and corruption
     Row(
