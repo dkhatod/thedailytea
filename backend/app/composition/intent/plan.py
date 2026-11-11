@@ -300,14 +300,14 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
     # not handed to them under that story's title, and the page head is not rewritten to the
     # title of a story the reader has not reached. A section mark that a story title follows at
     # once prints no opener of its own: two openers in a row say one thing twice.
-    for row in body_rows:
+    for at, row in enumerate(body_rows):
         owner = found.owner(row["block"])
         if subheads.is_subhead(row, owner):
             continue
         if (
             page.segment is not None
             and owner.start != page.segment.start
-            and owner.start == row["block"]
+            and subheads.carries_opener(body_rows, at, owner)
         ):
             # A lead-in that the next piece names at once prints no opener of its own
             # (`contract.redundant_opener`; the contract records the collapse). The pair is a
