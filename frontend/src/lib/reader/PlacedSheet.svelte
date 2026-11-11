@@ -374,8 +374,8 @@
 			>
 				{#if stacked}
 					<!-- Drawn once, inside its block's stack above. -->
-				{:else if item.display?.index || placement.role === 'index'}
-					<IndexList {item} headPx={placement.headPx} rowPx={sheetGrid.row_px} />
+				{:else if item.display?.index || placement.role === 'index' || placement.role === 'close'}
+					<IndexList {item} headPx={placement.headPx} rowPx={sheetGrid.row_px} role={placement.role ?? ''} />
 				{:else if placement.role === 'door'}
 					<Door {item} />
 				{:else if item.sketch}

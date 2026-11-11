@@ -36,7 +36,7 @@
 	     carries no border: a box around it would outline empty space. -->
 	<img
 		{src}
-		alt={image.alt}
+		alt={image.alt ?? ''} data-alt-absent={image.alt ? undefined : ''}
 		loading="lazy"
 		class="w-full max-w-full {ratio}"
 		class:h-full={fill}

@@ -12,12 +12,14 @@
 	 */
 	import type { EditionItem } from '../layout/types';
 
-	let { item, headPx, rowPx }: { item: EditionItem; headPx?: number | null; rowPx: number } = $props();
+	// The index lists what is inside; the close states what the edition did and held. One sheet
+	// shape, two roles, and the marker says which - so an audit can tell them apart (TASK-DK0340).
+	let { item, headPx, rowPx, role = 'index' }: { item: EditionItem; headPx?: number | null; rowPx: number; role?: string } = $props();
 
 	const stated = $derived(item.display?.index);
 </script>
 
-<div class="index-sheet" data-index="">
+<div class="index-sheet" data-index={role === 'index' ? '' : undefined} data-close={role === 'close' ? '' : undefined}>
 	<p
 		class="story-headline font-headline font-bold"
 		style="font-size: {headPx ?? rowPx}px; line-height: 1.14;"
@@ -27,7 +29,7 @@
 	<p
 		class="story-deck font-body mt-1"
 		style="font-size: calc(var(--reader-leading, 1.5) * var(--reader-size, 15px) * 0.6); line-height: 1.3;"
-		data-index-rows=""
+		data-index-rows={role === 'index' ? '' : undefined} data-close-rows={role === 'close' ? '' : undefined}
 	>
 		{stated?.text ?? item.summary}
 	</p>
