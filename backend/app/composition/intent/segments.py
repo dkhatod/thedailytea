@@ -34,7 +34,9 @@ Two vocabularies, two owners, on purpose:
   it, not two copies.
 
 What a picture *is*, and what proves one of them a rule, is `intent.dividers`' question. This
-module asks it and builds the records; it does not own the calibration.
+module asks it and builds the records; it does not own the calibration. Whether a later occurrence
+prints is this module's question, and it is one rule: a picture prints at most once per article
+(Q33).
 """
 
 from __future__ import annotations
@@ -46,7 +48,6 @@ from typing import Any, Final
 
 from app.composition.intent.dividers import (
     NAMED_DIVIDER_SIGNALS,
-    SHAPE_REPEAT_SIGNAL,
     DividerEvidence,
     divider_evidence,
     picture_identity,
@@ -198,13 +199,14 @@ BOUNDARY_CODES: Final[tuple[str, ...]] = (
 
 #: Exclusion codes this module can emit. `separator.divider` is the narrow case: an image is a
 #: picture unless *its own occurrence* carries divider evidence, and such a divider claims no
-#: boundary (ADR-0075, amendment 1). `excluded.sponsor-repeat` is the other: the identity was
-#: excluded as sponsor art earlier in the item, so this occurrence does not print either (Q26).
-#: The opposite case is observed, not excluded: `picture.repeat-kept`.
+#: boundary (ADR-0075, amendments 1 and 2). `excluded.sponsor-repeat` is the advertiser's artwork
+#: met again (Q26). `picture.repeat` is a picture that already printed in this article (Q33): not a
+#: divider, and the record says so.
 EXCLUSION_CODES: Final[tuple[str, ...]] = (
     "exclude.sponsor-copy",
     "excluded.sponsor-repeat",
     "separator.divider",
+    "picture.repeat",
 )
 
 #: A sponsor unit at the head of an item is a pair in the wild: a label ("Presented by …")
@@ -351,16 +353,18 @@ class Segmentation:
     segments: tuple[Segment, ...]
     gaps: tuple[Gap, ...] = field(default_factory=tuple)
     #: The exclusions found before the segments were assembled: the sponsor unit's rows, the
-    #: advertiser's artwork where it appears again, and the publisher's dividers. `excluded()`
-    #: merges them with the excluded segment kinds, and `separators` reads back the ones that are
-    #: separators, which are not material at all.
+    #: advertiser's artwork where it appears again, the publisher's dividers, and a picture that
+    #: already printed in this article. `excluded()` merges them with the excluded segment kinds,
+    #: and `separators` reads back the ones that are dividers, which are not material at all.
     exclusions: tuple[Exclusion, ...] = field(default_factory=tuple)
-    #: Repeats that printed because nothing proved them decorative (`picture.repeat-kept`).
+    #: Repeats that printed because the identity could not prove sameness
+    #: (`picture.identity-uncertain`). The other observation to `exclusions`: the reader gets this
+    #: picture, and the record says the engine could not tell it from the one before it.
     repeats_kept: tuple[Reason, ...] = field(default_factory=tuple)
 
     @property
     def separators(self) -> tuple[Exclusion, ...]:
-        """The images that are dividers, not pictures (Q24)."""
+        """The images that are dividers, not pictures (Q33 rule 1)."""
         return tuple(row for row in self.exclusions if row.reason.code == "separator.divider")
 
     def title_at(self, block: int) -> str | None:
@@ -430,31 +434,23 @@ class Segmentation:
     def accounting(self, printed: Iterable[int]) -> dict[str, dict[str, int]]:
         """Per kind: source, printed, excluded. Printed + excluded = source, by check.
 
-        A divider is on **neither** side of that comparison (Q24): it is not content, so it is not
-        a source block, it is not printed, and it is not an exclusion that a reader lost. Counting
-        it as a dropped picture would turn removing one into "a picture went missing", which is how
-        a correct change gets reverted by a test.
+        **Every** source block is counted, dividers included (ADR-0075 amendment 03, item 5): a
+        suppressed occurrence is an audit row, not a gap. `excluded` is what the reader did not get
+        and `printed` is what they did; the reason code on the exclusion says which kind of loss it
+        was, so a deleted divider and a suppressed repeat are told apart by their records rather
+        than by one of them being invisible here. A caller that wants a printable-picture count
+        reads `printed`.
 
-        Every other exclusion is a block a reader did not get, on the kind that owned it — which is
-        why the sponsor's artwork met again is counted here rather than left off both sides. The
-        two sides are read from `excluded()`, so a second notion of "what was dropped" cannot
+        Both sides are read from `excluded()`, so a second notion of "what was dropped" cannot
         arise between the record and the count.
         """
         drawn = set(printed)
-        separators = {index for row in self.separators for index in row.blocks}
-        dropped = {
-            index
-            for row in self.excluded()
-            if row.reason.code != "separator.divider"
-            for index in row.blocks
-        }
+        dropped = {index for row in self.excluded() for index in row.blocks}
         rows: dict[str, dict[str, int]] = {
             kind: {"source": 0, "printed": 0, "excluded": 0} for kind in KINDS
         }
         for row in self.segments:
             for index in row.blocks:
-                if index in separators:
-                    continue
                 rows[row.kind]["source"] += 1
                 if index in dropped:
                     rows[row.kind]["excluded"] += 1
@@ -647,28 +643,29 @@ def find_inline_sponsor(
     return tuple(rows)
 
 
+def _exclusion(kind: str, code: str, index: int, params: dict[str, Any]) -> Exclusion:
+    """One block the pages do not print: its reason, and the numbers behind it."""
+    return Exclusion(kind, index, index + 1, Reason("exclusion", code, {"block": index, **params}))
+
+
 def _divider_exclusion(
-    index: int, identity: str, evidence: DividerEvidence, signal: str, first: int | None = None
+    index: int, identity: str, evidence: DividerEvidence
 ) -> Exclusion:
-    """The record for one deleted divider: what fired, and the numbers behind it."""
-    params: dict[str, Any] = {
-        "identity": identity,
-        "block": index,
-        "height_px": None if evidence.height_px is None else round(evidence.height_px, 1),
-        "ratio": None if evidence.ratio is None else round(evidence.ratio, 2),
-        "evidence": signal,
-    }
-    if first is not None:
-        params["first_printed_at_block"] = first
-    return Exclusion(
-        kind="separator",
-        start=index,
-        end=index + 1,
-        reason=Reason("exclusion", "separator.divider", params),
+    """The record for one deleted divider: which signal fired, and the numbers behind it."""
+    return _exclusion(
+        "separator",
+        "separator.divider",
+        index,
+        {
+            "identity": identity,
+            "height_px": None if evidence.height_px is None else round(evidence.height_px, 1),
+            "ratio": None if evidence.ratio is None else round(evidence.ratio, 2),
+            "evidence": evidence.signal,
+        },
     )
 
 
-def find_separators(
+def find_picture_exclusions(
     body: Sequence[Mapping[str, Any]],
     *,
     suppressed: Container[int] = (),
@@ -676,42 +673,29 @@ def find_separators(
     column_w: float = 0.0,
     sponsor_identities: Mapping[str, int] | None = None,
 ) -> tuple[tuple[Exclusion, ...], tuple[Reason, ...]]:
-    """The images that do not print, and the repeats that print anyway.
+    """The pictures that do not print, and the repeats that print because sameness is uncertain.
 
-    Three rules, in this order, each needing different evidence (Q25, Q26):
+    Three rules, in this order, each needing different evidence (ADR-0075 amendment 03, Q26):
 
-    0. **the advertiser's artwork is not printed again.** `sponsor_identities` maps an identity the
-       sponsor detection already excluded — the head banner, or a picture inside a paid run — to
-       the block that was excluded first. Every other occurrence of that identity in this item is
-       `excluded.sponsor-repeat` with `first_excluded_at_block`, and it is **not** a divider: the
-       reader does not see it because we do not print advertisements. The evidence is the first
-       exclusion, so this rule invents no second notion of "sponsor";
-    1. **the source's name decides on its own**, before either identity rule, for the same reason it
-       outranks a shape: the publisher said what the asset is. A paid run may carry the publisher's
-       own divider, which makes that divider's identity sponsor evidence too, and the name is what
-       settles which reason a reader did not see it;
-    2. **a name is a divider wherever it appears** (continuing the rule above): the block's `alt`,
-       its `role`, or the asset's identity path names a linebreak, divider, separator, rule or
-       ornament, recorded as `separator.divider` with `evidence` = `alt`, `role` or `name`;
-    3. **a shape needs a repeat.** A divider shape *as the reader meets it* — rendered aspect ratio
-       >= 3.5:1 and rendered height <= 180px (`DIVIDER_MAX_RENDERED_H`, calibrated above) — deletes
-       only when this identity **already printed** in this item, recorded `shape-repeat` with
-       `first_printed_at_block`. Not source pixels: a 600-wide asset is upscaled to the column, and
-       its cost to the page is the upscaled height. One wide screenshot with no name therefore
-       prints, and a repeat of one is deleted;
+    0. **the advertiser's artwork is not printed again** (Q26): an identity the sponsor detection
+       already excluded is `excluded.sponsor-repeat` wherever else it appears, with
+       `first_excluded_at_block`. Not a divider: the reader does not see it because we do not print
+       advertisements;
+    1. **a known divider is removed wherever it appears** (item 1): the block's `alt`, its `role`,
+       or the asset's identity path names a linebreak, divider, separator, rule or ornament.
+       Recorded `separator.divider` with `evidence` = `alt`, `role` or `name`, and the measured
+       height and ratio riding along. Shape and repetition are **not** evidence of intent, so a
+       wide screenshot that repeats is not called a divider;
+    2. **a picture prints at most once per article** (item 2): a later occurrence of an identity
+       that already printed is `picture.repeat` with `first_printed_at_block` - a picture the
+       reader already has. An occurrence another rule excluded never printed, so it is not the
+       first print a later copy repeats. Nothing is suppressed across articles (item 3).
 
-    Identity is **not** evidence of intent (stock-taking §4.1). A chart discussed twice, a map
-    repeated beside its own paragraph, a photograph deliberately reused: all repeat an identity and
-    are content. So a repeat with no evidence at all prints, recorded as `picture.repeat-kept` with
-    the block, the identity and the block whose picture printed first. Absence of a caption or
-    credit is **not** evidence either: the frozen image blocks carry no such field.
-
-    An excluded divider is not a picture: it never reaches the picture floor, the lead row or the
-    picture accounting, so it sits on neither side of `printed + excluded = source`. An excluded
-    sponsor repeat **is** a picture a reader did not get, and the accounting counts it.
-
-    Scope is one item. The same photograph in two stories both prints; that is a curation question
-    for the edition. Do not extend this walk past one item.
+    Identity suppresses, so it must not collide (item 4, Q34): when the normalisation cannot prove
+    two occurrences are one picture, the occurrence **prints** and records
+    `picture.identity-uncertain` with `why`. Every suppressed occurrence is recorded: a divider,
+    a repeat and a sponsor repeat are all on the excluded side of `printed + excluded = source`,
+    so the source audit keeps each one (item 5).
     """
     sponsors = sponsor_identities or {}
     printed: dict[str, int] = {}
@@ -722,46 +706,38 @@ def find_separators(
         if ident is None or index in suppressed:
             continue
         evidence = divider_evidence(block, ident, (shapes or {}).get(index), column_w)
-        earlier = printed.get(ident)
-        first_excluded = sponsors.get(ident)
+        earlier = printed.get(ident.asset)
+        first_excluded = sponsors.get(ident.asset)
         if evidence is not None and evidence.signal in NAMED_DIVIDER_SIGNALS:
             # The publisher said what this asset is, and that outranks where it was excluded before:
-            # a paid run in `long-read` carries the publisher's own `linebreak` asset, so the
-            # divider's identity is sponsor evidence too, and the reason those copies do not print
-            # is still that they are rules. It is deleted wherever it appears, and it never becomes
-            # the first print a later copy of it repeats.
-            dropped.append(_divider_exclusion(index, ident, evidence, evidence.signal))
+            # a paid run may carry the publisher's own `linebreak` asset.
+            dropped.append(_divider_exclusion(index, ident.asset, evidence))
         elif first_excluded is not None:
-            # The advertiser's artwork, met again. Unlike a divider it is a picture the reader did
-            # not get, and the record says which exclusion is the evidence rather than inventing a
-            # signal of its own.
             dropped.append(
-                Exclusion(
-                    kind="sponsor-repeat",
-                    start=index,
-                    end=index + 1,
-                    reason=Reason(
-                        "exclusion",
-                        "excluded.sponsor-repeat",
-                        {
-                            "identity": ident,
-                            "block": index,
-                            "first_excluded_at_block": first_excluded,
-                        },
-                    ),
+                _exclusion(
+                    "sponsor-repeat",
+                    "excluded.sponsor-repeat",
+                    index,
+                    {"identity": ident.asset, "first_excluded_at_block": first_excluded},
                 )
             )
-        elif evidence is not None and earlier is not None:
-            # Wide and short, and this identity already printed: the shape is a repeat's mark.
-            dropped.append(_divider_exclusion(index, ident, evidence, SHAPE_REPEAT_SIGNAL, earlier))
         elif earlier is None:
-            printed[ident] = index
+            printed[ident.asset] = index
+        elif ident.why is None:
+            dropped.append(
+                _exclusion(
+                    "repeat",
+                    "picture.repeat",
+                    index,
+                    {"identity": ident.asset, "first_printed_at_block": earlier},
+                )
+            )
         else:
             kept.append(
                 Reason(
                     "repeat",
-                    "picture.repeat-kept",
-                    {"identity": ident, "block": index, "first_printed_at_block": earlier},
+                    "picture.identity-uncertain",
+                    {"identity": ident.asset, "block": index, "why": ident.why},
                 )
             )
     return tuple(dropped), tuple(kept)
@@ -931,10 +907,10 @@ def segment(
         index += 1
 
     segments = _assemble(body, marks, item_title)
-    # A divider is decided against what **prints**, so the blocks another rule already dropped are
-    # known first: the sponsor unit's rows, and the paid runs the walk above found (`_assemble`
-    # gives them kind `sponsor`). An image inside them never printed, so it is not a second time
-    # and there is nothing for a divider record to name.
+    # Every picture rule here is decided against what **prints**, so the blocks another rule
+    # already dropped are known first: the sponsor unit's rows, and the paid runs the walk above
+    # found (`_assemble` gives them kind `sponsor`). An image inside them never printed, so it is
+    # not a second time and there is nothing for a repeat record to name.
     suppressed = {index for row in sponsor_rows for index in range(row.start, row.end)} | {
         index
         for row in segments
@@ -947,16 +923,16 @@ def segment(
     sponsor_identities: dict[str, int] = {}
     for index in sorted(suppressed):
         ident = picture_identity(body[index])
-        if ident is not None and ident not in sponsor_identities:
-            sponsor_identities[ident] = index
-    separators, repeats_kept = find_separators(
+        if ident is not None and ident.asset not in sponsor_identities:
+            sponsor_identities[ident.asset] = index
+    picture_rows, repeats_kept = find_picture_exclusions(
         body,
         suppressed=suppressed,
         shapes=image_shapes,
         column_w=content_w,
         sponsor_identities=sponsor_identities,
     )
-    return Segmentation(segments, tuple(gaps), separators + sponsor_rows, repeats_kept)
+    return Segmentation(segments, tuple(gaps), picture_rows + sponsor_rows, repeats_kept)
 
 
 def _closing_run(

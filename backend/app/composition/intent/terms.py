@@ -2,15 +2,21 @@
 
 They live in their own module because both the contract and the paginator need them,
 and a cycle between those two would be a design smell rather than a convenience.
+
+It also forwards `asset_identity` from `intent.identity`. The rule moved there when identity
+became evidence for suppression (Q33, Q34) and this module's budget could not grow; the ledger and
+the build report still import it here, so the forward stays until their imports move.
 """
 
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
-from urllib.parse import unquote, urlsplit
+
+from app.composition.intent.identity import AssetIdentity, asset_identity, identity_of
+
+__all__ = ["AssetIdentity", "Finding", "Reason", "asset_identity", "identity_of", "page_number"]
 
 
 @dataclass(frozen=True)
@@ -36,27 +42,6 @@ class Finding:
         return {"code": self.code, "params": dict(self.params)}
 
 
-# One normalisation rule for image identity, shared by the ledger and the segmenter.
-#
-# Identity is host + path, normalised: lower-case, percent-decoded, query and fragment dropped,
-# resize tokens stripped from the tail of the path. A bare filename is **not** an identity:
-# `a.example/images/cover.jpg` and `b.example/other/cover.jpg` are two different pictures that
-# happen to share a name, and collapsing them by name deleted real content.
-#
-# The one trusted transformation is an explicit wrapper whose URL carries the real asset: the
-# Substack CDN fetch path embeds the source URL after its resize tokens. That wrapper collapses
-# to the asset it wraps, because the wrapper *is* a statement about which asset it serves.
-SUBSTACK_FETCH = re.compile(r"substackcdn\.com/image/fetch/(.+)$", re.IGNORECASE)
-
-RESIZE_TOKEN = re.compile(r"(?:^|[-_/])(?:w_\d+|h_\d+|c_[a-z]+|\d{2,5}x\d{2,5})(?=[-_/.]|$)")
-
-
-def _normalise_path(path: str) -> str:
-    lowered = path.lower()
-    stripped = RESIZE_TOKEN.sub("-", lowered)
-    return re.sub(r"-{2,}", "-", stripped).strip("-/")
-
-
 def page_number(value: Any) -> int:
     """A page's number, from either artifact that names one.
 
@@ -71,24 +56,3 @@ def page_number(value: Any) -> int:
     if not tail.isdigit():
         raise ValueError(f"page {value!r} carries no number: its blocks cannot be placed")
     return int(tail)
-
-
-def asset_identity(url: str) -> str:
-    """Host + normalised path: the picture, not its filename.
-
-    Structure is parsed on the **raw** URL and only the path is percent-decoded. Decoding the whole
-    string first makes an encoded `#` in a path segment (`.../a%23b/one.png`) look like a fragment
-    marker, truncating two distinct pictures to one identity - and an identity that is not unique
-    cannot be evidence for a repeat (stock-taking §4.2).
-    """
-    raw = url.split("#", 1)[0].split("?", 1)[0]
-    wrapped = SUBSTACK_FETCH.search(raw)
-    if wrapped:
-        embedded = unquote(wrapped.group(1))
-        inner = re.search(r"https?://.+$", embedded)
-        if inner:
-            return asset_identity(inner.group(0))
-    parts = urlsplit(raw)
-    host = parts.netloc.lower()
-    path = _normalise_path(unquote(parts.path))
-    return f"{host}/{path}" if host else path

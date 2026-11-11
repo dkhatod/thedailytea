@@ -10,14 +10,11 @@ through the gap between two rules.
 The rule: a sponsor identity — the identity of a block the **existing** sponsor detection already
 excluded, as the head banner or inside a paid run — is excluded wherever it appears in the same
 item, recorded `excluded.sponsor-repeat` with the block that was excluded first. It is not a
-divider: the reader does not see it because we do not print advertisements, not because it is a
-rule. Sponsor
-identity is evidence from the first exclusion, exactly as a divider's name is evidence from the
-asset, so this rule invents no second notion of "sponsor".
+divider: the reader does not see it because we do not print advertisements. Sponsor identity is
+evidence from the first exclusion, so this rule invents no second notion of "sponsor".
 
 Counterexamples the tests carry: a banner that appears once is unchanged; a non-sponsor picture that
-repeats is judged by Q25's rule and not by this one; and the first exclusion is the one that is
-named, whatever its own reason was.
+repeats is judged by Q33's picture rule, not by this one; and the first exclusion is the one named.
 
 Classes at risk: 2 (an unbound claim — the recorded `first_excluded_at_block` must name the block
 that really was excluded first), 6 (a boundary off-by-one — the neighbour the space closes up to),
@@ -30,7 +27,7 @@ from __future__ import annotations
 import pytest
 
 from app.composition.intent import build_intent, emission_ledger, reconcile, surface_plan
-from app.composition.intent.segments import segment
+from app.composition.intent.segments import Exclusion, segment
 from app.composition.intent.terms import asset_identity
 
 #: `long-read` block 0 and block 63: the advertiser's strip, head banner and tail strip.
@@ -90,7 +87,7 @@ def identity_of(url: str) -> str:
     return asset_identity(url)
 
 
-def exclusions_by_block(contract) -> dict[int, object]:
+def exclusions_by_block(contract) -> dict[int, Exclusion]:
     return {row.start: row for row in contract.segmentation.excluded()}
 
 
@@ -164,15 +161,14 @@ def test_a_sponsor_banner_that_appears_once_is_unchanged():
     assert reasons[0].params["label_source"] == "first-block-banner"
 
 
-def test_a_non_sponsor_picture_that_repeats_is_judged_by_the_divider_rule():
-    """Q25 still owns a content repeat: nothing here is sponsor art."""
+def test_a_non_sponsor_picture_that_repeats_is_judged_by_the_picture_rule():
+    """A content repeat is a repeat, not sponsor art and not a divider, whatever its shape."""
     body = story({4: image(PICTURE), 11: image(PICTURE)})
-    kept = build_intent(material(body), image_shapes={4: SQUARE, 11: SQUARE})
-    assert kept.segmentation.repeats_kept[0].params["block"] == 11
-    removed = build_intent(material(body), image_shapes={4: SCREENSHOT, 11: SCREENSHOT})
-    rows = [row.reason for row in removed.segmentation.excluded()]
-    assert [row.code for row in rows] == ["separator.divider"], "a shape repeat, not a sponsor"
-    assert rows[0].params["evidence"] == "shape-repeat"
+    for shapes in ({4: SQUARE, 11: SQUARE}, {4: SCREENSHOT, 11: SCREENSHOT}):
+        contract = build_intent(material(body), image_shapes=shapes)
+        rows = exclusions_by_block(contract)
+        assert rows[11].reason.code == "picture.repeat", "a picture the reader already has"
+        assert rows[11].reason.params["first_printed_at_block"] == 4
 
 
 def test_the_publishers_own_divider_inside_a_paid_run_is_still_a_divider():

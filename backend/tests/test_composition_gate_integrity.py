@@ -107,14 +107,12 @@ def test_two_same_named_pictures_both_print():
     assert 1 in printed and 3 in printed
 
 
-def test_a_repeat_without_divider_evidence_prints_and_is_recorded():
-    """The gate's integrity question, under the adopted policy (stock-taking §4.1).
+def test_a_repeat_without_divider_evidence_is_suppressed_and_named():
+    """The gate's integrity question, under the adopted policy (Q33).
 
-    Identity alone is not evidence of intent: the same photograph twice is content unless
-    something about *that occurrence* says it is a rule. So the second copy prints, and what
-    keeps the decision honest is the record — the block, the identity and the block whose picture
-    printed first — as `picture.repeat-kept`. It is an observation, not a refusal: no block is
-    withheld, so the gate has nothing to fail on.
+    A picture prints at most once per article. The second copy is not printed and is recorded as
+    `picture.repeat` with the block that printed first, so the gate counts what the reader did not
+    get instead of meeting a silent gap.
     """
     body = [
         paragraph("A paragraph before the pair of pictures that the writer chose to repeat."),
@@ -124,16 +122,18 @@ def test_a_repeat_without_divider_evidence_prints_and_is_recorded():
         *BODY,
     ]
     contract = build_intent(material(body), image_shapes={1: (1200, 800), 3: (1200, 800)})
-    assert contract.segmentation.excluded() == (), "a bare repeat is content, so nothing is dropped"
-    assert contract.repeats_kept == contract.segmentation.repeats_kept, (
-        "one author: the contract carries the segmentation's record, it does not restate it"
+    rows = contract.segmentation.excluded()
+    assert [row.reason.code for row in rows] == ["picture.repeat"], (
+        "one exclusion, and it is not a divider"
     )
-    assert [row.code for row in contract.repeats_kept] == ["picture.repeat-kept"]
-    assert contract.repeats_kept[0].params == {
-        "identity": "a.example/images/cover.jpg",
+    assert rows[0].reason.params == {
         "block": 3,
+        "identity": "a.example/images/cover.jpg",
         "first_printed_at_block": 1,
     }
+    assert contract.repeats_kept == contract.segmentation.repeats_kept == (), (
+        "one author: the contract carries the segmentation's record, and nothing here is uncertain"
+    )
     plan = surface_plan(contract)
     printed = [
         block["block"]
@@ -141,7 +141,7 @@ def test_a_repeat_without_divider_evidence_prints_and_is_recorded():
         for region in page.get("regions", ())
         for block in region["blocks"].get("body", ())
     ]
-    assert 1 in printed and 3 in printed, "both copies print: the repeat is a picture on the page"
+    assert 1 in printed and 3 not in printed, "the first copy prints, the repeat does not"
 
 
 def test_a_divider_is_deleted_even_as_a_first_copy_and_claims_no_boundary():

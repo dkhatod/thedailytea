@@ -430,27 +430,27 @@ def test_a_paragraph_replaced_by_a_sentence_is_a_finding():
     )
 
 
-def test_a_repeated_url_prints_unless_evidence_calls_it_a_divider():
-    """A repeat prints by default, and evidence makes a block a divider (Q24, Q25).
+def test_a_repeated_url_is_suppressed_and_a_divider_is_named_as_one():
+    """A picture prints at most once per article, and evidence makes a block a divider (Q33).
 
-    Two occurrences of one URL used to be two pictures, then one. Identity alone is not evidence
-    of the publisher's intent, so a repeat with no evidence prints and `picture.repeat-kept` says
-    why. A stated 12:1 strip carries a divider *shape*, and a shape needs a repeat (Q25), so the
-    first copy prints and the second is deleted as `shape-repeat` — and the ledger, the record and
-    the drawn page agree on what printed.
+    Two occurrences of one URL are one print: the second is `picture.repeat` with
+    `first_printed_at_block`; a stated 12:1 strip is a picture too, not a rule.
     """
     source = with_pictures()
     source["items"][0]["body"][12] = image("https://example.invalid/one.png")  # the repeat
 
-    kept = build_intent(source)
-    ledger = emission_ledger(kept)
+    contract = build_intent(source)
+    ledger = emission_ledger(contract)
     one = [row for row in ledger.pictures if row.url == "https://example.invalid/one.png"]
-    assert [row.block for row in one] == [3, 12], "both occurrences print, numbered in source order"
-    assert [row.params["block"] for row in kept.repeats_kept] == [12]
-    assert kept.segmentation.separators == (), "nothing was refused on identity alone"
+    assert [row.block for row in one] == [3], "one identity, one print, numbered in source order"
+    repeats = [row for row in contract.exclusions if row.reason.code == "picture.repeat"]
+    assert [row.start for row in repeats] == [12]
+    assert repeats[0].reason.params["first_printed_at_block"] == 3
+    assert contract.repeats_kept == (), "a proved repeat is not an uncertain one"
+    assert contract.segmentation.separators == (), "nothing was called a divider on identity alone"
     drawn = [
         block.get("occurrence")
-        for page in surface_plan(kept)["pages"]
+        for page in surface_plan(contract)["pages"]
         for region in page.get("regions", ())
         for block in region.get("blocks", {}).get("body", ())
         if block["kind"] == "image"
@@ -459,20 +459,17 @@ def test_a_repeated_url_prints_unless_evidence_calls_it_a_divider():
         "the pictures drawn are the pictures the ledger expects, in order"
     )
 
-    # The exception: a stated 12:1 strip is a rule's shape, and the shape needs a repeat, so the
-    # first copy prints and the second is deleted.
-    divider = build_intent(source, image_shapes={3: (1200, 100), 12: (1200, 100)})
-    ledger = emission_ledger(divider)
-    assert [row.block for row in ledger.pictures] == [3, 9], (
-        "the unrepeated picture, and the strip's first print"
-    )
-    rows = [row for row in divider.exclusions if row.reason.code == "separator.divider"]
+    # The measured shape changes nothing: a 12:1 strip is not a divider, so its repeat is a
+    # repeat like any other (amendment 03, item 1).
+    strip = build_intent(source, image_shapes={3: (1200, 100), 12: (1200, 100)})
+    ledger = emission_ledger(strip)
+    assert [row.block for row in ledger.pictures] == [3, 9], "the strip at 12 is the suppressed one"
+    rows = [row for row in strip.exclusions if row.reason.code == "picture.repeat"]
     assert [row.blocks for row in rows] == [(12,)]
-    assert [row.reason.params["evidence"] for row in rows] == ["shape-repeat"]
     assert rows[0].reason.params["first_printed_at_block"] == 3
     drawn = [
         block.get("occurrence")
-        for page in surface_plan(divider)["pages"]
+        for page in surface_plan(strip)["pages"]
         for region in page.get("regions", ())
         for block in region.get("blocks", {}).get("body", ())
         if block["kind"] == "image"

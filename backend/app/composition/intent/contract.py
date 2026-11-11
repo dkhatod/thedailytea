@@ -267,9 +267,8 @@ class Contract:
     #: Short blocks and what the classifier made of them (`segments.short_block_kind`). An
     #: observation: nothing refuses on it and nothing changes on the page.
     short_blocks: tuple[ShortBlock, ...] = ()
-    #: Repeated pictures that printed because nothing proved them decorative (the rule is in
-    #: `segments.find_separators`). The opposite observation to `exclusions`: the picture is on
-    #: the page, and this is the record of why it stayed there.
+    #: Repeats that printed because identity could not prove sameness (Q34): the opposite
+    #: observation to `exclusions`, since the reader gets this picture.
     repeats_kept: tuple[Reason, ...] = ()
 
     def as_dict(self) -> dict[str, Any]:
@@ -1047,7 +1046,7 @@ def build_intent(
                 reason=Reason(
                     "page",
                     "page.close",
-                    {"held": len(held), "pages": len([p for p in pages if p.role != "close"])},
+                    {"held": len(held), "pages": len(pages)},
                 ),
                 note=None,
             )

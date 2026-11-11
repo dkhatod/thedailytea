@@ -1,35 +1,17 @@
-"""A named divider is deleted wherever it appears; a shape alone must repeat to be one.
+"""A known divider is removed; a picture prints at most once per article.
 
-The owner's policy (`harness-local/answers.md` Q25, stock-taking §4.1), refining Q24: two signals,
-with different requirements.
+The owner's policy (ADR-0075 amendment 03, `harness-local/answers.md` Q33 and Q34). A divider is
+evidence about an occurrence - the source's `alt`/`role`, or a name in the asset's path - and it is
+removed wherever it appears, counted as an excluded source occurrence. A picture is content that
+prints once per article: every later occurrence of the same identity is `picture.repeat` with
+`first_printed_at_block`, never `separator.divider`. Shape and repetition do **not** make a
+divider. The walk runs against what has **printed**, and within one article.
 
-1. **the source's name decides on its own.** If the block's `alt`, its `role`, or the asset's own
-   identity path names a linebreak, divider, separator, rule or ornament, that block is a divider
-   and is deleted wherever it appears — first occurrence included. In this corpus the publisher
-   names its dividers (`floating_linebreak_600px`), so they go;
-2. **a shape needs a repeat.** A wide short block — rendered ratio ≥ 3.5:1 and rendered height
-   ≤ 180px — is deleted only when the same identity already **printed** in this item, recorded as
-   `shape-repeat` with the block whose picture printed first. A single wide screenshot with no name
-   therefore prints, and `pagination.picture-below-floor` already says why it is short;
-3. **a repeat with no evidence at all still prints**, recorded as `picture.repeat-kept`: identity is
-   not evidence of intent — a chart discussed twice, a map beside its paragraph, a photograph
-   deliberately reused all repeat an identity and are content. Absence of a caption or credit is not
-   evidence either: the frozen image blocks carry no such field;
-4. **the record is `separator.divider`** with the identity, the block, the rendered height, the
-   rendered ratio and the signal that fired (`name`, `alt`, `role` or `shape-repeat`);
-5. the walk runs against what has **printed**, so a copy whose earlier occurrence was itself dropped
-   (paid copy, a banner) is the first print, and no repeat is recorded for it;
-6. a suppressed divider's space collapses, claims no seam, and is **not a picture**: nothing reads
-   it as a lost picture in the accounting, so `printed + excluded = source` still holds;
-7. within one article only. The same photograph in two stories both prints, and that is the
-   edition's curation question, not this walk's.
+Identity now suppresses, so it must not collide (Q34, `test_composition_identity.py`): a doubt
+prints, and says so.
 
-The counterexamples are the point: the four wide *screenshots* this corpus carries (4.09:1-4.65:1,
-141.5-160.7px) are content, and the shape test alone deleted them (Q24). One of each must print.
-
-Classes at risk: 2 (an unbound claim — a recorded height must be the height the page draws),
-9 (a silent omission — a deleted divider sits on neither side of the accounting, and every kept
-repeat is named), 6 (a boundary off-by-one — the neighbour the space closes up to).
+Classes at risk: 2 (an unbound claim - a recorded height must be the height the page draws),
+9 (a silent omission - a suppressed repeat is named), 6 (the neighbour the space closes up to).
 """
 
 from __future__ import annotations
@@ -153,7 +135,7 @@ def test_the_name_is_enough_without_any_measurement():
 
 
 def test_a_named_divider_is_deleted_wherever_it_appears_and_never_reports_a_shape():
-    """Once or five times, the same signal: the name outranks the repeat bookkeeping."""
+    """Once or five times, the same signal: what the asset is, not that it came back."""
     body = story({4: image(LINEBREAK), 11: image(LINEBREAK)})
     contract = build_intent(material(body), image_shapes={4: DIVIDER, 11: DIVIDER})
     rows = separators(contract)
@@ -162,21 +144,19 @@ def test_a_named_divider_is_deleted_wherever_it_appears_and_never_reports_a_shap
     assert [row.reason.params["evidence"] for row in rows] == ["name", "name"], (
         "not `shape-repeat`: the second copy is deleted for what the asset is, not for repeating"
     )
-    assert contract.segmentation.repeats_kept == (), (
-        "a divider never reaches the repeat bookkeeping"
-    )
+    assert contract.segmentation.repeats_kept == (), "a divider is never a repeat"
     printed = [row["block"] for row in drawn_blocks(surface_plan(contract))]
     assert 4 not in printed and 11 not in printed
 
 
-# 2. The shape needs a repeat -------------------------------------------------
+# 2. A shape is not evidence of intent --------------------------------------
 
 
 def test_a_wide_screenshot_with_no_name_prints_once():
-    """4.17:1 at 157.8px is a divider's shape, and it is content: a first print survives."""
+    """4.17:1 at 157.8px looks like a rule, and it is content: the shape never decides."""
     body = story({4: image(PICTURE)})
     contract = build_intent(material(body), image_shapes={4: SCREENSHOT})
-    assert separators(contract) == [], "shape alone deletes only a repeat"
+    assert separators(contract) == [], "shape alone is never a divider (amendment 03, item 1)"
     pictures = drawn_pictures(surface_plan(contract))
     assert [row["block"] for row in pictures] == [4], "the screenshot prints"
     assert pictures[0]["height_px"] == pytest.approx(157.8, abs=0.1), (
@@ -188,30 +168,26 @@ def test_a_wide_screenshot_with_no_name_prints_once():
     )
 
 
-def test_a_wide_screenshot_is_deleted_when_the_same_identity_already_printed():
+def test_a_wide_screenshot_that_repeats_is_a_repeat_and_not_a_divider():
+    """Amendment 03: a repeated screenshot prints once, recorded as a repeat, never a rule."""
     body = story({4: image(PICTURE), 11: image(PICTURE)})
     contract = build_intent(material(body), image_shapes={4: SCREENSHOT, 11: SCREENSHOT})
-    rows = separators(contract)
-    assert [row.blocks for row in rows] == [(11,)], "the first print survives, the mark goes"
-    assert rows[0].reason.params == {
-        "identity": identity_of(PICTURE),
+    assert separators(contract) == [], "no shape makes this occurrence a divider"
+    assert [row.start for row in repeats(contract)] == [11]
+    assert repeats(contract)[0].reason.params == {
         "block": 11,
-        "height_px": 157.8,
-        "ratio": 4.17,
-        "evidence": "shape-repeat",
+        "identity": identity_of(PICTURE),
         "first_printed_at_block": 4,
     }
-    assert contract.segmentation.repeats_kept == (), (
-        "the repeat carried evidence, so it is a divider rather than a kept repeat"
-    )
     assert [row["block"] for row in drawn_pictures(surface_plan(contract))] == [4]
 
 
-def test_a_hairline_and_wide_strip_prints_until_it_repeats():
+def test_a_hairline_strip_prints_until_it_repeats():
+    """12:1 at 54.8px is the most rule-like shape in the corpus, and it is still a picture."""
     body = story({4: image(PICTURE), 11: image(PICTURE)})
     contract = build_intent(material(body), image_shapes={4: WIDE, 11: WIDE})
-    assert [row.blocks for row in separators(contract)] == [(11,)]
-    assert separators(contract)[0].reason.params["ratio"] == 12.0
+    assert separators(contract) == [], "not a divider, whatever the ratio"
+    assert [row.start for row in repeats(contract)] == [11]
     assert [row["block"] for row in drawn_pictures(surface_plan(contract))] == [4]
 
 
@@ -224,58 +200,61 @@ def test_two_distinct_wide_screenshots_both_print():
     assert contract.segmentation.repeats_kept == (), "neither is a repeat of the other"
 
 
-# 3. A repeat with no evidence at all prints ----------------------------------
+# 3. A picture prints at most once per article ----------------------------------
 
 
-def test_a_repeat_without_evidence_prints_and_is_recorded():
-    """Identity alone is not evidence of intent (stock-taking §4.1)."""
+def repeats(contract) -> list:
+    """The suppressed repeats, read from the one exclusion list every record comes from."""
+    return [row for row in contract.exclusions if row.reason.code == "picture.repeat"]
+
+
+def test_a_repeat_without_divider_evidence_is_suppressed_as_a_picture_repeat():
+    """Q33 rules 2 and 3: a picture the reader already has, and not a divider.
+
+    Class 9: the occurrence is named, with the block that printed first - never
+    `separator.divider`, because nothing about this occurrence says the publisher used a rule.
+    """
     body = story({4: image(PICTURE), 11: image(PICTURE)})
     contract = build_intent(material(body), image_shapes={4: SQUARE, 11: SQUARE})
-    assert separators(contract) == [], "no positive divider evidence, so no suppression"
-    assert contract.segmentation.repeats_kept[0].code == "picture.repeat-kept"
-    assert contract.segmentation.repeats_kept[0].params == {
-        "identity": identity_of(PICTURE),
+    assert separators(contract) == [], "a square repeat carries no divider evidence"
+    rows = repeats(contract)
+    assert [row.start for row in rows] == [11]
+    assert rows[0].reason.code == "picture.repeat"
+    assert rows[0].reason.params == {
         "block": 11,
+        "identity": identity_of(PICTURE),
         "first_printed_at_block": 4,
     }
+    assert rows[0].evidence is None, "a repeat claims no boundary"
+    assert contract.segmentation.repeats_kept == (), "the suppression is proved, not uncertain"
     printed = [row["block"] for row in drawn_blocks(surface_plan(contract))]
-    assert 4 in printed and 11 in printed, "both occurrences print, because both are content"
+    assert 4 in printed and 11 not in printed, "the first prints, the second does not"
+    assert printed.index(12) == printed.index(10) + 1, "class 6: the space closes up with no mark"
 
 
-def test_a_photograph_prints_once_and_prints_again_when_repeated():
-    body = story({4: image(PICTURE), 11: image(PICTURE)})
-    contract = build_intent(material(body), image_shapes={4: PHOTO, 11: PHOTO})
-    assert separators(contract) == [], "a 1.5:1 photograph is never a rule"
-    kept = contract.segmentation.repeats_kept
-    assert [(row.code, row.params["block"]) for row in kept] == [("picture.repeat-kept", 11)]
-    assert [row["block"] for row in drawn_pictures(surface_plan(contract))] == [4, 11]
-
-
-def test_no_shape_measurement_means_no_suppression():
-    """No shape means the engine cannot tell a rule from a chart, so the safe answer is to print."""
-    body = story({4: image(PICTURE), 11: image(PICTURE)})
-    contract = build_intent(material(body))
-    assert separators(contract) == [], "a repeat with no evidence prints"
-    assert [row.params["block"] for row in contract.segmentation.repeats_kept] == [11]
-
-
-def test_a_banner_is_a_picture_and_prints_however_often_it_repeats():
-    """The window's two sides, measured on the corpus as the reader meets it (stock-taking §4.1)."""
-    banner = build_intent(
-        material(story({4: image(PICTURE), 11: image(PICTURE)})),
-        image_shapes={4: GRAPHIC, 11: GRAPHIC},
+@pytest.mark.parametrize(
+    ("shapes", "why"),
+    [
+        ({4: PHOTO, 11: PHOTO}, "1.5:1 is never a rule"),
+        (None, "no measurement reached the engine, so it cannot call a rule"),
+        ({4: GRAPHIC, 11: GRAPHIC}, "219.2px at 3:1 is a picture, however often it comes"),
+    ],
+)
+def test_a_picture_prints_once_whatever_its_shape_or_measurement(shapes, why):
+    """Identity alone suppresses now, so every picture is one print, not only a wide short one."""
+    contract = build_intent(
+        material(story({4: image(PICTURE), 11: image(PICTURE)})), image_shapes=shapes
     )
-    assert separators(banner) == [], "219.2px at 3:1 is a picture, however often it repeats"
-    assert [row.params["block"] for row in banner.segmentation.repeats_kept] == [11]
-    assert [row["block"] for row in drawn_pictures(surface_plan(banner))] == [4, 11]
+    assert separators(contract) == [], why
+    assert [row.start for row in repeats(contract)] == [11]
+    assert [row["block"] for row in drawn_pictures(surface_plan(contract))] == [4]
 
 
 def test_the_image_heavy_pair_loses_the_strip_and_keeps_the_graphic():
     """`image-heavy` A4 p7 as a test: a named 172.1px strip above a 219.2px graphic.
 
-    The strip is the publisher's `floating_linebreak_600px`, so its name deletes it and the
-    graphic is the one picture on the page. The window is calibrated between the two as well:
-    the strip renders 3.82:1 at 172.1px and the graphic 3.00:1 at 219.2px.
+    The strip is the publisher's `floating_linebreak_600px`, so its name deletes it; the graphic
+    is content at 3.00:1 and prints whole.
     """
     body = story({4: image(LINEBREAK), 5: image(GRAPHIC_URL)})
     contract = build_intent(material(body), image_shapes={4: DIVIDER, 5: GRAPHIC})
@@ -345,35 +324,59 @@ def test_the_accounting_balances_with_a_deleted_divider():
     assert reconcile(emission_ledger(contract), plan=surface_plan(contract)) == []
 
 
-def test_the_accounting_balances_when_a_shape_repeat_is_deleted():
-    body = story({4: image(PICTURE), 11: image(PICTURE)})
-    contract = build_intent(material(body), image_shapes={4: SCREENSHOT, 11: SCREENSHOT})
-    assert [row.blocks for row in separators(contract)] == [(11,)]
+def test_the_accounting_counts_a_suppressed_repeat_as_a_picture_not_given():
+    """Amendment 03 item 5: the repeat is source and excluded, so the audit keeps it.
+
+    Class 9: a repeat that left both sides would turn a suppression into a silent omission.
+    """
+    contract = build_intent(
+        material(story({4: image(PICTURE), 11: image(PICTURE)})),
+        image_shapes={4: SQUARE, 11: SQUARE},
+    )
     ledger = emission_ledger(contract)
-    assert [row.block for row in ledger.pictures] == [4], (
-        "the printed screenshot is the only picture: the deleted repeat is not a lost picture"
-    )
+    assert [row.block for row in ledger.pictures] == [4], "one picture printed, once"
+    assert [row.block for row in ledger.excluded] == [11], "and the repeat is named in the ledger"
     assert reconcile(ledger, plan=surface_plan(contract)) == []
-    accounting = contract.accounting
-    assert accounting, "the page's accounting is recorded"
-    assert sum(row["source"] for row in accounting.values()) == 17, (
-        "18 source blocks less the one deleted repeat: a divider is on neither side"
+    totals = {
+        name: sum(row[name] for row in contract.accounting.values())
+        for name in ("source", "printed", "excluded")
+    }
+    assert totals == {"source": 18, "printed": 17, "excluded": 1}, "nothing vanishes"
+    assert all(r["printed"] + r["excluded"] == r["source"] for r in contract.accounting.values())
+
+
+def test_every_source_picture_is_printed_or_explicitly_accounted_for():
+    """Amendment 03 item 5, on the hardest case: a named divider and a repeat in one article.
+
+    The divider is not content, but it is a source occurrence: it must be in the accounting as
+    excluded, with its reason, and not vanish because a rule removed it.
+    """
+    body = story({4: image(LINEBREAK), 9: image(PICTURE), 14: image(PICTURE)})
+    contract = build_intent(material(body), image_shapes={4: DIVIDER, 9: SQUARE, 14: SQUARE})
+    reasons = {row.start: row.reason.code for row in contract.exclusions}
+    assert reasons == {4: "separator.divider", 14: "picture.repeat"}
+    accounted = {row.block for row in emission_ledger(contract).excluded}
+    printed = {row["block"] for row in drawn_blocks(surface_plan(contract))}
+    assert accounted == {4, 14}, "both suppressed occurrences are named in the ledger"
+    assert printed & {4, 14} == set(), "and neither is drawn"
+    assert sum(row["source"] for row in contract.accounting.values()) == 18, (
+        "every source block, the divider included"
     )
-    assert all(row["printed"] + row["excluded"] == row["source"] for row in accounting.values())
+    assert sum(row["excluded"] for row in contract.accounting.values()) == 2
 
 
-def test_a_photo_set_is_not_a_scope_exception():
-    """Six pictures and one repeat, no divider evidence: nothing suppresses, so all print."""
+def test_a_photo_set_prints_each_picture_once():
+    """Six pictures and one repeat: the repeat is suppressed, the distinct ones print."""
     body: list[dict] = [paragraph("A short note introducing the set of pictures that follows.")]
     for n in range(6):
         body.append(image(PICTURE if n in (1, 3) else f"https://example.invalid/shot-{n}.png"))
         body.append(paragraph(f"Caption {n} under the picture, one line of text in the set."))
     body.append(paragraph("The closing note thanks the people who lent the prints for the set."))
     contract = build_intent(material(body))
-    assert separators(contract) == [], "no shape, no name, so nothing is suppressed"
+    assert separators(contract) == [], "no shape and no name, so none of them is a rule"
     printed = {row["block"] for row in drawn_blocks(surface_plan(contract))}
-    assert {1, 5, 7, 9, 11} <= printed, "each occurrence prints, including the repeat"
-    assert [row.params["block"] for row in contract.segmentation.repeats_kept] == [7]
+    assert {1, 3, 5, 9, 11} <= printed and 7 not in printed, "the second copy is the suppressed one"
+    assert [row.start for row in repeats(contract)] == [7]
 
 
 def test_there_is_no_plate_device_and_the_front_draws_its_first_picture_row():
@@ -396,16 +399,11 @@ def test_there_is_no_plate_device_and_the_front_draws_its_first_picture_row():
 
 
 def test_a_repeat_whose_first_copy_was_dropped_is_a_first_print():
-    """The chain rule: a copy deleted as a divider never printed, so the next one is the first copy.
+    """The chain rule: a copy deleted as a divider never printed, so the next one is the first.
 
-    It prints, and no repeat is recorded — there is no earlier print to name. The evidence is on the
-    occurrence, not on the asset: one copy carries `alt: "divider rule"` and the other carries
-    nothing, so the same identity is a rule once and a picture once.
-
-    Q26 changed this test's first case. A copy inside a *paid run* used to be the example of "a
-    first print that never happened"; it is now the advertiser's artwork, so a later occurrence of
-    its identity is excluded as `excluded.sponsor-repeat` rather than printing
-    (`test_composition_sponsor_repeat.py`).
+    Amendment 03 item 2: an earlier **excluded** occurrence is not a print. The evidence is on the
+    occurrence, not on the asset - one copy carries `alt: "divider rule"` - so the same identity is
+    a rule once and a picture once, and no repeat is recorded.
     """
     body = [
         paragraph("The opening run of the story, long enough to be a paragraph on the page."),
@@ -422,9 +420,7 @@ def test_a_repeat_whose_first_copy_was_dropped_is_a_first_print():
     ]
     contract = build_intent(material(body), image_shapes={2: SQUARE, 5: SQUARE})
     assert [row.blocks for row in separators(contract)] == [(2,)], "the named copy is a divider"
-    assert contract.segmentation.repeats_kept == (), (
-        "the first copy never printed, so there is no first print for the second to repeat"
-    )
+    assert contract.segmentation.repeats_kept == (), "there is no earlier print to repeat"
     printed = [row["block"] for row in drawn_blocks(surface_plan(contract))]
     assert 5 in printed and 2 not in printed
 
@@ -442,16 +438,20 @@ def story_item(url: str) -> list[dict]:
 
 
 def test_the_same_photo_in_two_articles_both_print():
-    """One rule, one home: `segment()` is per item, so across items nothing happens here.
+    """One rule, one home: `segment()` is per item, so across items nothing is suppressed.
 
-    A page carrying two stories' photographs is a curation question for the edition, not a
-    divider. This asserts the scope boundary at the function that owns it, so a later "finish
-    the job" cannot quietly turn an edition-wide repeat into an exclusion.
+    Two stories' photographs are a curation question for the edition, not a repeat (item 3), and
+    the same divider is judged on each occurrence's own evidence.
     """
-    first = segment(story_item(LINEBREAK), item_title="First", image_shapes={1: DIVIDER})
-    second = segment(story_item(LINEBREAK), item_title="Second", image_shapes={1: DIVIDER})
-    assert [row.blocks for row in first.separators] == [(1,)]
-    assert [row.blocks for row in second.separators] == [(1,)], (
+    first = segment(story_item(PICTURE), item_title="First")
+    second = segment(story_item(PICTURE), item_title="Second")
+    assert first.exclusions == (), "the first story prints its picture"
+    assert second.exclusions == (), "and the second story prints the same picture on its own"
+
+    first_divider = segment(story_item(LINEBREAK), item_title="First", image_shapes={1: DIVIDER})
+    second_divider = segment(story_item(LINEBREAK), item_title="Second", image_shapes={1: DIVIDER})
+    assert [row.blocks for row in first_divider.separators] == [(1,)]
+    assert [row.blocks for row in second_divider.separators] == [(1,)], (
         "the same asset in the second story is judged on its own evidence, not on the first story"
     )
 

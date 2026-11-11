@@ -228,40 +228,42 @@ def test_a_resized_copy_of_one_asset_counts_as_one_identity():
     plain_sized = asset_identity("https://storage.example/images/Plaid-Mock---21-.png")
 
     assert asset == plain == "cdn.example/a/969c1e39.png"
-    assert sized == plain_sized == "storage.example/images/plaid-mock-21-.png"
+    assert sized == plain_sized == "storage.example/images/Plaid-Mock-21-.png", (
+        "the resize token is stripped and the case is kept (Q34)"
+    )
     assert asset_identity("https://a.example/x/cover.jpg") != asset_identity("https://b.example/y/cover.jpg")
     assert asset_identity("https://example.invalid/a.png") != asset_identity(
         "https://example.invalid/b.png"
     )
 
 
-def test_a_repeat_prints_and_a_swap_is_still_caught():
-    """The occurrence-identity counterexample, in the shape the policy leaves it.
+def test_a_suppressed_repeat_still_catches_a_swap():
+    """The occurrence-identity counterexample, under Q33.
 
-    Two copies of one URL inside one article both print now — identity is not evidence of intent
-    — so the falsifier is no longer "same URL twice". It is: the pictures that print are matched
-    by occurrence **and** by identity, so a swap at any occurrence is still a finding. A repeat
-    that *does* carry divider evidence (here an `alt` naming a rule) is the exception: one print,
-    and a record naming the block it repeats rather than a silence.
+    Two copies of one URL are one print now, so the falsifier is not "same URL twice": the
+    pictures that print are matched by occurrence **and** by identity, so a swap is still a
+    finding. A repeat with divider evidence (here an `alt` naming a rule) is a divider instead.
     """
     body = body_of()
     body[3] = {"kind": "image", "url": "https://example.invalid/one.png"}
     body[9] = {"kind": "image", "url": "https://example.invalid/one.png"}
     contract = build_intent(material(body))
     ledger = emission_ledger(contract)
-    assert [row.occurrence for row in ledger.pictures] == [0, 1], "one identity, two prints"
-    assert contract.segmentation.repeats_kept[0].params == {
-        "identity": "example.invalid/one.png",
+    assert [row.occurrence for row in ledger.pictures] == [0], "one identity, one print"
+    repeat = next(row for row in contract.exclusions if row.reason.code == "picture.repeat")
+    assert repeat.blocks == (9,)
+    assert repeat.reason.params == {
         "block": 9,
+        "identity": "example.invalid/one.png",
         "first_printed_at_block": 3,
     }
     plan = surface_plan(contract)
     assert reconcile(ledger, plan=plan) == []
-    second = [block for block in plan_rows(plan) if block["kind"] == "image"][1]
-    second["url"] = "https://example.invalid/elsewhere.png"
+    only = next(block for block in plan_rows(plan) if block["kind"] == "image")
+    only["url"] = "https://example.invalid/elsewhere.png"
     codes = [finding.code for finding in reconcile(ledger, plan=plan)]
     assert "ledger.picture-url-mismatch" in codes
-    assert any(finding.params.get("occurrence") == 1 for finding in reconcile(ledger, plan=plan))
+    assert any(finding.params.get("occurrence") == 0 for finding in reconcile(ledger, plan=plan))
 
     # The exception: a divider `alt` is evidence about *that occurrence*, so it is deleted.
     body[9] = {
@@ -275,11 +277,8 @@ def test_a_repeat_prints_and_a_swap_is_still_caught():
     divider = next(row for row in contract.exclusions if row.reason.code == "separator.divider")
     assert divider.blocks == (9,)
     assert divider.reason.params["evidence"] == "alt"
-    assert divider.reason.params["height_px"] is None, (
-        "no shape reached the engine, and the record says so rather than inventing one"
-    )
-    plan = surface_plan(contract)
-    assert reconcile(ledger, plan=plan) == []
+    assert divider.reason.params["height_px"] is None, "no shape reached the engine"
+    assert reconcile(ledger, plan=surface_plan(contract)) == []
 
 
 # 3. Invented emphasis -------------------------------------------------------
