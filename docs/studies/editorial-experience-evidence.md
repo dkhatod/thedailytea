@@ -75,3 +75,47 @@ states**. That choice carries this test.
    because it matches a click. It is the pin's quiet sibling.
 5. **The seven-layer page as a review checklist**, used by the editorial report in the reader harness (`DK0322`) — never as a
    gate, because a page can answer all seven and still be dull.
+
+---
+
+## The paper as showcase or as read: the owner's question, and the ruling we hold
+
+The owner asked the question this document's research cannot answer on its own: **should the newspaper carry long articles at
+all, given the reader mode exists — and does that break the promise of a paper you can pick up and finish offline?**
+
+**The ruling: two layers, one edition, and the layer that changes is *which stories*, never *how much of one*.**
+This is not a new mechanism. The rule already in force says **a story prints whole, or it is held** (ADR-0060/`DK0300`), and the
+edition already has a **page budget of 4–16** and **doors** for what it could not fit. So:
+
+- a **showcase** edition prints **fewer stories, whole**, plus briefs, plus doors — never a truncated story, never a teaser
+  invented to stand in for one;
+- a **reading** edition raises how many whole stories the budget carries;
+- **neither prints half a story**, so neither breaks the print promise: what is on the paper can be finished without a device.
+
+### What the reviewer got right, and we adopt
+
+1. **Two layers with different jobs** — the paper answers *"what matters today"*; the full read answers *"I want to spend time
+   with this"*. They are not competing definitions.
+2. **Length alone may not decide.** A long investigation may be the reason the reader wanted a paper that morning.
+3. **A door means something different per medium** — digital: the saved article in reader mode; print: a human-readable source
+   plus a link, as a convenience, never a disguise for text that was never there.
+4. **No fake summaries.** Already our rule: a source with no deck states *"the source states no summary"* and invents nothing.
+5. **The pin has two jobs, not one** — *"lead with this"* and *"include the full read"*. Two flags on one record; the second is
+   only honoured when the full text is actually present, and otherwise the edition says what it has.
+
+### Where I would sharpen it
+
+- **"Compact" is not a new product; it is a smaller number of whole stories.** The moment a compact edition starts truncating,
+  it breaks the print promise and the whole/held rule at once. So the setting, when it exists, is *how many whole stories the
+  budget spends*, and nothing else.
+- **Default: the showcase that carries one or two full reads** — the reviewer's "hybrid", which is also our current rule with the
+  page budget honoured. It is the only one that answers both questions at once: *understand the day in a few minutes*, and
+  *finish the story you care about without a screen*.
+- **No edition-style setting until the three forms have been tried on one real morning** — full, compact, hybrid — printed as
+  well as opened. A setting that has never been compared in the hand is a knob we cannot explain in one sentence.
+
+### What this changes in the queue
+
+The showcase does not need a new composer. It needs what the queue already holds: **a page that can hold more than one thing**
+(`DK0341`), **an index** and **a close that completes** (`DK0340`), and **doors with honest per-medium states** (`DK0336`).
+The showcase *is* those three, on a page budget that spends fewer whole stories.
