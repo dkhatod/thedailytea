@@ -125,3 +125,6 @@ slice's artifacts.
 ``` bash
 make verify-fast
 ```
+
+- **Merged:** `TASK-DK0249` (the plan's schema version) is this task's item 4, with the audit's shape for it:
+  `plan.schema-unreadable` naming `{found, readable}` and `plan.schema-missing` for an artifact with no version.
