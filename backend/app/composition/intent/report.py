@@ -21,6 +21,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, Final
 
+from app.composition.intent.claims import continuation_cause
 from app.composition.intent.contract import Contract, build_intent, check_contract
 from app.composition.intent.ledger import (
     Ledger,
@@ -803,10 +804,13 @@ def _counts(
         "unresolved_boundaries": [gap.as_dict() for gap in contract.segmentation.gaps],
         "unsupported": [row.kind for row in ledger.unresolved],
         "figure": contract.devices["figure"].reason.as_dict(),
+        # The devices, and their reasons. The continuation verdict is not a device: it is a
+        # statement about the pages, so it is measured from their own reasons below.
         "devices": {
             name: f"{device.reason.code}" + ("" if device.used else " (withheld)")
-            for name, device in {**contract.devices, **contract.structure}.items()
+            for name, device in contract.devices.items()
         },
+        "continuation": continuation_cause(plan["pages"]),
         "material_items": len(material.get("items") or ()),
     }
 
