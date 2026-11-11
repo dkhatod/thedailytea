@@ -13,8 +13,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from typing import Any, Final
 
 from app.composition.intent import furniture
@@ -60,6 +60,10 @@ def block_digest(row: Mapping[str, Any]) -> str:
     return text_digest(row.get("text"))
 
 
+class HeadUnstated(Exception):
+    """A merged page states no head: `unverified: head`, never a retained one (Q108 §2)."""
+
+
 @dataclass(frozen=True, kw_only=True)
 class PageIdentity:
     """One page stated as it will print: the material, the sheet, and what the page adds to it.
@@ -79,15 +83,16 @@ class PageIdentity:
     * the close page's **held list** — a close page never folds, because it has no page before it
       inside the fold's reach.
 
-    The page's **head, deck and byline** belong here after all, and they come from the **previous**
-    page (Q61 #3, Q68). The old note said a page borrows its head "from the piece that owns it,
-    chosen from the page the fold would create", and that is true of a page the fold *creates* and
-    false of a page a fold *merges*: the merged sheet keeps the previous page's beginning, so the
-    piece whose words open it is the previous page's piece and the head stays that piece's. Binding
-    it from the previous page is therefore the only honest source; `merged_with` does exactly that.
-    One case cannot be bound and says so: a previous page that puts no body row on the sheet does
-    not open it, the joined page's first row does, and the head could then be the incoming piece's.
-    That candidate is `unverified` with the field named (`earn_pages`), never matched on a guess.
+    The page's **head** belongs here because it decides the height, and it is a fact about the page
+    that prints it: the title of the piece the page opens, and the deck and byline only where the
+    page introduces the story (`heads.head_words`). It is *not* the previous page's by inheritance —
+    a merge can change which words print, because a row the joined page brings onto the sheet may
+    already say the deck and the deck then gives way. So `merged_with` recomputes the head over the
+    merged rows with the same rule, and returns `None` when the merged material cannot state one;
+    `earn_pages` records `unverified: head` for that candidate rather than keeping a head it can no
+    longer claim (Q108 §2). One other case cannot be bound: a previous page that puts no body row
+    on the sheet does not open it, so the sheet's piece is the incoming page's and nothing states
+    which — that candidate is `unverified: head` too (`_head_could_move`).
 
     `blocks` pairs each index with a digest of what it prints, `fragments` names a continued
     paragraph's half and the line the renderer cuts at, `devices` the display repeats the page
@@ -115,6 +120,15 @@ class PageIdentity:
     furniture: tuple[str, ...] = ()
     head: tuple[str, ...] = ()
     stubs: tuple[int, ...] = ()
+    #: Does this page begin the piece it prints? A merge keeps the previous page's answer, because
+    #: the sheet begins where that page began.
+    opens: bool = field(default=False, compare=False)
+    #: The head rule (`heads.head_rule`), a function of a page's blocks, so a merge can state the
+    #: head the **merged** sheet prints. Not in the key: how the words were derived is not what a
+    #: height depends on.
+    head_of: Callable[[Sequence[int], bool, bool], tuple[str, str, str] | None] | None = field(
+        default=None, compare=False, repr=False
+    )
 
     def __post_init__(self) -> None:
         """Name the page in one order, whatever order the caller knew it in.
@@ -150,13 +164,26 @@ class PageIdentity:
         measurement (Q47 #1, Q48 addendum). The key states what the sheet prints or it says
         nothing.
 
-        The **head** stays the previous page's for the same reason the opener does: the sheet
-        begins where that page began, so the same piece's words print above the body. Taking it
-        from `other` would state the incoming piece's title, which this sheet does not print
-        (Q61 #3).
+        The **head** is recomputed for the merged material, because a merge can change which words
+        print: a row the joined page brings onto the sheet may already say the deck, and the deck
+        then gives way. Keeping the previous page's head would name a page nobody draws — a false
+        `verified: true`, the one outcome the chain exists to prevent (Q108 §2). When the merged
+        material cannot state its head this raises `HeadUnstated`, and the fold records
+        `unverified: head` instead of falling back on the head it had.
         """
         fragments = _surviving_fragments(self.fragments, other.fragments)
         stubs = self.stubs + other.stubs
+        rule = self.head_of or other.head_of
+        head = self.head
+        if rule is not None:
+            stated = rule(
+                tuple(block for block, _digest in self.blocks + other.blocks),
+                self.opens,
+                self.role == "front",
+            )
+            if stated is None:
+                raise HeadUnstated(f"the merged material states no head for page {self.role}")
+            head = head_digests(*stated)
         furniture = set()
         if "opener" in self.furniture:
             furniture.add("opener")
@@ -173,8 +200,10 @@ class PageIdentity:
             fragments=fragments,
             devices=self.devices + other.devices,
             furniture=tuple(furniture),
-            head=self.head,
+            head=head,
             stubs=stubs,
+            opens=self.opens,
+            head_of=rule,
         )
 
 
@@ -238,8 +267,9 @@ def stated_pages(
     body: Sequence[Mapping[str, Any]],
     starts: frozenset[int],
     box: PageBox,
-    heads: Mapping[int, tuple[str, str, str]] | None = None,
+    heads: Mapping[int, tuple[bool, tuple[str, str, str]]] | None = None,
     head: tuple[str, str, str] = ("", "", ""),
+    head_of: Callable[[Sequence[int], bool, bool], tuple[str, str, str] | None] | None = None,
     roles: Sequence[str] = (),
 ) -> dict[int, PageIdentity]:
     """State every page as it will print, keyed by number, so a height can be bound to it.
@@ -301,8 +331,10 @@ def stated_pages(
             fragments=tuple(fragments.get(page.number, ())),
             devices=tuple(name for name, _height in page.repeats),
             furniture=tuple(furniture),
-            head=head_digests(*((heads or {}).get(page.number) or head)),
+            head=head_digests(*((heads or {}).get(page.number, (False, head))[1])),
             stubs=stubs,
+            opens=(heads or {}).get(page.number, (False, head))[0],
+            head_of=head_of,
         )
     return stated
 
@@ -340,17 +372,21 @@ def _unverified(
 
 def _candidate(
     stated: Mapping[int, PageIdentity], previous: Fitted, page: Fitted
-) -> PageIdentity | None:
-    """The page this merge would print, or None when the caller has not stated both pages.
+) -> tuple[PageIdentity | None, str | None]:
+    """(the page this merge would print, why it cannot be stated).
 
-    Both must be stated. A page built from what one end can guess is the indices page again, and
-    an indices key has already vouched for the wrong page. None is not a fallback: it is the
-    absence of an identity, so nothing can be looked up and nothing can be verified or vetoed.
+    Both pages must be stated: a page built from what one end can guess is the indices page again,
+    and an indices key has already vouched for the wrong page. None is not a fallback — it is the
+    absence of an identity. The second value names the field to re-probe: `head` when the merged
+    material states no head (Q108 §2).
     """
     began, joined = stated.get(previous.number), stated.get(page.number)
     if began is None or joined is None:
-        return None
-    return began.merged_with(joined)
+        return None, None
+    try:
+        return began.merged_with(joined), None
+    except HeadUnstated:
+        return None, "head"
 
 
 def _owner(owner: Mapping[int, tuple[str, str, str | None]], block: int) -> tuple[str, str]:
@@ -367,11 +403,10 @@ def _prints(page: Fitted) -> bool:
 def _head_could_move(previous: Fitted) -> bool:
     """Would this fold change which piece the merged sheet prints its head for?
 
-    A merged sheet keeps the previous page's head because that page's content still opens it. A
-    previous page that puts no **body row** on the sheet (a sheet of repeats only) does not open
-    it: the joined page's first row does, and if that row begins a piece the head belongs to the
-    incoming piece. Nothing before the fold can say which, so the candidate has no identity
-    (`_unverified` returns `head`). Q68.
+    A sheet keeps the previous page's head because that page's content opens it — unless the
+    previous page puts no **body row** on the sheet (a sheet of repeats only): then the joined
+    page's first row opens it, and the head is the incoming piece's. Nothing before the fold can say
+    which, so the candidate has no identity and the record says `head` (Q68).
     """
     return not previous.blocks
 
@@ -471,7 +506,9 @@ def earn_pages(
             )
             rebuilt.append(page)
             continue
-        merged = None if _head_could_move(previous) else _candidate(identities, previous, page)
+        merged, head_unstated = (
+            (None, "head") if _head_could_move(previous) else _candidate(identities, previous, page)
+        )
         candidate = None if merged is None else candidate_key(merged)
         rendered = None if candidate is None else (rendered_pages or {}).get(candidate)
         planned = previous.used_px + page.used_px
@@ -511,9 +548,10 @@ def earn_pages(
                         "measured_px": None if rendered is None else round(rendered, 1),
                         "box_px": round(box.page_h, 1),
                         "verified": rendered is not None,
-                        "unverified": _unverified(
-                            candidate, rendered, head_moved=_head_could_move(previous)
-                        ),
+                        # A fold whose head cannot be stated for the merged material, or whose
+                        # previous page puts no body row on the sheet, names the field rather than
+                        # keeping a head it can no longer claim.
+                        "unverified": head_unstated or _unverified(candidate, rendered),
                     },
                 )
             )

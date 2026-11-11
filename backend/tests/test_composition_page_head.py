@@ -19,12 +19,26 @@ stated either nothing or A's title over a page that prints B's.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 from app.composition.intent import build_intent, surface_plan
-from app.composition.intent.folding import PageIdentity, head_digests, stated_pages, text_digest
+from app.composition.intent.folding import (
+    PageIdentity,
+    candidate_key,
+    head_digests,
+    stated_pages,
+    text_digest,
+)
 from app.composition.intent.geometry import A4
+from app.composition.intent.pages import PlannedPage, plan_sequence
 from app.composition.intent.pagination import Fitted, PageFit
+from app.composition.intent.profile import profile_material
+from app.composition.intent.segments import own_title
+from app.composition.intent.terms import Reason
+from app.composition.stance import STANCE_DIR, load_stance
+
+BROADSIDE = load_stance(STANCE_DIR / "broadside.toml")
 
 SECOND = "The second story"
 FIRST = "A story"
@@ -103,7 +117,7 @@ def stated(contract: Any, number: int) -> PageIdentity:
         body=lead["body"],
         starts=frozenset(row.start for row in contract.segmentation.segments),
         box=A4,
-        heads={page.number: page.head for page in contract.pages},
+        heads={page.number: (page.opens, page.head) for page in contract.pages},
     )[number]
 
 
@@ -148,4 +162,156 @@ def test_a_folded_sheet_binds_the_head_of_the_piece_it_opens() -> None:
     assert folded.head != head_digests("", "", ""), (
         "nor does it state no head at all, which is what the rule that suppressed every page's "
         "by role did"
+    )
+
+
+# --- Q108: the head belongs to the finished page, not to a number -------------------------------
+def piece_edition(
+    heights: dict[int, float], *, lead: int, second: int, mark: str = "Following"
+) -> Any:
+    """One item whose body holds two pieces, with the page breaks the test chose.
+
+    `mark` is the section heading between them: the deck-matching reproduction puts the deck's own
+    sentence there, so a fold can bring it onto the front page.
+    """
+    body = [
+        *[
+            paragraph(f"Paragraph {n} of the first story, long enough to be a sentence.")
+            for n in range(lead)
+        ],
+        heading(mark),
+        heading(SECOND),
+        *[
+            paragraph(f"P{n} of the second story, long enough to be a sentence.")
+            for n in range(lead + 2, lead + 2 + second)
+        ],
+    ]
+    material = {
+        "schema": 1,
+        "name": "mixed",
+        "blurb": "",
+        "sections": [],
+        "items": [
+            {
+                "id": "item-00",
+                "title": FIRST,
+                "source": "The Harbour Gazette",
+                "byline": BYLINE,
+                "deck": DECK,
+                "kind": "article",
+                "url": "https://example.invalid/story",
+                "body": body,
+                "image": None,
+            }
+        ],
+    }
+    return build_intent(material, heights=heights)
+
+
+#: The reviewer's reproduction 1: the fold removes page 3, and the pages after it renumber.
+RENUMBERING = {0: 120.0, 1: 120.0, 2: 70.0, 3: 700.0, 4: 70.0, 5: 600.0, 6: 700.0, 7: 70.0, 8: 40.0,
+               9: 380.0, 10: 120.0, 11: 380.0, 12: 200.0, 13: 120.0, 14: 600.0}
+#: The reviewer's reproduction 2: a heading equal to the deck folds onto the front page.
+DECK_FOLD = {0: 120.0, 1: 70.0, 2: 70.0, 3: 120.0, 4: 600.0, 5: 600.0, 6: 120.0, 7: 120.0, 8: 40.0,
+             9: 120.0, 10: 600.0, 11: 200.0, 12: 380.0}
+
+
+def test_a_renumbered_page_does_not_inherit_the_head_of_the_page_the_fold_removed() -> None:
+    """Q108 §1: the head is computed from the blocks the finished page holds, never by number.
+
+    A fold removes a page and later pages renumber. Looked up by number, the page that opens the
+    second story would print the removed page's title ("Following") — and the page after it would
+    open the second story a second time. The **plan's** title is asserted, not only the contract's:
+    a `PageIdentity` is not the artifact a reader meets.
+    """
+    contract = piece_edition(RENUMBERING, lead=4, second=9)
+    folded = [row for row in contract.findings if row.code == "page.folded"]
+    assert folded, "the fixture must fold a page, or nothing renumbers"
+
+    plan = surface_plan(contract, shape="a4")
+    for row, page in zip(plan["pages"], contract.pages, strict=True):
+        if not row.get("regions"):
+            continue
+        title = row["regions"][0]["blocks"]["title"]
+        assert title == page.head[0], f"page {page.number}: the plan and the contract disagree"
+        # What the page's own blocks imply: the title of the piece it opens, and nothing else.
+        assert title == (own_title(page.segment) if page.opens else ""), (
+            f"page {page.number} holds {page.blocks} and prints {title!r} above its body"
+        )
+    opens = [row["regions"][0]["blocks"]["title"] for row in plan["pages"] if row.get("regions")]
+    assert opens.count(SECOND) == 1, f"the second story opens once, not twice: {opens}"
+
+
+def test_a_deck_the_fold_brings_onto_the_front_prints_once_and_the_key_says_so() -> None:
+    """Q108 §2: the deck is suppressed on the **merged** material, so three statements agree.
+
+    The finding says the deck gave way, the plan must print the sentence once (as the row that
+    took its place), and the candidate the fold looked up must be the key of the page it prints —
+    a retained head would name a page nobody drew.
+    """
+    contract = piece_edition(DECK_FOLD, lead=3, second=8, mark=DECK)
+    folded = [row for row in contract.findings if row.code == "page.folded"]
+    assert folded and folded[0].params["into"] == 1, "the fixture must fold onto the front page"
+
+    plan = surface_plan(contract, shape="a4")
+    blocks = plan["pages"][0]["regions"][0]["blocks"]
+    printed = [blocks["title"], blocks["deck"], *[row.get("text") for row in blocks["body"]]]
+    assert blocks["deck"] == "", "the page prints its deck once, and here the row already says it"
+    assert sum(1 for text in printed if text and text.strip() == DECK) == 1, printed
+    assert [row.code for row in contract.findings].count("deck.repeated-in-note") == 1
+
+    assert folded[0].params["candidate"] == candidate_key(stated(contract, 1)), (
+        "the fold looked up a candidate; it must be the page the fold prints"
+    )
+
+
+def test_a_page_of_a_second_item_states_that_items_head() -> None:
+    """Q108 §3: two independently ingested items, not two pieces of one item.
+
+    A contract composes one item and holds the others, so a fold across an item boundary cannot be
+    expressed here yet (`_story_key` reads one body, and a foreign item is `held`). What a
+    multi-item edition does depend on is asserted: when the sequence leads with the second item,
+    the page that prints it states **that** item's head, in the contract and in the plan.
+    """
+    first, second = story_item("first", blocks=6), story_item("second", blocks=9)
+    day = {"schema": 1, "name": "two items", "blurb": "", "sections": [], "items": [first, second]}
+    sequence = replace(
+        plan_sequence(profile_material(day), BROADSIDE, pages=2),
+        pages=(opening("front", "second"),),
+    )
+    contract = build_intent(day, sequence=sequence)
+    plan = surface_plan(contract, shape="a4")
+
+    assert contract.lead.item == "second"
+    assert contract.pages[0].head[0] == "Story second"
+    assert plan["pages"][0]["regions"][0]["blocks"]["title"] == "Story second"
+    assert "first" in [row.item for row in contract.held], "the other item is named, not dropped"
+
+
+def story_item(ident: str, *, blocks: int) -> dict[str, Any]:
+    """A frozen item, ingested on its own: two of these are two items, not two pieces."""
+    return {
+        "id": ident,
+        "title": f"Story {ident}",
+        "source": "A Source",
+        "byline": "A Source",
+        "deck": "",
+        "kind": "article",
+        "url": f"https://example.invalid/{ident}",
+        "body": [
+            paragraph(f"Block {n} of {ident}, long enough to be a paragraph of prose.")
+            for n in range(blocks)
+        ],
+    }
+
+
+def opening(role: str, item: str) -> PlannedPage:
+    """A planned page that opens `item`, so the test states the sequence instead of guessing it."""
+    return PlannedPage(
+        number=1,
+        role=role,
+        items=(item,),
+        gesture=False,
+        score=0,
+        reason=Reason("page", "page.close", {"why": "stated by the test"}),
     )

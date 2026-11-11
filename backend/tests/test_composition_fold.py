@@ -467,7 +467,7 @@ def plan_page_identity(contract: Any, number: int) -> PageIdentity:
         box=A4,
         # The page's own head, as the contract states it (Q103 §2): not the lead item's words for
         # every page.
-        heads={page.number: page.head for page in contract.pages},
+        heads={page.number: (page.opens, page.head) for page in contract.pages},
     )[number]
 
 

@@ -37,7 +37,7 @@ from app.composition.intent.devices import (
 from app.composition.intent.folding import earn_pages, stated_pages
 from app.composition.intent.furniture import role_for
 from app.composition.intent.geometry import PageBox, box
-from app.composition.intent.heads import deck_printed, page_heads, prints_the_deck
+from app.composition.intent.heads import head_rule, page_heads, prints_the_deck
 from app.composition.intent.material_digest import material_sha256
 from app.composition.intent.pagination import (
     Item,
@@ -738,24 +738,40 @@ def build_intent(
     # height the browser drew for this candidate (`rendered_pages`). The pages are stated as they
     # will print first, keyed by number, because a height is evidence only for the page it measured
     # (Q47 #1): the key binds the material, the fragments, the devices, the role and the furniture.
-    # The three lines each page prints above its body, computed for the pages that were cut and
-    # stated again for the page the fold prints (Q103 §2).
-    stated_heads = page_heads(
-        split,
+    #
+    # The head rule is a function of a page's **blocks**, never of its number: a fold renumbers, and
+    # a head looked up by number is the removed page's (Q108 §1). The cut pages are stated first so
+    # a fold candidate has somewhere to start; `PageIdentity.merged_with` recomputes it over the
+    # merged rows, and the finished pages below are stated again from the blocks they hold.
+    envelope_deck = str(envelope.get("deck") or "")
+
+    def piece_of(blocks: Sequence[int]) -> Any:
+        """The piece these blocks open: the page's own material, never the page's number."""
+        return _page_segment(found, _identity_block(found, blocks, body))
+
+    def runs_of(blocks: Sequence[int]) -> tuple[tuple[int, int], ...]:
+        return tuple((run.start, run.end) for run in _runs(blocks))
+
+    rule = head_rule(
         body=body,
-        piece_of=lambda blocks: _page_segment(found, _identity_block(found, blocks, body)),
-        runs_of=lambda blocks: tuple((run.start, run.end) for run in _runs(blocks)),
-        deck_of=lambda page: deck_printed(page, body=body, deck=str(envelope.get("deck") or "")),
-        roles=roles,
+        piece_of=piece_of,
+        deck=envelope_deck,
         byline=str(envelope.get("byline") or ""),
     )
-    heads = {number: words for number, (_opens, words) in stated_heads.items()}
+
+    def heads_for(pages: Sequence[Any]) -> dict[int, tuple[bool, tuple[str, str, str]]]:
+        """Each page's head, and whether it opens its piece, from the blocks that page holds."""
+        return page_heads(
+            pages, rule=rule, piece_of=piece_of, runs_of=runs_of, body=body, roles=roles
+        )
+
     stated = stated_pages(
         split,
         body=body,
         starts=frozenset(row.start for row in found.segments),
         box=page_box,
-        heads=heads,
+        heads=heads_for(split.pages),
+        head_of=rule,
         roles=roles,
     )
     earned = earn_pages(
@@ -771,6 +787,9 @@ def build_intent(
     # would then name a page the paragraph is not on.
     relocated_findings = relocated(earned.findings, earned.pages)
     fitted = earned.pages
+    # The head of the **finished** page: the fold has merged, removed and renumbered, and a head
+    # is a fact about the blocks the page now holds (Q108 §1).
+    final_heads = heads_for(fitted)
     page_findings = relocated_findings
     # Held pages: the blocks are out of the paper, so they are exclusions with a reason. The
     # accounting stays whole (source = printed + excluded), which is what the ledger checks.
@@ -824,7 +843,7 @@ def build_intent(
         )
         span = BlockRange(page.blocks[0], page.blocks[-1] + 1)
         identity_block = _identity_block(found, page.blocks, body)
-        opens, head = stated_heads[page.number]
+        opens, head = final_heads[page.number]
         pages.append(
             Page(
                 number=page.number,

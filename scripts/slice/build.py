@@ -270,7 +270,7 @@ def _plan_head(plan: Mapping[str, Any]) -> tuple[str, str, str] | None:
     )
 
 
-def plan_heads(plan: Mapping[str, Any]) -> dict[int, tuple[str, str, str]]:
+def plan_heads(plan: Mapping[str, Any]) -> dict[int, tuple[bool, tuple[str, str, str]]]:
     """The three words each plan page prints above its body, read from the region it drew.
 
     The page states its own head (its own piece's title where it begins one, the deck and byline
@@ -278,16 +278,18 @@ def plan_heads(plan: Mapping[str, Any]) -> dict[int, tuple[str, str, str]]:
     the rule: a re-derivation is a second author, and a key that disagrees with its drawing refuses
     every page it was meant to bind (Q103 §2). A page that draws no body states no head.
     """
-    heads: dict[int, tuple[str, str, str]] = {}
+    heads: dict[int, tuple[bool, tuple[str, str, str]]] = {}
     for row in plan.get("pages") or ():
         regions = row.get("regions") or ()
         if not regions:
             continue
         blocks = regions[0].get("blocks") or {}
+        title = str(blocks.get("title") or "")
+        # `opens` is what decides whether a title prints; the plan states the title, so a page that
+        # prints one begins its piece. It is only read by a merge, and the producer states no rule.
         heads[int(row["number"])] = (
-            str(blocks.get("title") or ""),
-            str(blocks.get("deck") or ""),
-            str(blocks.get("byline") or ""),
+            bool(title),
+            (title, str(blocks.get("deck") or ""), str(blocks.get("byline") or "")),
         )
     return heads
 

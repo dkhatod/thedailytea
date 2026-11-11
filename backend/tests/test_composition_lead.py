@@ -15,6 +15,8 @@ one is supplied, and the disagreement is named instead of resolved in silence.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 from dataclasses import replace
 
 from app.composition.intent.contract import build_intent
@@ -116,3 +118,25 @@ def test_agreement_records_no_override():
 
     assert lead["item"] == "long"
     assert "overridden" not in lead
+
+
+#: The whole contract a caller with no sequence gets, for the two-story day below. Pinned as a
+#: digest of every field of every page, on purpose: the claim is byte identity, not three fields
+#: of the lead (Q108 §3). A diff here is a change to what 176 callers receive, and the commit that
+#: makes it says so.
+NO_SEQUENCE = "87fdee9bd5ca84390a9622ea792513dc2272a6acf6fab72afcb3b85ecd26e648"
+
+
+def test_no_sequence_is_the_whole_contract_a_caller_without_one_already_got():
+    """The whole record, not the lead's three fields: a byte comparison is the claim.
+
+    Comparing `lead.item`, `reason` and `overridden` was a hope. This pins the contract, so an
+    additive field on the no-sequence path fails here rather than sliding in as "just a record".
+    """
+    day = material(story("short", blocks=4), story("long", blocks=20))
+    record = json.dumps(build_intent(day).as_dict(), sort_keys=True)
+
+    assert hashlib.sha256(record.encode()).hexdigest() == NO_SEQUENCE, (
+        "the contract a caller with no sequence receives changed; if that is intended, say so in "
+        "the commit and update this digest"
+    )

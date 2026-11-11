@@ -28,7 +28,16 @@ from typing import Any, Final
 from app.composition.intent.furniture import role_for
 from app.composition.intent.segments import own_title
 
-__all__ = ["deck_printed", "head_digests", "head_words", "page_heads", "text_digest"]
+__all__ = [
+    "deck_printed",
+    "head_digests",
+    "head_rule",
+    "head_words",
+    "page_head_at",
+    "page_heads",
+    "prints_the_deck",
+    "text_digest",
+]
 
 
 def text_digest(text: str | None) -> str:
@@ -73,45 +82,110 @@ def head_digests(title: str, deck: str, byline: str) -> tuple[str, str, str]:
     return (text_digest(title), text_digest(deck), text_digest(byline))
 
 
-def page_heads(
-    pages: Any,
+def page_head_at(
+    blocks: Sequence[int],
+    *,
+    opens: bool,
+    lead: bool,
+    body: Sequence[Mapping[str, Any]],
+    piece: Any,
+    deck: str,
+    byline: str,
+) -> tuple[str, str, str] | None:
+    """The three lines a page holding `blocks` prints, or None when its head cannot be stated.
+
+    A head is a fact about the **blocks the page holds** — its piece, its opener, and whether a row
+    it prints already says the deck — so it is computed for the page that prints it and never
+    carried over from a page that held other blocks (Q108 §1). `None` is the one case a caller
+    must not paper over: a page whose piece cannot be named has no head to state, and the fold
+    records `unverified: head` rather than keeping the head it had.
+    """
+    if piece is None:
+        return None
+    return head_words(
+        own_title(piece),
+        "" if deck_printed(blocks, body=body, deck=deck) else deck,
+        byline,
+        opens=opens,
+        lead=lead,
+    )
+
+
+def head_rule(
     *,
     body: Sequence[Mapping[str, Any]],
     piece_of: Callable[[Sequence[int]], Any],
-    runs_of: Callable[[Sequence[int]], Sequence[tuple[int, int]]],
-    deck_of: Callable[[Any], str],
-    roles: Sequence[str],
+    deck: str,
     byline: str,
-) -> dict[int, tuple[bool, tuple[str, str, str]]]:
-    """Each cut page's head, and whether it begins the piece it prints: `(opens, words)`.
+) -> Callable[[Sequence[int], bool, bool], tuple[str, str, str] | None]:
+    """The head rule, as a function of a page's blocks and nothing else.
 
-    Before a single page is folded, and before a role is revalidated: the words a page prints do not
-    depend on how the fold numbers it or on what a role revalidation later decides. `piece_of`,
-    `runs_of` and `deck_of` are the contract's own derivation of what a page opens, what it holds
-    and which of the material's words it has already printed as a note, so this module owns the head
-    rule and none of the page's material facts.
+    A page's number is not an input: the fold renumbers, and a head looked up by number is the
+    removed page's (Q108 §1). The three inputs are the page's blocks, whether it opens the piece it
+    prints, and whether it is the page that introduces the story; the material supplies the rest.
+
+    `piece_of` is the caller's own derivation of what piece a set of blocks opens.
+    """
+
+    def at(blocks: Sequence[int], opens: bool, lead: bool) -> tuple[str, str, str] | None:
+        return page_head_at(
+            blocks,
+            opens=opens,
+            lead=lead,
+            body=body,
+            piece=piece_of(blocks),
+            deck=deck,
+            byline=byline,
+        )
+
+    return at
+
+
+def page_heads(
+    pages: Sequence[Any],
+    *,
+    rule: Callable[[Sequence[int], bool, bool], tuple[str, str, str] | None],
+    piece_of: Callable[[Sequence[int]], Any],
+    runs_of: Callable[[Sequence[int]], Sequence[tuple[int, int]]],
+    body: Sequence[Mapping[str, Any]],
+    roles: Sequence[str],
+) -> dict[int, tuple[bool, tuple[str, str, str]]]:
+    """Each page's head and whether it begins the piece it prints, for the pages given.
+
+    Run over the pages that will print — the folded ones — because a head is a fact about the blocks
+    a page holds. The cut pages are stated first only so a fold candidate has something to start
+    from; `PageIdentity.merged_with` recomputes the head over the merged blocks (Q108 §2).
     """
     from app.composition.intent.cues import prints_piece
 
     found: dict[int, tuple[bool, tuple[str, str, str]]] = {}
     earlier: list[Sequence[tuple[int, int]]] = []
-    for page in pages.pages:
+    for page in pages:
         piece = piece_of(page.blocks)
         begins = piece is not None and not any(
             prints_piece(prior, piece, body) for prior in earlier
         )
         earlier.append(runs_of(page.blocks))
-        found[page.number] = (
-            begins,
-            head_words(
-                "" if piece is None else own_title(piece),
-                deck_of(page),
-                byline,
-                opens=begins,
-                lead=role_for(page.number, roles) == "front",
-            ),
-        )
+        lead = role_for(page.number, roles) == "front"
+        found[page.number] = (begins, rule(page.blocks, begins, lead) or ("", "", ""))
     return found
+
+
+def deck_printed(blocks: Sequence[int], *, body: Sequence[Mapping[str, Any]], deck: str) -> bool:
+    """Does this page already print the deck's sentence as one of its own rows?
+
+    A deck the page prints as a note is not printed twice: the note keeps its place in the reading
+    flow, the deck gives way, and the contract records the collapse (`deck.repeated-in-note`). One
+    rule for "these are the same sentence" — `prints_the_deck` — over the blocks the page **holds**,
+    so a fold that brings the sentence onto the page suppresses the deck on the merged material
+    (Q108 §2).
+    """
+    return any(
+        prints_the_deck(deck, body[index].get("kind"), body[index].get("text"))
+        for index in blocks
+        if 0 <= index < len(body)
+    )
+
 
 #: A deck can be a sentence the body already prints. `image-heavy`'s deck is a promo run that also
 #: sits as the front page's first paragraph, so the same words would print twice on one page: once
@@ -127,19 +201,3 @@ def prints_the_deck(deck: str, kind: Any, text: Any) -> bool:
     wanted = " ".join(str(deck or "").split()).casefold()
     printed = " ".join(str(text or "").split()).casefold()
     return bool(wanted) and printed == wanted
-
-
-def deck_printed(page: Any, *, body: Sequence[Mapping[str, Any]], deck: str) -> str:
-    """The deck this page prints: the item's, unless the page already says that sentence itself.
-
-    A deck the page prints as a note is not printed twice: the note keeps its place in the reading
-    flow, the deck gives way, and the contract records the collapse (`deck.repeated-in-note`). One
-    rule for "these are the same sentence" — `prints_the_deck` — over the blocks this page prints.
-    """
-    if any(
-        prints_the_deck(deck, body[index].get("kind"), body[index].get("text"))
-        for index in page.blocks
-        if 0 <= index < len(body)
-    ):
-        return ""
-    return deck
