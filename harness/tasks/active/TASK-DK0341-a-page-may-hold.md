@@ -186,11 +186,17 @@ difference between a chapter and a page, and it is the single cheapest change to
   and `backend/tests/test_composition_turn.py:57`, both from commits landed while this ran.
 
 ## Terminal Status
-- **Current state:** turn B's code is in, gates green for the files it touches: `ruff` (two foreign
+- **Current state:** **closed by the owner at `54f7aea7`** (turn D). Four commits: `e9f3d093` +
+  `2632f55b` (turn A), `0bcffc9d` (turn B), `68ce1548` (turn C), `54f7aea7` (turn D). Joins:
+  `long-read` A4 p6, `image-heavy` A4 p5/p6, `image-heavy` phone p11. Refusals left are all
+  **priced**: `long-read` A4 p7 (opens on a picture), p13 (a plate drawn at 352.4 against 161.6 of
+  room after the opening), `image-heavy` A4 p8 (112.1 free against a 135.0 price), and each names
+  its story.
+- **Turn C's state, for the record:** turn B's code is in, gates green for the files it touches: `ruff` (two foreign
   E501s excepted), `pyrefly` 0 errors, `check_sizes` 0 problems, `pytest -k composition` 932 passed.
-- **Next action:** `fromPlan`'s per-region item (assigned, `d4240bf9`) so the browser draws the
-  opening the plan states; and turn D's question — should a continued block be priced whole by the
-  share rule (page 13: `own_last_px` 352.4 against 161.6 of room).
+- **Next action:** none for DK0341. The open dependency is `fromPlan`'s per-region item
+  (`d4240bf9`) so the browser draws the opening the plan states; grid monotony belongs to the
+  stance (`DK0324`), not to a placement.
 - **PR:** not opened (the owner runs the round)
 - **Merge commit:** —
 
