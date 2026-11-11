@@ -89,6 +89,18 @@ So the grid is chosen per page role, not per edition:
 | **briefs / department** | 12 | two columns of the `row`/`brief` look, not prose | a list is not a column of text |
 | **close** | 12 | one column | it is a note, not a page |
 
+**Confirmed by the owner, 2026-11-11**: *"it should vary, feel curated… I like the feeling of it not being monotonous."*
+So **monotony gets a falsifier**, not a mood. The paper's variation has a mechanism already — the stance's gesture budget
+(`gestures_up_to_6_pages = 2`, `gestures_up_to_16 = 3`) — and a grid can be checked:
+
+- **the front is never two columns** (a two-column front is a wall, and it is the page that decides whether a reader starts);
+- **no three consecutive content pages carry the same region shape** — the inside has to change gear;
+- **every edition with three or more content pages carries at least one spanning device** (a pull quote or a picture across
+  both columns) unless the stance's gesture budget is exhausted, and if it is, the plan says so.
+
+That is what "curated" means here in a form a test can hold: variation that is *earned and bounded*, not a different layout
+every page.
+
 This is what keeps two columns from being monotonous: **the front is not two columns, and a spanning device interrupts the
 inside.** The variety is the paper's, not a setting's.
 
