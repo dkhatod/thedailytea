@@ -40,9 +40,13 @@ __all__ = [
     "ROLE_FURNITURE_LINES",
     "HeadBlock",
     "capacity_for",
+    "crown_px",
     "head_block",
     "head_step",
+    "masthead_rows",
     "page_role",
+    "page_unit",
+    "page_unit_row",
     "reserve",
     "role_for",
     "table",
@@ -97,6 +101,66 @@ def role_for(number: int, roles: Sequence[str] = ()) -> str:
     return page_role(number)
 
 
+def crown_px(box: PageBox) -> float:
+    """The crown a paper's first sheet draws: its nameplate **and** the dateline under it.
+
+    The two reserves are a *difference*, and a difference is not a crown: the front's extra chrome
+    over a reading page's is the nameplate, the dateline, the deck and the byline, while a reading
+    page has no crown at all. Measured on `mixed-day` A4, the difference is **173.1px** and the
+    drawn crown is **187.6px** — short by the dateline's own line (**15.0px** at `caption` 10.5 x
+    1.43), which is why the dateline sat 7.6px into the body's first line (`TASK-DK0347`). So the
+    crown is the difference **plus** that line, and the reserve charges both.
+    """
+    return (box.furniture_front - box.furniture_reading) + box.dateline_px
+
+
+def page_unit(box: PageBox, role: str) -> tuple[float, float]:
+    """The `(font_px, row_px)` a page of this role draws at: its size and its leading.
+
+    **One author for the unit a page is measured and drawn in.** The page's own leading is the font
+    its role draws at times the paper's leading factor — not a number taken from another page, and
+    not a global the reader has to infer from the edition's type spec. Today every role of a paper
+    draws its body at the stance's `body` step, so the pair is the same on every page; the point of
+    stating it per page is that the *page* is the author, so a role that draws at another size
+    states that size and nothing else changes (`TASK-DK0347`).
+    """
+    return box.font_px, box.line_px
+
+
+def masthead_rows(box: PageBox, role: str) -> int:
+    """The lines the crown **draws**, at the page's own leading, rounded **up**.
+
+    The reader drew a page's top itself and guessed `mastheadRows: 0`, so the plan said nothing and
+    the drawing invented it; then the plan stated a *difference of reserves* — `round(173.1 / 22.5)`
+    = 8 — and a difference cannot be a crown. A reading page has no crown at all, so the front's
+    extra chrome is the nameplate **and** the dateline, and the difference omits the second: the
+    drawn crown is 187.6px against a 173.1px reserve, short by one caption line, and that line sat
+    7.6px into the body's first line. The crown's own number is `crown_px`; this states it in rows,
+    rounding **up** because a reserve that rounds down is a reserve that overlaps (`TASK-DK0347`).
+    """
+    if role != FRONT:
+        return 0
+    _font, row_px = page_unit(box, role)
+    return max(1, math.ceil(crown_px(box) / row_px))
+
+
+def page_unit_row(box: PageBox, role: str) -> dict[str, float | int]:
+    """The page row's own unit and its crown, as the plan states them: four numbers, one author.
+
+    `font_px`/`row_px` are the unit the page is measured and drawn in (`page_unit`); `masthead_rows`
+    is the crown in those rows and `masthead_px` the same crown in px, so a drawing that keeps the
+    rows can be checked against the reserve rather than against a count (`TASK-DK0347`).
+    """
+    font, row = page_unit(box, role)
+    rows = masthead_rows(box, role)
+    return {
+        "font_px": font,
+        "row_px": round(row, 2),
+        "masthead_rows": rows,
+        "masthead_px": round(rows * row, 1),
+    }
+
+
 def reserve(box: PageBox, role: str) -> float:
     """What a page of this role prints around its blocks, in this box's own points.
     The measured chrome reserves a head at the **bootstrap** size the old plan stated for every
@@ -114,6 +178,10 @@ def reserve(box: PageBox, role: str) -> float:
     that names it as one.
     """
     base = box.furniture_front if role == FRONT else box.furniture_reading
+    if role == FRONT:
+        # The crown is the nameplate and the dateline (`crown_px`): the measured reserve holds the
+        # nameplate, so the dateline's line is charged here rather than discovered by a drawing.
+        base += box.dateline_px
     charged = ROLE_FURNITURE_LINES.get(role, 0) * box.line_px
     if role not in HEAD_ALWAYS:
         return base + charged

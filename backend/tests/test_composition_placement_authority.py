@@ -328,3 +328,83 @@ def test_every_page_prints_inside_the_room_its_own_role_charges() -> None:
         )
         checked += 1
     assert checked >= 6, "the premise: the day prints pages"
+
+
+# --- The page's own unit, and the crown it keeps ----------------------------------------------
+
+
+def plans_of_the_corpus() -> list[tuple[str, str, Any, dict[str, Any]]]:
+    """Every corpus paper: (snapshot, shape, contract, plan). Empty with no corpus."""
+    made = []
+    for name in ("long-read", "image-heavy", "directory", "sparse"):
+        source = snapshot_material(name)
+        if source is None:
+            continue
+        for shape in ("a4", "phone"):
+            sequence = plan_shapes(source, (shape,))[shape]
+            contract = build_intent(source, shape=shape, sequence=sequence)
+            made.append((name, shape, contract, surface_plan(contract, shape=shape)))
+    return made
+
+
+def test_every_page_states_the_unit_it_is_measured_and_drawn_in() -> None:
+    """Falsifier A: `row_px` and `font_px` on the page row, and one unit per paper.
+
+    A reader that inferred its row from the edition's type spec drew a different paper than the
+    paginator priced; the page states its own. The pair is `furniture.page_unit`'s, so a role that
+    draws at another size changes one function and this test follows it.
+    """
+    made = plans_of_the_corpus()
+    if not made:
+        pytest.skip("harness-local/freeze is absent: no corpus in this checkout")
+    for _name, _shape, contract, plan in made:
+        units = {(page["font_px"], page["row_px"]) for page in plan["pages"]}
+        assert len(units) == 1, "one paper, one unit: the plan states a pair, not a page's guess"
+        font, row = units.pop()
+        assert row == round(font * contract.box.line_h, 2), (
+            "the row is the font the role draws at times the paper's leading factor"
+        )
+        for page in plan["pages"]:
+            if not page.get("regions"):
+                continue
+            # The rows the page's own capacity allocates, in its own unit: the ink never exceeds
+            # them by a row. `long-read` A4 p1 is the arithmetic the brief asks about — 405.9px of
+            # ink over **18** allocated rows is 22.55, this page's own 22.5, and the audit's 24.0
+            # came from dividing by the *drawn* ink (816.2 = 34 rows of body **plus** the crown's
+            # 180px and the head), not by a row unit.
+            rows = int(furniture.capacity_for(contract.box, page["role"]) // row)
+            assert page["used_px"] <= rows * row + row, (
+                f"{_name} {_shape} p{page['number']} ({page['role']}): {page['used_px']}px of ink "
+                f"into {rows} rows of {row}"
+            )
+
+
+def test_the_crown_is_the_nameplate_and_the_dateline_and_the_reserve_pays_it() -> None:
+    """Falsifier B: the crown's rows come from the crown, not from a difference of reserves.
+
+    The two reserves are a difference, and a reading page has no crown, so the difference is the
+    nameplate **and** the dateline while the reserve held only the first: `mixed-day` A4 drew its
+    crown 187.6px against a 173.1px reserve and the dateline sat 7.6px into the body. The crown's
+    own number is `furniture.crown_px` — the difference plus the caption line — and the front's
+    reserve now charges that line.
+    """
+    contract, plan = mixed_day()
+    box = contract.box
+    front = plan["pages"][0]
+
+    assert box.dateline_px > 0, "the premise: this paper's stance states a caption step"
+    crown = furniture.crown_px(box)
+    assert crown == pytest.approx(
+        (box.furniture_front - box.furniture_reading) + box.dateline_px
+    ), "the nameplate and the dateline, not their difference"
+    assert crown > box.furniture_front - box.furniture_reading, (
+        "a crown that equals the difference omits the dateline: 188.1 against 173.1 here"
+    )
+    # The reserve pays for the crown, so no part of it shares a row with the body's first line.
+    assert furniture.reserve(box, "front") - box.furniture_front >= box.dateline_px - 1e-6
+    # The rows the plan states hold the crown, rounding up: a reserve that rounds down overlaps.
+    assert front["masthead_rows"] * front["row_px"] >= crown - 0.5
+    assert front["masthead_px"] == round(front["masthead_rows"] * front["row_px"], 1)
+    assert front["masthead_rows"] >= 8, "one more row than the difference gave: 9 against 8"
+    # No page but the front has a crown at all.
+    assert [page["masthead_rows"] for page in plan["pages"][1:]] == [0] * (len(plan["pages"]) - 1)

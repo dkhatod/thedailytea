@@ -13,12 +13,10 @@ from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
 from app.composition.intent import furniture
-from app.composition.intent.furniture import FRONT
 
 __all__ = [
     "MONOTONE_RUN",
     "curve_for",
-    "masthead_rows",
     "monotone_runs",
     "movement_for",
     "step_for",
@@ -117,18 +115,6 @@ def monotone_runs(pages: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
 #: The content pages where breadth is **earned**, not quota'd (the owner's ruling, TASK-DK0341):
 #: the opening and the page after it. A page deeper in the paper reads, and that is not a failure.
 SHOWCASE_PAGES: Final[int] = 2
-
-
-def masthead_rows(box: Any, role: str) -> int:
-    """How many body rows this page's nameplate costs: what the front reserves over a reading page.
-
-    The reader drew a page's top itself and guessed `mastheadRows: 0`, so the plan said nothing and
-    the drawing invented it. One author: the box states the two furniture reserves, and this states
-    the difference in the rows the body is measured in (TASK-DK0341).
-    """
-    if role != FRONT:
-        return 0
-    return max(0, round((box.furniture_front - box.furniture_reading) / box.line_px))
 
 
 def movement_for(index: int, pages: Sequence[Mapping[str, Any]]) -> dict[str, Any]:

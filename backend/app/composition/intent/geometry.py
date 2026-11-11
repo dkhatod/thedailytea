@@ -87,6 +87,12 @@ class PageBox:
     # paginated render was exactly this height on both formats; it belongs to the page, so
     # it comes out of the content box rather than being discovered by a screenshot.
     folio_h: float = 0
+    # The line the **dateline** prints on, at its own step (`caption`: 10.5px x 1.43 = 15.0 in
+    # `broadside`). The first sheet's crown is the nameplate **and** this line, and a reading page
+    # has no crown at all — so the front's extra reserve and this line together are the crown, and
+    # neither alone is (`TASK-DK0347`). Zero when no stance states a scale (a caller with no
+    # sequence), so such a plan states what it always did.
+    dateline_px: float = 0
 
     @property
     def content_w(self) -> float:

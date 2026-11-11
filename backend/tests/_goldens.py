@@ -116,13 +116,22 @@ from typing import Any
 #:
 #: The page counts are the reader's share of the change: 8, **13** (was 14), 7, 12, 1, 1. Five of
 #: the six page counts did not move, which is what a re-pin over estimates looks like.
+#:
+#: **All six moved at `TASK-DK0347` by exactly three fields per page**, and a leaf diff proves it:
+#: `pages[].font_px`, `pages[].row_px` and `pages[].masthead_px` (24 leaves on `long-read` a4's
+#: eight pages, 3 per page, and nothing else differs). Each page now states the **unit it is
+#: measured and drawn in** (`furniture.page_unit`: the size its role draws at and its leading —
+#: 15 and 22.5 here, one pair per paper today, stated per page because the page is the author) and
+#: the **crown** its nameplate reserves in px. A no-sequence plan has no stance, so it states no
+#: dateline and its `masthead_rows` is the 8 it always was; page counts are unchanged: 8, 13, 7,
+#: 12, 1, 1.
 ONE_ITEM: Mapping[tuple[str, str], str] = {
-    ("long-read", "a4"): "54ddc290f27dbae6",
-    ("long-read", "phone"): "29fc7c51f5cf7483",
-    ("image-heavy", "a4"): "75d42ac29f1b7a53",
-    ("image-heavy", "phone"): "b76cbf56c4e72957",
-    ("sparse", "a4"): "fd62115fd6aa14bf",
-    ("sparse", "phone"): "5e15fdfa8e63392f",
+    ("long-read", "a4"): "82e48414a0365213",
+    ("long-read", "phone"): "e78d31ac99f97c0e",
+    ("image-heavy", "a4"): "4820444e15931647",
+    ("image-heavy", "phone"): "3ec887c9ac6c0dd5",
+    ("sparse", "a4"): "b73278a15aadcc75",
+    ("sparse", "phone"): "128703e5844b557d",
 }
 
 

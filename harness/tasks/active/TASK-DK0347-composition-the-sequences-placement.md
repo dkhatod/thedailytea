@@ -82,6 +82,16 @@ writes still equals the slice's, field by field.
 4. Move the fixtures whose pin named a story the day had never placed; restore the 400-block one.
 
 ## Progress
+- 2026-11-11: **the page states its own unit and its crown.** Each page row now carries `font_px`,
+  `row_px`, `masthead_rows` and `masthead_px` from one function (`furniture.page_unit_row`). The
+  crown's rows come from the crown (`crown_px` = the nameplate's reserve **plus the dateline's
+  caption line**, 173.1 + 15.0 = 188.1px) instead of a difference of reserves, rounded **up**: 9
+  rows, and the front's reserve charges the dateline so no part of the crown shares a row with the
+  body (measured: the drawn crown is 187.6, the reserve now 188.1). **The 24.0 row unit the brief
+  inferred does not exist**: the audit's own ledger states `row_px_drawn: 22.5` on every page of both
+  targets, 39 drawn rows x 22.5 = 877.5 against an 881px box, and `816.2 / 34 = 24.0` divides the
+  *drawn* ink (34 body rows **plus** the crown's 180px and the head) by 34. The plan's own page 1
+  reads 405.9px over 18 allocated rows = 22.55.
 - 2026-11-11: **the front is page one, and the charge follows the role.** Two authors made a front
   at page 2: the search could open a front anywhere and would not open one at all on a day with no
   eight-block story, and `_page_role` labelled a page front by the block index it held — a deferred
@@ -142,6 +152,10 @@ writes still equals the slice's, field by field.
 | The opener is inked and silent; conspicuous air is stated with its five facts | `uv run pytest backend/tests/test_composition_measure_and_head.py -q` | 10 passed: the opener is 85.8% inked, 14.16% air, and states no `step`; `image-heavy` phone's short pages state `room_px` = the role's capacity, `free_px` = room less ink, `share` ≥ 0.15 and the `why` | the drawn page: the audit's own round |
 | The five moved fixtures land with their two causes | `uv run pytest -q -m "not slow" -k "compose or composition"` | 1088 passed: page one is the front on papers that opened on `briefs`, and a one-story day is `field-notes` | — |
 | The stored-edition fixture is what this compose produces | `DTT_WRITE_FIXTURE=1 uv run pytest backend/tests/test_compose_intent_fixture.py -m slow -q` | 1 passed; the diff is **one leaf**, `_source.plan_sha256` (d8a543… -> ed1820…): items, rows, `page_count` and `plan_index_rows` byte-identical | the reader's own drawing of it |
+| Every page states the unit it is measured and drawn in | `uv run pytest backend/tests/test_composition_placement_authority.py -q` | 14 passed: one `(font_px, row_px)` pair per paper, `row_px = font_px x line_h`, and no page's ink exceeds its allocated rows by one | the drawn page: the audit's round |
+| The crown is the nameplate and the dateline, and the reserve pays it | same file | crown 188.1px (`173.1 + 15.0`), `masthead_rows` 9 (was 8), `masthead_px` 202.5, front reserve 471.4 (was 456.4); the drawn crown is 187.6 so the reserve now covers it | whether 9 rows is what the reader draws into: its own CSS |
+| The plan goldens state the three new fields and nothing else | `uv run pytest backend/tests/test_composition_multi_item.py -q` | 10 passed; the re-pin's leaf diff is 24 leaves on six plans, all `pages[].font_px`, `row_px`, `masthead_px`; page counts unchanged 8/13/7/12/1/1 | — |
+| The stored-edition fixture moved by one leaf | `DTT_WRITE_FIXTURE=1 uv run pytest backend/tests/test_compose_intent_fixture.py -m slow -q` | 1 passed; `_source.plan_sha256` `ed18205e` -> `a7b54cf1`; items, rows, page counts byte-identical | the reader's drawing of it |
 | No new failure anywhere in the composition suite | tree vs tree-minus-patch, `pytest -q -m "not slow" -k "compose or composition"` | 18 failed at baseline, 14 with the change, `only mine: none` (the count moves as the other agent edits `intent/plan.py`/`furniture.py`) | the 14 foreign reds are not fixed by this task |
 
 ## Blockers

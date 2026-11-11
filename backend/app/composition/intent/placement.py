@@ -145,6 +145,9 @@ def grid_of(page_box: PageBox, sequence: Any) -> PageBox:
             (name, voice.scale.size(name), voice.scale.leading(name))
             for name in furniture.HEAD_MEASURE_STEPS
         ),
+        # The dateline's line, at the step it prints in: the crown is the nameplate **and** this,
+        # and a page that omits it is short by exactly one caption line (`TASK-DK0347`).
+        dateline_px=voice.scale.size("caption") * voice.scale.leading("caption"),
     )
 
 

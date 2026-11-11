@@ -45,7 +45,6 @@ from app.composition.intent.segments import (
 )
 from app.composition.intent.steps import (
     curve_for,
-    masthead_rows,
     movement_for,
 )
 from app.composition.intent.steps import (
@@ -520,7 +519,9 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
                 if reason is not None
             },
             **furniture.page_head(chosen_box, page.role, page.head[0]),
-            "masthead_rows": masthead_rows(chosen_box, page.role),
+            # **The unit this page is measured and drawn in**, and the crown it keeps: stated per
+            # page because the page is its author, not the edition (`TASK-DK0347`). One call.
+            **furniture.page_unit_row(chosen_box, page.role),
             "text_w": round(chosen_box.text_w, 1),
             "remainder_px": round(max(0.0, chosen_box.content_w - chosen_box.text_w), 1),
             "remainder_use": None,

@@ -219,11 +219,13 @@ def test_no_page_is_over_its_box_because_of_its_own_head() -> None:
         assert page["used_px"] <= capacity, (
             f"p{page['number']} ({page['role']}) uses {page['used_px']} of {round(capacity, 1)}"
         )
-    # The front's charge is its display head, and it is not the bootstrap.
+    # The front's charge is its display head **and the dateline's line**, and it is not the
+    # bootstrap. The measured reserve holds the nameplate; the dateline is the crown's second part
+    # (`furniture.crown_px`), and it is charged here rather than discovered by a drawing.
     front = furniture.reserve(box, "front")
     assert front > box.furniture_front
     assert front - box.furniture_front == pytest.approx(
-        furniture.head_block(box, "front").h_px - box.line_px * 2
+        furniture.head_block(box, "front").h_px - box.line_px * 2 + box.dateline_px
     )
 
 
