@@ -45,16 +45,11 @@ from app.composition.intent.segments import (
 from app.composition.intent.terms import Finding, Reason
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
-    pass
+    from app.composition.intent.profile import MaterialProfile
 
 # A page needs enough text to hold a measure. Below this, the honest outcome is one
 # page and a stated refusal; two thin pages are a layout with a hole in it.
 MIN_PAGE_BLOCKS: Final[int] = 8
-
-# A pulled sentence must be a sentence: long enough to be worth the space, short
-# enough to be set at display size without becoming the article.
-QUOTE_MIN_CHARS: Final[int] = 40
-QUOTE_MAX_CHARS: Final[int] = 140
 
 # A figure is a number the item states. This reads a token, not a meaning: the
 # clause travels with it so a reader (and a review) can check the number's context.
@@ -613,31 +608,69 @@ def _figure(body: Sequence[Mapping[str, Any]], ranges: Sequence[BlockRange]) -> 
     return Device(used=False, reason=Reason("device", "figure.no-number-in-source", {}))
 
 
-def _quote(
-    body: Sequence[Mapping[str, Any]], ranges: Sequence[BlockRange], claimed: set[int]
+def _quote_device(
+    profile: MaterialProfile,
+    *,
+    item: str,
+    body: Sequence[Mapping[str, Any]],
+    spans: Sequence[BlockRange],
+    claimed: set[int],
 ) -> Device:
-    """The best verbatim sentence that no other device already prints."""
-    for span in ranges:
-        for index in range(span.start, span.end):
-            if index in claimed:
-                continue
-            block = body[index]
-            if block.get("kind") != "paragraph" or not block.get("text"):
-                continue
-            for sentence in _sentences(str(block["text"])):
-                if not QUOTE_MIN_CHARS <= len(sentence) <= QUOTE_MAX_CHARS:
-                    continue
-                return Device(
-                    used=True,
-                    reason=Reason(
-                        "device",
-                        "quote.verbatim-sentence",
-                        {"block": index, "chars": len(sentence)},
-                    ),
-                    payload=Sentence(sentence, BlockRange(index, index + 1)),
-                    repeats=True,
-                )
-    return Device(used=False, reason=Reason("device", "quote.no-verbatim-sentence", {}))
+    """The pull quote the lead item's profile chose, justified — this file searches nothing.
+
+    `intent/quotation.py` is the one author of which sentence may be pulled: the window, the
+    never-rules and the preference order live there and arrive here already applied, so a
+    150-character sentence cannot be selected by one module and refused by the other
+    (`harness-local/answers.md`, Q81, Q85). The quotation comes from the same material the page
+    is built from, so the ownership check below is an assertion rather than a branch: when it
+    fires, the profile was handed a different item, and `quote-not-in-item` names both sides.
+    """
+    quotation = profile.quotation
+    if quotation is None:
+        refusal = next(
+            (row for row in profile.withheld if row.code == "no-quotable-sentence"), None
+        )
+        return Device(
+            used=False,
+            reason=Reason(
+                "device", "no-quotable-sentence", dict(refusal.params) if refusal else {}
+            ),
+        )
+    printed = {index for span in spans for index in range(span.start, span.end)}
+    inside = 0 <= quotation.block < len(body) and quotation.text in str(
+        body[quotation.block].get("text") or ""
+    )
+    if not inside or quotation.block not in printed:
+        return Device(
+            used=False,
+            reason=Reason(
+                "device",
+                "quote-not-in-item",
+                {
+                    "item": item,
+                    "block": quotation.block,
+                    "chars": len(quotation.text),
+                    "printed": inside,
+                },
+            ),
+        )
+    if quotation.block in claimed:
+        # A block prints one device: the number panel has already claimed this paragraph, and two
+        # repeats of one paragraph on one page is a duplication, not emphasis.
+        return Device(
+            used=False,
+            reason=Reason("device", "quote.block-claimed", {"block": quotation.block}),
+        )
+    return Device(
+        used=True,
+        reason=Reason(
+            "device",
+            "quote.verbatim-sentence",
+            {"block": quotation.block, "chars": len(quotation.text)},
+        ),
+        payload=Sentence(quotation.text, BlockRange(quotation.block, quotation.block + 1)),
+        repeats=True,
+    )
 
 
 def page_items(
@@ -785,6 +818,12 @@ def build_intent(
 
     lead_index = _choose_lead(items)
     envelope = items[lead_index]
+    # The profile is a reading of this material, so it is taken here rather than threaded in:
+    # one author of "quotable", no caller to forget (`harness-local/answers.md`, Q85). The import
+    # is local because `intent/profile.py` imports this module for the figure's salience rule.
+    from app.composition.intent.profile import profile_material
+
+    lead_profile = profile_material(material)[str(envelope.get("id"))]
     body = _body(envelope)
     if not _paragraphs(body):
         raise ContractError(f"item {envelope.get('id')!r} has no paragraph blocks to print")
@@ -844,7 +883,18 @@ def build_intent(
     spans = [BlockRange(item.block, item.block + 1) for item in printable]
     figure = _with_height(_figure(body, spans), "figure", page_box, device_heights)
     claimed = {figure.payload.range.start} if figure.used and figure.payload else set()
-    quote = _with_height(_quote(body, spans, claimed), "pull_quote", page_box, device_heights)
+    quote = _with_height(
+        _quote_device(
+            lead_profile,
+            item=str(envelope.get("id")),
+            body=body,
+            spans=spans,
+            claimed=claimed,
+        ),
+        "pull_quote",
+        page_box,
+        device_heights,
+    )
     fit = paginate(_with_devices(printable, {"figure": figure, "pull_quote": quote}), page_box)
     # A boundary inside a page starts a new page, and the page numbers move with it: the findings
     # are renamed here, so a record written before the split names the page the artifact prints.

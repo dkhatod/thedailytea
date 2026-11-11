@@ -169,7 +169,7 @@ def test_a_lead_without_a_quotable_sentence_withholds_the_quote():
     )
     contract = build_intent(source)
     assert contract.devices["pull_quote"].used is False
-    assert contract.devices["pull_quote"].reason.code == "quote.no-verbatim-sentence"
+    assert contract.devices["pull_quote"].reason.code == "no-quotable-sentence"
 
 
 # 4. Images are occurrences, not decorations ------------------------------
@@ -337,7 +337,10 @@ def image(url):
 
 def with_pictures(blocks=20):
     body = [
-        paragraph(f"Paragraph {n} of the piece, long enough to be a sentence.")
+        paragraph(
+            f"Paragraph {n} of the piece, long enough to be a sentence, and it says one thing "
+            "at a time."
+        )
         for n in range(blocks)
     ]
     body[3] = image("https://example.invalid/one.png")

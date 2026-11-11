@@ -225,7 +225,10 @@ def test_a_front_picture_that_waits_behind_the_readers_start_is_not_a_reorder():
     """`image-heavy` phone p1: the plate defers 1 → 2 and the start stays. It is recorded."""
     body = [
         picture(PICTURE),
-        paragraph("This is a column about AI, and it starts here on the front page."),
+        paragraph(
+            "This is a column about AI, and it starts here on the front page. It goes on for a "
+            "while, because the reader's own start is the reason the plate has to wait."
+        ),
         paragraph("The second paragraph of the start, long enough to be a sentence of it."),
     ]
     contract = build_intent(

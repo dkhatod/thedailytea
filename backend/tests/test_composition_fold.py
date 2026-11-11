@@ -70,7 +70,10 @@ def closing_edition(paragraphs: int = 12) -> dict[str, Any]:
     closing matter, it is well under `MIN_PAGE_SHARE`, and it fits on the page before it.
     """
     body = [
-        paragraph(f"Paragraph {n} of the piece, long enough to need a second line here.")
+        paragraph(
+            f"Paragraph {n} of the piece, long enough to need a second line here, and it says "
+            "one thing at a time."
+        )
         for n in range(paragraphs)
     ]
     body += [

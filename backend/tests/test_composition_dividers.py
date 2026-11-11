@@ -65,7 +65,10 @@ def material(body: list[dict], *, plate: str | None = None) -> dict:
 def story(pictures: dict[int, dict], total: int = 18) -> list[dict]:
     """One story of `total` blocks with the named pictures put in the named places."""
     body = [
-        paragraph(f"Paragraph {n} of the piece, long enough to be a sentence on the page.")
+        paragraph(
+            f"Paragraph {n} of the piece, long enough to be a sentence on the page, and it says "
+            "one thing at a time."
+        )
         for n in range(total)
     ]
     for index, block in pictures.items():
@@ -262,7 +265,13 @@ def test_the_image_heavy_pair_loses_the_strip_and_keeps_the_graphic():
     assert separators(contract)[0].reason.params["evidence"] == "name"
     pictures = drawn_pictures(surface_plan(contract))
     assert [row["block"] for row in pictures] == [5], "the graphic is the one picture on the page"
-    assert pictures[0]["height_px"] == 219.2, "and it prints at the height the measurement named"
+    # Whole, at its own 3.00:1, across the measure the page gave it. The absolute height is a
+    # fact about one page's measure, so the test asserts the ratio the picture prints at; the
+    # `image-heavy` A4 p7 render said 219.2 for a 657.6 measure, and this page's measure is
+    # narrower because the pull quote above it took a column of rows.
+    assert pictures[0]["height_px"] == round(pictures[0]["width_px"] / 3, 1), (
+        "the graphic prints whole at 3.00:1"
+    )
 
 
 # 4. The source's own words ---------------------------------------------------

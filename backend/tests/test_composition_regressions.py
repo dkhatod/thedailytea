@@ -88,14 +88,25 @@ def test_a_device_no_longer_consumes_the_paragraph_it_quotes():
         material = material_for(case)
         contract = build_intent(material)
         device = contract.devices[case["device"]]
-        assert device.used, case["name"]
+        source_text = case["blocks"][0]["text"]
+        if not device.used:
+            # A device that declines is a record, not a loss (Q81: the profile's window is the
+            # only author of "quotable"). The three quote twins carry sentences shorter than the
+            # 90-character window, so they now decline by name — and the paragraph must still be
+            # printed whole, which is the defect class this case exists to hold.
+            assert device.reason.code == "no-quotable-sentence", case["name"]
+            assert device.reason.params, f"{case['name']}: a refusal states why"
+            printed = next(block for block in drawn(surface_plan(contract)) if block["block"] == 0)
+            assert printed["text"] == source_text, f"{case['name']}: the whole paragraph must print"
+            assert reconcile(emission_ledger(contract), plan=surface_plan(contract)) == []
+            continue
+
         assert device.repeats is True, f"{case['name']}: the device must repeat, not replace"
         assert device.payload is not None
         assert device.payload.range.start == 0, (
             f"{case['name']}: the device must claim the long paragraph"
         )
 
-        source_text = case["blocks"][0]["text"]
         payload = device.payload
         payload_chars = len(payload.clause if isinstance(payload, Figure) else payload.text)
         assert payload_chars < len(source_text) * 0.6, (

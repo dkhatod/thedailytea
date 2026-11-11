@@ -600,7 +600,11 @@ def mixed_material(second_story_paragraphs: int):
         return {"kind": "heading", "text": text}
 
     body = [
-        paragraph("Paragraph 0 of the first story, long enough to be a sentence of the piece."),
+        paragraph(
+            "Paragraph 0 of the first story, long enough to be a sentence of the piece. The tail "
+            "of it says one thing at a time, which is all that the piece asks of it, and no more "
+            "than that."
+        ),
         paragraph("Paragraph 1, the tail of the first story."),
         {"kind": "image", "url": "https://cdn.example/images/cube-divider.png"},
         heading("Following"),

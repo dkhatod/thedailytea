@@ -61,7 +61,8 @@ def material(body, *, deck=""):
 def story(n=24):
     return [
         paragraph(
-            f"Paragraph {index} of the piece, long enough to need more than one line of type."
+            f"Paragraph {index} of the piece, long enough to need more than one line of type, "
+            f"and it says one thing at a time."
         )
         for index in range(n)
     ]
