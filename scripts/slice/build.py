@@ -325,6 +325,12 @@ def plan_identities(
     )
 
 
+def _page_number(page: Mapping[str, Any]) -> int:
+    """A drawn page's number, or 0 when its id is not one (a page the plan does not have)."""
+    tail = str(page.get("id") or "").removeprefix("page-")
+    return int(tail) if tail.isdigit() else 0
+
+
 @dataclass(frozen=True)
 class DrawnPage:
     """One drawn page as the probe stated it, and the first field it could not state.
@@ -342,6 +348,11 @@ class DrawnPage:
     devices: tuple[str, ...]
     head: tuple[str, ...] = ()
     missing: str | None = None
+    #: The page's number. The DOM is drawn from *this* plan (the sha says so), so its number is the
+    #: plan page's number: the pair is found by it, and the identity decides whether the height may
+    #: be filed. A block set cannot be the key that finds the pair when it is the thing the pair is
+    #: checked about (TASK-DK0299).
+    number: int = 0
 
 
 def drawn_page(page: Mapping[str, Any]) -> DrawnPage:
@@ -377,6 +388,7 @@ def drawn_page(page: Mapping[str, Any]) -> DrawnPage:
         if key not in page:
             missing = missing or field
     return DrawnPage(
+        number=_page_number(page),
         blocks=tuple(sorted({int(row["block"]) for row in rows or () if "block" in row})),
         fragments=tuple(sorted(fragments)),
         devices=tuple(
@@ -445,30 +457,24 @@ def _page_holding(
 ) -> tuple[PageIdentity | None, str | None]:
     """The plan page this drawn page measured; and, when none did, what stopped the match.
 
-    Matched on the material, never on the folio: the plan numbers its pages after the fold, and a
-    height belongs to what a page printed. **A matching block set is not a matching page** — a page
-    that split a paragraph at another line, or dropped a pull quote, holds the same indices and
-    draws a different height — so the fragments the page split and the repeats it printed are part
-    of the match. Two plan pages that agree about all three are not one identity, because the
-    height could be either, so neither is claimed for it.
+    The pair is found by **page number** and judged by **identity**: the DOM was drawn from the plan
+    whose sha it names, so a drawn page's number is that plan page's number, while a matching block
+    set is not a matching page — a page that split a paragraph at another line, or dropped a pull
+    quote, holds the same indices and draws a different height. The height is filed under the
+    identity's key (`candidate_key`), so the number finds the page and the identity decides.
 
     The second value is the field to name in the refusal: the one the closest plan page — the page
     holding these blocks — disagreed about. So a miss says whether the blocks, the fragments or
     the devices moved, which is the difference between re-probing and re-paginating.
     """
-    agreeing = [identity for identity in stated.values() if _disagrees(identity, drawn) is None]
-    if len(agreeing) == 1:
-        return agreeing[0], None
-    if agreeing:
+    # The pair is found by page number, and the identity decides what may be filed. Searching by
+    # block set made the thing being checked into the key that found it: a page that drew another
+    # item's ids found no pair at all and was reported as `blocks`, which reads like a verdict.
+    page = stated.get(drawn.number)
+    if page is None:
         return None, "page"
-    holding = [
-        identity
-        for identity in stated.values()
-        if tuple(block for block, _digest in identity.blocks) == drawn.blocks
-    ]
-    if len(holding) == 1:
-        return None, _disagrees(holding[0], drawn)
-    return None, "blocks"
+    disagreed = _disagrees(page, drawn)
+    return (page, None) if disagreed is None else (None, disagreed)
 
 
 def measured_from_dom(snapshot: str, material: Mapping[str, Any]) -> dict[str, dict]:

@@ -669,8 +669,9 @@ def test_a_page_no_plan_page_holds_is_not_filed(monkeypatch, tmp_path):
         "no key was invented for a page the plan cannot hold"
     )
     assert set(measured["pages"]["a4"]) == {candidate_key(row) for row in stated.values()}
+    # `page`: the match is by page number, and this drawing has no plan page for its number.
     assert [(row["page"], row["field"]) for row in measured["unverified"]["a4"]] == [
-        ("page-extra", "blocks")
+        ("page-extra", "page")
     ]
 
 
