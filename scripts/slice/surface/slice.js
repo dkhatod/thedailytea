@@ -464,6 +464,7 @@ function pageView(page, total, plan) {
     toggle.setAttribute("aria-expanded", String(!open));
   });
 
+  applyPageGrid(section, page.grid, page.number);
   const sheet = el("div", { class: "sheet" });
 
   if (page.role === "close") {
@@ -550,29 +551,49 @@ function applyGeometry(geometry) {
   document.body.dataset.format = geometry.format;
 }
 
-/* The body's column grid comes from the plan, never from this file or the stylesheet.
+/* The body's grid comes from the plan's *page*, never from this file or the stylesheet.
  *
- * `intent/plan.py` derives `{columns, column_w, gutter}` from the stance's `columns_body` and the
- * box's content width, and the plan is the authority on how many columns the paper was measured
- * in. The surface sets three custom properties from those fields; the CSS reads them and types no
- * number of its own. Phase B places blocks into the columns — this draws the grid it was given.
+ * `intent/furniture.page_grid` sets a grid per page role: a front reads wide (one column at the
+ * stance's measure), a reading page takes the stance's count. So the grid is applied to the page
+ * element, and the edition-level `body_grid` is context, not a drawing instruction - applying it
+ * to every page drew a one-column front as two columns (TASK-DK0309).
+ *
+ * A page whose grid is missing is refused, with its number, in the same voice as a stale
+ * `stance.css`: a guessed grid is a paper the plan did not describe.
  */
-function applyBodyGrid(grid) {
-  if (!grid) return;
-  const root = document.documentElement.style;
-  const columns = Number(grid.columns);
-  root.setProperty("--body-columns", String(columns));
-  root.setProperty("--body-gutter", `${grid.gutter}px`);
-  // The span a body may occupy: N columns and the N-1 gutters between them.
-  const span = columns * Number(grid.column_w) + (columns - 1) * Number(grid.gutter);
-  root.setProperty("--body-w", `${span.toFixed(2)}px`);
+const GRID_FIELDS = ["columns", "column_w", "gutter", "measure_w"];
+
+/** The page numbers whose grid the plan does not state. Empty means every page may be drawn. */
+function pagesWithoutGrid(pages = []) {
+  return pages.filter((page) => !page.grid).map((page) => page.number);
+}
+
+function applyPageGrid(node, grid, number) {
+  if (!grid) {
+    throw new Error(`page ${number}: the plan states no grid, so the surface has nothing to draw`);
+  }
+  const style = node.style;
+  style.setProperty("--body-columns", String(grid.columns));
+  style.setProperty("--body-gutter", `${grid.gutter}px`);
+  style.setProperty("--body-w", `${grid.measure_w}px`);
 }
 
 function render(plan) {
   const stance = stanceName(plan);
   const read = applyStance(stance);
   applyGeometry(plan.geometry);
-  applyBodyGrid(plan.body_grid);
+  // One refusal for the whole plan, before a page is drawn: the number is what a reader needs.
+  const missing = pagesWithoutGrid(plan.pages);
+  if (missing.length) {
+    document.documentElement.dataset.gridError = missing.join(" ");
+    const box = $("#paper");
+    if (box) {
+      box.textContent =
+        `the plan states no grid for page ${missing.join(", ")}: ` +
+        "the plan is stale — rebuild it (scripts/slice/build.py) rather than drawing a guess";
+    }
+    throw new Error(`plan: no grid for page ${missing.join(", ")}`);
+  }
   $("#masthead").textContent = plan.title || "The Daily Tea";
   $("#shape").dataset.shape = String(plan.label ?? "").includes("phone") ? "phone" : "a4";
   $("#shape").textContent = plan.label ?? "";
@@ -625,7 +646,11 @@ async function load() {
     const response = await fetch(`${base}/plan-${which}.json`, { cache: "no-store" });
     render(await response.json());
   } catch (error) {
-    $("#paper").textContent = `no plan for ${which}: ${error}`;
+    // A refusal that already named itself (a stale stance sheet, a plan page with no grid) keeps
+    // its own words: "no plan" would bury the page number and the command that fixes it.
+    const named =
+      document.documentElement.dataset.gridError || document.documentElement.dataset.stanceError;
+    if (!named) $("#paper").textContent = `no plan for ${which}: ${error}`;
     return;
   }
   try {

@@ -315,7 +315,12 @@ def test_the_column_grid_is_the_plans_and_not_the_stylesheets() -> None:
     script = (SURFACE / "slice.js").read_text(encoding="utf-8")
     assert "column-count: var(--body-columns" in css
     assert "column-gap: var(--body-gutter" in css
-    assert "applyBodyGrid(plan.body_grid)" in script
+    assert "applyPageGrid(section, page.grid, page.number)" in script, (
+        "the surface must draw the page's own grid, not the edition's"
+    )
+    # The edition's grid may be *named*; it may not be read as a drawing instruction.
+    assert "plan.body_grid" not in script, "the edition grid is context; a page draws its own"
+    assert "pagesWithoutGrid" in script, "a page with no grid must be refused, not guessed"
     for number, line in enumerate(css.splitlines(), 1):
         if "column-count:" in line or "column-gap:" in line:
             assert "var(--body-" in line, f"slice.css:{number} sets a column count of its own"

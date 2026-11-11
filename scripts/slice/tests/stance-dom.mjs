@@ -72,11 +72,10 @@ function plan(textWidth, stance = null) {
     title: "The Daily Tea",
     label: "A4 · 1440px",
     renderer: { kind: "intent" },
-    // What `intent/plan.py` derives for A4 and a 657.64px content box: two columns of 316.82px
-    // and a 24px gutter (TASK-DK0298). The narrow plan is one column, for the justify floor.
+    // The edition's context (a reader's question, not a drawing instruction).
     ...(textWidth > 400
-      ? { body_grid: { columns: 2, column_w: 316.82, gutter: 24, characters: 42.2, rule: [30, 45], tried: [] } }
-      : { body_grid: { columns: 1, column_w: textWidth, gutter: 0, characters: textWidth / 7.5, rule: [52, 62], tried: [] } }),
+      ? { body_grid: { columns: 2, column_w: 316.82, gutter: 24, characters: 42.2, rule: [30, 45] } }
+      : { body_grid: { columns: 1, column_w: textWidth, gutter: 0, characters: textWidth / 7.5, rule: [52, 62] } }),
     // What `intent/voice.py` chose for this edition, in the plan's own shape.
     ...(stance ? { stance: { name: stance, label: stance, reason: null } } : {}),
     geometry,
@@ -84,6 +83,8 @@ function plan(textWidth, stance = null) {
       {
         number: 1,
         role: "front",
+        // `furniture.page_grid`: a front reads wide, at the stance's single-column measure.
+        grid: { columns: 1, column_w: 465, gutter: 0, measure_w: 465, characters: 62, rule: [52, 62] },
         section: "The Harbour Gazette",
         running_title: "The clock that is wrong on purpose",
         folio: { label: "A1", of: "2" },
@@ -117,6 +118,8 @@ function plan(textWidth, stance = null) {
       {
         number: 2,
         role: "reading",
+        // `furniture.page_grid`: a reading page takes the stance's count.
+        grid: { columns: 2, column_w: 316.82, gutter: 24, measure_w: 657.64, characters: 42.2, rule: [30, 45] },
         section: "The Harbour Gazette",
         running_title: "The clock that is wrong on purpose",
         folio: { label: "A2", of: "2" },
@@ -164,7 +167,7 @@ async function serve(plans) {
 }
 
 /** What the browser computed for one role, on one page, under one stance. */
-async function computed(browser, url) {
+async function computed(browser, url, pageId = "#page-1") {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   const errors = [];
   page.on("pageerror", (error) => errors.push(String(error)));
@@ -174,11 +177,12 @@ async function computed(browser, url) {
   await page.waitForFunction(
     () =>
       document.querySelector(".region.lead .body") ||
-      document.documentElement.dataset.stanceError,
+      document.documentElement.dataset.stanceError ||
+      document.documentElement.dataset.gridError,
     null,
     { timeout: 5000 },
   );
-  const read = await page.evaluate(() => {
+  const read = await page.evaluate((pageId) => {
     const style = (selector, property) => {
       const node = document.querySelector(selector);
       if (!node) return null;
@@ -189,6 +193,26 @@ async function computed(browser, url) {
     return {
       stance: document.documentElement.dataset.stance,
       stanceError: document.documentElement.dataset.stanceError ?? null,
+      gridError: document.documentElement.dataset.gridError ?? null,
+      thisPage: (() => {
+        const node = document.querySelector(pageId);
+        if (!node) return null;
+        const body = node.querySelector(".body");
+        const range = document.createRange();
+        range.selectNodeContents(body);
+        // Only rects with real width: a justified line and a trailing inline can leave a
+        // zero-width box at the column edge, which is not a column.
+        const lefts = [...range.getClientRects()]
+          .filter((rect) => rect.width > 20)
+          .map((rect) => Math.round(rect.left));
+        const sorted = [...new Set(lefts)].sort((a, b) => a - b);
+        return {
+          columns: getComputedStyle(body).columnCount,
+          gap: getComputedStyle(body).columnGap,
+          width: body.getBoundingClientRect().width,
+          columnsSeen: sorted.filter((left, i) => i === 0 || left - sorted[i - 1] > 100),
+        };
+      })(),
       tokens: {
         ink: token("--dt-ink"),
         paper: token("--dt-paper"),
@@ -246,7 +270,7 @@ async function computed(browser, url) {
         box: Math.round(parseFloat(getComputedStyle(node).minHeight)),
       })),
     };
-  });
+  }, pageId);
   await page.close();
   return { ...read, errors };
 }
@@ -291,19 +315,33 @@ test("the surface computes the stance's type, not the browser's", { skip: SKIP }
     // seven: the caption stands on its own ratio (10.5 x 1.5).
     assert.equal(wide.computed.folioLine, "15.75px");
 
-    // The body is the plan's column set: two columns of 316.82px and the 24px between them, in a
-    // column box of 657.64px. Measured, not asserted from the plan alone.
-    assert.equal(wide.computed.bodyWidth, "657.64px");
-    assert.equal(wide.computed.columnCount, "2");
-    assert.equal(wide.computed.columnGap, "24px");
-    assert.equal(wide.computed.columnLefts.length, 2, `the text stands in two columns: ${JSON.stringify(wide.computed.columnLefts)}`);
+    // The grid is the page's, and the two roles differ: this front is ONE column at the stance's
+    // 465px measure (62.0 characters), inherited from nowhere. Measured, not read off the plan.
+    assert.equal(wide.gridError, null, "every page stated its grid");
+    assert.equal(wide.computed.columnCount, "1");
+    assert.equal(wide.computed.bodyWidth, "465px");
+    assert.equal(wide.thisPage.columns, "1");
+    assert.equal(wide.thisPage.columnsSeen.length, 1, `a front's text stands in one column: ${JSON.stringify(wide.thisPage.columnsSeen)} w=${wide.thisPage.width}`);
+    assert.equal(Math.round(wide.thisPage.width), 465, "the front draws at its own measure");
+    assert.equal(wide.computed.bodyMeasure, "justify");
+    assert.equal(wide.computed.bodyAlign, "justify");
+
+    // Page 2 is a reading page in the same plan: the stance's count, two columns of 316.82px and
+    // the 24px between them. One plan, two grids, each from its own page.
+    const reading = await computed(
+      chromiumApi,
+      `${origin}/scripts/slice/surface/index.html?plans=/plans`,
+      "#page-2",
+    );
+    assert.equal(reading.thisPage.columns, "2", "the reading page takes the stance's count");
+    assert.equal(reading.thisPage.gap, "24px");
+    assert.equal(reading.thisPage.columnsSeen.length, 2, "its text stands in two columns");
     assert.equal(
-      wide.computed.columnLefts[1] - wide.computed.columnLefts[0],
+      reading.thisPage.columnsSeen[1] - reading.thisPage.columnsSeen[0],
       341,
       "a column is 316.82px and the gutter 24px: 340.82 rounded",
     );
-    assert.equal(wide.computed.bodyMeasure, "justify");
-    assert.equal(wide.computed.bodyAlign, "justify");
+    assert.equal(Math.round(reading.thisPage.width), 658, "the reading body spans the content box");
 
     // The page box is untouched: the plan's page, drawn at its height.
     for (const page of wide.overflow) {
@@ -327,6 +365,31 @@ test("below the justify floor the column is ragged, not justified", { skip: SKIP
     assert.equal(narrow.computed.bodyMeasure, "ragged");
     assert.equal(narrow.computed.bodyAlign, "start");
     assert.equal(narrow.computed.bodyWidth, "150px");
+  } finally {
+    await chromiumApi.close();
+    server.close();
+  }
+});
+
+test("a page whose grid is missing is refused by its number", { skip: SKIP }, async () => {
+  const dir = await mkdtemp(join(tmpdir(), "stance-nogrid-"));
+  const broken = plan(657.64);
+  delete broken.pages[1].grid;
+  await writeFile(join(dir, "plan-a4.json"), JSON.stringify(broken));
+  const { server, origin } = await serve({ plans: dir });
+  const chromiumApi = await browser.launch();
+  try {
+    const page = await chromiumApi.newPage({ viewport: { width: 1440, height: 1000 } });
+    await page.goto(`${origin}/scripts/slice/surface/index.html?plans=/plans`, { waitUntil: "networkidle" });
+    await page.waitForFunction(() => document.documentElement.dataset.gridError, null, { timeout: 5000 });
+    const state = await page.evaluate(() => ({
+      error: document.documentElement.dataset.gridError,
+      said: document.querySelector("#paper").textContent,
+    }));
+    assert.equal(state.error, "2", "the page number that could not be drawn");
+    assert.match(state.said, /page 2/);
+    assert.match(state.said, /stale/);
+    await page.close();
   } finally {
     await chromiumApi.close();
     server.close();

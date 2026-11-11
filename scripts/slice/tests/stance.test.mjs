@@ -71,7 +71,8 @@ function surfaceWith(globals = {}) {
   const api = new Function(
     `${readFileSync(SURFACE, "utf8")}
      return {
-       stanceName, stanceRoster, missingTokens, justifies, applyStance, applyMeasure, applyBodyGrid,
+       stanceName, stanceRoster, missingTokens, justifies, applyStance, applyMeasure,
+       applyPageGrid, pagesWithoutGrid,
      };`,
   )();
   return { api, documentElement, bodies };
@@ -173,21 +174,30 @@ test("a stance that refuses justification is ragged at every width", () => {
   assert.equal(narrow.dataset.measure, "ragged");
 });
 
-test("the body grid is the plan's fields, applied as custom properties", () => {
+test("a page's grid is that page's fields, applied on the page element", () => {
   const { api, documentElement } = surfaceWith();
   const written = {};
-  documentElement.style = { setProperty: (name, value) => { written[name] = value; } };
-  api.applyBodyGrid({ columns: 2, column_w: 316.82, gutter: 24, characters: 42.2 });
+  const page = { style: { setProperty: (name, value) => { written[name] = value; } } };
+  api.applyPageGrid(page, { columns: 2, column_w: 316.82, gutter: 24, measure_w: 657.64 }, 4);
   assert.equal(written["--body-columns"], "2");
   assert.equal(written["--body-gutter"], "24px");
-  // The span is the plan's arithmetic: 2 columns and the gutter between them, 657.64px.
   assert.equal(written["--body-w"], "657.64px");
+  assert.deepEqual(documentElement.dataset ?? {}, {}, "the grid is not an edition-level property");
 });
 
-test("a plan with no grid leaves the stylesheet's one column alone", () => {
-  const { api, documentElement } = surfaceWith();
+test("a one-column front draws one column at its own measure", () => {
+  const { api } = surfaceWith();
   const written = {};
-  documentElement.style = { setProperty: (name, value) => { written[name] = value; } };
-  api.applyBodyGrid(undefined);
-  assert.deepEqual(written, {});
+  const page = { style: { setProperty: (name, value) => { written[name] = value; } } };
+  api.applyPageGrid(page, { columns: 1, column_w: 465, gutter: 0, measure_w: 465 }, 1);
+  assert.equal(written["--body-columns"], "1");
+  assert.equal(written["--body-gutter"], "0px");
+  assert.equal(written["--body-w"], "465px");
+});
+
+test("a page with no grid is refused by number, not guessed", () => {
+  const { api } = surfaceWith();
+  assert.deepEqual(api.pagesWithoutGrid([{ number: 1, grid: {} }, { number: 2 }, { number: 3 }]), [2, 3]);
+  assert.throws(() => api.applyPageGrid({ style: { setProperty() {} } }, undefined, 7), /page 7/);
+  assert.deepEqual(api.pagesWithoutGrid([{ number: 1, grid: {} }]), []);
 });
