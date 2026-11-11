@@ -202,3 +202,53 @@ def test_the_sweep_reports_how_many_credits_are_unverified_today():
     for name in counted:
         print(f"  {name}")
     assert counted, "no credit in any plan is marked unverified: the record is not wired"
+
+
+def test_a_page_that_states_its_head_prints_no_opener_naming_it():
+    """`long-read` A4 page 1 drew "On having zero motion" as the head, under the deck, and
+    again as an opener: the same words twice on the page a reader starts from. The plan knows
+    the page's head, so the plan refuses the second printing — `openerView` cannot, it is given
+    a row and an opener, never the head (TASK-DK0321)."""
+    from app.composition.intent.subheads import carries_opener
+
+    class Run:
+        start, end, title, kind = 6, 9, "On having zero motion", "lede"
+
+    rows = [
+        {"kind": "paragraph", "block": 6, "text": "Our interviews with Adam Sandler."},
+        {"kind": "paragraph", "block": 7, "text": "A second paragraph of the same piece."},
+    ]
+    assert carries_opener(rows, 0, Run, "On having zero motion") is False, (
+        "the head already prints those words: no opener may print them again"
+    )
+    assert carries_opener(rows, 0, Run, "Blackbird Spyplane") is True, (
+        "a head that names something else does not suppress the opener"
+    )
+    assert carries_opener(rows, 0, Run, None) is True, "no stated head, nothing to duplicate"
+
+
+def test_no_page_prints_its_own_head_twice_in_any_plan():
+    """The falsifier over all eight plans: no opener names the words its page already states as
+    the head — and an opener naming *different* material still draws (TASK-DK0321)."""
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    found = [path for path in (root / name for name in _PLANS) if path.exists()]
+    if not found:
+        return
+    checked = 0
+    for path in found:
+        plan = json.loads(path.read_text())
+        for page in plan.get("pages") or []:
+            for region in page.get("regions") or []:
+                head = str((region.get("blocks") or {}).get("title") or "").strip()
+                rows = (region.get("blocks") or {}).get("body") or []
+                named = [
+                    row.get("block")
+                    for row in rows
+                    if head and str((row.get("section_opener") or {}).get("title") or "").strip() == head
+                ]
+                assert named == [], f"{path.name} p{page['number']}: the head prints twice"
+                checked += sum(1 for row in rows if row.get("section_opener"))
+    assert checked > 0, f"no opener at all in {len(found)} plans: the falsifier checked nothing"

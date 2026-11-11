@@ -21,7 +21,7 @@ import re
 from collections.abc import Mapping, MutableMapping, Sequence
 from typing import Any, Final
 
-from app.composition.intent.segments import KIND_SECTION
+from app.composition.intent.segments import KIND_SECTION, own_title
 
 __all__ = [
     "SHAPE_ONLY",
@@ -130,6 +130,21 @@ def opener_block(rows: Sequence[MutableMapping[str, Any]], owner: Any) -> Any:
     return start if opens is None else opens
 
 
-def carries_opener(rows: Sequence[MutableMapping[str, Any]], at: int, owner: Any) -> bool:
-    """Does the row at `at` carry the opener for the run `owner`? One answer for the plan."""
-    return rows[at].get("block") == opener_block(rows, owner)
+def carries_opener(
+    rows: Sequence[MutableMapping[str, Any]], at: int, owner: Any, head: str | None = None
+) -> bool:
+    """Does the row at `at` carry the opener for the run `owner`? One answer for the plan.
+
+    A page that already states a head does not print the same words again: an opener whose
+    name is the page's own head prints the headline twice on the page the reader starts from
+    (`long-read` A4 page 1 drew "On having zero motion" as the head, under the deck, and again
+    as an opener at 46/18px). The plan knows the head; the surface does not, which is why the
+    rule lives here and not in `openerView` (TASK-DK0321).
+    """
+    if rows[at].get("block") != opener_block(rows, owner):
+        return False
+    if not (head or "").strip():
+        return True
+    stated = (head or "").strip()
+    named = own_title(owner).strip() or str(rows[at].get("text") or "").strip()
+    return stated not in (named, str(rows[at].get("text") or "").strip())

@@ -300,12 +300,13 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
     # not handed to them under that story's title, and the page head is not rewritten to the
     # title of a story the reader has not reached. A section mark that a story title follows at
     # once prints no opener of its own: two openers in a row say one thing twice.
+    title, deck, byline = head_words(*page.head, opens=bool(page.opens), lead=page.role == "front")
     for at, row in enumerate(body_rows):
         owner = found.owner(row["block"])
         if subheads.is_subhead(row, owner):
             continue
         if (
-            subheads.carries_opener(body_rows, at, owner)
+            subheads.carries_opener(body_rows, at, owner, title)
             and page.segment is not None
             and owner.start != page.segment.start
         ):
@@ -339,7 +340,6 @@ def _story(page: Page, contract: Contract, shape: dict[str, Any]) -> dict[str, A
     # title and no deck or byline — the front page is the one region the renderer draws those for.
     # Stating them here anyway made the plan declare words the drawing does not carry, and the
     # measured round could not bind the page (`TASK-DK0299`).
-    title, deck, byline = head_words(*page.head, opens=bool(page.opens), lead=page.role == "front")
     starts_piece = page.opens
     # Whose words the page says it prints: the piece it opens, or the one run the page is - so a
     # publisher's words never print under the item's head (`segments.label_for_page`).
