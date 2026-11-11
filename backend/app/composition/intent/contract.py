@@ -1170,10 +1170,7 @@ def check_contract(contract: Contract, material: Mapping[str, Any]) -> list[Find
     # The tail is per item too: `printed`, `exclusions` and the body all belong to ONE item, and
     # mixing them is how block 0 of two items read as one block printed twice (TASK-DK0291).
     continued = continued_blocks(contract)
-    # Three states, and the third was missing: **printed**, **excluded with a reason**, **held**.
-    # Skipping only "an item with no page" was a guard, not a term — a held item that keeps its
-    # pages reported every block it did not print as a silent drop (`long-read phone`, eleven).
-    held = {row.item for row in contract.held}
+    held = {row.item for row in contract.held}  # printed, excluded, held: the third state
     per_item: dict[str, list[int]] = {}
     for page in contract.pages:
         # The close page belongs to the edition, not to a story's body: it carries the held list and
@@ -1200,7 +1197,6 @@ def check_contract(contract: Contract, material: Mapping[str, Any]) -> list[Find
                     )
                 )
         if item_id not in per_item or item_id in held:
-            # Accounted by its `held` record, never by this audit.
             continue
         rows = per_item[item_id]
         duplicates = sorted(
