@@ -68,6 +68,9 @@ def closing_edition(paragraphs: int = 12) -> dict[str, Any]:
 
     The shape `long-read` A4 has: the last content page is a `break.segment-start` cut holding the
     closing matter, it is well under `MIN_PAGE_SHARE`, and it fits on the page before it.
+
+    The run carries three blocks because of TASK-DK0270: the two prompts leave the paper and the
+    third prints as `exclusion.unresolved`, so the thin page that folds here still prints.
     """
     body = [
         paragraph(
@@ -79,6 +82,7 @@ def closing_edition(paragraphs: int = 12) -> dict[str, Any]:
     body += [
         paragraph("Subscribe to the newsletter"),
         paragraph("Read more from the archive"),
+        paragraph("The tail the platform carried, which is no prompt of its own and still prints."),
     ]
     held = [paragraph(f"Held story paragraph {n}, a sentence of its own piece.") for n in range(3)]
     return material([item(0, body, "Lead story"), item(1, held, "The held story")])

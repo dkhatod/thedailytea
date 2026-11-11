@@ -154,7 +154,7 @@ SPINE: Final[tuple[Row, ...]] = (
       'test_a_banner_before_the_first_paragraph_is_an_excluded_sponsor'),
     # C · the exclusion record: what a reader does not see, and why
     Row.one('C', AMENDED, 'exclude.sponsor-copy', EXERCISED,
-      'test_sponsor_copy_is_excluded_with_a_reason_and_nothing_else_is'),
+      'test_paid_copy_and_prompts_are_excluded_by_their_own_evidence'),
     # C · the exclusion record: what a reader does not see, and why
     Row.one('C', KEPT, 'excluded.divider', HISTORICAL,
       'replaced by separator.divider; never interchangeable'),

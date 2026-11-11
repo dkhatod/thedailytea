@@ -28,10 +28,13 @@ Two vocabularies, two owners, on purpose:
 
 * the sponsor list is `app.plugins.feedparse`'s (`AD_MARKER`, `is_ad_marker`): an ad
   label is an ingestion fact, and a second copy of that list would drift;
-* the closing list is `CLOSING_MARKER` here. ADR-0068's prototype list lives in the
-  workbench (`scripts/composition_workbench/directions.py`, `CHROME`); a test reads that
-  file and fails if the two lists disagree, so there is one vocabulary with a check on
-  it, not two copies.
+* the closing list is `CLOSING_MARKER` in `intent.trailer`, re-exported here because a test
+  reads it by that name. ADR-0068's prototype list lives in the workbench
+  (`scripts/composition_workbench/directions.py`, `CHROME`); a test reads that file and fails
+  if the two lists disagree, so there is one vocabulary with a check on it, not two copies.
+
+Which blocks of a closing run leave the paper is `intent.trailer`'s question, not this one's: a
+run's extent is a boundary claim, and a boundary is no evidence about a picture inside it.
 
 What a picture *is*, and what proves one of them a rule, is `intent.dividers`' question. This
 module asks it and builds the records; it does not own the calibration. Whether a later occurrence
@@ -53,7 +56,13 @@ from app.composition.intent.dividers import (
     picture_identity,
     picture_url,
 )
+from app.composition.intent.records import Exclusion as Exclusion
+from app.composition.intent.records import Gap as Gap
+from app.composition.intent.records import Segment as Segment
+from app.composition.intent.records import block_text as _text
 from app.composition.intent.terms import Reason
+from app.composition.intent.trailer import CLOSING_MARKER as CLOSING_MARKER
+from app.composition.intent.trailer import closing_exclusions, closing_seams, prompt_rule
 from app.plugins.feedparse import is_ad_marker
 
 KIND_LEDE: Final[str] = "lede"
@@ -197,10 +206,15 @@ BOUNDARY_CODES: Final[tuple[str, ...]] = (
 #: picture unless *its own occurrence* carries divider evidence, and such a divider claims no
 #: boundary (ADR-0075, amendments 1 and 2). `excluded.sponsor-repeat` is the advertiser's artwork
 #: met again (Q26). `picture.repeat` is a picture that already printed in this article (Q33): not a
-#: divider, and the record says so.
+#: divider, and the record says so. `excluded.closing-furniture` is a block whose **own text** is a
+#: platform prompt (TASK-DK0270). `exclusion.unresolved` is the opposite observation: a block a
+#: closing run carries that its marker is no evidence about. It prints, and the record says the
+#: rules cannot tell the platform's trailer from the item's text.
 EXCLUSION_CODES: Final[tuple[str, ...]] = (
     "exclude.sponsor-copy",
     "excluded.sponsor-repeat",
+    "excluded.closing-furniture",
+    "exclusion.unresolved",
     "separator.divider",
     "picture.repeat",
 )
@@ -215,50 +229,15 @@ SPONSOR_BANNER_MIN_ASPECT: Final[float] = 6.0
 
 #: Material that is not the writer's text and does not print in this slice. Paid
 #: placement is the one exclusion the owner default allows; everything else prints,
-#: under a title of its own.
+#: under a title of its own. Closing furniture is excluded **per block**, by its own text
+#: (`trailer.closing_exclusions`), because a closing run's extent is a boundary claim and not
+#: evidence about the blocks inside it (TASK-DK0270).
 EXCLUDED_KINDS: Final[frozenset[str]] = frozenset({KIND_SPONSOR})
-
-#: Closing furniture: the platform's own prompt, not the story. The pattern is anchored
-#: and the text must be short (`CLOSING_MAX_CHARS`), so a sentence that merely mentions
-#: subscribing is not a boundary. The phrases follow ADR-0068 and the workbench list.
-CLOSING_MARKER: Final[re.Pattern[str]] = re.compile(
-    r"""(?ix)
-    ^\s*(?:
-        (?:like\s*(?:&|and)\s*)?subscribe\b
-      | subscribe\s+(?:now|to|for|here)
-      | share(?:\s+(?:this|the)\s+(?:post|article|piece|issue))?
-      | leave\s+a\s+comment
-      | comment(?:\s+below)?
-      | support\s+us
-      | read\s+more
-      | sign\s+up
-      | follow\s+us
-      | give\s+a\s+gift(?:\s+subscription)?
-      | gift(?:\s+a)?\s+subscription
-      | (?:send\s+us\s+a\s+)?tip(?:\s+us)?
-      | talk\s+to\s+us
-      | unsubscribe
-      | manage\s+(?:your\s+)?subscription
-      | upgrade\s+(?:your\s+)?(?:subscription|plan)
-      | check\s+out\b
-      | become\s+a\s+(?:paid|founding)\s+subscriber
-    )\b
-    """
-)
-
-#: A prompt is a label, not prose. Longer than this and it is a sentence about the
-#: platform, which prints where the writer put it. ADR-0068 uses the same reasoning.
-CLOSING_MAX_CHARS: Final[int] = 80
 
 #: How many blocks one paid run may take in composition. Bigger than the ingestion
 #: budget (`AD_SKIP_BUDGET`) because a real paid block is a label, a title, pictures and a
 #: link line; a run that reaches this cap is reported as an unresolved boundary.
 SPONSOR_RUN_MAX: Final[int] = 10
-
-#: A link line: two or more short link names the platform prints as one block
-#: ("YouTube | Apple | Spotify | RSS"). It is furniture, not a sentence, so it is a
-#: closing boundary wherever it appears.
-LINK_LINE: Final[re.Pattern[str]] = re.compile(r"^[^|·]{1,30}(?:\s*[|·]\s*[^|·]{1,30}){1,}$")
 
 #: A section mark: `1 — Sacred margins`, `iv. A note`, `2) Next`. The number is the
 #: source's own numbering; this module never adds one.
@@ -270,87 +249,15 @@ TITLE_MAX_WORDS: Final[int] = 12
 
 
 @dataclass(frozen=True)
-class Segment:
-    """One run of blocks that belongs to one piece of material."""
-
-    kind: str
-    start: int
-    end: int
-    title: str | None
-    evidence: Reason
-
-    @property
-    def blocks(self) -> tuple[int, ...]:
-        return tuple(range(self.start, self.end))
-
-    def as_dict(self) -> dict[str, Any]:
-        return {
-            "kind": self.kind,
-            "start": self.start,
-            "end": self.end,
-            "title": self.title,
-            "blocks": self.end - self.start,
-            "evidence": self.evidence.as_dict(),
-        }
-
-
-@dataclass(frozen=True)
-class Gap:
-    """A boundary the rules cannot establish. The owner is kept; the seam is named."""
-
-    at: int
-    reason: Reason
-
-    def as_dict(self) -> dict[str, Any]:
-        return {"at": self.at, "reason": self.reason.as_dict()}
-
-
-@dataclass(frozen=True)
-class Exclusion:
-    """A segment this slice does not print, with the reasons in order.
-
-    `evidence` is the boundary the exclusion belongs to, when there is one: a sponsor banner heads
-    an item, a paid run interrupts a piece. A divider claims no boundary — the space it leaves
-    closes up — so its evidence is None rather than a boundary code for a seam nobody claimed.
-    """
-
-    kind: str
-    start: int
-    end: int
-    reason: Reason
-    evidence: Reason | None = None
-
-    @property
-    def evidence_codes(self) -> tuple[str, ...]:
-        if self.evidence is None:
-            return (self.reason.code,)
-        return (self.evidence.code, self.reason.code)
-
-    @property
-    def blocks(self) -> tuple[int, ...]:
-        return tuple(range(self.start, self.end))
-
-    def as_dict(self) -> dict[str, Any]:
-        return {
-            "kind": self.kind,
-            "start": self.start,
-            "end": self.end,
-            "blocks": self.end - self.start,
-            "codes": list(self.evidence_codes),
-            "reason": self.reason.as_dict(),
-            "evidence": self.evidence.as_dict() if self.evidence is not None else None,
-        }
-
-
-@dataclass(frozen=True)
 class Segmentation:
     """The whole payload, partitioned, plus the seams the rules could not decide."""
 
     segments: tuple[Segment, ...]
     gaps: tuple[Gap, ...] = field(default_factory=tuple)
     #: The exclusions found before the segments were assembled: the sponsor unit's rows, the
-    #: advertiser's artwork where it appears again, the publisher's dividers, and a picture that
-    #: already printed in this article. `excluded()` merges them with the excluded segment kinds,
+    #: advertiser's artwork where it appears again, the publisher's dividers, a picture that
+    #: already printed in this article, and the prompts inside a closing run (`trailer`).
+    #: `excluded()` merges them with the excluded segment kinds,
     #: and `separators` reads back the ones that are dividers, which are not material at all.
     exclusions: tuple[Exclusion, ...] = field(default_factory=tuple)
     #: Repeats that printed because the identity could not prove sameness
@@ -383,12 +290,16 @@ class Segmentation:
         # artwork met again) outranks the general run rule, which would otherwise claim the same
         # block as "sponsor copy", and outranks the divider rule: the reason a reader does not see
         # the advertiser's strip is that we do not print advertisements, not that it is a rule.
+        # A prompt inside a closing run claims a block the way a paid run does: the platform's own
+        # words do not print (TASK-DK0270). A block the marker is no evidence about is not here:
+        # it prints, and its seam is named.
         priority = {
             "excluded.sponsor": 0,
             "excluded.sponsor-repeat": 1,
             "exclude.sponsor-copy": 2,
-            "separator.divider": 3,
-            "segment.held": 4,
+            "excluded.closing-furniture": 3,
+            "separator.divider": 4,
+            "segment.held": 5,
         }
         covered = {index for row in self.exclusions for index in row.blocks}
         rows = (
@@ -467,10 +378,6 @@ def _normalise(text: str) -> str:
     return " ".join(text.strip().lower().split()).rstrip(".!…")
 
 
-def _text(block: Mapping[str, Any]) -> str:
-    return str(block.get("text") or "")
-
-
 def _title_like(block: Mapping[str, Any]) -> bool:
     """A short standalone paragraph: it could open a section, and it could not."""
     if block.get("kind") != "paragraph":
@@ -480,22 +387,6 @@ def _title_like(block: Mapping[str, Any]) -> bool:
         return False
     words = text.split()
     return 2 <= len(words) <= TITLE_MAX_WORDS
-
-
-def _closing(block: Mapping[str, Any]) -> str | None:
-    """The closing rule that fires on this block, or None. A heading can be closing matter.
-
-    "Talk to us" is a heading in the payload and an invitation to the reader, not a
-    section of the story: the anchored list runs before the heading rule for that reason.
-    """
-    text = _text(block).strip()
-    if not text or len(text) > CLOSING_MAX_CHARS:
-        return None
-    if CLOSING_MARKER.search(text):
-        return "boundary.closing"
-    if LINK_LINE.match(text):
-        return "boundary.closing-link-line"
-    return None
 
 
 def _section_title(block: Mapping[str, Any]) -> str | None:
@@ -838,7 +729,7 @@ def segment(
             index += 1
             continue
 
-        closing = _closing(block)
+        closing = prompt_rule(text)
         if closing is not None:
             end = _closing_run(body, index, by_title)
             marks.append(
@@ -903,16 +794,30 @@ def segment(
         index += 1
 
     segments = _assemble(body, marks, item_title)
+    # The platform's trailer is claimed **per block**, by the block's own text. A closing run is the
+    # marker plus everything up to the next structure (`_closing_run`), which is a claim about
+    # where a boundary is and no evidence about the blocks inside it: `long-read` item-0's run at
+    # blocks 5-6 carries the item's own picture. The blocks the marker does not speak for keep
+    # their owner and are named (`exclusion.unresolved`), never omitted (TASK-DK0270).
+    furniture = closing_exclusions(body, segments, kind=KIND_CLOSING)
+    seams = closing_seams(
+        body, segments, {index for row in furniture for index in row.blocks}, kind=KIND_CLOSING
+    )
     # Every picture rule here is decided against what **prints**, so the blocks another rule
-    # already dropped are known first: the sponsor unit's rows, and the paid runs the walk above
-    # found (`_assemble` gives them kind `sponsor`). An image inside them never printed, so it is
-    # not a second time and there is nothing for a repeat record to name.
-    suppressed = {index for row in sponsor_rows for index in range(row.start, row.end)} | {
-        index
-        for row in segments
-        if row.kind in EXCLUDED_KINDS
-        for index in range(row.start, row.end)
-    }
+    # already dropped are known first: the sponsor unit's rows, the paid runs the walk above
+    # found (`_assemble` gives them kind `sponsor`), and the prompts this pass claims. An image
+    # inside them never printed, so it is not a second time and there is nothing for a repeat
+    # record to name.
+    suppressed = (
+        {index for row in sponsor_rows for index in range(row.start, row.end)}
+        | {index for row in furniture for index in row.blocks}
+        | {
+            index
+            for row in segments
+            if row.kind in EXCLUDED_KINDS
+            for index in range(row.start, row.end)
+        }
+    )
     # The sponsor's identities are the ones that detection already excluded — evidence from the
     # first exclusion, not a second notion of "sponsor" (Q26). The lowest block wins: a later
     # occurrence names the first one that was dropped, wherever in the item it sat.
@@ -928,7 +833,12 @@ def segment(
         column_w=content_w,
         sponsor_identities=sponsor_identities,
     )
-    return Segmentation(segments, tuple(gaps), picture_rows + sponsor_rows, identity_uncertain)
+    return Segmentation(
+        segments,
+        tuple(gaps) + seams,
+        picture_rows + sponsor_rows + furniture,
+        identity_uncertain,
+    )
 
 
 def _closing_run(

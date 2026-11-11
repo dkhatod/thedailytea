@@ -54,6 +54,27 @@ GROWTH: Final[tuple[Row, ...]] = (
         "H", TRIAGE, "page.earned", OBSERVED,
         "bound: a plan key `earned`"
     ),
+
+    # C · the exclusion record: the platform's own closing furniture (TASK-DK0270). The run is
+    # labelled `boundary.closing` and never printed; the reason says which loss it was, so a
+    # reader who does not meet "Subscribe now" is owed the record that says why.
+    Row.one(
+        "C",
+        TRIAGE,
+        "excluded.closing-furniture",
+        EXERCISED,
+        "test_long_read_block_6_still_prints_and_block_5_is_named",
+    ),
+    # C · the opposite observation to the row above: a block a closing run carries that its marker
+    # is no evidence about. It prints where it printed, and the record says the rules cannot tell
+    # the platform's trailer from the item's text (TASK-DK0270).
+    Row.one(
+        "C",
+        TRIAGE,
+        "exclusion.unresolved",
+        EXERCISED,
+        "test_prose_and_a_picture_after_a_prompt_are_kept_and_only_the_prompt_leaves",
+    ),
     # M · source fidelity and corruption
     Row(
         "M",

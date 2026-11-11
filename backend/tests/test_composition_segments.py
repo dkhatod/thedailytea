@@ -136,16 +136,16 @@ def test_a_boundary_the_rules_cannot_establish_is_reported_not_invented():
         item_title="The clock that is wrong on purpose",
         other_titles=[("item-01", OTHER_TITLE)],
     )
-    assert [(gap.at, gap.reason.code) for gap in found.gaps] == [(9, "boundary.unresolved")]
-    # The block is still accounted for: an unresolved seam is not a silent removal.
+    assert [gap.at for gap in found.gaps] == [9, 14], "one seam per undecided block"
+    # Each block is still accounted for: an unresolved seam is not a silent removal.
     owner = found.owner(9)
     assert (owner.kind, owner.start, owner.end) == (KIND_SECTION, 7, 11)
 
 
-def test_sponsor_copy_is_excluded_with_a_reason_and_nothing_else_is():
+def test_paid_copy_and_prompts_are_excluded_by_their_own_evidence():
     contract = build_intent(material())
     excluded = [(row.start, row.end) for row in contract.exclusions]
-    assert excluded == [(4, 7)]
+    assert excluded == [(4, 7), (13, 14), (15, 16)]
     assert set(contract.exclusions[0].evidence_codes) == {
         "boundary.sponsor",
         "exclude.sponsor-copy",
@@ -160,7 +160,7 @@ def test_printed_plus_excluded_equals_source_per_kind():
     for kind, row in accounting.items():
         assert row["printed"] + row["excluded"] == row["source"], kind
     assert accounting[KIND_SPONSOR] == {"source": 3, "printed": 0, "excluded": 3}
-    assert sum(row["printed"] for row in accounting.values()) == len(LEAD) - 3
+    assert sum(row["printed"] for row in accounting.values()) == len(LEAD) - 3 - 2
 
 
 def test_no_page_prints_material_under_a_title_that_is_not_its_own():
@@ -188,7 +188,7 @@ def test_no_page_prints_material_under_a_title_that_is_not_its_own():
         for page in plan["pages"] for region in page.get("regions") or ()
         for row in region["blocks"]["body"] if row.get("section_opener")
     }
-    assert "closing matter" in openers, "closing matter that joined a page names itself there"
+    assert "closing matter" not in openers, "the tail's own opener is excluded, so it heads none"
 
 
 def test_a_page_never_straddles_a_story_boundary():
@@ -235,10 +235,10 @@ def test_counts_never_float_off_the_source():
     material_payload = material()
     contract = build_intent(material_payload, shape="a4")
     ledger = emission_ledger(contract)
-    assert [row.block for row in ledger.excluded] == [4, 5, 6]
+    assert [row.block for row in ledger.excluded] == [4, 5, 6, 13, 15]
     assert reconcile(ledger, plan=surface_plan(contract)) == []
     assert check_contract(contract, material_payload) == []
-    assert not [row for row in ledger.reading if row.block in {4, 5, 6}], (
+    assert not [row for row in ledger.reading if row.block in {4, 5, 6, 13, 15}], (
         "an excluded block is never also printed"
     )
 
@@ -254,7 +254,7 @@ def test_a_block_that_is_neither_printed_nor_excluded_is_a_finding():
     undeclared = replace(contract, exclusions=())
     findings = check_contract(undeclared, material_payload)
     omitted = next(finding for finding in findings if finding.code == "body.omitted")
-    assert omitted.params["blocks"] == [4, 5, 6]
+    assert omitted.params["blocks"] == [4, 5, 6, 13, 15]
     # The excluded picture is unaccounted too, and the picture count says so.
     assert [finding.code for finding in findings] == ["body.omitted", "range.picture-count"]
 
