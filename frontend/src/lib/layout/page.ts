@@ -485,10 +485,20 @@ export function pageBox(edition: Edition, page?: string): PageBox | null {
 export function sheetGridStyle(
   edition: Edition,
   page: string,
-  fallback: { columns: number; gutter_px: number; rows: number; row_px: number }
+  fallback: { columns: number; gutter_px: number; rows: number; row_px: number },
+  size?: { width: number; height: number }
 ): string {
   const box = pageBox(edition, page) ?? fallback;
-  return `grid-template-columns: repeat(${box.columns}, minmax(0, 1fr)); grid-template-rows: repeat(${box.rows}, ${box.row_px}px); column-gap: ${box.gutter_px}px`;
+  // The page's own margins: the sheet is inset by what its box leaves over, not by the edition's
+  // first page. A front reads at a 465px measure and a reading page at 657.64; inset by the front's
+  // margin, every inner sheet drew 465px wide, its two columns 220px, and its text overflowed
+  // (TASK-DK0317: p3 +70.3, p5 +28.6, p10 +95.8).
+  const own = edition.geometry?.pages?.[page];
+  const margin =
+    own && size
+      ? `; --page-margin-x: ${Math.max(24, (size.width - own.contentWidthPx) / 2)}px; --page-margin-y: ${Math.max(24, (size.height - own.contentHeightPx) / 2)}px`
+      : '';
+  return `grid-template-columns: repeat(${box.columns}, minmax(0, 1fr)); grid-template-rows: repeat(${box.rows}, ${box.row_px}px); column-gap: ${box.gutter_px}px${margin}`;
 }
 
 /** A department label on a sheet that holds the end of one section and the start of another. */

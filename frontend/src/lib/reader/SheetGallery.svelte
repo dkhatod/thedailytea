@@ -68,10 +68,6 @@
 				{edition}
 				width={sheet.w}
 				height={sheet.h}
-				columns={grid.columns}
-				gutter={grid.gutter_px}
-				rows={grid.rows}
-				rowPx={grid.row_px}
 				x={0}
 				y={0}
 				off={focus && !activeKeys.includes(sheet.key)}

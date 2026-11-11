@@ -236,10 +236,6 @@
 						{edition}
 						width={sheetWidth}
 						height={sheetHeight}
-						columns={box.columns}
-						gutter={box.gutter_px}
-						rows={box.rows}
-						rowPx={box.row_px}
 						x={0}
 						y={0}
 						labelVisible={false}

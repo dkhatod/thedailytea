@@ -26,7 +26,7 @@ const SPLIT: Edition = {
 	pageCount: 2,
 	geometry: {
 		page: 'a4',
-		columns: 12,
+		columns: 1,
 		gutterPx: 12,
 		widthPx: 794,
 		heightPx: 1123,
@@ -96,10 +96,6 @@ function sheet(key: string, edition: Edition = SPLIT) {
 			edition,
 			width: 794,
 			height: 1123,
-			columns: grid.columns,
-			gutter: grid.gutter_px,
-			rows: grid.rows,
-			rowPx: grid.row_px,
 			x: 0,
 			y: 0
 		}

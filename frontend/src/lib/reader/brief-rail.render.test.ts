@@ -38,8 +38,7 @@ function draw(compact: boolean): string {
 	const box = pageBox(edition)!;
 	return render(PlacedSheet, { props: {
 		page: placedPages(edition)[0], edition, width: 794, height: 1123,
-		columns: box.columns, gutter: box.gutter_px, rows: box.rows,
-		rowPx: box.row_px, x: 0, y: 0
+		x: 0, y: 0
 	} }).body;
 }
 

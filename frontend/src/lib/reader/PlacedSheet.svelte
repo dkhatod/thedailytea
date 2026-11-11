@@ -65,10 +65,6 @@
 		/** The frozen page box, already resolved by the reader. */
 		width: number;
 		height: number;
-		columns: number;
-		gutter: number;
-		rows: number;
-		rowPx: number;
 		/** Where this sheet sits in the reader's coordinate space. */
 		x: number;
 		y: number;
@@ -105,10 +101,6 @@
 		edition,
 		width,
 		height,
-		columns,
-		gutter,
-		rows,
-		rowPx,
 		x,
 		y,
 		off = false,
@@ -122,15 +114,7 @@
 		galleryCurrent = false
 	}: Props = $props();
 
-	// The page's own grid when the plan states one (`geometry.pages`): a two-column reading page
-	// and a one-column front are one edition, and the props carry the edition's number. A caller
-	// that passes its own numbers (the settings preview) keeps them (TASK-DK0317).
-	const own = $derived(edition.geometry?.pages ? pageGrid(edition, page.key) : null);
-	const sheetColumns = $derived(own?.columns ?? columns);
-	const sheetGutter = $derived(own?.gutter_px ?? gutter);
-	const sheetRows = $derived(own?.rows ?? rows);
-	const sheetRowPx = $derived(own?.row_px ?? rowPx);
-
+	const sheetGrid = $derived(pageGrid(edition, page.key));
 	const letter = $derived(page.key.replace(/\d+$/, ''));
 	/** Rows above the first block that the composer reserved for the band. */
 	const headRows = $derived(page.sectionBandRows ?? 0);
@@ -233,12 +217,7 @@
 	<!-- The page's rows are the paper's rows, and its grid is the page's own (TASK-DK0310). -->
 	<div
 		class="grid h-full w-full px-(--page-margin-x) py-(--page-margin-y)"
-		style={sheetGridStyle(edition, page.key, {
-		columns: sheetColumns,
-		gutter_px: sheetGutter,
-		rows: sheetRows,
-		row_px: sheetRowPx
-	})}
+		style={sheetGridStyle(edition, page.key, sheetGrid, { width, height })}
 	>
 		{#if page.mastheadRows > 0}
 			<div style="grid-row: 1 / span {page.mastheadRows}; grid-column: 1 / -1;">
@@ -532,13 +511,13 @@
 								<div
 									class="story-body font-body text-[length:var(--reader-size)] leading-(--reader-leading)"
 									class:drop={role === 'lead' && part === 1 && run.from === 0}
-									style="column-count: {columns}; column-gap: {sheetGutter}px; column-rule: 1px solid var(--rule-faint);"
+									style="column-count: {columns}; column-gap: {sheetGrid.gutter_px}px; column-rule: 1px solid var(--rule-faint);"
 								>
 									<Blocks
 										blocks={runBlocks(item, run.from, run.to)}
 										offset={run.from}
 										inlineRows={inline}
-										{rowPx}
+										rowPx={sheetGrid.row_px}
 										preview
 										imageAspect={plateAspect}
 										skipImageUrl={skipCover}
@@ -555,7 +534,7 @@
 								     `--reader-leading` is a line-height multiplier, not a length. -->
 								<figure
 									class="break-inside-avoid"
-									style="height: {run.rows * rowPx}px;"
+									style="height: {run.rows * sheetGrid.row_px}px;"
 								>
 									<Media
 										image={{ url: picture.url, alt: picture.alt ?? '' }}
@@ -572,7 +551,7 @@
 							class="story-body font-body text-[length:var(--reader-size)] leading-(--reader-leading)"
 							class:brief-body={brief !== null}
 							class:drop={role === 'lead' && part === 1}
-							style="column-count: {columns}; column-gap: {sheetGutter}px; column-rule: 1px solid var(--rule-faint);"
+							style="column-count: {columns}; column-gap: {sheetGrid.gutter_px}px; column-rule: 1px solid var(--rule-faint);"
 						>
 							<Blocks
 								blocks={rest}

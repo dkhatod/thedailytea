@@ -60,10 +60,6 @@
 			{edition}
 			width={pageSize.w}
 			height={pageSize.h}
-			columns={grid.columns}
-			gutter={grid.gutter_px}
-			rows={grid.rows}
-			rowPx={grid.row_px}
 			x={0}
 			y={0}
 			sectionTitle={sectionOf(page)}

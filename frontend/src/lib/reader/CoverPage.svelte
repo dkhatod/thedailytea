@@ -83,10 +83,6 @@
 								{edition}
 								width={pageSize.w}
 								height={pageSize.h}
-								columns={columns}
-								gutter={gutter}
-								rows={rowCount}
-								rowPx={rowPx}
 								x={0}
 								y={0}
 								sectionTitle={sectionName(page.sectionKey)}

@@ -90,10 +90,6 @@ describe('the drawing is the plan, not the edition', () => {
           edition,
           width: box.content_width_px,
           height: box.content_height_px,
-          columns: box.columns,
-          gutter: box.gutter_px,
-          rows: box.rows,
-          rowPx: box.row_px,
           x: 0,
           y: 0
         }
