@@ -49,6 +49,19 @@ source, because the shape speaks about the medium rather than about the API.
 of the three payloads above. State what the contract **refuses to carry** and why (a description, a countdown, a score), and what
 an existing consumer (`plugins/sdk.Item`, `intent.contract`, the reader) needs to change — or why nothing does.
 
+**Owner ruling, 2026-11-11: no YouTube API key, and that must not matter.** *"Some ppl don't wanna give a youtube api key
+like me, so just omit duration if that's the case."* So `length_s` stays **optional in every shape**, a media entry prints
+without it, and no rule may gate on it. Measured alternative, so the field is not simply lost:
+
+```
+GET https://www.youtube.com/watch?v=<id>     (no key, no cookie, UA set, 1.4MB)
+  → "lengthSeconds":"465"                     ← 7:45, in the page's player response
+GET https://www.youtube.com/oembed?url=…      → title, author, thumbnail — no duration
+```
+
+So duration is recoverable without a key, at one request and ~1.4MB per video; `duration_source` says where a value came
+from (`watch-page` | `api` | absent), and a fetch that fails never blocks ingest.
+
 **Falsifiers.**
 
 1. Each of the three payloads maps onto the contract with no field invented and none dropped silently — a table, every field,
