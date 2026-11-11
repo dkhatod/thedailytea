@@ -291,8 +291,11 @@ def by_body(plan: Mapping[str, Any]) -> dict[str, Any]:
     with its own item and its own rows. The real pages, their numbers and everything else are the
     caller's; only the copy the accounting reads is split.
 
-    The durable fix is one line in `claims._occurrences` — read `region["item"]` before the page's
-    — and it lives in `backend/app/composition/`, which another writer holds tonight.
+    **Now redundant, and kept on purpose.** `claims._occurrences` reads the region's item before
+    the page's, so the accounting knows each body by itself and this split has nothing left to do.
+    It stays for one commit so its removal can be *proved* harmless rather than assumed: a
+    workaround deleted in the same change that makes it unnecessary is a workaround nobody can show
+    was unnecessary. Delete it with a clean round behind you (`DK0345`).
     """
     split: list[dict[str, Any]] = []
     for page in plan.get("pages") or ():

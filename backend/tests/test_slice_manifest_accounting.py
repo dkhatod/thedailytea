@@ -53,13 +53,37 @@ def ledger(item: str, *blocks: int) -> dict:
 
 
 def test_a_page_that_prints_two_stories_reports_no_duplicate_and_no_loss():
-    """The round's failure: p4 prints item-a's block 0 beside item-b's block 0, 1."""
+    """The durable half: **without `by_body`**, one page carrying two bodies has no collision.
+
+    `claims._occurrences` keys an occurrence on the region's item, falling back to the page's, so
+    `block 0` of one story and `block 0` of another are two occurrences of two blocks. This reads
+    the plan the accounting is actually given, not the manifest's split of it.
+    """
     shared = plan(page(region(None, 0), region("item-b", 0, 1), region(None, 2, 3)))
     ledgers = (ledger("item-a", 0, 2, 3), ledger("item-b", 0, 1))
 
-    gaps = accounting_balance_of(by_body(shared), ledgers)["gaps"]
+    gaps = accounting_balance_of(shared, ledgers)["gaps"]
 
     assert gaps == [], gaps
+
+
+def test_the_page_item_is_still_the_fallback_when_a_region_states_none():
+    """Every region silent: the page speaks for all of them, exactly as before the fix."""
+    silent = plan(page(region(None, 0, 1), region(None, 2)))
+    silent["accounting"] = {"paragraph": {"source": 3, "printed": 3, "excluded": 0}}
+    ledgers = (ledger("item-a", 0, 1, 2),)
+
+    gaps = accounting_balance_of(silent, ledgers)["gaps"]
+
+    assert gaps == [], gaps
+
+
+def test_a_page_split_per_body_is_still_harmless():
+    """The manifest's workaround, kept until it can be removed with a clean round behind it."""
+    shared = plan(page(region(None, 0), region("item-b", 0, 1), region(None, 2, 3)))
+    ledgers = (ledger("item-a", 0, 2, 3), ledger("item-b", 0, 1))
+
+    assert accounting_balance_of(by_body(shared), ledgers)["gaps"] == []
 
 
 def test_the_same_item_and_block_twice_still_reddens():

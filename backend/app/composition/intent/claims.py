@@ -76,8 +76,14 @@ def _occurrences(
     """
     found: dict[tuple[str, int], dict[str, Any]] = {}
     for page in pages:
-        item = _item_of(page, lead)
+        page_item = _item_of(page, lead)
         for region in page.get("regions") or ():
+            # The **region** states whose body its rows index, and the page's item is the fallback
+            # for a legacy plan whose regions state none (`TASK-DK0291`). Reading the page's item
+            # first collapsed two bodies on one page onto one key: every block of the second story
+            # became a duplicate of the first, and every block only the second printed became a
+            # loss — `image-heavy phone` reported three of each (DK0345).
+            item = _item_of(region, page_item)
             for row in (region.get("blocks") or {}).get("body") or ():
                 block = row.get("block")
                 if block is None:
