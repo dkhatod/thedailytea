@@ -13,6 +13,12 @@ export type StarterSource = Schemas['StarterSourceResponse'];
 /** A loaded plugin from the catalog the worker writes; the setup card opens on one. */
 export type PluginOut = Schemas['PluginOut'];
 
+/** A connected outside account (Spotify): who it is and whether it works. No tokens. */
+export type Connection = Schemas['ConnectionOut'];
+
+/** `GET /v1/connections/providers`: whether this instance has set a provider up. */
+export type ProviderStatus = Schemas['ProviderOut'];
+
 /** `GET /v1/jobs/{id}`: `status` is pending | running | succeeded | failed | dead. */
 export type JobStatus = Schemas['JobStatusResponse'];
 
@@ -51,6 +57,12 @@ export interface PaperOverview {
 	catalog: StarterSource[];
 	/** The loaded plugins; the setup card opens on one. */
 	plugins: PluginOut[];
+	/** Which outside accounts this instance has set up; null when it could not be read. */
+	providers?: ProviderStatus[] | null;
+	/** This user's connected accounts; null when they could not be read. */
+	connections?: Connection[] | null;
+	/** What to say after a return from a provider's sign-in (`?connected=`, `?connect_error=`). */
+	notice?: { kind: 'connected' | 'error'; message: string } | null;
 	job: JobStatus | null;
 	/** A page-limit failure not followed by a successful compose. */
 	pageLimitFailure?: boolean;
