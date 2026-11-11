@@ -184,6 +184,17 @@ class Page:
     #: the share rule asks for (`placement.opening_join`). Empty on every page that carries one
     #: piece, which is every page of a one-item edition — the six digests are unchanged.
     extra: tuple[Placement, ...] = ()
+    #: Why this page carries no opening, when the producer looked and passed: `page.opening-
+    #: declined` with the numbers. Not a defect — a deep page is not a hole — and not a silence,
+    #: because a showcase page with nothing to carry must say what the day had instead.
+    opening_refused: Reason | None = None
+    #: The page that gave up its opening to the page before it: `page.opening-handed`, with the
+    #: rows and what they cost. Its own record, because a page that hands air to a neighbour is
+    #: not a page whose neighbour's record explains it (TASK-DK0341 falsifier 2).
+    opening_handed: Reason | None = None
+    #: The page that took the next story's opening: `page.opening-shared`, with the room it had
+    #: and the room it kept. The second placement states what prints; this states the decision.
+    opening_shared: Reason | None = None
 
     @property
     def fits(self) -> bool:
@@ -246,6 +257,12 @@ class Page:
         }
         if self.pins:
             row["pins"] = [reason.as_dict() for reason in self.pins]
+        if self.opening_refused:
+            row["opening_refused"] = self.opening_refused.as_dict()
+        if self.opening_handed:
+            row["opening_handed"] = self.opening_handed.as_dict()
+        if self.opening_shared:
+            row["opening_shared"] = self.opening_shared.as_dict()
         if self.extra:
             # Absent when a page carries one piece, so a one-item plan keeps its bytes (the six
             # digests). Present when it carries more, because a page drawn and unaccounted is the

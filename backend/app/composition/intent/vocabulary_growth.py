@@ -34,6 +34,8 @@ GROWTH: Final[tuple[Row, ...]] = (
                 EXERCISED,
                 "test_a_page_that_took_the_opening_is_not_a_page_that_refused_one",
             ),
+            Code("page.deeper", EXERCISED, "test_a_deeper_page_is_not_a_hole"),
+            Code("page.opening-declined", EXERCISED, "test_both_pages_state_the_move"),
             Code("page.opening-handed", EXERCISED, "test_both_pages_state_the_move"),
             Code("page.opening-shared", EXERCISED, "test_both_pages_state_the_move"),
         ),

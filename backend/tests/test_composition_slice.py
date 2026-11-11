@@ -59,8 +59,8 @@ def test_the_fixture_repeats_emphasis_without_replacing_paragraphs():
     bodies = {str(i["id"]): i["body"] for i in material["items"]}
     own = {p.number: p.item for p in contract.pages}
     for page in plan["pages"]:
-        body = bodies[own[page["number"]]]
         for region in page.get("regions", ()):
+            body = bodies[region.get("item") or own[page["number"]]]
             for block in region.get("blocks", {}).get("body", ()):
                 if block["kind"] == "paragraph":
                     assert block["text"] == body[block["block"]]["text"], "a whole block prints"

@@ -6,14 +6,16 @@ page. `plan.py` writes these rows into the surface it draws, and this module is 
 are decided — extracted unmoved from `plan.py` when the producer landed (TASK-DK0341), because a
 file near its ceiling gains no responsibility.
 """
+
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
 from app.composition.intent import furniture
+from app.composition.intent.furniture import FRONT
 
-__all__ = ["MONOTONE_RUN", "monotone_runs", "step_for"]
+__all__ = ["MONOTONE_RUN", "masthead_rows", "monotone_runs", "movement_for", "step_for"]
 
 
 def step_for(index: int, pages: Sequence[Mapping[str, Any]], box: Any, contract: Any) -> dict:
@@ -105,3 +107,59 @@ def monotone_runs(pages: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     return runs
 
 
+#: The content pages where breadth is **earned**, not quota'd (the owner's ruling, TASK-DK0341):
+#: the opening and the page after it. A page deeper in the paper reads, and that is not a failure.
+SHOWCASE_PAGES: Final[int] = 2
+
+
+def masthead_rows(box: Any, role: str) -> int:
+    """How many body rows this page's nameplate costs: what the front reserves over a reading page.
+
+    The reader drew a page's top itself and guessed `mastheadRows: 0`, so the plan said nothing and
+    the drawing invented it. One author: the box states the two furniture reserves, and this states
+    the difference in the rows the body is measured in (TASK-DK0341).
+    """
+    if role != FRONT:
+        return 0
+    return max(0, round((box.furniture_front - box.furniture_reading) / box.line_px))
+
+
+def movement_for(index: int, pages: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """The sheet's movement, derived once, on the page row: `showcase | deeper | quiet | close`.
+
+    A movement is a property of the **sheet** (the owner's ruling): a page that carries a lead and
+    something else is a showcase; the close page is the close; a page whose own material is spent
+    and states it is quiet; every other page is deeper, which is the paper reading and not a hole.
+    A showcase page with one placement states **why** it carries no opening
+    (`no-opening-to-carry`, with the day's own numbers) — never demoted silently, because a page
+    that wanted breadth and did not get it is a fact the reader can argue with.
+    """
+    page = pages[index]
+    if page.get("role") == "close":
+        return {"movement": "close"}
+    if len(page.get("placements") or ()) > 1:
+        return {"movement": "showcase"}
+    following = pages[index + 1] if index + 1 < len(pages) else None
+    wanted = index < SHOWCASE_PAGES or (
+        following is not None and following.get("item") != page.get("item")
+    )
+    if not wanted:
+        return {"movement": _quiet_or_deeper(page)}
+    said = (page.get("opening_refused") or {}).get("params")
+    step = page.get("step") or {}
+    if said is None and step.get("code") != "page.next-story-refused":
+        return {"movement": _quiet_or_deeper(page)}
+    reason = {
+        "code": "no-opening-to-carry",
+        "note": (said or {}).get("why") or f"the foot could not pay it: {step.get('free_px')} free",
+        "free_px": (said or step).get("free_px"),
+    }
+    if said is not None and "needed_px" in said:
+        reason["needed_px"] = said["needed_px"]
+        reason["own_last_px"] = said.get("own_last_px")
+    return {"movement": "showcase", "showcase_reason": reason}
+
+
+def _quiet_or_deeper(page: Mapping[str, Any]) -> str:
+    """A page that is not a showcase: `quiet` when its material is spent and says so."""
+    return "quiet" if (page.get("step") or {}).get("code") == "page.paced-short" else "deeper"

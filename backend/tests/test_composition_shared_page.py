@@ -58,8 +58,22 @@ def sigma_free(pages: tuple[Page, ...], box: Any) -> float:
     )
 
 
-def records(contract: Any, code: str) -> list[dict[str, Any]]:
-    return [dict(row.params) for row in contract.findings if row.code == code]
+#: The field a page states each record in, by the record's code: one name per fact.
+FIELDS = {
+    "page.opening-shared": "opening_shared",
+    "page.opening-handed": "opening_handed",
+    "page.opening-declined": "opening_refused",
+}
+
+
+def records(plan: dict[str, Any], code: str) -> list[dict[str, Any]]:
+    """The pages' own records of the move, each on the page that states it."""
+    field = FIELDS[code]
+    return [
+        page[field]["params"]
+        for page in plan["pages"]
+        if page.get(field, {}).get("code") == code
+    ]
 
 
 def test_one_page_takes_the_next_storys_opening():
@@ -79,9 +93,9 @@ def test_one_page_takes_the_next_storys_opening():
 
 def test_both_pages_state_the_move():
     """Falsifier 2: the page that hands air and the page that takes it each say so."""
-    contract, _plan = edition("long-read", "a4")
-    (shared,) = records(contract, "page.opening-shared")
-    (handed,) = records(contract, "page.opening-handed")
+    _contract, plan = edition("long-read", "a4")
+    (shared,) = records(plan, "page.opening-shared")
+    (handed,) = records(plan, "page.opening-handed")
     assert shared["page"] == 6 and shared["next_item"] == handed["item"]
     assert handed["page"] == 7 and handed["to_page"] == 6
     assert handed["blocks"] == shared["blocks"], "both records name the rows that moved"
@@ -143,11 +157,11 @@ def test_air_moved_and_the_number_says_so():
     this day before the producer, one after it, and the one that gave up the air is a page that
     printed the next story's head instead of white.
     """
-    contract, _plan = edition("long-read", "a4")
+    contract, plan = edition("long-read", "a4")
     chosen = grid_of(page_box("a4"), contract.sequence)
     after = sigma_free(contract.pages, chosen)
-    (shared,) = records(contract, "page.opening-shared")
-    (handed,) = records(contract, "page.opening-handed")
+    (shared,) = records(plan, "page.opening-shared")
+    (handed,) = records(plan, "page.opening-handed")
     px = shared["used_px"]
     receiving = next(page for page in contract.pages if page.number == shared["page"])
     giving = next(page for page in contract.pages if page.number == handed["page"])
@@ -163,12 +177,70 @@ def test_air_moved_and_the_number_says_so():
     assert sigma_free(undone, chosen) == pytest.approx(after), "air moved, and none was removed"
     refused = [
         page
-        for page in surface_plan(contract, shape="a4")["pages"]
+        for page in plan["pages"]
         if (page.get("step") or {}).get("code") == "page.next-story-refused"
     ]
     assert len(refused) == 1, "one page still ends short with another story after it"
     assert shared["free_px"] == pytest.approx(437.0, abs=0.2), shared
     assert shared["free_after_px"] == pytest.approx(437.0 - px, abs=0.2), shared
+
+
+def test_a_sheet_states_its_movement():
+    """Turn C: one movement per sheet, and a showcase that carries nothing says why."""
+    _contract, plan = edition("long-read", "a4")
+    movements = {page["number"]: page["movement"] for page in plan["pages"]}
+    assert set(movements.values()) <= {"showcase", "deeper", "quiet", "close"}, movements
+    assert movements[plan["pages"][-1]["number"]] == "close"
+    showcase = [number for number, kind in movements.items() if kind == "showcase"]
+    carrying = [page["number"] for page in plan["pages"] if len(page.get("placements") or ()) > 1]
+    assert carrying == [6], carrying
+    assert 6 in showcase, showcase
+    for page in plan["pages"]:
+        if page["movement"] != "showcase" or len(page.get("placements") or ()) > 1:
+            continue
+        reason = page["showcase_reason"]
+        assert reason["code"] == "no-opening-to-carry", reason
+        assert reason["note"], "the day's own words, not a code alone"
+    deeper = [page for page in plan["pages"] if page["movement"] == "deeper"]
+    assert deeper, "a deep page is the paper reading, and this day has one"
+
+
+def test_a_deeper_page_is_not_a_hole():
+    """Falsifier 5, second half: the deep pages read, and the plan does not call that a hole."""
+    _contract, plan = edition("long-read", "a4")
+    for page in plan["pages"]:
+        code = (page.get("step") or {}).get("code")
+        if page["movement"] == "deeper":
+            assert code != "page.laid-out-short", page["number"]
+        if code == "page.deeper":
+            assert page["movement"] == "deeper", page["number"]
+
+
+def test_the_page_states_the_head_step_and_the_nameplate_rows():
+    """A reader stops inventing 38px, and stops a silent `mastheadRows: 0`."""
+    _contract, plan = edition("long-read", "a4")
+    assert plan["pages"][0]["head_px"] > 0
+    assert plan["pages"][0]["masthead_rows"] > 0, "the front page reserves its nameplate"
+    for page in plan["pages"]:
+        assert page["head_px"] == plan["pages"][0]["head_px"], "one head step for the paper"
+        if page["role"] != "front":
+            assert page["masthead_rows"] == 0, page["number"]
+
+
+def test_the_monotony_record_still_counts_one_shape_and_says_why():
+    """Turn C's third leg, measured: the run is **unchanged**, and the producer cannot move it.
+
+    `monotone_runs` reads a page's **grid** — columns and span — and a page that takes the next
+    story's opening keeps its grid: the second placement is drawn inside the same two columns. So
+    the record is still `{shape: [2, 12], pages: [2..15]}`: fourteen consecutive two-column pages,
+    one more than the thirteen the task recorded. Only a page that changes its columns or its span
+    can move this number, and that is a stance or a device decision, not a placement.
+    """
+    _contract, plan = edition("long-read", "a4")
+    runs = plan["review"]["monotone"]
+    assert runs == [{"shape": [2, 12], "pages": list(range(2, 16))}], runs
+    mixed = next(page for page in plan["pages"] if len(page.get("placements") or ()) > 1)
+    assert mixed["movement"] == "showcase" and mixed["grid"]["columns"] == 2, mixed["grid"]
 
 
 def _every_shape() -> list[tuple[str, dict[str, Any]]]:

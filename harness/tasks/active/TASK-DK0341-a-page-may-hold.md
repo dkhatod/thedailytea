@@ -105,7 +105,16 @@ difference between a chapter and a page, and it is the single cheapest change to
 ## Progress
 - turn A (`e9f3d093`, `2632f55b`): the page states its placements (one, byte-identical) and the
   ledger walks them. Six one-item digests unchanged.
-- turn B (this commit): the owner key moved to `(item, block)`, and the producer landed.
+- turn C: the sheet's movement (`showcase|deeper|quiet|close`), `head_px`/`masthead_rows` on every
+  page row, and the producer's opening is now a **prefix** of the story's first run (priced by the
+  head and four lines) instead of the whole run. `long-read` A4: 3 showcase, 12 deeper, 1 close;
+  page 6 carries item-09's opening, pages 7 and 13 state `no-opening-to-carry` (a picture opens the
+  story / the room would not pay the opening and page 13's own last block, 352.4px). One refusal
+  survives on this day. `head_px` 45.0; `masthead_rows` 8 on the front, 0 on a reading page.
+  **`review.monotone` does not fall**: `{shape: [2, 12], pages: [2..15]}` — fourteen consecutive
+  two-column pages, because a movement is about the placement count and monotony is about the
+  **grid**, which the producer does not change.
+- turn B: the owner key moved to `(item, block)`, and the producer landed.
   - **2a, the owner key, is a no-op and the six digests say so**: 5a5a6338 (`long-read` a4),
     bc3219db (phone), b4006aea (`image-heavy` a4), 86aa8f08 (phone), 3045b05b (`sparse` a4),
     1ee4b414 (phone) — identical before and after both commits, and identical to `_goldens.ONE_ITEM`.
@@ -142,6 +151,8 @@ difference between a chapter and a page, and it is the single cheapest change to
 |---|---|---|---|
 | The owner key is `(item, block)`, and the six one-item plans did not move | `uv run python /tmp/dk0341/digests.py` -> the six digests | 5a5a6338 / bc3219db / b4006aea / 86aa8f08 / 3045b05b / 1ee4b414, the same before and after both changes and equal to `_goldens.ONE_ITEM` | proves the key change is a move, not that a two-item *page* reads the right row: the two-items fixture has no shared page |
 | A page takes the next story's opening when the room pays it | `pytest -k composition` -> `test_composition_shared_page.py::test_one_page_takes_the_next_storys_opening` | page 6 carries two placements (item-00, item-09), 135.9px; 932 composition tests pass | one day (`long-read` A4); `image-heavy` takes none because its stories open on a run longer than the page (the guard that would empty the page) |
+| A sheet states its movement, and a showcase that carries nothing says why | `pytest tests/test_composition_shared_page.py` -> `test_a_sheet_states_its_movement`, `test_a_deeper_page_is_not_a_hole` | 3 showcase / 12 deeper / 1 close on `long-read` A4; `no-opening-to-carry` with the day's note on pages 7 and 13; `page.laid-out-short` never on a deeper page (`page.deeper`) | `quiet` has no instance on this day |
+| The monotony record falls | `test_the_monotony_record_still_counts_one_shape_and_says_why` | **it does not: `{shape: [2, 12], pages: [2..15]}`, 14 pages**, because monotony counts grid shape and a placement does not change the grid | would need a page to change columns/span, which is a stance or device decision |
 | Σ free across the edition falls | `test_air_moved_and_the_number_says_so` | **does not fall: 1464.6 -> 1464.6.** Conserved by arithmetic; the falling number is the pages that could not take an opening, 2 -> 1 | the falsifier as worded is unattainable by any move; only removing a page moves Σ free |
 | Both pages state the move, the refusal carries its numbers, both heads name their own item | the same file's falsifier 2-4 tests | `page.opening-shared` (page 6, free_px 437.0, free_after_px 301.1) and `page.opening-handed` (page 7 -> 6, 135.9px); page 13 `page.next-story-refused` with needed_px 135.0, room_px, free_px 296.6, share, next_item item-12; the opening's head names item-09's title | falsifier 5's `showcase`/`deeper` row is turn C; a `deeper` page is still called `page.laid-out-short` |
 | No page is over its box, and the refusal still fires | `test_no_page_is_over_its_box_in_eight_shapes` | eight builds, `overflow_px == 0` on every page; a doctored plan raises `OverfullPlan` | eight builds, not the measured round (the owner runs it) |
@@ -171,8 +182,9 @@ difference between a chapter and a page, and it is the single cheapest change to
 ## Terminal Status
 - **Current state:** turn B's code is in, gates green for the files it touches: `ruff` (two foreign
   E501s excepted), `pyrefly` 0 errors, `check_sizes` 0 problems, `pytest -k composition` 932 passed.
-- **Next action:** turn C — the `movement` row and `no-opening-to-carry`; then `fromPlan`'s
-  per-region item so the browser draws the opening it is told about.
+- **Next action:** `fromPlan`'s per-region item (assigned, `d4240bf9`) so the browser draws the
+  opening the plan states; and turn D's question — should a continued block be priced whole by the
+  share rule (page 13: `own_last_px` 352.4 against 161.6 of room).
 - **PR:** not opened (the owner runs the round)
 - **Merge commit:** —
 

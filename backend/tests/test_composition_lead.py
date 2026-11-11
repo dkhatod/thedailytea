@@ -140,7 +140,10 @@ def test_agreement_records_no_override():
 #: It moved for TASK-DK0339: the plan states its `geometry.picture_floor_px`, and the floor a
 #: picture may be reduced to is now 200px on the phone and 210.4px on A4 rather than 140/184.1,
 #: so the height every page declares for its pictures moved with it.
-NO_SEQUENCE = "7ab852a8c4907cf922d1722323550c6bb6df98c9fc7d934de8947fee336447e1"
+#: It moved for TASK-DK0341 turn C: a page states why it carries no opening
+#: (`opening_refused`) and the two sheets of a mixed page state the move (`opening_shared`,
+#: `opening_handed`), which is the same paper saying more rather than paginating differently.
+NO_SEQUENCE = "90f56cabbca5f3c6868258e0d023f40cc6f25cba661c97c603866fd14830b32c"
 
 
 def test_no_sequence_is_the_whole_contract_a_caller_without_one_already_got():

@@ -184,7 +184,9 @@ def test_a_must_print_story_prints_with_a_page_range_and_records_the_pin():
 
     assert pages, "the pinned story prints"
     assert any(page.ranges for page in pages), "it prints with a page range, not only a head"
-    assert [reason.as_dict() for page in pages if page.opens for reason in page.pins] == [
+    # Every pin the story's pages state, without asking which page its head printed on: the
+    # producer may print the head on the sheet before (TASK-DK0341).
+    assert [reason.as_dict() for page in pages for reason in page.pins] == [
         {
             "kind": "owner",
             "code": "pinned-by-owner",

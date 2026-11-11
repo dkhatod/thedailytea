@@ -691,8 +691,13 @@ def build_intent(
         # of the next are both in hand, and it answers `()` when the share rule says the room does
         # not pay it — the refusal is `plan.step_for`'s record, with its four numbers.
         if pages and units:
-            unit_findings.extend(
-                opening_join(pages, rows, box=unit.box, previous=units[-1][0], taken=unit)
+            opening_join(
+                pages,
+                rows,
+                box=unit.box,
+                previous=units[-1][0],
+                taken=unit,
+                pinned=frozenset(pin.must_print) if pin is not None else frozenset(),
             )
         pages.extend(rows)
         # Every record a placed story earned, named in the edition's numbering by `pages_of`:

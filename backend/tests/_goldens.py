@@ -66,6 +66,13 @@ from typing import Any
 #: wrapped by its words instead of charged two lines an item — the phone page 7 that drew 18 lines
 #: and was charged 6. `long-read` and `sparse` are unchanged, which is what a fix at one source
 #: looks like: they carry no list that wraps past two lines.
+#: **All six moved at `DK0341` turn C**, and the four rows added are the whole of it: a page states
+#: its `movement` (`showcase|deeper|quiet|close`), the rows its nameplate costs (`masthead_rows`),
+#: the head step's own height (`head_px`) and, on a showcase page with one placement, why it
+#: carries no opening (`showcase_reason`). Measured, not assumed: strip those four keys from the
+#: new plan and the digest is the old one, on all six (5a5a6338, bc3219db, b4006aea, 86aa8f08,
+#: 3045b05b, 1ee4b414). Turn A's and turn B's rows were identical on this side of the change.
+#:
 #: **All six moved at `DK0339`**, and the floor is why: a picture may not be reduced below
 #: 200px on either paper (140 on the phone, 184.1 on A4). Two rows changed and they are worth
 #: telling apart. Every plan states its `geometry.picture_floor_px`, so every digest moved; in
@@ -74,12 +81,12 @@ from typing import Any
 #: next page, and on `image-heavy` phone the 142.5px plate does the same and the edition gains a
 #: page (11 -> 12). Those two are the reader-visible change; the rest is the declaration.
 ONE_ITEM: Mapping[tuple[str, str], str] = {
-    ("long-read", "a4"): "5a5a6338f2a88204",
-    ("long-read", "phone"): "bc3219db4c8211eb",
-    ("image-heavy", "a4"): "b4006aea56110349",
-    ("image-heavy", "phone"): "86aa8f08e22f46f6",
-    ("sparse", "a4"): "3045b05b59d7f123",
-    ("sparse", "phone"): "1ee4b4147c3453df",
+    ("long-read", "a4"): "359f4ef3db712754",
+    ("long-read", "phone"): "3b687aadf9ff4204",
+    ("image-heavy", "a4"): "e95c860410bc088c",
+    ("image-heavy", "phone"): "39d289d35cf86dd3",
+    ("sparse", "a4"): "51f1e60815c549de",
+    ("sparse", "phone"): "0ae43b344c1ae01e",
 }
 
 

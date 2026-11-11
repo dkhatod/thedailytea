@@ -43,6 +43,10 @@ from app.composition.intent.segments import (
     region_label,
 )
 from app.composition.intent.steps import (
+    masthead_rows,
+    movement_for,
+)
+from app.composition.intent.steps import (
     monotone_runs as monotone_runs,
 )
 from app.composition.intent.steps import (
@@ -498,6 +502,17 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
             **({"pins": [reason.as_dict() for reason in page.pins]} if page.pins else {}),
             # Each placement, with its own item and head: a piece that opens names itself.
             **({"placements": [p.as_dict() for p in page.placements]} if page.extra else {}),
+            **{
+                name: reason.as_dict()
+                for name, reason in (
+                    ("opening_refused", page.opening_refused),
+                    ("opening_handed", page.opening_handed),
+                    ("opening_shared", page.opening_shared),
+                )
+                if reason is not None
+            },
+            "head_px": round(chosen_box.line_px * 2, 1),
+            "masthead_rows": masthead_rows(chosen_box, page.role),
             "text_w": round(chosen_box.text_w, 1),
             "remainder_px": round(max(0.0, chosen_box.content_w - chosen_box.text_w), 1),
             "remainder_use": None,
@@ -659,6 +674,11 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
     # pages did rather than refusing the build (TASK-DK0330).
     for index, row in enumerate(pages):
         step = step_for(index, pages, chosen_box, contract)
+        pages[index].update(movement_for(index, pages))
+        # A page that is deeper is not a hole: step 1 is the paginator's own question, and a page
+        # whose article is simply being read is not the answer to it (TASK-DK0341).
+        if pages[index].get("movement") == "deeper" and step.get("code") == "page.laid-out-short":
+            pages[index]["step"] = {**step, "code": "page.deeper"}
         if step:
             row["step"] = step
     monotone = monotone_runs(pages)
