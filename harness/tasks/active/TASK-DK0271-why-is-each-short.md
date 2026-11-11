@@ -24,6 +24,30 @@ reserve, or an unnecessary device. The diagnosis decides whether the banker is t
   inherently wrong.
 - Editing another agent's in-flight files (`pagination.py`, `segments.py`, `contract.py` are owned this round).
 
+## Reviewed visually, 2026-11-11 — the banker is now the top of the queue
+
+A reviewer opened the slice at a 1500px viewport and named what the gaps *are*:
+
+> "It reads like content stopped partway down a fixed sheet. The difference matters: the empty areas are not creating
+> emphasis or rest because the story continues immediately on the next page."
+
+And the sentence that sets this task's bar:
+
+> "Fixing column fill may improve some ragged bottoms, but it cannot by itself make an underfilled page feel complete. The
+> page needs a **decision about what belongs in the remaining space and whether it belongs on this page at all** — preserving
+> reading order, legibility and truthful attribution, not stretching type or inserting repeated furniture to hit a fill
+> percentage."
+
+So the banker is not a fill algorithm. It decides, per page end: **pull the following material forward, push a block back, or
+state that the page ends here and why** — and never to a percentage. Its three visible outcomes, as the reviewer stated them:
+
+1. **Opening** — the first page invites into the actual story (see `TASK-DK0314`: the promo run currently takes the second-best
+   position and the page ends at 37%);
+2. **Continuity** — a page that continues on the next page does not leave a conspicuous hole that suitable following material
+   could have filled;
+3. **Intentional exceptions** — a sparse page may stay sparse when the image, the ending or the pacing earns it, and then it
+   must **look like a choice**: a stated reason, visible to a reader (`short-for-material`), not a failed fill.
+
 ## Definition
 
 **Reading.** The reviewer measured two pages in a browser: A2 has about **675px** below its last visible content and A10
