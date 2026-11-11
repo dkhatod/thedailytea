@@ -8,16 +8,12 @@
 	import { locateDevice } from './device-location';
 	import { searchForCities } from './city-search';
 	import { createFocusPreserver } from './preserve-focus';
+	import type { WeatherPanelProps } from './context';
 	import { loadPreferences, preferenceWriter, type WeatherMode } from './preferences';
 
 	import { formatTemperature, locationRecord, MAX_AGE_MS, type City, type TemperatureUnit, type Weather, type WeatherLocation, type WeatherTheme } from './weather';
 
-	let { onweather, onobservation, onunit, onlocation }: {
-			onweather?: (theme: WeatherTheme) => void;
-						onunit?: (unit: TemperatureUnit) => void;
-			onobservation?: (observation: { weather: Weather; place: WeatherLocation } | null) => void;
-			onlocation?: (location: WeatherLocation | null) => void;
-		} = $props();
+	let { onweather, onobservation, onunit, onlocation, fetchweather = fetchWeather }: WeatherPanelProps = $props();
 	const inputId = $props.id();
 	let place = $state<WeatherLocation | null>(null);
 	let weather = $state<Weather | null>(null);
@@ -77,7 +73,7 @@
 		busy = true;
 		controller = new AbortController();
 		try {
-			const result = await fetchWeather(place, controller.signal);
+			const result = await fetchweather(place, controller.signal);
 			if (!mounted || ticket !== generation) return;
 			preserveFocus();
 			weather = result;

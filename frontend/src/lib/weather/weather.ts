@@ -60,7 +60,7 @@ function parseSolar(value: unknown, isDay: unknown, observedAt: number): SolarSt
 		transitions.push({ at: sunrise, time: 'day' }, { at: sunset, time: 'night' });
 	}
 	transitions.sort((a, b) => a.at - b.at);
-	if (transitions.length === 0 || observedAt < transitions[0].at || observedAt >= transitions[transitions.length - 1].at) return null;
+	if (transitions.length === 0 || observedAt >= transitions[transitions.length - 1].at) return null;
 	const upcoming = transitions.filter((transition) => transition.at > observedAt);
 	let time = isDay === 1 ? 'day' : 'night';
 	for (const transition of upcoming) {

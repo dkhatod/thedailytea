@@ -72,7 +72,7 @@
 				<button>Save details</button>
 			</form>
 		</section>
-		<section aria-labelledby="appearance-heading">
+		<section>
 			<div><p class="eyebrow">03 / Reading</p><h2 id="appearance-heading">Appearance</h2><p>Choose how your paper looks throughout the day.</p></div>
 			<AppearanceSettings />
 		</section>

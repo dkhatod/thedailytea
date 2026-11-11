@@ -246,6 +246,7 @@ function emptyNotebook() {
 	return {
 		preferences: new Map(),
 		weatherPreferences: new Map(),
+		appearancePreferences: new Map(),
 		preferenceStatus: 200,
 		notes: new Map(),
 		keptMarks: new Map(),
@@ -733,6 +734,22 @@ const server = http.createServer(async (req, res) => {
 	if (url.pathname === '/__notebook-prefs-status' && req.method === 'POST') {
 		db.preferenceStatus = (await readJson(req))?.get ?? 200;
 		return send(res, 200, { updated: true });
+	}
+	if (url.pathname === '/v1/me/appearance') {
+		const session = sessionOf(req) ?? '';
+		const account = /-b$|^y$/.test(session) ? 'b' : 'a';
+		const write_token = `appearance-${session}`;
+		if (req.method === 'PUT') {
+			if (req.headers['x-appearance-token'] !== write_token) return send(res, 409, { code: 'appearance_session_mismatch' });
+			if (req.headers['if-none-match'] === '*' && db.appearancePreferences.has(account)) return send(res, 412, { code: 'appearance_already_saved' });
+			const body = await readJson(req);
+			if (!body || !['auto', 'day', 'night'].includes(body.time_preference)) return send(res, 422, { code: 'validation_error' });
+			db.appearancePreferences.set(account, body);
+		}
+		if (req.method === 'GET' || req.method === 'PUT') return send(res, 200, {
+			user_id: account, write_token, saved: db.appearancePreferences.has(account),
+			preferences: db.appearancePreferences.get(account) ?? { time_preference: 'auto' }
+		});
 	}
 	if (url.pathname === '/v1/me/weather') {
 		const account = /-b$|^y$/.test(sessionOf(req) ?? '') ? 'b' : 'a';

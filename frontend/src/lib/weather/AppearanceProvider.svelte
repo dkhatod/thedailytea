@@ -33,9 +33,11 @@
 		mounted = true;
 		let storage: Storage | null = null;
 		try { storage = window.sessionStorage; } catch { /* Storage is optional. */ }
-		session = createWeatherSession(storage, (value) => { solar = value; update(); });
+		const activeSession = createWeatherSession(storage, (value) => { solar = value; update(); });
+		session = activeSession;
 		if (weather) {
 			weather.setSolarLocation = (location) => { session?.setLocation(location); };
+			weather.getWeather = (location, signal) => activeSession.get(location, signal);
 			weather.setSolar = (value) => { solar = value; update(); };
 		}
 		update();
@@ -48,7 +50,7 @@
 			clearTimeout(timer);
 			document.removeEventListener('visibilitychange', visible);
 			owner.destroy();
-			if (weather) { delete weather.setSolarLocation; delete weather.setSolar; }
+			if (weather) { delete weather.setSolarLocation; delete weather.setSolar; delete weather.getWeather; }
 		};
 	});
 </script>

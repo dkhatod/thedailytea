@@ -5,7 +5,10 @@ export interface WeatherPreferences { location: WeatherLocation | null; unit: Te
 
 export async function loadPreferences(fetcher: typeof fetch = fetch): Promise<WeatherPreferences> {
 	const response = await fetcher('/api/weather/prefs', { cache: 'no-store' });
-	if (!response.ok) throw new Error('Weather preferences unavailable');
+	if (!response.ok) {
+		await response.arrayBuffer().catch(() => {});
+		throw new Error('Weather preferences unavailable');
+	}
 	const data = await response.json();
 	const prefs = data?.preferences;
 	if (typeof data?.saved !== 'boolean' || !prefs || (prefs.unit !== 'F' && prefs.unit !== 'C')) throw new Error('Invalid weather preferences');
