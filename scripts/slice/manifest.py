@@ -35,7 +35,11 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 
-from app.composition.intent.claims import accounting_balance, continuation_cause  # noqa: E402
+from app.composition.intent.claims import (  # noqa: E402
+    accounting_balance,
+    accounting_balance_of,
+    continuation_cause,
+)
 from app.composition.intent.gate import (  # noqa: E402
     CURRENT,
     NOT_CAPTURED,
@@ -270,6 +274,12 @@ def accounting_record(snapshot: str, shape: str, plan: Mapping[str, Any] | None)
     if plan is None:
         return {"closes": None, "why": "no plan for this shape", "sums": None,
                 "ledger": None, "gaps": []}
+    # The edition's items, one ledger each: a two-item plan against the lead's ledger alone read
+    # the second story as a duplicate of the first, because block numbers are per item. The
+    # per-shape file is the fallback for a snapshot written before there were item ledgers.
+    per_item = sorted((OUT / snapshot).glob(f"ledger-{shape}-*.json"))
+    if per_item:
+        return accounting_balance_of(plan, [json.loads(path.read_text()) for path in per_item])
     ledger_path = OUT / snapshot / f"ledger-{shape}.json"
     if not ledger_path.exists():
         return {"closes": None, "why": f"no {ledger_path.name} beside the plan", "sums": None,

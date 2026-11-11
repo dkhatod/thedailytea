@@ -24,6 +24,7 @@ from typing import Any, Final
 from app.composition.intent import furniture, voice
 from app.composition.intent.claims import continuation_cause
 from app.composition.intent.contract import Contract, build_intent, check_contract, reconciled
+from app.composition.intent.cue_words import cue_label, folio_label
 from app.composition.intent.ledger import (
     Ledger,
     dom_check,
@@ -248,24 +249,6 @@ def blocking(findings: Sequence[str]) -> list[str]:
     return [code for code in findings if code.rsplit("/", 1)[-1] not in RECORDED_CODES]
 
 
-def _cue_label(cue: str) -> str:
-    """The page label a cue names: the last word of "Continued on A7" / "continued from A5".
-    Parsed from the drawn text, not from the plan, because the check compares what the reader
-    meets on this page with what the destination page prints on its own folio.
-    """
-    return cue.strip().rsplit(" ", 1)[-1] if cue.strip() else ""
-
-
-def _folio_label(printed: Any) -> str | None:
-    """The label a folio prints: "A7 / 12" and "S7 / 16" name their page as A7 and S7.
-    The first word is the label; the part after the slash is the edition's length.
-    """
-    text = str(printed or "").strip()
-    if not text:
-        return None
-    return text.split("/", 1)[0].strip().split(" ", 1)[0] or None
-
-
 def cue_findings(plan: Mapping[str, Any], drawn: Mapping[str, Any]) -> list[Finding]:
     """A cue prints, it prints the planned words, and it names the page it points at.
 
@@ -321,7 +304,7 @@ def cue_findings(plan: Mapping[str, Any], drawn: Mapping[str, Any]) -> list[Find
                 )
                 continue
             destination_folio = pages[destination].get("folio")
-            label = _folio_label(destination_folio)
+            label = folio_label(destination_folio)
             if label is None:
                 findings.append(
                     Finding(
@@ -337,7 +320,7 @@ def cue_findings(plan: Mapping[str, Any], drawn: Mapping[str, Any]) -> list[Find
                     )
                 )
                 continue
-            if _cue_label(str(printed)) != label:
+            if cue_label(str(printed)) != label:
                 findings.append(
                     Finding(
                         "page.cue-destination-mismatch",
@@ -345,7 +328,7 @@ def cue_findings(plan: Mapping[str, Any], drawn: Mapping[str, Any]) -> list[Find
                             "page": number,
                             "where": where,
                             "cue": str(printed),
-                            "label": _cue_label(str(printed)),
+                            "label": cue_label(str(printed)),
                             "destination": destination + 1,
                             "destination_folio": str(destination_folio),
                             "why": "the cue names a page by a label that page does not print",
@@ -866,6 +849,14 @@ def slice_report(
     # the format decides whether a repeat is used at all. One ledger for two plans was a
     # second author for a decision the plan already made.
     ledgers = {shape: emission_ledger(contracts[shape]) for shape in shapes}
+    # An edition may print several items (`TASK-DK0291`), and a block number is per item: one
+    # ledger for the lead cannot account for a story printed after it. One file per item, each
+    # saying which item it is, so the accounting compares like with like (`TASK-DK0301`).
+    item_ledgers = {
+        (shape, item): emission_ledger(contracts[shape], item)
+        for shape in shapes
+        for item in sorted({page.item for page in contracts[shape].pages if page.item})
+    }
     findings = [finding.code for finding in check_contract(contract, material)]
     # A picture that printed because nothing could prove it a repeat is a recorded decision, not a
     # way the page failed: `picture.identity-uncertain` is in `RECORDED_CODES`, so the gate stays
@@ -899,6 +890,10 @@ def slice_report(
         # instead of taking the four records that happen to close as the proof.
         for name, built_ledger in ledgers.items():
             (target / f"ledger-{name}.json").write_text(
+                json.dumps(built_ledger.as_dict(), indent=2) + "\n"
+            )
+        for (name, item), built_ledger in item_ledgers.items():
+            (target / f"ledger-{name}-{item}.json").write_text(
                 json.dumps(built_ledger.as_dict(), indent=2) + "\n"
             )
     plans_path = f"{origin}/harness-local/slice/out/{snapshot}"

@@ -34,64 +34,106 @@ def _gap(
     blocks: Sequence[int] = (),
     *,
     kind: str | None = None,
+    item: str | None = None,
 ) -> dict[str, Any]:
     """One disagreement: which count, what the record says, what the source says, which blocks."""
-    return {
+    gap = {
         "what": what,
         "kind": kind,
         "record": record,
         "measured": measured,
         "blocks": list(blocks),
     }
+    if item is not None:
+        gap["item"] = item
+    return gap
 
 
-def _occurrences(rows: Sequence[Mapping[str, Any]]) -> dict[int, dict[str, Any]]:
-    """How many times each source block reaches a page, and whether that is its own split.
+def _lead_item(plan: Mapping[str, Any]) -> str:
+    """The item a page with no `item` of its own belongs to: the lead's."""
+    lead = plan.get("lead")
+    return str((lead or {}).get("item") or "") if isinstance(lead, Mapping) else ""
+
+
+def _item_of(record: Mapping[str, Any], fallback: str) -> str:
+    """Which item a page or a ledger speaks for. One record, one item (TASK-DK0291)."""
+    return str(record.get("item") or fallback)
+
+
+def _occurrences(
+    pages: Sequence[Mapping[str, Any]], lead: str
+) -> dict[tuple[str, int], dict[str, Any]]:
+    """How often each source block of each item reaches a page, and whether it is its own split.
 
     A paragraph may print as fragments, and each row says so in its own record
     (`part: {index, of}`): the fragments of one block are one occurrence of that block. Any other
     repeat — the same complete block twice — is the same material counted twice, which a set
     cannot see (S2 finding 3, class 7).
+
+    **The item is part of the key.** Block numbers are per item, so an edition that prints
+    `item-01` after `item-00` has two blocks numbered 0 that are not the same block: counting the
+    number alone called a whole second story a duplicate of the first (TASK-DK0301).
     """
-    found: dict[int, dict[str, Any]] = {}
-    for row in rows:
-        block = row.get("block")
-        if block is None:
-            continue
-        part = row.get("part") or {}
-        of = int(part.get("of") or 1)
-        index = int(part.get("index") or 1)
-        row_state = found.setdefault(block, {"rows": 0, "of": 1, "parts": set()})
-        row_state["rows"] += 1
-        row_state["of"] = max(row_state["of"], of)
-        row_state["parts"].add(index)
+    found: dict[tuple[str, int], dict[str, Any]] = {}
+    for page in pages:
+        item = _item_of(page, lead)
+        for region in page.get("regions") or ():
+            for row in (region.get("blocks") or {}).get("body") or ():
+                block = row.get("block")
+                if block is None:
+                    continue
+                part = row.get("part") or {}
+                of = int(part.get("of") or 1)
+                index = int(part.get("index") or 1)
+                state = found.setdefault(
+                    (item, int(block)), {"rows": 0, "of": 1, "parts": set()}
+                )
+                state["rows"] += 1
+                state["of"] = max(state["of"], of)
+                state["parts"].add(index)
     return found
 
 
 def accounting_balance(
     plan: Mapping[str, Any], ledger: Mapping[str, Any]
 ) -> dict[str, Any]:
-    """The plan's own sums against the source ledger's counts, both sides written down.
+    """One item's ledger against the plan's sums: the shape a caller with one file has."""
+    return accounting_balance_of(plan, (ledger,))
+
+
+def accounting_balance_of(
+    plan: Mapping[str, Any], ledgers: Sequence[Mapping[str, Any]]
+) -> dict[str, Any]:
+    """The plan's own sums against the item ledgers' counts, both sides written down.
 
     `accounting` says "printed + excluded = source, by check" and nothing performed that check
     against the ledger, so a lost or a duplicated block left the summary short and the manifest
     filed a number nobody had compared. Each disagreement names the count, and the block where a
     block is what disagrees. A record that does not close may not be filed as a number.
 
+    **The ledgers are the edition's items, and the plan's sums are the edition's.** An edition may
+    print several items (`TASK-DK0291`), and a block number is per item: block 0 of `item-01` is
+    not block 0 of `item-00`. Comparing a two-item plan against the lead's ledger alone reported a
+    whole second story as a duplicate of the first, three blocks at a time (`TASK-DK0301`). So the
+    counts are keyed by item, and the totals are the sum over every item the pages carry.
+
     Counts are counts of **occurrences**: a block split across a page break prints its fragments,
     and the plan's own `part` record says how many to expect (`reconcile` remains the authority on
     what each fragment says; this is the accounting's own count).
     """
-    rows = [
-        row
-        for page in plan.get("pages") or ()
-        for region in page.get("regions") or ()
-        for row in (region.get("blocks") or {}).get("body") or ()
-    ]
-    occurrences = _occurrences(rows)
+    lead = _lead_item(plan)
+    occurrences = _occurrences(plan.get("pages") or (), lead)
     on_page = set(occurrences)
-    reading = {row.get("block") for row in ledger.get("reading") or ()}
-    excluded = {row.get("block") for row in ledger.get("excluded") or ()}
+    reading = {
+        (_item_of(one, lead), int(row["block"]))
+        for one in ledgers
+        for row in one.get("reading") or ()
+    }
+    excluded = {
+        (_item_of(one, lead), int(row["block"]))
+        for one in ledgers
+        for row in one.get("excluded") or ()
+    }
     accounting = plan.get("accounting") or {}
     gaps: list[dict[str, Any]] = []
     # One kind against its own three numbers: the promise a segment kind makes to itself.
@@ -113,16 +155,16 @@ def accounting_balance(
         if sums[sum_name] != measured[sum_name]:
             gaps.append(_gap(sum_name, sums[sum_name], measured[sum_name]))
     # A block with no page and a page with no source block are two different losses.
-    for what, blocks in (
+    for what, lost in (
         ("lost-block", sorted(reading - on_page)),
         ("unledgered-block", sorted(on_page - reading - excluded)),
         ("printed-but-excluded", sorted(excluded & on_page)),
     ):
-        if blocks:
-            gaps.append(_gap(what, None, None, blocks))
+        if lost:
+            gaps.append(_gap(what, None, None, [block for _, block in lost]))
     # A block reaches a page once, or as the fragments its own record declares — never twice in
     # full. Both directions are named: too many rows is a duplication, too few is a lost fragment.
-    for block, state in sorted(occurrences.items()):
+    for (item, block), state in sorted(occurrences.items()):
         declared = sorted(state["parts"])
         if state["rows"] == state["of"] and declared == list(range(1, state["of"] + 1)):
             continue
@@ -132,6 +174,7 @@ def accounting_balance(
                 state["rows"],
                 state["of"],
                 [block],
+                item=item or None,
             )
         )
     return {"closes": not gaps, "sums": sums, "ledger": measured, "gaps": gaps}

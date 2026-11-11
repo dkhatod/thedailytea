@@ -380,3 +380,74 @@ def test_a_single_page_has_no_continuation_to_explain() -> None:
     record = claims().continuation_cause(pages)
     assert record["cause"] is None
     assert record["pages"] == 1
+
+
+# 1 and 2 · the item is part of the block's identity
+def test_a_two_item_record_closes_on_both_shapes(
+    manifest_under_test: tuple[Any, Path],
+) -> None:
+    """`synthetic` prints two items; block 0 of `item-01` is not block 0 of `item-00`.
+
+    The plan covers 22 blocks of one item and 3 of another, and a block number is per item. Read
+    against the lead's ledger alone, the second story's three blocks looked like three duplicates
+    of the first's, so the phone (and the A4) could never close. The pair is the falsifier: every
+    item's ledger, every shape, and the sums equal on both sides.
+    """
+    module, out = manifest_under_test
+    material = json.loads(FIXTURE.read_text())
+    slice_report(
+        material, snapshot="probe", origin="", out_dir=out, surface_dir=SURFACE, write=True
+    )
+    for shape in ("a4", "phone"):
+        ledgers = sorted(path.name for path in (out / "probe").glob(f"ledger-{shape}-*.json"))
+        assert ledgers == [
+            f"ledger-{shape}-item-00.json",
+            f"ledger-{shape}-item-01.json",
+        ], f"one ledger per item, or the second story is unaccounted: {ledgers}"
+        plan = json.loads((out / "probe" / f"plan-{shape}.json").read_text())
+        record = module.accounting_record("probe", shape, plan)
+        assert record["closes"] is True, (shape, record["gaps"])
+        assert record["sums"] == record["ledger"], (shape, record["sums"], record["ledger"])
+        assert not [gap for gap in record["gaps"] if gap["what"] == "duplicated-block"]
+        # And the defect that was: the same plan against the lead's ledger alone.
+        lead = json.loads((out / "probe" / f"ledger-{shape}.json").read_text())
+        assert claims().accounting_balance(plan, lead)["closes"] is False, (
+            f"{shape}: one item's ledger cannot account for a two-item plan"
+        )
+
+
+def test_a_duplicate_inside_a_second_item_does_not_close() -> None:
+    """The item in the key does not blind the check: the same block twice still fails."""
+    plan = {
+        "lead": {"item": "item-00"},
+        "pages": [
+            {
+                "number": 1,
+                "item": "item-00",
+                "regions": [{"blocks": {"body": [{"block": 0, "kind": "paragraph"}]}}],
+            },
+            {
+                "number": 2,
+                "item": "item-01",
+                "regions": [
+                    {
+                        "blocks": {
+                            "body": [
+                                {"block": 0, "kind": "paragraph"},
+                                {"block": 0, "kind": "paragraph"},
+                            ]
+                        }
+                    }
+                ],
+            },
+        ],
+        "accounting": {"lede": {"source": 2, "printed": 2, "excluded": 0}},
+    }
+    ledgers = [
+        {"item": "item-00", "reading": [{"block": 0}], "excluded": []},
+        {"item": "item-01", "reading": [{"block": 0}], "excluded": []},
+    ]
+    gaps = claims().accounting_balance_of(plan, ledgers)["gaps"]
+    assert [gap["what"] for gap in gaps] == ["duplicated-block"], gaps
+    assert gaps[0]["blocks"] == [0], "the block a reader would look for"
+    assert gaps[0]["item"] == "item-01", "and the item it belongs to"
