@@ -47,10 +47,13 @@ def fields_of(item: BlockItem) -> frozenset[str]:
     payload it filled.
     """
     present: set[str] = set()
-    if (item.title or "").strip() or item.text.strip() or item.blocks:
-        # `title` is the envelope's own field and every item the paper reads has
-        # one; an item a caller built by hand may not, so it counts as carried
-        # whenever the item carries anything to print at all.
+    if item.title is None:
+        # An item a caller built by hand may not *state* a title at all: unknown is not absent, so
+        # it counts as carried whenever the item carries anything to print. A stated empty title
+        # is a title the paper does not have, and a look may refuse it (TASK-DK0266).
+        if item.text.strip() or item.blocks:
+            present.add("title")
+    elif item.title.strip():
         present.add("title")
     if _has_body(item):
         present.add("body")
@@ -162,6 +165,31 @@ def unmet(needs: frozenset[str], fields: frozenset[str] | None) -> tuple[str, ..
     return tuple(sorted(needs - fields))
 
 
+def culprit(items: Sequence[BlockItem], needs: frozenset[str]) -> BlockItem | None:
+    """The item whose own fields lack a look's needs — the one a refusal has to name.
+
+    A block-level answer is an intersection: the block went without a field because *one* item did,
+    and a reviewer needs that item, not the block in the abstract (TASK-DK0266). The first in
+    reading order is enough: it is the one that decided the intersection.
+    """
+    for item in items:
+        if unmet(needs, fields_of(item)):
+            return item
+    return None
+
+
+def subject(
+    block: str, items: Sequence[BlockItem], needs: frozenset[str], *, one_unit: bool
+) -> dict[str, object]:
+    """Who a block's refusal was taken about: the block, and the item that took the look from it."""
+    behind = culprit(items, needs)
+    return {
+        "scope": "block" if one_unit else "item",
+        "block": block,
+        "item": str(behind.item_version_id) if behind is not None else None,
+    }
+
+
 def eligible(fields: frozenset[str] | None, look: str) -> bool:
     """Whether an item carrying `fields` can print in `look` (derived, once)."""
     # The catalogue imports this module, so the lookup is local: the arrow
@@ -172,4 +200,12 @@ def eligible(fields: frozenset[str] | None, look: str) -> bool:
     return entry is not None and not unmet(entry.needs, fields)
 
 
-__all__ = ["block_fields", "eligible", "fields_of", "look_fields", "unmet"]
+__all__ = [
+    "block_fields",
+    "culprit",
+    "eligible",
+    "fields_of",
+    "look_fields",
+    "subject",
+    "unmet",
+]

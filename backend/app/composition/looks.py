@@ -40,132 +40,19 @@ from dataclasses import dataclass
 from typing import Literal
 
 from app.composition.capability import eligible, unmet
+from app.composition.capability import subject as name_subject
+from app.composition.look_catalogue import (
+    DEFAULT_LOOKS,
+    FALLBACK_LOOK,
+    LOOK_NAMES,
+    LOOKS,
+    ONE_UNIT_FLOWS,
+    Look,
+)
 
 Flow = Literal["columns", "stack", "grid", "grouped"]
-
-#: The flows that draw a block's items as one unit each, so the block takes a
-#: look only if every item can carry it (`capability.look_fields`).
-ONE_UNIT_FLOWS = frozenset({"grid", "grouped"})
 ChosenBy = Literal["reader", "automatic", "type_default"]
 Because = Literal["too_narrow", "role", "unmet"]
-
-
-@dataclass(frozen=True, slots=True)
-class Look:
-    """One entry of the catalogue: the rules the composer and the page share."""
-
-    name: str
-    min_span: int
-    max_span: int
-    needs: frozenset[str]
-    flow: Flow
-    unit: str
-    narrower: str | None
-
-    @property
-    def one_unit(self) -> bool:
-        """Whether the block draws each item as one indivisible unit.
-
-        A grid draws cells at one aspect and a grouped look draws day groups, so
-        the material must carry the look for *every* item. A stack or a column
-        flow places each item on its own rows, so an item may narrow on its own.
-        """
-        return self.flow in ONE_UNIT_FLOWS
-
-
-LOOKS: Mapping[str, Look] = {
-    "story": Look(
-        name="story",
-        min_span=6,
-        max_span=12,
-        # A story sets a body in columns: a headline with air under it is the
-        # defect this field exists to refuse, not a story.
-        needs=frozenset({"title", "body"}),
-        flow="columns",
-        unit="story",
-        narrower="brief",
-    ),
-    "brief": Look(
-        name="brief",
-        min_span=4,
-        max_span=12,
-        # A brief is a headline and a clipped body (page-contract §4): the same
-        # claim as a story, held to fewer rows.
-        needs=frozenset({"title", "body"}),
-        flow="stack",
-        unit="brief",
-        narrower="line",
-    ),
-    "line": Look(
-        name="line",
-        min_span=4,
-        max_span=12,
-        needs=frozenset({"title"}),
-        flow="stack",
-        unit="line",
-        narrower=None,
-    ),
-    "row": Look(
-        name="row",
-        min_span=4,
-        max_span=12,
-        needs=frozenset({"title"}),
-        flow="stack",
-        unit="row",
-        narrower="line",
-    ),
-    "tile": Look(
-        name="tile",
-        min_span=4,
-        max_span=12,
-        needs=frozenset({"art"}),
-        flow="grid",
-        unit="tile",
-        narrower="row",
-    ),
-    "agenda": Look(
-        name="agenda",
-        min_span=4,
-        max_span=12,
-        needs=frozenset({"when"}),
-        flow="grouped",
-        unit="agenda",
-        narrower="row",
-    ),
-    # A contents line names a story the paper prints later (ADR-0045). It draws
-    # as headlines and charges the pointer's headline rows, so it reuses the
-    # `line` page-contract unit rather than adding a second bound.
-    "contents": Look(
-        name="contents",
-        min_span=4,
-        max_span=12,
-        needs=frozenset({"title"}),
-        flow="stack",
-        unit="line",
-        narrower="line",
-    ),
-}
-
-#: Every name a layout may hold: Automatic plus a catalogue entry.
-LOOK_NAMES = frozenset(LOOKS) | {"auto"}
-
-# The default look per item type (design §6). A type absent here prints as a
-# brief, which is what an unknown plugin type gets.
-DEFAULT_LOOKS: Mapping[str, str] = {
-    "article": "story",
-    "newsletter": "story",
-    "track": "tile",
-    "album": "tile",
-    "podcast": "row",
-    "audio": "row",
-    "video": "tile",
-    "anime_episode": "tile",
-    "event": "agenda",
-    "release": "line",
-    "status_event": "line",
-    "photo": "tile",
-}
-FALLBACK_LOOK = "brief"
 
 # A lead prints as a story whatever the span; an authored rail never prints as
 # a three-across tile grid (design §7, lesson 120b6cb4).
@@ -207,6 +94,13 @@ class Resolution:
     because: Because | None = None
     missing: tuple[str, ...] = ()
     carries: tuple[str, ...] = ()
+    #: The candidate the capability check refused — the look whose `needs` the subject did not
+    #: carry — so a refusal names the decision it was taken under. `look`, `missing` and `carries`
+    #: then describe that candidate and not a neighbour's lack (ADR-0078, TASK-DK0266).
+    refused: str | None = None
+    #: Who was checked: `{"scope", "block", "item"}`. A block-level refusal names the item that took
+    #: the look from the block, so a placement never claims its neighbour's lack.
+    subject: Mapping[str, object] | None = None
 
     @property
     def refusal(self) -> dict[str, object] | None:
@@ -219,15 +113,32 @@ class Resolution:
         """
         if self.because != "unmet" or self.adjusted_from is None:
             return None
+        checked = self.refused or self.adjusted_from
         return {
             "kind": "device",
             "code": "look.unmet",
             "params": {
-                "look": self.adjusted_from,
+                # What the block asked for, what the role made of it, and which candidate was
+                # checked. The three are separate facts, so a reader can re-derive the decision
+                # instead of reading a refusal about the wrong candidate.
+                "requested": self.adjusted_from,
+                "look": checked,
+                "adjusted_from": self.adjusted_from,
                 "missing": list(self.missing),
                 "has": list(self.carries),
+                "subject": self.subject,
             },
         }
+
+
+def _checked(
+    named: tuple[str, Sequence[object], bool] | None, refused: str | None
+) -> Mapping[str, object] | None:
+    """Who was checked, when the caller said: the block, and the item behind its refusal."""
+    if named is None or refused is None or refused not in LOOKS:
+        return None
+    key, items, one_unit = named
+    return name_subject(key, items, LOOKS[refused].needs, one_unit=one_unit)  # type: ignore[arg-type]
 
 
 def default_look(item_types: Sequence[str]) -> str:
@@ -253,6 +164,7 @@ def resolve_look(
     style: str | None = None,
     media: str | None = None,
     fields: frozenset[str] | None = None,
+    named: tuple[str, Sequence[object], bool] | None = None,
 ) -> Resolution:
     """Resolve one block to one look (design §7). Never wider, never forbidden.
 
@@ -261,9 +173,10 @@ def resolve_look(
     keeps the look its authored style (or its media panel) already named, so an
     older paper composes exactly as it did.
 
-    `fields` is what the block's items can carry (`block_fields`), and it is
-    consulted **before** the span: a look the material cannot fill is refused
-    whatever room the page gives it, and the walk then narrows to the next look
+    `named` is `(block key, items, one_unit)`: who the decision is about, so a refusal names
+    the block and the item that took the look from it (TASK-DK0266). `fields` is what the block's
+    items can carry (`block_fields`), consulted **before** the span: a look the material cannot
+    fill is refused whatever room the page gives it, and the walk then narrows to the next look
     that can carry the item rather than jumping to the fallback. `None` means
     the caller has not seen the material, and then nothing is refused: an
     unknown is not an accusation.
@@ -292,6 +205,7 @@ def resolve_look(
 
     carried = tuple(sorted(fields)) if fields is not None else ()
     resolved, missing = wanted, ()
+    refused: str | None = None
     while True:
         entry = LOOKS.get(resolved)
         if entry is None:
@@ -304,8 +218,15 @@ def resolve_look(
                 because=because or "too_narrow",
                 missing=missing,
                 carries=carried,
+                refused=refused,
+                subject=_checked(named, refused),
             )
         lacking = unmet(entry.needs, fields)
+        if lacking and refused is None:
+            # The candidate that was actually checked and refused, with its own lack: a later step
+            # that narrows only for space must not overwrite this sentence.
+            refused = resolved
+            missing = tuple(sorted(lacking))
         if lacking:
             reason: Because = "unmet"
         elif span < entry.min_span:
@@ -320,6 +241,8 @@ def resolve_look(
                 because=because,
                 missing=missing,
                 carries=carried,
+                refused=refused,
+                subject=_checked(named, refused),
             )
         adjusted_from = adjusted_from or wanted
         # The last rule that moved the choice decides the printed look, so
@@ -327,7 +250,7 @@ def resolve_look(
         # went without, so a story that narrowed for space and then for want of a
         # body still names the body (the narrower looks ask for fewer fields).
         because = reason
-        missing = tuple(sorted(set(missing) | set(lacking)))
+        missing = missing or tuple(sorted(lacking))
         if entry.narrower is None:
             return Resolution(
                 look=resolved,
@@ -336,6 +259,8 @@ def resolve_look(
                 because=because,
                 missing=missing,
                 carries=carried,
+                refused=refused,
+                subject=_checked(named, refused),
             )
         resolved = entry.narrower
 

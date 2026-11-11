@@ -369,7 +369,16 @@ def test_a_refused_look_is_frozen_with_the_field_it_lacked() -> None:
     assert presented["look_refused"] == {
         "kind": "device",
         "code": "look.unmet",
-        "params": {"look": "story", "missing": ["body"], "has": ["art", "title"]},
+        # The candidate that was checked, what was asked for, what it lacked and carried, and who
+        # was checked: a reviewer re-derives the decision without reading the code (TASK-DK0266).
+        "params": {
+            "requested": "story",
+            "look": "story",
+            "adjusted_from": "story",
+            "missing": ["body"],
+            "has": ["art", "title"],
+            "subject": {"scope": "item", "block": "one", "item": str(video.item_version_id)},
+        },
     }
     # The solver and the page resolve the same pair, so a width is never priced
     # for a look the block does not print.

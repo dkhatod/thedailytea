@@ -376,11 +376,11 @@ def resolve_block(
     """
     types = [item.item_type for item in block.items]
     wanted = resolve_look(span, types, look=block.look, style=style, media=block.media)
-    entry = LOOKS.get(wanted.look)
-    print_once = entry.one_unit if entry is not None else True
+    print_once = getattr(LOOKS.get(wanted.look), "one_unit", True)
     fields = look_fields(block.items, one_unit=print_once)
+    who = (block.key, block.items, print_once)  # so a refusal names the block and the item
     resolved = resolve_look(
-        span, types, look=block.look, style=style, media=block.media, fields=fields
+        span, types, look=block.look, style=style, media=block.media, fields=fields, named=who
     )
     entry = LOOKS.get(resolved.look)
     if entry is None or entry.one_unit:
