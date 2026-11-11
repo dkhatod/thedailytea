@@ -132,13 +132,31 @@ def opening_join(
     def decline(why: str, **params: Any) -> None:
         """The producer looked and passed. Stated on the **page**, not as a finding about the
         contract: this is not a defect (a deep page is not a hole), and a showcase page that
-        carries nothing must still say what the day had instead (`movement_for`, turn C)."""
+        carries nothing must still say what the day had instead (`movement_for`, turn C).
+
+        The record is the whole decision in one place (ADR-0087 condition 3): the candidate
+        (`next_item`), its real cost (`needed_px`), the room (`free_px`), the ordering
+        consequence (`own_last_px`, `own_last_block`, `own_last_whole_px`, `own_last_basis`),
+        the decision (`why`) and the page as drawn (`drawn_px`, `drawn_share`) — so a reader
+        never joins it to the page row to see what the page became. **The metric is advisory**:
+        it reports what a page considered and what it became, and never becomes a gate, because
+        a page may rightly stay short.
+        """
+        here = furniture.capacity_for(box, receiving.role, receiving.number)
+        drawn = float(receiving.used_px or 0.0)
         pages[-1] = replace(
             receiving,
             opening_refused=Reason(
                 "page",
                 "page.opening-declined",
-                {"page": receiving.number, "next_item": giving.item, "why": why, **params},
+                {
+                    "page": receiving.number,
+                    "next_item": giving.item,
+                    "why": why,
+                    "drawn_px": round(drawn, 1),
+                    "drawn_share": round(drawn / here, 3) if here > 0 else None,
+                    **params,
+                },
             ),
         )
         return None

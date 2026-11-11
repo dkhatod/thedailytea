@@ -184,3 +184,38 @@ def test_an_edition_with_no_content_page_states_no_ends():
     assert curve_for(close, A4)["loudest"] is None
     assert curve_for(close, A4)["quietest"] is None
     assert curve_for(close, A4)["counts"] == {"close": 1}
+
+
+def test_a_declined_opening_states_all_five_facts_in_one_record():
+    """ADR-0087 condition 3: a decision is reviewable in one record, not two.
+
+    Four of the five facts were already here — the candidate, its real cost, the room, the
+    ordering consequence and the decision — and the fifth, **the page as drawn**, lived only on
+    the page row, so a reviewer had to join two records to see what the page became.
+    `drawn_px`/`drawn_share` put it in one place. The metric stays advisory: it reports what a
+    page considered and what it became, and never gates, because a page may rightly stay short.
+    """
+    import json
+    from pathlib import Path
+
+    from app.composition.intent import build_intent
+    from app.composition.intent.pages import plan_sequence
+    from app.composition.intent.profile import profile_material
+    from app.composition.stance import STANCE_DIR, load_stance
+
+    frozen = Path(__file__).resolve().parents[2] / "harness-local" / "freeze"
+    path = frozen / "directory" / "material.json"
+    if not path.exists():
+        pytest.skip("no frozen corpus in this checkout")
+    material = json.loads(path.read_text())
+    voice = load_stance(STANCE_DIR / "broadside.toml")
+    contract = build_intent(material, sequence=plan_sequence(profile_material(material), voice))
+    declined = [page.opening_refused for page in contract.pages if page.opening_refused]
+    assert declined, "the corpus must decline an opening, or this proves nothing"
+    told = declined[0].params
+    for name in ("next_item", "needed_px", "free_px", "own_last_px", "why"):
+        assert name in told, f"the record must state {name}: {sorted(told)}"
+    assert told["drawn_px"] == round(contract.pages[int(told["page"]) - 1].used_px, 1), (
+        "the page as drawn is in the record, not only on the row"
+    )
+    assert isinstance(told["drawn_share"], float) and 0.0 < told["drawn_share"] <= 1.0
