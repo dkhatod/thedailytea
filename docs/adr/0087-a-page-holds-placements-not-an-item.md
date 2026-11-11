@@ -62,6 +62,63 @@ the one that names the reader-visible fact:
 - Grid monotony is now **reported, not fixed**: `review.monotone` still counts fourteen consecutive two-column pages, and a
   placement cannot change it — only a stance or a device can.
 
+## What this record over-claimed (corrected 2026-11-11, after a code review)
+
+A review traced the consumers rather than trusting the ADR, and found four claims here that were **wider than the evidence**. Each
+is corrected below; the decision itself stands.
+
+### 1 · "Every consumer reads placements" — **not the production adapter**
+
+`backend/app/services/compose_intent.py`'s `_placements()` still takes `story = str(page.get("item") or "")` **outside** its loop
+over regions and resolves every region against it. A probe with one region of item A and one of item B produced **A, A**. The
+development route was fixed; **the production edition-writing path was not.** A shared page that persists the wrong item is worse
+than a page that cannot hold two, because the reader is told the wrong story owns the text.
+
+*Witness required:* compose a real two-item shared page, **persist the edition**, reopen it through the production reader, and
+assert each region's own title, source, item-version identity, text and continuation.
+
+### 2 · "A region's blocks belong to the region" — true for blocks, **false for `part`/`parts`**
+
+`fromPlan.ts` resolves a region's blocks against its own item, and still computes the page's `part`/`parts` from `page.item` and
+assigns them to **every** region. So a story that **opens** on another story's continuation page is marked part 2 rather than part
+1, and the reader that shows a title only on part 1 can hide the new story's headline. The existing shared-page fixture puts the
+shared page first, which is exactly the case that cannot expose this.
+
+*Witness required:* page 1 starts A, page 2 continues A **and opens B**, page 3 continues B — rendered, asserting B's headline and
+source appear **once**, B's next page is marked its continuation, and no text or attribution crosses.
+
+### 3 · "A showcase page that carries nothing says why" — **there is a path that relabels instead**
+
+`steps.movement_for` has a fallback: an early page that wants breadth, with neither an `opening_refused` record nor a
+`page.next-story-refused` step, returns `_quiet_or_deeper()`. Measured on a one-story front followed by its continuation: **front
+movement `deeper`, no reason emitted.**
+
+So a movement must distinguish three things, not one:
+
+| | what it is |
+|---|---|
+| **intended movement** | the job the edition wanted the sheet to do (`showcase`, `deeper`, `quiet`, `close`) |
+| **observed outcome** | how many placements landed, and what they are |
+| **the reason** | why the intent was or was not met — no suitable opening existed, it did not fit, a picture took the room |
+
+Without the first of those, a metric can improve by renaming the page.
+
+### 4 · "The plan's pages equal the drawn sheets, including a close page" — **dev route only**
+
+The production `_placements()` builds rows from regions, so a close-page plan with counts and no regions yields **0 placements**.
+The close page draws in the **development** reader; the production path is unproved. The claim is narrowed to the surface it was
+measured on.
+
+### 5 · "A fall in total free space is arithmetically impossible" — **conserved only under this move's assumptions**
+
+It is conserved when total capacity and total used space are unchanged — which is what a placement move does. Removing a page,
+changing geometry or furniture, or reflowing text can move the totals. The measured **1464.6 → 1464.6** is evidence for *this* move,
+not a law.
+
+And **"target zero" needs a denominator**, or it becomes the new quota: for every short showcase page, report the candidate opening
+considered, its real cost (heading, source, minimum useful body), the room available, whether sharing would preserve reading order,
+the decision and its reason, and **the page as drawn**. Review the decision, not the counter.
+
 ## What this does not decide
 
 - **How many columns a page takes** — that is the stance's, and it is what will move the monotony number.
