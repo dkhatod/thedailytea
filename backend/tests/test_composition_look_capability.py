@@ -19,15 +19,18 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Mapping
+from datetime import UTC, datetime
 from typing import Any, cast
 
 import pytest
 
-from app.composition.arrange import look_at
+from app.composition.arrange import look_at, resolve_block
 from app.composition.capability import block_fields, eligible, fields_of, unmet
 from app.composition.facets import facets_of
+from app.composition.items import block_item
 from app.composition.layout import Block, BlockItem, PageGeometry, Section, solve
 from app.composition.looks import DEFAULT_LOOKS, LOOKS, resolve_look
+from app.composition.pipeline import ItemRef
 from app.composition.typography import TypeSpec
 
 SPEC = TypeSpec()
@@ -456,3 +459,110 @@ def test_a_grid_look_is_still_refused_for_the_whole_block() -> None:
     # not become a grid beside a plate. A row draws a thumbnail, and a row
     # without one prints a plate (design §5.4), so all four stay rows.
     assert _fields_of_placements(plan) == ["row"] * 4
+
+
+# --- Reading order survives the split --------------------------------------
+#
+# A block that prints in two looks still reads in source order: an item's
+# headline never jumps ahead of the part of the item before it, and a story's
+# tail finishes before the next item of the same block starts. A block *beside*
+# it may share the band with that tail: that is the sheet's business.
+
+
+def _long_story(title: str = "Long one") -> BlockItem:
+    return BlockItem(
+        item_version_id=uuid.uuid4(),
+        text=f"{title}\n" + "\n".join("Sentence." * 40 for _ in range(30)),
+        blocks=tuple({"kind": "paragraph", "text": "Sentence. " * 40} for _ in range(30)),
+        title=title,
+        item_type="article",
+    )
+
+
+class _Row:
+    """A read row as the read API hands one over (`items.Candidate`)."""
+
+    def __init__(self, kind: str, title: str, payload: dict[str, object]) -> None:
+        self.ref = ItemRef(
+            item_id=uuid.uuid4(),
+            item_version_id=uuid.uuid4(),
+            canonical_url=f"https://a.example/{uuid.uuid4()}",
+            published_at=datetime(2026, 11, 1, tzinfo=UTC),
+            first_seen_at=datetime(2026, 11, 1, tzinfo=UTC),
+            source_alias="alpha",
+            kind=kind,
+        )
+        self.title = title
+        self.payload = payload
+        self.item_type = kind
+        self.source_id = uuid.uuid4()
+
+
+def _item_read(kind: str, title: str, payload: dict[str, object]) -> BlockItem:
+    """The production conversion: `items.block_item` from a read row."""
+    return block_item(_Row(kind, title, payload), {})
+
+
+def test_the_production_path_refuses_a_story_for_an_item_with_no_body() -> None:
+    """The real conversion, on a payload with a headline and no text at all.
+
+    A separate test from the fixtures this task corrected: those carry the
+    material their names claim, so only this one proves the fallback still
+    happens where no fixture was touched.
+    """
+    item = _item_read("article", "A headline", {"summary": "Preview.", "author": "Ada"})
+    assert "body" not in fields_of(item)
+    block = Block(key="one", items=(item,))
+    resolved = resolve_block(block, 12, style=None)[0]
+    assert (resolved.look, resolved.because, resolved.missing) == ("line", "unmet", ("body",))
+    assert _fields_of_placements(_solve(block)) == ["line"]
+
+
+def test_the_production_path_refuses_a_tile_for_an_item_with_no_art() -> None:
+    item = _item_read("video", "A talk", {"channel": "A channel"})
+    assert "art" not in fields_of(item)
+    block = Block(key="one", items=(item,), media="video")
+    resolved, runs = resolve_block(block, 12, style=None)
+    assert (resolved.look, resolved.because, resolved.missing) == ("row", "unmet", ("art",))
+    assert [run.look for run in runs] == ["row"]
+    assert _fields_of_placements(_solve(block)) == ["row"]
+
+
+def test_a_deferred_tail_finishes_before_the_next_item_of_the_same_block() -> None:
+    """The interrupt the split introduced: a line printed above a story's tail."""
+    long_story = _long_story()
+    thin = _story("Thin one", None)
+    plan = solve(
+        sections=[
+            Section(key="front", pages=None, blocks=(Block(key="one", items=(long_story, thin)),))
+        ],
+        geometry=PageGeometry(),
+        type_spec=SPEC,
+        masthead=False,
+    )
+    order = [placement.item_version_id for placement in plan.placements]
+    parts = [index for index, item in enumerate(order) if item == long_story.item_version_id]
+    thin_parts = [index for index, item in enumerate(order) if item == thin.item_version_id]
+    assert parts, "the long story printed"
+    assert thin_parts, "the thin item printed"
+    assert len(parts) > 1, "the long story continued, which is the case under test"
+    printed = [
+        (
+            placement.page,
+            "long" if placement.item_version_id == long_story.item_version_id else "thin",
+        )
+        for placement in plan.placements
+    ]
+    assert max(parts) < min(thin_parts), (
+        "a later item's headline printed above the story's tail: " + repr(printed)
+    )
+    # The continuation keeps its own frozen facts, and the thin item keeps its
+    # narrower one: a past edition says which unit is which.
+    for placement in plan.placements:
+        facts = cast(dict[str, Any], placement.display["presented_as"])
+        if placement.item_version_id == long_story.item_version_id:
+            assert facts["look"] == "story"
+        else:
+            assert facts["look"] == "line"
+            assert facts["look_adjusted_from"] == "story"
+            assert facts["look_because"] == "unmet"
