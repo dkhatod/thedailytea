@@ -62,3 +62,22 @@ dateline: the difference of the two reserves cannot contain that extra line, whi
 `The Daily Tea · No. 1` sits **7.6px** into the body's first line. It is short by the dateline's own
 line (~14.5px at this measure), not by a rounding. Falsifier: no element of the crown shares a row
 with the body's first line, on all four snapshots.
+## The 27px is not in the plan (mixed-day A4 p4, p5, p6)
+Measured on the composer at `1658a5c9`, `mixed-day` A4 is 8 pages and **none is over its box on
+paper**: `reserve_px + used_px / columns - content_h` is `-585.06` (p4), `-647.16` (p5), `-744.81`
+(p6). Those three pages are between two and three quarters of a box **empty**. So the round's `+27`
+is the **drawn** page and not a reserve shortfall: 27.0 = 22.5 x 1.2 exactly, and **nothing in this
+plan is 27.0** (line 22.5, para_gap 11.7, head 95.0, reserve 130.3). Naming it blind would be a tenth
+finding. It needs the audit's `first_row` on those three pages, which the owner's round can produce
+and the composer cannot.
+The one term all three share: `region.head.h_px = 95.0` is **drawn** and the page reserves
+`base 130.3 + 0`, because `reading` is not in `HEAD_ALWAYS` (`furniture.reserve` says why: charging
+it cost `long-read` its shared page). 95.0 - 45.0 = **50.0 short**, not 27.
+## The phone's shared cause: the reserve states two head lines and the region draws four
+`mixed-day` phone p1: `reserve_px 389.4`, `regions[0].head.h_px 428.0` — **the page reserves less
+than the head it states**, by 38.6px. Same class on every phone reading page: head `95.0` against
+`90.2`. `ROLE_HEAD_LINES` is a stated guess ("two lines"), the region's own block is measured, and
+`reserve` cannot see the words. The front's title wraps to **four** display lines at a 358px measure.
+That is a provable under-charge and it is the `chrome-mismatch` family: drawn furniture is larger
+than the reserve that was charged for it. The fix belongs in `reserve` as a floor from the page's own
+regions, not as a bigger guess.
