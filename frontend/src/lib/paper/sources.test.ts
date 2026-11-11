@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+	anilistUserFromInput,
+	parseYoutubeLink,
+	youtubeFromInput,
+	youtubeName,
 	asSourceResult,
 	cityFromInput,
 	cityName,
@@ -13,6 +17,8 @@ import {
 	groupSources,
 	isAdded,
 	lastSuccessText,
+	parseTags,
+	seedTagFor,
 	setupPlugins,
 	statusLabel
 } from './sources';
@@ -30,14 +36,23 @@ describe('plugins that get a generic setup card', () => {
 	it('leaves out substack, which has its own platform (ADR-0043)', () => {
 		// Kept in, it would be a second "Substack" platform with the same key,
 		// and a setup card that adds a Substack around its own add flow.
-		const ids = setupPlugins([plugin('all_events'), plugin('rss'), plugin('substack')]).map(
-			(p) => p.id
-		);
-		expect(ids).toEqual(['all_events', 'rss']);
+		const ids = setupPlugins([
+			plugin('all_events'),
+			plugin('anilist'),
+			plugin('rss'),
+			plugin('substack'),
+			plugin('youtube')
+		]).map((p) => p.id);
+		expect(ids).toEqual(['all_events', 'anilist', 'rss', 'youtube']);
 	});
 });
 
-const base = { health: 'ok', last_run_status: 'ok', last_run_error: null };
+const base = {
+	health: 'ok',
+	last_run_status: 'ok',
+	last_run_error: null,
+	last_run_error_detail: null
+};
 
 describe('status label', () => {
 	it('names each health in a word', () => {
@@ -53,12 +68,34 @@ describe('error note', () => {
 		expect(errorNote({ ...base })).toBeNull();
 	});
 
+	it('names a private AniList profile, not a missing login', () => {
+		// AniList sources have no login (ADR-0045): "Add it in Settings" would
+		// send the reader looking for a field that does not exist.
+		const failed = {
+			health: 'failed',
+			last_run_status: 'failed',
+			last_run_error: 'auth_required'
+		};
+		expect(errorNote({ ...failed, plugin_id: 'youtube' })).toMatch(/refused the YouTube API key/);
+		expect(errorNote({ ...failed, plugin_id: 'anilist' })).toBe(
+			'This AniList profile is private. Make it public on AniList to follow it.'
+		);
+		expect(errorNote({ ...failed, plugin_id: 'substack' })).toBe(
+			'Needs a login. Add it in Settings.'
+		);
+		// A code AniList does not override keeps the general sentence.
+		expect(errorNote({ ...failed, last_run_error: 'parse_error', plugin_id: 'anilist' })).toBe(
+			'Did not return a readable feed. Check the address in Settings.'
+		);
+	});
+
 	it('says a timeout will be retried while the source is retrying', () => {
 		expect(
 			errorNote({
 				health: 'degraded',
 				last_run_status: 'failed',
-				last_run_error: 'timeout'
+				last_run_error: 'timeout',
+				last_run_error_detail: null
 			})
 		).toBe('Timed out. It will be tried again before your next edition.');
 	});
@@ -68,7 +105,8 @@ describe('error note', () => {
 			errorNote({
 				health: 'degraded',
 				last_run_status: 'failed',
-				last_run_error: 'not_found'
+				last_run_error: 'not_found',
+				last_run_error_detail: null
 			})
 		).toBe('Address not found. Check it in Settings.');
 	});
@@ -78,7 +116,8 @@ describe('error note', () => {
 			errorNote({
 				health: 'failed',
 				last_run_status: 'failed',
-				last_run_error: 'timeout'
+				last_run_error: 'timeout',
+				last_run_error_detail: null
 			})
 		).toBe('Timed out.');
 	});
@@ -88,9 +127,81 @@ describe('error note', () => {
 			errorNote({
 				health: 'failed',
 				last_run_status: 'failed',
-				last_run_error: 'something_new'
+				last_run_error: 'something_new',
+				last_run_error_detail: null
 			})
 		).toBe('Could not be fetched.');
+	});
+
+	it('names the status a refusing host answered with', () => {
+		expect(
+			errorNote({
+				health: 'degraded',
+				last_run_status: 'failed',
+				last_run_error: 'refused',
+				last_run_error_detail: 'http 400'
+			})
+		).toBe('Refused our request (http 400). Nothing on your side will fix it.');
+	});
+
+	it('never promises a retry for a refusal, even while it is retrying', () => {
+		expect(
+			errorNote({
+				health: 'failed',
+				last_run_status: 'failed',
+				last_run_error: 'refused',
+				last_run_error_detail: 'http 405'
+			})
+		).not.toContain('tried again');
+	});
+
+	it('says a refusal that carried no detail', () => {
+		expect(
+			errorNote({
+				health: 'failed',
+				last_run_status: 'failed',
+				last_run_error: 'refused',
+				last_run_error_detail: null
+			})
+		).toBe('Refused our request. Nothing on your side will fix it.');
+	});
+});
+
+describe('a YouTube source that did not answer', () => {
+	// The plugin reads the public feed when a configured key's API call fails,
+	// so the kind alone cannot say what to do: the run's detail does.
+	const DOWN =
+		'YouTube did not answer. This is usually their outage; the next fetch will try again.';
+	const unreachable = (last_run_error_detail: string | null) =>
+		errorNote({
+			health: 'degraded',
+			last_run_status: 'failed',
+			last_run_error: 'unreachable',
+			last_run_error_detail,
+			plugin_id: 'youtube'
+		});
+
+	it('states the fact, with no advice, when no detail says which path failed', () => {
+		expect(unreachable(null)).toBe(DOWN);
+		expect(unreachable('http 503')).toBe(DOWN);
+	});
+
+	it('offers the API key as a possibility when the public feed is the one that failed', () => {
+		expect(unreachable('youtube feed answered 404')).toBe(
+			`${DOWN} A key in Settings may read the API instead.`
+		);
+	});
+
+	it('names clearing the key when the API is the one that failed', () => {
+		expect(unreachable('youtube api answered 429')).toBe(
+			'The API key was refused or the quota is spent. Clearing it returns this source to the public feed.'
+		);
+	});
+
+	it('never promises that a key avoids it', () => {
+		for (const detail of [null, 'http 503', 'youtube feed answered 404']) {
+			expect(unreachable(detail)).not.toMatch(/avoids it|will fix|always/i);
+		}
 	});
 });
 
@@ -156,10 +267,12 @@ const src = (over: Partial<Source>): Source => ({
 	name: 'A',
 	plugin_id: 'rss',
 	tags: [],
+	channels: [],
 	feed_url: 'https://a.example/feed',
 	health: 'ok',
 	last_run_status: 'ok',
 	last_run_error: null,
+	last_run_error_detail: null,
 	last_run_at: null,
 	last_success_at: null,
 	last_run_items: 5,
@@ -170,6 +283,7 @@ describe('containers by platform', () => {
 	it('puts Substacks in one container, local events in their own, other feeds in another', () => {
 		const groups = groupSources([
 			src({ id: '1', tags: ['substack'] }),
+			src({ id: '5', plugin_id: 'anilist' }),
 			src({ id: '2', plugin_id: 'all_events' }),
 			src({ id: '3' }),
 			src({ id: '4', tags: ['substack'] })
@@ -177,6 +291,7 @@ describe('containers by platform', () => {
 		expect(groups.map((g) => [g.label, g.sources.length])).toEqual([
 			['Substack', 2],
 			['Local events', 1],
+			['Anime & manga', 1],
 			['Website feeds', 1]
 		]);
 	});
@@ -289,7 +404,114 @@ describe('a city, as the allevents.in URL spells it', () => {
 	});
 });
 
+describe('an AniList profile, as the plugin stores its user', () => {
+	it('reads the user from a profile link, lowercased', () => {
+		// AniList names are case-insensitive: the lowercase name is one source.
+		expect(anilistUserFromInput('https://anilist.co/user/Lif428/')).toEqual({ username: 'lif428' });
+		expect(anilistUserFromInput('anilist.co/user/reader/animelist')).toEqual({ username: 'reader' });
+		expect(anilistUserFromInput('https://www.anilist.co/user/reader?x=1')).toEqual({
+			username: 'reader'
+		});
+	});
+
+	it('takes a typed username, with or without @', () => {
+		expect(anilistUserFromInput('Reader')).toEqual({ username: 'reader' });
+		expect(anilistUserFromInput('@reader')).toEqual({ username: 'reader' });
+	});
+
+	it('refuses what is not an AniList user', () => {
+		expect(anilistUserFromInput('')).toHaveProperty('error');
+		expect(anilistUserFromInput('two words')).toHaveProperty('error');
+		expect(anilistUserFromInput('a'.repeat(21))).toHaveProperty('error');
+		// A link to another site is never slugged into a username.
+		expect(anilistUserFromInput('https://example.com/user/reader')).toEqual({
+			error: 'That link is not an AniList profile.'
+		});
+		// An AniList link that is not a profile names what to paste.
+		expect(anilistUserFromInput('https://anilist.co/anime/1')).toHaveProperty('error');
+	});
+});
+
+describe('a YouTube link, as the youtube plugin stores it', () => {
+	const channel = 'UCBJycsmduvYEL83R_U4JriQ';
+
+	it('reads every channel form', () => {
+		expect(parseYoutubeLink('https://www.youtube.com/@MKBHD/videos')).toEqual({
+			url: 'https://www.youtube.com/@mkbhd'
+		});
+		expect(parseYoutubeLink(`youtube.com/channel/${channel}/featured`)).toEqual({
+			url: `https://www.youtube.com/channel/${channel}`
+		});
+		expect(parseYoutubeLink('https://m.youtube.com/c/mkbhd')).toEqual({
+			url: 'https://www.youtube.com/c/mkbhd'
+		});
+		expect(parseYoutubeLink('https://www.youtube.com/user/marquesbrownlee')).toEqual({
+			url: 'https://www.youtube.com/user/marquesbrownlee'
+		});
+		expect(
+			parseYoutubeLink(`https://www.youtube.com/feeds/videos.xml?channel_id=${channel}`)
+		).toEqual({ url: `https://www.youtube.com/channel/${channel}` });
+	});
+
+	it('reads a playlist and its feed', () => {
+		const list = 'PLBsP89CPrMeM2MmF4suOeT0vsic9nEC2Y';
+		const url = `https://www.youtube.com/playlist?list=${list}`;
+		expect(parseYoutubeLink(`https://music.youtube.com/playlist?list=${list}&si=x`)).toEqual({ url });
+		expect(
+			parseYoutubeLink(`https://www.youtube.com/feeds/videos.xml?playlist_id=${list}`)
+		).toEqual({ url });
+	});
+
+	it('keeps a video as its watch address, from any video link', () => {
+		const url = 'https://www.youtube.com/watch?v=g6Die8gVFn0';
+		for (const link of [
+			'https://www.youtube.com/watch?v=g6Die8gVFn0&t=42s',
+			'https://youtu.be/g6Die8gVFn0?si=abc',
+			'https://www.youtube.com/shorts/g6Die8gVFn0',
+			'https://www.youtube.com/live/g6Die8gVFn0',
+			'https://www.youtube.com/embed/g6Die8gVFn0'
+		]) {
+			expect(parseYoutubeLink(link)).toEqual({ url });
+		}
+	});
+
+	it('names what it cannot follow, and leaves other sites alone', () => {
+		expect(parseYoutubeLink('https://www.youtube.com/')).toHaveProperty('error');
+		expect(parseYoutubeLink('https://www.youtube.com/watch?v=short')).toHaveProperty('error');
+		expect(parseYoutubeLink('https://youtu.be/')).toHaveProperty('error');
+		expect(parseYoutubeLink('https://notyoutube.com/@someone')).toBeNull();
+		expect(parseYoutubeLink('https://www.youtube.com.evil.example/@x')).toBeNull();
+		expect(parseYoutubeLink('https://hnrss.org/frontpage')).toBeNull();
+	});
+
+	it('takes a bare @handle in the setup card, and refuses another site', () => {
+		expect(youtubeFromInput('@MKBHD')).toEqual({ url: 'https://www.youtube.com/@mkbhd' });
+		expect(youtubeFromInput('')).toHaveProperty('error');
+		expect(youtubeFromInput('https://vimeo.com/123')).toEqual({
+			error: 'That link is not a YouTube channel, playlist or video.'
+		});
+	});
+
+	it('names a new source from its address', () => {
+		expect(youtubeName('https://www.youtube.com/@mkbhd')).toBe('@mkbhd');
+		expect(youtubeName('https://www.youtube.com/c/mkbhd')).toBe('mkbhd');
+		expect(youtubeName(`https://www.youtube.com/channel/${channel}`)).toBe('YouTube channel');
+		expect(youtubeName('https://www.youtube.com/playlist?list=PLx0000000')).toBe('YouTube playlist');
+		expect(youtubeName('https://www.youtube.com/watch?v=g6Die8gVFn0')).toBe('YouTube channel');
+	});
+});
+
 describe('which plugin takes a pasted link', () => {
+	it('takes an AniList profile link as an AniList source', () => {
+		expect(detectSource('https://anilist.co/user/Reader/')).toEqual({
+			kind: 'anilist',
+			username: 'reader'
+		});
+		expect(detectSource('https://anilist.co/anime/1')).toHaveProperty('error');
+		// A look-alike host is just a link, not AniList.
+		expect(detectSource('https://notanilist.co/user/reader')).toEqual({ kind: 'feed' });
+	});
+
 	it('reads the city from an allevents.in link', () => {
 		expect(detectSource('https://allevents.in/blacksburg')).toEqual({
 			kind: 'allevents',
@@ -334,9 +556,6 @@ describe('which plugin takes a pasted link', () => {
 	});
 
 	it('names a platform that has no plugin yet', () => {
-		expect(detectSource('https://www.youtube.com/@someone')).toEqual({
-			error: 'No plugin found for youtube.com.'
-		});
 		expect(detectSource('vimeo.com/123')).toEqual({ error: 'No plugin found for vimeo.com.' });
 		expect(detectSource('https://open.spotify.com/show/1')).toEqual({
 			error: 'No plugin found for open.spotify.com.'
@@ -362,15 +581,25 @@ describe('which plugin takes a pasted link', () => {
 	});
 
 	it('still tries a blocked site that serves feeds when the address is a feed', () => {
-		expect(detectSource('https://www.youtube.com/feeds/videos.xml?channel_id=UCabc')).toEqual({
-			kind: 'feed'
-		});
 		expect(detectSource('https://news.google.com/rss')).toEqual({ kind: 'feed' });
 		expect(detectSource('https://vimeo.com/channels/staffpicks/videos/rss')).toEqual({
 			kind: 'feed'
 		});
 		// ...but a page on the same site is refused.
-		expect(detectSource('https://www.youtube.com/@someone')).toHaveProperty('error');
+		expect(detectSource('https://vimeo.com/someone')).toHaveProperty('error');
+	});
+
+	it('takes a YouTube link as a YouTube source, before the unsupported list', () => {
+		// ADR-0046: the plugin reads it; a YouTube feed added as a plain feed
+		// printed nothing (it has no article text).
+		expect(detectSource('https://www.youtube.com/@MKBHD')).toEqual({
+			kind: 'youtube',
+			url: 'https://www.youtube.com/@mkbhd'
+		});
+		expect(
+			detectSource('https://www.youtube.com/feeds/videos.xml?channel_id=UCBJycsmduvYEL83R_U4JriQ')
+		).toEqual({ kind: 'youtube', url: 'https://www.youtube.com/channel/UCBJycsmduvYEL83R_U4JriQ' });
+		expect(detectSource('https://www.youtube.com/results?search_query=x')).toHaveProperty('error');
 	});
 
 	it('does not mistake a look-alike host for a blocked site', () => {
@@ -387,16 +616,62 @@ describe('which plugin takes a pasted link', () => {
 	});
 });
 
-describe('a feed that reads fine but gives the paper nothing', () => {
-	it('says so, plainly', () => {
-		expect(emptyNote({ health: 'ok', last_run_items: 0 })).toBe(
-			'No full articles in this feed, so it adds nothing to your paper.'
+describe('a source that reads fine but gives the paper nothing', () => {
+	const FEED = 'No full articles in this feed, so it adds nothing to your paper.';
+
+	// One table keyed by plugin id: a quiet plugin source says what it would
+	// have printed, and a feed keeps the sentence that is true of a feed.
+	const OWN_WORDS: [string, string][] = [
+		['all_events', 'No events in your window right now.'],
+		['youtube', 'No videos since the last edition.'],
+		['anilist', 'Nothing new on this list.']
+	];
+
+	for (const [plugin, sentence] of OWN_WORDS) {
+		it(`gives a quiet ${plugin} source its own sentence`, () => {
+			expect(emptyNote({ health: 'ok', last_run_items: 0, plugin_id: plugin })).toBe(sentence);
+		});
+	}
+
+	it('keeps the feed sentence for a feed and for a Substack', () => {
+		expect(emptyNote({ health: 'ok', last_run_items: 0 })).toBe(FEED);
+		expect(emptyNote({ health: 'ok', last_run_items: 0, plugin_id: 'rss' })).toBe(FEED);
+		expect(emptyNote({ health: 'ok', last_run_items: 0, plugin_id: 'substack' })).toBe(FEED);
+	});
+
+	it('gives a plugin with no wording of its own a sentence about printing', () => {
+		expect(emptyNote({ health: 'ok', last_run_items: 0, plugin_id: 'letterboxd' })).toBe(
+			'Nothing to print from this source yet.'
 		);
+	});
+
+	it('never says "articles" about a plugin source', () => {
+		for (const plugin_id of ['all_events', 'youtube', 'anilist', 'letterboxd']) {
+			expect(emptyNote({ health: 'ok', last_run_items: 0, plugin_id })).not.toMatch(/article/i);
+		}
 	});
 
 	it('says nothing for a feed with items, one not yet fetched, or one that is failing', () => {
 		expect(emptyNote({ health: 'ok', last_run_items: 5 })).toBeNull();
 		expect(emptyNote({ health: 'ok', last_run_items: null })).toBeNull();
 		expect(emptyNote({ health: 'failed', last_run_items: 0 })).toBeNull();
+	});
+});
+
+describe('tags typed while adding', () => {
+	it('splits on commas, trims each name and drops blanks', () => {
+		expect(parseTags('tech, design ,,  ')).toEqual(['tech', 'design']);
+		expect(parseTags('#tech, #design')).toEqual(['#tech', '#design']);
+	});
+
+	it('gives nothing back for an empty field, so the seed stands', () => {
+		expect(parseTags('')).toEqual([]);
+		expect(parseTags('   ,  ')).toEqual([]);
+	});
+
+	it('names the tag a blank field leaves behind', () => {
+		expect(seedTagFor('substack')).toBe('substack');
+		expect(seedTagFor('feed')).toBe('feed');
+		expect(seedTagFor('allevents')).toBe('all_events');
 	});
 });

@@ -1,0 +1,105 @@
+/* The week and the time a paper leaves. */
+
+.settings-sheet .days {
+	flex-wrap: wrap;
+	gap: 2px;
+	display: flex;
+}
+
+.settings-sheet .day-pick {
+	border: 1px solid var(--pp-edge-2);
+	width: 3.4rem;
+	min-height: 2.7rem;
+	font-family: var(--font-body);
+	color: var(--pp-ink-2);
+	cursor: pointer;
+	justify-content: center;
+	align-items: center;
+	padding: 0.15rem 0;
+	font-size: 0.95rem;
+	font-weight: 500;
+	transition:
+		background 0.12s,
+		border-color 0.12s,
+		color 0.12s,
+		transform 0.1s ease-out;
+	display: inline-flex;
+	position: relative;
+}
+
+.settings-sheet .day-pick abbr {
+	text-decoration: none;
+}
+
+.settings-sheet .day-pick:hover {
+	border-color: var(--pp-ink);
+	color: var(--pp-ink);
+}
+
+.settings-sheet .day-pick:active {
+	transform: scale(0.96);
+}
+
+.settings-sheet .day-pick:has(input:checked) {
+	border-color: var(--pp-mark);
+	background: var(--pp-wash);
+	box-shadow: inset 0 -2px var(--pp-mark);
+	color: var(--pp-mark);
+}
+
+.settings-sheet .day-pick:has(input:checked):hover {
+	border-color: var(--pp-mark);
+	color: var(--pp-mark);
+}
+
+.settings-sheet .day-pick:not(:has(input:checked)) abbr {
+	text-decoration: none;
+}
+
+.settings-sheet .day-pick input {
+	opacity: 0;
+	pointer-events: none;
+	width: 1px;
+	height: 1px;
+	margin: 0;
+	position: absolute;
+}
+
+.settings-sheet .day-pick:has(input:focus-visible) {
+	outline: 2px solid var(--pp-mark);
+	outline-offset: 2px;
+}
+
+.settings-sheet .timerow {
+	font-family: var(--font-body);
+	color: var(--pp-ink-2);
+	align-items: baseline;
+	gap: 0.6rem;
+	font-size: 0.95rem;
+	display: flex;
+}
+
+.settings-sheet .timerow input {
+	border: 0;
+	border-bottom: 2px solid var(--pp-ink);
+	font-family: var(--font-ui);
+	font-variant-numeric: tabular-nums;
+	color: var(--pp-ink);
+	background: 0 0;
+	padding: 0.15rem 0.35rem;
+	font-size: 1.3rem;
+	font-weight: 600;
+}
+
+@supports not selector(:has(*)) {
+	.settings-sheet .day-pick:has(input:checked) {
+		border-color: var(--pp-rule-2);
+	}
+	.settings-sheet .day-pick input {
+		opacity: 1;
+		pointer-events: auto;
+		width: 13px;
+		height: 13px;
+		position: static;
+	}
+}

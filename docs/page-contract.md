@@ -72,11 +72,9 @@ opens its own page *later* in the paper spends 2 of that page's rows on its band
    all 12 columns. The page a story lands on is the story's alone; a narrower
    continuation would wrap two words a line beside a floated cut.
 2. A story continues, at full width, for as many pages as it needs: **a section
-   finishes its stories** (ADR-0019). The only bound is the edition's page
-   ceiling (§4). A part cut there carries the **foot line** — *"The rest of
-   this story is in your reader"*, charged as `FOOT_ROWS = 2` rows (the line and
-   the clearance above it, which is what the browser draws). A healthy paper
-   never prints it: the story ends because its text ends.
+   finishes its stories** (ADR-0019). If the edition's page ceiling (§4)
+   prevents completion, composition fails rather than printing a partial story
+   (ADR-0051). Historical editions may still carry a truncation foot line.
 3. A **brief** and a **pointer** never continue. They are atomic: one
    placement, one page.
 4. A page that opens nothing is a **continuation page**, and it is how a story
@@ -90,18 +88,15 @@ opens its own page *later* in the paper spends 2 of that page's rows on its band
 *Violation codes: `continuation_width`, `continuation_pages`, `brief_parts`,
 `story_parts`.*
 
-## 4. Page budget: a floor and a ceiling
+## 4. Page budget and ceiling
 
-A section's declared `pages` is a **floor, not a ceiling** (ADR-0019). The
-composer grows the section until every story it holds has finished.
+A section's declared `pages` is a budget for starting reading units
+(ADR-0033). It is not a licence to stop an already-started story: the composer
+finishes that story inside the section, even if it needs more pages.
 
-- A section declaring one page prints one page, or six, if that is what its
-  lead needs. The number is a promise about the *minimum* length of the paper,
-  not a licence to stop a story mid-sentence.
-- The **edition** is finite: `EDITION_PAGES_MAX = 24`. Only at that ceiling is
-  a story cut, and only there does the foot line print. The ceiling is a safety
-  valve against a corrupt or enormous item; a real edition reaches it by having
-  24 pages of content.
+- The edition's internal ceiling is `EDITION_PAGES_MAX = 24`. When it prevents
+  a selected item or story tail from printing, composition fails with
+  `edition_page_limit`; it does not store a partial edition (ADR-0051).
 - A dynamic section (`pages` absent, only the last section may) keeps its
   meaning: as many pages as the content fills.
 - An item that does not fit at all is not silently dropped: it is cut with
@@ -125,7 +120,11 @@ the rows it reserves are the rows that print.
 | **Lead** | one page per part, ≤ 2 pages | body at the last whole block that fits; the tail prints the foot line | the item that opens the paper, or a block authored `style: lead` |
 | **Story** | one page per part, within the section's budget | body at the last whole block that fits; the last part prints the foot line | any other wide story |
 | **Brief** | 2 headline lines, 4 body lines, 1 source line; at most 8 grid rows including pointer and clearance | headline to 2 lines and body to 4 lines, at a word boundary, with `…`; the source prints on its own row beneath the body; never continues | a block authored `style: brief`, or a block of ≤ 4 columns, or a rail entry |
-| **Pointer** | 2 headline lines | everything but the headline: no body, no deck, no byline | `style: pointer` / a contents entry |
+| **Pointer** | 2 headline lines | everything but the headline: no body, no deck, no byline; the page letter prints at the end of the same line | `style: pointer` / a `contents` block entry (ADR-0045) |
+| **Line** | 2 lines of `title · subtitle · badge` | the joined line to 2 lines, with `…`; no body | the `line` look: listings, charts, release notes (design §5.3) |
+| **Row** | 2 title lines, 1 meta line, 1 summary line at span 8+ | the title to 2 lines and the meta to 1; the summary prints only at span 8+ | the `row` look: podcasts, music, video lists (design §5.4) |
+| **Tile** | 2 caption lines, 1 subtitle line | the caption title to 2 lines and the subtitle to 1; the picture is cropped to the block's one aspect, never clipped | the `tile` look, which replaces the media panel (design §5.5) |
+| **Agenda** | 2 title lines, 1 meta line, plus one day header row per day change | the title to 2 lines and the meta to 1; entries without a time sort last, under one header | the `agenda` look: what is on, grouped by the owner's day (design §5.6) |
 
 A **brief is not a short article**. It is a headline of at most two lines and at
 most four lines of the author's own text — set at the ladder's 13 px step, in
@@ -199,6 +198,13 @@ figure, another text run. The composer charges each run separately
 spanning figure inside one multi-column flow would balance the columns itself
 and leave a tail the composer could never charge.
 
+An **inline** picture prints inside a column of a text run, which is what "small
+picture inside a column" means. A part can hold one with no text at all — a banner
+that opens a story, a divider alone on its rows — and there is then no column to
+draw it inside, so it prints as a figure of the same measured rows. A run list
+that names a picture the renderer cannot draw is a contract violation, and the
+reader that dropped it drew nothing while the composer charged the rows.
+
 A figure's box is drawn in **page pixels** (`rows × rowPx`), the same unit the
 grid uses. The reader's `--reader-leading` is a line-height *multiplier*, not a
 length: a `calc()` against it is invalid CSS, the declaration is dropped, and
@@ -221,17 +227,21 @@ one-third-column floated cuts) because its rows were charged that way.
 
 ## 7. Furniture and the foot
 
-Furniture is everything on the page that is not a reading unit: the nameplate,
-the section band, a shared-sheet department label, a panel header and foot, the
-running head, the foot rule.
+Furniture includes the nameplate, section band, running head and foot rule.
+For the head-row check, printed quiet-section notices and media-grid headers
+count as content, not empty space (ADR-0051).
 
 1. **The nameplate** is the paper's, not a section's: page 1 only, at most
    `NAMEPLATE_ROWS_MAX = 6` rows.
+   **The index line** follows it in `INSIDE_ROWS = 1` row when the paper has two
+   or more sections (ADR-0048). It is furniture, not a setting: the composer
+   charges the row before the page is solved, and the renderer draws the line in
+   the rows already reserved. A one-section paper charges nothing.
 2. **Every other furniture block** on a page comes out of
    `FURNITURE_ROWS_MAX = 3` rows: a section band is 2 rows (a letter and the
    department name in label type, plus a rule — **no 64 px display letter**), a
-   shared-sheet label is 2, a brief block's opening label ("In Brief") is 2,
-   and a panel header and foot are 3. The paper's first
+   a brief block's opening label ("In Brief") is 2. A media-grid header is
+   printed content for the head-row check. The paper's first
    page has no band: the nameplate already names the paper and the lead's kicker
    names the department, so a band there would spend two rows of the front page
    on a fact the reader has twice. A brief group names itself above its first
@@ -240,10 +250,9 @@ running head, the foot rule.
    replaces that heading only when the brief itself opens the section.
    The label is stored on the placement's `display.label`, in the two
    charged rows above the first entry, in the block's own columns.
-   Furnishing a page must never put its first placement past the budget: a
-   section band and a brief label are not charged on the same band, and a
-   section may start below another on a shared sheet only when that page's first
-   band is already inside the allowance (ADR-0032).
+   The first printed content must begin within the furniture budget. A section
+   band and a brief label are not charged on the same band. Non-empty sections
+   currently start on fresh sheets (ADR-0051).
 3. **The running head and the foot rule cost no grid row**: they print in the
    top and bottom margins.
 4. **The foot.** A page that is not the paper's last ends within
@@ -295,7 +304,8 @@ running head, the foot rule.
 | ENTRY_MAX_PER_PAGE | 24 |
 
 The type ladder is `TYPE_LADDER = 38, 22, 17, 13, 10` px, and the role sizes are
-`lead 38, story 22, brief 13, rail 13, panel 17, tile 10`.
+`lead 38, story 22, brief 13, rail 13, panel 17, line 13, row 13, agenda 13,
+tile 10`. Each look names its own key, so no look borrows another's size.
 
 ## 9. What enforces it
 

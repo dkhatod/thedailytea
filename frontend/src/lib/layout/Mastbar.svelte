@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { settingsPath } from '../paper/routes';
 	import type { Snippet } from 'svelte';
 
 	let { weatherControl, inert = false }: { weatherControl?: Snippet; inert?: boolean } = $props();
@@ -9,15 +8,9 @@
 	const links = [
 		{ href: '/home', label: 'Home', path: '/home' },
 		{ href: '/sources', label: 'My Sources', path: '/sources' },
-		
 		{ href: '/archive', label: 'Archive', path: '/archive' },
 		{ href: '/profile', label: 'Profile', path: '/profile' }
 	];
-
-	const paper = $derived('paper' in page.data ? page.data.paper : null);
-	const paperSettings = $derived(paper && typeof paper === 'object' && 'id' in paper && typeof paper.id === 'string'
-		? settingsPath(paper.id)
-		: page.params.slug ? settingsPath(page.params.slug) : null);
 
 	const dateValue = $derived(
 		'today' in page.data && typeof page.data.today === 'string'
@@ -54,9 +47,6 @@
 			{#each links as link (link.href)}
 				<a href={link.href} aria-current={isCurrent(link) ? 'page' : undefined}>{link.label}</a>
 			{/each}
-			{#if paperSettings}
-				<a href={paperSettings} aria-current={page.url.pathname === paperSettings ? 'page' : undefined}>Paper settings</a>
-			{/if}
 		</nav>
 					<div class="hair" aria-hidden="true"></div>
 	</div>
@@ -174,7 +164,12 @@
 		.weather-slot:empty { display: none; }
 
 		nav {
-			column-gap: 14px;
+			column-gap: 10px;
+		}
+
+		nav a {
+			font-size: 10.5px;
+			letter-spacing: 0.12em;
 		}
 	}
 </style>

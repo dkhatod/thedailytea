@@ -57,17 +57,25 @@ generated `schedule_schema`, `next_compose_at` (indexed; the worker polls it),
   `consecutive_failures`, `next_fetch_at`, and the plugin's opaque `state`.
   It carries **no `user_id`** (see Invariants).
 - `source_runs`: one row per ingest (see `docs/plugins.md`).
+- `recipes`: user, name, recipe JSON. A saved recipe is data, not code; it is
+  the install input for the `web_recipe` plugin. Unique on `(user_id, name)`;
+  every read is scoped, so another user's recipe is a 404 (ADR-0069).
 - `items`: stable identity, unique on `(source_id, external_id)`.
 - `item_versions`: **append-only**. Type, schema version, title, URL, publish
   time, payload, `length_hint`, content hash, fetch time. A changed hash adds a
-  version and never updates a row.
+  version and never updates a row. A paywalled item type's payload carries its
+  classification under `paywall` (docs/plugins.md §3.2).
 
 ## 5. Editions
 
 - `editions`: profile, sequential `number`, local date, compose time, trigger
   (`schedule`, `manual`, `catchup`), status (`ready` | `partial`), **frozen
   layout**, **frozen source snapshot** (aliases, plugin, settings without
-  secrets, and each source's health and failure reason at compose time),
+  secrets, and each source's health and failure reason at compose time, plus
+  `paywall: {printable, refused_paid, refused_unverified}` for a source whose
+  items carry a paywall claim — the gate's tally over the items it loaded, an
+  audit fact about the store; the preview's reader-facing count is scoped to a
+  section and rides on that section's fill reading, docs/adr/0070),
   composer version, the cut counters, and — since schema 3 — the page the
   edition was composed onto: `page_count`, `geometry` (page size and margins),
   `type_spec`, and `layout_schema` (2 or 3).
@@ -260,6 +268,12 @@ and anchors on one version of one item (ADR-0014, ADR-0010).
 - **Anchored on a block and a range, never a document offset.** Body text is a
   list of typed blocks (ADR-0010), and a split story prints a range of them
   (ADR-0013 §11), so a document offset would shift when a part boundary moved.
+  Offsets count UTF-16 code units, as in JavaScript string lengths and slices;
+  the start is inclusive and the end is exclusive. They address the text of the
+  rendered block, which must remain aligned with the text used to draw its marks.
+  A consumer in another language must not treat these offsets as Unicode code
+  points or bytes: a character outside the basic multilingual plane takes two
+  UTF-16 code units.
 - **The quote travels with the mark.** `quote` is stored, so a re-render of the
   article cannot lose the words the reader pointed at.
 - **A comment is a mark that carries words.** There is no comments table:

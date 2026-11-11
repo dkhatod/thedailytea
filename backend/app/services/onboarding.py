@@ -15,6 +15,7 @@ from app.core.schedule import compute_next_compose_at
 from app.onboarding.catalog import STARTER_SOURCES, StarterSource
 from app.repositories.profiles import Profile, ProfileRepository
 from app.repositories.sources import SourceRepository
+from app.services.job_lifecycle import JobState, active_states
 from app.services.jobs import enqueue_compose
 from app.services.papers import get_or_create_default
 from app.services.sources import add_substack
@@ -103,7 +104,7 @@ async def create_first_paper(session: AsyncSession, *, user_id: uuid.UUID) -> On
         {"u": user_id, "key": f"compose:{profile.id}:onboarding"},
     )
     previous = job.mappings().first()
-    if previous is not None and previous["state"] in {"pending", "running", "succeeded"}:
+    if previous is not None and previous["state"] in active_states() | {JobState.SUCCEEDED}:
         job_id = int(previous["id"])
         created = False
     else:

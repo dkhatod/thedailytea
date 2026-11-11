@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import Colophon from './Colophon.svelte';
 	import { orderClass } from './columns';
+	import QuietNotice from './QuietNotice.svelte';
 	import EndOfEdition from './EndOfEdition.svelte';
 	import { estimateSheetHeight } from './estimate';
 	import { formatShortDate, formatWeekday } from './format';
@@ -10,6 +11,7 @@
 	import { readerBase, readerPath, settingsPath } from '../paper/routes';
 	import SectionBlock from './SectionBlock.svelte';
 	import Sheet from './Sheet.svelte';
+	import { popoverOwnsEscape } from './why';
 	import type { EditionPageData } from './types';
 
 	let { slug, edition, previous, editions, hasMore, nextEdition = null }: EditionPageData =
@@ -66,6 +68,8 @@
 	// Esc closes the reader, back to the section it came from.
 	function closeReader(event: KeyboardEvent): void {
 		if (event.key !== 'Escape' || !location.hash.startsWith('#story-')) return;
+		// An open popover owns this press; the platform closes it (see why.ts).
+		if (popoverOwnsEscape()) return;
 		const story = document.getElementById(location.hash.slice(1));
 		const heading = story?.closest('section')?.getAttribute('aria-labelledby');
 		location.hash = heading ?? '';
@@ -181,6 +185,7 @@
 			{/each}
 		</span>
 		<span class="ml-auto flex items-center gap-3">
+			<a href="/notes" class="rounded-sm border border-[#5a5243] px-3.5 py-1 text-xs text-[#cfc5ac] hover:border-[#cfc5ac]">Notebook</a>
 			{#if canPrint}
 				<button
 					type="button"
@@ -223,6 +228,16 @@
 			</details>
 		</span>
 	</nav>
+
+	<!--
+		Quiet sections, on screen only: they spent no paper, so the note that
+		they were quiet must not spend any either (TASK-DK0102).
+	-->
+	{#if plan.itemCount > 0 && edition.quietSections?.length}
+		<div class="mx-auto max-w-[720px] px-3 pt-6 print:hidden">
+			<QuietNotice quiet={edition.quietSections} />
+		</div>
+	{/if}
 
 	<!--
 		Two page columns on a wide screen, each page under the shorter column.

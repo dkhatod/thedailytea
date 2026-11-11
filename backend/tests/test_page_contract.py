@@ -23,6 +23,7 @@ from pathlib import Path
 import pytest
 
 from app.composition.layout import (
+    INSIDE_ROWS,
     MASTHEAD_ROWS,
     Block,
     BlockItem,
@@ -53,6 +54,32 @@ from app.composition.typography import TypeSpec, lines_of
 
 FIXTURE = Path(__file__).parents[2] / "harness" / "corpus" / "page-contract-edition-no1.json"
 SPEC = TypeSpec()
+
+
+def test_quiet_note_counts_as_printed_content_for_head_rows() -> None:
+    rows = (
+        PlacementRow("a", "front", "lead", "A1", 0, 0, 12, 2),
+        PlacementRow("b", "news", "lead", "B1", 4, 0, 12, 2),
+    )
+    without = PageSnapshot(rows=rows, page_count=2, rows_per_page=50)
+    assert any(v.code == "head_rows" and v.page == "B1" for v in check(without, type_spec=SPEC))
+    with_note = PageSnapshot(rows=rows, page_count=2, rows_per_page=50, notes=(("B1", 2),))
+    assert not any(
+        v.code == "head_rows" and v.page == "B1" for v in check(with_note, type_spec=SPEC)
+    )
+    assert PageSnapshot.from_json(with_note.to_json()).notes == (("B1", 2),)
+    assert PageSnapshot.from_json(without.to_json()).notes == ()
+
+
+def test_media_header_counts_as_printed_content_for_head_rows() -> None:
+    rows = (
+        PlacementRow("a", "front", "lead", "A1", 0, 0, 12, 2),
+        PlacementRow("b", "media", "grid", "B1", 4, 0, 4, 5, role="tile"),
+    )
+    snapshot = PageSnapshot(rows=rows, page_count=2, rows_per_page=50)
+    assert not any(
+        v.code == "head_rows" and v.page == "B1" for v in check(snapshot, type_spec=SPEC)
+    )
 
 
 def _fixture() -> dict:
@@ -190,10 +217,11 @@ def test_edition_no1_recomposed_conforms_and_finishes_its_lead() -> None:
         if row.part > 1:
             assert (row.col, row.span) == (0, snapshot.columns)
 
-    # The paper's first page carries the nameplate and no section band: the
-    # nameplate already names the paper (docs/page-contract.md §7).
+    # The paper's first page carries the nameplate, the index line, and no
+    # section band: the nameplate already names the paper
+    # (docs/page-contract.md §7).
     first_rows = [row for row in snapshot.rows if row.page == "A1"]
-    assert min(row.row for row in first_rows) == MASTHEAD_ROWS
+    assert min(row.row for row in first_rows) == MASTHEAD_ROWS + INSIDE_ROWS
 
     # Briefs are bounded and atomic.
     briefs = [row for row in snapshot.rows if row.role == "brief"]

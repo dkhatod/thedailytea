@@ -1,6 +1,7 @@
 """Stealth render — the walled-source door of the shared fetch layer (ADR-0036).
 
-Only the worker imports this module. It is the only module that imports
+The worker imports this module. An explicit recipe preview may import it too,
+but the Scrapling import stays lazy. It is the only module that imports
 Scrapling; plugins reach the capability through `ctx.render` (SDK 1.1.0),
 so the plugin boundary's "network only via `ctx`" invariant stays intact.
 
@@ -70,7 +71,7 @@ def _is_global(address: str) -> bool:
 
 
 class RenderService:
-    """One per worker process. Every render is one stealth fetch."""
+    """One per process. Every render is one stealth fetch."""
 
     def __init__(
         self,
@@ -105,8 +106,8 @@ class RenderService:
 
 
 async def _scrapling_solver(url: str, timeout_ms: int) -> tuple[str, str, int]:
-    """The production solver. Imported per call so the API process — which
-    never renders — pays nothing for Scrapling at import time.
+    """The production solver. Imported per call so the API process pays nothing
+    for Scrapling unless a render preview is requested.
 
     `disable_resources` drops images, fonts, stylesheets and other subresources
     the HTML does not need: on the Cloudflare-walled target a cold render goes

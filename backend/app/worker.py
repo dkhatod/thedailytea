@@ -31,6 +31,7 @@ from app import db
 from app.config import Settings, load_settings
 from app.fetch import build_client
 from app.fetch.render import RenderService
+from app.logging_utils import safe_exception
 from app.plugins.host import LoadedPlugin, PluginHost, SkippedPlugin
 from app.services.jobs import COMPOSE, INGEST
 
@@ -189,6 +190,7 @@ async def work_tick(
     shared fetch-layer client; one is built for the tick when it is not given.
     `secrets_key` decrypts source secrets for plugins (docs/adr/0014).
     """
+    from app.services.job_lifecycle import JobState, transition
     from app.services.jobs import claim_next, finish_job, reap_stale_running
     from app.services.scheduler import schedule_due
 
@@ -200,36 +202,48 @@ async def work_tick(
             await session.commit()
         await schedule_due(session, now=now, lead=lead)
         await session.commit()
+        claim_edge = transition(JobState.PENDING, JobState.RUNNING)
         users = await session.execute(
             text(
-                "SELECT DISTINCT user_id FROM jobs"
-                " WHERE state = 'pending' AND run_at <= :now AND user_id IS NOT NULL"
+                "SELECT DISTINCT user_id FROM jobs"  # noqa: S608
+                f" WHERE state = {claim_edge.source_literal} AND run_at <= :now"
+                " AND user_id IS NOT NULL"
                 " ORDER BY user_id"
             ),
             {"now": now},
         )
         for (user_id,) in users.all():
-            job_id = await claim_next(session, user_id=user_id, worker=wid, now=now)
-            if job_id is None:
+            claim = await claim_next(session, user_id=user_id, worker=wid, now=now)
+            if claim is None:
+                # claim_next may have repaired exhausted pending jobs.
+                await session.commit()
                 continue
+            job_id = claim.id
             await session.commit()  # the claim is durable before the work starts
             row = (
                 await session.execute(
-                    text("SELECT kind, payload FROM jobs WHERE id = :id"), {"id": job_id}
+                    text("SELECT kind, payload FROM jobs WHERE id = :id AND user_id = :u"),
+                    {"id": job_id, "u": user_id},
                 )
             ).one()
             try:
                 job = _job(job_id, row.kind, row.payload)
             except (TypeError, ValueError, KeyError):
                 logger.warning("job %s has an unparseable payload", job_id)
-                await finish_job(
+                finished = await finish_job(
                     session,
                     job_id,
                     ok=False,
                     worker=wid,
+                    user_id=user_id,
+                    attempt=claim.attempt,
                     now=datetime.now(UTC),
                     error="bad_payload",
                 )
+                if not finished:
+                    logger.warning(
+                        "job claim lost", extra={"job_id": job_id, "attempt": claim.attempt}
+                    )
                 await session.commit()
                 continue
             # End the read transaction before the (possibly slow) fetch.
@@ -246,6 +260,7 @@ async def work_tick(
                     http,
                     lead,
                     secrets_key,
+                    claim.attempt,
                     render,
                 )
             else:
@@ -260,6 +275,7 @@ async def work_tick(
                     http,
                     lead,
                     secrets_key,
+                    claim.attempt,
                     render,
                 )
             await session.commit()
@@ -334,6 +350,7 @@ async def _run_ingest(
     http: httpx.AsyncClient | None,
     lead: timedelta,
     secrets_key: str | None,
+    attempt: int,
     render: RenderService | None = None,
 ) -> None:
     from app.services.jobs import finish_job
@@ -354,7 +371,17 @@ async def _run_ingest(
             secrets_key,
             render,
         )
-    await finish_job(session, job.id, ok=True, worker=wid, now=datetime.now(UTC))
+    finished = await finish_job(
+        session,
+        job.id,
+        ok=True,
+        worker=wid,
+        user_id=user_id,
+        attempt=attempt,
+        now=datetime.now(UTC),
+    )
+    if not finished:
+        logger.warning("job claim lost", extra={"job_id": job.id, "attempt": attempt})
 
 
 async def _run_compose(
@@ -368,47 +395,87 @@ async def _run_compose(
     http: httpx.AsyncClient | None,
     lead: timedelta,
     secrets_key: str | None,
+    attempt: int,
     render: RenderService | None = None,
 ) -> None:
+    from app.composition.errors import EditionPageLimitError
     from app.services.compose import ComposeService
     from app.services.jobs import finish_job
     from app.services.scheduler import effective_trigger
 
-    if job.trigger == "manual":
-        await _refresh(
-            session_factory,
-            user_id,
-            job.profile_id,
-            plugins,
-            http,
-            None,
-            secrets_key,
-            render,
-        )
-    trigger = effective_trigger(job.trigger, slot=job.slot, now=now, lead=lead)
+    started = time.monotonic()
+    stage = "refresh" if job.trigger == "manual" else "compose"
+    logger.info(
+        "compose job started",
+        extra={"job_id": job.id, "job_kind": job.kind, "stage": stage, "outcome": "started"},
+    )
     try:
+        if job.trigger == "manual":
+            await _refresh(
+                session_factory,
+                user_id,
+                job.profile_id,
+                plugins,
+                http,
+                None,
+                secrets_key,
+                render,
+            )
+        stage = "compose"
+        trigger = effective_trigger(job.trigger, slot=job.slot, now=now, lead=lead)
         edition_id = await ComposeService(session).compose(job.profile_id, now=now, trigger=trigger)
         await session.commit()
-        await finish_job(
+        finished = await finish_job(
             session,
             job.id,
             ok=True,
             worker=wid,
+            user_id=user_id,
+            attempt=attempt,
             now=datetime.now(UTC),
             result={"edition_id": str(edition_id)},
         )
-    except Exception:
-        # Error code only, never prose (§13: no content logging).
-        logger.exception("compose job %s failed", job.id)
+        if not finished:
+            logger.warning("job claim lost", extra={"job_id": job.id, "attempt": attempt})
+            return
+        logger.info(
+            "compose job succeeded",
+            extra={
+                "job_id": job.id,
+                "job_kind": job.kind,
+                "stage": "compose",
+                "outcome": "succeeded",
+                "duration_ms": round((time.monotonic() - started) * 1000),
+            },
+        )
+    except Exception as exc:
+        # Do not attach exc_info: other handlers may print raw exception text.
+        logger.error(
+            "compose job failed",
+            extra={
+                "job_id": job.id,
+                "job_kind": job.kind,
+                "stage": stage,
+                "outcome": "failed",
+                "duration_ms": round((time.monotonic() - started) * 1000),
+                "exception": safe_exception(exc),
+            },
+        )
         await session.rollback()
-        await finish_job(
+        finished = await finish_job(
             session,
             job.id,
             ok=False,
             worker=wid,
+            user_id=user_id,
+            attempt=attempt,
             now=datetime.now(UTC),
-            error="compose_failed",
+            error=EditionPageLimitError.code
+            if isinstance(exc, EditionPageLimitError)
+            else "compose_failed",
         )
+        if not finished:
+            logger.warning("job claim lost", extra={"job_id": job.id, "attempt": attempt})
 
 
 @asynccontextmanager

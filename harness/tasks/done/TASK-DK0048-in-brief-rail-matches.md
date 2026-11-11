@@ -209,3 +209,4 @@ Proof: `harness-local/tmp/inbrief-verify-full.log` (local),
 New fixture: `frontend/src/lib/server/fixtures/compact-brief-edition.json`.
 Regenerate with `PYTHONPATH=backend uv run python -m tests.brief_rail_fixture`.
 Preview: `harness-local/tmp/compact-inbrief-after.png` (local).
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

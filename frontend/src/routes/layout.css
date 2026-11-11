@@ -51,6 +51,42 @@
 	--pp-red: #b3322b;
 }
 
+/*
+ * One paper scale, from the newsstand study
+ * (docs/mockups/settings/composer-v2.html) and the home page, which paints
+ * these values by hand. Naming them lets a surface opt into the same paper
+ * without copying a hex: it overrides its own `--pp-*` on its container rather
+ * than recolouring the root, so the sign-in card keeps its own values
+ * (RULE-010).
+ */
+:root {
+	--paper-ground: #f6f2ea;
+	--paper-ground-light: #fffaf0;
+	--paper-ground-shade: #e9dfcc;
+	--paper-sheet: #fbf9f4;
+	--paper-band: #efe8da;
+	--paper-ink: #2a1a10;
+	--paper-ink-2: #5c4a3d;
+	--paper-ink-3: #786758;
+	--paper-rule: #d9cdb9;
+	--paper-rule-2: #c9bca6;
+	/* The study's accent: a deep maroon that reads as ink with colour in it, so
+	   a chosen stop stands out without becoming a button kit. The home page's
+	   brighter terracotta stays where it is, for covers and stamps. */
+	--paper-mark: #7a2a18;
+	--paper-mark-2: #5f2113;
+	--paper-wash: color-mix(in srgb, var(--paper-mark) 8%, transparent);
+}
+
+/* The newsstand's ground: two warm lights over the paper. */
+.paper-ground {
+	background:
+		radial-gradient(ellipse at 20% 0%, var(--paper-ground-light), transparent 60%),
+		radial-gradient(ellipse at 100% 100%, var(--paper-ground-shade), transparent 55%),
+		var(--paper-ground);
+	color: var(--paper-ink);
+}
+
 .paper-screen,
 .sources-desk {
 	min-height: 100vh;

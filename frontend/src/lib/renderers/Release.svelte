@@ -2,19 +2,21 @@
 	import { textColumnClass } from '../layout/columns';
 	import Blocks from './Blocks.svelte';
 	import Label from './Label.svelte';
+	import { facetsOf } from '../looks/facets';
 	import type { ItemProps } from './props';
 
 	let { item, span = 1 }: ItemProps = $props();
 
+	const facets = $derived(facetsOf(item));
 	const blocks = $derived(
-		item.body ?? (item.summary ? [{ kind: 'paragraph' as const, text: item.summary }] : [])
+		item.body ?? (facets.summary ? [{ kind: 'paragraph' as const, text: facets.summary }] : [])
 	);
 </script>
 
 <Label {item} />
 <!-- svelte-ignore a11y_no_noninteractive_tabindex (a headline is the keyboard handle for its article) -->
 <h3 class="story-headline font-headline mt-1 text-[24px] leading-[1.12] font-bold" tabindex="0">
-	{item.title ?? 'Untitled'}
+	{facets.title || 'Untitled'}
 </h3>
 {#if blocks.length > 0}
 	<div class={['story-body mt-2 text-justify text-[15px] leading-[1.55] hyphens-auto [&>p]:mb-2.5 [&>p]:indent-4', textColumnClass(span), span > 1 && 'min-[900px]:gap-x-[18px] min-[900px]:[column-rule:1px_solid_rgb(31_26_20/0.3)]']}>

@@ -110,12 +110,18 @@ async def test_a_failed_fetch_reports_its_error_and_keeps_the_last_success(
     source = r.json()["source"]
     assert source["health"] == "degraded"
     assert source["last_run_status"] == "failed"
-    assert source["last_run_error"]
+    # The kind says whose problem it is; the detail says what the host answered,
+    # so the card can name it instead of guessing (docs/adr/0061).
+    assert (source["last_run_error"], source["last_run_error_detail"]) == (
+        "unreachable",
+        "http 500",
+    )
     # The failure does not erase when it last worked.
     assert source["last_success_at"] == good["last_success_at"]
 
     listed = (await api.get(f"/v1/profiles/{paper}/sources")).json()[0]
     assert listed["last_success_at"] == good["last_success_at"]
+    assert listed["last_run_error_detail"] == "http 500"
 
 
 async def test_fetch_now_answers_unfinished_when_the_worker_is_slow(
@@ -232,16 +238,61 @@ async def test_a_substack_can_be_followed_under_a_chosen_name(
     assert [s["name"] for s in listed] == ["Platformer"]
 
 
-async def test_the_source_list_says_which_sources_are_substacks(
+async def test_a_new_source_carries_the_tag_of_where_it_came_from(
     api: httpx.AsyncClient, users: list[str]
 ) -> None:
+    """A section filters by tags, so a source needs one before the reader names
+    a channel. The default is where it came from and what it carries, and the
+    reader can drop either."""
     await sign_up(api, users)
     await api.post("/v1/sources/substack", json={"handle_or_url": "demo"})
     await api.post("/v1/sources/feed", json={"url": "https://hnrss.org/frontpage"})
     paper = (await api.get("/v1/profiles/default")).json()["id"]
-    listed = {s["name"]: s["tags"] for s in (await api.get(f"/v1/profiles/{paper}/sources")).json()}
-    assert listed["demo"] == ["substack"]
-    assert listed["hnrss"] == []
+    listed = (await api.get(f"/v1/profiles/{paper}/sources")).json()
+    by_name = {s["name"]: s for s in listed}
+    # Where it came from, then the kind it carries (ADR-0046 kept kinds as a
+    # vocabulary; a source's kind is a tag, so a section routes by it).
+    assert by_name["demo"]["tags"] == ["substack", "article"]
+    assert by_name["hnrss"]["tags"] == ["feed", "article"]
+
+    # The default is a channel like any other: the reader can replace it.
+    feed_id = by_name["hnrss"]["id"]
+    replaced = await api.put(f"/v1/sources/{feed_id}/tags", json={"tags": ["tech"]})
+    assert replaced.status_code == 200, replaced.text
+    again = {s["name"]: s["tags"] for s in (await api.get(f"/v1/profiles/{paper}/sources")).json()}
+    assert again["hnrss"] == ["tech"]
+
+
+async def test_tags_given_while_adding_replace_the_default(
+    api: httpx.AsyncClient, users: list[str]
+) -> None:
+    """The reader names the channel as they add, in the same breath as the link.
+
+    Names are trimmed and deduplicated as on the tags endpoint. Their words
+    replace the default *origin* tag rather than sitting beside it — but the kind
+    the plugin emits stays, because that is a fact about the source and it is what
+    routes a section to articles or events (ADR-0046 §3).
+    """
+    await sign_up(api, users)
+    r = await api.post(
+        "/v1/sources/feed",
+        json={
+            "url": "https://example.com/feed",
+            "tags": [" Tech ", "tech", "  "],
+            "verify": False,
+        },
+    )
+    assert r.status_code == 201, r.text
+    paper = (await api.get("/v1/profiles/default")).json()["id"]
+    listed = (await api.get(f"/v1/profiles/{paper}/sources")).json()
+    assert [s["tags"] for s in listed] == [["Tech", "article"]]
+
+    too_long = await api.post(
+        "/v1/sources/feed",
+        json={"url": "https://x.example/feed", "tags": ["a" * 41], "verify": False},
+    )
+    assert too_long.status_code == 422
+    assert too_long.json()["code"] == "invalid_channel"
 
 
 async def test_the_starter_catalog_carries_a_description_for_each_card(

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CONTRACT_EDITION, DEMO } from '../server/fixtures';
 import PlacedSheet from './PlacedSheet.svelte';
 import Reader from './Reader.svelte';
+import ReaderChrome from './ReaderChrome.svelte';
 import SheetGallery from './SheetGallery.svelte';
 import CoverPage from './CoverPage.svelte';
 import { placedPages, pageBox, type DrawnPage } from '../layout/page';
@@ -117,6 +118,63 @@ describe('a page drawn from the stored grid', () => {
 		const html = sheet('A1', edition);
 		expect(html).toContain('grid-row: 7 / span 4');
 		expect(html).toContain('front');
+	});
+
+	it('prints the index line in the row the composer charged for it', () => {
+		// Two sections, and the index row sits between nameplate and band. The
+		// line names the letter each section printed at, never the expected one.
+		const edition: Edition = {
+			...SPLIT,
+			pageCount: 3,
+			composerVersion: '3',
+			layout: {
+				schema: 1,
+				name: 'The Daily',
+				sections: [
+					{ key: 'front', title: 'Front Page', span: 12, style: 'lead' },
+					{ key: 'more', title: 'More', span: 12, style: 'story' }
+				]
+			},
+			items: [
+				...SPLIT.items.map((entry) => entry.placement
+					? {
+							...entry,
+							placement: {
+								...entry.placement,
+								row: entry.placement.page === 'A1' ? entry.placement.row + 3 : entry.placement.row
+							}
+						}
+					: entry),
+				item({
+					position: 2,
+					title: 'SECOND-SECTION',
+					sectionKey: 'more',
+					placement: {
+						page: 'B1',
+						row: 2,
+						col: 0,
+						colSpan: 12,
+						rowSpan: 8,
+						lines: 8,
+						blockKey: 'lead',
+						role: 'main',
+						part: 1,
+						parts: 1,
+						blockStart: 0,
+						blockEnd: 1,
+						continuesOnPage: null,
+						continuedFromPage: null
+					}
+				})
+			]
+		};
+		const html = sheet('A1', edition);
+		expect(html).toContain('grid-row: 7 / span 1');
+		expect(html).toContain('Inside');
+		expect(html).toContain('Front Page');
+		expect(html).toContain('More');
+		// The band moves below the index, not on top of it.
+		expect(html).toContain('grid-row: 8 / span 2');
 	});
 
 	it('prints the nameplate on the page the paper starts on', () => {
@@ -285,6 +343,26 @@ describe('the placed sheets', () => {
 		}).body;
 		expect(markup).toContain('transform: translate3d(818px, 0px, 0)');
 		expect(markup).not.toContain('left: 818px');
+	});
+});
+
+describe('reader chrome', () => {
+	it('does not float quiet-section notices over a populated paper', () => {
+		const edition = {
+			...DEMO,
+			quietSections: [{ key: 'latest', title: 'Latest', empty: 'Nothing else in this window.' }]
+		};
+		const markup = render(ReaderChrome, {
+			props: {
+				edgeHint: null, edgeSide: 'left', flash: null, help: '',
+				data: { slug: 'demo', edition, previous: null, next: null, editions: [], hasMore: false }
+			}
+		}).body;
+		const printStart = markup.indexOf('class="print-edition');
+		expect(printStart).toBeGreaterThan(0);
+		const screenChrome = markup.slice(0, printStart);
+		expect(screenChrome).not.toContain('Quiet today');
+		expect(screenChrome).not.toContain('Nothing else in this window.');
 	});
 });
 

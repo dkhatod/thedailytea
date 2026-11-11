@@ -27,8 +27,35 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.composition.itemtime import is_current, parse_event_time
+from app.composition.paywall import Tally, Verdict, classify, verdict
 from app.composition.pipeline import ItemRef
 from app.models import edition_cuts, edition_items, editions, profile_item_seen
+
+
+@dataclass(frozen=True)
+class PoolRead:
+    """The pool, and what the paywall gate refused on the way in.
+
+    `candidates` is the **printable** supply: an item whose stored body is not
+    the whole post is not in it (docs/adr/0070). The gate lives here rather than
+    in a selection step because four passes read the pool independently
+    (`select`, the archive fill, the hand-back, the sketch), and one of them
+    forgetting the rule would print half a story.
+
+    `refused` is what the gate turned away, kept for their **counts** only:
+    selection scopes them to a section (its feed, its window, the seen set), so
+    the preview can say why that section is short. Nothing may place one; they
+    are not candidates, and `candidates` is the only supply a placement reads.
+
+    `refused_counts` is the same set tallied by source alias. The edition
+    freezes it into its source snapshot, which is an audit fact about the store
+    ("this source holds N items the paper will not print"), not a claim about any
+    one section.
+    """
+
+    candidates: list[PoolCandidate]
+    refused: list[PoolCandidate]
+    refused_counts: dict[str, dict[str, int]]
 
 
 @dataclass(frozen=True)
@@ -37,6 +64,10 @@ class Source:
     name: str
     alias: str
     priority: int
+    # The source's own tags, which a section's `feed.tags` matches. They are
+    # configuration, not the name: a section routes a source by what it is,
+    # never by the letters of what it is called.
+    tags: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -61,6 +92,9 @@ class PoolCandidate:
     # The item version's payload. The layout solve measures the text it holds;
     # it is never stored in the edition.
     payload: dict[str, object]
+    # The item's type, which names its default look (ADR-0039 §6). A caller
+    # that builds a candidate by hand (a test of selection) need not name one.
+    item_type: str = "article"
 
 
 class EditionReadRepo:
@@ -70,12 +104,21 @@ class EditionReadRepo:
     async def lock_profile(self, profile_id: uuid.UUID) -> Profile:
         """The profile row, locked (`FOR UPDATE`): serialises composes of one
         paper, so edition numbers stay sequential and never reused."""
-        row = await self._session.execute(
-            text(
-                "SELECT id, user_id, name, layout, schedule FROM profiles WHERE id = :p FOR UPDATE"
-            ),
-            {"p": profile_id},
+        return await self._profile(profile_id, for_update=True)
+
+    async def read_profile(self, profile_id: uuid.UUID) -> Profile:
+        """The profile row without a lock: a preview must not serialise behind
+        a compose and must not hold a row lock while it draws."""
+        return await self._profile(profile_id, for_update=False)
+
+    async def _profile(self, profile_id: uuid.UUID, *, for_update: bool) -> Profile:
+        # Two statements, not one built by concatenation: the SQL is fixed text.
+        statement = (
+            "SELECT id, user_id, name, layout, schedule FROM profiles WHERE id = :p FOR UPDATE"
+            if for_update
+            else "SELECT id, user_id, name, layout, schedule FROM profiles WHERE id = :p"
         )
+        row = await self._session.execute(text(statement), {"p": profile_id})
         record = row.mappings().first()
         if record is None:
             raise KeyError(f"profile not found: {profile_id}")
@@ -98,7 +141,7 @@ class EditionReadRepo:
     async def load_sources(self, *, profile_id: uuid.UUID, user_id: uuid.UUID) -> list[Source]:
         rows = await self._session.execute(
             text(
-                "SELECT ps.source_id, s.name, ps.alias, ps.priority"
+                "SELECT ps.source_id, s.name, ps.alias, ps.priority, s.tags"
                 " FROM profile_sources ps JOIN sources s ON s.id = ps.source_id"
                 " WHERE ps.profile_id = :p AND s.user_id = :u"
                 "   AND s.enabled AND s.archived_at IS NULL AND NOT ps.muted"
@@ -112,6 +155,7 @@ class EditionReadRepo:
                 name=r["name"],
                 alias=r["alias"],
                 priority=r["priority"],
+                tags=tuple(r["tags"] or ()),
             )
             for r in rows.mappings()
         ]
@@ -123,7 +167,7 @@ class EditionReadRepo:
         user_id: uuid.UUID,
         source_ids: list[uuid.UUID],
         now: datetime,
-    ) -> list[PoolCandidate]:
+    ) -> PoolRead:
         """The current candidate pool: the latest version of each item.
 
         An item whose own time axis is well past (an event that happened) is
@@ -132,9 +176,13 @@ class EditionReadRepo:
         (`app.composition.itemtime`, ADR-0037), applied here so no SQL string
         owns a domain constant or a JSON payload's meaning. `now` is the
         composer's injected clock, never `now()`.
+
+        An item whose body the paper cannot prove is whole is not in the pool
+        either, for the same reason: `app.composition.paywall` owns that rule,
+        and this read is the one place it is applied (docs/adr/0070).
         """
         if not source_ids:
-            return []
+            return PoolRead([], [], {})
         rows = await self._session.execute(
             text(
                 "SELECT DISTINCT ON (i.id)"
@@ -150,30 +198,41 @@ class EditionReadRepo:
             {"p": profile_id, "u": user_id, "ids": source_ids},
         )
         pool: list[PoolCandidate] = []
+        refused: list[PoolCandidate] = []
+        tallies: dict[str, Tally] = {}
         for r in rows.mappings():
             payload = r["payload"] if isinstance(r["payload"], dict) else {}
             event_at = parse_event_time(r["type"], payload)
             if not is_current(r["type"], event_at, now):
                 continue
-            pool.append(
-                PoolCandidate(
-                    ref=ItemRef(
-                        item_id=r["item_id"],
-                        item_version_id=r["id"],
-                        canonical_url=r["canonical_url"],
-                        published_at=r["published_at"],
-                        first_seen_at=r["created_at"],
-                        source_alias=r["alias"],
-                        kind=r["type"],
-                        event_at=event_at,
-                    ),
-                    source_id=r["source_id"],
-                    title=r["title"],
-                    url=r["url"],
-                    payload=payload,
-                )
+            # Only an item that makes a claim is tallied, so a source with no
+            # paywalled type keeps an unchanged snapshot.
+            facts = classify(payload)
+            if facts is not None:
+                tallies.setdefault(r["alias"], Tally()).add(verdict(facts))
+            candidate = PoolCandidate(
+                ref=ItemRef(
+                    item_id=r["item_id"],
+                    item_version_id=r["id"],
+                    canonical_url=r["canonical_url"],
+                    published_at=r["published_at"],
+                    first_seen_at=r["created_at"],
+                    source_alias=r["alias"],
+                    kind=r["type"],
+                    event_at=event_at,
+                ),
+                source_id=r["source_id"],
+                item_type=r["type"],
+                title=r["title"],
+                url=r["url"],
+                payload=payload,
             )
-        return pool
+            if verdict(facts) is not Verdict.PRINTABLE:
+                refused.append(candidate)
+                continue
+            pool.append(candidate)
+        counts = {alias: tally.to_json() for alias, tally in tallies.items() if tally}
+        return PoolRead(pool, refused, counts)
 
     async def load_seen(
         self, *, profile_id: uuid.UUID, user_id: uuid.UUID
@@ -244,6 +303,7 @@ class EditionWriteRepo:
     async def insert_edition(
         self,
         *,
+        edition_id: uuid.UUID,
         profile_id: uuid.UUID,
         number: int,
         local_date: date,
@@ -253,10 +313,17 @@ class EditionWriteRepo:
         frozen_sources: Mapping[str, object],
         composer_version: str,
         user_id: uuid.UUID,
+        notes: Sequence[Mapping[str, object]] | None = None,
     ) -> uuid.UUID:
+        """Insert the edition row the plan already named.
+
+        The id comes from the caller so a plan and its write agree even though
+        a plan can also be looked at without being written (a preview).
+        """
         result = await self._session.execute(
             insert(editions)
             .values(
+                id=edition_id,
                 profile_id=profile_id,
                 number=number,
                 local_date=local_date,
@@ -267,6 +334,7 @@ class EditionWriteRepo:
                 frozen_sources=frozen_sources,
                 composer_version=composer_version,
                 user_id=user_id,
+                notes=list(notes) if notes else None,
             )
             .returning(editions.c.id)
         )

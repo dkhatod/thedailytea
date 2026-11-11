@@ -40,7 +40,12 @@
 - **Fetch-layer security tests.** Cover SSRF through redirects, DNS rebinding,
   oversized responses, and slow-loris timeouts.
 - **Schedule tests.** Cover timezones, DST gaps and overlaps, missed runs, and
-  double ticks.
+  double ticks. They share one database, so they are exclusive by construction:
+  pytest runs in one process here (no `-n`, no xdist), and each test parks every
+  profile that is due before it runs `work_tick`, then restores those slots with
+  a compare-and-set (`backend/tests/test_scheduler_db.py`). Running this module
+  with `-n` or against a second worker would break that, because `work_tick` has
+  no paper scope.
 - **Playwright flows.** Cover onboarding, login, reading an edition, history,
   and print rendering. One flow per surface carries `@smoke` for the PR gate.
 - **Plugin fixtures** are recorded responses. A live-network smoke test runs
@@ -80,7 +85,10 @@
 - **Operator responsibilities.** These are documented, not automated: TLS and
   the public reverse proxy (only `web` is exposed; an example config is
   provided), backups with `pg_dump`, and a separate backup of `SECRETS_KEY`.
-  Without `SECRETS_KEY`, stored source secrets are unrecoverable.
+  Without `SECRETS_KEY`, stored source secrets are unrecoverable. Every API and
+  worker process sharing a database must use the same key. Keep it stable across
+  restarts and deployments, and restore the matching key with a database backup.
+  Changing the key without re-encrypting stored secrets makes them unreadable.
 
 ### Account avatar storage and upload limits
 
@@ -110,4 +118,17 @@ See `docs/auth-and-api.md` §1 for accepted formats and account behavior.
 - The admin operations page reads existing tables (`jobs`, `source_runs`,
   `plugins`, `worker_heartbeat`): queue depth, stuck jobs, failing sources,
   plugin and model load status.
+- Compose jobs emit structured `job_id`, `job_kind`, `stage`, `outcome`, and
+  elapsed `duration_ms` fields. A failure also carries the exception type and
+  stack locations and, for database errors, a SQLSTATE code, without the
+  exception message, source lines, or local values.
+  Search the worker logs by job ID. A `refresh` failure happened before
+  composition; `compose` covers planning and persistence. The job record keeps
+  the stable `compose_failed` code, not the exception details.
+- An authenticated reader can call `GET /v1/jobs/failures?limit=20` for up to
+  100 recent failed or dead compose jobs on their own papers. This endpoint does
+  not expose diagnostic stack details and is not an alerting system.
+- Old logs cannot recover exception details the formatter did not record.
+  Logs alone do not notify operators; connect the standard output stream to
+  a monitoring system if alerts or log retention are required.
 - Prometheus metrics and error-reporting hooks are post-MVP.

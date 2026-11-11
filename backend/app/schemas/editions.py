@@ -7,13 +7,26 @@ workers and future route modules without pulling in the router.
 from __future__ import annotations
 
 from datetime import datetime
+from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class JobStatusResponse(BaseModel):
     status: str
     error: str | None = None
+
+
+class FailedPaperJobResponse(BaseModel):
+    id: int
+    profile_id: UUID
+    status: str
+    error: str | None
+    updated_at: datetime
+
+
+class FailedPaperJobsResponse(BaseModel):
+    items: list[FailedPaperJobResponse]
 
 
 class EditionSummary(BaseModel):
@@ -32,6 +45,29 @@ class EditionListResponse(BaseModel):
     next_cursor: str | None = None
 
 
+class FacetArt(BaseModel):
+    """A picture and the box it reserves, as `[width, height]`."""
+
+    url: str
+    aspect: tuple[int, int]
+
+
+class FacetView(BaseModel):
+    """The one typed view of an item a look draws (ADR-0039, design §4.1)."""
+
+    title: str
+    subtitle: str | None = None
+    art: FacetArt | None = None
+    # The item's time axis: `published` for a publication, `starts` for an
+    # event. Null when the item carries no usable instant.
+    when: datetime | None = None
+    when_kind: str = "published"
+    duration_s: int | None = None
+    place: str | None = None
+    badge: str | None = None
+    summary: str | None = None
+
+
 class EditionItemEntry(BaseModel):
     section_key: str
     position: int
@@ -48,6 +84,10 @@ class EditionItemEntry(BaseModel):
     author: str | None = None
     image: dict[str, object] | None = None
     reasons: list[dict[str, object]]
+    # A sample the preview's sketch composed, not a stored item: the reader draws
+    # placeholder type in the rows the composer measured (ADR-0047 §4). `body` is
+    # empty for it, because the words were borrowed to measure, not to print.
+    sketch: bool = False
     # Where the composer placed this item (docs/composer-design.md §5.1). Null
     # on editions composed before schema 3, which the reader still flows.
     page: str | None = None
@@ -69,6 +109,79 @@ class EditionItemEntry(BaseModel):
     # What the reading unit prints when the composer bounded it: a brief's
     # clipped headline and text (`brief`), or a cut story's foot (`truncated`).
     display: dict[str, object] | None = None
+    # Derived on read from the stored version, so every edition has it. T3
+    # freezes it on the placement; this field then reads the frozen copy.
+    facets: FacetView
+
+
+class SectionHeldBack(BaseModel):
+    """Posts one section would have considered but for their paywall proof.
+
+    `source` is the profile's alias (stable across a rename, and unique per
+    paper); `name` is what the reader sees. The count is scoped to this section:
+    its feed, its window and the paper's seen set (docs/adr/0070), so it answers
+    the question the fill line asks beside it.
+    """
+
+    source: str
+    name: str
+    # A paid post the paper holds no whole copy of.
+    paid: int
+    # A post whose paywall nobody could check.
+    unverified: int
+
+
+class SectionFill(BaseModel):
+    """What one section may spend, spent, and had to choose from.
+
+    The preview turns this into the sentence under the sheet ("2 of 4 pages —
+    your sources hold 9 items since 12 October"), which is what separates a quiet
+    section from a broken source (`docs/paper-flow-design.md` §5).
+
+    `pages_allowance` is `null` for a section that may take the rest of the
+    paper ("as needed", last section only), and `pages_used` counts the pages a
+    section starts a unit on — the same rule its allowance is measured by.
+    """
+
+    section_key: str
+    title: str
+    pages_allowance: int | None
+    pages_used: int
+    # The letter the section begins at, derived after the page is solved. `None`
+    # for a quiet section: the paper charges it no page, so there is no map to
+    # give (ADR-0047).
+    starts_on: str | None = None
+    items_placed: int
+    # What the section could print before its cap and its pages, under the
+    # mode's rules: the window's items in `today`, everything still held in
+    # `fullest`.
+    items_available: int
+    quiet: bool
+    # What this section would have printed, but could not prove printable.
+    held_back: list[SectionHeldBack] = []
+
+
+class QuietSection(BaseModel):
+    """A section that printed nothing, and the sentence that says so."""
+
+    section_key: str
+    title: str
+    empty: str
+
+
+class EditionNote(BaseModel):
+    """A quiet section's line, where the composer charged it (ADR-0047).
+
+    A note is not an item: it names the section, the sentence the section itself
+    carries, and the page and row it takes. The renderer draws it there and
+    measures nothing, the same rule every other row follows.
+    """
+
+    section_key: str
+    title: str
+    text: str
+    page: str
+    row: int
 
 
 class EditionDetailResponse(BaseModel):
@@ -82,11 +195,38 @@ class EditionDetailResponse(BaseModel):
     cut_window_count: int
     cut_seen_count: int
     items: list[EditionItemEntry]
+    # Sections the layout had that this edition printed nothing for. No band and
+    # no page was spent on them; the page says so instead.
+    quiet_sections: list[QuietSection] = Field(default_factory=list)
+    # The same quiet sections as a line each, with the page and row they print
+    # on. Absent for an edition composed before notes existed.
+    notes: list[EditionNote] = Field(default_factory=list)
     # The page the edition was composed for, frozen with it.
     page_count: int | None = None
     geometry: dict[str, object] | None = None
     type_spec: dict[str, object] | None = None
     composer_version: str | None = None
+
+
+class EditionPreviewResponse(EditionDetailResponse):
+    """An edition the composer has drawn but not written.
+
+    The same shape as a stored edition, so the reader's own components draw it.
+    `id` is empty, `number` is 0, and `status` is `preview`. `ms` is how long the
+    plan took, so the page can decide whether a preview is affordable.
+    """
+
+    ms: int
+    # Which question this preview answered: `today` (window and seen set as
+    # authored), `fullest` (both off, every cap kept, real items only) or
+    # `sketch` (the allowance met with sample type).
+    mode: str = "today"
+    fill: list[SectionFill] = Field(default_factory=list)
+    # A shape that needs more paper than any paper holds stops at the ceiling
+    # instead of being refused: the drawing is honest, and `ceiling_cuts` says
+    # how many stories the last page could not take.
+    page_ceiling: int
+    ceiling_cuts: int = 0
 
 
 class EditionCutEntry(BaseModel):

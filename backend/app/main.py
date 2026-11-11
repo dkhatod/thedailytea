@@ -32,22 +32,26 @@ from app.api.v1.editions import router as editions_router
 from app.api.v1.highlights import router as highlights_router
 from app.api.v1.item_search import router as item_search_router
 from app.api.v1.item_versions import router as item_versions_router
+from app.api.v1.layouts import router as layouts_router
 from app.api.v1.notebook_prefs import router as notebook_prefs_router
 from app.api.v1.notes import router as notes_router
 from app.api.v1.onboarding import router as onboarding_router
 from app.api.v1.plugins import router as plugins_router
 from app.api.v1.reader import router as reader_router
 from app.api.v1.reads import router as reads_router
+from app.api.v1.recipes import router as recipes_router
 from app.api.v1.schedules import router as schedules_router
 from app.api.v1.sources import router as sources_router
 from app.config import Settings, load_settings
 from app.core.auth.touch import SessionToucher
+from app.logging_utils import safe_exception
 from app.migrations import alembic_config
 
 REDACTED = "[REDACTED]"
 
 # Bearer tokens and `name=value` / `name: value` credential pairs. Deliberate
 # small pattern set: this masks the common accidents, not arbitrary content.
+_URL_RE = re.compile(r"https?://[^\s\"'<>]+", re.IGNORECASE)
 _BEARER_RE = re.compile(r"Bearer\s+[A-Za-z0-9._\-]+")
 _CRED_RE = re.compile(
     r"(?i)\b(password|passwd|token|secret|authorization|api_key)\b(\s*[:=]\s*)(\S+)"
@@ -56,6 +60,7 @@ _CRED_RE = re.compile(
 
 def redact(message: str) -> str:
     """Mask credential-shaped substrings in a log line."""
+    message = _URL_RE.sub(REDACTED, message)
     message = _BEARER_RE.sub(f"Bearer {REDACTED}", message)
     message = _CRED_RE.sub(lambda m: f"{m.group(1)}{m.group(2)}{REDACTED}", message)
     return message
@@ -66,22 +71,26 @@ request_id_var: ContextVar[str] = ContextVar("request_id", default="-")
 
 class _RedactionFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
-        if isinstance(record.msg, str):
-            record.msg = redact(record.msg)
+        record.msg = redact(record.getMessage())
+        record.args = ()
         return True
 
 
 class _JsonFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
-        return json.dumps(
-            {
-                "ts": self.formatTime(record, "%Y-%m-%dT%H:%M:%S%z"),
-                "level": record.levelname,
-                "logger": record.name,
-                "request_id": request_id_var.get(),
-                "msg": record.getMessage(),
-            }
-        )
+        data: dict[str, object] = {
+            "ts": self.formatTime(record, "%Y-%m-%dT%H:%M:%S%z"),
+            "level": record.levelname,
+            "logger": record.name,
+            "request_id": request_id_var.get(),
+            "msg": redact(record.getMessage()),
+        }
+        for key in ("job_id", "job_kind", "stage", "outcome", "duration_ms", "exception"):
+            if key in record.__dict__:
+                data[key] = record.__dict__[key]
+        if record.exc_info and record.exc_info[1]:
+            data["exception"] = safe_exception(record.exc_info[1])
+        return json.dumps(data)
 
 
 def setup_logging() -> None:
@@ -140,6 +149,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(editions_router)
     app.include_router(onboarding_router)
     app.include_router(plugins_router)
+    app.include_router(recipes_router)
     app.include_router(reader_router)
     app.include_router(notebook_prefs_router)
     app.include_router(highlights_router)
@@ -148,6 +158,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(notes_router)
     app.include_router(reads_router)
     app.include_router(schedules_router)
+    app.include_router(layouts_router)
 
     @app.middleware("http")
     async def request_id_middleware(request: Request, call_next):

@@ -11,10 +11,9 @@ test.beforeEach(async ({ page }) => {
 test('the add menu opens on the platforms, and a platform opens its sources', async ({ page }) => {
 	const menu = page.locator('.panel');
 	await expect(menu.getByRole('button', { name: 'Substack' })).toBeVisible();
-	await expect(menu.getByText('YouTube', { exact: true })).toBeVisible();
 	await expect(menu.getByText('Spotify', { exact: true })).toBeVisible();
 	// A platform with no plugin yet cannot be opened, and no source is listed yet.
-	await expect(menu.locator('.platform.soon', { hasText: 'YouTube' })).toHaveAttribute(
+	await expect(menu.locator('.platform.soon', { hasText: 'Spotify' })).toHaveAttribute(
 		'aria-disabled',
 		'true'
 	);
@@ -33,12 +32,12 @@ test('the add menu opens on the platforms, and a platform opens its sources', as
 
 test('a link for a platform with no plugin says so and keeps what was typed', async ({ page }) => {
 	const field = page.getByLabel('Paste a link');
-	await field.fill('https://www.youtube.com/@someone');
+	await field.fill('https://open.spotify.com/show/1');
 	await field.press('Enter');
 	await expect(
-		page.getByRole('alert').filter({ hasText: 'No plugin found for youtube.com.' })
+		page.getByRole('alert').filter({ hasText: 'No plugin found for open.spotify.com.' })
 	).toBeVisible();
-	await expect(field).toHaveValue('https://www.youtube.com/@someone');
+	await expect(field).toHaveValue('https://open.spotify.com/show/1');
 });
 
 test('the local events platform shows the AllEvents card with an add button', async ({
@@ -90,4 +89,20 @@ test('the add field keeps its line the same height whether or not it has focus',
 	const resting = (await field.boundingBox())!.height;
 	await field.focus();
 	expect((await field.boundingBox())!.height).toBe(resting);
+});
+
+test('a tag typed with the link names the channel, and blank shows the default', async ({
+	page
+}) => {
+	const tags = page.getByLabel('Tags');
+	// The field says what leaving it blank will do, and it follows what was typed.
+	await expect(tags).toHaveAttribute('placeholder', 'feed');
+	await expect(page.locator('#sm-tags-hint')).toHaveText('Comma separated. Blank uses feed.');
+
+	await page.getByLabel('Paste a link').fill('platformer');
+	await expect(tags).toHaveAttribute('placeholder', 'substack');
+
+	// A typed value is kept, so it goes with the add.
+	await tags.fill('tech, design');
+	await expect(tags).toHaveValue('tech, design');
 });

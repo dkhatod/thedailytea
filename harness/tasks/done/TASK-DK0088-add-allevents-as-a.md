@@ -156,3 +156,4 @@ reason; a passing one keeps it. The city is settable only at creation
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

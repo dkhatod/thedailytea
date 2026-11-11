@@ -1,0 +1,159 @@
+{
+ "schema": 1,
+ "name": "media-issue",
+ "blurb": "A fictional issue with the media the production envelope carries: a video set with durations, a podcast, and the stories around them. Synthetic, shaped after the real payload, so the media panel is exercised before a live source exists.",
+ "sections": [
+  {
+   "key": "front",
+   "title": "Front Page",
+   "blocks": [
+    {"key": "lead", "style": "lead", "items": ["quay-decision"]},
+    {"key": "stories", "style": "story", "items": ["night-service", "harbour-fog"]},
+    {"key": "briefs", "style": "brief", "items": ["ferry-times"]}
+   ]
+  },
+  {
+   "key": "watch",
+   "title": "Watch",
+   "blocks": [
+    {"key": "watch", "style": "story", "items": ["film-nightly", "film-harbour", "film-lasttrain"]},
+    {"key": "listen", "style": "story", "items": ["pod-quay"]}
+   ]
+  },
+  {
+   "key": "culture",
+   "title": "Culture",
+   "blocks": [
+    {"key": "stories", "style": "story", "items": ["gallery-reopens", "choir"]}
+   ]
+  }
+ ],
+ "items": [
+  {
+   "id": "quay-decision",
+   "title": "The quay decision nobody expected",
+   "source": "Harbour Observer",
+   "byline": "M. Alder",
+   "deck": "Nine years of minutes, one vote, and a waterfront that will not look the same.",
+   "kind": "article",
+   "image": {"url": "art://quay-1", "width": 1200, "height": 800},
+   "body": [
+    {"kind": "image", "url": "art://quay-1", "alt": "The quay at first light", "width": 1200, "height": 800, "caption": "The quay at first light, before the vote."},
+    {"kind": "paragraph", "text": "The vote took four minutes. The argument took nine years, and it was conducted mostly in minutes, in the passive voice, by people who had stopped expecting to win."},
+    {"kind": "paragraph", "text": "What changed was not the argument but the arithmetic. Two members retired. A third read the flood survey on the train and came back to the chamber with a question nobody had asked before: what happens to the market when the water arrives before the tide?"},
+    {"kind": "heading", "text": "The survey"},
+    {"kind": "paragraph", "text": "The survey answered it in a table, and the table answered it for people who do not read tables: the market is below the ten-year line, the ten-year line is now a five-year line, and the cost of moving a market is smaller than the cost of losing one."},
+    {"kind": "paragraph", "text": "The chair asked for a show of hands and got one, and then asked again to be sure, and got the same hand, and the room laughed in the way rooms laugh when a long thing ends and nobody wants to be first to say so."},
+    {"kind": "quote", "text": "\"We were not wrong about the argument. We were late about the water.\""},
+    {"kind": "paragraph", "text": "Outside, the harbour was doing what it does at that hour: nothing, with an audience of gulls. A man selling coffee from a bicycle said he had been asked to move three times in twenty years and had moved twice, and would move again, and did not mind."},
+    {"kind": "image", "url": "art://quay-2", "alt": "The market hall", "width": 1200, "height": 700, "caption": "The market hall, whose lease now runs to 2031."},
+    {"kind": "paragraph", "text": "The market hall will come down in the spring, in the careful way buildings come down when people have decided to keep the bricks. The stalls move to the old bus depot, which is dry, and which nobody has been able to rent for eleven years."},
+    {"kind": "paragraph", "text": "There is a plan for the waterfront that has been on the wall of the planning office since 2016, and the plan is now four hundred metres out of date. Nobody has taken it down. It is a useful thing to point at while saying what will not happen."},
+    {"kind": "heading", "text": "What happens next"},
+    {"kind": "paragraph", "text": "The works begin in March and end, if the weather is kind, before the regatta. The regatta committee has asked for a year off and been refused, which is how the town does optimism: it schedules the thing it cannot yet see."},
+    {"kind": "paragraph", "text": "The minutes will say what they always say. The difference is that this time the second paragraph will be true."}
+   ]
+  },
+  {
+   "id": "night-service",
+   "title": "The night service runs on time",
+   "source": "Harbour Observer",
+   "byline": "J. Orr",
+   "kind": "article",
+   "body": [
+    {"kind": "paragraph", "text": "The 23:40 leaves from the same stand it has left from since 1998, and the driver has been on it for nine years, and the timetable has not changed in three."},
+    {"kind": "paragraph", "text": "There are four passengers tonight and there will be seven by the hospital, and the driver knows which of them will say goodnight and which will not."},
+    {"kind": "paragraph", "text": "A night bus is a public service, which means it runs when it loses money, which means somebody has to decide every year whether it is worth it. This year the answer was yes, by one vote."},
+    {"kind": "paragraph", "text": "The driver says the hardest part is not the hours but the gap after the last run, when the depot is lit and empty and the cleaners are the only other people awake."}
+   ]
+  },
+  {
+   "id": "harbour-fog",
+   "title": "Fog, and the boats that wait for it",
+   "source": "Harbour Observer",
+   "kind": "article",
+   "body": [
+    {"kind": "paragraph", "text": "The fog comes in from the west in the last hour of the night, which is when the ferries are least able to wait and the fish are most able to be caught."},
+    {"kind": "paragraph", "text": "Four boats stayed out until ten and came back with nothing and said so cheerfully, which is the whole of the relationship between a port and its weather."},
+    {"kind": "paragraph", "text": "The harbourmaster closed the outer channel at eleven and opened it at one, and in between two ferries sat at the buoy and honked, politely, at nobody."}
+   ]
+  },
+  {
+   "id": "ferry-times",
+   "title": "Ferry times change from Monday",
+   "source": "Notice",
+   "kind": "article",
+   "body": [
+    {"kind": "paragraph", "text": "The 07:15 becomes 07:10 and the 18:40 becomes 18:30. Nothing else moves."}
+   ]
+  },
+  {
+   "id": "film-nightly",
+   "title": "The nightly crossing, filmed in one take",
+   "source": "Harbour Films",
+   "kind": "video",
+   "duration_s": 271,
+   "image": {"url": "art://video-crossing", "width": 1920, "height": 1080},
+   "body": [
+    {"kind": "image", "url": "art://video-crossing", "alt": "The crossing at dusk", "width": 1920, "height": 1080},
+    {"kind": "paragraph", "text": "Six minutes across the harbour, in one take, from the bow."}
+   ]
+  },
+  {
+   "id": "film-harbour",
+   "title": "Harbour in fog: a short record",
+   "source": "Harbour Films",
+   "kind": "video",
+   "duration_s": 96,
+   "image": {"url": "art://video-fog", "width": 1920, "height": 1080},
+   "body": [
+    {"kind": "image", "url": "art://video-fog", "alt": "Fog over the outer channel", "width": 1920, "height": 1080},
+    {"kind": "paragraph", "text": "Two minutes of the outer channel, with sound."}
+   ]
+  },
+  {
+   "id": "film-lasttrain",
+   "title": "Last train home, from the platform clock",
+   "source": "Harbour Films",
+   "kind": "video",
+   "duration_s": 3725,
+   "image": {"url": "art://video-train", "width": 1920, "height": 1080},
+   "body": [
+    {"kind": "image", "url": "art://video-train", "alt": "The platform clock at 23:40", "width": 1920, "height": 1080},
+    {"kind": "paragraph", "text": "An hour and two minutes, unedited, of a station at night."}
+   ]
+  },
+  {
+   "id": "pod-quay",
+   "title": "The quay, argued about for nine years",
+   "source": "Harbour Sound",
+   "kind": "audio",
+   "duration_s": 2412,
+   "image": {"url": "art://audio-quay", "width": 1400, "height": 1400},
+   "body": [
+    {"kind": "image", "url": "art://audio-quay", "alt": "Episode artwork", "width": 1400, "height": 1400},
+    {"kind": "paragraph", "text": "Forty minutes on the minutes."}
+   ]
+  },
+  {
+   "id": "gallery-reopens",
+   "title": "The gallery reopens on the twelfth",
+   "source": "Culture Desk",
+   "kind": "article",
+   "body": [
+    {"kind": "paragraph", "text": "Two years of scaffolding end with a room of watercolours and a queue that started at nine."},
+    {"kind": "paragraph", "text": "The first room is the small one, which is a decision the curator defended for a year and explained in one sentence: it is the room the light was built for."}
+   ]
+  },
+  {
+   "id": "choir",
+   "title": "The choir that sings in the bus station",
+   "source": "Culture Desk",
+   "kind": "article",
+   "body": [
+    {"kind": "paragraph", "text": "On Thursdays at six they take the far corner of the concourse, where the acoustics are accidental and good, and they sing for twenty minutes to whoever is waiting."},
+    {"kind": "paragraph", "text": "The station manager has been asked to stop them twice, by people who had not heard them, and has declined twice."}
+   ]
+  }
+ ]
+}

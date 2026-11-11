@@ -3,6 +3,7 @@
 	import { onMount } from 'svelte';
 	import { buttonClass, linkClass } from '#lib';
 	import SourceManager from '../../lib/paper/SourceManager.svelte';
+	import { pageLimitMessage } from '../../lib/paper/composeErrors';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -52,7 +53,10 @@
 			<section class="mx-auto mt-10 max-w-2xl" aria-live="polite">
 				<div class="rounded-md border border-(--pp-red) p-6" role="alert">
 					<h2 class="text-xl font-bold">We couldn’t finish your first edition</h2>
-					<p class="mt-2">Your paper and sources are saved. You can try composing again.</p>
+					<p class="mt-2">{(data.stage === 'progress' && pageLimitMessage(data.job.error)) || 'Your paper and sources are saved. You can try composing again.'}</p>
+					{#if data.stage === 'progress' && data.job.error === 'edition_page_limit'}
+						<a href="/sources" class={linkClass}>Review paper settings</a>
+					{/if}
 					<form method="POST" action="?/createPaper" class="mt-5">
 						<button class={buttonClass}>Try again</button>
 					</form>

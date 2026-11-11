@@ -23,6 +23,7 @@ Marked `slow`: needs `TEST_DATABASE_URL`.
 from __future__ import annotations
 
 import uuid
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 
 import httpx
@@ -216,6 +217,80 @@ def test_catchup_grace_has_a_floor() -> None:
 # --- End to end through work_tick -------------------------------------------
 
 
+#: Far enough that no test slot can reach it: a parked profile is not due.
+PARKED = datetime(2099, 1, 1, tzinfo=UTC)
+
+
+async def park_due_profiles(database: Database) -> list[tuple[uuid.UUID, datetime]]:
+    """Move every due profile out of reach, and report what was moved.
+
+    `work_tick` has no paper scope: it schedules every due profile in the shared
+    test database. A profile left due by another test is ingested with *our* plugin
+    mapping, raises `plugin_crash` for each of its sources, and failed
+    `test_on_time_paper_ingests_early_and_composes_at_the_slot` about one run in
+    twenty.
+    """
+    async with database.session_factory() as session:
+        rows = (
+            await session.execute(
+                text(
+                    "SELECT id, next_compose_at FROM profiles"
+                    " WHERE next_compose_at IS NOT NULL AND next_compose_at < :parked"
+                ),
+                {"parked": PARKED},
+            )
+        ).all()
+        if rows:
+            await session.execute(
+                text(
+                    "UPDATE profiles SET next_compose_at = :parked"
+                    " WHERE next_compose_at IS NOT NULL AND next_compose_at < :parked"
+                ),
+                {"parked": PARKED},
+            )
+            await session.commit()
+    return [(row[0], row[1]) for row in rows]
+
+
+async def unpark_profiles(
+    database: Database, parked: list[tuple[uuid.UUID, datetime]]
+) -> None:
+    """Put the parked slots back exactly as they were."""
+    if not parked:
+        return
+    # One executemany, not a statement per row: the shared database can hold
+    # hundreds of leftovers, and a round trip each made teardown take seconds.
+    # Compare-and-set, not a blind write: a row that something else changed while
+    # it was parked keeps that newer state, and the test cannot resurrect a slot
+    # it no longer owns.
+    async with database.session_factory() as session:
+        await session.execute(
+            text(
+                "UPDATE profiles SET next_compose_at = :w"
+                " WHERE id = :i AND next_compose_at = :parked"
+            ),
+            [{"w": when, "i": paper_id, "parked": PARKED} for paper_id, when in parked],
+        )
+        await session.commit()
+
+
+@pytest.fixture(autouse=True)
+async def only_our_paper_is_due(database: Database) -> AsyncIterator[None]:
+    """Park every other profile that is due, then put it back.
+
+    `work_tick` has no paper scope: it schedules every due profile in the shared
+    test database. A profile left due by another test is ingested with *our* plugin
+    mapping, raises `plugin_crash` for each of its sources, and failed
+    `test_on_time_paper_ingests_early_and_composes_at_the_slot` about one run in
+    twenty. Parking the others makes the module's outcome depend only on the test.
+    """
+    parked = await park_due_profiles(database)
+    try:
+        yield
+    finally:
+        await unpark_profiles(database, parked)
+
+
 async def _setup(api: httpx.AsyncClient, database: Database, users: list[str]) -> str:
     """A signed-in user who follows `demo`, with a weekday 07:00 NY schedule."""
     await sign_up(api, users)
@@ -368,3 +443,52 @@ async def test_manual_compose_leaves_the_schedule_alone(
 def test_next_after_the_slot_matches_the_slot_function() -> None:
     # The scheduler advances with the same function the API shows (rule L).
     assert compute_next_compose_at(WEEKDAYS_7AM, SLOT) == NEXT
+
+
+async def test_parking_keeps_a_foreign_due_paper_out_of_the_schedule(
+    database: Database,
+) -> None:
+    """The isolation the slot test depends on, tested without a whole tick.
+
+    A profile is moved out of the scheduler's horizon, so `schedule_due` cannot
+    enqueue a job for it, and unparking restores the exact slot afterwards.
+    """
+    async with database.session_factory() as session:
+        user_id = (
+            await session.execute(
+                text(
+                    "INSERT INTO users (username, password_hash, role)"
+                    " VALUES (:u, 'x', 'user') RETURNING id"
+                ),
+                {"u": f"u{uuid.uuid4().hex[:12]}"},
+            )
+        ).scalar_one()
+        paper = await seed_profile(
+            session, user_id=user_id, next_compose_at=SLOT
+        )
+        await session.commit()
+
+    parked = await park_due_profiles(database)
+    try:
+        async with database.session_factory() as session:
+            await schedule_due(session, now=SLOT, lead=timedelta())
+            jobs = (
+                await session.execute(
+                    text("SELECT count(*) FROM jobs WHERE user_id = :u"), {"u": user_id}
+                )
+            ).scalar_one()
+            await session.rollback()
+        assert jobs == 0, "a parked profile must not be scheduled"
+    finally:
+        await unpark_profiles(database, parked)
+
+    async with database.session_factory() as session:
+        when = (
+            await session.execute(
+                text("SELECT next_compose_at FROM profiles WHERE id = :p"), {"p": paper}
+            )
+        ).scalar_one()
+        assert when == SLOT, "unparking restored the slot exactly"
+        await session.execute(text("DELETE FROM profiles WHERE id = :p"), {"p": paper})
+        await session.execute(text("DELETE FROM users WHERE id = :u"), {"u": user_id})
+        await session.commit()

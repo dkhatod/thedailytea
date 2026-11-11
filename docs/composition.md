@@ -1,5 +1,10 @@
 # Composition and provenance
 
+> **Superseded for the page model: [ADR-0073](adr/0073-the-printed-page-is-the-witness.md) —
+> the printed page is the witness.** The pipeline in §1–§2 and the ranker interface are still
+> the shipping path; the pagination and reason-code vocabulary in §4–§6 describes the legacy
+> page model.
+>
 > Source of truth for: composer pipeline, ranker interface, pagination, reason
 > codes, decision-model seam.
 
@@ -21,10 +26,30 @@ jobs carry a dedupe key per profile and slot.
 
 Per section, in layout order:
 
+0. **The paper's overflow choice.** `layout.overflow` says what a section does
+   when it runs past its page allowance (ADR-0047). `strict` — the meaning of an
+   absent key — cuts the extra items as `cut_moved_for_space` with
+   `params.reason: "budget"`; they stay unseen, so a later edition can print
+   them. `continue` prints them at the back of the paper instead, keeping their
+   own section key, until the edition's ceiling cuts what still does not fit.
+   A new paper ships `continue`.
 1. **Feed match.** Sources = union of the section's `aliases` and `tags`; if
-   neither is given, all enabled linked sources. Then filter by `types` if
-   given. Candidates are the latest version of each item. Muted and disabled
-   sources are excluded.
+   neither is given, all enabled linked sources. Candidates are the latest
+   version of each item. Muted and disabled sources are excluded.
+
+   The pool holds only what the paper may **print** (ADR-0070): an item whose
+   stored body the paper cannot prove is the whole post — a paywalled preview,
+   or a post whose paywall proof was lost — is not a candidate, and the edition
+   freezes the count per source in `frozen_sources[alias].paywall`. The rule is
+   applied when the pool is read, not here, because every later pass (the
+   archive fill, the hand-back, the sketch) reads that same pool.
+
+   A tag is a word on a source (ADR-0046). Every new source is seeded with the
+   word for where it came from — `substack`, `feed`, or a plugin's id — and with
+   the kind its plugin emits (`article` for a feed, `event` for an events
+   plugin), so a section can route to articles without the reader naming
+   anything. The item-kind *filter* is gone: a kind is one more tag, and a
+   renderer that draws a video badly in a lead module is fixed in the renderer.
 2. **Window.** Apply the time window (`24h`, `7d`, `today`, and so on),
    measured from the item's **window clock** — never the fetch time. Versions
    are pruned and re-fetched, so a fetch-based clock would make an old, undated
@@ -48,18 +73,46 @@ Per section, in layout order:
    cut as `duplicate_of`, naming the first source. Items with no URL
    (`status_event`) are never duplicates, and `repeat: true` sections skip the
    check because re-reporting is their purpose.
-5. **Claim check.** An item already included as a **full placement** in an
-   earlier section is cut here as `cut_claimed_by_section`. An item that was
-   cut earlier (for example by a cap) stays available. **Teasers and pointer
+
+   Selection registers a URL when a section **selects** a story, not when the walk
+   prints it, so the check can cut the only copy: if that section then sheds the
+   story for space, the paper prints no copy while the twin stays cut. After the
+   solve, the composer therefore **releases** such a cut — offering that item back
+   to a block in its own section, solving once, and keeping the new paper only
+   when the item prints and nothing that printed left to make room (ADR-0056).
+5. **Claim check.** An item included as a **full placement** in an earlier
+   section is cut here as `cut_claimed_by_section`. A claim comes from what the
+   paper **printed**, not from what a section selected: after the solve, a story
+   its claimant shed **for space** (`params.reason` of `"budget"` or
+   `"front_page"`) is offered to the **first later section** whose feed reaches
+   it, and that section prints it after its own stories (ADR-0052). One extra
+   solve, never a chain: a refusal there is final. A block receives a
+   hand-back only below its authored `max`, because a cap is editorial capacity,
+   not a page budget. A story that printed anywhere
+   is not on the Left out page and is marked seen. An item that was cut for any
+   other reason (for example by a cap) stays available. **Teasers and pointer
    entries do not count as claims.** A story may appear as a full placement in
    one section and as a pointer entry in another section's directory module;
    the pointer entry is an additional placement that names its target. This
    preserves the "one full placement per edition" rule while allowing a front
    page to signpost the interior.
 6. **Rank.** The section's ranker orders the survivors.
-7. **Cap.** Keep the top N. A section without a cap shows everything eligible,
-   subject to a global per-edition ceiling (default 200) so editions always
-   stay finite. See §10.
+7. **Cap.** For a capped section, reserve one eligible item per non-Contents
+   block in block order, then fill blocks in order, up to their limits and the
+   section cap. Ranking orders the candidates within each block. A section
+   without a cap is subject to a global per-edition ceiling (default 200). See
+   §10.
+
+   **A block's archive fill runs after the cap.** A block that asked for it
+   (`allow_archive: true`) and printed fewer items than its `max` takes the
+   difference from items **older than the section's window that never printed**,
+   in rank order, never displacing an item the window gave it (ADR-0059). The
+   fill is bounded by the block's `max`, the section's `cap` and the edition
+   ceiling, and it refuses an item another section claimed, one inside the
+   window, and one on a `contents` block — a pointer names a story another
+   section prints, so it has no items of its own to fill. An item the fill
+   prints is not a window cut: the edition's `cut_window_count` stops counting
+   it, because the paper printed it.
 
 **Sections without a selection rule** (`selection.special: "back_page"`) skip
 steps 1–7. Their modules read from edition state — the cut list, the end
@@ -154,9 +207,11 @@ sentence from a template.
 
 | Code | Meaning |
 |---|---|
-| `matched_feed` | The item came from a source that the section selects. |
+| `matched_feed` | The item came from a source selected by the section or its block. The `block` parameter names the block when its selection extends beyond the section feed. |
 | `within_window` | The item is inside the section's time window. |
+| `archive` | The item is **outside** the section's time window and the block's `allow_archive` fill took it: it never printed, and the block had a spare slot. `params.window` names the look-back it beat (ADR-0059). |
 | `unseen` | The paper has not shown this item before. |
+| `placed_by_block` | The block this placement belongs to had room for the item. `params.block` names it (design §15). |
 | `rank_newest` | The newest-first ranker placed the item here. |
 | `rank_soonest` | The soonest-first ranker placed the item here. `params.starts_at` names the item's own time (null for an item with no time axis). |
 | `rank_priority` | The source-priority ranker placed the item here. |
@@ -167,12 +222,12 @@ sentence from a template.
 |---|---|
 | `cut_cap` | A cap removed the item. `params.source` names which: `"section"`, `"module"`, `"ceiling"`, or `"dangling_pointer"`. |
 | `cut_unplaceable` | The layout could not fit an indivisible body block; `params.section` names the attempted section. The item was not printed or marked seen. |
-| `cut_moved_for_space` | The paper had no room for the item that day: its section had spent its pages (`"budget"`), the edition reached its page ceiling (`EDITION_PAGES_MAX`, `"ceiling"`), or the item could not start under the nameplate (`"front_page"`). `params.block` names the block and `params.reason` the cause. The item was not printed or marked seen, so a later edition may print it. |
+| `cut_moved_for_space` | The paper had no room for the item that day: its section had spent its pages (`"budget"`), the edition reached its page ceiling (`EDITION_PAGES_MAX`, `"ceiling"`), the item could not start under the nameplate (`"front_page"`), the block's authored size was spent (`"height"`, ADR-0044), or opening another page could not move the paper (`"opening"`, ADR-0052). `params.block` names the block and `params.reason` the cause. The item was not printed or marked seen, so a later edition may print it. |
 | `cut_moved_for_space` (`partial`) | The same code with `params.partial = true`: the item printed at least one part and the rest was cut for space. The page carries the foot line (`display.truncated`), so no Left out row is written. |
 | `cut_window` | The item is outside the section's time window. |
 | `cut_seen` | The paper already showed this item. |
-| `cut_claimed_by_section` | An earlier section already included the item as a full placement. |
-| `duplicate_of` | The same `canonical_url` was selected from another source. |
+| `cut_claimed_by_section` | A later section selected this item while an earlier section held the claim, and that earlier section printed it. A claim the earlier section shed **for space** is released to one later section instead (ADR-0052). |
+| `duplicate_of` | The same `canonical_url` was selected from another source (ADR-0056 releases the cut when the paper prints no copy of that URL). |
 
 Cut records are written only for items that matched a section's feed but were
 excluded. **Not every cut is a row.** `cut_window` and `cut_seen` are counted
@@ -209,6 +264,10 @@ once an edition was composed at or after it was due.
 One transaction writes the edition, `edition_items`, `edition_cuts` and new
 `profile_item_seen` rows. Failure rolls back, so there are no half-written
 editions. Compose does not move `next_compose_at`: the scheduler owns it (§7).
+
+The column values are built in one place, `app.services.edition_writer`
+(ADR-0054): a phase decides *what* prints and *why*, and asks the writer for the
+row, so no phase writes a stored shape by hand.
 
 ## 7. Schedules
 
@@ -249,11 +308,29 @@ page show the next compose time in the owner's timezone.
 state. Multiple editions per day are allowed (`number` is sequential, latest
 wins).
 
-## 9. Quiet days and the masthead window
+## 9. The index row, and why furniture yields
 
-Empty sections do not collapse; their pages render an empty state. An edition
-with nothing new says so plainly. A paper that can say "that's all" is the
-anti-FOMO feature.
+The paper prints one index line on its first page: `Inside · Front Page A1 ·
+Latest B3 · Art C1` (ADR-0048). The composer charges its row before the page is
+solved, because a row taken afterwards would move every page below it and make
+the line wrong on the day it printed.
+
+That row is a real cost on the paper's most valuable page. So furniture yields to
+the news: if the front page cannot start its lead in the rows the index leaves,
+the composer solves again without it and keeps the wider paper. The signal is a
+`cut_moved_for_space` cut with `params.reason = "front_page"`. The index then
+prints only when the map was affordable, and the renderer draws it from the rows
+the composer reserved.
+
+## 10. Quiet days and the masthead window
+
+A quiet section prints no band and no page: the composer leaves the sheet where
+it is for the next section, so paper is never spent on a section that had
+nothing. The edition page and the reader's chrome name the sections that printed
+nothing, with each section's own `empty` copy (TASK-DK0102), and so does the
+paper: the composer charges one row for that line at the top of the next section
+that prints, and stores the row with the edition (`editions.notes`, ADR-0047). An edition with nothing new says so plainly. A
+paper that can say "that's all" is the anti-FOMO feature.
 
 **The masthead describes the edition's window, not any one section's.** The
 edition's window is derived from the schedule (daily, weekly, and so on).
@@ -263,7 +340,7 @@ section's header, not the masthead. `editions` stores the edition window
 separately (`window_start`, `window_end`); per-section windows live in the
 frozen layout.
 
-## 10. The global ceiling and The Wire
+## 11. The global ceiling and The Wire
 
 The global per-edition ceiling (`editions.ceiling`, default 200) applies to
 every paper. A section that declares no cap (such as The Wire's single section)

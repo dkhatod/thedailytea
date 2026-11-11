@@ -28,8 +28,10 @@ test('names each story source from the edition snapshot', async ({ page }) => {	
 	// Scoped to each section: the back page's table lists the sources again.
 	const front = page.getByRole('region', { name: 'Front Page' });
 	const more = page.getByRole('region', { name: 'Also today' });
-	await expect(front.getByText('New River Dispatch')).toBeVisible();
-	await expect(more.getByText('The Long Margin')).toBeVisible();
+	// The front-page name also appears in a "why" line; assert on the byline credit.
+	await expect(front.getByText('New River Dispatch · By')).toBeVisible();
+	// The "why" line repeats the name with a prefix; exact match keeps the credit.
+	await expect(more.getByText('The Long Margin', { exact: true })).toBeVisible();
 });
 
 test('finds an older edition on the second page of the list', async ({ page }) => {

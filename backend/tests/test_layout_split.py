@@ -9,6 +9,9 @@ from __future__ import annotations
 import uuid
 from itertools import pairwise
 
+import pytest
+
+from app.composition.errors import EditionPageLimitError
 from app.composition.layout import (
     PANEL_HEADER_ROWS,
     ROLES,
@@ -22,7 +25,7 @@ from app.composition.layout import (
     text_columns,
 )
 from app.composition.measure import part_runs, rows_of
-from app.composition.page_contract import EDITION_PAGES_MAX, FIGURE_MAX_ROWS
+from app.composition.page_contract import FIGURE_MAX_ROWS
 from app.composition.typography import TypeSpec, lines_of
 
 _PARAGRAPH = "word " * 120
@@ -244,7 +247,10 @@ def test_a_divider_prints_as_a_line_not_a_photograph() -> None:
         spec=spec,
         role=ROLES["story"],
     )
-    assert [run["kind"] for run in runs] == ["inline"]
+    # Alone on its rows there is no column flow to draw it inside, so it prints
+    # as a figure: the same one row, drawn standalone (see `_drawable`).
+    assert [run["kind"] for run in runs] == ["figure"]
+    assert runs[0]["rows"] == 1
 
 
 def test_a_small_picture_is_never_inflated() -> None:
@@ -265,7 +271,7 @@ def test_a_small_picture_is_never_inflated() -> None:
         spec=spec,
         role=ROLES["story"],
     )
-    assert [run["kind"] for run in runs] == ["inline"]
+    assert [run["kind"] for run in runs] == ["figure"]
     rows = rows_of(icon, 12, geometry, spec, columns=text_columns(12))
     assert rows[0] <= 4, "an icon costs a few rows, not a box"
 
@@ -488,6 +494,37 @@ def test_a_heading_is_measured_in_the_bold_face_it_prints() -> None:
     assert heading_rows > body_rows, "a heading is measured bold, not as running text"
 
 
+def test_an_entry_too_tall_for_a_blank_page_is_cut_not_looped() -> None:
+    """A stacked entry taller than a page must be cut, never retried forever.
+
+    The bug: `_place_entries` opened a new page whenever nothing fit, and with a
+    dynamic section budget that page always existed, so a pathological entry
+    spun until the process was killed (found while building the looks fixture).
+    """
+    huge = BlockItem(
+        item_version_id=uuid.uuid4(),
+        text="",
+        title="Very long title " * 4000,
+        item_type="podcast",
+    )
+    opener = BlockItem(item_version_id=uuid.uuid4(), text="Short.", title="Opener")
+    plan = place(
+        sections=(
+            Section(key="front", blocks=(Block(key="lead", items=(opener,)),), pages=None),
+            # Not the paper's opening block, so the implicit lead cannot turn
+            # the row block into a story: this must reach `_place_entries`.
+            Section(key="listen", blocks=(Block(key="rows", items=(huge,)),), pages=None),
+        ),
+        geometry=PageGeometry(),
+        type_spec=TypeSpec(),
+        spans=[[12], [4]],
+        masthead=False,
+    )
+    assert [p.item_version_id for p in plan.placements] == [opener.item_version_id]
+    assert [cut.item_version_id for cut in plan.cuts] == [huge.item_version_id]
+    assert plan.cuts[0].code == "cut_unplaceable"
+
+
 def test_a_media_panel_places_picture_tiles_with_a_header() -> None:
     tiles = tuple(
         BlockItem(item_version_id=uuid.uuid4(), text="", title=f"Video {n}") for n in range(3)
@@ -545,10 +582,32 @@ def test_a_media_panel_continues_across_pages_without_hanging() -> None:
     assert plan.dropped == ()
 
 
-def test_a_media_panel_stops_at_the_edition_ceiling_and_cuts_the_rest() -> None:
-    # Regression: a panel that would run past the edition ceiling must stop at
-    # the ceiling and cut the remaining tiles, not overflow or hang.
-    plan = _video_plan(500)
-    assert plan.page_count == EDITION_PAGES_MAX
-    assert len(plan.placements) < 500
-    assert len(plan.dropped) == 500 - len(plan.placements)
+def test_a_media_panel_at_the_edition_ceiling_fails_without_hanging() -> None:
+    with pytest.raises(EditionPageLimitError):
+        _video_plan(500)
+
+
+def test_a_picture_between_two_paragraphs_stays_inline() -> None:
+    # With text around it, an inline picture prints inside the column flow.
+    geometry, spec = PageGeometry(), TypeSpec()
+    item = BlockItem(
+        item_version_id=uuid.uuid4(),
+        text="",
+        blocks=(
+            {"kind": "paragraph", "text": "Before the picture."},
+            {"kind": "image", "url": "https://cdn.test/logo-120x90.png"},
+            {"kind": "paragraph", "text": "After the picture."},
+        ),
+    )
+    runs = part_runs(
+        item,
+        0,
+        2,
+        span=12,
+        columns=text_columns(12),
+        geometry=geometry,
+        spec=spec,
+        role=ROLES["story"],
+    )
+    kinds = [run["kind"] for run in runs]
+    assert "inline" in kinds and "figure" not in kinds, runs

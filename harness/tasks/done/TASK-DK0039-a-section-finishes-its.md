@@ -125,3 +125,4 @@ healthy paper. The brief stays a bounded sneak peek.
 make verify-fast
 uv run python scripts/check_page_contract.py --edition latest --recompose
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

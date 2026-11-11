@@ -7,7 +7,7 @@
     "playwright",
     "fixture"
   ],
-  "rule": "Seed browser-test storage after the first document has hydrated, with page.evaluate and a single reload. Never seed with addInitScript, which runs before every document load and overwrites the work that a mid-flow reload is supposed to preserve.",
+  "rule": "Seed browser-test storage after hydration with page.evaluate, then reload once; do not reseed on every document load.",
   "rationale": "The init script re-ran on every navigation, so each reloading test lost its store and a cluster of state-lost checks failed; a one-shot seed now reports 18 passing checks and no failures. Reloading before hydration separately produced a spurious module-import pageerror in WebKit.",
   "status": "active",
   "supersedes": null,

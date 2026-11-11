@@ -1,0 +1,27 @@
+@import "@fontsource/newsreader/400.css";
+@import "@fontsource/newsreader/400-italic.css";
+@import "@fontsource/newsreader/600.css";
+
+/*
+ * The editor’s desk: the paper settings workspace.
+ *
+ * One file per region, imported in cascade order. Nothing here is scoped to the
+ * page: every selector carries its own `.settings-sheet` prefix, so the sheet
+ * cannot reach the reader or the newsstand.
+ */
+/* The colours the whole desk is cut from. */
+@import "./desk/tokens.css";
+/* The paper’s nameplate and the panels that hang off it. */
+@import "./desk/header.css";
+/* The composing bench and the rows of fields on it. */
+@import "./desk/surface.css";
+/* The week and the time a paper leaves. */
+@import "./desk/schedule.css";
+/* Blocks, their sources, and the chips that route them. */
+@import "./desk/blocks.css";
+/* The one save, and the dialog that undoes a layout. */
+@import "./desk/save.css";
+/* The section editor’s groups and their opening motion. */
+@import "./desk/folio.css";
+/* The desk bar and the three-column layout it sits above. */
+@import "./desk/workbar.css";

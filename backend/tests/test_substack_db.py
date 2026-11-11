@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import Database
 from app.plugins.host import LoadedPlugin
+from app.repositories.sources import SOURCE_FAILURE_THRESHOLD, SourceRepository
 from app.services.ingest import run_ingest
 from app.services.refresh import refresh_profile_sources
 from tests.feeds import FakeWeb, feed, sign_up
@@ -281,6 +282,33 @@ async def test_disabled_source_is_skipped_without_a_run_or_health(
         )
     ).one()
     assert (state[0], state[1]) == ("unknown", 0)
+
+
+async def test_source_health_failure_threshold_and_recovery(
+    api: httpx.AsyncClient, session: AsyncSession, users: list[str]
+) -> None:
+    user_id = await sign_up(api, users)
+    source = (await api.post("/v1/sources/substack", json={"handle_or_url": "health-test"})).json()
+    source_id = uuid.UUID(source["source_id"])
+    repository = SourceRepository(session, user_id=user_id)
+    assert SOURCE_FAILURE_THRESHOLD == 3
+    for count, health in [(1, "degraded"), (2, "degraded"), (3, "failed"), (4, "failed")]:
+        await repository.record_outcome(source_id, ok=False)
+        row = (
+            await session.execute(
+                text("SELECT health, consecutive_failures FROM source_state WHERE source_id = :id"),
+                {"id": source_id},
+            )
+        ).one()
+        assert tuple(row) == (health, count)
+    await repository.record_outcome(source_id, ok=True)
+    row = (
+        await session.execute(
+            text("SELECT health, consecutive_failures FROM source_state WHERE source_id = :id"),
+            {"id": source_id},
+        )
+    ).one()
+    assert tuple(row) == ("ok", 0)
 
 
 async def test_refollow_resets_stale_failure_state(

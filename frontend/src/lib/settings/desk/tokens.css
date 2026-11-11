@@ -1,0 +1,54 @@
+/* The colours the whole desk is cut from. */
+
+/*
+ * The editor's desk: the paper settings workspace.
+ *
+ * Rebuilt from the compiled sheet after a failed extraction (TASK-DK0151). Every
+ * selector carries its own `.settings-sheet` scope, so nothing here reaches past
+ * the workspace. The section comments the original carried were lost in that
+ * rebuild; add them back as the rules are next touched.
+ */
+
+.settings-sheet {
+	--desk-stage: #d4d0c1;
+	--desk-rail: #eeeade;
+	--desk-folio: #f9f7ed;
+	--desk-bar: #f8f4e8;
+	--desk-action: #303b32;
+	--desk-selected: #faf9f1;
+	--desk-number: #99968a;
+	--desk-tile-ink: #8d887b;
+	--desk-band: #fdfbf3;
+	--desk-rule-soft: #ded9cb;
+	--paper-sheet: #f9f7ed;
+	--paper-ground: #eeeade;
+	--paper-ground-shade: #d4d0c1;
+	--paper-ink: #33291f;
+	--paper-ink-2: #665e51;
+	--paper-ink-3: #77766c;
+	--paper-rule: #ccc2af;
+	--paper-rule-2: #c9c5b7;
+	--paper-mark: #a44931;
+	--paper-mark-2: #704c36;
+	--pp-paper: var(--paper-sheet);
+	--pp-deep: var(--paper-band);
+	--pp-edge: var(--paper-rule);
+	--pp-edge-2: var(--paper-rule);
+	--pp-rule-2: var(--paper-rule-2);
+	--pp-ink: var(--paper-ink);
+	--pp-ink-2: var(--paper-ink-2);
+	--pp-ink-3: var(--paper-ink-3);
+	--pp-mark: var(--paper-mark);
+	--pp-mark-2: var(--paper-mark-2);
+	--pp-wash: var(--paper-wash);
+	--pp-band: var(--desk-band);
+	--pp-rule-3: var(--desk-rule-soft);
+	max-width: none;
+	font-family: var(--font-body);
+	background: var(--paper-ground-shade);
+	margin-inline: auto;
+	padding: 0 0 6rem;
+	position: relative;
+}
+
+/* The desk reads the newsstand's paper, so one hex cannot drift (RULE-010). */

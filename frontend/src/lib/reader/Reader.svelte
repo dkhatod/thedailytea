@@ -30,6 +30,7 @@
 	import { clampCamera, isMagnified } from './camera';
 	import { land, openAtDefault, setCamera } from './commands/camera';
 	import {
+		cancelPreview,
 		chooseMode,
 		followPage,
 		jumpTo,
@@ -260,7 +261,7 @@
 			onpointerup={(event) => onPointerUp(reader, event)}
 			onpointercancel={() => {
 				reader.drag = null;
-				if (reader.flipPreview === 'drag') reader.flipPreview = null;
+				if (reader.flipPreview === 'drag') cancelPreview(reader);
 				reader.clearPull();
 			}}
 			onwheel={(event) => onWheel(reader, event)}

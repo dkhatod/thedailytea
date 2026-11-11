@@ -61,6 +61,63 @@ checks that a `NOT NULL` column has a writer. A migration generated from a dump
 is not the same as a migration that matches the design — the discrepancy here
 was visible the whole time, because `docs/schema.md` never had the column.
 
+## RESOLVED: an authored block size never reached the composer
+
+### Symptom
+
+The settings surface offers a block **Size** — "A quarter", "Half", "A whole page"
+(ADR-0044). A paper that set one composed as if it had not: a rail asked for a
+quarter page printed every brief its sources held, and the edition was identical
+to the same layout without the setting.
+
+### Actual cause
+
+`selection.blocks_for_section` built every ordinary `Block` without its `height`:
+
+```python
+Block(key=..., items=..., media=..., style=..., look=..., width=...)   # no height
+```
+
+The contents branch passed it; every other look did not. The walk reads
+`budget_of(walk, block)`, which reads `block.height`, so every block looked like
+"as needed". The field was validated on save, stored in the layout, and dropped on
+the one path the composer uses.
+
+A second defect sat behind it: `walk_tiles.place_tile` computed the rows a budget
+allows as `max(1, (budget - spent) // tile_rows)`, so a `quarter` share of 10 rows
+printed two 7-row tile rows — 14 rows against a 10-row cap. The "first entry
+always prints" rule (ADR-0044 §3) is a rule for an empty block, not a licence to
+overrun once a row has printed.
+
+### Why the suite did not catch it
+
+Three probes "covered" block height, and each one patched around the defect:
+
+- `test_dk0164_attempt_service_probe.py` was named
+  `test_authored_block_height_is_not_passed_to_service_walk` — it asserted the bug.
+- `test_dk0164_height_service_probe.py` and `test_dk0164_height_boundary_probe.py`
+  monkeypatched `blocks_for_section` to inject the missing `height`, then
+  recompiled `place_tile` from its own source text to compare two budget policies.
+
+So the tests proved a compiled copy of the function against a field the product
+never set. That is the failure mode ADR-0052 recorded: a probe that patches the
+subject proves the patch.
+
+### Fix
+
+- `blocks_for_section` passes `height=spec.height`, with a comment naming ADR-0044.
+- `place_tile` allows the first tile row past the budget only while `spent == 0`.
+- The three probes are deleted. `backend/tests/test_block_height.py` states the
+  contract through `ComposeService.compose`: the size reaches the walk, it is a
+  cap, it never adds a page, and an entry look spends it on whole entries.
+
+### Lesson
+
+A key that is validated, stored, round-tripped in tests and read by nobody is a
+dead setting (the same failure as `allow_archive`, TASK-DK0175). And a probe whose
+name asserts the defect, or whose body patches in a missing field, is not
+coverage — it is a record that nobody tested the shipped path.
+
 ## RESOLVED: `docs/schema.md` had drifted from the live schema
 
 **Status:** resolved 2026-10-09 by `scripts/gen_schema_doc.py` (TASK-0006,

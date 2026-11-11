@@ -6,7 +6,7 @@
     "issue:string-splice-edit",
     "workflow"
   ],
-  "rule": "Change source with targeted text replacements, not scripted string splices, and read the collected test count before interpreting a failure. A splice that breaks quoting or duplicates a block still exits 0; the only tell is 'No tests found' or a changed count.",
+  "rule": "Use targeted source edits, not scripted string splices. Check the collected test count before interpreting failures.",
   "rationale": "Two splices in one session each produced an unparseable test file and a clean exit; only the collection count caught them.",
   "status": "active",
   "supersedes": null,
@@ -43,5 +43,7 @@
   "source_refs": [
     "AGENTS.md",
     "harness/README.md"
-  ]
+  ],
+  "amended": "2026-11-07",
+  "amended_by": "Dhruv Khatod"
 }

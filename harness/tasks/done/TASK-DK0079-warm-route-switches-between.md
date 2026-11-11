@@ -137,3 +137,4 @@ RULE-010 and the loading/a11y capture recalled; route warming touches navigation
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

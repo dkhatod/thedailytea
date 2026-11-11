@@ -149,3 +149,4 @@ re-filtering of already-stored editions.
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

@@ -104,6 +104,12 @@ test('the reader wordmark links to home', async ({ page }) => {
 	await expect(page).toHaveURL('/home');
 });
 
+test('the edition reader has no site masthead and keeps notebook access', async ({ page }) => {
+	await page.goto('/papers/quiet/editions/43');
+	await expect(page.locator('.mastbar')).toHaveCount(0);
+	await expect(page.getByRole('navigation', { name: 'Edition tools' }).getByRole('link', { name: 'Notebook' })).toHaveAttribute('href', '/notes');
+});
+
 test('a quiet day says so plainly', async ({ page }) => {
 	await page.goto('/papers/quiet/editions/43');
 	await expect(page.getByText('Nothing new today.')).toBeVisible();

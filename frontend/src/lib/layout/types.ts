@@ -45,7 +45,12 @@ export interface FrozenLayout {
   sections: LayoutSection[];
 }
 
-/** `{kind, code, params}` as stored in `edition_items.reasons`. Stored, not shown yet. */
+/**
+ * `{kind, code, params}` as stored in `edition_items.reasons`.
+ *
+ * The reader sees them as sentences through the "Why here?" popover: `why.ts`
+ * owns the copy, and `why.test.ts` fails when a documented code has none.
+ */
 export interface Reason {
   kind: string;
   code: string;
@@ -170,8 +175,16 @@ export interface EditionItem {
   reasons: Reason[];
   /** What a bounded reading unit prints: a brief's clipped text, a cut story's foot. */
   display?: ItemDisplay;
+  /**
+   * A sample the preview's sketch composed, not a stored story: the pane draws
+   * placeholder type in the rows the composer measured (`spare.ts`' sibling,
+   * `sketch`). A sample carries no body — the words were borrowed to measure.
+   */
+  sketch?: boolean;
   /** Where the composer put this item. Absent before schema 3 (see `Placement`). */
   placement?: Placement;
+  /** Derived on read (TASK-DK0092); sample data may omit it. */
+  facets?: Facets;
   /** The item version, which is what a margin mark is anchored to (ADR-0014). */
   itemVersionId?: string;
   /** The item the row shows; keeping the whole article attaches by this id. */
@@ -210,8 +223,29 @@ export type PageRun =
   | { kind: "figure"; block: number; rows: number }
   | { kind: "inline"; block: number; rows: number };
 
+/** How the composer presented the block a placement belongs to (ADR-0040). */
+export interface PresentedAs {
+  /** The look that printed. */
+  look?: string;
+  /** The width the reader asked for, or `auto`. */
+  width?: string;
+  /** The columns the block printed across. */
+  span?: number;
+  /** The look a rule moved it off, and the rule's own name for why. */
+  look_adjusted_from?: string;
+  look_because?: string;
+  width_because?: string;
+}
+
 export interface ItemDisplay {
+	/** A pointer, not the story's printing (ADR-0065, proposed). */
+	summary?: boolean;
   brief?: BriefDisplay;
+  /**
+   * The frozen facts about the block this placement belongs to (TASK-DK0095):
+   * what the composer decided, stored so a past edition still explains itself.
+   */
+  presented_as?: PresentedAs;
   /** True on the last part of a story the page budget cut. */
   truncated?: boolean;
   /** The drawing plan for this part's body: text runs, figures, inline pictures. */
@@ -225,6 +259,21 @@ export interface ItemDisplay {
    * composed before the label existed.
    */
   label?: string;
+  /** The reading unit the composer resolved for this placement (ADR-0039 §5). */
+  unit?: string;
+  /** The look the composer resolved and froze here (ADR-0039 §5, TASK-DK0093). */
+  look?: string;
+  /** The day header this agenda entry opens, with its row charged here (design §5.6). */
+  day?: string;
+  /** The block's one tile aspect, `[width, height]` (design §5.5). */
+  aspect?: [number, number];
+  /**
+   * The page a contents line or a summary placement points at, e.g. "B1": the
+   * page where its story prints in full (ADR-0045, ADR-0065). Stored by the
+   * composer after the solve, so the renderer prints the letter and never
+   * recomputes it.
+   */
+  pointer?: string;
 }
 
 /** The closed set of body block kinds the RSS plugin emits (ADR-0010 §1). */
@@ -236,6 +285,29 @@ export type BodyBlock =
   | { kind: "quote"; text: string }
   | { kind: "code"; text: string };
 
+/** A picture and the box it reserves, as `[width, height]` (ADR-0039 §4.1). */
+export interface FacetArt {
+  url: string;
+  aspect: [number, number];
+}
+
+/**
+ * The one typed view of an item a look draws. Every string is a stored field,
+ * so a look never reads a type payload and never invents text.
+ */
+export interface Facets {
+  title: string;
+  subtitle?: string;
+  art?: FacetArt;
+  /** ISO 8601 with an offset; the item's own time axis. */
+  when?: string;
+  whenKind: 'published' | 'starts' | 'airs';
+  durationS?: number;
+  place?: string;
+  badge?: string;
+  summary?: string;
+}
+
 export interface ItemImage {
   url?: string;
   alt: string;
@@ -243,6 +315,30 @@ export interface ItemImage {
 }
 
 /** A source that did not answer, shown in its section (design: "Source notice"). */
+/**
+ * A section that printed nothing in this edition. It spent no paper, so the
+ * page says it was quiet: quiet and broken must not look the same.
+ */
+export interface QuietSection {
+  key: string;
+  title: string;
+  /** The section's own sentence, e.g. "Nothing new since your last edition." */
+  empty: string;
+}
+
+/** A quiet section's line, where the composer charged it (ADR-0047). */
+export interface EditionNote {
+  /** The section it stands for. */
+  key: string;
+  title: string;
+  /** The section's own sentence, the same one the settings surface shows. */
+  text: string;
+  /** The page letter the note prints on. */
+  page: string;
+  /** The absolute grid row it was charged, so the sheet draws it and measures nothing. */
+  row: number;
+}
+
 export interface SourceNotice {
   sectionKey: string;
   source: string;
@@ -281,6 +377,10 @@ export interface Edition {
   items: EditionItem[];
   /** Sources that were unavailable for this edition. */
   notices?: SourceNotice[];
+  /** Sections that printed nothing, so the page can say so. */
+  quietSections?: QuietSection[];
+  /** Those same sections as a printed line each, where they would have stood. */
+  notes?: EditionNote[];
   /** The page the edition was composed for. Absent before schema 3. */
   pageCount?: number;
   geometry?: PageGeometry;

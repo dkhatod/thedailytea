@@ -1,0 +1,15 @@
+# plugins/web_recipe/plugin.toml — first-party declarative web adapter.
+#
+# A source is a recipe: a URL, an item selector and one selector per field.
+# The host resolves selectors through `ctx.scrape` (ADR-0069); this plugin
+# never imports Scrapling and never executes user code.
+id = "web_recipe"
+name = "Web recipe"
+version = "1.0.0"
+# 1.5: the ctx.scrape member.
+sdk = ">=1.5,<2.0"
+produces = ["article@1"]
+data_class = "public"
+timeout_s = 60
+[config]
+schema = "config.schema.json"

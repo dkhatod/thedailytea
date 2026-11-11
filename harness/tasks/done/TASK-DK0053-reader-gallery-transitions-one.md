@@ -252,3 +252,4 @@ reader render + e2e suites green.
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

@@ -19,14 +19,18 @@ import type {
   Edition,
   EditionItem,
   EditionLink,
+  FacetArt,
+  Facets,
   FrozenLayout,
   ItemDisplay,
   ItemImage,
   LayoutBlock,
+  EditionNote,
   LayoutSection,
   PageContract,
   PageGeometry,
   Placement,
+  QuietSection,
   Reason,
   TypeSpec,
 } from "./types";
@@ -186,6 +190,37 @@ export function imageFrom(
   return { url, alt: text(raw.alt) ?? title ?? "Photograph" };
 }
 
+function facetArt(raw: unknown): FacetArt | undefined {
+  if (!isRecord(raw)) return undefined;
+  const url = text(raw.url);
+  if (!url) return undefined;
+  const aspect = Array.isArray(raw.aspect) ? raw.aspect : [];
+  const [wide, tall] = aspect.map((one) => (typeof one === "number" ? one : 0));
+  return { url, aspect: wide && tall ? [wide, tall] : [16, 9] };
+}
+
+/** `facets` as the API sends them, or undefined on an older read. */
+export function facetsFrom(raw: unknown): Facets | undefined {
+  if (!isRecord(raw)) return undefined;
+  const whenKind = text(raw.when_kind);
+  return {
+    title: text(raw.title) ?? "",
+    subtitle: text(raw.subtitle) ?? undefined,
+    art: facetArt(raw.art),
+    when: text(raw.when) ?? undefined,
+    whenKind: whenKind === "starts" || whenKind === "airs" ? whenKind : "published",
+    durationS: typeof raw.duration_s === "number" ? raw.duration_s : undefined,
+    place: text(raw.place) ?? undefined,
+    badge: text(raw.badge) ?? undefined,
+    summary: text(raw.summary) ?? undefined,
+  };
+}
+
+/** The raw `display` record, before `displayFrom` narrows it. */
+function displayOf(entry: { display?: unknown }): Record<string, unknown> {
+  return isRecord(entry.display) ? entry.display : {};
+}
+
 export function toEdition(
   detail: EditionDetailDto,
   options: AdaptOptions = {},
@@ -209,9 +244,14 @@ export function toEdition(
       body: blocksFrom(entry.body),
       image: imageFrom(entry.image, entry.title),
       reasons,
+      // A frozen facet record wins: the composer recorded what it measured, so
+      // a past edition prints as composed even after an adapter changes
+      // (ADR-0039 D3).
+      facets: facetsFrom(displayOf(entry).facets) ?? facetsFrom(entry.facets),
       itemVersionId: text(entry.item_version_id) ?? undefined,
       itemId: text(entry.item_id) ?? undefined,
       display: displayFrom(entry.display),
+      sketch: entry.sketch === true,
       placement: placementFrom(entry),
     };
   });
@@ -224,6 +264,8 @@ export function toEdition(
     status: detail.status === "partial" ? "partial" : "ready",
     layout: layoutFrom(detail.frozen_layout),
     items,
+    quietSections: quietFrom(detail),
+    notes: notesFrom(detail),
     pageCount: detail.page_count ?? undefined,
     composerVersion: text(detail.composer_version) ?? undefined,
     cuts: cutsFrom(detail),
@@ -399,10 +441,29 @@ function displayFrom(
   }
   // The block label the composer charged on the first entry of a brief block
   // (page-contract §7): the renderer draws it in the two rows above.
-  const label = text(raw.label);
-  if (label) display.label = label;
+  // The composer's resolved reading unit and look (ADR-0039 §5, TASK-DK0093),
+  // and the day header it charged to an agenda entry.
+  const look = text(raw.look);
+  if (look) display.look = look;
+  const unit = text(raw.unit);
+  if (unit) display.unit = unit;
+  const day = text(raw.day);
+  if (day) display.day = day;
+  // The page a contents line names, resolved by the composer after the solve
+  // (ADR-0045). Absent on every other look, and on a pointer whose story was
+  // cut: the page would have nothing to show.
+  const pointer = text(raw.pointer);
+  if (pointer) display.pointer = pointer;
+  const aspect = raw.aspect;
+  if (Array.isArray(aspect) && aspect.length === 2) {
+    const [wide, tall] = aspect.map((one) => (typeof one === "number" ? one : 0));
+    if (wide && tall) display.aspect = [wide, tall];
+  }
   if (raw.truncated === true) display.truncated = true;
   if (raw.plate === false) display.plate = false;
+  // A pointer, not the story's printing (ADR-0065, proposed). Kept, not
+  // recomputed: the composer resolved the target page after the solve.
+  if (raw.summary === true) display.summary = true;
   const runs = runsFrom(raw.runs);
   if (runs) display.runs = runs;
   return Object.keys(display).length > 0 ? display : undefined;
@@ -452,6 +513,28 @@ function typeSpecFrom(
 }
 
 /** The cut totals, or undefined when the API sent none and nothing was cut. */
+function quietFrom(detail: EditionDetailDto): QuietSection[] | undefined {
+  const quiet = detail.quiet_sections ?? [];
+  if (quiet.length === 0) return undefined;
+  return quiet.map((section) => ({
+    key: section.section_key,
+    title: section.title,
+    empty: section.empty,
+  }));
+}
+
+function notesFrom(detail: EditionDetailDto): EditionNote[] | undefined {
+  const notes = detail.notes ?? [];
+  if (notes.length === 0) return undefined;
+  return notes.map((note) => ({
+    key: note.section_key,
+    title: note.title,
+    text: note.text,
+    page: note.page,
+    row: note.row,
+  }));
+}
+
 function cutsFrom(detail: EditionDetailDto): CutCounts | undefined {
   const window = detail.cut_window_count ?? 0;
   const seen = detail.cut_seen_count ?? 0;

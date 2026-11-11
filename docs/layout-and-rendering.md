@@ -159,7 +159,7 @@ depth paper, one media paper.
 ## 6. Chrome (MVP)
 
 - Masthead with paper name, edition number, date, and the edition's window
-  (see `docs/composition.md` §9). The window line is derived from the schedule,
+  (see `docs/composition.md` §10). The window line is derived from the schedule,
   not from any one section's selection rule.
 - Footer with an item and source count and a plain **end-of-paper marker**.
 - A native `<details>` "why is this here?" disclosure on each item, rendered
@@ -171,10 +171,22 @@ depth paper, one media paper.
   a sidebar in the reader toolbar: it opens in place and links to each edition.
   The newest page of editions loads with the reader, so it works without
   JavaScript; when older editions are left out, the sidebar says so.
-- **Empty sections do not collapse.** A section that selected nothing renders
-  an empty state on its page — a short notice ("Nothing new since the last
-  edition") and any declared filler. The page count is unchanged; only its
-  contents vary.
+- **A quiet section prints nothing, and the edition says which one it was.** A
+  section that selected nothing charges no band and no page, so the next section
+  continues on the same sheet. The edition page and the reader's chrome list the
+  quiet sections with their own `empty` copy, because a section that silently
+  vanished is indistinguishable from one that was never set up (TASK-DK0102).
+  The paper prints it too: the composer charges one row for the line and stores
+  where it went (`editions.notes`, ADR-0047), so the sheet draws it at that row
+  and measures nothing.
+- **The paper prints an index line on page 1**: `Inside · Front Page A1 ·
+  Latest B3` (ADR-0048). The composer reserves its row when the paper has two or
+  more sections; the sheet draws the line in the rows reserved, reading each
+  letter from that section's first placement. A section that printed nothing is
+  not named, and a one-section paper charges nothing. When the front page cannot
+  start its lead in the rows the index leaves, the composer prints the wider
+  paper and the index does not appear. A map is worth a row; it is not worth the
+  lead.
 
 ## 7. Print
 

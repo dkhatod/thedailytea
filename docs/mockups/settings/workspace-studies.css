@@ -1,0 +1,63 @@
+/* Design studies only. The underlying prototype retains its own behavior. */
+.study-picker{appearance:auto;max-width:145px;background:transparent;border:1px solid #c8bba7;padding:7px 8px;color:#58483b;font:600 11px 'DM Sans',sans-serif}
+.block-actions{position:relative;flex:none}.block-actions summary{display:grid;place-items:center;width:36px;height:36px;cursor:pointer;list-style:none;color:var(--muted);font-size:20px;line-height:1;letter-spacing:1px}.block-actions summary::-webkit-details-marker{display:none}.block-actions summary:hover,.block-actions[open] summary{background:var(--wash);color:var(--accent)}.block-actions summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.block-menu{position:absolute;z-index:3;right:0;top:100%;min-width:140px;padding:5px;background:var(--sheet);border:1px solid var(--rule);box-shadow:0 8px 22px #20140d24}.block-menu button{display:block;width:100%;border:0;background:none;padding:10px;text-align:left;font:12px 'DM Sans',sans-serif;color:var(--ink)}.block-menu button:hover:not(:disabled){background:var(--wash);color:var(--accent)}
+
+/* A: A warm composing room: stock, type rules, and a narrow instrument rail. */
+body[data-study='composing']{--ground:#e7ded0;--desk:#d7c8b2;--sheet:#fffdf7;--panel:#eee7d9;--ink:#2d251e;--muted:#716455;--rule:#c9bba5;--accent:#853c29;--wash:#ead8c9}
+body[data-study='composing'] .proofing{background:linear-gradient(135deg,#d9cbb7,#cfc0a9)}
+body[data-study='composing'] .sheet{border-color:#c2b09b;box-shadow:0 2px 2px #44301d14,0 21px 35px -24px #44301d80}
+body[data-study='composing'] .editor{background:#eee7d9;border-left:1px solid #b9a990}
+body[data-study='composing'] .editor-inner{border-left:1px solid #cebea8;padding-left:24px}
+body[data-study='composing'] .work-area{position:relative;background:#f6f0e6;border:0;border-top:2px solid #8b4a36;margin-top:22px;padding:18px 20px 5px 58px}
+body[data-study='composing'] .work-area::before{position:absolute;top:17px;left:17px;color:#9a5a45;font:italic 19px Georgia,serif;content:'01'}
+body[data-study='composing'] .work-area:nth-child(2)::before{content:'02'}
+body[data-study='composing'] .editor-group-heading{color:#814230;letter-spacing:.17em}
+body[data-study='composing'] .block-index{font-family:Georgia,serif;font-style:italic;font-size:12px}
+body[data-study='composing'] .block-name{font-size:20px}
+body[data-study='composing'] .add-block-box{border-style:dashed}
+
+/* B: A printer's bench: a dark instrument face against a lit sheet. */
+body[data-study='bench']{--desk:#35433e;--sheet:#fffdf6}
+body[data-study='bench'] .proofing{background:#35433e}
+body[data-study='bench'] .proof-head{color:#f4eddd}
+body[data-study='bench'] .proof-head .eyebrow,body[data-study='bench'] .proof-note{color:#c7caba}
+body[data-study='bench'] .sheet{box-shadow:0 22px 42px -20px #111b17aa;border:1px solid #b9aa90}
+body[data-study='bench'] .editor{--ink:#f1eadc;--muted:#b2b8aa;--rule:#59685d;--accent:#e6c391;--wash:#47584d;--panel:#2c3b34;background:#2c3b34;color:var(--ink);border-left:1px solid #59695b;color-scheme:dark}
+body[data-study='bench'] .editor-inner{max-width:570px}
+body[data-study='bench'] .title-input,body[data-study='bench'] .space-row select,body[data-study='bench'] .row-control select{color:#f1eadc;border-color:#748477}
+body[data-study='bench'] .work-area{background:#34453b;border:1px solid #657567;box-shadow:inset 0 1px #91a18a33;padding:20px 22px 5px;margin-top:18px}
+body[data-study='bench'] .editor-group-heading{color:#e6c391;letter-spacing:.16em}
+body[data-study='bench'] .editor-group-heading span:last-child{background:#75877a}
+body[data-study='bench'] .assignment,body[data-study='bench'] .work-area .block{border-color:#657568}
+body[data-study='bench'] .assignment-title,body[data-study='bench'] .block-name{color:#fff9ec}
+body[data-study='bench'] .block{background:#2d3e35;margin:5px 0;padding:0 8px;border:1px solid #5c6f60}
+body[data-study='bench'] .block-index{color:#e6c391;font-family:Georgia,serif}
+body[data-study='bench'] .block-chev,body[data-study='bench'] .drag-handle{color:#c6cdbb}
+body[data-study='bench'] .tile{border-color:#718074;color:#d2d7c9}
+body[data-study='bench'] .tile[aria-pressed=true]{background:#536552;color:#ffe5b8;box-shadow:inset 0 -2px #e6c391}
+body[data-study='bench'] .chip{background:#4d5d4c;border-color:#8c9574;color:#ffe4ba}
+body[data-study='bench'] .add-block-box{border-color:#77897a;color:#e6c391}
+body[data-study='bench'] .block-menu{background:#26372e;border-color:#77897a}
+body[data-study='bench'] .block-menu button{color:#f1eadc}
+body[data-study='bench'] .block-menu button:hover:not(:disabled){background:#526153;color:#ffe4ba}
+
+/* C: A marked proof: open paper, marginal rules, and red-pencil accents. */
+body[data-study='proof']{--ground:#f2eee7;--desk:#e9e2d6;--sheet:#fffefa;--panel:#faf8f2;--ink:#292825;--muted:#777166;--rule:#cfc9bc;--accent:#a34131;--wash:#f1e4df}
+body[data-study='proof'] .proofing{background:#e9e2d6}
+body[data-study='proof'] .proof-inner{max-width:580px}
+body[data-study='proof'] .sheet{position:relative;border:1px solid #d0c8ba;box-shadow:0 12px 30px -24px #392c1f85}
+body[data-study='proof'] .sheet::before{content:'';position:absolute;left:13px;top:27px;bottom:35px;border-left:1px solid #b3544055;pointer-events:none}
+body[data-study='proof'] .sheet::after{content:'PROOF / A1';position:absolute;right:15px;bottom:13px;color:#a34131;font:italic 9px Georgia,serif;letter-spacing:.06em;pointer-events:none}
+body[data-study='proof'] .editor{background:#faf8f2;border-left:4px double #bbb2a4}
+body[data-study='proof'] .editor-inner{max-width:570px}
+body[data-study='proof'] .work-area{position:relative;margin-top:24px;background:transparent;border:0;border-top:3px double #7c7468;padding:15px 0 4px}
+body[data-study='proof'] .editor-group-heading{color:#a34131;font-family:Georgia,serif;font-style:italic;font-size:12px;letter-spacing:.04em;text-transform:none}
+body[data-study='proof'] .editor-group-heading span:last-child{background:transparent}
+body[data-study='proof'] .assignment{border-bottom:1px solid #cfc9bc}
+body[data-study='proof'] .block-index{color:#a34131;font-family:Georgia,serif;font-size:12px;font-style:italic}
+body[data-study='proof'] .block-name{font-size:20px}
+body[data-study='proof'] .block:has([aria-expanded='true']){border-left:2px solid #a34131;padding-left:10px;background:#f5ece5}
+body[data-study='proof'] .add-block-box{border:1px solid #bcb3a6;background:#fffdf8}
+body[data-study='proof'] .title-input{border-bottom:1px solid #a34131}
+@media(max-width:850px){body[data-study='composing'] .editor-inner{padding-left:0;border-left:0}body[data-study='bench'] .editor{border:0}body[data-study='proof'] .editor{border-left:0}body[data-study='bench'] .proof-note{color:#c7caba}}
+@media(max-width:420px){.study-picker{width:86px;padding:7px 3px;font-size:10px}body[data-study='composing'] .work-area{padding-left:43px;padding-right:15px}body[data-study='composing'] .work-area::before{left:12px;font-size:15px}body[data-study='bench'] .work-area{padding-left:15px;padding-right:15px}}

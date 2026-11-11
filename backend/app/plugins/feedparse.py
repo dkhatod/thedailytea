@@ -41,15 +41,26 @@ _SPACE_RE = re.compile(r"\s+")
 
 
 def http_failure(status: int) -> TypedFailure | None:
-    """The typed failure for a feed response status; `None` when it is a success."""
+    """The typed failure for a feed response status; `None` when it is a success.
+
+    The status class says whose problem it is (docs/adr/0061): a wall
+    (`auth_required`), a missing address (`not_found`), politeness
+    (`rate_limited`), a host that failed (`unreachable`, worth retrying), or a
+    host that answered and refused the request (`refused`). A refusal is never
+    `unreachable`: the host was reached, and it will answer the same way next
+    time, so a screen that says "could not be reached" sends the reader looking
+    for a network fault that is not there.
+    """
     if status in (401, 403):
         return TypedFailure("auth_required", f"http {status}")
     if status == 429:
         return TypedFailure("rate_limited", "http 429")
     if status == 404:
         return TypedFailure("not_found", "http 404")
-    if status >= 400:
+    if status >= 500:
         return TypedFailure("unreachable", f"http {status}")
+    if status >= 400:
+        return TypedFailure("refused", f"http {status}")
     return None
 
 
@@ -123,8 +134,8 @@ _MIN_EXTRACT_CHARS = 200
 # content-based, not site-specific: it fires on Substack, Ghost, WordPress and
 # hand-rolled sites alike. Kept to a short, closed set so a headline like
 # "The sponsor of the bill withdrew it" inside prose is not caught: the match
-# is anchored, and `_is_ad_marker` also requires a short text.
-_AD_MARKER = re.compile(
+# is anchored, and `is_ad_marker` also requires a short text.
+AD_MARKER = re.compile(
     r"""(?ix)
     ^\s*(?:
         a\s+message\s+from\s+(?:our\s+)?sponsors?
@@ -145,7 +156,7 @@ _AD_MARKER = re.compile(
 
 # A marker is a label, not prose: a paragraph that merely opens with the word
 # "Sponsored" inside a longer sentence is not a marker.
-_AD_MARKER_MAX_CHARS = 120
+AD_MARKER_MAX_CHARS = 120
 
 # How many blocks after a marker to drop by default. A typical paid block is
 # a banner image, one paragraph of sponsor copy, and a break; four gives one
@@ -153,7 +164,7 @@ _AD_MARKER_MAX_CHARS = 120
 # this post" CTAs) reads as prose and is not caught here — that needs content
 # classification, not heuristics. A short body skips the extractor, not this
 # pass: a short post can still open with a sponsor block.
-_AD_SKIP_BUDGET = 4
+AD_SKIP_BUDGET = 4
 
 # An image alt that announces paid content: that image is ad-scored and is
 # not a candidate for the item card, whatever the image policy kept.
@@ -433,23 +444,23 @@ def _text_length(blocks: list[dict[str, object]]) -> int:
     return total
 
 
-def _is_ad_marker(block: dict[str, object]) -> bool:
+def is_ad_marker(block: dict[str, object]) -> bool:
     """Whether a block is a paid-content label a publisher used to announce an ad."""
     if block.get("kind") not in ("heading", "paragraph"):
         return False
     text = block.get("text")
     if not isinstance(text, str):
         return False
-    if len(text) > _AD_MARKER_MAX_CHARS:
+    if len(text) > AD_MARKER_MAX_CHARS:
         return False
-    return _AD_MARKER.search(text) is not None
+    return AD_MARKER.search(text) is not None
 
 
 def _prune_ads(blocks: list[dict[str, object]]) -> list[dict[str, object]]:
     """Drop marker-anchored paid blocks.
 
     A marker announces that what follows is paid. Drop the marker and up to
-    `_AD_SKIP_BUDGET` following blocks (banner, sponsor copy, break) — or
+    `AD_SKIP_BUDGET` following blocks (banner, sponsor copy, break) — or
     fewer, if a heading interrupts the run, since ad runs do not usually end
     with a heading and one signals the article has resumed.
 
@@ -472,8 +483,8 @@ def _prune_ads(blocks: list[dict[str, object]]) -> list[dict[str, object]]:
                 continue
             skipping -= 1
             continue
-        if _is_ad_marker(block):
-            skipping = _AD_SKIP_BUDGET
+        if is_ad_marker(block):
+            skipping = AD_SKIP_BUDGET
             continue
         out.append(block)
     return out
@@ -585,6 +596,46 @@ def _lead_image(blocks: list[dict[str, object]]) -> dict[str, object] | None:
     return fallback
 
 
+def _image_card(body: list[dict[str, object]]) -> dict[str, object] | None:
+    """The item card's picture: the body's lead image, `url` and `alt` only."""
+    image = _lead_image(body)
+    if image is None:
+        return None
+    card: dict[str, object] = {"url": image["url"]}
+    if image.get("alt"):
+        card["alt"] = image["alt"]
+    return card
+
+
+def with_body_html(item: Item, html: str, *, include_images: bool = True) -> Item:
+    """The same item with its body rebuilt from a fuller copy of the post.
+
+    For a plugin that can fetch more of a post than its feed carried (e.g. a
+    subscriber's full Substack post, docs/adr/0044). The body goes through
+    the same conversion as a feed body (`article_blocks`), and the card's
+    picture and summary follow the new body. HTML that yields no body leaves
+    the item unchanged, so a fetch that came back empty never costs a post
+    its preview.
+    """
+    body = article_blocks(html, url=item.get("url") or None)
+    if not include_images:
+        body = [block for block in body if block.get("kind") != "image"]
+    if not body:
+        return item
+    payload = dict(item["payload"])
+    payload["body"] = body
+    payload.pop("image", None)
+    card = _image_card(body)
+    if card is not None:
+        payload["image"] = card
+    summary = _summary_from_blocks(body)
+    if summary:
+        payload["summary"] = summary
+    rebuilt = item.copy()
+    rebuilt["payload"] = payload
+    return rebuilt
+
+
 def _item(
     *,
     external_id: str,
@@ -608,11 +659,8 @@ def _item(
     # triggers on that None — an explicit `[]` would render nothing instead.
     if body:
         payload["body"] = body
-    image = _lead_image(body)
-    if image is not None:
-        card: dict[str, object] = {"url": image["url"]}
-        if image.get("alt"):
-            card["alt"] = image["alt"]
+    card = _image_card(body)
+    if card is not None:
         payload["image"] = card
     if author:
         payload["author"] = author

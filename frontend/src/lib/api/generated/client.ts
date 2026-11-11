@@ -169,6 +169,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sources/recipe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Recipe Source
+         * @description Follow a source from one of the reader's saved recipes.
+         *
+         *     The recipe row is user-scoped: another user's recipe is a 404. The install
+         *     goes through `add_configured`, so schema validation, tags and aliases are
+         *     the same as any other configured plugin source.
+         */
+        post: operations["post_recipe_source_v1_sources_recipe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sources/{source_id}/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Source Tags
+         * @description Replace one source's channels (`feed.tags` matches them).
+         *
+         *     A channel is a reader-named tag: `Tech` and `tech` are one channel, and a
+         *     section written either way routes to the source. Another user's source is
+         *     404, never 403.
+         */
+        put: operations["put_source_tags_v1_sources__source_id__tags_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sources/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Tags Bulk
+         * @description Add or remove one channel across many sources, in one request.
+         *
+         *     At 10,000 sources a per-source decision is unusable, so naming a channel
+         *     once and assigning it in bulk is the scale path. All-or-nothing: one
+         *     source the user cannot see makes the whole request 404.
+         */
+        put: operations["put_tags_bulk_v1_sources_tags_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sources/{source_id}/settings": {
         parameters: {
             query?: never;
@@ -238,6 +310,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/profiles/{profile_id}/settings/sources/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lookup Settings Sources */
+        post: operations["lookup_settings_sources_v1_profiles__profile_id__settings_sources_lookup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profile_id}/settings/coverage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Get Settings Coverage */
+        post: operations["get_settings_coverage_v1_profiles__profile_id__settings_coverage_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profile_id}/settings/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Settings Sources */
+        get: operations["get_settings_sources_v1_profiles__profile_id__settings_sources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profile_id}/settings/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Settings Tags */
+        get: operations["get_settings_tags_v1_profiles__profile_id__settings_tags_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/profiles/{profile_id}/sources": {
         parameters: {
             query?: never;
@@ -247,6 +387,30 @@ export interface paths {
         };
         /** Get Paper Sources */
         get: operations["get_paper_sources_v1_profiles__profile_id__sources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sources/tag-dry-run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Tag Dry Run
+         * @description Report the tag edits a default-tag change would make, per paper.
+         *
+         *     ADR-0052: this runs before any backfill. It names each affected selector and
+         *     counts the items it would take, using the composer's own matcher. It writes
+         *     nothing, so a reader can look before anything changes.
+         */
+        get: operations["get_tag_dry_run_v1_sources_tag_dry_run_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -267,6 +431,55 @@ export interface paths {
         put?: never;
         /** Post Editions */
         post: operations["post_editions_v1_profiles__profile_id__editions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/profiles/{profile_id}/editions/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Edition Preview
+         * @description Draw the edition a submitted layout would make, and write nothing.
+         *
+         *     The plan runs through the same reads and the same solver as a real compose,
+         *     so a preview cannot promise a page the scheduler will not print. A layout
+         *     that would not save is refused here for the same reason: the preview is not
+         *     a place to test a value the paper may not hold.
+         *
+         *     `mode` chooses the question: `today` (default) shows what the next edition
+         *     prints; `fullest` shows each section when it is full, with the window and the
+         *     seen set off and every cap kept; `sketch` fills each allowance with sample
+         *     type from the reader's own items, copied, so the shape can be judged before
+         *     the stories exist. All of them answer with `fill`, so a short section can say
+         *     *why* it is short instead of looking broken (TASK-DK0123).
+         */
+        post: operations["post_edition_preview_v1_profiles__profile_id__editions_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobs/failures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Failed Paper Jobs */
+        get: operations["list_failed_paper_jobs_v1_jobs_failures_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -406,6 +619,102 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/recipes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Recipes */
+        get: operations["get_recipes_v1_recipes_get"];
+        put?: never;
+        /** Post Recipe */
+        post: operations["post_recipe_v1_recipes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recipes/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Recipe Preview
+         * @description Fetch a recipe once and show what its selectors read. Nothing is stored.
+         */
+        post: operations["post_recipe_preview_v1_recipes_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recipes/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Recipe Inspect
+         * @description Read a page once, hold it open, and say which blocks repeat on it.
+         */
+        post: operations["post_recipe_inspect_v1_recipes_inspect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recipes/probe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Recipe Probe
+         * @description Resolve a recipe against the open page. No network, no rate, no write.
+         */
+        post: operations["post_recipe_probe_v1_recipes_probe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/recipes/{recipe_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Recipe */
+        delete: operations["remove_recipe_v1_recipes__recipe_id__delete"];
+        options?: never;
+        head?: never;
+        /** Patch Recipe */
+        patch: operations["patch_recipe_v1_recipes__recipe_id__patch"];
         trace?: never;
     };
     "/v1/reader/prefs": {
@@ -725,6 +1034,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/profiles/{profile_id}/layout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Paper Layout */
+        get: operations["get_paper_layout_v1_profiles__profile_id__layout_get"];
+        /** Put Paper Layout */
+        put: operations["put_paper_layout_v1_profiles__profile_id__layout_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/healthz": {
         parameters: {
             query?: never;
@@ -799,6 +1126,8 @@ export interface components {
              * @default true
              */
             verify: boolean;
+            /** Tags */
+            tags?: string[] | null;
         };
         /**
          * AddPluginRequest
@@ -822,6 +1151,30 @@ export interface components {
              * @default true
              */
             verify: boolean;
+            /** Tags */
+            tags?: string[] | null;
+        };
+        /**
+         * AddRecipeRequest
+         * @description Install a saved recipe as a normal `web_recipe` source.
+         */
+        AddRecipeRequest: {
+            /**
+             * Recipe Id
+             * Format: uuid
+             */
+            recipe_id: string;
+            /** Profile Id */
+            profile_id?: string | null;
+            /** Name */
+            name?: string | null;
+            /**
+             * Verify
+             * @default true
+             */
+            verify: boolean;
+            /** Tags */
+            tags?: string[] | null;
         };
         /**
          * AddSourceResponse
@@ -871,6 +1224,230 @@ export interface components {
              * @default true
              */
             verify: boolean;
+            /** Tags */
+            tags?: string[] | null;
+        };
+        /**
+         * AssignTagsRequest
+         * @description One channel added and/or removed across many sources, in one request.
+         */
+        AssignTagsRequest: {
+            /** Source Ids */
+            source_ids: string[];
+            /** Add */
+            add?: string[];
+            /** Remove */
+            remove?: string[];
+        };
+        /** AssignTagsResponse */
+        AssignTagsResponse: {
+            /** Updated */
+            updated: number;
+        };
+        /**
+         * AutomaticParams
+         * @description The look the arrangement picked, for a block that named none.
+         */
+        AutomaticParams: {
+            /**
+             * Look
+             * @enum {string}
+             */
+            look: "story" | "brief" | "line" | "row" | "tile" | "agenda" | "contents";
+        };
+        /**
+         * BlockAnswers
+         * @description One block of a layout read: the two answers, and the authored keys beside them.
+         */
+        BlockAnswers: {
+            resolved: components["schemas"]["ResolvedBlock"];
+            chosen: components["schemas"]["ChosenBlock"];
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * ChosenBlock
+         * @description What a person set, and `None` for each key they left to the paper (Q70).
+         *
+         *     A key the person left alone is `null`, never the value the composer will use:
+         *     the surface tells those apart by looking at which keys the layout holds.
+         */
+        ChosenBlock: {
+            /** Look */
+            look: ("story" | "brief" | "line" | "row" | "tile" | "agenda" | "contents") | null;
+            /** Width */
+            width: ("auto" | "narrow" | "half" | "wide" | "full") | null;
+            /** Height */
+            height: ("auto" | "quarter" | "half" | "page") | null;
+        };
+        /**
+         * DecidedByAutomatic
+         * @description The arrangement picked the look, because the block named none.
+         */
+        DecidedByAutomatic: {
+            /**
+             * Kind
+             * @default composer
+             * @constant
+             */
+            kind: "composer";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "automatic";
+            params: components["schemas"]["AutomaticParams"];
+        };
+        /**
+         * DecidedByItems
+         * @description The day's items decide, and a settings read has not seen them.
+         */
+        DecidedByItems: {
+            /**
+             * Kind
+             * @default paper
+             * @constant
+             */
+            kind: "paper";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "depends-on-items";
+            params: components["schemas"]["NoParams"];
+        };
+        /**
+         * DecidedByLook
+         * @description The person named the look, and the block's own `look` carries which.
+         */
+        DecidedByLook: {
+            /**
+             * Kind
+             * @default block
+             * @constant
+             */
+            kind: "block";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "look";
+            params: components["schemas"]["NoParams"];
+        };
+        /**
+         * DecidedByNothingToPrint
+         * @description The block is capped at no items, so nothing can print whatever the day brings.
+         */
+        DecidedByNothingToPrint: {
+            /**
+             * Kind
+             * @default paper
+             * @constant
+             */
+            kind: "paper";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "nothing-to-print";
+            params: components["schemas"]["NoParams"];
+        };
+        /**
+         * DecidedByPinnedKind
+         * @description The selection pins one item kind, so the look holds *if the block prints*.
+         */
+        DecidedByPinnedKind: {
+            /**
+             * Kind
+             * @default block
+             * @constant
+             */
+            kind: "block";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "selection-pins";
+            params: components["schemas"]["PinnedKindParams"];
+        };
+        /**
+         * DecidedByStyle
+         * @description The role the block names decided its look.
+         */
+        DecidedByStyle: {
+            /**
+             * Kind
+             * @default block
+             * @constant
+             */
+            kind: "block";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "style";
+            params: components["schemas"]["StyleParams"];
+        };
+        /**
+         * DecidedByTags
+         * @description The block's own tags decided its look.
+         */
+        DecidedByTags: {
+            /**
+             * Kind
+             * @default block
+             * @constant
+             */
+            kind: "block";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "selection-tags";
+            params: components["schemas"]["TagsParams"];
+        };
+        /**
+         * DecidedByTypeDefault
+         * @description The selected item type's own default look decided it.
+         */
+        DecidedByTypeDefault: {
+            /**
+             * Kind
+             * @default composer
+             * @constant
+             */
+            kind: "composer";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            code: "type-default";
+            params: components["schemas"]["NoParams"];
+        };
+        /** DraftCoverageIn */
+        DraftCoverageIn: {
+            /** Sections */
+            sections: components["schemas"]["DraftSectionIn"][];
+        };
+        /** DraftCoverageOut */
+        DraftCoverageOut: {
+            /** Total */
+            total: number;
+            /** Routed */
+            routed: number;
+            /** Silent */
+            silent: number;
+            /** Sections */
+            sections: components["schemas"]["SectionCoverageOut"][];
+        };
+        /** DraftSectionIn */
+        DraftSectionIn: {
+            /** Key */
+            key: string;
+            /** Aliases */
+            aliases: string[];
+            /** Tags */
+            tags: string[];
         };
         /** EditionDetailResponse */
         EditionDetailResponse: {
@@ -901,6 +1478,10 @@ export interface components {
             cut_seen_count: number;
             /** Items */
             items: components["schemas"]["EditionItemEntry"][];
+            /** Quiet Sections */
+            quiet_sections?: components["schemas"]["QuietSection"][];
+            /** Notes */
+            notes?: components["schemas"]["EditionNote"][];
             /** Page Count */
             page_count?: number | null;
             /** Geometry */
@@ -950,6 +1531,11 @@ export interface components {
             reasons: {
                 [key: string]: unknown;
             }[];
+            /**
+             * Sketch
+             * @default false
+             */
+            sketch: boolean;
             /** Page */
             page?: string | null;
             /** Row */
@@ -982,12 +1568,198 @@ export interface components {
             display?: {
                 [key: string]: unknown;
             } | null;
+            facets: components["schemas"]["FacetView"];
+        };
+        /**
+         * EditionNote
+         * @description A quiet section's line, where the composer charged it (ADR-0047).
+         *
+         *     A note is not an item: it names the section, the sentence the section itself
+         *     carries, and the page and row it takes. The renderer draws it there and
+         *     measures nothing, the same rule every other row follows.
+         */
+        EditionNote: {
+            /** Section Key */
+            section_key: string;
+            /** Title */
+            title: string;
+            /** Text */
+            text: string;
+            /** Page */
+            page: string;
+            /** Row */
+            row: number;
+        };
+        /**
+         * EditionPreviewResponse
+         * @description An edition the composer has drawn but not written.
+         *
+         *     The same shape as a stored edition, so the reader's own components draw it.
+         *     `id` is empty, `number` is 0, and `status` is `preview`. `ms` is how long the
+         *     plan took, so the page can decide whether a preview is affordable.
+         */
+        EditionPreviewResponse: {
+            /** Id */
+            id: string;
+            /** Profile Id */
+            profile_id: string;
+            /** Number */
+            number: number;
+            /**
+             * Composed At
+             * Format: date-time
+             */
+            composed_at: string;
+            /** Status */
+            status: string;
+            /** Frozen Layout */
+            frozen_layout: {
+                [key: string]: unknown;
+            };
+            /** Frozen Sources */
+            frozen_sources: {
+                [key: string]: unknown;
+            };
+            /** Cut Window Count */
+            cut_window_count: number;
+            /** Cut Seen Count */
+            cut_seen_count: number;
+            /** Items */
+            items: components["schemas"]["EditionItemEntry"][];
+            /** Quiet Sections */
+            quiet_sections?: components["schemas"]["QuietSection"][];
+            /** Notes */
+            notes?: components["schemas"]["EditionNote"][];
+            /** Page Count */
+            page_count?: number | null;
+            /** Geometry */
+            geometry?: {
+                [key: string]: unknown;
+            } | null;
+            /** Type Spec */
+            type_spec?: {
+                [key: string]: unknown;
+            } | null;
+            /** Composer Version */
+            composer_version?: string | null;
+            /** Ms */
+            ms: number;
+            /**
+             * Mode
+             * @default today
+             */
+            mode: string;
+            /** Fill */
+            fill?: components["schemas"]["SectionFill"][];
+            /** Page Ceiling */
+            page_ceiling: number;
+            /**
+             * Ceiling Cuts
+             * @default 0
+             */
+            ceiling_cuts: number;
+        };
+        /**
+         * FacetArt
+         * @description A picture and the box it reserves, as `[width, height]`.
+         */
+        FacetArt: {
+            /** Url */
+            url: string;
+            /** Aspect */
+            aspect: [
+                number,
+                number
+            ];
+        };
+        /**
+         * FacetView
+         * @description The one typed view of an item a look draws (ADR-0039, design §4.1).
+         */
+        FacetView: {
+            /** Title */
+            title: string;
+            /** Subtitle */
+            subtitle?: string | null;
+            art?: components["schemas"]["FacetArt"] | null;
+            /** When */
+            when?: string | null;
+            /**
+             * When Kind
+             * @default published
+             */
+            when_kind: string;
+            /** Duration S */
+            duration_s?: number | null;
+            /** Place */
+            place?: string | null;
+            /** Badge */
+            badge?: string | null;
+            /** Summary */
+            summary?: string | null;
+        };
+        /** FailedPaperJobResponse */
+        FailedPaperJobResponse: {
+            /** Id */
+            id: number;
+            /**
+             * Profile Id
+             * Format: uuid
+             */
+            profile_id: string;
+            /** Status */
+            status: string;
+            /** Error */
+            error: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** FailedPaperJobsResponse */
+        FailedPaperJobsResponse: {
+            /** Items */
+            items: components["schemas"]["FailedPaperJobResponse"][];
         };
         /** FetchNowResponse */
         FetchNowResponse: {
             /** Finished */
             finished: boolean;
             source: components["schemas"]["SourceOut"];
+        };
+        /**
+         * FieldPickOut
+         * @description One suggestion for one field, with the value it would read.
+         */
+        FieldPickOut: {
+            /** Key */
+            key: string;
+            /** Selector */
+            selector: string;
+            /** Attr */
+            attr: string | null;
+            /** Html */
+            html: boolean;
+            /** Sample */
+            sample: string;
+            /** Matched */
+            matched: number;
+            /** Sampled */
+            sampled: number;
+            /** Fragile */
+            fragile: boolean;
+            /** Reason */
+            reason: {
+                [key: string]: unknown;
+            };
+        };
+        /** FieldStatusOut */
+        FieldStatusOut: {
+            /** Matched */
+            matched: number;
+            /** Total */
+            total: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1059,6 +1831,24 @@ export interface components {
             colour?: ("amber" | "sky" | "rose" | "sage") | null;
             /** Note */
             note?: string | null;
+        };
+        /**
+         * ItemCandidateOut
+         * @description A block on the page that repeats, with the reason it is offered.
+         */
+        ItemCandidateOut: {
+            /** Selector */
+            selector: string;
+            /** Count */
+            count: number;
+            /** Sample */
+            sample: string;
+            /** Fragile */
+            fragile: boolean;
+            /** Reason */
+            reason: {
+                [key: string]: unknown;
+            };
         };
         /** ItemSearchRequest */
         ItemSearchRequest: {
@@ -1209,6 +1999,47 @@ export interface components {
             /** Item Url */
             item_url: string | null;
         };
+        /**
+         * LayoutAnswers
+         * @description A whole layout read, so a missing answer has a path a person can act on.
+         */
+        LayoutAnswers: {
+            /** Sections */
+            sections?: components["schemas"]["SectionAnswers"][];
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * LayoutIn
+         * @description The wrapper exists so an unknown top-level key is refused before the
+         *     validator runs, and so the free-form part is contained.
+         *
+         *     The body stays free-form: `validate_layout` is the authority on an authored
+         *     paper, and it reports every fault as `{field, code}`. Typing the request would
+         *     make this model a second validator the surface has to read.
+         */
+        LayoutIn: {
+            /** Layout */
+            layout: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * LayoutOut
+         * @description A layout read: the stored paper, the presets, and each block's answers.
+         *
+         *     `layout` and `presets` are `LayoutAnswers`, so `openapi.json` references the
+         *     answers rather than permitting anything (Q73). A preset is held to the same
+         *     shape: the surface clones a preset's block, so a missing answer there would
+         *     reach the page by a second road.
+         */
+        LayoutOut: {
+            layout: components["schemas"]["LayoutAnswers"];
+            /** Presets */
+            presets: {
+                [key: string]: components["schemas"]["LayoutAnswers"];
+            };
+        };
         /** LoginRequest */
         LoginRequest: {
             /** Username */
@@ -1235,6 +2066,11 @@ export interface components {
             /** Onboarded */
             onboarded: boolean;
         };
+        /**
+         * NoParams
+         * @description A reason whose evidence is the block itself, so `params` says nothing.
+         */
+        NoParams: Record<string, never>;
         /** NoteCreate */
         NoteCreate: {
             /** Title */
@@ -1392,6 +2228,14 @@ export interface components {
             new_password: string;
         };
         /**
+         * PinnedKindParams
+         * @description The one item kind the block's selection constrains every admitted item to.
+         */
+        PinnedKindParams: {
+            /** Kind */
+            kind: string;
+        };
+        /**
          * PluginOut
          * @description A loaded plugin from the catalog the worker writes.
          */
@@ -1408,6 +2252,30 @@ export interface components {
             };
             /** Timeout S */
             timeout_s?: number | null;
+        };
+        /** ProfileTagReportOut */
+        ProfileTagReportOut: {
+            /**
+             * Profile Id
+             * Format: uuid
+             */
+            profile_id: string;
+            /** Name */
+            name: string;
+            /** Impacts */
+            impacts: components["schemas"]["SelectionImpactOut"][];
+        };
+        /**
+         * QuietSection
+         * @description A section that printed nothing, and the sentence that says so.
+         */
+        QuietSection: {
+            /** Section Key */
+            section_key: string;
+            /** Title */
+            title: string;
+            /** Empty */
+            empty: string;
         };
         /** ReadMarkPayload */
         ReadMarkPayload: {
@@ -1447,6 +2315,228 @@ export interface components {
              */
             motion: "auto" | "reduce";
         };
+        /** RecipeIn */
+        RecipeIn: {
+            /** Name */
+            name: string;
+            /** Recipe */
+            recipe: {
+                [key: string]: unknown;
+            };
+        };
+        /** RecipeInspectIn */
+        RecipeInspectIn: {
+            /** Url */
+            url: string;
+            /**
+             * Mode
+             * @default http
+             * @enum {string}
+             */
+            mode: "http" | "render";
+        };
+        /**
+         * RecipeInspectOut
+         * @description One page, read once and held open for the live editor.
+         */
+        RecipeInspectOut: {
+            /** Token */
+            token: string | null;
+            /** Live */
+            live: boolean;
+            /** Page Url */
+            page_url: string;
+            /** Status */
+            status: number;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "http" | "render";
+            /** Fetched At */
+            fetched_at: string;
+            /** Elapsed Ms */
+            elapsed_ms: number;
+            /** Bytes */
+            bytes: number;
+            /** Items */
+            items: components["schemas"]["ItemCandidateOut"][];
+        };
+        /** RecipeOut */
+        RecipeOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Recipe */
+            recipe: {
+                [key: string]: unknown;
+            };
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** RecipeOutlineOut */
+        RecipeOutlineOut: {
+            /** Items */
+            items: components["schemas"]["ItemCandidateOut"][];
+            /** Fields */
+            fields: {
+                [key: string]: components["schemas"]["FieldPickOut"][];
+            };
+        };
+        /**
+         * RecipePatch
+         * @description A partial edit. The fields that are absent keep their stored value.
+         */
+        RecipePatch: {
+            /** Name */
+            name?: string | null;
+            /** Recipe */
+            recipe?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** RecipePreviewIn */
+        RecipePreviewIn: {
+            /** Recipe */
+            recipe: {
+                [key: string]: unknown;
+            };
+        };
+        /** RecipePreviewItemOut */
+        RecipePreviewItemOut: {
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+            /** Body Text */
+            body_text: string;
+            /** Summary */
+            summary: string;
+            /** Author */
+            author: string;
+            /** Published At */
+            published_at: string;
+            /** Image */
+            image: string;
+            /** Found */
+            found: {
+                [key: string]: boolean;
+            };
+        };
+        /** RecipePreviewOut */
+        RecipePreviewOut: {
+            /** Page Url */
+            page_url: string;
+            /** Status */
+            status: number;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "http" | "render";
+            /** Fetched At */
+            fetched_at: string;
+            /** Elapsed Ms */
+            elapsed_ms: number;
+            /** Item Count */
+            item_count: number;
+            /** Items */
+            items: components["schemas"]["RecipePreviewItemOut"][];
+            /** Fields */
+            fields: string[];
+        };
+        /** RecipeProbeIn */
+        RecipeProbeIn: {
+            /** Token */
+            token: string;
+            /** Recipe */
+            recipe: {
+                [key: string]: unknown;
+            };
+            /**
+             * Outline
+             * @default false
+             */
+            outline: boolean;
+        };
+        /**
+         * RecipeProbeOut
+         * @description A recipe answered against a page the reader already has open.
+         */
+        RecipeProbeOut: {
+            /** Token */
+            token: string;
+            /** Page Url */
+            page_url: string;
+            /** Status */
+            status: number;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "http" | "render";
+            /** Fetched At */
+            fetched_at: string;
+            /** Elapsed Ms */
+            elapsed_ms: number;
+            /** Item Count */
+            item_count: number;
+            /** Page Item Count */
+            page_item_count: number;
+            /** Items */
+            items: components["schemas"]["RecipePreviewItemOut"][];
+            /** Fields */
+            fields: string[];
+            /** Field Status */
+            field_status: {
+                [key: string]: components["schemas"]["FieldStatusOut"];
+            };
+            outline: components["schemas"]["RecipeOutlineOut"] | null;
+        };
+        /**
+         * ResolvedBlock
+         * @description What the composer will print, and why (Q65, Q70, Q71, Q74, Q75).
+         *
+         *     Four facts, one field each:
+         *
+         *     - `decided_by` — who or what decided the look at all, as a structured reason.
+         *       Never `null`.
+         *     - `because` — how the composer adjusted that decision: its own code (`role`,
+         *       `too_narrow`). `null` when nothing was adjusted.
+         *     - `adjusted_from` — the look the person asked for, set exactly when the
+         *       composer moved it.
+         *     - the geometry — `null` together exactly when the paper's items decide it,
+         *       which `decided_by` states as `kind: "paper"`.
+         *
+         *     The retired single `because` answered three of those at once, and spelled the
+         *     absence of an adjustment as `"explicit"` (Q74).
+         */
+        ResolvedBlock: {
+            /** Look */
+            look: ("story" | "brief" | "line" | "row" | "tile" | "agenda" | "contents") | null;
+            /** Width */
+            width: ("auto" | "narrow" | "half" | "wide" | "full") | null;
+            /** Height */
+            height: ("auto" | "quarter" | "half" | "page") | null;
+            /** Decided By */
+            decided_by: components["schemas"]["DecidedByLook"] | components["schemas"]["DecidedByStyle"] | components["schemas"]["DecidedByPinnedKind"] | components["schemas"]["DecidedByTags"] | components["schemas"]["DecidedByAutomatic"] | components["schemas"]["DecidedByTypeDefault"] | components["schemas"]["DecidedByItems"] | components["schemas"]["DecidedByNothingToPrint"];
+            /** Because */
+            because: string | null;
+            /** Adjusted From */
+            adjusted_from?: ("story" | "brief" | "line" | "row" | "tile" | "agenda" | "contents") | null;
+        };
         /** ScheduleIn */
         ScheduleIn: {
             /** Days */
@@ -1469,6 +2559,147 @@ export interface components {
         SecretStatus: {
             /** Set */
             set: boolean;
+        };
+        /**
+         * SectionAnswers
+         * @description One section of a layout read: its blocks, when it declares any.
+         *
+         *     A section that declares none is left as it is by `layout_resolved`: the
+         *     composer prints one `main` block for it, which the surface has no row for.
+         *     `blocks` is therefore absent when it was absent — not `null`.
+         */
+        SectionAnswers: {
+            /** Blocks */
+            blocks?: components["schemas"]["BlockAnswers"][] | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** SectionCoverageOut */
+        SectionCoverageOut: {
+            /** Key */
+            key: string;
+            /** Sources */
+            sources: number;
+        };
+        /**
+         * SectionFill
+         * @description What one section may spend, spent, and had to choose from.
+         *
+         *     The preview turns this into the sentence under the sheet ("2 of 4 pages —
+         *     your sources hold 9 items since 12 October"), which is what separates a quiet
+         *     section from a broken source (`docs/paper-flow-design.md` §5).
+         *
+         *     `pages_allowance` is `null` for a section that may take the rest of the
+         *     paper ("as needed", last section only), and `pages_used` counts the pages a
+         *     section starts a unit on — the same rule its allowance is measured by.
+         */
+        SectionFill: {
+            /** Section Key */
+            section_key: string;
+            /** Title */
+            title: string;
+            /** Pages Allowance */
+            pages_allowance: number | null;
+            /** Pages Used */
+            pages_used: number;
+            /** Starts On */
+            starts_on?: string | null;
+            /** Items Placed */
+            items_placed: number;
+            /** Items Available */
+            items_available: number;
+            /** Quiet */
+            quiet: boolean;
+            /**
+             * Held Back
+             * @default []
+             */
+            held_back: components["schemas"]["SectionHeldBack"][];
+        };
+        /**
+         * SectionHeldBack
+         * @description Posts one section would have considered but for their paywall proof.
+         *
+         *     `source` is the profile's alias (stable across a rename, and unique per
+         *     paper); `name` is what the reader sees. The count is scoped to this section:
+         *     its feed, its window and the paper's seen set (docs/adr/0070), so it answers
+         *     the question the fill line asks beside it.
+         */
+        SectionHeldBack: {
+            /** Source */
+            source: string;
+            /** Name */
+            name: string;
+            /** Paid */
+            paid: number;
+            /** Unverified */
+            unverified: number;
+        };
+        /**
+         * SelectionImpactOut
+         * @description One stored selector whose item set a tag change would alter.
+         */
+        SelectionImpactOut: {
+            /** Section Key */
+            section_key: string;
+            /** Block Key */
+            block_key: string | null;
+            /** Gained */
+            gained: string[];
+            /** Lost */
+            lost: string[];
+            /** Items Before */
+            items_before: number;
+            /** Items After */
+            items_after: number;
+        };
+        /**
+         * SetTagsRequest
+         * @description A source's channels, as the reader names them. Replaces the whole list.
+         */
+        SetTagsRequest: {
+            /** Tags */
+            tags?: string[];
+        };
+        /** SettingsLookupIn */
+        SettingsLookupIn: {
+            /** Aliases */
+            aliases: string[];
+        };
+        /** SettingsLookupOut */
+        SettingsLookupOut: {
+            /** Items */
+            items: components["schemas"]["SettingsSourceChoice"][];
+        };
+        /** SettingsSourceChoice */
+        SettingsSourceChoice: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Alias */
+            alias: string;
+            /** Name */
+            name: string;
+            /** Tags */
+            tags: string[];
+            /** Channels */
+            channels: string[];
+        };
+        /** SettingsSourcePage */
+        SettingsSourcePage: {
+            /** Items */
+            items: components["schemas"]["SettingsSourceChoice"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** SettingsTagPage */
+        SettingsTagPage: {
+            /** Items */
+            items: string[];
+            /** Next Cursor */
+            next_cursor: string | null;
         };
         /** SignupRequest */
         SignupRequest: {
@@ -1515,6 +2746,8 @@ export interface components {
             plugin_id: string;
             /** Tags */
             tags: string[];
+            /** Channels */
+            channels: string[];
             /** Feed Url */
             feed_url: string | null;
             /** Health */
@@ -1523,6 +2756,8 @@ export interface components {
             last_run_status: string | null;
             /** Last Run Error */
             last_run_error: string | null;
+            /** Last Run Error Detail */
+            last_run_error_detail: string | null;
             /** Last Run At */
             last_run_at: string | null;
             /** Last Success At */
@@ -1543,6 +2778,8 @@ export interface components {
             plugin_id: string;
             /** Tags */
             tags: string[];
+            /** Channels */
+            channels: string[];
             /** Health */
             health: string;
             /** Config Schema */
@@ -1557,6 +2794,16 @@ export interface components {
             secrets: {
                 [key: string]: components["schemas"]["SecretStatus"];
             };
+        };
+        /** SourceTagsOut */
+        SourceTagsOut: {
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /** Channels */
+            channels: string[];
         };
         /** StarterSourceResponse */
         StarterSourceResponse: {
@@ -1584,6 +2831,55 @@ export interface components {
             params: {
                 [key: string]: unknown;
             };
+        };
+        /**
+         * StyleParams
+         * @description The role the block names, which decided its look (`looks.STYLE_LOOKS`).
+         */
+        StyleParams: {
+            /** Style */
+            style: string;
+        };
+        /**
+         * TagChangeOut
+         * @description One source's tags before and after a proposed default-tag change.
+         */
+        TagChangeOut: {
+            /**
+             * Source Id
+             * Format: uuid
+             */
+            source_id: string;
+            /** Alias */
+            alias: string;
+            /** Before */
+            before: string[];
+            /** After */
+            after: string[];
+            /** Converted */
+            converted: string[];
+            /** Added */
+            added: string[];
+        };
+        /**
+         * TagDryRunOut
+         * @description What a default-tag change would do. Read-only: nothing is applied.
+         */
+        TagDryRunOut: {
+            /** Any Change */
+            any_change: boolean;
+            /** Changes */
+            changes: components["schemas"]["TagChangeOut"][];
+            /** Profiles */
+            profiles: components["schemas"]["ProfileTagReportOut"][];
+        };
+        /**
+         * TagsParams
+         * @description The tags that decided the look, in the order the block names them.
+         */
+        TagsParams: {
+            /** Tags */
+            tags: string[];
         };
         /**
          * UpdateSettingsRequest
@@ -2016,6 +3312,113 @@ export interface operations {
             };
         };
     };
+    post_recipe_source_v1_sources_recipe_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddRecipeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddSourceResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_source_tags_v1_sources__source_id__tags_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetTagsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceTagsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_tags_bulk_v1_sources_tags_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignTagsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignTagsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_settings_route_v1_sources__source_id__settings_get: {
         parameters: {
             query?: never;
@@ -2181,6 +3584,154 @@ export interface operations {
             };
         };
     };
+    lookup_settings_sources_v1_profiles__profile_id__settings_sources_lookup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsLookupIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsLookupOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_settings_coverage_v1_profiles__profile_id__settings_coverage_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftCoverageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftCoverageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_settings_sources_v1_profiles__profile_id__settings_sources_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsSourcePage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_settings_tags_v1_profiles__profile_id__settings_tags_get: {
+        parameters: {
+            query?: {
+                q?: string;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsTagPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_paper_sources_v1_profiles__profile_id__sources_get: {
         parameters: {
             query?: never;
@@ -2201,6 +3752,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SourceOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_tag_dry_run_v1_sources_tag_dry_run_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagDryRunOut"];
                 };
             };
             /** @description Validation Error */
@@ -2270,6 +3852,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_edition_preview_v1_profiles__profile_id__editions_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionPreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_failed_paper_jobs_v1_jobs_failures_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                profile_id?: string | null;
+                unresolved?: boolean;
+                error_code?: "edition_page_limit" | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FailedPaperJobsResponse"];
                 };
             };
             /** @description Validation Error */
@@ -2506,6 +4157,245 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PluginOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_recipes_v1_recipes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_recipe_v1_recipes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_recipe_preview_v1_recipes_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipePreviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipePreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_recipe_inspect_v1_recipes_inspect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipeInspectIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeInspectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_recipe_probe_v1_recipes_probe_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipeProbeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeProbeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_recipe_v1_recipes__recipe_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recipe_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_recipe_v1_recipes__recipe_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                recipe_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeOut"];
                 };
             };
             /** @description Validation Error */
@@ -3472,6 +5362,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaperStatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_paper_layout_v1_profiles__profile_id__layout_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LayoutOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_paper_layout_v1_profiles__profile_id__layout_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LayoutIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LayoutOut"];
                 };
             };
             /** @description Validation Error */

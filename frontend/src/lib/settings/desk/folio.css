@@ -1,0 +1,93 @@
+/* The section editor’s groups and their opening motion. */
+
+.settings-sheet .folio-group {
+	border-top: 1px solid var(--pp-edge-2);
+	padding: 1.25rem 0;
+}
+
+.settings-sheet .folio-group > summary {
+	cursor: pointer;
+	-webkit-user-select: none;
+	user-select: none;
+	justify-content: space-between;
+	align-items: center;
+	gap: 0.75rem;
+	margin-bottom: 0;
+	list-style: none;
+	display: flex;
+}
+
+.settings-sheet .folio-group[open] > summary {
+	margin-bottom: 0.875rem;
+}
+
+/* The heading's own bottom margin would centre the mark against the margin box,
+   not the text, which set the chevron seven pixels below the line it belongs to.
+   The gap moves to the summary, so the mark and the heading share one line. */
+.settings-sheet .folio-group > summary > h3 {
+	margin: 0;
+}
+
+.settings-sheet .folio-group > summary::-webkit-details-marker {
+	display: none;
+}
+
+.settings-sheet .folio-chevron {
+	fill: none;
+	width: 1rem;
+	height: 1rem;
+	stroke: var(--pp-ink-2);
+	stroke-width: 1.5px;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	flex: none;
+	transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1);
+	transform: rotate(-90deg);
+}
+
+.settings-sheet .folio-group[open] > summary .folio-chevron {
+	transform: rotate(0);
+}
+
+.settings-sheet .folio-group > summary:focus-visible {
+	outline: 2px solid var(--pp-mark);
+	outline-offset: 3px;
+}
+
+@supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+	.settings-sheet .folio-group {
+		interpolate-size: allow-keywords;
+	}
+	.settings-sheet .folio-group::details-content {
+		height: 0;
+		opacity: 0;
+		translate: 0 -4px;
+		transition:
+			height 240ms cubic-bezier(0.23, 1, 0.32, 1),
+			opacity 160ms ease,
+			translate 240ms cubic-bezier(0.23, 1, 0.32, 1),
+			content-visibility 240ms allow-discrete;
+		overflow: clip;
+	}
+	.settings-sheet .folio-group[open]::details-content {
+		height: auto;
+		opacity: 1;
+		translate: 0 0;
+	}
+	.settings-sheet .folio-group[data-content-clip="off"]::details-content {
+		overflow: visible;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.settings-sheet .folio-chevron {
+		transition: none;
+	}
+	.settings-sheet .folio-group::details-content {
+		transition: none;
+	}
+}
+
+.settings-sheet .folio-group > :last-child:not(summary) {
+	margin-bottom: 1rem;
+}

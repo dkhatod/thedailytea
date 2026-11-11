@@ -312,7 +312,7 @@ def test_summary_from_blocks_reads_first_readable_block(rss) -> None:
     ],
 )
 def test_ad_marker_recognises_short_label_forms(rss, text: str) -> None:
-    assert rss._is_ad_marker({"kind": "paragraph", "text": text})
+    assert rss.is_ad_marker({"kind": "paragraph", "text": text})
 
 
 @pytest.mark.parametrize(
@@ -327,7 +327,7 @@ def test_ad_marker_recognises_short_label_forms(rss, text: str) -> None:
     ],
 )
 def test_ad_marker_does_not_fire_inside_prose(rss, text: str) -> None:
-    assert not rss._is_ad_marker({"kind": "paragraph", "text": text})
+    assert not rss.is_ad_marker({"kind": "paragraph", "text": text})
 
 
 def test_now_a_word_from_our_sponsor_is_pruned(rss) -> None:
@@ -399,3 +399,52 @@ def test_one_matching_item_does_not_smuggle_a_promo_list(rss) -> None:
         for block in blocks
         if block["kind"] == "paragraph"
     )
+
+
+# --- with_body_html: an item rebuilt from a fuller copy (ADR-0044) ---------------
+
+
+def _preview_item(rss):
+    items = rss.parse_feed(
+        b"<rss version='2.0' xmlns:content='http://purl.org/rss/1.0/modules/content/'>"
+        b"<channel><title>T</title><item><title>Post</title>"
+        b"<link>https://a.example/p/post</link><guid>post</guid>"
+        b"<content:encoded><![CDATA[<p>Only the preview.</p>]]></content:encoded>"
+        b"</item></channel></rss>"
+    )
+    assert isinstance(items, list)
+    return items[0]
+
+
+def test_with_body_html_replaces_body_summary_and_picture(rss) -> None:
+    item = _preview_item(rss)
+    full = rss.with_body_html(
+        item, '<p>The whole story.</p><img src="https://a.example/pic.jpg" alt="A pic"><p>More.</p>'
+    )
+    texts = [b.get("text") for b in full["payload"]["body"] if b["kind"] == "paragraph"]
+    assert texts == ["The whole story.", "More."]
+    assert full["payload"]["summary"].startswith("The whole story.")
+    assert full["payload"]["image"] == {"url": "https://a.example/pic.jpg", "alt": "A pic"}
+    # Identity is untouched: the same item, a fuller version.
+    assert (full["external_id"], full["url"], full["title"]) == (
+        item["external_id"],
+        item["url"],
+        item["title"],
+    )
+    assert item["payload"]["body"][0]["text"] == "Only the preview."  # input not mutated
+
+
+def test_with_body_html_keeps_images_out_when_asked(rss) -> None:
+    full = rss.with_body_html(
+        _preview_item(rss),
+        '<p>Words.</p><img src="https://a.example/pic.jpg">',
+        include_images=False,
+    )
+    assert all(b["kind"] != "image" for b in full["payload"]["body"])
+    assert "image" not in full["payload"]
+
+
+def test_with_body_html_with_nothing_readable_keeps_the_item(rss) -> None:
+    item = _preview_item(rss)
+    assert rss.with_body_html(item, "   ") == item
+    assert rss.with_body_html(item, "<script>x()</script>") == item

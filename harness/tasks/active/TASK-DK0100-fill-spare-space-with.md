@@ -4,14 +4,19 @@ title: "Fill spare space with earlier stories"
 owner: "Dhruv Khatod"
 branch: ""
 base: "2e91b710af4d737d344cea49e1fb4c0db19b0b3f"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: BLOCKED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-DK0098"]        # the promotion setting needs the editor
 created: "2026-11-01"
-updated: "2026-11-01"
+updated: "2026-11-07"
 ---
 
 ## Goal
+
+> **Withdrawn 2026-11-08 (ADR-0060).** Not planned: holdovers are a design note,
+> not work. The slow-day case this task existed for is answered by a block's
+> archive fill (ADR-0059). The record stays so nobody reopens the ground without
+> reading why it was left.
 
 Fill a section's spare space with stories the reader did not get to, and never
 with more pages. Today `select()` cuts an aged item as `cut_window` before the
@@ -98,11 +103,12 @@ Design: `docs/composer-extensibility.md` §3 (E4), §5, §9; ADR-0041.
 - none yet
 
 ## Blockers
-- none
+- Withdrawn by ADR-0060. Not blocked on work: blocked on a decision that was
+  made — the owner dropped this capability. Reviving it needs a new ADR.
 
 ## Terminal Status
-- **Current state:** not started
-- **Next action:** step 1 of the Plan
+- **Current state:** WITHDRAWN (ADR-0060)
+- **Next action:** none. Read ADR-0060 before proposing it again.
 - **PR:**
 - **Merge commit:**
 

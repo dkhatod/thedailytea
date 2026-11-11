@@ -3,19 +3,31 @@
 	import Blocks from './Blocks.svelte';
 	import Label from './Label.svelte';
 	import Media from './Media.svelte';
+	import { facetsOf } from '../looks/facets';
 	import type { ItemProps } from './props';
 
 	// Also the generic fallback for unknown item types (registry in ./index.ts).
 	// A story is printed whole, in as many narrow columns as it spans.
 	let { item, style, span = 1 }: ItemProps = $props();
 
+	// What the look draws comes from facets; the body is not a facet (ADR-0039).
+	const facets = $derived(facetsOf(item));
 	// No body (an older API, or a source with none): the summary stands in for it.
 	const blocks = $derived(
-		item.body ?? (item.summary ? [{ kind: 'paragraph' as const, text: item.summary }] : [])
+		item.body ?? (facets.summary ? [{ kind: 'paragraph' as const, text: facets.summary }] : [])
 	);
 	const lead = $derived(style === 'lead');
 	// A lead's italic deck, set under the banner, when there is body text to follow.
-	const deck = $derived(lead && item.body && item.summary ? item.summary : null);
+	const deck = $derived(lead && item.body && facets.summary ? facets.summary : null);
+	const plate = $derived(
+		facets.art
+			? {
+					url: facets.art.url,
+					alt: item.image?.alt ?? facets.title,
+					caption: item.image?.caption
+				}
+			: undefined
+	);
 	const dropCap =
 		'[&>p:first-of-type]:first-letter:float-left [&>p:first-of-type]:first-letter:mr-1.5 [&>p:first-of-type]:first-letter:font-headline [&>p:first-of-type]:first-letter:text-[3.6rem] [&>p:first-of-type]:first-letter:leading-[0.78] [&>p:first-of-type]:first-letter:font-bold';
 </script>
@@ -35,7 +47,7 @@
 					: 'text-[24px] leading-[1.12]'
 	]}
 >
-	{item.title ?? 'Untitled'}
+	{facets.title || 'Untitled'}
 </h3>
 
 {#if deck}
@@ -46,12 +58,12 @@
 	</p>
 {/if}
 
-{#if item.image}
+{#if plate}
 	<figure class="mt-3">
-		<Media image={item.image} ratio={lead ? 'aspect-[21/9]' : 'aspect-[4/3]'} />
-		{#if item.image.caption}
+		<Media image={plate} ratio={lead ? 'aspect-[21/9]' : 'aspect-[4/3]'} />
+		{#if plate.caption}
 			<figcaption class="font-headline mt-1 text-[12px] leading-snug text-(--muted) italic">
-				{item.image.caption}
+				{plate.caption}
 			</figcaption>
 		{/if}
 	</figure>
@@ -72,6 +84,6 @@
 			(lead || span >= 2) && dropCap
 		]}
 	>
-		<Blocks {blocks} skipImageUrl={item.image?.url} />
+		<Blocks {blocks} skipImageUrl={plate?.url} />
 	</div>
 {/if}

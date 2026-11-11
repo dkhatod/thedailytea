@@ -32,7 +32,10 @@ class NoPluginError(AppError):
 # spot, with no fetch, so only links that might work are ever checked. The sources
 # page keeps the same list (`lib/paper/sources.ts`) to name the site up front.
 UNSUPPORTED_HOSTS = (
-    # video and audio platforms, until their plugins exist
+    # video and audio platforms, until their plugins exist. YouTube has one
+    # (`youtube`, ADR-0046), reached through `POST /v1/sources/plugin`; it stays
+    # here because the feed and Substack adds must still refuse it (an `rss`
+    # source of a YouTube feed prints nothing: the feed has no article text).
     "youtube.com",
     "youtu.be",
     "spotify.com",
@@ -117,6 +120,13 @@ IDENTITY_KEYS: Mapping[str, tuple[str, ...]] = {
     # Same key as RSS, so a source moved from `rss` keeps its config_hash (ADR-0043).
     "substack": ("url",),
     "all_events": ("city",),
+    # One source per AniList user; which parts it prints are settings (ADR-0045).
+    "anilist": ("username",),
+    # One source per channel/playlist address; the API key is a secret, not identity (ADR-0046).
+    "youtube": ("url",),
+    # A recipe's identity is the page and its item selector: two different
+    # lists on one page can be two sources (ADR-0069).
+    "web_recipe": ("url", "items"),
 }
 
 

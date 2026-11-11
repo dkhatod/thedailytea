@@ -612,6 +612,196 @@
         }
       }
     },
+    "/v1/sources/recipe": {
+      "post": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Post Recipe Source",
+        "description": "Follow a source from one of the reader's saved recipes.\n\nThe recipe row is user-scoped: another user's recipe is a 404. The install\ngoes through `add_configured`, so schema validation, tags and aliases are\nthe same as any other configured plugin source.",
+        "operationId": "post_recipe_source_v1_sources_recipe_post",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddRecipeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddSourceResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sources/{source_id}/tags": {
+      "put": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Put Source Tags",
+        "description": "Replace one source's channels (`feed.tags` matches them).\n\nA channel is a reader-named tag: `Tech` and `tech` are one channel, and a\nsection written either way routes to the source. Another user's source is\n404, never 403.",
+        "operationId": "put_source_tags_v1_sources__source_id__tags_put",
+        "parameters": [
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Source Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetTagsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceTagsOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sources/tags": {
+      "put": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Put Tags Bulk",
+        "description": "Add or remove one channel across many sources, in one request.\n\nAt 10,000 sources a per-source decision is unusable, so naming a channel\nonce and assigning it in bulk is the scale path. All-or-nothing: one\nsource the user cannot see makes the whole request 404.",
+        "operationId": "put_tags_bulk_v1_sources_tags_put",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignTagsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssignTagsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/sources/{source_id}/settings": {
       "get": {
         "tags": [
@@ -898,6 +1088,342 @@
         }
       }
     },
+    "/v1/profiles/{profile_id}/settings/sources/lookup": {
+      "post": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Lookup Settings Sources",
+        "operationId": "lookup_settings_sources_v1_profiles__profile_id__settings_sources_lookup_post",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Profile Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsLookupIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsLookupOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/profiles/{profile_id}/settings/coverage": {
+      "post": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Get Settings Coverage",
+        "operationId": "get_settings_coverage_v1_profiles__profile_id__settings_coverage_post",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Profile Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftCoverageIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftCoverageOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/profiles/{profile_id}/settings/sources": {
+      "get": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Get Settings Sources",
+        "operationId": "get_settings_sources_v1_profiles__profile_id__settings_sources_get",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Profile Id"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "default": "",
+              "title": "Q"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2048
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 25,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsSourcePage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/profiles/{profile_id}/settings/tags": {
+      "get": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Get Settings Tags",
+        "operationId": "get_settings_tags_v1_profiles__profile_id__settings_tags_get",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Profile Id"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "default": "",
+              "title": "Q"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 2048
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 25,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsTagPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/profiles/{profile_id}/sources": {
       "get": {
         "tags": [
@@ -944,6 +1470,56 @@
                     "$ref": "#/components/schemas/SourceOut"
                   },
                   "title": "Response Get Paper Sources V1 Profiles  Profile Id  Sources Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/sources/tag-dry-run": {
+      "get": {
+        "tags": [
+          "sources"
+        ],
+        "summary": "Get Tag Dry Run",
+        "description": "Report the tag edits a default-tag change would make, per paper.\n\nADR-0052: this runs before any backfill. It names each affected selector and\ncounts the items it would take, using the composer's own matcher. It writes\nnothing, so a reader can look before anything changes.",
+        "operationId": "get_tag_dry_run_v1_sources_tag_dry_run_get",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TagDryRunOut"
                 }
               }
             }
@@ -1085,6 +1661,171 @@
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/profiles/{profile_id}/editions/preview": {
+      "post": {
+        "tags": [
+          "editions"
+        ],
+        "summary": "Post Edition Preview",
+        "description": "Draw the edition a submitted layout would make, and write nothing.\n\nThe plan runs through the same reads and the same solver as a real compose,\nso a preview cannot promise a page the scheduler will not print. A layout\nthat would not save is refused here for the same reason: the preview is not\na place to test a value the paper may not hold.\n\n`mode` chooses the question: `today` (default) shows what the next edition\nprints; `fullest` shows each section when it is full, with the window and the\nseen set off and every cap kept; `sketch` fills each allowance with sample\ntype from the reader's own items, copied, so the shape can be judged before\nthe stories exist. All of them answer with `fill`, so a short section can say\n*why* it is short instead of looking broken (TASK-DK0123).",
+        "operationId": "post_edition_preview_v1_profiles__profile_id__editions_preview_post",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Profile Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditionPreviewResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/jobs/failures": {
+      "get": {
+        "tags": [
+          "editions"
+        ],
+        "summary": "List Failed Paper Jobs",
+        "operationId": "list_failed_paper_jobs_v1_jobs_failures_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "profile_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Profile Id"
+            }
+          },
+          {
+            "name": "unresolved",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Unresolved"
+            }
+          },
+          {
+            "name": "error_code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "edition_page_limit",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error Code"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailedPaperJobsResponse"
+                }
               }
             }
           },
@@ -1488,6 +2229,415 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/recipes": {
+      "get": {
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Get Recipes",
+        "operationId": "get_recipes_v1_recipes_get",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecipeOut"
+                  },
+                  "title": "Response Get Recipes V1 Recipes Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Post Recipe",
+        "operationId": "post_recipe_v1_recipes_post",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipeIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/recipes/preview": {
+      "post": {
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Post Recipe Preview",
+        "description": "Fetch a recipe once and show what its selectors read. Nothing is stored.",
+        "operationId": "post_recipe_preview_v1_recipes_preview_post",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipePreviewIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipePreviewOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/recipes/inspect": {
+      "post": {
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Post Recipe Inspect",
+        "description": "Read a page once, hold it open, and say which blocks repeat on it.",
+        "operationId": "post_recipe_inspect_v1_recipes_inspect_post",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipeInspectIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeInspectOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/recipes/probe": {
+      "post": {
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Post Recipe Probe",
+        "description": "Resolve a recipe against the open page. No network, no rate, no write.",
+        "operationId": "post_recipe_probe_v1_recipes_probe_post",
+        "parameters": [
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipeProbeIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeProbeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/recipes/{recipe_id}": {
+      "patch": {
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Patch Recipe",
+        "operationId": "patch_recipe_v1_recipes__recipe_id__patch",
+        "parameters": [
+          {
+            "name": "recipe_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Recipe Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipePatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Remove Recipe",
+        "operationId": "remove_recipe_v1_recipes__recipe_id__delete",
+        "parameters": [
+          {
+            "name": "recipe_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Recipe Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -3211,6 +4361,132 @@
         }
       }
     },
+    "/v1/profiles/{profile_id}/layout": {
+      "get": {
+        "tags": [
+          "papers"
+        ],
+        "summary": "Get Paper Layout",
+        "operationId": "get_paper_layout_v1_profiles__profile_id__layout_get",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Profile Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LayoutOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "papers"
+        ],
+        "summary": "Put Paper Layout",
+        "operationId": "put_paper_layout_v1_profiles__profile_id__layout_put",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Profile Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LayoutIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LayoutOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/healthz": {
       "get": {
         "summary": "Healthz",
@@ -3353,6 +4629,21 @@
             "type": "boolean",
             "title": "Verify",
             "default": true
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 12
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags"
           }
         },
         "additionalProperties": false,
@@ -3410,6 +4701,21 @@
             "type": "boolean",
             "title": "Verify",
             "default": true
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 12
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags"
           }
         },
         "additionalProperties": false,
@@ -3421,6 +4727,67 @@
         ],
         "title": "AddPluginRequest",
         "description": "A plugin source whose identity is a config document (all_events: its city)."
+      },
+      "AddRecipeRequest": {
+        "properties": {
+          "recipe_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Recipe Id"
+          },
+          "profile_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "verify": {
+            "type": "boolean",
+            "title": "Verify",
+            "default": true
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 12
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "recipe_id"
+        ],
+        "title": "AddRecipeRequest",
+        "description": "Install a saved recipe as a normal `web_recipe` source."
       },
       "AddSourceResponse": {
         "properties": {
@@ -3517,6 +4884,21 @@
             "type": "boolean",
             "title": "Verify",
             "default": true
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 12
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags"
           }
         },
         "additionalProperties": false,
@@ -3525,6 +4907,456 @@
           "handle_or_url"
         ],
         "title": "AddSubstackRequest"
+      },
+      "AssignTagsRequest": {
+        "properties": {
+          "source_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Source Ids"
+          },
+          "add": {
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "type": "array",
+            "title": "Add"
+          },
+          "remove": {
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "type": "array",
+            "title": "Remove"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source_ids"
+        ],
+        "title": "AssignTagsRequest",
+        "description": "One channel added and/or removed across many sources, in one request."
+      },
+      "AssignTagsResponse": {
+        "properties": {
+          "updated": {
+            "type": "integer",
+            "title": "Updated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "updated"
+        ],
+        "title": "AssignTagsResponse"
+      },
+      "AutomaticParams": {
+        "properties": {
+          "look": {
+            "type": "string",
+            "enum": [
+              "story",
+              "brief",
+              "line",
+              "row",
+              "tile",
+              "agenda",
+              "contents"
+            ],
+            "title": "Look"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "look"
+        ],
+        "title": "AutomaticParams",
+        "description": "The look the arrangement picked, for a block that named none."
+      },
+      "BlockAnswers": {
+        "properties": {
+          "resolved": {
+            "$ref": "#/components/schemas/ResolvedBlock"
+          },
+          "chosen": {
+            "$ref": "#/components/schemas/ChosenBlock"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "required": [
+          "resolved",
+          "chosen"
+        ],
+        "title": "BlockAnswers",
+        "description": "One block of a layout read: the two answers, and the authored keys beside them."
+      },
+      "ChosenBlock": {
+        "properties": {
+          "look": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "story",
+                  "brief",
+                  "line",
+                  "row",
+                  "tile",
+                  "agenda",
+                  "contents"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Look"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "narrow",
+                  "half",
+                  "wide",
+                  "full"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "quarter",
+                  "half",
+                  "page"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "look",
+          "width",
+          "height"
+        ],
+        "title": "ChosenBlock",
+        "description": "What a person set, and `None` for each key they left to the paper (Q70).\n\nA key the person left alone is `null`, never the value the composer will use:\nthe surface tells those apart by looking at which keys the layout holds."
+      },
+      "DecidedByAutomatic": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "composer",
+            "title": "Kind",
+            "default": "composer"
+          },
+          "code": {
+            "type": "string",
+            "const": "automatic",
+            "title": "Code",
+            "default": "automatic"
+          },
+          "params": {
+            "$ref": "#/components/schemas/AutomaticParams"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "params"
+        ],
+        "title": "DecidedByAutomatic",
+        "description": "The arrangement picked the look, because the block named none."
+      },
+      "DecidedByItems": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "paper",
+            "title": "Kind",
+            "default": "paper"
+          },
+          "code": {
+            "type": "string",
+            "const": "depends-on-items",
+            "title": "Code",
+            "default": "depends-on-items"
+          },
+          "params": {
+            "$ref": "#/components/schemas/NoParams"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "params"
+        ],
+        "title": "DecidedByItems",
+        "description": "The day's items decide, and a settings read has not seen them."
+      },
+      "DecidedByLook": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "block",
+            "title": "Kind",
+            "default": "block"
+          },
+          "code": {
+            "type": "string",
+            "const": "look",
+            "title": "Code",
+            "default": "look"
+          },
+          "params": {
+            "$ref": "#/components/schemas/NoParams"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "params"
+        ],
+        "title": "DecidedByLook",
+        "description": "The person named the look, and the block's own `look` carries which."
+      },
+      "DecidedByNothingToPrint": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "paper",
+            "title": "Kind",
+            "default": "paper"
+          },
+          "code": {
+            "type": "string",
+            "const": "nothing-to-print",
+            "title": "Code",
+            "default": "nothing-to-print"
+          },
+          "params": {
+            "$ref": "#/components/schemas/NoParams"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "params"
+        ],
+        "title": "DecidedByNothingToPrint",
+        "description": "The block is capped at no items, so nothing can print whatever the day brings."
+      },
+      "DecidedByPinnedKind": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "block",
+            "title": "Kind",
+            "default": "block"
+          },
+          "code": {
+            "type": "string",
+            "const": "selection-pins",
+            "title": "Code",
+            "default": "selection-pins"
+          },
+          "params": {
+            "$ref": "#/components/schemas/PinnedKindParams"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "params"
+        ],
+        "title": "DecidedByPinnedKind",
+        "description": "The selection pins one item kind, so the look holds *if the block prints*."
+      },
+      "DecidedByStyle": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "block",
+            "title": "Kind",
+            "default": "block"
+          },
+          "code": {
+            "type": "string",
+            "const": "style",
+            "title": "Code",
+            "default": "style"
+          },
+          "params": {
+            "$ref": "#/components/schemas/StyleParams"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "params"
+        ],
+        "title": "DecidedByStyle",
+        "description": "The role the block names decided its look."
+      },
+      "DecidedByTags": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "block",
+            "title": "Kind",
+            "default": "block"
+          },
+          "code": {
+            "type": "string",
+            "const": "selection-tags",
+            "title": "Code",
+            "default": "selection-tags"
+          },
+          "params": {
+            "$ref": "#/components/schemas/TagsParams"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "params"
+        ],
+        "title": "DecidedByTags",
+        "description": "The block's own tags decided its look."
+      },
+      "DecidedByTypeDefault": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "composer",
+            "title": "Kind",
+            "default": "composer"
+          },
+          "code": {
+            "type": "string",
+            "const": "type-default",
+            "title": "Code",
+            "default": "type-default"
+          },
+          "params": {
+            "$ref": "#/components/schemas/NoParams"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "params"
+        ],
+        "title": "DecidedByTypeDefault",
+        "description": "The selected item type's own default look decided it."
+      },
+      "DraftCoverageIn": {
+        "properties": {
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/DraftSectionIn"
+            },
+            "type": "array",
+            "maxItems": 24,
+            "title": "Sections"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sections"
+        ],
+        "title": "DraftCoverageIn"
+      },
+      "DraftCoverageOut": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "routed": {
+            "type": "integer",
+            "title": "Routed"
+          },
+          "silent": {
+            "type": "integer",
+            "title": "Silent"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/SectionCoverageOut"
+            },
+            "type": "array",
+            "title": "Sections"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "routed",
+          "silent",
+          "sections"
+        ],
+        "title": "DraftCoverageOut"
+      },
+      "DraftSectionIn": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Key"
+          },
+          "aliases": {
+            "items": {
+              "type": "string",
+              "maxLength": 256
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Aliases"
+          },
+          "tags": {
+            "items": {
+              "type": "string",
+              "maxLength": 256
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Tags"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "aliases",
+          "tags"
+        ],
+        "title": "DraftSectionIn"
       },
       "EditionDetailResponse": {
         "properties": {
@@ -3573,6 +5405,20 @@
             },
             "type": "array",
             "title": "Items"
+          },
+          "quiet_sections": {
+            "items": {
+              "$ref": "#/components/schemas/QuietSection"
+            },
+            "type": "array",
+            "title": "Quiet Sections"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/EditionNote"
+            },
+            "type": "array",
+            "title": "Notes"
           },
           "page_count": {
             "anyOf": [
@@ -3781,6 +5627,11 @@
             "type": "array",
             "title": "Reasons"
           },
+          "sketch": {
+            "type": "boolean",
+            "title": "Sketch",
+            "default": false
+          },
           "page": {
             "anyOf": [
               {
@@ -3946,15 +5797,388 @@
               }
             ],
             "title": "Display"
+          },
+          "facets": {
+            "$ref": "#/components/schemas/FacetView"
           }
         },
         "type": "object",
         "required": [
           "section_key",
           "position",
-          "reasons"
+          "reasons",
+          "facets"
         ],
         "title": "EditionItemEntry"
+      },
+      "EditionNote": {
+        "properties": {
+          "section_key": {
+            "type": "string",
+            "title": "Section Key"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "page": {
+            "type": "string",
+            "title": "Page"
+          },
+          "row": {
+            "type": "integer",
+            "title": "Row"
+          }
+        },
+        "type": "object",
+        "required": [
+          "section_key",
+          "title",
+          "text",
+          "page",
+          "row"
+        ],
+        "title": "EditionNote",
+        "description": "A quiet section's line, where the composer charged it (ADR-0047).\n\nA note is not an item: it names the section, the sentence the section itself\ncarries, and the page and row it takes. The renderer draws it there and\nmeasures nothing, the same rule every other row follows."
+      },
+      "EditionPreviewResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "profile_id": {
+            "type": "string",
+            "title": "Profile Id"
+          },
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "composed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Composed At"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "frozen_layout": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Frozen Layout"
+          },
+          "frozen_sources": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Frozen Sources"
+          },
+          "cut_window_count": {
+            "type": "integer",
+            "title": "Cut Window Count"
+          },
+          "cut_seen_count": {
+            "type": "integer",
+            "title": "Cut Seen Count"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EditionItemEntry"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "quiet_sections": {
+            "items": {
+              "$ref": "#/components/schemas/QuietSection"
+            },
+            "type": "array",
+            "title": "Quiet Sections"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/EditionNote"
+            },
+            "type": "array",
+            "title": "Notes"
+          },
+          "page_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Count"
+          },
+          "geometry": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Geometry"
+          },
+          "type_spec": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type Spec"
+          },
+          "composer_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Composer Version"
+          },
+          "ms": {
+            "type": "integer",
+            "title": "Ms"
+          },
+          "mode": {
+            "type": "string",
+            "title": "Mode",
+            "default": "today"
+          },
+          "fill": {
+            "items": {
+              "$ref": "#/components/schemas/SectionFill"
+            },
+            "type": "array",
+            "title": "Fill"
+          },
+          "page_ceiling": {
+            "type": "integer",
+            "title": "Page Ceiling"
+          },
+          "ceiling_cuts": {
+            "type": "integer",
+            "title": "Ceiling Cuts",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "profile_id",
+          "number",
+          "composed_at",
+          "status",
+          "frozen_layout",
+          "frozen_sources",
+          "cut_window_count",
+          "cut_seen_count",
+          "items",
+          "ms",
+          "page_ceiling"
+        ],
+        "title": "EditionPreviewResponse",
+        "description": "An edition the composer has drawn but not written.\n\nThe same shape as a stored edition, so the reader's own components draw it.\n`id` is empty, `number` is 0, and `status` is `preview`. `ms` is how long the\nplan took, so the page can decide whether a preview is affordable."
+      },
+      "FacetArt": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "aspect": {
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Aspect"
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "aspect"
+        ],
+        "title": "FacetArt",
+        "description": "A picture and the box it reserves, as `[width, height]`."
+      },
+      "FacetView": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "subtitle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subtitle"
+          },
+          "art": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FacetArt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "when": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "When"
+          },
+          "when_kind": {
+            "type": "string",
+            "title": "When Kind",
+            "default": "published"
+          },
+          "duration_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
+          "badge": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Badge"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "FacetView",
+        "description": "The one typed view of an item a look draws (ADR-0039, design \u00a74.1)."
+      },
+      "FailedPaperJobResponse": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "profile_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Profile Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "profile_id",
+          "status",
+          "error",
+          "updated_at"
+        ],
+        "title": "FailedPaperJobResponse"
+      },
+      "FailedPaperJobsResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FailedPaperJobResponse"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "FailedPaperJobsResponse"
       },
       "FetchNowResponse": {
         "properties": {
@@ -3972,6 +6196,86 @@
           "source"
         ],
         "title": "FetchNowResponse"
+      },
+      "FieldPickOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "selector": {
+            "type": "string",
+            "title": "Selector"
+          },
+          "attr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attr"
+          },
+          "html": {
+            "type": "boolean",
+            "title": "Html"
+          },
+          "sample": {
+            "type": "string",
+            "title": "Sample"
+          },
+          "matched": {
+            "type": "integer",
+            "title": "Matched"
+          },
+          "sampled": {
+            "type": "integer",
+            "title": "Sampled"
+          },
+          "fragile": {
+            "type": "boolean",
+            "title": "Fragile"
+          },
+          "reason": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "selector",
+          "attr",
+          "html",
+          "sample",
+          "matched",
+          "sampled",
+          "fragile",
+          "reason"
+        ],
+        "title": "FieldPickOut",
+        "description": "One suggestion for one field, with the value it would read."
+      },
+      "FieldStatusOut": {
+        "properties": {
+          "matched": {
+            "type": "integer",
+            "title": "Matched"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "matched",
+          "total"
+        ],
+        "title": "FieldStatusOut"
       },
       "HTTPValidationError": {
         "properties": {
@@ -4160,6 +6464,41 @@
         },
         "type": "object",
         "title": "HighlightPatch"
+      },
+      "ItemCandidateOut": {
+        "properties": {
+          "selector": {
+            "type": "string",
+            "title": "Selector"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "sample": {
+            "type": "string",
+            "title": "Sample"
+          },
+          "fragile": {
+            "type": "boolean",
+            "title": "Fragile"
+          },
+          "reason": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "selector",
+          "count",
+          "sample",
+          "fragile",
+          "reason"
+        ],
+        "title": "ItemCandidateOut",
+        "description": "A block on the page that repeats, with the reason it is offered."
       },
       "ItemSearchRequest": {
         "properties": {
@@ -4530,6 +6869,58 @@
         "title": "KeptSourceOut",
         "description": "A kept article, enough to name it and open it."
       },
+      "LayoutAnswers": {
+        "properties": {
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/SectionAnswers"
+            },
+            "type": "array",
+            "title": "Sections"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "title": "LayoutAnswers",
+        "description": "A whole layout read, so a missing answer has a path a person can act on."
+      },
+      "LayoutIn": {
+        "properties": {
+          "layout": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Layout"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "layout"
+        ],
+        "title": "LayoutIn",
+        "description": "The wrapper exists so an unknown top-level key is refused before the\nvalidator runs, and so the free-form part is contained.\n\nThe body stays free-form: `validate_layout` is the authority on an authored\npaper, and it reports every fault as `{field, code}`. Typing the request would\nmake this model a second validator the surface has to read."
+      },
+      "LayoutOut": {
+        "properties": {
+          "layout": {
+            "$ref": "#/components/schemas/LayoutAnswers"
+          },
+          "presets": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LayoutAnswers"
+            },
+            "type": "object",
+            "title": "Presets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "layout",
+          "presets"
+        ],
+        "title": "LayoutOut",
+        "description": "A layout read: the stored paper, the presets, and each block's answers.\n\n`layout` and `presets` are `LayoutAnswers`, so `openapi.json` references the\nanswers rather than permitting anything (Q73). A preset is held to the same\nshape: the surface clones a preset's block, so a missing answer there would\nreach the page by a second road."
+      },
       "LoginRequest": {
         "properties": {
           "username": {
@@ -4585,6 +6976,13 @@
           "onboarded"
         ],
         "title": "LoginResponse"
+      },
+      "NoParams": {
+        "properties": {},
+        "additionalProperties": false,
+        "type": "object",
+        "title": "NoParams",
+        "description": "A reason whose evidence is the block itself, so `params` says nothing."
       },
       "NoteCreate": {
         "properties": {
@@ -4936,6 +7334,21 @@
         ],
         "title": "PasswordChange"
       },
+      "PinnedKindParams": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "PinnedKindParams",
+        "description": "The one item kind the block's selection constrains every admitted item to."
+      },
       "PluginOut": {
         "properties": {
           "id": {
@@ -4976,6 +7389,57 @@
         ],
         "title": "PluginOut",
         "description": "A loaded plugin from the catalog the worker writes."
+      },
+      "ProfileTagReportOut": {
+        "properties": {
+          "profile_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Profile Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "impacts": {
+            "items": {
+              "$ref": "#/components/schemas/SelectionImpactOut"
+            },
+            "type": "array",
+            "title": "Impacts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "profile_id",
+          "name",
+          "impacts"
+        ],
+        "title": "ProfileTagReportOut"
+      },
+      "QuietSection": {
+        "properties": {
+          "section_key": {
+            "type": "string",
+            "title": "Section Key"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "empty": {
+            "type": "string",
+            "title": "Empty"
+          }
+        },
+        "type": "object",
+        "required": [
+          "section_key",
+          "title",
+          "empty"
+        ],
+        "title": "QuietSection",
+        "description": "A section that printed nothing, and the sentence that says so."
       },
       "ReadMarkPayload": {
         "properties": {
@@ -5059,6 +7523,600 @@
         ],
         "title": "ReaderPrefsPayload"
       },
+      "RecipeIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "recipe": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Recipe"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "recipe"
+        ],
+        "title": "RecipeIn"
+      },
+      "RecipeInspectIn": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Url"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "http",
+              "render"
+            ],
+            "title": "Mode",
+            "default": "http"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "RecipeInspectIn"
+      },
+      "RecipeInspectOut": {
+        "properties": {
+          "token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token"
+          },
+          "live": {
+            "type": "boolean",
+            "title": "Live"
+          },
+          "page_url": {
+            "type": "string",
+            "title": "Page Url"
+          },
+          "status": {
+            "type": "integer",
+            "title": "Status"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "http",
+              "render"
+            ],
+            "title": "Mode"
+          },
+          "fetched_at": {
+            "type": "string",
+            "title": "Fetched At"
+          },
+          "elapsed_ms": {
+            "type": "integer",
+            "title": "Elapsed Ms"
+          },
+          "bytes": {
+            "type": "integer",
+            "title": "Bytes"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ItemCandidateOut"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token",
+          "live",
+          "page_url",
+          "status",
+          "mode",
+          "fetched_at",
+          "elapsed_ms",
+          "bytes",
+          "items"
+        ],
+        "title": "RecipeInspectOut",
+        "description": "One page, read once and held open for the live editor."
+      },
+      "RecipeOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "recipe": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Recipe"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "recipe",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "RecipeOut"
+      },
+      "RecipeOutlineOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ItemCandidateOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "fields": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/FieldPickOut"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Fields"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "fields"
+        ],
+        "title": "RecipeOutlineOut"
+      },
+      "RecipePatch": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "recipe": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipe"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RecipePatch",
+        "description": "A partial edit. The fields that are absent keep their stored value."
+      },
+      "RecipePreviewIn": {
+        "properties": {
+          "recipe": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Recipe"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "recipe"
+        ],
+        "title": "RecipePreviewIn"
+      },
+      "RecipePreviewItemOut": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "body_text": {
+            "type": "string",
+            "title": "Body Text"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "author": {
+            "type": "string",
+            "title": "Author"
+          },
+          "published_at": {
+            "type": "string",
+            "title": "Published At"
+          },
+          "image": {
+            "type": "string",
+            "title": "Image"
+          },
+          "found": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object",
+            "title": "Found"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "url",
+          "body_text",
+          "summary",
+          "author",
+          "published_at",
+          "image",
+          "found"
+        ],
+        "title": "RecipePreviewItemOut"
+      },
+      "RecipePreviewOut": {
+        "properties": {
+          "page_url": {
+            "type": "string",
+            "title": "Page Url"
+          },
+          "status": {
+            "type": "integer",
+            "title": "Status"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "http",
+              "render"
+            ],
+            "title": "Mode"
+          },
+          "fetched_at": {
+            "type": "string",
+            "title": "Fetched At"
+          },
+          "elapsed_ms": {
+            "type": "integer",
+            "title": "Elapsed Ms"
+          },
+          "item_count": {
+            "type": "integer",
+            "title": "Item Count"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RecipePreviewItemOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fields"
+          }
+        },
+        "type": "object",
+        "required": [
+          "page_url",
+          "status",
+          "mode",
+          "fetched_at",
+          "elapsed_ms",
+          "item_count",
+          "items",
+          "fields"
+        ],
+        "title": "RecipePreviewOut"
+      },
+      "RecipeProbeIn": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Token"
+          },
+          "recipe": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Recipe"
+          },
+          "outline": {
+            "type": "boolean",
+            "title": "Outline",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "token",
+          "recipe"
+        ],
+        "title": "RecipeProbeIn"
+      },
+      "RecipeProbeOut": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "Token"
+          },
+          "page_url": {
+            "type": "string",
+            "title": "Page Url"
+          },
+          "status": {
+            "type": "integer",
+            "title": "Status"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "http",
+              "render"
+            ],
+            "title": "Mode"
+          },
+          "fetched_at": {
+            "type": "string",
+            "title": "Fetched At"
+          },
+          "elapsed_ms": {
+            "type": "integer",
+            "title": "Elapsed Ms"
+          },
+          "item_count": {
+            "type": "integer",
+            "title": "Item Count"
+          },
+          "page_item_count": {
+            "type": "integer",
+            "title": "Page Item Count"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RecipePreviewItemOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fields"
+          },
+          "field_status": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/FieldStatusOut"
+            },
+            "type": "object",
+            "title": "Field Status"
+          },
+          "outline": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecipeOutlineOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "token",
+          "page_url",
+          "status",
+          "mode",
+          "fetched_at",
+          "elapsed_ms",
+          "item_count",
+          "page_item_count",
+          "items",
+          "fields",
+          "field_status",
+          "outline"
+        ],
+        "title": "RecipeProbeOut",
+        "description": "A recipe answered against a page the reader already has open."
+      },
+      "ResolvedBlock": {
+        "properties": {
+          "look": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "story",
+                  "brief",
+                  "line",
+                  "row",
+                  "tile",
+                  "agenda",
+                  "contents"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Look"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "narrow",
+                  "half",
+                  "wide",
+                  "full"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "quarter",
+                  "half",
+                  "page"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "decided_by": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DecidedByLook"
+              },
+              {
+                "$ref": "#/components/schemas/DecidedByStyle"
+              },
+              {
+                "$ref": "#/components/schemas/DecidedByPinnedKind"
+              },
+              {
+                "$ref": "#/components/schemas/DecidedByTags"
+              },
+              {
+                "$ref": "#/components/schemas/DecidedByAutomatic"
+              },
+              {
+                "$ref": "#/components/schemas/DecidedByTypeDefault"
+              },
+              {
+                "$ref": "#/components/schemas/DecidedByItems"
+              },
+              {
+                "$ref": "#/components/schemas/DecidedByNothingToPrint"
+              }
+            ],
+            "title": "Decided By",
+            "discriminator": {
+              "propertyName": "code",
+              "mapping": {
+                "automatic": "#/components/schemas/DecidedByAutomatic",
+                "depends-on-items": "#/components/schemas/DecidedByItems",
+                "look": "#/components/schemas/DecidedByLook",
+                "nothing-to-print": "#/components/schemas/DecidedByNothingToPrint",
+                "selection-pins": "#/components/schemas/DecidedByPinnedKind",
+                "selection-tags": "#/components/schemas/DecidedByTags",
+                "style": "#/components/schemas/DecidedByStyle",
+                "type-default": "#/components/schemas/DecidedByTypeDefault"
+              }
+            }
+          },
+          "because": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Because"
+          },
+          "adjusted_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "story",
+                  "brief",
+                  "line",
+                  "row",
+                  "tile",
+                  "agenda",
+                  "contents"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adjusted From"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "look",
+          "width",
+          "height",
+          "decided_by",
+          "because"
+        ],
+        "title": "ResolvedBlock",
+        "description": "What the composer will print, and why (Q65, Q70, Q71, Q74, Q75).\n\nFour facts, one field each:\n\n- `decided_by` \u2014 who or what decided the look at all, as a structured reason.\n  Never `null`.\n- `because` \u2014 how the composer adjusted that decision: its own code (`role`,\n  `too_narrow`). `null` when nothing was adjusted.\n- `adjusted_from` \u2014 the look the person asked for, set exactly when the\n  composer moved it.\n- the geometry \u2014 `null` together exactly when the paper's items decide it,\n  which `decided_by` states as `kind: \"paper\"`.\n\nThe retired single `because` answered three of those at once, and spelled the\nabsence of an adjustment as `\"explicit\"` (Q74)."
+      },
       "ScheduleIn": {
         "properties": {
           "days": {
@@ -5137,6 +8195,343 @@
           "set"
         ],
         "title": "SecretStatus"
+      },
+      "SectionAnswers": {
+        "properties": {
+          "blocks": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BlockAnswers"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocks"
+          }
+        },
+        "additionalProperties": true,
+        "type": "object",
+        "title": "SectionAnswers",
+        "description": "One section of a layout read: its blocks, when it declares any.\n\nA section that declares none is left as it is by `layout_resolved`: the\ncomposer prints one `main` block for it, which the surface has no row for.\n`blocks` is therefore absent when it was absent \u2014 not `null`."
+      },
+      "SectionCoverageOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "sources": {
+            "type": "integer",
+            "title": "Sources"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "sources"
+        ],
+        "title": "SectionCoverageOut"
+      },
+      "SectionFill": {
+        "properties": {
+          "section_key": {
+            "type": "string",
+            "title": "Section Key"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "pages_allowance": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages Allowance"
+          },
+          "pages_used": {
+            "type": "integer",
+            "title": "Pages Used"
+          },
+          "starts_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starts On"
+          },
+          "items_placed": {
+            "type": "integer",
+            "title": "Items Placed"
+          },
+          "items_available": {
+            "type": "integer",
+            "title": "Items Available"
+          },
+          "quiet": {
+            "type": "boolean",
+            "title": "Quiet"
+          },
+          "held_back": {
+            "items": {
+              "$ref": "#/components/schemas/SectionHeldBack"
+            },
+            "type": "array",
+            "title": "Held Back",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "section_key",
+          "title",
+          "pages_allowance",
+          "pages_used",
+          "items_placed",
+          "items_available",
+          "quiet"
+        ],
+        "title": "SectionFill",
+        "description": "What one section may spend, spent, and had to choose from.\n\nThe preview turns this into the sentence under the sheet (\"2 of 4 pages \u2014\nyour sources hold 9 items since 12 October\"), which is what separates a quiet\nsection from a broken source (`docs/paper-flow-design.md` \u00a75).\n\n`pages_allowance` is `null` for a section that may take the rest of the\npaper (\"as needed\", last section only), and `pages_used` counts the pages a\nsection starts a unit on \u2014 the same rule its allowance is measured by."
+      },
+      "SectionHeldBack": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "paid": {
+            "type": "integer",
+            "title": "Paid"
+          },
+          "unverified": {
+            "type": "integer",
+            "title": "Unverified"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "name",
+          "paid",
+          "unverified"
+        ],
+        "title": "SectionHeldBack",
+        "description": "Posts one section would have considered but for their paywall proof.\n\n`source` is the profile's alias (stable across a rename, and unique per\npaper); `name` is what the reader sees. The count is scoped to this section:\nits feed, its window and the paper's seen set (docs/adr/0070), so it answers\nthe question the fill line asks beside it."
+      },
+      "SelectionImpactOut": {
+        "properties": {
+          "section_key": {
+            "type": "string",
+            "title": "Section Key"
+          },
+          "block_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Block Key"
+          },
+          "gained": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Gained"
+          },
+          "lost": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Lost"
+          },
+          "items_before": {
+            "type": "integer",
+            "title": "Items Before"
+          },
+          "items_after": {
+            "type": "integer",
+            "title": "Items After"
+          }
+        },
+        "type": "object",
+        "required": [
+          "section_key",
+          "block_key",
+          "gained",
+          "lost",
+          "items_before",
+          "items_after"
+        ],
+        "title": "SelectionImpactOut",
+        "description": "One stored selector whose item set a tag change would alter."
+      },
+      "SetTagsRequest": {
+        "properties": {
+          "tags": {
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "type": "array",
+            "title": "Tags"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SetTagsRequest",
+        "description": "A source's channels, as the reader names them. Replaces the whole list."
+      },
+      "SettingsLookupIn": {
+        "properties": {
+          "aliases": {
+            "items": {
+              "type": "string",
+              "maxLength": 256
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Aliases"
+          }
+        },
+        "type": "object",
+        "required": [
+          "aliases"
+        ],
+        "title": "SettingsLookupIn"
+      },
+      "SettingsLookupOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SettingsSourceChoice"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "SettingsLookupOut"
+      },
+      "SettingsSourceChoice": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "alias": {
+            "type": "string",
+            "title": "Alias"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "channels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Channels"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "alias",
+          "name",
+          "tags",
+          "channels"
+        ],
+        "title": "SettingsSourceChoice"
+      },
+      "SettingsSourcePage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SettingsSourceChoice"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "SettingsSourcePage"
+      },
+      "SettingsTagPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "SettingsTagPage"
       },
       "SignupRequest": {
         "properties": {
@@ -5243,6 +8638,13 @@
             "type": "array",
             "title": "Tags"
           },
+          "channels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Channels"
+          },
           "feed_url": {
             "anyOf": [
               {
@@ -5279,6 +8681,17 @@
               }
             ],
             "title": "Last Run Error"
+          },
+          "last_run_error_detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run Error Detail"
           },
           "last_run_at": {
             "anyOf": [
@@ -5323,10 +8736,12 @@
           "name",
           "plugin_id",
           "tags",
+          "channels",
           "feed_url",
           "health",
           "last_run_status",
           "last_run_error",
+          "last_run_error_detail",
           "last_run_at",
           "last_success_at",
           "last_run_items"
@@ -5354,6 +8769,13 @@
             },
             "type": "array",
             "title": "Tags"
+          },
+          "channels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Channels"
           },
           "health": {
             "type": "string",
@@ -5383,12 +8805,35 @@
           "name",
           "plugin_id",
           "tags",
+          "channels",
           "health",
           "config_schema",
           "config",
           "secrets"
         ],
         "title": "SourceSettingsOut"
+      },
+      "SourceTagsOut": {
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Source Id"
+          },
+          "channels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Channels"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_id",
+          "channels"
+        ],
+        "title": "SourceTagsOut"
       },
       "StarterSourceResponse": {
         "properties": {
@@ -5447,6 +8892,121 @@
         ],
         "title": "StatusReason",
         "description": "A structured reason (docs/composition.md \u00a75); the UI owns the sentence."
+      },
+      "StyleParams": {
+        "properties": {
+          "style": {
+            "type": "string",
+            "title": "Style"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "style"
+        ],
+        "title": "StyleParams",
+        "description": "The role the block names, which decided its look (`looks.STYLE_LOOKS`)."
+      },
+      "TagChangeOut": {
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Source Id"
+          },
+          "alias": {
+            "type": "string",
+            "title": "Alias"
+          },
+          "before": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Before"
+          },
+          "after": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "After"
+          },
+          "converted": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Converted"
+          },
+          "added": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Added"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_id",
+          "alias",
+          "before",
+          "after",
+          "converted",
+          "added"
+        ],
+        "title": "TagChangeOut",
+        "description": "One source's tags before and after a proposed default-tag change."
+      },
+      "TagDryRunOut": {
+        "properties": {
+          "any_change": {
+            "type": "boolean",
+            "title": "Any Change"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/TagChangeOut"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
+          "profiles": {
+            "items": {
+              "$ref": "#/components/schemas/ProfileTagReportOut"
+            },
+            "type": "array",
+            "title": "Profiles"
+          }
+        },
+        "type": "object",
+        "required": [
+          "any_change",
+          "changes",
+          "profiles"
+        ],
+        "title": "TagDryRunOut",
+        "description": "What a default-tag change would do. Read-only: nothing is applied."
+      },
+      "TagsParams": {
+        "properties": {
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tags"
+        ],
+        "title": "TagsParams",
+        "description": "The tags that decided the look, in the order the block names them."
       },
       "UpdateSettingsRequest": {
         "properties": {

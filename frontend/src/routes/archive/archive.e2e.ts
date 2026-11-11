@@ -188,10 +188,8 @@ test.describe("archive without JavaScript", () => {
 		await expect(primary.getByRole("link")).toHaveText([
 			"Home",
 			"My Sources",
-
 			"Archive",
 			"Profile",
-			"Paper settings",
 		]);
 		await expect(
 			page.getByRole("link", { name: "Read Popup test paper, edition 2" }),

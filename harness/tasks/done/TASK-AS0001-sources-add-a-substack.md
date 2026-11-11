@@ -134,3 +134,4 @@ User stories:
 make verify-fast
 uv run pytest backend/tests/test_substack_db.py -q
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

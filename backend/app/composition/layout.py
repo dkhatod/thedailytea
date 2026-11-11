@@ -28,8 +28,13 @@ parts and is marked `truncated`, so the page can say so.
 The solve is split along its own layers, which this module keeps as the public
 facade:
 
-- `walk.py` — the walk: one paper being filled, the page cursor, what it holds,
-  and what it cut. The mutable heart.
+- `walk.py` — the strategy dispatch and the section fitting: which strategy
+  walks which block, and which arrangement a section is solved in.
+- `walk_state.py` — the walk itself: one paper being filled, the page cursor, what
+  it holds, and what it cut. The mutable heart.
+- `walk_tiles.py`, `walk_entries.py`, `walk_story.py` — one placement strategy
+  each: a grid of pictures, the pointer list, and a story split across pages
+  (ADR-0057).
 - `plan.py` — the plan a solved walk produces: part numbering, jump pointers,
   the contract gate, and the public `place` and `solve`.
 """
@@ -39,6 +44,7 @@ from __future__ import annotations
 from app.composition.arrange import (
     CUT_MOVED_FOR_SPACE,
     CUT_UNPLACEABLE,
+    HEIGHTS,
     Block,
     BlockSpec,
     Cut,
@@ -47,6 +53,7 @@ from app.composition.arrange import (
     blocks_of,
     candidates,
     geometry_from_layout,
+    height_rows,
     honours_roles,
     pages_of,
     score,
@@ -68,6 +75,7 @@ from app.composition.measure import (
 )
 from app.composition.page_contract import (
     GRID_COLUMNS,
+    INSIDE_ROWS,
     JUMP_ROWS,
     MASTHEAD_ROWS,
     PANEL_HEADER_ROWS,
@@ -95,6 +103,8 @@ __all__ = [
     "CUT_MOVED_FOR_SPACE",
     "CUT_UNPLACEABLE",
     "GRID_COLUMNS",
+    "HEIGHTS",
+    "INSIDE_ROWS",
     "JUMP_ROWS",
     "MASTHEAD_ROWS",
     "PAGE_SIZES_MM",
@@ -123,6 +133,7 @@ __all__ = [
     "blocks_of",
     "candidates",
     "geometry_from_layout",
+    "height_rows",
     "honours_roles",
     "item_blocks",
     "item_text",

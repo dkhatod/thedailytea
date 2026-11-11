@@ -1,492 +1,50 @@
-"""One paper being filled: the cursor, the placed units, and the cuts.
+"""Which strategy walks which block, and how a section is fitted to its pages.
 
-The walk is the mutable heart of the layout solve (`layout.py` documents the
-whole design). It is kept in its own module because it carries the paper,
-the measurement of every item, and the recording of what printed and what was
-cut, and the plan assembly (`plan.py`) only ever reads its result.
+The walk itself is `walk_state`; the strategies are `walk_tiles`, `walk_entries`
+and `walk_story`. This module is the only place that decides *what runs next*: a
+block's look names its strategy, and a section that does not fit tries the next
+candidate arrangement. Nothing here draws a page.
 
-A page is a value (`Paper`), so a placement that does not fit is a state
-nobody keeps. The accumulator is per-walk; `fork` copies it so a candidate
-can be laid out and thrown away without touching the winner.
+`layout.py` documents the design; `plan.py` reads the finished walk.
 """
 
 from __future__ import annotations
 
-import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
-from app.composition.arrange import CUT_MOVED_FOR_SPACE, CUT_UNPLACEABLE, Block, Cut, Section
+from app.composition.arrange import (
+    CUT_MOVED_FOR_SPACE,
+    Section,
+)
+from app.composition.looks import Resolution, resolve_look
 from app.composition.measure import (
-    PANEL_MEDIA,
-    ROLES,
-    BlockItem,
-    Measurer,
-    Role,
-    picture_rows,
-    role_name,
     role_of,
 )
 from app.composition.page_contract import (
-    FURNITURE_ROWS_MAX,
-    JUMP_ROWS,
-    PANEL_FOOTER_ROWS,
-    PANEL_HEADER_ROWS,
-    SHARED_LABEL_ROWS,
     min_reading_span,
 )
-from app.composition.sheet import PageGeometry, Paper, Part, Placement, letter_for
-from app.composition.typography import TypeSpec
+from app.composition.sheet import Part, Placement, letter_for
+from app.composition.walk_entries import place_entries
+from app.composition.walk_state import (
+    BLOCK_LABEL,
+    REASON_OPENING,
+    Walk,
+)
+from app.composition.walk_story import drain_parts, place_story
+from app.composition.walk_tiles import place_tile
+from app.composition.widths import AUTOMATIC, WidthResolution, resolve_width
 
-# What a brief block opens with, above its first entry: the department name in
-# the two rows the composer reserves there (docs/page-contract.md §6).
-BLOCK_LABEL = "In Brief"
-
-
-# --- Fitting ---------------------------------------------------------------
-
-
-def _fit(rows: Sequence[int], start: int, room: int) -> tuple[int, int]:
-    """How many whole blocks fit in `room` rows, and how many rows they take."""
-    taken = used = 0
-    for needed in rows[start:]:
-        if used + needed > room:
-            break
-        taken += 1
-        used += needed
-    return taken, used
+__all__ = [
+    "BLOCK_LABEL",
+    "REASON_OPENING",
+    "Walk",
+    "fit_section",
+    "walk_section",
+]
 
 
-def _fit_part(rows: Sequence[int], start: int, room: int) -> tuple[int, int, int]:
-    """Fit one part of a story, and say whether it prints a jump line.
-
-    A jump line prints when a story continues onto another page: under the last
-    block of a part, or above the first block of a continuation. The solver
-    cannot know before it fits the part, so it fits once and, when the part
-    splits, fits again with the line's rows held back. Charging the line on
-    every story would cost a row on briefs that never split.
-    """
-    taken, used = _fit(rows, start, room)
-    if taken == 0 or (start == 0 and taken == len(rows)):
-        return taken, used, 0
-    taken, used = _fit(rows, start, room - JUMP_ROWS)
-    return taken, used, JUMP_ROWS
-
-
-def _without_plate(item: BlockItem) -> BlockItem:
-    """The item as it prints when its picture is dropped to save the page.
-
-    The paper's first page is a shop window: it is better to print the lead's
-    headline, deck and opening without its picture than to spend the whole front
-    page on nothing because the picture's box pushed the opening unit one row
-    past the nameplate (TASK-DK0072). The picture stays in the body, so the story
-    still carries it inside.
-    """
-    if item.image_url is None:
-        return item
-    blocks = tuple(
-        block
-        for block in item.blocks
-        if not (isinstance(block, Mapping) and block.get("url") == item.image_url)
-    )
-    return replace(item, image_url=None, blocks=blocks)
-
-
-# --- The walk --------------------------------------------------------------
-
-
-class Walk:
-    """One paper being filled: the page cursor, what it holds, and what it cut."""
-
-    __slots__ = (
-        "cuts",
-        "dropped",
-        "geometry",
-        "leading",
-        "max_rows",
-        "measurer",
-        "paper",
-        "placed",
-        "spec",
-        "stopped",
-    )
-
-    def __init__(
-        self,
-        *,
-        paper: Paper,
-        geometry: PageGeometry,
-        spec: TypeSpec,
-        measurer: Measurer,
-        placed: list[Placement] | None = None,
-        cuts: list[Cut] | None = None,
-        dropped: list[uuid.UUID] | None = None,
-        stopped: set[tuple[uuid.UUID, str]] | None = None,
-    ) -> None:
-        self.paper = paper
-        self.geometry = geometry
-        self.spec = spec
-        self.leading = spec.leading_px
-        self.max_rows = geometry.rows_per_page(self.leading)
-        self.measurer = measurer
-        self.placed = list(placed or ())
-        self.cuts = list(cuts or ())
-        self.dropped = list(dropped or ())
-        self.stopped = set(stopped or ())
-
-    def fork(self) -> Walk:
-        return Walk(
-            paper=self.paper,
-            geometry=self.geometry,
-            spec=self.spec,
-            measurer=self.measurer,
-            placed=self.placed,
-            cuts=self.cuts,
-            dropped=self.dropped,
-            stopped=self.stopped,
-        )
-
-    # --- recording ---------------------------------------------------------
-
-    def cut(self, item: BlockItem, code: str, *, partial: bool = False, **params: object) -> None:
-        """Record why an item (or the rest of one) did not print."""
-        reason: dict[str, object] = dict(params)
-        if partial:
-            reason["partial"] = True
-        self.cuts.append(Cut(item_version_id=item.item_version_id, code=code, params=reason))
-        if not partial and item.item_version_id not in self.dropped:
-            self.dropped.append(item.item_version_id)
-
-    def retract(self, item: BlockItem, block_key: str) -> None:
-        """Give back every part this item already printed in this block."""
-        self.placed = [
-            placement
-            for placement in self.placed
-            if (placement.item_version_id, placement.block_key) != (item.item_version_id, block_key)
-        ]
-        self.stopped.discard((item.item_version_id, block_key))
-
-    def print_unit(
-        self,
-        *,
-        item: BlockItem,
-        section: Section,
-        block: Block,
-        cursor: int,
-        taken: int,
-        used: int,
-        jump: int,
-        span: int,
-        role: Role,
-        label_rows: int,
-        display: Mapping[str, object],
-    ) -> Placement:
-        """Print one reading unit at the cursor, and advance the page."""
-        placement = Placement(
-            item_version_id=item.item_version_id,
-            section_key=section.key,
-            block_key=block.key,
-            page=self.paper.page.ref,
-            row=self.paper.grid_row(label_rows),
-            # A continuation starts at column 0 and takes the full width; the
-            # contract refuses anything else.
-            col=0 if cursor > 0 else self.paper.page.col,
-            col_span=span,
-            row_span=used + jump,
-            lines=used + jump,
-            block_start=cursor,
-            block_end=cursor + taken - 1,
-            # The reading unit travels in `display`: the `role` column is the
-            # drawing role the schema allows (main, filler, pull_quote), not the
-            # unit.
-            display={
-                **display,
-                **({"label": BLOCK_LABEL} if label_rows else {}),
-                "unit": role_name(role),
-                "plate": self.measurer.plate(item, span, role),
-                "runs": self.measurer.runs(item, cursor, cursor + taken - 1, span, role),
-            },
-        )
-        self.placed.append(placement)
-        self.paper = self.paper.advance(used + jump, label_rows=label_rows)
-        return placement
-
-
-# --- The walk over a section -----------------------------------------------
-
-
-def _drain_parts(walk: Walk, parts: Sequence[Part], *, section: Section) -> None:
-    """Print each deferred part on the pages it needs (ADR-0019).
-
-    A story finishes inside the paper: the tail takes the next page of its
-    section, at the full width, and keeps taking pages until the text ends. A
-    tail never shares a band: it prints from column 0 at full width, so it starts
-    on a page of its own. The only bound is the paper's ceiling; there the part
-    stops, and the page it printed on is marked truncated so the reader is told
-    rather than the text simply ending.
-    """
-    for part in parts:
-        at = part.cursor
-        while at < len(part.rows):
-            opened = walk.paper.new_page()
-            if opened is None:
-                walk.stopped.add((part.item.item_version_id, part.block_key))
-                walk.cut(
-                    part.item,
-                    CUT_MOVED_FOR_SPACE,
-                    section=part.section_key,
-                    block=part.block_key,
-                    partial=True,
-                )
-                break
-            walk.paper = opened
-            room = walk.paper.room(walk.geometry, walk.leading)
-            taken, used, jump = _fit_part(part.rows, at, room)
-            if taken == 0:
-                # Not a page's fault: no page could hold this block, so the
-                # story is retracted whole (ADR-0016) rather than printed in
-                # part.
-                walk.retract(part.item, part.block_key)
-                walk.cut(
-                    part.item,
-                    CUT_UNPLACEABLE,
-                    section=part.section_key,
-                    block=part.block_key,
-                )
-                break
-            walk.print_unit(
-                item=part.item,
-                section=section,
-                block=Block(key=part.block_key),
-                cursor=at,
-                taken=taken,
-                used=used,
-                jump=jump,
-                span=part.span,
-                role=part.role,
-                label_rows=0,
-                display=part.display,
-            )
-            at += taken
-
-
-def _place_panel(
-    walk: Walk,
-    block: Block,
-    *,
-    section: Section,
-    span: int,
-) -> None:
-    """Print a media panel across the sheet, one panel page at a time.
-
-    A block's room is what its own band leaves: siblings beside it in the same
-    band stand in other columns. The panel continues whole on the next page,
-    header and all: a tile is never cut in half (ADR-0017).
-    """
-    across = 3 if span >= 9 else 2
-    tile_span = max(1, span // across)
-    ratio = (3, 2) if block.media == "video" else (1, 1)
-    tile_rows = picture_rows(walk.geometry.span_px(tile_span), ratio, walk.leading)
-    items = list(block.items)
-    index = 0
-    while index < len(items):
-        room = walk.paper.room(walk.geometry, walk.leading, label_rows=PANEL_HEADER_ROWS)
-        fits = (room - PANEL_FOOTER_ROWS) // tile_rows
-        if fits < 1:
-            opened = walk.paper.new_page()
-            if opened is None:
-                for tile in items[index:]:
-                    walk.cut(
-                        tile,
-                        CUT_MOVED_FOR_SPACE,
-                        section=section.key,
-                        block=block.key,
-                        reason="ceiling",
-                    )
-                return
-            walk.paper = opened
-            continue
-        take = min(len(items) - index, fits * across)
-        base = walk.paper.grid_row(PANEL_HEADER_ROWS)
-        for offset, tile in enumerate(items[index : index + take]):
-            grid_row, grid_col = divmod(offset, across)
-            walk.placed.append(
-                Placement(
-                    item_version_id=tile.item_version_id,
-                    section_key=section.key,
-                    block_key=block.key,
-                    page=walk.paper.page.ref,
-                    row=base + grid_row * tile_rows,
-                    col=walk.paper.page.col + grid_col * tile_span,
-                    col_span=tile_span,
-                    row_span=tile_rows,
-                    lines=tile_rows,
-                    role="tile",
-                )
-            )
-        rows_taken = (take + across - 1) // across
-        footer = PANEL_FOOTER_ROWS if index + take >= len(items) else 0
-        walk.paper = walk.paper.advance(PANEL_HEADER_ROWS + rows_taken * tile_rows + footer)
-        index += take
-
-
-def _place_story(
-    walk: Walk,
-    block: Block,
-    *,
-    section: Section,
-    span: int,
-    role: Role,
-    deferred: list[Part],
-) -> list[Part]:
-    """Print a text block's items, one reading unit at a time.
-
-    A brief and a pointer are atomic: one block, one part. A story may print one
-    page and one jump; the rest is appended to `deferred` for the section drain,
-    and a preceding item's tail is drained before the next item starts, so a
-    newspaper never interleaves two stories page by page (ADR-0019).
-    """
-    # A continuation takes the full page width, from the first column: the page
-    # it lands on is the story's alone, and a wider column is the measure a
-    # floated cut needs beside it to read.
-    cont_span = max(span, walk.geometry.columns)
-
-    for index, item in enumerate(block.items):
-        # The lead is one item: the one that opens the paper. Its siblings in
-        # the same block print as ordinary stories.
-        item_role = role if not (role is ROLES["lead"] and index > 0) else ROLES["story"]
-        waiting = [part for part in deferred if part.block_key == block.key]
-        if waiting:
-            # The previous item in this block ran onto another page. A block
-            # beside it still shares the band: that tail waits for the section
-            # drain.
-            deferred = [part for part in deferred if part.block_key != block.key]
-            _drain_parts(walk, waiting, section=section)
-            opened = walk.paper.new_page()
-            if opened is None:
-                # The previous item's tail consumed the paper's ceiling: there
-                # is no page left for this item. It is cut, not printed.
-                walk.cut(
-                    item,
-                    CUT_MOVED_FOR_SPACE,
-                    section=section.key,
-                    block=block.key,
-                    reason="ceiling",
-                )
-                continue
-            walk.paper = opened
-
-        measured, display = walk.measurer.unit(item, item_role, span)
-        rows = walk.measurer.rows(measured, span, item_role)
-        cont_rows = (
-            rows if cont_span == span else walk.measurer.rows(measured, cont_span, item_role)
-        )
-        cursor = 0
-        stripped = False
-        while cursor < len(rows):
-            # Name the brief group where it opens a band — but not if that
-            # label would push the page's first placement past the furniture
-            # budget, which is what happens when a section band is already the
-            # page's head (page-contract §7, TASK-DK0072).
-            page = walk.paper.page
-            group_starts = cursor == 0 and (index == 0 or page.band_row == 0)
-            label_fits = page.committed or (page.band_top + SHARED_LABEL_ROWS <= FURNITURE_ROWS_MAX)
-            label_rows = (
-                SHARED_LABEL_ROWS
-                if group_starts
-                and label_fits
-                and not page.section_label
-                and item_role in (ROLES["brief"], ROLES["rail"])
-                else 0
-            )
-            part_span, part_rows = (span, rows) if cursor == 0 else (cont_span, cont_rows)
-            room = walk.paper.room(walk.geometry, walk.leading, label_rows=label_rows)
-            taken, used, jump = _fit_part(part_rows, cursor, room)
-            if taken == 0:
-                if (
-                    not stripped
-                    and not walk.paper.pages
-                    and walk.measurer.plate(measured, span, item_role)
-                ):
-                    # The paper's first page keeps its nameplate: drop the
-                    # picture rather than the front page (TASK-DK0072).
-                    measured = _without_plate(measured)
-                    display = walk.measurer.display(measured, item_role, span)
-                    rows = walk.measurer.rows(measured, span, item_role)
-                    cont_rows = (
-                        rows
-                        if cont_span == span
-                        else walk.measurer.rows(measured, cont_span, item_role)
-                    )
-                    stripped = True
-                    continue
-                if not walk.paper.pages:
-                    # The paper's first page is the paper: it is not abandoned.
-                    # An opening unit that cannot start there is cut for space,
-                    # and the next block takes the front page (TASK-DK0072).
-                    walk.cut(
-                        item,
-                        CUT_MOVED_FOR_SPACE,
-                        section=section.key,
-                        block=block.key,
-                        reason="front_page",
-                    )
-                    break
-                if part_rows[cursor] > walk.max_rows:
-                    # Not a page's fault: no page could hold this block. A story
-                    # whose earlier parts printed is retracted whole (ADR-0016).
-                    if cursor > 0:
-                        walk.retract(item, block.key)
-                    walk.cut(item, CUT_UNPLACEABLE, section=section.key, block=block.key)
-                    break
-                opened = walk.paper.new_page()
-                if opened is None:
-                    walk.cut(
-                        item,
-                        CUT_MOVED_FOR_SPACE,
-                        section=section.key,
-                        block=block.key,
-                        reason="ceiling",
-                    )
-                    break
-                walk.paper = opened
-                continue
-
-            walk.print_unit(
-                item=measured,
-                section=section,
-                block=block,
-                cursor=cursor,
-                taken=taken,
-                used=used,
-                jump=jump,
-                span=part_span,
-                role=item_role,
-                label_rows=label_rows,
-                display=display,
-            )
-            cursor += taken
-            if cursor < len(rows):
-                # The rest of this story needs pages of its own. It runs before
-                # the next item that needs a fresh page (see the top of the item
-                # loop), so one story finishes before the next one starts.
-                deferred.append(
-                    Part(
-                        item=measured,
-                        section_key=section.key,
-                        block_key=block.key,
-                        span=cont_span,
-                        rows=tuple(cont_rows),
-                        cursor=cursor,
-                        role=item_role,
-                        display=dict(display),
-                    )
-                )
-                break
-    return deferred
-
-
-def _walk_section(
+def walk_section(
     walk: Walk, section: Section, pattern: Sequence[int], *, opens_paper: bool
 ) -> Walk:
     """Place one section on the paper, in its authored block order.
@@ -496,12 +54,20 @@ def _walk_section(
     out again without the caller unwinding anything.
     """
     walk = walk.fork()
+    # Where the sheet stood before this section opened its band. A section that
+    # ends up printing nothing gives the sheet back, so it cannot leave a page
+    # that opens nothing (page-contract §3, ADR-0052).
+    before_section = walk.paper
+    notes_at = len(walk.notes)
     if not any(block.items for block in section.blocks):
         # Nothing to print: leave the sheet where it is for the next section
-        # rather than charging it for a band nobody sees.
+        # rather than charging it for a band nobody sees. The section stands in
+        # line for its one-line note, which prints where it would have been.
+        if section.key not in walk.pending_quiet:
+            walk.pending_quiet.append(section.key)
         return walk
 
-    started = walk.paper.start_section(letter_for(walk.paper.printed), walk.geometry, walk.leading)
+    started = walk.paper.start_section(letter_for(walk.paper.printed))
     if started is None:
         for block in section.blocks:
             for item in block.items:
@@ -514,6 +80,9 @@ def _walk_section(
                 )
         return walk
     walk.paper = started
+    # The quiet sections that came before this one take their rows here, at the
+    # top of the band: the place they would have printed (ADR-0047).
+    walk.note_quiet()
 
     narrowest = min_reading_span(
         walk.spec,
@@ -521,6 +90,8 @@ def _walk_section(
         columns=walk.geometry.columns,
         gutter_px=walk.geometry.gutter_px,
     )
+    started_at = len(walk.placed)
+    presented: dict[str, Mapping[str, object]] = {}
     deferred: list[Part] = []
     for block_index, (block, authored_span) in enumerate(zip(section.blocks, pattern, strict=True)):
         if not block.items:
@@ -529,12 +100,31 @@ def _walk_section(
         if walk.paper.page.col + span > walk.geometry.columns:
             walk.paper = walk.paper.next_band()
         walk.paper = walk.paper.new_block()
-        style = block.style or ("lead" if opens_paper and block_index == 0 else None)
-        role = role_of(style, span)
-        if block.media in PANEL_MEDIA:
-            _place_panel(walk, block, section=section, span=span)
+        # A media panel is never the paper's lead: it groups pictures, and the
+        # implicit lead belongs to the opening block of text (ADR-0017).
+        style = block.style or (
+            "lead" if opens_paper and block_index == 0 and block.media is None else None
+        )
+        resolved = resolve_look(
+            span,
+            [item.item_type for item in block.items],
+            look=block.look,
+            style=style,
+            media=block.media,
+        )
+        look = resolved.look
+        # What the reader asked for and what the rules allowed, resolved once.
+        # A role beat a width, or a look was too narrow, and `because` says
+        # which, so "Why here?" can print it without re-deciding.
+        width = resolve_width(block.width, look=look, style=style)
+        presented[block.key] = presented_display(resolved, width, span)
+        if look in ("line", "row", "agenda", "contents"):
+            place_entries(walk, block, section=section, span=span, look=look)
+        elif look == "tile":
+            place_tile(walk, block, section=section, span=span, look=look)
         else:
-            deferred = _place_story(
+            role = role_of(style, span)
+            deferred = place_story(
                 walk,
                 block,
                 section=section,
@@ -545,24 +135,46 @@ def _walk_section(
         walk.paper = walk.paper.move_col(span)
 
     if deferred:
-        _drain_parts(walk, deferred, section=section)
+        drain_parts(walk, deferred, section=section)
+    if len(walk.placed) == started_at and len(walk.notes) == notes_at:
+        # Everything in the section was cut, so its band would print an empty
+        # page with a letter nobody can read. Restore the sheet: the next section
+        # opens where this one would have. The cuts stand, so the edition still
+        # says why.
+        walk.paper = before_section
+        return walk
+    walk.presented(started_at, presented)
     return walk
 
 
-def _fit_section(
-    walk: Walk, section: Section, pattern: Sequence[int], *, opens_paper: bool
-) -> Walk:
+def presented_display(resolved: Resolution, width: WidthResolution, span: int) -> dict[str, object]:
+    """The frozen facts about how one block is presented (ADR-0040).
+
+    Two keys are always present: the look and the span the block printed at.
+    The rest appear only when a rule moved something, so a plain block stores
+    nothing it does not need.
+    """
+    facts: dict[str, object] = {
+        "look": resolved.look,
+        "width": width.width or AUTOMATIC,
+        "span": span,
+    }
+    if resolved.adjusted_from is not None:
+        facts["look_adjusted_from"] = resolved.adjusted_from
+    if resolved.because is not None:
+        facts["look_because"] = resolved.because
+    if width.because is not None:
+        facts["width_because"] = width.because
+    return facts
+
+
+def fit_section(walk: Walk, section: Section, pattern: Sequence[int], *, opens_paper: bool) -> Walk:
     """Lay one section out inside the pages it was given §9.
 
     `Section.pages` is a budget, not a label: a section may start new reading
-    units on that many pages, and the rest of it is cut for space. Two kinds of
-    page do not count against it, and neither is the section's to spend:
-
-    - a page it only shares with the section above (ADR-0018), because it borrows
-      rather than spends;
-    - a page a story continues onto (ADR-0019), because a story finishes inside
-      the paper and its ink is the story's, not the section's greed. So a long
-      lead keeps its continuation pages and the briefs beside it still print.
+    units on that many pages, and the rest of it is cut for space. A story's
+    continuation pages do not count against that budget (ADR-0019): a long
+    lead finishes in its section, and the briefs beside it still print.
 
     What gives way is the weakest item, and the layout says which that is: order
     is the only priority lever, so the last block sheds before the first, and
@@ -571,13 +183,13 @@ def _fit_section(
     """
     budget = section.pages
     if budget is None or not any(block.items for block in section.blocks):
-        return _walk_section(walk, section, pattern, opens_paper=opens_paper)
+        return walk_section(walk, section, pattern, opens_paper=opens_paper)
 
     squeeze = _squeeze_order(section)
     shed: list[tuple[int, int]] = []
     start = len(walk.placed)
     while True:
-        paper = _walk_section(walk, _without(section, shed), pattern, opens_paper=opens_paper)
+        paper = walk_section(walk, _without(section, shed), pattern, opens_paper=opens_paper)
         over = _over_budget(paper.placed[start:], budget)
         if over == 0 or not squeeze:
             break
@@ -588,6 +200,26 @@ def _fit_section(
         shed.extend(squeeze[:take])
         squeeze = squeeze[take:]
 
+    if shed and paper.overflow and section.key not in paper.no_continue:
+        # `overflow: "continue"` (ADR-0047): the items past the allowance are not
+        # cut, they print at the back of the paper as a continuation. The fragment
+        # keeps the section's key, so every row still belongs to the section that
+        # selected it; only the place it prints changes.
+        dropped = {(block_index, item_index) for block_index, item_index in shed}
+        fragments = tuple(
+            replace(
+                block,
+                items=tuple(item for at, item in enumerate(block.items) if (index, at) in dropped),
+            )
+            for index, block in enumerate(section.blocks)
+            if any((index, at) in dropped for at in range(len(block.items)))
+        )
+        paper.shed.append(replace(section, pages=None, blocks=fragments))
+        return paper
+
+    # Either the reader asked to cut, or this is a preview of one section: its
+    # allowance is the answer to the question, so what does not fit is cut and
+    # counted rather than continued into a tail nobody asked about (TASK-DK0181).
     for block_index, item_index in shed:
         block = section.blocks[block_index]
         paper.cut(
@@ -654,4 +286,3 @@ def _without(section: Section, shed: Sequence[tuple[int, int]]) -> Section:
             for block_index, block in enumerate(section.blocks)
         ),
     )
-

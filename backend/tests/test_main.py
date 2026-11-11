@@ -17,7 +17,14 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings
-from app.main import REDACTED, _JsonFormatter, redact, request_id_var, setup_logging
+from app.main import (
+    REDACTED,
+    _JsonFormatter,
+    _RedactionFilter,
+    redact,
+    request_id_var,
+    setup_logging,
+)
 from app.worker import RUN_WORKER_ENV, register_plugins, worker_main
 
 DEAD_URL = "postgresql://user:pass@localhost:1/nodb"  # port 1: connection refused
@@ -111,6 +118,13 @@ def test_redact_masks_credential_assignments() -> None:
     assert "hunter2" not in redact("password=hunter2")
 
 
+def test_redact_hides_private_urls() -> None:
+    result = redact('HTTP Request: GET https://example.org/private?key=secret123 "HTTP/1.1 200 OK"')
+    assert 'example.org' not in result
+    assert 'secret123' not in result
+    assert REDACTED in result
+
+
 def test_redact_leaves_normal_log_lines_alone() -> None:
     line = "source rss fetched 12 items in 3.2s"
     assert redact(line) == line
@@ -143,6 +157,43 @@ def test_log_lines_are_structured_json_with_request_id() -> None:
     assert parsed["request_id"] == "b" * 32
 
 
+def test_json_log_safely_reports_exception_and_redacts_formatted_arguments() -> None:
+    try:
+        raise ValueError("private article text password=secret123")
+    except ValueError:
+        import sys
+
+        record = logging.LogRecord(
+            "app.worker",
+            logging.ERROR,
+            __file__,
+            1,
+            "compose failed token=%s",
+            ("secret123",),
+            sys.exc_info(),
+        )
+    output = _JsonFormatter().format(record)
+    data = json.loads(output)
+    assert "secret123" not in output
+    assert "private article text" not in output
+    assert data["exception"]["type"] == "ValueError"
+    assert any(
+        frame["function"]
+        == "test_json_log_safely_reports_exception_and_redacts_formatted_arguments"
+        for frame in data["exception"]["frames"]
+    )
+
+
+def test_redaction_filter_handles_formatted_credentials() -> None:
+    record = logging.LogRecord(
+        "app.worker", logging.INFO, __file__, 1, "token=%s", ("secret123",), None
+    )
+    assert _RedactionFilter().filter(record)
+    output = _JsonFormatter().format(record)
+    assert "secret123" not in output
+    assert REDACTED in output
+
+
 def test_worker_refuses_to_start_without_env_flag(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv(RUN_WORKER_ENV, raising=False)
     with pytest.raises(SystemExit) as e:
@@ -156,5 +207,12 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 def test_worker_registers_the_plugin_host() -> None:
     """The repo's built-in plugins load through the worker's registration path."""
     loaded, skipped = register_plugins(REPO_ROOT / "plugins", None)
-    assert [p.manifest.id for p in loaded] == ["all_events", "rss", "substack"]
+    assert [p.manifest.id for p in loaded] == [
+        "all_events",
+        "anilist",
+        "rss",
+        "substack",
+        "web_recipe",
+        "youtube",
+    ]
     assert skipped == []

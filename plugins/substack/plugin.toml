@@ -1,15 +1,21 @@
 # plugins/substack/plugin.toml — first-party Substack plugin.
 #
-# Fetches one Substack publication's RSS feed (`config.url`) and, unless the
-# source includes paid posts, drops posts Substack marks as paid-only
-# (docs/adr/0043). "Add a Substack" creates a source of this plugin.
+# Fetches one Substack publication's RSS feed (`config.url`) and stores what
+# the publication's archive says each post costs, on the item (docs/adr/0070).
+# The paper prints only a body it can prove is complete: a paid preview never
+# prints, and neither does a post whose proof was lost. Unless the source
+# includes paid posts, proven paid posts are not kept (docs/adr/0043). With the
+# reader's own login, paid posts they subscribe to come in full and do print
+# (docs/adr/0044). "Add a Substack" creates a source of this plugin.
 
 id = "substack"
 name = "Substack"
-version = "1.0.0"
-sdk = ">=1.2,<2.0"
+version = "1.2.0"
+sdk = ">=1.3,<2.0"
 produces = ["article@1"]
 data_class = "public"
+# A signed-in fetch reads each paid post after the feed and the archive.
+timeout_s = 60
 
 [config]
 schema = "config.schema.json"

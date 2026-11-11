@@ -28,7 +28,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.composition.layout import MASTHEAD_ROWS
+from app.composition.layout import INSIDE_ROWS, MASTHEAD_ROWS
 from app.core.auth import tokens
 from app.db import Database
 from app.main import create_app
@@ -150,6 +150,77 @@ async def test_post_editions_requires_authentication(
 # --- Job status ------------------------------------------------------------------
 
 
+async def test_recent_failed_jobs_are_bounded_and_scoped(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    from app.services.jobs import enqueue_compose
+
+    user = await make_user(session)
+    other = await make_user(session)
+    profile = await seed_profile(session, user_id=user)
+    other_profile = await seed_profile(session, user_id=other)
+    own = await enqueue_compose(session, user_id=user, profile_id=profile, slot="one", now=NOW)
+    foreign = await enqueue_compose(
+        session, user_id=other, profile_id=other_profile, slot="two", now=NOW
+    )
+    await session.execute(
+        text("UPDATE jobs SET state='failed', last_error='compose_failed' WHERE id IN (:a, :b)"),
+        {"a": own, "b": foreign},
+    )
+    await session.commit()
+    await _auth_cookie(client, session, user)
+
+    result = await client.get("/v1/jobs/failures?limit=1")
+    assert result.status_code == 200, result.text
+    assert len(result.json()["items"]) == 1
+    assert result.json()["items"][0]["id"] == own
+    assert result.json()["items"][0]["profile_id"] == str(profile)
+    assert result.json()["items"][0]["error"] == "compose_failed"
+    all_items = (await client.get("/v1/jobs/failures?limit=100")).json()["items"]
+    assert [item["id"] for item in all_items] == [own]
+    assert (await client.get("/v1/jobs/failures?limit=101")).status_code == 422
+    client.cookies.clear()
+    assert (await client.get("/v1/jobs/failures")).status_code == 401
+
+
+async def test_unresolved_page_limit_failures_are_scoped_and_clear_after_success(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    from app.services.jobs import enqueue_compose
+
+    user = await make_user(session)
+    other = await make_user(session)
+    profile = await seed_profile(session, user_id=user)
+    foreign_profile = await seed_profile(session, user_id=other)
+    own = await enqueue_compose(session, user_id=user, profile_id=profile, slot="limit", now=NOW)
+    foreign = await enqueue_compose(
+        session, user_id=other, profile_id=foreign_profile, slot="foreign", now=NOW
+    )
+    await session.execute(
+        text(
+            "UPDATE jobs SET state='failed', last_error='edition_page_limit' WHERE id IN (:a, :b)"
+        ),
+        {"a": own, "b": foreign},
+    )
+    await session.commit()
+    await _auth_cookie(client, session, user)
+    query = f"?profile_id={profile}&unresolved=true&error_code=edition_page_limit"
+    result = await client.get(f"/v1/jobs/failures{query}")
+    assert result.status_code == 200
+    assert [item["id"] for item in result.json()["items"]] == [own]
+    foreign_result = await client.get(
+        f"/v1/jobs/failures?profile_id={foreign_profile}&unresolved=true&error_code=edition_page_limit"
+    )
+    assert foreign_result.status_code == 404
+
+    success = await enqueue_compose(
+        session, user_id=user, profile_id=profile, slot="success", now=NOW
+    )
+    await session.execute(text("UPDATE jobs SET state='succeeded' WHERE id=:id"), {"id": success})
+    await session.commit()
+    assert (await client.get(f"/v1/jobs/failures{query}")).json()["items"] == []
+
+
 async def test_get_job_returns_status_for_its_owner(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
@@ -219,6 +290,42 @@ async def test_get_edition_returns_items_with_reasons(
     assert all({"kind", "code", "params"} <= set(r) for r in flat[0]["reasons"])
 
 
+async def test_get_edition_names_the_sections_that_printed_nothing(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """A quiet section spends no paper, so the page must say it was quiet.
+
+    The test layout's `lead` takes the one item (cap 1); `more` matches the
+    same source with `repeat` off, so it prints nothing. Without this, "quiet"
+    and "broken" look the same to the reader (TASK-DK0102).
+    """
+    user = await make_user(session)
+    profile = await _paper_with_item(session, user)
+    await _auth_cookie(client, session, user)
+    edition = await _compose_now(session, profile, user)
+
+    body = (await client.get(f"/v1/editions/{edition}")).json()
+    assert body["quiet_sections"] == [
+        {"section_key": "more", "title": "More", "empty": "Nothing new today."}
+    ]
+
+
+async def test_get_edition_has_no_quiet_sections_when_all_print(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user = await make_user(session)
+    profile = await _paper_with_item(session, user)
+    await _auth_cookie(client, session, user)
+    edition = await _compose_now(session, profile, user)
+
+    # A section that printed something is not quiet, even when it printed less
+    # than its cap.
+    body = (await client.get(f"/v1/editions/{edition}")).json()
+    printed = {item["section_key"] for item in body["items"]}
+    assert printed == {"lead"}
+    assert [s["section_key"] for s in body["quiet_sections"]] == ["more"]
+
+
 async def test_get_edition_returns_reading_fields(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
@@ -247,6 +354,37 @@ async def test_get_edition_returns_reading_fields(
     assert item["source"] == "alpha"  # seed_source names the source by alias
     # Compare instants: Postgres may return the same moment in another offset.
     assert datetime.fromisoformat(item["published_at"]) == NOW - timedelta(hours=1)
+
+
+async def test_get_edition_returns_facets(client: httpx.AsyncClient, session: AsyncSession) -> None:
+    """The reader draws one typed view, derived on read (ADR-0039 §4)."""
+    user = await make_user(session)
+    profile = await _paper_with_item(
+        session,
+        user,
+        payload={
+            "summary": "Preview.",
+            "author": "Ada",
+            "image": {"url": "https://img.test/1.png"},
+        },
+    )
+    await _auth_cookie(client, session, user)
+    edition = await _compose_now(session, profile, user)
+
+    response = await client.get(f"/v1/editions/{edition}")
+    assert response.status_code == 200, response.text
+    (item,) = response.json()["items"]
+    facets = item["facets"]
+    assert facets["title"] == "One"
+    assert facets["subtitle"] == "Ada"
+    assert facets["summary"] == "Preview."
+    # `rss` writes no width or height, so the type supplies the box.
+    assert facets["art"] == {"url": "https://img.test/1.png", "aspect": [16, 9]}
+    # The payload carries no publication time; the envelope's column does.
+    assert datetime.fromisoformat(facets["when"]) == NOW - timedelta(hours=1)
+    assert facets["when_kind"] == "published"
+    assert facets["badge"] is None
+    assert facets["duration_s"] is None
 
 
 async def test_get_edition_returns_identity_fields(
@@ -288,7 +426,9 @@ async def test_get_edition_returns_the_stored_placement(
     assert body["page_count"] >= 1
     (item,) = body["items"]
     assert item["page"] == "A1"
-    assert item["row"] == MASTHEAD_ROWS
+    # The nameplate and the index line are drawn above the first block; this
+    # paper has two sections, so the index row is charged (ADR-0047).
+    assert item["row"] == MASTHEAD_ROWS + INSIDE_ROWS
     # The reading unit travels with the placement (docs/page-contract.md).
     assert item["display"]["unit"] in {"lead", "story", "brief"}
     assert item["col"] == 0

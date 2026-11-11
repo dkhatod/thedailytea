@@ -12,6 +12,7 @@ secrets and the append-only `item_versions` invariant are Postgres behaviour
 
 from __future__ import annotations
 
+import json
 import uuid
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -92,11 +93,13 @@ async def test_get_returns_schema_and_config(
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["plugin_id"] == "substack"
-    assert body["tags"] == ["substack"]
+    # Where it came from, then the kind the plugin emits (ADR-0046 §3).
+    assert body["tags"] == ["substack", "article"]
     assert body["health"] == "unknown"  # not fetched yet
     assert body["config"] == {"url": added["feed_url"]}
     assert body["config_schema"]["properties"]["url"]["readOnly"] is True
-    assert body["secrets"] == {}
+    # The substack plugin's optional login (ADR-0044): declared, not set.
+    assert body["secrets"] == {"session_cookie": {"set": False}}
 
 
 async def test_put_replaces_config_without_changing_identity(
@@ -379,3 +382,70 @@ async def test_paid_substack_posts_are_skipped_until_the_source_includes_them(
         "Free one",
         "Paid one",
     ]
+
+
+async def test_a_subscriber_login_brings_paid_substack_posts_in_full(
+    api: httpx.AsyncClient,
+    session: AsyncSession,
+    web: FakeWeb,
+    plugins: dict[str, LoadedPlugin],
+    users: list[str],
+    catalog: None,
+) -> None:
+    """ADR-0044: the login is a write-only secret, decrypted only for the fetch."""
+    login = "s%3Asubscriber-login-not-for-display"
+    added = await _paper_with_source(api, users, "demo")
+    source_id = added["source_id"]
+    user_id = (
+        await session.execute(text("SELECT user_id FROM sources WHERE id = :id"), {"id": source_id})
+    ).scalar_one()
+
+    r = await api.put(
+        f"/v1/sources/{source_id}/settings",
+        json={
+            "config": {"url": added["feed_url"], "include_paid": True},
+            "secrets": {"session_cookie": login},
+        },
+    )
+    assert r.status_code == 200, r.text
+    assert login not in r.text
+    assert r.json()["secrets"] == {"session_cookie": {"set": True}}
+    assert login not in (await api.get(f"/v1/sources/{source_id}/settings")).text
+
+    web.bodies["demo.substack.com"] = feed(
+        ("free-two", "Free two"), ("paid-two", "Paid two"), generator="Substack"
+    )
+    web.bodies["demo.substack.com/api/v1/archive"] = (
+        b'[{"slug": "free-two", "audience": "everyone"},'
+        b' {"slug": "paid-two", "audience": "only_paid"}]'
+    )
+    web.bodies["demo.substack.com/api/v1/user/profile/self"] = b'{"id": 1}'  # signed in
+    web.bodies["demo.substack.com/api/v1/posts/paid-two"] = (
+        b'{"slug": "paid-two", "body_html": "<p>Everything a subscriber reads.</p>"}'
+    )
+    key = app_settings().secrets_key.get_secret_value()
+    async with web.client() as http:
+        result = await run_ingest(
+            session,
+            user_id=user_id,
+            source_id=source_id,
+            plugins=plugins,
+            http=http,
+            secrets_key=key,
+        )
+    await session.commit()
+    assert result.status == "ok", result
+
+    rows = (
+        (
+            await session.execute(
+                text("SELECT title, payload FROM item_versions WHERE user_id = :u ORDER BY title"),
+                {"u": user_id},
+            )
+        )
+        .mappings()
+        .all()
+    )
+    bodies = {row["title"]: row["payload"]["body"][0]["text"] for row in rows}
+    assert bodies == {"Free two": "Body of Free two.", "Paid two": "Everything a subscriber reads."}
+    assert all(login not in json.dumps(row["payload"]) for row in rows)

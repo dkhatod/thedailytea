@@ -68,3 +68,4 @@ turn, slide or flight beats.
 - **PR:** none
 - **Merge commit:** 0c3005d
 - **Note:** Done. The pinch rides its own beat (250 ms out, 420 ms in) and the sample paper no longer overprints.
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

@@ -11,10 +11,12 @@ const SOURCE: Source = {
 	name: 'Platformer',
 	plugin_id: 'rss',
 	tags: ['substack'],
+	channels: [],
 	feed_url: 'https://platformer.news/feed',
 	health: 'unknown',
 	last_run_status: null,
 	last_run_error: null,
+	last_run_error_detail: null,
 	last_run_at: null,
 	last_success_at: null,
 	last_run_items: null

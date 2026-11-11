@@ -1,0 +1,47 @@
+{
+  "id": "RULE-016",
+  "domain": "tooling",
+  "subproject": "harness",
+  "tags": [
+    "failures",
+    "lessons",
+    "generalization"
+  ],
+  "rule": "When reviewing a failure or proposing a rule, identify the underlying failure mode, distinguish it from incident-specific details, and check whether the lesson applies elsewhere.",
+  "rationale": "Rules based only on incident details can miss the general failure mode or overfit one case.",
+  "status": "active",
+  "supersedes": null,
+  "promotion_evidence": {
+    "occurrences": 1,
+    "sessions": [
+      "TASK-DK0165"
+    ],
+    "first_seen": "2026-11-07T04:53:19+00:00",
+    "last_seen": "2026-11-07T04:53:19+00:00",
+    "independent_sources": false,
+    "uses": 0,
+    "recalls": 0
+  },
+  "evidence": [
+    {
+      "id": "77014500-eb55-4ddc-9c96-81e81b533368",
+      "ts": "2026-11-07T04:53:19+00:00",
+      "task": "TASK-DK0165",
+      "type": "lesson",
+      "domain": "tooling",
+      "subproject": "harness",
+      "tags": [
+        "failures",
+        "lessons",
+        "generalization"
+      ],
+      "summary": "When reviewing a failure or proposing a rule, identify the underlying failure mode, distinguish it from incident-specific details, and check whether the lesson applies elsewhere.",
+      "resolution": "Owner-directed rule; no specific incident asserted."
+    }
+  ],
+  "added": "2026-11-07",
+  "added_by": "Dhruv Khatod",
+  "source_refs": [
+    "harness/README.md"
+  ]
+}

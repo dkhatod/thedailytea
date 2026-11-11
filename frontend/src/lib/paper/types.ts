@@ -38,17 +38,25 @@ export interface EditionSummary {
 
 /** What the home page renders: the paper, its sources, the compose job and the
  * newest edition. The route `load` composes it; the view reads it. */
+import type { Appearance } from './layout';
+
 export interface PaperOverview {
 	/** The preparing scene to paint over this page while a build runs (`?build=`). */
 	reveal?: SceneData | null;
 	paper: Paper | null;
 	sources: Source[];
+	/** Every tag the paper uses: what the tag fields offer as you type. */
+	tags: string[];
 	/** The starter catalog, offered as suggestions when adding a source. */
 	catalog: StarterSource[];
 	/** The loaded plugins; the setup card opens on one. */
 	plugins: PluginOut[];
 	job: JobStatus | null;
+	/** A page-limit failure not followed by a successful compose. */
+	pageLimitFailure?: boolean;
 	latest: EditionSummary | null;
+	/** Where each source prints, and the look its block chose (design §12). */
+	appearances: Record<string, Appearance[]>;
 	error: string | null;
 }
 

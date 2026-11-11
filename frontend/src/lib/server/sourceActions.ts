@@ -7,7 +7,7 @@
  * worker (`POST /v1/sources/{id}/fetch`); "Remove" is a soft delete.
  */
 import { fail, redirect, type RequestEvent } from '@sveltejs/kit';
-import { detectSource, findStarter, type Detected } from '../paper/sources';
+import { detectSource, findStarter, parseTags, type Detected } from '../paper/sources';
 import { configFromForm } from '../settings/schemaForm';
 import { setupInputFor } from '../settings/pluginSetup';
 import type { FieldError } from '../settings/validate';
@@ -41,6 +41,8 @@ export const sourceActions = {
 		const form = await event.request.formData();
 		const pluginId = String(form.get('plugin_id') ?? '');
 		const typed = String(form.get('identity') ?? '').trim();
+		// Blank leaves the source under the plugin's own id (the service seed).
+		const tags = parseTags(String(form.get('tags') ?? ''));
 
 		const plugins = await apiFetch<PluginOut[]>(event, '/v1/plugins');
 		if (!plugins.ok) {
@@ -73,14 +75,15 @@ export const sourceActions = {
 			body: {
 				plugin_id: plugin.id,
 				config: { ...config, [input.field]: identity.value },
-				name: input.name(identity.value)
+				name: input.name(identity.value),
+				...(tags.length ? { tags } : {})
 			}
 		});
 		if (!result.ok) {
 			if (result.status === 401) redirect(303, '/login');
 			return fail(result.status >= 500 ? 502 : result.status, {
 				action: 'setupSource' as const,
-				message: messageFor(result.code),
+				message: (result.code && input.messages?.[result.code]) || messageFor(result.code),
 				errors: result.errors
 			});
 		}
@@ -92,6 +95,8 @@ export const sourceActions = {
 	addSource: async (event: RequestEvent) => {
 		const form = await event.request.formData();
 		const typed = String(form.get('source') ?? '').trim();
+		// Blank leaves the source with its platform's tag (the service seed).
+		const tags = parseTags(String(form.get('tags') ?? ''));
 
 		// A card from the starter catalog is followed by its feed. Anything else is
 		// a handle or a link, and the platform is read from it.
@@ -106,17 +111,28 @@ export const sourceActions = {
 		if (detected.kind === 'allevents') {
 			redirect(303, `/sources?setup=all_events&link=${encodeURIComponent(typed)}`);
 		}
+		if (detected.kind === 'anilist') {
+			redirect(303, `/sources?setup=anilist&link=${encodeURIComponent(typed)}`);
+		}
+		if (detected.kind === 'youtube') {
+			redirect(303, `/sources?setup=youtube&link=${encodeURIComponent(typed)}`);
+		}
 		const result =
 			detected.kind === 'feed'
 				? await apiFetch<AddSourceResponse>(event, '/v1/sources/feed', {
 						method: 'POST',
-						body: { url: typed }
+						body: { url: typed, ...(tags.length ? { tags } : {}) }
 					})
 				: await apiFetch<AddSourceResponse>(event, '/v1/sources/substack', {
 							method: 'POST',
 							body: starter
-								? { handle_or_url: starter.feed_url, name: starter.name, verify: false }
-								: { handle_or_url: typed }
+								? {
+										handle_or_url: starter.feed_url,
+										name: starter.name,
+										verify: false,
+										...(tags.length ? { tags } : {})
+									}
+								: { handle_or_url: typed, ...(tags.length ? { tags } : {}) }
 						});
 		if (!result.ok) {
 			if (result.status === 401) redirect(303, '/login');

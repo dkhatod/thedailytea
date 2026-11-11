@@ -68,3 +68,4 @@ Recalled frontend rules before implementation. Preserve native SSR links and tes
 - **Next action:** Human review and manual Firefox check. No commit requested.
 - **PR:** https://github.com/dkhatod/thedailytea/pull/89
 - **Merge commit:** None.
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101
