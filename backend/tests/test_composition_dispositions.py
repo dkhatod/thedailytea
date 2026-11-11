@@ -26,9 +26,9 @@ from app.composition.intent import (
     build_intent,
     check_contract,
     emission_ledger,
-    reconcile,
     surface_plan,
 )
+from app.composition.intent.contract import reconciled
 from app.composition.intent.segments import EXCLUSION_CODES, KIND_CLOSING
 from app.composition.intent.trailer import (
     AMBIGUOUS,
@@ -359,7 +359,7 @@ def test_counts_never_float_off_the_source():
     contract = build_intent(material_payload, shape="a4")
     ledger = emission_ledger(contract)
     assert [row.block for row in ledger.excluded] == [4, 5, 6, 13]
-    assert reconcile(ledger, plan=surface_plan(contract)) == []
+    assert reconciled(contract, plan=surface_plan(contract)) == []
     assert check_contract(contract, material_payload) == []
     assert not [row for row in ledger.reading if row.block in {4, 5, 6, 13}], (
         "an excluded block is never also printed"

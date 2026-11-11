@@ -23,13 +23,12 @@ from typing import Any, Final
 
 from app.composition.intent import furniture, voice
 from app.composition.intent.claims import continuation_cause
-from app.composition.intent.contract import Contract, build_intent, check_contract
+from app.composition.intent.contract import Contract, build_intent, check_contract, reconciled
 from app.composition.intent.ledger import (
     Ledger,
     dom_check,
     emission_ledger,
     part_index,
-    reconcile,
 )
 from app.composition.intent.pagination import PAGE_FIT_TOLERANCE_PX
 from app.composition.intent.plan import surface_plan
@@ -883,7 +882,8 @@ def slice_report(
         if write:
             (target / f"plan-{shape}.json").write_text(text)
         findings.extend(
-            f"{shape}/{finding.code}" for finding in reconcile(ledgers[shape], plan=plan)
+            f"{shape}/{finding.code}"
+            for finding in reconciled(contracts[shape], plan=plan)
         )
 
     if write:

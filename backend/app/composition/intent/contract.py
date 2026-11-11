@@ -888,6 +888,39 @@ def _page_role(
     return role, earned, refused
 
 
+def reconciled(
+    contract: Any, *, plan: Mapping[str, Any] | None = None, drawn: Mapping[str, Any] | None = None
+) -> list[Finding]:
+    """Every item's ledger against that item's pages — and its own rows of the plan.
+
+    An edition of several items is several ledgers (TASK-DK0291): one ledger reconciled against the
+    whole plan compares item A's blocks with item B's pages and invents both a drop and a duplicate.
+    The plan is cut the same way, by page number, so each item is compared with what it printed.
+    """
+    from app.composition.intent.ledger import emission_ledger, reconcile  # local: ledger imports us
+
+    findings: list[Finding] = []
+    items = list(dict.fromkeys(page.item or contract.lead.item for page in contract.pages))
+    for item in items:
+        mine = [page for page in contract.pages if (page.item or contract.lead.item) == item]
+        numbers = {page.number for page in mine}
+        blocks = {i for page in mine for span in page.ranges for i in range(span.start, span.end)}
+        own = None
+        if plan is not None:
+            own = {
+                **plan,
+                "pages": [row for row in plan.get("pages") or () if row.get("number") in numbers],
+                "held": [],
+                "unresolved": [
+                    row
+                    for row in plan.get("unresolved") or ()
+                    if row.get("at") is not None and row.get("at") in blocks
+                ],
+            }
+        findings.extend(reconcile(emission_ledger(contract, item), plan=own, drawn=drawn))
+    return findings
+
+
 def check_contract(contract: Contract, material: Mapping[str, Any]) -> list[Finding]:
     """Every way the pages stop mapping to the source. Empty means traceable."""
     findings: list[Finding] = []

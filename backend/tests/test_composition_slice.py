@@ -15,9 +15,9 @@ from app.composition.intent import (
     build_intent,
     check_contract,
     emission_ledger,
-    reconcile,
     surface_plan,
 )
+from app.composition.intent.contract import reconciled
 from app.composition.intent.terms import asset_identity
 
 FIXTURE = Path(__file__).resolve().parents[2] / "scripts" / "slice" / "fixtures" / "synthetic.json"
@@ -43,7 +43,7 @@ def test_the_fixture_slice_reconciles_on_both_shapes():
         # it, so the format decides whether the repeat is used at all.
         contract = build_intent(material, shape=shape)
         assert check_contract(contract, material) == []
-        findings = reconcile(emission_ledger(contract), plan=surface_plan(contract, shape=shape))
+        findings = reconciled(contract, plan=surface_plan(contract, shape=shape))
         assert findings == [], f"{shape}: {[finding.code for finding in findings]}"
 
 

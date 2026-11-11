@@ -162,7 +162,7 @@ class Ledger:
 def _body(contract: Contract, item: str | None = None) -> Sequence[Mapping[str, Any]]:
     """One item's body: the one a page's indices index. No item means the lead."""
     rows = contract.source["items"]
-    return list(next(r for r in rows if str(r["id"]) == (item or contract.lead.item))["body"])
+    return [*next(r["body"] for r in rows if str(r["id"]) == (item or contract.lead.item))]
 
 
 def emission_ledger(contract: Contract, item: str | None = None) -> Ledger:
@@ -174,8 +174,7 @@ def emission_ledger(contract: Contract, item: str | None = None) -> Ledger:
     """
     wanted = item or contract.lead.item
     body = _body(contract, wanted)
-    # One item's pages: an edition of several items is several ledgers, each against its own body.
-    pages = tuple(page for page in contract.pages if (page.item or contract.lead.item) == wanted)
+    pages = tuple(p for p in contract.pages if (p.item or contract.lead.item) == wanted)
     printed = {
         index for page in pages for span in page.ranges for index in range(span.start, span.end)
     }
@@ -227,7 +226,8 @@ def emission_ledger(contract: Contract, item: str | None = None) -> Ledger:
             continue
         repeats.append(Repeat(wanted, payload.range.start, name, text, value))
 
-    omissions = tuple(Omission(row.item, row.title, row.reason) for row in contract.held)
+    held = [r for r in contract.held if item in (None, r.item)]
+    omissions = tuple(Omission(r.item, r.title, r.reason) for r in held)
     excluded = tuple(
         Emission(
             wanted,
@@ -237,7 +237,8 @@ def emission_ledger(contract: Contract, item: str | None = None) -> Ledger:
             url=str(body[index]["url"]) if body[index].get("url") else None,
         )
         for row in contract.exclusions
-        for index in range(row.start, row.end)
+        if (row.item or contract.lead.item) == wanted
+        for index in range(row.start, min(row.end, len(body)))
     )
     return Ledger(
         wanted,
