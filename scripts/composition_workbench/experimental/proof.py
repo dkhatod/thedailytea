@@ -269,15 +269,15 @@ def card(
 
 _SCRIPT = r"""
 const SEED = /*SEED*/null;
-const KEY = "daily-tea-curation-v1";
+const STORAGE = "daily-tea-curation-v1";
 let state = Object.assign({}, SEED && SEED.decisions ? SEED.decisions : {});
 try {
-  const saved = JSON.parse(localStorage.getItem(KEY) || "null");
+  const saved = JSON.parse(localStorage.getItem(STORAGE) || "null");
   if (saved && saved.decisions) state = Object.assign(state, saved.decisions);
 } catch (error) { /* a private window may refuse storage; the sheet still works */ }
 
 const save = () => {
-  try { localStorage.setItem(KEY, JSON.stringify({ decisions: state })); }
+  try { localStorage.setItem(STORAGE, JSON.stringify({ decisions: state })); }
   catch (error) { /* nothing to do: the export button is the whole contract */ }
 };
 
