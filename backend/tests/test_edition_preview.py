@@ -6,18 +6,18 @@ that a preview and a compose read the same pool and run the same solver.
 The contract:
 
 - `POST /v1/profiles/{id}/editions/preview` draws the edition a submitted
-  layout would make and writes nothing: no edition, no item, no cut, no seen
-  row, and it does not consume an edition number.
-- The drawn page equals the page the composer prints for that layout.
+  layout would make: the drawn page equals the page the composer prints for that
+  layout.
 - A layout that would not save is refused the same way a save refuses it.
 - Another user's paper is 404, never 403.
+
+The rows a preview must not write are proven in `test_edition_preview_writes_nothing.py`: one
+job per module, so a reader knows which claim a red is about.
 """
 
 from __future__ import annotations
 
-import uuid
-from collections.abc import AsyncIterator
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from typing import cast
 
 import httpx
@@ -25,119 +25,12 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.composition.errors import EditionPageLimitError
-from app.core.auth import tokens
-from app.db import Database
-from app.main import create_app
 from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
-from tests.support import app_settings, make_user
+from tests.preview_fixtures import LAYOUT, NOW, auth_cookie, paper
+from tests.preview_fixtures import client as client
+from tests.support import make_user
 
 pytestmark = pytest.mark.slow
-
-# The preview runs on the real clock, because the edition it predicts will be
-# composed then too. The fixtures are relative to it for the same reason.
-NOW = datetime.now(UTC)
-COOKIE = "tdt_session"
-
-LAYOUT = {
-    "schema": 3,
-    "name": "Front page",
-    "sections": [
-        {
-            "key": "front",
-            "title": "Front Page",
-            "pages": 1,
-            "feed": {},
-            "window": "7d",
-            "blocks": [
-                {"key": "lead", "style": "lead", "max": 1},
-                {"key": "rail", "style": "brief", "max": 2},
-            ],
-        }
-    ],
-}
-
-
-@pytest.fixture()
-async def database() -> AsyncIterator[Database]:
-    db = Database(app_settings())
-    try:
-        yield db
-    finally:
-        await db.dispose()
-
-
-@pytest.fixture()
-async def client(database: Database, session: AsyncSession) -> AsyncIterator[httpx.AsyncClient]:
-    app = create_app(app_settings())
-    transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
-        yield c
-    await app.state.engine.dispose()
-    await session.execute(
-        text("DELETE FROM users WHERE username LIKE 't%' AND username ~ '^t[0-9a-f]{12}$'")
-    )
-    await session.commit()
-
-
-async def _auth_cookie(
-    client: httpx.AsyncClient, session: AsyncSession, user_id: uuid.UUID
-) -> None:
-    raw, digest = tokens.new_session_token()
-    await session.execute(
-        text(
-            "INSERT INTO sessions (user_id, token_hash, expires_at)"
-            " VALUES (:u, CAST(:h AS bytea), :e)"
-        ),
-        {"u": user_id, "h": digest, "e": datetime.now(UTC) + timedelta(days=1)},
-    )
-    await session.commit()
-    client.cookies.set(COOKIE, raw)
-
-
-async def _paper(
-    session: AsyncSession, user_id: uuid.UUID, *, layout: dict | None = None
-) -> uuid.UUID:
-    profile = await seed_profile(session, user_id=user_id, layout=layout)
-    source_id = await seed_source(session, user_id=user_id, alias="alpha")
-    await link_source(
-        session, user_id=user_id, profile_id=profile, source_id=source_id, alias="alpha"
-    )
-    for index in range(3):
-        await seed_item(
-            session,
-            user_id=user_id,
-            source_id=source_id,
-            external_id=f"a{index}",
-            title=f"Alpha {index}",
-            url=f"https://a.example/{index}",
-            published_at=NOW - timedelta(hours=index + 1),
-            payload={"body": [{"kind": "paragraph", "text": "Sample copy."}]},
-        )
-    await session.commit()
-    return profile
-
-
-async def _counts(session: AsyncSession, user_id: uuid.UUID) -> dict[str, int]:
-    """Rows **this test's user** owns in every table a compose writes, so "writes nothing"
-    is one compare.
-
-    Scoped to the user, because a table's total is not this test's evidence: another suite
-    composing on the shared test database moves it, and the compare then fails about the
-    other test's rows (`editions: 62018 != 62010`). Rules are repo-scoped anyway, so a row
-    this act wrote for this user is the whole claim; a row for another user was not ours to
-    count.
-    """
-    statements = {
-        "editions": "SELECT count(*) FROM editions WHERE user_id = :u",
-        "edition_items": "SELECT count(*) FROM edition_items WHERE user_id = :u",
-        "edition_cuts": "SELECT count(*) FROM edition_cuts WHERE user_id = :u",
-        "profile_item_seen": "SELECT count(*) FROM profile_item_seen WHERE user_id = :u",
-    }
-    return {
-        table: int(await session.scalar(text(statement), {"u": user_id}) or 0)
-        for table, statement in statements.items()
-    }
 
 
 def _page(entries: list[dict]) -> list[tuple]:
@@ -160,26 +53,20 @@ def _page(entries: list[dict]) -> list[tuple]:
     ]
 
 
-async def test_preview_page_limit_is_a_specific_problem_and_writes_nothing(
-    client: httpx.AsyncClient, session: AsyncSession, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Asserts about the acting user's own rows, so another suite's compose cannot move it."""
-    user = await make_user(session)
-    profile = await _paper(session, user)
-    await _auth_cookie(client, session, user)
-    before = await _counts(session, user)
-
-    async def fail(*args: object, **kwargs: object) -> None:
-        raise EditionPageLimitError()
-
-    monkeypatch.setattr("app.services.compose.ComposeService.plan", fail)
-    response = await client.post(
-        f"/v1/profiles/{profile}/editions/preview", json={"layout": LAYOUT}
-    )
-    assert response.status_code == 422
-    assert response.json()["code"] == "edition_page_limit"
-    assert "page limit" in response.json()["detail"]
-    assert await _counts(session, user) == before
+HELD_BACK_LAYOUT = {
+    "schema": 3,
+    "name": "Front page",
+    "sections": [
+        {
+            "key": "front",
+            "title": "Front Page",
+            "pages": 1,
+            "feed": {"aliases": ["alpha"]},
+            "window": "7d",
+            "blocks": [{"key": "lead", "style": "lead", "max": 3}],
+        }
+    ],
+}
 
 
 async def test_a_preview_says_which_posts_the_paper_refused(
@@ -221,7 +108,7 @@ async def test_a_preview_says_which_posts_the_paper_refused(
             payload=payload(title.lower(), cast("dict[str, object]", claim)),
         )
     await session.commit()
-    await _auth_cookie(client, session, user)
+    await auth_cookie(client, session, user)
 
     response = await client.post(
         f"/v1/profiles/{profile}/editions/preview", json={"layout": LAYOUT}
@@ -235,22 +122,6 @@ async def test_a_preview_says_which_posts_the_paper_refused(
         "refused_paid": 1,
         "refused_unverified": 1,
     }
-
-
-HELD_BACK_LAYOUT = {
-    "schema": 3,
-    "name": "Front page",
-    "sections": [
-        {
-            "key": "front",
-            "title": "Front Page",
-            "pages": 1,
-            "feed": {"aliases": ["alpha"]},
-            "window": "7d",
-            "blocks": [{"key": "lead", "style": "lead", "max": 3}],
-        }
-    ],
-}
 
 
 async def test_the_held_back_count_is_scoped_to_the_section(
@@ -325,7 +196,7 @@ async def test_the_held_back_count_is_scoped_to_the_section(
             payload=claim,
         )
     await session.commit()
-    await _auth_cookie(client, session, user)
+    await auth_cookie(client, session, user)
 
     response = await client.post(
         f"/v1/profiles/{profile}/editions/preview", json={"layout": HELD_BACK_LAYOUT}
@@ -342,8 +213,8 @@ async def test_a_preview_draws_the_page_the_compose_prints(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
     user = await make_user(session)
-    profile = await _paper(session, user, layout=LAYOUT)
-    await _auth_cookie(client, session, user)
+    profile = await paper(session, user, layout=LAYOUT)
+    await auth_cookie(client, session, user)
 
     # The preview predicts the *next* edition, so it runs first: a compose
     # marks its items seen, and a preview made after it would rightly be empty.
@@ -369,38 +240,12 @@ async def test_a_preview_draws_the_page_the_compose_prints(
     assert 0 <= body["ms"] < 1000
 
 
-async def test_a_preview_writes_nothing(client: httpx.AsyncClient, session: AsyncSession) -> None:
-    """Asserts about the acting user's own rows, so another suite's compose cannot move it."""
-    user = await make_user(session)
-    profile = await _paper(session, user, layout=LAYOUT)
-    await _auth_cookie(client, session, user)
-    before = await _counts(session, user)
-
-    response = await client.post(
-        f"/v1/profiles/{profile}/editions/preview", json={"layout": LAYOUT}
-    )
-    assert response.status_code == 200, response.text
-    assert response.headers["cache-control"] == "no-store"
-    assert response.json()["number"] == 0
-    assert await _counts(session, user) == before
-
-    # And the paper's next edition still takes number 1: a preview spends none.
-    from app.services.compose import ComposeService
-
-    edition_id = await ComposeService(session).compose(profile, now=NOW, trigger="manual")
-    await session.commit()
-    number = await session.scalar(
-        text("SELECT number FROM editions WHERE id = :id"), {"id": edition_id}
-    )
-    assert number == 1
-
-
 async def test_a_preview_refuses_a_layout_a_save_would_refuse(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
     user = await make_user(session)
-    profile = await _paper(session, user, layout=LAYOUT)
-    await _auth_cookie(client, session, user)
+    profile = await paper(session, user, layout=LAYOUT)
+    await auth_cookie(client, session, user)
     draft = {
         **LAYOUT,
         "sections": [
@@ -423,8 +268,8 @@ async def test_a_preview_of_another_paper_is_404(
 ) -> None:
     user = await make_user(session)
     other = await make_user(session)
-    profile = await _paper(session, other, layout=LAYOUT)
-    await _auth_cookie(client, session, user)
+    profile = await paper(session, other, layout=LAYOUT)
+    await auth_cookie(client, session, user)
 
     response = await client.post(
         f"/v1/profiles/{profile}/editions/preview", json={"layout": LAYOUT}
@@ -436,7 +281,7 @@ async def test_a_preview_requires_authentication(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:
     user = await make_user(session)
-    profile = await _paper(session, user, layout=LAYOUT)
+    profile = await paper(session, user, layout=LAYOUT)
     response = await client.post(
         f"/v1/profiles/{profile}/editions/preview", json={"layout": LAYOUT}
     )
@@ -470,8 +315,8 @@ async def test_a_sketch_draws_rows_that_are_not_in_the_database(
             }
         ],
     }
-    profile = await _paper(session, user, layout=layout)
-    await _auth_cookie(client, session, user)
+    profile = await paper(session, user, layout=layout)
+    await auth_cookie(client, session, user)
 
     preview = await client.post(
         f"/v1/profiles/{profile}/editions/preview",
