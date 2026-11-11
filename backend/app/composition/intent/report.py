@@ -21,6 +21,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, Final
 
+from app.composition.intent import furniture
 from app.composition.intent.claims import continuation_cause
 from app.composition.intent.contract import Contract, build_intent, check_contract
 from app.composition.intent.ledger import (
@@ -110,7 +111,9 @@ def furniture_findings(plan: Mapping[str, Any], drawn: Mapping[str, Any]) -> lis
     the reserve is short: the page prints taller than its paper.
     """
     geometry = plan.get("geometry") or {}
-    declared = {
+    # Every role's reserve, when the plan states them (`PageBox.as_dict`). A plan written before
+    # a role had a reserve of its own carries the two measured numbers only.
+    declared = geometry.get("furniture") or {
         "front": geometry.get("furniture_front"),
         "reading": geometry.get("furniture_reading"),
     }
@@ -186,7 +189,7 @@ def diagnose_overflow(
 
     height = drawn_page.get("height")
     over = (height - page_box.page_h) if height is not None else None
-    capacity = page_box.capacity(int(plan_page.get("number") or 1))
+    capacity = furniture.capacity_for(page_box, str(plan_page.get("role") or "reading"))
     evidence: dict[str, Any] = {
         "page": plan_page.get("number"),
         "height_px": height,
@@ -890,6 +893,14 @@ def slice_report(
                 json.dumps(built.as_dict(), indent=2) + "\n"
             )
         (target / "ledger.json").write_text(json.dumps(ledger.as_dict(), indent=2) + "\n")
+        # One ledger per shape, on disk, because a record that compares the phone's plan with the
+        # a4's ledger is claiming a fact about a file it never read. The facts here *are* the same
+        # for both shapes on this material, and a reader may verify that against these files
+        # instead of taking the four records that happen to close as the proof.
+        for name, built_ledger in ledgers.items():
+            (target / f"ledger-{name}.json").write_text(
+                json.dumps(built_ledger.as_dict(), indent=2) + "\n"
+            )
     plans_path = f"{origin}/harness-local/slice/out/{snapshot}"
     if write:
         (target / "index.html").write_text(

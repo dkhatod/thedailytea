@@ -192,7 +192,7 @@ def fit_rows(snapshot: str, shape: str, width: int, page_h: float) -> dict[str, 
         "balance": page_balance(plan, drawn or {}) if plan and status == "current" else [],
         # The page's own sums against the source ledger. `closes` is None when nothing compared
         # them: a comparison that did not happen is absent, never a pass.
-        "accounting": accounting_record(snapshot, plan),
+        "accounting": accounting_record(snapshot, shape, plan),
         # Why the edition continues: the reasons the pages state, counted. The structure device's
         # own code is derived from the page count alone and is not repeated here.
         "continuation": continuation_cause((plan or {}).get("pages") or ()),
@@ -258,30 +258,43 @@ def capture_records(
     return [rows[number] for number in sorted(rows)]
 
 
-def accounting_record(snapshot: str, plan: Mapping[str, Any] | None) -> dict[str, Any]:
-    """The plan's sums against the source ledger's counts, for one shape of one snapshot.
+def accounting_record(snapshot: str, shape: str, plan: Mapping[str, Any] | None) -> dict[str, Any]:
+    """The plan's sums against **its own shape's** source ledger, both sides written down.
 
-    `closes: None` means the comparison was not made — no plan, or no ledger to compare it with —
-    and an absent measurement is not a pass. A `closes: false` record may not be filed as a
-    number: `main` withholds the gate page and exits non-zero.
+    Three states, and two of them block the gate: `True` was compared and equal, `False` was
+    compared and unequal, `None` **was not compared**. `None` names what was missing, because
+    "not compared" and "no disagreement" are the same silence to a reader otherwise. The ledger is
+    `ledger-{shape}.json`: the phone's plan and the a4's ledger can disagree, and reading one file
+    for both shapes is a claim about a file nobody opened.
     """
-    ledger_path = OUT / snapshot / "ledger.json"
-    if plan is None or not ledger_path.exists():
-        return {"closes": None, "sums": None, "ledger": None, "gaps": []}
+    if plan is None:
+        return {"closes": None, "why": "no plan for this shape", "sums": None,
+                "ledger": None, "gaps": []}
+    ledger_path = OUT / snapshot / f"ledger-{shape}.json"
+    if not ledger_path.exists():
+        return {"closes": None, "why": f"no {ledger_path.name} beside the plan", "sums": None,
+                "ledger": None, "gaps": []}
     return accounting_balance(plan, json.loads(ledger_path.read_text()))
 
 
-def findings_for(snapshot: str, shape: str) -> list[dict[str, Any]] | None:
-    """Every finding the shape's own contract carries. `None`: the contract was never read.
+def findings_for(
+    snapshot: str, shape: str
+) -> tuple[list[dict[str, Any]] | None, str | None]:
+    """Every finding the shape's own contract carries, or `None` and the reason there is none.
 
     This read `contract-a4.json` for both shapes and kept seven codes, so a phone record carried
     no findings at all and an a4 record carried a fraction of its own. A record that says "no
-    findings" about a contract it never opened claims more than it measured.
+    findings" about a contract it never opened claims more than it measured — and so does one that
+    reads a contract whose `findings` field is missing or null, which the old `or ()` turned into
+    an empty list, i.e. into "the page had none".
     """
     contract = OUT / snapshot / f"contract-{shape}.json"
     if not contract.exists():
-        return None
-    return list(json.loads(contract.read_text()).get("findings") or ())
+        return None, f"no {contract.name}"
+    rows = json.loads(contract.read_text()).get("findings")
+    if not isinstance(rows, list):
+        return None, f"{contract.name} carries no findings list"
+    return list(rows), None
 
 
 def build() -> dict[str, Any]:
@@ -300,9 +313,24 @@ def build() -> dict[str, Any]:
             record["captured"] = sum(
                 1 for row in record["captures"] if row["status"] == CURRENT
             )
-            record["findings"] = findings_for(snapshot, shape)
+            findings, findings_why = findings_for(snapshot, shape)
+            record["findings"] = findings
             # The file the findings came from, so "no findings" and "not read" differ.
             record["findings_from"] = file_record(OUT / snapshot / f"contract-{shape}.json")
+            # Everything this record could not measure, in one list, with what was missing.
+            record["not_compared"] = [
+                {"what": what, "why": why}
+                for what, why in (
+                    (
+                        "accounting",
+                        record["accounting"]["why"]
+                        if record["accounting"]["closes"] is None
+                        else None,
+                    ),
+                    ("findings", findings_why),
+                )
+                if why
+            ]
             records.append(record)
     return {
         "schema": 1,
@@ -313,6 +341,9 @@ def build() -> dict[str, Any]:
         # A record whose own sums do not close against the source ledger. It is listed apart from
         # `stale` because it is a different failure: the artifacts are bound and still wrong.
         "unbalanced": [row for row in records if row["accounting"]["closes"] is False],
+        # A record whose evidence was never read. Absent is not empty and not equal: every one of
+        # these blocks the gate exactly as a disagreement does (Q89 §1).
+        "not_compared": [row for row in records if row["not_compared"]],
     }
 
 
@@ -452,6 +483,13 @@ def render_doc(manifest: dict[str, Any]) -> str:
                 f"{gap['record']}, the ledger says {gap['measured']}{blocks}"
             )
 
+    for row in manifest["not_compared"]:
+        for missing in row["not_compared"]:
+            lines.append(
+                f"- {row['snapshot']} {row['shape']}: `{missing['what']}` was **not compared** "
+                f"({missing['why']})"
+            )
+
     lines += ["", "## Stale or missing", ""]
     if not manifest["stale"]:
         lines.append("None: every record is bound to the current plan and surface.")
@@ -463,6 +501,11 @@ def render_doc(manifest: dict[str, Any]) -> str:
 
 
 def main() -> int:
+    # A gate page and a manifest are verdicts, and a verdict from the last run is worse than
+    # none: a reader believes it. Both are invalidated **before** any artifact is read, so a build
+    # that raises on malformed JSON leaves no page standing to be believed (Q89 §2).
+    (OUT / "gate.html").unlink(missing_ok=True)
+    (OUT / "manifest.json").unlink(missing_ok=True)
     manifest = build()
     (OUT / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
     DOC.write_text(render_doc(manifest))
@@ -470,7 +513,8 @@ def main() -> int:
     # measurement is how a caption came to say 1123px next to a capture that measured 1502px.
     bad = refused([row for record in manifest["records"] for row in record["captures"]])
     refused_records = [row for row in manifest["stale"] if row["status"] != "not-captured"]
-    if bad or refused_records or manifest["unbalanced"]:
+    unmeasured = manifest["not_compared"]
+    if bad or refused_records or manifest["unbalanced"] or unmeasured:
         # No gate page at all: a page that shows a record it cannot vouch for is worse than no
         # page, because a reader believes a caption.
         (OUT / "gate.html").unlink(missing_ok=True)
@@ -520,6 +564,13 @@ def main() -> int:
     # current plan and surface, is not a number to publish.
     if bad:
         print(f"gate: {len(bad)} capture(s) refused; no gate page written", file=sys.stderr)
+    for row in unmeasured:
+        for missing in row["not_compared"]:
+            print(
+                f"  not compared: {row['snapshot']} {row['shape']} "
+                f"{missing['what']}: {missing['why']}; no gate page",
+                file=sys.stderr,
+            )
     unbalanced = manifest["unbalanced"]
     for row in unbalanced:
         for gap in row["accounting"]["gaps"]:
@@ -536,11 +587,12 @@ def main() -> int:
             file=sys.stderr,
         )
     # Fail closed. A page that does not fit, a reserve the render disagrees with, a record not
-    # bound to the current plan, a capture that cannot say what it shows, or a record whose own
-    # sums do not close against the source ledger: no gate page, and a non-zero exit that names
-    # the mismatch. The record is still written with the gap in it: a refusal that leaves an
-    # older file in place is a stale record, which is this task's defect class.
-    return 1 if (manifest["stale"] or over or chrome or bad or unbalanced) else 0
+    # bound to the current plan, a capture that cannot say what it shows, a record whose own sums
+    # do not close against the source ledger, or a record whose evidence was never read: no gate
+    # page, and a non-zero exit that names the mismatch. The record is still written with the gap
+    # in it (a refusal that leaves an older file in place is a stale record), and every unmeasured
+    # claim is in it as `not_compared` rather than as a silent zero.
+    return 1 if (manifest["stale"] or over or chrome or bad or unbalanced or unmeasured) else 0
 
 
 if __name__ == "__main__":

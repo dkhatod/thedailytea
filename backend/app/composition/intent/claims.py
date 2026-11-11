@@ -45,6 +45,29 @@ def _gap(
     }
 
 
+def _occurrences(rows: Sequence[Mapping[str, Any]]) -> dict[int, dict[str, Any]]:
+    """How many times each source block reaches a page, and whether that is its own split.
+
+    A paragraph may print as fragments, and each row says so in its own record
+    (`part: {index, of}`): the fragments of one block are one occurrence of that block. Any other
+    repeat — the same complete block twice — is the same material counted twice, which a set
+    cannot see (S2 finding 3, class 7).
+    """
+    found: dict[int, dict[str, Any]] = {}
+    for row in rows:
+        block = row.get("block")
+        if block is None:
+            continue
+        part = row.get("part") or {}
+        of = int(part.get("of") or 1)
+        index = int(part.get("index") or 1)
+        row_state = found.setdefault(block, {"rows": 0, "of": 1, "parts": set()})
+        row_state["rows"] += 1
+        row_state["of"] = max(row_state["of"], of)
+        row_state["parts"].add(index)
+    return found
+
+
 def accounting_balance(
     plan: Mapping[str, Any], ledger: Mapping[str, Any]
 ) -> dict[str, Any]:
@@ -54,6 +77,10 @@ def accounting_balance(
     against the ledger, so a lost or a duplicated block left the summary short and the manifest
     filed a number nobody had compared. Each disagreement names the count, and the block where a
     block is what disagrees. A record that does not close may not be filed as a number.
+
+    Counts are counts of **occurrences**: a block split across a page break prints its fragments,
+    and the plan's own `part` record says how many to expect (`reconcile` remains the authority on
+    what each fragment says; this is the accounting's own count).
     """
     rows = [
         row
@@ -61,7 +88,8 @@ def accounting_balance(
         for region in page.get("regions") or ()
         for row in (region.get("blocks") or {}).get("body") or ()
     ]
-    on_page = {row.get("block") for row in rows if row.get("block") is not None}
+    occurrences = _occurrences(rows)
+    on_page = set(occurrences)
     reading = {row.get("block") for row in ledger.get("reading") or ()}
     excluded = {row.get("block") for row in ledger.get("excluded") or ()}
     accounting = plan.get("accounting") or {}
@@ -92,6 +120,20 @@ def accounting_balance(
     ):
         if blocks:
             gaps.append(_gap(what, None, None, blocks))
+    # A block reaches a page once, or as the fragments its own record declares — never twice in
+    # full. Both directions are named: too many rows is a duplication, too few is a lost fragment.
+    for block, state in sorted(occurrences.items()):
+        declared = sorted(state["parts"])
+        if state["rows"] == state["of"] and declared == list(range(1, state["of"] + 1)):
+            continue
+        gaps.append(
+            _gap(
+                "duplicated-block" if state["rows"] > state["of"] else "lost-fragment",
+                state["rows"],
+                state["of"],
+                [block],
+            )
+        )
     return {"closes": not gaps, "sums": sums, "ledger": measured, "gaps": gaps}
 
 
@@ -107,18 +149,23 @@ def continuation_cause(pages: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
 
     The structure device's continuation reason is derived from `len(pages) > 1`, so its code says
     the break was by capacity on an edition whose pages ended for a picture, a widow or a
-    heading. This counts the reason each content page carries: one reason for every content page
-    is a cause and is named, more than one is not a cause, and then the counts are the whole
-    claim. The close page is not a content page; its reason is that the edition ended.
+    heading. This counts the reason each content page carries, and names a cause only when there
+    is a continuation to explain and **every** content page states one reason: one voice and one
+    silence is not agreement, and a single page has no continuation to explain. Otherwise the
+    tally is the whole claim, and `cause` is null. The close page is not a content page; its
+    reason is that the edition ended.
     """
     reasons = [
         str((page.get("reason") or {}).get("code") or "")
         for page in pages
         if page.get("role") != "close"
     ]
+    unreasoned = sum(1 for code in reasons if not code)
     breaks = Counter(code for code in reasons if code)
+    unanimous = len(reasons) > 1 and unreasoned == 0 and len(breaks) == 1
     return {
         "pages": len(reasons),
         "breaks": dict(sorted(breaks.items())),
-        "cause": next(iter(breaks)) if len(breaks) == 1 else None,
+        "unreasoned": unreasoned,
+        "cause": next(iter(breaks)) if unanimous else None,
     }
