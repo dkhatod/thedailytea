@@ -247,3 +247,105 @@ def test_every_page_of_a_plan_prints_something_a_reader_can_use():
         ]
         prints = rows or page.get("list") or page.get("counts") or page.get("note")
         assert prints, f"page {page['number']} prints nothing but its folio"
+
+
+# 3. A boundary that must not fold ----------------------------------------------
+
+
+def test_a_thin_last_page_that_does_not_open_its_piece_keeps_its_sheet():
+    """Class 6: the negative case. A fold here moves a break the reader is following.
+
+    The page carries material whose piece was opened on another page (its break is a capacity
+    break, not a `break.segment-start`), so it does not introduce itself: the sheet stays, and the
+    record says why with its numbers.
+    """
+    earned = earn_pages(
+        fit_with((30.0,)),
+        owner=owners("lede", "lede", "closing"),
+        box=A4,
+    )
+
+    assert [page.blocks for page in earned.pages] == [(0, 1), (2,)]
+    assert folded(earned) == [], "a page that does not introduce its piece may not be merged"
+    record = thin(earned)[0]
+    assert record.params["class"] == "by-design"
+    assert record.params["kinds"] == ["closing"]
+    assert record.params["px"] == 30.0 and record.params["share"] > 0
+    assert "mid-story" in record.params["why"]
+
+
+def test_a_thin_page_that_opens_its_own_piece_folds_into_the_page_before():
+    """The positive case: `long-read` A4 p10 is a `break.segment-start` cut that fits.
+
+    It is a different piece from the page before it, and it is allowed because the paginator
+    already cut the boundary: the merged page prints the new piece's opener, so a reader is told.
+    """
+    earned = earn_pages(
+        PageFit(
+            (
+                Fitted(
+                    1, (0, 1), A4.capacity(1) - 40.0, 0.0, Reason("break", "break.capacity", {})
+                ),
+                Fitted(2, (2,), 30.0, 0.0, Reason("break", "break.segment-start", {"at": 2})),
+            ),
+            (),
+        ),
+        owner=owners("section", "section", "closing"),
+        box=A4,
+    )
+
+    assert [page.blocks for page in earned.pages] == [(0, 1, 2)]
+    assert folded(earned)[0].params["page"] == 2
+
+
+def test_a_stranded_tail_that_cannot_fit_records_the_accidental_class():
+    """Q35: a tail that could not be placed is `accidental`, and it names the reason."""
+    earned = earn_pages(
+        PageFit(
+            (
+                Fitted(1, (0, 1), A4.capacity(1) - 5.0, 0.0, Reason("break", "break.capacity", {})),
+                Fitted(2, (2,), 30.0, 0.0, Reason("break", "break.capacity", {})),
+            ),
+            (),
+        ),
+        owner=owners("section", "section", "section"),
+        box=A4,
+    )
+
+    assert [page.blocks for page in earned.pages] == [(0, 1), (2,)]
+    record = thin(earned)[0]
+    assert record.params["class"] == "accidental"
+    assert record.params["why"] == "it does not fit into the page before it"
+    assert record.params["page"] == 2 and record.params["px"] == 30.0
+
+
+# 4. After a fold, the numbers are recomputed ----------------------------------
+
+
+def test_a_fold_renumbers_folios_cues_and_the_edition_count_together():
+    """Class 6: the page a folio, a cue and the close page's count name must be the page printed.
+
+    The two plans are the same fixture folded and not folded. Everything that names a page — the
+    folio label, its "of", the in and out cue destinations, and `counts.edition_pages` — agrees
+    with its own plan and with the page count, so a fold cannot leave one of them on the old
+    numbering.
+    """
+    plans = [
+        surface_plan(build_intent(closing_edition())),
+        surface_plan(build_intent(closing_edition(), measured_page_px={2: A4.page_h + 12.0})),
+    ]
+    assert len(plans[0]["pages"]) != len(plans[1]["pages"]), "the fold must change the page count"
+
+    for plan in plans:
+        pages = plan["pages"]
+        total = len(pages)
+        numbers = {page["number"] for page in pages}
+        for page in pages:
+            label = f"A{page['number']}"
+            assert page["folio"] == {"label": label, "of": str(total)}
+            for cue in ("jump_in", "jump_out"):
+                text = page.get(cue)
+                if text:
+                    destination = int(text.split()[-1].lstrip("A"))
+                    assert destination in numbers, f"{cue} {text!r} names a page that is not drawn"
+        assert pages[-1]["counts"]["edition_pages"] == total - 1

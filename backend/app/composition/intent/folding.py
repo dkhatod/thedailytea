@@ -110,18 +110,21 @@ def earn_pages(
         previous = rebuilt[-1]
         kinds = {_owner_kind(owner, block) for block in page.blocks}
         kind = _owner_kind(owner, previous.blocks[0])
-        # A fold may not make one page straddle two pieces of material: that is worse than a
-        # thin page. Same kind only (furniture may join its own kind, never the story) — except
-        # on the last page, where nothing follows it and no break a reader is using can move.
+        # Two ways a merge is honest. The page is the tail of the piece the page before it carries
+        # (furniture may join its own kind, never the story). Or it is the edition's **last**
+        # content page and it opens a piece of its own — a boundary the paginator already cut, so
+        # the merged page prints that piece's opener and tells the reader. The last page is the one
+        # place a mixed page costs the reader nothing, because no break after it can move; a page
+        # mid-document keeps its sheet and its single piece of material.
         same_piece = kinds == {kind} or (kinds <= kinds_that_may_be_held and kind in kinds)
-        last = index == len(pages)
-        if not same_piece and not last:
+        introduced = index == len(pages) and page.reason.code == "break.segment-start"
+        if not (same_piece or introduced):
             findings.append(
                 _thin(
                     page,
                     kinds,
                     share,
-                    "not foldable without straddling",
+                    "its piece was opened on another page: a fold moves a break mid-story",
                     short="by-design",
                 )
             )
