@@ -63,7 +63,8 @@ def test_the_build_refuses_an_over_full_plan_end_to_end(tmp_path):
 
     from app.composition.intent import report
 
-    fixture = _Path(__file__).resolve().parents[2] / "scripts" / "slice" / "fixtures" / "synthetic.json"
+    fixtures = _Path(__file__).resolve().parents[2] / "scripts" / "slice" / "fixtures"
+    fixture = fixtures / "synthetic.json"
     if not fixture.exists():
         pytest.skip("the tracked fixture is absent: no material to plan")
     material = json.loads(fixture.read_text())

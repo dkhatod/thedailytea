@@ -54,7 +54,8 @@ def spanning_device(plan: dict, number: int) -> bool:
 
 
 def test_a_turn_page_carries_a_device_that_spans_both_columns():
-    """Falsifier 1, over the three plans the owner named — and it is **vacuous**, which is the report.
+    """Falsifier 1, over the three plans the owner named —
+    — and it is **vacuous**, which is the report.
 
     No corpus plan carries a `turn` page: `long-read`, `image-heavy` and `synthetic` plan
     `front`/`briefs`/`reading`/`close`, and the sequence proposes a turn on none of them. The
