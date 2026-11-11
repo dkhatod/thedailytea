@@ -152,3 +152,27 @@ def test_an_item_whose_first_block_is_a_picture_prints_it_under_its_own_head():
     assert opening.blocks[0] == 0, "the item's own first block is the picture"
     assert opening.head[0] == "Story pics"
     assert opening.role != "front", "only page one is the front"
+
+
+def test_every_page_states_the_blocks_of_its_own_item():
+    """A page's indices index ONE item: every block is inside the body the page declares.
+
+    The half of this guard that can fail here is the bound: the plan and the contract state the
+    same page's blocks, and every index must be inside the body of the page's own item. The other
+    half - the stated set against a drawing's `data-block` set - cannot be tested against a DOM a
+    test writes from the plan, because it agrees by construction; the identity test in
+    `test_slice_build_cache` is what caught the class, on digests rather than ids.
+    """
+    from app.composition.intent.contract import check_contract
+
+    material = day(item("b", blocks=6), item("a", blocks=1))
+    contract = build_intent(material)
+    bodies = {str(row["id"]): list(row.get("body") or ()) for row in material["items"]}
+
+    assert len({page.item for page in contract.pages}) > 1, "the case needs a multi-item plan"
+    for page in contract.pages:
+        if not page.blocks:
+            continue
+        own = bodies[page.item or contract.lead.item]
+        assert max(page.blocks) < len(own), (page.number, page.item, page.blocks, len(own))
+    assert check_contract(contract, material) == [], "each page's indices are its own item's"
