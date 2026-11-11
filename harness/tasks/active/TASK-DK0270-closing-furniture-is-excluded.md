@@ -68,6 +68,18 @@ So the disposition needs a **confidence**, and only `certain` may omit: a whole-
 vocabulary excludes; a shape match (prefix, pipe list, bare phrase) is `exclusion.unresolved` and **prints**. A shape
 that locates a boundary is not evidence strong enough to delete its block.
 
+**A witness cannot take its expectations from the thing it checks (review audit, 2026-11-11).** The first version of
+`test_no_rebuilt_plan_prints_a_prompt` derived its excluded set from the plan's own exclusion records and then checked that
+those blocks were not printed: consistent with itself, blind to both directions (a prompt that was *not* excluded, and an
+excluded block that was not furniture). The witness is now a **literal expected-disposition table**, hand-written from the
+frozen material, asserted against the plan — plus the inverse assertion that every excluded block's text is in the closed
+vocabulary.
+
+**Scope of the regression, stated honestly.** The prose exclusion was reproduced through `build_intent`/`surface_plan`, and
+the parent revision printed the paragraph: that is a **regression in the composition slice**. It is not a statement about how
+often it happens in real feeds, and not a claim about the production path. The two captions were exercised by composing
+item-26 as the lead; they were not observed disappearing in the multi-item reader.
+
 **Falsifiers** (write them before the fix; each must fail first):
 
 1. Synthetic payload, `opening prose → "Share" → substantive prose → image → heading`: the prose and the image are
