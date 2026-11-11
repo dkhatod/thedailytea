@@ -5,8 +5,11 @@ was enforced by review, which is how it got there. This script makes it a gate w
 
 1. **No growth.** Every file has a budget in `scripts/size_budgets.json`. A file may not exceed
    it. A file first seen here gets the ceiling as its budget.
-2. **Shrink on touch.** A file already over the ceiling must be *smaller* than it is at `HEAD`
-   when you modify it. You may not add a line to an oversized file, even under its budget.
+2. **The ceiling is a design prompt, not a tax.** There is deliberately **no "must shrink when
+   touched"** rule any more. It made people compress code to satisfy a number: tucking statements
+   onto one line, shortening names, thinning docstrings. A file that gets easier to read by
+   growing a little is fine; a file made terser to pass a check is a style regression wearing a
+   tidy diff. Split by responsibility when the split is right, not because a counter moved.
 3. **Exemptions by name**, written down rather than implied: generated code and
 dev-only experiments.
 
@@ -18,7 +21,6 @@ dev-only experiments.
 from __future__ import annotations
 
 import json
-import subprocess
 import sys
 from pathlib import Path
 
@@ -67,29 +69,6 @@ def tracked_files() -> list[tuple[str, int, int]]:
     return sorted(found)
 
 
-def run_git(args: list[str]) -> str:
-    """One place that shells out, so the security linter has one thing to look at."""
-    return subprocess.run(  # noqa: S603 - fixed argv, no shell
-        ["git", *args],  # noqa: S607 - a git on PATH is the assumption the repo makes
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    ).stdout
-
-
-def head_lines(rel: str) -> int | None:
-    """Line count of the file at HEAD, or None when it is untracked."""
-    out = run_git(["show", f"HEAD:{rel}"])
-    return len(out.splitlines()) if out else None
-
-
-def changed_files() -> set[str]:
-    return {
-        line[3:].strip() for line in run_git(["status", "--porcelain"]).splitlines() if line.strip()
-    }
-
-
 def main(argv: list[str]) -> int:
     write = "--write" in argv
     quiet = "--quiet" in argv
@@ -101,19 +80,11 @@ def main(argv: list[str]) -> int:
         print(f"size budgets recorded for {len(budgets)} files")
         return 0
 
-    changed = changed_files()
     problems: list[str] = []
     for rel, size, ceiling in files:
         budget = budgets.get(rel, ceiling)
         if size > budget:
             problems.append(f"{rel}: {size} lines, budget {budget}")
-        if size > ceiling and rel in changed:
-            before = head_lines(rel)
-            if before is not None and size >= before:
-                problems.append(
-                    f"{rel}: {size} lines, HEAD was {before} — over the {ceiling} ceiling "
-                    "and not smaller than before"
-                )
 
     for problem in problems:
         print(f"size: {problem}")
