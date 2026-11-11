@@ -47,7 +47,7 @@ overflows. Each of those is a test in `test_composition_pages.py`.
 """
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import Any, Final
 
@@ -74,10 +74,10 @@ from app.composition.intent.archetypes import (
     signature,
 )
 from app.composition.intent.contract import MIN_PAGE_BLOCKS
-from app.composition.intent.profile import MaterialProfile, profile_material
+from app.composition.intent.profile import MaterialProfile
 from app.composition.intent.terms import Reason
 from app.composition.page_bounds import EDITION_PAGES_MAX
-from app.composition.stance import STANCE_DIR, Stance, load_stance
+from app.composition.stance import Stance
 
 __all__ = [
     "BEAM",
@@ -96,7 +96,6 @@ __all__ = [
     "earned",
     "pages_for",
     "plan_sequence",
-    "plan_shapes",
 ]
 
 #: The beam the build specification names: the best eight states survive each depth.
@@ -454,6 +453,9 @@ class PageSequence:
     #: (`archetypes.revalidate`), and that question reads the stance's devices.
     stance: str
     voice: Stance | None = None
+    #: Why this voice was chosen for this material (`choose_stance`). None when a caller named
+    #: the stance itself: an override is a decision, and this record is the *choice's* evidence.
+    stance_reason: Reason | None = None
 
     @property
     def opening_item(self) -> str | None:
@@ -492,6 +494,9 @@ class PageSequence:
         """The sequence as the artifact a critic reads and a test can diff."""
         return {
             "stance": self.stance,
+            # The evidence that picked this voice, beside its name: an archived edition that says
+            # "field-notes" and not why cannot be re-argued (`TASK-DK0294`).
+            "stance_reason": None if self.stance_reason is None else self.stance_reason.as_dict(),
             "budget": self.budget,
             "gestures": self.gestures,
             "pages": [
@@ -523,55 +528,6 @@ def pages_for(profiles: Mapping[str, MaterialProfile]) -> int:
     blocks = sum(row.blocks for row in printable)
     by_length = -(-blocks // MIN_PAGE_BLOCKS)
     return max(1, min(len(printable), by_length, EDITION_PAGES_MAX))
-
-
-def plan_shapes(
-    material: Mapping[str, Any],
-    shapes: Sequence[str],
-    *,
-    stance: str = "broadside",
-) -> dict[str, PageSequence]:
-    """One sequence per shape, or a failure that names the shape (Q94).
-
-    **Per shape, never one reused.** Each format is cut in its own box, so each format gets its own
-    call; a sequence planned once and handed to both is the index-handoff defect wearing a second
-    coat. Two shapes whose material is the same plan the same sequence today, and the record says
-    so by naming which call produced it (`geometry.reserve_from`) rather than by pretending the
-    formats differ.
-
-    `material` is read here rather than threaded in, because the profile is a reading of this
-    material and a caller that passed one could pass a different one (Q85). The stance is a name
-    so the plan can print whose economy its reserve came from.
-
-    **A sequence that cannot be planned fails by name.** The `sequence=None` fallback in
-    `build_intent` is for callers that have no sequence; it is not where a failure hides. So a
-    day whose material cannot earn a page raises, with the shape, the stance and the roles the
-    material refused in `params`.
-    """
-    voice = load_stance(STANCE_DIR / (stance + ".toml"))
-    # Not an f-string on purpose: `f"{stance}.toml"` reads to the vocabulary scan as a composed
-    # code (`{scope}.toml`), and a path that looks like a spelling is a false emitter.
-    profiles = profile_material(material)
-    planned: dict[str, PageSequence] = {}
-    for shape in shapes:
-        try:
-            sequence = plan_sequence(profiles, voice)
-        except SequenceError as refused:
-            raise SequenceError(
-                refused.code, {**dict(refused.params), "shape": shape, "stance": stance}
-            ) from refused
-        if not sequence.pages:
-            raise SequenceError(
-                "no-page",
-                {
-                    "shape": shape,
-                    "stance": stance,
-                    "refused": [row.as_dict() for row in sequence.refusals],
-                    "refused_items": [row.as_dict() for row in sequence.refused_items],
-                },
-            )
-        planned[shape] = sequence
-    return planned
 
 
 def plan_sequence(

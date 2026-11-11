@@ -504,7 +504,7 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
         )
         page["jump_out_block"] = continuing
 
-    return {
+    plan: dict[str, Any] = {
         "schema": 1,
         # The material this plan was cut from, copied and not computed. The DOM names the plan it
         # was drawn from, so the material arrives with the record the browser verified.
@@ -571,3 +571,16 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
         },
         "pages": pages,
     }
+    # Which voice the material is set in, and why (`TASK-DK0294`). Stated only for an edition that
+    # was planned: a contract with no sequence made no choice, and a `null` would be a claim that
+    # one was considered. Absent keeps every such plan byte-identical to what it printed before —
+    # the property the multi-item loop relies on while it re-cuts the same pages.
+    if contract.sequence is not None:
+        plan["stance"] = {
+            "name": contract.sequence.stance,
+            "label": contract.sequence.voice.label if contract.sequence.voice else "",
+            "reason": None
+            if contract.sequence.stance_reason is None
+            else contract.sequence.stance_reason.as_dict(),
+        }
+    return plan

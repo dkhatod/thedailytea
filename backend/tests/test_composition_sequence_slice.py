@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 
-from app.composition.intent import furniture, pages
+from app.composition.intent import furniture, voice
 from app.composition.intent.geometry import box
 from app.composition.intent.pages import SequenceError
 from app.composition.intent.report import slice_report
@@ -79,19 +79,23 @@ def test_the_slice_plans_a_sequence_per_shape_and_records_it(tmp_path, monkeypat
     The call is tagged, so a sequence planned once and reused across shapes cannot pass: the
     phone's plan would then name the A4 call.
     """
-    real = pages.plan_sequence
+    # The picking pass owns the call now (`voice.plan_shapes`), so the instrument is there: a
+    # monkeypatch on `pages` would record nothing and the assertion would pass by default, which is
+    # the vacuous check this test exists to avoid.
+    real = voice.plan_sequence
     calls: list[str] = []
 
     def tagged(profiles, stance, **kwargs):
         calls.append(stance.name)
         return replace(real(profiles, stance, **kwargs), stance=f"{stance.name}#{len(calls)}")
 
-    monkeypatch.setattr(pages, "plan_sequence", tagged)
+    monkeypatch.setattr(voice, "plan_sequence", tagged)
     plans = build(tmp_path, fixture())
 
-    assert calls == ["broadside", "broadside"], "the sequence is planned once per shape"
-    assert plans["a4"]["geometry"]["reserve_from"] == "broadside#1"
-    assert plans["phone"]["geometry"]["reserve_from"] == "broadside#2", (
+    # One call asks the widest voice what the day earns (the choice); then one per shape.
+    assert calls == ["broadside"] * 3, "the reference, then the sequence for each shape"
+    assert plans["a4"]["geometry"]["reserve_from"] == "broadside#2"
+    assert plans["phone"]["geometry"]["reserve_from"] == "broadside#3", (
         "the phone's plan must carry the phone's own call, not the A4 one"
     )
 
@@ -177,5 +181,7 @@ def test_a_sequence_that_cannot_be_planned_fails_the_build_by_name(tmp_path) -> 
 
     assert refused.value.code == "no-page"
     assert refused.value.params["shape"] == "phone"
-    assert refused.value.params["stance"] == "broadside"
+    # The material is one subject, so the choice picks the notebook voice and the failure names it
+    # (`TASK-DK0294`): the message is about the voice the day was set in, not a global default.
+    assert refused.value.params["stance"] == "field-notes", refused.value.params
     assert refused.value.params["refused"], "the failure names the roles it could not earn"

@@ -1,0 +1,125 @@
+"""The material chooses a stance, and the plan says why (`TASK-DK0294`).
+
+Two stances on disk carry a whole design as data and, until this task, no plan named one: the
+engine had a vocabulary of voices it never selected. The choice is the material's, the reason is
+structured, and the plan states both — so an archived edition can be re-argued by its evidence.
+
+The four falsifiers, in order: every plan carries `stance` with a registered reason; two materials
+reach two stances; a voice that refuses a role the day earns is not chosen and the rejection is
+recorded; and the same material set in two voices gives two plans that differ only in the voice.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from app.composition.intent import build_intent, surface_plan, voice
+from app.composition.intent.profile import profile_material
+from app.composition.intent.vocabulary import spellings
+
+ROOT = Path(__file__).resolve().parents[2]
+FROZEN = ROOT / "harness-local" / "freeze"
+
+
+def _material(snapshot: str = "long-read") -> dict:
+    """The frozen corpus when it is here, else a skip that says why the case cannot run."""
+    path = FROZEN / snapshot / "material.json"
+    if not path.exists():
+        pytest.skip(
+            f"harness-local/freeze/{snapshot}/material.json is absent: the private corpus is "
+            f"git-ignored, so this measurement has no input here"
+        )
+    return json.loads(path.read_text())
+
+
+def _one_item(corpus: dict, item_id: str = "item-00") -> dict:
+    """One item alone: a single-subject day, which is what a notebook voice is for."""
+    item = next(row for row in corpus["items"] if row["id"] == item_id)
+    return {**corpus, "items": [item]}
+
+
+def test_every_plan_carries_a_stance_and_a_registered_reason():
+    """Falsifier 1: `{name, label, reason}`, and the reason's code is one the register holds."""
+    corpus = _material()
+    for shapes in (("a4",),):
+        schedule = voice.plan_shapes(corpus, shapes)
+        plan = surface_plan(build_intent(corpus, shape=shapes[0], sequence=schedule[shapes[0]]))
+    stance = plan["stance"]
+    assert set(stance) == {"name", "label", "reason"}, stance
+    assert stance["name"] == schedule["a4"].stance
+    assert stance["label"] in {"Broadside", "Field Notes"}, stance["label"]
+    reason = stance["reason"]
+    assert reason["kind"] == "stance" and reason["code"] in voice.VOICE_CODES, reason
+    assert reason["code"] in set(spellings()), "an emitted code must be registered"
+    assert reason["params"]["items"] >= 1, "the evidence is a reading of the material"
+    # The contract artifact carries the same choice, and the plan did not invent it.
+    assert schedule["a4"].stance_reason is not None
+    assert schedule["a4"].stance_reason.as_dict() == reason
+
+
+def test_two_materials_reach_two_stances():
+    """Falsifier 2: one stance reachable is not a choice. Both directions, with the evidence."""
+    corpus = _material()
+    many = voice.choose_stance(profile_material(corpus))
+    one = voice.choose_stance(profile_material(_one_item(corpus)))
+    assert many.stance.name == "broadside", many.reason.as_dict()
+    assert one.stance.name == "field-notes", one.reason.as_dict()
+    assert many.reason.code == "stance.many-sources"
+    assert one.reason.code == "stance.one-subject"
+    assert many.reason.params["items"] == len(corpus["items"])
+    assert one.reason.params["items"] == 1
+    assert many.reason.params["roles"] != one.reason.params["roles"], "the roles are evidence too"
+
+
+def test_a_voice_that_refuses_a_role_the_day_earns_is_not_chosen():
+    """Falsifier 3, the rule implemented: not chosen, and the rejection is in the record.
+
+    A single short item earns `briefs`, so the notebook voice is the one a one-item day would
+    want — and `field-notes` does not print `briefs`. It is rejected **by name and by role** for
+    that day, and the choice falls to `broadside` with the rejection in the record, rather than
+    planning a paper the voice cannot print.
+    """
+    corpus = _material("sparse")
+    choice = voice.choose_stance(profile_material(corpus))
+    assert choice.reason.code == "stance.one-subject", choice.reason.as_dict()
+    assert "briefs" in choice.reason.params["roles"], choice.reason.params
+    assert choice.stance.name == "broadside", "the wanted voice was ineligible"
+    rejected = choice.reason.params["rejected"]
+    assert any(row["stance"] == "field-notes" and "briefs" in row["missing"] for row in rejected), (
+        rejected
+    )
+    text = (ROOT / "backend/app/composition/stance/data/field-notes.toml").read_text()
+    section = text.split("[pages]")[1].split("[devices]")[0]
+    allowed = section.split("allowed")[1].split("]")[0]
+    assert "briefs" not in allowed, "the test's premise: field-notes does not allow briefs"
+
+
+def test_the_same_material_in_two_voices_differs_only_by_the_voice():
+    """Falsifier 4: two plan digests, and the stance is the whole difference."""
+    corpus = _material()
+    alone = _one_item(corpus)
+    plans = {}
+    for name in ("broadside", "field-notes"):
+        schedule = voice.plan_shapes(alone, ("a4",), stance=name)
+        plans[name] = surface_plan(build_intent(alone, shape="a4", sequence=schedule["a4"]))
+    assert plans["broadside"]["stance"]["name"] == "broadside"
+    assert plans["field-notes"]["stance"]["name"] == "field-notes"
+    assert json.dumps(plans["broadside"]) != json.dumps(plans["field-notes"])
+    def without_voice(plan: dict) -> str:
+        """The plan with the voice's name removed from both places that state it.
+
+        `stance` is the choice; `geometry.reserve_from` is the same name as the provenance of the
+        reserve table (Q96). One voice, named twice on purpose, so both go.
+        """
+        copy = json.loads(json.dumps(plan))
+        copy.pop("stance")
+        copy["geometry"].pop("reserve_from")
+        return json.dumps(copy)
+
+    assert without_voice(plans["broadside"]) == without_voice(plans["field-notes"]), (
+        "the voice is the only difference between the two plans"
+    )
+    # An override carries no choice reason: nobody's evidence picked it, and the plan says null.
+    assert plans["field-notes"]["stance"]["reason"] is None

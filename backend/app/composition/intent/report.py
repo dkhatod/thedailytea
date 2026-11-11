@@ -21,7 +21,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, Final
 
-from app.composition.intent import furniture, pages
+from app.composition.intent import furniture, voice
 from app.composition.intent.claims import continuation_cause
 from app.composition.intent.contract import Contract, build_intent, check_contract
 from app.composition.intent.ledger import (
@@ -841,7 +841,7 @@ def slice_report(
     from the DOM: a fold is decided on the page the browser drew, not on two planned sums.
     """
     measured = heights or {}
-    schedules = pages.plan_shapes(material, shapes)
+    schedules = voice.plan_shapes(material, shapes)
     contracts = {
         shape: build_intent(
             material,
