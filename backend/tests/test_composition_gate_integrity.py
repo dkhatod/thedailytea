@@ -81,9 +81,12 @@ def test_a_percent_encoded_hash_in_a_path_is_not_a_fragment_marker():
     two = "https://cdn.example/a%23b/two.png"
     assert asset_identity(one) != asset_identity(two)
     assert asset_identity(one) == "cdn.example/a#b/one.png", "the path is decoded, whole"
-    assert asset_identity("https://cdn.example/a.png?w=800") == asset_identity(
+    # A size-shaped query parameter is identity-bearing unless the host has evidence that it selects
+    # a size (Q52/Q53: RESIZE_EVIDENCE is empty - the corpus evidences no host). Two sizes on an
+    # unknown host are two pictures, and the safe direction is to print both.
+    assert asset_identity("https://cdn.example/a.png?w=800") != asset_identity(
         "https://cdn.example/a.png?w=1200"
-    ), "a resize parameter is still the same picture"
+    ), "an unevidenced size parameter makes two pictures"
 
 
 def test_two_same_named_pictures_both_print():

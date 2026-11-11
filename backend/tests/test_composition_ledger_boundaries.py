@@ -228,9 +228,12 @@ def test_a_resized_copy_of_one_asset_counts_as_one_identity():
     plain_sized = asset_identity("https://storage.example/images/Plaid-Mock---21-.png")
 
     assert asset == plain == "cdn.example/a/969c1e39.png"
-    assert sized == plain_sized == "storage.example/images/Plaid-Mock-21-.png", (
-        "the resize token is stripped and the case is kept (Q34)"
+    assert sized != plain_sized, (
+        "a path token is identity-bearing where the host has no resize evidence (Q53)"
     )
+    assert asset_identity("https://storage.example/images/Plaid-Mock--1100x100---21-.png") == (
+        "storage.example/images/Plaid-Mock--1100x100---21-.png"
+    ), "and the case is kept (Q34)"
     assert asset_identity("https://a.example/x/cover.jpg") != asset_identity("https://b.example/y/cover.jpg")
     assert asset_identity("https://example.invalid/a.png") != asset_identity(
         "https://example.invalid/b.png"
