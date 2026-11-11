@@ -1109,6 +1109,11 @@ def reconciled(
     return findings
 
 
+def picture(block: Mapping[str, Any]) -> bool:
+    """A source block that is a picture with somewhere to fetch it from: the audit's one test."""
+    return block.get("kind") == "image" and bool(block.get("url"))
+
+
 def check_contract(contract: Contract, material: Mapping[str, Any]) -> list[Finding]:
     """Every way the pages stop mapping to the source. Empty means traceable."""
     findings: list[Finding] = []
@@ -1168,6 +1173,10 @@ def check_contract(contract: Contract, material: Mapping[str, Any]) -> list[Find
     # The tail is per item too: `printed`, `exclusions` and the body all belong to ONE item, and
     # mixing them is how block 0 of two items read as one block printed twice (TASK-DK0291).
     continued = continued_blocks(contract)
+    # Three states, and the third was missing: **printed**, **excluded with a reason**, **held**.
+    # Skipping only "an item with no page" was a guard, not a term — a held item that keeps its
+    # pages reported every block it did not print as a silent drop (`long-read phone`, eleven).
+    held = {row.item for row in contract.held}
     per_item: dict[str, list[int]] = {}
     for page in contract.pages:
         # The close page belongs to the edition, not to a story's body: it carries the held list and
@@ -1193,8 +1202,8 @@ def check_contract(contract: Contract, material: Mapping[str, Any]) -> list[Find
                         {"item": item_id, "device": name, "block": span.start},
                     )
                 )
-        if item_id not in per_item:
-            # An item with no page is accounted for by its `held` record, not by this audit.
+        if item_id not in per_item or item_id in held:
+            # Accounted by its `held` record, never by this audit.
             continue
         rows = per_item[item_id]
         duplicates = sorted(
@@ -1217,18 +1226,8 @@ def check_contract(contract: Contract, material: Mapping[str, Any]) -> list[Find
         missing = sorted(set(range(len(source))) - set(rows) - excluded)
         if missing:
             findings.append(Finding("body.omitted", {"item": item_id, "blocks": missing}))
-        in_source = sum(
-            1
-            for index, block in enumerate(source)
-            if block.get("kind") == "image" and block.get("url") and index not in excluded
-        )
-        drawn = sum(
-            1
-            for index in rows
-            if index < len(source)
-            and source[index].get("kind") == "image"
-            and source[index].get("url")
-        )
+        in_source = sum(1 for at, row in enumerate(source) if picture(row) and at not in excluded)
+        drawn = sum(1 for at in rows if at < len(source) and picture(source[at]))
         if drawn != in_source:
             findings.append(
                 Finding(

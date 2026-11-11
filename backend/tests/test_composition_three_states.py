@@ -28,10 +28,14 @@ block is never lost, and a dropped block is named.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 from app.composition.intent import build_intent, emission_ledger, surface_plan
 from app.composition.intent.claims import accounting_balance_of
+from app.composition.intent.contract import check_contract
+from app.composition.intent.holds import Held
+from app.composition.intent.terms import Reason
 from tests._multi import day, filling_lead, item
 
 
@@ -168,3 +172,73 @@ def test_a_dropped_block_is_the_only_thing_a_three_state_tally_calls_lost():
     assert [gap["blocks"] for gap in gaps_of(balance, "lost-block")] == [[dropped]], (
         f"a dropped block is named by its number: {balance['gaps']}"
     )
+
+
+# C · the contract's own audit: `body.omitted` gets the third state -----------------------------
+
+
+def held_over_pages() -> tuple[Any, dict[str, Any]]:
+    """A contract the plan holds while its pages stand, covering only some of its blocks.
+
+    `check_contract` skipped only "an item with no page", which is a guard and not a term. The
+    state it misses is a fold's: the pages that fitted are built, the story the budget could not
+    finish is held, and the audit then reads every unplaced block as a silent drop — the same
+    shape that reported eleven held blocks as lost at the edition level (`long-read phone`).
+    """
+    material = day(item("big", blocks=6))
+    contract = build_intent(material)
+    assert omitted_blocks(contract, material) == [], "the unmutated contract loses nothing"
+
+    # The pages that fitted: everything but the last block, which the hold accounts for. The
+    # close page carries no block and is not one of them.
+    carrying = [position for position, page in enumerate(contract.pages) if page.blocks]
+    at = carrying[-1]
+    last = contract.pages[at]
+    narrowed = replace(
+        last, ranges=(*last.ranges[:-1], replace(last.ranges[-1], end=last.ranges[-1].end - 1))
+    )
+    pages = (*contract.pages[:at], narrowed, *contract.pages[at + 1 :])
+    held = Held(
+        "item-big",
+        "Story big",
+        Reason("held", "held.needs-block", {"blocks": 1, "pages": 1, "budget": 16, "remaining": 0}),
+    )
+    return replace(contract, pages=pages, held=(held,)), material
+
+
+def omitted_blocks(contract: Any, material: dict[str, Any]) -> list[tuple[str, list[int]]]:
+    return [
+        (finding.params["item"], finding.params["blocks"])
+        for finding in check_contract(contract, material)
+        if finding.code == "body.omitted"
+    ]
+
+
+def test_a_held_item_that_keeps_its_pages_reports_no_omitted_block():
+    """The third state in the contract's audit: held is accounted, so its blocks are not missing.
+
+    Without the held term this names every block of `item-next` — a story the edition states it
+    held, reported as material it silently dropped.
+    """
+    contract, material = held_over_pages()
+
+    assert omitted_blocks(contract, material) == [], (
+        "a held item is accounted by its own record, not by a page it never filled"
+    )
+
+
+def test_a_block_the_plan_drops_is_still_named_by_the_contracts_audit():
+    """The anti-vacuity half: with all three states present, a dropped block is named and only it.
+
+    Without this, the held term above could be satisfied by an audit that never fires.
+    """
+    material = day(item("big", blocks=6))
+    contract = build_intent(material)
+    assert omitted_blocks(contract, material) == [], "the unmutated contract loses nothing"
+
+    page = contract.pages[0]
+    dropped = page.ranges[0].start
+    narrowed = replace(page, ranges=(replace(page.ranges[0], start=dropped + 1), *page.ranges[1:]))
+    pruned = replace(contract, pages=(narrowed, *contract.pages[1:]))
+
+    assert omitted_blocks(pruned, material) == [("item-big", [dropped])]
