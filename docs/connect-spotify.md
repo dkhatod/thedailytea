@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Partly built.** Done: the connected-accounts foundation (the tables, the sign-in and callback API, encrypted tokens, refresh) and the three settings below. **Not built yet:** the `spotify` plugin and the Connect Spotify button on the page, so there is nothing to click yet. The design is ADR-0111 (proposed). |
+| **Status** | **Built, tested against a fake Spotify; not yet tried against the real one.** The connected-accounts foundation, the `spotify` plugin and the Connect Spotify button are all in. What is left is registering the Spotify app (below) and trying it. The design is ADR-0111 (proposed). |
 | **Audience** | Whoever runs an instance (the operator), and developers working on the feature. |
 | **Source of truth for** | Registering the Spotify app, the settings it needs, running it locally, and fixing the usual sign-in problems. |
 
@@ -114,21 +114,33 @@ Notes:
 
 - If the web app only answers on `localhost`, start it listening on the
   loopback IP: `cd frontend && npm run dev -- --host 127.0.0.1`.
+- If port 5173 is taken (another project is using it), run the web app on
+  another port, for example `npm run dev -- --host 127.0.0.1 --port 5174`, and
+  use that port **everywhere**: in the Spotify app's Redirect URI and in
+  `PUBLIC_BASE_URL`. They must match character for character. The web app also
+  needs `INTERNAL_API_URL` pointing at the API's port if that is not 8000.
 - Playwright's base URL is `http://localhost:4173` and is unaffected. The tests
   fake Spotify and never leave the machine.
 - In production none of this applies: a normal `https://` domain works.
 
 ## 5. Try it
 
-1. Sign in at `http://127.0.0.1:5173` with an account whose Spotify email you
-   added in step 2.
+1. Run the API, the **worker** and the web app (`make dev-api`, `make dev-worker`,
+   `make dev-web`). The worker is what registers the Spotify plugin; without it
+   the Spotify tile still reads "Coming soon". Sign in at `http://127.0.0.1:5173`
+   with an account whose Spotify email you added in step 2.
 2. Open **My Sources → Add a source → Spotify → Connect Spotify**.
-3. Sign in on Spotify and approve. You return to My Sources as
-   "Connected as <your Spotify name>".
-4. Add a source from that account (new releases from artists you follow, new
-   episodes of podcasts you follow). **Fetch now** runs it once.
-5. **Disconnect** deletes the stored tokens. Your sources stay and read
-   "Reconnect Spotify".
+3. Sign in on Spotify and approve. You return to My Sources with "Spotify is
+   connected." and the card reads "Connected as <your Spotify name>".
+4. Press **Add Spotify source**. It is one source for the account: new releases
+   from the artists you follow, and new episodes of the podcasts you have
+   saved. **Fetch now** on its row runs it once; **Settings** on its row turns
+   each part off or changes how many days back counts as new. Pressing Add again
+   does not make a second one.
+5. **Disconnect** deletes the stored tokens. Your source stays, and the card
+   reads "needs to be connected again" with a **Reconnect Spotify** button.
+   Reconnecting the same Spotify account brings the same connection back, so the
+   source works again with its settings and history.
 
 You can also remove the app's access at <https://www.spotify.com/account/apps>
 **(to confirm)**. The next fetch then shows "Reconnect Spotify".
@@ -141,7 +153,9 @@ You can also remove the app's access at <https://www.spotify.com/account/apps>
 | You come back to the **sign-in page**, not "Connected" | You browsed at `localhost`, or signed in on another host | Browse and sign in at `http://127.0.0.1:5173` (step 4) |
 | "This Spotify account has not been added to this app yet" | The account is not in the app's User Management (development mode) | Add its email in step 2 |
 | **Connect Spotify** is missing, the tile says it is not set up | `SPOTIFY_CLIENT_ID` or `SPOTIFY_CLIENT_SECRET` is unset | Set both and restart the API |
-| "Reconnect Spotify" on a source | The user disconnected, revoked access at spotify.com, or the refresh token was rejected | Press Reconnect |
+| A Spotify source says "Spotify needs to be connected again" | The user disconnected, revoked access at spotify.com, the refresh token was rejected, or the account is not allowed for this app (development mode) | Open Add a source, then Spotify, and press Reconnect; if it still fails, add the account in step 2 |
+| The Spotify card says "not set up on this instance" | `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` or `PUBLIC_BASE_URL` is unset | Set all three and restart the API |
+| Connect works, but you land on the sign-in page, or Connect says it was refused (403) | In production, `ALLOWED_ORIGINS` does not include the site's own address, so the API refuses the callback's POST | Add the site's `https://` address to `ALLOWED_ORIGINS` |
 | Every source shows "Reconnect" after a deploy | `SECRETS_KEY` changed, so stored tokens cannot be decrypted | Restore the old key, or have users reconnect |
 | "Asked us to slow down" | Spotify's rate limit (HTTP 429) | It retries after the time Spotify asks for; nothing to do |
 | Spotify shows an error page, or the app says it was refused | The user pressed Cancel, or the `state` expired (10 minutes) | Press Connect Spotify again |

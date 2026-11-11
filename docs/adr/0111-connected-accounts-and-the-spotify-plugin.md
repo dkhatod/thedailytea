@@ -255,15 +255,37 @@ flow, and none lets one sign-in serve several sources.
 
 Three pull requests, each its own task:
 
-1. **Connected accounts:** the two tables and migration, the routes, the
+1. **Connected accounts** (TASK-C0005, built): the two tables and migration, the routes, the
    encrypted storage, token refresh with its lock, the settings, and tests
    against a faked Spotify (`httpx.MockTransport`, as the rest of the suite
    fakes the network). No Spotify code yet.
-2. **The `spotify` plugin:** the manifest and schema, the host change that
-   passes the token, contract tests with the faked Spotify, and removing
-   `spotify.com` from the refused list.
-3. **The page:** the Connect, Connected, Reconnect and Disconnect states, with
-   Playwright against the fake API and a faked provider.
+2. **The `spotify` plugin** (TASK-C0006, built): the manifest and schema, the
+   host change that passes the token, and contract tests with the faked
+   Spotify. A source can only point at its owner's connection (adding someone
+   else's is a 404, and a row written that way still fails `auth_required`).
+3. **The page** (TASK-C0007, built): the Connect, Connected, Reconnect and
+   Disconnect states in the Spotify tile, the `/connect/spotify/callback`
+   route, and `spotify.com` leaving the refused list (a pasted Spotify link now
+   says to connect an account), with Playwright against the fake API and a
+   faked provider.
+
+Decisions made while building the last two, which the text above did not fix:
+
+- **One source per connected account**, not one per artist or show. Its parts
+  (new releases, new episodes) and their windows are settings, as for AniList.
+  `connection_id` is the source's identity (`IDENTITY_KEYS`).
+- **The page adds the source without the "check it with one fetch" step** that
+  other plugins use. That step reports any `auth_required` as "not a feed",
+  which would be the wrong sentence for an account Spotify has not allowed
+  (development mode). The source is kept and its row says how its first fetch
+  went; "Reconnect Spotify" appears on the tile when the account needs it.
+- **The browser is only ever sent to `accounts.spotify.com`.** The Connect
+  action refuses any other address the API might return.
+- **The callback route is a plain GET** that hands `state` and `code` to the
+  API and redirects with a short notice. No code, state or token is put in the
+  address it redirects to. It sends this site's own origin to the API, because a
+  top-level return from Spotify carries no `Origin` header and the API's CSRF
+  check requires one on a POST (`ALLOWED_ORIGINS` must include the site).
 
 Nothing here can be tried against real Spotify until the operator's app exists
 (`docs/connect-spotify.md`). Until then everything is built and tested against
