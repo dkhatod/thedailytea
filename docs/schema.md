@@ -821,6 +821,15 @@ CREATE TABLE weather_prefs (
 );
 ```
 
+``` sql
+CREATE TABLE appearance_prefs (
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    time_preference TEXT NOT NULL,
+    PRIMARY KEY (user_id),
+    CONSTRAINT appearance_prefs_time_known CHECK (time_preference IN ('auto', 'day', 'night'))
+);
+```
+
 <!-- GENERATED-DDL: end -->
 
 ---

@@ -49,6 +49,15 @@ responses and profile pages use `Cache-Control: private, no-store`.
   replacing a device preference. A null location requires `manual` mode. Both responses are private and no-store, and
   mutations require the origin check. The browser uses the SvelteKit proxy.
   Legacy device preferences are not automatically imported into an account.
+- `GET /v1/me/appearance` returns `user_id`, `saved`, `preferences` and an
+  opaque session-bound `write_token`. An unsaved account defaults to
+  `{"time_preference": "auto"}`; valid choices are `auto`, `day` and `night`.
+  `PUT /v1/me/appearance` replaces the preference and requires the token in
+  `X-Appearance-Token`; a missing or mismatched token returns 409 without a
+  write. An explicit legacy import sends `If-None-Match: *` and returns 412
+  without a write if a preference already exists. Responses are private and
+  no-store. The browser uses the SvelteKit proxy and mutations require the
+  origin check.
 - With JavaScript, the profile form resizes PNG/JPEG/WebP locally and converts
   to PNG before upload. Without JavaScript, upload a PNG within the API limits.
   Origin checks apply to mutations at both boundaries. No paper switcher is added.

@@ -30,6 +30,9 @@ users ─┬─ sessions
   location requires `manual` mode; legacy rows default to `manual`. It stores no observations or
   forecasts. Rounding limits precision but does not anonymize a location; the
   label and approximate coordinates remain visible to the server operator.
+- `appearance_prefs`: at most one row per user, deleted with the account.
+  `time_preference` is `auto`, `day` or `night`; an absent row means `auto`.
+  This preference is independent of weather preferences.
 - `sessions`: hashed token, user, expiry, last seen.
 - `invites`: hashed token, creator, expiry, used-by.
 - `instance_settings`: signup mode, default quotas. Environment variables supply

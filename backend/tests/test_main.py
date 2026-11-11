@@ -17,11 +17,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings
+from app.log_redaction import REDACTED, redact
 from app.main import (
-    REDACTED,
     _JsonFormatter,
     _RedactionFilter,
-    redact,
     request_id_var,
     setup_logging,
 )
