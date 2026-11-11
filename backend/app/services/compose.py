@@ -234,7 +234,17 @@ class ComposeService:
         """Compose one edition and write it."""
         return await self.persist(await self.decide(profile_id, now=now, trigger=trigger))
 
-    async def decide(self, profile_id: uuid.UUID, *, now: datetime, trigger: str) -> Composed:
+    async def decide(
+        self,
+        profile_id: uuid.UUID,
+        *,
+        now: datetime,
+        trigger: str,
+        layout: Mapping[str, object] | None = None,
+        fullest: bool = False,
+        sketch: bool = False,
+        subject: str | None = None,
+    ) -> Composed:
         """The engine this paper names decides, once per edition (ADR-0082).
 
         The paper's own setting picks the engine. The intent engine decides or
@@ -248,7 +258,16 @@ class ComposeService:
             profile_id=profile_id,
             now=now,
             trigger=trigger,
-            legacy=lambda: self.plan(profile_id, now=now, trigger=trigger),
+            layout=layout,
+            legacy=lambda: self.plan(
+                profile_id,
+                now=now,
+                trigger=trigger,
+                layout=layout,
+                fullest=fullest,
+                sketch=sketch,
+                subject=subject,
+            ),
         )
         return (
             decided
