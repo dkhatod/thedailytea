@@ -413,7 +413,10 @@ def test_the_agenda_is_reported_not_hidden() -> None:
             f"{dict(sorted(counts.items()))}. {len(untested)} implemented names have no "
             "counterexample yet: " + ", ".join(untested) + f". {len(silent)} more have no "
             "emitter at all, so they are not codes yet and the register says so: "
-            + ", ".join(silent)
+            + ", ".join(silent) + ". Two conditions per row, and the sweep answers only the "
+            "first: an emitter exists, and a fixture can make it true. `page.unbalanced` has an "
+            "emitter and compares two fields that are always equal, so it cannot fire (DK0328)"
+
         ),
         stacklevel=2,
     )
