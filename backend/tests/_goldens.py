@@ -125,9 +125,19 @@ from typing import Any
 #: the **crown** its nameplate reserves in px. A no-sequence plan has no stance, so it states no
 #: dateline and its `masthead_rows` is the 8 it always was; page counts are unchanged: 8, 13, 7,
 #: 12, 1, 1.
+#: **Two moved at `TASK-DK0347`: the index names the pieces a reader can turn to.** The index was
+#: read from each page's own `segment`, and a page's segment is the identity of the item it is
+#: numbered for — so a sheet that opened a second story at its foot listed nothing, and the folio was
+#: the page the item's *section* began on. The record now reads the regions the sheets draw. On
+#: `long-read` a4 and phone that changes 21 leaves, all `index`: `inside` **5 -> 1** (the five were
+#: one item's sections — `1 — Sacred margins`, `2 — A clout-hungry ouroboros`, ... — and a listing is
+#: an item, not a section), `lead.kind` `section -> lede`, and `rows`/`showing`/`more` 2/5/0 -> 0/0/1
+#: (ADR-0047: one section pays no row, so nothing is drawn and the record says one is left over).
+#: Page counts do not move: 8, 13, 7, 12, 1, 1. The other four digests are unchanged — those plans
+#: already listed one item.
 ONE_ITEM: Mapping[tuple[str, str], str] = {
-    ("long-read", "a4"): "82e48414a0365213",
-    ("long-read", "phone"): "e78d31ac99f97c0e",
+    ("long-read", "a4"): "c61f2608e10ee1b1",
+    ("long-read", "phone"): "a999e10001339122",
     ("image-heavy", "a4"): "4820444e15931647",
     ("image-heavy", "phone"): "3ec887c9ac6c0dd5",
     ("sparse", "a4"): "b73278a15aadcc75",

@@ -82,6 +82,13 @@ writes still equals the slice's, field by field.
 4. Move the fixtures whose pin named a story the day had never placed; restore the 400-block one.
 
 ## Progress
+- 2026-11-11: **the index reads the regions the sheets draw.** It was read from each page's own
+  `segment`, and a page's `segment` is the identity of the item the page is *numbered* for: on
+  `mixed-day` A4, page 3 prints item-01's title as a region under item-00's continuation, so every
+  folio after the lead was one late (1, 4, 5, 6 for openings on 1, 3, 4, 5) and two opening sheets
+  were missing. `contents._openings` walks the rows' regions — `blocks.title` non-empty, the
+  region's own `item`, first per item — and takes the sheet's own `number`. The index and the close
+  list nothing; a held item still states `page: None` with its reason.
 - 2026-11-11: **the page states its own unit and its crown.** Each page row now carries `font_px`,
   `row_px`, `masthead_rows` and `masthead_px` from one function (`furniture.page_unit_row`). The
   crown's rows come from the crown (`crown_px` = the nameplate's reserve **plus the dateline's
@@ -156,6 +163,10 @@ writes still equals the slice's, field by field.
 | The crown is the nameplate and the dateline, and the reserve pays it | same file | crown 188.1px (`173.1 + 15.0`), `masthead_rows` 9 (was 8), `masthead_px` 202.5, front reserve 471.4 (was 456.4); the drawn crown is 187.6 so the reserve now covers it | whether 9 rows is what the reader draws into: its own CSS |
 | The plan goldens state the three new fields and nothing else | `uv run pytest backend/tests/test_composition_multi_item.py -q` | 10 passed; the re-pin's leaf diff is 24 leaves on six plans, all `pages[].font_px`, `row_px`, `masthead_px`; page counts unchanged 8/13/7/12/1/1 | — |
 | The stored-edition fixture moved by one leaf | `DTT_WRITE_FIXTURE=1 uv run pytest backend/tests/test_compose_intent_fixture.py -m slow -q` | 1 passed; `_source.plan_sha256` `ed18205e` -> `a7b54cf1`; items, rows, page counts byte-identical | the reader's drawing of it |
+| Every listing names a sheet whose region opens that piece | `uv run pytest backend/tests/test_composition_placement_authority.py -q` | 17 passed: `mixed-day` lists 1, 3, 4, 5 against openings 1, 3, 4, 5 (was 1, 4, 5, 6); every corpus paper's listings equal its openings, in order | the drawn index sheet: the audit's round |
+| The index lists every opening sheet and no other | same file | listings == openings on all 8 corpus papers; one listing per item | — |
+| Renumbering moves every folio with its sheet | same file, `test_renumbering_moves_every_folio_with_its_sheet` | a sheet inserted after page 1 reflows every folio, no listing names the inserted sheet, and the listings still equal the openings | a fold or a deferred picture: this is a renumber, not a re-plan |
+| The stored-edition fixture shows the fix in the reader's own data | `DTT_WRITE_FIXTURE=1 uv run pytest backend/tests/test_compose_intent_fixture.py -m slow -q` | 1 passed; **two leaves**: `_source.plan_sha256`, and `items[3].display.index.text` `1 alpha story 0 . 2 beta story 1` -> `... . 1 beta story 1` — the shared sheet's second story now names page 1, the page that opens it | the rest of the drawing |
 | No new failure anywhere in the composition suite | tree vs tree-minus-patch, `pytest -q -m "not slow" -k "compose or composition"` | 18 failed at baseline, 14 with the change, `only mine: none` (the count moves as the other agent edits `intent/plan.py`/`furniture.py`) | the 14 foreign reds are not fixed by this task |
 
 ## Blockers

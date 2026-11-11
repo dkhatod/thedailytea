@@ -408,3 +408,83 @@ def test_the_crown_is_the_nameplate_and_the_dateline_and_the_reserve_pays_it() -
     assert front["masthead_rows"] >= 8, "one more row than the difference gave: 9 against 8"
     # No page but the front has a crown at all.
     assert [page["masthead_rows"] for page in plan["pages"][1:]] == [0] * (len(plan["pages"]) - 1)
+
+
+# --- The index names the sheets whose regions open the piece ----------------------------------
+
+
+def index_openings(plan: dict[str, Any]) -> tuple[list[tuple[int, str]], list[tuple[int, str]]]:
+    """(the sheets whose regions open a piece, the (item, page) the index lists), from the rows."""
+    from app.composition.intent.contract import EDITION_PAGES
+
+    opens: list[tuple[int, str]] = []
+    seen: set[str] = set()
+    for page in plan["pages"]:
+        if page["role"] in EDITION_PAGES:
+            continue
+        for region in page.get("regions") or ():
+            title = str((region.get("blocks") or {}).get("title") or "")
+            item = str(region.get("item") or "")
+            if title and item and item not in seen:
+                seen.add(item)
+                opens.append((int(page["number"]), item))
+    listed = [(int(row["page"]), str(row["item"])) for row in plan["index"]["inside"]]
+    return opens, listed
+
+
+def test_every_listing_names_a_sheet_whose_region_opens_that_piece() -> None:
+    """Falsifier (a): the folio is derived from the page rows, never from the index itself.
+
+    `mixed-day` A4 prints item-01's opening as a **region** at the foot of page 3, while page 3's
+    own `segment` is item-00's. Read from the segments, the index listed pages 1, 4, 5, 6 — every
+    folio after the lead one late — so this derives the answer from the regions and compares.
+    """
+    _contract, plan = mixed_day()
+    opens, listed = index_openings(plan)
+
+    assert listed == opens, f"the index lists {listed}, the sheets open {opens}"
+    by_page = {page["number"]: page for page in plan["pages"]}
+    for page, item in listed:
+        titles = [
+            str((region.get("blocks") or {}).get("title") or "")
+            for region in by_page[page].get("regions") or ()
+            if str(region.get("item") or "") == item
+        ]
+        assert any(titles), f"page {page} names {item} and its regions print no title for it"
+
+
+def test_the_index_lists_every_opening_sheet_and_no_other() -> None:
+    """Falsifier (b): the count is the openings, on every paper of the corpus."""
+    made = plans_of_the_corpus()
+    if not made:
+        pytest.skip("harness-local/freeze is absent: no corpus in this checkout")
+    for name, shape, _contract, plan in made:
+        if not any(page["role"] == "index" for page in plan["pages"]):
+            continue
+        opens, listed = index_openings(plan)
+        assert len(listed) == len(opens), (name, shape, listed, opens)
+        assert [page for page, _item in listed] == [page for page, _item in opens], (name, shape)
+
+
+def test_renumbering_moves_every_folio_with_its_sheet() -> None:
+    """Falsifier (c): insert a sheet, reflow the folios, and no row keeps an old number.
+
+    The numbers are the sheets' own, so a page inserted at the front moves every listing by one and
+    the index never names a sheet that does not open the piece it lists.
+    """
+    from app.composition.intent.contents import attach
+
+    contract, plan = mixed_day()
+    pages = [dict(page) for page in plan["pages"]]
+    # A sheet inserted after page 1: every sheet after it is renumbered, and every folio with them.
+    pages.insert(1, {**pages[0], "number": 2, "role": "reading", "regions": [], "index": None})
+    for offset, page in enumerate(pages):
+        page["number"] = offset + 1
+    record = attach(pages, contract)
+
+    moved = {int(row["page"]) for row in record["inside"]}
+    _opens, listed = index_openings({**plan, "pages": pages, "index": record})
+    assert listed == _opens, "every listing names the sheet whose region opens it, after the reflow"
+    assert min(moved) == 1 and max(moved) >= 4, moved
+    # And the numbers are the sheets' own: no listing names the inserted sheet, which opens nothing.
+    assert 2 not in moved, "the inserted sheet opens no piece, so nothing lists it"

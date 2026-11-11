@@ -15,10 +15,22 @@ from app.composition.intent.contents import contents_for
 
 
 def pages(count: int) -> list[dict]:
+    """`count` content sheets, each **opening** its own piece: the region is what the index reads.
+
+    A sheet's own `segment` is the identity of the item it is numbered for; the words a reader turns
+    to are in the region's `blocks.title` (`TASK-DK0347`). The record counts the openings the sheets
+    print, so the fixture states the rows the sheets actually draw.
+    """
     return [
         {
             "number": index + 1,
-            "regions": [{"blocks": {"body": [{"block": 0}]}}],
+            "regions": [
+                {
+                    "item": f"item-{index:02d}",
+                    "role": "lead",
+                    "blocks": {"title": f"Section {index}", "body": [{"block": 0}]},
+                }
+            ],
             "segment": {"title": f"Section {index}", "start": index, "kind": "lede"},
             "item": f"item-{index:02d}",
         }

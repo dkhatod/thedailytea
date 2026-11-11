@@ -72,13 +72,13 @@ def test_the_listing_follows_the_page_it_names_not_a_counter():
         pages = [
             {
                 "number": shift + 1,
-                "regions": [{}],
+                "regions": [{"item": "a", "blocks": {"title": "The first piece"}}],
                 "item": "a",
                 "segment": {"title": "The first piece", "start": 0, "kind": "lede"},
             },
             {
                 "number": shift + 2,
-                "regions": [{}],
+                "regions": [{"item": "b", "blocks": {"title": "The second piece"}}],
                 "item": "b",
                 "segment": {"title": "The second piece", "start": 4, "kind": "lede"},
             },
@@ -90,32 +90,40 @@ def test_the_listing_follows_the_page_it_names_not_a_counter():
 
 
 def test_a_piece_is_listed_once_on_the_page_it_opens():
-    """A continuation is the same piece: the listing names where it starts, not every sheet."""
+    """A continuation is the same item: the listing names where it starts, not every sheet.
+
+    The region is the fact: page 2 carries item `a` with no title (a continuation), and page 3 opens
+    item `b` at its foot — the shape a shared sheet has. One listing per item, on the sheet whose
+    region prints its title (`TASK-DK0347`).
+    """
     pages = [
         {
             "number": 1,
-            "regions": [{}],
+            "regions": [{"item": "a", "blocks": {"title": "One story"}}],
             "item": "a",
             "segment": {"title": "One story", "start": 0, "kind": "lede"},
         },
         {
             "number": 2,
-            "regions": [{}],
+            "regions": [{"item": "a", "blocks": {"title": ""}}],
             "item": "a",
             "segment": {"title": "One story", "start": 0, "kind": "lede"},
         },
         {
             "number": 3,
-            "regions": [{}],
+            "regions": [
+                {"item": "a", "blocks": {"title": ""}},
+                {"item": "b", "blocks": {"title": "The next"}},
+            ],
             "item": "a",
-            "segment": {"title": "The next", "start": 9, "kind": "section"},
+            "segment": {"title": "One story", "start": 0, "kind": "lede"},
         },
     ]
     contents = contents_for(pages, type("C", (), {"held": ()})())
     assert [(row["title"], row["page"]) for row in contents["inside"]] == [
         ("One story", 1),
         ("The next", 3),
-    ]
+    ], "the second piece opens on page 3, where its region prints the words"
 
 
 # --- The sheet: a real folio, in the edition's own count ------------------------------------
