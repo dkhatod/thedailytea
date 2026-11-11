@@ -84,6 +84,19 @@ key returns (if a closing run may still print under a label) or the docstring an
 promo run prints under no label at all. The test that found it:
 `test_the_run_that_keeps_the_recommendations_does_not_take_the_item_title`.
 
+
+**Second finding (2026-11-11, from the owner reading the paper): the author's own sign-off is the same class.** At the end of
+`item-12` the writer signs off with a self-promotion — *"Those good posts"* — pointing at their own other work. It is not the
+platform's furniture and not a sponsor's: it is **the author's closing run**, and it reads like an ad inside the story. It needs a
+position fact (a closing run at the end of the item, after its last substantive block) *and* a shape fact (a pointer to the
+author's other work — their own links, a subscribe line), and it is **excluded with a record**, exactly as the publisher's chip is.
+
+**Third finding: the banner still prints mid-item.** `image-heavy`/`long-read` page 14 carries three pictures, one of them
+`Plaid-Mock--1100x100---21-.png` — the **1100×100 banner**. The banner rule fires at an *item head* or inside a *sponsor run*; a
+banner that sits in the middle of the item therefore survives. Add the third position fact: **a banner's aspect alone is enough to
+defer it to the end of the item's pictures** when its aspect is ≥ ~8:1 and it sits between prose — or state why an 11:1 strip in
+the middle of a story is legitimate.
+
 ## Plan
 
 1. The two facts, named, then the position rule extended for a closing run.
