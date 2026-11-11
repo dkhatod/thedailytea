@@ -99,7 +99,32 @@ material runs out — never past 4 unless the day is genuinely thin, and never p
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- <PR URL, migration files, ADR links>
+- **The loop's fallout table** (measured at `1bd07a9` with the loop in place; each row is a test that
+  moved, why it moved, and what happened to its claim). This is the checklist the loop commit
+  carries; nothing in it is discovered late.
+  | test | why it moved | its claim |
+  |---|---|---|
+  | `intent::test_a_held_item_is_a_justified_omission_with_a_reason` | the second item now prints | kept: a held item carries a reason (fixture now binds the ceiling) |
+  | `intent::test_a_held_item_without_a_destination_prints_no_link` | same | kept: what is not printed is stated, with no link |
+  | `intent::test_a_held_item_names_the_edition_not_a_slice` | same, and the code is `held.lead-fills` | kept: the close page names a product reason |
+  | `page_head::test_a_page_of_a_second_item_states_that_items_head` | item `first` prints | kept and strengthened: each item states its own head |
+  | `fold::test_a_held_list_page_survives_and_names_every_held_story` | `closing_edition`'s second item prints | kept: the close page survives a fold and lists the held |
+  | `segments::test_no_page_prints_material_under_a_title_that_is_not_its_own` | a page may open another item | kept: a page prints under its own piece's head |
+  | `segments::test_a_block_that_is_neither_printed_nor_excluded_is_a_finding` | pages of two items in one contract | kept: every block is accounted (needs a per-item check_contract) |
+  | `slice::test_the_fixture_slice_reconciles_on_both_shapes` | same | kept: pages reconcile with the source (per item) |
+  | `slice::test_the_fixture_repeats_emphasis_without_replacing_paragraphs` | same | kept |
+  | `slice::test_a_picture_that_already_printed_is_a_repeat_exclusion_not_a_second_print` | same | kept |
+  | `slice::test_the_fixture_holds_an_item_and_says_so` | the fixture's item now prints | kept: an item the edition cannot carry is stated |
+  | `pagination::test_the_tracked_fixture_paginates_without_findings_on_both_shapes` | more items print | kept |
+  | `pages::test_the_paginator_still_fits_every_page_under_a_plan` | page count changes | kept: no page is taller than its box |
+  | `page_roles` x3 | more pages, roles by edition number | kept |
+  | `dispositions::test_counts_never_float_off_the_source` | a ledger over one body, pages of two | kept: printed + excluded = source, per item |
+  | `lead::test_no_sequence_is_the_whole_contract...` | the contract digest changed | kept: the shape is the same, the digest is a golden and moves once, in the loop commit |
+  | `multi_item` baseline | its purpose was "one item prints" | **retired**: replaced by the two-item text assertion |
+  | `vocabulary` | two new codes | register rows, in the loop commit |
+- **Blocked on:** `check_contract` and `reconcile` must be scoped per item (each page's ranges
+  resolved against `Page.item`'s body). Without that, the loop reports `range.length-mismatch`,
+  `range.text-not-in-source` and `ledger.count` on the pages of the edition's other items.
 
 ## Claims
 <!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even
