@@ -18,6 +18,7 @@ from pydantic import ValidationError
 from sqlalchemy import text
 
 import app.services.layout_resolved as projection
+from app.composition.arrange import BlockSpec
 from app.composition.block_defaults import block_defaults
 from app.composition.heights import AUTOMATIC_HEIGHT
 from app.composition.widths import AUTOMATIC
@@ -302,7 +303,7 @@ async def test_a_projection_the_contract_cannot_state_never_reaches_the_store(
     before = await _stored_bytes(database, paper)
     honest = projection.resolved_for
 
-    def broken(spec: object, pinned: str | None) -> SimpleNamespace:
+    def broken(spec: BlockSpec, pinned: str | None) -> SimpleNamespace:
         """The projection's own answer, with a look the catalogue does not print."""
         answer = dict(honest(spec, pinned).as_dict())
         answer["look"] = "hologram"

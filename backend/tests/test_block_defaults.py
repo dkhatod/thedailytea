@@ -21,6 +21,7 @@ import json
 import uuid
 from collections.abc import Iterable, Sequence
 from pathlib import Path
+from typing import Any, cast
 
 import pytest
 
@@ -352,7 +353,8 @@ def test_the_look_the_paper_prints_is_the_derived_look_or_a_narrowing_of_it() ->
             derived = block_defaults(style=style, item_types=[kind])
             plan = _solve(Block(key="one", items=(_item(kind),), style=style))
             (placement,) = [one for one in plan.placements if one.block_key == "one"]
-            printed = placement.display["presented_as"]["look"]
+            display = cast(dict[str, Any], placement.display)
+            printed = cast(dict[str, str], display["presented_as"])["look"]
             assert printed in _narrowings(derived.look), (style, kind, placement.col_span)
             if placement.col_span >= LOOKS[derived.look].min_span:
                 assert printed == derived.look, (style, kind, placement.col_span)
@@ -363,7 +365,7 @@ def test_the_look_the_paper_prints_is_the_derived_look_or_a_narrowing_of_it() ->
 # --- The save path stores what a person wrote, and nothing else ------------
 
 
-def _minimal_layout(blocks: Sequence[dict[str, object]]) -> dict[str, object]:
+def _minimal_layout(blocks: Sequence[dict[str, Any]]) -> dict[str, Any]:
     return {
         "schema": 3,
         "name": "Front page",

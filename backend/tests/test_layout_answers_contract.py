@@ -324,4 +324,6 @@ def test_the_layout_answers_model_is_the_one_the_response_carries() -> None:
     """`LayoutOut.layout` is the model, not a dict beside it (Q73)."""
     out = _out(with_resolved(_layout(_section({"key": "lead", "style": "lead"}))))
     assert isinstance(out.layout, LayoutAnswers)
-    assert isinstance(out.layout.sections[0].blocks[0], BlockAnswers)
+    (section,) = out.layout.sections
+    assert section.blocks is not None
+    assert isinstance(section.blocks[0], BlockAnswers)
