@@ -177,6 +177,24 @@ version.
   (under 200 visible characters), which are article fragments with nothing to
   strip. It is also rejected when the trim keeps less than 60% of the text the
   plain converter sees; the plain conversion is then used instead.
+- **A block keeps its anchor's evidence beside its text.** The text is exactly
+  what it printed before; a block whose HTML carried links also carries
+  `links: [{text, href, standalone, at}]`: the anchor's text, the target as the
+  source wrote it (no query string is stripped and no target is rewritten),
+  whether the block is nothing but that link, and the anchor's character offset
+  in the text. **A link is not a verdict.** An inline citation, a link to another
+  article and a sponsor's link line carry the same shape at this layer, and no
+  rule excludes, labels or scores a block because it holds a link — suitability
+  is a separate decision on this evidence (ADR-0010 amendment 01). The field is
+  inside `body`, so it is inside the content hash: an item's first re-fetch after
+  this lands appends one version, and a changed target appends another (§3.2's
+  reasoning about the paywall claim is the same rule).
+- **A paragraph that is only a link does not survive extraction.** The extractor
+  is asked for text without links, so it removes the anchor *and its text*; the
+  block then has no opening to match and is dropped. An inline link survives
+  because the sentence keeps its other words. Keeping the target does not help a
+  block the extractor removed first; matching link evidence there would change
+  what prints, so it is its own decision, not a parser patch.
 - **A paragraph set entirely in bold is a subhead**, not copy. Newsletters write
   section titles that way (`<p><strong>1 — Sacred margins</strong></p>`), and the
   block set has headings, so the page can set them apart instead of printing one

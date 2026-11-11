@@ -25,8 +25,8 @@ import xml.etree.ElementTree as ET
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from html import unescape
-from html.parser import HTMLParser
 
+from app.plugins.blocks import html_to_blocks
 from app.plugins.sdk import FetchResult, Item, TypedFailure
 
 ATOM = "{http://www.w3.org/2005/Atom}"
@@ -102,14 +102,11 @@ def _summary(raw: str) -> str:
     return plain[:_SUMMARY_MAX]
 
 
-# --- Body conversion (ADR-0010) ---------------------------------------------
+# --- Extraction and the ad policy (ADR-0010) --------------------------------
 #
-# `html.parser` is lenient: real feed bodies are not well-formed XML (a live
-# Substack post fails ElementTree on a bare `&`). The block set is closed:
-# paragraph, heading, image, list, quote, code. Inline formatting flattens to
-# text; link URLs are dropped (MVP). Images keep their position in the body.
-
-_HEADING_TAGS = {f"h{i}": i for i in range(1, 7)}
+# The block conversion itself is `app.plugins.blocks` (block set, the HTML walk, and the
+# anchor's evidence beside the text). This module keeps the feed parsing, the extraction
+# that decides which text belongs to the article, and the policies on top of it.
 
 # Extraction must keep at least this share of the plain converter's text.
 _KEEP_FRACTION = 0.6
@@ -121,10 +118,6 @@ _MATCH_CHARS = 48
 
 # The extractor's own markup, stripped so block text can be matched against it.
 _TAG = re.compile(r"<[^>]+>")
-
-# A paragraph set entirely in bold and this short is a section title, not copy.
-_SUBHEAD_MAX_CHARS = 90
-_SUBHEAD_LEVEL = 3
 
 # Below this many characters, a feed body is an article fragment, not a page
 # with navigation and promotions around it.
@@ -169,158 +162,6 @@ AD_SKIP_BUDGET = 4
 # An image alt that announces paid content: that image is ad-scored and is
 # not a candidate for the item card, whatever the image policy kept.
 _AD_IMAGE_ALT = re.compile(r"(?i)\b(?:sponsors?|sponsored|advertis\w*|banner|promo\w*|paid)\b")
-
-
-class _BlockBuilder(HTMLParser):
-    """Walks feed-body HTML and emits structured blocks in document order."""
-
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        self.blocks: list[dict[str, object]] = []
-        self._text: list[str] = []
-        self._heading: int | None = None
-        self._quote = False
-        self._code = False
-        self._list: dict[str, object] | None = None
-        self._list_depth = 0
-        self._in_item = False
-        self._skip = 0
-        # Bold runs tell a subhead from a paragraph: newsletters write section
-        # titles as a paragraph that is entirely bold (ADR-0010 block set has
-        # headings, so the page can set them apart).
-        self._bold = 0
-        self._bold_chars = 0
-
-    def handle_data(self, data: str) -> None:
-        if not self._skip:
-            self._text.append(data)
-            if self._bold:
-                self._bold_chars += len(data)
-
-    def _flush(self) -> None:
-        raw = "".join(self._text)
-        bold_chars = self._bold_chars
-        self._text = []
-        self._bold_chars = 0
-        heading = self._heading
-        self._heading = None
-        if self._code:
-            self._code = False
-            if raw.strip():
-                self.blocks.append({"kind": "code", "text": raw.strip()})
-            return
-        text = " ".join(raw.split())
-        if not text:
-            return
-        if self._list is not None and self._in_item:
-            items = self._list["items"]
-            if isinstance(items, list):
-                items.append(text)
-            return
-        if self._quote:
-            self.blocks.append({"kind": "quote", "text": text})
-            return
-        if heading is not None:
-            self.blocks.append({"kind": "heading", "level": heading, "text": text})
-            return
-        if self._is_subhead(text, bold_chars):
-            self.blocks.append({"kind": "heading", "level": _SUBHEAD_LEVEL, "text": text})
-            return
-        self.blocks.append({"kind": "paragraph", "text": text})
-
-    @staticmethod
-    def _is_subhead(text: str, bold_chars: int) -> bool:
-        """Whether a paragraph is really a section title.
-
-        Only the whole paragraph being bold counts — a sentence with a bold
-        lead-in stays a paragraph — and a title ends without a full stop.
-        """
-        letters = sum(1 for char in text if not char.isspace())
-        if letters == 0 or bold_chars < letters:
-            return False
-        if len(text) > _SUBHEAD_MAX_CHARS:
-            return False
-        return not text.endswith((".", "!", "?", ":", ";", ","))
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag in ("script", "style"):
-            self._skip += 1
-            return
-        if self._skip:
-            return
-        if tag == "img":
-            self._flush()
-            values = dict(attrs)
-            url = values.get("src")
-            if url:
-                block: dict[str, object] = {"kind": "image", "url": url}
-                if values.get("alt"):
-                    block["alt"] = values["alt"]
-                self.blocks.append(block)
-            return
-        if tag in ("ul", "ol"):
-            self._flush()
-            if self._list is None:  # nested lists flatten into the outer one
-                self._list = {"kind": "list", "ordered": tag == "ol", "items": []}
-            self._list_depth += 1
-            return
-        if tag == "li":
-            self._flush()
-            if self._list is not None:
-                self._in_item = True
-            return
-        if tag in _HEADING_TAGS:
-            self._flush()
-            self._heading = _HEADING_TAGS[tag]
-            return
-        if tag == "blockquote":
-            self._flush()
-            self._quote = True
-            return
-        if tag in ("pre", "code"):
-            self._flush()
-            self._code = True
-            return
-        if tag in ("strong", "b"):
-            self._bold += 1
-            return
-        if tag in ("p", "br"):
-            self._flush()
-        # div, section, article, a, span, figure, ... are transparent.
-
-    def handle_endtag(self, tag: str) -> None:
-        if tag in ("script", "style"):
-            self._skip = max(0, self._skip - 1)
-            return
-        if self._skip:
-            return
-        if tag in ("ul", "ol"):
-            self._flush()
-            self._list_depth -= 1
-            if self._list_depth == 0 and self._list is not None and self._list["items"]:
-                self.blocks.append(self._list)
-            if self._list_depth == 0:
-                self._list = None
-                self._in_item = False
-        elif tag == "blockquote":
-            self._flush()
-            self._quote = False
-        elif tag in _HEADING_TAGS or tag in ("pre", "code"):
-            # headings, code and pre all close with a flush
-            self._flush()
-        elif tag in ("strong", "b"):
-            self._bold = max(0, self._bold - 1)
-        elif tag == "p":
-            self._flush()
-
-
-def html_to_blocks(html: str) -> list[dict[str, object]]:
-    """Feed-body HTML to ordered structured blocks (ADR-0010); [] when empty."""
-    builder = _BlockBuilder()
-    builder.feed(html)
-    builder.close()
-    builder._flush()
-    return builder.blocks
 
 
 def article_blocks(html: str, url: str | None = None) -> list[dict[str, object]]:
