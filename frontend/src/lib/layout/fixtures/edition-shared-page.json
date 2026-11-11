@@ -2,7 +2,7 @@
 	"_source": {
 		"composer_version": "intent/1",
 		"normalised": "every uuid is named by the marker it prints (version-/item-/source-<alias>); the edition id, profile id and composed_at are fixed strings; items are sorted by (page, row) and not by section uuid; the plan digest drops `material_sha256` and `params.order`, which name the run",
-		"plan_sha256": "3290a35bc5e32e0b",
+		"plan_sha256": "d8a543aeb9fcca1c",
 		"test": "backend/tests/test_compose_intent_fixture.py::test_the_reader_fixture_is_the_api_body"
 	},
 	"composed_at": "2026-11-11T12:00:00+00:00",
