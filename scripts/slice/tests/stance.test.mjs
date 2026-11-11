@@ -177,7 +177,11 @@ test("a stance that refuses justification is ragged at every width", () => {
 test("a page's grid is that page's fields, applied on the page element", () => {
   const { api, documentElement } = surfaceWith();
   const written = {};
-  const page = { style: { setProperty: (name, value) => { written[name] = value; } } };
+  const page = {
+    dataset: {},
+    style: { setProperty: (name, value) => { written[name] = value; } },
+    querySelectorAll: () => [],
+  };
   api.applyPageGrid(page, { columns: 2, column_w: 316.82, gutter: 24, measure_w: 657.64 }, 4);
   assert.equal(written["--body-columns"], "2");
   assert.equal(written["--body-gutter"], "24px");
@@ -188,7 +192,11 @@ test("a page's grid is that page's fields, applied on the page element", () => {
 test("a one-column front draws one column at its own measure", () => {
   const { api } = surfaceWith();
   const written = {};
-  const page = { style: { setProperty: (name, value) => { written[name] = value; } } };
+  const page = {
+    dataset: {},
+    style: { setProperty: (name, value) => { written[name] = value; } },
+    querySelectorAll: () => [],
+  };
   api.applyPageGrid(page, { columns: 1, column_w: 465, gutter: 0, measure_w: 465 }, 1);
   assert.equal(written["--body-columns"], "1");
   assert.equal(written["--body-gutter"], "0px");

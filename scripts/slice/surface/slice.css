@@ -156,6 +156,10 @@ h2.head { margin: .1rem 0 .4rem; font-size: var(--dt-title-px); line-height: var
    of them. A front reads wide because its page says so, not because a role is known here. */
 .body {
   column-count: var(--body-columns, 1);
+  /* Column 1 fills to the foot before column 2 starts; `slice.js` measures the definite height
+     (`--body-h`) that `auto` needs, and leaves a one-column body on `auto`. */
+  column-fill: auto;
+  block-size: var(--body-h, auto);
   column-gap: var(--body-gutter, 0px);
   max-width: min(var(--text-w, 544px), var(--body-w, var(--measure)));
   font-size: var(--dt-body-px);

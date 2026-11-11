@@ -95,6 +95,40 @@ function applyStance(name, root = document.documentElement) {
   return read;
 }
 
+/* A two-column body fills column 1 to the foot before column 2 starts.
+ *
+ * `column-fill` defaults to `balance`, which equalises the columns and leaves two ragged bottoms
+ * (TASK-DK0313). `auto` needs a *definite* height on the multicol container, so the height is
+ * measured: the planned content box (`--content-h`, from `intent/geometry.py`) less whatever sits
+ * above the body - the head, the deck and the byline. It is read from the plan's own numbers, not
+ * from the live sheet, so the definite height can never feed back into the page box and grow it.
+ *
+ * Only a multi-column page gets one: a one-column body draws exactly as it did. A definite height
+ * cannot grow the page - `.sheet` keeps its `min-height` - so this is safe on a page whose text
+ * already overflows one column: the overflow is the paginator's, and it is what the next column is
+ * for. Regions stacked *below* the body's are subtracted: their room is not the body's.
+ */
+function applyBodyHeight(root = document) {
+  const css = getComputedStyle(document.documentElement);
+  const contentH = parseFloat(css.getPropertyValue("--content-h"));
+  const pageH = parseFloat(css.getPropertyValue("--page-h"));
+  if (!Number.isFinite(contentH) || !Number.isFinite(pageH)) return;
+  for (const page of root.querySelectorAll(".page")) {
+    const sheet = page.querySelector(".sheet");
+    const body = page.querySelector(".body");
+    if (!sheet || !body) continue;
+    if (page.dataset.columns === "1") continue;
+    const above = body.getBoundingClientRect().top - sheet.getBoundingClientRect().top;
+    // Whatever sits *below* the body's region (a stat, a held list) is not the body's room: a
+    // page with two stacked regions grows when the body takes the whole content box.
+    const region = body.closest(".region");
+    const later = [...sheet.children].slice([...sheet.children].indexOf(region) + 1);
+    const below = later.reduce((sum, node) => sum + node.getBoundingClientRect().height, 0);
+    const height = contentH - above - below;
+    if (height > 0) body.style.setProperty("--body-h", `${Math.round(height * 100) / 100}px`);
+  }
+}
+
 /** Set each column's verdict; `.body[data-measure="justify"]` is the stylesheet's answer. */
 function applyMeasure(read, root = document) {
   const floor = parseFloat(read("--dt-justify-floor"));
@@ -464,7 +498,6 @@ function pageView(page, total, plan) {
     toggle.setAttribute("aria-expanded", String(!open));
   });
 
-  applyPageGrid(section, page.grid, page.number);
   const sheet = el("div", { class: "sheet" });
 
   if (page.role === "close") {
@@ -490,6 +523,9 @@ function pageView(page, total, plan) {
     }
   }
   section.append(sheet);
+  // After the sheet is populated, so the page's bodies are there to be told their own count: the
+  // fill rule asks a body for `--body-columns` and must find the page's, not a default.
+  applyPageGrid(section, page.grid, page.number);
   // The out-cue prints in the folio: the last line of the sheet is where a reader looks for
   // "where does this go on", and the folio already names the page. The paper's own label
   // ellipsizes before the cue does, so the destination is never the part that is cut.
@@ -576,6 +612,12 @@ function applyPageGrid(node, grid, number) {
   style.setProperty("--body-columns", String(grid.columns));
   style.setProperty("--body-gutter", `${grid.gutter}px`);
   style.setProperty("--body-w", `${grid.measure_w}px`);
+  // The count on the page, for the fill rule: it asks the page, not the body it has not drawn yet.
+  node.dataset.columns = String(grid.columns);
+  // The same count on the body itself, so the stylesheet's `column-count` is the page's own.
+  for (const body of node.querySelectorAll(".body")) {
+    body.style.setProperty("--body-columns", String(grid.columns));
+  }
 }
 
 function render(plan) {
@@ -604,6 +646,7 @@ function render(plan) {
   main.replaceChildren(...plan.pages.map((page) => pageView(page, plan.pages.length, plan)));
   pageCues();
   placeContinued();
+  applyBodyHeight();
   applyMeasure(read);
   observe();
 }

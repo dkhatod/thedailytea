@@ -128,7 +128,13 @@ function plan(textWidth, stance = null) {
             role: "continuation",
             span: 12,
             continued: true,
-            blocks: { kind: "article", source: "The Harbour Gazette", body },
+            // Enough text for two columns: the fill rule only shows on a page whose body
+            // overflows one column (TASK-DK0313).
+            blocks: {
+              kind: "article",
+              source: "The Harbour Gazette",
+              body: [...body, ...body, ...body, ...body, ...body, ...body, ...body],
+            },
           },
         ],
         // A section opener: the ruled line above a piece that starts on this page. No source block
@@ -447,6 +453,65 @@ test("one plan, two stances: the computed values that differ, and the ones that 
     assert.equal(broadside.tokens.bodyLeading, fieldNotes.tokens.bodyLeading);
     assert.equal(broadside.computed.stat, fieldNotes.computed.stat, "one scale, one statistic size");
     assert.notEqual(broadside.tokens.ink, fieldNotes.tokens.ink);
+  } finally {
+    await chromiumApi.close();
+    server.close();
+  }
+});
+
+test("a two-column page fills column 1 to the foot before column 2 starts", { skip: SKIP }, async () => {
+  const dir = await mkdtemp(join(tmpdir(), "stance-fill-"));
+  await writeFile(join(dir, "plan-a4.json"), JSON.stringify(plan(657.64)));
+  const { server, origin } = await serve({ plans: dir });
+  const chromiumApi = await browser.launch();
+  try {
+    const page = await chromiumApi.newPage({ viewport: { width: 1500, height: 1200 } });
+    await page.goto(`${origin}/scripts/slice/surface/index.html?plans=/plans`, { waitUntil: "networkidle" });
+    await page.waitForSelector("#page-2 .body");
+    const fill = await page.evaluate(() => {
+      const node = document.querySelector("#page-2");
+      const sheet = node.querySelector(".sheet");
+      const body = node.querySelector(".body");
+      const range = document.createRange();
+      range.selectNodeContents(body);
+      const boxes = [...range.getClientRects()].filter((r) => r.width > 20);
+      const lefts = [...new Set(boxes.map((b) => Math.round(b.left)))].sort((a, b) => a - b);
+      const clusters = lefts.filter((l, i) => i === 0 || l - lefts[i - 1] > 100);
+      const column = (x) => boxes.filter((b) => Math.abs(b.left - x) < 40);
+      const one = column(clusters[0]);
+      const two = clusters[1] ? column(clusters[1]) : [];
+      return {
+        columns: getComputedStyle(body).columnCount,
+        fill: getComputedStyle(body).columnFill,
+        bodyHeight: Math.round(body.getBoundingClientRect().height),
+        bodyTop: Math.round(body.getBoundingClientRect().top),
+        sheetBottom: Math.round(sheet.getBoundingClientRect().bottom),
+        pageHeight: node.getBoundingClientRect().height,
+        planned: Math.round(parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--page-h")) * 100) / 100,
+        oneBottom: Math.round(Math.max(...one.map((b) => b.bottom))),
+        twoTop: two.length ? Math.round(Math.min(...two.map((b) => b.top))) : null,
+        twoBottom: two.length ? Math.round(Math.max(...two.map((b) => b.bottom))) : null,
+      };
+    });
+    assert.equal(fill.columns, "2");
+    assert.equal(fill.fill, "auto", "a newspaper fills a column, it does not balance two");
+    // Column 1 runs to the foot of the sheet: the last line's bottom is within a line of it.
+    assert.ok(
+      fill.sheetBottom - fill.oneBottom <= 30,
+      `column 1 stops ${fill.sheetBottom - fill.oneBottom}px above the foot`,
+    );
+    // Column 2 starts at the top of the body, not part-way down.
+    assert.ok(fill.twoTop !== null, "the overflow stands in a second column");
+    assert.ok(
+      fill.twoTop - fill.bodyTop <= 30,
+      `column 2 starts ${fill.twoTop - fill.bodyTop}px below the body's top`,
+    );
+    // And the drawn page box is the plan's: the fill rule may not grow the paper.
+    assert.ok(
+      Math.abs(fill.pageHeight - 1122.52) <= 1,
+      `the fill grew the page: ${fill.pageHeight} instead of 1122.52`,
+    );
+    await page.close();
   } finally {
     await chromiumApi.close();
     server.close();

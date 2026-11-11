@@ -69,6 +69,9 @@ class Node {
     return name in this.attributes;
   }
   addEventListener() {}
+  querySelectorAll() {
+    return [];
+  }
   get className() {
     return this.attributes.class ?? "";
   }
@@ -110,7 +113,7 @@ globalThis.document = {
   createTextNode: (text) => new Text(text),
   querySelector: () => new Node("div"),
   querySelectorAll: () => [],
-  documentElement: { style: { setProperty() {} } },
+  documentElement: { style: { setProperty() {} }, dataset: {} },
   body: { dataset: {}, classList: { toggle() {} } },
 };
 globalThis.addEventListener = () => {};
@@ -183,7 +186,11 @@ const PAGE_COPY = {
   },
 };
 
+// A page states its grid (`furniture.page_grid`); the renderer refuses a page without one.
+const GRID = { columns: 1, column_w: 465, gutter: 0, measure_w: 465, characters: 62 };
+
 const LEAD = {
+  grid: GRID,
   role: "lead",
   span: 12,
   continued: false,
@@ -207,6 +214,7 @@ const STAT = {
 };
 
 const FRONT = {
+  grid: GRID,
   number: 1,
   role: "front",
   folio: { label: "A4", of: "2" },
@@ -218,6 +226,7 @@ const FRONT = {
 };
 
 const READING = {
+  grid: GRID,
   number: 2,
   role: "reading",
   folio: { label: "A4", of: "2" },
@@ -249,6 +258,7 @@ test("the drawer prints the edition's verdict, even where a page still carries a
 test("a page with no device copy still draws its sheet and both verdicts", () => {
   // The page as `surface_plan` emits it now: what it is, where its cues go, and its regions.
   const page = {
+    grid: GRID,
     number: 2,
     role: "reading",
     folio: { label: "A4", of: "3" },
