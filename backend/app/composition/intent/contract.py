@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, cast
 
 from app.composition.intent import furniture
 from app.composition.intent.devices import (
@@ -601,11 +601,26 @@ def segment_index(found: Segmentation, piece: Segment) -> int:
     return next(index for index, row in enumerate(found.segments) if row.start == piece.start)
 
 
+def _keyed_heights(
+    heights: Mapping[int, float] | Mapping[str, Mapping[int, float]] | None, lead: str
+) -> Mapping[str, Mapping[int, float]] | None:
+    """Measured heights, keyed by item. The one adapter: a flat map is the lead's.
+
+    Every reader below takes the keyed form, so no caller of `build_intent` has to know which form
+    it was handed and no layer has to ask twice (TASK-DK0299 step 1, a pure move).
+    """
+    if not heights:
+        return None
+    if isinstance(next(iter(heights)), str):
+        return cast("Mapping[str, Mapping[int, float]]", heights)
+    return {lead: cast("Mapping[int, float]", heights)}
+
+
 def build_intent(
     material: Mapping[str, Any],
     *,
     shape: str = "a4",
-    heights: Mapping[int, float] | None = None,
+    heights: Mapping[int, float] | Mapping[str, Mapping[int, float]] | None = None,
     image_shapes: Mapping[str, Mapping[int, tuple[int, int]]]
     | Mapping[int, tuple[int, int]]
     | None = None,
@@ -615,10 +630,12 @@ def build_intent(
 ) -> Contract:
     """Read the frozen material, then paginate it by capacity for one page format.
 
-    `heights` carries measured block heights (the probe's numbers); without it the paginator's
-    estimate stands and the caller re-measures: measure → place → re-measure. `rendered_pages` is
-    the whole-page re-measure, keyed by `folding.candidate_key`; the fold pass decides a merge on
-    it, and this file only hands it on.
+    `heights` carries measured block heights (the probe's numbers), keyed by item and then by
+    block: a block index is per item, so two items' block 2 are two numbers (TASK-DK0299). A flat
+    map is one item's and is read as the lead's - the one-item case, adapted here once. Without it
+    the paginator's estimate stands and the caller re-measures: measure → place → re-measure.
+    `rendered_pages` is the whole-page re-measure, keyed by `folding.candidate_key`; the fold pass
+    decides a merge on it, and this file only hands it on.
 
     `sequence` is the plan from `pages.plan_sequence` (pass 3): it says what each page is *for*,
     and every page is cut against the capacity its role leaves and takes that role for its
@@ -652,6 +669,7 @@ def build_intent(
                 "item": str(items[heuristic].get("id")),
             }
     envelope = items[lead_index]
+    heights = _keyed_heights(heights, str(envelope.get("id")))
     # The profile is a reading of this material, so it is taken here rather than threaded in:
     # one author of "quotable", no caller to forget (`harness-local/answers.md`, Q85). The import
     # is local because `intent/profile.py` imports this module for the figure's salience rule.
@@ -910,8 +928,10 @@ def build_intent(
         source=material,
         box=page_box,
         heights={
-            index: item.height
-            for index, item in enumerate(page_items(body, page_box, heights, shapes_for_item))
+            index: row.height
+            for index, row in enumerate(
+                page_items(body, page_box, (heights or {}).get(lead_id), shapes_for_item)
+            )
         },
         findings=(
             *page_findings,

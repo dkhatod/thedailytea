@@ -57,7 +57,7 @@ def place_item(
     material: Mapping[str, Any],
     *,
     shape: str = "a4",
-    heights: Mapping[int, float] | None = None,
+    heights: Mapping[str, Mapping[int, float]] | None = None,
     image_shapes: Mapping[str, Mapping[int, tuple[int, int]]]
     | Mapping[int, tuple[int, int]]
     | None = None,
@@ -84,6 +84,10 @@ def place_item(
     if not _paragraphs(body):
         raise ContractError(f"item {envelope.get('id')!r} has no paragraph blocks to print")
     lead_profile = profile_material(material)[str(envelope.get("id"))]
+
+    # The keyed form: this item's measured heights, or its estimate (`build_intent` adapts a flat
+    # map once, at the top, so no layer below asks which form it was handed).
+    heights_by_block = (heights or {}).get(str(envelope.get("id")))
 
     page_box = box(shape)
     # One payload is not one story: find the pieces first, then place what prints.
@@ -112,7 +116,7 @@ def place_item(
     excluded = {index for row in exclusions for index in row.blocks}
     # One call, two views: what prints, and what every block costs (a second call to `page_items`
     # would be a second author for one list).
-    paged = page_items(body, page_box, heights, shapes_for_item)
+    paged = page_items(body, page_box, heights_by_block, shapes_for_item)
     printable = [item for item in paged if item.block not in excluded]
     # A section mark that introduces the next piece keeps with it: the paginator may not end a
     # page on one (`Item.keep_with_next`). One rule for "this mark is a lead-in", the same one
