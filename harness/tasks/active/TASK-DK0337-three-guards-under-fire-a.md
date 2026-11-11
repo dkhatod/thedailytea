@@ -29,10 +29,12 @@ refused to be re-derived, and each is a real defect rather than a stale expectat
    `device.withheld-for-space {room: 0.7, needed: 40}`, and the balance move that empties the page **does not retry it**. So a
    page is emptied to rebalance and the device that could fill it stays out over **seven tenths of a pixel**. Identical before
    the capacity change, so it is old, not new.
-2. **`page_roles` — the bar is below one page.** `FEATURE_BLOCKS` is **40**; a page now holds **41**. The rule that says *"the
-   second half of a long story cannot carry the lead's feature"* therefore **never fires**: its threshold is under the quantity
-   it compares against. Same class as `page.unbalanced` (a guard that cannot be true) and the same fix shape: the threshold
-   must be **derived from the page it describes**, not a constant written when pages held less.
+2. **`page_roles` — the bar is below one page.** *(Corrected by the agent working it: `FEATURE_BLOCKS` is **16** —
+   `MIN_PAGE_BLOCKS × 2` with `MIN_PAGE_BLOCKS = 8` — not 40, which was a misreading in this task's first draft.)* A measured
+   sweep puts the required bar in **[22, 30]**: at 21, page 1's own 21 blocks earn the feature and the test goes red; at 40 or 42,
+   two reds. So the bar is **this profile's page capacity in blocks, computed** — a literal cannot satisfy the test it must keep,
+   whichever literal is chosen. The rule still never fires today, for the reason in the sentence above: the threshold is under
+   the quantity it compares against. (2026-11-11, `a0ed49f5`.)
 3. **`page_head` — a fold with no record.** A page that is **9% full** emits **no fold record at all**, before and after the
    capacity change. Either the fold is not happening (and a 9%-full page should fold) or it happens without a record, which
    makes the fold unaccountable.
