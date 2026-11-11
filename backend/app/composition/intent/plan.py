@@ -449,6 +449,9 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
             # Every piece the page prints, in reading order. More than one is a mixed page,
             # and the second piece prints its own opener where it starts.
             "identity": [piece.as_dict() for piece in page.identity],
+            # The owner's pin, on the page that prints the story it decided prints. Absent on an
+            # edition with no pin, so that plan is byte-identical (TASK-DK0326).
+            **({"pins": [reason.as_dict() for reason in page.pins]} if page.pins else {}),
             "text_w": round(chosen_box.text_w, 1),
             "remainder_px": round(max(0.0, chosen_box.content_w - chosen_box.text_w), 1),
             "remainder_use": None,

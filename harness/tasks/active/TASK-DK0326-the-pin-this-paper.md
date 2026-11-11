@@ -4,7 +4,7 @@ title: "the pin: this paper, decided by the owner and remembered"
 owner: "Dhruv Khatod"
 branch: ""
 base: "5001e125f7985ce0bd4a9054e167b7423095b16d"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: READY_FOR_REVIEW
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -18,25 +18,48 @@ One edition's exception, decided by the owner and remembered: **which story lead
 
 ## Non-goals
 
-<What this task deliberately does NOT touch.>
+The stance override (`voice.py`, `stance.owner-pin`): another agent owns `voice.py` this turn, so an
+owner's stance pin stays a follow-up. No UI and no media: the pin decides which story leads and which
+stories must print, and nothing else. Not the write path for the setting (`services/layouts.py`
+refuses an unknown key; accepting `pin` costs that validator a split).
 
 ## Definition
 
-**Reading.** The owner approved the pin design in `TASK-DK0301`. A **setting** is a rule for every edition; a **pin** is
-*this* edition's exception, remembered so an archive re-renders the same paper. It enters as a constraint the plan must obey,
-and it is recorded where it decided something.
-
-**Assumptions.** (1) The record is `{kind: "owner", code: "pinned-by-owner", params: {what, value, at}}` — `at` names the
-edition so an archive can replay it. (2) **A sequence may not override a pin.** (3) **A pin that cannot be honoured refuses
-with both names** — the pin and what the material offered — instead of falling back. (4) The pin is never inferred: an absent
-pin records nothing.
-
-**Rewritten ask.** A profile setting carries one edition's pin: **which story leads** and **which stories must print**. It
-reaches the contract, the sequence honours it, the plan records `pinned-by-owner` on the field it decided, and a plan that
-cannot honour it refuses naming both. The reader sees the result; the archive replays it.
-
-**Ambition.** Goal beyond the goal: the paper stops being only what the material allowed and becomes what the reader meant —
-and the reason a stranger reads is a structured record, not prose in a settings box.
+- **Assumptions and readings:** A setting is a rule for every edition; a pin is *this* edition's
+  exception, remembered so an archive re-renders the same paper (the owner's words, approved in
+  `TASK-DK0301` §The pin). The record is `{kind: "owner", code: "pinned-by-owner", params: {what,
+  value, at}}`. A sequence may not override a pin. A pin that cannot be honoured refuses with both
+  names instead of falling back. The pin is never inferred: an absent pin records nothing. Read "the
+  plan" as the contract plus `surface_plan`, and "the edition" as the identity string the owner
+  wrote — the number does not exist when the plan is built, so `at` carries the owner's name for it.
+- **Questions asked:** none needed from the owner — the design was approved verbatim today. Two
+  questions went to `harness-local/questions.md` instead, because a non-interactive run must choose:
+  (1) where `at` comes from (recommendation taken: the owner's own name for the edition, copied into
+  the record, because the edition number is assigned after the plan is built); (2) whether the
+  setting's write path belongs in this turn (taken: no — `services/layouts.py` refuses the key and
+  accepting it costs that validator a split, so the composer reads `profile.layout["pin"]` and the
+  write path is the follow-up).
+- **Beyond the ask:** the reasons discipline asks for a record, and a record nobody can act on is
+  prose. So the pin also *orders* the edition — a must-print story is reserved before the material
+  fills — because a story placed last gets what is left, which is the same defect as holding it. And
+  the refusal carries both names as data (`{pin, offered}`), so the composer reports
+  `pin-refused` instead of a generic `plan-failed`.
+- **Raw material:** `TASK-DK0301` §The pin; the owner's decision, verbatim; ADR-0071 §3;
+  `backend/app/composition/intent/contract.py::build_intent` (lead, `ranked`, `held`);
+  `intent/pages.py::PageSequence.opening_item`; `_goldens.py` and
+  `tests/test_composition_lead.py::NO_SEQUENCE` (the whole-record digests).
+- **Method and tools:** falsifier-first: one test per falsifier, written before the mechanism could
+  satisfy it, including the **no-pin** direction, because a pin that always wins passes "the pin
+  wins". Evidence by isolation: `git worktree` at HEAD with only this task's files copied in, to
+  attribute every failure to the writer who caused it; digests of two independent inputs for the
+  inert case; `python3 scripts/check_sizes.py` for the ceiling.
+- **Independent proof:** the real paginator, not a mock: a 400-block story refuses, a must-print
+  story takes the room another story had, and the same material built at HEAD and here hashes to
+  `6ab09d5c094178e3` in both trees. The owner's round/probe is the outside judge for the drawn page.
+- **Rewritten ask:** a profile setting carries one edition's pin — **which story leads** and
+  **which stories must print**. It reaches the contract, outranks the sequence, records
+  `pinned-by-owner {what, value, at}` on the field it decided, and a plan that cannot honour it
+  refuses naming both. The reader sees the result; the archive replays it.
 
 **Falsifiers.**
 
@@ -71,21 +94,40 @@ and the reason a stranger reads is a structured record, not prose in a settings 
 
 ## Plan
 
-1. The setting and its shape (read `TASK-DK0301` §The pin first).
+1. The setting and its shape (read `TASK-DK0301` §The pin first). **Done**: `intent/pin.py` holds
+   `Pin {lead, must_print, at}`, `read_pin(settings)`, `PinRefused` and the record builder.
 2. The constraint into the contract, the sequence honouring it, the record on the decided field.
-3. The refusal, both names in the message.
-4. The six falsifiers, including the inert case.
+   **Done**: `build_intent(..., pin=...)`; the pin outranks the sequence and the displaced answer is
+   in `Lead.overridden`; the lead's record is `Lead.reason`, a must-print story's is `pages[].pins`
+   on the page that prints it. `intent/lead.py` was extracted (the lead record), and
+   `intent/media_art.py` too, so `contract.py` stays under its 1239 ceiling (now 1231).
+3. The refusal, both names in the message. **Done**: `PinRefused.params` carries
+   `{pin, offered}`; the composer reports it as `pin-refused`, not `plan-failed`.
+4. The six falsifiers, including the inert case. **Done**: `backend/tests/test_composition_pin.py`.
 5. `voice.py` is another agent's this turn: leave the stance override (`stance.owner-pin`) for a follow-up and say so.
 
 ## Progress
-- <date>: <what happened, what was decided>
+- 2026-11-11: the pin is code. `intent/pin.py` (the record, the order, the refusal, the page
+  record), `intent/lead.py` and `intent/media_art.py` (extracted to keep `contract.py` inside its
+  ceiling), `build_intent(..., pin=...)`, one conditional field on `Page` and `plan["pages[].pins"]`.
+  Eleven tests, one per falsifier plus the setting's shape.
+- 2026-11-11: two blockers found, neither mine to repair, both named in the report: (1)
+  `services/layouts.py` refuses the `pin` key, so the setting has no write path yet (accepting it
+  costs that validator a split, +2 lines over its 587 budget); (2)
+  `test_composition_lead.NO_SEQUENCE` is already stale at HEAD, so this task did not re-pin it.
+- 2026-11-11: fourteen failures in `pytest -k "composition or compose"` are attributable to another
+  agent's uncommitted `geometry.py`/`furniture.py`/`pagination.py` edits, not to the pin: with those
+  files at HEAD and this task's files copied in, the same selection gives 12 passed, 3 skipped.
 
 ## Recall
+### 2026-11-11T17:32:52+00:00 composition: RULE-006, INBOX, INBOX, INBOX, INBOX
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- <PR URL, migration files, ADR links>
+- `backend/app/composition/intent/pin.py`, `intent/lead.py`, `intent/media_art.py`
+- `backend/tests/test_composition_pin.py`
+- `docs/adr/0085-the-pin-is-this-paper.md` (draft: `backend/app/composition/` is a gated tier)
 
 ## Claims
 <!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even
@@ -95,7 +137,12 @@ and the reason a stranger reads is a structured record, not prose in a settings 
 
 | claim | probe | result | not proved |
 |---|---|---|---|
-| <one sentence a reader would recognise> | `<exact command>` or `path/to/artifact.json` -> `<field>` | <the number or the pass count> | <what this does not cover> |
+| The pin decides the lead, and the lead's own record says so. | `cd backend && uv run pytest -q tests/test_composition_pin.py` -> `test_a_pinned_lead_leads_and_the_lead_decision_records_the_pin` | 11 passed, 0 failed | nothing checks the drawn page: the pin is a plan fact and no browser gate read it this turn |
+| The inert case: no pin changes nothing. | the same 11 tests, `test_no_pin_records_nothing_and_the_contract_digest_is_unchanged`; and the same two-story material built in a `git worktree` at HEAD vs this tree | `pinned-by-owner` absent; digest `6ab09d5c094178e3` in both trees | `test_composition_lead.NO_SEQUENCE` is stale at HEAD for work this task does not own, so it is not the probe here |
+| A pin that cannot be honoured refuses with both names. | `test_a_pinned_lead_that_cannot_print_refuses_naming_the_pin_and_the_material`, `test_a_must_print_story_that_cannot_print_refuses_instead_of_being_held` | 2 passed; `params["pin"]["value"]` and `params["offered"]["held"]` both present | the composer's `pin-refused` record is not asserted against a database in this task |
+| A must-print story prints with a page range, and records itself there. | `test_a_must_print_story_prints_with_a_page_range_and_records_the_pin` | passes: `pages[].pins` on the page that opens the story, and `surface_plan(...)["pages"][i]["pins"]` | one material shape: three stories, two of which fit |
+| The files this task grew stay inside their recorded ceilings. | `python3 scripts/check_sizes.py` | `contract.py` 1231 / 1239; 1 problem reported, `geometry.py` (another writer) | the ceiling is mechanical, not a judgement about the split |
+| A pin is never inferred from a setting that is not a pin. | `test_a_pin_without_the_edition_it_is_for_is_refused_at_the_door`, `test_the_setting_carries_the_pin_under_its_own_key` | 2 passed | the setting cannot be written yet: `validate_layout` refuses the key |
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran
@@ -111,13 +158,16 @@ and the reason a stranger reads is a structured record, not prose in a settings 
 -->
 
 ## Blockers
-- none
+- The setting has no write path: `backend/app/services/layouts.py` refuses an unknown layout key, so
+  `pin` cannot be saved through the API. Accepting it needs that validator split (+2 lines over its
+  587 budget). The composer already reads it (`read_pin(profile.layout)`).
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
-- **PR:**
-- **Merge commit:**
+- **Current state:** the pin is implemented, tested, and inside the size ceilings; the ADR is a draft.
+- **Next action:** the settings pass accepts `pin` in `validate_layout`; the follow-up takes the
+  stance pin (`stance.owner-pin`) once `voice.py` is free.
+- **PR:** opened from this branch (`feat/composition-overhaul`).
+- **Merge commit:** none yet.
 
 ## Verification
 

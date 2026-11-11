@@ -36,8 +36,18 @@ from app.composition.intent.devices import (
 from app.composition.intent.furniture import role_for
 from app.composition.intent.geometry import PageBox
 from app.composition.intent.holds import Held, closes, held_blocks_of, held_needs_block, settled
+from app.composition.intent.lead import Lead
 from app.composition.intent.material_digest import material_sha256
+from app.composition.intent.media_art import MEDIA_KINDS, with_media_art
 from app.composition.intent.pagination import Item, drawn_chars, estimate_height
+from app.composition.intent.pin import (
+    Pin,
+    PinRefused,
+    order,
+    page_pins,
+    pinned_lead,
+    refuse_unprinted,
+)
 from app.composition.intent.segments import (
     Exclusion,
     Gap,
@@ -58,35 +68,6 @@ MIN_PAGE_BLOCKS: Final[int] = 8
 
 class ContractError(ValueError):
     """The material cannot be composed into this contract, and saying so is better."""
-
-
-@dataclass(frozen=True)
-class Lead:
-    """The item that opens the paper, and where that choice came from.
-
-    Two rules can name the lead: the sequence's page one, when a sequence was supplied, and the
-    most-paragraphs heuristic (`_choose_lead`) when it was not. **The sequence wins**, and when the
-    two disagreed `overridden` records the heuristic's pick — a silent override is a third author,
-    a recorded one is the sentence a reviewer can read (`harness-local/answers.md`, Q103 §1).
-    """
-
-    item: str
-    title: str
-    reason: Reason
-    #: The heuristic's answer when the sequence's page one named a different item, and `None` when
-    #: they agreed or no sequence was supplied. Absent from `as_dict` in those cases, so a contract
-    #: built with no sequence is byte-identical to the one this engine produced before (Q103 §1).
-    overridden: Mapping[str, Any] | None = None
-
-    def as_dict(self) -> dict[str, Any]:
-        row: dict[str, Any] = {
-            "item": self.item,
-            "title": self.title,
-            "reason": self.reason.as_dict(),
-        }
-        if self.overridden is not None:
-            row["overridden"] = dict(self.overridden)
-        return row
 
 
 @dataclass(frozen=True)
@@ -168,13 +149,18 @@ class Page:
     # of one story and the start of the next; the reader is told where the second begins
     # instead of being handed it under the first story's name.
     identity: tuple[Segment, ...] = ()
+    #: The owner's pins this page honours, on the page that prints the story they decided prints:
+    #: `pinned-by-owner {what, value, at}`. Bound to the field it decided — this page carries this
+    #: story — rather than asserted beside it. Absent from `as_dict` when empty, so an edition with
+    #: no pin is byte-identical to the one this engine printed before (TASK-DK0326).
+    pins: tuple[Reason, ...] = ()
 
     @property
     def fits(self) -> bool:
         return self.overflow_px <= 0.5
 
     def as_dict(self) -> dict[str, Any]:
-        return {
+        row: dict[str, Any] = {
             "number": self.number,
             "role": self.role,
             "reason": self.reason.as_dict(),
@@ -198,8 +184,11 @@ class Page:
             "shrunk": [list(row) for row in self.shrunk],
             "segment": None if self.segment is None else self.segment.as_dict(),
             "identity_block": self.identity_block,
-            "identity": [row.as_dict() for row in self.identity],
+            "identity": [piece.as_dict() for piece in self.identity],
         }
+        if self.pins:
+            row["pins"] = [reason.as_dict() for reason in self.pins]
+        return row
 
 
 @dataclass(frozen=True)
@@ -315,41 +304,8 @@ CONSTRAINTS: Final[tuple[Constraint, ...]] = (
 )
 
 
-#: The kinds whose own `image` is the row's art (`TASK-DK0305`).
-MEDIA_KINDS: Final[frozenset[str]] = frozenset({"video", "audio", "podcast"})
-
-
 def _body(envelope: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     return list(envelope.get("body") or ())
-
-
-def with_media_art(material: Mapping[str, Any]) -> Mapping[str, Any]:
-    """The material with a media item's own `image` joined to its body, once.
-
-    A media payload is often only a title, a channel and a thumbnail: its text is the description,
-    and a description is optional (`TASK-DK0305`). The art is a source fact about the item, so it
-    becomes the picture block it is and takes the ordinary picture path — floor, charge,
-    `picture.*`. Normalising once means the contract, the plan and the ledger read one set of
-    blocks; `article` items come back untouched.
-    """
-    items = material.get("items") or ()
-    if not any(str(row.get("kind") or "") in MEDIA_KINDS for row in items):
-        return material
-    grown: list[Mapping[str, Any]] = []
-    for row in items:
-        body = list(row.get("body") or ())
-        art = row.get("image")
-        url = str((art or {}).get("url") or "")
-        if (
-            str(row.get("kind") or "") in MEDIA_KINDS
-            and url
-            and not any(
-                block.get("kind") == "image" and block.get("url") == url for block in body
-            )
-        ):
-            body = [*body, {"kind": "image", "url": url, "alt": str(row.get("title") or "")}]
-        grown.append({**row, "body": body})
-    return {**material, "items": grown}
 
 
 def _paragraphs(body: Sequence[Mapping[str, Any]]) -> list[int]:
@@ -654,6 +610,7 @@ def build_intent(
     device_heights: Mapping[str, float] | None = None,
     rendered_pages: Mapping[str, float] | None = None,
     sequence: Any = None,
+    pin: Pin | None = None,
 ) -> Contract:
     """Read the frozen material, then paginate it by capacity for one page format.
 
@@ -673,6 +630,14 @@ def build_intent(
     **The lead has one author.** With a sequence, its page one names the item that opens the paper;
     the heuristic below is only the fallback. A sequence whose page one names an item this material
     does not carry is refused by name rather than ignored (Q103 §1).
+
+    `pin` is the owner's exception for **this** edition (TASK-DK0301 §The pin, `intent.pin`): the
+    story that leads, and the stories that must print. The pin outranks the sequence, which may
+    not override it; the answer it displaced is recorded in `Lead.overridden` and on the pages the
+    pin decided. When either pin cannot be honoured — the story is held for length, or the material
+    does not carry it — this raises `PinRefused` naming the pin and what the material offered. It
+    never falls back to "the material decided": a silent fallback is the omission the pin exists to
+    stop. Without a pin nothing is read, nothing is recorded, and the contract is byte-identical.
     """
     # Imported here: `placement` reads this module for the per-page rules, so the arrow is local.
     from app.composition.intent.placement import pages_of, place_item
@@ -687,8 +652,21 @@ def build_intent(
     heuristic = _choose_lead(items)
     lead_index = heuristic
     overridden: Mapping[str, Any] | None = None
+    ids = [str(row.get("id")) for row in items]
     opened = None if sequence is None else sequence.opening_item
-    if opened is not None:
+    pinned = None if pin is None else pinned_lead(ids, pin=pin)
+    if pinned is not None:
+        # The documented authority wins, and the answer it displaced is named rather than dropped.
+        # A sequence may not override a pin: the sequence's own answer, or the heuristic's when it
+        # supplied none, is what the record says the pin overrode (TASK-DK0326 falsifier 2).
+        lead_index = ids.index(pinned)
+        displaced = opened if opened is not None else str(items[heuristic].get("id"))
+        if displaced != pinned:
+            overridden = {
+                "code": "sequence" if opened is not None else "most-paragraphs",
+                "item": displaced,
+            }
+    elif opened is not None:
         found = next((i for i, row in enumerate(items) if str(row.get("id")) == opened), None)
         if found is None:
             raise ContractError(f"the sequence opens page one on {opened!r}, which has no item")
@@ -726,6 +704,10 @@ def build_intent(
         and not any(block.get("kind") == "image" for block in body)
         and str(envelope.get("kind") or "") not in MEDIA_KINDS
     ):
+        if pinned is not None:
+            # The pin cannot be honoured, and the two names are the point: the pin, and the field
+            # the material offers instead.
+            raise PinRefused("lead", pinned, pin.at if pin else "", {"why": "no-blocks-to-print"})
         raise ContractError(f"item {envelope.get('id')!r} has no paragraph blocks to print")
 
     # A story prints whole or it is held (TASK-DK0300). Each story is placed ONCE, at the page it
@@ -734,6 +716,9 @@ def build_intent(
     # edition position, so that would be a measurement of a different paper.
     budget = MAX_EDITION_PAGES - 1  # the close page is the edition's, not a story's
     ranked = [lead_index, *(index for index in range(len(items)) if index != lead_index)]
+    # The owner's reservations come before the material's fill: a must-print story that is placed
+    # last is a story that gets what is left, which is the same defect as holding it.
+    ranked = order(ranked, pin=pin, ids=ids)
     pages: list[Page] = []
     unit_findings: list[Finding] = []
     held_extra: list[Held] = []
@@ -805,6 +790,16 @@ def build_intent(
             "figure": _as_placed(unit.figure, printed_names, "figure"),
             "pull_quote": _as_placed(unit.quote, printed_names, "pull_quote"),
         }
+
+    # A pin that the paginator could not honour refuses here, with both names, before the contract
+    # states a paper that quietly dropped the owner's exception. It does not fall back to "the
+    # material decided", and it does not hold the story in silence (TASK-DK0326 falsifiers 3, 4).
+    refuse_unprinted(
+        pin,
+        printed=[ids[index] for index in printed_items],
+        ranged=frozenset(page.item for page in pages if page.ranges),
+        held={str(row.item): row.as_dict() for row in held_extra},
+    )
 
     if placed is None:
         # No story fits whole: the edition prints no story and says so. A paper that cuts one to
@@ -956,10 +951,12 @@ def build_intent(
         lead=Lead(
             item=str(envelope["id"]),
             title=str(envelope.get("title") or ""),
-            # The sequence's answer, when it supplied one; the heuristic's otherwise. The code says
-            # which, so an archived edition states who decided the lead rather than leaving it to be
-            # inferred from the contract's age (Q103 §1).
-            reason=Reason(
+            # The owner's pin, when there was one; the sequence's answer, when it supplied one; the
+            # heuristic's otherwise. The code says which, so an archived edition states who decided
+            # the lead rather than leaving it to be inferred from the contract's age (Q103 §1).
+            reason=pin.record("lead", str(envelope["id"]))
+            if pin is not None and pinned is not None
+            else Reason(
                 "source" if opened is not None else "lead",
                 "sequence"
                 if opened is not None
@@ -974,7 +971,7 @@ def build_intent(
             ),
             overridden=overridden,
         ),
-        pages=tuple(pages),
+        pages=page_pins(pages, pin=pin),
         item_devices=item_devices or {lead_id: devices},
         structure=structure,
         held=held,

@@ -38,6 +38,7 @@ from typing import Any, Protocol, cast
 
 from app.composition.intent import build_intent, check_contract, surface_plan
 from app.composition.intent.contract import reconciled
+from app.composition.intent.pin import PinRefused, read_pin
 from app.composition.layout import (
     PageGeometry,
     Placement,
@@ -176,7 +177,14 @@ async def _compose(
 
     material, origins, lengths = _material(profile, pool)
     try:
-        contract = build_intent(material, shape=SHAPE)
+        # The owner's pin for this edition, read from the paper's own setting: the story that
+        # leads and the stories that must print. A paper with no pin composes as it always did.
+        contract = build_intent(material, shape=SHAPE, pin=read_pin(layout))
+    except PinRefused as refused:
+        # The pin cannot be honoured. Both names — the pin and what the material offered — are
+        # the record: a paper that quietly dropped the owner's exception is the defect this
+        # engine exists to stop, so the refusal keeps its names instead of becoming `plan-failed`.
+        raise IntentRefused("pin-refused", **refused.params) from refused
     except Exception as reason:
         # The plan build is the new engine's whole decision. Whatever it raises
         # is a refusal this module cannot repair, and the edition must say so.
