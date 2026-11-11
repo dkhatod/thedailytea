@@ -56,8 +56,16 @@ own head and deck, and the sequence states why each story has the space it has. 
    text; the accounting still closes.
 5. Page counts for all four snapshots and both shapes, estimate and measured, reported with the pass named.
 
-**Open, for the owner:** the page-count default (a target, or a cap), the phone/desktop difference, and what happens when
-the lead alone exceeds the target.
+**Decided by the owner, 2026-11-11.**
+
+| question | answer | what it means |
+|---|---|---|
+| the page count | **a range, 4 to 16** | material decides within the range: a thin day is not padded to 8, a heavy day is not truncated at 8. Two editions may differ a lot in size, and that is the point |
+| when the lead is longer than its share | **hold the rest, and name it** | the other stories wait for the next edition with a reason on each; the paper stays one coherent read per day |
+| the phone | **same stories, more pages** | A4 aims inside 4–16; the phone carries the same stories in the same order at whatever page count results. One paper, two paginations — not two papers |
+
+So the sequence's job is: place the lead, then the other stories, until the edition reaches the range's ceiling or the
+material runs out — never past 4 unless the day is genuinely thin, and never padded to reach 4.
 
 ## Budget
 - max_attempts: 3
