@@ -1,0 +1,132 @@
+---
+id: TASK-DK0288
+title: "A kept promo does not print under the article's title"
+owner: "Dhruv Khatod"
+branch: ""
+base: "79d35c618c30fbec311b19c7d71b2b5272954a1b"        # HEAD sha at task creation; the gate diffs base..HEAD
+status: NOT_STARTED
+subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
+depends_on: []        # e.g. ["TASK-041"]
+created: "2026-11-11"
+updated: "2026-11-11"
+---
+
+## Goal
+
+A block we could not prove belongs to the article never carries the article's head. It prints, it prints in order, and it
+is labelled for what it is — the publisher's own material — so a reader is never told the article wrote it.
+
+## Non-goals
+
+- Deciding that these blocks are promos and excluding them. That needs link evidence from a fresh fetch (see Blockers).
+- Any phrase list ("Read our…", "Check out…"). Excluded by review twice.
+- Placement: `TASK-DK0286`/`TASK-DK0287` own where the block prints.
+
+## Definition
+
+**Reading.** The owner read `long-read` A9 and asked whether the item was being split into a closing note. It is not: A9
+holds blocks 46–49, which are the **newsletter's recommendations for other articles** — "Understand and resist Broke
+Behavior.", "Miuccia Prada is worth $4.8B… Read our Spyplane Deep Dive.", "This is why hemmed jeans look horrible…". They
+are kept as `exclusion.unresolved` because the per-block rule cannot prove they are furniture, and — after `DK0270` P1b —
+they print under the **article's own title**. So the paper attributes the publisher's cross-promo to the article.
+
+The owner's instinct ("it is closing *for the article*") is right about genuine closing material and wrong about these
+blocks — they are not the article's end at all; the article's last block is a picture. The defect is identity, not
+placement.
+
+**Assumptions.** (1) A block in a closing run that survives the per-block rule is, by definition, **not proven to be the
+article's own text** — so it must not carry the article's head. No classification is needed to say that; the existing
+disposition already says it. (2) `region_label`/`own_title` are the one home for the words. (3) A label is cheap and
+reversible; an exclusion is neither.
+
+**Ambition.** Goal beyond the goal: the paper never claims authorship it cannot prove — the same rule as the head, applied
+to the tail.
+
+**Rewritten ask.** Every kept block of a closing run prints under a publisher label ("Also from this publisher"), not
+under the article's title; the label comes from one home; and no page whose head is the article's carries such a block
+unlabelled.
+
+**Falsifiers.**
+
+1. `long-read` (A4 and phone): blocks 46–48 print with the publisher label, and no page headed with the item's title
+   carries them unlabelled.
+2. The label is not used where it does not apply: a closing run with no kept blocks produces no label; ordinary article
+   text never carries it.
+3. Excluded blocks (43–45, 49) still do not print, and the disposition table from `DK0270` is unchanged.
+4. The words live in one place, and a test fails if two homes disagree.
+
+## Budget
+- max_attempts: 3
+- max_duration: 4h
+- max_tool_calls: 50
+
+## Exception policy
+- on_verification_failure: retry_once_then_block
+- on_seam_warning: recall_rules_then_continue
+- on_budget_exhausted: block_with_incomplete_list
+
+## Evidence plan
+<!-- For non-trivial work, use evidence-discipline before implementation.
+     Keep this proportional; for a mechanical task, say why it does not apply. -->
+
+- **Consumer and outcome:** What must receive or use the result?
+- **Plausible failure:** What could look correct here but fail at the boundary?
+- **Falsifier:** What independent check would catch it, and what valid case must pass?
+
+## Plan
+
+1. Decide the label's home (segments) and the plan field that carries it per block/region.
+2. Render it in the surface and assert on the plan.
+3. Rebuild once and check long-read A4 and phone.
+
+## Progress
+- <date>: <what happened, what was decided>
+
+## Recall
+<!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
+     The gate (check --fail-on-seam) requires a line per touched seam domain. -->
+
+## Artifacts
+- <PR URL, migration files, ADR links>
+
+## Claims
+<!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even
+     if it says "nothing beyond this row" - a claim without its negative is the defect this
+     column exists to stop. `make audit-tasks` checks this file and every other.
+     Legacy files still use the structured `- kind:` list below; both shapes are accepted. -->
+
+| claim | probe | result | not proved |
+|---|---|---|---|
+| <one sentence a reader would recognise> | `<exact command>` or `path/to/artifact.json` -> `<field>` | <the number or the pass count> | <what this does not cover> |
+
+<!-- Legacy shape, still accepted:
+- kind: command_ran
+  command: make verify-fast
+  result: pass
+- kind: file_exists
+  path: backend/app/plugins/rss.py
+- kind: criterion_met
+  criterion: <text from Goal>
+  evidence: <link or command output>
+- kind: criterion_not_met
+  criterion: <text from Goal>
+-->
+
+## Blockers
+
+- **The stronger fix needs a fresh fetch.** These blocks are provably the publisher's because their targets point at other
+  articles — evidence we only started keeping in `TASK-DK0279`. The frozen corpus predates it, so on this material the
+  label is the honest maximum. When a fresh fetch exists, a classification task can read the targets and exclude them.
+- none
+
+## Terminal Status
+- **Current state:**
+- **Next action:**
+- **PR:**
+- **Merge commit:**
+
+## Verification
+
+``` bash
+make verify-fast
+```
