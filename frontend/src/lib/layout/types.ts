@@ -297,6 +297,12 @@ export interface BlockPart {
   of: number;
   /** Lines printed before the cut, from the block's start. */
   splitAfterLines: number;
+  /**
+   * Where the cut falls in the block's text, in UTF-16 units (a browser string
+   * index), or null when the plan stated only a line count. A renderer cuts exactly
+   * here, so the drawn piece and the stated piece cannot disagree.
+   */
+  splitOffsetUtf16: number | null;
   /** Lines this piece draws. */
   lines: number;
 }

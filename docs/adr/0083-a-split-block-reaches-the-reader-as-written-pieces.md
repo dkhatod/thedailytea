@@ -34,11 +34,14 @@ We will carry the plan's piece on the block the reader draws.
    `part {index, of, splitAfterLines, lines}`. Absent means the block prints
    whole; that is the same shape a stored edition keeps, so older editions draw
    unchanged.
-2. The plan → reader adapter cuts each row to its own piece, from the plan's line
-   numbers only: the cut is placed at the same fraction of the text that the
-   plan's lines state, at a word boundary, and the two pieces join back into the
-   source text with the space the cut stood for. The adapter also spends the
-   plan's `lines` on such a row rather than estimating them.
+2. The plan states the cut in characters as well as lines: a continued row carries
+   `split_offset_utf16`, an index into its text in the unit a browser string
+   indexes with. The plan → reader adapter cuts at exactly that index, so the
+   drawn piece and the stated cut are one number. A plan that states lines only
+   (an older plan) is cut at the same fraction of the text its lines state, at a
+   word boundary; the two pieces join back into the source text either way. The
+   adapter also spends the plan's `lines` on such a row rather than estimating
+   them.
 3. The surface prints the piece it is handed and states the plan's numbers on it
    (`data-part`, `data-parts`, `data-split-after`, `data-lines`). It never cuts
    text on its own.
@@ -58,11 +61,9 @@ We will carry the plan's piece on the block the reader draws.
 
 ### Negative
 
-- The plan states the cut in lines; the adapter converts to characters. When the
-  reader's measure differs from the plan's page box, the drawn line count differs
-  from the stated one, though the drawn *words* are the plan's piece. Publishing a
-  character offset in the plan would close this; it is a plan schema change and is
-  not made here.
+- A page break is one cut, so a block split three ways would need three offsets;
+  the engine splits a paragraph in two, and a three-way split would have to say so
+  explicitly.
 - A split row's `lines` are the plan's, while its neighbours' are estimated, so a
   page's row total mixes one stated number with estimates. The reader is told.
 
@@ -79,9 +80,9 @@ We will carry the plan's piece on the block the reader draws.
 - **Clip in the surface from the break reason.** Leaves the plan's numbers in a
   reason, gives every surface its own copy of the cut, and lets the drawn piece
   disagree with the stated one.
-- **Publish `split_offset_utf16` on the plan row and cut exactly.** The right
-  end state; deferred because it changes the plan schema, which is a separate
-  decision with its own consumers (ledger, fold, slice build).
+- **Cut from the line count alone.** The first shape of this decision, and not
+  enough: a line count says what was decided, never where, so every renderer with
+  a different measure cut somewhere else. Taken, then replaced by the offset.
 - **Render the plan's page box in the reader.** Makes the drawn line count equal
   the stated one. It is a change to what the reader is, not to how a split
   prints, and is out of scope here.

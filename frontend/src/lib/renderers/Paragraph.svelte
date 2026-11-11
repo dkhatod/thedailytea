@@ -21,6 +21,7 @@
 	data-part={block.part?.index}
 	data-parts={block.part?.of}
 	data-split-after={block.part?.splitAfterLines}
+	data-split-at={block.part?.splitOffsetUtf16}
 	data-lines={block.part?.lines}
 >
 	{block.text}

@@ -56,6 +56,7 @@ const probe = await send("Runtime.evaluate", {
         part: Number(node.dataset.part),
         parts: Number(node.dataset.parts),
         split_after_lines: Number(node.dataset.splitAfter),
+        split_at: node.dataset.splitAt === undefined ? null : Number(node.dataset.splitAt),
         stated_lines: Number(node.dataset.lines),
         drawn_lines: lines(node),
         chars: text(node).length,

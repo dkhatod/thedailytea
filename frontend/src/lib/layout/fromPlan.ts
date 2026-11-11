@@ -68,6 +68,7 @@ interface PlanRow {
     index?: number;
     of?: number;
     split_after_lines?: number;
+    split_offset_utf16?: number | null;
     lines?: number;
   } | null;
   note?: boolean;
@@ -106,6 +107,8 @@ interface BlockParts {
   /** Pieces the block prints in, as the plan states it. */
   of: number;
   split: number;
+  /** Where the cut falls in the block's text, in UTF-16 units; null when the plan states none. */
+  offset: number | null;
   lines: Map<number, number>;
 }
 
@@ -218,8 +221,15 @@ function collectParts(pages: PlanPage[]): Map<string, BlockParts> {
         const index = Math.round(Number(part?.index));
         if (!part || !Number.isFinite(index) || index < 1 || typeof row.block !== 'number') continue;
         const key = `${page.item}#${row.block}`;
-        const entry = found.get(key) ?? { of: 0, split: 0, lines: new Map<number, number>() };
+        const entry = found.get(key) ?? {
+          of: 0,
+          split: 0,
+          offset: null,
+          lines: new Map<number, number>()
+        };
         entry.split = Math.max(entry.split, Math.round(Number(part.split_after_lines) || 0));
+        const offset = Math.round(Number(part.split_offset_utf16));
+        if (entry.offset === null && Number.isFinite(offset) && offset >= 0) entry.offset = offset;
         entry.lines.set(index, Math.max(1, Math.round(Number(part.lines) || 0)));
         entry.of = Math.max(entry.of, index, Math.round(Number(part.of) || 0));
         found.set(key, entry);
@@ -243,12 +253,36 @@ function cutAtWord(text: string, fraction: number): number {
 }
 
 /**
- * This page's piece of a block the plan split, from the plan's line numbers.
+ * A cut moved off a position that would break one written character in two.
  *
- * The plan states the cut in lines, not in characters, so the cut is placed at
- * the same fraction of the text the lines state. That keeps one author: the plan
- * says how much of the paragraph is here, and the drawing spends exactly that.
- * The halves join back into the whole text, with the space the cut stood for.
+ * The plan states the cut in UTF-16 units and this class cuts where it says. Two
+ * positions cannot be drawn as a line start, and both are moved *back* to the
+ * start of the character they sit in, so the halves still join exactly: between a
+ * base letter and its combining mark (`e` + U+0301), and between the two halves of
+ * a surrogate pair (an emoji). Neither loses a character; the first would print a
+ * bare accent at the top of the next piece, the second a broken glyph.
+ */
+function drawnCut(text: string, at: number): number {
+  let cut = Math.max(0, Math.min(text.length, at));
+  if (cut > 0 && cut < text.length) {
+    const inside = text.charCodeAt(cut);
+    const before = text.charCodeAt(cut - 1);
+    const halfPair = before >= 0xd800 && before <= 0xdbff && inside >= 0xdc00 && inside <= 0xdfff;
+    if (halfPair || /\p{M}/u.test(text[cut])) cut -= 1;
+  }
+  while (cut > 0 && /\p{M}/u.test(text[cut])) cut -= 1;
+  return cut;
+}
+
+/**
+ * This page's piece of a block the plan split, from the plan's own numbers.
+ *
+ * The plan states where the cut is, in UTF-16 units, and that number is the cut:
+ * the words before it print on the first piece and the words after it on the next.
+ * A plan that states lines but no offset (an older plan, or a fixture built by
+ * hand) is cut at the same fraction of the text its lines state, at a word
+ * boundary — the best a line count can say. Either way the halves join back into
+ * the whole text with the one space the cut stands for.
  */
 function partText(
   text: string,
@@ -262,11 +296,13 @@ function partText(
   if (total <= 0) return null;
   const before = at === 1 ? 0 : parts.split + after.filter(([piece]) => piece < at).reduce((sum, [, drawn]) => sum + drawn, 0);
   const drawn = parts.lines.get(at) ?? 1;
-  const from = cutAtWord(text, before / total);
-  const to = at === parts.of ? text.length : cutAtWord(text, (before + drawn) / total);
+  const exact = parts.offset !== null && parts.offset > 0 && parts.offset <= text.length ? drawnCut(text, parts.offset) : null;
+  const from = exact === null ? cutAtWord(text, before / total) : at === 1 ? 0 : exact;
+  const to =
+    exact !== null ? (at === parts.of ? text.length : exact) : at === parts.of ? text.length : cutAtWord(text, (before + drawn) / total);
   return {
     text: text.slice(from, to).trim(),
-    part: { index: at, of: parts.of, splitAfterLines: parts.split, lines: drawn }
+    part: { index: at, of: parts.of, splitAfterLines: parts.split, splitOffsetUtf16: parts.offset, lines: drawn }
   };
 }
 

@@ -31,11 +31,18 @@ const GRID = (columns: number, measure: number, characters: number) => ({
 });
 
 /** Two pages printing one block: the whole text on both, a piece named on each. */
-function splitPlan(text: string, split: number, here: number, there: number): Plan {
+function splitPlan(
+  text: string,
+  split: number,
+  here: number,
+  there: number,
+  offset?: number
+): Plan {
   const part = (index: number, lines: number) => ({
     index,
     of: 2,
     split_after_lines: split,
+    ...(offset === undefined ? {} : { split_offset_utf16: offset }),
     lines
   });
   return {
@@ -140,6 +147,8 @@ interface Piece {
   index: number;
   lines: number;
   split: number;
+  /** The cut the row states, in UTF-16 units, or null when it states a line count only. */
+  offset: number | null;
   whole: string;
 }
 
@@ -158,6 +167,9 @@ function piecesOf(plan: Plan): Map<string, Piece[]> {
             index: Number(row.part.index),
             lines: Number(row.part.lines),
             split: Number(row.part.split_after_lines),
+            offset: row.part.split_offset_utf16 === undefined || row.part.split_offset_utf16 === null
+              ? null
+              : Number(row.part.split_offset_utf16),
             whole: row.text ?? ''
           }
         ]);
@@ -231,6 +243,16 @@ describe('every continued block of a plan', () => {
         expect(new Set(halves.map((piece) => piece.whole)).size, `${where}: one source text`).toBe(1);
         const whole = halves[0].whole;
         const texts = halves.map((piece) => drawn.get(`${key}#${piece.index}`) ?? '');
+        // Where the plan states the cut in characters, that is the cut the adapter used:
+        // the head is exactly the text before it and the tail exactly the text after it.
+        for (const piece of halves) {
+          const offset = piece.offset;
+          if (offset === null) continue;
+          const head = drawn.get(`${key}#1`) ?? '';
+          const tail = drawn.get(`${key}#2`) ?? '';
+          expect(head, `${where}: head at the stated offset`).toBe(whole.slice(0, offset).trim());
+          expect(tail, `${where}: tail at the stated offset`).toBe(whole.slice(offset).trim());
+        }
         // Falsifier 4: no word printed twice, none dropped.
         expect(texts.every((text) => text.length > 0), `${where}: a piece drew nothing`).toBe(true);
         expect(whole.startsWith(texts[0]), `${where}: the first piece opens the block`).toBe(true);
@@ -238,4 +260,88 @@ describe('every continued block of a plan', () => {
       }
     });
   }
+});
+
+/**
+ * The cut the plan states, used exactly. `split_offset_utf16` is what ADR-0082
+ * alternative C publishes: an index into the block's text in UTF-16 units, which
+ * is what a browser string indexes with, so the drawing cuts where the plan cut
+ * and stops inferring a proportion from a line count.
+ */
+describe('a cut the plan places exactly', () => {
+  const text = 'Events like this exist mostly because marketing departments need one. The rest of the paragraph runs on.';
+  const at = text.indexOf('The rest');
+
+  it('cuts at the stated offset, and the pieces join byte for byte', () => {
+    const { edition } = editionFromPlan(splitPlan(text, 1, 1, 1, at));
+    const [head, tail] = edition.items.map((item) => item.body?.[0]);
+    expect(head?.kind === 'paragraph' ? head.text : '').toBe(text.slice(0, at).trim());
+    expect(tail?.kind === 'paragraph' ? tail.text : '').toBe(text.slice(at).trim());
+    expect(head?.kind === 'paragraph' ? head.part?.splitOffsetUtf16 : null).toBe(at);
+    // The space the cut stood for is the only character either piece drops.
+    expect(`${head?.kind === 'paragraph' ? head.text : ''} ${tail?.kind === 'paragraph' ? tail.text : ''}`).toBe(text);
+  });
+
+  it('counts the offset in UTF-16 units, not code points', () => {
+    // An emoji is two UTF-16 units and one code point: a renderer indexing its string
+    // meets the cut in UTF-16, so the plan states it there.
+    const withEmoji = 'Happy 🎉 days arrive before the rain does. Then the evening falls.';
+    const cut = withEmoji.indexOf('Then the');
+    // The emoji is two UTF-16 units, so an offset counted in code points would fall
+    // one unit short of the word it names.
+    expect(withEmoji.slice(0, cut).length).toBe('Happy 🎉 days arrive before the rain does. '.length);
+    expect([...withEmoji.slice(0, cut)].length).toBe(cut - 1);
+    const { edition } = editionFromPlan(splitPlan(withEmoji, 1, 1, 1, cut));
+    const [head, tail] = edition.items.map((item) => item.body?.[0]);
+    const headText = head?.kind === 'paragraph' ? head.text : '';
+    const tailText = tail?.kind === 'paragraph' ? tail.text : '';
+    expect(headText).toBe(withEmoji.slice(0, cut).trim());
+    expect(tailText).toBe(withEmoji.slice(cut).trim());
+    expect(`${headText} ${tailText}`).toBe(withEmoji);
+  });
+
+  it('will not cut inside one written character, and loses no bytes doing it', () => {
+    // The case an offset cannot express: the plan's cut falls between `e` and its
+    // combining acute (U+0301). The drawing moves back to the start of the letter, so
+    // the accent keeps its base and the pieces are exact slices of the source. The
+    // space between the pieces is the one the cut replaced — no character is lost,
+    // and nothing is rounded to make the join look tidy.
+    const combining = 'A cafe\u0301 opens beside the harbour while the ferries wait.';
+    const inside = combining.indexOf('\u0301');
+    const { edition } = editionFromPlan(splitPlan(combining, 1, 1, 1, inside));
+    const [head, tail] = edition.items.map((item) => item.body?.[0]);
+    const headText = head?.kind === 'paragraph' ? head.text : '';
+    const tailText = tail?.kind === 'paragraph' ? tail.text : '';
+    expect(headText).toBe(combining.slice(0, inside - 1).trim());
+    expect(tailText).toBe(combining.slice(inside - 1).trim());
+    expect(headText.startsWith('A caf')).toBe(true);
+    expect(tailText.startsWith('e\u0301')).toBe(true);
+    expect(combining.length - headText.length - tailText.length).toBeLessThanOrEqual(1);
+  });
+
+  it('will not cut between the halves of a surrogate pair', () => {
+    const pair = 'Rain 🎉 falls on the harbour and the ferries keep their times.';
+    const mid = pair.indexOf('🎉') + 1; // between the two UTF-16 units of the emoji
+    const { edition } = editionFromPlan(splitPlan(pair, 1, 1, 1, mid));
+    const [head, tail] = edition.items.map((item) => item.body?.[0]);
+    const headText = head?.kind === 'paragraph' ? head.text : '';
+    const tailText = tail?.kind === 'paragraph' ? tail.text : '';
+    expect(headText).toBe(pair.slice(0, mid - 1).trim());
+    expect(tailText).toBe(pair.slice(mid - 1).trim());
+    expect(`${headText} ${tailText}`).toBe(pair);
+  });
+
+  it('joins byte for byte at every word boundary the plan could state', () => {
+    const many = Array.from({ length: 30 }, (_, index) => `word${index}`).join(' ');
+    const bounds = [...many.matchAll(/word\d+/g)].map((match) => match.index ?? 0).slice(1);
+    for (const offset of bounds) {
+      const { edition } = editionFromPlan(splitPlan(many, 1, 1, 1, offset));
+      const [head, tail] = edition.items.map((item) => item.body?.[0]);
+      const headText = head?.kind === 'paragraph' ? head.text : '';
+      const tailText = tail?.kind === 'paragraph' ? tail.text : '';
+      expect(headText, `offset ${offset}`).toBe(many.slice(0, offset).trim());
+      expect(tailText, `offset ${offset}`).toBe(many.slice(offset).trim());
+      expect(`${headText} ${tailText}`, `offset ${offset}`).toBe(many);
+    }
+  });
 });

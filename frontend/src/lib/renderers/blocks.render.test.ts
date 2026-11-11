@@ -63,7 +63,7 @@ describe('placed article media', () => {
 					{
 						kind: 'paragraph',
 						text: 'Events like this, along with brand dinners.',
-						part: { index: 2, of: 2, splitAfterLines: 2, lines: 4 }
+						part: { index: 2, of: 2, splitAfterLines: 2, splitOffsetUtf16: 39, lines: 4 }
 					}
 				]
 			}
@@ -71,6 +71,7 @@ describe('placed article media', () => {
 		expect(html).toContain('data-part="2"');
 		expect(html).toContain('data-parts="2"');
 		expect(html).toContain('data-split-after="2"');
+		expect(html).toContain('data-split-at="39"');
 		expect(html).toContain('Events like this, along with brand dinners.');
 	});
 	it('states no piece for a paragraph the plan printed whole', () => {

@@ -153,19 +153,20 @@ def _blocks(page: Page, contract: Contract) -> list[dict[str, Any]]:
             continue
         block = int(params["block"])
         split = int(params.get("split_after_lines") or params.get("lines_before") or 0)
+        # The cut in characters, when the record states one: the drawing cuts exactly there
+        # (ADR-0083). A record that states lines only adds no key, so the row says no offset
+        # rather than a made-up one.
+        stated = params.get("split_offset_utf16")
+        cut = {} if stated is None else {"split_offset_utf16": int(stated)}
         continued_parts.setdefault(block, {}).update(
             {
                 int(params["from_page"]): {
-                    "index": 1,
-                    "of": 2,
-                    "split_after_lines": split,
-                    "lines": int(params.get("lines_before") or split),
+                    "index": 1, "of": 2, "split_after_lines": split,
+                    "lines": int(params.get("lines_before") or split), **cut,
                 },
                 int(params["to_page"]): {
-                    "index": 2,
-                    "of": 2,
-                    "split_after_lines": split,
-                    "lines": int(params.get("lines_after") or 0),
+                    "index": 2, "of": 2, "split_after_lines": split,
+                    "lines": int(params.get("lines_after") or 0), **cut,
                 },
             }
         )
