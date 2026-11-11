@@ -47,12 +47,36 @@ column on the same page, then to the next page — capacity per column, not per 
 continues in the next, with the existing continuation rules; a block taller than a page keeps its current escape
 (`break.block-too-tall`).
 
+**Owner's decision, 2026-11-11: relax the character floor for a multi-column body.** The arithmetic that decided it, checked
+by hand at A4's 657.6px content width and 15px body (7.5px per character):
+
+| columns | column width | characters | stance allows 52–62 |
+|---|---|---|---|
+| 1 | 657.6 | 87.7 | too wide — this is the 465px measure clamp |
+| 2 | 316.8 | 42.2 | **below the floor** |
+| 3 | 203.2 | 27.1 | below the floor |
+| 4 | 146.4 | 19.5 | below the floor |
+
+and 52 characters in two columns needs **804px of a 793.7px page** — so with one range, multi-column A4 is geometrically
+impossible. The 52–62 range is a **single-column reading rule**; real newspaper columns run 30–45. So:
+
+- **`[measure] characters` stays the single-column rule** (52–62) and applies when a page's body is one column.
+- **`[measure] characters_multi` is added** as the multi-column rule, proposed 30–45, and applies when the body is two or
+  more columns. 2 columns at 316.8px = 42.2 → **legal**; 3 at 203.2 = 27.1 → **not legal** until the margins or the body size
+  change, and the box must refuse it with the number.
+- **`columns_body` becomes real**: the stance's list is tried in order, the first count whose column width clears
+  `characters_multi` wins, and the plan states which and why (the same evidence shape as the stance choice).
+
 **Ambition.** Goal beyond the goal: the page's geometry is *earned* — the stance chooses the columns, the box measures them,
 and no page carries a column of white it never asked for.
 
-**Rewritten ask.** Give the box its column count from the stance, split the content width into that many columns with a
-gutter, place blocks column by column, and report the fill of every page. The measure becomes the column width, so
-`--dt-measure-px` no longer truncates the column.
+**Rewritten ask.** Two phases, in this order.
+
+- **Phase A (stance + surface, `d4240bf9`)**: add `characters_multi`, make the box derive a column count from
+  `columns_body` and the new range, carry `{columns, column_w, gutter}` in the plan, and give the surface `column-count` /
+  `column-gap` driven by those plan fields — no hard-coded numbers in the CSS.
+- **Phase B (paginator, `aafa63dd`)**: place blocks column by column, capacity per column, continuation and devices across
+  a column break.
 
 **Falsifiers.**
 

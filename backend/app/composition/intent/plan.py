@@ -498,25 +498,17 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
     ]
     for index, (page, source_page) in enumerate(content):
         body = _source_body(contract, source_page.item)
-        # The page states whether it begins the piece it prints (`contract.Page.opens`), so the
-        # incoming cue is that fact and not a second reading of the pages.
-        # A capped lead continues after the other stories, so the page it came from is stated on
-        # the page (`Page.continues_from`), not assumed to be the one before it (TASK-DK0296).
+        # `continues_from`: the page a piece came from when another story interrupted it.
         from_page = source_page.continues_from or page["number"] - 1
         page["jump_in"] = (
             None if source_page.opens else f"continued from {_page_label(shape, from_page)}"
         )
-        # Read from the block that continues on the next page, not from the page's identity:
-        # `long-read` A4 page 6 ends story A and starts B, whose next page continues it.
+        # The block that continues on the next page, read from the block and not the identity.
         following = content[index + 1][1] if index + 1 < len(content) else None
         continuing = continues_on_next(source_page, following, body)
-        # The same link stated from the other end: a page whose material continues somewhere other
-        # than the next page says where, so the cue never sends a reader to another story.
+        to_page = source_page.continues_on or page["number"] + 1  # material past another story
         if source_page.continues_on is not None:
             continuing = continuing or source_page.blocks[-1]
-            to_page = source_page.continues_on
-        else:
-            to_page = page["number"] + 1
         page["jump_out"] = (
             None if continuing is None else f"Continued on {_page_label(shape, to_page)}"
         )
