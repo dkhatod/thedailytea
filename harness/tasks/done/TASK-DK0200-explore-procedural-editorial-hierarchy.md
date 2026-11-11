@@ -332,3 +332,4 @@ PYTHONPATH=backend uv run pytest scripts/composition_workbench/tests -q   # 148 
 
 Drift probe, two studios in a real browser: 253 pages (harbour) and 148 pages
 (mixed kinds), every region drawn within 4 px of its plan.
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

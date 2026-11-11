@@ -183,7 +183,7 @@ refs: docs/mockups/reader/edition-art-directions.html (7 sheets),
   ground needs a voice field — both are the ADR's work, now with evidence.
 - **Next action:** TASK-DK0193 — the ADR: voice, ornament slot, shaped
   continuation, and `page_fill` as an error rather than a warning.
-- **PR:** none yet
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101
 - **Merge commit:**
 
 ## Verification

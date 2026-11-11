@@ -81,3 +81,4 @@ Do not change settings semantics, scheduling, or add motion outside the settings
 ## Verification
 
 Full gate: `uv run harness/bin/harness.py task update TASK-DK0160 --status READY_FOR_REVIEW --full` — passed (`make verify-full`).
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

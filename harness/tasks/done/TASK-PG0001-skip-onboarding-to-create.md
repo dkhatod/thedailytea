@@ -114,3 +114,4 @@ A user who skips onboarding can confirm creation of a user-owned `front_page` pa
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

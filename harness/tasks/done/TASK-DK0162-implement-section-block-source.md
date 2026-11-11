@@ -92,3 +92,4 @@ Opening geometry, pagination redesign, Spotify, new source integrations, global 
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

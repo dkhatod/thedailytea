@@ -99,3 +99,4 @@ Do not implement composition changes, rewrite history, accept proposals, or edit
 ``` bash
 make verify-docs
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

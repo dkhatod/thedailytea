@@ -207,3 +207,4 @@ Done means:
 ``` bash
 make verify-full  # 2026-11-01, on the final revision: green (381 Playwright passed)
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

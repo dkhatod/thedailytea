@@ -127,3 +127,4 @@ Login, logout, `GET /me`, the session dependency, invites, the onboarding endpoi
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

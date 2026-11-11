@@ -733,3 +733,4 @@ Expected: the gate runs `make verify-fast` and accepts the transition.
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

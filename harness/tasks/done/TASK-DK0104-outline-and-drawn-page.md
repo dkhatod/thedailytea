@@ -196,3 +196,4 @@ from `/home`, `/sources` and each paper, with the open section in the URL.
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

@@ -146,3 +146,4 @@ code cannot drift (a test parses the constants table).
 make verify-fast
 uv run python scripts/check_page_contract.py --edition latest --recompose
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

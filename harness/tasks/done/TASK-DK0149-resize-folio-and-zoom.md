@@ -91,3 +91,4 @@ Do not change composition, print geometry, saved paper settings, or remove previ
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

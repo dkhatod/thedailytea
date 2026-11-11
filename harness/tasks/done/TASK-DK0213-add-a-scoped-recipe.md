@@ -108,7 +108,7 @@ Done means a user can install a recipe through the API without code, another use
 ## Terminal Status
 - **Current state:** READY_FOR_REVIEW. Recipe catalog and install API are complete.
 - **Next action:** Review and merge. The frontend settings card for recipes is a later slice.
-- **PR:** none yet
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101
 - **Merge commit:** none yet
 
 ## Verification

@@ -82,3 +82,4 @@ Do not change production preview, Svelte, data, source assignment or composition
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

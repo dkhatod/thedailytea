@@ -129,3 +129,4 @@ them to a refresh without a warning, and cannot wipe a layout by accident.
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

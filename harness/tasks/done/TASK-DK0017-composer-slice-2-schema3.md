@@ -140,3 +140,4 @@ make verify-fast
 uv run pytest backend/tests/test_schema_invariants.py -q -m slow
 uv run python scripts/gen_schema_doc.py --check
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

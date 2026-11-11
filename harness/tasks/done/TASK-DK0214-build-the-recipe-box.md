@@ -170,4 +170,4 @@ make docs-drift
 uv run pytest backend/tests/test_recipe_preview.py backend/tests/test_recipes_api_db.py -q
 cd frontend && npm run check && npm run test:unit -- --run && npm run test:e2e:smoke
 ```
-
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

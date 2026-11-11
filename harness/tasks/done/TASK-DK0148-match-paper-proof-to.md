@@ -89,3 +89,4 @@ Do not replace the real draft proof with static mock content, remove settings, o
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

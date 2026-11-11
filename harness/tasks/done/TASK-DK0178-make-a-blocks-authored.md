@@ -132,3 +132,4 @@ reaching for.
 ``` bash
 uv run pytest backend/tests -q
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

@@ -82,3 +82,4 @@ Do not modify production Svelte or composition behavior; simulated data and save
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

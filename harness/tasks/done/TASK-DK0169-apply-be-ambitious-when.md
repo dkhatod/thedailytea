@@ -74,3 +74,4 @@ Do not add model calls, new gates, or task template fields.
 ``` bash
 uv run harness/bin/harness.py task update TASK-DK0169 --status READY_FOR_REVIEW --docs-only
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

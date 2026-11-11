@@ -90,3 +90,4 @@ Do not change preview composition, zoom persistence, or the meaning of the view 
 ``` bash
 TDT_WORKERS=3 make verify-full
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

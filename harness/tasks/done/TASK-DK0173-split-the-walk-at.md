@@ -132,3 +132,4 @@ passes with `COMPOSER_VERSION` unmoved.
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

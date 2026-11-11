@@ -86,3 +86,4 @@ Do not change touch/drag navigation, page rendering or loading, keyboard navigat
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

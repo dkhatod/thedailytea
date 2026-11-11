@@ -169,3 +169,4 @@ Conflicts with existing rules (ADR required):
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

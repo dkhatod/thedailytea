@@ -81,3 +81,4 @@ Do not implement or accept the proposed contract.
 ``` bash
 make verify-docs
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

@@ -142,3 +142,4 @@ Keep one schema-driven SourceSettingsCard component that owns the existing form 
 ## Verification
 
 Final make verify-fast, 467 unit tests, 148 complete Chromium browser tests, and earlier 932 full backend/harness tests passed (six backend skips). The complete browser suite used the normal preview port and a fresh fake API at 4187. Screenshot inspected. No full-command success claim: the literal full command encountered the occupied preview port before the separate successful browser run.
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

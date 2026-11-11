@@ -147,3 +147,4 @@ final claim can be verified against it.>
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

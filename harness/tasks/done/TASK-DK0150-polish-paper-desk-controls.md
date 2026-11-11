@@ -108,3 +108,4 @@ Do not change composition, saved paper settings, print geometry, or the notebook
 ``` bash
 make verify-full
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

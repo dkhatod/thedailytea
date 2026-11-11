@@ -102,3 +102,4 @@ No production code, dependency, model, publisher-specific selector, or broadenin
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

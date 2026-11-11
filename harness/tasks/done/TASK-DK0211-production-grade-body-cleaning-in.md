@@ -83,7 +83,7 @@ Done means the experimental plan and the drawn page agree on the cleaned body, t
 ## Terminal Status
 - **Current state:** READY_FOR_REVIEW. Experimental composer only; production composer, ingestion, plugins, API, and database are untouched.
 - **Next action:** Review the drawn review sheet, then merge.
-- **PR:** none yet
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101
 - **Merge commit:** none yet
 
 ## Verification

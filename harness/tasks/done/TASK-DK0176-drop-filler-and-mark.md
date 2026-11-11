@@ -117,3 +117,4 @@ stands as what answers the slow-day case.
 ``` bash
 make verify-docs
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

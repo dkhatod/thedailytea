@@ -147,3 +147,4 @@ actually printed.
 make verify-fast
 uv run pytest backend/tests -q
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

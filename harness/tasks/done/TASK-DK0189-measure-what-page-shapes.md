@@ -202,7 +202,7 @@ so the calibration check the design asks for does not exist yet.
   on the way, and residual one-row drift is recorded, not hidden.
 - **Next action:** align on the version-9 scope (shape stage + voice property +
   a shaped continuation), then write the ADR before any composer code.
-- **PR:** none yet
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101
 - **Merge commit:**
 
 ## Verification

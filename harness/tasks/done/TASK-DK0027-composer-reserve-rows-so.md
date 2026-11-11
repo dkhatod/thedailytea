@@ -142,3 +142,4 @@ a section's first page and draws nothing it was not told to.
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

@@ -123,3 +123,4 @@ a reader can reach a source by typing a name or a tag.
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

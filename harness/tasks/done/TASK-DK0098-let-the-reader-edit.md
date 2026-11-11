@@ -167,3 +167,4 @@ Design: `docs/composer-extensibility.md` §3 (E2), §9; ADR-0038.
 ``` bash
 make verify-full
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

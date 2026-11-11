@@ -81,3 +81,4 @@ Do not change production settings or composition semantics. The mockup uses simu
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

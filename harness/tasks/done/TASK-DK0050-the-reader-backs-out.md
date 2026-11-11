@@ -167,3 +167,4 @@ cannot turn a page on the paper behind it.
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

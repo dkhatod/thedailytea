@@ -85,3 +85,4 @@ Do not alter reorder behavior or remove the compact rail summary.
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

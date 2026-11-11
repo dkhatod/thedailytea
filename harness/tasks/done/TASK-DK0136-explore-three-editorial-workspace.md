@@ -85,3 +85,4 @@ Do not modify production frontend, backend, preview semantics or the existing st
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

@@ -123,3 +123,4 @@ every hint is visible text, not a `title` attribute.
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

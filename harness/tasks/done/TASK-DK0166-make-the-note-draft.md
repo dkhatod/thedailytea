@@ -133,3 +133,4 @@ Provisional. The owner approved starting the note queue in the current worktree 
 ``` bash
 make verify-full
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

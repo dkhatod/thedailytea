@@ -664,3 +664,4 @@ Final-revision gate: **not run**. After implementation, follow the Plan and reco
 Late-reclaim probe (2026-11-07): `uv run pytest backend/tests/test_dk0164_late_reclaim_probe.py -q` — 1 passed, 1 xfailed. The passing case is today's behavior; the strict `xfail` is the target. Ruff and Pyrefly clean. Tag-routing work moved to TASK-DK0165, so this task no longer changes source tags.
 
 Budget: the owner raised the approved limit to 1,700 tool calls; 24 elapsed hours from the original start are still in force.
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

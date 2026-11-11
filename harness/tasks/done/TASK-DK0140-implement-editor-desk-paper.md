@@ -106,3 +106,4 @@ Do not change paper composition semantics or discard advanced controls.
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

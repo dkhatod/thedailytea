@@ -121,3 +121,4 @@ ask for "starting soonest" without editing layout JSON.
 npx vitest run          # in frontend/
 npx playwright test src/routes/papers/settings.layout.e2e.ts
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

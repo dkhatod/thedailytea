@@ -120,3 +120,4 @@ No product code, schema migration, new source integration, Spotify implementatio
 ## Verification
 
 Docs-only gate: `uv run harness/bin/harness.py task update TASK-DK0161 --status READY_FOR_REVIEW --docs-only`.
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

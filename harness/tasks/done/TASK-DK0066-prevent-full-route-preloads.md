@@ -155,3 +155,4 @@ keep the existing pointer/keyboard handlers and settings cache unchanged.
 CI=true npm --prefix frontend run test:e2e:local -- src/routes/home/settings.e2e.ts
 make verify-full
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

@@ -73,3 +73,4 @@ No application, assertion, runner-version, or unrelated action upgrades.
 - **Next action:** Push the workflow change and confirm GitHub e2e passes.
 - **PR:** https://github.com/dkhatod/thedailytea/pull/89
 - **Merge commit:**
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

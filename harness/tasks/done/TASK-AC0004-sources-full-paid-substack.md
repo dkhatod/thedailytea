@@ -139,3 +139,4 @@ any item, URL, log or failure.
 uv run ruff check . ; uv run pyrefly check . ; uv run lint-imports
 uv run pytest backend/tests -q
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

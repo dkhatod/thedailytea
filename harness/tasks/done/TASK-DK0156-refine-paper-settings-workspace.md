@@ -84,3 +84,4 @@ Do not change the paper data model or the newspaper reader's behavior.
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

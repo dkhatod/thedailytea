@@ -93,7 +93,7 @@ Done means a JSON recipe can fetch and extract a real listing through `ctx.scrap
 ## Terminal Status
 - **Current state:** READY_FOR_REVIEW. Recipes are user-installable data; code stays operator-only. Scrapling remains host-owned.
 - **Next action:** Review ADR-0069 and the recipe contract, then merge.
-- **PR:** none yet
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101
 - **Merge commit:** none yet
 
 ## Verification

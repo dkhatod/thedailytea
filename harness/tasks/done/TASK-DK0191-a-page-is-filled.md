@@ -119,7 +119,7 @@ TASK-DK0192's definition. This task is the workbench's filler only.
 - **Current state:** done. The corpus composes as 8 full sheets instead of 15
   sparse ones, with no clipping and one explained short page.
 - **Next action:** TASK-DK0192 — three editions, five devices, one contact sheet.
-- **PR:** none yet
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101
 - **Merge commit:**
 
 ## Verification

@@ -86,3 +86,4 @@ Do not modify unfinished work or rewrite historical item versions. Do not add un
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

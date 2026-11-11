@@ -130,3 +130,4 @@ settings surface offers the size and shows the rows the block really took.
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

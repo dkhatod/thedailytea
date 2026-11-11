@@ -92,3 +92,4 @@ Do not change any rendered value. Do not touch markup, props, or state.
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

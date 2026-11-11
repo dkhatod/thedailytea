@@ -73,3 +73,4 @@ No speculative save fix, broad rewrite, new dependencies, logging note content o
 
 ## Verification
 Focused save regression and real API persistence/recovery proof, relevant notebook browser coverage, make verify-fast for code review, complete verification on final revision before merge. Previous TASK-DK0065 full run is historical evidence, not proof of a future save fix.
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

@@ -74,3 +74,4 @@ Promotion previews and explicit rule/rationale/scope overrides preserve raw capt
 - Scoped Ruff, formatting, Pyrefly, and git diff whitespace checks passed.
 - `make verify-full` timed out at 120 seconds because sandboxed database sockets were denied. Its fast phase passed. Full backend/harness, frontend unit, and browser suites subsequently passed as separate commands with required local access. Do not claim that the aggregate full command completed. Docker boot/OpenAPI drift remain CI-owned and were not run here.
 - Four captures for identity, combined collection, snapshot behavior, and sandbox verification were recorded under this task before review.
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

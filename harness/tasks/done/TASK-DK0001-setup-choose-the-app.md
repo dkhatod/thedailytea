@@ -291,3 +291,4 @@ docker|skip|url`, `--database-url`, `--direct-database-url`, `--test-db-url`,
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

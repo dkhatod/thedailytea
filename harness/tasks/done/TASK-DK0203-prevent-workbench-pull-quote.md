@@ -85,3 +85,4 @@ Do not redesign quotes or change production composition.
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

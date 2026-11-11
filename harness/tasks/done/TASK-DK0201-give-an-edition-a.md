@@ -924,7 +924,7 @@ omitting it wholly reports `repeated [0, 1]`.
   break the type area (a bleed to the sheet edge), chosen by `voice.Gesture` and
   drawn by `draw.py`; quiet editions never do. Before that, the two clips and the
   light closing page need the tail merge (see Progress).
-- **PR:** none yet; the owner asked to stop at a green gate with this file written.
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101; the owner asked to stop at a green gate with this file written.
 - **Merge commit:**
 
 ## Verification

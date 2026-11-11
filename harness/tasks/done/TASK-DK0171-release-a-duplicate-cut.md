@@ -162,3 +162,4 @@ story that already printed leaves the paper to make room.
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

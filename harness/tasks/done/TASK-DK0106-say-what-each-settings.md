@@ -121,3 +121,4 @@ rule it switches and how many items it would add.
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

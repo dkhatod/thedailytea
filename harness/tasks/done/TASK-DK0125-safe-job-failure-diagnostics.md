@@ -86,3 +86,4 @@ The existing `main.py` owns both application construction and logging. Split log
 ``` bash
 make verify-full # exit 0; full gate reused with --skip-verify
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

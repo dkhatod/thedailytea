@@ -111,3 +111,4 @@ Do not publish editions, change archived editions, add reader-facing settings, e
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101

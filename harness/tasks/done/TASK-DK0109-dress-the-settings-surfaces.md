@@ -125,3 +125,4 @@ no `system-ui`, no rounded shadowed inner card.
 ``` bash
 make verify-fast
 ```
+- **PR:** https://github.com/dkhatod/thedailytea/pull/101
