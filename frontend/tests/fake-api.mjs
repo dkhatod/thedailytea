@@ -44,6 +44,10 @@ export const TAGS_PROFILE = '00000000-0000-4000-8000-000000000005';
 export const OUTLINE_PROFILE = '00000000-0000-4000-8000-000000000006';
 /** A paper of its own for the page-settings spec (TASK-DK0121). */
 export const PAGE_PROFILE = '00000000-0000-4000-8000-000000000007';
+/** Papers of their own for the two other specs that WRITE a layout: parallel
+ *  files cannot reset one another's paper mid-test (TASK-DK0098). */
+export const WORKSPACE_PROFILE = '00000000-0000-4000-8000-000000000009';
+export const PREVIEW_PROFILE = '00000000-0000-4000-8000-00000000000a';
 /** A paper saved before ADR-0046: it still carries `feed.types`, which the
  *  validator refuses and the preview must not send. */
 export const LEGACY_PROFILE = '00000000-0000-4000-8000-000000000008';
@@ -120,6 +124,18 @@ const schedules = {
 		next_compose_at: '2026-10-13T11:00:00Z'
 	},
 	[TAGS_PROFILE]: {
+		days: [1, 2, 3, 4, 5],
+		time: '07:00',
+		timezone: 'America/New_York',
+		next_compose_at: '2026-10-13T11:00:00Z'
+	},
+	[WORKSPACE_PROFILE]: {
+		days: [1, 2, 3, 4, 5],
+		time: '07:00',
+		timezone: 'America/New_York',
+		next_compose_at: '2026-10-13T11:00:00Z'
+	},
+	[PREVIEW_PROFILE]: {
 		days: [1, 2, 3, 4, 5],
 		time: '07:00',
 		timezone: 'America/New_York',
@@ -386,6 +402,8 @@ const paperLayouts = {
 	[TAGS_PROFILE]: paperLayout(),
 	[OUTLINE_PROFILE]: paperLayout(),
 	[PAGE_PROFILE]: paperLayout(),
+	[WORKSPACE_PROFILE]: paperLayout(),
+	[PREVIEW_PROFILE]: paperLayout(),
 	[LEGACY_PROFILE]: legacyLayout()
 };
 const paperSources = {
@@ -698,6 +716,8 @@ const server = http.createServer(async (req, res) => {
 					TAGS_PROFILE,
 					OUTLINE_PROFILE,
 					PAGE_PROFILE,
+					WORKSPACE_PROFILE,
+					PREVIEW_PROFILE,
 					LEGACY_PROFILE
 				];
 		for (const id of ids) {
@@ -910,7 +930,7 @@ const server = http.createServer(async (req, res) => {
 	const settingsSearch = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/settings\/(sources(?:\/lookup)?|tags|coverage)$/);
 	if (settingsSearch) {
 		const [, id, kind] = settingsSearch;
-		if (![PROFILE, TAGS_PROFILE, OUTLINE_PROFILE, PAGE_PROFILE, LEGACY_PROFILE].includes(id) && !paperSources[id]) return send(res, 404, { code: 'not_found' });
+		if (![PROFILE, TAGS_PROFILE, OUTLINE_PROFILE, PAGE_PROFILE, WORKSPACE_PROFILE, PREVIEW_PROFILE, LEGACY_PROFILE].includes(id) && !paperSources[id]) return send(res, 404, { code: 'not_found' });
 		const sources = paperSources[id] ?? Object.values(sourceSettings).map((source) => ({
 			id: source.id, alias: source.name, name: source.name, tags: source.tags, channels: source.channels
 		}));
@@ -938,7 +958,7 @@ const server = http.createServer(async (req, res) => {
 	const paperSourceList = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/sources$/);
 	if (paperSourceList && paperSources[paperSourceList[1]]) return send(res, 200, paperSources[paperSourceList[1]]);
 	const anySources = url.pathname.match(/^\/v1\/profiles\/([^/]+)\/sources$/);
-	if (anySources && [PROFILE, TAGS_PROFILE, OUTLINE_PROFILE, PAGE_PROFILE, LEGACY_PROFILE].includes(anySources[1])) return send(res, 200,
+	if (anySources && [PROFILE, TAGS_PROFILE, OUTLINE_PROFILE, PAGE_PROFILE, WORKSPACE_PROFILE, PREVIEW_PROFILE, LEGACY_PROFILE].includes(anySources[1])) return send(res, 200,
 		Object.values(sourceSettings).map((source) => ({ id: source.id, alias: source.name, name: source.name, plugin_id: source.plugin_id, health: source.health, tags: source.tags, channels: source.channels })));
 	if (url.pathname === '/v1/onboarding/catalog') return send(res, 200, [
 		{ alias: 'platformer', name: 'Platformer', genre: 'technology', description: 'Technology and the platforms that shape it.', feed_url: 'https://platformer.news/feed' },

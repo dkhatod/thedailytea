@@ -12,7 +12,7 @@ import { expect, test } from '@playwright/test';
  * request, the answer and the sentence, not the solver
  * (`backend/tests/test_edition_preview.py` owns that).
  */
-const PROFILE = '00000000-0000-4000-8000-000000000007';
+const PROFILE = '00000000-0000-4000-8000-00000000000a';
 
 test.beforeEach(async ({ context, request }) => {
 	await request.post(`http://localhost:4180/__layout-reset?profile=${PROFILE}`, {
