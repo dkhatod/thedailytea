@@ -60,7 +60,7 @@ Do not modify product code or overwrite another agent's work.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- `frontend/src/routes/home/night-capture.e2e.ts`
+- Capture helper preserved locally at `harness-local/scratch/night-capture.e2e.ts`; it previously lived at `frontend/src/routes/home/night-capture.e2e.ts`.
 - Preliminary images: `harness-local/scratch/night-capture-preliminary/`.
 - Earlier 21-image set: `harness-local/scratch/night-capture-current/`.
 - Final 21-image set: `harness-local/scratch/night-capture-final/`.

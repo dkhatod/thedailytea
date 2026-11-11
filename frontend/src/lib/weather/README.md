@@ -58,8 +58,9 @@ hidden. Do not put the entire component inside an `aria-hidden` or pointer-disab
 parent, because it now includes an interactive control. No global styles or body
 attributes are changed. Panel background can be customized with
 `--weather-panel-background` (default warm paper).
-At night the shared backdrop uses the homepage mockup's warm sky, crescent,
-stars and lamplight. Clouds, precipitation and fog dim the moon and stars; the
+At night the shared backdrop uses `docs/mockups/homepage/night-mode.html` as its
+reference for the warm sky, crescent, stars and lamplight.
+Clouds, precipitation and fog dim the moon and stars; the
 stars stay fixed, while the moon and its glow scroll away with the page.
 Sources, Archive and Profile use the Home heading palette on dark night
 surfaces; text on light newspaper and source cards keeps its dark ink.
@@ -130,6 +131,14 @@ node src/lib/weather/browser-check.mjs
 npx @sveltejs/mcp svelte-autofixer ./src/lib/weather/WeatherPanel.svelte
 npx @sveltejs/mcp svelte-autofixer ./src/lib/weather/WeatherBackdrop.svelte
 ```
+To check account appearance against a real backend, set `TDT_REAL_E2E_URL`,
+`TDT_REAL_E2E_USERNAME`, and `TDT_REAL_E2E_PASSWORD`, then run
+`npx playwright test tests/account-appearance-real.e2e.ts`. Use a disposable
+account: this check changes its saved appearance to Night. Without these
+variables the check is skipped.
+
+The focused fake-backend suite can use
+`npx playwright test --config playwright.appearance.config.ts tests/account-appearance-fake.e2e.ts`.
 
 The standalone browser check bundles in memory, starts no server, mocks all
 provider responses and geolocation, and uses existing Playwright Chromium and
