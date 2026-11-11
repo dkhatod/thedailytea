@@ -43,10 +43,12 @@ from app.composition.intent.pagination import Item, drawn_chars, estimate_height
 from app.composition.intent.pin import (
     Pin,
     PinRefused,
+    enforce,
     order,
     page_pins,
     pinned_lead,
-    refuse_unprinted,
+    resolve,
+    stories_of,
 )
 from app.composition.intent.segments import (
     Exclusion,
@@ -631,13 +633,9 @@ def build_intent(
     the heuristic below is only the fallback. A sequence whose page one names an item this material
     does not carry is refused by name rather than ignored (Q103 §1).
 
-    `pin` is the owner's exception for **this** edition (TASK-DK0301 §The pin, `intent.pin`): the
-    story that leads, and the stories that must print. The pin outranks the sequence, which may
-    not override it; the answer it displaced is recorded in `Lead.overridden` and on the pages the
-    pin decided. When either pin cannot be honoured — the story is held for length, or the material
-    does not carry it — this raises `PinRefused` naming the pin and what the material offered. It
-    never falls back to "the material decided": a silent fallback is the omission the pin exists to
-    stop. Without a pin nothing is read, nothing is recorded, and the contract is byte-identical.
+    `pin` is the owner's exception for **this** edition (`intent.pin`): the story that leads and the
+    stories that must print. It outranks the sequence; what it displaced is `Lead.overridden`. A pin
+    that cannot be honoured raises `PinRefused` with its three names, never a quiet fallback.
     """
     # Imported here: `placement` reads this module for the per-page rules, so the arrow is local.
     from app.composition.intent.placement import pages_of, place_item
@@ -654,9 +652,14 @@ def build_intent(
     overridden: Mapping[str, Any] | None = None
     ids = [str(row.get("id")) for row in items]
     opened = None if sequence is None else sequence.opening_item
-    stories = {ident: {"title": str(row.get("title") or ""), "source": str(row.get("source") or "")}
-               for ident, row in zip(ids, items, strict=True)}
-    pinned = None if pin is None else pinned_lead(ids, pin=pin, stories=stories)
+    # A pin names the ITEM, not the version (TASK-DK0334): `pin.resolve` names today's story.
+    if pin is not None and not pin.at:
+        raise ContractError("a pin reaches the contract without the edition it decided (`at`)")
+    drift: Finding | None = None
+    if pin is not None:
+        item_ids = [str(r.get("item_id") or r.get("id")) for r in items]
+        pin, drift = resolve(pin, ids=ids, item_ids=item_ids)
+    pinned = None if pin is None else pinned_lead(ids, pin=pin, stories=stories_of(items))
     if pinned is not None:
         # The documented authority wins, and the answer it displaced is named rather than dropped.
         # A sequence may not override a pin: the sequence's own answer, or the heuristic's when it
@@ -711,7 +714,7 @@ def build_intent(
             # the material offers instead.
             raise PinRefused(
                 "lead", pinned, pin.at if pin else "", {"why": "no-blocks-to-print"},
-                stories.get(pinned),
+                stories_of(items).get(pinned),
             )
         raise ContractError(f"item {envelope.get('id')!r} has no paragraph blocks to print")
 
@@ -796,16 +799,9 @@ def build_intent(
             "pull_quote": _as_placed(unit.quote, printed_names, "pull_quote"),
         }
 
-    # A pin that the paginator could not honour refuses here, with both names, before the contract
-    # states a paper that quietly dropped the owner's exception. It does not fall back to "the
-    # material decided", and it does not hold the story in silence (TASK-DK0326 falsifiers 3, 4).
-    refuse_unprinted(
-        pin,
-        printed=[ids[index] for index in printed_items],
-        ranged=frozenset(page.item for page in pages if page.ranges),
-        held={str(row.item): row.as_dict() for row in held_extra},
-        stories=stories,
-    )
+    # A pin the paginator could not honour refuses here, with its three names, before the contract
+    # states a paper that quietly dropped it (TASK-DK0326 falsifiers 3-4, TASK-DK0333).
+    enforce(pin, ids=ids, printed_items=printed_items, pages=pages, held=held_extra, items=items)
 
     if placed is None:
         # No story fits whole: the edition prints no story and says so. A paper that cuts one to
@@ -993,6 +989,7 @@ def build_intent(
             )
         },
         findings=(
+            *([drift] if drift is not None else []),
             *unit_findings,
             *closing,
             *unbalanced,

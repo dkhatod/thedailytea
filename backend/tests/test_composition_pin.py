@@ -26,7 +26,7 @@ from dataclasses import replace
 
 import pytest
 
-from app.composition.intent.contract import build_intent
+from app.composition.intent.contract import ContractError, build_intent
 from app.composition.intent.pages import PlannedPage, plan_sequence
 from app.composition.intent.pin import Pin, PinRefused, read_pin
 from app.composition.intent.plan import surface_plan
@@ -250,10 +250,20 @@ def test_the_frozen_plan_renders_the_pinned_lead_without_reading_the_setting():
 # The setting's shape: read once, refused at the door when it cannot be replayed. --------------
 
 
-def test_a_pin_without_the_edition_it_is_for_is_refused_at_the_door():
-    """Failure class 8 (stale record): a record with no edition cannot be replayed."""
-    with pytest.raises(ValueError, match="at"):
-        read_pin({"pin": {"lead": "short"}})
+def test_the_edition_a_pin_decided_is_the_composers_not_the_settings():
+    """`at` is bound to the compose attempt (`TASK-DK0334`): the setting does not write it.
+
+    A free string in a setting is not an edition. The surface accepts a pin without one; the
+    composer fills it from the attempt it is about to write, and the contract refuses a pin that
+    reaches it unbound rather than recording a decision that names no paper.
+    """
+    assert read_pin({"pin": {"lead": "item-a"}}) == Pin(lead="item-a", at="")
+
+    with pytest.raises(ContractError, match="at"):
+        build_intent(
+            material(story("short", blocks=4), story("long", blocks=20)),
+            pin=Pin(lead="short", at=""),
+        )
 
 
 def test_the_setting_carries_the_pin_under_its_own_key():
@@ -289,10 +299,50 @@ def test_the_settings_surface_accepts_the_pin_its_reader_expects():
 def test_a_pin_the_composer_could_not_replay_is_refused_by_the_save():
     """Failure class 8 (stale record) at the surface: no `at`, an unknown key, a stray type."""
     for bad in (
-        {"lead": "item-a"},  # no edition: the record could not be replayed
-        {"lead": "item-a", "at": "e-1", "why": "because"},  # a key no reader honours
-        {"must_print": "item-a", "at": "e-1"},  # a story list, not a story
+        {"lead": "item-a", "why": "because"},  # a key no reader honours
+        {"must_print": "item-a"},  # a story list, not a story
+        {"lead": 7},  # an id, not a number
+        {"lead": "item-a", "version": []},  # the version the reader saw is an id
     ):
         with pytest.raises(InvalidLayoutError) as refused:
             validate_layout(paper_layout(pin=bad))
         assert [row["field"] for row in refused.value.errors] == ["pin"], bad
+
+
+# The pin names the item, and a newer version is a record, not a refusal (DK0334). -----------
+
+
+def itemised(ident: str, *, version: str, blocks: int) -> dict:
+    """A story as the composer hands it over: the item's id beside the version the pool holds."""
+    row = story(ident, blocks=blocks)
+    return {**row, "id": version, "item_id": ident}
+
+
+def test_a_pin_that_names_an_item_prints_the_version_the_pool_holds_and_states_the_drift():
+    """Version drift: the item is honoured, `pin.version-newer` says what changed, no refusal."""
+    day = material(
+        itemised("story-a", version="a-v2", blocks=4),
+        itemised("story-b", version="b-v1", blocks=20),
+    )
+
+    contract = build_intent(day, pin=Pin(lead="story-a", version="a-v1", at="1@2026-11-11"))
+
+    assert contract.lead.item == "a-v2", "the current version prints: there is no exact mode"
+    drift = [row for row in contract.findings if row.code == "pin.version-newer"]
+    assert [dict(row.params) for row in drift] == [
+        {"item": "story-a", "pinned": "a-v1", "available": "a-v2"}
+    ]
+    assert contract.lead.reason.params["at"] == "1@2026-11-11"
+
+
+def test_a_pin_by_item_with_no_drift_records_no_version_record():
+    """Agreement is not news: the same version pinned and printed claims nothing extra."""
+    day = material(
+        itemised("story-a", version="a-v1", blocks=4),
+        itemised("story-b", version="b-v1", blocks=20),
+    )
+
+    contract = build_intent(day, pin=Pin(lead="story-a", version="a-v1", at="1@2026-11-11"))
+
+    assert contract.lead.item == "a-v1"
+    assert [row.code for row in contract.findings if row.code.startswith("pin.")] == []

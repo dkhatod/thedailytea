@@ -22,10 +22,10 @@ frozen plan states which paper the pin decided without reading the setting again
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
-from app.composition.intent.terms import Reason
+from app.composition.intent.terms import Finding, Reason
 
 #: The reason code every pin records. One code, so a reader can find every pin in a plan.
 PIN_CODE = "pinned-by-owner"
@@ -33,7 +33,7 @@ PIN_CODE = "pinned-by-owner"
 PIN_WHATS = frozenset({"lead", "must-print"})
 #: The pin's own keys. One author of the shape: the settings validator asks `read_pin`, so a
 #: setting and a plan cannot disagree about what a pin may say (`TASK-DK0326`).
-PIN_KEYS = frozenset({"lead", "must_print", "at"})
+PIN_KEYS = frozenset({"lead", "must_print", "version", "at"})
 
 
 class PinRefused(ValueError):
@@ -71,12 +71,21 @@ class PinRefused(ValueError):
 
 @dataclass(frozen=True)
 class Pin:
-    """One edition's exception: the story that leads, the stories that must print, and `at`."""
+    """One edition's exception: the story that leads, the stories that must print, and `at`.
+
+    **A pin names the ITEM, not the version** (`TASK-DK0334`, the owner's ruling). A story that
+    updates is still the story the reader wanted; `version` is what the reader *saw* when they
+    pinned it, and a different current version is recorded as `pin.version-newer` and printed, not
+    refused. There is no exact-version mode.
+    """
 
     lead: str | None = None
     must_print: tuple[str, ...] = ()
-    #: The edition the owner pinned, as the owner named it. Required: a record with no edition
-    #: cannot be replayed by an archive, and that is the whole point of remembering a pin.
+    #: The version the reader saw when they pinned the lead, if the surface told us. Used only to
+    #: state `pin.version-newer`; the id above is the item, and the item is what is honoured.
+    version: str | None = None
+    #: The edition this pin decided. The **composer** fills it (`number@date`), because a free
+    #: string in a setting is not a compose attempt: `TASK-DK0334`.
     at: str = ""
 
     def record(self, what: str, value: str) -> Reason:
@@ -90,7 +99,12 @@ class Pin:
         return "must-print" if item in self.must_print else None
 
     def as_dict(self) -> dict[str, Any]:
-        return {"lead": self.lead, "must_print": list(self.must_print), "at": self.at}
+        return {
+            "lead": self.lead,
+            "must_print": list(self.must_print),
+            "version": self.version,
+            "at": self.at,
+        }
 
 
 def read_pin(settings: object) -> Pin | None:
@@ -112,18 +126,57 @@ def read_pin(settings: object) -> Pin | None:
     at = raw.get("at")
     if lead is None and not listed and at is None:
         return None
-    if not isinstance(at, str) or not at.strip():
-        # A record with no edition cannot be replayed, which is the whole reason `at` exists.
-        raise ValueError("a pin must name the edition it is for (`at`)")
+    if at is not None and not isinstance(at, str):
+        raise ValueError("a pin's `at` is the edition the composer names")
     unknown = sorted(set(claimed) - PIN_KEYS)
     if unknown:
         raise ValueError(f"a pin says {sorted(PIN_KEYS)}, not {unknown}")
-    if lead is not None and not isinstance(lead, str):
+    if lead is not None and (not isinstance(lead, str) or not lead.strip()):
         raise ValueError("a pinned lead is an item id (`lead: <item>`)")
+    version = raw.get("version")
+    if version is not None and (not isinstance(version, str) or not version.strip()):
+        raise ValueError("a pin's `version` is the version id the reader saw")
     if isinstance(listed, (str, bytes)) or not isinstance(listed, Sequence):
         raise ValueError("a pin's `must_print` is a list of item ids")
     ordered = tuple(dict.fromkeys(str(row) for row in listed))
-    return Pin(lead=lead, must_print=ordered, at=at.strip())
+    return Pin(lead=lead, must_print=ordered, version=version, at=(at or "").strip())
+
+
+def resolve(
+    pin: Pin, *, ids: Sequence[str], item_ids: Sequence[str]
+) -> tuple[Pin, Finding | None]:
+    """The pin as this material can honour it, and the drift it states.
+
+    A pin names the **item**, so it resolves to the version the pool holds now. When the reader
+    pinned a version and a newer one is available, the pin is honoured and the difference is a
+    record (`pin.version-newer {item, pinned, available}`) rather than a refusal: a story that
+    updates is still the story the reader wanted (`TASK-DK0334`).
+    """
+    if pin.lead is None or pin.lead in ids:
+        return pin, None
+    index = next((i for i, ident in enumerate(item_ids) if ident == pin.lead), None)
+    if index is None:
+        return pin, None
+    drift = (
+        Finding(
+            "pin.version-newer",
+            {"item": pin.lead, "pinned": pin.version, "available": ids[index]},
+        )
+        if pin.version and pin.version != ids[index]
+        else None
+    )
+    return replace(pin, lead=ids[index]), drift
+
+
+def stories_of(items: Sequence[Mapping[str, Any]]) -> dict[str, Mapping[str, Any]]:
+    """What a refusal can show a reader about a story: its title and its source, by material id."""
+    return {
+        str(row.get("id")): {
+            "title": str(row.get("title") or ""),
+            "source": str(row.get("source") or ""),
+        }
+        for row in items
+    }
 
 
 def pinned_lead(
@@ -203,4 +256,28 @@ def page_pins(pages: Sequence[Any], *, pin: Pin | None) -> tuple[Any, ...]:
         if page.opens and page.item in marked and page.ranges
         else page
         for page in pages
+    )
+
+
+def enforce(
+    pin: Pin | None,
+    *,
+    ids: Sequence[str],
+    printed_items: Sequence[int],
+    pages: Sequence[Any],
+    held: Sequence[Any],
+    items: Sequence[Mapping[str, Any]],
+) -> None:
+    """Refuse here when a story the pin named is not on a page. One call, three names.
+
+    The composer's own facts — which stories it placed, which pages carry ranges, which stories
+    were held and why — are passed in rather than re-derived, so the refusal and the paper cannot
+    disagree about what the material offered (`TASK-DK0326`, `TASK-DK0333`).
+    """
+    refuse_unprinted(
+        pin,
+        printed=[ids[index] for index in printed_items],
+        ranged=frozenset(page.item for page in pages if page.ranges),
+        held={str(row.item): row.as_dict() for row in held},
+        stories=stories_of(items),
     )

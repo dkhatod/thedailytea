@@ -42,13 +42,14 @@ from app.composition.typography import TypeSpec
 from app.repositories.editions import PoolCandidate, Profile
 from app.services import compose_intent
 from app.services.compose import COMPOSER_VERSION, Composed
-from app.services.compose_intent import IntentRefused, PinUnsatisfied
+from app.services.compose_intent import IntentRefused
 from app.services.composer_record import (
     ComposerBindingError,
     check_binding,
     intent_version,
 )
 from app.services.layouts import validate_layout, without_legacy_feed_keys
+from app.services.pin_refusals import PinUnsatisfied
 
 NOW = datetime(2026, 11, 11, 12, 0, tzinfo=UTC)
 USER = uuid.uuid4()
@@ -266,7 +267,11 @@ async def test_a_saved_pin_leads_the_paper_and_the_same_setting_without_one_does
     short = str(pool[0].ref.item_version_id)
     long = str(pool[1].ref.item_version_id)
 
-    with_pin = await _pinned_edition(pool, {"pin": {"lead": short, "at": "edition-1"}})
+    # The setting's own `at` is ignored: the composer binds the pin to the edition this attempt
+    # writes (`TASK-DK0334`). FakeEngine's header says edition 1 on 2026-11-11.
+    with_pin = await _pinned_edition(
+        pool, {"pin": {"lead": short, "at": "hand-written"}}
+    )
     without = await _pinned_edition(pool, {})
 
     lead = cast("Mapping[str, object]", with_pin["lead"])
@@ -274,7 +279,7 @@ async def test_a_saved_pin_leads_the_paper_and_the_same_setting_without_one_does
     assert lead["reason"] == {
         "kind": "owner",
         "code": "pinned-by-owner",
-        "params": {"what": "lead", "value": short, "at": "edition-1"},
+        "params": {"what": "lead", "value": short, "at": "1@2026-11-11"},
     }
     plain = cast("Mapping[str, object]", without["lead"])
     assert plain["item"] == long, "with no pin the material's own answer leads"
@@ -318,7 +323,7 @@ async def test_a_pin_the_paper_cannot_honour_writes_no_paper_and_is_not_a_fallba
     assert fell_back == 0, "the legacy composer never ran: an unsatisfied pin is not a failure"
     assert not isinstance(refused.value, IntentRefused), "the two refusals are different types"
     assert refused.value.http_status == 409
-    assert refused.value.pin == {"what": "must-print", "value": huge, "at": "edition-1"}
+    assert refused.value.pin == {"what": "must-print", "value": huge, "at": "1@2026-11-11"}
     assert refused.value.story["title"] == "Story 1", "the story, by the name a reader knows"
     assert refused.value.story["source"] == "alpha"
     assert "Story 1" in str(refused.value), "and the refusal reads as a sentence"

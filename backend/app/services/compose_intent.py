@@ -53,7 +53,6 @@ from app.composition.layout import (
     type_spec_from_layout,
 )
 from app.composition.typography import TypeSpec
-from app.core.errors import AppError
 from app.repositories.editions import (
     EditionReadRepo,
     PoolCandidate,
@@ -63,6 +62,7 @@ from app.repositories.editions import (
 from app.services.compose import Composed
 from app.services.composer_record import FELL_BACK, composer_reason, intent_version
 from app.services.edition_writer import cut_row, item_row
+from app.services.pin_refusals import PinUnsatisfied
 
 INTENT_ENGINE = "intent"
 """The value of `profiles.composer` that selects this engine."""
@@ -81,42 +81,6 @@ class IntentRefused(Exception):
         super().__init__(code)
         self.code = code
         self.params = params
-
-
-class PinUnsatisfied(AppError):
-    """The reader's pin cannot be honoured, so this compose writes **nothing**.
-
-    Deliberately **not** an `IntentRefused`, and that is the whole of `TASK-DK0333`. An
-    `IntentRefused` is the engine saying "I cannot compose this", and `decide` answers it by
-    letting the legacy composer print the paper — rung 2, unchanged. A pin is a request from the
-    reader for *this* paper; answering it with a paper that quietly lacks what they said must print
-    is the defect the reasons discipline exists to stop. So the two are different types, and a
-    string comparison is how they would quietly become the same type again.
-
-    The refusal names the story (`title` and `source` beside the id), the pin that named it, and
-    what the material offered instead — three facts a reader can act on.
-    """
-
-    code = "pin_unsatisfied"
-    http_status = 409
-
-    def __init__(
-        self,
-        *,
-        pin: Mapping[str, Any],
-        story: Mapping[str, Any],
-        offered: Mapping[str, Any],
-    ) -> None:
-        self.pin = dict(pin)
-        self.story = dict(story)
-        self.offered = dict(offered)
-        where = self.story.get("title") or self.story.get("id")
-        source = self.story.get("source")
-        super().__init__(
-            f"this edition cannot print {where!r}{f' from {source}' if source else ''}: it was "
-            f"pinned as {pin.get('what')} for edition {pin.get('at')!r} and the material offered "
-            f"{dict(offered)}"
-        )
 
 
 class Engine(Protocol):
@@ -220,10 +184,24 @@ async def _compose(
         raise IntentRefused("no-material", items=0, seen=seen_cuts, window=window_cuts)
 
     material, origins, lengths = _material(profile, pool)
+    # The edition this attempt writes: its number and its local date, before the plan is built.
+    # `header` reads only (`next_edition_number`), so asking it here costs nothing and binds the
+    # pin's `at` to the paper it will actually decide (`TASK-DK0334`), not to a string a setting
+    # happened to carry.
+    number, local_date, frozen_sources = await engine.header(
+        profile=profile,
+        sources=sources,
+        pool=pool,
+        refused=loaded.refused_counts,
+        now=now,
+    )
+    pin = read_pin(layout)
+    if pin is not None:
+        pin = replace(pin, at=f"{number}@{local_date.isoformat()}")
     try:
         # The owner's pin for this edition, read from the paper's own setting: the story that
         # leads and the stories that must print. A paper with no pin composes as it always did.
-        contract = build_intent(material, shape=SHAPE, pin=read_pin(layout))
+        contract = build_intent(material, shape=SHAPE, pin=pin)
     except PinRefused as refused:
         # Not an `IntentRefused`: `decide` turns one of those into the legacy paper, and a paper
         # that quietly lacks what the reader pinned is the defect this engine exists to stop
@@ -245,13 +223,6 @@ async def _compose(
         )
 
     edition_id = uuid.uuid4()
-    number, local_date, frozen_sources = await engine.header(
-        profile=profile,
-        sources=sources,
-        pool=pool,
-        refused=loaded.refused_counts,
-        now=now,
-    )
     type_spec = type_spec_from_layout(layout)
     geometry = geometry_from_layout(layout)
     geom = geometry
@@ -307,6 +278,7 @@ async def _compose(
         frozen_sources=frozen_sources,
         composer_version=intent_version(plan),
         composer_plan=cast("Mapping[str, object]", plan),
+        pin=None if pin is None else pin.as_dict(),
         composer_reasons=reasons,
         item_rows=item_rows,
         cut_rows=cut_rows,
@@ -375,6 +347,9 @@ def _material(
         blocks, where, length = _body(payload)
         item: dict[str, Any] = {
             "id": key,
+            # The item's own id beside the version the pool holds: a pin names the ITEM, and the
+            # contract resolves it to today's version and states the drift (`TASK-DK0334`).
+            "item_id": str(cand.ref.item_id),
             "title": cand.title or "Untitled",
             "source": cand.ref.source_alias,
             "byline": payload.get("author") or None,

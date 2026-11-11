@@ -150,6 +150,7 @@ Twelve codes. Every page carries one; there is no page without a reason.
 | `page.furniture-reserve-long` | `[test]` `test_a_reserve_longer_than_one_snapshot_prints_is_recorded_not_fatal` · `[measured]` 13 notices across 8 records | kept | reported, never refused (answers Q6) |
 | `page.jump-missing` | `[test]` `test_a_page_that_ends_mid_story_prints_its_cue_and_the_snapshot_says_so` | kept (test only) | |
 | `page.jump-mismatch` | `[unproved]` | proposal | emitted in `report.py`, never asserted, never fired |
+| `pin.version-newer` | `[test]` `test_a_pin_that_names_an_item_prints_the_version_the_pool_holds_and_states_the_drift` | kept | the pin named the story and the story was updated: the current version prints and the drift is a record, not a refusal (`TASK-DK0334`) |
 | `page.close` | `[measured]` 6 (every multi-page episode) | kept (measured only) | |
 | `page.opening` | `[unproved]`: still shown in the study's sample contract; no emitter | dropped | a front page's reason is now its break reason |
 

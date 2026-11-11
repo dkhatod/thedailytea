@@ -4,7 +4,7 @@ title: "the pin lives for one edition, and that is enforced"
 owner: "Dhruv Khatod"
 branch: ""
 base: "7483415fbf93ad8bd9cf31716e82c58cb571e97b"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: READY_FOR_REVIEW
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -18,34 +18,35 @@ consumed by a successful write, and it names what it pins — an item identity o
 
 ## Non-goals
 
-<What this task deliberately does NOT touch.>
+The stance pin (`stance.owner-pin`): `voice.py` is the box agent's. Not the save-time shape of a
+malformed pin (`TASK-DK0335`), beyond the typing this task needs to name an item and a version.
 
 ## Definition
 
-**Reading.** ADR-0086's own sentence — *"a setting is a rule for every edition; a pin is this edition's exception"* — is **not
-implemented**. The pin is read from the persistent `profile.layout`; `at` is an owner-supplied string carried into the reason;
-nothing compares it with the edition being composed and nothing consumes it. So a pin set today is still read tomorrow, when its
-story is no longer eligible: the pin refuses, or (per `DK0333`, today) triggers the fallback.
-
-**Assumptions.** (1) `at` becomes a real binding — the **pending compose attempt** (a compose id, a local date, or both), not a
-free string. (2) A pin **survives a failed attempt** (the reader wanted it; a failure is not a change of mind) and is **consumed
-by a successful write**. (3) A pin names either an **item identity** (follows updates) or an **exact version** (does not) — the
-owner's choice, recorded on the pin and stated in the refusal when a newer version exists. (4) Two concurrent attempts on one pin
-must not both print it; the loser refuses by name.
-
-**Owner rulings (2026-11-11), which settle assumption 3 and the failure case:**
-
-1. **A pin names the item, not the version.** A story that updates is still the story the reader wanted; when a newer version
-   exists the plan records `pin.version-newer {pinned, available}` and prints the current one. An exact-version pin is not built —
-   if the wording ever matters it is a separate decision, not a second mode.
-2. **A pin is consumed by the successful write.** *"This matters today"* means today, once. It **survives a failed attempt**,
-   because a failure is not a change of mind, and it is gone after the edition is written — in the same transaction.
-
-**Rewritten ask.** The pin carries a target shape (`item` | `version`, the id, the edition it belongs to). Compose compares the
-target with the attempt, consumes the pin **in the same transaction that writes the edition**, and leaves it intact when the
-write does not happen. The plan records what was pinned, which edition consumed it, and whether a newer version existed.
-
-**Ambition.** Goal beyond the goal: *"this matters today"* means today, once — and the paper can prove which day.
+- **Assumptions and readings:** two rulings. (1) A pin names the **item**: a story that updates is
+  still the story the reader wanted, so the current version prints and `pin.version-newer {item,
+  pinned, available}` states the change; no exact-version mode. (2) A pin is **consumed by the
+  successful write**, in the transaction that writes the edition, and **survives a failed attempt**,
+  because a failure is not a change of mind. Read "the transaction" as the session transaction
+  `ComposeService.persist` runs on: `PinStore.spend` and `write_edition` on the same session, no
+  commit between them.
+- **Questions asked:** none needed; the owner ruled and warned about the two-transaction crash. One
+  decision taken here and named: the spend goes **before** the insert, because the loser of a race
+  must be refused by name and the edition number is not a lock either (two decides read the same
+  `MAX(number)`).
+- **Beyond the ask:** the pin's provenance is now honest — `at` is `"<number>@<date>"` from the
+  attempt, not a string a setting carried — which is also what makes the two-attempt race statable
+  in one field.
+- **Raw material:** `ComposeService.persist` and `write_edition`; `next_edition_number`;
+  `compose_intent._compose`; `pin.resolve`/`read_pin`; `ItemRef.item_id` versus `item_version_id`;
+  `profiles.layout` jsonb.
+- **Method and tools:** falsifiers at the real entry point against a database, plus a mutation of the
+  consume. Two ceilings freed by splitting (`pin_refusals.py`, `pins.py`) rather than raising them.
+- **Independent proof:** `SELECT layout ? 'pin'` before and after each attempt, and the stored
+  `composer_plan` of each edition — the row, not the return value.
+- **Rewritten ask:** make the pin live for one edition: bound to the attempt, spent by the write that
+  commits it, kept by a failure, refused when another attempt spent it first, and recorded as drift
+  when the story it named has a newer version.
 
 **Falsifiers.**
 
@@ -83,7 +84,24 @@ write does not happen. The plan records what was pinned, which edition consumed 
 3. The five falsifiers, including the race.
 
 ## Progress
-- <date>: <what happened, what was decided>
+- 2026-11-11: **ruling 1 is code.** A pin names the **item**: `Pin` carries `version` (what the
+  reader saw), `read_pin` no longer demands `at`, and `pin.resolve` answers which story of today's
+  material a pin names and states `pin.version-newer {item, pinned, available}` when the pool holds
+  a newer one. The current version prints. There is no exact-version mode.
+- 2026-11-11: **ruling 2 is code, in one transaction.** `compose_intent` asks `header` before the
+  plan and binds `at = "<number>@<local_date>"` to the attempt. `ComposeService.persist` spends the
+  pin **first** and writes the edition second, on the same session: the loser of a race refuses with
+  `PinSpent` before it reaches the insert (the edition number is not a lock either — two decides read
+  the same `MAX(number)`), and a write that fails afterwards rolls the spend back. Crashes cannot
+  split them: same transaction, no commit between.
+- 2026-11-11: four falsifiers, all at the real entry point (a database): success spends and tomorrow
+  has no pin; a failure keeps it; the race loses by name; drift prints the current version.
+- 2026-11-11: two ceilings were freed by splitting, not by raising: `compose_intent.py` 728 -> 672
+  (`services/pin_refusals.py` — the two refusal types and their payload), `repositories/profiles.py`
+  185 -> 164 (`repositories/pins.py` — the pin's one statement with its transaction semantics).
+- 2026-11-11: the register caught `pin.version-newer` with no row at the same gate as the banner.
+  Added: row `exercised`, study `s2-vocabulary.md` row + `STUDY_ROWS` 139 -> 140, witness
+  `test_a_pin_that_names_an_item_prints_the_version_the_pool_holds_and_states_the_drift`.
 
 ## Recall
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
@@ -100,7 +118,14 @@ write does not happen. The plan records what was pinned, which edition consumed 
 
 | claim | probe | result | not proved |
 |---|---|---|---|
-| <one sentence a reader would recognise> | `<exact command>` or `path/to/artifact.json` -> `<field>` | <the number or the pass count> | <what this does not cover> |
+| A pin names the item; drift is a record, not a refusal. | `cd backend && uv run pytest -q tests/test_composition_pin.py -k version` | 2 passed: `pin.version-newer {item, pinned: a-v1, available: a-v2}`, lead prints `a-v2` | *must-print* drift is the same code path, not asserted separately |
+| `at` is the compose attempt, not the setting. | `test_a_saved_pin_leads_the_paper_...` (setting says `hand-written`) and the DB test's `params["at"].startswith("1@")` | the record says `1@2026-11-11`: the composer's number and date | a re-compose after a failed attempt gets a new `at`; correct, and not asserted |
+| A successful write spends the pin; tomorrow leads with the material. | `pytest -q tests/test_compose_pin_db.py -k spends` | 1 passed: `layout ? 'pin'` false after the write; the next edition's lead is not `pinned-by-owner` | a crash *between* the insert and the commit is not simulated; it is impossible by construction (one transaction) |
+| A failed attempt keeps the pin. | `-k keeps` | 1 passed: refused with `PinUnsatisfied`, `layout ? 'pin'` still true | the retry that then succeeds is not asserted in that test |
+| Two attempts, one pin: the loser refuses by name. | `-k loser` | 1 passed: `PinSpent`, `attempt` equals the loser's `at` | the winner's edit and the loser's rollback are asserted only by row counts |
+| The consume is load-bearing. | mutation: `if False and composed.pin is not None` | 2 failed (spends, race), restored -> 4 passed | recorded manual run |
+| `pin.version-newer` is registered because the paper can produce it. | `pytest -q tests/test_composition_vocabulary.py` + the study row | 8 passed: the row is `exercised`, the study and `STUDY_ROWS` agree at 140 | the witness is one shape (two versions, one item) |
+| Every file stays inside its budget. | `python3 scripts/check_sizes.py` | 0 problems: `contract.py` 1236, `compose_intent.py` 672, `profiles.py` 164 | `profiles.py` sits exactly at 164: its next line must move a responsibility |
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran
@@ -116,11 +141,13 @@ write does not happen. The plan records what was pinned, which edition consumed 
 -->
 
 ## Blockers
-- none
+- none. Not asserted, named: a *must-print* item whose version drifts (same `pin.resolve` path); a
+  crash between the insert and the commit (impossible: one transaction); and the API's 409 bodies for
+  `pin_unsatisfied` / `pin_spent` (the types carry the status; the JSON is the API's to prove).
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
+- **Current state:** both rulings are code; four falsifiers at the real entry point; the register row is in.
+- **Next action:** `TASK-DK0335` (malformed pins fail at save).
 - **PR:**
 - **Merge commit:**
 

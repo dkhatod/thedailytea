@@ -269,6 +269,13 @@ SPINE: Final[tuple[Row, ...]] = (
     Row.one('F', AMENDED, 'page.unbalanced', EXERCISED,
       'test_a_reading_page_set_narrower_than_its_box_reports_the_widths_it_left'),
     # F · the gate: a page-level failure a reader would meet as a defect
+    # F · the gate: a page-level failure a reader would meet as a defect
+    # The pin named a story, and the story was updated before the edition printed: the current
+    # version prints and the drift is a record, not a refusal (TASK-DK0334). A reader can produce
+    # it today — two versions of one item and a pin that names the item — and the row's witness is
+    # the fixture that does exactly that.
+    Row.one('F', KEPT, 'pin.version-newer', EXERCISED,
+      'test_a_pin_that_names_an_item_prints_the_version_the_pool_holds_and_states_the_drift'),
     Row.one('F', KEPT, 'page.orphan-opener', EXERCISED,
       'test_the_measured_long_read_mark_and_its_section_are_one_unit'),
     # F · the gate: a page-level failure a reader would meet as a defect
