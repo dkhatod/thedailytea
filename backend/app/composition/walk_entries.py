@@ -18,6 +18,7 @@ from app.composition.facets import Facets, frozen_facets
 from app.composition.look_measure import (
     agenda_day_labels,
     entry_rows,
+    pointer_entries,
 )
 from app.composition.sheet import Placement
 from app.composition.walk_state import Walk, budget_of, open_page, within
@@ -50,6 +51,13 @@ def place_entries(
             )
         )
     facets = [item.facets or Facets(title=item.title or "") for item in items]
+    if block.look == "contents":
+        # A pointer prints one headline inside rows reserved at two lines (ADR-0045 §5,
+        # ADR-0053), and the drawer trusts that charge, so the headline is clipped to it at the
+        # width it was charged at. Keyed on the authored look, not the resolved one: the catalogue
+        # draws a contents line with the `line` unit (`looks.py`), and the pointer is still a
+        # pointer.
+        facets = list(pointer_entries(facets, walk.geometry.span_px(span), walk.spec))
     labels = agenda_day_labels(facets, walk.timezone) if look == "agenda" else ()
     rows = entry_rows(look, facets, span, walk.geometry, walk.spec, timezone=walk.timezone)
     budget = budget_of(walk, block)

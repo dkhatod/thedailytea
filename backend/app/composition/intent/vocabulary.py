@@ -615,11 +615,6 @@ def classed(*kinds: str) -> tuple[Code, ...]:
     return tuple(code for row in entries() for code in row.codes if code.kind in kinds)
 
 
-def decided(*decisions: str) -> tuple[Row, ...]:
-    """The rows S2 put in any of these decisions. `decided(DROPPED)` is the set to delete."""
-    return tuple(row for row in entries() if row.decision in decisions)
-
-
 def consumer_of(code: str) -> tuple[str, str]:
     """(family, consumer) for one spelling: who reads it, or what it protects."""
     for row in entries():

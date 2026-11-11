@@ -30,7 +30,6 @@ from app.composition.stance.stances import (
 )
 from app.composition.stance.typography import (
     BASELINE_PX,
-    DEFAULT_MEASURE,
     DEFAULT_SCALE,
     FLOOR_PX,
     SCALE_CODES,
@@ -49,7 +48,6 @@ from app.composition.stance.typography import (
 __all__ = [
     "ARCHETYPES",
     "BASELINE_PX",
-    "DEFAULT_MEASURE",
     "DEFAULT_SCALE",
     "DEVICES",
     "FLOOR_PX",

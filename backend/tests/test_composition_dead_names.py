@@ -17,9 +17,11 @@ Three findings the sweep keeps apart, because a naive one conflates them:
   a sweep cannot answer.
 * **public** — kept on purpose for a caller that does not exist yet: a register row names it.
 
-The audit's eleven are the cross-check. Its own script swept `intent/` only, so the sweep finds
-those eleven plus the ones outside that directory — `page_measure.pointer_headline`,
-`stance.typography.DEFAULT_MEASURE`, `intent.profile.SHAPES`. Each of those has a row.
+The audit's eleven are the cross-check. Its own script swept `intent/` only, so the sweep found
+those eleven plus four outside that directory. The four are gone: `pointer_headline` was the right
+rule with no caller, and `look_measure.pointer_entries` calls it now
+(`test_composition_pointer_lines.py` pins it); `DEFAULT_MEASURE`, `SHAPES` and `decided` were
+deleted (TASK-DK0253).
 """
 
 from __future__ import annotations

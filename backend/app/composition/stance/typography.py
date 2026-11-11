@@ -285,9 +285,6 @@ def build_scale(sizes: Mapping[str, float], *, baseline_px: float = BASELINE_PX)
 
 
 DEFAULT_SCALE: Final[Scale] = build_scale(STUDY_PX)
-DEFAULT_MEASURE: Final[Measure] = Measure(
-    justify_floor_in=2.4, columns=(2, 3, 4), characters=(52, 62)
-)
 
 
 def scale_errors(scale: Scale) -> tuple[ScaleError, ...]:

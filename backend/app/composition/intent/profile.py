@@ -76,7 +76,6 @@ __all__ = [
     "PROSE_KINDS",
     "QUOTATION",
     "QUOTE_WINDOW",
-    "SHAPES",
     "Figure",
     "MaterialProfile",
     "Picture",
@@ -92,11 +91,10 @@ __all__ = [
 #: on one page (`body.duplicated`).
 PROSE_KINDS: Final[tuple[str, ...]] = ("paragraph",)
 
-#: The three shapes. A consumer compares against these words, not against a count.
+#: The three shapes, as words: a shape is named, never counted or indexed.
 SINGLE: Final[str] = "single-subject"
 DIGEST: Final[str] = "digest"
 DIRECTORY: Final[str] = "directory"
-SHAPES: Final[tuple[str, ...]] = (SINGLE, DIGEST, DIRECTORY)
 
 #: A directory is many entries of one line each. `Meetups Everywhere 2026: Times & Places`
 #: states 290 headings over 1287 paragraphs of 8.2 words; the headed stories in the same corpus

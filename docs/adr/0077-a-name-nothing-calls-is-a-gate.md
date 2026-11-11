@@ -1,8 +1,10 @@
 # ADR-0077: a name nothing calls is a gate, not a finding
 
 - **Status:** **accepted by the owner** (2026-11-11). Acceptance is not implementation: the gate and the
-  7-name triage are in `92348f3`; the four names it reported outside the audit's scope are `TASK-DK0253`,
-  and the sweep's known blind spot (a name reached through a string) is stated above.
+  7-name triage are in `92348f3`; the four names it reported outside the audit's scope are `TASK-DK0253` —
+  three deleted, and `page_measure.pointer_headline` wired, because it was the right rule with no caller
+  (it is what makes a pointer's headline two lines; `TASK-DK0253`) — and the sweep's known blind spot (a
+  name reached through a string) is stated above.
 - **Date:** 2026-11-11.
 - **Deciders:** the owner (acceptance); the S1/S2 work and the decision audit (drafting).
 - **Related:** TASK-DK0248 (this gate), TASK-DK0237 (`docs/studies/composition-decisions.md`, the audit that

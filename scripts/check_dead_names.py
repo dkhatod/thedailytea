@@ -89,30 +89,10 @@ REGISTER: dict[str, str] = {
         "waiting — the register's consumer column is itself unconsumed, which is why this sweep"
         " exists: TASK-DK0247 reports a decision surface that has no consumer."
     ),
-    "intent/vocabulary.py:decided": (
-        "waiting — a register query (`decided(DROPPED)` is the set to delete) with no reader: the"
-        " same class as `consumer_of` beside it. TASK-DK0247 writes the checks these exist for."
-        " Reported, no task yet."
-    ),
     "intent/report.py:diagnose_overflow": (
         "waiting — `page.over-box` says a page is over its box and nothing says by how much or"
         " where; four tests call it and the path that fails the build does not. `report.py` is"
         " TASK-DK0244's file in flight."
-    ),
-    "page_measure.py:pointer_headline": (
-        "waiting — outside the audit's sweep, which read `intent/` only. The pointer row's height"
-        " is measured inline at `look_measure.py:96` and its text is never clipped: fold the two"
-        " into one rule or delete both. Reported, no task yet."
-    ),
-    "stance/typography.py:DEFAULT_MEASURE": (
-        "waiting — outside the audit's sweep, which read `intent/` only. The fallback a stance that"
-        " omits `[measure]` should get; `stance_file._measure` requires the keys and never falls"
-        " back to it. Reported, no task yet."
-    ),
-    "intent/profile.py:SHAPES": (
-        "waiting — outside the audit's sweep, which read `intent/` only, and behind a name"
-        " collision: the workbench's `SHAPES` is `experiments/shapes.py`, a different symbol. This"
-        " is the set a shape setting should be validated against. Reported, no task yet."
     ),
 }
 

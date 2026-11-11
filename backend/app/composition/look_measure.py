@@ -25,6 +25,7 @@ from typing import NamedTuple
 from app.composition.facets import Art, Facets
 from app.composition.measure import picture_rows
 from app.composition.page_bounds import DAY_HEADER_ROWS, LINE_MAX_LINES, POINTER_MAX_LINES
+from app.composition.page_measure import pointer_headline
 from app.composition.sheet import PageGeometry
 from app.composition.typography import TypeSpec, lines_of
 
@@ -90,11 +91,29 @@ def contents_entry_px(facets: Facets, width_px: int, spec: TypeSpec) -> int:
     The page letter is drawn at the end of the same line, inside the rows
     charged here (ADR-0045 §5), so a pointer cannot grow when its target page
     appears. `docs/page-contract.md` §3.5 bounds a pointer at two headline
-    lines; the letter is measured as part of the line's width only.
+    lines; `pointer_entries` is what makes the text two lines, so the charge and
+    the print agree.
     """
     title = facets.title
     lines = min(POINTER_MAX_LINES, max(1, lines_of(title, _type(spec, 13, width_px))))
     return lines * LINE_LEADING_PX + ENTRY_GAP_PX
+
+
+def pointer_entries(
+    facets: Sequence[Facets], width_px: int, spec: TypeSpec
+) -> tuple[Facets, ...]:
+    """The pointers a reader is handed: each headline clipped to `POINTER_MAX_LINES`.
+
+    A pointer headline is bounded at two lines (`docs/page-contract.md` §3), the rows it prints in
+    are reserved before the solve (ADR-0053), and the drawer trusts that charge, so the text has to
+    be two lines: a reserve the text can outrun is a page taller than its box, and neither the walk
+    nor the drawer would see it. The clip is taken at the width the row is charged at, here, so the
+    two cannot disagree.
+    """
+    return tuple(
+        replace(entry, title=pointer_headline(entry.title or "", _type(spec, 13, width_px)).text)
+        for entry in facets
+    )
 
 
 def row_entry_px(facets: Facets, width_px: int, span: int, spec: TypeSpec, leading_px: int) -> int:
@@ -309,6 +328,7 @@ __all__ = [
     "grid_geometry",
     "group_rows",
     "line_entry_px",
+    "pointer_entries",
     "row_entry_px",
     "tile_aspects",
     "tile_caption_px",
