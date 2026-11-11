@@ -13,6 +13,7 @@ reader imports this package yet — F2..F5 do.
 
 from __future__ import annotations
 
+from app.composition.stance.measure import Measure, measure_errors, validate_measure
 from app.composition.stance.registry import (
     ARCHETYPES,
     DEVICES,
@@ -36,14 +37,11 @@ from app.composition.stance.typography import (
     FLOOR_PX,
     SCALE_CODES,
     STEP_NAMES,
-    Measure,
     Scale,
     ScaleError,
     Step,
     build_scale,
-    measure_errors,
     scale_errors,
-    validate_measure,
     validate_scale,
 )
 

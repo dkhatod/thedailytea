@@ -550,10 +550,29 @@ function applyGeometry(geometry) {
   document.body.dataset.format = geometry.format;
 }
 
+/* The body's column grid comes from the plan, never from this file or the stylesheet.
+ *
+ * `intent/plan.py` derives `{columns, column_w, gutter}` from the stance's `columns_body` and the
+ * box's content width, and the plan is the authority on how many columns the paper was measured
+ * in. The surface sets three custom properties from those fields; the CSS reads them and types no
+ * number of its own. Phase B places blocks into the columns — this draws the grid it was given.
+ */
+function applyBodyGrid(grid) {
+  if (!grid) return;
+  const root = document.documentElement.style;
+  const columns = Number(grid.columns);
+  root.setProperty("--body-columns", String(columns));
+  root.setProperty("--body-gutter", `${grid.gutter}px`);
+  // The span a body may occupy: N columns and the N-1 gutters between them.
+  const span = columns * Number(grid.column_w) + (columns - 1) * Number(grid.gutter);
+  root.setProperty("--body-w", `${span.toFixed(2)}px`);
+}
+
 function render(plan) {
   const stance = stanceName(plan);
   const read = applyStance(stance);
   applyGeometry(plan.geometry);
+  applyBodyGrid(plan.body_grid);
   $("#masthead").textContent = plan.title || "The Daily Tea";
   $("#shape").dataset.shape = String(plan.label ?? "").includes("phone") ? "phone" : "a4";
   $("#shape").textContent = plan.label ?? "";

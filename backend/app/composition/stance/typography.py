@@ -114,7 +114,6 @@ SCALE_CODES: Final[frozenset[str]] = frozenset(
 )
 
 _TEXT_KINDS: Final = "type_scale"
-_MEASURE_KINDS: Final = "measure"
 
 # A derived leading is rounded for display, so its product can sit a few
 # millionths of a row off the grid. A hand-written leading that missed the grid
@@ -158,21 +157,6 @@ class Step:
     def line_px(self) -> float:
         """The line box this step occupies, in px."""
         return round(self.px * self.leading, 6)
-
-
-@dataclass(frozen=True, slots=True)
-class Measure:
-    """How wide a column may be, and how many characters it must hold.
-
-    `justify_floor_in` is the narrowest column that may be justified: below it
-    the word spaces gape and the column is set ragged right instead.
-    """
-
-    justify_floor_in: float
-    columns: tuple[int, ...]
-    # Exactly two: the fewest and the most characters a column may hold.
-    # `measure_errors` refuses any other length.
-    characters: tuple[int, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -353,39 +337,3 @@ def validate_scale(scale: Scale) -> Scale:
         raise errors[0]
     return scale
 
-
-def measure_errors(measure: Measure) -> tuple[ScaleError, ...]:
-    """Every way this measure is wrong. Empty means it may be used."""
-    errors: list[ScaleError] = []
-
-    def bad(field: str, value: object) -> None:
-        errors.append(
-            ScaleError(
-                code="bad_measure", params={"field": field, "value": value}, kind=_MEASURE_KINDS
-            )
-        )
-
-    if not math.isfinite(measure.justify_floor_in) or measure.justify_floor_in < 0.5:
-        # Under ~12mm no justification survives: the word spaces gape. A floor
-        # that is not a number is not a floor either (nan passes `< 0.5`).
-        bad("justify_floor_in", measure.justify_floor_in)
-    if not measure.columns or (
-        list(measure.columns) != sorted(set(measure.columns))
-        or measure.columns[0] < 1
-        or measure.columns[-1] > 6
-    ):
-        bad("columns_body", list(measure.columns))
-    if len(measure.characters) != 2:
-        bad("characters", list(measure.characters))
-    elif not (40 <= measure.characters[0] < measure.characters[1] <= 100):
-        # Below 40 the eye hunts for the next line; above 100 it loses the return.
-        bad("characters", list(measure.characters))
-    return tuple(errors)
-
-
-def validate_measure(measure: Measure) -> Measure:
-    """Refuse a measure that cannot be read, or return it for chaining."""
-    errors = measure_errors(measure)
-    if errors:
-        raise errors[0]
-    return measure

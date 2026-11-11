@@ -20,7 +20,7 @@ from app.composition.intent.boundaries import split_at_boundaries
 from app.composition.intent.devices import BlockRange, Device, figure, quote
 from app.composition.intent.folding import earn_pages, stated_pages
 from app.composition.intent.geometry import PageBox, box
-from app.composition.intent.heads import head_rule, page_heads
+from app.composition.intent.heads import head_rule, head_words, page_heads
 from app.composition.intent.holds import holds
 from app.composition.intent.pagination import Fitted, Item, paginate, relocated
 from app.composition.intent.segments import Exclusion, Segmentation, segment
@@ -335,6 +335,13 @@ def pages_of(
         span = BlockRange(page.blocks[0], page.blocks[-1] + 1)
         identity_block = _identity_block(found, page.blocks, body)
         opens, head = placed.heads[local]
+        # The words the page **draws**, not the item's words: a page that opens a piece mid-edition
+        # prints a title and no deck or byline, because the front page is the one region the
+        # renderer draws those for (`heads.head_words`). Stating them anyway made the contract
+        # declare words the drawing does not carry, and the measured round could not bind the page
+        # (TASK-DK0299).
+        if head is not None:
+            head = head_words(*head, opens=bool(opens), lead=role == "front")
         pages.append(
             Page(
                 number=page.number,

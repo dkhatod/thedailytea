@@ -1,0 +1,221 @@
+"""The body's column grid: which count a stance's list earns, and what the refusal says.
+
+`[measure] columns_body` was read by nothing, so every page was one column drawing at a 465px
+measure inside a 657.6px box: 193px of every page empty by construction (TASK-DK0298). This module
+is the box's half of the fix — the count, the column width and the characters that earn it — and it
+is a *statement*, not a placement: the paginator fills the columns in Phase B.
+
+The four numbers that matter, at A4's 657.64px content and a 15px body (7.5px per character):
+
+| columns | column width | characters | rule for that count |
+|---|---|---|---|
+| 1 | 465.0 (the measure, capped) | 62.0 | 52-62 |
+| 2 | 316.82 | 42.2 | 30-45 -> legal |
+| 3 | 203.21 | 27.1 | 30-45 -> refused, by name |
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+
+from app.composition.intent.plan import surface_plan
+from app.composition.stance.measure import (
+    GUTTER_PX,
+    Measure,
+    derive_body_grid,
+    measure_errors,
+)
+from app.composition.stance.stance_file import STANCE_DIR, load_stance
+from app.composition.stance.typography import ScaleError
+
+BROADSIDE = load_stance(STANCE_DIR / "broadside.toml")
+FIELD_NOTES = load_stance(STANCE_DIR / "field-notes.toml")
+A4_CONTENT_W = 657.64
+BODY_PX = 15.0
+
+
+def grid(measure: Measure, *, gutter: float = GUTTER_PX, counts: tuple[int, ...] | None = None):
+    """The grid for one measure at A4's content width, with the defaults this repo ships."""
+    return derive_body_grid(
+        measure, content_w=A4_CONTENT_W, body_px=BODY_PX, gutter=gutter, counts=counts
+    )
+
+
+# --- 1. `columns_body = [2, 3, 4]` on A4 yields 2, and says why ---------------------------
+
+
+def test_a_stance_asking_for_two_to_four_columns_gets_two_on_a4() -> None:
+    picked = grid(BROADSIDE.measure)
+    assert picked.columns == 2
+    assert picked.column_w == 316.82
+    assert picked.gutter == 24.0
+    assert picked.characters == 42.2
+    assert picked.rule == (30, 45)
+    # The evidence, in the stance-choice shape: every count the stance offered, and its score.
+    assert [row["columns"] for row in picked.tried] == [2]
+    assert picked.tried[0]["legal"] is True
+
+
+def test_the_widest_legal_count_wins_and_the_rest_are_not_tried() -> None:
+    """The stance's order is the preference: a legal 2 stops the search, it does not scan on."""
+    tried = grid(replace(BROADSIDE.measure, columns=(2, 3, 4))).tried
+    assert len(tried) == 1, "a count that is legal ends the list; later counts are not evidence"
+
+
+# --- 2. Three columns is refused with its own number, not quietly reduced to two ----------
+
+
+def test_three_columns_is_refused_with_the_number_that_refuses_it() -> None:
+    with pytest.raises(ScaleError) as refused:
+        grid(replace(BROADSIDE.measure, columns=(3,)))
+    reason = refused.value.reason
+    assert reason["kind"] == "columns"
+    assert reason["code"] == "below_floor"
+    params = reason["params"]
+    assert isinstance(params, dict)
+    assert params["columns"] == 3
+    assert params["characters"] == 27.1
+    assert params["floor"] == 30
+    assert params["column_w"] == 203.21
+    # The whole table travels with the refusal: a reader can see which counts would have worked.
+    assert [row["columns"] for row in params["tried"]] == [3]
+
+
+def test_four_columns_is_refused_too_and_with_a_smaller_number() -> None:
+    with pytest.raises(ScaleError) as refused:
+        grid(replace(BROADSIDE.measure, columns=(4,)))
+    params = refused.value.reason["params"]
+    assert isinstance(params, dict)
+    assert (params["columns"], params["characters"]) == (4, 19.5)
+
+
+# --- 3. A one-column body is still the 52-62 measure, capped -------------------------------
+
+
+def test_a_one_column_body_is_the_reading_measure_not_the_whole_box() -> None:
+    picked = grid(replace(BROADSIDE.measure, columns=(1,)))
+    # 657.64px at 15px is 87.7 characters: the single-column rule caps the line at 62, at 465px.
+    assert picked.columns == 1
+    assert picked.column_w == 465.0
+    assert picked.characters == 62.0
+    assert picked.rule == (52, 62)
+    assert picked.gutter == 0.0, "one column has no gutter to sit in"
+
+
+def test_the_single_column_range_is_still_the_one_validated() -> None:
+    """Falsifier 3: a body of one column is judged by 52-62, and a bad range is still refused."""
+    assert measure_errors(BROADSIDE.measure) == ()
+    too_wide = replace(BROADSIDE.measure, characters=(52, 140))
+    assert any(error.params.get("field") == "characters" for error in measure_errors(too_wide))
+
+
+# --- 5. Field Notes' `[1, 2]` yields one column on A4, and it is the stance's own order -----
+
+
+def test_field_notes_takes_its_first_count_and_never_needs_two() -> None:
+    """A notebook is one column: its list offers 1 first, and 1 is legal, so 2 is not tried.
+
+    That is the list doing its job, not a fallback: the second entry exists for a page that cannot
+    hold the measure. Its own sheet sets the body left at one column (directions-scale.html:87).
+    """
+    picked = grid(FIELD_NOTES.measure)
+    assert picked.columns == 1
+    assert picked.column_w == 465.0
+    assert picked.characters == 62.0
+    assert [row["columns"] for row in picked.tried] == [1]
+
+
+# --- The plan carries the grid, and the surface can read it --------------------------------
+
+
+def _item(blocks: list[dict]) -> dict:
+    return {
+        "id": "item-00",
+        "title": "The clock that is wrong on purpose",
+        "source": "The Harbour Gazette",
+        "byline": "A. Correspondent",
+        "deck": "",
+        "kind": "article",
+        "url": "https://example.invalid/clock",
+        "body": blocks,
+        "image": None,
+    }
+
+
+def _material(blocks: list[dict]) -> dict:
+    # The material's own shape, as `test_composition_pagination` builds it: a contract needs a
+    # real corpus envelope, not a bare item.
+    return {
+        "schema": 1,
+        "name": "columns",
+        "blurb": "",
+        "sections": [],
+        "items": [_item(blocks)],
+    }
+
+
+def _long_body(n: int = 14) -> list[dict]:
+    return [
+        {
+            "kind": "paragraph",
+            "text": (
+                f"Paragraph {index}: the town keeps two clocks and only one of them is right, "
+                f"and the harbour clock has lost minutes nobody has agreed on since."
+            ),
+        }
+        for index in range(n)
+    ]
+
+
+def _planned(shape: str = "a4", stance: str | None = None):
+    """A planned edition, and the shape it was planned for.
+
+    `stance` forces a voice; without it the material chooses (`voice.plan_shapes`), and a
+    one-subject day is a notebook — which is itself worth asking, since its list starts at one.
+    """
+    from app.composition.intent import build_intent, voice
+
+    corpus = _material(_long_body())
+    schedule = voice.plan_shapes(corpus, (shape,), **({} if stance is None else {"stance": stance}))
+    return build_intent(corpus, shape=shape, sequence=schedule[shape]), shape
+
+
+def test_the_plan_states_the_column_grid() -> None:
+    """The interface Phase B builds on: `{columns, column_w, gutter}` and the arithmetic."""
+    contract, shape = _planned(stance="broadside")
+    grid_row = surface_plan(contract, shape=shape)["body_grid"]
+    assert set(grid_row) >= {"columns", "column_w", "gutter", "characters", "rule", "tried"}
+    # Broadside is the voice a day of several items gets; its list starts at two columns.
+    assert grid_row["columns"] == 2
+    assert grid_row["column_w"] == 316.82
+    assert grid_row["gutter"] == 24.0
+    assert grid_row["characters"] == 42.2
+
+
+def test_a_plan_with_no_sequence_states_no_grid() -> None:
+    """Cutting no pages means choosing no columns: the key is absent, not a guess."""
+    from app.composition.intent import build_intent
+
+    contract = build_intent(_material(_long_body()), shape="a4")
+    assert contract.sequence is None
+    assert "body_grid" not in surface_plan(contract)
+
+
+def test_the_phone_is_one_column_by_definition() -> None:
+    """Broadside's list has no 1 in it, and a phone still draws one column: the format decides."""
+    contract, shape = _planned("phone", stance="broadside")
+    grid_row = surface_plan(contract, shape=shape)["body_grid"]
+    assert grid_row["columns"] == 1
+    # 358px at 15px is 47.7 characters: a phone column is narrow because the device is, and the
+    # format offered one count, so there was no floor to clear.
+    # 358px at 15px is 47.7 characters: a phone column is narrow because the device is, and the
+    # format offered one count, so there was no floor to clear.
+    assert grid_row["column_w"] == 358.0
+
+
+def test_the_shipped_stance_files_are_still_one_home_for_the_rule() -> None:
+    for path in sorted(Path(STANCE_DIR).glob("*.toml")):
+        assert load_stance(path).measure.characters_multi == (30, 45), path.stem

@@ -123,9 +123,10 @@ def test_agreement_records_no_override():
 #: The whole contract a caller with no sequence gets, for the two-story day below. Pinned as a
 #: digest of every field of every page, on purpose: the claim is byte identity, not three fields
 #: of the lead (Q108 §3). A diff here is a change to what 176 callers receive, and the commit that
-#: makes it says so. It moved once for TASK-DK0291: the day's second story prints now, so the
-#: contract a caller with no sequence receives has that story's pages in it.
-NO_SEQUENCE = "73e7502ff47b01688173b53873bccc9652dcb552ea6adc151e937068157f660e"
+#: makes it says so. It moved for TASK-DK0291 (the day's second story prints) and again for
+#: DK0299: a page's head is the words it DRAWS, not the item's words, so a page that opens a piece
+#: mid-edition states a title and no deck or byline.
+NO_SEQUENCE = "a2910a6246fe3ade233f9de30bf352c08512dba8456cc828acc179ff4138e1e7"
 
 
 def test_no_sequence_is_the_whole_contract_a_caller_without_one_already_got():

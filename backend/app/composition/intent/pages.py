@@ -45,6 +45,7 @@ an item that is neither placed nor named as unplaced; the same material producin
 sequences; or a plan that asks the paginator for more pages than it printed while a page still
 overflows. Each of those is a test in `test_composition_pages.py`.
 """
+
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -598,3 +599,15 @@ def plan_sequence(
         stance=stance.name,
         voice=stance,
     )
+
+
+def page_label(shape: str, number: int) -> str:
+    """A4 paper names its pages A1..; the phone names screens S1.. - no scrolling implied.
+
+    The one home for the spelling of a page's number. The folio prints it and every cue quotes
+    it, so a cue never names a page by a label the reader cannot find on that page: the phone
+    folio printed "1 / 16" while the cue said "continued on S2", and the destination the reader
+    was sent to carried no "S2" anywhere. Both sides read this function, and
+    `report.cue_findings` refuses a drawn cue whose label is not the destination's folio label.
+    """
+    return f"A{number}" if shape == "a4" else f"S{number}"

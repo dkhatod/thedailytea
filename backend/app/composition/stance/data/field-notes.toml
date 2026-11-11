@@ -44,6 +44,9 @@ title_italic = true  # sheet 4 line 86: `font:italic 400 46px`. A face, not a si
 justify_floor_in = 2.4
 columns_body = [1, 2]
 characters = [52, 62]
+# The multi-column rule: a newspaper column, not a page-wide measure. 52 in two
+# A4 columns needs 804px of a 793.7px page; 30-45 is what a column reads at.
+characters_multi = [30, 45]
 justify = false
 
 [pages]

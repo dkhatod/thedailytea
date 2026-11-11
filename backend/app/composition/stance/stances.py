@@ -18,8 +18,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Final
 
+from app.composition.stance.measure import Measure
 from app.composition.stance.registry import SHORT_EDITION_PAGES
-from app.composition.stance.typography import SCALE_CODES, Measure, Scale
+from app.composition.stance.typography import SCALE_CODES, Scale
 
 # The closed set of codes the loader raises. The typography codes from
 # `SCALE_CODES` pass through unchanged, so a stance below the floor is refused

@@ -70,7 +70,9 @@ function surfaceWith(globals = {}) {
   Object.assign(globalThis, globals);
   const api = new Function(
     `${readFileSync(SURFACE, "utf8")}
-     return { stanceName, stanceRoster, missingTokens, justifies, applyStance, applyMeasure };`,
+     return {
+       stanceName, stanceRoster, missingTokens, justifies, applyStance, applyMeasure, applyBodyGrid,
+     };`,
   )();
   return { api, documentElement, bodies };
 }
@@ -169,4 +171,23 @@ test("a stance that refuses justification is ragged at every width", () => {
   api.applyMeasure((name) => refusing[name] ?? "");
   assert.equal(wide.dataset.measure, "ragged");
   assert.equal(narrow.dataset.measure, "ragged");
+});
+
+test("the body grid is the plan's fields, applied as custom properties", () => {
+  const { api, documentElement } = surfaceWith();
+  const written = {};
+  documentElement.style = { setProperty: (name, value) => { written[name] = value; } };
+  api.applyBodyGrid({ columns: 2, column_w: 316.82, gutter: 24, characters: 42.2 });
+  assert.equal(written["--body-columns"], "2");
+  assert.equal(written["--body-gutter"], "24px");
+  // The span is the plan's arithmetic: 2 columns and the gutter between them, 657.64px.
+  assert.equal(written["--body-w"], "657.64px");
+});
+
+test("a plan with no grid leaves the stylesheet's one column alone", () => {
+  const { api, documentElement } = surfaceWith();
+  const written = {};
+  documentElement.style = { setProperty: (name, value) => { written[name] = value; } };
+  api.applyBodyGrid(undefined);
+  assert.deepEqual(written, {});
 });

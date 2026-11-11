@@ -150,8 +150,13 @@ h2.head { margin: .1rem 0 .4rem; font-size: var(--dt-title-px); line-height: var
    the word spaces gape) and the stance's own refusal (`--dt-justify: never`, a voice whose sheet
    sets its body left). Justified text gets the word-space correction that keeps a serif column
    from showing rivers. */
+/* The columns are the plan's, not this file's: `intent/plan.py` derives `{columns, column_w,
+   gutter}` from the stance's `columns_body` and the box's width, `slice.js` sets the three custom
+   properties, and every number below is one of them. Phase B fills the columns; this draws them. */
 .body {
-  max-width: var(--measure);
+  column-count: var(--body-columns, 1);
+  column-gap: var(--body-gutter, 0px);
+  max-width: min(var(--text-w, 544px), var(--body-w, var(--measure)));
   font-size: var(--dt-body-px);
   line-height: var(--dt-body-line);
   text-align: start;

@@ -72,6 +72,11 @@ function plan(textWidth, stance = null) {
     title: "The Daily Tea",
     label: "A4 · 1440px",
     renderer: { kind: "intent" },
+    // What `intent/plan.py` derives for A4 and a 657.64px content box: two columns of 316.82px
+    // and a 24px gutter (TASK-DK0298). The narrow plan is one column, for the justify floor.
+    ...(textWidth > 400
+      ? { body_grid: { columns: 2, column_w: 316.82, gutter: 24, characters: 42.2, rule: [30, 45], tried: [] } }
+      : { body_grid: { columns: 1, column_w: textWidth, gutter: 0, characters: textWidth / 7.5, rule: [52, 62], tried: [] } }),
     // What `intent/voice.py` chose for this edition, in the plan's own shape.
     ...(stance ? { stance: { name: stance, label: stance, reason: null } } : {}),
     geometry,
@@ -204,6 +209,20 @@ async function computed(browser, url) {
         bodyWidth: style(".region.lead .body", "max-width"),
         bodyAlign: style(".region.lead .body", "text-align"),
         bodyMeasure: document.querySelector(".region.lead .body")?.dataset.measure ?? null,
+        columnCount: style(".region.lead .body", "column-count"),
+        columnGap: style(".region.lead .body", "column-gap"),
+        // Where the text actually lands: one left edge per column, measured from the text itself.
+        columnLefts: (() => {
+          const body = document.querySelector(".region.lead .body");
+          if (!body) return [];
+          const range = document.createRange();
+          range.selectNodeContents(body);
+          // Indents (a paragraph's first line, a hanging mark) move a left edge by tens of pixels;
+          // a column moves it by a column and a gutter (341px). 100px apart is a column.
+          const lefts = [...range.getClientRects()].map((rect) => Math.round(rect.left));
+          const sorted = [...new Set(lefts)].sort((a, b) => a - b);
+          return sorted.filter((left, index) => index === 0 || left - sorted[index - 1] > 100);
+        })(),
         head: style(".region.lead h2.head", "font-size"),
         headLine: style(".region.lead h2.head", "line-height"),
         headFace: style(".region.lead h2.head", "font-style"),
@@ -272,8 +291,17 @@ test("the surface computes the stance's type, not the browser's", { skip: SKIP }
     // seven: the caption stands on its own ratio (10.5 x 1.5).
     assert.equal(wide.computed.folioLine, "15.75px");
 
-    // The measure is the stance's characters at the stance's body size, and it justified.
-    assert.equal(wide.computed.bodyWidth, "465px");
+    // The body is the plan's column set: two columns of 316.82px and the 24px between them, in a
+    // column box of 657.64px. Measured, not asserted from the plan alone.
+    assert.equal(wide.computed.bodyWidth, "657.64px");
+    assert.equal(wide.computed.columnCount, "2");
+    assert.equal(wide.computed.columnGap, "24px");
+    assert.equal(wide.computed.columnLefts.length, 2, `the text stands in two columns: ${JSON.stringify(wide.computed.columnLefts)}`);
+    assert.equal(
+      wide.computed.columnLefts[1] - wide.computed.columnLefts[0],
+      341,
+      "a column is 316.82px and the gutter 24px: 340.82 rounded",
+    );
     assert.equal(wide.computed.bodyMeasure, "justify");
     assert.equal(wide.computed.bodyAlign, "justify");
 

@@ -302,3 +302,23 @@ def test_the_surface_reads_only_tokens_the_sheet_emits() -> None:
     # The plan's geometry no longer sets type: the stance does.
     css = (SURFACE / "slice.css").read_text(encoding="utf-8")
     assert "--body-font" not in css and "--line-h" not in css
+
+
+def test_the_column_grid_is_the_plans_and_not_the_stylesheets() -> None:
+    """Falsifier 4's drift gate: the CSS reads the plan's fields and types no count of its own.
+
+    `intent/plan.py` derives `{columns, column_w, gutter}` from the stance's `columns_body` and the
+    box's content width; `slice.js` sets them as custom properties on <html>. A literal count or
+    gutter in the stylesheet would be a paper the plan did not measure (TASK-DK0298 Phase A).
+    """
+    css = (SURFACE / "slice.css").read_text(encoding="utf-8")
+    script = (SURFACE / "slice.js").read_text(encoding="utf-8")
+    assert "column-count: var(--body-columns" in css
+    assert "column-gap: var(--body-gutter" in css
+    assert "applyBodyGrid(plan.body_grid)" in script
+    for number, line in enumerate(css.splitlines(), 1):
+        if "column-count:" in line or "column-gap:" in line:
+            assert "var(--body-" in line, f"slice.css:{number} sets a column count of its own"
+    # The plan's A4 numbers have no home in the surface: not the width, not the gutter.
+    assert "316.8" not in css and "316.8" not in script
+    assert "24px" not in css.split(".body {")[1].split("}")[0]

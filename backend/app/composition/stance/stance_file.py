@@ -37,15 +37,14 @@ from app.composition.stance.fields import (
     # one that cannot shadow the file's own words.
     text as read_text,
 )
+from app.composition.stance.measure import Measure, validate_measure
 from app.composition.stance.registry import ARCHETYPES, DEVICES, SHORT_EDITION_PAGES
 from app.composition.stance.stances import GestureBudget, Stance, StanceError
 from app.composition.stance.typography import (
     STEP_NAMES,
-    Measure,
     Scale,
     ScaleError,
     build_scale,
-    validate_measure,
     validate_scale,
 )
 
@@ -70,6 +69,9 @@ MEASURE_KEYS: Final[tuple[str, ...]] = (
     "justify_floor_in",
     "columns_body",
     "characters",
+    # A multi-column body obeys a shorter range than a page-wide measure; the box derives the
+    # column count from it (TASK-DK0298). `characters` stays the single-column rule.
+    "characters_multi",
     "justify",
 )
 PAGES_KEYS: Final[tuple[str, ...]] = ("allowed", "refuses")
@@ -187,6 +189,7 @@ def dump_stance(stance: Stance) -> str:
             f"justify_floor_in = {_num(stance.measure.justify_floor_in)}",
             f"columns_body = {_ints(stance.measure.columns)}",
             f"characters = {_ints(stance.measure.characters)}",
+            f"characters_multi = {_ints(stance.measure.characters_multi)}",
             f"justify = {'true' if stance.justify else 'false'}",
             "",
             "[pages]",
@@ -242,11 +245,26 @@ def _scale(table: Mapping[str, object]) -> Scale:
         raise StanceError(code=error.code, params={"section": "type", **error.params}) from error
 
 
+def _pair(values: tuple[int, ...]) -> tuple[int, int]:
+    """A two-number range, or the measure's own refusal. `measure_errors` states the bounds."""
+    if len(values) != 2:
+        raise StanceError(
+            code="bad_value",
+            params={
+                "key": "measure.characters_multi",
+                "value": list(values),
+                "want": "two numbers",
+            },
+        )
+    return (values[0], values[1])
+
+
 def _measure(table: Mapping[str, object]) -> Measure:
     measure = Measure(
         justify_floor_in=number(table, "justify_floor_in", "measure"),
         columns=ints(table, "columns_body", "measure"),
         characters=ints(table, "characters", "measure"),
+        characters_multi=_pair(ints(table, "characters_multi", "measure")),
     )
     try:
         return validate_measure(measure)

@@ -41,6 +41,9 @@ justify_floor_in = 2.4
 # that shape here. The empty right half of an A4 page is this disagreement, not a layout bug.
 columns_body = [2, 3, 4]
 characters = [52, 62]
+# The multi-column rule: a newspaper column, not a page-wide measure. 52 in two
+# A4 columns needs 804px of a 793.7px page; 30-45 is what a column reads at.
+characters_multi = [30, 45]
 justify = true
 
 [pages]

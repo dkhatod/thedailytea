@@ -4,7 +4,7 @@ title: "The page has columns; the plan never fills them"
 owner: "Dhruv Khatod"
 branch: ""
 base: "11d6db0b696f0887c6b9f5c0c9d3f9132799c319"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: IN_PROGRESS
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -115,14 +115,74 @@ and no page carries a column of white it never asked for.
 3. Report the fill table; then the surface width proof.
 
 ## Progress
-- <date>: <what happened, what was decided>
+- 2026-11-11: **Phase A done.** `characters_multi = [30, 45]` (both stances) is the multi-column rule and
+  `characters` (52-62) stays the single-column one; the box derives `{columns, column_w, gutter}` from
+  `columns_body` and states it in the plan; the surface draws `column-count`/`column-gap` from those fields.
+  Measured: A4 broadside = 2 columns of 316.82px, 24px gutter, 42.2 characters; the text stands at x=391 and
+  x=732 (stride 341 = 316.82 + 24). Three columns is refused with `27.1 < 30`. Phase B (placement) is next and
+  has not been started.
 
 ## Recall
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- <PR URL, migration files, ADR links>
+
+**Phase A: the plan now states the body grid**, and the surface draws exactly it.
+
+```json
+"body_grid": {
+  "columns": 2, "column_w": 316.82, "gutter": 24.0, "characters": 42.2,
+  "rule": [30, 45],
+  "tried": [{"columns": 2, "column_w": 316.82, "characters": 42.2, "rule": [30, 45], "legal": true}]
+}
+```
+
+| stance (A4, content 657.64px, body 15px) | columns | column_w | gutter | characters | rule | why |
+|---|---|---|---|---|---|---|
+| broadside `[2, 3, 4]` | **2** | 316.82 | 24.0 | 42.2 | 30-45 | the first count that clears the multi floor |
+| field-notes `[1, 2]` | **1** | 465.0 | 0.0 | 62.0 | 52-62 | its list offers 1 first, and 1 is the measure |
+| broadside, phone | 1 | 358.0 | 0.0 | 47.7 | 52-62 | a phone is one column by definition |
+| wide page, no sequence | - | - | - | - | - | no pages cut, no columns chosen: the key is absent |
+
+A count that cannot be read is refused, not reduced: `columns=(3,)` on A4 raises
+`columns/below_floor {columns: 3, column_w: 203.21, characters: 27.1, floor: 30}`; `(4,)` gives 19.5.
+
+**The CSS diff** (`surface/slice.css`) - no number of its own, all three from the plan:
+
+```diff
+ .body {
++  column-count: var(--body-columns, 1);
++  column-gap: var(--body-gutter, 0px);
+-  max-width: var(--measure);
++  max-width: min(var(--text-w, 544px), var(--body-w, var(--measure)));
+   font-size: var(--dt-body-px);
+```
+
+`slice.js` `applyBodyGrid(plan.body_grid)` sets `--body-columns`, `--body-gutter` and `--body-w`
+(`columns * column_w + (columns - 1) * gutter` = 657.64px). The drift gate is
+`test_the_column_grid_is_the_plans_and_not_the_stylesheets` (no literal count or gutter in the CSS, no
+316.8 anywhere in the surface) plus the DOM measurement.
+
+**The five Phase A falsifiers**, each a test: `backend/tests/test_composition_columns.py` (11 passed),
+`scripts/slice/tests/test_stance_tokens.py` (16), `scripts/slice/tests/stance.test.mjs` (11),
+`scripts/slice/tests/stance-dom.mjs` (3, Chromium). The third: a one-column body is the 465px measure
+(62.0 characters), never the 657.64px box (87.7) - the same clamp the surface has always applied.
+
+**Where the gutter lives, against the task's Plan.** `GUTTER_PX = 24.0` is in
+`stance/measure.py`, not `geometry.py`: geometry sits on its ceiling (293/296) and the gutter is a
+divisor of the grid rather than a box dimension, and the plan states it so the surface never types it.
+Phase B may pass its own.
+
+## Claims (Phase A)
+
+| claim | probe | result | not proved |
+|---|---|---|---|
+| `columns_body` is consumed: two stances take different counts on one box | `uv run pytest backend/tests/test_composition_columns.py -q` | 11 passed; 2 vs 1 | which count *fills* better is Phase B's |
+| A count that cannot be read is refused with its number | same | `27.1 < 30`, `19.5 < 30` | the refusal is a raise, so a bad stance cannot print at all |
+| The surface draws the plan's grid, measured | `node --test scripts/slice/tests/stance-dom.mjs` | `column-count 2`, `gap 24px`, text at x=391/732 (stride 341) | measured on a plan-shaped fixture and one plan from the planner, not on `harness-local/slice/out/` |
+| No page grows past its box | Chromium over a planned fixture edition, both stances | 0 pages over | the plan was measured for one column, so pages now end early |
+| The measure rule has one home | `pytest backend/tests/test_composition_stance.py` + sizes gate | 62 passed; 0 size problems; typography 394 -> 339 | the move is a move; no assertion edited to fit it |
 
 ## Claims
 <!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even
@@ -148,13 +208,17 @@ and no page carries a column of white it never asked for.
 -->
 
 ## Blockers
-- none
+- **Phase B is not started and is not mine.** It needs: capacity *per column* (`content_h * columns`), a
+  continuation cue across a column break, and a re-cut - the pages above draw about twice the text a
+  one-column plan expected, so the bottom half is now the underfill (`page.unbalanced` survives Phase A).
+- `backend/app/composition/` is a `gated` doc trigger; the new refusal reuses `below_floor` with
+  `kind: "columns"`, so no reason code was registered and no ADR is owed for Phase A.
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
-- **PR:**
-- **Merge commit:**
+- **Current state:** Phase A implemented and green (`columns` rule, plan fields, surface drawing); Phase B outstanding.
+- **Next action:** the Phase B agent places blocks into the stated columns; the interface is the plan's `body_grid`.
+- **PR:** none.
+- **Merge commit:** none.
 
 ## Verification
 

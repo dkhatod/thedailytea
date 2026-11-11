@@ -68,7 +68,15 @@ TEST_NAME = re.compile(r"\btest_[a-z0-9_]+\b")
 #: Literals with a code's shape that are not vocabulary: the artifacts and assets `report.py`
 #: writes beside a plan, and the DOM scope's own prefix, which is half a code.
 NOT_A_CODE = frozenset(
-    {"contract.json", "ledger.json", "index.html", "slice.css", "slice.js", "ledger.drawn"}
+    {
+        "contract.json",
+        "ledger.json",
+        "index.html",
+        "stance.css",
+        "slice.css",
+        "slice.js",
+        "ledger.drawn",
+    }
 )
 
 #: A string that names a file is not a code, even when a manifest lists it.

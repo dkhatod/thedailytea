@@ -115,6 +115,10 @@ def test_the_same_material_in_two_voices_differs_only_by_the_voice():
         """
         copy = json.loads(json.dumps(plan))
         copy.pop("stance")
+        # The reserve table and the body column grid are the voice's *consequences*, stated as
+        # numbers so a plan can be drawn: the column count is derived from `columns_body`, which
+        # is the stance's own field (TASK-DK0298).
+        copy.pop("body_grid")
         copy["geometry"].pop("reserve_from")
         return json.dumps(copy)
 
