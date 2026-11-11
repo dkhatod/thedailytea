@@ -319,14 +319,14 @@ def test_link_evidence_changes_no_printed_character() -> None:
     assert all("links" in block for block in blocks)  # the corpus really carried anchors
 
 
-def test_a_link_only_paragraph_is_still_lost_to_the_extractor() -> None:
-    """Characterization, not approval: on a body over 200 characters, a paragraph that is
-    only a link never reaches the blocks.
+def test_a_link_only_paragraph_reaches_the_blocks_with_its_text() -> None:
+    """Frontier 1b, closed by TASK-DK0279: on a body over 200 characters a paragraph that is
+    only a link now reaches the blocks with its text.
 
-    `trafilatura.extract(..., include_links=False)` drops the anchor *and its text*, so
-    `_belongs` finds no opening to match and filters the block out. Keeping the target does
-    not help a block the extractor removed first. Matching link evidence there would change
-    what prints, so it is a decision on `_belongs`, not a parser patch (task Artifacts §2).
+    It was lost at `_belongs` because the extractor removes an anchor *and its text*. The
+    extractor now reads a copy whose anchors are flattened (`feedparse._links_as_text`), so
+    the words it would have dropped are ordinary words. The block keeps its evidence too,
+    because the payload reads the real HTML.
     """
     page = (
         "<html><body><article><p>"
@@ -338,7 +338,9 @@ def test_a_link_only_paragraph_is_still_lost_to_the_extractor() -> None:
     )
     blocks = article_blocks(page)
     texts = [block.get("text") for block in blocks]
-    assert "The Vanishing River" not in texts
+    assert "The Vanishing River" in texts
+    kept = next(block for block in blocks if block.get("text") == "The Vanishing River")
+    assert _link(kept)["href"] == "https://longreads.example/the-vanishing-river"
     assert any("docket 41" in str(text) for text in texts)
 
 

@@ -189,12 +189,17 @@ version.
   inside `body`, so it is inside the content hash: an item's first re-fetch after
   this lands appends one version, and a changed target appends another (§3.2's
   reasoning about the paywall claim is the same rule).
-- **A paragraph that is only a link does not survive extraction.** The extractor
-  is asked for text without links, so it removes the anchor *and its text*; the
-  block then has no opening to match and is dropped. An inline link survives
-  because the sentence keeps its other words. Keeping the target does not help a
-  block the extractor removed first; matching link evidence there would change
-  what prints, so it is its own decision, not a parser patch.
+- **A paragraph that is only a link keeps its words.** The extractor is asked for
+  text, and it treats a paragraph whose whole text is a link as chrome: it removes
+  the anchor *and its text*, in every mode, so a promo link line never became a
+  block (ADR-0010, `TASK-DK0279`). It now reads a copy of the page whose anchors
+  are flattened to their text (`feedparse._links_as_text`). That copy is the
+  extractor's input only: the plain conversion still reads the real HTML, so the
+  block keeps its `links` evidence, and nothing is printed from the copy. A
+  paragraph with one word beside the link was never affected, and the logo/nav,
+  promo strip and footer are still dropped by the extractor's own model.
+  **Material stored before this change keeps the older blocks** — extraction runs
+  before an item is stored and cannot rewrite a version that exists.
 - **A paragraph set entirely in bold is a subhead**, not copy. Newsletters write
   section titles that way (`<p><strong>1 — Sacred margins</strong></p>`), and the
   block set has headings, so the page can set them apart instead of printing one

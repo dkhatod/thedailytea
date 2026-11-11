@@ -163,6 +163,30 @@ AD_SKIP_BUDGET = 4
 # not a candidate for the item card, whatever the image policy kept.
 _AD_IMAGE_ALT = re.compile(r"(?i)\b(?:sponsors?|sponsored|advertis\w*|banner|promo\w*|paid)\b")
 
+# An anchor, with its target, and the text it wrapped.
+_ANCHOR = re.compile(r"<a\b[^>]*>(.*?)</a>", re.IGNORECASE | re.DOTALL)
+
+
+def _links_as_text(html: str) -> str:
+    """The page with each anchor replaced by the text it wrapped, for the extractor only.
+
+    A paragraph whose whole text is a link is not article copy to a precision-first
+    extractor: it removes the anchor **and its text**, in every mode (`include_links`,
+    `favor_recall`, `output_format`, a `div` instead of a `p`), so a promo link line
+    never becomes a block and a reader loses a sentence that was on the page. One word
+    beside the link is enough to keep it, which is why only this shape was lost.
+
+    The extractor decides which **text** belongs; it does not decide the block set or
+    what is stored (this string is never printed, stored or hashed). Handing it the
+    anchor's text as plain text leaves its content model intact and takes the anchor
+    out of its sight, so the words it would have dropped are ordinary words.
+
+    A block whose text is nothing but a link therefore survives, and its target still
+    reaches the payload the usual way: the plain conversion reads the real `html`, not
+    this copy.
+    """
+    return _ANCHOR.sub(r"\1", html)
+
 
 def article_blocks(html: str, url: str | None = None) -> list[dict[str, object]]:
     """The article, not the page around it: ads, nav and subscribe appeals go.
@@ -175,6 +199,10 @@ def article_blocks(html: str, url: str | None = None) -> list[dict[str, object]]
     Extraction is best-effort. A body it cannot read falls back to the plain
     converter, so a feed never loses its text because the extractor changed its
     mind. The dependency is pinned to a major for that reason.
+
+    The page it reads has its anchors flattened to their text first
+    (`_links_as_text`): the extractor drops an all-link paragraph whole, and a
+    paragraph a reader would have seen is not boilerplate.
 
     `url` is passed through to trafilatura so its site-specific ad patterns
     activate: those know a given publication's paid placements by URL, which
@@ -193,7 +221,7 @@ def article_blocks(html: str, url: str | None = None) -> list[dict[str, object]]
         else:
             try:
                 extracted = trafilatura.extract(
-                    html,
+                    _links_as_text(html),
                     url=url,
                     output_format="html",
                     include_images=True,
