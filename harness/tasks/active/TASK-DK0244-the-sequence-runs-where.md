@@ -4,7 +4,7 @@ title: "The sequence runs where the witness is"
 owner: "Dhruv Khatod"
 branch: ""
 base: "e4c30dcc53f28ff0fea05798a9723d3ac24ea507"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: IN_PROGRESS
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -83,6 +83,7 @@ index-handoff defect wearing a different coat.
   never plans one, so the sequence has never been measured and `page.earned` is PROPOSED for that reason.
 
 ## Recall
+### 2026-11-11T11:31:16+00:00 composition: RULE-006, INBOX, INBOX, INBOX, INBOX
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 

@@ -4,7 +4,7 @@ title: "The names nothing calls: delete them, or give them a consumer"
 owner: "Dhruv Khatod"
 branch: ""
 base: "e4c30dcc53f28ff0fea05798a9723d3ac24ea507"
-status: NOT_STARTED
+status: IN_PROGRESS
 subproject: "composition"
 depends_on: ["TASK-DK0247"]
 created: "2026-11-11"
@@ -78,6 +78,7 @@ S2 classes `kept`/`necessary`, and does not touch a *measured* code (Q82 §2).
 - 2026-11-11: filed from `docs/studies/composition-decisions.md` § "The rows whose rule is not consulted".
 
 ## Recall
+### 2026-11-11T11:31:16+00:00 composition: RULE-006, INBOX, INBOX, INBOX, INBOX
 
 ## Artifacts
 

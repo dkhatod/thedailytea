@@ -96,3 +96,12 @@ agenda item). Does not audit the profile.
 ``` bash
 uv run pytest backend/tests/test_composition_vocabulary.py backend/tests/test_composition_segments.py -q
 ```
+
+- **Narrowed after the dead-name gate landed (Q100).** `scripts/check_dead_names.py` + 
+  `backend/tests/test_composition_dead_names.py` now prove "nothing calls this" at **symbol** granularity, for every
+  module-level `def`/`class`/`Final` in `backend/app/composition/**`. So this task keeps only its unique half: **which call
+  site** reaches a surface, and whether the register's named consumer is a real one. It must **consume** the sweep rather
+  than write a second one — two implementations of "does anything call this" is the duplication defect it exists to find.
+- **Seed row 19 is wrong.** It expected `_unsupported_findings` to consult `SUPPORTED_KINDS`; that wiring would *suppress*
+  real findings (a `paragraph` with no text is `ledger.unresolved`, and `paragraph` is in the tuple). The dead-name task
+  deleted the tuple instead, correctly. Correct the seed table before using it.

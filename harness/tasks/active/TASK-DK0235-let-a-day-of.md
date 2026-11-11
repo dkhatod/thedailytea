@@ -122,3 +122,7 @@ no reader redesign. It does not decide how a rack looks beyond the stance's exis
 ``` bash
 make verify-fast
 ```
+
+- **Corrected by the owner (Q99):** no cap on shelves and no adjacency rule. A limit is legitimate only when it is
+  capacity, an explicit setting, or a refusal with a reason; "two shelves" was none of the three. A sparse day
+  prints every shelf it has, and consolidation happens only when capacity forces it, recorded as `page.condensed`.
