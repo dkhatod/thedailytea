@@ -13,13 +13,60 @@ a top-level import back would cycle.
 from __future__ import annotations
 
 from collections.abc import Container, Mapping, Sequence
-from typing import Any
+from typing import Any, Final
 
 from app.composition.intent.dividers import NAMED_DIVIDER_SIGNALS, divider_evidence
 from app.composition.intent.records import Exclusion
 from app.composition.intent.terms import Reason
+from app.composition.page_bounds import image_size
 
-__all__ = ["find_picture_exclusions"]
+__all__ = ["BANNER_ASPECT", "banner_exclusion", "find_picture_exclusions"]
+
+#: A picture at least this much wider than it is tall — eleven times, in `long-read`'s ad banner
+#: — is a banner rather than a plate a story needs. The shape fact; the position fact sits beside
+#: it and neither is enough alone (ADR-0085 amendment 01, TASK-DK0331).
+BANNER_ASPECT: Final[float] = 6.0
+
+
+def head_until(body: Sequence[Mapping[str, Any]]) -> int:
+    """Where an item's head ends: its first block of words. A picture above it is a banner."""
+    return next(
+        (
+            at
+            for at, block in enumerate(body)
+            if str(block.get("kind") or "") in ("paragraph", "heading", "quote", "list")
+        ),
+        len(body),
+    )
+
+
+def banner_exclusion(
+    index: int,
+    shape: tuple[int, int] | None,
+    body: Sequence[Mapping[str, Any]],
+    sponsored: bool = False,
+) -> Exclusion | None:
+    """The exclusion for an advertisement's picture, or None.
+
+    Two facts, and neither is enough alone: the **shape** is a banner (an extreme ratio), and
+    the **position** is where an ad sits — over the item's head, or in a run the sponsor
+    detection already claimed. A 16:9 plate at a head prints: its ratio is 1.78.
+    """
+    from app.composition.intent.segments import _exclusion  # cycle: see this module's docstring
+
+    # The size is the measured one, or the one the source states in the file's own name
+    # (`page_bounds.image_size`, the helper the picture rules already trust). `long-read`'s ad
+    # banner has no measurement in the store and its name says `1100x100`: the fact is in the
+    # source either way, and the rule does not invent a third.
+    size = shape or image_size(body[index])
+    ratio = (size[0] / size[1]) if size and size[1] else 0.0
+    if ratio < BANNER_ASPECT:
+        return None
+    at = "sponsor-run" if sponsored else ("item-head" if index < head_until(body) else "")
+    if not at:
+        return None
+    params = {"block": index, "aspect": round(ratio, 2), "at": at}
+    return _exclusion("sponsor-banner", "excluded.sponsor-banner", index, params)
 
 
 def find_picture_exclusions(
@@ -71,10 +118,18 @@ def find_picture_exclusions(
         evidence = divider_evidence(block, ident, (shapes or {}).get(index), column_w)
         earlier = printed.get(ident.asset)
         first_excluded = sponsors.get(ident.asset)
-        if evidence is not None and evidence.signal in NAMED_DIVIDER_SIGNALS:
+        named = evidence is not None and evidence.signal in NAMED_DIVIDER_SIGNALS
+        banner = banner_exclusion(
+            index, (shapes or {}).get(index), body, first_excluded is not None
+        )
+        if named:
             # The publisher said what this asset is, and that outranks where it was excluded before:
             # a paid run may carry the publisher's own `linebreak` asset.
             dropped.append(_divider_exclusion(index, ident.asset, evidence))
+        elif banner is not None:
+            # An advertisement's picture is the same class as its text (ADR-0085 amendment 01).
+            dropped.append(banner)
+            continue
         elif first_excluded is not None:
             dropped.append(
                 _exclusion(
