@@ -128,28 +128,30 @@ def test_the_plan_states_the_reserve_table_once_under_geometry(tmp_path) -> None
 
 
 def test_the_plan_records_the_proposed_role_the_page_carries_and_the_refusal(tmp_path) -> None:
-    """A day whose lead page is a `briefs` page: proposed, carried, and priced.
+    """A day of one three-block story: proposed, carried, priced — and what the front lacked.
 
-    The plan is the artifact a reviewer diffs against what was drawn, so the three states are
-    separate: `proposed` is the sequence's word for the material the page opens, `role` is what
-    the page carries, and `earned`/`refused` says which of the two ways it got there.
+    The plan is the artifact a reviewer diffs against what was drawn, so the states stay separate:
+    `proposed` is the sequence's word for the material the page opens, `role` is what the page
+    carries, and `earned`/`refused` says how it got there. Page one is the paper's **front**
+    whatever the day has (`TASK-DK0347`), so a front is a *position*: it states no `earned` record
+    (there is no role it had to win), and the day's shortfall is on the sequence's own page instead
+    of being a refusal of a page the plan then prints.
     """
     plans = build(tmp_path, material(story("short", blocks=3)), shapes=("a4",))
     plan = plans["a4"]
     first = plan["pages"][0]
 
-    assert [row["role"] for row in plan["sequence"]][:1] == ["briefs"], (
-        "the sequence plans a briefs page for a three-block story, or this test proves nothing"
+    assert [row["role"] for row in plan["sequence"]][:1] == ["front"], (
+        "page one is the paper's front, or this test proves nothing"
     )
-    assert first["proposed"] == "briefs"
-    assert first["role"] == "briefs", "its own material is a short item, so the page carries it"
+    assert plan["sequence"][0]["reason"]["params"]["short"] == ["blocks"], (
+        "the front states the page-worth the day did not have"
+    )
+    assert first["proposed"] == "front"
+    assert first["role"] == "front", "the page that opens the item carries its proposal"
     assert first["refused"] is None
-    assert first["earned"]["code"] == "page.earned"
-    assert first["earned"]["params"]["role"] == "briefs"
-    assert first["earned"]["params"]["because"]["blocks"] == 3, (
-        "the earned reason names the page's own material, so a reader can check the claim"
-    )
-    assert first["reserve_px"] == plan["geometry"]["reserve"]["briefs"]
+    assert first["earned"] is None, "a front is a position: it wins no role to record"
+    assert first["reserve_px"] == plan["geometry"]["reserve"]["front"]
 
 
 def test_a_page_that_opens_nothing_new_records_no_proposal(tmp_path) -> None:

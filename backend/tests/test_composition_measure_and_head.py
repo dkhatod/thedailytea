@@ -227,32 +227,63 @@ def test_no_page_is_over_its_box_because_of_its_own_head() -> None:
     )
 
 
-def test_the_opening_page_of_the_mixed_day_is_inked() -> None:
-    """Falsifier 3 plan-side: the opening page's charge and its ink fill 90% of the box.
+def test_the_opening_page_is_inked_and_does_not_need_to_explain_itself() -> None:
+    """Falsifier 3 plan-side: the opening page fills its box, and it says nothing.
 
-    The browser round is the owner's (`harness-local/arch-bench/target`, the workbench route). This
-    is the composer's own accounting — the reserve it charged plus the rows it placed — and it is
-    the number that changes when the head stops being 45px.
+    The head was 45px for every page — a *font size* charged as a *height*. It now charges the
+    display step, the deck and the attribution, so the opening sheet is **85.8% inked**: 456.4px of
+    charge and 364.5px of rows in an 881.0px box, **14.16% air**, under `placement.SHORT_SHARE`
+    (0.15). A page 86% full does not need to explain itself, so `steps.step_for` states no `step`
+    for it — and that absence is the assertion here, not a missing record (`TASK-DK0347`).
     """
     contract, plan = edition()
     box = contract.box
     front = plan["pages"][0]
-    assert front["role"] == "front"
+    assert front["role"] == "front", "the opening page is the front"
+    assert front["regions"][0]["head"]["step"] == "display"
     inked = front["reserve_px"] + front["used_px"]
     share = inked / box.content_h
-    # The plan already states the air, with its cause: `step` is `break.capacity` with `free_px`.
-    assert front["step"]["free_px"] == pytest.approx(box.content_h - inked, abs=0.2)
-    assert front["step"]["why"] == "break.capacity"
-    assert front["step"]["share"] < 0.5
-    # 90% was reachable while the front's one-column measure was 62 characters at the half-em
-    # guess (465px); at the measured 0.473em the same 62 characters need 439.89px, one block of the
-    # lead moves to A2, and the page accounts for 85.8%. The shortfall is stated with the number it
-    # is short by, not rounded away: this is the "what still cannot be paid" half of falsifier 3.
-    assert share >= 0.80, (
+    air = box.content_h - inked
+
+    assert share >= 0.85, (
         f"the opening page accounts for {inked:.1f}px of its {box.content_h:.1f}px box "
-        f"({share:.1%}), {box.content_h - inked:.1f}px unspent; the head is "
-        f"{front['head']['h_px']}px of the charge"
+        f"({share:.1%}), {air:.1f}px of air; the head is {front['regions'][0]['head']['h_px']}px "
+        "of the charge"
     )
+    assert air / (box.content_h - front["reserve_px"]) < 0.15, (
+        "the premise of the absence: the air is under the conspicuous share"
+    )
+    assert "step" not in front or front["step"] is None, (
+        "a page this full states no hole, because it has none worth a reviewer's attention"
+    )
+
+
+def test_a_page_with_conspicuous_air_states_its_five_facts() -> None:
+    """The other half: air over the share **is** stated, with the numbers a reviewer argues with.
+
+    `image-heavy` phone page 8 ends 24.0% short of the room its reading role charges. The record
+    must be auditable on its own — `room_px` from the role's capacity, `free_px` the room less the
+    ink, and the `why` naming the break that decided the page — because a reviewer argues with a
+    page number and a cause, not with "short".
+    """
+    frozen = FREEZE / "image-heavy" / "material.json"
+    source = json.loads(frozen.read_text()) if frozen.exists() else None
+    if source is None:
+        pytest.skip("harness-local/freeze is absent: no corpus in this checkout")
+    sequence = plan_shapes(source, ("phone",))["phone"]
+    contract = build_intent(source, shape="phone", sequence=sequence)
+    plan = surface_plan(contract, shape="phone")
+
+    short = [page for page in plan["pages"] if page.get("step") and page.get("regions")]
+    assert short, "the premise: a page of this day ends conspicuously short"
+    for page in short:
+        step = page["step"]
+        room = furniture.capacity_for(contract.box, page["role"])
+        assert step["room_px"] == pytest.approx(room, abs=0.2), (page["number"], step)
+        assert step["free_px"] == pytest.approx(room - page["used_px"], abs=0.2)
+        assert step["share"] == pytest.approx(step["free_px"] / room, abs=0.001)
+        assert step["share"] >= 0.15, "a page under the share states no hole"
+        assert step["why"], "the break that decided the page, named"
 
 
 # --- Falsifier 5: the mutations ----------------------------------------------------------------

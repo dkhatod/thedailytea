@@ -83,23 +83,25 @@ def test_two_materials_reach_two_stances():
     assert many.reason.params["roles"] != one.reason.params["roles"], "the roles are evidence too"
 
 
-def test_a_voice_that_refuses_a_role_the_day_earns_is_not_chosen():
-    """Falsifier 3, the rule implemented: not chosen, and the rejection is in the record.
+def test_the_wanted_voice_is_chosen_when_it_can_carry_the_day():
+    """Falsifier 3, the other side: a day the wanted voice **can** print gets that voice.
 
-    A single short item earns `briefs`, so the notebook voice is the one a one-item day would
-    want — and `field-notes` does not print `briefs`. It is rejected **by name and by role** for
-    that day, and the choice falls to `broadside` with the rejection in the record, rather than
-    planning a paper the voice cannot print.
+    This test's old premise was that a single short item earns `briefs`, which `field-notes` does
+    not print, so a one-item day fell back to `broadside` with the rejection recorded. Page one
+    became the paper's front (`TASK-DK0347`), a one-item day earns `{front, close}`, and the voice
+    `choose_stance` *wants* for one item is eligible — so the choice is the wanted one, with no
+    rejection, which is the rule working rather than being worked around. The refused side is
+    `test_a_stance_that_does_not_carry_the_day_is_refused_by_name`.
     """
     corpus = _material("sparse")
     choice = voice.choose_stance(profile_material(corpus))
     assert choice.reason.code == "stance.one-subject", choice.reason.as_dict()
-    assert "briefs" in choice.reason.params["roles"], choice.reason.params
-    assert choice.stance.name == "broadside", "the wanted voice was ineligible"
-    rejected = choice.reason.params["rejected"]
-    assert any(row["stance"] == "field-notes" and "briefs" in row["missing"] for row in rejected), (
-        rejected
+    assert set(choice.reason.params["roles"]) == {"front", "close"}, (
+        "a one-item day opens a front and closes; it no longer earns a briefs page"
     )
+    assert choice.stance.name == "field-notes", "the wanted voice, and an eligible one"
+    assert "rejected" not in choice.reason.params, "nothing was ineligible"
+    # The premise is still the stance file's: `field-notes` does not print a briefs page.
     text = (ROOT / "backend/app/composition/stance/data/field-notes.toml").read_text()
     section = text.split("[pages]")[1].split("[devices]")[0]
     allowed = section.split("allowed")[1].split("]")[0]

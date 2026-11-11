@@ -233,7 +233,12 @@ def test_the_material_would_select_signal_and_the_chooser_cannot_yet() -> None:
         assert not refused, f"{snapshot}: signal cannot print {sorted(refused)}"
         served.append(snapshot)
         chose.append(scheduled.stance)
-    assert served and set(chose) == {"broadside"}, "the paper keeps the stance it had"
+    # Every snapshot is one `signal` could serve, and the chooser reaches the wanted voice for the
+    # one-item day (`field-notes`, since page one became a front and the day stopped earning a
+    # briefs page) and Broadside for the rest. `signal` is still unreachable — the defect stands.
+    assert served, "the premise: the corpus is here"
+    assert set(chose) == {"broadside", "field-notes"}, chose
+    assert chose[SNAPSHOTS.index("sparse")] == "field-notes", "the one-item day's own voice"
 
 
 def test_a_stance_that_does_not_carry_the_day_is_refused_by_name() -> None:
@@ -267,9 +272,18 @@ def test_a_stance_that_does_not_carry_the_day_is_refused_by_name() -> None:
 
 
 def test_the_paper_still_composes_in_the_stance_it_had() -> None:
-    """Broadside, not Signal, for every real day: the second stance is not the default."""
-    for snapshot in SNAPSHOTS:
-        assert plan_shapes(material(snapshot), ("a4",))["a4"].stance == "broadside", snapshot
+    """Broadside, not Signal, for every real day — and `field-notes` for the one-story day.
+
+    Page one became the paper's front (`TASK-DK0347`), so a one-item day earns `{front, close}`
+    instead of a `briefs` page, and `field-notes` — the voice `choose_stance` *wants* for one item —
+    is now eligible for it. `sparse` therefore composes in `field-notes`, by decision and by design;
+    every multi-story day is Broadside, and none of them is Signal.
+    """
+    chose = {
+        snapshot: plan_shapes(material(snapshot), ("a4",))["a4"].stance for snapshot in SNAPSHOTS
+    }
+    assert chose.pop("sparse") == "field-notes", "one story is a notebook, which is what it wanted"
+    assert set(chose.values()) == {"broadside"}, chose
 
 
 def test_the_default_plan_is_the_plan_it_was() -> None:

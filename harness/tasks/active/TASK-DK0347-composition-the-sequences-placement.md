@@ -91,10 +91,12 @@ writes still equals the slice's, field by field.
   and the unit's first page; `capacity_for`/`page_grid`/`grid_columns` no longer take a page
   number, and every caller passes the role it means. The allowance's floor is the smallest edition
   (`MIN_EDITION_PAGES - 2` content sheets), because a one-sheet floor is a front and nothing else.
-- 2026-11-11: two consequences, reported not absorbed: a one-story day now chooses `field-notes`
-  (`sparse` was `broadside` only because the day's earned roles included `briefs`, which
-  `field-notes` refuses — the designed voice for one item now fires), and five fixtures that assert
-  roles/pages on the moved papers stay red with their reasons named.
+- 2026-11-11: two consequences, both accepted by the owner and landed with their causes: **a
+  one-story day is `field-notes` by design** (`sparse` was `broadside` only because its earned roles
+  included `briefs`, which `field-notes` refuses), and **page one is the front** on papers that
+  opened on a `briefs` sheet. The five fixtures asserting the old roles are re-scoped rather than
+  re-pinned, `SHORT_SHARE` is untouched, and the stored-edition fixture's body did not move — only
+  its plan digest did.
 - 2026-11-11: the authority is in `build_intent`. Differential run (tree vs tree-minus-patch): the
   change introduces **no** new failure and turns 5 reds green — the four falsifiers and the restored
   400-block fixture.
@@ -137,7 +139,9 @@ writes still equals the slice's, field by field.
 | The front is page one on every paper of the corpus | `uv run pytest backend/tests/test_composition_placement_authority.py -q` | 12 passed: `mixed-day`'s front moved 2 -> 1; all 8 papers of the four snapshots (a4 + phone) open on `front`, exactly one front each | a day whose voice prints no front at all (none on disk) |
 | No page prints more ink than its own role is charged | same file, `test_every_page_prints_inside_the_room_its_own_role_charges` | every page of `mixed-day` fits; the 424.6-against-1324.4 page is gone | the audit's own nine findings: the owner re-reads them |
 | `capacity_for` cannot be told a page number that contradicts the role | same file, `test_capacity_is_the_roles_and_no_number_can_contradict_it` | no `number` parameter on `capacity_for`/`page_grid`/`grid_columns`; `long-read` A4 page 1 unchanged (`used_px` 405.9, `reserve_px` 456.4, `head_px` 104.0, 17 pages) with and without this change | a caller that resolves a role from a number on purpose (`room`, for a position with no role yet) |
-| The three red falsifier tests | `uv run pytest backend/tests/test_composition_measure_and_head.py -q` | 8 passed; `test_the_opening_page_of_the_mixed_day_is_inked` stays red: the front page's air is 60.1px of 424.6 (**14.16%**), under `placement.SHORT_SHARE` 0.15, so `steps.step_for` states no `step` for it | whether that page should state its air anyway: `steps.py` is another agent's |
+| The opener is inked and silent; conspicuous air is stated with its five facts | `uv run pytest backend/tests/test_composition_measure_and_head.py -q` | 10 passed: the opener is 85.8% inked, 14.16% air, and states no `step`; `image-heavy` phone's short pages state `room_px` = the role's capacity, `free_px` = room less ink, `share` ≥ 0.15 and the `why` | the drawn page: the audit's own round |
+| The five moved fixtures land with their two causes | `uv run pytest -q -m "not slow" -k "compose or composition"` | 1088 passed: page one is the front on papers that opened on `briefs`, and a one-story day is `field-notes` | — |
+| The stored-edition fixture is what this compose produces | `DTT_WRITE_FIXTURE=1 uv run pytest backend/tests/test_compose_intent_fixture.py -m slow -q` | 1 passed; the diff is **one leaf**, `_source.plan_sha256` (d8a543… -> ed1820…): items, rows, `page_count` and `plan_index_rows` byte-identical | the reader's own drawing of it |
 | No new failure anywhere in the composition suite | tree vs tree-minus-patch, `pytest -q -m "not slow" -k "compose or composition"` | 18 failed at baseline, 14 with the change, `only mine: none` (the count moves as the other agent edits `intent/plan.py`/`furniture.py`) | the 14 foreign reds are not fixed by this task |
 
 ## Blockers
