@@ -90,6 +90,11 @@ writes still equals the slice's, field by field.
   `furniture.py`/`plan.py` (7 in `test_composition_shared_page.py` and 1 in
   `test_composition_page_head.py`, stated in `harness-local/questions.md` item 10), one frozen plan
   digest, one stored-edition fixture.
+- 2026-11-11: `pages_for` fixed: one sheet per `MIN_PAGE_BLOCKS` of blocks capped at the edition's
+  ceiling, with the index and the close reserved out of it. A 206-block two-story day goes from 2
+  sheets to 15 and prints both stories; a 12-block day stays at one content sheet. Seven fixtures
+  that assert page numbers or gesture budgets moved and are **named, not re-baselined**. Two pin
+  days were resized (5/9/4 -> 20/40/10 blocks) because a pin's own tests must keep testing the pin.
 - 2026-11-11: `test_compose_pin_db.py`'s day now needs a third short story, and
   `test_composition_held_briefs.py`'s witness a printed one: a two-item day under `plan_shapes`
   spends a sheet on the close, so one of two stories is placed nowhere. Four fixtures moved.
@@ -111,8 +116,11 @@ writes still equals the slice's, field by field.
 | A pin naming an unplaced story refuses with both names and writes no edition | `uv run pytest backend/tests/test_compose_pin_unplaced_db.py -m slow -q` | 1 passed: 409 `pin_unsatisfied`, `offered {"placed": [<the short story's version>]}`, `SELECT 1 FROM editions` empty | a pin whose story is unplaced and whose compose is then retried |
 | The plan still equals the slice's, field by field | `uv run pytest backend/tests/test_compose_intent_sequence_db.py -m slow -q` | 1 passed: 12 pages, 0 differing leaves of 1291 | the real corpus |
 | Paginating the whole material again reddens falsifier 1, naming the item | mutation in `contract.py` (`if placed is not None and False:`), then both tests above | both failed: 8 pages print `big`, first extra page 2 with `item: 'big'`; the hold reads `held.needs-block` | — |
-| The small refusal fixture refuses again | `test_compose_intent.py` with 1200 blocks restored to 400 | 14 passed; 400 refuses because the day placed it nowhere. Boundary measured: 7 blocks share the briefs page, 8 do not | — |
+| The small refusal fixture refuses again | `test_compose_intent.py` with 1200 blocks restored to 400 | at the placement commit: 400 refuses because the day placed it nowhere (boundary 8 blocks) | after `pages_for` counts blocks, 400 prints in 13 of 15 pages and no longer refuses; the boundary at that density is ~560 blocks. Not re-baselined (foreign-dirty file) |
 | The pin's existing tests stay green both directions | `uv run pytest backend/tests/test_composition_pin.py -q` | 19 passed: a pin on a placed story still leads and prints; no pin still leads with the sequence | — |
+| `pages_for` estimates the sheets from the day's blocks, not from its item count | `pytest backend/tests/test_composition_placement_authority.py -q` | 2-item / 206-block day: `pages_for` 2 -> 15, both stories placed and printed; 2-item / 12-block day: `pages_for` 2, one content sheet, not padded | the cap (>= 16 sheets) is only reachable with a day of 128+ blocks, measured not asserted |
+| The equivalence is unmoved by the new allowance | `pytest backend/tests/test_compose_intent_sequence_db.py -m slow -q` | 1 passed: still 12 pages, 0 differing leaves | the real corpus |
+| Fixtures `pages_for` moves are named, not re-baselined | `pytest -q -m "not slow" -k "compose or composition"` | 7 new reds, all page-number/stance assertions: `test_composition_pages.py::test_a_thin_material_earns_the_page_it_can_carry_and_refuses_the_rest` (`['briefs']` -> `['briefs', 'close']`), `test_composition_stance_choice.py::test_every_plan_carries_a_stance_and_a_registered_reason` (gestures `{0,2}` -> `{1,3}`), both `test_composition_stance_signal.py` cases, and the two `test_compose_intent.py` pin days | the re-baseline is its own change |
 | No new failure anywhere in the composition suite | tree vs tree-minus-patch, `pytest -q -m "not slow" -k "compose or composition"` | 18 failed at baseline, 14 with the change, `only mine: none` (the count moves as the other agent edits `intent/plan.py`/`furniture.py`) | the 14 foreign reds are not fixed by this task |
 
 ## Blockers

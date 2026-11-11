@@ -6,14 +6,21 @@ printed — and a pin naming it printed it inside a paper the sequence did not p
 while the sequence placed everything, and it does not: the search spends one of the day's sheets on
 the close page, so a thin day has one content page per sheet and leaves a story out.
 
-These falsifiers are the ones the brief names, in its order, and the numbers are this fixture's:
+These falsifiers are the ones the brief names, in its order, and the numbers are these fixtures':
 
 * a story the sequence placed nowhere does not print, and the edition records it as held with a
-  code and a reason;
+  code and a reason — on a day that genuinely cannot place it (four thin stories, three to a
+  briefs sheet);
 * a pin naming it refuses with both names, rather than printing it anyway;
 * a pin naming a story the day **did** place still leads and still prints;
 * the plan the worker writes still equals the slice's, field by field
   (`test_compose_intent_sequence_db.py`: 12 pages, 0 differing leaves).
+
+**The allowance is arithmetic about the material, not about the item count** (`pages_for`): one
+sheet per `MIN_PAGE_BLOCKS` of blocks, capped at the edition's ceiling, with the index and the close
+reserved out of it. Before that fix a two-item day was given two sheets however much it carried, so
+a 206-block day had one content sheet and its second story was placed nowhere — the placement was
+authoritative and wrong. Those two cases are pinned below.
 """
 
 from __future__ import annotations
@@ -24,7 +31,7 @@ from typing import Any
 import pytest
 
 from app.composition.intent.contract import build_intent
-from app.composition.intent.pages import plan_sequence
+from app.composition.intent.pages import pages_for, plan_sequence
 from app.composition.intent.pin import Pin, PinRefused
 from app.composition.intent.plan import surface_plan
 from app.composition.intent.profile import profile_material
@@ -59,15 +66,16 @@ def material(*items: dict[str, Any]) -> dict[str, Any]:
     return {"schema": 1, "name": "test", "blurb": "", "sections": [], "items": list(items)}
 
 
-def unplaced_day(blocks: int) -> tuple[dict[str, Any], Any]:
-    """A day of two stories where the sequence places the short one and leaves the long one out.
+def unplaced_day() -> tuple[dict[str, Any], Any]:
+    """A day whose fourth story is placed on no page: four thin stories, three to a briefs sheet.
 
-    Two stories and two sheets: the search spends one sheet on the close page, so the story that
-    does not fit the briefs page is placed nowhere. That is the state the whole-defect lives in.
+    Twelve blocks earn two sheets, one of which the close takes, so one content sheet holds three
+    stories and the fourth has nowhere to go. This is a placement the day really cannot make —
+    not a story that could have printed and was left out.
     """
-    day = material(story("small", 6), story("big", blocks))
+    day = material(*(story(f"thin{index}", 3) for index in range(4)))
     sequence = plan_shapes(day, ("a4",))["a4"]
-    assert sequence.unplaced == ("big",), "the premise: the day places 'big' on no page"
+    assert sequence.unplaced == ("thin3",), "the premise: the day places 'thin3' on no page"
     return day, sequence
 
 
@@ -80,39 +88,39 @@ def printed(plan: dict[str, Any], item: str) -> list[dict[str, Any]]:
 
 
 def test_a_story_the_sequence_placed_nowhere_is_held_and_not_printed() -> None:
-    """Falsifier 1: 200 blocks, unplaced by the day, printed over 8 pages before this fix."""
-    day, sequence = unplaced_day(200)
+    """Falsifier 1: the fourth thin story has no sheet, so it does not print and it is recorded."""
+    day, sequence = unplaced_day()
     plan = surface_plan(build_intent(day, shape="a4", sequence=sequence), shape="a4")
 
-    assert printed(plan, "big") == [], "the paginator no longer prints what the day did not place"
-    assert printed(plan, "small"), "the story the day did place still prints: the paper is a paper"
+    assert printed(plan, "thin3") == [], "the paginator does not print what the day did not place"
+    for placed in ("thin0", "thin1", "thin2"):
+        assert printed(plan, placed), f"{placed} is on the briefs sheet and prints"
 
-    (held,) = [row for row in plan["held"] if row["item"] == "big"]
+    (held,) = [row for row in plan["held"] if row["item"] == "thin3"]
     assert held["reason"]["code"] == "held.not-in-this-edition", "held, with a product code"
     params = held["reason"]["params"]
-    assert params["blocks"] == 200, "the number of blocks the story carries"
+    assert params["blocks"] == 3, "the number of blocks the story carries"
     assert params["why"] == "placed on no page", "and why it is not in the edition"
     assert params["pages"] == len(sequence.pages), "against the sheets the day planned"
     # The close page is where a held story is stated: the record reaches the reader's paper.
     close = next(page for page in plan["pages"] if page["role"] == "close")
-    assert "big" in [row["item"] for row in close["list"] if "item" in row] or any(
-        row.get("title") == "Story big" for row in close["list"]
-    ), "the story the edition does not carry is named on its last page"
+    assert any(row.get("title") == "Story thin3" for row in close["list"]), (
+        "the story the edition does not carry is named on its last page"
+    )
 
 
 def test_the_hold_states_the_placement_and_not_only_that_it_did_not_fit() -> None:
-    """The reason is the day's, not the paginator's: 400 blocks was held for the wrong cause.
+    """The reason is the day's, not the paginator's.
 
-    Before this fix the paginator measured a story the sequence had never placed and held it for
-    length (`held.needs-block`, 16 pages needed of a budget of 16). The cause was the placement;
-    the cost was a symptom.
+    Before this fix the paginator measured stories the sequence had never placed and held them for
+    length (`held.needs-block`, a page cost against a budget) — the cost was a symptom of the
+    placement. The code says which cause it was.
     """
-    day, sequence = unplaced_day(400)
+    day, sequence = unplaced_day()
     plan = surface_plan(build_intent(day, shape="a4", sequence=sequence), shape="a4")
 
-    (held,) = [row for row in plan["held"] if row["item"] == "big"]
+    (held,) = [row for row in plan["held"] if row["item"] == "thin3"]
     assert held["reason"]["code"] == "held.not-in-this-edition"
-    assert held["reason"]["params"]["blocks"] == 400
     assert "needs-block" not in str(held), "the fit of a story the day never placed is not a reason"
 
 
@@ -124,18 +132,20 @@ def test_a_pin_naming_a_story_the_sequence_placed_nowhere_refuses_with_both_name
     what: str,
 ) -> None:
     """Falsifier 2: never printed anyway. Both names: the story, and the stories that offer."""
-    day, sequence = unplaced_day(200)
-    pin = Pin(lead="big", at=AT) if what == "lead" else Pin(must_print=("big",), at=AT)
+    day, sequence = unplaced_day()
+    pin = Pin(lead="thin3", at=AT) if what == "lead" else Pin(must_print=("thin3",), at=AT)
 
     with pytest.raises(PinRefused) as refused:
         build_intent(day, shape="a4", sequence=sequence, pin=pin)
 
     params = refused.value.params
-    assert params["pin"] == {"what": what, "value": "big", "at": AT}, "the pin names itself"
-    assert params["story"]["title"] == "Story big", "the story, by the name a reader knows"
+    assert params["pin"] == {"what": what, "value": "thin3", "at": AT}, "the pin names itself"
+    assert params["story"]["title"] == "Story thin3", "the story, by the name a reader knows"
     assert params["story"]["source"] == "A Source"
-    assert params["offered"] == {"placed": ["small"]}, "and what the edition could print"
-    assert "Story big" in str(refused.value), "the refusal reads as a sentence"
+    assert params["offered"] == {"placed": ["thin0", "thin1", "thin2"]}, (
+        "and what the edition could print: the stories the day placed"
+    )
+    assert "Story thin3" in str(refused.value), "the refusal reads as a sentence"
 
 
 # --- 3. A pin naming a placed story still leads, and still prints ------------------------------
@@ -182,3 +192,36 @@ def test_no_pin_and_no_unplaced_story_prints_what_it_printed() -> None:
         "long",
         "mid",
     }
+
+
+# --- The allowance is arithmetic about the material, not about the item count ------------------
+
+
+def test_a_two_story_day_of_two_hundred_and_six_blocks_earns_the_sheets_it_needs() -> None:
+    """`pages_for` is bounded by blocks, not by the item count: two long stories are not two pages.
+
+    The formula was `min(len(printable), ceil(blocks / MIN_PAGE_BLOCKS), EDITION_PAGES_MAX)`.
+    Bounded by the item count, a two-item day got **2** sheets however much it carried; the close
+    spends one, so one content sheet held 206 blocks of story and the other story was placed
+    nowhere.
+    """
+    day = material(story("lede", 200), story("second", 6))
+    profiles = profile_material(day)
+
+    assert pages_for(profiles) >= 13, "14 content sheets plus the close, not 2"
+    sequence = plan_shapes(day, ("a4",))["a4"]
+    assert sequence.unplaced == (), "every story of this day is placed"
+    plan = surface_plan(build_intent(day, shape="a4", sequence=sequence), shape="a4")
+    assert printed(plan, "lede") and printed(plan, "second"), "and both print"
+
+
+def test_a_two_story_day_of_twelve_blocks_still_earns_a_small_edition() -> None:
+    """The floor and the cap behave: a sparse day is small, and it is not padded to fill the cap."""
+    day = material(story("a", 6), story("b", 6))
+    profiles = profile_material(day)
+
+    assert pages_for(profiles) == 2, "one content sheet plus the close: the floor, not the cap"
+    sequence = plan_shapes(day, ("a4",))["a4"]
+    assert len(sequence.pages) <= 3, "a sparse day's plan is a sheet or two, not a padded paper"
+    plan = surface_plan(build_intent(day, shape="a4", sequence=sequence), shape="a4")
+    assert len([page for page in plan["pages"] if page.get("regions")]) <= 2

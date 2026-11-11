@@ -74,7 +74,7 @@ from app.composition.intent.archetypes import (
     known,
     signature,
 )
-from app.composition.intent.contract import MIN_PAGE_BLOCKS
+from app.composition.intent.contract import MAX_EDITION_PAGES, MIN_PAGE_BLOCKS
 from app.composition.intent.profile import MaterialProfile
 from app.composition.intent.terms import Reason
 from app.composition.page_bounds import EDITION_PAGES_MAX
@@ -520,15 +520,24 @@ class PageSequence:
 def pages_for(profiles: Mapping[str, MaterialProfile]) -> int:
     """How many pages the day can fill, when the caller does not state the allowance.
 
-    A page needs a page's worth of blocks, and it needs a story to be named for: this plan cannot
-    print more pages than there are items, because a page takes a whole item and never half of
-    one. The edition's own ceiling (`page_bounds.EDITION_PAGES_MAX`) is the hard bound above both.
-    An empty day still asks for one page, so that the refusals have somewhere to speak.
+    **The estimate is arithmetic about the material, not about the item count.** One sheet per
+    `MIN_PAGE_BLOCKS` of the day's blocks, capped by the edition's ceiling. The old formula was
+    bounded by `len(printable)` — "a page takes a whole item, so there are no more pages than
+    items" — which is not a page count and is not even a proxy for one: two long stories are not
+    two sheets, and the plan gave a 206-block, two-story day two sheets, one of which the close
+    took. A story that needs five sheets was then placed nowhere (`TASK-DK0347`).
+
+    **The back matter is reserved out of the ceiling, not spent from it.** The index sheet and the
+    close are the edition's own, so the stories may fill every sheet above them; the plan is then
+    given those content sheets plus the close sheet it states for itself. A thin day still asks for
+    one sheet, so that the refusals have somewhere to speak.
     """
     printable = [row for row in profiles.values() if row.refusal is None]
     blocks = sum(row.blocks for row in printable)
-    by_length = -(-blocks // MIN_PAGE_BLOCKS)
-    return max(1, min(len(printable), by_length, EDITION_PAGES_MAX))
+    budget = min(-(-blocks // MIN_PAGE_BLOCKS), MAX_EDITION_PAGES)
+    # The index sheet and the close: two sheets of the ceiling that no story may fill.
+    content = max(1, budget - 2)
+    return content + 1
 
 
 def plan_sequence(
