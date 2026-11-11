@@ -39,6 +39,7 @@ from app.composition.intent.folding import earn_pages, stated_pages
 from app.composition.intent.furniture import role_for
 from app.composition.intent.geometry import PageBox, box
 from app.composition.intent.heads import head_rule, page_heads, prints_the_deck
+from app.composition.intent.holds import holds
 from app.composition.intent.material_digest import material_sha256
 from app.composition.intent.pagination import (
     Item,
@@ -790,17 +791,10 @@ def build_intent(
     # The head of the **finished** page: the fold has merged, removed and renumbered, and a head
     # is a fact about the blocks the page now holds (Q108 §1).
     final_heads = heads_for(fitted)
-    page_findings = relocated_findings
-    # Held pages: the blocks are out of the paper, so they are exclusions with a reason. The
-    # accounting stays whole (source = printed + excluded), which is what the ledger checks.
-    held_blocks = sorted(
-        {
-            block
-            for finding in page_findings
-            if finding.code == "segment.held"
-            for block in finding.params.get("blocks", ())
-        }
-    )
+    # Held pages: the blocks are out of the paper, so they are exclusions with a reason — decided
+    # against the pages that print, so a block the fold kept elsewhere is never held as well.
+    page_findings, held = holds(relocated_findings, fitted)
+    held_blocks = sorted(held)
     if held_blocks:
         exclusions = exclusions + tuple(
             Exclusion(
