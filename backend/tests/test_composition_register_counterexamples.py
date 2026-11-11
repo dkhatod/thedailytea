@@ -23,7 +23,7 @@ from app.composition.intent import build_intent, surface_plan
 from app.composition.intent.contract import check_contract
 from app.composition.intent.ledger import Omission, dom_check, emission_ledger, reconcile
 from app.composition.intent.records import Exclusion
-from app.composition.intent.report import continuation_findings
+from app.composition.intent.report import continuation_findings, cue_findings
 from app.composition.intent.terms import Reason
 from tests.test_composition_ledger_boundaries import (
     body_of,
@@ -183,6 +183,37 @@ def test_an_emptied_drawn_paragraph_is_a_finding():
 # N · the drawn page's continuation: a promise the page cannot keep --------------------------
 
 
+def continued_pair() -> tuple[dict, dict]:
+    """One paragraph split across two adjacent pages, recorded and printed: the valid case."""
+
+    def piece(index: int, lines: int, **extra: Any) -> dict:
+        return {"block": 5, "kind": "paragraph", "part": index, "lines": lines, **extra}
+
+    plan = {
+        "pages": [
+            {
+                "number": 1,
+                "regions": [
+                    {"blocks": {"body": [{"block": 5, "part": {"index": 1, "of": 2}}]}}
+                ],
+            },
+            {
+                "number": 2,
+                "regions": [
+                    {"blocks": {"body": [{"block": 5, "part": {"index": 2, "of": 2}}]}}
+                ],
+            },
+        ]
+    }
+    drawn = {
+        "pages": [
+            {"id": "page-1", "blocks": [piece(1, 3)], "cues": []},
+            {"id": "page-2", "blocks": [piece(2, 3)], "cues": []},
+        ]
+    }
+    return plan, drawn
+
+
 def test_a_plan_piece_the_page_never_printed_is_a_finding():
     """`page.continuation-missing`: the plan cut a paragraph in two, the page printed one half."""
     plan = {
@@ -207,6 +238,105 @@ def test_a_plan_piece_the_page_never_printed_is_a_finding():
     drawn["pages"][0]["blocks"] = []
     found = codes_of(continuation_findings(plan, drawn))
     assert "page.continuation-missing" in found, found
+
+
+def test_a_piece_the_plan_never_declared_is_a_finding():
+    """`page.continuation-unrecorded`: the page cut a paragraph and no record says where."""
+    plan, drawn = continued_pair()
+    assert continuation_findings(plan, drawn) == [], "the recorded pair is the valid case"
+    plan["pages"][1]["regions"] = [{"blocks": {"body": []}}]
+    found = codes_of(continuation_findings(plan, drawn))
+    assert "page.continuation-unrecorded" in found, found
+
+
+def test_a_split_two_pages_apart_is_a_finding():
+    """`page.continuation-gap`: the reader turns a page between the halves of a sentence."""
+    plan, drawn = continued_pair()
+    assert continuation_findings(plan, drawn) == []
+    plan["pages"][1]["number"] = 3
+    found = codes_of(continuation_findings(plan, drawn))
+    assert "page.continuation-gap" in found, found
+
+
+def test_a_split_that_strands_one_line_is_a_finding():
+    """`page.continuation-too-short`: a widow dressed as a page break."""
+    plan, drawn = continued_pair()
+    assert continuation_findings(plan, drawn) == []
+    drawn["pages"][1]["blocks"][0]["lines"] = 1
+    found = codes_of(continuation_findings(plan, drawn))
+    assert "page.continuation-too-short" in found, found
+
+
+def test_a_second_half_that_starts_a_paragraph_is_a_finding():
+    """`page.continuation-capped`: the paragraph it continues is the paragraph it starts."""
+    plan, drawn = continued_pair()
+    assert continuation_findings(plan, drawn) == []
+    drawn["pages"][1]["blocks"][0]["starts_paragraph"] = True
+    found = codes_of(continuation_findings(plan, drawn))
+    assert "page.continuation-capped" in found, found
+
+
+# G · the running head and the folio's cue ----------------------------------------------------
+
+
+def cued_pair() -> tuple[dict, dict]:
+    """Page 1 sends the reader to page 2, and page 2 prints the label the cue names."""
+    plan = {
+        "pages": [
+            {"number": 1, "jump_out": "S2"},
+            {"number": 2, "jump_in": "S1"},
+        ]
+    }
+    drawn = {
+        "pages": [
+            {
+                "id": "page-1",
+                "jump": "S2",
+                "folio": "S1 / 12",
+                "cues": {"out": {"inside": "folio"}},
+            },
+            {
+                "id": "page-2",
+                "jump_in": "S1",
+                "folio": "S2 / 12",
+                "cues": {"in": {"inside": "head"}},
+            },
+        ]
+    }
+    return plan, drawn
+
+
+def test_a_cue_with_no_destination_page_is_a_finding():
+    """`page.cue-destination-missing`: the last page tells the reader to continue past it."""
+    plan, drawn = cued_pair()
+    assert cue_findings(plan, drawn) == [], "the resolved cue is the valid case"
+    plan["pages"][1]["jump_out"] = "S3"
+    drawn["pages"][1]["jump"] = "S3"
+    found = codes_of(cue_findings(plan, drawn))
+    assert "page.cue-destination-missing" in found, found
+
+
+def test_a_destination_page_with_no_folio_is_a_finding():
+    """`page.cue-destination-unmeasured`: the cue names a page that prints no label."""
+    plan, drawn = cued_pair()
+    assert cue_findings(plan, drawn) == []
+    delivered = drawn["pages"][1]
+    del delivered["folio"]
+    found = codes_of(cue_findings(plan, drawn))
+    assert "page.cue-destination-unmeasured" in found, found
+
+
+def test_a_cue_that_names_a_label_its_destination_does_not_print():
+    """`page.cue-destination-mismatch`: the label it names is not the label that page prints.
+
+    Not named `test_a_cue_that_names_the_wrong_page_is_a_finding`: the register already claims
+    that name for `page.jump-mismatch`, which this test does not fire.
+    """
+    plan, drawn = cued_pair()
+    assert cue_findings(plan, drawn) == []
+    drawn["pages"][1]["folio"] = "A2 / 12"
+    found = codes_of(cue_findings(plan, drawn))
+    assert "page.cue-destination-mismatch" in found, found
 
 
 # K · the gate: whether a capture counts as evidence at all ---------------------------------
