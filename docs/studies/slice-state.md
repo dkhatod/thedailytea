@@ -134,6 +134,12 @@ be judged *as an edition*, so the north star becomes measurable.
 **Input.** One real snapshot (`long-read`) as the day's material, with its three to four items.
 Nothing new frozen; no new corpus.
 
+**Composed through the paper's own structure.** The material file already carries
+`sections → blocks → items`; the engine currently reads `items` and ignores the rest. The edition is
+composed **through that structure**: section order, block order within a section, and each block's item
+list are honoured, and a block's `max` cap is respected. An edition that ignores the settings proves
+nothing about the product — it would be a paper about a paper.
+
 **Output.** A complete small edition, both formats. The page counts are **review budgets, not success
 conditions**: 8 A4 pages and 12 phone pages, with the lead holding the front plus roughly two pages.
 If this material needs a different number, the report says why. **No silent cutting of content, no type
