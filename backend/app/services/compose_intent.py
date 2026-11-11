@@ -33,7 +33,7 @@ import math
 import uuid
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import replace
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any, Protocol, cast
 
 from app.composition.intent import build_intent, check_contract, surface_plan
@@ -103,6 +103,7 @@ async def decide(
     now: datetime,
     trigger: str,
     legacy: Callable[[], Awaitable[Composed]],
+    layout: Mapping[str, object] | None = None,
 ) -> Composed | None:
     """Compose with the engine this paper names, or say why the new one refused.
 
@@ -113,7 +114,7 @@ async def decide(
     if profile.composer != INTENT_ENGINE:
         return None
     try:
-        return await _compose(engine, profile, now=now, trigger=trigger)
+        return await _compose(engine, profile, now=now, trigger=trigger, layout=layout)
     except IntentRefused as refused:
         fallback = await legacy()
         return replace(
@@ -130,7 +131,14 @@ async def decide(
         )
 
 
-async def _compose(engine: Engine, profile: Profile, *, now: datetime, trigger: str) -> Composed:
+async def _compose(
+    engine: Engine,
+    profile: Profile,
+    *,
+    now: datetime,
+    trigger: str,
+    layout: Mapping[str, object] | None = None,
+) -> Composed:
     """Plan the edition with the intent engine and write it in the reader's shape."""
     reads = engine.reads
     sources = await reads.load_sources(profile_id=profile.id, user_id=profile.user_id)
@@ -140,9 +148,31 @@ async def _compose(engine: Engine, profile: Profile, *, now: datetime, trigger: 
         source_ids=[s.source_id for s in sources],
         now=now,
     )
-    pool = loaded.candidates
+    # The day's material is what this paper has not printed yet and what its own
+    # sections' window admits. A paper that repeats a story is not a surprise to
+    # find in the reader: the filter is here, and the two counts the edition
+    # already stores say what it dropped and why.
+    if layout is None:
+        layout = profile.layout
+    seen_ids, seen_urls = await reads.load_seen(profile_id=profile.id, user_id=profile.user_id)
+    window = _window(layout)
+    pool = [
+        cand
+        for cand in loaded.candidates
+        if cand.ref.item_id not in seen_ids
+        and (cand.ref.canonical_url is None or cand.ref.canonical_url not in seen_urls)
+        and (window is None or cand.ref.clock >= now - window)
+    ]
+    seen_cuts = len([c for c in loaded.candidates if c.ref.item_id in seen_ids])
+    window_cuts = len(
+        [
+            c
+            for c in loaded.candidates
+            if c.ref.item_id not in seen_ids and window is not None and c.ref.clock < now - window
+        ]
+    )
     if not pool:
-        raise IntentRefused("no-material", items=0)
+        raise IntentRefused("no-material", items=0, seen=seen_cuts, window=window_cuts)
 
     material, origins, lengths = _material(profile, pool)
     try:
@@ -170,7 +200,6 @@ async def _compose(engine: Engine, profile: Profile, *, now: datetime, trigger: 
         refused=loaded.refused_counts,
         now=now,
     )
-    layout = profile.layout
     type_spec = type_spec_from_layout(layout)
     geometry = geometry_from_layout(layout)
     geom = geometry
@@ -230,8 +259,8 @@ async def _compose(engine: Engine, profile: Profile, *, now: datetime, trigger: 
         item_rows=item_rows,
         cut_rows=cut_rows,
         seen_rows=seen_rows,
-        window_cuts=0,
-        seen_cuts=0,
+        window_cuts=window_cuts,
+        seen_cuts=seen_cuts,
         # The pages the reader can open: the ones this edition has rows for.
         page_count=max(1, drawn),
         ceiling_cuts=0,
@@ -340,6 +369,33 @@ _KIND_BY_TYPE: dict[str, str] = {
 def _kind(item_type: str | None) -> str:
     """The material kind for a stored item type. An unknown type is an article."""
     return _KIND_BY_TYPE.get((item_type or "article").lower(), "article")
+
+
+#: The authored window units, in hours. An unknown unit is no window, not a guess.
+_WINDOW_HOURS: dict[str, float] = {"h": 1.0, "d": 24.0, "w": 168.0}
+
+
+def _window(layout: Mapping[str, object]) -> timedelta | None:
+    """The widest window the paper's own sections author, or none.
+
+    The intent engine has no per-section window: it plans the whole day's paper.
+    The paper's authored windows still say how old "today" is, so the widest one
+    is the answer, and a paper that authors none keeps everything (its old
+    behaviour) instead of inheriting a number nobody chose.
+    """
+    sections = layout.get("sections")
+    widest = None
+    for section in sections if isinstance(sections, list) else []:
+        raw = section.get("window") if isinstance(section, Mapping) else None
+        if not isinstance(raw, str):
+            continue
+        unit = raw[-1:].lower()
+        number = raw[:-1]
+        if unit not in _WINDOW_HOURS or not number.isdigit():
+            continue
+        found = timedelta(hours=int(number) * _WINDOW_HOURS[unit])
+        widest = found if widest is None else max(widest, found)
+    return widest
 
 
 def _records(plan: Mapping[str, object], key: str) -> list[Mapping[str, Any]]:

@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import AsyncIterator, Mapping
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
 import pytest
@@ -61,17 +61,19 @@ def _block(text: str) -> dict[str, object]:
     return {"kind": "paragraph", "text": text}
 
 
-def _candidate(index: int, *, paragraphs: int = 3) -> PoolCandidate:
+def _candidate(
+    index: int, *, paragraphs: int = 3, age_hours: int = 0, item_id: uuid.UUID | None = None
+) -> PoolCandidate:
     version = uuid.uuid4()
     body: list[dict[str, object]] = [
         _block(f"paragraph {n} of story {index}") for n in range(paragraphs)
     ]
     return PoolCandidate(
         ref=ItemRef(
-            item_id=uuid.uuid4(),
+            item_id=item_id or uuid.uuid4(),
             item_version_id=version,
             canonical_url=f"https://example.invalid/{index}",
-            published_at=NOW,
+            published_at=NOW - timedelta(hours=age_hours),
             first_seen_at=NOW,
             source_alias="alpha",
             kind="article",
@@ -91,12 +93,23 @@ class FakeReads:
             id=PROFILE,
             user_id=USER,
             name="The Test Paper",
-            layout={"schema": 3, "name": "test", "sections": []},
+            layout={
+                "schema": 3,
+                "name": "test",
+                "sections": [{"key": "latest", "title": "Latest", "span": 12, "window": "24h"}],
+            },
             schedule={"timezone": "UTC"},
             composer=composer,
         )
         self.pool = pool
         self.reads = 0
+        self.seen_ids: frozenset[uuid.UUID] = frozenset()
+
+    async def load_seen(
+        self, *, profile_id: uuid.UUID, user_id: uuid.UUID
+    ) -> tuple[frozenset[uuid.UUID], frozenset[str]]:
+        assert profile_id == PROFILE
+        return self.seen_ids, frozenset()
 
     async def read_profile(self, profile_id: uuid.UUID) -> Profile:
         assert profile_id == PROFILE
@@ -211,6 +224,66 @@ async def test_the_flag_on_composes_through_the_intent_engine() -> None:
     ]
     opened = [str(page["item"]) for page in pages if isinstance(page, Mapping)]
     assert set(drawn) <= set(opened), "no story prints that the plan does not state"
+
+
+async def test_a_paper_does_not_print_what_it_already_printed_or_a_stale_story() -> None:
+    """Two directions: the seen story is absent, and an unseen sibling prints."""
+    already = uuid.uuid4()
+    seen = _candidate(1, item_id=already)
+    stale = _candidate(2, age_hours=72)
+    fresh = _candidate(3, age_hours=2)
+    engine = FakeEngine("intent", [seen, stale, fresh])
+    engine.reads.seen_ids = frozenset({already})
+    composed = await compose_intent.decide(
+        cast("compose_intent.Engine", engine),
+        profile_id=PROFILE,
+        now=NOW,
+        trigger="manual",
+        legacy=_legacy_plan,
+    )
+    assert composed is not None
+    printed = {row["item_version_id"] for row in composed.item_rows}
+    assert seen.ref.item_version_id not in printed, "a seen story does not print again"
+    assert stale.ref.item_version_id not in printed, "a story outside the window is not today's"
+    assert fresh.ref.item_version_id in printed, "an unseen sibling still prints"
+    assert composed.seen_cuts == 1
+    assert composed.window_cuts == 1
+
+
+async def test_the_preview_asks_the_same_engine_the_paper_composes_with() -> None:
+    """A preview is not a second opinion about the paper (ADR-0082 §5).
+
+    `POST /profiles/{id}/editions/preview` calls the same `decide()` a compose
+    calls, with the draft layout. Same engine, same material, same page order —
+    so a reader who just flipped the flag sees the paper they will get.
+    """
+    pool = [_candidate(index, paragraphs=6) for index in range(3)]
+    engine = FakeEngine("intent", pool)
+    draft = {
+        "schema": 3,
+        "name": "test",
+        "sections": [{"key": "latest", "title": "Latest", "span": 12, "window": "24h"}],
+    }
+    composed = await compose_intent.decide(
+        cast("compose_intent.Engine", engine),
+        profile_id=PROFILE,
+        now=NOW,
+        trigger="manual",
+        legacy=_legacy_plan,
+    )
+    previewed = await compose_intent.decide(
+        cast("compose_intent.Engine", engine),
+        profile_id=PROFILE,
+        now=NOW,
+        trigger="preview",
+        layout=draft,
+        legacy=_legacy_plan,
+    )
+    assert composed is not None and previewed is not None
+    assert previewed.page_count == composed.page_count
+    assert [row["section_key"] for row in previewed.item_rows] == [
+        row["section_key"] for row in composed.item_rows
+    ], "the reader's preview prints the stories in the order the paper will"
 
 
 # --- 3. the fallback, injected twice ---------------------------------------
