@@ -28,7 +28,10 @@ import hashlib
 import inspect
 import json
 import sys
+from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
@@ -40,6 +43,7 @@ from app.composition.intent.report import (  # noqa: E402
     page_costs_from_dom,
     shape_evidence_from_dom,
 )
+from app.composition.intent.terms import asset_identity  # noqa: E402
 
 #: Bump only when the *meaning* of an identity key changes; the source hash covers the rest.
 IDENTITY_SCHEMA = 1
@@ -63,12 +67,12 @@ def material_for(snapshot: str) -> tuple[dict, str]:
 def measured_from_dom(snapshot: str) -> dict[str, dict]:
     """What the previous pass's DOM snapshots measured, per shape: the re-measure half.
 
-    Three numbers come from one walk: each source block's height, what each display repeat
-    costs the page it prints on, and what the page's own words (kicker, head, deck, byline,
-    jump) cost. Only the first two feed the plan, on the same `--measured` channel block
-    heights already use. The third is a *reserve*, and a reserve is part of the page box: it
-    stays authored, and `manifest.py` fails when the render disagrees with it. A witness may
-    not write the plan, or the next render is judged against itself.
+    Four numbers come from one walk: each source block's height, what each display repeat
+    costs the page it prints on, what the page's own words (kicker, head, deck, byline, jump)
+    cost, and what each whole page drew. The first two feed the plan on the `--measured`
+    channel block heights already use; the third is a *reserve*, which stays authored and is
+    checked by the render; the fourth is keyed by `folding.candidate_key`, because a height
+    belongs to the blocks a page held and the box it was drawn in, never to a folio.
     """
     heights: dict[str, dict[int, float]] = {}
     devices: dict[str, dict[str, float]] = {}
@@ -133,6 +137,47 @@ def _identity_derivation() -> str:
     return digest.hexdigest()[:16]
 
 
+@dataclass(frozen=True)
+class Shapes:
+    """The shape evidence this pass will use, and what it is worth.
+
+    `searched` names the sources that were read; `missing` is every picture in the material with no
+    measured shape. A missing shape is not a small loss: a picture excluded during the pass that
+    drew it is absent from that pass's DOM, so its shape cannot be recovered from it. The record
+    says so, and says a render pass is needed, instead of claiming a re-derivation it did not do.
+    """
+
+    evidence: dict[str, list[int]]
+    refused: str | None
+    searched: tuple[str, ...]
+    missing: tuple[str, ...]
+
+    @property
+    def verified(self) -> bool:
+        """Is every picture in the material measured? Only then is the store evidence."""
+        return not self.missing
+
+
+def picture_shapes(material: Mapping[str, Any], snapshot: str) -> Shapes:
+    """The cached shapes, what this pass's DOMs add, and every picture neither can measure."""
+    store = OUT / snapshot / "image-shapes.json"
+    evidence, refused = _load_evidence(store)
+    searched = tuple(
+        name
+        for name in ("dom-1440.json", "dom-390.json")
+        if (OUT / snapshot / name).exists()
+    )
+    for name in searched:
+        evidence.update(shape_evidence_from_dom(json.loads((OUT / snapshot / name).read_text())))
+    wanted = {
+        asset_identity(str(block["url"]))
+        for envelope in material.get("items") or ()
+        for block in envelope.get("body") or ()
+        if block.get("kind") == "image" and block.get("url")
+    }
+    return Shapes(evidence, refused, searched, tuple(sorted(wanted - set(evidence))))
+
+
 def _load_evidence(store: Path) -> tuple[dict[str, list[int]], str | None]:
     """Read the cached shapes, refusing a store written under another derivation."""
     if not store.exists():
@@ -160,24 +205,35 @@ def main(argv: list[str]) -> int:
         # a picture stops drawing it, and measuring only what is drawn would lose the evidence
         # that justified the exclusion and readmit it on the next pass.
         store = OUT / snapshot / "image-shapes.json"
-        evidence, refused = _load_evidence(store)
-        if refused:
-            print(f"{snapshot}: image-shapes cache refused ({refused}); re-derived from the DOM")
-        for width in (1440, 390):
-            dom_path = OUT / snapshot / f"dom-{width}.json"
-            if dom_path.exists():
-                evidence.update(shape_evidence_from_dom(json.loads(dom_path.read_text())))
-        if evidence:
-            OUT.joinpath(snapshot).mkdir(parents=True, exist_ok=True)
+        found = picture_shapes(material, snapshot)
+        if found.refused:
+            print(
+                f"{snapshot}: image-shapes cache refused ({found.refused}); searched "
+                f"{', '.join(found.searched) or 'no DOM snapshot'} for the pictures they drew"
+            )
+        if found.missing:
+            print(
+                f"{snapshot}: shape evidence incomplete: {len(found.missing)} picture(s) have no "
+                f"measured shape ({', '.join(found.missing)}); a render pass that prints every "
+                "picture is required before their shapes are known"
+            )
+        if found.evidence:
+            store.parent.mkdir(parents=True, exist_ok=True)
             store.write_text(
                 json.dumps(
-                    {"derivation": _identity_derivation(), "shapes": evidence},
+                    {
+                        "derivation": _identity_derivation(),
+                        "verified": found.verified,
+                        "missing": list(found.missing),
+                        "searched": list(found.searched),
+                        "shapes": found.evidence,
+                    },
                     indent=2,
                     sort_keys=True,
                 )
                 + "\n"
             )
-        shapes = image_shapes_from_evidence(material, evidence)
+        shapes = image_shapes_from_evidence(material, found.evidence)
         measured = measured_from_dom(snapshot)
         report = slice_report(
             material,

@@ -66,3 +66,67 @@ def test_a_change_to_a_normalisation_helper_refuses_the_store(monkeypatch, tmp_p
 
     monkeypatch.setattr(identity, "_normalise_path", lambda path: path.lower())
     assert build._load_evidence(store) == ({}, "another derivation")
+
+
+def test_a_refused_cache_cannot_be_rebuilt_from_doms_that_omit_a_picture(
+    monkeypatch, tmp_path, capsys
+):
+    """Class 1: the refusal must not claim a recovery the DOM cannot supply.
+
+    The only DOM this pass has drew one of the material's two pictures; the other was excluded
+    during that render, so it is not in the snapshot. A refusal that starts from an empty store and
+    reads that DOM loses the banner's shape for good, so the record must say the evidence is
+    incomplete, name the picture, and not claim a re-derivation.
+    """
+    build = load_build()
+    material = {
+        "schema": 1,
+        "name": "cache",
+        "items": [
+            {
+                "id": "item-00",
+                "body": [
+                    {"kind": "image", "url": "https://cdn.example/printed.png"},
+                    {"kind": "image", "url": "https://cdn.example/banner.png"},
+                    {"kind": "paragraph", "text": "A sentence the surface can draw."},
+                ],
+            }
+        ],
+    }
+    snapshot = "cache"
+    out = tmp_path / "out"
+    (out / snapshot).mkdir(parents=True)
+    (out / snapshot / "image-shapes.json").write_text(
+        json.dumps({"derivation": "written under another rule", "shapes": {}})
+    )
+    (out / snapshot / "dom-1440.json").write_text(
+        json.dumps(
+            {
+                "pages": [
+                    {
+                        "height": 1122.5,
+                        "box_height_px": 1122.52,
+                        "blocks": [],
+                        "pictures": [
+                            {"w": 1200, "h": 100, "src": "https://cdn.example/printed.png"}
+                        ],
+                    }
+                ]
+            }
+        )
+    )
+    monkeypatch.setattr(build, "OUT", out)
+    monkeypatch.setattr(build, "material_for", lambda name: (material, "test"))
+    monkeypatch.setattr(build, "slice_report", lambda *args, **kwargs: {"findings": []})
+
+    assert build.main([snapshot]) == 0
+
+    printed = capsys.readouterr().out
+    record = json.loads((out / snapshot / "image-shapes.json").read_text())
+    assert "another derivation" in printed, "the refusal names why the cache was refused"
+    assert "dom-1440.json" in printed, "the refusal says what was searched"
+    assert "incomplete" in printed and "banner" in printed, "and what could not be recovered"
+    assert "re-derived from the DOM" not in printed, "no recovery was performed, so none is claimed"
+    assert record["verified"] is False
+    assert record["missing"] == ["cdn.example/banner.png"]
+    assert record["searched"] == ["dom-1440.json"]
