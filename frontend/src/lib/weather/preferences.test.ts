@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createPreferenceOwner, loadPreferences } from './preferences';
+import { createPreferenceOwner, loadPreferences, WeatherSessionExpired } from './preferences';
 
 const place = { version: 1 as const, label: 'Paris', latitude: 48.86, longitude: 2.35 };
 const prefs = { location: place, unit: 'C' as const, mode: 'manual' as const };
@@ -13,6 +13,12 @@ describe('account weather preferences', () => {
 		for (const data of [{ ...envelope(), user_id: '' }, { ...envelope(), write_token: '' }, { ...envelope(), write_token: undefined }, { ...envelope(), preferences: { ...prefs, mode: 'other' } }]) {
 			await expect(loadPreferences(vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(data))))).rejects.toThrow();
 		}
+	});
+	it('distinguishes expired sessions from transient failures', async () => {
+		const unauthorized = vi.fn<typeof fetch>().mockResolvedValue(new Response('', { status: 401 }));
+		const unavailable = vi.fn<typeof fetch>().mockResolvedValue(new Response('', { status: 503 }));
+		await expect(loadPreferences(unauthorized)).rejects.toBeInstanceOf(WeatherSessionExpired);
+		await expect(loadPreferences(unavailable)).rejects.not.toBeInstanceOf(WeatherSessionExpired);
 	});
 	it('defaults legacy mode to manual and rejects unavailable or malformed reads', async () => {
 		const data = { ...envelope(), preferences: { location: place, unit: 'C' } };
@@ -100,6 +106,18 @@ describe('account weather preferences', () => {
 		expect((fetcher.mock.calls[0][1]?.signal as AbortSignal).aborted).toBe(true);
 		await expect(owner.load()).resolves.toMatchObject({ writeToken: 'token-b' });
 		resolve(new Response(JSON.stringify(envelope('token-a'))));
+		await expect(stale).rejects.toThrow('Weather session changed');
+	});
+	it('does not report a stale 401 as expiration of the replacement session', async () => {
+		const { promise, resolve } = Promise.withResolvers<Response>();
+		const fetcher = vi.fn<typeof fetch>().mockImplementationOnce(() => promise)
+			.mockImplementation(async () => new Response(JSON.stringify(envelope('token-b'))));
+		const owner = createPreferenceOwner(fetcher);
+		const stale = owner.load();
+		await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+		owner.invalidate();
+		await expect(owner.load()).resolves.toMatchObject({ writeToken: 'token-b' });
+		resolve(new Response('', { status: 401 }));
 		await expect(stale).rejects.toThrow('Weather session changed');
 	});
 	it('re-reads if a write starts while a read is in flight', async () => {

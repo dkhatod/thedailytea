@@ -107,6 +107,52 @@ test('account weather survives a new session and is isolated from another accoun
   }
 });
 
+test('logging out removes the account weather cache from the login page', async ({ page }) => {
+  await mockWeather(page, { location: PARIS, unit: 'F', mode: 'manual' });
+  await page.goto('/sources');
+  await expect(page.locator('summary.wxchip')).toContainText('70°F');
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('dailytea.weather.session.v1'))).not.toBeNull();
+  expect(await page.evaluate(() => sessionStorage.getItem('dailytea.weather.session.v1'))).toContain('test-user');
+  expect(await page.evaluate(() => sessionStorage.getItem('dailytea.weather.session.v1'))).toContain('48.86');
+  await page.unroute('**/api/weather/prefs');
+  await page.getByRole('button', { name: 'Log out', exact: true }).click();
+  await expect(page).toHaveURL('/login');
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('dailytea.weather.session.v1'))).toBeNull();
+  await expect(page.getByText(CITY, { exact: false })).toHaveCount(0);
+});
+
+test('a fresh login page purges weather without waiting for the API', async ({ page }) => {
+  await mockWeather(page, { location: PARIS, unit: 'F', mode: 'manual' });
+  await page.goto('/sources');
+  await expect(page.locator('summary.wxchip')).toContainText('70°F');
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('dailytea.weather.session.v1'))).not.toBeNull();
+  const { promise, resolve } = Promise.withResolvers<void>();
+  await page.route('**/api/weather/prefs', async (route) => {
+    await promise;
+    await route.fulfill({ status: 503, json: { code: 'unavailable' } }).catch(() => {});
+  });
+  await page.goto('/login', { waitUntil: 'domcontentloaded' });
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('dailytea.weather.session.v1'))).toBeNull();
+  resolve();
+});
+
+test('an expired session removes the cached place without a logout navigation', async ({ page }) => {
+  await mockWeather(page, { location: PARIS, unit: 'F', mode: 'manual' });
+  await page.goto('/home');
+  await skipEntrance(page);
+  await openWeather(page);
+  await expect(page.locator('summary.wxchip')).toContainText('70°F');
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('dailytea.weather.session.v1'))).not.toBeNull();
+  await page.route('**/api/weather/prefs', (route) => route.fulfill({ status: 401, json: { code: 'session_expired' } }));
+  await page.evaluate(() => {
+    const channel = new BroadcastChannel('dailytea.weather.session-changed');
+    channel.postMessage('expired-session');
+    channel.close();
+  });
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('dailytea.weather.session.v1'))).toBeNull();
+  await expect(page.locator('summary.wxchip')).toHaveAccessibleName('Local weather: set location');
+});
+
 test('a session conflict clears the displayed place and never retries the choice', async ({ page }) => {
   const requests = await mockWeather(page);
   await page.goto('/home');

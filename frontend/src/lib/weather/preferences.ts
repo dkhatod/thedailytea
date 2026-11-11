@@ -12,9 +12,12 @@ export interface WeatherPreferenceOwner {
 	claimDeviceRefresh(token: string): boolean;
 }
 
+export class WeatherSessionExpired extends Error {}
+
 export async function loadPreferences(fetcher: typeof fetch = fetch, signal?: AbortSignal): Promise<LoadedWeatherPreferences> {
 	const response = await fetcher('/api/weather/prefs', { cache: 'no-store', ...(signal ? { signal } : {}) });
 	if (!response.ok) {
+		if (response.status === 401) throw new WeatherSessionExpired('Weather session expired');
 		await response.arrayBuffer().catch(() => {});
 		throw new Error('Weather preferences unavailable');
 	}
@@ -54,6 +57,9 @@ export function createPreferenceOwner(fetcher: typeof fetch = fetch): WeatherPre
 				if (ticket !== epoch) throw new Error('Weather session changed');
 				if (revision === writeRevision) return preferences;
 			}
+		} catch (error) {
+			if (ticket !== epoch) throw new Error('Weather session changed');
+			throw error;
 		} finally {
 			reads.delete(controller);
 		}

@@ -1,5 +1,5 @@
 import { fetchWeather } from './provider';
-import { createPreferenceOwner, type WeatherPreferenceOwner } from './preferences';
+import { createPreferenceOwner, WeatherSessionExpired, type WeatherPreferenceOwner } from './preferences';
 import { isFresh, type Weather, type WeatherLocation } from './weather';
 import type { SolarState } from './solar';
 
@@ -26,6 +26,16 @@ export function createWeatherSession(
 		if (typeof value?.userId === 'string' && typeof value?.key === 'string' && typeof w?.temperature === 'number' && Number.isFinite(w.temperature) && typeof w.condition === 'string' && themes.has(w.theme) && typeof w.observedAt === 'number' && Number.isFinite(w.observedAt)) cached = { key: value.key, userId: value.userId, weather: { ...w, solar: validSolar ? s : null } };
 	} catch { /* Storage is optional. */ }
 	function key(place: WeatherLocation) { return `${place.latitude},${place.longitude}`; }
+	function clear() {
+		suspended = true;
+		current = null;
+		generation++;
+		cached = null;
+		identity = null;
+		pending = null;
+		try { storage?.removeItem(KEY); } catch { /* Storage is optional. */ }
+		onSolar(null);
+	}
 	function suspend() {
 		if (suspended) return;
 		suspended = true;
@@ -79,6 +89,7 @@ export function createWeatherSession(
 	}
 	async function restore() {
 		const ticket = generation;
+		const startingIdentity = identity;
 		try {
 
 			const prefs = await preferences.load();
@@ -86,7 +97,10 @@ export function createWeatherSession(
 			verifyIdentity(prefs.userId, prefs.writeToken);
 			setLocation(prefs.location);
 			if (prefs.location && !(cached?.key === key(prefs.location) && cached.weather.solar && cached.weather.solar.validUntil > Date.now())) await get(prefs.location, new AbortController().signal);
-		} catch { /* Solar falls back to local time when preferences or weather fail. */ }
+		} catch (error) {
+			if (error instanceof WeatherSessionExpired && ticket === generation && identity === startingIdentity) clear();
+			/* Solar falls back to local time when preferences or weather fail. */
+		}
 	}
-	return { setLocation, suspend, verifyIdentity, get, restore };
+	return { setLocation, suspend, clear, verifyIdentity, get, restore };
 }

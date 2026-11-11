@@ -36,6 +36,7 @@
 		// The root layout survives enhanced sign-in and other client navigation.
 		// Refresh through the owner so pending writes finish before a new read.
 		if (from) {
+			if (to?.url.pathname === '/login') session?.clear();
 			void owner.refresh();
 			weather?.preferences?.invalidate();
 			if (['/login', '/register'].includes(from.url.pathname) || (to && ['/login', '/register'].includes(to.url.pathname))) identitySync?.publish();
@@ -46,6 +47,7 @@
 		let storage: Storage | null = null;
 		try { storage = window.sessionStorage; } catch { /* Storage is optional. */ }
 		const activeSession = createWeatherSession(storage, (value) => { solar = value; update(); }, weather?.preferences);
+		if (window.location.pathname === '/login') activeSession.clear();
 		session = activeSession;
 		const unsubscribeWeather = weather?.preferences?.subscribe(() => {
 			activeSession.suspend();

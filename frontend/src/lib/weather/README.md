@@ -110,6 +110,9 @@ surfaces; text on light newspaper and source cards keeps its dark ink.
   key, never the write token. Navigation hides it until the session is verified.
   A changed session or account discards the in-memory observation; a cache
   restored after a page reload is used only for the same verified account.
+  The login page and a current-session 401 remove this cache, including its
+  account and coordinates. Temporary failures leave it hidden for a later
+  verified retry; stale 401 responses cannot remove a newer session's cache.
 - Display units default to Fahrenheit. `onunit` reports restoration and changes
   so the parent can format its weather chip consistently. Use the shared
   `formatTemperature` helper; provider data and theme thresholds stay in Celsius.

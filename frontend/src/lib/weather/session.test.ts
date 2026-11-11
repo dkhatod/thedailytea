@@ -1,10 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createWeatherSession } from './session';
 import { fetchWeather } from './provider';
-import { loadPreferences } from './preferences';
+import { loadPreferences, WeatherSessionExpired } from './preferences';
 
 vi.mock('./provider', () => ({ fetchWeather: vi.fn() }));
-vi.mock('./preferences', () => ({ loadPreferences: vi.fn(), createPreferenceOwner: () => ({ load: loadPreferences }) }));
+vi.mock('./preferences', async (importOriginal) => {
+	const original = await importOriginal();
+	if (!original || typeof original !== 'object') throw new Error('Invalid preferences module');
+	return { ...original, loadPreferences: vi.fn(), createPreferenceOwner: () => ({ load: loadPreferences }) };
+});
 const place = { version: 1 as const, label: 'Paris', latitude: 48.86, longitude: 2.35 };
 const other = { ...place, label: 'Tokyo', latitude: 35.68, longitude: 139.69 };
 const solar = { observedAt: Date.now(), isDay: false, transitions: [], validUntil: Date.now() + 86400000 };
@@ -73,6 +77,59 @@ describe('shared weather session', () => {
 		expect(update).toHaveBeenLastCalledWith(null);
 		resolve(weather);
 		await loading;
+	});
+	it('purges the cached observation after a current 401', async () => {
+		const storage = store();
+		const update = vi.fn();
+		const session = createWeatherSession(storage, update);
+		await session.restore();
+		expect(storage.getItem('dailytea.weather.session.v1')).not.toBeNull();
+		session.suspend();
+		vi.mocked(loadPreferences).mockRejectedValueOnce(new WeatherSessionExpired());
+		await session.restore();
+		expect(storage.getItem('dailytea.weather.session.v1')).toBeNull();
+		expect(update).toHaveBeenLastCalledWith(null);
+	});
+	it('does not repopulate the cache when a forecast completes after logout', async () => {
+		const storage = store();
+		const update = vi.fn();
+		const session = createWeatherSession(storage, update);
+		await session.restore();
+		const { promise, resolve } = Promise.withResolvers<typeof weather>();
+		vi.mocked(fetchWeather).mockReturnValueOnce(promise);
+		session.setLocation(other);
+		const pending = session.get(other, new AbortController().signal);
+		session.clear();
+		resolve(weather);
+		await pending;
+		expect(storage.getItem('dailytea.weather.session.v1')).toBeNull();
+		expect(update).toHaveBeenLastCalledWith(null);
+	});
+	it('retains the hidden cache after a temporary failure', async () => {
+		const storage = store();
+		const session = createWeatherSession(storage, vi.fn());
+		await session.restore();
+		const saved = storage.getItem('dailytea.weather.session.v1');
+		session.suspend();
+		vi.mocked(loadPreferences).mockRejectedValueOnce(new Error('offline'));
+		await session.restore();
+		expect(storage.getItem('dailytea.weather.session.v1')).toBe(saved);
+		session.verifyIdentity('reader-a', 'token-a');
+		session.setLocation(place);
+		await session.get(place, new AbortController().signal);
+		expect(fetchWeather).toHaveBeenCalledTimes(1);
+	});
+	it('does not let an old 401 clear a newer verified identity', async () => {
+		const storage = store();
+		const session = createWeatherSession(storage, vi.fn());
+		await session.restore();
+		const { promise, reject } = Promise.withResolvers<Awaited<ReturnType<typeof loadPreferences>>>();
+		vi.mocked(loadPreferences).mockReturnValueOnce(promise);
+		const stale = session.restore();
+		session.verifyIdentity('reader-a', 'token-a');
+		reject(new WeatherSessionExpired());
+		await stale;
+		expect(storage.getItem('dailytea.weather.session.v1')).not.toBeNull();
 	});
 	it('reports unavailable solar data when the weather provider omits it', async () => {
 		vi.mocked(fetchWeather).mockResolvedValue({ observedAt: Date.now(), temperature: 20, condition: 'Rain', theme: 'rain', solar: null });
