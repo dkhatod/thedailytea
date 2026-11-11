@@ -90,6 +90,16 @@ interface PlanRegion {
   repeat?: boolean;
   pull_quote?: string | null;
   blocks?: { title?: string; label?: string | null; kind?: string; deck?: string; source?: string; body?: PlanRow[] };
+  /**
+   * The whole head this region actually draws, from the composer: the title at the stance's step,
+   * the deck at its own, and the attribution line (`furniture.head_block`).
+   *
+   * It is stated so the sheet stops re-deriving it. `headRows` below guessed a 1.2 leading because
+   * the plan stated only a size, and the audit measured the cost: on `long-read` A4 p1 the headline
+   * is 108.1px tall and the sheet drew it inside the body's **first 22.5px row**, because the head's
+   * rows were never in the placement's span. `ceil(h_px / row_px)` is that span.
+   */
+  head?: { step?: string; px?: number; lines?: number; h_px?: number } | null;
 }
 
 export interface PlanPage {
@@ -565,9 +575,19 @@ export function editionFromPlan(plan: Plan): AdaptedPlan {
       // A placement prints its head on its first part only (`showsTitle`), and a continuation
       // keeps the attribution, so the price is the title's rows plus the attribution's, or just
       // the attribution's when the plan states no title for this row.
-      const head = piece.part <= 1
-        ? headRows(title, grid.measure_w, perPage[label]?.headPx ?? linePxPerRow, linePxPerRow) + (title ? 1 : 0)
+      // **The head is reserved above the body, not folded into it.** `rowSpan` is
+      // `head rows + picture rows + body rows + gaps`, and the head's rows are
+      // `ceil(h_px / row_px)` from the plan's own `region.head.h_px` — the title, the deck and the
+      // attribution, measured once by the composer. `headRows` is the fallback for a plan that
+      // states no box (a stored edition): it charges the title's rows plus the attribution's.
+      const statedHead = region.head && Number(region.head.h_px) > 0
+        ? Math.ceil(Number(region.head.h_px) / linePxPerRow)
         : 0;
+      const head = statedHead > 0
+        ? statedHead
+        : piece.part <= 1
+          ? Math.ceil(headRows(title, grid.measure_w, perPage[label]?.headPx ?? linePxPerRow, linePxPerRow) + (title ? 1 : 0))
+          : 0;
       // The paragraph gap the sheet keeps under every block is part of the rows it draws.
       const priced = lines + head + (blocks.length * PARAGRAPH_GAP_PX) / linePxPerRow;
       const placement: Placement = {
