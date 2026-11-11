@@ -19,7 +19,6 @@
   "backend/app/api/v1/reads.py": 88,
   "backend/app/api/v1/recipes.py": 299,
   "backend/app/api/v1/schedules.py": 74,
-  "backend/app/api/v1/sources.py": 749,
   "backend/app/composition/__init__.py": 0,
   "backend/app/composition/arrange.py": 520,
   "backend/app/composition/contents.py": 238,
