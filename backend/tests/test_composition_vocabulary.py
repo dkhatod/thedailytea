@@ -86,10 +86,10 @@ FILE = re.compile(r"\.(?:json|html|css|js|mjs|png|jpe?g|webp|svg|woff2?)$")
 #: A code the engine builds at run time, `f"{scope}.count"`, written as `*.count`.
 COMPOSED = re.compile(r"^\*\.(?:[a-z0-9-]|\*)+(?:\.(?:[a-z0-9-]|\*)+)*$")
 
-#: S2's totals, from the study's summary table: 103 kept / 15 amended / 5 dropped / 17 proposals.
+#: S2's totals, from the study's summary table: 104 kept / 15 amended / 5 dropped / 17 proposals.
 #: `pin.version-newer` is the 103rd kept row (`TASK-DK0334`).
-STUDY_ROWS = 140
-STUDY_DECISIONS = {"kept": 103, "amended": 15, "dropped": 5, "proposal": 17}
+STUDY_ROWS = 141
+STUDY_DECISIONS = {"kept": 104, "amended": 15, "dropped": 5, "proposal": 17}
 
 #: The two scopes every ledger falsifier must be classified in, separately (Q82 §3).
 SCOPES = ("ledger", "ledger.drawn")
@@ -340,7 +340,7 @@ def test_a_witness_is_a_thing_that_exists() -> None:
 
 
 def test_the_spine_is_the_study_it_transcribes() -> None:
-    assert len(SPINE) == STUDY_ROWS, f"S2 counts 140 elements; the spine holds {len(SPINE)}"
+    assert len(SPINE) == STUDY_ROWS, f"S2 counts 141 elements; the spine holds {len(SPINE)}"
     decisions = Counter(row.decision for row in SPINE)
     assert dict(decisions) == STUDY_DECISIONS, (
         f"the spine's decisions are {dict(decisions)}, S2's are {STUDY_DECISIONS}: a row was "

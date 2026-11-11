@@ -276,6 +276,15 @@ SPINE: Final[tuple[Row, ...]] = (
     # the fixture that does exactly that.
     Row.one('F', KEPT, 'pin.version-newer', EXERCISED,
       'test_a_pin_that_names_an_item_prints_the_version_the_pool_holds_and_states_the_drift'),
+    # F · the gate: a page-level failure a reader would meet as a defect
+    # One code, two consumers, and both say the same thing: the page's own reason says why the
+    # sheet exists, and the index's `showcase_reason` says the sheet's reason to be a showcase is
+    # that it is the index (TASK-DK0340, ADR-0087). The paper produces it today — a planned
+    # edition always gains the sheet, held stories or none — and the witness is the test that
+    # asserts the sheet and its folio with nothing held (`contract.py` reasons the page,
+    # `steps.py` reasons its movement). A fixture-only consumer would say so here; neither is.
+    Row.one('F', KEPT, 'page.index', EXERCISED,
+      'test_an_edition_with_nothing_held_still_has_an_index_sheet'),
     Row.one('F', KEPT, 'page.orphan-opener', EXERCISED,
       'test_the_measured_long_read_mark_and_its_section_are_one_unit'),
     # F · the gate: a page-level failure a reader would meet as a defect

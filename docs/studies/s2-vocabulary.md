@@ -145,6 +145,7 @@ Twelve codes. Every page carries one; there is no page without a reason.
 | `page.folded` | `[test]` `test_a_one_line_page_folds_into_the_previous_page` | kept (test only) | |
 | `page.unbalanced` | `[unproved]`: 0 occurrences, no test; its `why` reads "nothing is designed for the rest" while the plan separately writes `remainder_use` | amended — from a claim computed from the page box alone to a claim bound to the page's own `remainder_use`, because two authors now describe one remainder and nothing compares them | Findings 4 |
 | `page.orphan-opener` | `[test]` 2 tests | kept (test only) | |
+| `page.index` | `[test]` `test_an_edition_with_nothing_held_still_has_an_index_sheet` | kept | one code, two consumers: the page's own reason, and the index's `showcase_reason` (`TASK-DK0340`, ADR-0087) |
 | `page.over-box` | `[test]` `test_a_page_rendered_taller_than_its_box_is_a_finding` | kept (test only) | 0 occurrences: every page fits |
 | `page.furniture-mismatch` | `[test]` `test_a_short_furniture_reserve_is_a_finding` | kept (test only) | the only code that fails the build |
 | `page.furniture-reserve-long` | `[test]` `test_a_reserve_longer_than_one_snapshot_prints_is_recorded_not_fatal` · `[measured]` 13 notices across 8 records | kept | reported, never refused (answers Q6) |
