@@ -46,7 +46,7 @@ from app.composition.intent.pin import (
     enforce,
     order,
     page_pins,
-    pinned_lead,
+    refuse_unplaced,
     resolve,
     stories_of,
 )
@@ -550,6 +550,14 @@ def build_intent(
     lead_index = heuristic
     overridden: Mapping[str, Any] | None = None
     ids = [str(row.get("id")) for row in items]
+    # The sequence decides what this edition **contains** (TASK-DK0347). The paginator prints the
+    # stories the day placed on a page; an item the sequence placed nowhere is held with its reason,
+    # never printed by a second author. `None` means no sequence: every item may print, as before.
+    placed = (
+        None
+        if sequence is None
+        else tuple(str(item) for page in sequence.pages for item in page.items)
+    )
     opened = None if sequence is None else sequence.opening_item
     # A pin names the ITEM, not the version (TASK-DK0334): `pin.resolve` names today's story.
     if pin is not None and not pin.at:
@@ -557,8 +565,17 @@ def build_intent(
     drift: Finding | None = None
     if pin is not None:
         item_ids = [str(r.get("item_id") or r.get("id")) for r in items]
+        offered = [index for index, ident in enumerate(ids) if placed is None or ident in placed]
+        # Resolved over the whole material, so a version pin still names the story it pinned —
+        # and refused against the **sequence's** items, because that is what the edition contains.
         pin, drift = resolve(pin, ids=ids, item_ids=item_ids, stories=stories_of(items))
-    pinned = None if pin is None else pinned_lead(ids, pin=pin, stories=stories_of(items))
+        refuse_unplaced(
+            pin,
+            placed=[ids[index] for index in offered],
+            carried=ids,
+            stories=stories_of(items),
+        )
+    pinned = None if pin is None else pin.lead
     if pinned is not None:
         # The documented authority wins, and the answer it displaced is named rather than dropped.
         # A sequence may not override a pin: the sequence's own answer, or the heuristic's when it
@@ -627,6 +644,11 @@ def build_intent(
     # edition position, so that would be a measurement of a different paper.
     budget = MAX_EDITION_PAGES - 1  # the close page is the edition's, not a story's
     ranked = [lead_index, *(index for index in range(len(items)) if index != lead_index)]
+    # Pagination's input is the placed items, not the whole material: the sequence's placement is
+    # the edition's contents, so a story it left out is not printed by the paginator that follows
+    # it (TASK-DK0347). The order is the paginator's; the **membership** is the sequence's.
+    if placed is not None:
+        ranked = [index for index in ranked if ids[index] in placed]
     # The owner's reservations come before the material's fill: a must-print story that is placed
     # last is a story that gets what is left, which is the same defect as holding it.
     ranked = order(ranked, pin=pin, ids=ids)
@@ -795,7 +817,17 @@ def build_intent(
             reason=Reason(
                 "held",
                 "held.not-in-this-edition",
-                {"blocks": len(_paragraphs(_body(other))), "order": index},
+                {
+                    "blocks": len(_paragraphs(_body(other))),
+                    "order": index,
+                    # Why this story is not in the edition. The sequence placed it on no page, and
+                    # the pages it planned are the number a reviewer checks the record against.
+                    **(
+                        {"why": "placed on no page", "pages": len(sequence.pages)}
+                        if sequence is not None
+                        else {}
+                    ),
+                },
             ),
         )
         for index, other in enumerate(items)

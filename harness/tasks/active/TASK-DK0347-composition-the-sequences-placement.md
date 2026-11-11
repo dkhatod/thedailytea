@@ -1,0 +1,142 @@
+---
+id: TASK-DK0347
+title: "composition: the sequence's placement is the edition's contents"
+owner: "Dhruv Khatod"
+branch: "feat/composition-overhaul"
+base: "e9a40664dcd7853be8ab0572cc4c0b6c7cbb217a"        # HEAD sha at task creation; the gate diffs base..HEAD
+status: IN_PROGRESS
+subproject: "composition"
+depends_on: []        # e.g. ["TASK-041"]
+created: "2026-11-11"
+updated: "2026-11-11"
+---
+
+## Goal
+
+The sequence is the only author of what is in the edition. An item the sequence placed on no page
+does not print; it is held with a code and a reason. The pin resolves against the sequence's items,
+so a pin naming an unplaced story refuses with both names and writes nothing. The plan the worker
+writes still equals the slice's, field by field.
+
+## Non-goals
+
+- No change to `pages_for` — the sequence's page allowance — even though it under-places thin days:
+  `scripts/slice/**` and the owner's workbench share that number. `harness-local/questions.md` item
+  11 states the options.
+- No frontend, no `scripts/slice/**`, no `scripts/composition_workbench/**`.
+
+## Definition
+
+- **Assumptions and readings:** "the placed items" means the union of `PageSequence.pages[].items`
+  (the sequence's own membership). The paginator keeps its *order* — lead, then pinned, then the
+  rest — and only the membership comes from the sequence. `sequence=None`, the old callers, keeps
+  the whole material, byte for byte. A held story keeps the registered product code
+  `held.not-in-this-edition` and carries `why` and `pages`; the read of "the pin resolves against
+  the sequence's items" is *refuse before pagination* — one check over the lead and every
+  must-print story — not a late resolution against pages.
+- **Questions asked:** none answered; this run is non-interactive. Two ambiguities are recorded in
+  `harness-local/questions.md` with the reversible option taken: item 11 (the sequence under-places
+  thin days, because `pages_for` = `min(items, …)` while the sequence spends a sheet on the close)
+  and item 12 (whether a new reason code is wanted for "the day placed no page for this story" — I
+  reused the registered code).
+- **Beyond the ask:** report the under-placement with its numbers instead of absorbing it in
+  fixtures, and restore the small refusal fixture (400 blocks) that the previous task grew to 1200.
+- **Raw material:** `services/compose_intent.py::_sequence`, `intent/pages.py::PageSequence`
+  (`unplaced`), `intent/contract.py::build_intent` (`ranked`, the `held` builder, the pin block),
+  `intent/pin.py` (`resolve`, `pinned_lead`, `enforce`), `tests/test_compose_intent_sequence_db.py`.
+- **Method and tools:** differential runs — the same tree with this task's two app files reverted
+  (`patch -R` into `/tmp/baseline`), so a red that predates the change cannot be blamed on it — and
+  a source mutation that restores "paginate the whole material".
+- **Independent proof:** the field-by-field equivalence against the slice (0 differing leaves), the
+  pin's refusal at `ComposeService.compose` with `editions` empty, and the mutation.
+- **Rewritten ask:** make the sequence the single author of the edition's contents, and prove it
+  with an unplaced story that does not print, a pin that refuses, and a plan that still equals the
+  slice's.
+
+## Budget
+- max_attempts: 3
+- max_duration: 4h
+- max_tool_calls: 50
+
+## Exception policy
+- on_verification_failure: retry_once_then_block
+- on_seam_warning: recall_rules_then_continue
+- on_budget_exhausted: block_with_incomplete_list
+
+## Evidence plan
+
+- **Consumer and outcome:** the reader's edition — its pages, `held` rows and cut rows — the API's
+  refusal (409 `pin_unsatisfied`), and the slice-identical `composer_plan`.
+- **Plausible failure:** filtering `ids` as well, which would break the pin's version resolution
+  (`resolve` maps an item id to today's version); a `held` row that names the story but not the
+  cause; an equivalence that "passes" because both sides were changed together.
+- **Falsifier:** a two-story day whose second story the sequence leaves unplaced (200 blocks: 8
+  printing pages before, 0 after); a pin on that story (`PinUnsatisfied`, `editions` empty); the
+  mutation; the slice comparison at 0 differing leaves of 1291.
+
+## Plan
+1. `intent/contract.py`: compute `placed` from `sequence.pages[].items`; rank only placed items.
+2. `intent/pin.py`: `refuse_unplaced(pin, placed, carried)` — one function for "not in the
+   material" and "not placed"; delete `pinned_lead`, whose two jobs it now does.
+3. `intent/contract.py`: the `held` reason states the cause and the sheets the day planned.
+4. Move the fixtures whose pin named a story the day had never placed; restore the 400-block one.
+
+## Progress
+- 2026-11-11: the authority is in `build_intent`. Differential run (tree vs tree-minus-patch): the
+  change introduces **no** new failure and turns 5 reds green — the four falsifiers and the restored
+  400-block fixture.
+- 2026-11-11: 14 fast reds remain (the number moves with the other agent's edits), all
+  foreign and pre-existing: the head charge in
+  `furniture.py`/`plan.py` (7 in `test_composition_shared_page.py` and 1 in
+  `test_composition_page_head.py`, stated in `harness-local/questions.md` item 10), one frozen plan
+  digest, one stored-edition fixture.
+- 2026-11-11: `test_compose_pin_db.py`'s day now needs a third short story, and
+  `test_composition_held_briefs.py`'s witness a printed one: a two-item day under `plan_shapes`
+  spends a sheet on the close, so one of two stories is placed nowhere. Four fixtures moved.
+
+## Recall
+### 2026-11-11T20:43:02+00:00 composition: RULE-006, INBOX, INBOX, INBOX, INBOX
+### 2026-11-11T20:43:04+00:00 testing: RULE-015, RULE-014, RULE-012, RULE-007, RULE-005
+
+## Artifacts
+- `backend/app/composition/intent/contract.py`, `backend/app/composition/intent/pin.py`
+- `backend/tests/test_composition_placement_authority.py`,
+  `backend/tests/test_compose_pin_unplaced_db.py`
+
+## Claims
+
+| claim | probe | result | not proved |
+|---|---|---|---|
+| A story the sequence placed nowhere does not print, and is held with a code and a reason | `uv run pytest backend/tests/test_composition_placement_authority.py -q` | 6 passed; 200 blocks: 8 printing pages -> 0, held `held.not-in-this-edition {blocks: 200, why: "placed on no page", pages: 2}` | the shape of a real two-item production day (this is a fixture) |
+| A pin naming an unplaced story refuses with both names and writes no edition | `uv run pytest backend/tests/test_compose_pin_unplaced_db.py -m slow -q` | 1 passed: 409 `pin_unsatisfied`, `offered {"placed": [<the short story's version>]}`, `SELECT 1 FROM editions` empty | a pin whose story is unplaced and whose compose is then retried |
+| The plan still equals the slice's, field by field | `uv run pytest backend/tests/test_compose_intent_sequence_db.py -m slow -q` | 1 passed: 12 pages, 0 differing leaves of 1291 | the real corpus |
+| Paginating the whole material again reddens falsifier 1, naming the item | mutation in `contract.py` (`if placed is not None and False:`), then both tests above | both failed: 8 pages print `big`, first extra page 2 with `item: 'big'`; the hold reads `held.needs-block` | — |
+| The small refusal fixture refuses again | `test_compose_intent.py` with 1200 blocks restored to 400 | 14 passed; 400 refuses because the day placed it nowhere. Boundary measured: 7 blocks share the briefs page, 8 do not | — |
+| The pin's existing tests stay green both directions | `uv run pytest backend/tests/test_composition_pin.py -q` | 19 passed: a pin on a placed story still leads and prints; no pin still leads with the sequence | — |
+| No new failure anywhere in the composition suite | tree vs tree-minus-patch, `pytest -q -m "not slow" -k "compose or composition"` | 18 failed at baseline, 14 with the change, `only mine: none` (the count moves as the other agent edits `intent/plan.py`/`furniture.py`) | the 14 foreign reds are not fixed by this task |
+
+## Blockers
+- Foreign dirty files under this task's paths at commit time:
+  `backend/app/composition/intent/{furniture,geometry,placement,plan}.py` and
+  `stance/data/broadside.toml` (another agent's head charge), plus
+  `backend/tests/test_compose_intent.py` (the previous task's file, which this task edited for the
+  400-block fixture). `ruff check .` is red in `scripts/mutation_check.py` and `backend/.dump_tmp.py`
+  (neither mine); `pyrefly` reports 25 errors repo-wide and 0 in the files this task touched.
+
+## Terminal Status
+- **Current state:** READY_FOR_REVIEW — the authority, the refusal, the moved fixtures and the
+  evidence are in; the remaining reds are other agents' in-flight work, named above.
+- **Next action:** the head charge and the `pages_for` question (`harness-local/questions.md` items
+  10-12) are the owner's; re-run `make verify-fast` when the tree is quiet.
+- **PR:**
+- **Merge commit:**
+
+## Verification
+
+``` bash
+uv run ruff check backend/app/composition/intent/contract.py backend/app/composition/intent/pin.py
+uv run pyrefly check backend/app/composition/intent/contract.py backend/app/composition/intent/pin.py
+uv run python scripts/check_sizes.py
+uv run pytest backend/tests -q -m "not slow" -k "compose or composition"
+uv run pytest backend/tests -q -m slow -k "compose or composition or pin"
+```

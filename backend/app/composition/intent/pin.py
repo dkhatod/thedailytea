@@ -211,23 +211,6 @@ def stories_of(items: Sequence[Mapping[str, Any]]) -> dict[str, Mapping[str, Any
     }
 
 
-def pinned_lead(
-    ids: Sequence[str], *, pin: Pin, stories: Mapping[str, Mapping[str, Any]] | None = None
-) -> str | None:
-    """The item the pin names as lead, refused by name when the material does not carry it."""
-    if pin.lead is None:
-        return None
-    if pin.lead not in ids:
-        raise PinRefused(
-            "lead",
-            pin.lead,
-            pin.at,
-            {"items": list(ids), "why": "not-in-material"},
-            (stories or {}).get(pin.lead),
-        )
-    return pin.lead
-
-
 def order(ranked: Sequence[int], *, pin: Pin | None, ids: Sequence[str]) -> list[int]:
     """The placement order: the lead, then the pinned stories in the owner's order, then the rest.
 
@@ -239,6 +222,47 @@ def order(ranked: Sequence[int], *, pin: Pin | None, ids: Sequence[str]) -> list
     first, *rest = ranked
     reserved = [index for item in pin.must_print for index in rest if ids[index] == item]
     return [first, *reserved, *(index for index in rest if index not in reserved)]
+
+
+def named(pin: Pin | None) -> list[tuple[str, str]]:
+    """What the pin named, in the order a refusal reads it: the lead first, then must-print."""
+    if pin is None:
+        return []
+    listing: list[tuple[str, str]] = [("must-print", item) for item in pin.must_print]
+    if pin.lead is not None:
+        listing.insert(0, ("lead", pin.lead))
+    return listing
+
+
+def refuse_unplaced(
+    pin: Pin | None,
+    *,
+    placed: Sequence[str],
+    carried: Sequence[str],
+    stories: Mapping[str, Mapping[str, Any]] | None = None,
+) -> None:
+    """Raise when the pin names a story this edition does not carry or the day placed nowhere.
+
+    Two facts, and the refusal says which: the material does not carry the story at all, or the
+    sequence placed it on no page. The sequence decides what the edition **contains**
+    (`TASK-DK0347`), so a pin resolved against the whole material would name a story the paper
+    never prints — and printing it anyway is a second author of the edition's contents. Both
+    names, always: the pin, and the stories it could have offered instead.
+    """
+    for what, value in named(pin):
+        if value in placed:
+            continue
+        raise PinRefused(
+            what,
+            value,
+            pin.at if pin else "",
+            (
+                {"placed": list(placed)}
+                if value in carried
+                else {"items": list(carried), "why": "not-in-material"}
+            ),
+            (stories or {}).get(value),
+        )
 
 
 def refuse_unprinted(
@@ -255,18 +279,13 @@ def refuse_unprinted(
     with a page range — a story with no range is in the ledger and not on the paper. `held` is the
     record a story earned instead of pages. A pin honoured by silence is not honoured.
     """
-    if pin is None:
-        return
-    named: list[tuple[str, str]] = [("must-print", item) for item in pin.must_print]
-    if pin.lead is not None:
-        named.insert(0, ("lead", pin.lead))
-    for what, value in named:
+    for what, value in named(pin):
         if value in ranged:
             continue
         raise PinRefused(
             what,
             value,
-            pin.at,
+            pin.at if pin else "",
             {"printed": list(printed), "held": dict(held.get(value) or {})},
             (stories or {}).get(value),
         )

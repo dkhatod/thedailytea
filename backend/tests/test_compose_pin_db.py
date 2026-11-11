@@ -104,9 +104,14 @@ async def test_a_pin_the_paper_cannot_honour_writes_no_edition(session: AsyncSes
 
 
 async def _two_stories(session: AsyncSession, *, user_id: uuid.UUID, alias_id: uuid.UUID) -> dict:
-    """Two ordinary stories, and the pin's view of them: the item id, not the version id."""
+    """Two ordinary stories, and the pin's view of them: the item id, not the version id.
+
+    `third` is short on purpose. A pin resolves against the sequence's items (`TASK-DK0347`), and
+    the sequence plans one content page per sheet — a briefs page takes the two short stories, so
+    this day places all three and the pinned story is one the edition carries.
+    """
     found = {}
-    for name, blocks in (("pinned", 5), ("other", 9)):
+    for name, blocks in (("pinned", 5), ("other", 9), ("third", 4)):
         item_id, version = await seed_item(
             session,
             user_id=user_id,

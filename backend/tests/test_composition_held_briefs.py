@@ -44,6 +44,11 @@ def _held_witness():
     not a witness. This material states the shape: one item needs 31 pages of the 16 the edition
     has, so it is held whole with a reason and the reader gets a brief with its own words
     (TASK-DK0297, TASK-DK0326).
+
+    `item-lead` exists because the paper has to **print** something for the head and ledger tests to
+    observe: the sequence plans one content page per sheet and spends one on the close, so a day of
+    two stories leaves one of them placed on no page (`TASK-DK0347`). It is named third and the day
+    leaves it out, which is the record those tests read.
     """
     material = {
         "schema": 1,
@@ -53,6 +58,7 @@ def _held_witness():
         "items": [
             _item("item-huge", "The enormous story", 420),
             _item("item-ordinary", "An ordinary story", 3),
+            _item("item-lead", "The story the day leaves out", 20),
         ],
     }
     schedule = voice.plan_shapes(material, ("a4",))["a4"]
@@ -118,7 +124,11 @@ def test_the_held_record_is_unchanged_by_its_brief() -> None:
     stated = {row["item"]: row for row in plan["held"]}
     for row in contract.held:
         assert stated[row.item]["reason"] == row.reason.as_dict(), "the hold stands"
-        assert stated[row.item]["reason"]["code"] == "held.needs-block"
+    # The story the brief is for is the one held for length; a story the day placed on no page is
+    # held beside it, with the code that says so (`TASK-DK0347`).
+    for row in contract.held:
+        assert row.reason.code in LENGTH_HELD | {"held.not-in-this-edition"}
+    assert [row.item for row in contract.held if row.reason.code in LENGTH_HELD] == ["item-huge"]
     # And no page prints the item: a brief is a door, not a print. The held story's title appears
     # nowhere in a page's own furniture, and the block count the ledger states is the pages'.
     heads = [
@@ -140,7 +150,11 @@ def test_the_close_page_keeps_its_ledger_and_its_counts() -> None:
     close = next(page for page in plan["pages"] if page["role"] == "close")
     assert close["list"] == held_rows(contract.held), "the ledger line per held story"
     assert close["counts"]["held"] == len(contract.held)
-    assert [brief["item"] for brief in close["briefs"]] == [row.item for row in contract.held]
+    # A brief is for the story **held for length**: a story the day placed on no page was never on
+    # the paper, so there is nothing to showcase (`briefs.held_briefs`, TASK-DK0297).
+    assert [brief["item"] for brief in close["briefs"]] == [
+        row.item for row in contract.held if row.reason.code in LENGTH_HELD
+    ]
 
 
 def test_a_page_head_still_names_the_piece_it_opens() -> None:
@@ -165,7 +179,9 @@ def test_the_briefs_cost_no_page() -> None:
     _frozen, contract, plan = built
     assert len(plan["pages"]) == len(contract.pages), "a brief is a row, not a page"
     close = next(page for page in plan["pages"] if page["role"] == "close")
-    assert len(close["briefs"]) == len(contract.held)
+    assert len(close["briefs"]) == len(
+        [row for row in contract.held if row.reason.code in LENGTH_HELD]
+    )
 
 
 def _length_reason():

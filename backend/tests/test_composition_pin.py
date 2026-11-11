@@ -111,13 +111,28 @@ def test_a_pinned_lead_leads_and_the_lead_decision_records_the_pin():
 
 
 def test_the_pin_wins_over_the_sequence_that_names_another_story():
-    """Falsifier 2, the pinned direction: a sequence may not override a pin."""
-    day = two_stories()
-    sequence = sequence_with(day, "long")
+    """Falsifier 2, the pinned direction: a sequence may not override a pin.
 
-    lead = build_intent(day, sequence=sequence, pin=Pin(lead="short", at=AT)).as_dict()["lead"]
+    The sequence places **every** story here, because a pin resolves against the sequence's items
+    (`TASK-DK0347`): a pin naming a story the day placed nowhere is refused rather than printed.
+    What this test holds is the narrower claim — where both stories are on the day, the pin decides
+    which one opens the paper, and the sequence's own answer is recorded as displaced.
+    """
+    day = material(
+        story("long", blocks=60),
+        story("mid", blocks=14),
+        story("third", blocks=18),
+        story("thin1", blocks=3),
+        story("short", blocks=2),
+    )
+    sequence = plan_sequence(profile_material(day), ALL_PAGES, pages=5)
+    placed = {item for page in sequence.pages for item in page.items}
+    assert sequence.opening_item == "long", "the premise: the sequence opens on another story"
+    assert {"long", "mid"} <= placed, "and every story it names here is one the day places"
 
-    assert lead["item"] == "short", "the owner's pin outranks the sequence's page one"
+    lead = build_intent(day, sequence=sequence, pin=Pin(lead="mid", at=AT)).as_dict()["lead"]
+
+    assert lead["item"] == "mid", "the owner's pin outranks the sequence's page one"
     assert lead["reason"]["code"] == "pinned-by-owner"
     assert lead["overridden"] == {"code": "sequence", "item": "long"}
 
