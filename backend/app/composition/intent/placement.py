@@ -45,6 +45,8 @@ class Placed:
     deferred: frozenset[int]
     first_printed: int
     shapes: Mapping[int, tuple[int, int]]
+    envelope: Mapping[str, Any]
+    profile: Any
 
 
 def place_item(
@@ -274,4 +276,149 @@ def place_item(
         deferred=frozenset(deferred),
         first_printed=first_printed,
         shapes=shapes_for_item,
+        envelope=envelope,
+        profile=lead_profile,
     )
+
+
+def pages_of(
+    placed: Placed,
+    *,
+    offset: int,
+    sequence: Any,
+    proposed: str | None,
+    roles: Sequence[str],
+) -> tuple[list[Any], list[Finding]]:
+    """One item's pages as the plan prints them, numbered after `offset`, and their records.
+
+    The per-item half of the edition: a page's role, head and identity come from the item's own
+    pages, so an edition of several items is a matter of numbering these and appending them. A
+    page's number is `offset + its number in this item`, so `Page.number` and every record that
+    names a page are the edition's.
+    """
+    from app.composition.intent.contract import (
+        Page,
+        _identity_block,
+        _page_identity,
+        _page_role,
+        _page_segment,
+        _paragraph_ranges,
+        _pictures_in,
+        _runs,
+        redundant_opener,
+        segment_index,
+    )
+    from app.composition.intent.heads import prints_the_deck
+    from app.composition.intent.segments import own_title
+
+    found = placed.found
+    body, envelope = placed.body, placed.envelope
+    fitted, deferred = placed.pages, set(placed.deferred)
+    first_printed = placed.first_printed
+    pages: list[Page] = []
+    for page in fitted:
+        runs = _runs(page.blocks)
+        # The page's **own** material decides its role (Q90 §1). The proposal reaches only the page
+        # that opens the item it was made for; every other page of that item is a continuation,
+        # and a continuation is a reading page. A proposal this page cannot carry falls back to
+        # `reading` with `page.refused` naming what it wanted and what this page had.
+        role, earned, refused = _page_role(
+            page, runs, sequence, proposed, first_printed, placed.profile, body
+        )
+        span = BlockRange(page.blocks[0], page.blocks[-1] + 1)
+        identity_block = _identity_block(found, page.blocks, body)
+        opens, head = placed.heads[page.number]
+        pages.append(
+            Page(
+                number=offset + page.number,
+                role=role,
+                refused=refused,
+                proposed=proposed if first_printed in page.blocks else None,
+                earned=earned,
+                opens=opens,
+                head=head,
+                reason=page.reason,
+                blocks=tuple(page.blocks),
+                ranges=runs,
+                passages=tuple(passage for run in runs for passage in _paragraph_ranges(body, run)),
+                pictures=tuple(url for run in runs for url in _pictures_in(body, run)),
+                picture_boxes=page.pictures,
+                deferred_blocks=tuple(block for block in page.blocks if block in deferred),
+                repeats=page.repeats,
+                jump_head=None
+                if offset + page.number == 1
+                else f"continued from page {page.number - 1} · block {span.start}",
+                used_px=page.used_px,
+                overflow_px=page.overflow_px,
+                shrunk=page.shrunk,
+                segment=_page_segment(found, identity_block),
+                identity_block=identity_block,
+                identity=_page_identity(found, page.blocks),
+            )
+        )
+    # A page that prints two pieces of material says so, with the blocks each one owns. The
+    # reader meets the second one at its opener, not under the first one's name.
+    mixed = [
+        Finding(
+            "identity.mixed",
+            {
+                "page": page.number,
+                "first_block": page.identity_block,
+                "titles": [
+                    {"title": own_title(row), "start": row.start, "end": row.end}
+                    for row in page.identity
+                ],
+            },
+        )
+        for page in pages
+        if len(page.identity) > 1
+    ]
+    # Two openers in a row say one thing twice: a section mark that the next piece follows at
+    # once prints no opener of its own, and the collapse is recorded.
+    repeated_opener = [
+        Finding(
+            "opener.repeated",
+            {
+                "page": page.number,
+                "block": piece.start,
+                "title": own_title(piece),
+                "kept": own_title(found.segments[segment_index(found, piece) + 1]),
+            },
+        )
+        for page in pages
+        for piece in page.identity[1:]
+        if redundant_opener(found.segments, segment_index(found, piece))
+    ]
+    # The front page's deck against its own rows: a sentence the page already prints as a note
+    # is not printed twice. The note keeps its place in the reading flow; the deck, which is a
+    # label the page would borrow for the story, is what gives way.
+    repeated_deck = [
+        Finding(
+            "deck.repeated-in-note",
+            {
+                "page": page.number,
+                "block": block,
+                "chars": len(str(envelope.get("deck") or "")),
+                "why": "the page already prints this sentence as a note; a credit is not a deck",
+            },
+        )
+        for page in pages
+        if page.role == "front"
+        for block in [
+            next(
+                (
+                    index
+                    for span in page.ranges
+                    for index in range(span.start, span.end)
+                    if prints_the_deck(
+                        str(envelope.get("deck") or ""),
+                        body[index].get("kind"),
+                        body[index].get("text"),
+                    )
+                ),
+                None,
+            )
+        ]
+        if block is not None
+    ]
+    return pages, [*mixed, *repeated_opener, *repeated_deck]

@@ -34,14 +34,12 @@ from app.composition.intent.devices import (
 )
 from app.composition.intent.furniture import role_for
 from app.composition.intent.geometry import PageBox
-from app.composition.intent.heads import prints_the_deck
 from app.composition.intent.holds import closes, held_blocks_of, settled
 from app.composition.intent.material_digest import material_sha256
 from app.composition.intent.pagination import (
     Item,
     estimate_height,
 )
-from app.composition.intent.placement import place_item
 from app.composition.intent.segments import (
     Exclusion,
     Gap,
@@ -49,7 +47,6 @@ from app.composition.intent.segments import (
     Segmentation,
     ShortBlock,
     is_substantive,
-    own_title,
     short_blocks,
 )
 from app.composition.intent.terms import Finding, Reason
@@ -603,6 +600,9 @@ def build_intent(
     the heuristic below is only the fallback. A sequence whose page one names an item this material
     does not carry is refused by name rather than ignored (Q103 §1).
     """
+    # Imported here: `placement` reads this module for the per-page rules, so the arrow is local.
+    from app.composition.intent.placement import pages_of, place_item
+
     items = list(material.get("items") or ())
     if not items:
         raise ContractError("no items in the material: nothing to compose")
@@ -625,9 +625,7 @@ def build_intent(
     # The profile is a reading of this material, so it is taken here rather than threaded in:
     # one author of "quotable", no caller to forget (`harness-local/answers.md`, Q85). The import
     # is local because `intent/profile.py` imports this module for the figure's salience rule.
-    from app.composition.intent.profile import profile_material
 
-    lead_profile = profile_material(material)[str(envelope.get("id"))]
     # Same seam, one pass up: `pages` reaches `archetypes`, which imports this module for the page
     # floor, so the role rules come in locally. The schedule is a plan of content pages only: the
     # contract appends the back page itself, and a page past the schedule is a continuation.
@@ -660,120 +658,17 @@ def build_intent(
         rendered_pages=rendered_pages,
         roles=roles,
     )
+    # The item's pages, numbered after the edition's so far, and the records they make.
+    unit_pages, unit_findings = pages_of(
+        placed, offset=0, sequence=sequence, proposed=proposed, roles=roles
+    )
+    pages: list[Page] = list(unit_pages)
+
     page_box = placed.box
     found, exclusions = placed.found, placed.exclusions
     shapes_for_item = placed.shapes
     chosen_figure, chosen_quote = placed.figure, placed.quote
-    fitted, page_findings, final_heads = placed.pages, placed.findings, placed.heads
-    deferred, first_printed = set(placed.deferred), placed.first_printed
-    # From here on the work is the edition, not the item: pages become `Page`s (roles, heads,
-    # identity), the close page spends what was held, and the contract states both.
-    pages: list[Page] = []
-    for page in fitted:
-        runs = _runs(page.blocks)
-        # The page's **own** material decides its role (Q90 §1). The proposal reaches only the page
-        # that opens the item it was made for; every other page of that item is a continuation,
-        # and a continuation is a reading page. A proposal this page cannot carry falls back to
-        # `reading` with `page.refused` naming what it wanted and what this page had.
-        role, earned, refused = _page_role(
-            page, runs, sequence, proposed, first_printed, lead_profile, body
-        )
-        span = BlockRange(page.blocks[0], page.blocks[-1] + 1)
-        identity_block = _identity_block(found, page.blocks, body)
-        opens, head = final_heads[page.number]
-        pages.append(
-            Page(
-                number=page.number,
-                role=role,
-                refused=refused,
-                proposed=proposed if first_printed in page.blocks else None,
-                earned=earned,
-                opens=opens,
-                head=head,
-                reason=page.reason,
-                blocks=tuple(page.blocks),
-                ranges=runs,
-                passages=tuple(passage for run in runs for passage in _paragraph_ranges(body, run)),
-                pictures=tuple(url for run in runs for url in _pictures_in(body, run)),
-                picture_boxes=page.pictures,
-                deferred_blocks=tuple(block for block in page.blocks if block in deferred),
-                repeats=page.repeats,
-                jump_head=None
-                if page.number == 1
-                else f"continued from page {page.number - 1} · block {span.start}",
-                used_px=page.used_px,
-                overflow_px=page.overflow_px,
-                shrunk=page.shrunk,
-                segment=_page_segment(found, identity_block),
-                identity_block=identity_block,
-                identity=_page_identity(found, page.blocks),
-            )
-        )
-    # A page that prints two pieces of material says so, with the blocks each one owns. The
-    # reader meets the second one at its opener, not under the first one's name.
-    mixed = [
-        Finding(
-            "identity.mixed",
-            {
-                "page": page.number,
-                "first_block": page.identity_block,
-                "titles": [
-                    {"title": own_title(row), "start": row.start, "end": row.end}
-                    for row in page.identity
-                ],
-            },
-        )
-        for page in pages
-        if len(page.identity) > 1
-    ]
-    # Two openers in a row say one thing twice: a section mark that the next piece follows at
-    # once prints no opener of its own, and the collapse is recorded.
-    repeated_opener = [
-        Finding(
-            "opener.repeated",
-            {
-                "page": page.number,
-                "block": piece.start,
-                "title": own_title(piece),
-                "kept": own_title(found.segments[segment_index(found, piece) + 1]),
-            },
-        )
-        for page in pages
-        for piece in page.identity[1:]
-        if redundant_opener(found.segments, segment_index(found, piece))
-    ]
-    # The front page's deck against its own rows: a sentence the page already prints as a note
-    # is not printed twice. The note keeps its place in the reading flow; the deck, which is a
-    # label the page would borrow for the story, is what gives way.
-    repeated_deck = [
-        Finding(
-            "deck.repeated-in-note",
-            {
-                "page": page.number,
-                "block": block,
-                "chars": len(str(envelope.get("deck") or "")),
-                "why": "the page already prints this sentence as a note; a credit is not a deck",
-            },
-        )
-        for page in pages
-        if page.role == "front"
-        for block in [
-            next(
-                (
-                    index
-                    for span in page.ranges
-                    for index in range(span.start, span.end)
-                    if prints_the_deck(
-                        str(envelope.get("deck") or ""),
-                        body[index].get("kind"),
-                        body[index].get("text"),
-                    )
-                ),
-                None,
-            )
-        ]
-        if block is not None
-    ]
+    fitted, page_findings = placed.pages, placed.findings
     placed = frozenset(name for page in fitted for name, _px in page.repeats)
     devices: dict[str, Device] = {
         "figure": _as_placed(chosen_figure, placed, "figure"),
@@ -920,7 +815,7 @@ def build_intent(
             index: item.height
             for index, item in enumerate(page_items(body, page_box, heights, shapes_for_item))
         },
-        findings=(*page_findings, *mixed, *repeated_opener, *repeated_deck, *closing, *unbalanced),
+        findings=(*page_findings, *unit_findings, *closing, *unbalanced),
         segmentation=found,
         exclusions=exclusions,
         unresolved=settled(found.gaps, held_blocks_of(exclusions)),

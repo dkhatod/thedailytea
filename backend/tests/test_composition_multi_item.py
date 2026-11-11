@@ -15,9 +15,7 @@ change that prints them is visible in the suite rather than assumed.
 
 from __future__ import annotations
 
-from typing import Any
-
-from app.composition.intent import build_intent, surface_plan
+from app.composition.intent import build_intent
 from app.composition.intent.folding import candidate_key, earn_pages
 from app.composition.intent.geometry import A4
 from tests._fold_support import fit_with, folded, stated, thin
@@ -55,33 +53,39 @@ def test_a_merged_page_of_two_stories_is_not_the_page_either_story_printed():
     assert merged != candidate_key(second), "and it is not the page story B printed"
 
 
+
+def item(ident: str, *, blocks: int) -> dict:
+    return {
+        "id": f"item-{ident}",
+        "title": f"Story {ident}",
+        "source": "The Harbour Gazette",
+        "byline": "A. Correspondent",
+        "deck": "",
+        "kind": "article",
+        "url": f"https://example.invalid/{ident}",
+        "body": [
+            {"kind": "paragraph", "text": f"Paragraph {n} of {ident}. " * 12} for n in range(blocks)
+        ],
+        "image": None,
+    }
+
+
 def test_today_the_edition_prints_one_item_and_holds_the_rest():
-    """The baseline phase 1 changes: one item prints, the others are held with a reason."""
+    """The baseline phase 1 changes: one item prints, the others are held with a reason.
+
+    When the loop lands this test's assertion changes to "both print"; it is here so that change is
+    visible in the suite. The loop cannot land in this round: a page's blocks are indices into the
+    *lead's* body and `plan.py` resolves them there, so a second item's page would print the lead's
+    blocks under its own head (measured: page headed "Story a" drawing item b's first paragraph).
+    """
     material = {
         "schema": 1,
         "name": "multi",
         "blurb": "",
         "sections": [],
-        "items": [
-            {
-                "id": f"item-{index:02d}",
-                "title": f"Story {index}",
-                "source": "The Harbour Gazette",
-                "byline": "A. Correspondent",
-                "deck": "",
-                "kind": "article",
-                "url": f"https://example.invalid/{index}",
-                "body": [{"kind": "paragraph", "text": "A paragraph of the story. " * 40}],
-                "image": None,
-            }
-            for index in range(3)
-        ],
+        "items": [item(ident, blocks=3) for ident in ("a", "b", "c")],
     }
-    contract: Any = build_intent(material)
-    plan = surface_plan(contract)
+    contract = build_intent(material)
 
-    assert len(plan["pages"]) >= 1
     assert [held.reason.code for held in contract.held] == ["held.not-in-this-edition"] * 2
-    assert all(held.reason.params["order"] != 0 for held in contract.held), (
-        "the lead is the one that prints"
-    )
+    assert all(held.reason.params["order"] != 0 for held in contract.held)

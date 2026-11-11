@@ -51,8 +51,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
-from app.composition.intent.contract import prints_the_deck
 from app.composition.intent.devices import NUMBER, has_substance, justify, meaning
+from app.composition.intent.heads import prints_the_deck
 from app.composition.intent.pictures import Picture, pictures
 from app.composition.intent.quotation import (
     QUOTATION,
