@@ -1,0 +1,276 @@
+{
+ "schema": 1,
+ "name": "mixed-day",
+ "blurb": "A real morning: one long read, three short items, two videos, a directory, a partial piece.",
+ "sections": [
+  {
+   "key": "section-0",
+   "name": "The harbour",
+   "items": []
+  },
+  {
+   "key": "section-1",
+   "name": "The quay",
+   "items": []
+  }
+ ],
+ "items": [
+  {
+   "id": "item-00",
+   "title": "The gauge and the wall",
+   "source": "The Harbour Gazette",
+   "byline": "A. Correspondent",
+   "deck": "Two instruments, one notebook, and a survey of the survey",
+   "kind": "article",
+   "url": "https://example.invalid/mixed-day/gauge",
+   "body": [
+    {
+     "kind": "image",
+     "url": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='1600' height='420'><rect width='1600' height='420' fill='%23cfc3ad'/><text x='36' y='210' font-family='Georgia' font-size='40' fill='%23241f1a'>wide banner: the harbour wall</text></svg>",
+     "alt": "wide banner: the harbour wall"
+    },
+    {
+     "kind": "paragraph",
+     "text": "The tide gauge on the harbour wall has been repaired four times since the council bought it, and each time by a different firm with a different theory about salt."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The gauge is a float in a concrete well, and the well is older than the council. Nobody has a drawing of it. The last surveyor to lower himself into it came out with a hand-drawn section on the back of a tide table, and that drawing is now the authority."
+    },
+    {
+     "kind": "paragraph",
+     "text": "On a quiet morning the gauge agrees with the two other instruments in the bay to within a centimetre. On a loud one it does not, and the disagreement is the interesting part: the wind piles water against the wall, and the well breathes."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The harbourmaster keeps the disagreement in a notebook rather than a database, because the notebook survives the power cut that takes the database with it."
+    },
+    {
+     "kind": "paragraph",
+     "text": "There is a plan, of course, to put the gauge on the network. The plan has been endorsed twice and funded once, and the funding was for a different gauge."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The people who read the tide tables are not the people who decide about them. The tables are read by fishermen, by the ferry office, by one retired teacher who checks them against her own marks on the wall."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The teacher's marks are pencil, and they are the only continuous record of the wall itself, as opposed to the water beside it."
+    },
+    {
+     "kind": "paragraph",
+     "text": "When the storm came, the gauge recorded a number nobody believes and the wall recorded a line nobody has measured."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The council's response was to commission a survey of the survey, which is due in the spring."
+    },
+    {
+     "kind": "paragraph",
+     "text": "In the meantime the harbourmaster has added a second notebook, for the wall."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The firms that repair the gauge are not dishonest; they are simply answering a different question. They are asked to make the gauge agree with itself. Nobody is asked to make it agree with the wall."
+    },
+    {
+     "kind": "paragraph",
+     "text": "This is how a town ends up with two clocks and one truth, and the truth is the one written in pencil."
+    },
+    {
+     "kind": "image",
+     "url": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='760' height='500'><rect width='760' height='500' fill='%23cfc3ad'/><text x='36' y='250' font-family='Georgia' font-size='40' fill='%23241f1a'>portrait: the gauge well</text></svg>",
+     "alt": "portrait: the gauge well"
+    },
+    {
+     "kind": "paragraph",
+     "text": "The tide gauge on the harbour wall has been repaired four times since the council bought it, and each time by a different firm with a different theory about salt."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The gauge is a float in a concrete well, and the well is older than the council. Nobody has a drawing of it. The last surveyor to lower himself into it came out with a hand-drawn section on the back of a tide table, and that drawing is now the authority."
+    },
+    {
+     "kind": "paragraph",
+     "text": "On a quiet morning the gauge agrees with the two other instruments in the bay to within a centimetre. On a loud one it does not, and the disagreement is the interesting part: the wind piles water against the wall, and the well breathes."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The harbourmaster keeps the disagreement in a notebook rather than a database, because the notebook survives the power cut that takes the database with it."
+    },
+    {
+     "kind": "paragraph",
+     "text": "There is a plan, of course, to put the gauge on the network. The plan has been endorsed twice and funded once, and the funding was for a different gauge."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The people who read the tide tables are not the people who decide about them. The tables are read by fishermen, by the ferry office, by one retired teacher who checks them against her own marks on the wall."
+    }
+   ],
+   "image": {
+    "url": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='1600' height='420'><rect width='1600' height='420' fill='%23cfc3ad'/><text x='36' y='210' font-family='Georgia' font-size='40' fill='%23241f1a'>wide banner: the harbour wall</text></svg>",
+    "alt": "the harbour wall"
+   }
+  },
+  {
+   "id": "item-01",
+   "title": "Ferry timetable returns to the winter sheet",
+   "source": "The Harbour Gazette",
+   "byline": "The harbour desk",
+   "deck": null,
+   "kind": "article",
+   "url": "https://example.invalid/mixed-day/ferry",
+   "body": [
+    {
+     "kind": "paragraph",
+     "text": "The winter sheet returns on Monday, with the first crossing at ten past six, as it has been since the pier was rebuilt."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The office asks passengers to check the sheet at the counter rather than the poster, because the poster is being reprinted."
+    }
+   ],
+   "image": null
+  },
+  {
+   "id": "item-02",
+   "title": "Lamp replacement reaches the east pier",
+   "source": "The Harbour Gazette",
+   "byline": "The harbour desk",
+   "deck": "Nine of eleven lamps are now the new kind, which the gulls ignore",
+   "kind": "article",
+   "url": "https://example.invalid/mixed-day/lamps",
+   "body": [
+    {
+     "kind": "paragraph",
+     "text": "Nine of the eleven lamps on the east pier are now the new kind. The remaining two are waiting for a part."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The contractor says the gulls have stopped roosting under the new heads, which was not the point of the change and is welcome."
+    },
+    {
+     "kind": "paragraph",
+     "text": "Reporting by the harbour desk. Edited by the night desk. Photographs by the pier office."
+    }
+   ],
+   "image": null
+  },
+  {
+   "id": "item-03",
+   "title": "Council meeting moved to the school hall",
+   "source": "The Harbour Gazette",
+   "byline": "The harbour desk",
+   "deck": "The chamber's heating is the reason, and the reason is not on the agenda",
+   "kind": "article",
+   "url": "https://example.invalid/mixed-day/council",
+   "body": [
+    {
+     "kind": "paragraph",
+     "text": "Thursday's meeting moves to the school hall, which holds more chairs and fewer radiators."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The agenda is unchanged, including the item about the chamber's heating."
+    }
+   ],
+   "image": null
+  },
+  {
+   "id": "item-04",
+   "title": "Eight minutes of the harbour at first light",
+   "source": "The Quay",
+   "byline": "The Quay",
+   "deck": "A film, with the sound of the water and nothing else",
+   "kind": "video",
+   "url": "https://example.invalid/mixed-day/film",
+   "body": [
+    {
+     "kind": "paragraph",
+     "text": "The film is eight minutes long and was shot from the west arm over four mornings."
+    },
+    {
+     "kind": "image",
+     "url": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='1280' height='720'><rect width='1280' height='720' fill='%23cfc3ad'/><text x='36' y='360' font-family='Georgia' font-size='40' fill='%23241f1a'>video still: first light</text></svg>",
+     "alt": "video still: first light"
+    }
+   ],
+   "image": {
+    "url": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='1280' height='720'><rect width='1280' height='720' fill='%23cfc3ad'/><text x='36' y='360' font-family='Georgia' font-size='40' fill='%23241f1a'>video still: first light</text></svg>",
+    "alt": "first light"
+   }
+  },
+  {
+   "id": "item-05",
+   "title": "The bell is rung by hand on Sundays",
+   "source": "The Quay",
+   "byline": "The Quay",
+   "deck": null,
+   "kind": "video",
+   "url": "https://example.invalid/mixed-day/bell",
+   "body": [
+    {
+     "kind": "paragraph",
+     "text": "A film with no picture of its own: the recorder left the lens cap on, and the sound is the whole of it."
+    }
+   ],
+   "image": null
+  },
+  {
+   "id": "item-06",
+   "title": "Six places open before seven",
+   "source": "The Harbour Gazette",
+   "byline": "The harbour desk",
+   "deck": "A directory, in the order a walker meets them",
+   "kind": "article",
+   "url": "https://example.invalid/mixed-day/directory",
+   "body": [
+    {
+     "kind": "paragraph",
+     "text": "The bakery on the quay, from half five, for bread and nothing else."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The ferry office, from six, for the sheet and the weather."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The chandlery, from half six, for rope and opinion."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The cafe by the wall, from seven, for the fishermen coming off."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The library, from nine, which is not before seven and is listed for the sake of the walk."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The pier office, from ten, which is also not before seven, and is where the two lamps are waiting."
+    }
+   ],
+   "image": null
+  },
+  {
+   "id": "item-07",
+   "title": "A partial piece behind the subscription",
+   "source": "The Quay",
+   "byline": "The Quay",
+   "deck": "The first two hundred words, and then the wall",
+   "kind": "article",
+   "url": "https://example.invalid/mixed-day/partial",
+   "body": [
+    {
+     "kind": "paragraph",
+     "text": "The full piece is longer than this. What follows is the part the source publishes before the subscription wall, and the paper prints what it can prove it has."
+    },
+    {
+     "kind": "paragraph",
+     "text": "The source states that the rest is for subscribers, and this is the last paragraph the paper can show."
+    }
+   ],
+   "image": null
+  }
+ ]
+}
