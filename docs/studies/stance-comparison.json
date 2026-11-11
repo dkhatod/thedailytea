@@ -22,8 +22,8 @@
         "which sheet refuses it": "an opening costs 135px in broadside and 135px in signal \u2014 its price is the body's line, not the column count. What moves is the sheet, because the room on each page moved"
       },
       "same": [
-        "the same roles, so nothing here is role coverage",
-        "neither edition overflows its box (max 0.0px)"
+        "the role sequence: the same roles in both, so nothing here is role coverage",
+        "as estimated, neither edition overflows its box (max 0.0px)"
       ],
       "same_material": true
     },
@@ -31,11 +31,11 @@
       "differs_by_stance": {},
       "not_the_stance": {},
       "same": [
-        "the same 15 sheets and 13 content pages",
-        "the same roles, so nothing here is role coverage",
-        "the same pages refuse an opening (none on either)",
-        "neither edition overflows its box (max 0.0px)",
-        "one grid in both: 1 x 47.7 \u2014 this width offers one column, so the stance's count never reaches the page"
+        "the estimated sheet count and content pages: 15 sheets, 13 content pages in both",
+        "the role sequence: the same roles in both, so nothing here is role coverage",
+        "the priced refusals: the same pages refuse an opening (none on either)",
+        "as estimated, neither edition overflows its box (max 0.0px)",
+        "the column count: 1 x 47.7 in both plans, because this width offers one column. That is all it states \u2014 whether colour, typography or devices differ is a question about the rendered page, and a phone comparison would have to show it"
       ],
       "same_material": true
     },
@@ -46,10 +46,10 @@
       },
       "not_the_stance": {},
       "same": [
-        "the same 14 sheets and 12 content pages",
-        "the same roles, so nothing here is role coverage",
-        "the same pages refuse an opening ([7, 10, 12])",
-        "neither edition overflows its box (max 0.0px)"
+        "the estimated sheet count and content pages: 14 sheets, 12 content pages in both",
+        "the role sequence: the same roles in both, so nothing here is role coverage",
+        "the priced refusals: the same pages refuse an opening ([7, 10, 12])",
+        "as estimated, neither edition overflows its box (max 0.0px)"
       ],
       "same_material": true
     },
@@ -57,11 +57,11 @@
       "differs_by_stance": {},
       "not_the_stance": {},
       "same": [
-        "the same 15 sheets and 13 content pages",
-        "the same roles, so nothing here is role coverage",
-        "the same pages refuse an opening ([10, 13])",
-        "neither edition overflows its box (max 0.0px)",
-        "one grid in both: 1 x 47.7 \u2014 this width offers one column, so the stance's count never reaches the page"
+        "the estimated sheet count and content pages: 15 sheets, 13 content pages in both",
+        "the role sequence: the same roles in both, so nothing here is role coverage",
+        "the priced refusals: the same pages refuse an opening ([10, 13])",
+        "as estimated, neither edition overflows its box (max 0.0px)",
+        "the column count: 1 x 47.7 in both plans, because this width offers one column. That is all it states \u2014 whether colour, typography or devices differ is a question about the rendered page, and a phone comparison would have to show it"
       ],
       "same_material": true
     }
@@ -2083,13 +2083,13 @@
         30,
         45
       ],
-      "below_proposed_floor": 12.2,
+      "below_broadside_band": 12.2,
+      "broadside_band_floor": 30,
       "columns": 2,
       "in_band": true,
       "margin_to_floor": 12.2,
       "material": "mixed-day",
       "narrowest_characters": 42.2,
-      "proposed_paper_floor": 30,
       "shape": "a4",
       "stance": "broadside",
       "verdict": "design risk until a human reads it"
@@ -2099,55 +2099,55 @@
         26,
         45
       ],
-      "below_proposed_floor": -2.9,
+      "below_broadside_band": -2.9,
+      "broadside_band_floor": 30,
       "columns": 3,
       "in_band": true,
       "margin_to_floor": 1.1,
       "material": "mixed-day",
       "narrowest_characters": 27.1,
-      "proposed_paper_floor": 30,
       "shape": "a4",
       "stance": "signal",
       "verdict": "design risk until a human reads it"
     },
     {
       "band": null,
-      "below_proposed_floor": null,
+      "below_broadside_band": null,
+      "broadside_band_floor": null,
       "columns": 1,
       "in_band": null,
       "margin_to_floor": null,
       "material": "mixed-day",
       "narrowest_characters": 47.7,
-      "proposed_paper_floor": null,
       "shape": "phone",
       "stance": "broadside",
-      "verdict": "the phone's own measure: one column by the device, not by the stance"
+      "verdict": "one column at this width in both plans: the column count is the device's, and a phone comparison of colour, typography and devices needs the rendered page"
     },
     {
       "band": null,
-      "below_proposed_floor": null,
+      "below_broadside_band": null,
+      "broadside_band_floor": null,
       "columns": 1,
       "in_band": null,
       "margin_to_floor": null,
       "material": "mixed-day",
       "narrowest_characters": 47.7,
-      "proposed_paper_floor": null,
       "shape": "phone",
       "stance": "signal",
-      "verdict": "the phone's own measure: one column by the device, not by the stance"
+      "verdict": "one column at this width in both plans: the column count is the device's, and a phone comparison of colour, typography and devices needs the rendered page"
     },
     {
       "band": [
         30,
         45
       ],
-      "below_proposed_floor": 12.2,
+      "below_broadside_band": 12.2,
+      "broadside_band_floor": 30,
       "columns": 2,
       "in_band": true,
       "margin_to_floor": 12.2,
       "material": "long-read",
       "narrowest_characters": 42.2,
-      "proposed_paper_floor": 30,
       "shape": "a4",
       "stance": "broadside",
       "verdict": "design risk until a human reads it"
@@ -2157,42 +2157,42 @@
         26,
         45
       ],
-      "below_proposed_floor": -2.9,
+      "below_broadside_band": -2.9,
+      "broadside_band_floor": 30,
       "columns": 3,
       "in_band": true,
       "margin_to_floor": 1.1,
       "material": "long-read",
       "narrowest_characters": 27.1,
-      "proposed_paper_floor": 30,
       "shape": "a4",
       "stance": "signal",
       "verdict": "design risk until a human reads it"
     },
     {
       "band": null,
-      "below_proposed_floor": null,
+      "below_broadside_band": null,
+      "broadside_band_floor": null,
       "columns": 1,
       "in_band": null,
       "margin_to_floor": null,
       "material": "long-read",
       "narrowest_characters": 47.7,
-      "proposed_paper_floor": null,
       "shape": "phone",
       "stance": "broadside",
-      "verdict": "the phone's own measure: one column by the device, not by the stance"
+      "verdict": "one column at this width in both plans: the column count is the device's, and a phone comparison of colour, typography and devices needs the rendered page"
     },
     {
       "band": null,
-      "below_proposed_floor": null,
+      "below_broadside_band": null,
+      "broadside_band_floor": null,
       "columns": 1,
       "in_band": null,
       "margin_to_floor": null,
       "material": "long-read",
       "narrowest_characters": 47.7,
-      "proposed_paper_floor": null,
       "shape": "phone",
       "stance": "signal",
-      "verdict": "the phone's own measure: one column by the device, not by the stance"
+      "verdict": "one column at this width in both plans: the column count is the device's, and a phone comparison of colour, typography and devices needs the rendered page"
     }
   ]
 }

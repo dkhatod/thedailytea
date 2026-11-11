@@ -6,10 +6,16 @@
 > manager's rendered round draws are the ones this script writes with `--plans`.
 
 Two voices — `broadside` (two columns) and `signal` (three) — on the **same frozen
-material**, built explicitly and never chosen, so the difference between two rows is the
-stance and nothing else. `mixed-day` is the tracked fixture (nine items, many sources);
-`long-read` is the frozen corpus (four items, one read of 4,450 words). A hole in the table
-would be a day a stance refused, named by its own code.
+material**, built explicitly and never chosen, so the stance is the one difference
+between two rows **in the numbers this table states, and in nothing else**. Those are the
+**reported** sheet count, the role sequence, the measure each role draws, the monotone
+run and the priced refusals. They are not the same page contents, and they are not the
+drawing: a stance also declares ink, paper, accent and devices, and none is measured.
+So on `mixed-day` A4 the honest sentence is *the estimated sheet count, the roles and
+the priced refusals match, and the measure differs* — not "the measure, not the
+edition". `mixed-day` is the tracked fixture (nine items, many sources); `long-read` is
+the frozen corpus (four items, one read of 4,450 words). A hole in the table is a day a
+stance refused, named by its own code.
 
 ## The numbers
 
@@ -47,7 +53,7 @@ the run is `review.monotone` — the content pages the edition itself reports as
 
 **Differs, and it is the stance's:** index page — 2 x 42.2 -> 3 x 27.1; reading page — 2 x 42.2 -> 3 x 27.1.
 
-**Does not differ:** the same 14 sheets and 12 content pages; the same roles, so nothing here is role coverage; the same pages refuse an opening ([7, 10, 12]); neither edition overflows its box (max 0.0px).
+**Does not differ:** the estimated sheet count and content pages: 14 sheets, 12 content pages in both; the role sequence: the same roles in both, so nothing here is role coverage; the priced refusals: the same pages refuse an opening ([7, 10, 12]); as estimated, neither edition overflows its box (max 0.0px).
 
 **Differs, and it is not the stance's:** nothing.
 
@@ -68,7 +74,7 @@ the run is `review.monotone` — the content pages the edition itself reports as
 
 **Differs, and it is the stance's:** nothing.
 
-**Does not differ:** the same 15 sheets and 13 content pages; the same roles, so nothing here is role coverage; the same pages refuse an opening ([10, 13]); neither edition overflows its box (max 0.0px); one grid in both: 1 x 47.7 — this width offers one column, so the stance's count never reaches the page.
+**Does not differ:** the estimated sheet count and content pages: 15 sheets, 13 content pages in both; the role sequence: the same roles in both, so nothing here is role coverage; the priced refusals: the same pages refuse an opening ([10, 13]); as estimated, neither edition overflows its box (max 0.0px); the column count: 1 x 47.7 in both plans, because this width offers one column. That is all it states — whether colour, typography or devices differ is a question about the rendered page, and a phone comparison would have to show it.
 
 **Differs, and it is not the stance's:** nothing.
 
@@ -89,7 +95,7 @@ the run is `review.monotone` — the content pages the edition itself reports as
 
 **Differs, and it is the stance's:** index page — 2 x 42.2 -> 3 x 27.1; reading page — 2 x 42.2 -> 3 x 27.1; monotone — runs [14] -> [13]: the shape moved with the grid, and the length with the number of pages the run covers; openings refused (step 2) — {'broadside': [13], 'signal': [14]}.
 
-**Does not differ:** the same roles, so nothing here is role coverage; neither edition overflows its box (max 0.0px).
+**Does not differ:** the role sequence: the same roles in both, so nothing here is role coverage; as estimated, neither edition overflows its box (max 0.0px).
 
 **Differs, and it is not the stance's:** sheet count — 17 -> 16: the paginator breaks where this column count lets it, so the count follows the grid; it is not a second decision; monotone length — 15 vs 14 content pages: the run length follows the page count, not the measure; which sheet refuses it — an opening costs 135px in broadside and 135px in signal — its price is the body's line, not the column count. What moves is the sheet, because the room on each page moved.
 
@@ -110,7 +116,7 @@ the run is `review.monotone` — the content pages the edition itself reports as
 
 **Differs, and it is the stance's:** nothing.
 
-**Does not differ:** the same 15 sheets and 13 content pages; the same roles, so nothing here is role coverage; the same pages refuse an opening (none on either); neither edition overflows its box (max 0.0px); one grid in both: 1 x 47.7 — this width offers one column, so the stance's count never reaches the page.
+**Does not differ:** the estimated sheet count and content pages: 15 sheets, 13 content pages in both; the role sequence: the same roles in both, so nothing here is role coverage; the priced refusals: the same pages refuse an opening (none on either); as estimated, neither edition overflows its box (max 0.0px); the column count: 1 x 47.7 in both plans, because this width offers one column. That is all it states — whether colour, typography or devices differ is a question about the rendered page, and a phone comparison would have to show it.
 
 **Differs, and it is not the stance's:** nothing.
 
@@ -175,21 +181,26 @@ because a page short for another reason must not be read as step 2.
 
 ## Stress: the narrowest column, against the band the stance declares
 
-A measurement, not a comfort claim. `below_proposed_floor` is the distance from the 30
-characters `docs/paper-north-star.md` proposes for a newspaper column; a negative number is
-a column narrower than the proposal that the stance nevertheless declares legal for itself.
-Whether it tires the eye is the human's answer, not this table's.
+A measurement, not a comfort claim, and each number names its source. *margin to that floor*
+is the distance from the low end of **the band that stance declares for itself** (26 for
+`signal`). *vs Broadside's 30* is the low end of **the band this comparison's own
+`broadside` row states**, [30, 45] — a number Broadside declares, not a floor the paper
+requires: `docs/paper-north-star.md` makes reading comfort non-negotiable and leaves a
+measured range to be tested at the viewport and the reader's own settings, not treated as
+universal. Whether a column tires the eye is the human's answer, not this table's.
 
-| stance | width | material | columns | characters | band | margin to floor | vs proposed 30 | verdict |
+The narrowest column is 27.1 characters: +1.1 above the floor this stance declares (26), and 2.9 below the 30 the comparison's Broadside band uses.
+
+| stance | width | material | columns | characters | band it declares | margin to that floor | vs Broadside's 30 | verdict |
 |---|---|---|---|---|---|---|---|---|
 | broadside | a4 | mixed-day | 2 | 42.2 | [30, 45] | 12.2 | 12.2 | design risk until a human reads it |
 | signal | a4 | mixed-day | 3 | 27.1 | [26, 45] | 1.1 | -2.9 | design risk until a human reads it |
-| broadside | phone | mixed-day | 1 | 47.7 | None | None | None | the phone's own measure: one column by the device, not by the stance |
-| signal | phone | mixed-day | 1 | 47.7 | None | None | None | the phone's own measure: one column by the device, not by the stance |
+| broadside | phone | mixed-day | 1 | 47.7 | n/a | n/a | n/a | one column at this width in both plans: the column count is the device's, and a phone comparison of colour, typography and devices needs the rendered page |
+| signal | phone | mixed-day | 1 | 47.7 | n/a | n/a | n/a | one column at this width in both plans: the column count is the device's, and a phone comparison of colour, typography and devices needs the rendered page |
 | broadside | a4 | long-read | 2 | 42.2 | [30, 45] | 12.2 | 12.2 | design risk until a human reads it |
 | signal | a4 | long-read | 3 | 27.1 | [26, 45] | 1.1 | -2.9 | design risk until a human reads it |
-| broadside | phone | long-read | 1 | 47.7 | None | None | None | the phone's own measure: one column by the device, not by the stance |
-| signal | phone | long-read | 1 | 47.7 | None | None | None | the phone's own measure: one column by the device, not by the stance |
+| broadside | phone | long-read | 1 | 47.7 | n/a | n/a | n/a | one column at this width in both plans: the column count is the device's, and a phone comparison of colour, typography and devices needs the rendered page |
+| signal | phone | long-read | 1 | 47.7 | n/a | n/a | n/a | one column at this width in both plans: the column count is the device's, and a phone comparison of colour, typography and devices needs the rendered page |
 
 ## The pages a reader should be shown
 
@@ -234,4 +245,14 @@ it prints the fixture rows only, and the missing rows are a checkout fact, not a
 
 The `material_sha256` above is this script's own digest of the material it read; the plan's
 own `material_sha256` is in the JSON beside it.
+
+## The question this study leaves open
+
+*does Signal's narrower A4 measure and visual treatment make the same material more
+compelling without making it harder to read?*
+
+> **Unanswerable from estimates.** This study measures columns, characters, sheets, roles
+> and prices; it does not measure a page. *Compelling* needs a reader in front of the
+> rendered edition, and *harder to read* needs that reader on the same material at both
+> measures. The rendered round is the manager's, and it is gated on two fixes in flight.
 

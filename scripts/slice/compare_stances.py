@@ -49,6 +49,10 @@ STANCES: Final[tuple[str, ...]] = ("broadside", "signal")
 MATERIALS: Final[tuple[str, ...]] = ("mixed-day", "long-read")
 SHAPES: Final[tuple[str, ...]] = ("a4", "phone")
 
+#: The low end of the band this comparison's own `broadside` row states for a multi-column body.
+#: Named for the source: it is Broadside's declared number, not the paper's law.
+BROADSIDE_FLOOR: Final = 30
+
 STEP_2: Final = "page.next-story-refused"
 #: The step codes a short page can carry, and what each says (`steps.step_for`).
 SHORT_CODES: Final[dict[str, str]] = {
@@ -269,9 +273,14 @@ def differences(pair: dict[str, dict[str, Any]]) -> dict[str, Any]:
 
     same: list[str] = []
     if left["sheets"] == right["sheets"]:
-        same.append(f"the same {left['sheets']} sheets and {left['content_pages']} content pages")
+        same.append(
+            f"the estimated sheet count and content pages: {left['sheets']} sheets, "
+            f"{left['content_pages']} content pages in both"
+        )
     if sorted(left["roles"]) == sorted(right["roles"]):
-        same.append("the same roles, so nothing here is role coverage")
+        same.append(
+            "the role sequence: the same roles in both, so nothing here is role coverage"
+        )
     left_step2 = [row["page"] for row in left["short_pages"] if row["code"] == STEP_2]
     right_step2 = [row["page"] for row in right["short_pages"] if row["code"] == STEP_2]
     if left_step2 != right_step2:
@@ -293,15 +302,18 @@ def differences(pair: dict[str, dict[str, Any]]) -> dict[str, Any]:
         )
     else:
         same.append(
-            "the same pages refuse an opening "
+            "the priced refusals: the same pages refuse an opening "
             + (f"({left_step2})" if left_step2 else "(none on either)")
         )
     if left["overflow_px"] == right["overflow_px"]:
-        same.append(f"neither edition overflows its box (max {left['overflow_px']}px)")
+        same.append(
+            f"as estimated, neither edition overflows its box (max {left['overflow_px']}px)"
+        )
     if left["grid"]["columns"] == right["grid"]["columns"]:
         same.append(
-            f"one grid in both: {_grid_of(left)} — this width offers one column, so the stance's "
-            "count never reaches the page"
+            f"the column count: {_grid_of(left)} in both plans, because this width offers one "
+            "column. That is all it states — whether colour, typography or devices differ is a "
+            "question about the rendered page, and a phone comparison would have to show it"
         )
     return {"differs_by_stance": stance, "not_the_stance": not_the_stance, "same": same}
 
@@ -329,12 +341,16 @@ def stress(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "band": band,
                 "margin_to_floor": round(narrow["characters"] - low, 1) if band else None,
                 "in_band": narrow["in_band"],
-                "proposed_paper_floor": 30 if narrow["columns"] > 1 else None,
-                "below_proposed_floor": round(narrow["characters"] - 30, 1)
+                # The 30 is the low end of the band the comparison's own `broadside` row states —
+                # `docs/paper-north-star.md` treats a measured range as guidance to test, not as a
+                # universal floor, so it is not cited as one here.
+                "broadside_band_floor": BROADSIDE_FLOOR if narrow["columns"] > 1 else None,
+                "below_broadside_band": round(narrow["characters"] - BROADSIDE_FLOOR, 1)
                 if narrow["columns"] > 1
                 else None,
                 "verdict": (
-                    "the phone's own measure: one column by the device, not by the stance"
+                    "one column at this width in both plans: the column count is the device's, and "
+                    "a phone comparison of colour, typography and devices needs the rendered page"
                     if row["shape"] == "phone"
                     else "design risk until a human reads it"
                 ),
@@ -374,6 +390,26 @@ def build() -> dict[str, Any]:
             if "plan" in row
         },
     }
+
+
+def _dash(value: Any) -> str:
+    """A number, or `n/a` where the width makes the question the device's, not the stance's."""
+    return "n/a" if value is None else str(value)
+
+
+def lead_risk(stress: list[dict[str, Any]]) -> list[str]:
+    """The one sentence the stress table exists to say, with each number's source named."""
+    for row in stress:
+        if row["stance"] == "signal" and row["shape"] == "a4":
+            return [
+                (
+                    f"The narrowest column is {row['narrowest_characters']} characters: "
+                    f"{row['margin_to_floor']:+} above the floor this stance declares "
+                    f"({row['band'][0]}), and {abs(row['below_broadside_band'])} below the "
+                    f"{row['broadside_band_floor']} the comparison's Broadside band uses."
+                )
+            ]
+    return []
 
 
 def _in_band(narrow: dict[str, Any]) -> str:
@@ -452,11 +488,16 @@ def render(report: dict[str, Any]) -> str:
         "> manager's rendered round draws are the ones this script writes with `--plans`.",
         "",
         "Two voices — `broadside` (two columns) and `signal` (three) — on the **same frozen",
-        "material**, built explicitly and never chosen, so the difference between two rows is the",
-        "stance and nothing else. `mixed-day` is the tracked fixture (nine items, many sources);",
-        "`long-read` is the frozen corpus (four items, one read of 4,450 words). A hole in the "
-        "table",
-        "would be a day a stance refused, named by its own code.",
+        "material**, built explicitly and never chosen, so the stance is the one difference",
+        "between two rows **in the numbers this table states, and in nothing else**. Those are the",
+        "**reported** sheet count, the role sequence, the measure each role draws, the monotone",
+        "run and the priced refusals. They are not the same page contents, and they are not the",
+        "drawing: a stance also declares ink, paper, accent and devices, and none is measured.",
+        "So on `mixed-day` A4 the honest sentence is *the estimated sheet count, the roles and",
+        "the priced refusals match, and the measure differs* — not \"the measure, not the",
+        "edition\". `mixed-day` is the tracked fixture (nine items, many sources); `long-read` is",
+        "the frozen corpus (four items, one read of 4,450 words). A hole in the table is a day a",
+        "stance refused, named by its own code.",
         "",
         "## The numbers",
         "",
@@ -537,22 +578,27 @@ def render(report: dict[str, Any]) -> str:
         "",
         "## Stress: the narrowest column, against the band the stance declares",
         "",
-        "A measurement, not a comfort claim. `below_proposed_floor` is the distance from the 30",
-        "characters `docs/paper-north-star.md` proposes for a newspaper column; a negative number "
-        "is",
-        "a column narrower than the proposal that the stance nevertheless declares legal for "
-        "itself.",
-        "Whether it tires the eye is the human's answer, not this table's.",
+        "A measurement, not a comfort claim, and each number names its source. *margin to that "
+        "floor*",
+        "is the distance from the low end of **the band that stance declares for itself** (26 for",
+        "`signal`). *vs Broadside's 30* is the low end of **the band this comparison's own",
+        "`broadside` row states**, [30, 45] — a number Broadside declares, not a floor the paper",
+        "requires: `docs/paper-north-star.md` makes reading comfort non-negotiable and leaves a",
+        "measured range to be tested at the viewport and the reader's own settings, not treated as",
+        "universal. Whether a column tires the eye is the human's answer, not this table's.",
         "",
-        "| stance | width | material | columns | characters | band | margin to floor | "
-        "vs proposed 30 | verdict |",
+        *lead_risk(report["stress"]),
+        "",
+        "| stance | width | material | columns | characters | band it declares | "
+        "margin to that floor | vs Broadside's 30 | verdict |",
         "|---|---|---|---|---|---|---|---|---|",
     ]
     for row in report["stress"]:
         lines.append(
             f"| {row['stance']} | {row['shape']} | {row['material']} | {row['columns']} | "
-            f"{row['narrowest_characters']} | {row['band']} | {row['margin_to_floor']} | "
-            f"{row['below_proposed_floor']} | {row['verdict']} |"
+            f"{row['narrowest_characters']} | {_dash(row['band'])} | "
+            f"{_dash(row['margin_to_floor'])} | {_dash(row['below_broadside_band'])} | "
+            f"{row['verdict']} |"
         )
 
     lines += [
@@ -608,6 +654,16 @@ def render(report: dict[str, Any]) -> str:
         "The `material_sha256` above is this script's own digest of the material it read; the "
         "plan's",
         "own `material_sha256` is in the JSON beside it.",
+        "",
+        "## The question this study leaves open",
+        "",
+        "*does Signal's narrower A4 measure and visual treatment make the same material more",
+        "compelling without making it harder to read?*",
+        "",
+        "> **Unanswerable from estimates.** This study measures columns, characters, sheets, roles",
+        "> and prices; it does not measure a page. *Compelling* needs a reader in front of the",
+        "> rendered edition, and *harder to read* needs that reader on the same material at both",
+        "> measures. The rendered round is the manager's, and it is gated on two fixes in flight.",
         "",
     ]
     return "\n".join(lines)
