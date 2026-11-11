@@ -17,7 +17,8 @@ from app.composition.arrange import (
     CUT_MOVED_FOR_SPACE,
     Section,
 )
-from app.composition.looks import Resolution, block_fields, resolve_look
+from app.composition.capability import block_fields
+from app.composition.looks import Resolution, resolve_look
 from app.composition.measure import (
     role_of,
 )

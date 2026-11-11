@@ -24,17 +24,10 @@ from typing import Any, cast
 import pytest
 
 from app.composition.arrange import look_at
+from app.composition.capability import block_fields, eligible, fields_of, unmet
 from app.composition.facets import facets_of
 from app.composition.layout import Block, BlockItem, PageGeometry, Section, solve
-from app.composition.looks import (
-    DEFAULT_LOOKS,
-    LOOKS,
-    block_fields,
-    eligible,
-    fields_of,
-    resolve_look,
-    unmet,
-)
+from app.composition.looks import DEFAULT_LOOKS, LOOKS, resolve_look
 from app.composition.typography import TypeSpec
 
 SPEC = TypeSpec()
@@ -249,6 +242,67 @@ def test_fields_of_reads_the_payload_and_not_the_kind() -> None:
     # An empty body list is no body; a paragraph is one.
     assert "body" not in fields_of(_item("article", blocks=()))
     assert "body" in fields_of(_item("article", body="A paragraph."))
+
+
+def test_blank_text_is_no_body() -> None:
+    """Empty or blank text is a headline and air, whatever the string differs from.
+
+    The measurement text begins with the headline, so "the text is not the title"
+    is true of an *empty* text and would grant a story to an item with nothing to
+    set: the check is on what follows the headline.
+    """
+    for text in ("", "   ", "\n\n"):
+        headline_only = BlockItem(
+            item_version_id=uuid.uuid4(), text=text, title="A headline", item_type="article"
+        )
+        assert "body" not in fields_of(headline_only), text
+        assert not eligible(fields_of(headline_only), "story"), text
+        refused = resolve_look(12, ["article"], look="story", fields=fields_of(headline_only))
+        assert (refused.look, refused.because, refused.missing) == ("line", "unmet", ("body",))
+
+
+def test_a_headline_only_item_with_a_picture_has_art_and_no_body() -> None:
+    """A cover is not content to set: the track case, with the art present."""
+    headline_only = BlockItem(
+        item_version_id=uuid.uuid4(),
+        text="",
+        title="A headline",
+        item_type="track",
+        image_url="https://cover.example/one.jpg",
+    )
+    fields = fields_of(headline_only)
+    assert fields == frozenset({"title", "art"})
+    assert eligible(fields, "tile")
+    assert not eligible(fields, "story")
+
+
+def test_a_paragraph_block_with_text_is_a_body() -> None:
+    """A hand-built item may carry its body as blocks and no measurement text."""
+    item = BlockItem(
+        item_version_id=uuid.uuid4(),
+        text="",
+        title="A headline",
+        blocks=({"kind": "paragraph", "text": "Three sentences of news."},),
+        item_type="article",
+    )
+    assert "body" in fields_of(item)
+    assert eligible(fields_of(item), "story")
+
+
+def test_a_blocks_only_picture_item_is_art_and_not_a_body() -> None:
+    """A photo essay's blocks are pictures: that is `art`, a different field."""
+    item = BlockItem(
+        item_version_id=uuid.uuid4(),
+        text="",
+        title="A headline",
+        blocks=({"kind": "image", "url": "https://i.example/one.jpg"},),
+        image_url="https://i.example/one.jpg",
+        item_type="article",
+    )
+    fields = fields_of(item)
+    assert fields == frozenset({"title", "art"})
+    refused = resolve_look(12, ["article"], look="story", fields=fields)
+    assert (refused.look, refused.because, refused.missing) == ("line", "unmet", ("body",))
 
 
 def test_a_block_carries_only_what_every_item_carries() -> None:

@@ -20,8 +20,9 @@ import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
+from app.composition.capability import block_fields
 from app.composition.heights import HEIGHTS, height_rows
-from app.composition.looks import LOOK_NAMES, block_fields, resolve_look
+from app.composition.looks import LOOK_NAMES, resolve_look
 from app.composition.measure import BLOCK_STYLES, PANEL_MEDIA, BlockItem
 from app.composition.page_contract import GRID_COLUMNS, STRIP_ROWS
 from app.composition.sheet import Margins, Note, PageGeometry, Placement

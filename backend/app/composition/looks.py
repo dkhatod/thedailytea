@@ -39,7 +39,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-from app.composition.measure import BlockItem
+from app.composition.capability import eligible, unmet
 
 Flow = Literal["columns", "stack", "grid", "grouped"]
 ChosenBy = Literal["reader", "automatic", "type_default"]
@@ -152,108 +152,6 @@ DEFAULT_LOOKS: Mapping[str, str] = {
     "photo": "tile",
 }
 FALLBACK_LOOK = "brief"
-
-# --- What an item can carry ------------------------------------------------
-#
-# A look is a claim about required content (`Look.needs`). The claim is checked
-# against the fields an item actually fills, derived from the item and never
-# declared per kind: a plugin or a recipe says what it can fill by filling it,
-# `facets.facets_of` resolves that payload into the strings, pictures and times
-# a look draws (design §4), and this module compares the two. So a new plugin
-# prints in every look its fields carry with no entry here, and no look outruns
-# its material. (`ALLOWED_LOOKS`, a per-kind table, was the second opinion this
-# replaces: it had no caller and disagreed with the derivation.)
-
-#: The facet names an item may carry, in `Facets`' own spelling, so a look's
-#: `needs` may ask for any of them.
-_FACET_FIELDS = ("art", "badge", "duration_s", "place", "subtitle", "summary", "when")
-
-
-def fields_of(item: BlockItem) -> frozenset[str]:
-    """The fields one item actually fills: what a look may draw from it.
-
-    `body` is the one field the facets do not hold: it is the text the measure
-    charges beyond the headline, which is what a story and a brief set. Every
-    other name is a facet, so a stored value of the wrong type is already
-    `None` here (`facets` is tolerant on read) and cannot claim a look.
-
-    A field the item leaves empty is missing, and that is the recipe case: a
-    `web_recipe` that declares a body selector which matched nothing stores
-    `body: []`, and an item with no text beyond its headline cannot be a story.
-    No recipe-specific branch exists, because the recipe's capability is the
-    payload it filled.
-    """
-    present: set[str] = set()
-    if (item.title or "").strip() or item.text.strip() or item.blocks:
-        # `title` is the envelope's own field and every item the paper reads has
-        # one; an item a caller built by hand may not, so it counts as carried
-        # whenever the item carries anything to print at all.
-        present.add("title")
-    if _has_body(item):
-        present.add("body")
-    facets = item.facets
-    if facets is None:
-        # A caller that built the item by hand (a test, a sketch, a hand-back)
-        # still states the fields the item itself carries.
-        if item.image_url:
-            present.add("art")
-        if item.summary:
-            present.add("summary")
-        if item.byline:
-            present.add("subtitle")
-    else:
-        present |= {name for name in _FACET_FIELDS if getattr(facets, name) is not None}
-    return frozenset(present)
-
-
-def _has_body(item: BlockItem) -> bool:
-    """Whether the item carries a body: text beyond its headline, or a body at all.
-
-    `item.text` is the measurement text and starts with the headline, so the
-    difference is the text a story sets. A structured body with no measurement
-    text is still a body — a caller that built the item from blocks alone, and a
-    photo essay whose columns fill with pictures rather than words.
-    """
-    if item.text.strip() != (item.title or "").strip():
-        return True
-    return bool(item.blocks)
-
-
-def block_fields(items: Sequence[BlockItem]) -> frozenset[str] | None:
-    """What every item in a block can carry, or `None` when there is no item.
-
-    A block draws one look for all its items (design §8.1), so the look must be
-    one each of them can carry: the intersection, because one pictureless item
-    in a tile grid would take the block's one look with it and print a plate
-    where the others print covers. A block with no items is `None`, not the
-    empty set: a caller that has no material has not said what it lacks, and
-    "nothing known" must not refuse every look.
-    """
-    if not items:
-        return None
-    fields = fields_of(items[0])
-    for item in items[1:]:
-        fields &= fields_of(item)
-    return fields
-
-
-def unmet(needs: frozenset[str], fields: frozenset[str] | None) -> tuple[str, ...]:
-    """The fields a look needs and the item does not carry, in name order.
-
-    `fields is None` means the caller does not know the material — a settings
-    read has not seen the day's items (Q74) — so nothing is missing. An unknown
-    is not a refusal, and `because` stays silent rather than accusing the item.
-    """
-    if fields is None:
-        return ()
-    return tuple(sorted(needs - fields))
-
-
-def eligible(fields: frozenset[str] | None, look: str) -> bool:
-    """Whether an item carrying `fields` can print in `look` (derived, once)."""
-    entry = LOOKS.get(look)
-    return entry is not None and not unmet(entry.needs, fields)
-
 
 # A lead prints as a story whatever the span; an authored rail never prints as
 # a three-across tile grid (design §7, lesson 120b6cb4).
@@ -428,6 +326,8 @@ def resolve_look(
         resolved = entry.narrower
 
 
+# `eligible` and `unmet` are re-exported rather than restated: a caller that has
+# a look and an item's fields asks this module both questions at once.
 __all__ = [
     "DEFAULT_LOOKS",
     "FALLBACK_LOOK",
@@ -435,11 +335,9 @@ __all__ = [
     "LOOK_NAMES",
     "Look",
     "Resolution",
-    "block_fields",
     "default_by_role",
     "default_look",
     "eligible",
-    "fields_of",
     "resolve_look",
     "unmet",
 ]

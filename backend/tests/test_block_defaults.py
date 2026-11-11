@@ -26,6 +26,7 @@ from typing import Any, cast
 import pytest
 
 from app.composition.block_defaults import block_defaults
+from app.composition.capability import block_fields
 from app.composition.heights import AUTOMATIC_HEIGHT, HEIGHTS, height_rows
 from app.composition.layout import (
     Block,
@@ -35,7 +36,7 @@ from app.composition.layout import (
     blocks_of,
     solve,
 )
-from app.composition.looks import DEFAULT_LOOKS, LOOKS, block_fields, resolve_look
+from app.composition.looks import DEFAULT_LOOKS, LOOKS, resolve_look
 from app.composition.measure import BLOCK_STYLES, PANEL_MEDIA
 from app.composition.typography import TypeSpec
 from app.composition.widths import AUTOMATIC, WIDEST, WIDTHS, resolve_width

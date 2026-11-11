@@ -1,0 +1,159 @@
+"""What an item can carry: a fact about material, not about looks (TASK-DK0234).
+
+A look is a claim about required content (`looks.Look.needs`). This module answers
+the other half of every such claim — the fields an item actually fills — and
+compares the two, so no look can outrun its material.
+
+It is its own module because the answer is a fact about *material*. A plugin or a
+recipe declares what it can fill by filling it; `facets.facets_of` resolves that
+payload into the strings, pictures and times a look draws (design §4); nothing
+here enumerates a kind, so a new plugin prints in every look its fields carry
+with no entry anywhere. `looks` asks this module; it does not own it.
+
+The one thing not in a facet is `body`: the text a story or a brief sets. Its
+rule lives here, next to the comparison that uses it, and it is the strictest
+rule in the file on purpose — an item with a headline and air is the defect the
+whole gate exists to refuse.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+
+from app.composition.measure import BlockItem
+
+#: The facet names an item may carry, in `Facets`' own spelling, so a look's
+#: `needs` may ask for any of them.
+_FACET_FIELDS = ("art", "badge", "duration_s", "place", "subtitle", "summary", "when")
+
+#: The block kinds whose text a story or a brief can set. A picture block is
+#: `art`, a different field: counting one as prose is how a photo essay becomes
+#: story-eligible with nothing to set.
+_TEXT_KINDS = frozenset({"paragraph", "quote", "heading"})
+
+
+def fields_of(item: BlockItem) -> frozenset[str]:
+    """The fields one item actually fills: what a look may draw from it.
+
+    Every name but `body` is a facet, so a stored value of the wrong type is
+    already `None` here (`facets` is tolerant on read) and cannot claim a look.
+    `body` is the text beyond the headline, which is what a story and a brief
+    set.
+
+    A field the item leaves empty is missing, and that is the recipe case: a
+    `web_recipe` that declares a body selector which matched nothing stores
+    `body: []`, and an item with no text beyond its headline cannot be a story.
+    No recipe-specific branch exists, because the recipe's capability is the
+    payload it filled.
+    """
+    present: set[str] = set()
+    if (item.title or "").strip() or item.text.strip() or item.blocks:
+        # `title` is the envelope's own field and every item the paper reads has
+        # one; an item a caller built by hand may not, so it counts as carried
+        # whenever the item carries anything to print at all.
+        present.add("title")
+    if _has_body(item):
+        present.add("body")
+    facets = item.facets
+    if facets is None:
+        # A caller that built the item by hand (a test, a sketch, a hand-back)
+        # still states the fields the item itself carries.
+        if item.image_url:
+            present.add("art")
+        if item.summary:
+            present.add("summary")
+        if item.byline:
+            present.add("subtitle")
+    else:
+        present |= {name for name in _FACET_FIELDS if getattr(facets, name) is not None}
+    return frozenset(present)
+
+
+def _body_text(item: BlockItem) -> str:
+    """The text the item carries beyond its headline, as the measure sees it.
+
+    `item.text` is the measurement text and begins with the headline
+    (`measure.item_text` joins the title first), so the body is what follows the
+    first line exactly when that line *is* the headline. A text that does not
+    begin with the headline was built by a caller: it is all content, and the
+    headline is stated separately.
+    """
+    text = item.text.strip()
+    headline = (item.title or "").strip()
+    if headline:
+        first, _, rest = text.partition("\n")
+        if first.strip() == headline:
+            return rest.strip()
+    return text
+
+
+def _has_body(item: BlockItem) -> bool:
+    """Whether the item carries text beyond its headline.
+
+    Empty or blank text is no body — the check is on what follows the headline,
+    not on whether the string differs from it. A hand-built item may carry its
+    body as blocks and no measurement text, so a *text* block counts too, and
+    only a text block: a photo essay's blocks are pictures, which is `art`.
+    """
+    if _body_text(item):
+        return True
+    return any(_is_text_block(block) for block in item.blocks)
+
+
+def _is_text_block(block: object) -> bool:
+    """Whether one body block carries text a story or a brief can set.
+
+    A plain string is the older form of a text block (`BlockItem.blocks` holds
+    `str | Mapping`), so it is text by definition.
+    """
+    if isinstance(block, str):
+        return bool(block.strip())
+    if not isinstance(block, Mapping):
+        return False
+    if block.get("kind") not in _TEXT_KINDS:
+        return False
+    text = block.get("text")
+    return isinstance(text, str) and bool(text.strip())
+
+
+def block_fields(items: Sequence[BlockItem]) -> frozenset[str] | None:
+    """What every item in a block can carry, or `None` when there is no item.
+
+    A block draws one look for all its items (design §8.1), so the look must be
+    one each of them can carry: the intersection, because one bodyless item in a
+    brief block would take the block's one look with it and print a headline over
+    air. A block with no items is `None`, not the empty set: a caller that has no
+    material has not said what it lacks, and "nothing known" must not refuse
+    every look.
+    """
+    if not items:
+        return None
+    fields = fields_of(items[0])
+    for item in items[1:]:
+        fields &= fields_of(item)
+    return fields
+
+
+def unmet(needs: frozenset[str], fields: frozenset[str] | None) -> tuple[str, ...]:
+    """The fields a look needs and the item does not carry, in name order.
+
+    `fields is None` means the caller does not know the material — a settings
+    read has not seen the day's items (Q74) — so nothing is missing. An unknown
+    is not a refusal, and `because` stays silent rather than accusing the item.
+    """
+    if fields is None:
+        return ()
+    return tuple(sorted(needs - fields))
+
+
+def eligible(fields: frozenset[str] | None, look: str) -> bool:
+    """Whether an item carrying `fields` can print in `look` (derived, once)."""
+    # The catalogue imports this module, so the lookup is local: the arrow
+    # material → looks stays one-way, and there is no import cycle to arrange.
+    from app.composition.looks import LOOKS
+
+    entry = LOOKS.get(look)
+    return entry is not None and not unmet(entry.needs, fields)
+
+
+__all__ = ["block_fields", "eligible", "fields_of", "unmet"]
