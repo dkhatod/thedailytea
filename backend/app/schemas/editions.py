@@ -7,26 +7,8 @@ workers and future route modules without pulling in the router.
 from __future__ import annotations
 
 from datetime import datetime
-from uuid import UUID
 
 from pydantic import BaseModel, Field
-
-
-class JobStatusResponse(BaseModel):
-    status: str
-    error: str | None = None
-
-
-class FailedPaperJobResponse(BaseModel):
-    id: int
-    profile_id: UUID
-    status: str
-    error: str | None
-    updated_at: datetime
-
-
-class FailedPaperJobsResponse(BaseModel):
-    items: list[FailedPaperJobResponse]
 
 
 class EditionSummary(BaseModel):
@@ -206,6 +188,9 @@ class EditionDetailResponse(BaseModel):
     geometry: dict[str, object] | None = None
     type_spec: dict[str, object] | None = None
     composer_version: str | None = None
+    # The rows the plan reserved for the index line (`pages[].index.rows`); `null` when it
+    # states none, and then the reader counts them itself (`TASK-DK0351`).
+    plan_index_rows: int | None = None
 
 
 class EditionPreviewResponse(EditionDetailResponse):

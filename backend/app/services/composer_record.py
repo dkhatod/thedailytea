@@ -48,6 +48,24 @@ def intent_version(plan: Mapping[str, object]) -> str:
     return f"{INTENT_PREFIX}{schema if isinstance(schema, int) else 0}"
 
 
+def plan_index_rows(plan: object) -> int | None:
+    """The rows the plan reserved for the index line, or `None` when it states none.
+
+    `contents.attach` puts the record on the sheet that draws it, so the count is read from the
+    plan's own page and never recomputed: the sheet draws inside what the plan charged, and a
+    second computation in the API would be the author `TASK-DK0351` removed. `None` is a real
+    answer — an edition composed before the count was stated carries no plan — which is why the
+    reader keeps its own arithmetic as a fallback.
+    """
+    pages = plan.get("pages") if isinstance(plan, Mapping) else None
+    for page in pages if isinstance(pages, list) else ():
+        record = page.get("index") if isinstance(page, Mapping) else None
+        rows = record.get("rows") if isinstance(record, Mapping) else None
+        if isinstance(rows, int) and not isinstance(rows, bool):
+            return rows
+    return None
+
+
 def check_binding(version: str, plan: Mapping[str, object] | None) -> None:
     """Refuse a version that does not name the engine whose work is stored."""
     claims_intent = version.startswith(INTENT_PREFIX)

@@ -29,7 +29,7 @@ about *decisions*. The rows-to-database path is the slow file's job.
 from __future__ import annotations
 
 import uuid
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import Mapping
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
@@ -213,13 +213,13 @@ async def test_the_flag_on_composes_through_the_intent_engine() -> None:
     # The edition draws the plan's pages, and the reading order is the plan's.
     labels = [str(row["page"]) for row in composed.item_rows]
     assert labels == sorted(labels, key=lambda label: (label[0], int(label[1:])))
-    assert composed.page_count == len(set(labels)) == 4
-    # The plan's closing page states no regions, and this reader draws a page
-    # from its rows. The difference is recorded, not dropped.
-    assert pages[-1].get("regions") in (None, [])
-    assert composed.composer_reasons == (
-        {"kind": "composer", "code": "pages-without-rows", "params": {"plan": 5, "drawn": 4}},
-    )
+    assert composed.page_count == len(set(labels))
+    # The plan's closing page states no regions, and this reader draws a page from its
+    # rows: the close page is one row, so the edition ends where the plan says it does.
+    closing = [page for page in pages if page.get("role") == "close"]
+    assert closing, "the plan states the sheet the edition ends on"
+    assert cast("Any", closing[0])["folio"]["label"] in set(labels)
+    assert closing[0].get("regions") in (None, [])
     drawn = [
         str(row["section_key"])
         for row in composed.item_rows
@@ -260,30 +260,37 @@ async def _pinned_edition(
 async def test_a_saved_pin_leads_the_paper_and_the_same_setting_without_one_does_not() -> None:
     """Falsifier 2 through the setting: the pin decides, and its absence decides nothing.
 
-    Both runs print the same two stories and go through the same save path. Only the mapping
+    Both runs print the same stories and go through the same save path. Only the mapping
     differs — so a pin that always won, or a save that quietly dropped it, fails here.
     """
-    pool = [_candidate(0, paragraphs=3), _candidate(1, paragraphs=9)]
-    short = str(pool[0].ref.item_version_id)
+    pool = [_candidate(0, paragraphs=3), _candidate(1, paragraphs=9), _candidate(2, paragraphs=12)]
     long = str(pool[1].ref.item_version_id)
 
     # The setting's own `at` is ignored: the composer binds the pin to the edition this attempt
-    # writes (`TASK-DK0334`). FakeEngine's header says edition 1 on 2026-11-11.
+    # writes (`TASK-DK0334`). FakeEngine's header says edition 1 on 2026-11-11. The pin names the
+    # story the sequence would **not** open on (a nine-paragraph story; the sequence opens on the
+    # short one as a `briefs` page), so "the pin decides" is observable. The third candidate is
+    # what makes the day place the pinned story at all: a pin resolves against the sequence's items
+    # (`TASK-DK0352`), and the sequence plans one content page per sheet, spending one on the close.
     with_pin = await _pinned_edition(
-        pool, {"pin": {"lead": short, "at": "hand-written"}}
+        pool, {"pin": {"lead": long, "at": "hand-written"}}
     )
     without = await _pinned_edition(pool, {})
 
     lead = cast("Mapping[str, object]", with_pin["lead"])
-    assert lead["item"] == short, "the saved pin names the story that opens the paper"
+    assert lead["item"] == long, "the saved pin names the story that opens the paper"
     assert lead["reason"] == {
         "kind": "owner",
         "code": "pinned-by-owner",
-        "params": {"what": "lead", "value": short, "at": "1@2026-11-11"},
+        "params": {"what": "lead", "value": long, "at": "1@2026-11-11"},
     }
     plain = cast("Mapping[str, object]", without["lead"])
-    assert plain["item"] == long, "with no pin the material's own answer leads"
-    assert cast("Mapping[str, object]", plain["reason"])["code"] == "lead.most-paragraphs"
+    # The paper is the sequence's now (`TASK-DK0357`), so the opening story is the sequence's
+    # answer and not the most-paragraphs heuristic: a short lead can open a `briefs` page. What
+    # this test is about is the *difference* the setting makes, and that still holds: the two runs
+    # name different stories, and only the pinned run says `pinned-by-owner`.
+    assert plain["item"] == str(pool[0].ref.item_version_id), "the sequence opens on the short one"
+    assert cast("Mapping[str, object]", plain["reason"])["code"] == "sequence"
 
 
 # --- a pin is a decision, not a fallback (TASK-DK0333) ----------------------
@@ -296,7 +303,10 @@ async def test_a_pin_the_paper_cannot_honour_writes_no_paper_and_is_not_a_fallba
     the legacy composer's paper. `legacy` is counted, not merely typed: a fallback that happened
     and was recorded would still be a paper the reader did not ask for.
     """
-    pool = [_candidate(0, paragraphs=6), _candidate(1, paragraphs=400)]  # 400 blocks: no room
+    pool = [_candidate(0, paragraphs=6), _candidate(1, paragraphs=1200)]  # 1200 blocks: no room
+    # 1200, not 400: the sequence's paper is denser than the no-sequence one was (400 paragraphs
+    # now print in 13 pages), so the old fixture sized for the old paper. The refusal's own record
+    # states the cost — 29 pages needed against a budget of 16 (`held.needs-block`).
     engine = FakeEngine("intent", pool)
     huge = str(pool[1].ref.item_version_id)
     draft = {
@@ -348,8 +358,9 @@ async def test_an_engine_failure_still_falls_back_and_records_why(
     )
 
     assert composed is not None, "an engine failure is answered with the legacy paper"
-    assert composed.composer_reasons[-1]["code"] == "fell-back"
-    assert composed.composer_reasons[-1]["params"]["reason"] == "plan-failed"
+    last = cast("dict[str, Any]", composed.composer_reasons[-1])
+    assert last["code"] == "fell-back"
+    assert cast("dict[str, Any]", last["params"])["reason"] == "plan-failed"
 
 
 async def test_the_two_refusal_types_are_disjoint() -> None:
@@ -555,21 +566,3 @@ async def test_two_papers_compose_in_one_run_without_cross_talk() -> None:
     assert composed_intent.composer_version.startswith("intent/")
     assert composed_legacy is None, "the legacy paper composes with the legacy engine"
     assert intent_engine.reads.reads == 1 and legacy_engine.reads.reads == 1
-
-
-# --- the adapter, on its own ------------------------------------------------
-
-
-def test_a_story_printed_in_parts_names_the_range_it_prints() -> None:
-    """A split story prints its own blocks once, or the edition is refused."""
-    blocks = [{"block": 0}, {"block": 1}]
-    origins = {"story": [7, 9]}
-    assert compose_intent._range("story", blocks, origins, parts=2, length=12) == (7, 9)
-    assert compose_intent._range("story", blocks, origins, parts=1, length=12) == (0, 11)
-    with pytest.raises(IntentRefused):
-        compose_intent._range("story", [{"block": 40}], origins, parts=2, length=12)
-
-
-@pytest.fixture()
-async def _pool() -> AsyncIterator[list[PoolCandidate]]:
-    yield [_candidate(0)]

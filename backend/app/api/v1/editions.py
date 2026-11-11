@@ -24,9 +24,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_session, require_same_origin, require_user
-from app.composition.facets import facets_of
+from app.api.v1.edition_entries import item_entry
 from app.composition.page_bounds import EDITION_PAGES_MAX
-from app.composition.paywall import printable
 from app.core.auth import service as auth_service
 from app.core.errors import AppError
 from app.schemas.editions import (
@@ -38,14 +37,15 @@ from app.schemas.editions import (
     EditionNote,
     EditionPreviewResponse,
     EditionSummary,
-    FacetArt,
-    FacetView,
+    SectionFill,
+)
+from app.schemas.jobs import (
     FailedPaperJobResponse,
     FailedPaperJobsResponse,
     JobStatusResponse,
-    SectionFill,
 )
 from app.services.compose import Composed, ComposeService
+from app.services.composer_record import plan_index_rows
 from app.services.editions import list_editions as query_editions
 from app.services.editions import quiet_sections
 from app.services.job_lifecycle import active_state_literals
@@ -72,85 +72,6 @@ class PreviewSectionError(AppError):
 
     code = "preview_section_required"
     http_status = 422
-
-
-def _facets_of(
-    item_type: object,
-    title: object,
-    payload: Mapping[str, object],
-    published_at: datetime | None,
-) -> FacetView:
-    """The item's one typed view, derived from the stored version on read."""
-    view = facets_of(
-        item_type if isinstance(item_type, str) and item_type else "article",
-        title if isinstance(title, str) else None,
-        payload,
-        published_at=published_at,
-    )
-    return FacetView(
-        title=view.title,
-        subtitle=view.subtitle,
-        art=FacetArt(url=view.art.url, aspect=view.art.aspect) if view.art else None,
-        when=view.when,
-        when_kind=view.when_kind,
-        duration_s=view.duration_s,
-        place=view.place,
-        badge=view.badge,
-        summary=view.summary,
-    )
-
-
-def _entry(r: Mapping[str, Any]) -> EditionItemEntry:
-    """One item row, as the reader receives it.
-
-    A stored edition reads the row from a join; a preview builds the same keys
-    from the plan. Both call this, so the two paths cannot drift.
-    """
-    payload = r["payload"] if isinstance(r["payload"], dict) else {}
-    reasons = r["reasons"] if isinstance(r["reasons"], list) else []
-    frozen_sources = r["frozen_sources"] if isinstance(r["frozen_sources"], dict) else {}
-    published_at = r["published_at"] if isinstance(r["published_at"], datetime) else None
-    item_type = r["type"] if isinstance(r["type"], str) and r["type"] else "article"
-    # The last gate before a body reaches a browser: a story the pool refused
-    # cannot be in this row, and one that somehow is must not hand over text the
-    # paper cannot prove is the whole post (`app.composition.paywall`,
-    # docs/adr/0070). The summary, the deck and the plate do print: they are what
-    # the source publishes to everyone.
-    body = payload.get("body") if printable(payload) else None
-    entry = EditionItemEntry(
-        section_key=cast("str", r["section_key"]),
-        position=cast("int", r["position"]),
-        type=r["type"],
-        title=r["title"],
-        url=r["url"],
-        published_at=published_at,
-        source=_source_name(reasons, frozen_sources),
-        summary=payload.get("summary"),
-        body=body,
-        author=payload.get("author"),
-        image=payload.get("image"),
-        reasons=reasons,
-        sketch=bool(r.get("sketch")),
-        page=r["page"],
-        row=r["row"],
-        col=r["col"],
-        col_span=r["col_span"],
-        row_span=r["row_span"],
-        block_key=r["block_key"],
-        role=r["role"],
-        part=r["part"],
-        parts=r["parts"],
-        continues_on_page=r["continues_on_page"],
-        continued_from_page=r["continued_from_page"],
-        block_start=r["block_start"],
-        block_end=r["block_end"],
-        lines=r["lines"],
-        display=r["display"] if isinstance(r["display"], dict) else None,
-        facets=_facets_of(item_type, r["title"], payload, published_at),
-    )
-    entry.item_id = str(r["item_id"]) if r.get("item_id") else None
-    entry.item_version_id = str(r["item_version_id"]) if r.get("item_version_id") else None
-    return entry
 
 
 router = APIRouter(prefix="/v1", tags=["editions"], dependencies=[Depends(require_same_origin)])
@@ -304,6 +225,8 @@ async def post_edition_preview(
         geometry=cast("dict[str, Any]", composed.geometry),
         type_spec=cast("dict[str, Any]", composed.type_spec),
         composer_version=composed.composer_version,
+        # The preview draws the same sheet as the stored edition, so it states the same count.
+        plan_index_rows=plan_index_rows(composed.composer_plan),
         ms=ms,
         mode=mode,
         fill=cast("list[SectionFill]", composed.fill),
@@ -336,7 +259,7 @@ async def _preview_entries(
             # and the reader draws placeholder type. Sending invented words would
             # be content the paper never printed (ADR-0047 §4).
             entries.append(
-                _entry({**row, "payload": {}, "frozen_sources": composed.frozen_sources})
+                item_entry({**row, "payload": {}, "frozen_sources": composed.frozen_sources})
             )
             continue
         version = row.get("item_version_id")
@@ -347,7 +270,7 @@ async def _preview_entries(
             continue
         merged: dict[str, Any] = {**row, "frozen_sources": composed.frozen_sources}
         merged.update(cast("Mapping[str, Any]", source))
-        entries.append(_entry(merged))
+        entries.append(item_entry(merged))
     return entries
 
 
@@ -437,7 +360,7 @@ async def get_edition(
         text(
             "SELECT e.id, e.profile_id, e.number, e.composed_at, e.status, e.frozen_layout,"
             " e.frozen_sources, e.cut_window_count, e.cut_seen_count, e.page_count,"
-            " e.geometry, e.type_spec, e.composer_version, e.notes"
+            " e.geometry, e.type_spec, e.composer_version, e.composer_plan, e.notes"
             " FROM editions e WHERE e.id = :id AND e.user_id = :u"
         ),
         {"id": edition_id, "u": user.id},
@@ -460,7 +383,7 @@ async def get_edition(
         {"id": edition_id, "u": user.id},
     )
     entries = [
-        _entry({**cast("Mapping[str, Any]", r), "frozen_sources": edition["frozen_sources"]})
+        item_entry({**cast("Mapping[str, Any]", r), "frozen_sources": edition["frozen_sources"]})
         for r in items.mappings()
     ]
     body = EditionDetailResponse(
@@ -478,28 +401,13 @@ async def get_edition(
         geometry=edition["geometry"],
         type_spec=edition["type_spec"],
         composer_version=edition["composer_version"],
+        plan_index_rows=plan_index_rows(edition["composer_plan"]),
         quiet_sections=quiet_sections(
             edition["frozen_layout"], {entry.section_key for entry in entries}
         ),
         notes=cast("list[EditionNote]", edition["notes"] or []),
     )
     return await _etag_body(body.model_dump(mode="json"), _IMMUTABLE_CACHE)
-
-
-def _source_name(reasons: list[dict[str, object]], frozen_sources: dict[str, object]) -> str | None:
-    """The source's display name via the matched_feed reason (ADR-0010)."""
-    for reason in reasons:
-        if reason.get("code") != "matched_feed":
-            continue
-        params = reason.get("params")
-        alias = params.get("alias") if isinstance(params, dict) else None
-        if not isinstance(alias, str):
-            return None
-        source = frozen_sources.get(alias)
-        if isinstance(source, dict) and isinstance(source.get("name"), str):
-            return source["name"]
-        return alias
-    return None
 
 
 @router.get("/editions/{edition_id}/cuts")

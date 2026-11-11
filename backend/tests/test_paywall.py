@@ -3,7 +3,7 @@
 The vocabulary is `app.composition.paywall`; the three consumers are the pool
 (`EditionReadRepo.load_pool`, proven in `test_paywall_pipeline.py`), the measure
 step (`composition.items.block_item`) and the edition read
-(`api.v1.editions._entry`). This file pins the predicate they share and the two
+(`api.v1.edition_entries.item_entry`). This file pins the predicate they share and the two
 gates that run without a database.
 """
 
@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.api.v1.editions import _entry
+from app.api.v1.edition_entries import item_entry
 from app.composition.items import block_item
 from app.composition.paywall import (
     BodyState,
@@ -214,15 +214,15 @@ def edition_row(payload: dict[str, object]) -> dict[str, object]:
 
 def test_the_edition_read_never_hands_over_an_unprovable_body() -> None:
     """The browser is where a body actually escapes, so the read refuses it."""
-    entry = _entry(edition_row(article("paid post", marked("paid", "preview"))))
+    entry = item_entry(edition_row(article("paid post", marked("paid", "preview"))))
     assert entry.body is None
     # And an explicit null claim is refused the same way, not read as absent.
-    assert _entry(edition_row({**article("null", None), "paywall": None})).body is None
+    assert item_entry(edition_row({**article("null", None), "paywall": None})).body is None
     # The deck and the headline are what the source publishes to everyone.
     assert entry.title == "A post"
     assert entry.summary == "Deck of paid post"
 
 
 def test_the_edition_read_still_hands_over_a_whole_body() -> None:
-    entry = _entry(edition_row(article("free post", marked("free", "full"))))
+    entry = item_entry(edition_row(article("free post", marked("free", "full"))))
     assert entry.body == [{"kind": "paragraph", "text": "Body of free post."}]
