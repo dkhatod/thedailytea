@@ -22,6 +22,11 @@ from pathlib import Path
 from typing import Any, Final
 
 from app.composition.intent import furniture, voice
+from app.composition.intent.boxes import (
+    PICTURE_BOX_TOLERANCE_PX,
+    page_box_findings,
+    refuse_overfull,
+)
 from app.composition.intent.claims import continuation_cause
 from app.composition.intent.contract import Contract, build_intent, check_contract, reconciled
 from app.composition.intent.cue_words import cue_label, folio_label
@@ -31,7 +36,6 @@ from app.composition.intent.ledger import (
     emission_ledger,
     part_index,
 )
-from app.composition.intent.pagination import PAGE_FIT_TOLERANCE_PX
 from app.composition.intent.plan import surface_plan
 from app.composition.intent.terms import Finding, asset_identity
 
@@ -637,44 +641,6 @@ def continuation_findings(plan: Mapping[str, Any], drawn: Mapping[str, Any]) -> 
     return findings
 
 
-def page_box_findings(plan: Mapping[str, Any], drawn: Mapping[str, Any]) -> list[Finding]:
-    """Every rendered page taller than the page box the plan states.
-
-    This is the check that would have caught 1502 against 1123 on the first day. The plan
-    declares a page box; the browser reports the height it drew; the difference is the
-    verdict, and it names the page and both numbers. The plan cannot prove its own height —
-    only the render can.
-    """
-    box_px = float((plan.get("geometry") or {}).get("page_h") or 0.0)
-    findings: list[Finding] = []
-    for index, page in enumerate(drawn.get("pages") or ()):
-        height = page.get("height")
-        if height is None or not box_px:
-            continue
-        over = float(height) - box_px
-        if over <= PAGE_FIT_TOLERANCE_PX:
-            continue
-        findings.append(
-            Finding(
-                "page.over-box",
-                {
-                    "page": page.get("number") or index + 1,
-                    "role": page.get("role"),
-                    "rendered_px": round(float(height), 1),
-                    "box_px": round(box_px, 1),
-                    "over_px": round(over, 1),
-                    "scroll_px": page.get("scroll_height"),
-                },
-            )
-        )
-    return findings
-
-
-#: A drawn box may differ from its declared box by this much and still be the same box:
-#: sub-pixel rounding of a scaled image, never a second decision about its height.
-PICTURE_BOX_TOLERANCE_PX: Final[float] = 2.0
-
-
 def picture_box_findings(plan: Mapping[str, Any], drawn: Mapping[str, Any]) -> list[Finding]:
     """A picture's drawn box against the box the plan declared.
 
@@ -846,6 +812,10 @@ def slice_report(
         target.mkdir(parents=True, exist_ok=True)
 
     plans = {shape: surface_plan(contracts[shape], shape=shape) for shape in shapes}
+    # The writer refuses before it writes: a plan some page of which says it is taller than its
+    # room stops the build here, naming the page, its role and the number (TASK-DK0321 review).
+    for plan in plans.values():
+        refuse_overfull(plan)
     # One ledger per shape: a display repeat prints only where the page made room for it, so
     # the format decides whether a repeat is used at all. One ledger for two plans was a
     # second author for a decision the plan already made.

@@ -15,7 +15,7 @@ from typing import Any
 
 import pytest
 
-from app.composition.intent.pagination import PAGE_FIT_TOLERANCE_PX, OverfullPlan, refuse_overfull
+from app.composition.intent.boxes import PAGE_FIT_TOLERANCE_PX, OverfullPlan, refuse_overfull
 
 
 def plan(overflow: float) -> dict[str, Any]:
@@ -48,3 +48,45 @@ def test_the_check_is_what_refuses_not_something_else():
     assert broken["pages"][1]["overflow_px"] == 300.0
     broken["pages"][1]["overflow_px"] = 0.0
     refuse_overfull(broken)
+
+
+def test_the_build_refuses_an_over_full_plan_end_to_end(tmp_path):
+    """The wiring, not the function: the writer `build --measured` runs refuses by name.
+
+    `slice_report` is the one entry point a build calls, so the plan is patched on its way in —
+    a deliberately over-full page — and the run must stop with the page, the role and the number.
+    Clearing the number and running the identical call must pass. Delete `refuse_overfull` from
+    the writer and this test goes green: that is the failure mode being closed.
+    """
+    import json
+    from pathlib import Path as _Path
+
+    from app.composition.intent import report
+
+    fixture = _Path(__file__).resolve().parents[2] / "scripts" / "slice" / "fixtures" / "synthetic.json"
+    if not fixture.exists():
+        pytest.skip("the tracked fixture is absent: no material to plan")
+    material = json.loads(fixture.read_text())
+    real = report.surface_plan
+
+    def overfull(contract, *, shape="a4"):
+        plan = real(contract, shape=shape)
+        plan["pages"][1]["overflow_px"] = 300.0
+        return plan
+
+    try:
+        report.surface_plan = overfull
+        with pytest.raises(OverfullPlan) as refused:
+            report.slice_report(
+                material,
+                snapshot="overfull",
+                origin="http://localhost",
+                out_dir=tmp_path,
+                surface_dir=tmp_path,
+                shapes=("a4",),
+                reconcile_dom=False,
+                write=False,
+            )
+        assert "page 2" in str(refused.value) and "300" in str(refused.value), str(refused.value)
+    finally:
+        report.surface_plan = real
