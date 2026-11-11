@@ -550,6 +550,31 @@ describe('which plugin takes a pasted link', () => {
 		expect(detectSource('https://name.substack.com/p/a-post')).toEqual({ kind: 'substack' });
 	});
 
+	it('takes every Substack link a reader copies as a Substack (ADR-0077)', () => {
+		// A writer's profile, the app's share link, and a post on a custom domain.
+		expect(detectSource('https://substack.com/@astralcodexten')).toEqual({ kind: 'substack' });
+		expect(detectSource('https://www.substack.com/@caseynewton/posts')).toEqual({
+			kind: 'substack'
+		});
+		expect(detectSource('https://open.substack.com/pub/astralcodexten/p/a-post')).toEqual({
+			kind: 'substack'
+		});
+		expect(detectSource('https://www.slowboring.com/p/a-post?utm_source=x')).toEqual({
+			kind: 'substack'
+		});
+		// A custom domain's home page could be any site: it is still tried as a feed.
+		expect(detectSource('https://www.slowboring.com')).toEqual({ kind: 'feed' });
+	});
+
+	it('names what to paste for a Substack page that is no publication', () => {
+		for (const link of ['https://substack.com/home/post/p-12345', 'https://substack.com/']) {
+			expect(detectSource(link)).toEqual({
+				error:
+					'That Substack link is to a page in the app, not a publication. Paste the publication’s own link, like name.substack.com, or the writer’s profile, substack.com/@name.'
+			});
+		}
+	});
+
 	it('takes any other link as a feed', () => {
 		expect(detectSource('https://hnrss.org/frontpage')).toEqual({ kind: 'feed' });
 		expect(detectSource('simonwillison.net/atom/everything')).toEqual({ kind: 'feed' });

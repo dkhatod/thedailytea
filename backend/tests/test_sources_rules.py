@@ -35,6 +35,51 @@ def test_custom_domain_keeps_its_host() -> None:
     assert result.alias == "slowboring"
 
 
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "https://open.substack.com/pub/astralcodexten/p/some-post?r=1",
+        "open.substack.com/pub/astralcodexten",
+    ],
+)
+def test_an_app_share_link_names_its_publication(raw: str) -> None:
+    """ADR-0077: the Substack app's share link carries the publication's name."""
+    assert normalize_substack(raw).feed_url == "https://astralcodexten.substack.com/feed"
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "https://substack.com/@CaseyNewton",
+        "substack.com/@caseynewton/posts",
+        "https://www.substack.com/@caseynewton?utm_source=profile",
+    ],
+)
+def test_a_profile_link_is_stored_as_the_profile(raw: str) -> None:
+    """A writer's `@name` is not always their publication's address, and the API
+    never fetches, so the profile itself is the source: the plugin looks up its
+    publication on each fetch (ADR-0077)."""
+    result = normalize_substack(raw)
+    assert result.feed_url == "https://substack.com/@caseynewton"
+    assert (result.alias, result.name) == ("caseynewton", "caseynewton")
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "https://substack.com/home/post/p-12345",
+        "https://substack.com/",
+        "https://substack.com/@",
+        "https://open.substack.com/",
+        "https://open.substack.com/pub/",
+    ],
+)
+def test_a_substack_page_that_names_no_publication_says_what_to_paste(raw: str) -> None:
+    with pytest.raises(InvalidSourceError) as exc:
+        normalize_substack(raw)
+    assert "substack.com/@name" in str(exc.value)
+
+
 def test_alias_fits_the_profile_sources_check() -> None:
     result = normalize_substack("a" * 60)
     assert len(result.alias) <= 32

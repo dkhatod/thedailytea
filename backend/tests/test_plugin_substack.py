@@ -585,3 +585,77 @@ async def test_the_owner_s_publications_ask_the_archive_the_way_it_wants(substac
 
     assert titles(result) == ["Free post"]
     assert web.urls[1] == "https://demo.substack.com/api/v1/archive?sort=new&limit=25"
+
+
+# --- A writer's profile (ADR-0077) ------------------------------------------------
+
+
+class FakeProfile(FakeSubstack):
+    """Answers Substack's public profile lookup on substack.com, then the feed
+    and archive on whichever publication host the profile names."""
+
+    def __init__(self, profile: httpx.Response, document: bytes | None = None) -> None:
+        super().__init__(document or feed(("free-post", "Free post"), generator="Substack"))
+        self.profile = profile
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        if request.url.host == "substack.com":
+            self.urls.append(str(request.url))
+            if request.url.path.endswith("/public_profile"):
+                return self.profile
+            return httpx.Response(404)
+        return super().handler(request)
+
+
+def profile(publication: object) -> httpx.Response:
+    return httpx.Response(200, json={"handle": "writer", "primaryPublication": publication})
+
+
+@pytest.mark.parametrize(
+    ("publication", "feed_url"),
+    [
+        (
+            {"subdomain": "writersdesk", "custom_domain": None},
+            "https://writersdesk.substack.com/feed",
+        ),
+        (
+            {"subdomain": "writersdesk", "custom_domain": "www.Writers.Example"},
+            "https://www.writers.example/feed",
+        ),
+    ],
+)
+async def test_a_profile_follows_the_publication_it_writes(substack, publication, feed_url) -> None:
+    """The handle (`writer`) is not the publication (`writersdesk`): the profile's
+    own `primaryPublication` says which feed to read."""
+    web = FakeProfile(profile(publication))
+    result = await substack.fetch(web.ctx(), {"url": "https://substack.com/@writer"})
+    assert titles(result) == ["Free post"]
+    assert web.urls[0] == "https://substack.com/api/v1/user/writer/public_profile"
+    assert web.urls[1] == feed_url
+    # The paid-post proof is asked of the publication, not of substack.com.
+    assert web.urls[2].startswith(feed_url.removesuffix("/feed") + "/api/v1/archive?")
+
+
+@pytest.mark.parametrize(
+    ("answer", "failure"),
+    [
+        (
+            httpx.Response(404, json={"error": "profile not found", "type": "single"}),
+            TypedFailure("not_found", "substack profile not found"),
+        ),
+        (profile(None), TypedFailure("not_found", "substack profile has no publication")),
+        (
+            profile({"subdomain": "bad host!"}),
+            TypedFailure("not_found", "substack profile has no publication"),
+        ),
+        (
+            httpx.Response(200, content=b"<html>"),
+            TypedFailure("parse_error", "substack profile is not JSON"),
+        ),
+        (httpx.Response(503), TypedFailure("unreachable", "http 503")),
+    ],
+)
+async def test_a_profile_that_names_no_publication_fails_typed(substack, answer, failure) -> None:
+    web = FakeProfile(answer)
+    assert await substack.fetch(web.ctx(), {"url": "https://substack.com/@writer"}) == failure
+    assert len(web.urls) == 1  # no feed is read for a profile with no publication

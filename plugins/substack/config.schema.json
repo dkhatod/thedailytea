@@ -9,8 +9,8 @@
       "type": "string",
       "format": "uri",
       "readOnly": true,
-      "title": "Feed URL",
-      "description": "The publication's feed. To follow a different Substack, add it as a new source."
+      "title": "Feed or profile",
+      "description": "The publication's feed, or the writer's profile (substack.com/@name), which follows the publication they write. To follow a different Substack, add it as a new source."
     },
     "include_paid": {
       "type": "boolean",
