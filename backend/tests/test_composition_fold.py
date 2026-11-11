@@ -21,8 +21,8 @@ from __future__ import annotations
 from typing import Any
 
 from app.composition.intent import build_intent, surface_plan
-from app.composition.intent.folding import earn_pages
-from app.composition.intent.geometry import A4
+from app.composition.intent.folding import candidate_key, earn_pages
+from app.composition.intent.geometry import A4, PHONE
 from app.composition.intent.pagination import Fitted, PageFit
 from app.composition.intent.terms import Reason
 
@@ -72,6 +72,11 @@ def owners(*kinds: str, story: str = "lead") -> dict[int, tuple[str, str, str | 
     return {block: (story, kind, None) for block, kind in enumerate(kinds)}
 
 
+def key(blocks: tuple[int, ...], box: Any = A4) -> str:
+    """What a rendered page holding `blocks` in this box is filed under."""
+    return candidate_key(blocks, box.as_dict())
+
+
 def fit_with(pages: tuple[float, ...], *, reason: str = "break.capacity") -> PageFit:
     """A full first page, then one thin page per number: the shape the fold pass is given."""
     rows = [Fitted(1, (0, 1), A4.capacity(1) - 40.0, 0.0, Reason("break", reason, {}))]
@@ -100,11 +105,12 @@ def test_a_page_the_browser_drew_over_its_box_refuses_a_fold_the_plan_allows():
     merged page 9px taller than its paper, and that number decides, so no fold happens and the thin
     page keeps its sheet with both numbers in the record.
     """
+    candidate = key((0, 1, 2))
     earned = earn_pages(
         fit_with((30.0,)),
         owner=owners("section", "section", "section"),
         box=A4,
-        measured_page_px={1: A4.page_h + 9.0},
+        rendered_pages={candidate: A4.page_h + 9.0},
     )
 
     assert [page.blocks for page in earned.pages] == [(0, 1), (2,)], "the sheet stays"
@@ -112,6 +118,8 @@ def test_a_page_the_browser_drew_over_its_box_refuses_a_fold_the_plan_allows():
     record = thin(earned)[0]
     assert record.code == "page.thin.accidental"
     assert record.params["page"] == 2 and record.params["blocks"] == [2]
+    assert record.params["candidate"] == candidate, "the refusal names the candidate it measured"
+    assert record.params["verified"] is True
     assert record.params["measured_px"] == round(A4.page_h + 9.0, 1)
     assert record.params["box_px"] == round(A4.page_h, 1)
     assert record.params["planned_px"] == round(A4.capacity(1) - 40.0 + 30.0, 1)
@@ -123,25 +131,57 @@ def test_a_fold_the_paper_was_consulted_for_records_both_heights():
         fit_with((30.0,)),
         owner=owners("section", "section", "section"),
         box=A4,
-        measured_page_px={1: A4.page_h},
+        rendered_pages={key((0, 1, 2)): A4.page_h},
     )
 
     record = folded(earned)[0]
-    assert record.params["measured"] is True
+    assert record.params["verified"] is True
     assert record.params["measured_px"] == round(A4.page_h, 1)
     assert record.params["box_px"] == round(A4.page_h, 1)
     assert record.params["planned_px"] == round(A4.capacity(1) - 40.0 + 30.0, 1)
     assert record.params["page"] == 2 and record.params["into"] == 1
 
 
-def test_a_fold_nothing_measured_says_it_was_not_measured():
+def test_a_fold_nothing_measured_says_it_was_not_verified():
     """Class 2 from the other side: an estimate may fold, but it may not claim a fit nobody saw."""
     earned = earn_pages(fit_with((30.0,)), owner=owners("section", "section", "section"), box=A4)
 
     record = folded(earned)[0]
-    assert record.params["measured"] is False
+    assert record.params["verified"] is False, "no measurement of this candidate exists"
     assert record.params["measured_px"] is None
     assert record.params["planned_px"] is not None
+    assert record.params["candidate"] == key((0, 1, 2)), "the record says what it looked for"
+
+
+def test_a_measurement_of_other_blocks_in_the_same_box_neither_vetoes_nor_permits():
+    """Q44 #4: a folio is not the candidate. This page held different blocks.
+
+    The record below would have vetoed the merge if it were attributed by page number, because a
+    number-keyed channel cannot tell the page at that number from any other. It must be ignored:
+    the fold stands, and it says it was not verified.
+    """
+    earned = earn_pages(
+        fit_with((30.0,)),
+        owner=owners("section", "section", "section"),
+        box=A4,
+        rendered_pages={key((0, 97, 98)): A4.page_h + 50.0},
+    )
+
+    assert [page.blocks for page in earned.pages] == [(0, 1, 2)], "another page's height is no veto"
+    assert folded(earned)[0].params["verified"] is False
+
+
+def test_a_measurement_of_the_same_blocks_in_another_box_is_no_evidence():
+    """The box is half the key: a height drawn in the phone's box says nothing about A4."""
+    earned = earn_pages(
+        fit_with((30.0,)),
+        owner=owners("section", "section", "section"),
+        box=A4,
+        rendered_pages={key((0, 1, 2), PHONE): A4.page_h + 50.0},
+    )
+
+    assert [page.blocks for page in earned.pages] == [(0, 1, 2)]
+    assert folded(earned)[0].params["verified"] is False, "a different geometry is no evidence"
 
 
 def test_the_measured_page_height_reaches_the_fold_through_build_intent():
@@ -152,7 +192,8 @@ def test_the_measured_page_height_reaches_the_fold_through_build_intent():
     assert folds, "the fixture folds on the plan alone, or this test proves nothing"
     into = folds[0].params["into"]
 
-    refused = build_intent(closing_edition(), measured_page_px={into: A4.page_h + 12.0})
+    candidate = str(folds[0].params["candidate"])
+    refused = build_intent(closing_edition(), rendered_pages={candidate: A4.page_h + 12.0})
     assert len(refused.pages) == len(plan["pages"]) + 1, "one sheet is kept, so one page more"
     assert not [row for row in refused.findings if row.code == "page.folded"]
     record = next(
@@ -161,6 +202,7 @@ def test_the_measured_page_height_reaches_the_fold_through_build_intent():
         if row.code.startswith("page.thin") and "measured_px" in row.params
     )
     assert record.params["page"] == into + 1, "the sheet that stayed is the one after the merge"
+    assert record.params["candidate"] == candidate
     assert record.params["measured_px"] == round(A4.page_h + 12.0, 1)
     assert record.code == "page.thin.accidental"
 
@@ -275,6 +317,7 @@ def test_a_thin_last_page_of_story_material_keeps_its_sheet():
     assert record.params["px"] == 30.0 and record.params["share"] > 0
     assert "mid-story" in record.params["why"]
 
+
 def test_a_thin_closing_matter_page_folds_into_the_story_page():
     """Furniture is not a story boundary (Q35's accidental class).
 
@@ -296,6 +339,7 @@ def test_a_thin_closing_matter_page_folds_into_the_story_page():
     assert fold.params["page"] == 3 and fold.params["into"] == 2
     assert fold.params["kinds"] == ["closing"]
     assert thin(earned) == [], "a folded page is not a short page"
+
 
 def test_a_section_transition_inside_one_story_still_folds():
     """The other side of the story rule: one item's section is not a new story.
@@ -376,9 +420,17 @@ def test_a_fold_renumbers_folios_cues_and_the_edition_count_together():
     with its own plan and with the page count, so a fold cannot leave one of them on the old
     numbering.
     """
+    folded_contract = build_intent(closing_edition())
+    candidate = next(
+        str(row.params["candidate"])
+        for row in folded_contract.findings
+        if row.code == "page.folded"
+    )
     plans = [
-        surface_plan(build_intent(closing_edition())),
-        surface_plan(build_intent(closing_edition(), measured_page_px={2: A4.page_h + 12.0})),
+        surface_plan(folded_contract),
+        surface_plan(
+            build_intent(closing_edition(), rendered_pages={candidate: A4.page_h + 12.0})
+        ),
     ]
     assert len(plans[0]["pages"]) != len(plans[1]["pages"]), "the fold must change the page count"
 

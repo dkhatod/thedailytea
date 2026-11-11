@@ -3,15 +3,16 @@
 `pagination.py` places blocks by capacity; this module decides what the paper does with what it
 placed. It is the one home for the fold pass (`earn_pages`) and for the two words that describe a
 short page, so a page that is short carries a reason and a page that could move is not stranded.
-
 It is a module because `pagination.py` was two jobs — placing blocks, and deciding which sheets
-earn their paper — at 1,100 lines against a 700-line ceiling. The tests are the oracle for the
+earn their paper — at 1,100 lines against a 700-line ceiling. The tests were the oracle for the
 move: not one of them changed.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import hashlib
+import json
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import Any, Final
 
@@ -34,6 +35,18 @@ MIN_PAGE_SHARE: Final[float] = 0.22
 FURNITURE: Final[frozenset[str]] = frozenset({"closing", "sponsor"})
 
 
+def candidate_key(blocks: Sequence[int], geometry: Mapping[str, Any]) -> str:
+    """One identity for one fold candidate: the blocks the merged page would hold, in the box and
+    geometry that decide what they cost.
+
+    A folio is not an identity: that number may hold different blocks in the next plan. This module
+    owns the key because it defines what a candidate is; `scripts/slice/build.py` imports it to key
+    the pages the browser drew, rather than inventing a second notion.
+    """
+    body = {"blocks": sorted(blocks), "geometry": dict(geometry)}
+    return hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()[:16]
+
+
 def _owner(owner: Mapping[int, tuple[str, str, str | None]], block: int) -> tuple[str, str]:
     """(story, kind) of the story a block belongs to. No row is not a story."""
     row = owner.get(block)
@@ -50,10 +63,9 @@ def _thin(
 ) -> Finding:
     """A short page keeps its sheet, and its record says which kind of short it is.
 
-    `short` becomes the code: `page.thin.accidental` (a tail that could have fitted on the page
-    before and did not) or `page.thin.by-design` (the composition put the shortness there, or the
-    capacity did and nothing can move). The class is the code, so a reader of the register never has
-    to open a param to know what it is looking at. `numbers` carries the measurement that decided.
+    `short` becomes the code: `page.thin.accidental` (a tail that could have fitted and did not) or
+    `page.thin.by-design` (the composition made it short). The class is the code, so a reader never
+    opens a param to know what it is looking at. `numbers` is the measurement that decided.
     """
     counted = {"blocks": list(page.blocks), "kinds": sorted(kinds), "px": round(page.used_px, 1)}
     stated = {"page": page.number, "share": round(share, 3), "why": why}
@@ -63,37 +75,34 @@ def _thin(
 def earn_pages(
     fit: PageFit,
     *,
-    owner: Mapping[int, Any],
+    owner: Mapping[int, tuple[str, str, str | None]],
     box: PageBox,
     kinds_that_may_be_held: frozenset[str] = frozenset({"closing", "sponsor", "other"}),
-    measured_page_px: Mapping[int, float] | None = None,
+    rendered_pages: Mapping[str, float] | None = None,
 ) -> PageFit:
     """A boundary does not automatically earn a sheet.
 
     `MIN_PAGE_SHARE` only **finds** candidates: it says which pages are worth asking about, never
-    that a page is wrong (Q35). A candidate folds into the page before it when its material is the
-    same piece and the merge fits (`page.folded`). Every other candidate keeps its sheet and records
-    which kind of short it is: `page.thin.accidental` for a tail that could have fitted and was
-    stranded, `page.thin.by-design` for a page the composition made short. Furniture
-    with no page of its own kind to join is held (`segment.held`); a page that prints nothing is not
-    a page (`page.empty`). Nothing is ever silently dropped.
+    that a page is wrong (Q35). A candidate folds into the page before it when the merge is honest
+    and the plan fits (`page.folded`); every other candidate keeps its sheet with the kind of short
+    it is. Furniture with no page of its own to join is held (`segment.held`); a page that prints
+    nothing is not a page (`page.empty`). Nothing is ever silently dropped.
 
-    A fold moves a break a reader may be using, so it may not straddle two pieces of material: the
-    thin page must be the tail of the piece the page before it carries, or it must be the edition's
-    **last** content page and open a piece of its own — a boundary the paginator already cut, so the
-    merged page prints that piece's opener (Q31 #3, Q30 rule 2).
+    **What may join what.** A merge moves a break a reader may be using, so story material joins
+    only its own story: the thin page's blocks and the previous page's first block must carry the
+    same story key, because two items of one kind are still two stories. A section transition
+    inside one item keeps that key. Furniture may join any page. The edition's **last** content
+    page may also join the page before it: the paginator cut that boundary, so the merge prints the
+    new piece's opener (Q31 #3, Q30 rule 2).
 
-    **Fit is measured, not added.** Two planned page heights are not a page: they leave out the
-    page's furniture, the sheet's gap and the browser's line breaking. `measured_page_px` is what
-    the last render drew, by page number, and it may only **refuse** a merge: the height drawn for a
-    number can belong to a page that held less, so a height inside the box says only "that page did
-    not overflow" and is no permit. A height over the box is a fact about the page the fold would
-    make, and it vetoes. Whichever it is, the record carries `planned_px`, `measured_px`, `box_px`
-    and `measured`, so an estimate is never reported as a fit somebody saw.
+    **A number is not a measurement.** Two planned heights are not a page, and a height looked up
+    by folio is not this candidate: that number may have held different blocks. A rendered page is
+    evidence only for the blocks it held in the box it was drawn in, so the channel is keyed by
+    `candidate_key`. A match may only **refuse** a merge (Q42): a height over the box vetoes. No
+    match records `verified: false`. Both records carry the key, so a refusal is recognisable.
     """
     findings: list[Finding] = list(fit.findings)
-    # A page that prints nothing is not a page: it goes, and it says so, because the folio counts
-    # what printed.
+    # A page that prints nothing is not a page: it goes, and it says so (the folio counts prints).
     findings.extend(
         Finding("page.empty", {"page": page.number, "why": "no row and no repeat: nothing printed"})
         for page in fit.pages
@@ -114,11 +123,6 @@ def earn_pages(
         kinds = {kind for _, kind in pieces}
         stories = {story for story, _ in pieces}
         previous_story, _ = _owner(owner, previous.blocks[0])
-        # Three ways a merge is honest. The thin page is the tail of the piece the page above it
-        # carries (the same story key: two items of one kind are still two stories). Or its
-        # material is furniture, which moves no story break and may join any page. Or it is the
-        # edition's **last** content page and opens a piece of its own: the paginator already cut
-        # that boundary, so the merged page prints the new piece's opener (Q31 #3, Q30 rule 2).
         same_piece = bool(previous_story) and stories == {previous_story}
         furniture_only = bool(kinds) and kinds <= FURNITURE
         introduced = index == len(pages) and page.reason.code == "break.segment-start"
@@ -134,12 +138,10 @@ def earn_pages(
             )
             rebuilt.append(page)
             continue
+        candidate = candidate_key(previous.blocks + page.blocks, box.as_dict())
+        rendered = (rendered_pages or {}).get(candidate)
         planned = previous.used_px + page.used_px
-        rendered = None if measured_page_px is None else measured_page_px.get(previous.number)
-        # The paper may only **refuse** a merge. A page number is not a page: the height drawn for
-        # number N may belong to a page that held fewer blocks, so a height inside the box says
-        # only "that page did not overflow" and is no permit for a taller merge. A height *over*
-        # the box is a fact about the page the fold would make, and it vetoes (Q31 #2).
+        # The paper may only **refuse**: a height over this candidate's box vetoes it.
         if rendered is not None and rendered - box.page_h > PAGE_FIT_TOLERANCE_PX:
             findings.append(
                 _thin(
@@ -148,16 +150,18 @@ def earn_pages(
                     share,
                     "the page that holds both printed taller than its box",
                     short="accidental",
+                    candidate=candidate,
                     planned_px=round(planned, 1),
                     measured_px=round(rendered, 1),
                     box_px=round(box.page_h, 1),
+                    verified=True,
                 )
             )
             rebuilt.append(page)
             continue
         if planned <= box.capacity(previous.number):
-            # The page folds into the one before it: its number becomes that page's. What the plan
-            # adds and what the paper drew both travel; `measured` says which of them decided.
+            # The page folds into the one before it: its number becomes that page's, and `verified`
+            # says whether this candidate was the page the browser drew.
             findings.append(
                 Finding(
                     "page.folded",
@@ -168,10 +172,11 @@ def earn_pages(
                         "kinds": sorted(kinds),
                         "px": round(page.used_px, 1),
                         "share": round(share, 3),
+                        "candidate": candidate,
                         "planned_px": round(planned, 1),
                         "measured_px": None if rendered is None else round(rendered, 1),
                         "box_px": round(box.page_h, 1),
-                        "measured": rendered is not None,
+                        "verified": rendered is not None,
                     },
                 )
             )
@@ -210,21 +215,13 @@ def earn_pages(
                 )
             )
             continue
-        else:
-            findings.append(
-                _thin(
-                    page,
-                    kinds,
-                    share,
-                    "it does not fit into the page before it",
-                    short="accidental",
-                )
-            )
+        findings.append(
+            _thin(page, kinds, share, "it does not fit into the page before it", short="accidental")
+        )
         rebuilt.append(page)
     # A page's new number is its place in the rebuilt set; a removed page keeps the number its
-    # record names. One map, applied to every finding that names a page, so a record and the
-    # artifact speak the same numbers: `image-heavy` phone once recorded a continuation 16 -> 17
-    # that printed on 18 -> 19, and the plan could not find the paragraph on either page.
+    # record names. One map for every finding that names a page: `image-heavy` phone once recorded
+    # a continuation 16 -> 17 on 18 -> 19, and the plan found the paragraph on neither.
     renumber: dict[int, int] = {page.number: index + 1 for index, page in enumerate(rebuilt)}
     # Renumber after folding or holding. `replace` reads the fields from the one definition of
     # the page, so a field added later cannot be dropped here by a hand-written constructor.

@@ -825,25 +825,18 @@ def slice_report(
     | Mapping[int, tuple[int, int]]
     | None = None,
     device_heights: Mapping[str, Mapping[str, float]] | None = None,
+    rendered_pages: Mapping[str, Mapping[str, float]] | None = None,
     reconcile_dom: bool = True,
     write: bool = True,
 ) -> dict[str, Any]:
     """Write the artifacts and return what is measured, unchecked, and unproven.
 
     `heights` is per shape (`{"a4": {block: px}, "phone": {...}}`): the measured pass.
-    Without it, the paginator's deterministic estimate stands and the report says so. Page heights
-    come from the same place and are read here, from the DOM the last pass drew: a fold is decided
-    on the page the browser drew, not on two planned heights added together.
+    Without it, the paginator's deterministic estimate stands and the report says so.
+    `rendered_pages` is the same pass's whole-page re-measure, keyed by `folding.candidate_key`
+    from the DOM: a fold is decided on the page the browser drew, not on two planned sums.
     """
     measured = heights or {}
-    rendered = {
-        _shape_of(path.name): {
-            index + 1: float(page["height"])
-            for index, page in enumerate(json.loads(path.read_text()).get("pages") or ())
-            if page.get("height") is not None
-        }
-        for path in sorted((out_dir / snapshot).glob("dom-*.json"))
-    }
     contracts = {
         shape: build_intent(
             material,
@@ -853,7 +846,7 @@ def slice_report(
             device_heights=(device_heights or {}).get(shape) or None,
             # Both measurement channels come from one pass: a plan built from estimates is not
             # informed by a render.
-            measured_page_px=(rendered.get(shape) or None) if measured.get(shape) else None,
+            rendered_pages=(rendered_pages or {}).get(shape) if measured.get(shape) else None,
         )
         for shape in shapes
     }

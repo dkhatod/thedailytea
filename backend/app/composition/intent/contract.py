@@ -764,15 +764,14 @@ def build_intent(
     | Mapping[int, tuple[int, int]]
     | None = None,
     device_heights: Mapping[str, float] | None = None,
-    measured_page_px: Mapping[int, float] | None = None,
+    rendered_pages: Mapping[str, float] | None = None,
 ) -> Contract:
     """Read the frozen material, then paginate it by capacity for one page format.
 
-    `heights` carries measured block heights (the probe's numbers). Without it the
-    paginator's deterministic estimate is used, and the caller re-measures afterwards:
-    measure → place → re-measure. `measured_page_px` is that same re-measure for whole pages:
-    what the browser drew, by page number. The fold pass decides a merge on it, so this module
-    only hands it on — a page's height is a fact about a render, and this file does not render.
+    `heights` carries measured block heights (the probe's numbers); without it the paginator's
+    estimate stands and the caller re-measures: measure → place → re-measure. `rendered_pages` is
+    the whole-page re-measure, keyed by `folding.candidate_key`; the fold pass decides a merge on
+    it, and this file only hands it on.
     """
     items = list(material.get("items") or ())
     if not items:
@@ -851,8 +850,8 @@ def build_intent(
         findings=fit.findings,
     )
     # A boundary does not buy a sheet: fold or hold what cannot fill one, and decide a fold on the
-    # height the browser drew when it has one (`measured_page_px`).
-    earned = earn_pages(split, owner=owner, box=page_box, measured_page_px=measured_page_px)
+    # height the browser drew for this candidate (`rendered_pages`).
+    earned = earn_pages(split, owner=owner, box=page_box, rendered_pages=rendered_pages)
     # A continuation's two pages are the pages its block prints on, resolved against the finished
     # artifact: a boundary split can move one half without the other, and a shifted page number
     # would then name a page the paragraph is not on.

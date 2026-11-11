@@ -37,6 +37,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 
 from app.composition.intent import identity, slice_report  # noqa: E402
+from app.composition.intent.folding import candidate_key  # noqa: E402
 from app.composition.intent.report import (  # noqa: E402
     blocking,
     image_shapes_from_evidence,
@@ -64,6 +65,22 @@ def material_for(snapshot: str) -> tuple[dict, str]:
     return json.loads(fixture.read_text()), f"scripts/slice/fixtures/{snapshot}.json"
 
 
+def _plan_geometry(drawn: Mapping[str, Any]) -> dict[str, Any] | None:
+    """The geometry that drew this DOM, or None when the plan on disk is not the one it names.
+
+    A page height is evidence for the box it was drawn in. The DOM names the plan it came from
+    (`plan_path`, `plan_sha256`); if that file no longer hashes to the recorded digest, the
+    geometry is unknown and its pages are not offered as evidence for a fold.
+    """
+    named = str(drawn.get("plan_path") or "")
+    path = ROOT / named.lstrip("/")
+    if not named or not path.is_file():
+        return None
+    if hashlib.sha256(path.read_bytes()).hexdigest() != drawn.get("plan_sha256"):
+        return None
+    return json.loads(path.read_text()).get("geometry")
+
+
 def measured_from_dom(snapshot: str) -> dict[str, dict]:
     """What the previous pass's DOM snapshots measured, per shape: the re-measure half.
 
@@ -77,6 +94,7 @@ def measured_from_dom(snapshot: str) -> dict[str, dict]:
     heights: dict[str, dict[int, float]] = {}
     devices: dict[str, dict[str, float]] = {}
     furniture: dict[str, dict[str, float]] = {}
+    pages: dict[str, dict[str, float]] = {}
     for shape, width in (("a4", 1440), ("phone", 390)):
         path = OUT / snapshot / f"dom-{width}.json"
         if not path.exists():
@@ -100,7 +118,15 @@ def measured_from_dom(snapshot: str) -> dict[str, dict]:
             devices[shape] = costs["repeats"]
         if costs["furniture"]:
             furniture[shape] = costs["furniture"]
-    return {"heights": heights, "devices": devices, "furniture": furniture}
+        geometry = _plan_geometry(drawn)
+        if geometry:
+            for page in drawn.get("pages") or ():
+                if page.get("height") is None:
+                    continue
+                held = [row["block"] for row in page.get("blocks") or ()]
+                key = candidate_key(held, geometry)
+                pages.setdefault(shape, {})[key] = float(page["height"])
+    return {"heights": heights, "devices": devices, "furniture": furniture, "pages": pages}
 
 
 #: The normalisation's own answers, not its source: a patched helper or constant changes these even
@@ -244,6 +270,7 @@ def main(argv: list[str]) -> int:
             heights=measured["heights"] if use_measured else None,
             image_shapes=shapes,
             device_heights=measured["devices"] if use_measured else None,
+            rendered_pages=measured["pages"] if use_measured else None,
             write=not check_only,
         )
         report["origin"] = origin
