@@ -25,7 +25,7 @@
 	import {
 		briefOf,
 		gridStyle,
-		headlineOf,
+		headOf,
 		isCut,
 		pageContract,
 		partBlocks,
@@ -219,7 +219,7 @@
 			class="running-head font-label justify-between border-b border-(--rule-strong) text-[10px] tracking-[0.22em] uppercase"
 		>
 			<span>{page.key}</span>
-			<span>The Daily Tea · {formatLongDate(edition.localDate)}</span>
+			<span>The Daily Tea{edition.localDate ? ` · ${formatLongDate(edition.localDate)}` : ''}</span>
 			<span>No. {edition.number}</span>
 		</p>
 	{/if}
@@ -385,12 +385,12 @@
 					     were never stored or printed. Placeholder rules stand in for
 					     the body, so the shape stays honest without invented prose. -->
 					<div class="sketch-item">
-						{#if showsTitle(item)}
+						{#if headOf(item)}
 							<h3
 								class="story-headline font-headline font-bold"
 								style="font-size: {headSizeOf(placement, sheetGrid.row_px)}px; line-height: 1.14;"
 							>
-								{headlineOf(item) ?? 'Sample story'}
+								{headOf(item)}
 							</h3>
 						{/if}
 						<div
@@ -429,17 +429,18 @@
 					<!-- A placement that names its own text prints only that range
 					     (ADR-0013 §11). Drawing the whole body would print the story twice. -->
 					{@const type = ROLES[role]}
+					<!-- The head this row prints, or none: the rule and the reason are `headOf`'s. -->
 					{#if showsTitle(item) && attributionOf(item, sectionTitle)}
 						<p class="font-label mt-1 tracking-[0.26em] text-(--accent) uppercase" style="font-size: {microPx}px;" data-attribution="">{attributionOf(item, sectionTitle)}</p>
 					{/if}
-					{#if showsTitle(item)}
+					{#if headOf(item)}
 						<!-- svelte-ignore a11y_no_noninteractive_tabindex (a headline is the keyboard handle for its article) -->
 						<h3
 							class="story-headline font-headline mt-1 font-bold"
 							style="font-size: {headSizeOf(placement, sheetGrid.row_px)}px; line-height: {item.display?.brief?.compact ? '16px' : type.titleLeading};"
 							tabindex="0"
 						>
-							{headlineOf(item) ?? 'Untitled'}
+							{headOf(item)}
 						</h3>
 					{/if}
 					{#if showsTitle(item) && role !== 'brief' && role !== 'rail' && item.summary}

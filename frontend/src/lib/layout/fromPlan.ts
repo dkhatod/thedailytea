@@ -73,6 +73,9 @@ interface PlanRow {
   } | null;
   note?: boolean;
   plate?: boolean;
+  /** The box the plan charged this picture, in page pixels (`_page_boxes`). */
+  height_px?: number | null;
+  width_px?: number | null;
 }
 
 interface PlanRegion {
@@ -223,7 +226,19 @@ function blockOf(row: PlanRow, parts?: BlockParts): BodyBlock | null {
   const kind = row.kind ?? '';
   const text = (row.text ?? '').trim();
   if (kind === 'image') {
-    return row.url ? { kind: 'image', url: row.url, alt: row.alt ?? '' } : null;
+    if (!row.url) return null;
+    // The plan states the box it charged the picture; a sheet that draws its own box reserves a
+    // height the composer did not pay for. A row that states none keeps the legacy float.
+    const width = Number(row.width_px);
+    const height = Number(row.height_px);
+    const box = width > 0 && height > 0 ? { width, height } : undefined;
+    return {
+      kind: 'image',
+      url: row.url,
+      alt: row.alt ?? '',
+      box,
+      plate: row.plate === true
+    };
   }
   if (kind === 'list') {
     const items = (row.items ?? []).filter((entry) => entry.trim().length > 0);
@@ -390,10 +405,51 @@ function pagePieces(pages: PlanPage[]): Map<number, { part: number; parts: numbe
  * costs, which the plan does state (`picture_boxes` are the drawn height).
  */
 function linesOf(block: BodyBlock, page: PlanGrid, linePx: number): number {
-  if (block.kind === 'image') return Math.max(1, Math.round((page.column_w * 0.66) / linePx));
+  // A body picture is drawn in the text column as a 4:5 cut at a third of the measure
+  // (`renderers/Blocks.svelte`). Charging it `0.66 * column_w` gave every story with a picture
+  // 121px of air it never drew: A1's placement was given 675px for 350.1px of ink. Keep these two
+  // in step, as `textColumns` is kept in step with the composer.
+  if (block.kind === 'image') return Math.max(1, Math.round(((page.column_w / 3) * 1.25) / linePx));
   const text = block.kind === 'list' ? block.items.join(' ') : block.text;
   const perLine = Math.max(1, Math.floor(page.characters));
   return Math.max(1, Math.ceil(text.length / perLine));
+}
+
+/** A display character advances about half an em; a label character more, at tracking. */
+const DISPLAY_EM = 0.5;
+/** The loosest of the role leadings (`ROLES`), so a head is never charged less than it draws. */
+const HEAD_LEADING = 1.2;
+/** The attribution line above a body: one micro line and the margin that carries it. */
+const ATTRIBUTION_PX = 18;
+/** The gap a sheet keeps under every paragraph it prints (`p.mb-[10px]`, `geometry.para_gap`). */
+const PARAGRAPH_GAP_PX = 10;
+/**
+ * The rows a section label is drawn in above the section it names.
+ *
+ * The reader's half of the composer's `SHARED_LABEL_ROWS` (`docs/page-contract.md` §7): a sheet
+ * that holds the end of one section and the start of another names the second one in rows the
+ * composer charged above its first block. This plan states its regions end to end and no rows, so
+ * the sheet reserves them — otherwise the label is drawn in rows the previous section's own text
+ * already occupies (`sectionLabels` in `page.ts` places it at `row - sharedLabelRows`).
+ */
+const SECTION_LABEL_ROWS = 2;
+
+/**
+ * The rows a placement's head costs — the title, and the attribution under it.
+ *
+ * The composer charges a piece's head as one step, `head_px`, which is two body rows
+ * (`docs/page-contract.md` §7, `intent.opening.head_px`). The sheet prints that same number as a
+ * *type size*, so a title that wraps to two lines is twice the step. Charging the body alone is
+ * how a continuation's head was drawn over the opening beneath it: on page 4 of `mixed-day` the
+ * first placement was given 3 rows (67.5px) and printed 142.5px of ink into the next one
+ * (2026-11-11 reader review). The rows a placement is given are the rows it draws.
+ */
+function headRows(title: string, measurePx: number, headPx: number, rowPx: number): number {
+  const attribution = ATTRIBUTION_PX / rowPx;
+  if (!title) return attribution;
+  const perLine = Math.max(1, Math.floor(measurePx / (headPx * DISPLAY_EM)));
+  const lines = Math.max(1, Math.ceil(title.length / perLine));
+  return (lines * headPx * HEAD_LEADING + ATTRIBUTION_PX) / rowPx;
 }
 
 const CONTRACT: PageContract = {
@@ -463,6 +519,8 @@ export function editionFromPlan(plan: Plan): AdaptedPlan {
     // never drawn, for a plan that had reserved eight rows for it (DK0338).
     let row = perPage[label]?.mastheadRows ?? 0;
     let wrote = 0;
+    /** The section the last placement on *this* page printed, so a new one can name itself. */
+    let printed: string | null = null;
     for (const region of page.regions ?? []) {
       // The placement's own item (DK0341): a shared page carries a second placement with its own
       // blocks, and resolving them against the page's item dropped every row of it.
@@ -473,7 +531,11 @@ export function editionFromPlan(plan: Plan): AdaptedPlan {
         : pagePiece;
       const body = region.blocks?.body ?? [];
       const blocks: BodyBlock[] = [];
-      let lines = 0;
+      // The plan's own line counts are authoritative; only the estimate is rescaled by the
+      // columns, and only for a body of more than one block (a single paragraph is not split
+      // across a multicol; it sits in one column and its own lines are its height).
+      let stated = 0;
+      let estimated = 0;
       for (const entry of body) {
         const block = blockOf(
           entry,
@@ -481,19 +543,41 @@ export function editionFromPlan(plan: Plan): AdaptedPlan {
         );
         if (!block) continue;
         blocks.push(block);
-        // A continued half's lines are the plan's (no second estimate); every other
-        // row's are derived from its text and the page's measure.
-        const stated = Math.round(Number(entry.part?.lines));
-        lines += Number.isFinite(stated) && stated > 0 ? stated : linesOf(block, grid, linePxPerRow);
+        const said = Math.round(Number(entry.part?.lines));
+        if (Number.isFinite(said) && said > 0) stated += said;
+        else estimated += linesOf(block, grid, linePxPerRow);
       }
       if (blocks.length === 0) continue;
+      // A body set in columns fills half the height its line count states: `linesOf` counts the
+      // lines of one column, and the page's own columns decide how many of them the reader sees
+      // stacked (`textColumnsFor` answers with the page's grid on an intent plan). Charging the
+      // sum drew page 3's second placement past the foot of the sheet.
+      const columns = Math.max(1, grid.columns);
+      const lines = Math.max(1, stated + (columns > 1 && blocks.length > 1
+        ? Math.max(1, Math.ceil(estimated / columns))
+        : estimated));
       const title = (region.blocks?.title ?? '').trim();
+      // A sheet that holds the end of one section and the start of another names the second one in
+      // rows above its first block. The plan states its regions end to end and no rows of their
+      // own, so the sheet reserves the label's rows here; a label drawn without them printed over
+      // the previous section's last paragraph (2026-11-11 review, pages 4, 5, 6 and 8).
+      if (wrote > 0 && owner !== printed) row += SECTION_LABEL_ROWS;
+      // A placement prints its head on its first part only (`showsTitle`), and a continuation
+      // keeps the attribution, so the price is the title's rows plus the attribution's, or just
+      // the attribution's when the plan states no title for this row.
+      const head = piece.part <= 1
+        ? headRows(title, grid.measure_w, perPage[label]?.headPx ?? linePxPerRow, linePxPerRow) + (title ? 1 : 0)
+        : 0;
+      // The paragraph gap the sheet keeps under every block is part of the rows it draws.
+      const priced = lines + head + (blocks.length * PARAGRAPH_GAP_PX) / linePxPerRow;
       const placement: Placement = {
         page: label,
         row,
         col: 0,
         colSpan: grid.columns,
-        rowSpan: Math.max(1, lines),
+        // `lines` is the body's own rows as the plan states them (a continued row spends the
+        // plan's number, not an estimate); `rowSpan` is the box, which also holds the head.
+        rowSpan: Math.max(1, Math.ceil(priced)),
         lines: Math.max(1, lines),
         sectionKey: owner,
         blockKey: owner,
@@ -522,6 +606,7 @@ export function editionFromPlan(plan: Plan): AdaptedPlan {
       });
       row += placement.rowSpan;
       wrote += 1;
+      printed = owner;
     }
     // The index: the plan fills `index` after every sheet exists, so its page numbers are the
     // printed ones. The drawer that prints them is the reader's half, which is why these rows are
@@ -538,8 +623,13 @@ export function editionFromPlan(plan: Plan): AdaptedPlan {
         rows.push(`not in this edition\u00a0 ${row.title ?? ''} (${why})`);
       }
       const said = rows.join(' · ');
+      // The contents the page prints cost the rows its own text wraps to, and its head the same
+      // step as any other. Three rows for nine story rows is how A13 printed 247.8px into 67.5.
+      const perLine = Math.max(1, Math.floor(grid.characters));
+      const bodyRows = Math.max(1, Math.ceil(said.length / perLine));
+      const indexed = bodyRows + headRows('Inside this edition', grid.measure_w, perPage[label]?.headPx ?? linePxPerRow, linePxPerRow);
       const placement: Placement = {
-        page: label, row, col: 0, colSpan: 1, rowSpan: 3, lines: 3,
+        page: label, row, col: 0, colSpan: 1, rowSpan: Math.max(1, Math.ceil(indexed)), lines: Math.max(1, bodyRows),
         sectionKey: page.item, blockKey: `${page.item}#index`, role: 'index',
         part: 1, parts: 1, blockStart: null, blockEnd: null,
         continuesOnPage: null, continuedFromPage: null
@@ -549,7 +639,7 @@ export function editionFromPlan(plan: Plan): AdaptedPlan {
         title: 'Inside this edition', url: null, publishedAt: null, source: '',
         summary: said, body: [], reasons: [], placement
       });
-      row += 3;
+      row += placement.rowSpan;
       wrote += 1;
     }
     // The close page's own rows: what the edition did, what it held, and that it ends. They are
@@ -565,13 +655,17 @@ export function editionFromPlan(plan: Plan): AdaptedPlan {
         said.push(`${pages} pages · ${blocks} source blocks · ${held} held`);
       }
       for (const row of ledger) if (row.title) said.push(row.title);
+      const perLine = Math.max(1, Math.floor(grid.characters));
+      const bodyRows = Math.max(1, Math.ceil(said.join(' ').length / perLine));
+      const closeRows = Math.max(2, Math.ceil(bodyRows + headRows('This edition', grid.measure_w,
+        perPage[label]?.headPx ?? linePxPerRow, linePxPerRow)));
       const placement: Placement = {
         page: label,
         row,
         col: 0,
         colSpan: 1,
-        rowSpan: 2,
-        lines: 2,
+        rowSpan: closeRows,
+        lines: closeRows,
         sectionKey: page.item,
         blockKey: `${page.item}#close`,
         role: 'close',
@@ -595,7 +689,7 @@ export function editionFromPlan(plan: Plan): AdaptedPlan {
         reasons: [],
         placement
       });
-      row += 2;
+      row += placement.rowSpan;
       wrote += 1;
     }
     // The stories held for length: a row a reader can open, on the page that states what the
@@ -647,7 +741,9 @@ export function editionFromPlan(plan: Plan): AdaptedPlan {
   const edition: Edition = {
     paperName: (plan.title ?? '').trim() || 'The Daily Tea',
     number: 1,
-    localDate: new Date(0).toISOString().slice(0, 10),
+    // No plan on disk states a date, so the dateline prints none rather than a date the paper
+    // never had. A stored edition passes its own (`adapt.ts`), and that one still prints.
+    localDate: '',
     composedAt: new Date(0).toISOString(),
     timezone: 'UTC',
     status: 'ready',

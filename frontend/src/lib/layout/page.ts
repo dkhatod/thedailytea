@@ -395,8 +395,11 @@ export function plateAndCuts(
   /** Only the story's own opening part owns the plate; later parts print cuts. */
   lift = true,
 ): { plate: (BodyBlock & { kind: "image" }) | null; rest: BodyBlock[] } {
-  if (columns < 2 || !lift) return { plate: null, rest: blocks };
-  const index = blocks.findIndex((block) => block.kind === "image");
+  if (!lift) return { plate: null, rest: blocks };
+  // The plan states which picture is the plate (`plate: true`), and a front's lead picture is one
+  // on a grid of a single column. A rule about columns is not a statement about the plan.
+  const stated = blocks.findIndex((block) => block.kind === "image" && block.plate === true);
+  const index = stated >= 0 ? stated : columns < 2 ? -1 : blocks.findIndex((block) => block.kind === "image");
   if (index < 0) return { plate: null, rest: blocks };
   return {
     plate: blocks[index] as BodyBlock & { kind: "image" },
@@ -465,8 +468,14 @@ export function placedPages(edition: Edition): DrawnPage[] {
     const headRows = sectionStart
       ? Math.max(0, items[0]?.placement.row ?? 0)
       : 0;
+    // The plan states the rows its nameplate band takes (`masthead_rows`: 8 on a front, 0 on a
+    // reading page). A legacy edition states none and keeps the frozen contract's 6. Taking the
+    // minimum with that constant drew 6 rows of the 8 the composer charged and lost 45px of
+    // furniture the page had already paid for (2026-11-11 review, image-and-masthead-evidence §5).
+    const statedMastheadRows =
+      edition.geometry?.pages?.[key]?.mastheadRows || contract.mastheadRows;
     const mastheadRows =
-      index === 0 ? Math.min(contract.mastheadRows, headRows) : 0;
+      index === 0 ? Math.min(statedMastheadRows, headRows) : 0;
     // The index line sits between the nameplate and the section band on A1. It
     // draws only when the paper has more than one section to name, and it takes
     // the rows its own entries need — not the one row the composer charged for a
@@ -701,6 +710,18 @@ export function runBlocks(
 export function showsTitle(item: EditionItem): boolean {
   const part = item.placement?.part;
   return part === null || part === undefined || part <= 1;
+}
+
+/**
+ * The head this placement prints, or `''` when it prints none.
+ *
+ * `showsTitle` answers "may this part print a head" — a continuation may not — and this asks the
+ * second question, "does it have one". The fallback word `Untitled` said the paper had lost a story
+ * when all it had was a row that continues one. The row keeps its attribution, and the running head
+ * in the margin names the paper (2026-11-11 review).
+ */
+export function headOf(item: EditionItem): string {
+  return showsTitle(item) ? (headlineOf(item) ?? '').trim() : '';
 }
 
 /** The jump line, from the stored pointer, so it cannot disagree with the page. */

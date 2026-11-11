@@ -306,24 +306,27 @@ export function checkHeads(plan, scope, drawn = null) {
     // A4 continues `item-09` whose opening was page 6, and reading "this page's item is new" as
     // "this page opens it" asked a continuation for a head it must not have (`TASK-DK0349`).
     const opening = rows.find((row) => (row.region?.role ?? '') !== 'continuation') ?? null;
-    if (!opening) return;
-    const item = opening.item;
-    const first = true;
+    // A page whose every region continues another sheet opens nothing, and that is the only thing
+    // its `opening` is for. The two-placement rules below still apply to it: two placements under
+    // one name is one name for two pieces whether or not either of them opens here.
+    const item = opening?.item ?? itemOf(page, lead);
     const label = labelOf(plan, index);
     const heads = headsOf(plan, index, drawn?.[index]).filter((one) => one);
     const stated = (page.regions ?? []).map((region) => (region.blocks?.title ?? '').trim()).filter(Boolean);
-    // The head that is right: the opening placement's own title, and only that. Falling back to
-    // the page's segment or the edition's lead would accept the *page's* story on a page that
-    // opens another one, which is the disagreement this check exists to catch.
-    const openingTitle = (opening.region?.blocks?.title ?? '').trim();
-    const expected = openingTitle
-      ? [openingTitle]
-      : [...new Set([
+    // The head that is right: what the plan states about **this piece** elsewhere on the page —
+    // its segment's title, its running title, or the edition's lead. **Never the head being
+    // checked**: reading the opening region's own title made `expected` agree with `heads` by
+    // construction, so `plan.head-names-another` could not fire and a page headed with another
+    // piece's title passed. A page's second placement is a different piece and the page's own
+    // statements do not speak for it, so that region is answered none (2026-11-11, `TASK-DK0349`).
+    const expected = item === itemOf(page, lead)
+      ? [...new Set([
           (page.segment?.title ?? '').trim(),
           (page.running_title ?? '').trim(),
           item === plan.lead?.item ? (plan.lead?.title ?? '').trim() : ''
-        ].filter(Boolean))];
-    if (first && page.role && PRINTING_ROLES.has(page.role)) {
+        ].filter(Boolean))]
+      : [];
+    if (opening && page.role && PRINTING_ROLES.has(page.role)) {
       if (heads.length === 0) {
         findings.push({
           code: 'plan.opening-head-missing',
@@ -355,10 +358,12 @@ export function checkHeads(plan, scope, drawn = null) {
     const openings = placements.filter((region) => (region.role ?? '') !== 'continuation');
     const named = openings.filter((region) => (region.blocks?.title ?? '').trim());
     const distinct = [...new Set(stated)];
-    // An **opening** that states no title is a piece that arrived unnamed. A continuation is
-    // allowed its own section head, so counting titles against placements asked a page for a head
-    // its continuation must not have (`mixed-day` A4 page 8: one opening, two titles) (DK0349).
-    if (named.length !== openings.length) {
+    // Two defects, one code. An **opening** that states no title is a piece that arrived unnamed.
+    // And a page may not print two placements under **one name**: it promises two pieces and
+    // gives the reader one word for both. Counting titles against *placements* asked a page for a
+    // head its untitled continuation must not have (`mixed-day` A4 page 8: one opening, two
+    // titles), so the second count is against the titles the page prints (`TASK-DK0349`).
+    if (named.length !== openings.length || distinct.length < stated.length) {
       findings.push({
         code: 'plan.head-collapsed',
         scope,
@@ -366,7 +371,7 @@ export function checkHeads(plan, scope, drawn = null) {
         label,
         placements: placements.length,
         stated,
-        detail: `page ${index + 1} (${label}) carries ${placements.length} placement(s), ${openings.length} of them opening a piece, and ${named.length} of those state a title: ${stated.map((head) => `“${head}”`).join(', ')}`
+        detail: `page ${index + 1} (${label}) carries ${placements.length} placement(s) under ${distinct.length} name(s), ${named.length} of its ${openings.length} opening(s) titled: ${stated.map((head) => `“${head}”`).join(', ')}`
       });
     }
     const headsDrawn = drawn ? [...new Set(heads)] : heads;

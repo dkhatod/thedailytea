@@ -245,6 +245,17 @@ describe('the pages the composer froze', () => {
 		expect(more[0].mastheadRows).toBe(0);
 	});
 
+	it('takes the nameplate band from the rows the plan states', () => {
+		// The plan states `masthead_rows` per page (8 on a front, `fromPlan`). Taking the minimum of
+		// that and the legacy 6 drew 6 rows and lost 2 the composer had already charged
+		// (docs/studies/image-and-masthead-evidence.md §5). A legacy edition states none and keeps 6.
+		const stated = paper([placed({ page: 'A1', row: 8 })], {
+			geometry: { ...GEOMETRY, pages: { A1: { ...GEOMETRY, mastheadRows: 8 } } }
+		});
+		expect(placedPages(stated)[0].mastheadRows).toBe(8);
+		expect(placedPages(paper([placed({ page: 'A1', row: 8 })]))[0].mastheadRows).toBe(6);
+	});
+
 	it('reads A1 before A2 and B1', () => {
 		expect(pageOrder('A1')).toBeLessThan(pageOrder('A2'));
 		expect(pageOrder('A2')).toBeLessThan(pageOrder('B1'));
@@ -383,6 +394,20 @@ describe('the columnar page (ADR-0017)', () => {
 		const single = plateAndCuts(blocks, 1);
 		expect(single.plate).toBeNull();
 		expect(single.rest).toHaveLength(3);
+	});
+
+	it('lifts the picture the plan states as the plate, on one column too', () => {
+		// A front's grid is one column, so a rule about columns refused the plate the plan states and
+		// the picture fell to the 33% cut: 154.9 x 193.6 where the measure is 465
+		// (docs/studies/image-and-masthead-evidence.md §3).
+		const blocks = [
+			{ kind: 'image' as const, url: 'https://example.test/plate.jpg', plate: true },
+			{ kind: 'paragraph' as const, text: 'after' }
+		];
+		expect(plateAndCuts(blocks, 1).plate?.url).toBe('https://example.test/plate.jpg');
+		expect(plateAndCuts(blocks, 1).rest.map((block) => block.kind)).toEqual(['paragraph']);
+		// The plate prints once, on the story's opening part.
+		expect(plateAndCuts(blocks, 1, false).plate).toBeNull();
 	});
 
 	it('groups a panel by block and reserves its header and footer', () => {

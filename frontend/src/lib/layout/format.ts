@@ -8,6 +8,9 @@ const LOCALE = 'en-US';
 
 /** `2026-10-12` becomes "Monday, October 12, 2026". */
 export function formatLongDate(localDate: string): string {
+	// No date is not a date: a stated date the caller does not have must not print `Invalid Date`
+	// or 1970 (2026-11-11 review, `docs/studies/image-and-masthead-evidence.md` §4).
+	if (!localDate) return '';
 	return new Intl.DateTimeFormat(LOCALE, {
 		weekday: 'long',
 		year: 'numeric',
@@ -19,6 +22,7 @@ export function formatLongDate(localDate: string): string {
 
 /** `2026-10-11` becomes "Sunday, Oct 11". */
 export function formatShortDate(localDate: string): string {
+	if (!localDate) return '';
 	return new Intl.DateTimeFormat(LOCALE, {
 		weekday: 'long',
 		month: 'short',
@@ -72,6 +76,7 @@ export function safeHref(url: string | null): string | null {
 
 /** `2026-10-12` becomes "Monday". */
 export function formatWeekday(localDate: string): string {
+	if (!localDate) return '';
 	return new Intl.DateTimeFormat(LOCALE, { weekday: 'long', timeZone: 'UTC' }).format(
 		new Date(`${localDate}T00:00:00Z`)
 	);

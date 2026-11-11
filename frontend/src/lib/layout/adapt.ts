@@ -267,6 +267,11 @@ export function toEdition(
     quietSections: quietFrom(detail),
     notes: notesFrom(detail),
     pageCount: detail.page_count ?? undefined,
+    // The plan's own count, when the API sends one. Absent (or null) on an edition composed
+    // before the plan stated it: the sheet then counts the rows itself (`indexLineRows`).
+    planIndexRows: numberOf(detail.plan_index_rows),
+    // The plan's own count, when the API sends one. Absent (or null) on an edition composed
+    // before the plan stated it: the sheet then counts the rows itself (`indexLineRows`).
     composerVersion: text(detail.composer_version) ?? undefined,
     cuts: cutsFrom(detail),
     geometry: geometryFrom(detail.geometry),

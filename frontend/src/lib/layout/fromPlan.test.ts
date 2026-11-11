@@ -159,4 +159,37 @@ describe('editionFromPlan', () => {
     const { notes } = editionFromPlan(sparse);
     expect(notes.emptyPages).toEqual([2]);
   });
+
+  it('carries the box the plan charged for a picture, and its plate', () => {
+    // A picture the plan charged 350.8 x 350.8 printed at 105.6 x 132.0: nothing read `height_px`
+    // (docs/studies/image-and-masthead-evidence.md §3, §4). The row states both numbers, so the
+    // row is the one author of the box; a row that states none carries no box and keeps the old
+    // float rather than inventing a height.
+    const charged = plan();
+    charged.pages[0] = {
+      ...charged.pages[0],
+      regions: [
+        {
+          ...charged.pages[0].regions![0],
+          blocks: {
+            ...charged.pages[0].regions![0].blocks!,
+            body: [
+              { kind: 'image', url: 'https://example.test/plate.jpg', block: 0, plate: true, height_px: 350.8, width_px: 350.8 },
+              { kind: 'image', url: 'https://example.test/bare.jpg', block: 1 }
+            ]
+          }
+        }
+      ]
+    };
+    const { edition } = editionFromPlan(charged);
+    const [plate, bare] = edition.items[0].body ?? [];
+    expect(plate).toMatchObject({ kind: 'image', box: { width: 350.8, height: 350.8 }, plate: true });
+    expect(bare).toMatchObject({ kind: 'image', box: undefined, plate: false });
+  });
+
+  it('states no date when the plan states none', () => {
+    // No plan carries a date, so the dateline said `THURSDAY, JANUARY 1, 1970` on every plan edition
+    // (docs/studies/image-and-masthead-evidence.md §4). A stored edition still passes its own.
+    expect(editionFromPlan(plan()).edition.localDate).toBe('');
+  });
 });

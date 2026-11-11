@@ -316,7 +316,18 @@ export interface BlockPart {
 export type BodyBlock =
   | { kind: "paragraph"; text: string; part?: BlockPart }
   | { kind: "heading"; level: number; text: string }
-  | { kind: "image"; url: string; alt?: string; width?: number; height?: number }
+  | {
+      kind: "image";
+      url: string;
+      alt?: string;
+      /** The source picture's own size, when the body states it (`plan_material.body`). */
+      width?: number;
+      height?: number;
+      /** The box the plan charged for this picture, in page pixels. The sheet draws it. */
+      box?: { width: number; height: number };
+      /** The composer's verdict that this picture opens its story and spans the measure. */
+      plate?: boolean;
+    }
   | { kind: "list"; ordered: boolean; items: string[] }
   | { kind: "quote"; text: string }
   | { kind: "code"; text: string };

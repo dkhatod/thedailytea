@@ -20,7 +20,7 @@
 	</p>
 	<p
 		class="story-deck font-body mt-1"
-		style="font-size: calc(var(--reader-leading, 22.5px) * 0.6); line-height: 1.3;"
+		style="font-size: calc(var(--reader-leading, 1.5) * var(--reader-size, 15px) * 0.6); line-height: 1.3;"
 		data-index-rows=""
 	>
 		{item.summary}
