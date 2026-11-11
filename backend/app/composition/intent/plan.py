@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any, Final
 
-from app.composition.intent import furniture, pagination, subheads
+from app.composition.intent import contents, furniture, pagination, subheads
 from app.composition.intent.briefs import (
     briefs_height,
     briefs_that_fit,
@@ -532,16 +532,7 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
             ],
         }
         if page.role == "index":
-            # Filled at the end by `contents.attach`: a page that lists pages cannot know their
-            # numbers before they are numbered.
-            row["index"] = None
-            # No region yet: the sheet states the edition, and the drawer reads `row["index"]`.
-            # An empty list, never a missing key — every consumer of a page reads `regions`.
-            row["regions"] = []
-            row["used_px"] = 0.0
-            row["overflow_px"] = 0.0
-            row["fits"] = True
-            pages.append(row)
+            pages.append(contents.index_sheet(row))
             continue
         if page.role == "close":
             content_pages = [p for p in contract.pages if p.role != "close"]
@@ -715,8 +706,13 @@ def surface_plan(contract: Contract, *, shape: str = "a4") -> dict[str, Any]:
     # page the reader turns to, and it moves with the artifact (TASK-DK0340). The index **sheet**
     # that reads this record is the next step; the record is what makes it honest.
     # The index's record, resolved from the sheets above and put on the sheet that draws it: a
-    # listing's page number is the page the reader turns to (TASK-DK0340).
-    plan["index"] = attach(pages, contract)
+    # listing's page number is the page the reader turns to (TASK-DK0340). **No index sheet, no
+    # record** — but only for a paper a sequence planned: a one-piece planned paper has no map and
+    # states no rows, so a consumer reads `None` rather than `showing: 0, more: 1`, a sheet
+    # apologising for itself (`TASK-DK0347`). A paper with no sequence is the one this engine
+    # printed before roles existed, and it keeps its record byte for byte.
+    if contract.sequence is None or any(row.get("role") == "index" for row in pages):
+        plan["index"] = attach(pages, contract)
     monotone = monotone_runs(pages)
     if monotone:
         plan["review"] = {"monotone": monotone}

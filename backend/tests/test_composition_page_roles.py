@@ -97,7 +97,9 @@ def test_a_long_article_reads_on_its_continuation_pages() -> None:
     assert len(contract.pages) > 2, "the story must span pages, or the boundary proves nothing"
     # The edition's own two sheets close it: the index that says what is inside, then the close
     # (TASK-DK0340). Every page between them reads: a continuation has no proposal of its own.
-    expected = [FRONT] + [READING] * (len(contract.pages) - 3) + ["index", "close"]
+    # No index sheet: one piece is not a map (ADR-0047), so the plan does not append one
+    # (`TASK-DK0347`). The close is the last sheet.
+    expected = [FRONT] + [READING] * (len(contract.pages) - 2) + ["close"]
     assert [page.role for page in contract.pages] == expected
     assert all(page.refused is None for page in contract.pages)
 

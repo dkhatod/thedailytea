@@ -843,7 +843,13 @@ def build_intent(
     # Only a **planned** edition gets one: a sequence decides what each sheet is for, and the plan
     # without one is the paper this engine printed before roles existed (`plan.page_role`), which a
     # caller asking for the old paper must still get byte for byte (TASK-DK0340).
-    if len(pages) > 1 and sequence is not None:
+    #
+    # **A paper with one piece has no map**, so it has no index sheet (ADR-0047: one section is not
+    # a map). Appending one anyway cost a folio and stated `showing: 0, more: 1` — a sheet that
+    # lists nothing and tells the reader the edition holds contents it does not show. The sheet is
+    # not appended at all, the way a briefs page is not appended when nothing is briefed
+    # (`TASK-DK0347`).
+    if len(pages) > 1 and sequence is not None and len(printed_items) > 1:
         pages.append(
             Page(
                 number=len(pages) + 1,

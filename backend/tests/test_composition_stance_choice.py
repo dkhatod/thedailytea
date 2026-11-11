@@ -118,21 +118,32 @@ def test_the_same_material_in_two_voices_differs_by_the_voice_and_its_grid():
     """
     corpus = _material()
     alone = _one_item(corpus)
-    plans = {}
+    plans, contracts = {}, {}
     for name in ("broadside", "field-notes"):
         schedule = voice.plan_shapes(alone, ("a4",), stance=name)
-        plans[name] = surface_plan(build_intent(alone, shape="a4", sequence=schedule["a4"]))
+        contracts[name] = build_intent(alone, shape="a4", sequence=schedule["a4"])
+        plans[name] = surface_plan(contracts[name])
     assert plans["broadside"]["stance"]["name"] == "broadside"
     assert plans["field-notes"]["stance"]["name"] == "field-notes"
     assert json.dumps(plans["broadside"]) != json.dumps(plans["field-notes"])
     assert plans["broadside"]["pages"][0]["item"] == plans["field-notes"]["pages"][0]["item"], (
         "the voice does not choose which story leads"
     )
-    # The widest count a body takes is the stance's **display** measure, not its reading one: a page
-    # that opens a piece's breadth draws the newspaper's three columns (TASK-DK0352). `field-notes`
-    # offers one count, so three is not among its candidates and its widest is still one.
-    for name, columns in (("broadside", 3), ("field-notes", 1)):
+    # The stance's count reaches the pages it draws: broadside's reading pages take two columns and
+    # field-notes' one. The **display** measure (three for broadside) belongs to a display role, and
+    # it is asked of the role rather than of a sheet: a one-piece paper has no index sheet to show
+    # it on (`TASK-DK0347`), and leaning on that sheet for the number was the test reading a
+    # furniture page as evidence about the body.
+    from app.composition.intent import furniture
+
+    for name, reading in (("broadside", 2), ("field-notes", 1)):
         widest = max(row["grid"]["columns"] for row in plans[name]["pages"] if row.get("grid"))
-        assert widest == columns, f"{name}: the stance's display measure is the widest body"
+        assert widest == reading, f"{name}: the stance's count reaches the page's grid"
+    assert furniture.page_grid(contracts["broadside"].box, "index").columns == 3, (
+        "a display role draws the stance's widest count that clears its band"
+    )
+    assert furniture.page_grid(contracts["field-notes"].box, "index").columns == 1, (
+        "field-notes offers one count, so one is its display measure"
+    )
     # An override carries no choice reason: nobody's evidence picked it, and the plan says null.
     assert plans["field-notes"]["stance"]["reason"] is None

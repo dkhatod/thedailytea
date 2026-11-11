@@ -82,6 +82,12 @@ writes still equals the slice's, field by field.
 4. Move the fixtures whose pin named a story the day had never placed; restore the 400-block one.
 
 ## Progress
+- 2026-11-11: **a one-piece paper has no index sheet** (ADR-0047: one section is not a map). The
+  sheet is not appended at all — it cost a folio and stated `showing: 0, more: 1`, a map that lists
+  nothing and claims one more. A **sequenced** plan states no `index` record either when it has no
+  sheet; a plan with no sequence keeps its record byte for byte (the old paper). The index row's
+  shape moved to `contents.index_sheet`, so `plan.py` is back under its 732-line budget (735 ->
+  729) — the same extraction everything else took.
 - 2026-11-11: **the index reads the regions the sheets draw.** It was read from each page's own
   `segment`, and a page's `segment` is the identity of the item the page is *numbered* for: on
   `mixed-day` A4, page 3 prints item-01's title as a region under item-00's continuation, so every
@@ -167,6 +173,9 @@ writes still equals the slice's, field by field.
 | The index lists every opening sheet and no other | same file | listings == openings on all 8 corpus papers; one listing per item | — |
 | Renumbering moves every folio with its sheet | same file, `test_renumbering_moves_every_folio_with_its_sheet` | a sheet inserted after page 1 reflows every folio, no listing names the inserted sheet, and the listings still equal the openings | a fold or a deferred picture: this is a renumber, not a re-plan |
 | The stored-edition fixture shows the fix in the reader's own data | `DTT_WRITE_FIXTURE=1 uv run pytest backend/tests/test_compose_intent_fixture.py -m slow -q` | 1 passed; **two leaves**: `_source.plan_sha256`, and `items[3].display.index.text` `1 alpha story 0 . 2 beta story 1` -> `... . 1 beta story 1` — the shared sheet's second story now names page 1, the page that opens it | the rest of the drawing |
+| A one-piece paper has no index sheet, and the sheet never apologises | `uv run pytest backend/tests/test_composition_placement_authority.py backend/tests/test_composition_page_roles.py backend/tests/test_composition_stance_choice.py -q` | a one-item day: no `role: index` page and `index` is `None`; a two-item day: one sheet with 2 listings; **no** corpus plan has `showing: 0` with `more > 0` | the drawn sheet |
+| The old paper keeps its record byte for byte | `uv run pytest backend/tests/test_composition_multi_item.py -q` | 10 passed, goldens unchanged: my three files over `HEAD` reproduce `c61f2608` / 8 pages exactly | the other agent's three dirty files move it: measured separately |
+| The stored fixture's A3 folio follows the fix | `cd frontend && npx vitest run src/lib/reader/storedEdition.render.test.ts` | 8 passed; the listing reads `1 alpha story 0 · 1 beta story 1` — A1 is the shared sheet that opens beta, not A2 | the rest of the drawing |
 | No new failure anywhere in the composition suite | tree vs tree-minus-patch, `pytest -q -m "not slow" -k "compose or composition"` | 18 failed at baseline, 14 with the change, `only mine: none` (the count moves as the other agent edits `intent/plan.py`/`furniture.py`) | the 14 foreign reds are not fixed by this task |
 
 ## Blockers

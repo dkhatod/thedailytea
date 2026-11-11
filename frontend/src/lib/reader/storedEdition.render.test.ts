@@ -78,7 +78,11 @@ describe('a stored edition with a shared page', () => {
 		expect(third).toContain('alpha story 0');
 		expect(third).toContain('beta story 1');
 		expect(third).toMatch(/\b1\b.*alpha story 0/);
-		expect(third).toMatch(/\b2\b.*beta story 1/);
+		// **A1, not A2.** A1 is a shared sheet: it opens alpha at the top and hands beta its
+		// opening at the foot, so beta's listing names the page whose region prints its title. The
+		// record was read from each page's own `segment` and named the page beta's *continuation*
+		// began on — one late, for every folio after the lead (`TASK-DK0347`).
+		expect(third).toMatch(/\b1\b.*beta story 1/);
 		// A contents sheet prints no story: the markers live on the sheets they belong to.
 		expect(third).not.toContain('marker');
 	});

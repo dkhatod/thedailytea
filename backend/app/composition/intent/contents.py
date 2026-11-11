@@ -26,7 +26,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-__all__ = ["attach", "contents_for"]
+__all__ = ["attach", "contents_for", "index_sheet"]
 
 
 def _openings(pages: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
@@ -104,6 +104,25 @@ def contents_for(pages: Sequence[Mapping[str, Any]], contract: Any) -> dict[str,
         "held": held,
         "sheets": len(pages),
         "content_sheets": sum(1 for row in pages if row.get("regions")),
+    }
+
+
+def index_sheet(row: dict[str, Any]) -> dict[str, Any]:
+    """The index sheet's row, as the plan draws it: no region, no ink, and a record to come.
+
+    A sheet that states the edition prints no story, so it has no region and no measured ink — and
+    `regions` is an empty list rather than a missing key, because every consumer of a page reads
+    it. The `index` record is filled by `attach` once every sheet is numbered: a page that lists
+    pages cannot know their numbers before they have them (`TASK-DK0340`). One author for the shape,
+    here beside the record that fills it.
+    """
+    return {
+        **row,
+        "index": None,
+        "regions": [],
+        "used_px": 0.0,
+        "overflow_px": 0.0,
+        "fits": True,
     }
 
 
