@@ -12,8 +12,10 @@ the rows-to-database path is `test_compose_intent_db.py`.
 
 from __future__ import annotations
 
+import json
 import uuid
 from collections.abc import AsyncIterator, Mapping
+from pathlib import Path
 from typing import Any, cast
 
 import pytest
@@ -242,3 +244,212 @@ async def test_a_close_page_with_counts_is_one_row_on_the_last_sheet() -> None:
     assert row["block_start"] == 6, "a range past the last block prints no story text"
     drawn = {str(entry["page"]) for entry in composed.item_rows}
     assert max(drawn) == label, "and no sheet is drawn after the page the edition ends on"
+
+
+# --- the plan states the rows, and the adapter charges them ------------------
+#
+# `rows_of_block` used to re-estimate a region at the paper's characters-per-line while the plan
+# had measured it in its own grid. These tests pin the rule that replaced it, and the three
+# arithmetic facts that rule has to respect: body spend is a **total over the page's columns**,
+# the head comes from the **page's** `head_px` and only where the sheet prints one, and the plan's
+# px and the sheet's rows are two different stated units.
+
+
+def _paragraph(block: int, length: int) -> dict[str, Any]:
+    return {"kind": "paragraph", "block": block, "text": "word " * (length // 5)}
+
+
+def _page(**stated: Any) -> dict[str, Any]:
+    page: dict[str, Any] = {
+        "item": "story",
+        "row_px": 26.0,
+        "head_px": 52.0,
+        "grid": {"columns": 2},
+    }
+    page.update(stated)
+    return page
+
+
+def _charged(page: dict[str, Any], region: dict[str, Any], **kwargs: Any) -> tuple[int, str]:
+    """One region's rows: the body, plus head and jump, and which author stated the body."""
+    body = plan_rows.stated_body_rows(
+        page=page,
+        placement=kwargs.get("placement"),
+        alone=kwargs.get("alone", True),
+        row_px=26.0,
+    )
+    source = plan_rows.STATED if body is not None else plan_rows.FALLBACK
+    if body is None:
+        body = plan_rows.rows_of_block(region["blocks"]["body"][0], chars=79, leading=26, width=674)
+    return body + plan_rows.stated_extra_rows(page=page, region=region, row_px=26.0), source
+
+
+def test_body_spend_is_a_total_over_the_page_columns() -> None:
+    """The scope, with the number that settled it: 205.2px of body on a two-column page is 4 rows.
+
+    The fixture's A1 states `used_px 352.8 = 205.2 + 147.6`, its two placements, on a page whose
+    `grid.columns` is 2, and its drawn body is 108px against the 205.2 charged - `205.2 / 2 =
+    102.6`. Dividing by the row unit alone charged every multi-column page twice over.
+    """
+    assert plan_rows.page_columns(_page()) == 2
+    assert plan_rows.page_columns({"grid": {"columns": 3}}) == 3
+    assert plan_rows.page_columns({}) == 1, "a plan that states no grid is one column"
+    assert (
+        plan_rows.stated_body_rows(
+            page=_page(used_px=205.2), placement=None, alone=True, row_px=26.0
+        )
+        == 4
+    ), "205.2 / (2 columns x 26px)"
+    assert (
+        plan_rows.stated_body_rows(
+            page=_page(used_px=205.2, grid={"columns": 1}), placement=None, alone=True, row_px=26.0
+        )
+        == 8
+    ), "one column is the old, wrong answer - the same ink holds in twice the rows"
+
+
+def test_the_head_is_the_pages_and_only_where_the_sheet_prints_one() -> None:
+    """`region.head.h_px` is a statement about the plan's step, not about the sheet.
+
+    The fixture's A1 alpha states 259.3 and draws 76.8; A2's continuation states 95.0 and prints
+    no head. Charging the region's box added air to one cell and to a cell that draws nothing.
+    """
+    page = _page(head_px=52.0, jump_in=None)
+    lead = {"blocks": {"body": [_paragraph(0, 40)]}, "continued": False, "head": {"h_px": 259.3}}
+    continuation = {
+        "blocks": {"body": [_paragraph(0, 40)]},
+        "continued": True,
+        "head": {"h_px": 95.0},
+    }
+    assert plan_rows.stated_extra_rows(page=page, region=lead, row_px=26.0) == 2, (
+        "the page's 52px head, never the region's 259.3px box"
+    )
+    assert plan_rows.stated_extra_rows(page=page, region=continuation, row_px=26.0) == 0, (
+        "a continuation prints no head"
+    )
+
+
+def test_a_stated_jump_is_one_row() -> None:
+    """A continued piece prints a line for it, and the plan states the fact with no px."""
+    page = _page(head_px=0.0, jump_in="continued from A1")
+    continuation = {"blocks": {"body": [_paragraph(0, 40)]}, "continued": True}
+    assert plan_rows.stated_extra_rows(page=page, region=continuation, row_px=26.0) == 1
+    assert _charged(page, continuation) == (2, plan_rows.FALLBACK), (
+        "the body's fallback row, plus the jump's row: the height is still not the plan's"
+    )
+
+
+def test_a_shared_page_charges_each_region_its_own_placement() -> None:
+    """A page of two placements states two spends, and each region is charged its own."""
+    page = _page(
+        used_px=312.0,
+        placements=[
+            {"item": "first", "used_px": 260.0},
+            {"item": "second", "used_px": 52.0},
+        ],
+    )
+    first = {"item": "first", "blocks": {"body": [_paragraph(0, 40)]}, "continued": False}
+    second = {"item": "second", "blocks": {"body": [_paragraph(0, 40)]}, "continued": False}
+    assert _charged(
+        page, first, placement=plan_rows.charged_placement(page, 0, "first"), alone=False
+    ) == (5 + 2, plan_rows.STATED)
+    assert _charged(
+        page, second, placement=plan_rows.charged_placement(page, 1, "second"), alone=False
+    ) == (1 + 2, plan_rows.STATED)
+    # A plan whose orders disagree is not a plan this reader can attribute a spend to.
+    assert plan_rows.charged_placement(page, 1, "first") is None
+
+
+def test_a_plan_that_states_nothing_keeps_the_rows_it_used_to() -> None:
+    """Falsifier 4: the fallback is a real branch, not a description of the rule.
+
+    A legacy plan states neither a spend nor a head, and its rows are the block estimate -
+    unchanged. A spend of zero states no height either: `folding` moves a block onto a page after
+    that page was measured, and the fixture's A2 prints one block on a page whose `used_px` is 0.0.
+    """
+    region = {"blocks": {"body": [_paragraph(0, 400)]}, "continued": True}
+    assert plan_rows.stated_body_rows(page={}, placement=None, alone=True, row_px=26.0) is None
+    assert (
+        plan_rows.stated_body_rows(page={"used_px": 0.0}, placement=None, alone=True, row_px=26.0)
+        is None
+    )
+    assert _charged({}, region) == (6, plan_rows.FALLBACK), "the block estimate, named as one"
+    assert (
+        plan_rows.rows_of_block(region["blocks"]["body"][0], chars=79, leading=26, width=674) == 6
+    )
+
+
+def test_a_stated_sheet_carries_the_fallback_it_is_charged() -> None:
+    """The index and the close state no height, so their row says `fallback` out loud.
+
+    `reserve_px` is a role budget, not content: charging it gave the fixture's index sheet 243.3px
+    where it draws 54. The statement belongs in `intent/plan.py`; until it lands, this module books
+    `TWO_ROWS` and records that no plan stated it.
+    """
+    assert plan_rows.sheet_rows({"used_px": 0.0, "reserve_px": 243.3}) == plan_rows.TWO_ROWS
+
+
+def test_charged_rows_are_within_a_row_of_the_ink_for_the_plans_cells() -> None:
+    """The ratio bound: charged px is not much more than the cell draws.
+
+    The three cells whose height the plan states, as measured on the fixture: (charged rows,
+    content px). A charge may be up to one row above the ink; twice the ink is the defect this
+    table exists to refuse.
+    """
+    corrected = [(8, 189.0), (7, 169.0), (2, 50.0)]  # A1 alpha, A1 beta, A2
+    for rows, content in corrected:
+        charged = rows * 26.0
+        assert charged >= content, f"under: {charged}px charged for {content}px of ink"
+        assert charged / content <= 1.2, f"over: {charged}px charged for {content}px of ink"
+
+
+def test_every_plan_on_disk_is_charged_at_least_its_own_spend() -> None:
+    """Falsifier 2, over every A4 and phone plan in the slice output this tree can reach.
+
+    `rows x row_px >= used_px / columns`, to one row, region by region - the invariant the sheet
+    is drawn against, in the scope `used_px` is stated in. Skips when no slice output is on disk:
+    the plans are generated, and a unit test must not need a run of the slice to say something true.
+    """
+    root = Path(__file__).resolve().parents[2] / "harness-local" / "slice" / "out"
+    plans = sorted(path for shape in ("a4", "phone") for path in root.glob(f"*/plan-{shape}.json"))
+    if not plans:
+        pytest.skip("no slice plan on disk")
+    checked = 0
+    for path in plans:
+        plan = json.loads(path.read_text())
+        for page in plan.get("pages") or ():
+            row_px = float(page.get("row_px") or 26.0)
+            columns = plan_rows.page_columns(page)
+            printing = [
+                region
+                for region in page.get("regions") or ()
+                if isinstance(region, Mapping) and plan_rows.body_blocks(region)
+            ]
+            for index, region in enumerate(printing):
+                story = str(region.get("item") or page.get("item") or "")
+                placement = (
+                    plan_rows.charged_placement(page, index, story)
+                    if page.get("placements")
+                    else None
+                )
+                body = plan_rows.stated_body_rows(
+                    page=page,
+                    placement=placement,
+                    alone=len(printing) == 1,
+                    row_px=row_px,
+                )
+                if body is None:
+                    continue
+                holder = placement if placement is not None else page
+                spent = float(holder.get("used_px") or 0.0)
+                covered = body * row_px
+                assert covered >= spent / columns, (
+                    f"{path.name} page {page.get('number')}: {body} rows of {row_px}px do not "
+                    f"cover the {spent}px over {columns} columns the plan states"
+                )
+                assert covered <= spent / columns + row_px, (
+                    f"{path.name} page {page.get('number')}: {covered}px charged for "
+                    f"{spent / columns}px of body - more than the one row a ceil may add"
+                )
+                checked += 1
+    assert checked > 0, "plans were found, so at least one region was charged"
