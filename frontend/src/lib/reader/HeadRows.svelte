@@ -6,9 +6,10 @@
 	 * `head.measure_px`: the head wraps at the width the composer measured, and the wrapper never
 	 * exceeds its column, so a head placed in a narrower column cannot print into its neighbour.
 	 * `linePx` is the plan's `head.line_px`, carried and never re-derived: `104 x 1.04 = 108.16`
-	 * is the derivation that once drew four lines against a charged three. `boxPx` is
-	 * `head.h_px`, the height the page charged, so the head's rows come out of the page's rows and
-	 * no span grows to make room for them.
+	 * is the derivation that once drew four lines against a charged three. The head is drawn at its
+	 * own height, never at the plan's `h_px`: that is a charge, not a drawing instruction. On
+	 * mixed-day a4 page 1 the charge is 608.8 and the type draws 482.6, so forcing the charged box
+	 * pushed the body 126px down and the page failed (2026-11-11 review).
 	 *
 	 * The caller draws this component only where the placement prints head rows. A region that
 	 * states a head the sheet does not print draws no wrapper at all: an empty wrapper carrying
@@ -24,8 +25,6 @@
 		headPx: number;
 		/** The line box the composer charged, or null when the plan states none. */
 		linePx?: number | null;
-		/** The head's whole box (`h_px`), or null. */
-		boxPx?: number | null;
 		/** The head's own measure, or null to use the column. */
 		measurePx?: number | null;
 		/** The role's leading, for a plan that states no line box. */
@@ -42,22 +41,17 @@
 		byline,
 		headPx,
 		linePx = null,
-		boxPx = null,
 		measurePx = null,
 		leading,
 		compact = false,
 		microPx
 	}: Props = $props();
 
-	const box = $derived(
-		[measurePx != null ? `width: ${measurePx}px` : '', boxPx != null ? `height: ${boxPx}px` : '']
-			.filter(Boolean)
-			.join('; ')
-	);
+	const width = $derived(measurePx != null ? `width: ${measurePx}px` : '');
 	const lineHeight = $derived(linePx != null ? `${linePx}px` : compact ? '16px' : String(leading));
 </script>
 
-<div class="head-rows" class:compact style={box}>
+<div class="head-rows" class:compact style={width}>
 	{#if attribution}
 		<p
 			class="font-label mt-1 tracking-[0.26em] text-(--accent) uppercase"

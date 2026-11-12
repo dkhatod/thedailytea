@@ -77,8 +77,9 @@ describe('the head’s rows', () => {
 		expect(body).toMatch(/class="[^"]*head-rows/);
 		// The head's own measure, not the container's.
 		expect(body).toContain('width: 439.9px');
-		// The height the page charged.
-		expect(body).toContain('height: 386.5px');
+		// The height the page charged (`h_px`) is a charge, not a drawing instruction: the type
+		// draws 482.6 where the plan charged 608.8, and forcing the box moved the body 126px.
+		expect(body).not.toContain('height: 386.5px');
 		expect(body).toContain('font-size: 104px');
 		// The plan's line box, which is not 104 x 1.04.
 		expect(body).toContain('line-height: 112.67px');

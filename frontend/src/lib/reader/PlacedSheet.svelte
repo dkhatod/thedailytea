@@ -447,7 +447,6 @@
 							{...head}
 							headPx={headSizeOf(placement, sheetGrid.row_px)}
 							linePx={placement.headLinePx}
-							boxPx={placement.headPxBox}
 							measurePx={placement.headMeasurePx}
 							leading={type.titleLeading}
 							compact={item.display?.brief?.compact === true}
