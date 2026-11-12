@@ -2,7 +2,7 @@
 	"_source": {
 		"composer_version": "intent/1",
 		"normalised": "every uuid is named by the marker it prints (version-/item-/source-<alias>); the edition id, profile id and composed_at are fixed strings; items are sorted by (page, row) and not by section uuid; the plan digest drops `material_sha256` and `params.order`, which name the run",
-		"plan_sha256": "6c673eb3adefe513",
+		"plan_sha256": "337e876ce2249c79",
 		"test": "backend/tests/test_compose_intent_fixture.py::test_the_reader_fixture_is_the_api_body"
 	},
 	"composed_at": "2026-11-11T12:00:00+00:00",
@@ -156,7 +156,7 @@
 			"image": null,
 			"item_id": "item-alpha",
 			"item_version_id": "version-alpha",
-			"lines": 8,
+			"lines": 10,
 			"page": "A1",
 			"part": 1,
 			"parts": 1,
@@ -181,7 +181,7 @@
 			],
 			"role": "main",
 			"row": 0,
-			"row_span": 8,
+			"row_span": 10,
 			"section_key": "version-alpha",
 			"sketch": false,
 			"source": "alpha",
@@ -236,7 +236,7 @@
 			"image": null,
 			"item_id": "item-beta",
 			"item_version_id": "version-beta",
-			"lines": 7,
+			"lines": 9,
 			"page": "A1",
 			"part": 1,
 			"parts": 2,
@@ -260,8 +260,8 @@
 				}
 			],
 			"role": "main",
-			"row": 8,
-			"row_span": 7,
+			"row": 10,
+			"row_span": 9,
 			"section_key": "version-beta",
 			"sketch": false,
 			"source": "beta",
@@ -548,8 +548,9 @@
 	"type_spec": {
 		"column_px": 320,
 		"family": "source-serif-4",
-		"leading_px": 26,
-		"size_px": 17,
+		"leading_px": 22.5,
+		"size_px": 15.0,
+		"source": "plan",
 		"weight": 400
 	}
 }

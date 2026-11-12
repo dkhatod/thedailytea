@@ -135,13 +135,25 @@ from typing import Any
 #: (ADR-0047: one section pays no row, so nothing is drawn and the record says one is left over).
 #: Page counts do not move: 8, 13, 7, 12, 1, 1. The other four digests are unchanged — those plans
 #: already listed one item.
+#:
+#: **All six moved again at `d02d067e`**, and the cause is a missing statement rather than a change of
+#: rule: the **index** and **close** sheets printed rows they never charged. Their leading, counts and
+#: archive cost were stated nowhere, so `pages[].used_px` read `0.0` on a page that drew a listing, and
+#: any checker reading the plan saw a free page. `intent/sheets.py` now writes the parts
+#: (`entries_px`, `counts_px`, `links_px`, `briefs_px`) and makes `used_px` their sum, so an index or a
+#: close states its height like every other sheet. The witness at `e402c73e`: two leaves per moved plan
+#: (`pages[i].used_px`, `pages[i].sheet_px`), with front/reading `used_px`, pagination, the curve, the
+#: steps and the movements unmoved. Page counts do not move.
+#:
+#: A digest can only say *that* something moved; the justification for a pin is the sentence above and
+#: the diff it names. Re-pinning without that sentence is how a golden becomes a rubber stamp.
 ONE_ITEM: Mapping[tuple[str, str], str] = {
-    ("long-read", "a4"): "c61f2608e10ee1b1",
-    ("long-read", "phone"): "a999e10001339122",
-    ("image-heavy", "a4"): "4820444e15931647",
-    ("image-heavy", "phone"): "3ec887c9ac6c0dd5",
-    ("sparse", "a4"): "b73278a15aadcc75",
-    ("sparse", "phone"): "128703e5844b557d",
+    ("long-read", "a4"): "05eeca2ad2663439",
+    ("long-read", "phone"): "ded6957f3c61b99e",
+    ("image-heavy", "a4"): "2edb56b6306bc347",
+    ("image-heavy", "phone"): "8c89689006fef194",
+    ("sparse", "a4"): "4a310eef3c0a9b6b",
+    ("sparse", "phone"): "7ce9365edaaa9c9b",
 }
 
 
