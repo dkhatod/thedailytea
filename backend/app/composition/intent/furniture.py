@@ -341,15 +341,20 @@ ATTRIBUTION_PX: Final[float] = 18.0
 
 
 def head_measure(box: PageBox, role: str) -> float:
-    """The width the head actually prints at: the region's own measure, from `page_grid`.
+    """The width the head actually prints at: the body's own measure, from `page_grid`.
 
-    **Not the content box.** A front sets its body in **one** column of the stance's measure
-    (439.89px on A4), and a head measured against the 657.64px content box wraps to eight characters
-    a line where the sheet draws five: the plan said *two lines, 223px* and the browser drew *four
-    lines, ~433px*. That is the scope bug the whole night was about, in the head — a box measured at
-    a width nothing draws at. A two-column page's head spans both columns, and `page_grid` already
-    answers that (`measure_w` of a 2-column body is the content box).
+    A two-column page's head spans both columns, and `page_grid` already answers that (`measure_w`
+    of a 2-column body is the content box). A one-column page's head is that column, and measuring
+    it at the box is the scope bug this docstring used to argue **for**: a box measured at a width
+    nothing draws at.
+
+    **The front's head is the sheet.** Its body now reads in the stance's columns (A4: 2 x 316.82
+    + 24 = 657.64), so its display head spans them, which is the content box. This was the other
+    half of the narrow front: at 439.89 the 104px head wrapped to **5** lines and 608.8px of an
+    881px box, leaving 157px of body, so the front could not hold the story it opened.
     """
+    if role == FRONT:
+        return box.content_w
     grid = page_grid(box, role or READING)
     return grid.measure_w or box.content_w
 
@@ -366,9 +371,10 @@ def head_block(
     `title=None` asks what the paginator must reserve before the words are chosen: the role's
     stated line count. A real title is measured instead — its own characters against the head's
     own measure — because a display head is not a font size and its height is not one line.
-    The head sets across **the region the placement draws in** (`head_measure`): the content box on
-    a two-column page, the stance's single-column measure on a front. It used to be the content box
-    for every role, and a front draws at 439.89px - the plan said two lines, the browser drew four.
+    The head sets across **the region the placement draws in** (`head_measure`): a column on a
+    one-column page, the content box on a two-column one. A front now draws in two, so its display
+    head spans the sheet; when a front drew in one 439.89px column the plan said two lines and the
+    browser drew five.
     """
     step, px, leading = head_step(box, role)
     measure = float(measure_px if measure_px is not None else head_measure(box, role))
@@ -434,9 +440,16 @@ def deck_step(box: PageBox) -> tuple[float, float]:
 #: The sheet's grid: twelve units, which every region of a page spans (DK0298).
 GRID_SPAN: Final[int] = 12
 
-#: The roles that read wide whatever the stance sets: the front is an invitation, a close is a
-#: note, a `turn` changes gear by definition, and a photo essay is the picture (DK0298-B).
-ONE_COLUMN_ROLES: Final[frozenset[str]] = frozenset({FRONT, "close", "turn", "photo_essay"})
+#: The roles that read as **one region** whatever the stance sets: a close is a note, a `turn`
+#: changes gear by definition, and a photo essay is the picture (DK0298-B).
+#:
+#: **The front was in this set, and it was the narrow column.** "The front is an invitation" says
+#: the front is one *region* of the sheet, not one *column* of it: listing it here gave a front the
+#: stance's single-column cap (439.89px on A4, 217.7px of the sheet unused, 108.87 each side) and
+#: made it the only page in the edition that disagreed with the grid `geometry.columns` states.
+#: The owner's ruling: *the front fills the sheet* — the same grid as a reading page, with its
+#: display head over both columns (`docs/paper-stance-build.md` §"The stance file"; TASK-DK0355).
+ONE_COLUMN_ROLES: Final[frozenset[str]] = frozenset({"close", "turn", "photo_essay"})
 
 
 @dataclass(frozen=True)
@@ -528,7 +541,7 @@ def page_grid(box: PageBox, role: str) -> PageGrid:
     columns = grid_columns(box, role)
     if columns < 2:
         width = box.measure_w or box.text_w
-        why = "one column: a front, a turn, a close and a picture page read wide"
+        why = "one column: a turn, a close and a picture page read wide"
     else:
         width = (box.content_w - (columns - 1) * box.gutter) / columns
         if columns == box.columns:

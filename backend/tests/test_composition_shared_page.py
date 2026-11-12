@@ -335,9 +335,15 @@ def test_air_moved_and_the_number_says_so():
         if (page.get("step") or {}).get("code") == "page.next-story-refused"
     ]
     assert refused == [], [page["number"] for page in refused]
-    assert shared[0]["free_px"] == pytest.approx(459.5, abs=0.2), shared[0]
+    # **Re-recorded at `TASK-DK0355`, two moves, both named.** The pin said 459.5px and was
+    # already stale on this branch: HEAD states 335.3px from a change already committed here. This
+    # change takes it to 842.9px, and the cause is page 1: the front now reads in the paper's two
+    # columns, so it holds 711.4px of item-00's opening where it held 373.2px, and the 338px it
+    # stops carrying lands at the foot of p6, the last page of that item. The move is still a move,
+    # not a loss: `sigma_free` is equal either way.
+    assert shared[0]["free_px"] == pytest.approx(842.9, abs=0.2), shared[0]
     assert shared[0]["free_after_px"] == pytest.approx(
-        459.5 - taking[shared[0]["page"]], abs=0.2
+        842.9 - taking[shared[0]["page"]], abs=0.2
     ), shared[0]
 
 
@@ -421,13 +427,16 @@ def test_the_monotony_record_still_counts_one_shape_and_says_why():
 
     `monotone_runs` reads a page's **grid** — columns and span — and a page that takes the next
     story's opening keeps its grid: the second placement is drawn inside the same two columns. So
-    the record is still `{shape: [2, 12], pages: [2..15]}`: fourteen consecutive two-column pages,
-    one more than the thirteen the task recorded. Only a page that changes its columns or its span
-    can move this number, and that is a stance or a device decision, not a placement.
+    the record is still one shape of `[2, 12]`: fifteen consecutive two-column pages.
+
+    **Re-recorded at `TASK-DK0355`, and the only page that joined is the first.** The run was
+    `[2..15]` because page 1 was a one-column front; the front now reads in the paper's own two
+    columns, so it is the first page of the same run. The shape is the same shape, which is the
+    claim this test makes: a grid moved its *membership*, not its measure.
     """
     _contract, plan = edition("long-read", "a4")
     runs = plan["review"]["monotone"]
-    assert runs == [{"shape": [2, 12], "pages": list(range(2, 16))}], runs
+    assert runs == [{"shape": [2, 12], "pages": list(range(1, 16))}], runs
     mixed = next(page for page in plan["pages"] if len(page.get("placements") or ()) > 1)
     assert mixed["movement"] == "showcase" and mixed["grid"]["columns"] == 2, mixed["grid"]
 

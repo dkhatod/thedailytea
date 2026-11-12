@@ -96,7 +96,7 @@ def test_a_page_that_opens_a_piece_draws_the_stance_display_measure() -> None:
     by_role = {page["role"]: page["grid"]["columns"] for page in pages_with_grid(plan)}
     assert by_role["index"] == 3
     assert by_role["reading"] == 2
-    assert by_role["front"] == 1
+    assert by_role["front"] == 2, "the front reads in the paper's grid, not a narrow one"
     assert by_role["close"] == 1
 
 
@@ -155,25 +155,21 @@ def test_the_plan_no_longer_states_a_band_it_did_not_derive() -> None:
 
 
 # --- Falsifier 2: a display head is charged what it draws -------------------------------------
-def test_a_two_line_display_head_costs_the_target_height() -> None:
-    """A 104px head over two lines is 180px; the target's rendered head measured 178.9.
+def test_a_three_line_display_head_costs_the_target_height() -> None:
+    """A 104px head over three lines is 324.5px; the target's rendered two-line head measured 178.9.
 
     The head sets across the page's content box, not its body column: the target's opening head is
-    679.8px wide on a 726px content box, over a 232.7px body column.
+    679.8px wide on a 726px content box, over a 232.7px body column. The front's head is that box
+    too now (TASK-DK0355): it used to be measured at the front's 439.89px one-column measure, where
+    a 22-character title wrapped to **5** lines and 608.8px of an 881px box — the front could not
+    hold the story it opened. At 657.64 the same title states **3**.
     """
     box = stance_box()
     block = furniture.head_block(box, "front", title="The gauge and the wall")
     assert block.px == 104.0
-    # Measured at **the front's own column**, not the content box: 439.89px, where a 104px title
-    # wraps to three lines in the composer's arithmetic. The browser drew four (see the test below).
-    assert block.measure_px == pytest.approx(furniture.head_measure(box, "front"), abs=0.1)
-    assert block.measure_px < box.content_w
-    # The front's 439.89px column, a 0.80 em display advance and a 1.04 leading. The reviewer's
-    #: 21-character title drew **4** lines and 432.7px in the browser; this block states the lines
-    #: the
-    #: composer's arithmetic gives for the words it is handed, and the sheet draws whatever it
-    #: states.
-    assert block.lines >= 4
+    # The sheet, which is what the display head spans; the body reads in two 316.82px columns.
+    assert block.measure_px == pytest.approx(box.content_w, abs=0.1)
+    assert block.lines == 3, block.as_dict()
     assert block.line_px == pytest.approx(104 * 1.04, abs=0.01)
     # The **title's** own height is the target's 178.9 (180.0 at the stance's 0.8654 leading). The
     # block charges more, because a reader draws more: the deck at its step and an attribution line
@@ -192,7 +188,7 @@ def test_a_two_line_display_head_costs_the_target_height() -> None:
     region = front["regions"][0]
     assert region["head"]["step"] == "display"
     assert region["head"]["px"] == front["head_px"]
-    assert region["head"]["lines"] >= 4
+    assert region["head"]["lines"] == 3, region["head"]
     assert abs(region["head"]["h_px"] - front["reserve_px"] + box.furniture_front - 62.0) < 400.0
     assert "head" not in front or isinstance(front.get("head"), list) or front.get("head") is None
 
@@ -381,22 +377,76 @@ def test_every_head_block_states_its_terms_and_sums_to_its_height() -> None:
             assert seen, f"{snapshot} {shape}: no head block to check"
 
 
-def test_the_fronts_head_is_measured_at_the_column_it_draws_in() -> None:
+def test_the_fronts_head_is_measured_at_the_sheet_it_spans() -> None:
     """The reviewer's four numbers, together, on the served plan: measure, lines, line box, height.
 
     The sheet draws a 104px display headline at a **1.04** leading (a 108.17px line box on 104px of
     type) and an advance of about **0.80 em**; the composer said 0.473 em, fitted on a 15px
     body — and one line too few.
+
+    **Re-recorded at `TASK-DK0355`**, and the cause is the grid: the front's body left
+    `ONE_COLUMN_ROLES`, so it reads in the stance's 2 x 316.82 columns and its display head spans
+    both. The head's measure is 657.64, not the 439.89 one-column measure this test used to pin;
+    657.64 is the span of the two columns it hangs over (`grid.measure_w`), so the head and the
+    body cannot disagree about the sheet.
     """
     _contract, plan = edition_at("mixed-day", "a4")
     front = plan["pages"][0]
     head = front["regions"][0]["head"]
     assert front["role"] == "front"
-    assert head["measure_px"] < plan["geometry"]["content_w"], "the front draws in its column"
-    assert head["measure_px"] == pytest.approx(front["grid"]["column_w"], abs=0.1)
+    assert head["measure_px"] == pytest.approx(plan["geometry"]["content_w"], abs=0.1), head
+    assert head["measure_px"] == pytest.approx(front["grid"]["measure_w"], abs=0.1), head
+    assert head["lines"] == 3, head
     assert head["line_px"] == pytest.approx(head["px"] * 1.04, abs=0.01)
     # The terms, and their sum, in the reviewer's order.
     # A display advance fitted on the body factor would state fewer lines than 21 characters need.
     body_per_line = head["measure_px"] / (head["px"] * 0.473)
     head_per_line = head["measure_px"] / (head["px"] * 0.80)
     assert body_per_line > head_per_line * 1.5, "a display face advances far wider than the body's"
+
+
+# --- Test the test: the falsifiers have teeth, and the one-column stance is legitimate --------
+def test_the_old_grid_fails_the_fill_falsifier(monkeypatch) -> None:
+    """**Test the test.** Put `front` back in `ONE_COLUMN_ROLES` and the fill check must fail.
+
+    The new grid fills A4 (2 x 316.82 + 24 = 657.64). The old one read a 439.89px column in the
+    same box, which is 217.7px of the sheet unused — 108.87 on each side — so a check that passes
+    for both would be testing nothing.
+    """
+    box = stance_box()
+    assert furniture.page_grid(box, "front").columns == 2
+    monkeypatch.setattr(furniture, "ONE_COLUMN_ROLES", furniture.ONE_COLUMN_ROLES | {"front"})
+    old = furniture.page_grid(box, "front")
+    assert (old.columns, round(old.column_w, 2)) == (1, 439.89)
+    assert old.characters == 62.0, "the page's measure, not the column's"
+    assert abs(old.column_w - box.content_w) == pytest.approx(217.7, abs=0.1)
+    # And the head the old column wrote: the same 104px, the same 22 characters, 5 lines.
+    legacy = furniture.head_block(
+        box, "front", title="The gauge and the wall", measure_px=old.column_w
+    )
+    assert (legacy.lines, round(legacy.h_px, 1)) == (5, 558.8), legacy.as_dict()
+    # 558.8 is the title's five lines and the attribution; the served plan's deck adds 50.0 for its
+    # two lines at this measure, which is the audit's 608.8. Both leave under 400px of body.
+    assert box.content_h - legacy.h_px < 400, "no room for a story, which was the point"
+
+
+def test_a_one_column_stance_keeps_a_one_column_front_and_it_is_legitimate() -> None:
+    """The other direction: `field-notes` offers [1, 2], and its 1 is legal.
+
+    So its front is **one** 439.89px column — the column its reading pages draw, made by the
+    stance's own 52-62 character rule, not by the front's role. The fill falsifier is about a front
+    that contradicted the paper's grid; here there is no contradiction to find. The head still
+    spans the sheet, so the front can hold a story on a one-column paper too.
+    """
+    source = material("mixed-day")
+    sequence = plan_shapes(source, ("a4",), stance="field-notes")["a4"]
+    contract = build_intent(source, shape="a4", sequence=sequence)
+    front = furniture.page_grid(contract.box, "front")
+    reading = furniture.page_grid(contract.box, "reading")
+    assert front.columns == 1, front.as_dict()
+    assert (front.column_w, front.measure_w) == (439.89, 439.89)
+    assert (reading.columns, reading.column_w) == (1, 439.89), "the paper's grid is one column"
+    assert front.column_w < contract.box.content_w, "62 characters cap the line, not the box"
+    head = furniture.head_block(contract.box, "front", title="The gauge and the wall")
+    assert head.measure_px == pytest.approx(contract.box.content_w, abs=0.1)
+    assert head.lines == 3, head.as_dict()

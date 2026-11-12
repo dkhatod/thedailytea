@@ -43,7 +43,10 @@ def test_the_floor_covers_four_lines_at_the_widest_measure_a_stance_draws():
     from app.composition.intent import furniture
 
     dense = replace(A4, columns=2, gutter=24.0, measure_w=465.0)
-    wide_chars = furniture.page_grid(dense, "front").characters  # 62.0
+    # **The widest one-column measure a stance draws is a close's, not a front's**
+    # (`TASK-DK0355`): a front reads in the paper's grid now, so it draws a 316.82px column and
+    # 44.7 characters. A close, a turn and a photo essay keep the stance's one-column measure.
+    wide_chars = furniture.page_grid(dense, "close").characters
     column_chars = furniture.page_grid(dense, furniture.READING).characters  # 42.2
     four_wide_lines = 4 * wide_chars / column_chars
     assert round(four_wide_lines, 1) == 5.9, (

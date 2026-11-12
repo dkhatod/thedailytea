@@ -59,23 +59,50 @@ def content(pages: list[dict]) -> list[dict]:
     return [page for page in pages if page["role"] != "close"]
 
 
-def test_a_front_page_is_never_two_columns() -> None:
-    """Falsifier 1. The invitation reads wide: a two-column front is a wall.
+def test_the_front_takes_the_reading_pages_grid() -> None:
+    """**Supersedes** `test_a_front_page_is_never_two_columns`, on the owner's ruling.
 
-    A `briefs` page one is not a front — it is a list, and a list in two columns is right — so
-    the falsifier is asked of the role, not of the page number.
+    That test asserted `grid["columns"] == 1` for every front — "the invitation reads wide, a
+    two-column front is a wall" — and the measured A4 front was neither wide nor a wall: it read
+    one 439.89px column in a 657.64px box, **217.7px of the sheet never used** (108.87 each side),
+    with a 104px display head that ate 608.8px of an 881px box and left 157px of body. The ruling
+    (`TASK-DK0355`): *front fills the sheet — the same grid as a reading page, and its display head
+    spans both.* So the front is pinned to the **reading page's** grid, not to one column.
+
+    The count is derived, not asserted: `field-notes` offers [1, 2] and its single-column rule is
+    legal at 62 characters, so its front is legitimately one 439.89px column — the same column its
+    reading pages draw, because the stance's measure rule made it, not the front's role. The
+    falsifier is therefore equality with the reading page's grid, and the fill of the box wherever
+    the stance's grid is multi-column.
     """
     checked = 0
+    multi = 0
     for snapshot, plan in plans("a4"):
+        content_w = plan["geometry"]["content_w"]
+        paper = plan["body_grid"]
         for page in plan["pages"]:
             if page["role"] != "front":
                 continue
             checked += 1
-            assert page["grid"]["columns"] == 1, (
-                f"{snapshot} page {page['number']}: the front is one column, "
-                f"not {page['grid']['columns']}"
+            grid = page["grid"]
+            assert grid["columns"] == paper["columns"], (
+                f"{snapshot} page {page['number']}: the front is {grid['columns']} columns and "
+                f"the edition's grid is {paper['columns']}"
+            )
+            assert grid["column_w"] == paper["column_w"], (snapshot, grid, paper)
+            assert grid["characters"] == paper["characters"], (
+                f"{snapshot}: a column's characters follow the column, not the page"
+            )
+            if grid["columns"] < 2:
+                continue
+            multi += 1
+            fill = grid["columns"] * grid["column_w"] + (grid["columns"] - 1) * grid["gutter"]
+            assert round(fill, 2) == pytest.approx(content_w, abs=0.1), (
+                f"{snapshot} page {page['number']}: the front's grid fills {fill:.2f}px of a "
+                f"{content_w:.2f}px box"
             )
     assert checked, "some edition opens on a front page, or this check tests nothing"
+    assert multi, "some A4 stance sets a multi-column grid, or the fill test tests nothing"
 
 
 def test_no_reading_page_narrows_its_body_without_earning_it() -> None:
@@ -139,13 +166,17 @@ def test_a_spanning_device_prints_or_the_plan_says_the_budget_is_spent() -> None
 
 
 def test_the_grid_table_is_the_roles_and_the_box() -> None:
-    """The recorded table: a reading page takes the stance's count, a front and a close one.
+    """The recorded table: a reading page takes the stance's count, a front it too, a close one.
 
     A4's grid as the stance earns it: two columns of 316.82px, 44.7 characters each at the drawn
-    15px body. The measure inside a one-column page is the stance's 465px, which is 62.0
+    15px body. The measure inside a one-column page is the stance's 439.89px, which is 62.0
     characters - the single-column rule, not the multi-column one, and the plan states which rule
     it obeys. The characters come from the box's one count, so this number and
     `pagination.drawn_chars` cannot disagree (TASK-DK0326).
+
+    **The front's row moved at `TASK-DK0355`**: it was `(1, 439.89, 62.0)` and is now the reading
+    page's `(2, 657.64, 44.7)`, because a front that reads one narrow column in the middle of the
+    sheet is neither wide nor a wall. The close keeps its one column: a note is a region.
     """
     dense = replace(A4, columns=2, gutter=24.0, measure_w=439.89)
     reading = furniture.page_grid(dense, "reading")
@@ -154,9 +185,18 @@ def test_the_grid_table_is_the_roles_and_the_box() -> None:
     assert round(reading.column_w, 2) == 316.82
     assert (reading.gutter, round(reading.characters, 1)) == (24.0, 44.7)
     front = furniture.page_grid(dense, "front")
-    assert (front.columns, front.measure_w, round(front.characters, 1)) == (1, 439.89, 62.0)
+    assert (front.columns, round(front.measure_w, 2), round(front.characters, 1)) == (
+        2,
+        657.64,
+        44.7,
+    )
+    assert (front.column_w, front.gutter) == (reading.column_w, reading.gutter), (
+        "the front's body is the reading page's body"
+    )
     close = furniture.page_grid(dense, "close")
-    assert close.columns == 1, "a close page is a note, not a column of text"
+    assert (close.columns, round(close.characters, 1)) == (1, 62.0), (
+        "a close page is a note of the stance's measure, not a column of text"
+    )
     phone = furniture.page_grid(PHONE, "reading")
     assert phone.columns == 1, "a phone is one column by definition"
 

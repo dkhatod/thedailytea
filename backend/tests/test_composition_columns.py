@@ -202,7 +202,8 @@ def test_the_plan_states_the_reading_grid_and_each_page_states_its_own() -> None
     """Phase B: the count the stance earns is the count the paper is set in.
 
     The gate is gone. `body_grid` is the reading page's grid — the edition's answer — and every
-    page states its own, because a front, a turn and a close read wide (TASK-DK0298).
+    page states its own, because a turn and a close read wide (TASK-DK0298); a front reads in the
+    paper's grid (TASK-DK0355).
     """
     contract, shape = _planned(stance="broadside")
     plan = surface_plan(contract, shape=shape)
@@ -214,11 +215,16 @@ def test_the_plan_states_the_reading_grid_and_each_page_states_its_own() -> None
     assert grid_row["characters"] == 44.7
     assert "would_be" not in grid_row and "pending" not in grid_row, "the gate is retired"
 
-    # Every content page answers for itself, and the front is never two columns.
+    # Every content page answers for itself, and the front reads in the paper's own grid.
     pages = [row for row in plan["pages"] if row.get("grid")]
     assert pages, "every page states its grid"
-    assert pages[0]["grid"]["columns"] == 1, "the front is one column"
-    assert pages[0]["grid"]["measure_w"] == 439.89, "and it is the stance's measure"
+    assert pages[0]["role"] == "front"
+    # **Re-recorded at `TASK-DK0355`**: the front was `1` column of the stance's 439.89px measure,
+    # which left 217.7px of the A4 sheet unused and its 104px display head five lines tall. The
+    # owner's ruling is that the front fills the sheet, so it states the edition's own grid.
+    assert pages[0]["grid"]["columns"] == 2, "the front is set in the paper's grid"
+    assert pages[0]["grid"]["column_w"] == 316.82, "a column, not the page's whole measure"
+    assert pages[0]["grid"]["measure_w"] == 657.64, "and its two columns span the box"
     reading = [row for row in pages if row["role"] == "reading"]
     assert any(row["grid"]["columns"] == 2 for row in reading), "the inside takes two columns"
 

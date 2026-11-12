@@ -102,13 +102,18 @@ def test_every_column_signal_draws_is_inside_the_band_it_states() -> None:
 
 
 def test_a_dense_grid_draws_a_quiet_page_wide_and_a_reading_page_in_three() -> None:
-    """The grid per role, which is the whole of the stance's difference from Broadside."""
+    """The grid per role, which is the whole of the stance's difference from Broadside.
+
+    **Re-recorded at `TASK-DK0355`**: the front was `{1}` ("the invitation reads wide") and is now
+    `{3}` — the stance's own count. The front left `ONE_COLUMN_ROLES` because a one-column front
+    did not read wide, it read *narrow*: a 439.89px column centred in a 657.64px box.
+    """
     plan = planned("long-read", stance="signal")
     by_role = {}
     for page in content(plan):
         by_role.setdefault(page["role"], set()).add(page["grid"]["columns"])
 
-    assert by_role["front"] == {1}, "the invitation reads wide"
+    assert by_role["front"] == {3}, "the invitation reads in the paper's three columns"
     assert by_role["reading"] == {3}, "the reading page takes the stance's three columns"
     assert plan["body_grid"]["columns"] == 3
     assert plan["body_grid"]["characters"] == 28.6
@@ -118,23 +123,33 @@ def test_a_dense_grid_draws_a_quiet_page_wide_and_a_reading_page_in_three() -> N
 
 
 def test_the_long_read_run_is_quoted_before_and_after() -> None:
-    """14 consecutive two-column pages become 13 consecutive three-column ones.
+    """15 consecutive two-column pages become 13 consecutive three-column ones.
 
     The number is quoted on this material and no other claim is made: a shorter run would need a
-    page in the middle of one story to change its measure, which the owner retired. One page is
-    bought — an edition of 16 sheets instead of 17 — because a three-column page holds more of the
-    story before it breaks.
+    page in the middle of one story to change its measure, which the owner retired. A three-column
+    page holds more of the story before it breaks.
+
+    **Both ends moved at `TASK-DK0355`, and the front is the whole of the first end.** The
+    broadside run was 14 pages starting at page 2, because page 1 was a one-column front; the
+    front now reads in the paper's grid, so it joins the run (15).
+
+    **The pin was also stale before this change, and by one on the dense end.** It recorded
+    `signal` as 13 with 16 sheets; HEAD measures 12 with 15, from a change already committed on
+    this branch. This change takes it to 13 with 15: the front joins the dense run too, and no
+    sheet is gained or lost on `signal` (it is 15 either way). `broadside` is 17 either way.
     """
     before, after = planned("long-read"), planned("long-read", stance="signal")
 
     assert [row["shape"] for row in before["review"]["monotone"]] == [[2, 12]]
-    assert [len(pages) for pages in runs(before)] == [14]
-    assert runs(before)[0] == [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    assert [len(pages) for pages in runs(before)] == [15]
+    assert runs(before)[0] == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
 
     assert [row["shape"] for row in after["review"]["monotone"]] == [[3, 12]]
     assert [len(pages) for pages in runs(after)] == [13]
-    assert runs(after)[0] == [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
-    assert (len(before["pages"]), len(after["pages"])) == (17, 16)
+    assert runs(after)[0] == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+    assert (len(before["pages"]), len(after["pages"])) == (17, 15), (
+        "the sheet count is unmoved on broadside; `signal` holds the story in two fewer"
+    )
 
 
 def test_the_run_that_remains_is_the_inside_of_the_paper_and_not_the_grid() -> None:
@@ -156,7 +171,13 @@ def test_the_run_that_remains_is_the_inside_of_the_paper_and_not_the_grid() -> N
     run = set(runs(plan)[0])
     pages = [page for page in plan["pages"] if page["number"] in run]
 
-    assert {page["role"] for page in pages} == {"reading"}, "the run is one role, not one measure"
+    # **`front` joined the run at `TASK-DK0355`**, and that is the statement: the run is one *grid*
+    # (three columns), and the roles inside it are the two the sequence planned — the front and the
+    # continuation it hands to `role_for`. No per-role grid varies them, because neither of those
+    # two narrows its body.
+    assert {page["role"] for page in pages} == {"front", "reading"}, (
+        "the run is two roles of one measure, not one measure of one role"
+    )
     assert [page.role for page in sequence.pages] == [
         "front",
         "briefs",
@@ -205,8 +226,8 @@ def test_hard_coding_the_paper_grid_under_signal_puts_the_run_back(monkeypatch) 
     monkeypatch.setattr(furniture, "grid_columns", paper_grid)
     plan = planned("long-read", stance="signal")
 
-    assert [len(pages) for pages in runs(plan)] == [14], (
-        "with the paper's two columns the run is fourteen: the grid is what moved it"
+    assert [len(pages) for pages in runs(plan)] == [15], (
+        "with the paper's two columns the run is fifteen (the front included): the grid moved it"
     )
     assert [row["shape"] for row in plan["review"]["monotone"]] == [[2, 12]]
 
