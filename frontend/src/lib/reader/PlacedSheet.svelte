@@ -121,7 +121,12 @@
 	}: Props = $props();
 
 	const sheetGrid = $derived(pageGrid(edition, page.key));
-
+	/**
+	 * The body's type is the sheet's own numbers: its size, and its row unit as the line box. The
+	 * plan states one pair per sheet and the grid draws `rows x row_px` from the same box, so a
+	 * placement charged `n` rows is drawn `n` rows tall and `ceil(h_px / row_px)` stays true. Read
+	 * from a global setting instead, the row grid and its type had two authors.
+	 */
 	/**
 	 * The head runs at the size the plan reserved for it (`head_px`, DK0338), and at nothing when
 	 * the plan states none: an invented 38px was the reader deciding what the plan had not.
@@ -199,7 +204,7 @@
 	class:is-ready={ready}
 	class:is-target={highlight}
 	class:is-gallery-current={galleryCurrent}
-	style="left: {x}px; top: {y}px; width: {width}px; height: {height}px;"
+	style="left: {x}px; top: {y}px; width: {width}px; height: {height}px; --sheet-body-px: {sheetGrid.size_px}px; --sheet-row-px: {sheetGrid.row_px}px;"
 	data-page={page.key}
 	id="page-{page.key}"
 >
@@ -511,7 +516,7 @@
 						{#each runs as run, runIndex (runIndex)}
 							{#if run.kind === 'text'}
 								<div
-									class="story-body font-body text-[length:var(--reader-size)] leading-(--reader-leading)"
+									class="story-body font-body text-[length:var(--sheet-body-px)] leading-(--sheet-row-px)"
 									class:drop={role === 'lead' && part === 1 && run.from === 0}
 									style="column-count: {columns}; column-gap: {sheetGrid.gutter_px}px; column-rule: 1px solid var(--rule-faint);"
 								>
@@ -532,8 +537,7 @@
 								     the composer charged exactly these rows. A wide picture
 								     (a screenshot, a banner) shrinks to fit the box, so its
 								     content is never cut at the edges of the box. -->
-								<!-- The box is the rows the composer charged, in page pixels:
-								     `--reader-leading` is a line-height multiplier, not a length. -->
+								<!-- The box is the rows the composer charged, in page pixels. -->
 								<figure
 									class="break-inside-avoid"
 									style="height: {run.rows * sheetGrid.row_px}px;"
@@ -550,7 +554,7 @@
 						{/each}
 						{:else}
 						<div
-							class="story-body font-body text-[length:var(--reader-size)] leading-(--reader-leading)"
+							class="story-body font-body text-[length:var(--sheet-body-px)] leading-(--sheet-row-px)"
 							class:brief-body={brief !== null}
 							class:drop={role === 'lead' && part === 1}
 							style="column-count: {columns}; column-gap: {sheetGrid.gutter_px}px; column-rule: 1px solid var(--rule-faint);"
