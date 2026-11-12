@@ -56,6 +56,7 @@
 	import Tile from '../looks/Tile.svelte';
 	import { isEntryLook, lookFor } from '../looks';
 	import Door from './Door.svelte';
+	import HeadRows from './HeadRows.svelte';
 	import StoryPlate from './StoryPlate.svelte';
 	import IndexList from './IndexList.svelte';
 	import Media from '../renderers/Media.svelte';
@@ -430,32 +431,28 @@
 					<!-- A placement that names its own text prints only that range
 					     (ADR-0013 §11). Drawing the whole body would print the story twice. -->
 					{@const type = ROLES[role]}
-					<!-- The head (`headOf`), wrapping at the plan's measure (`headMeasurePx`), never the container. -->
-					{#if showsTitle(item) && attributionOf(item, sectionTitle)}
-						<p class="font-label mt-1 tracking-[0.26em] text-(--accent) uppercase" style="font-size: {microPx}px;" data-attribution="">{attributionOf(item, sectionTitle)}</p>
-					{/if}
-					{#if headOf(item)}
-						<!-- svelte-ignore a11y_no_noninteractive_tabindex (a headline is the keyboard handle for its article) -->
-						<h3
-							class="story-headline font-headline mt-1 font-bold"
-							style="font-size: {headSizeOf(placement, sheetGrid.row_px)}px; line-height: {item.display?.brief?.compact ? '16px' : type.titleLeading}; {placement.headMeasurePx ? `width: ${placement.headMeasurePx}px;` : ''}"
-							tabindex="0"
-						>
-							{headOf(item)}
-						</h3>
-					{/if}
-					{#if showsTitle(item) && role !== 'brief' && role !== 'rail' && item.summary}
-						<p class="story-deck font-body mt-2 text-[17px] leading-[1.34] text-(--ink-soft) italic">
-							{item.summary}
-						</p>
-					{/if}
-					{#if showsTitle(item) && role !== 'brief' && role !== 'rail' && item.byline}
-						<p
-							class="story-byline font-label mt-2 border-t border-(--rule-faint) pt-1.5 tracking-[0.14em] text-(--muted) uppercase"
-							style="font-size: {microPx}px;"
-						>
-							{item.byline}
-						</p>
+					{@const plain = showsTitle(item)}
+					{@const titled = plain && role !== 'brief' && role !== 'rail'}
+					{@const head = {
+						attribution: plain ? attributionOf(item, sectionTitle) || null : null,
+						title: headOf(item),
+						deck: titled ? item.summary : null,
+						byline: titled ? item.byline : null
+					}}
+					<!-- The head's rows, where the placement prints one. A region states a head it does
+					     not print (a continuation's running head), and a wrapper for it would charge the
+					     body for rows it never draws (`HeadRows`). -->
+					{#if head.attribution || head.title || head.deck || head.byline}
+						<HeadRows
+							{...head}
+							headPx={headSizeOf(placement, sheetGrid.row_px)}
+							linePx={placement.headLinePx}
+							boxPx={placement.headPxBox}
+							measurePx={placement.headMeasurePx}
+							leading={type.titleLeading}
+							compact={item.display?.brief?.compact === true}
+							{microPx}
+						/>
 					{/if}
 					{@const columns = textColumnsFor(edition, placement.colSpan)}
 					{@const brief = briefOf(item)}
@@ -807,9 +804,6 @@
 	/* Only newly composed compact briefs use this pixel contract. These values
 	   match layout.py's BRIEF_*_PX constants; legacy entries keep their spacing.
 	   A source owns one row and the pointer is reserved even when absent. */
-	.compact-brief .story-headline {
-		margin-top: 0;
-	}
 	.compact-brief .story-body.brief-body {
 		margin-top: 4px;
 		line-height: 19px;
