@@ -46,6 +46,7 @@ import type {
   Placement,
   Reason
 } from './types';
+import { plateAndCuts } from './page';
 
 /** What a plan page states, as far as this adapter reads it. */
 interface PlanGrid {
@@ -562,6 +563,7 @@ export function editionFromPlan(plan: Plan): AdaptedPlan {
         : pagePiece;
       const body = region.blocks?.body ?? [];
       const blocks: BodyBlock[] = [];
+      const bodyPairs: { entry: PlanRow; block: BodyBlock }[] = [];
       // The plan's own line counts are authoritative; only the estimate is rescaled by the
       // columns, and only for a body of more than one block (a single paragraph is not split
       // across a multicol; it sits in one column and its own lines are its height).
@@ -574,9 +576,7 @@ export function editionFromPlan(plan: Plan): AdaptedPlan {
         );
         if (!block) continue;
         blocks.push(block);
-        const said = Math.round(Number(entry.part?.lines));
-        if (Number.isFinite(said) && said > 0) declared += said;
-        else estimated += linesOf(block, grid, linePxPerRow);
+        bodyPairs.push({ entry, block });
       }
       if (blocks.length === 0) continue;
       // A body set in columns fills half the height its line count states: `linesOf` counts the
@@ -584,7 +584,23 @@ export function editionFromPlan(plan: Plan): AdaptedPlan {
       // stacked (`textColumnsFor` answers with the page's grid on an intent plan). Charging the
       // sum drew page 3's second placement past the foot of the sheet.
       const columns = Math.max(1, grid.columns);
-      const lines = Math.max(1, declared + (columns > 1 && blocks.length > 1
+      // The one picture the reader lifts above the columns (`plateAndCuts`) draws the box the
+      // plan charged, whole, in a spanning figure: its height is page pixels the sheet must
+      // reserve, and it is not set into a column, so its rows are never divided by the column
+      // count. The width-based fallback in `linesOf` prices a cut it never draws, and dividing
+      // that price halved the rows a 484.5px plate was given (TASK-DK0360, A1: 135px charged).
+      // A plate the plan states no box for keeps the legacy float and its legacy price.
+      const { plate } = plateAndCuts(blocks, columns, piece.part === 1);
+      const plateRows = plate?.box
+        ? Math.max(1, Math.ceil(plate.box.height / linePxPerRow))
+        : 0;
+      for (const { entry, block } of bodyPairs) {
+        if (block === plate && plateRows > 0) continue; // charged whole above, undivided
+        const said = Math.round(Number(entry.part?.lines));
+        if (Number.isFinite(said) && said > 0) declared += said;
+        else estimated += linesOf(block, grid, linePxPerRow);
+      }
+      const lines = Math.max(1, declared + plateRows + (columns > 1 && blocks.length > 1
         ? Math.max(1, Math.ceil(estimated / columns))
         : estimated));
       const title = (region.blocks?.title ?? '').trim();

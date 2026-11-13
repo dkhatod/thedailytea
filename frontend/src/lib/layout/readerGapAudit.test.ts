@@ -7,7 +7,11 @@ import { assessPage } from '../../../scripts/reader-gap-core.mjs';
 
 const page = {
   page: 4, plannedColumns: 2, drawnColumns: 2,
-  columnLines: [35, 3], continuedOnNextPage: true, overflowPx: 0
+  columnLines: [35, 3], continuedOnNextPage: true, overflowPx: 0,
+  // The placements and the text this page drew, as the browser measured them: a page whose
+  // placements were not observed is `incomplete`, not a pass.
+  regions: [{ item: 'item-00:1', allocated_px: 135, ink_px: 130 }],
+  entries: [{ text: 'a headline', tag: 'h3', cls: 'story-headline', ancestors: [], rects: [[0, 0, 200, 20]] }]
 };
 
 describe('reader gap evidence', () => {

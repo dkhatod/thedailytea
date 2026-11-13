@@ -136,6 +136,37 @@ def _int_or_none(value: Any, where: str) -> int | None:
     return value
 
 
+def parse_links(raw: Any) -> list[dict[str, Any]]:
+    """A block's link evidence, or an empty list when it carries none.
+
+    The evidence is the plugin's record, kept as captured: `href` is the target
+    verbatim (no query string stripped, nothing normalised), `text` is the anchor it
+    wrapped, `standalone` says the block was nothing but the link, and `at` is the
+    anchor's offset in the block's text where the payload recorded one. A record
+    without a target says nothing, so it is dropped rather than carried as an empty
+    link (ADR-0010 amendment 01).
+    """
+    if not isinstance(raw, list):
+        return []
+    links: list[dict[str, Any]] = []
+    for entry in raw:
+        if not isinstance(entry, dict):
+            continue
+        href = entry.get("href")
+        if not isinstance(href, str) or not href:
+            continue
+        link: dict[str, Any] = {
+            "text": str(entry.get("text") or ""),
+            "href": href,
+            "standalone": bool(entry.get("standalone")),
+        }
+        at = entry.get("at")
+        if isinstance(at, int) and not isinstance(at, bool):
+            link["at"] = at
+        links.append(link)
+    return links
+
+
 def _block(raw: Any, where: str) -> dict[str, Any]:
     if not isinstance(raw, dict):
         raise ValueError(f"{where}: a body block must be an object")
@@ -146,7 +177,11 @@ def _block(raw: Any, where: str) -> dict[str, Any]:
         entries = raw.get("items")
         if not isinstance(entries, list) or not entries:
             raise ValueError(f"{where}: a list block needs a non-empty items array")
-        return {"kind": "list", "items": [str(entry) for entry in entries]}
+        block: dict[str, Any] = {"kind": "list", "items": [str(entry) for entry in entries]}
+        links = parse_links(raw.get("links"))
+        if links:
+            block["links"] = links
+        return block
     if kind == "image":
         return {
             "kind": "image",
@@ -159,6 +194,11 @@ def _block(raw: Any, where: str) -> dict[str, Any]:
     block: dict[str, Any] = {"kind": kind, "text": _text(raw.get("text"), where)}
     if kind == "heading":
         block["level"] = int(raw.get("level") or 2)
+    # The target a sentence carries travels with it: a renderer may print it, and the
+    # paper's decisions may read it, without the payload being re-read from the database.
+    links = parse_links(raw.get("links"))
+    if links:
+        block["links"] = links
     return block
 
 

@@ -64,7 +64,7 @@ SHOTS = ROOT / "harness-local" / "slice" / "shots"
 SURFACE = ROOT / "scripts" / "slice" / "surface"
 DOC = ROOT / "docs" / "studies" / "slice-pagination-numbers.md"
 
-SNAPSHOTS = ("synthetic", "long-read", "sparse", "image-heavy")
+SNAPSHOTS = ("synthetic", "long-read", "sparse", "image-heavy", "mixed-day")
 WIDTHS = {1440: ("a4", 1122.52), 390: ("phone", 844.0)}
 
 

@@ -472,8 +472,11 @@ export function placedPages(edition: Edition): DrawnPage[] {
     // reading page). A legacy edition states none and keeps the frozen contract's 6. Taking the
     // minimum with that constant drew 6 rows of the 8 the composer charged and lost 45px of
     // furniture the page had already paid for (2026-11-11 review, image-and-masthead-evidence §5).
+    // An opt-in per-page plan can state `0` to mean the first page carries no nameplate rows.
+    // `??` honors that explicit zero; `||` would treat it as absent and fall back to the contract.
+    // Absent still keeps the legacy fallback, and a positive value is unchanged (TASK-DK0360).
     const statedMastheadRows =
-      edition.geometry?.pages?.[key]?.mastheadRows || contract.mastheadRows;
+      edition.geometry?.pages?.[key]?.mastheadRows ?? contract.mastheadRows;
     const mastheadRows =
       index === 0 ? Math.min(statedMastheadRows, headRows) : 0;
     // The index line sits between the nameplate and the section band on A1. It
