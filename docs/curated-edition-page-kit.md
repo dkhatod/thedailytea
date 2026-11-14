@@ -174,6 +174,22 @@ The native form of something that is not an article.
 - **Order:** a rule; `The end of the edition` on one line; `N features, N in the rundown.`; beside them, the numbers.
 - **the numbers:** the heading, then three lines: `Longest: <title>, N min`; `Shortest: <title>, N min`; `In all: N to read, N to watch, N to listen, N coming up`. All computed from the whole pool. No adjective and no comment.
 
+## 5a. Pictures can stretch
+
+A picture is the main thing that changes size to make a page fit. How far depends on what
+it is. **(owner: an article's picture may go up or down by a set share; a sleeve, key art
+or a video still is more flexible and may be sized up much more)**
+
+| picture | may shrink to | may grow to | notes |
+|---|---|---|---|
+| an article's picture | 85% of its ideal size | 115% | It serves the text. It never pushes the text off its own opener. |
+| key art (2:3) | 60% | 160%, up to the full height of the content area | May carry a page. |
+| a sleeve (1:1) | 60% | 160%, up to the full content width | May carry a page. |
+| a video still (16:9) | 60% | 160%, up to the full content width | May carry a band or a page head. |
+
+The percentages are proposals to be settled on the specimen pages. A picture always keeps
+its aspect. The ideal size is the size its template gives it (§7.1).
+
 ## 6. Colour
 
 An edition has one colour, carried by two values: the **stock** (the fill of the cover and
@@ -200,6 +216,38 @@ page with the rundown and the end.
 **A short edition (Morning tea):** cover, which carries the list of features; the lead's
 opener as a preview; one page for the other feature with a pairing and the rundown lines
 of its group; the back page.
+
+### 7.1 The templates
+
+A template is one page shape. The engine picks a template for each page from what the
+page must carry, then fits it with the glue. These are the shapes to draw and approve
+before the engine is built. Columns are the two columns of §2; "span" means both.
+
+| template | carries | shape | chosen when |
+|---|---|---|---|
+| **cover, picture** | the lead | masthead; title; picture across the span; the list; statement; minutes | the lead's picture is landscape or square |
+| **cover, portrait** | the lead | masthead across the span; picture in the left column for the full height; title, list, statement and minutes in the right column | the lead's picture is portrait, for example key art |
+| **cover, type** | the lead | masthead; title at the largest size across the span; the source's deck when it has one; the list; statement; minutes | the lead has no usable picture |
+| **contents** | the features | rows across the span; the rundown counts at the foot | more than three features |
+| **opener, wide** | a full article or a preview | title, credit, deck across the span; picture across the span; text in two columns | a landscape picture |
+| **opener, side** | the same | title, credit, deck across the span; picture at the top of the right column with the notes under it; text starts in the left column and continues under the picture | a portrait or square picture |
+| **opener, type** | the same | title, credit, deck across the span; the first quote that the source wrote set large across the span when the text has one; text in two columns | no picture |
+| **continuation** | the rest of a body | two columns; a picture from the body sits in its column at its place; the notes close the last column | a body that runs on |
+| **read pair** | two reads | a preview across the span on top; a rule; a short with its picture beside the text below | one preview and one short |
+| **read briefs** | three or four reads | previews of one or two paragraphs each, two to a row | several reads that are not the lead |
+| **watch bands** | four notices | two bands, one above the other | two episodes and two videos, or four of one kind |
+| **watch lead** | one to three notices | one notice large across the span with its picture grown; then a band or a pairing; then the group's rundown lines | fewer than four notices |
+| **listen** | an album | title and credit; the sleeve grown to the span; tracks in two columns with the note beside them | an album is a feature |
+| **listen mixed** | an album and other audio | the sleeve in the left column with tracks under it; other notices stacked in the right column | an album with singles or a podcast |
+| **back, short** | up to twelve rundown rows | the groups in one column at the row measure; the end and the numbers at the foot | a short rundown |
+| **back, long** | more than twelve rows | the groups in two columns; the end and the numbers across the span at the foot | a long rundown; continues on a second page past about forty rows |
+
+Rules across templates:
+
+- A page never uses the same template as the page before it, except a continuation.
+- An opener or a cover is the only loud page in a spread.
+- Every template has a text form: with no picture, the block prints its other parts and
+  the glue closes the space.
 
 One item is the lead. It takes the cover and the largest opener. The other features follow
 the reading order that the edition states. The page count is whatever the material fills.

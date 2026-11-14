@@ -143,18 +143,32 @@ A picture is the least controllable material, so its rules are strict.
 
 - **Know its size.** Ingest records the pixel width and height. A block chooses a slot by
   the picture's shape: portrait, square, landscape, wide.
-- **Do not enlarge it.** A picture is not drawn larger than its pixels allow.
+- **Stretch by kind.** An article's picture may go up or down by a small share. Key art, a
+  sleeve and a video still may be sized up much more, and may carry a page (page kit §5a).
+  *(decided by the owner; the numbers are proposals)*
+- **Mind the pixels.** How far a picture may be drawn beyond its own pixel size is to be
+  settled with real pictures at step 3.
 - **Crop little.** A slot may trim a small, fixed share of a picture and no more. If the
   shape does not fit, the engine picks another slot or another template.
-- **Trust by kind.** Key art and a sleeve may lead a page. A video still may lead only when
-  its item is the lead. A picture below a size floor is not drawn, and the block prints its
-  text form.
+- **A picture below a size floor is not drawn**, and the block prints its text form.
 - **Colour from the lead** is computed when the item is ingested, and stored as a fact.
 
 ## 5. Steps
 
 Each step ends with something that runs and a proof. A step does not start until the one
 before it has met its exit test.
+
+### Step 0a. The specimen book: the creative work, before any engine *(owner: do the heavy creative work first)*
+- **Deliver:** every template of page kit §7.1 drawn in the browser with hard material: a
+  very long title, no deck, no picture, each picture shape, a title in Japanese, one notice
+  and four, a rundown of four rows and of forty. Then whole editions for five kinds of day:
+  a reading day, a watching day, a quiet day with two items, a heavy day with forty-five,
+  and a day with no pictures.
+- **Proof:** the shared checker passes on every specimen page, and the owner approves each
+  template and each day by eye. A template that fails a hard case is redrawn or given a
+  rule, in the page kit, before it is built.
+- **Why first:** the engine can only choose among shapes that exist. Every shape and every
+  limit that is decided here is one that the engine does not have to discover.
 
 ### Step 0. Contracts and the ADR
 - **Deliver:** the four schemas (§2.5). The mockup's fixture rewritten as an editorial
