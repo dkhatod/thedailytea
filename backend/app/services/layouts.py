@@ -24,10 +24,10 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from app.composition.arrange import HEIGHTS
-from app.composition.intent.pin import PinShapeError, read_pin
 from app.composition.looks import LOOK_NAMES
 from app.composition.measure import BLOCK_STYLES, PANEL_MEDIA
 from app.composition.page_bounds import EDITION_PAGES_MAX
+from app.composition.pin import PinShapeError, read_pin
 from app.composition.pipeline import window_delta
 from app.composition.sheet import (
     MARGIN_MAX_MM,
@@ -369,7 +369,7 @@ def _flag(value: object, field: str, errors: list[dict[str, str]]) -> None:
 def _pin(value: object, errors: list[dict[str, str]]) -> None:
     """One edition's exception (`TASK-DK0326`), checked by the reader that consumes it.
 
-    The shape is `intent.pin.read_pin`'s, not a second copy of it: a setting this validator
+    The shape is `composition.pin.read_pin`'s, not a second copy of it: a setting this validator
     accepts is a pin the composer can honour, and one it refuses is a pin the composer would
     have refused later, after the paper had already been planned.
     """

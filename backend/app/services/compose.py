@@ -230,53 +230,12 @@ class ComposeService:
 
     @property
     def reads(self) -> EditionReadRepo:
-        """The compose reads, for the engine the paper names (ADR-0082)."""
+        """The compose reads."""
         return self._reads
 
     async def compose(self, profile_id: uuid.UUID, *, now: datetime, trigger: str) -> uuid.UUID:
         """Compose one edition and write it."""
-        return await self.persist(await self.decide(profile_id, now=now, trigger=trigger))
-
-    async def decide(
-        self,
-        profile_id: uuid.UUID,
-        *,
-        now: datetime,
-        trigger: str,
-        layout: Mapping[str, object] | None = None,
-        fullest: bool = False,
-        sketch: bool = False,
-        subject: str | None = None,
-    ) -> Composed:
-        """The engine this paper names decides, once per edition (ADR-0082).
-
-        The paper's own setting picks the engine. The intent engine decides or
-        refuses; a refusal falls back to the legacy path *and records why*, so a
-        broken new path is visible in the edition instead of silently restored.
-        """
-        from app.services import compose_intent  # local: it reads `Composed` here
-
-        async def legacy() -> Composed:
-            """The paper's own engine, with the question the caller asked it."""
-            return await self.plan(
-                profile_id,
-                now=now,
-                trigger=trigger,
-                layout=layout,
-                fullest=fullest,
-                sketch=sketch,
-                subject=subject,
-            )
-
-        decided = await compose_intent.decide(
-            self,
-            profile_id=profile_id,
-            now=now,
-            trigger=trigger,
-            layout=layout,
-            legacy=legacy,
-        )
-        return decided if decided is not None else await legacy()
+        return await self.persist(await self.plan(profile_id, now=now, trigger=trigger))
 
     async def plan(
         self,

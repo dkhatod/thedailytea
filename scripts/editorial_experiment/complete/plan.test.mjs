@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { pages, imageVariants, sourceKeys } from './plan.mjs';
 import { checkCoverage } from '../model.mjs';
 
-const scenario = JSON.parse(await readFile(new URL('../../composition_workbench/scenarios/harbour-issue.json', import.meta.url), 'utf8'));
+const scenario = JSON.parse(await readFile(new URL('../scenarios/harbour-issue.json', import.meta.url), 'utf8'));
 
 test('the edition keeps every fictional source block once and in story order', () => {
   assert.deepEqual(checkCoverage(scenario.items, sourceKeys(pages)), []);
@@ -20,7 +20,7 @@ test('no story part leaves a subheading behind', () => {
 });
 
 test('the information graphic is grounded in the selected fictional source', async () => {
-  const scenario = JSON.parse(await readFile(new URL('../../composition_workbench/scenarios/harbour-issue.json', import.meta.url), 'utf8'));
+  const scenario = JSON.parse(await readFile(new URL('../scenarios/harbour-issue.json', import.meta.url), 'utf8'));
   const survey = scenario.items.find(item => item.id === 'front-lead').body[5].text;
   const svg = await readFile(new URL('./survey.svg', import.meta.url), 'utf8');
   assert.match(survey, /forty seconds longer/);

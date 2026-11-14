@@ -31,7 +31,6 @@ only the first is a failure:
 | the definition itself | a name that reads itself is not a reader; recursion is still dead |
 | an import, a re-export, an `__all__` string | a promise to call, not a call (`allowed_looks`) |
 | a test | the falsifier, not the caller; "test-only" is printed as its own class |
-| `scripts/composition_workbench/` | a dev-only experiment (`check_sizes.py` exempts it too) |
 
 **An import is not a reference; a read of the binding is.** `from m import x` counts only when `x`
 is read afterwards, at module level or inside a function. `from m import x as y` binds `y` back to
@@ -80,43 +79,11 @@ READER_ROOTS = (
     ("test", ROOT / "backend/tests"),
 )
 
-#: A dev-only experiment: it is not a consumer (`scripts/check_sizes.py` exempts it too).
-DEV_ONLY = ROOT / "scripts/composition_workbench"
-
 #: The triage of every name the sweep can still see. `module.py:NAME` -> "<verdict> — <who>".
 #: A row's first word is its verdict, so it cannot be written without choosing one.
 REGISTER: dict[str, str] = {
-    "intent/pagination.py:WIDOW_FILL_SHARE": (
-        "frozen — dead; `geometry.MIN_END_LINES` is the live widow threshold"
-        " (`pagination.py:666,669`), and `pagination.py` is TASK-DK0244's file in flight. Delete"
-        " the constant when that lands."
-    ),
-    "intent/pagination.py:heights_from": (
-        "frozen — dead; a copy of a mapping nothing reads. `pagination.py` is TASK-DK0244's file in"
-        " flight. Delete it when that lands."
-    ),
-    "intent/pages.py:plan_shapes": (
-        "frozen — new code in TASK-DK0244's file: the per-shape pass that calls `plan_sequence`."
-        " `pages.py` is that task's file in flight, so the row goes when its caller lands."
-    ),
-    "intent/pages.py:plan_sequence": (
-        "waiting — the pass that gives a page its role (`feature`, `briefs`, `turn`) and without"
-        " which every page is `front`/`reading`/`close`: TASK-DK0244 calls it from the slice path"
-        " and records the sequence."
-    ),
-    "intent/furniture.py:table": (
-        "waiting — the reserve a role costs a page is a number the plan does not state:"
-        " TASK-DK0243 publishes it as the geometry record."
-    ),
-    "intent/vocabulary.py:consumer_of": (
-        "waiting — the register's consumer column is itself unconsumed, which is why this sweep"
-        " exists: TASK-DK0247 reports a decision surface that has no consumer."
-    ),
-    "intent/report.py:diagnose_overflow": (
-        "waiting — `page.over-box` says a page is over its box and nothing says by how much or"
-        " where; four tests call it and the path that fails the build does not. `report.py` is"
-        " TASK-DK0244's file in flight."
-    ),
+    # Empty at TASK-DK0365: every row named a name in the intent engine or the stance files,
+    # and all seven of those modules are gone. A row is a claim about a name that exists.
 }
 
 #: The three ways a name may be unconsumed on purpose. The first word of a register row.
@@ -469,8 +436,6 @@ def _read_tree(roots: Sequence[tuple[str, Path]] = READER_ROOTS) -> Reading:
     names: dict[Path, str] = {}
     for bucket, root in roots:
         for path in sorted(root.rglob("*.py")):
-            if path.is_relative_to(DEV_ONLY):
-                continue  # a dev-only experiment is not a consumer
             try:
                 module = ast.parse(path.read_text(encoding="utf-8"))
             except (OSError, SyntaxError):

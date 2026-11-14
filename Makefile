@@ -45,35 +45,16 @@ verify-fast:
 # (facebook/pyrefly#1389). harness-local/ is gitignored scratch holding probes that
 # run under a separate interpreter; frontend/scripts/ is hand-run tooling (font
 # subsetting) that imports build-time-only deps not in the project env.
-	uv run pyrefly check . --project-excludes 'harness-local/**' --project-excludes 'frontend/scripts/**' --project-excludes 'scripts/composition_workbench/**'
+	uv run pyrefly check . --project-excludes 'harness-local/**' --project-excludes 'frontend/scripts/**'
 	uv run lint-imports
 	uv run python scripts/check_sizes.py
 	uv run pytest backend/tests harness/tests -x -q -m "not slow"
-# The composition workbench: a plan that agrees with itself is not evidence, so its
-# round-trip check (every block of every printed item appears in the drawn page)
-# runs on every gate, not on request.
-	uv run pytest scripts/composition_workbench/tests -q
 	cd frontend && npm run check
 
 verify-full: verify-fast
 	uv run pytest backend/tests harness/tests -q -m slow
 	cd frontend && npm run test
 	@echo "Docker boot runs in CI; see .github/workflows (OpenAPI drift runs in the backend job)"
-
-# --- Composition workbench (scripts/composition_workbench/README.md) ---
-# Composes a scenario with every registered experiment and writes a local gallery.
-# PYTHONPATH=backend, because one experiment calls the production layout solver.
-.PHONY: workbench workbench-test workbench-serve
-workbench:
-	PYTHONPATH=backend uv run python scripts/composition_workbench/run.py $(ARGS)
-
-workbench-test:
-	PYTHONPATH=backend uv run pytest scripts/composition_workbench/tests -q
-
-# The dashboard is a dev route in the app: `make dev-web`, then /workbench.
-# This target only exists for the standalone HTML fallback gallery.
-workbench-serve:
-	python3 -m http.server 8830 --bind 127.0.0.1 --directory scripts/composition_workbench/.out
 
 # --- Harness shortcuts ---
 .PHONY: harness-digest harness-promote

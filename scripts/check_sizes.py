@@ -38,7 +38,6 @@ SCOPES = (
 #: Written down because a rule with invisible exceptions is not a rule.
 EXEMPT = (
     "frontend/src/lib/api/generated/",  # generated; regenerating is the fix, not splitting
-    "scripts/composition_workbench/",  # dev-only experiment, not part of the product
 )
 
 

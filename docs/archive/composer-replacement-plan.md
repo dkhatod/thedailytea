@@ -10,7 +10,7 @@
 >
 > **Status:** proposal, January 2027, **revised after an outside review**. Companion to
 > [ADR-0071](../adr/0071-a-composition-stance-proposal.md) and
-> [`docs/paper-stance-build.md`](../paper-stance-build.md).
+> [`docs/paper-stance-build.md`](paper-stance-build.md).
 >
 > The first draft of this plan jumped from a visual direction to an engine and a rollout
 > schedule. The review found six things that did not hold. This revision records the

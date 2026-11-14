@@ -25,7 +25,6 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.composition.intent import build_intent, surface_plan
 from app.composition.versions import content_hash, should_insert_version
 from app.plugins.feedparse import article_blocks, html_to_blocks, is_ad_marker, parse_feed
 from app.plugins.host import LoadedPlugin
@@ -35,7 +34,6 @@ from tests.compose_fixtures import link_source, seed_profile, seed_source
 from tests.support import make_user
 
 NOW = datetime(2026, 11, 11, 12, 0, tzinfo=UTC)
-FIXTURE = Path(__file__).resolve().parents[2] / "scripts" / "slice" / "fixtures" / "synthetic.json"
 
 # The evidence a source gave, twice: the same sentence, the second time with a link whose
 # query string rotated. Nothing the reader sees differs between them.
@@ -81,64 +79,6 @@ def _plugin(item: dict[str, object]) -> LoadedPlugin:
         source="builtin",
         path=Path("linkdemo"),
     )
-
-
-# --- Falsifier 5: nothing is classified, and no printed character moves -------
-
-
-def _material(with_links: bool) -> dict[str, Any]:
-    """The synthetic fixture, with its second item's body rebuilt from an anchored source.
-
-    `with_links=False` removes the evidence and is otherwise byte-identical, so the two
-    materials differ only by the field under test — the same item, the same words.
-    """
-    material = json.loads(FIXTURE.read_text())
-    body = html_to_blocks(
-        "<p>The town keeps two clocks and only one of them is right. "
-        'The <a href="https://example.test/harbour-clock">harbour clock</a> lost 128 minutes '
-        "in the storm.</p>"
-        '<h2><a href="https://example.test/notes">Notes</a></h2>'
-        "<p>Nobody has agreed on the number since.</p>"
-    )
-    if not with_links:
-        body = [{key: value for key, value in block.items() if key != "links"} for block in body]
-    material["items"][0]["body"] = body
-    return material
-
-
-def _texts(node: Any) -> list[str]:
-    """Every string the plan prints as text, in order."""
-    found: list[str] = []
-    if isinstance(node, dict):
-        if isinstance(node.get("text"), str):
-            found.append(node["text"])
-        for value in node.values():
-            found.extend(_texts(value))
-    elif isinstance(node, list):
-        for value in node:
-            found.extend(_texts(value))
-    return found
-
-
-def test_the_plan_prints_the_same_text_with_and_without_link_evidence() -> None:
-    with_links = surface_plan(build_intent(_material(True)), shape="a4")
-    without = surface_plan(build_intent(_material(False)), shape="a4")
-
-    assert _texts(with_links) == _texts(without)
-    assert _texts(with_links), "the fixture prints text, so the comparison is not vacuous"
-
-    # The only key that may differ is the digest of the input, which is a fact about
-    # the material and not something the page draws.
-    def stripped(plan: dict[str, Any]) -> dict[str, Any]:
-        kept = {key: value for key, value in plan.items() if key != "material_sha256"}
-        return json.loads(json.dumps(kept))
-
-    assert stripped(with_links) == stripped(without)
-
-
-def test_the_plan_hides_the_evidence_itself() -> None:
-    plan = json.dumps(surface_plan(build_intent(_material(True)), shape="a4"))
-    assert "harbour-clock" not in plan, "a target is evidence, not a printed word"
 
 
 # --- Falsifier 4: the hash decision, on ingestion ----------------------------
@@ -280,12 +220,6 @@ def test_a_link_is_never_marked_promotional(html: str, standalone: bool) -> None
     assert not is_ad_marker(block)  # the one exclusion this module owns stays silent
     assert set(block) <= {"kind", "level", "text", "links"}  # no verdict, no reason key
     assert _payload(html) == [block]
-    # Above this layer nothing excludes it either: a reason is structured, and a link is
-    # not one (docs/composition.md).
-    from app.composition.intent import segments
-
-    body = [block, {"kind": "paragraph", "text": "The council met on Tuesday."}]
-    assert segments.segment(body, item_title="A story").exclusions == ()
 
 
 #: The corpus every shape of anchor takes in a feed body.

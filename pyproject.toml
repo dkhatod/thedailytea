@@ -140,10 +140,6 @@ ignore = [
 # change the shape of the code, only its address.
 "harness/bin/**" = ["T20", "S112", "S602", "S603", "S607", "S101"]
 "scripts/**" = ["T20"]
-# The composition workbench's tests assert, like every other test suite.
-"scripts/composition_workbench/tests/**" = ["S101", "S105", "S106", "T20"]
-# The S1 slice's tests assert too, and the stance reader prints its sheet to stdout.
-"scripts/slice/tests/**" = ["S101", "T20"]
 # Frontend hand-run scripts (font subsetting) are the same: stdout is the output.
 "frontend/scripts/**" = ["T20"]
 
@@ -161,9 +157,7 @@ venv = ".venv"
 project-includes = ["backend", "harness/bin"]
 # The harness modules import their siblings by name (`from env import ROOT`), which is not a package,
 # so the directory has to be on the search path or every sibling import is unresolved.
-# `scripts/slice` is the same shape: its tests import the stance reader by name
-# (`import stance_tokens`), because the slice is a directory of scripts, not a package.
-search-path = ["harness/bin", "scripts/slice"]
+search-path = ["harness/bin"]
 # project-excludes is intentionally NOT set here: pyrefly 1.3 silently ignores
 # it from the config file (facebook/pyrefly#1389). The exclude lives on the
 # `verify-fast` invocation in the Makefile and in .github/workflows/verify.yml.

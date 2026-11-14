@@ -7,7 +7,7 @@ import shutil
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SCENARIO = HERE.parent / "composition_workbench/scenarios/harbour-issue.json"
+SCENARIO = HERE / "scenarios/harbour-issue.json"
 
 
 def main() -> None:

@@ -7,7 +7,7 @@
 > Source of truth for: the page shape (columns, hierarchy, media panels). The
 > enforced, machine-checkable statement is `docs/page-contract.md`; this
 > document is the design record behind it. For the owner-aligned visual
-> direction for future editions, see [Editorial direction](editorial-direction.md).
+> direction for future editions, see [Editorial direction](archive/editorial-direction.md).
 > That direction does not change this document's implemented contract.
 
 **Status:** implemented by TASK-DK0038 and the tasks after it.

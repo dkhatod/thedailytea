@@ -20,7 +20,7 @@
 **Supersedes:** nothing. **Constrains:** the composition engine that replaces
 `app/composition/` (the legacy solver) — not the reader's views, which stay.
 
-**Read the artistic direction first:** [`docs/paper-north-star.md`](../paper-north-star.md)
+**Read the artistic direction first:** [`docs/paper-north-star.md`](../archive/paper-north-star.md)
 records the promise, the six beats of an edition, the experience principles and the
 creative acceptance criteria. This ADR is the *decision*; the north star is the *feel*.
 Where they disagree on a number, the north star's reading floor wins, and anything marked
@@ -156,7 +156,7 @@ No invented caption, deck, statistic, quote or reason. No LLM choosing a layout.
 invented personalisation ("we thought you'd like this because…"). Every strange
 thing on a page has a `{kind, code, params}` reason the reader can open.
 
-**Read this with** [`docs/paper-stance-build.md`](../paper-stance-build.md): the build
+**Read this with** [`docs/paper-stance-build.md`](../archive/paper-stance-build.md): the build
 specification records the six passes, the stance file shape, the banker's catalogue
 and costs, the traps, and the acceptance criteria for the first milestone.
 

@@ -26,8 +26,8 @@ const AUDIT_MODULES = [
   'frontend/scripts/reader-gap-provenance.mjs'
 ];
 
-/** The reader surface: the route that pins a plan and the components that draw a sheet from it. */
-const READER_SURFACE = ['frontend/src/routes/workbench/plan/+page.svelte', 'frontend/src/lib/reader'];
+/** The reader surface: the components that draw a sheet from a plan. */
+const READER_SURFACE = ['frontend/src/lib/reader'];
 
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 

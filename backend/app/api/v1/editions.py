@@ -196,7 +196,7 @@ async def post_edition_preview(
         draft = without_legacy_feed_keys(draft)
     validate_layout(draft)
     started = perf_counter()
-    composed = await ComposeService(session).decide(
+    composed = await ComposeService(session).plan(
         profile_id,
         now=datetime.now(UTC),
         trigger="preview",
