@@ -1,5 +1,9 @@
 # User flows
 
+> **Partly expired (13 November 2026).** These sections describe the previous composition
+> direction and are kept only until the code changes: §2 scheduled compose and §3 reading
+> an edition. See `docs/curated-edition-design.md` §13.
+
 | | |
 |---|---|
 | **Status** | Source of truth for end-to-end interaction sequences. |

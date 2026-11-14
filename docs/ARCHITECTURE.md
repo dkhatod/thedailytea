@@ -1,5 +1,9 @@
 # Architecture: The Daily Tea
 
+> **Partly expired (13 November 2026).** These sections describe the previous composition
+> direction and are kept only until the code changes: §6 Doc map, the `composition.md` and
+> `layout-and-rendering.md` rows. See `docs/curated-edition-design.md` §13.
+
 | | |
 |---|---|
 | **Status** | Living design document. Records the shape of the system, not the code. |

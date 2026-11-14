@@ -1,5 +1,9 @@
 # ADR-0087: a page holds placements, not an item
 
+> **Expired on 13 November 2026** by owner decision (`docs/curated-edition-design.md` §13).
+> It governs the previous composition direction. A new ADR for the curated-edition engine
+> will supersede it. Its stated status below is historical.
+
 - **Status:** **accepted by the owner** (2026-11-11), **including the amendments** that follow a code review — the owner's ruling
   *"two layers, one edition… the showcase pages carry a lead, something else, and a reason to turn"* is the decision, and the
   record below states which of its claims are proved and which are conditions still to be met.

@@ -1,5 +1,9 @@
 # ADR-0072 amendment 02: a justified image promotion
 
+> **Expired on 13 November 2026** by owner decision (`docs/curated-edition-design.md` §13).
+> It governs the previous composition direction. A new ADR for the curated-edition engine
+> will supersede it. Its stated status below is historical.
+
 - **Status:** **accepted by the owner.** This decision is not proof of implementation; the
   changes and rendered evidence below remain required before the capability is claimed.
 - **Date:** 2026-11-11.

@@ -1,5 +1,9 @@
 # ADR-0072 amendment 04: the grid is the box's, per role
 
+> **Expired on 13 November 2026** by owner decision (`docs/curated-edition-design.md` §13).
+> It governs the previous composition direction. A new ADR for the curated-edition engine
+> will supersede it. Its stated status below is historical.
+
 - **Status:** **proposed** (2026-11-11). This record states a debt and does not authorise code.
   The work it describes lands **after** the review of the second stance (`TASK-DK0344`), with
   `intent/voice.py` in its brief.

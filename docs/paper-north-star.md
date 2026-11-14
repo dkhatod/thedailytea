@@ -1,3 +1,7 @@
+> **Expired on 13 November 2026.** This document describes the previous composition
+> direction, which the owner has retired. It is kept as a record. Do not use it to
+> design or build. The current direction is `docs/curated-edition-design.md`.
+
 # The north star: what an edition should feel like
 
 > **Status:** artistic direction, January 2027. Owner-aligned; supersedes the tone
@@ -111,7 +115,7 @@ the correct outcome, and it is a design decision, not a test failure.
 
 `docs/studies/index.html` — the tracked, labelled set, which **begins with the
 owner-aligned direction** (`docs/editorial-direction.md` and the seven studies it links)
-and marks the newer five directions as exploratory. `docs/workbench-reuse.md` lists what
+and marks the newer five directions as exploratory. `docs/archive/workbench-reuse.md` lists what
 the workbench already proved and what must not be copied. Each entry says what it is, what it
 proves, what it does not, and whether it is chosen, exploratory or rejected; and whether
 it is hand-composed or procedural. **A study is evidence about a look, never about a

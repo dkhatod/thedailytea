@@ -1,5 +1,9 @@
 # ADR-0072 amendment 01: the vocabulary, decided from the slice
 
+> **Expired on 13 November 2026** by owner decision (`docs/curated-edition-design.md` §13).
+> It governs the previous composition direction. A new ADR for the curated-edition engine
+> will supersede it. Its stated status below is historical.
+
 > **Accepted amendments:** [amendment 02](0072-amendment-02-justified-image-promotion.md)
 > adds a bounded exception for image promotion; [amendment 03](0072-amendment-03-non-consuming-devices.md)
 > defines non-consuming quotes and pointers. They amend the invariants below; this document remains

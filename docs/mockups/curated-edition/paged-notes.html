@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Daily Tea · margin notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#e8e7df;
+  --ink:#191813;
+  --ink-soft:#42403a;
+  --pencil:#6c6555;
+  --rule:#bdb6a4;
+  --rule-faint:#d2ccbc;
+  --blue:#2c5f7d;
+  --desk:#1c1f24;
+  --desk-ink:#c9c5b8;
+  --ease-out:cubic-bezier(.23,1,.32,1);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--desk)}
+body{
+  font-family:"Newsreader",Georgia,"Times New Roman",serif;
+  color:var(--ink);
+  -webkit-font-smoothing:antialiased;
+  font-optical-sizing:auto;
+}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:active{transform:scale(.97)}
+:focus-visible{outline:2px solid #7fb3d5;outline-offset:3px}
+
+/* ---------- reader chrome ---------- */
+.app{position:fixed;inset:0;display:flex;flex-direction:column}
+.bar{
+  flex:0 0 auto;display:flex;align-items:center;gap:14px;
+  padding:0 16px;color:var(--desk-ink);
+  font-size:12.5px;letter-spacing:.01em;
+}
+.bar.top{height:42px;border-bottom:1px solid #2b2f36}
+.bar.bottom{height:42px;justify-content:center;border-top:1px solid #2b2f36}
+.bar .brand{font-size:14px;letter-spacing:.06em;font-weight:500}
+.bar .mock{opacity:.62;font-style:italic;margin-left:auto;font-size:11.5px}
+.presets{display:flex;gap:2px;margin-left:6px}
+.presets button{
+  padding:3px 9px;border-radius:2px;font-size:12px;color:#a7a396;
+  transition:color 160ms var(--ease-out),background-color 160ms var(--ease-out);
+}
+.presets button[aria-pressed="true"]{color:#f2efe4;background:#33383f}
+.presets button:hover{color:#f2efe4}
+.nav{display:flex;align-items:center;gap:16px}
+.nav button{font-size:12px;color:#a7a396;transition:color 160ms var(--ease-out)}
+.nav button:hover{color:#f2efe4}
+.nav button:disabled{opacity:.3;cursor:default}
+.counter{font-size:12px;color:#d8d4c6;min-width:96px;text-align:center;font-variant-numeric:tabular-nums}
+
+@media (max-width:620px){
+  .bar.top{height:auto;padding:8px 12px 9px;gap:8px 10px;flex-wrap:wrap}
+  .bar .brand{display:none}
+  .bar .mock{flex:1 1 100%;order:3;font-size:10.5px;margin-left:0}
+  .bar.bottom{height:40px}
+  .counter{min-width:80px}
+}
+.stage{position:relative;flex:1 1 auto;min-height:0;overflow:hidden}
+.spread{
+  position:absolute;left:50%;top:50%;
+  display:flex;transform-origin:center center;
+  transform:translate(-50%,-50%) scale(var(--scale,1));
+  transition:transform 320ms var(--ease-out);
+}
+.spread.turn-next{animation:turnNext 260ms var(--ease-out)}
+.spread.turn-prev{animation:turnPrev 260ms var(--ease-out)}
+@keyframes turnNext{from{opacity:.25;transform:translate(-50%,-50%) scale(var(--scale,1)) translateX(18px)}}
+@keyframes turnPrev{from{opacity:.25;transform:translate(-50%,-50%) scale(var(--scale,1)) translateX(-18px)}}
+@media (prefers-reduced-motion:reduce){
+  .spread{transition:none}
+  .spread.turn-next,.spread.turn-prev{animation:none}
+  .presets button,.nav button{transition:none}
+}
+
+/* ---------- the page ---------- */
+.page{
+  position:relative;width:794px;height:1123px;flex:0 0 auto;
+  background:var(--paper);color:var(--ink);
+  overflow:hidden;box-shadow:0 18px 40px rgba(0,0,0,.42);
+}
+.page[hidden]{display:none}
+.frame{position:absolute;inset:0;padding:52px 60px 68px}
+.main{position:relative;width:674px;height:1003px}
+.flow{position:relative;width:674px;height:975px;overflow:hidden}
+.notes{position:absolute;top:0;width:156px;height:975px;pointer-events:none}
+.page.recto .notes{right:0}
+.page.verso .notes{left:0}
+
+.runhead{position:absolute;top:22px;font-size:10.5px;font-style:italic;color:var(--pencil);letter-spacing:.02em}
+.page.recto .runhead{right:60px}
+.page.verso .runhead{left:60px}
+.pgnum{position:absolute;bottom:26px;font-size:11px;color:var(--pencil)}
+.page.recto .pgnum{right:60px}
+.page.verso .pgnum{left:60px}
+
+/* text blocks inside the flow */
+.flow > *{width:462px}
+.page.verso .flow > *:not(.wide){margin-left:212px}
+.flow > .wide{width:674px}
+.flow p{margin:0 0 .52em}
+.flow .para{text-indent:1.3em}
+.flow .para.runover{text-indent:0}
+.flow .para,.flow blockquote,.flow h3,.flow .notice{font-size:16px;line-height:1.55;hyphens:auto}
+h2.fh{
+  font-size:29px;line-height:1.12;font-weight:500;letter-spacing:-.005em;
+  margin:0 0 .28em;text-align:left;display:block;
+}
+h2.fh.small{font-size:24px}
+.fh-btn{display:block;width:100%;text-align:left}
+.fh-btn:hover{color:var(--blue)}
+.fnum{font-size:11px;vertical-align:super;color:var(--blue);font-weight:500;padding-right:2px}
+.byline{font-size:12.5px;color:var(--pencil);margin:0 0 .5em;font-style:italic}
+.byline .sep{padding:0 .5em;opacity:.6}
+.deck{font-size:17.5px;line-height:1.42;font-style:italic;color:var(--ink-soft);margin:0 0 .75em;text-indent:0}
+.flow h3{font-size:16px;font-weight:600;font-style:italic;margin:1.1em 0 .35em;letter-spacing:.01em}
+.flow blockquote{
+  margin:0 0 .78em;padding:0 0 0 18px;border-left:1px solid var(--rule);
+  font-style:italic;font-size:16.5px;line-height:1.45;color:var(--ink-soft);
+}
+.flow blockquote .by{display:block;font-style:normal;font-size:12.5px;color:var(--pencil);margin-top:.4em}
+.flow blockquote .by::before{content:"— "}
+.cue{
+  font-size:12.5px;color:var(--pencil);font-style:italic;
+  border-top:1px solid var(--rule-faint);padding-top:7px;margin-top:6px;
+}
+.contout{position:absolute;top:975px;height:28px;font-size:11.5px;font-style:italic;color:var(--pencil)}
+.contin{font-size:11.5px;font-style:italic;color:var(--pencil);margin-bottom:.7em}
+
+/* pictures */
+.pic{
+  position:relative;margin:0 0 .8em;overflow:hidden;
+  background:var(--rule-faint);box-shadow:inset 0 0 0 1px rgba(0,0,0,.12);
+}
+.pic .cap{
+  position:absolute;left:0;right:0;bottom:0;padding:5px 8px;
+  display:flex;gap:8px;align-items:baseline;
+  background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.42));
+  color:#f6f3e8;font-size:10.5px;font-style:italic;letter-spacing:.01em;
+}
+.pic .cap .kind{opacity:.8;font-size:9.5px;letter-spacing:.06em;font-style:normal}
+.pic .shape{position:absolute;inset:0}
+.pic[data-kind="key art"] .shape{background:
+  radial-gradient(circle at 50% 46%, rgba(255,255,255,.30) 0 17%, rgba(255,255,255,0) 18%),
+  linear-gradient(168deg,var(--p0),var(--p1) 58%,var(--p2))}
+.pic[data-kind="video still"] .shape{background:
+  linear-gradient(0deg, rgba(0,0,0,.20), rgba(0,0,0,0) 42%),
+  linear-gradient(155deg,var(--p0),var(--p1) 62%,var(--p2))}
+.pic[data-kind="video still"]::after{
+  content:"";position:absolute;left:50%;top:50%;width:0;height:0;
+  transform:translate(-50%,-50%);
+  border-left:16px solid rgba(255,255,255,.62);
+  border-top:10px solid transparent;border-bottom:10px solid transparent;
+}
+.pic[data-kind="photograph"] .shape{background:
+  radial-gradient(ellipse at 30% 25%, rgba(255,255,255,.24), rgba(255,255,255,0) 60%),
+  linear-gradient(160deg,var(--p0),var(--p1) 55%,var(--p2))}
+.pic[data-kind="sleeve"] .shape{background:
+  linear-gradient(90deg, rgba(0,0,0,.10) 0 1px, rgba(0,0,0,0) 1px),
+  linear-gradient(170deg,var(--p0),var(--p1) 70%,var(--p2))}
+.pic[data-kind="screenshot"] .shape{background:
+  repeating-linear-gradient(180deg, rgba(255,255,255,.10) 0 1px, rgba(255,255,255,0) 1px 26px),
+  linear-gradient(150deg,var(--p0),var(--p1) 65%,var(--p2))}
+
+/* notices: picture beside the text, so the two never separate */
+.notice-inner{display:flex;gap:16px;align-items:flex-start}
+.notice-inner .pic{flex:0 0 auto;margin:0}
+.nbody{flex:1 1 auto;min-width:0}
+.notice-album .tracks{margin-top:.3em}
+.notice-album .nbody h2.fh{font-size:23px}
+/* notices */
+.notice-head{font-size:12.5px;color:var(--pencil);margin:0 0 .3em;font-style:italic}
+.notice-line{font-size:12.5px;color:var(--pencil);margin:0 0 .35em;font-style:italic}
+.tracks{list-style:none;margin:.2em 0 .8em;padding:0;font-size:14px;line-height:1.72;color:var(--ink-soft)}
+.tracks li{border-bottom:1px solid var(--rule-faint);padding:1px 0}
+.tracks li:last-child{border-bottom:0}
+
+/* masthead */
+.masthead{padding-bottom:16px;margin-bottom:18px;border-bottom:2px solid var(--ink)}
+.masthead h1{
+  font-size:52px;line-height:1;font-weight:500;letter-spacing:-.015em;margin:0 0 .12em;
+}
+.mast-line{
+  display:flex;gap:14px;align-items:baseline;margin:0 0 14px;
+  font-size:12.5px;font-style:italic;color:var(--pencil);
+}
+.mast-line .who{color:var(--blue)}
+.statement{font-size:23px;line-height:1.4;font-style:italic;margin:0 0 20px;color:var(--ink)}
+.extent{display:flex;gap:26px;margin:0}
+.extent div{display:flex;flex-direction:column;gap:1px}
+.extent .lab{font-size:11px;font-style:italic;color:var(--pencil)}
+.extent .val{font-size:15px;font-variant-numeric:tabular-nums}
+
+/* fav + sample marks */
+.fav{color:var(--blue);font-size:.72em;vertical-align:.28em;letter-spacing:0}
+.sample{
+  display:inline-block;font-size:9.5px;font-style:italic;color:var(--blue);
+  border:1px solid rgba(44,95,125,.5);border-radius:2px;padding:0 3px;
+  vertical-align:.12em;margin-left:.25em;letter-spacing:.02em;
+}
+
+/* margin notes */
+.note{position:absolute;font-size:13px;line-height:1.42;color:var(--pencil)}
+.note::before{
+  content:"";position:absolute;top:.62em;height:1px;width:56px;background:var(--rule);
+}
+.page.recto .note::before{left:-56px}
+.page.verso .note::before{right:-56px}
+.note .num{font-size:9.5px;color:var(--blue);vertical-align:.35em;margin-right:2px}
+.note .reason{margin:0;font-style:italic}
+.note .control{
+  margin:1px 0 9px;font-size:10.5px;color:var(--blue);letter-spacing:.05em;
+}
+.note .reason:last-of-type + .control{margin-bottom:0}
+
+/* rundown */
+.rhead{margin:0 0 10px;border-bottom:2px solid var(--ink);padding-bottom:5px}
+.rhead h2{font-size:19px;font-weight:500;margin:0;letter-spacing:-.005em}
+.grouphead{
+  font-size:12px;font-style:italic;color:var(--blue);letter-spacing:.04em;
+  margin:11px 0 2px;padding-bottom:3px;border-bottom:1px solid var(--rule);
+}
+.row{padding:6px 0 5px;border-bottom:1px solid var(--rule-faint)}
+.row .r-line{display:flex;align-items:baseline;gap:10px}
+.r-title{font-size:16px;line-height:1.28;flex:1}
+.r-sub{font-size:12px;color:var(--pencil);font-style:italic;margin-top:1px}
+.r-meta{font-size:12px;color:var(--pencil);white-space:nowrap;font-style:italic}
+.r-deck{margin:2px 0 0;font-size:13px;font-style:italic;color:var(--ink-soft);line-height:1.36;max-width:520px}
+.r-creator{color:var(--ink-soft)}
+
+/* end mark */
+.endmark{
+  margin:16px 0 0;padding:12px 0 0;border-top:1px solid var(--rule);
+  display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;
+}
+.page.end-leaf .endmark{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);margin:0;border-top:0}
+.page.end-leaf .endmark .rule{opacity:.5}
+.endmark .rule{width:86px;height:1px;background:var(--rule)}
+.endmark .endline{font-size:12px;font-style:italic;color:var(--pencil);letter-spacing:.02em}
+.endmark .endname{font-size:15px;font-style:italic;color:var(--ink-soft)}
+
+/* ---------- reader view (the one thing that scrolls) ---------- */
+.reader{
+  position:fixed;inset:0;background:rgba(18,20,24,.86);
+  display:flex;align-items:center;justify-content:center;padding:24px;
+  z-index:10;
+}
+.reader[hidden]{display:none}
+.sheet{
+  position:relative;width:min(740px,100%);max-height:calc(100vh - 48px);overflow-y:auto;
+  background:var(--paper);color:var(--ink);padding:44px 56px 56px;
+  box-shadow:0 24px 60px rgba(0,0,0,.5);
+}
+.sheet .close{
+  position:sticky;top:0;float:right;margin-right:-24px;
+  font-size:12px;font-style:italic;color:var(--blue);
+}
+.sheet h1{font-size:32px;line-height:1.12;font-weight:500;margin:.1em 0 .2em}
+.sheet .sub{font-size:12.5px;font-style:italic;color:var(--pencil);margin:0 0 1.1em}
+.sheet .body{max-width:58ch;font-size:16.5px;line-height:1.6}
+.sheet .body h3{font-size:16px;font-weight:600;font-style:italic;margin:1.1em 0 .35em}
+.sheet .body blockquote{margin:0 0 .78em;padding-left:18px;border-left:1px solid var(--rule);font-style:italic;color:var(--ink-soft)}
+.sheet .body blockquote .by{display:block;font-style:normal;font-size:12.5px;color:var(--pencil);margin-top:.4em}
+.sheet .body blockquote .by::before{content:"— "}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="bar top">
+    <span class="brand" id="brand">The Daily Tea</span>
+    <div class="presets" id="presets"></div>
+    <span class="mock">Mockup. Fictional material. Not the product.</span>
+  </div>
+  <div class="stage" id="stage">
+    <div class="spread" id="spread"></div>
+  </div>
+  <div class="bar bottom">
+    <div class="nav">
+      <button id="prev" aria-label="Previous page">Previous</button>
+      <span class="counter" id="counter">1 of 1</span>
+      <button id="next" aria-label="Next page">Next</button>
+    </div>
+  </div>
+  <div class="reader" id="reader" hidden>
+    <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Reader view"></div>
+  </div>
+</div>
+<script src="material.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MATERIAL;
+  // The fixture keys items by id; carry the key on each item so blocks can name their feature.
+  Object.keys(M.items).forEach(function (id) { M.items[id].id = id; });
+
+  /* ---------- helpers ---------- */
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  function fill(says, params) {
+    return says.replace(/\{(\w+)\}/g, function (m, k) {
+      return params && params[k] !== undefined ? String(params[k]) : m;
+    });
+  }
+  var favourites = new Set(M.favourites);
+  function favMark(name) {
+    return favourites.has(name) ? ' <span class="fav" title="favourite">&#9733;</span>' : "";
+  }
+  function sampleMark(item) {
+    return item.synthetic ? ' <span class="sample">sample</span>' : "";
+  }
+
+  /* ---------- pictures ---------- */
+  var PICTURE_W = { "3:2": 390, "16:9": 462, "2:3": 360, "1:1": 300, "16:10": 414, "4:3": 372 };
+  var NOTICE_PIC_W = { episode: 200, video: 236, album: 196 };
+  function picture(art, width) {
+    var w = width || PICTURE_W[art.aspect] || 400;
+    var parts = art.aspect.split(":");
+    var el = document.createElement("figure");
+    el.className = "pic";
+    el.setAttribute("data-kind", art.kind);
+    el.style.width = w + "px";
+    el.style.aspectRatio = parts[0] + " / " + parts[1];
+    el.style.setProperty("--p0", art.palette[0]);
+    el.style.setProperty("--p1", art.palette[1]);
+    el.style.setProperty("--p2", art.palette[2]);
+    el.innerHTML =
+      '<span class="shape" aria-hidden="true"></span>' +
+      '<figcaption class="cap"><span>' + esc(art.label) + "</span>" +
+      '<span class="kind">' + esc(art.kind) + "</span></figcaption>";
+    return el;
+  }
+
+  /* ---------- feature elements ---------- */
+  function notesHTML(feature, num) {
+    return '<span class="num">' + num + "</span>" + (feature.reasons || [])
+      .map(function (r) {
+        var rt = M.reasonText[r[0]];
+        if (!rt) return "";
+        return (
+          '<p class="reason">' + esc(fill(rt.says, r[1])) + "</p>" +
+          '<p class="control">' + esc(rt.control) + "</p>"
+        );
+      })
+      .join("");
+  }
+
+  function featureHead(item, feature, num) {
+    var el = document.createElement("div");
+    el.className = "fhead";
+    var numbered = '<span class="fnum">' + num + "</span>";
+    var titleHTML =
+      item.body && item.body.length
+        ? '<h2 class="fh"><button class="fh-btn" data-open="' + item.id + '">' + numbered + esc(item.title) + "</button></h2>"
+        : '<h2 class="fh">' + numbered + esc(item.title) + "</h2>";
+    el.innerHTML =
+      titleHTML +
+      '<p class="byline">' + esc(item.creator) + favMark(item.creator) +
+      '<span class="sep">&middot;</span>' + item.minutes + " min read" + sampleMark(item) + "</p>" +
+      (item.deck ? '<p class="deck">' + esc(item.deck) + "</p>" : "");
+    el.setAttribute("data-note", notesHTML(feature, num));
+    return el;
+  }
+
+  function noticeElement(item, num, feature) {
+    var el = document.createElement("div");
+    el.className = "notice notice-" + item.kind;
+    if (feature) el.setAttribute("data-note", notesHTML(feature, num));
+    var numbered = '<span class="fnum">' + num + "</span>";
+    var h = '<h2 class="fh small">' + numbered + esc(item.title) + "</h2>";
+    var picHTML = item.art
+      ? '<figure class="pic" data-kind="' + esc(item.art.kind) + '" style="width:' +
+        (NOTICE_PIC_W[item.kind] || 200) + "px;aspect-ratio:" +
+        item.art.aspect.replace(":", " / ") +
+        ";--p0:" + item.art.palette[0] + ";--p1:" + item.art.palette[1] +
+        ";--p2:" + item.art.palette[2] + '"><span class="shape"></span>' +
+        '<figcaption class="cap"><span>' + esc(item.art.label) + "</span>" +
+        '<span class="kind">' + esc(item.art.kind) + "</span></figcaption></figure>"
+      : "";
+    var open = '<div class="notice-inner">' + picHTML + '<div class="nbody">';
+    var close = "</div></div>";
+    var byline =
+      '<p class="byline">' + esc(item.creator) + favMark(item.creator) + sampleMark(item) + "</p>";
+    if (item.kind === "episode") {
+      el.innerHTML =
+        open +
+        '<p class="notice-head">' + esc(item.series) + "</p>" + h + byline +
+        '<p class="notice-line">Episode ' + item.episode + " of " + item.of +
+        '<span class="sep">&middot;</span>' + item.minutes + " min" +
+        '<span class="sep">&middot;</span>' + esc(item.when || "") + "</p>" + close;
+    } else if (item.kind === "album") {
+      var tracks = (item.tracks || [])
+        .map(function (t) { return "<li>" + esc(t) + "</li>"; })
+        .join("");
+      el.innerHTML =
+        open + h + byline +
+        '<p class="notice-line">' + item.minutes + " min" +
+        '<span class="sep">&middot;</span>' + esc(item.when || "") + "</p>" +
+        (tracks ? '<ul class="tracks">' + tracks + "</ul>" : "") + close;
+    } else {
+      el.innerHTML =
+        open + h + byline +
+        '<p class="notice-line">' + item.minutes + " min" +
+        '<span class="sep">&middot;</span>' + esc(item.when || "") + "</p>" + close;
+    }
+    return el;
+  }
+
+  function bodyElement(b) {
+    var el;
+    if (b.h !== undefined) {
+      el = document.createElement("h3");
+      el.textContent = b.h;
+      return el;
+    }
+    if (b.quote !== undefined) {
+      el = document.createElement("blockquote");
+      el.innerHTML = esc(b.quote) + (b.by ? '<span class="by">' + esc(b.by) + "</span>" : "");
+      return el;
+    }
+    el = document.createElement("p");
+    el.className = "para";
+    el.textContent = b.p;
+    return el;
+  }
+
+  function mastheadElement() {
+    var preset = M.presets[state.preset];
+    var ext = preset.extent;
+    var modes = [
+      ["Read", "read"], ["Watch", "watch"], ["Listen", "listen"]
+    ]
+      .filter(function (m) { return ext[m[1]] > 0; })
+      .map(function (m) {
+        return '<div><span class="lab">' + m[0] + '</span><span class="val">' + ext[m[1]] + " min</span></div>";
+      })
+      .join("");
+    var el = document.createElement("header");
+    el.className = "masthead wide";
+    el.innerHTML =
+      "<h1>" + esc(M.paper.name) + "</h1>" +
+      '<p class="mast-line"><span>' + esc(M.paper.date) + "</span>" +
+      '<span class="who">' + esc(M.paper.reader) + "</span></p>" +
+      '<p class="statement">' + esc(preset.statement) + "</p>" +
+      '<div class="extent">' + modes +
+      '<div><span class="lab">Pages</span><span class="val" id="pagecount">&middot;</span></div></div>';
+    return el;
+  }
+
+  function cueElement(item) {
+    var el = document.createElement("p");
+    el.className = "cue";
+    el.textContent = item.minutes + " min read";
+    return el;
+  }
+
+  function endmarkElement() {
+    var el = document.createElement("div");
+    el.className = "endmark wide";
+    el.innerHTML =
+      '<div class="rule"></div>' +
+      '<div class="endname">' + esc(M.paper.name) + "</div>" +
+      '<div class="endline">End of edition</div>';
+    return el;
+  }
+
+  function rheadElement() {
+    var el = document.createElement("div");
+    el.className = "rhead wide";
+    el.innerHTML = "<h2>The rundown</h2>";
+    return el;
+  }
+
+  function groupheadElement(label) {
+    var el = document.createElement("p");
+    el.className = "grouphead wide";
+    el.textContent = label;
+    return el;
+  }
+
+  function rowElement(item) {
+    var el = document.createElement("div");
+    el.className = "row wide";
+    var meta;
+    if (item.kind === "upcoming") {
+      meta = esc(item.when || "");
+    } else {
+      meta = esc(item.minutes) + " min";
+    }
+    el.innerHTML =
+      '<div class="r-line"><span class="r-title">' + esc(item.title) + sampleMark(item) + "</span></div>" +
+      '<div class="r-sub"><span class="r-creator">' + esc(item.creator) + favMark(item.creator) +
+      '</span><span class="sep"> &middot; </span><span class="r-meta">' + meta + "</span></div>" +
+      (item.deck ? '<p class="r-deck">' + esc(item.deck) + "</p>" : "");
+    return el;
+  }
+
+  /* ---------- the content stream ---------- */
+  var PREVIEW_BLOCKS = { a1: 5, a2: 4 };
+
+  function featureStream(item, feature, num) {
+    var out = [];
+    if (feature.mode === "notice") {
+      out.push({ type: "notice", item: item, feature: feature, num: num, feat: item.id, minRoom: 300 });
+      return out;
+    }
+    out.push({ type: "head", item: item, feature: feature, num: num, feat: item.id, minRoom: 168 });
+    if (item.art) out.push({ type: "pic", art: item.art, feat: item.id, minRoom: 170 });
+    var body = item.body || [];
+    if (feature.mode === "preview") body = body.slice(0, PREVIEW_BLOCKS[item.id] || 4);
+    body.forEach(function (b) {
+      out.push({ type: "bodyblock", raw: b, feat: item.id, minRoom: b.h !== undefined ? 118 : 30 });
+    });
+    if (feature.mode === "preview") out.push({ type: "cue", item: item, feat: item.id, minRoom: 54 });
+    return out;
+  }
+
+  function rundownStream() {
+    var out = [{ type: "rhead", minRoom: 140 }];
+    M.groups.forEach(function (g) {
+      out.push({ type: "grouphead", label: g.label, feat: "__rundown", minRoom: 76 });
+      g.items.forEach(function (id) {
+        out.push({ type: "row", item: M.items[id], feat: "__rundown", minRoom: 44 });
+      });
+    });
+    return out;
+  }
+
+  function streamFor(name) {
+    var preset = M.presets[name];
+    var out = [{ type: "masthead", minRoom: 400 }];
+    preset.features.forEach(function (f, i) {
+      out = out.concat(featureStream(M.items[f.id], f, i + 1));
+    });
+    out = out.concat(rundownStream());
+    out.push({ type: "end", minRoom: 88 });
+    return out;
+  }
+
+  function elementFor(b) {
+    switch (b.type) {
+      case "masthead": return mastheadElement();
+      case "head": return featureHead(b.item, b.feature, b.num);
+      case "pic": return picture(b.art);
+      case "bodyblock": return bodyElement(b.raw);
+      case "cue": return cueElement(b.item);
+      case "notice": return noticeElement(b.item, b.num, b.feature);
+      case "rhead": return rheadElement();
+      case "grouphead": return groupheadElement(b.label);
+      case "row": return rowElement(b.item);
+      case "end": return endmarkElement();
+    }
+    return document.createElement("div");
+  }
+
+  /* ---------- state ---------- */
+  var stage = document.getElementById("stage");
+  var spreadEl = document.getElementById("spread");
+  var counterEl = document.getElementById("counter");
+  var prevBtn = document.getElementById("prev");
+  var nextBtn = document.getElementById("next");
+  var presetsEl = document.getElementById("presets");
+  var readerEl = document.getElementById("reader");
+  var sheetEl = document.getElementById("sheet");
+
+  var state = { preset: "morning", pages: [], idx: 0, perView: 2, lastFocus: null };
+
+  function used(page) {
+    var last = page.flow.lastElementChild;
+    return last ? last.offsetTop + last.offsetHeight : 0;
+  }
+  function room(page) {
+    return page.flow.clientHeight - used(page);
+  }
+  function overflow(page) {
+    // The last box matters: a bottom margin past the foot paints nothing.
+    return used(page) > page.flow.clientHeight + 2;
+  }
+
+  function addPage() {
+    var el = document.createElement("article");
+    el.className = "page " + (state.pages.length % 2 === 0 ? "verso" : "recto");
+    el.innerHTML =
+      '<div class="frame"><div class="main"><div class="flow"></div>' +
+      '<div class="notes"></div><div class="contout"></div></div></div>' +
+      '<div class="runhead"></div><div class="pgnum"></div>';
+    spreadEl.appendChild(el);
+    var page = {
+      el: el,
+      flow: el.querySelector(".flow"),
+      notes: el.querySelector(".notes"),
+      contout: el.querySelector(".contout"),
+      pgnum: el.querySelector(".pgnum"),
+      runhead: el.querySelector(".runhead"),
+      feats: [],
+      contFrom: null
+    };
+    state.pages.push(page);
+    return page;
+  }
+
+  function breakTo(prev, block) {
+    var page = addPage();
+    var lastFeat = prev.feats.length ? prev.feats[prev.feats.length - 1] : null;
+    if (block && block.feat && block.feat === lastFeat && block.type !== "head" && block.type !== "notice") {
+      page.contFrom = prev;
+      page.contKind = block.feat === "__rundown" ? "rundown" : "feature";
+      var c = document.createElement("p");
+      c.className = "contin";
+      // The final text is set later; hold its height now so the page is measured true.
+      c.textContent = page.contKind === "rundown" ? "The rundown, continued from page 99" : "Continued from page 99";
+      page.flow.appendChild(c);
+      page.continEl = c;
+    }
+    return page;
+  }
+
+  // A picture is a fill knob: keep its aspect, fit it to the room that is left.
+  function shrinkPicture(page, el) {
+    var over = page.flow.scrollHeight - page.flow.clientHeight;
+    var h = el.offsetHeight;
+    if (over <= 0) return false;
+    var nh = h - over - 6;
+    if (nh < 170 || nh < h * 0.62) return false;
+    var w = parseFloat(el.style.width);
+    el.style.width = Math.round((w * nh) / h) + "px";
+    return !overflow(page);
+  }
+
+  function fits(page) {
+    // scrollHeight equals clientHeight when the content is short, so measure the last box.
+    return used(page) <= page.flow.clientHeight - 14;
+  }
+
+  // Trim a text block to the words that fit, leaving a little headroom.
+  function trimToFit(page, el) {
+    var words = el.textContent.split(" ");
+    if (words.length < 2) return null;
+    var lo = 0, hi = words.length - 1, best = 0;
+    while (lo <= hi) {
+      var mid = (lo + hi) >> 1;
+      el.textContent = words.slice(0, mid).join(" ");
+      if (fits(page)) { best = mid; lo = mid + 1; } else { hi = mid - 1; }
+    }
+    if (best < 4) { el.textContent = words.join(" "); return null; }
+    el.textContent = words.slice(0, best).join(" ");
+    return words.slice(best).join(" ");
+  }
+
+  // Put the rest of a split paragraph down on this page, and on later pages if it needs them.
+  function placeRest(page, block, text) {
+    for (var guard = 0; guard < 6; guard++) {
+      var el = bodyElement(block.raw);
+      el.classList.add("runover");
+      el.textContent = text;
+      page.flow.appendChild(el);
+      page.feats.push(block.feat || null);
+      if (!overflow(page)) return page;
+      var rest = page.flow.childElementCount > 1 ? trimToFit(page, el) : null;
+      if (!rest) {
+        page.flow.removeChild(el);
+        page.feats.pop();
+        page = breakTo(page, block);
+        continue;
+      }
+      text = rest;
+      page = breakTo(page, block);
+    }
+    return page;
+  }
+
+  function build(name) {
+    state.preset = name;
+    if (presetsEl) {
+      Array.prototype.forEach.call(presetsEl.children, function (c) {
+        c.setAttribute("aria-pressed", String(c.textContent === M.presets[name].label));
+      });
+    }
+    state.pages = [];
+    spreadEl.innerHTML = "";
+    var stream = streamFor(name);
+    var page = addPage();
+    var i, b, el, rest;
+
+    for (i = 0; i < stream.length; i++) {
+      b = stream[i];
+      if (page.flow.childElementCount && room(page) < b.minRoom) {
+        page = breakTo(page, b);
+      }
+      el = elementFor(b);
+      page.flow.appendChild(el);
+      page.feats.push(b.feat || null);
+
+      if (!overflow(page)) continue;
+
+      if (b.type === "pic" && shrinkPicture(page, el)) continue;
+
+      var isPara = b.type === "bodyblock" && b.raw && b.raw.p !== undefined;
+      rest = isPara && page.flow.childElementCount > 1 ? trimToFit(page, el) : null;
+      if (rest) {
+        page.feats.push(b.feat || null);
+        page = placeRest(breakTo(page, b), b, rest);
+        continue;
+      }
+      page.flow.removeChild(el);
+      page.feats.pop();
+      page = breakTo(page, b);
+      el = elementFor(b);
+      page.flow.appendChild(el);
+      page.feats.push(b.feat || null);
+    }
+    rebalance();
+    finish();
+  }
+
+  // A last line can sit a few pixels past the foot. Trim it and run it on to the next page.
+  function rebalance() {
+    // Measure every page: hidden pages have no layout.
+    state.pages.forEach(function (p) { p.el.hidden = false; });
+    for (var i = 0; i < state.pages.length; i++) {
+      var page = state.pages[i];
+      var guard = 0;
+      while (page.flow.childElementCount > 1 && used(page) > page.flow.clientHeight && guard++ < 12) {
+        var last = page.flow.lastElementChild;
+        if (last.tagName !== "P" || last.classList.contains("runover")) break;
+        var rest = trimToFit(page, last);
+        if (!rest) break;
+        var next = state.pages[i + 1] || addPage();
+        var el = document.createElement("p");
+        el.className = "para runover";
+        el.textContent = rest;
+        var anchor = next.flow.firstElementChild;
+        if (anchor && anchor.classList.contains("contin")) anchor = anchor.nextElementSibling;
+        next.flow.insertBefore(el, anchor || null);
+        next.feats.unshift(page.feats[page.feats.length - 1] || null);
+      }
+    }
+  }
+
+  function finish() {
+    var n = state.pages.length;
+    state.pages.forEach(function (page, i) {
+      page.pgnum.textContent = i + 1;
+      page.runhead.textContent = i === 0 ? "" : M.paper.date;
+      if (page.contFrom) {
+        var from = state.pages.indexOf(page.contFrom) + 1;
+        page.continEl.textContent =
+          page.contKind === "rundown"
+            ? "The rundown, continued from page " + from
+            : "Continued from page " + from;
+        page.contFrom.contout.textContent = "Continued on page " + (i + 1);
+      }
+    });
+
+    var countEl = document.getElementById("pagecount");
+    if (countEl) countEl.textContent = n;
+
+    var last = state.pages[n - 1];
+    var lastUsed = used(last);
+    if (last.flow.clientHeight - lastUsed > 60) last.el.setAttribute("data-air", "intentional");
+    if (last.flow.childElementCount === 1 && last.flow.firstElementChild.classList.contains("endmark")) {
+      last.el.classList.add("end-leaf");
+    }
+
+    state.pages.forEach(function (page) {
+      page.notes.innerHTML = "";
+      var heads = page.flow.querySelectorAll("[data-note]");
+      Array.prototype.forEach.call(heads, function (h) {
+        if (!h.getAttribute("data-note")) return;
+        var note = document.createElement("div");
+        note.className = "note";
+        note.style.top = h.offsetTop + 4 + "px";
+        note.innerHTML = h.getAttribute("data-note");
+        page.notes.appendChild(note);
+      });
+    });
+
+    state.idx = 0;
+    render();
+  }
+
+  /* ---------- view ---------- */
+  function render() {
+    var n = state.pages.length;
+    var per = state.perView;
+    var first = state.idx;
+    var last = Math.min(n, first + per);
+    state.pages.forEach(function (p, i) {
+      p.el.hidden = !(i >= first && i < last);
+      if (p.el.parentNode !== spreadEl) spreadEl.appendChild(p.el);
+    });
+    counterEl.textContent =
+      last - first > 1 ? first + 1 + "\u2013" + last + " of " + n : first + 1 + " of " + n;
+    prevBtn.disabled = first === 0;
+    nextBtn.disabled = last >= n;
+  }
+
+  function applyScale() {
+    var w = stage.clientWidth;
+    var h = stage.clientHeight;
+    var per = w >= 860 ? 2 : 1;
+    if (per !== state.perView) {
+      state.perView = per;
+      state.idx = per === 2 ? state.idx - (state.idx % 2) : state.idx;
+      if (state.idx >= state.pages.length) state.idx = Math.max(0, state.pages.length - per);
+      render();
+    }
+    var s = Math.min(w / (794 * per), h / 1123);
+    spreadEl.style.setProperty("--scale", s.toFixed(4));
+  }
+
+  function step(dir, animate) {
+    var per = state.perView;
+    var next = state.idx + dir * per;
+    if (next < 0 || next >= state.pages.length) return;
+    state.idx = next;
+    render();
+    if (animate) {
+      spreadEl.classList.remove("turn-next", "turn-prev");
+      void spreadEl.offsetWidth;
+      spreadEl.classList.add(dir > 0 ? "turn-next" : "turn-prev");
+    }
+  }
+
+  /* ---------- reader view ---------- */
+  function openReader(id, trigger) {
+    var item = M.items[id];
+    if (!item) return;
+    state.lastFocus = trigger || null;
+    var body = (item.body || [])
+      .map(function (b) {
+        if (b.h !== undefined) return "<h3>" + esc(b.h) + "</h3>";
+        if (b.quote !== undefined)
+          return "<blockquote>" + esc(b.quote) + (b.by ? '<span class="by">' + esc(b.by) + "</span>" : "") + "</blockquote>";
+        return "<p>" + esc(b.p) + "</p>";
+      })
+      .join("");
+    sheetEl.innerHTML =
+      '<button class="close" id="reader-close">Back to page ' + (state.idx + 1) + "</button>" +
+      "<h1>" + esc(item.title) + "</h1>" +
+      '<p class="sub">' + esc(item.creator) + favMark(item.creator) +
+      '<span class="sep">&middot;</span>' + item.minutes + " min read</p>" +
+      (item.deck ? '<p class="deck">' + esc(item.deck) + "</p>" : "") +
+      '<div class="body">' + body + "</div>";
+    readerEl.hidden = false;
+    sheetEl.scrollTop = 0;
+    document.getElementById("reader-close").focus();
+  }
+  function closeReader() {
+    readerEl.hidden = true;
+    sheetEl.innerHTML = "";
+    if (state.lastFocus && state.lastFocus.focus) state.lastFocus.focus();
+  }
+
+  /* ---------- wiring ---------- */
+  function buildPresets() {
+    presetsEl.innerHTML = "";
+    Object.keys(M.presets).forEach(function (key) {
+      var b = document.createElement("button");
+      b.textContent = M.presets[key].label;
+      b.setAttribute("aria-pressed", String(key === state.preset));
+      b.addEventListener("click", function () {
+        if (state.preset === key) return;
+        build(key);
+        Array.prototype.forEach.call(presetsEl.children, function (c) {
+          c.setAttribute("aria-pressed", String(c.textContent === M.presets[key].label));
+        });
+        applyScale();
+      });
+      presetsEl.appendChild(b);
+    });
+  }
+
+  document.getElementById("prev").addEventListener("click", function () { step(-1, true); });
+  document.getElementById("next").addEventListener("click", function () { step(1, true); });
+
+  document.addEventListener("keydown", function (e) {
+    if (!readerEl.hidden) {
+      if (e.key === "Escape") { e.preventDefault(); closeReader(); }
+      return;
+    }
+    if (e.key === "ArrowRight") { e.preventDefault(); step(1, true); }
+    if (e.key === "ArrowLeft") { e.preventDefault(); step(-1, true); }
+  });
+
+  stage.addEventListener("click", function (e) {
+    var t = e.target.closest("[data-open]");
+    if (t) openReader(t.getAttribute("data-open"), t);
+  });
+  readerEl.addEventListener("click", function (e) {
+    if (e.target === readerEl || e.target.id === "reader-close") closeReader();
+  });
+
+  var touch = null;
+  stage.addEventListener("pointerdown", function (e) { touch = { x: e.clientX, y: e.clientY }; });
+  stage.addEventListener("pointerup", function (e) {
+    if (!touch) return;
+    var dx = e.clientX - touch.x;
+    var dy = e.clientY - touch.y;
+    touch = null;
+    if (Math.abs(dx) > 46 && Math.abs(dx) > Math.abs(dy)) step(dx < 0 ? 1 : -1, true);
+  });
+
+  window.addEventListener("resize", function () { applyScale(); });
+
+  function init() {
+    buildPresets();
+    build(state.preset);
+    applyScale();
+  }
+
+  function rebuild() {
+    build(state.preset);
+    applyScale();
+  }
+
+  init();
+  // The page is measured in the real face, so rebuild once the web font has arrived.
+  if (document.fonts) {
+    document.fonts.load('500 16px Newsreader').then(rebuild, rebuild);
+    document.fonts.addEventListener("loadingdone", rebuild);
+  }
+
+  window.__NOTES = { state: state, build: build, streamFor: streamFor };
+})();
+</script>
+</body>
+</html>

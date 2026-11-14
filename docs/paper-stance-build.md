@@ -1,3 +1,7 @@
+> **Expired on 13 November 2026.** This document describes the previous composition
+> direction, which the owner has retired. It is kept as a record. Do not use it to
+> design or build. The current direction is `docs/curated-edition-design.md`.
+
 # Build spec: procedural stances, pages and the spacing banker
 
 > **Status:** build specification, January 2027. Companion to
@@ -234,7 +238,7 @@ Selection: exact fit first, then editorial value, then the smallest change. A pa
 may take **one** artistic banker (pull quote or statistic) and any number of
 structural ones (subhead, measure).
 
-## Do not copy from the workbench without reading `docs/workbench-reuse.md`
+## Do not copy from the workbench without reading `docs/archive/workbench-reuse.md`
 
 Two examples of code that passes a check and worsens the paper: `cleaning.py` removes
 every repeated image identity by default (repetition is not proof of decoration), and

@@ -1,5 +1,9 @@
 # ADR-0059: A block's spare slots come from the archive, and never from the window's place
 
+> **Expired on 13 November 2026** by owner decision (`docs/curated-edition-design.md` §13).
+> It governs the previous composition direction. A new ADR for the curated-edition engine
+> will supersede it. Its stated status below is historical.
+
 - **Status:** accepted
 - **Date:** 2026-11-08
 - **Accepted:** 2026-11-08

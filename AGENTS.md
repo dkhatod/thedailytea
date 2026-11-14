@@ -7,7 +7,6 @@ A newspaper-style aggregator. Design considering scale: `docs/ARCHITECTURE.md`.
 - `harness` means `uv run harness/bin/harness.py`; use `<command> --help` for
   syntax. `harness/README.md` documents the workflow and capture rules.
 - **Composition workbench** (`scripts/composition_workbench/`): read its `README.md` first.
-- Personal workflow: read `harness-local/AGENTS.md` if it exists.
 
 ## Before you start: understand and align
 
@@ -30,6 +29,10 @@ A newspaper-style aggregator. Design considering scale: `docs/ARCHITECTURE.md`.
 `docs/` is the product's documentation and it ships to everyone: architecture, ADRs, API, data model,
 tests, the studies that record what the engine does. Write there when the document is true for anyone who
 reads the repo.
+
+`docs/README.md` is the front door: it names the documents that define the current
+direction. A document that starts with **Expired** or **Partly expired** is a record, not
+an instruction; do not design or justify new work from it.
 
 Personal planning, PR notes, handoffs, briefs, and agent workflow notes are not
 product documentation. The owner's notes live in untracked

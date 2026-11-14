@@ -1,5 +1,9 @@
 # ADR-0074: the picture pays, and a cue names the block it sends you to
 
+> **Expired on 13 November 2026** by owner decision (`docs/curated-edition-design.md` §13).
+> It governs the previous composition direction. A new ADR for the curated-edition engine
+> will supersede it. Its stated status below is historical.
+
 > **Repeat-image history:** item 6 is superseded by accepted
 > [ADR-0075 amendment 03](0075-amendment-03-image-repeats.md); its implementation is pending.
 > This notice does not change the status of this ADR's other decisions.

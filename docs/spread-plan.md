@@ -1,3 +1,7 @@
+> **Expired on 13 November 2026.** This document describes the previous composition
+> direction, which the owner has retired. It is kept as a record. Do not use it to
+> design or build. The current direction is `docs/curated-edition-design.md`.
+
 # The Spread: intent, composition, ledger, provenance
 
 **Status:** design note plus a working workbench generator

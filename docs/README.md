@@ -9,6 +9,20 @@ Do not read these cover to cover. Each file states its own "Source of truth
 for:" line at the top. When two files disagree, the one that owns the topic
 wins, and the other is drift — fix it.
 
+## Current direction
+
+The owner retired the previous composition direction on 13 November 2026. The
+product is being rebuilt on a new engine. These files define it.
+
+| File | What it is |
+|---|---|
+| [`curated-edition-design.md`](curated-edition-design.md) | The new direction, part one: the feel, the shape of an edition, the reader's choices, how the engine selects. §13 states the decisions. |
+| [`curated-edition-page-kit.md`](curated-edition-page-kit.md) | The page kit the new direction builds to: the page, its parts, its rules. |
+| [`curated-edition-implementation-plan.md`](curated-edition-implementation-plan.md) | The draft plan to build it: five shaping decisions, the steps, the proofs, the risks. |
+| [`mockups/curated-edition/README.md`](mockups/curated-edition/README.md) | The browser mockups that test the look and the page structure. |
+
+Part two of the design, the look and the layout, is not written yet.
+
 ## Read in this order
 
 The first four explain the system. The rest are reference.
@@ -19,40 +33,37 @@ The first four explain the system. The rest are reference.
 | 2 | [`data-model.md`](data-model.md) | Invariants, relationships in prose, retention rules |
 | 3 | [`schema.md`](schema.md) | The DDL and the ER diagram |
 | 4 | [`plugins.md`](plugins.md) | Plugin manifest, SDK, fetch layer, trust model |
-| 5 | [`composition.md`](composition.md) | Composer pipeline, ranker interface, reason codes |
 
 ## Reference
 
 | File | Source of truth for |
 |---|---|
 | [`auth-and-api.md`](auth-and-api.md) | Auth flow, roles, API conventions, endpoints, instance config |
-| [`layout-and-rendering.md`](layout-and-rendering.md) | Layout JSON schema, renderer registry, print, sharing |
-| [`paper-page-design.md`](paper-page-design.md) | Page shape: columns, hierarchy, media panels |
-| [`page-contract.md`](page-contract.md) | The page contract the composer must hold: invariants, reason codes |
-| [`composer-design.md`](composer-design.md) | Composer engine internals: stages, pagination, pointer resolution |
 | [`reader-rebuild-design.md`](reader-rebuild-design.md) | Reader rebuild: model, camera, gestures, state machine |
-| [`uncropped-paper-design.md`](uncropped-paper-design.md) | Measured, uncropped paper placements (ADR-0016) |
 | [`user-flows.md`](user-flows.md) | End-to-end interaction sequences |
 | [`onboarding.md`](onboarding.md) | Guided onboarding, catalog, first-edition flow |
+| [`homepage-design.md`](homepage-design.md) | The `/home` and `/sources` separation |
 | [`extension-seams.md`](extension-seams.md) | Every reserved seam, the retention registry, the core/features split |
 | [`testing-and-deployment.md`](testing-and-deployment.md) | CI gates, test strategy, deployment, observability |
+| [`job-failure-observability-design.md`](job-failure-observability-design.md) | Job failure events, and what a log may never carry |
+| [`notebook-source-discovery-design.md`](notebook-source-discovery-design.md) | Notebook sources and the notes built from them |
+| [`reading-notebook-design.md`](reading-notebook-design.md) | The reading-led notebook: the `/notes` surface |
+| [`composition.md`](composition.md) | Composition pipeline, ranker interface, reason codes |
+| [`baseline-provenance.md`](baseline-provenance.md) | What a comparison may claim: A, B, A′ and the record every one carries |
+| [`decisions-log.md`](decisions-log.md) | The durable ledger: decided, hypothesis, not proved |
 | [`decisions.md`](decisions.md) | Why each choice was made. Short entries. Read when something seems odd. |
 | [`KNOWN-ISSUES.md`](KNOWN-ISSUES.md) | Diagnosed problems and their resolutions |
 
-## The paper overhaul (current)
+`composition.md`, `baseline-provenance.md`, `data-model.md`, `decisions.md`,
+`decisions-log.md`, `extension-seams.md`, `schema.md`, `user-flows.md` and
+`ARCHITECTURE.md` state a "Partly expired" note at the top. The sections it names
+describe the previous composition direction and are kept only until the code
+changes.
 
-| File | Source of truth for |
-|---|---|
-| [`paper-north-star.md`](paper-north-star.md) | The feel: the promise, six beats, seven principles, creative acceptance |
-| [`paper-task-plan.md`](paper-task-plan.md) | The task ladder and every handoff, evidence first |
-| [`handoffs/`](handoffs/) | One self-contained file per agent task, plus the manager and visual-review process |
-| [`paper-pages.md`](paper-pages.md) | Page vocabulary, settings as constraints, the break-up catalogue |
-| [`paper-stance-build.md`](paper-stance-build.md) | The six passes, the banker catalogue, the traps |
-| [`paper-engine.md`](paper-engine.md) | The critic and the board: how design became measurable |
-| [`composer-replacement-plan.md`](composer-replacement-plan.md) | Four hypotheses, the evidence that chooses one, the boundary |
-| [`baseline-provenance.md`](baseline-provenance.md) | What a comparison may claim: A, B, A′ and the record every one carries |
-| [`workbench-reuse.md`](workbench-reuse.md) | What to reuse from the workbench, and what not to copy |
-| [`studies/index.html`](studies/index.html) | The labelled visual reference set, owner-aligned first |
+## Expired documents
+
+The documents of the previous composition direction, and their records, are in
+[`archive/`](archive/). Nothing there is authoritative; it is kept as a record.
 
 ## Architecture decision records
 
@@ -61,7 +72,8 @@ Long-form records for **gated** and **spec** doc triggers live in
 `decisions.md` records *what* was decided; an ADR records the debate.
 
 `decisions.md` numbers and ADR numbers are independent. An ADR does not need to
-match a row in the decisions table.
+match a row in the decisions table. ADRs marked "Expired" under their title
+govern the previous composition direction; their stated status is historical.
 
 ## Conventions
 

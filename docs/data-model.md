@@ -1,5 +1,9 @@
 # Data model
 
+> **Partly expired (13 November 2026).** These sections describe the previous composition
+> direction and are kept only until the code changes: §5 Editions, the `layout` and
+> `edition_items` block columns. See `docs/curated-edition-design.md` §13.
+
 > Source of truth for: invariants, relationships in prose, retention rules.
 > The concrete DDL and the ER diagram live in `docs/schema.md`.
 > End-to-end interaction sequences live in `docs/user-flows.md`.

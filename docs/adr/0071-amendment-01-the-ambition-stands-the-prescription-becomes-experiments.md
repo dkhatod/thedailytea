@@ -1,5 +1,9 @@
 # ADR-0071 · Amendment 01: the ambition stands; the prescription becomes experiments
 
+> **Expired on 13 November 2026** by owner decision (`docs/curated-edition-design.md` §13).
+> It governs the previous composition direction. A new ADR for the curated-edition engine
+> will supersede it. Its stated status below is historical.
+
 - **Status:** **accepted by the owner** (2026-11-11) — this amendment revises ADR-0071, it does not replace it. ADR-0071 is
   accepted **as amended**; where the two disagree, this document wins.
 - **Date:** 11 November 2026.

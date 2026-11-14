@@ -1,5 +1,9 @@
 # ADR-0082: the composer flag, and the plan stored beside the layout
 
+> **Expired on 13 November 2026** by owner decision (`docs/curated-edition-design.md` §13).
+> It governs the previous composition direction. A new ADR for the curated-edition engine
+> will supersede it. Its stated status below is historical.
+
 - **Status:** **accepted by the owner** (2026-11-11). The code is `00d497fe` · `2b46c8fa` · `a0fc14cc` ·
   `0226feac`; the flag is a profile setting, the plan is stored beside the layout, and a refusal falls back with a
   reason.

@@ -1,3 +1,7 @@
+> **Expired on 13 November 2026.** This document describes the previous composition
+> direction, which the owner has retired. It is kept as a record. Do not use it to
+> design or build. The current direction is `docs/curated-edition-design.md`.
+
 # What to grade, now
 
 A scope note for the owner and any reviewer, so a review judges what this milestone

@@ -1,5 +1,9 @@
 # ADR-0040: Every body kind is measured, or it is refused loudly
 
+> **Expired on 13 November 2026** by owner decision (`docs/curated-edition-design.md` §13).
+> It governs the previous composition direction. A new ADR for the curated-edition engine
+> will supersede it. Its stated status below is historical.
+
 | | |
 |---|---|
 | **Status** | Accepted |

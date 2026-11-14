@@ -1,3 +1,7 @@
+> **Expired on 13 November 2026.** This document describes the previous composition
+> direction, which the owner has retired. It is kept as a record. Do not use it to
+> design or build. The current direction is `docs/curated-edition-design.md`.
+
 # The task plan: evidence first, foundation gated
 
 > **For the implementing agent:** read this page, then `AGENTS.md`, then the docs listed
@@ -189,7 +193,7 @@ workbench output; no claim about a composer is made from a screenshot alone.
 ```text
 You are implementing T2 (probe what the current system can express) in the The Daily Tea
 repo. Read AGENTS.md, docs/paper-north-star.md, docs/baseline-provenance.md and
-docs/workbench-reuse.md first.
+docs/archive/workbench-reuse.md first.
 
 For each of the four frozen snapshots, produce the best edition the current system can
 make, capture it, and write docs/e2-probe.md: what it already expresses (with page
@@ -272,7 +276,7 @@ revisit; ADR-0071 is updated to reflect the outcome (accepted, amended, or withd
 
 ```text
 You are implementing T4 (the architecture decision) in the The Daily Tea repo. Read
-AGENTS.md, docs/composer-replacement-plan.md, docs/e2-probe.md, the T3 verdict and
+AGENTS.md, docs/archive/composer-replacement-plan.md, docs/e2-probe.md, the T3 verdict and
 docs/baseline-provenance.md first.
 
 Write docs/adr/0072-composition-architecture-decision.md choosing A, B, C or D for how the
@@ -312,8 +316,8 @@ discover what the engine actually needs:
 |---|---|---|
 | **S0** | correctness pass: F1 numeric validation, the lead-extent bug, the backwards pointer, the index-row clip | tests reproduce each defect and fail before the fix; gate green |
 | **S1** | one end-to-end slice: a source-faithful lead + continuation, a small intent contract, a plan, a rendered result in the real reader | reads as a page at 15px; nothing invented, nothing lost, nothing clipped; reviewed against the reference and stressed on a sparse and an image-heavy day |
-| **S2** | decided: 139 elements, 102 kept, 15 amended, 5 dropped, 17 proposals; six adopted invariants | [ADR-0072 amendment 01](adr/0072-amendment-01-vocabulary.md) **accepted** 2026-11-10 |
-| *review scope* | what this milestone claims, and what a reviewer should not grade yet | [`docs/review-scope.md`](review-scope.md) |
+| **S2** | decided: 139 elements, 102 kept, 15 amended, 5 dropped, 17 proposals; six adopted invariants | [ADR-0072 amendment 01](../adr/0072-amendment-01-vocabulary.md) **accepted** 2026-11-10 |
+| *review scope* | what this milestone claims, and what a reviewer should not grade yet | [`docs/archive/review-scope.md`](review-scope.md) |
 | **S3** | first pass: remove the five live drops with the right check each, and the vocabulary register test | a grep/surface test per drop, register test green |
 | **S4** | seed order 4 → 1 → 3 → 2: account twice, then move-and-say-so, then break by capacity, then number-as-data | each item's falsifier on a complete small edition |
 | **F2–F5** | build only what S2 kept | each proved on the four frozen snapshots |
@@ -327,8 +331,8 @@ These remain worth remembering, and are already documented where noted:
 
 - **A production omission needs a structured reason** — `docs/paper-pages.md` (settings as
   constraints, `unmet`/`block-conflict`).
-- **Two voices converged on the same decisions** — `docs/paper-engine.md`; it is now a
-  warning, not a proud result (`docs/workbench-reuse.md`).
+- **Two voices converged on the same decisions** — `docs/archive/paper-engine.md`; it is now a
+  warning, not a proud result (`docs/archive/workbench-reuse.md`).
 - **The workbench "production-solver" is a diagnostic partial plan** — named in
   `docs/baseline-provenance.md`; keep the label in any report.
 - **Prove a last-resort reason justifies the last resort** — the critic's `flat`/`hollow`

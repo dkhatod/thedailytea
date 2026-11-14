@@ -1,5 +1,9 @@
 # Extension seams
 
+> **Partly expired (13 November 2026).** These sections describe the previous composition
+> direction and are kept only until the code changes: §1 the seam rows that reserve
+> `DecisionProvider` stages and layout feeds. See `docs/curated-edition-design.md` §13.
+
 > Source of truth for: every reserved seam and its future consumer, the
 > retention registry, the core/features split.
 

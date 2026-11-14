@@ -1,5 +1,9 @@
 # ADR-0078: a look is chosen by what the item carries
 
+> **Expired on 13 November 2026** by owner decision (`docs/curated-edition-design.md` §13).
+> It governs the previous composition direction. A new ADR for the curated-edition engine
+> will supersede it. Its stated status below is historical.
+
 - **Status:** **accepted by the owner** (2026-11-11), after a review that corrected four cases. Acceptance is not
   implementation: the derivation, the per-item rule and the picture policy are proved by tests, while §4's truthful
   refusal (`requested` / `adjusted_from` / the refused candidate, and a block's `subject`) is **TASK-DK0266** and is not

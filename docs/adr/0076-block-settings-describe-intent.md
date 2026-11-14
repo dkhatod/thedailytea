@@ -1,5 +1,9 @@
 # ADR-0076: A block's settings describe intent; the look, width and height are the composer's
 
+> **Expired on 13 November 2026** by owner decision (`docs/curated-edition-design.md` §13).
+> It governs the previous composition direction. A new ADR for the curated-edition engine
+> will supersede it. Its stated status below is historical.
+
 - **Status:** **accepted by the owner** (2026-11-11). Acceptance is not implementation: the derived
   look/width/height, the silent save and the conditional wording are proved by tests, and no rendered
   page has been judged.

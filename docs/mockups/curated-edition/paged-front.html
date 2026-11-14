@@ -1,0 +1,1207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Daily Tea — paged front page (mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400;0,6..96,500;0,6..96,700;1,6..96,400&family=Spectral:ital,wght@0,300;0,400;0,500;0,600;1,400;1,500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --stock: #f2f0e8;
+    --ink: #17150f;
+    --ink-2: #47443b;
+    --ink-3: #6e6a5d;
+    --hair: #bdb8a5;
+    --hair-soft: #d3cfbe;
+    --spot: #8c3226;
+    --page-w: 794px;
+    --page-h: 1123px;
+    --body: 12.6px;
+    --body-lead: 1.5;
+    --app: #1b1e21;
+    --app-ink: #cfcdc4;
+    --app-ink-dim: #8d8b83;
+    --ease: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: var(--app);
+    color: var(--ink);
+    font-family: "Spectral", Georgia, "Times New Roman", serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---------- reader chrome (outside the page frame) ---------- */
+
+  .app { position: fixed; inset: 0; display: flex; flex-direction: column; }
+
+  .appbar {
+    height: 40px;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 0 16px;
+    color: var(--app-ink);
+    font-family: "Spectral", Georgia, serif;
+    font-size: 12px;
+    letter-spacing: 0.02em;
+  }
+
+  .presets { display: flex; align-items: center; gap: 2px; }
+
+  .presets button {
+    appearance: none;
+    border: 0;
+    background: none;
+    color: var(--app-ink-dim);
+    font: inherit;
+    letter-spacing: 0.02em;
+    padding: 6px 10px;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+
+  .presets button[aria-pressed="true"] { color: #f6f4ec; background: #2c3136; }
+  .presets button:hover { color: #f6f4ec; }
+
+  .disclaimer {
+    margin: 0;
+    color: var(--app-ink-dim);
+    font-size: 10.5px;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }
+
+  .stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .spread {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    display: flex;
+    gap: 26px;
+    transform-origin: center center;
+    transform: translate(-50%, -50%);
+    will-change: transform;
+  }
+
+  /* ---------- the page ---------- */
+
+  .page-blank {
+    width: var(--page-w);
+    height: var(--page-h);
+    flex: none;
+  }
+
+  .page {
+    position: relative;
+    width: var(--page-w);
+    height: var(--page-h);
+    flex: none;
+    background: var(--stock);
+    color: var(--ink);
+    overflow: hidden;
+    box-shadow: 0 22px 48px rgba(0, 0, 0, 0.42), 0 2px 0 rgba(255, 255, 255, 0.06);
+    transition: opacity 170ms var(--ease), transform 170ms var(--ease);
+  }
+
+  .turn-out { opacity: 0; }
+  .turn-next.turn-out { transform: translateX(-18px); }
+  .turn-prev.turn-out { transform: translateX(18px); }
+
+  .sheet {
+    position: absolute;
+    inset: 0;
+    padding: 34px 46px 54px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .band {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    column-gap: 12px;
+    row-gap: 12px;
+    align-items: stretch;
+    margin-bottom: 13px;
+  }
+
+  .band:last-child { margin-bottom: 0; }
+
+  .col { min-width: 0; }
+
+  /* column rules, as a paper prints them */
+  .band.ruled > .col + .col { border-left: 1px solid var(--hair-soft); padding-left: 12px; }
+
+  .folio {
+    position: absolute;
+    left: 46px;
+    right: 46px;
+    bottom: 20px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 8.6px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    border-top: 1px solid var(--hair-soft);
+    padding-top: 6px;
+  }
+
+  /* ---------- masthead ---------- */
+
+  .masthead { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
+
+  .paper-name {
+    font-family: "Bodoni Moda", Georgia, serif;
+    font-weight: 700;
+    font-size: 62px;
+    line-height: 0.92;
+    letter-spacing: -0.012em;
+    margin: 0;
+  }
+
+  .masthead-meta {
+    text-align: right;
+    font-size: 9.4px;
+    line-height: 1.5;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+    padding-bottom: 4px;
+  }
+
+  .rule-thick { border-top: 3px solid var(--ink); margin: 10px 0 0; }
+  .rule-thin { border-top: 1px solid var(--ink); margin: 3px 0 0; }
+
+  .size-line {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 18px;
+    font-size: 9.6px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+    padding: 6px 0 0;
+  }
+
+  .size-line .statement {
+    font-size: 13px;
+    line-height: 1.35;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--ink);
+    margin: 0;
+    max-width: 62%;
+  }
+
+  .size-line .extent { margin: 0; text-align: right; white-space: nowrap; }
+
+  .rail-fill { margin-top: 10px; }
+
+  .mt { margin-top: 10px; }
+
+  .rail-row { margin-top: 6px; }
+
+  .rgroup + .rgroup { margin-top: 9px; }
+
+  .notice + .notice { margin-top: 9px; }
+
+  .brief-block { margin-top: 11px; }
+  .brief-block:first-child { margin-top: 0; }
+  .brief-block .kicker { margin-bottom: 3px; }
+
+  .up-line {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    align-items: baseline;
+    margin: 0;
+    padding: 3px 0;
+    border-bottom: 1px dotted var(--hair-soft);
+    font-size: 10.4px;
+    line-height: 1.3;
+  }
+
+  .up-line span:last-child { color: var(--ink-3); font-size: 9.2px; white-space: nowrap; }
+
+  .endmark { text-align: center; padding-top: 6px; }
+  .endmark .rule-thin { display: block; margin: 0 auto 8px; width: 120px; }
+  .endmark p {
+    margin: 0;
+    font-size: 9.2px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+
+  /* ---------- headings ---------- */
+
+  .lead-head {
+    font-family: "Bodoni Moda", Georgia, serif;
+    font-weight: 500;
+    font-size: 44px;
+    line-height: 1.02;
+    letter-spacing: -0.008em;
+    margin: 0 0 8px;
+    text-wrap: balance;
+  }
+
+  .sec-head {
+    font-family: "Bodoni Moda", Georgia, serif;
+    font-weight: 500;
+    font-size: 26px;
+    line-height: 1.08;
+    margin: 0 0 6px;
+    text-wrap: balance;
+  }
+
+  .notice-head {
+    font-family: "Bodoni Moda", Georgia, serif;
+    font-weight: 500;
+    font-size: 19px;
+    line-height: 1.14;
+    margin: 0 0 4px;
+  }
+
+  .brief-head {
+    font-family: "Bodoni Moda", Georgia, serif;
+    font-weight: 500;
+    font-size: 16px;
+    line-height: 1.16;
+    margin: 0 0 3px;
+  }
+
+  .deck {
+    font-size: 14.4px;
+    line-height: 1.38;
+    font-style: italic;
+    color: var(--ink-2);
+    margin: 0 0 8px;
+  }
+
+  .kicker {
+    font-size: 8.8px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    font-weight: 600;
+    color: var(--spot);
+    margin: 0 0 5px;
+  }
+
+  .byline {
+    font-size: 9.4px;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+    margin: 0 0 10px;
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    flex-wrap: wrap;
+  }
+
+  .section-label {
+    font-size: 9.4px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    font-weight: 600;
+    color: var(--ink);
+    border-bottom: 1.5px solid var(--ink);
+    padding-bottom: 3px;
+    margin: 0 0 7px;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .section-label span { font-weight: 400; color: var(--ink-3); letter-spacing: 0.1em; }
+
+  /* ---------- text ---------- */
+
+  .flow { columns: 1; column-gap: 12px; column-fill: balance; text-align: justify; hyphens: auto; }
+  .flow-2 { columns: 2; }
+  .flow-3 { columns: 3; }
+
+  .prose p, .flow p {
+    margin: 0 0 0.62em;
+    font-size: var(--body);
+    line-height: var(--body-lead);
+    text-indent: 1.1em;
+  }
+
+  .prose p:first-child, .flow p:first-child, .prose p.first, .flow p.first { text-indent: 0; }
+
+  .prose h4, .flow h4 {
+    font-size: 10.4px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    font-weight: 600;
+    margin: 0.9em 0 0.4em;
+    break-after: avoid-column;
+    break-inside: avoid;
+    text-align: left;
+  }
+
+  .prose blockquote, .flow blockquote {
+    margin: 0.5em 0 0.7em;
+    padding: 2px 0 2px 10px;
+    border-left: 2px solid var(--spot);
+    font-style: italic;
+    font-size: 12.4px;
+    line-height: 1.45;
+    break-inside: avoid;
+    text-align: left;
+  }
+
+  .prose blockquote cite, .flow blockquote cite {
+    display: block;
+    font-style: normal;
+    font-size: 8.8px;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+    margin-top: 4px;
+  }
+
+  .dropcap::first-letter {
+    font-family: "Bodoni Moda", Georgia, serif;
+    font-size: 38px;
+    line-height: 0.82;
+    float: left;
+    padding: 4px 5px 0 0;
+    font-weight: 500;
+  }
+
+  .cue {
+    font-size: 9.4px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--spot);
+    margin: 8px 0 0;
+    border-top: 1px solid var(--hair-soft);
+    padding-top: 5px;
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .cue.tail { border-top: 0; border-bottom: 1px solid var(--hair-soft); padding: 0 0 5px; margin: 0 0 8px; }
+
+  .readlink {
+    appearance: none;
+    border: 0;
+    background: none;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    text-decoration: none;
+  }
+
+  .readlink:hover { color: var(--spot); }
+  .readlink:focus-visible { outline: 2px solid var(--spot); outline-offset: 3px; }
+
+  /* ---------- reasons ---------- */
+
+  .reasons { list-style: none; margin: 0; padding: 0; }
+
+  .reasons li {
+    font-size: 10.2px;
+    line-height: 1.4;
+    color: var(--ink-2);
+    padding: 0 0 4px 10px;
+    position: relative;
+  }
+
+  .reasons li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 5px;
+    width: 4px;
+    height: 4px;
+    background: var(--spot);
+  }
+
+  .reasons .control { color: var(--ink-3); }
+
+  .howmade { break-inside: avoid; }
+  .howmade h4 { margin-top: 0; }
+
+  .howmade dt { font-size: 10.4px; font-weight: 600; margin-top: 5px; }
+  .howmade dd { margin: 0; }
+
+  /* ---------- favourites / sample marks ---------- */
+
+  .fav::after {
+    content: "\25C6";
+    font-size: 0.62em;
+    vertical-align: 0.28em;
+    margin-left: 3px;
+    color: var(--spot);
+  }
+
+  .sample {
+    font-size: 8.2px;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    border: 1px solid var(--hair);
+    padding: 0 3px;
+    white-space: nowrap;
+  }
+
+  .legend {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 8.6px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    border-top: 1px solid var(--hair-soft);
+    padding-top: 5px;
+    margin-top: auto;
+  }
+
+  /* ---------- rundown ---------- */
+
+  .rundown { list-style: none; margin: 0; padding: 0; }
+
+  .rundown li {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    border-bottom: 1px dotted var(--hair-soft);
+    padding: 3.2px 0;
+    break-inside: avoid;
+  }
+
+  .rundown .t { font-size: 11px; line-height: 1.25; }
+  .rundown .m { font-size: 9.2px; letter-spacing: 0.05em; color: var(--ink-3); white-space: nowrap; }
+  .rundown .t small { font-size: 9.4px; color: var(--ink-2); letter-spacing: 0.02em; }
+
+  /* ---------- notices ---------- */
+
+  .notice { display: flex; gap: 12px; align-items: flex-start; }
+  .notice-body { min-width: 0; }
+
+  .facts {
+    font-size: 10px;
+    line-height: 1.45;
+    letter-spacing: 0.06em;
+    color: var(--ink-2);
+    margin: 0 0 6px;
+  }
+
+  .facts b { color: var(--ink); font-weight: 600; }
+
+  .tracks {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    columns: 2;
+    column-gap: 12px;
+    font-size: 10px;
+    line-height: 1.55;
+  }
+
+  .tracks li { display: flex; gap: 6px; break-inside: avoid; }
+  .tracks li i { font-style: normal; color: var(--ink-3); min-width: 10px; }
+
+  .tracks-3 { columns: 3; }
+
+  /* ---------- art ---------- */
+
+  .art {
+    position: relative;
+    display: block;
+    width: 100%;
+    overflow: hidden;
+    background: #ddd8c9;
+    break-inside: avoid;
+    border: 1px solid rgba(23, 21, 15, 0.14);
+  }
+
+  .art .wash {
+    position: absolute;
+    inset: 0;
+    background-image:
+      repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.18) 0 2px, rgba(0, 0, 0, 0.05) 2px 4px);
+    mix-blend-mode: multiply;
+  }
+
+  .art .plate {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(120% 90% at 24% 18%, var(--c2) 0%, transparent 62%),
+      radial-gradient(90% 80% at 82% 78%, var(--c3) 0%, transparent 58%),
+      linear-gradient(168deg, var(--c1) 0%, var(--c1) 100%);
+  }
+
+  .art .meta {
+    position: absolute;
+    left: 5px;
+    right: 5px;
+    bottom: 4px;
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 7.6px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.86);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+  }
+
+  .art.small .meta { font-size: 7px; }
+
+  /* ---------- turn controls ---------- */
+
+  .turnbar {
+    flex: none;
+    height: 54px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    color: var(--app-ink);
+  }
+
+  .turnbar button {
+    appearance: none;
+    border: 1px solid #3a4046;
+    background: #23282d;
+    color: var(--app-ink);
+    font: inherit;
+    font-size: 13px;
+    padding: 7px 13px;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+
+  .turnbar button:hover:not(:disabled) { background: #2c3238; color: #f6f4ec; }
+  .turnbar button:disabled { opacity: 0.35; cursor: default; }
+  .turnbar button:focus-visible { outline: 2px solid #8fb0c4; outline-offset: 2px; }
+
+  .position {
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--app-ink-dim);
+    min-width: 92px;
+    text-align: center;
+  }
+
+  /* ---------- reader view ---------- */
+
+  .reader {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: rgba(16, 18, 20, 0.9);
+    display: flex;
+    justify-content: center;
+    padding: 22px 16px;
+  }
+
+  .reader[hidden] { display: none; }
+
+  .reader-sheet {
+    width: min(720px, 100%);
+    max-height: 100%;
+    overflow-y: auto;
+    background: var(--stock);
+    color: var(--ink);
+    padding: 44px 56px 56px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+    overscroll-behavior: contain;
+  }
+
+  .reader-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    border-bottom: 1px solid var(--hair);
+    padding-bottom: 8px;
+    margin-bottom: 20px;
+    font-size: 9.6px;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+
+  .reader-bar button {
+    appearance: none;
+    border: 1px solid var(--ink-2);
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    font-size: 9.6px;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    padding: 5px 9px;
+    cursor: pointer;
+  }
+
+  .reader-bar button:hover { background: rgba(23, 21, 15, 0.07); }
+  .reader-bar button:focus-visible { outline: 2px solid var(--spot); outline-offset: 2px; }
+
+  .reader-sheet .lead-head { font-size: 40px; }
+  .reader-sheet .prose p { font-size: 15px; line-height: 1.62; }
+  .reader-sheet .prose h4 { font-size: 11px; }
+  .reader-sheet .prose blockquote { font-size: 15px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .page, .turn-out { transition: none !important; }
+    .turn-out { transform: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="appbar">
+    <div class="presets" role="group" aria-label="Preset">
+      <button type="button" data-preset="morning" aria-pressed="true">Morning tea</button>
+      <button type="button" data-preset="weekend" aria-pressed="false">Weekend</button>
+    </div>
+    <p class="disclaimer">Mockup. Fictional material. Not the product.</p>
+  </div>
+  <div class="stage" id="stage">
+    <div class="spread" id="spread"></div>
+  </div>
+  <div class="turnbar">
+    <button type="button" id="prev" aria-label="Previous page">‹ Previous</button>
+    <span class="position" id="position">1 of 2</span>
+    <button type="button" id="next" aria-label="Next page">Next ›</button>
+  </div>
+</div>
+<div class="reader" id="reader" hidden>
+  <div class="reader-sheet" id="reader-sheet"></div>
+</div>
+<script src="material.js"></script>
+<script>
+(() => {
+  "use strict";
+
+  const M = window.MATERIAL;
+  const IT = M.items;
+  const PAGE_W = 794;
+  const PAGE_H = 1123;
+
+  /* ---------- fixture text, printed unchanged ---------- */
+
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  const isFav = (creator) => M.favourites.indexOf(creator) >= 0;
+  const favSpan = (text, creator, cls) => `<span class="${cls || ""}${isFav(creator) ? " fav" : ""}">${esc(text)}</span>`;
+
+  const lengthLabel = (it) => {
+    if (it.kind === "video") return it.minutes + " min watch";
+    if (it.kind === "album" || it.kind === "track" || it.kind === "podcast") return it.minutes + " min listen";
+    if (it.kind === "episode") return it.minutes + " min";
+    return it.minutes + " min read";
+  };
+
+  const sampleMark = (it) => (it.synthetic ? ' <span class="sample">sample</span>' : "");
+
+  function art(id, cls) {
+    const a = IT[id] && IT[id].art;
+    if (!a) return "";
+    const ratio = a.aspect.replace(":", "/");
+    return `<span class="art ${cls || ""}" style="aspect-ratio:${ratio};--c1:${a.palette[0]};--c2:${a.palette[1]};--c3:${a.palette[2]}">` +
+      '<span class="plate"></span><span class="wash"></span>' +
+      `<span class="meta"><span>${esc(a.label)}</span><span>${esc(a.kind)}</span></span></span>`;
+  }
+
+  /* ---------- reasons (fill the fixture's own params) ---------- */
+
+  function reasonSentences(reasons) {
+    return reasons.map(([code, params]) => {
+      const r = M.reasonText[code];
+      let says = r.says;
+      Object.keys(params).forEach((k) => { says = says.split("{" + k + "}").join(String(params[k])); });
+      return { says: says, control: r.control };
+    });
+  }
+
+  /* ---------- body blocks ---------- */
+
+  function bodyBlocks(id, from, to, opts) {
+    const o = opts || {};
+    const body = IT[id].body;
+    const out = [];
+    for (let i = from; i <= to; i++) {
+      const b = body[i];
+      if (!b) continue;
+      if (b.p) {
+        const first = i === from;
+        const cls = [first ? "first" : "", first && o.dropcap ? "dropcap" : ""].filter(Boolean).join(" ");
+        out.push(`<p${cls ? ` class="${cls}"` : ""}>${esc(b.p)}</p>`);
+      } else if (b.h) {
+        out.push(`<h4>${esc(b.h)}</h4>`);
+      } else if (b.quote) {
+        out.push(`<blockquote>${esc(b.quote)}<cite>${esc(b.by)}</cite></blockquote>`);
+      }
+    }
+    return out.join("");
+  }
+
+  /* ---------- rundown lines ---------- */
+
+  function rundownLine(id) {
+    const it = IT[id];
+    const meta = it.kind === "upcoming" ? esc(it.when) : esc(lengthLabel(it));
+    const sub = it.kind === "upcoming" ? esc(it.creator) : esc(it.creator);
+    return `<li><span class="t">${esc(it.title)}${sampleMark(it)}<br><small class="${isFav(it.creator) ? "fav" : ""}">${sub}</small></span><span class="m">${meta}</span></li>`;
+  }
+
+  function rundown(groupId, from, to) {
+    const g = M.groups.filter((x) => x.id === groupId)[0];
+    const ids = g.items.slice(from === undefined ? 0 : from, to === undefined ? g.items.length : to);
+    return '<div class="rgroup"><p class="section-label">' + esc(g.label) + "<span>" + ids.length + "</span></p>" +
+      '<ul class="rundown">' + ids.map(rundownLine).join("") + "</ul></div>";
+  }
+
+  /* ---------- notices (the item in its native form) ---------- */
+
+  const OPEN = (id) => (IT[id].body ? ` data-open="${id}"` : "");
+  const title = (id, cls) => `<button type="button" class="readlink ${cls}"${OPEN(id)}>${esc(IT[id].title)}</button>`;
+
+  function notice(id) {
+    const it = IT[id];
+    if (it.kind === "episode") {
+      return '<div class="notice">' +
+        `<span class="art" style="aspect-ratio:2/3;width:74px;flex:none;--c1:${it.art.palette[0]};--c2:${it.art.palette[1]};--c3:${it.art.palette[2]}"><span class="plate"></span><span class="wash"></span><span class="meta"><span>${esc(it.art.label)}</span></span></span>` +
+        '<div class="notice-body">' +
+        `<p class="kicker">${esc(it.series)}</p>` +
+        `<h3 class="notice-head">${esc(it.title)}</h3>` +
+        `<p class="facts">Episode ${it.episode} of ${it.of} &middot; ${esc(lengthLabel(it))} &middot; ${esc(it.when)} &middot; ${favSpan(it.creator, it.creator)}</p>` +
+        "</div></div>";
+    }
+    if (it.kind === "video") {
+      return '<div class="notice">' +
+        (it.art ? `<span style="width:150px;flex:none">${art(id, "small")}</span>` : "") +
+        '<div class="notice-body">' +
+        `<p class="kicker">${esc(it.creator)}</p>` +
+        `<h3 class="notice-head">${esc(it.title)}</h3>` +
+        `<p class="facts">${esc(lengthLabel(it))} &middot; ${esc(it.when)}</p>` +
+        "</div></div>";
+    }
+    if (it.kind === "album") {
+      return '<div class="notice">' +
+        `<span style="width:110px;flex:none">${art(id, "small")}</span>` +
+        '<div class="notice-body">' +
+        `<p class="kicker">${esc(it.creator)}</p>` +
+        `<h3 class="notice-head">${esc(it.title)}${sampleMark(it)}</h3>` +
+        `<p class="facts">${esc(it.kind)} &middot; ${esc(lengthLabel(it))} &middot; ${esc(it.when)}</p>` +
+        '<ol class="tracks">' + it.tracks.map((t, i) => `<li><i>${i + 1}</i>${esc(t)}</li>`).join("") + "</ol>" +
+        "</div></div>";
+    }
+    if (it.kind === "track" || it.kind === "podcast") {
+      return '<div class="notice">' +
+        (it.art ? `<span style="width:74px;flex:none">${art(id, "small")}</span>` : "") +
+        '<div class="notice-body">' +
+        `<p class="kicker">${esc(it.creator)}</p>` +
+        `<h3 class="notice-head">${esc(it.title)}${sampleMark(it)}</h3>` +
+        `<p class="facts">${esc(lengthLabel(it))} &middot; ${esc(it.when)}</p>` +
+        "</div></div>";
+    }
+    return "";
+  }
+
+  /* ---------- bands ---------- */
+
+  const band = (cols, cls) => ({ cols: cols, cls: cls || "" });
+  const col = (span, html) => ({ span: span, html: html });
+
+  function masthead(preset, totalPages) {
+    const p = M.presets[preset];
+    const extent = Object.keys(p.extent).filter((k) => p.extent[k] > 0)
+      .map((k) => p.extent[k] + " min " + k).join(" &middot; ");
+    return band([col(6,
+      '<div class="masthead"><h1 class="paper-name">The Daily Tea</h1>' +
+      `<div class="masthead-meta">${esc(M.paper.date)}<br>For ${esc(M.paper.reader)}</div></div>` +
+      '<div class="rule-thick"></div><div class="rule-thin"></div>' +
+      '<div class="size-line"><p class="statement">' + esc(p.statement) + "</p>" +
+      `<p class="extent">${extent} &middot; ${totalPages} pages</p></div>`
+    )]);
+  }
+
+  function howMade(preset) {
+    const feats = M.presets[preset].features;
+    const rows = feats.map((f) => {
+      const lines = reasonSentences(f.reasons).map((r) => esc(r.says) + ` <span class="control">(${esc(r.control)})</span>`);
+      return `<dt>${esc(IT[f.id].title)}</dt><dd><ul class="reasons">` + lines.map((l) => `<li>${l}</li>`).join("") + "</ul></dd>";
+    }).join("");
+    return '<div class="howmade"><p class="section-label">How this edition was made<span>' + feats.length + "</span></p>" +
+      '<dl>' + rows + "</dl></div>";
+  }
+
+  function endMark() {
+    return '<div class="endmark"><span class="rule-thin"></span><p>End of the edition</p></div>';
+  }
+
+  /* ---------- the two editions, page by page ---------- */
+
+  const PAGES_TOKEN = "\u0000PAGES\u0000";
+
+  function morningPages() {
+    const f = M.presets.morning.features;
+    const a1f = f[0];
+    return [
+      { bands: [
+        masthead("morning", PAGES_TOKEN),
+        band([
+          col(3, art("a1")),
+          col(3,
+            '<p class="kicker">' + esc(IT.a1.outlet) + "</p>" +
+            `<h2 class="lead-head">${title("a1")}</h2>` +
+            `<p class="byline">${favSpan(IT.a1.creator, IT.a1.creator)} <span>${esc(lengthLabel(IT.a1))}</span></p>` +
+            `<p class="deck">${esc(IT.a1.deck)}</p>`
+          )
+        ]),
+        band([col(6,
+          `<div class="flow flow-3">${bodyBlocks("a1", 0, 2)}</div>` +
+          '<div class="lead-tail">' + bodyBlocks("a1", 4, 4) + "</div>" +
+          '<p class="cue"><span>The rest is in the reader view</span><span>' + esc(lengthLabel(IT.a1)) + "</span></p>"
+        )]),
+        band([col(6,
+          '<p class="section-label">Out today<span>' + esc(IT.e1.series) + "</span></p>" +
+          notice("e1") +
+          '<p class="up-line mt"><span>' + esc(IT.e2.series) + " &middot; " + esc(IT.e2.title) + "</span><span>Episode " +
+          IT.e2.episode + " of " + IT.e2.of + " &middot; " + esc(lengthLabel(IT.e2)) + "</span></p>"
+        )]),
+        band([col(6,
+          '<p class="section-label">The rundown<span>19 items</span></p>' +
+          '<div class="flow flow-3">' + rundown("read") + rundown("listen") + rundown("watch", 0, 4) + "</div>"
+        )])
+      ] },
+      { bands: [
+        band([
+          col(2, art("a3")),
+          col(2,
+            '<p class="kicker">' + esc(IT.a3.outlet) + "</p>" +
+            `<h3 class="brief-head">${title("a3")}</h3>` +
+            `<p class="deck">${esc(IT.a3.deck)}</p>` +
+            '<p class="kicker mt">' + esc(IT.a6.outlet) + "</p>" +
+            `<h3 class="brief-head">${esc(IT.a6.title)}</h3>` +
+            `<p class="deck">${esc(IT.a6.deck)}</p>`
+          ),
+          col(2,
+            '<p class="kicker">' + esc(IT.a4.outlet) + "</p>" +
+            `<h3 class="brief-head">${esc(IT.a4.title)}</h3>` +
+            `<p class="deck">${esc(IT.a4.deck)}</p>`
+          )
+        ]),
+        band([
+          col(2, art("m1")),
+          col(4,
+            '<p class="kicker">' + esc(IT.m1.creator) + "</p>" +
+            `<h3 class="notice-head">${esc(IT.m1.title)}${sampleMark(IT.m1)}</h3>` +
+            `<p class="facts">${esc(IT.m1.kind)} &middot; ${esc(lengthLabel(IT.m1))} &middot; ${esc(IT.m1.when)}</p>` +
+            '<ol class="tracks tracks-3">' + IT.m1.tracks.map((t, i) => `<li><i>${i + 1}</i>${esc(t)}</li>`).join("") + "</ol>" +
+            '<p class="kicker mt">' + esc(IT.m2.creator) + "</p>" +
+            `<h3 class="brief-head">${esc(IT.m2.title)}${sampleMark(IT.m2)}</h3>` +
+            `<p class="facts">${esc(lengthLabel(IT.m2))} &middot; ${esc(IT.m2.when)}</p>` +
+            '<p class="kicker mt">' + esc(IT.m3.creator) + "</p>" +
+            `<h3 class="brief-head">${esc(IT.m3.title)}${sampleMark(IT.m3)}</h3>` +
+            `<p class="facts">${esc(lengthLabel(IT.m3))} &middot; ${esc(IT.m3.when)}</p>`
+          )
+        ]),
+        band([
+          col(2,
+            '<p class="kicker">' + esc(IT.a7.outlet) + "</p>" +
+            `<h3 class="brief-head">${esc(IT.a7.title)}</h3>` +
+            '<p class="byline">' + esc(IT.a7.creator) + ' <span>' + esc(lengthLabel(IT.a7)) + "</span></p>"
+          ),
+          col(2, art("a7"))
+        ]),
+        band([
+          col(3, rundown("watch", 4)),
+          col(3, rundown("ahead"))
+        ]),
+        band([col(6, howMade("morning") + '<div class="legend"><span>&#9670; a creator you marked as a favourite</span><span>sample = fictional item</span></div>')]),
+        band([col(6, endMark())])
+      ] }
+    ];
+  }
+
+  function weekendPages() {
+    const f = M.presets.weekend.features;
+    const byId = (id) => f.filter((x) => x.id === id)[0];
+    return [
+      { bands: [
+        masthead("weekend", PAGES_TOKEN),
+        band([col(6,
+          '<p class="section-label">Out today<span>' + esc(IT.e1.series) + "</span></p>" + notice("e1")
+        )]),
+        band([
+          col(2, art("a3")),
+          col(4,
+            '<p class="kicker">' + esc(IT.a3.outlet) + "</p>" +
+            `<h2 class="sec-head">${title("a3")}</h2>` +
+            `<p class="deck">${esc(IT.a3.deck)}</p>` +
+            `<div class="flow flow-2">${bodyBlocks("a3", 0, 2)}</div>`
+          )
+        ]),
+        band([
+          col(4,
+            '<p class="kicker">' + esc(IT.a1.outlet) + "</p>" +
+            `<h2 class="lead-head">${title("a1")}</h2>` +
+            `<p class="byline">${favSpan(IT.a1.creator, IT.a1.creator)} <span>${esc(lengthLabel(IT.a1))}</span></p>` +
+            `<p class="deck">${esc(IT.a1.deck)}</p>` +
+            `<div class="flow flow-2">${bodyBlocks("a1", 0, 5)}</div>` +
+            '<p class="cue"><span>Continued on page 2</span><span>' + esc(lengthLabel(IT.a1)) + "</span></p>"
+          ),
+          col(2, art("a1") + rundown("watch", 0, 7))
+        ])
+      ] },
+      { bands: [
+        band([col(6,
+          `<p class="cue tail"><span>Continued from page 1</span><span>${esc(IT.a1.title)}</span></p>` +
+          `<div class="flow flow-3">${bodyBlocks("a1", 6, 18)}</div>` +
+          '<p class="cue"><span>Ends here</span><span>' + esc(lengthLabel(IT.a1)) + "</span></p>"
+        )]),
+        band([
+          col(2, art("v1")),
+          col(4,
+            '<p class="kicker">' + esc(IT.v1.creator) + "</p>" +
+            `<h3 class="notice-head">${esc(IT.v1.title)}</h3>` +
+            `<p class="facts">${esc(lengthLabel(IT.v1))} &middot; ${esc(IT.v1.when)}</p>` +
+            '<p class="kicker mt">' + esc(IT.v2.creator) + "</p>" +
+            `<h3 class="notice-head">${esc(IT.v2.title)}</h3>` +
+            `<p class="facts">${esc(lengthLabel(IT.v2))} &middot; ${esc(IT.v2.when)}</p>`
+          )
+        ]),
+        band([col(6,
+          '<p class="kicker">' + esc(IT.a2.outlet) + "</p>" +
+          `<h2 class="sec-head">${title("a2")}</h2>` +
+          `<div class="flow flow-2">${bodyBlocks("a2", 0, 4, { dropcap: true })}</div>` +
+          '<p class="cue"><span>The rest is in the reader view</span><span>' + esc(lengthLabel(IT.a2)) + "</span></p>"
+        )])
+      ] },
+      { bands: [
+        band([
+          col(2, art("m1")),
+          col(4,
+            '<p class="kicker">' + esc(IT.m1.creator) + "</p>" +
+            `<h3 class="notice-head">${esc(IT.m1.title)}${sampleMark(IT.m1)}</h3>` +
+            `<p class="facts">${esc(IT.m1.kind)} &middot; ${esc(lengthLabel(IT.m1))} &middot; ${esc(IT.m1.when)}</p>` +
+            '<ol class="tracks">' + IT.m1.tracks.map((t, i) => `<li><i>${i + 1}</i>${esc(t)}</li>`).join("") + "</ol>"
+          )
+        ]),
+        band([
+          col(2, art("v2") + '<div class="rail-fill">' +
+            `<p class="kicker">${esc(IT.e2.series)}</p>` +
+            `<h3 class="notice-head">${esc(IT.e2.title)}</h3>` +
+            `<p class="facts">Episode ${IT.e2.episode} of ${IT.e2.of} &middot; ${esc(lengthLabel(IT.e2))} &middot; ${esc(IT.e2.when)}</p>` +
+            '<p class="kicker mt">' + esc(IT.a4.outlet) + "</p>" +
+            `<h3 class="brief-head">${esc(IT.a4.title)}</h3>` +
+            `<p class="deck">${esc(IT.a4.deck)}</p>` +
+            '<p class="kicker mt">' + esc(IT.a6.outlet) + "</p>" +
+            `<h3 class="brief-head">${esc(IT.a6.title)}</h3>` +
+            `<p class="deck">${esc(IT.a6.deck)}</p>` +
+            "</div>"),
+          col(4, howMade("weekend"))
+        ]),
+        band([
+          col(3, rundown("read")),
+          col(3, rundown("listen") + rundown("ahead"))
+        ]),
+        band([col(6, endMark())])
+      ] }
+    ];
+  }
+
+  /* ---------- rendering ---------- */
+
+  const EDITIONS = { morning: morningPages, weekend: weekendPages };
+  const state = { preset: "morning", page: 0, pages: [] };
+
+  const spreadEl = document.getElementById("spread");
+  const stageEl = document.getElementById("stage");
+  const posEl = document.getElementById("position");
+  const prevEl = document.getElementById("prev");
+  const nextEl = document.getElementById("next");
+  const readerEl = document.getElementById("reader");
+  const readerSheetEl = document.getElementById("reader-sheet");
+  let returnPage = 0;
+
+  const perPage = () => (window.innerWidth >= 760 ? 2 : 1);
+
+  function renderPage(p, index, total) {
+    const bands = p.bands.map((b) =>
+      `<div class="band ${b.cls}">` +
+      b.cols.map((c) => `<div class="col" data-span="${c.span}" style="grid-column:span ${c.span}">${c.html}</div>`).join("") +
+      "</div>").join("");
+    return `<section class="page" data-air="${p.air || ""}" data-page="${index + 1}">` +
+      `<div class="sheet">${bands.replace(new RegExp(PAGES_TOKEN, "g"), total)}</div>` +
+      `<div class="folio"><span>${esc(M.paper.name)} &middot; ${esc(M.paper.date)}</span><span>${index + 1} of ${total}</span></div>` +
+      "</section>";
+  }
+
+  function build() {
+    const pages = EDITIONS[state.preset]();
+    state.pages = pages;
+    const per = perPage();
+    const n = pages.length;
+    const start = Math.floor(state.page / per) * per;
+    const shown = pages.slice(start, start + per);
+    const rendered = shown.map((p, i) => renderPage(p, start + i, n)).join("");
+    // an odd last page still sits recto: the spread keeps its shape
+    spreadEl.innerHTML = per === 2 && shown.length === 1 ? '<div class="page-blank" aria-hidden="true"></div>' + rendered : rendered;
+    const last = Math.min(start + per, n);
+    const label = last - start === 1 ? `${start + 1} of ${n}` : `${start + 1}\u2013${last} of ${n}`;
+    posEl.textContent = label;
+    prevEl.disabled = start === 0;
+    nextEl.disabled = start + per >= n;
+    fit();
+  }
+
+  function fit() {
+    const per = perPage();
+    const pages = spreadEl.children;
+    if (!pages.length) return;
+    const gap = 26;
+    const spreadW = pages.length * PAGE_W + (pages.length - 1) * gap;
+    const availW = stageEl.clientWidth - 28;
+    const availH = stageEl.clientHeight - 20;
+    const scale = Math.min(availW / spreadW, availH / PAGE_H);
+    spreadEl.style.transform = `translate(-50%, -50%) scale(${scale})`;
+    spreadEl.dataset.scale = scale.toFixed(4);
+  }
+
+  function turn(delta) {
+    const per = perPage();
+    const n = state.pages.length;
+    const next = state.page + delta * per;
+    if (next < 0 || next >= n) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) { state.page = next; build(); return; }
+    spreadEl.classList.add("turn-out", delta > 0 ? "turn-next" : "turn-prev");
+    window.setTimeout(() => {
+      state.page = next;
+      build();
+      spreadEl.classList.remove("turn-out", "turn-next", "turn-prev");
+    }, 130);
+  }
+
+  function setPreset(name) {
+    state.preset = name;
+    state.page = 0;
+    document.querySelectorAll("[data-preset]").forEach((b) => {
+      b.setAttribute("aria-pressed", String(b.dataset.preset === name));
+    });
+    build();
+  }
+
+  /* ---------- reader view ---------- */
+
+  function openReader(id) {
+    const it = IT[id];
+    if (!it || !it.body) return;
+    returnPage = state.page;
+    const rule = (k) => (k === "h" ? "h4" : k === "quote" ? "blockquote" : "p");
+    const prose = it.body.map((b, i) => {
+      if (b.p) return `<p class="${i === 0 ? "first dropcap" : ""}">${esc(b.p)}</p>`;
+      if (b.h) return `<h4>${esc(b.h)}</h4>`;
+      if (b.quote) return `<blockquote>${esc(b.quote)}<cite>${esc(b.by)}</cite></blockquote>`;
+      return "";
+    }).join("");
+    readerSheetEl.innerHTML =
+      `<div class="reader-bar"><span>${esc(M.paper.name)} &middot; ${esc(it.outlet || it.creator)}</span>` +
+      `<button type="button" id="reader-back">Back to page ${returnPage + 1}</button></div>` +
+      `<p class="kicker">${esc(it.outlet || it.creator)}</p>` +
+      `<h2 class="lead-head">${esc(it.title)}</h2>` +
+      `<p class="byline">${esc(it.creator)} &middot; ${esc(lengthLabel(it))}</p>` +
+      (it.art ? art(id) : "") +
+      `<div class="prose">${prose}</div>`;
+    readerEl.hidden = false;
+    readerSheetEl.scrollTop = 0;
+    document.getElementById("reader-back").focus();
+  }
+
+  function closeReader() {
+    readerEl.hidden = true;
+    build();
+    const page = document.querySelector('.page');
+    if (page) page.setAttribute("tabindex", "-1");
+  }
+
+  /* ---------- wiring ---------- */
+
+  document.querySelectorAll("[data-preset]").forEach((b) => {
+    b.addEventListener("click", () => setPreset(b.dataset.preset));
+  });
+  prevEl.addEventListener("click", () => turn(-1));
+  nextEl.addEventListener("click", () => turn(1));
+
+  spreadEl.addEventListener("click", (e) => {
+    const t = e.target.closest("[data-open]");
+    if (t) openReader(t.dataset.open);
+  });
+
+  readerEl.addEventListener("click", (e) => {
+    if (e.target === readerEl) closeReader();
+    if (e.target.id === "reader-back") closeReader();
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (!readerEl.hidden) {
+      if (e.key === "Escape") closeReader();
+      return;
+    }
+    if (e.key === "ArrowRight") { e.preventDefault(); turn(1); }
+    if (e.key === "ArrowLeft") { e.preventDefault(); turn(-1); }
+    if (e.key === "1") setPreset("morning");
+    if (e.key === "2") setPreset("weekend");
+  });
+
+  let swipe = null;
+  stageEl.addEventListener("pointerdown", (e) => { swipe = { x: e.clientX, y: e.clientY }; });
+  stageEl.addEventListener("pointerup", (e) => {
+    if (!swipe) return;
+    const dx = e.clientX - swipe.x;
+    const dy = e.clientY - swipe.y;
+    swipe = null;
+    if (Math.abs(dx) > 44 && Math.abs(dy) < Math.abs(dx)) turn(dx < 0 ? 1 : -1);
+  });
+
+  window.addEventListener("resize", fit);
+
+  build();
+
+  /* test hooks: the check script reads these, the reader never sees them */
+  window.__mockup = {
+    state: state,
+    preset: (name) => setPreset(name),
+    go: (page) => { state.page = Math.max(0, Math.min(state.pages.length - 1, page)); build(); },
+    open: (id) => openReader(id),
+    close: closeReader,
+    perPage: perPage,
+  };
+})();
+</script>
+</body>
+</html>

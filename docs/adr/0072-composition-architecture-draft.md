@@ -1,5 +1,9 @@
 # ADR-0072: the composition architecture — decided: build alongside (C)
 
+> **Expired on 13 November 2026** by owner decision (`docs/curated-edition-design.md` §13).
+> It governs the previous composition direction. A new ADR for the curated-edition engine
+> will supersede it. Its stated status below is historical.
+
 - **Status:** **accepted** by the owner, January 2027. Decision: **C — a new composition
   path beside the existing one**, dual-run, with the legacy composer kept for archived
   editions. This supersedes the draft's "undecided" status and cancels the remaining

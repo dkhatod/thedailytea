@@ -1,5 +1,9 @@
 # ADR-0075 amendment 01: a divider is deleted wherever it appears
 
+> **Expired on 13 November 2026** by owner decision (`docs/curated-edition-design.md` §13).
+> It governs the previous composition direction. A new ADR for the curated-edition engine
+> will supersede it. Its stated status below is historical.
+
 > **Historical proposal:** accepted [amendment 03](0075-amendment-03-image-repeats.md)
 > supersedes this proposal's repeat and divider-classification policy; its implementation is
 > pending. This document preserves the earlier reasoning and measurements.

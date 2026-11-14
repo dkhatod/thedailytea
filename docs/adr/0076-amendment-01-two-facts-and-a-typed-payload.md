@@ -1,5 +1,9 @@
 # ADR-0076 amendment 01: a selector is not a kind, a choice is not an outcome, and the answer is typed
 
+> **Expired on 13 November 2026** by owner decision (`docs/curated-edition-design.md` §13).
+> It governs the previous composition direction. A new ADR for the curated-edition engine
+> will supersede it. Its stated status below is historical.
+
 - **Status:** **accepted by the owner** (2026-11-11). The code has been on the branch since before this session
   (`backend/app/services/layouts.py` resolves block settings and refuses legacy feed keys; the composer takes look/width/
   height as derived). `backend/app/composition/` is a gated doc trigger, so acceptance and code land together.

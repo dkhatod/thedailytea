@@ -1,3 +1,7 @@
+> **Expired on 13 November 2026.** This document describes the previous composition
+> direction, which the owner has retired. It is kept as a record. Do not use it to
+> design or build. The current direction is `docs/curated-edition-design.md`.
+
 # Looks and arrangement: how every source prints, and who decides where
 
 > **Accepted 2026-11-01.** Source of truth for: item facets, the looks

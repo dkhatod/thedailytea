@@ -1,5 +1,9 @@
 # Decision log
 
+> **Partly expired (13 November 2026).** These sections describe the previous composition
+> direction and are kept only until the code changes: rows 4, 18 and 20-23 (the layout, the
+> composer stages and the page rules). See `docs/curated-edition-design.md` §13.
+
 > Source of truth for: why each choice was made. One entry per decision,
 > cross-referencing the long-form records in `docs/adr/`.
 

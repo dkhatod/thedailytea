@@ -1,12 +1,16 @@
+> **Expired on 13 November 2026.** This document describes the previous composition
+> direction, which the owner has retired. It is kept as a record. Do not use it to
+> design or build. The current direction is `docs/curated-edition-design.md`.
+
 # Replacing the composer: a migration plan (revised)
 
-> **Superseded: [ADR-0072](adr/0072-composition-architecture-draft.md) decided to build
-> alongside, and [ADR-0073](adr/0073-the-printed-page-is-the-witness.md) makes the printed page
+> **Superseded: [ADR-0072](../adr/0072-composition-architecture-draft.md) decided to build
+> alongside, and [ADR-0073](../adr/0073-the-printed-page-is-the-witness.md) makes the printed page
 > the witness.** Kept as the record of the replacement that was considered.
 >
 > **Status:** proposal, January 2027, **revised after an outside review**. Companion to
-> [ADR-0071](adr/0071-a-composition-stance-proposal.md) and
-> [`docs/paper-stance-build.md`](paper-stance-build.md).
+> [ADR-0071](../adr/0071-a-composition-stance-proposal.md) and
+> [`docs/paper-stance-build.md`](../paper-stance-build.md).
 >
 > The first draft of this plan jumped from a visual direction to an engine and a rollout
 > schedule. The review found six things that did not hold. This revision records the
@@ -277,7 +281,7 @@ still the only evidence that a paper is inviting.
 
 Two corrections that block any comparison:
 
-Read [`baseline-provenance.md`](baseline-provenance.md) first: it separates an
+Read [`docs/baseline-provenance.md`](../baseline-provenance.md) first: it separates an
 **A published-edition render** from a **B full input replay** from an **A′ workbench plan
 render**, and requires each comparison to declare which one it ran, with its code revision,
 whether selection and ranking ran, its reader route and viewport, and its result or refusal.

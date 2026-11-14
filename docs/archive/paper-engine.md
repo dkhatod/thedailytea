@@ -1,3 +1,7 @@
+> **Expired on 13 November 2026.** This document describes the previous composition
+> direction, which the owner has retired. It is kept as a record. Do not use it to
+> design or build. The current direction is `docs/curated-edition-design.md`.
+
 # The paper engine: a commission, a critic, and a board
 
 > **Status:** workbench prototype, January 2027. Nothing here changes the published
@@ -103,7 +107,7 @@ step 6 an engine worth porting instead of a prototype.
 
 ## Non-goals
 
-No LLM decides a page, a role or a picture's worth: `editorial-direction.md` forbids
+No LLM decides a page, a role or a picture's worth: `docs/editorial-direction.md` forbids
 a visible reason the system cannot support, and a model that cannot be quoted cannot
 carry a reason. No new page contract in this work. No automatic promotion of an
 edition's appearance into the archive contract; that is step 6's ADR.

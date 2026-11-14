@@ -1,5 +1,9 @@
 # ADR-0071: a composition stance — a proposal, not a template
 
+> **Expired on 13 November 2026** by owner decision (`docs/curated-edition-design.md` §13).
+> It governs the previous composition direction. A new ADR for the curated-edition engine
+> will supersede it. Its stated status below is historical.
+
 > **Renumbered.** This ADR was drafted as "0070", which collides with
 > [ADR-0070](0070-a-body-prints-only-when-it-is-whole.md) — accepted: *a body prints only
 > when the paper can prove it is the whole post*. Any earlier reference to "ADR-0070"

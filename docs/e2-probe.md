@@ -1,3 +1,7 @@
+> **Expired on 13 November 2026.** This document describes the previous composition
+> direction, which the owner has retired. It is kept as a record. Do not use it to
+> design or build. The current direction is `docs/curated-edition-design.md`.
+
 # E2 probe — what the current system can and cannot express
 
 > **Status:** accepted evidence, T2. Merged from the agent's draft by the manager; the
@@ -259,7 +263,7 @@ Page roles used, A4: `long-read` `{opening: 4, continuation: 14}`,
 `directory` `{opening: 7, continuation: 28, rest: 1}`, `sparse` `{opening: 1}`, plus
 `contents` when C1 is run. `experimental/roles.py` names a *different* set
 (`arrival, immersion, contrast, quiet, second-moment, close, whole`) and
-`docs/workbench-reuse.md` states those are "a vocabulary for comparing editions, not a truth
+`docs/archive/workbench-reuse.md` states those are "a vocabulary for comparing editions, not a truth
 about a reader". So the two vocabularies do not line up, and no plan can be compared on role
 vocabulary terms without someone mapping them by hand. **Class: contract** — the field's
 domain is fixed at four values, and "this page is a quiet page" and "this page is the turn"
@@ -357,7 +361,7 @@ accounting."
 | H1 | An image-heavy day should look like one | all 19 | 6 of 20 pictures print. Every unprinted picture's ledger entry is `{picture: n, code: "prints-where-it-earns-the-page"}` — 14 entries, all identical, none with params. |
 | H2 | A photo should get a page | f1–f4 (`item-00`, 4 pictures) | The opener prints picture 1 at plate size; pictures 2,3,4 are dropped. There is no "plate the page" or "photo essay" gesture in the move vocabulary: the moves are `display, plate, strip, turn, columns, runner, rest`. |
 | H3 | The 10-picture story should be the day's event | f9–f16 (`item-03`) | It prints 2 of 10, and its 8 pages are text pages with one plate and one strip. A 10-picture story and a 1-picture story get the same layout grammar. |
-| H4 | The paper should admit it lost pictures | f19 | `status: clean`, `unresolved: []`. Contrast `docs/workbench-reuse.md`: "Report `unknown` rather than a green result you did not measure." |
+| H4 | The paper should admit it lost pictures | f19 | `status: clean`, `unresolved: []`. Contrast `docs/archive/workbench-reuse.md`: "Report `unknown` rather than a green result you did not measure." |
 
 ### E2.3 Class
 

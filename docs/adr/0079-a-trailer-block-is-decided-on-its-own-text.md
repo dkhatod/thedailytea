@@ -1,5 +1,9 @@
 # ADR-0079: A trailer block is decided on its own text, and a run is not a judgement
 
+> **Expired on 13 November 2026** by owner decision (`docs/curated-edition-design.md` §13).
+> It governs the previous composition direction. A new ADR for the curated-edition engine
+> will supersede it. Its stated status below is historical.
+
 - **Status:** **accepted by the owner** (2026-11-11). The code is `0ada00b` (+ `4cafb8e` for the closure rule and
   `79d35c6` for holds); `backend/app/composition/` is a **gated** doc trigger, so acceptance and code land together.
 - **Date:** 2026-11-11

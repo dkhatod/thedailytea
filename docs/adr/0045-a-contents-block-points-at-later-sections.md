@@ -1,5 +1,9 @@
 # 0045 — A contents block points at what the paper prints later
 
+> **Expired on 13 November 2026** by owner decision (`docs/curated-edition-design.md` §13).
+> It governs the previous composition direction. A new ADR for the curated-edition engine
+> will supersede it. Its stated status below is historical.
+
 - **Status:** proposed
 - **Date:** 2026-11-02
 - **Task:** TASK-DK0114
