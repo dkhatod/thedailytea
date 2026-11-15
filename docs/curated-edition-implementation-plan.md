@@ -83,21 +83,28 @@ This is how TeX sets a page, and it fits our fill ladder exactly.
 The sum of penalties is the **badness** of an edition. Badness is the measure of beauty
 that the engine optimises. It is a proxy. The owner's eye stays the judge (§6).
 
-### 2.4 Designers write templates. The engine chooses and fits. *(proposed)*
+### 2.4 Designers write sections and limits. The engine pours and fits. *(changed 15 November 2026; proved in the browser)*
 
-The engine never invents geometry. A style holds a small set of **page templates**: a
-cover, a contents page, an opener, a continuation, a two-band page, a read-pair page, a
-single-notice page, a back page. A template is a grid of slots, and each slot says which
-blocks it accepts.
+The first form of this decision was "designers write page templates". It was tested and it
+failed: fixed templates left most pages half empty, and so did full-width strips stacked
+down the page (page kit §10, 17 and 18).
 
-Because the reading order is a sequence, choosing where pages break and which template
-each page uses is a one-dimensional problem, like breaking a paragraph into lines. The
-engine solves it over the whole edition for the lowest total badness. This is exact, fast
-and deterministic.
+What works is a **two-column flow**. A style declares the kinds of section (a head that
+spans, a stream of column items), what each column item may do at a column foot, how
+notices are arranged (pairs of one shape, an odd one large), and the limits of each move
+that closes a short page. The engine pours the reading order through the columns, breaks
+text between any two lines, and applies the moves in a fixed order. Page kit §7 states the
+rules. `docs/mockups/curated-edition/flow.js` is the reference implementation: about 670
+lines that lay out seven very different editions with no hand placement.
 
-Variety comes from three honest sources: the material itself, several variants of a
-template (a cover led by a picture, a cover set in type), and a penalty for repeating
-yesterday's shapes. There is no randomness. The same input gives the same edition.
+The engine still never invents geometry: every width, limit and order comes from the
+style. Variety comes from the material, from the arrangement of notices, and from which
+moves a page needed. There is no randomness. The same input gives the same edition.
+
+The reference fills pages greedily, one page at a time, and then tries five settings of
+picture and preview size for the whole edition. The engine may replace that with the
+whole-edition search of §2.3 once it reproduces the reference's pages. Greedy first: it is
+proved, and it is simple to port.
 
 ### 2.5 Four parts, four contracts. *(decided in design §13; detail proposed)*
 
@@ -167,6 +174,15 @@ before it has met its exit test.
 - **Proof:** the shared checker passes on every specimen page, and the owner approves each
   template and each day by eye. A template that fails a hard case is redrawn or given a
   rule, in the page kit, before it is built.
+- **Done, 15 November 2026.** Three rounds. Sixteen fixed templates drawn by hand (90
+  pages, 63 with large holes). Then a strip stacker, twice, which did not fill. Then the
+  two-column flow in `flow.js`, which the owner approved by eye on the weekend, heavy,
+  watching and no-pictures days ("a lot better"). `edition.html` shows seven editions:
+  3 to 10 pages, no page more than 144 px short against a limit of 152.
+- **Not done:** the checker reports 16 failures on `edition.html`. Page kit §11 lists each
+  cause. They are the first engine tasks and are not a reason to keep tuning the mockup.
+- **What moves to the server:** all of `flow.js` except its measuring. Measuring is two
+  functions, `measure` and `splitLines`, and they are the seam for decision 2.1.
 - **Why first:** the engine can only choose among shapes that exist. Every shape and every
   limit that is decided here is one that the engine does not have to discover.
 
@@ -179,7 +195,8 @@ before it has met its exit test.
 This step exists to test decision 2.1 before anything is built on it.
 - **Deliver:** width tables for the mockup's two faces, made with the existing script; the
   line breaker on top of the existing text measure, with stored breaks; the text-flow and picture
-  primitives; one opener template and one continuation template; a display-list renderer
+  primitives; the lead section of page kit §7.2 (a head, then its body poured through two
+  columns over two pages); a display-list renderer
   on a development route of the reader; a browser test that compares each drawn line with
   its box.
 - **Proof:** the long article from the fixture prints across two pages. In the browser
@@ -191,13 +208,15 @@ This step exists to test decision 2.1 before anything is built on it.
   browsers use). Neither needs a browser. The plan does not go on until this holds.
 
 ### Step 2. The magazine style as data
-- **Deliver:** the six primitives, glue and penalties; all the blocks of the page kit as
-  data; the page templates; the pagination solver; the checker's rules computed on the
-  page plan itself.
-- **Proof:** from the fixture's editorial plan, the engine produces both presets. The
-  browser checker (`check.mjs`, moved into the test suite) reports no failure on the drawn
-  pages. The owner compares the pages with `magazine.html`.
-- **Exit test:** the owner accepts the engine's pages as equal to or better than the mockup.
+- **Deliver:** the six primitives; all the blocks of the page kit as data; the sections,
+  column items and moves of page kit §7 as data; a port of `flow.js` that uses the
+  server's line breaker in place of the browser; the checker's rules computed on the page
+  plan itself, with `slack` and `balance` rewritten for columns.
+- **Proof:** from the editorial plans of the seven editions, the engine produces the same
+  pages as `edition.html`: the same page count, and the same items on each page. Then the
+  defects of page kit §11 are closed one at a time, each with its check, until the browser
+  checker (`check.mjs`, moved into the test suite) reports no failure.
+- **Exit test:** the owner accepts the engine's pages as equal to or better than `edition.html`.
 
 ### Step 3. Facts from real sources
 - **Deliver:** reading minutes counted from the body; video length carried through; episode

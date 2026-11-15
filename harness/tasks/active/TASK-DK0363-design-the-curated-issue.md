@@ -60,6 +60,7 @@ No product code, no contract or setting change, no ADR, and no edit to the earli
 - 2026-11-13: Both lanes reported. Manager viewed the Morning tea preset of each at 1440 wide in headless Chrome; both render from the fixture. Manager did not rerun the delegates' phone-width, Weekend, reader-view or count checks. Delegates raised three design gaps: how "N minutes more" is derived, what a non-article rundown line opens, and that a favourite belongs to a creator, not an item. Awaiting owner review.
 - 2026-11-13: Owner ruled that the edition is pages, not a web page, and that unexplained air is a defect (design §5.4). A read-only DeepSeek scout wrote `harness-local/agent-workflow/codebase-map-dk0363.md`. Manager confirmed five of its claims by grep (no plugin writes a length; the composer reads a length key that youtube does not write; anilist episode number is not a typed field; print hides the paged surface; the page component measures nothing) and recorded the facts in design §11. The scout did not read `docs/extension-seams.md`.
 - 2026-11-13: Four DeepSeek lanes built paged mockups. Manager viewed every Weekend spread of `paged-feature.html` and selected spreads of the other three at 1440 wide. Owner chose the magazine form and its back-page rundown. Manager found five defects in `paged-feature.html` that its own checks passed (listed in `docs/mockups/curated-edition/README.md`). Design §12 (page kit) drafted. Round three briefed to one DeepSeek implementer. Owner preferences recorded in the handoff: DeepSeek subagents only, token efficiency, docs and briefs sufficient for another agent.
+- 2026-11-15: Round four, hand-drawn specimens from sixteen fixed page templates (`specimens.*`, `days.html`), failed on space: the builders measured large holes on 63 of 90 pages; the manager viewed four spreads and agreed. Round five: a strip stacker built by a delegate in two time boxes did not fill (18, then 20 checker failures) and the delegate looked at four pages. The manager then rewrote `flow.js` as a two-column flow and tuned it by eye on about twenty spreads. The owner judged the watching and no-pictures days poorly arranged; the manager added the arrangement of notices (pairs of one shape, an odd one large, an album as one block) and growth of a head's picture into spare space. Owner: "that's a lot better". Page kit §7, §8, §10 and §11, the plan's decision 2.4 and steps 0a to 2, and the mockup README now describe that procedure.
 
 ## Recall
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
@@ -76,7 +77,9 @@ No product code, no contract or setting change, no ADR, and no edit to the earli
 
 | claim | probe | result | not proved |
 |---|---|---|---|
-| <one sentence a reader would recognise> | `<exact command>` or `path/to/artifact.json` -> `<field>` | <the number or the pass count> | <what this does not cover> |
+| One procedure lays out seven editions with no page more than one sixth short. | `window.FIT_REPORT` in `docs/mockups/curated-edition/edition.html` -> `slack` per page | largest 144 px of 912 (limit 152); pages 3, 8, 9, 6, 3, 10, 6 | Ragged column feet: the checker reports `hole` on 12 pages. |
+| The checker's state on the reference is recorded, not hidden. | `node docs/mockups/curated-edition/check.mjs edition.html` | 16 failures (12 hole, rule, touch, balance, fit); `magazine.html` 0 | The `scale` check reads nothing on this page structure; its pass means nothing. |
+| The owner approved the direction of the arranged notices. | owner's message, 15 November 2026 | "that's a lot better" | The owner has not reviewed every page, the phone page, or the stretch percentages. The manager viewed about twenty spreads, not all 45 pages, and none after the last documentation edit. |
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran
@@ -95,8 +98,8 @@ No product code, no contract or setting change, no ADR, and no edit to the earli
 - none
 
 ## Terminal Status
-- **Current state:** Part one of the design is written and agreed in conversation. Part two (the page kit, design §12) is a draft. Three mockup rounds: round one rejected, round two's magazine chosen as the base, round three (`magazine.html` and the shared `check.mjs`) built; `node check.mjs magazine.html` reports 0 failures (manager reran it); manager viewed Weekend pages 1 to 6 and Morning tea pages 1 to 4 and listed five remaining defects in the mockups README; the owner has not reviewed it. Nothing committed; no gate run.
-- **Next action:** Follow `harness-local/agent-workflow/handoffs/2026-11-13-curated-edition.md` "The next steps": review round three, iterate to an approved mockup, design the phone page, then write the implementation plan against the codebase map.
+- **Current state:** The design, the page kit and the implementation plan are written. `docs/mockups/curated-edition/edition.html` with `flow.js` is the reference layout procedure, approved in direction by the owner. It is not finished: page kit §11 lists ten known faults.
+- **Next action:** Plan step 0 (contracts and the ADR), then step 1 (one article typeset on the server). The phone page is still not designed.
 - **PR:** None.
 - **Merge commit:** None.
 

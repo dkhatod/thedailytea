@@ -15,8 +15,11 @@ browser; there is no build step.
 | `paged-programme.html` | 2 | A programme: an index with every item and its time. | not chosen; the aligned times are kept |
 | `paged-notes.html` | 2 | Reasons printed as numbered notes in the margin. | not chosen; the margin note is kept |
 | `paged-feature.html` | 2 | A magazine: cover, contents, openers, a back-page rundown. | **chosen as the base**, with known defects (see below) |
-| `magazine.html` | 3 | The magazine rebuilt from the page kit in design §12. Desktop only. | **current candidate**, awaiting the owner's review |
-| `check.mjs` | 3 | The shared checker. `node check.mjs <file.html>`. It states the `data-` attributes it needs at the top. | current; passes on `magazine.html`, fails on `paged-feature.html` as it should |
+| `magazine.html` | 3 | The magazine rebuilt from the page kit in design §12. Desktop only. Every page tuned by hand. | **approved look.** Its type, blocks and colour are what `edition.html` reuses. It is not a layout to copy: a person placed it. |
+| `specimens.html`, `specimens.js` | 4 | Sixteen fixed page templates, each drawn three times on hard material (48 pages). | **a failed stress test, kept as a record.** Large holes on 27 pages. Its findings rewrote page kit §7. |
+| `days.html`, `days.js` | 4 | Five whole editions placed by hand from the fixed templates (42 pages). `days.js` is good material and is reused. | **failed on space**: holes on 36 pages. The material stays; the pages are replaced by `edition.html`. |
+| `edition.html`, `flow.js` | 5 | **The reference.** One layout procedure that fills every page of seven editions from page kit §7, with no hand placement: a two-column flow, notices arranged in pairs with an odd one large, spare space spent on a picture, an end panel that closes the last page. | **approved in direction by the owner, 15 November 2026** ("a lot better"). Not finished: 16 checker failures, listed with causes in page kit §11. |
+| `check.mjs` | 3 | The shared checker. `node check.mjs <file.html>`. It states the `data-` attributes it needs at the top. | current; passes on `magazine.html`, reports 16 failures on `edition.html` (page kit §11), fails on `paged-feature.html` as it should |
 
 ## What the owner said
 
@@ -30,6 +33,21 @@ browser; there is no build step.
   magazine "feels right for five minutes". Wants a choice of highlight colour and a print
   option without the colour highlights. The "To read" heading can be a little bigger. The
   deck under some back-page articles confused them as a reader. Recorded in design §12.6.
+
+- Round 5, on `edition.html`: of the first build, the watching day's videos "feel
+  randomly assorted", the no-pictures day's pages 5 and 6 are "sparse and oddly laid out
+  in a way where it could confuse a reader", and "if there's empty space you can always
+  fluff up an album cover … we make artistic statements with the space we have". After
+  notices were arranged in pairs with an odd one large, and spare space went to pictures:
+  "that's a lot better". The weekend and heavy days "look decent".
+
+## Start here
+
+To understand the product's page, open `edition.html` and switch between the seven
+editions. Turn on "Show fit" to see what the procedure did on each page. Then read
+`flow.js` from the top: its first comment states the model, and page kit §7 states the
+rules in prose. `days.js` and `material.js` are the material. `specimens.*` and
+`days.html` are kept only as the record of two models that failed.
 
 ## Known defects in `paged-feature.html`
 
