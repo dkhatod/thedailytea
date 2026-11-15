@@ -96,6 +96,11 @@ def project(plan: PagePlan, plan_ed: EditorialPlan) -> list[dict[str, Any]]:
     return [_row(page, plan_ed) for page in plan.pages]
 
 
+def short(item_id: str | None) -> str | None:
+    """The id the baseline prints. The mockup names its items `r1`; the contract `d-reading-r1`."""
+    return item_id.rsplit("-", 1)[-1] if item_id else None
+
+
 def _row(page: Page, plan_ed: EditorialPlan) -> dict[str, Any]:
     text = [primitive for primitive in page.primitives if primitive.item_id is not None]
     prints = {owner for p in text if (owner := p.item_id) and p.note_n is None}
@@ -103,12 +108,12 @@ def _row(page: Page, plan_ed: EditorialPlan) -> dict[str, Any]:
     return {
         "page": page.n,
         "role": page.role if page.role in ("cover", "contents") else BODY_ROLE,
-        "lead": plan_ed.lead if page.role == "cover" else None,
-        "features": sorted(page.feats),
-        "items": sorted(prints),
-        "rundown": sorted({o for p in text if _group(p) == "rundown" and (o := p.item_id)}),
-        "pairings": sorted({o for p in text if _group(p) == "pairing" and (o := p.item_id)}),
-        "notes": [p.item_id for p in page.primitives if p.note_n is not None],
+        "lead": short(plan_ed.lead) if page.role == "cover" else None,
+        "features": sorted(filter(None, map(short, page.feats))),
+        "items": sorted(filter(None, map(short, prints))),
+        "rundown": sorted({o for p in text if _group(p) == "rundown" and (o := short(p.item_id))}),
+        "pairings": sorted({o for p in text if _group(p) == "pairing" and (o := short(p.item_id))}),
+        "notes": [short(p.item_id) for p in page.primitives if p.note_n is not None],
     }
 
 
@@ -157,7 +162,7 @@ def test_the_projection_reads_the_groups_a_page_prints() -> None:
         primitives=[
             _text("body", item_id=lead, block_index=0),
             _text("label", item_id="p1", group_id=f"pairing:{lead}"),
-            _text("row", item_id="r1", group_id="rundown:read"),
+            _text("row", item_id="x1", group_id="rundown:read"),
             _text("note", item_id=lead, note_n=1),
         ],
     )
@@ -176,13 +181,13 @@ def test_the_projection_reads_the_groups_a_page_prints() -> None:
         pages=[cover, page],
     )
     rows = project(plan, _plan_of())
-    assert rows[0]["role"] == "cover" and rows[0]["lead"] == lead
+    assert rows[0]["role"] == "cover" and rows[0]["lead"] == "r1"
     assert rows[1]["role"] is None and rows[1]["lead"] is None
-    assert rows[1]["features"] == [lead]
-    assert rows[1]["items"] == sorted([lead, "p1", "r1"])
-    assert rows[1]["rundown"] == ["r1"]
+    assert rows[1]["features"] == ["r1"]
+    assert rows[1]["items"] == sorted(["r1", "p1", "x1"])
+    assert rows[1]["rundown"] == ["x1"]
     assert rows[1]["pairings"] == ["p1"]
-    assert rows[1]["notes"] == [lead]
+    assert rows[1]["notes"] == ["r1"]
 
 
 def _text(role: PrimitiveRole, **extra: Any) -> Primitive:

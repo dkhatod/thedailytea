@@ -277,6 +277,29 @@ forbidden_modules = [
 # else: the database read is a service's job, so the builder is pure and a
 # hand-made payload tests every rule (step 3).
 [[tool.importlinter.contracts]]
+name = "The curated critic reads only the contracts, never the flow"
+type = "forbidden"
+source_modules = ["app.curated.critic"]
+forbidden_modules = [
+  "app.api",
+  "app.config",
+  "app.core",
+  "app.db",
+  "app.features",
+  "app.fetch",
+  "app.models",
+  "app.plugins",
+  "app.repositories",
+  "app.services",
+  "app.curated.typeset",
+  "app.curated.flow",
+  "app.curated.styles",
+]
+
+# The facts builder reads a stored payload and states the contracts, nothing
+# else: the database read is a service's job, so the builder is pure and a
+# hand-made payload tests every rule (step 3).
+[[tool.importlinter.contracts]]
 name = "The curated facts import only the contracts"
 type = "forbidden"
 source_modules = ["app.curated.facts"]

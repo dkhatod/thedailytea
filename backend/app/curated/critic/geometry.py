@@ -1,0 +1,182 @@
+"""Where a page plan puts things: rectangles, the content area, holes, columns and feet.
+
+A rule asks questions about geometry — how far outside the margin a box is, how large the
+biggest empty rectangle is, how deep each column reaches, how much empty page is left at
+the foot, which column a picture sits in. This module answers those, once each, so a rule
+reads like the sentence in the page kit and not like an array scan.
+
+Nothing here knows a rule, a style's limits or a finding. It is the plan's arithmetic, and
+the constants that go with it.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import NamedTuple
+
+from app.curated.contracts.page_plan import Page, Primitive
+from app.curated.contracts.style import Frame
+
+
+class Hole(NamedTuple):
+    """The rectangle page kit §8 calls a hole: wider than 160, taller than 120."""
+
+    w: int
+    h: int
+
+
+#: Page kit §8: any other empty rectangle inside the content area is a defect.
+HOLE_MAX = Hole(160, 120)
+
+#: The sampling grid `check.mjs` measures a hole on, so a size here means the same as a
+#: size there.
+GRID_PX = 10
+
+#: A browser's rounding, once. The plan is whole pixels, so a disagreement larger than
+#: this is a real one.
+TOLERANCE_PX = 2
+
+#: How far outside the content area a box may still be called inside it (page kit §2).
+OUTSIDE_PX = 1
+
+
+@dataclass(frozen=True)
+class Box:
+    """A rectangle in page coordinates, and the primitive it came from, if any."""
+
+    x: int
+    y: int
+    w: int
+    h: int
+    primitive: Primitive | None = None
+
+    @property
+    def right(self) -> int:
+        return self.x + self.w
+
+    @property
+    def bottom(self) -> int:
+        return self.y + self.h
+
+    def overlap_px(self, other: Box) -> tuple[int, int]:
+        """How far two boxes overlap on each axis. Negative when they are apart."""
+        return (
+            min(self.right, other.right) - max(self.x, other.x),
+            min(self.bottom, other.bottom) - max(self.y, other.y),
+        )
+
+
+def content_area(frame: Frame) -> Box:
+    """The area everything must print inside: the frame less its margins (page kit §2)."""
+    return Box(
+        frame.margin_left_px,
+        frame.margin_top_px,
+        frame.content_px,
+        frame.height_px - frame.margin_top_px - frame.margin_bottom_px,
+    )
+
+
+def boxes_of(page: Page) -> list[Box]:
+    """One page's primitives, as rectangles."""
+    return [Box(p.x_px, p.y_px, p.w_px, p.h_px, p) for p in page.primitives]
+
+
+def largest_hole(boxes: list[Box], content: Box, floor: int) -> Box:
+    """The largest empty rectangle inside `content`, above `floor`.
+
+    `check.mjs`'s own scan, on a 10 px grid: the page is sampled, the filled cells are
+    marked, and the largest all-empty rectangle is found row by row with a histogram. The
+    grid is why a hole here is the same size as a hole there.
+    """
+    columns = max(1, content.w // GRID_PX)
+    lines = max(1, (floor - content.y) // GRID_PX)
+    filled = bytearray(columns * lines)
+    for box in boxes:
+        first_col = max(0, (box.x - content.x) // GRID_PX)
+        last_col = min(columns, -((content.x - box.right) // GRID_PX))
+        first_row = max(0, (box.y - content.y) // GRID_PX)
+        last_row = min(lines, -((content.y - box.bottom) // GRID_PX))
+        for row in range(first_row, last_row):
+            base = row * columns
+            for column in range(first_col, last_col):
+                filled[base + column] = 1
+    heights = [0] * columns
+    best_w = best_h = 0
+    best_x, best_y = content.x, content.y
+    for row in range(lines):
+        stack: list[int] = []
+        base = row * columns
+        for column in range(columns):
+            heights[column] = 0 if filled[base + column] else heights[column] + 1
+        for column in range(columns + 1):
+            current = -1 if column == columns else heights[column]
+            while stack and heights[stack[-1]] >= current:
+                height = heights[stack.pop()]
+                left = stack[-1] + 1 if stack else 0
+                width = column - left
+                if width * height > best_w * best_h:
+                    best_w, best_h = width, height
+                    best_x = content.x + left * GRID_PX
+                    best_y = content.y + (row - height + 1) * GRID_PX
+            if column < columns:
+                stack.append(column)
+    return Box(best_x, best_y, best_w * GRID_PX, best_h * GRID_PX)
+
+
+def column_spans(frame: Frame) -> list[tuple[int, int]]:
+    """Each column's left edge and width, in page coordinates."""
+    spans: list[tuple[int, int]] = []
+    left = frame.margin_left_px
+    for width in frame.columns_px:
+        spans.append((left, width))
+        left += width + frame.gutter_px
+    return spans
+
+
+def column_bottoms(frame: Frame, page: Page) -> list[int]:
+    """How deep each column of the page reaches.
+
+    A primitive that spans two columns — a section's head — raises both, because it sits
+    over both (page kit §7.2).
+    """
+    top = frame.margin_top_px
+    bottoms = [top] * len(frame.columns_px)
+    for box in boxes_of(page):
+        for index, (left, width) in enumerate(column_spans(frame)):
+            if min(box.right, left + width) - max(box.x, left) > width * 0.5:
+                bottoms[index] = max(bottoms[index], box.bottom)
+    return bottoms
+
+
+def column_index(frame: Frame, box: Box) -> int:
+    """Which column a box starts in: the first one it overlaps at all.
+
+    A page's columns share one vertical axis, so `y` alone cannot order two boxes: the
+    second column starts at the top of the page again. Anything that reads a page in
+    reading order needs this number beside `y`.
+    """
+    for index, (left, width) in enumerate(column_spans(frame)):
+        if min(box.right, left + width) - max(box.x, left) > 0:
+            return index
+    return 0
+
+
+def cell_px(frame: Frame, box: Box) -> int | None:
+    """The column a picture sits in, or `None` when it is a head's picture (page kit §5a)."""
+    for left, width in column_spans(frame):
+        if box.x >= left - TOLERANCE_PX and box.right <= left + width + TOLERANCE_PX:
+            return width
+    return None
+
+
+def measured_slack(frame: Frame, page: Page) -> int:
+    """How much empty page is left at the foot, as the plan's own primitives show it.
+
+    A page that continues holds one line at the column foot for `Continued on page N`
+    (page kit §5), and the pour's own record takes that line off, so this does too.
+    """
+    content = content_area(frame)
+    deepest = max((box.bottom for box in boxes_of(page)), default=content.y)
+    deepest = min(deepest, content.bottom)
+    held = frame.line_px if page.continued_on is not None else 0
+    return max(content.bottom - deepest - held, 0)

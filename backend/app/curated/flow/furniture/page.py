@@ -1,0 +1,111 @@
+"""What the three furniture pages share: rendering a block, stacking, and writing a page.
+
+A furniture page is a whole page, not a column: its blocks are rendered at the frame's own
+width, stacked at their measured heights, and written at the frame's content edge. The
+writing is `write.parts_primitives`, so a page and a column cannot disagree about where a
+block's parts go (`blocks._place` measured them; no one re-derives them).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import replace
+
+from app.curated.contracts.editorial import EditorialPlan
+from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.page_plan import Primitive
+from app.curated.contracts.style import Frame, Style
+from app.curated.typeset import Cut
+
+from ..blocks import BlockContext, Part, height_of
+from ..blocks import render as render_block
+from ..write import parts_primitives
+
+
+def render(
+    style: Style,
+    block: str,
+    values: Mapping[str, str],
+    w_px: int,
+    cuts: Mapping[str, Cut],
+    *,
+    item: ItemFacts | None = None,
+    rows: Sequence[str] = (),
+    opened: bool = False,
+) -> list[Part]:
+    """One furniture block, measured at the width the page gives it."""
+    ctx = BlockContext(values=dict(values), item=item, rows=tuple(rows), open=opened)
+    return render_block(style, block, ctx, w_px, cuts)
+
+
+def stack(blocks: Sequence[Sequence[Part]]) -> list[Part]:
+    """The blocks one under another, each starting where the one before it ended."""
+    out: list[Part] = []
+    y = 0
+    for block in blocks:
+        out.extend(replace(part, y_px=part.y_px + y) for part in block)
+        y += height_of(block)
+    return out
+
+
+def side_by_side(
+    left: Sequence[Part], right: Sequence[Part], width_px: int, gutter_px: int
+) -> list[Part]:
+    """Two rendered columns as one run: level at the top, each at its own half's width."""
+    return [
+        *(replace(part, w_px=width_px) for part in left),
+        *(replace(part, x_px=part.x_px + width_px + gutter_px) for part in right),
+    ]
+
+
+def own(parts: Sequence[Part], item_id: str | None, group_id: str | None) -> list[Owner]:
+    """Name every part of one block: the item it prints, and the group the plan knows it by."""
+    return [(item_id, group_id)] * len(parts)
+
+
+def written(
+    parts: Sequence[Part],
+    frame: Frame,
+    *,
+    owners: Sequence[Owner] | None = None,
+) -> tuple[list[Primitive], int]:
+    """A page's parts as primitives at the frame's content edge, and the deepest y.
+
+    `owners` names what each part prints, so a cover's list line and a contents row carry
+    the item they name (`item_id`) and the plan's group (`cover:list`, `contents:list`).
+    """
+    primitives, depth = parts_primitives(
+        parts, frame.margin_left_px, frame.margin_top_px, frame.content_px
+    )
+    if owners is not None:
+        primitives = [
+            primitive.model_copy(update={"item_id": item_id, "group_id": group_id})
+            for primitive, (item_id, group_id) in zip(primitives, owners, strict=True)
+        ]
+    return primitives, depth
+
+
+def room(frame: Frame) -> int:
+    """The height a page's content may use."""
+    return frame.height_px - frame.margin_top_px - frame.margin_bottom_px
+
+
+#: Who a part prints: the item it names, and the group the plan knows it by.
+Owner = tuple[str | None, str | None]
+
+
+def blank(parts: Sequence[Part]) -> list[Owner]:
+    """No item and no group: a part the plan names by its block only."""
+    return [(None, None)] * len(parts)
+
+
+def other_features(style: Style, plan: EditorialPlan) -> list[str]:
+    """The lead is never in the cover's list; a short edition lists every other feature (§5)."""
+    others = [feature.item_id for feature in plan.features if feature.item_id != plan.lead]
+    if len(plan.features) > style.pages.contents.min_features:
+        return others[:COVER_LINES]
+    return others
+
+
+#: The feature lines a cover lists when the edition also prints a contents page (§5).
+COVER_LINES = 4

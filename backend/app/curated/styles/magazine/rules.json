@@ -12,6 +12,7 @@
     "article": {
       "section_id": "article",
       "head_block": "article-head",
+      "card_block": "column-picture",
       "stream": true
     },
     "notices": {
@@ -31,6 +32,7 @@
     },
     "mixed": {
       "section_id": "mixed",
+      "card_block": "preview",
       "stream": true
     },
     "rundown": {
@@ -210,7 +212,7 @@
         "step": 3,
         "code": "fit.edition_scale",
         "params": {
-          "preview_paragraphs": 1
+          "preview_paragraphs": 3
         }
       },
       {

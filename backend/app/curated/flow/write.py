@@ -7,13 +7,26 @@ tone, the cut and the group the plan names them by (interface item 5).
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import math
+from collections.abc import Mapping, Sequence
 
-from app.curated.contracts.page_plan import Primitive
-from app.curated.contracts.style import Frame
+from app.curated.contracts.page_plan import Primitive, TextLine
+from app.curated.contracts.style import Frame, Style
+from app.curated.typeset import Cut, break_lines
 
 from .blocks import Part
 from .columns import Item
+
+
+class _NoItem:
+    """A head part belongs to no column item: it names no block and no note."""
+
+    item_id = None
+    group_id = None
+    note_n = None
+
+
+_NO_ITEM = _NoItem()
 
 
 def column_primitives(
@@ -41,27 +54,47 @@ def column_primitives(
         if item.kind == "gap":
             y += item.height_px
             continue
-        for primitive in _item_primitives(item, x_px, y, w_px):
-            primitives.append(primitive)
+        written, _ = item_primitives(item, x_px, y, w_px)
+        primitives.extend(written)
         y += item.height_px
     return primitives, y
 
 
-def _item_primitives(item: Item, x_px: int, y_px: int, w_px: int) -> list[Primitive]:
-    """An unbreakable item's parts as primitives, stacked at their own glues."""
-    out: list[Primitive] = []
-    y = y_px
-    for number, part in enumerate(item.parts):
-        y += part.glue_px
-        primitive = _part_primitive(part, item, x_px, y, w_px)
-        if number == 0:
-            # The block is named once, on the part that starts it (contract, `BlockRef`).
-            primitive = primitive.model_copy(
-                update={"block_index": item.block_index, "line_index": item.first_line}
-            )
-        out.append(primitive)
-        y += part.height_px
-    return out
+def parts_primitives(
+    parts: Sequence[Part],
+    x_px: int,
+    top_px: int,
+    w_px: int,
+    *,
+    item: Item | _NoItem = _NO_ITEM,
+) -> tuple[list[Primitive], int]:
+    """A block's parts as primitives, at the places the block measured them.
+
+    A block lays its parts out itself (`blocks._place`): a row's parts stand side by side,
+    a note's number column sits beside its words. This writer copies those offsets, so the
+    page cannot disagree with the height the block was measured at. It returns the
+    primitives and the deepest y they reach.
+    """
+    out = [
+        _part_primitive(part, item, x_px + part.x_px, top_px + part.y_px, part.w_px or w_px)
+        for part in parts
+    ]
+    deepest = max((part.y_px + part.height_px for part in parts), default=0)
+    return out, top_px + deepest
+
+
+def item_primitives(item: Item, x_px: int, top_px: int, w_px: int) -> tuple[list[Primitive], int]:
+    """An unbreakable item's parts as primitives, named the way the plan names it."""
+    out, depth = parts_primitives(item.parts, x_px, top_px, w_px, item=item)
+    if out:
+        # The block is named once, on the part that starts it (contract, `BlockRef`), and so
+        # is the note it prints: a note's run is one note, however many parts it takes.
+        out[0] = out[0].model_copy(
+            update={"block_index": item.block_index, "line_index": item.first_line}
+        )
+        for index in range(1, len(out)):
+            out[index] = out[index].model_copy(update={"note_n": None})
+    return out, depth
 
 
 def _part_primitive(part: Part, item: Item | _NoItem, x_px: int, y_px: int, w_px: int) -> Primitive:
@@ -126,22 +159,40 @@ def _text_primitive(items: Sequence[Item], x_px: int, y_px: int, w_px: int) -> P
 
 
 def head_primitives(head: Sequence[Part], frame: Frame, top: int) -> list[Primitive]:
-    """The head's parts, stacked at the content's left edge, each at its own glue."""
-    primitives: list[Primitive] = []
-    y = top
-    for part in head:
-        y += part.glue_px
-        primitives.append(_part_primitive(part, _NO_ITEM, frame.margin_left_px, y, part.w_px))
-        y += part.height_px
-    return primitives
+    """The head's parts, at the content's left edge, each where its block put it."""
+    return [
+        _part_primitive(
+            part, _NO_ITEM, frame.margin_left_px + part.x_px, top + part.y_px, part.w_px
+        )
+        for part in head
+    ]
 
 
-class _NoItem:
-    """A head part belongs to no column item: it names no block and no note."""
-
-    item_id = None
-    group_id = None
-    note_n = None
-
-
-_NO_ITEM = _NoItem()
+def label_primitive(
+    style: Style,
+    cuts: Mapping[str, Cut],
+    words: str,
+    n: int,
+    frame: Frame,
+    *,
+    x_px: int,
+    y_px: int,
+    w_px: int,
+) -> Primitive:
+    """`Continued on page N` / `Continued from page N`, in the style's own words."""
+    spec = style.types["meta"]
+    cut_id = style.fonts[spec.cut].metrics_id
+    text = style.labels[words].replace("{n}", str(n))
+    lines = break_lines(text, cuts[cut_id], spec.size_px, w_px)
+    return Primitive(
+        type="text",
+        x_px=x_px,
+        y_px=y_px,
+        w_px=w_px,
+        h_px=frame.line_px,
+        role="label",
+        cut=cut_id,
+        size_px=spec.size_px,
+        line_px=frame.line_px,
+        lines=[TextLine(text=line.text, width_px=math.ceil(line.width_px)) for line in lines],
+    )

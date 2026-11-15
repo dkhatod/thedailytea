@@ -138,6 +138,20 @@
    },
    {
     "page": 3,
+    "kind": "end-panel",
+    "form": "band",
+    "item": null,
+    "block_index": null,
+    "text": "The end of the edition2 features, 17 in the rundown.The numb",
+    "classes": "ep-in ep-band",
+    "feature": null,
+    "x": 0,
+    "y": 0,
+    "w": 598,
+    "h": 218
+   },
+   {
+    "page": 3,
     "kind": "rundown-row",
     "item": "a2",
     "block_index": null,
@@ -1047,6 +1061,20 @@
     "y": 491,
     "w": 400,
     "h": 225
+   },
+   {
+    "page": 8,
+    "kind": "end-panel",
+    "form": "band",
+    "item": null,
+    "block_index": null,
+    "text": "The end of the edition8 features, 9 in the rundown.The numbe",
+    "classes": "ep-in ep-band",
+    "feature": null,
+    "x": 0,
+    "y": 0,
+    "w": 598,
+    "h": 218
    },
    {
     "page": 8,
@@ -1998,6 +2026,20 @@
     "y": 587,
     "w": 306,
     "h": 24
+   },
+   {
+    "page": 9,
+    "kind": "end-panel",
+    "form": "back",
+    "item": null,
+    "block_index": null,
+    "text": "The end of the edition5 features, 2 in the rundown.The numbe",
+    "classes": "ep-in ep-back ep-noup",
+    "feature": null,
+    "x": 0,
+    "y": 0,
+    "w": 598,
+    "h": 320
    }
   ],
   "watching": [
@@ -2341,6 +2383,20 @@
    },
    {
     "page": 6,
+    "kind": "end-panel",
+    "form": "back",
+    "item": null,
+    "block_index": null,
+    "text": "The end of the edition10 features, 2 in the rundown.The numb",
+    "classes": "ep-in ep-back ep-noup",
+    "feature": null,
+    "x": 0,
+    "y": 0,
+    "w": 598,
+    "h": 320
+   },
+   {
+    "page": 6,
     "kind": "note",
     "item": "a1",
     "block_index": null,
@@ -2509,6 +2565,20 @@
     "y": 695,
     "w": 230,
     "h": 230
+   },
+   {
+    "page": 3,
+    "kind": "end-panel",
+    "form": "back",
+    "item": null,
+    "block_index": null,
+    "text": "The end of the edition2 features, 0 in the rundown.The numbe",
+    "classes": "ep-in ep-back ep-noup",
+    "feature": null,
+    "x": 0,
+    "y": 0,
+    "w": 598,
+    "h": 320
    }
   ],
   "heavy": [
@@ -3567,6 +3637,20 @@
    },
    {
     "page": 10,
+    "kind": "end-panel",
+    "form": "stack",
+    "item": null,
+    "block_index": null,
+    "text": "The end of the edition10 features, 28 in the rundown.The num",
+    "classes": "ep-in ep-stack",
+    "feature": null,
+    "x": 0,
+    "y": 0,
+    "w": 598,
+    "h": 505
+   },
+   {
+    "page": 10,
     "kind": "rundown-row",
     "item": "hm2",
     "block_index": null,
@@ -4190,6 +4274,20 @@
     "y": 371,
     "w": 306,
     "h": 24
+   },
+   {
+    "page": 6,
+    "kind": "end-panel",
+    "form": "back",
+    "item": null,
+    "block_index": null,
+    "text": "The end of the edition7 features, 2 in the rundown.The numbe",
+    "classes": "ep-in ep-back ep-noup",
+    "feature": null,
+    "x": 0,
+    "y": 0,
+    "w": 598,
+    "h": 320
    },
    {
     "page": 6,

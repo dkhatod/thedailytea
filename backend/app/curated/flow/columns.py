@@ -45,6 +45,7 @@ class Item:
     first_line: int = 0
     whole_block_lines: int = 1
     keep_with: int = 0
+    tie: bool = False
     cut: str = ""
     size_px: int = 0
     line_px: int = 0
@@ -65,12 +66,18 @@ class Fill:
     held: tuple[Item, ...] = ()
 
 
-def need(items: Sequence[Item], index: int) -> int:
-    """The height this item needs here, counting what it must keep in the same column."""
+def need(items: Sequence[Item], index: int, *, loose: bool = False) -> int:
+    """The height this item needs here, counting what it must keep in the same column.
+
+    `loose` is a column that may take the item on its own: in the first column of a page a
+    note's `tie` is dropped, so the last two lines of a feature stay where they are and the
+    notes open the second column beside them (page kit §7.3). In the second column the tie
+    binds, so the notes never open a page alone.
+    """
     item = items[index]
     if item.kind == "gap":
         return 0
-    if not item.keep_with:
+    if not item.keep_with or (item.tie and loose):
         return _orphan_need(item)
     total = item.height_px
     left = item.keep_with
@@ -96,7 +103,7 @@ def _orphan_need(item: Item) -> int:
     return (2 if remaining == 2 else 1) * item.height_px
 
 
-def fill_column(items: Sequence[Item], start: int, height_px: int) -> Fill:
+def fill_column(items: Sequence[Item], start: int, height_px: int, *, loose: bool = False) -> Fill:
     """Fill one column from `items[start]` within `height_px`, first fit."""
     placed: list[Item] = []
     held: list[Item] = []
@@ -112,7 +119,7 @@ def fill_column(items: Sequence[Item], start: int, height_px: int) -> Fill:
             if following >= len(items):
                 break
             lead = sum(gap.height_px for gap in items[index:following])
-            if used + lead + need(items, following) > height_px:
+            if used + lead + need(items, following, loose=loose) > height_px:
                 if items[following].kind != "quote":
                     break
                 held.append(items[following])
@@ -124,19 +131,15 @@ def fill_column(items: Sequence[Item], start: int, height_px: int) -> Fill:
             used += items[following].height_px
             index = following + 1
             continue
-        if used + need(items, index) > height_px:
+        if used + need(items, index, loose=loose) > height_px:
             if item.kind == "quote" and placed:
                 held.append(item)
                 index += 1
                 continue
-            if placed or item.kind == "line":
-                break
-            # A heading or a quote taller than an empty column prints anyway, because the
-            # flow may not lose a word. The page records its slack; the critic names it.
-            placed.append(item)
-            used += item.height_px
-            index += 1
-            continue
+            # Nothing is printed here. An item taller than the column does not fit this
+            # column either, even when it is empty: the pour decides whether the page can
+            # hold it, and says so when nothing can (page kit §7.3).
+            break
         placed.append(item)
         used += item.height_px
         index += 1

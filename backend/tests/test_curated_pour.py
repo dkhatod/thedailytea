@@ -1,0 +1,228 @@
+"""The pour, page by page: page kit §7.2's procedure, and the moves of §7.5.
+
+`sections.py` decides what a section holds; this file decides what a page holds. The
+seven editions' page-by-page oracle is `test_curated_parity.py`. These tests pin the
+procedure itself on small made pages, where one rule can be read in one assertion: when a
+page closes, whose lines share a column, and where the notes of a feature go.
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+from functools import cache
+
+import pytest
+
+from app.curated.contracts.page_plan import TextLine
+from app.curated.flow.blocks import Part
+from app.curated.flow.columns import Item
+from app.curated.flow.pieces import box_of, gap
+from app.curated.flow.plan import Edition
+from app.curated.flow.pour import Poured, pour
+from app.curated.flow.sections import Section
+from app.curated.styles import load_style
+from app.curated.typeset import Cut, load_cut
+from tests.curated_fixture import EDITIONS, load_editions, load_facts
+
+#: The frame the baseline was drawn in: 646 px of content in two 306 px columns.
+A4 = "a4"
+
+
+@cache
+def style():
+    return load_style()
+
+
+@cache
+def frame():
+    return next(f for f in style().frames if f.frame_id == A4)
+
+
+@cache
+def cuts() -> dict[str, Cut]:
+    return {font.metrics_id: load_cut(font.metrics_id) for font in style().fonts.values()}
+
+
+def box(
+    height_px: int,
+    *,
+    keep_with: int = 0,
+    tie: bool = False,
+    item_id: str | None = None,
+    group_id: str | None = None,
+    note_n: int | None = None,
+) -> Item:
+    """One unbreakable item of a given height: the pour's unit, without a style block."""
+    part = _part(height_px, lines=(TextLine(text="x", width_px=8),))
+    return box_of((part,), keep_with=keep_with, item_id=item_id, group_id=group_id, note_n=note_n)
+
+
+def section(*items: Item, name: str = "article", head: tuple[Part, ...] = ()) -> Section:
+    """One section of the made edition: a stream, and the head it stands under."""
+    return Section(name=name, section_id=name, items=items, head=head)
+
+
+def at(*sections: Section) -> Poured:
+    """Pour a made edition, whose first body page is page 2 (the cover is page 1)."""
+    return pour(
+        sections,
+        style=style(),
+        frame=frame(),
+        cuts=cuts(),
+        edition=Edition(edition_id="probe", section="article", item_id="x"),
+        offset=1,
+    )
+
+
+def column_x(page, index: int) -> int:
+    """The left edge of a column on a page."""
+    return frame().margin_left_px + index * (frame().columns_px[0] + frame().gutter_px)
+
+
+def bottom() -> int:
+    """The foot of the flow, where a page's content may end."""
+    return frame().height_px - frame().margin_bottom_px
+
+
+def slack_of(page) -> int:
+    """What a page leaves at its foot, measured off the primitives it prints."""
+    deepest = max((p.y_px + p.h_px for p in page.primitives), default=frame().margin_top_px)
+    return max(bottom() - deepest, 0)
+
+
+def test_a_section_that_ends_short_leaves_the_page_open_for_the_next() -> None:
+    """§7.2: the next section starts under the one before it, after a rule, on one page.
+
+    `flow.js` closes a page only for a head that must move, an item taller than the page,
+    a continuation and the end panel. A section that simply ends high on the page leaves
+    the page open, so the next one prints under it, and the page's slack is measured when
+    the page actually closes.
+    """
+    poured = at(section(box(24), box(24)), section(box(24), box(24)))
+    assert len(poured.pages) == 1
+    assert len([p for p in poured.pages[0].primitives if p.type == "rule"]) == 1
+    assert poured.pages[0].slack_px == slack_of(poured.pages[0])
+
+
+def test_a_note_s_keep_is_dropped_at_the_first_column_s_foot() -> None:
+    """§7.3: the notes may open the second column beside the last lines they belong to.
+
+    `flow.js` gives the feature's last line a `keep` and marks it `tie`: a column that ends
+    at the foot keeps its last line, and the notes start beside it in the next column. The
+    stream must run past this page, or the two columns are levelled and the rule is moot.
+    """
+    before = [line(78, at_=n) for n in range(37)]
+    after = [line(78, at_=n) for n in range(38, 78)]
+    poured = at(section(*before, tied_line(37), gap(12), note(1), *after))
+    page = poured.pages[0]
+    assert line_x(page, "line 37") == frame().margin_left_px
+    assert note_x(page) == column_x(page, 1)
+
+
+def test_a_note_s_keep_binds_in_the_second_column_so_it_never_opens_a_page() -> None:
+    """§7.3: the notes never open a page alone: at a foot they move with their last line."""
+    filled = [line(77, at_=n) for n in range(38)] + [line(77, at_=n) for n in range(38, 74)]
+    poured = at(section(*filled, tied_line(74), gap(12), note(1)))
+    assert note_x(poured.pages[0]) is None, "no note on the page the stream starts on"
+    assert "line 74" in printed(poured.pages[1])
+    assert note_x(poured.pages[1]) is not None
+
+
+def printed(page) -> str:
+    """Every word a page prints, as one string."""
+    return " ".join(line.text for p in page.primitives for line in p.lines)
+
+
+def line_x(page, text: str) -> int:
+    """The left edge of the column that prints one line of text."""
+    for primitive in page.primitives:
+        if any(line.text == text for line in primitive.lines):
+            return primitive.x_px
+    raise AssertionError(f"{text!r} is not on page {page.n}")
+
+
+def line(n: int, *, at_: int = 0) -> Item:
+    """The `n`th line of a one-paragraph body, as the flow makes it."""
+    return Item(
+        kind="line",
+        height_px=frame().line_px,
+        lines=(TextLine(text=f"line {at_}", width_px=8),),
+        block_index=0,
+        first_line=at_,
+        whole_block_lines=n,
+        cut=next(iter(cuts())),
+        size_px=15,
+        line_px=frame().line_px,
+        item_id="x",
+        group_id="body:0",
+    )
+
+
+def tied_line(at_: int) -> Item:
+    """A feature's last line, with the keep `withNotes` puts on it."""
+    return replace(line(77, at_=at_), keep_with=1, tie=True)
+
+
+def note_x(page) -> int | None:
+    """The left edge of the page's first note, or None when it prints none."""
+    edges = [p.x_px for p in page.primitives if p.note_n is not None]
+    return min(edges) if edges else None
+
+
+def test_a_note_is_named_once_on_the_page_that_prints_it() -> None:
+    """A note's number names it: the run's primitives carry it once, on the first.
+
+    A note prints as more than one part (its number, its sentence, who set it by), but it
+    is one note. `block_index` is already written on the part that starts a block, for the
+    same reason: a reader of the plan, and the parity rig, must count one note once.
+    """
+    poured = at(section(box(24), note(1), note(2)))
+    named = [p.note_n for p in poured.pages[0].primitives if p.note_n is not None]
+    assert named == [1, 2]
+
+
+def note(n: int) -> Item:
+    """One note as the flow makes it: two parts, its number and its sentence."""
+    parts = (
+        _part(20, lines=(TextLine(text=str(n), width_px=8),)),
+        _part(40, lines=(TextLine(text="because you like it", width_px=120),)),
+    )
+    return box_of(parts, item_id="x", group_id=f"note:{n}", note_n=n)
+
+
+def _part(height_px: int, lines: tuple[TextLine, ...] = ()) -> Part:
+    return Part(
+        type="text",
+        role="body",
+        tone="ink",
+        cut=next(iter(cuts())),
+        size_px=15,
+        line_px=24,
+        w_px=frame().columns_px[0],
+        height_px=height_px,
+        lines=lines,
+    )
+
+
+def _closed_by_panel(page) -> bool:
+    """A page the end panel closes: the panel takes the room, so the page is not short."""
+    return any(record.code.startswith("fit.end_panel") for record in page.fit)
+
+
+@pytest.mark.parametrize("edition", sorted(EDITIONS))
+def test_every_page_records_the_slack_it_really_has(edition: str) -> None:
+    """A page's `slack_px` is the room under its last row, not the room it had mid-pour.
+
+    The critic and the edition's cost read this number, so a page that is closed while
+    another section is still to print on it must not report the earlier foot as its own.
+    """
+    from app.curated.flow import compose
+
+    plan_ed = next(e for e in load_editions() if e.edition_id == EDITIONS[edition])
+    plan = compose(style=style(), plan=plan_ed, facts=load_facts(), frame_id=A4)
+    wrong = [
+        (page.n, page.slack_px, slack_of(page))
+        for page in plan.pages
+        if page.role == "body" and not _closed_by_panel(page) and page.slack_px != slack_of(page)
+    ]
+    assert not wrong, f"{edition}: (page, recorded, measured) {wrong}"

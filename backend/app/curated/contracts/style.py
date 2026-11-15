@@ -14,6 +14,7 @@ blocks are data (plan §2.4). A style therefore declares:
 A style that names a cut with no metrics table, or a body block kind with no
 block, is refused when it loads: `backend/app/curated/contracts/rules.py`.
 """
+
 from __future__ import annotations
 
 from typing import Annotated, Literal, Self
@@ -50,10 +51,10 @@ FactSlot = Literal[
     "lead_colour",
 ]
 
-#: The six primitives, a stack and a row (plan §3). A seventh needs a reason.
-PrimitiveType = Literal[
-    "stack", "row", "text", "line", "picture", "rule", "marks", "rows"
-]
+#: The primitives a block is built from (plan §3). `flow` is the seventh, added for the
+#: furniture: a run of inline parts that wraps onto the next line when it does not fit
+#: (page kit §5, the pairing line).
+PrimitiveType = Literal["stack", "row", "flow", "text", "line", "picture", "rule", "marks", "rows"]
 
 #: The five moves of page kit §7.5, in the page kit's own numbering (§2.10).
 FitStep = Annotated[int, Field(ge=1, le=5)]
@@ -149,16 +150,36 @@ class Primitive(CuratedModel):
     tone: Tone | None = Field(
         default=None, description="The palette slot this part draws in; a role's default otherwise."
     )
+    shares: list[Px] | None = Field(
+        default=None,
+        description=(
+            "A row's or flow's width for each child, in px. A zero takes a share of what is "
+            "left after the others and the gaps, which is how a `1fr` column is written."
+        ),
+    )
+    gap_px: Px | None = Field(
+        default=None, description="The space between two children of a row or a flow."
+    )
+    row_gap_px: Px | None = Field(
+        default=None, description="The space between two lines of a flow that wrapped."
+    )
     children: list[Primitive] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _leaf_or_branch(self) -> Self:
-        """One rule: a primitive either arranges children or draws something."""
-        arranges = self.type in ("stack", "row")
+        """One rule: a primitive arranges children, or draws something."""
+        arranges = self.type in ("stack", "row", "flow")
         if arranges and not self.children:
             raise ValueError(f"a {self.type} primitive needs children")
         if not arranges and self.children:
             raise ValueError(f"a {self.type} primitive cannot have children")
+        if self.shares is not None:
+            if self.type not in ("row", "flow"):
+                raise ValueError(f"a {self.type} primitive takes no shares")
+            if len(self.shares) != len(self.children):
+                raise ValueError(
+                    f"shares names {len(self.shares)} widths for {len(self.children)} children"
+                )
         return self
 
 
@@ -181,6 +202,14 @@ class SectionDef(CuratedModel):
         description="Per-kind heads, for a section whose notices differ by kind (page kit §5).",
     )
     stream: bool = Field(default=False, description="Pour column items after the head.")
+    card_block: str | None = Field(
+        default=None,
+        description=(
+            "The block that opens a feature's stream in this section: a mixed stream's "
+            "card or an article's column picture. The words a head already printed are "
+            "not printed twice (page kit §7.2, flow.js's `card`)."
+        ),
+    )
     span_columns: Annotated[int, Field(ge=1)] | None = Field(
         default=None, description="`None` spans every column of the frame."
     )

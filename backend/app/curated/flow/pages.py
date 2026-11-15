@@ -9,19 +9,18 @@ continuation lines: every other primitive arrives with its parts already measure
 
 from __future__ import annotations
 
-import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from app.curated.contracts.page_plan import BlockRef, Page, PagePlan, Primitive, TextLine
+from app.curated.contracts.page_plan import BlockRef, Page, PagePlan, Primitive
 from app.curated.contracts.style import Frame, Style
-from app.curated.typeset import Cut, break_lines
+from app.curated.typeset import Cut
 
 from .blocks import Part
 from .columns import Item, fill_column
 from .errors import FlowError
 from .plan import Edition, page_plan
-from .write import column_primitives, head_primitives
+from .write import column_primitives, head_primitives, label_primitive
 
 
 def place(
@@ -56,13 +55,15 @@ def place(
         elif pages:
             continued_from = pages[-1].n
             primitives.append(
-                _label(
+                label_primitive(
                     style,
                     cuts,
                     "continue.from",
                     continued_from,
                     frame,
-                    _At(x_px=frame.margin_left_px, y_px=top, w_px=frame.content_px),
+                    x_px=frame.margin_left_px,
+                    y_px=top,
+                    w_px=frame.content_px,
                 )
             )
             y = top + frame.line_px
@@ -74,17 +75,15 @@ def place(
         if continued_on is not None:
             last = len(frame.columns_px) - 1
             primitives.append(
-                _label(
+                label_primitive(
                     style,
                     cuts,
                     "continue.on",
                     continued_on,
                     frame,
-                    _At(
-                        x_px=_column_x(frame, last),
-                        y_px=bottom - frame.line_px,
-                        w_px=frame.columns_px[last],
-                    ),
+                    x_px=_column_x(frame, last),
+                    y_px=bottom - frame.line_px,
+                    w_px=frame.columns_px[last],
                 )
             )
         deepest = max(columns.bottoms)
@@ -170,28 +169,6 @@ def _hold(pending: list[Item], index: int, held: Sequence[Item]) -> int:
 def _column_x(frame: Frame, column: int) -> int:
     """The left edge of a column: the margins, the columns before it, and the gutters."""
     return frame.margin_left_px + sum(frame.columns_px[:column]) + frame.gutter_px * column
-
-
-def _label(
-    style: Style, cuts: Mapping[str, Cut], words: str, n: int, frame: Frame, at: _At
-) -> Primitive:
-    """`Continued on page N` / `Continued from page N`, in the style's own words."""
-    spec = style.types["meta"]
-    cut_id = style.fonts[spec.cut].metrics_id
-    text = style.labels[words].replace("{n}", str(n))
-    lines = break_lines(text, cuts[cut_id], spec.size_px, at.w_px)
-    return Primitive(
-        type="text",
-        x_px=at.x_px,
-        y_px=at.y_px,
-        w_px=at.w_px,
-        h_px=frame.line_px,
-        role="label",
-        cut=cut_id,
-        size_px=spec.size_px,
-        line_px=frame.line_px,
-        lines=[TextLine(text=line.text, width_px=math.ceil(line.width_px)) for line in lines],
-    )
 
 
 def _blocks_on(primitives: Sequence[Primitive], item_id: str) -> list[BlockRef]:

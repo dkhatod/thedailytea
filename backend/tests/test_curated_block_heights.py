@@ -13,6 +13,7 @@ they wait on, so the list of what is unproved is in the test, not in a report.
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass, replace
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -40,16 +41,62 @@ TABLE = (
 DRIFT = {"quote": 4}
 
 #: Kinds this test compares, and the style block each one is.
-COVERED = {"line": None, "heading": None, "quote": None, "head": None}
+COVERED = {
+    "line": None,
+    "heading": None,
+    "quote": None,
+    "head": None,
+    "rundown-row": None,
+    "note": None,
+    "pairing": None,
+}
 
 #: Kinds that wait on data or code another part of step 2 lands, and what they wait on.
 PENDING = {
-    "note": "the note's sentence needs the editorial plan's reasons (sections.py)",
-    "pairing": "the pairing block's rows need pieces.py (lane A)",
-    "rundown-row": "the row's two-line layout needs pieces.py (lane A)",
-    "notice-cell": "the notice card's nested row and notes need pieces.py (lane A)",
-    "notice-wide": "the wide notice's picture-and-words grid is not in the block data yet",
-    "picture": "a picture's height is its width times its aspect, not a block",
+    "notice-cell": (
+        "a notice cell is a picture, its words and one to three notes in one box (.cd-cell), "
+        "so its height is what pieces.py composes, not one block's: the notes are a run of "
+        "items, and their number is not known when the style is written"
+    ),
+    "notice-wide": (
+        "a wide notice is the same composition in a 306/306 grid with a 34 px gutter "
+        "(.cd-wide): the block can draw the picture and the words, but its height includes "
+        "the notes that follow them, which is pieces.py's card"
+    ),
+}
+
+#: The blocks whose height the browser drew one pixel taller than the port prints it, and
+#: why. `rundown-row`'s title is a `<button class="open">` in the mockup (the reader's link);
+#: an inline-block's line box is 21 px against the 20 px line (edition.html `.rrow .lt`,
+#: `.open`). The port prints pages, not buttons, so it prints 20 and this table records the
+#: one pixel for exactly the rows whose item has a body - never as a tolerance.
+LINK_PX = {"rundown-row": 1}
+
+#: The blocks whose drawn height the port cannot reach, named one by one with the cause and
+#: the exact difference. A count would let a new one slip in, so this is a table: a record
+#: either matches, or it is here with the reason the browser drew something else.
+#:
+#: `note` sets its sentence at 13 px because a type role is whole pixels and the mockup drew
+#: the variable face at 12.5 (edition.html `.note .says`): a sentence within 3 % of the
+#: column's width then lands one 18 px line longer. The one -18 is the mockup's own
+#: two-column note row, which stretches both notes to the taller one's height
+#: (edition.html `.note-row`); the port prints a note at its own height.
+EXPLAINED: dict[tuple[str, str, int, str, int], tuple[int, str]] = {
+    ("note", "heavy", 7, "hm1", 1): (18, "12.5 px against 13 px: one more line"),
+    ("note", "morning", 2, "a1", 1): (18, "12.5 px against 13 px: one more line"),
+    ("note", "nopix", 5, "n4", 0): (18, "12.5 px against 13 px: one more line"),
+    ("note", "weekend", 3, "a1", 0): (18, "12.5 px against 13 px: one more line"),
+    ("note", "weekend", 5, "e1", 0): (18, "12.5 px against 13 px: one more line"),
+    ("note", "quiet", 2, "q1", 0): (-18, "the mockup stretches it to its note row's pair"),
+    ("pairing", "heavy", 4, "", 0): (
+        -17,
+        "the display cut measures ~3 % narrow at 15 px, so the title does not wrap: "
+        "one 18 px line fewer, less the pixel the single line rounds",
+    ),
+    ("pairing", "heavy", 7, "", 2): (
+        1,
+        "a pairing line is 17.69 px in the browser and 18 in the port: two lines round up",
+    ),
 }
 
 
@@ -113,6 +160,9 @@ def _item(edition: str, short: str, facts: Any) -> ItemFacts:
         "heading",
         "quote",
         "head",
+        "rundown-row",
+        "note",
+        "pairing",
         *(
             pytest.param(kind, marks=pytest.mark.xfail(strict=True, reason=why))
             for kind, why in PENDING.items()
@@ -126,17 +176,30 @@ def test_the_rendered_block_is_the_height_the_browser_drew(kind: str) -> None:
     style = load_style()
     facts = load_facts()
     wrong, drift = [], []
+    seen: dict[tuple[str, str], int] = {}
     for record in records:
         drawn = record["h"]
+        key = (record["edition"], record["item"] or "")
+        ordinal = seen.get(key, 0)
+        seen[key] = ordinal + 1
         if kind == "line":
             # A line is one line: the row the flow breaks a paragraph into, at its own lead.
             rendered = line_px = style.types["body"].line_px
         else:
-            parts = _parts(style, kind, record, facts)
+            parts = _parts(style, kind, record, facts, ordinal)
             rendered = height_of(parts)
             line_px = max(part.line_px for part in parts)
+        if kind in LINK_PX and _is_link(kind, record, facts):
+            drawn -= LINK_PX[kind]
         where = f"{record['edition']} p{record['page']} {record['item']}@{record['w']}"
         if rendered == drawn:
+            continue
+        explained = EXPLAINED.get(
+            (kind, record["edition"], record["page"], record["item"] or "", ordinal)
+        )
+        if explained is not None:
+            difference, cause = explained
+            assert rendered - drawn == difference, f"{where}: {cause} ({rendered} vs {drawn})"
             continue
         if line_px and abs(rendered - drawn) == line_px:
             # One line more or fewer: the cut's optical size, not the block's geometry. The
@@ -152,21 +215,201 @@ def test_the_rendered_block_is_the_height_the_browser_drew(kind: str) -> None:
     )
 
 
-def _parts(style: Any, kind: str, record: dict[str, Any], facts: dict[str, ItemFacts]) -> Any:
+def _parts(
+    style: Any, kind: str, record: dict[str, Any], facts: dict[str, ItemFacts], ordinal: int = 0
+) -> Any:
     """The port's height for the block this record measured."""
+    if kind == "note":
+        note = _note_for(style, record, facts, ordinal)
+        return render(
+            style,
+            "margin-note",
+            BlockContext(
+                values={
+                    "note.n": str(note.n),
+                    "note.sentence": note.says,
+                    "note.control": note.setby,
+                },
+                open=note.open,
+            ),
+            record["w"],
+            cuts(),
+        )
+    if kind == "pairing":
+        # A pairing prints one flowing line a paired item, so the style has a block for each
+        # count it can hold (page kit §5: "one line for each paired item").
+        values = _pairing_for(style, record, facts)
+        count = len([key for key in values if key.endswith(".title")])
+        block = {1: "pairing", 2: "pairing-two", 3: "pairing-three"}[count]
+        return render(style, block, BlockContext(values=values), record["w"], cuts())
     item = (
         _item_by_title(record, facts)
         if kind == "head"
         else _item(record["edition"], record["item"] or "", facts)
     )
     if kind == "head":
-        block = "article-head"
-        ctx = BlockContext(values=_item_words(style, item), item=item)
-    else:
-        block = style.body_blocks[kind]
-        body = item.body[record["block_index"]]
-        ctx = BlockContext(values={"block.text": body.text, "block.by": body.by or ""}, item=item)
+        return render(
+            style,
+            "article-head",
+            BlockContext(values=_item_words(style, item), item=item),
+            record["w"],
+            cuts(),
+        )
+    if kind == "rundown-row":
+        # A Coming up row is its own block: its date sits on the title's line and its
+        # creator under it (edition.html `.urow` against `.rrow`).
+        block = "coming-up-row" if item.kind == "upcoming" else "rundown-row"
+        return render(
+            style,
+            block,
+            BlockContext(values=_item_words(style, item), item=item),
+            record["w"],
+            cuts(),
+        )
+    block = style.body_blocks[kind]
+    body = item.body[record["block_index"]]
+    ctx = BlockContext(values={"block.text": body.text, "block.by": body.by or ""}, item=item)
     return render(style, block, ctx, record["w"], cuts())
+
+
+def _is_link(kind: str, record: dict[str, Any], facts: dict[str, ItemFacts]) -> bool:
+    """A row's title is a button in the mockup when the item has a body (flow.js `rundownRow`)."""
+    if kind != "rundown-row" or not record["item"]:
+        return False
+    return bool(_item(record["edition"], record["item"], facts).body)
+
+
+@dataclass(frozen=True)
+class _Note:
+    """One note as the paper prints it: its number, its sentence, and who set it."""
+
+    n: int
+    says: str
+    setby: str
+    open: bool
+
+
+@cache
+def _note_plan() -> dict[str, dict[str, list[_Note]]]:
+    """Each edition's notes by item, in reading order (flow.js `noteFrom`, page kit §5).
+
+    A note's sentence is the style's reason sentence with the reason's own values filled
+    in; its control is the reader choice that would change it; its number runs 1..N through
+    the edition, notes printing with their own feature only.
+    """
+    style = load_style()
+    out: dict[str, dict[str, list[_Note]]] = {}
+    for key, edition in EDITIONS.items():
+        plan = next(p for p in load_editions() if p.edition_id == edition)
+        ordered = sorted(plan.features, key=lambda feature: feature.item_id != plan.lead)
+        number = 0
+        for feature in ordered:
+            for reason in feature.reasons:
+                number += 1
+                text = style.reason_text[reason.code]
+                says = text.says
+                for name, value in reason.params.items():
+                    says = says.replace("{" + name + "}", str(value))
+                out.setdefault(key, {}).setdefault(feature.item_id, []).append(
+                    _Note(
+                        n=number,
+                        says=says,
+                        setby=style.labels.get(f"setby.{text.control.lower()}", text.control),
+                        open=False,
+                    )
+                )
+    return out
+
+
+def _note_for(
+    style: Any, record: dict[str, Any], facts: dict[str, ItemFacts], ordinal: int
+) -> _Note:
+    """The note this record measured: the k-th note of its item, in document order."""
+    item = _item(record["edition"], record["item"] or "", facts)
+    notes = _note_plan()[record["edition"]][item.item_id]
+    return replace(notes[ordinal], open=_opens_a_rail(record, item, ordinal))
+
+
+def _opens_a_rail(record: dict[str, Any], item: ItemFacts, ordinal: int) -> bool:
+    """The lead's first note sits in the rail beside its picture, and the rail has no rule.
+
+    edition.html `.lead-row .rail .note:first-child {border-top:0;padding-top:0}` draws that
+    note 9 px shorter than its siblings, so the block must know it opens its column (page
+    kit §7.3: a rule is dropped at the top of a column).
+    """
+    plan = next(p for p in load_editions() if p.edition_id == EDITIONS[record["edition"]])
+    return item.item_id == plan.lead and item.picture is not None and ordinal == 0
+
+
+@cache
+def _membership() -> dict[str, list[dict[str, Any]]]:
+    """The baseline's per-page membership: which item each line of the mockup printed.
+
+    The fixture's editorial plans carry no pairings (`flow.js` decided them while it drew),
+    so the one record of what the mockup paired is this: the baseline's own page membership.
+    """
+    raw = json.loads(
+        (
+            Path(__file__).parent.parent.parent
+            / "docs"
+            / "mockups"
+            / "curated-edition"
+            / "baseline-static.json"
+        ).read_text()
+    )
+    return {
+        key: edition["membership"]
+        for key, edition in raw["editions"].items()
+        if isinstance(edition, dict)
+    }
+
+
+def _pairing_for(style: Any, record: dict[str, Any], facts: dict[str, ItemFacts]) -> dict[str, str]:
+    """The pairing this record measured: its heading's creator, and the items paired with it."""
+    text = record["text"]
+    page = next(one for one in _membership()[record["edition"]] if one["page"] == record["page"])
+    paired = [
+        _item(record["edition"], short, facts) for short in page.get("pairings") or [] if short
+    ]
+    for item in paired:
+        heading = style.labels["pairing.creator"].replace("{creator}", item.creator.name)
+        if not text.startswith(heading):
+            continue
+        # One record is one pairing line: a page may print two, and then each takes the
+        # items of its own creator. A second item of the same kind and day belongs to the
+        # line it was drawn under (`flow.js` `pairingFor`'s `more`), not to a line of its own.
+        mine = [one for one in paired if one.creator.name == item.creator.name]
+        spoken_for = _other_headings(style, record, paired)
+        rows = mine + [
+            one for one in paired if one not in mine and one.creator.name not in spoken_for
+        ]
+        values = {"pairing.heading": heading}
+        for index, row in enumerate(rows[:3]):
+            values[f"pairing.{index}.title"] = row.title
+            values[f"pairing.{index}.kind"] = "coming up" if row.kind == "upcoming" else row.kind
+            values[f"pairing.{index}.length"] = length_label(style, row)
+        return values
+    raise AssertionError(
+        f"no pairing line on {record['edition']} p{record['page']} is {text[:30]!r}"
+    )
+
+
+def _other_headings(style: Any, record: dict[str, Any], paired: list[ItemFacts]) -> set[str]:
+    """The creators another pairing record on this page prints a heading for."""
+    texts = [
+        other["text"]
+        for other in _records("pairing")
+        if other["edition"] == record["edition"] and other["page"] == record["page"]
+    ]
+    return {
+        one.creator.name
+        for one in paired
+        if any(
+            other.startswith(style.labels["pairing.creator"].replace("{creator}", one.creator.name))
+            for other in texts
+            if other != record["text"]
+        )
+    }
 
 
 def _item_words(style: Any, item: ItemFacts) -> dict[str, str]:
@@ -177,8 +420,41 @@ def _item_words(style: Any, item: ItemFacts) -> dict[str, str]:
         "item.length": length_label(style, item),
         "item.deck": item.deck or "",
         "item.series": item.series or "",
-        "item.when": "",
+        "item.when": item.when.at.date().isoformat() if item.when else "",
     }
+
+
+def test_a_picture_is_its_width_times_its_aspect() -> None:
+    """A picture's box is its drawn width at its own aspect, never a block (page kit §5a).
+
+    The table's `picture` rows are the `.art` boxes the browser drew: each one must be the
+    width it was given times the item's aspect, to the pixel. There is no block here, so
+    the port's rule is `blocks._picture`'s: width * (down / across), rounded.
+    """
+    records = [
+        record for records in table().values() for record in records if record["kind"] == "picture"
+    ]
+    assert records
+    facts = load_facts()
+    by_label = {
+        f"{item.picture.label}{item.picture.kind}": item.picture
+        for item in facts.values()
+        if item.picture is not None
+    }
+    wrong = []
+    for record in records:
+        drawn = record["text"].replace(" ", "")
+        match = next(
+            (picture for label, picture in by_label.items() if label.replace(" ", "") == drawn),
+            None,
+        )
+        assert match is not None, f"no fact draws the picture the table calls {record['text']!r}"
+        assert match.aspect is not None, f"the picture {record['text']!r} has no aspect"
+        across, down = (int(side) for side in match.aspect.split(":"))
+        expected = round(record["w"] * down / across)
+        if expected != record["h"]:
+            wrong.append(f"p{record['page']} {record['w']}x{record['h']} != {expected}")
+    assert not wrong, f"{len(wrong)} pictures differ from their aspect: {wrong[:4]}"
 
 
 def test_the_height_table_covers_the_seven_editions() -> None:

@@ -1,0 +1,254 @@
+"""The edition as sections: page kit §7.2's list, before anything is poured.
+
+These tests read the sections a build produces and check the properties the pour and the
+critic rely on: the lead first, every feature printed once, notes numbered through the
+edition in page order, the rundown holding only what no feature and no pairing print.
+"""
+
+from __future__ import annotations
+
+from functools import cache
+from typing import Any
+
+import pytest
+
+from app.curated.contracts.editorial import EditorialPlan
+from app.curated.flow import sections
+from app.curated.flow.errors import FlowError
+from app.curated.styles import load_style
+from app.curated.typeset import Cut, load_cut
+from tests.curated_fixture import EDITIONS, load_editions, load_facts
+
+#: The seven fixture editions, by the baseline's names, in a fixed order.
+KEYS = sorted(EDITIONS)
+
+
+@cache
+def cuts() -> dict[str, Cut]:
+    return {font.metrics_id: load_cut(font.metrics_id) for font in load_style().fonts.values()}
+
+
+def _plan(edition: str) -> EditorialPlan:
+    return next(p for p in load_editions() if p.edition_id == EDITIONS[edition])
+
+
+def build(edition: str = "reading") -> list[sections.Section]:
+    style = load_style()
+    return sections.build(
+        style,
+        _plan(edition),
+        load_facts(),
+        cuts(),
+        frame_width=646,
+        column_width=306,
+    )
+
+
+@pytest.mark.parametrize("edition", KEYS)
+def test_every_edition_builds_with_the_lead_first(edition: str) -> None:
+    """§7.2: the lead's section opens the edition and takes the stock page."""
+    built = build(edition)
+    assert built, edition
+    assert built[0].name == "lead"
+    assert built[0].starts_page is True
+    assert built[0].stock is True
+    assert built[0].features == (_plan(edition).lead,)
+
+
+@pytest.mark.parametrize("edition", KEYS)
+def test_every_feature_prints_in_exactly_one_section(edition: str) -> None:
+    """No feature is lost and none prints twice: the section list is a partition."""
+    built = build(edition)
+    printed = [item for section in built for item in section.features]
+    assert sorted(printed) == sorted(f.item_id for f in _plan(edition).features)
+
+
+@pytest.mark.parametrize("edition", KEYS)
+def test_notes_are_numbered_once_through_the_edition(edition: str) -> None:
+    """§5: one note for each reason, numbered 1..N in the order the pages print them."""
+    built = build(edition)
+    reasons = sum(len(feature.reasons) for feature in _plan(edition).features)
+    numbers = [
+        item.note_n for section in built for item in section.items if item.note_n is not None
+    ]
+    assert numbers == list(range(1, reasons + 1))
+
+
+@pytest.mark.parametrize("edition", KEYS)
+def test_the_rundown_holds_only_what_nothing_else_prints(edition: str) -> None:
+    """§7.3: the rundown rows are the items no feature and no pairing line prints."""
+    plan = _plan(edition)
+    built = build(edition)
+    rows = [
+        item.item_id
+        for section in built
+        if section.name == "rundown"
+        for item in section.items
+        if item.item_id is not None
+    ]
+    features = {feature.item_id for feature in plan.features}
+    paired = {item for pairing in plan.pairings for item in pairing.item_ids}
+    assert not features & set(rows)
+    assert not paired & set(rows)
+    assert set(rows) == {item for group in plan.rundown for item in group.item_ids} - paired
+
+
+def test_a_section_that_has_no_rule_is_refused() -> None:
+    """A style that cannot say where an item goes must fail, not guess a section."""
+    style = load_style().model_copy(update={"section_rules": []})
+    with pytest.raises(FlowError, match="section rule"):
+        sections.build(
+            style,
+            _plan("reading"),
+            load_facts(),
+            cuts(),
+            frame_width=646,
+            column_width=306,
+        )
+
+
+def test_a_notice_run_is_arranged_before_it_is_placed() -> None:
+    """§7.4: an odd run opens with a feature notice, and the rest go in pairs."""
+    built = build("watching")
+    names = [section.name for section in built]
+    assert "notices" in names
+    notices = [section for section in built if section.name == "notices"]
+    assert all(len(section.features) in (1, 2) for section in notices)
+
+
+def test_the_mixed_stream_holds_short_articles_and_previews() -> None:
+    """§7.2: what is neither long enough to take a head nor a notice pours into one stream."""
+    built = build("weekend")
+    mixed = [section for section in built if section.name == "mixed"]
+    assert mixed, [section.name for section in built]
+    printed = [item for section in mixed for item in section.features]
+    assert len(printed) == len(set(printed)), "an item pours into the mixed stream twice"
+    assert len(printed) >= 2, printed
+
+
+def _items(section: sections.Section) -> list[Any]:
+    return list(section.items)
+
+
+@pytest.mark.parametrize("edition", KEYS)
+def test_a_feature_s_notes_keep_their_last_lines(edition: str) -> None:
+    """§7.3: the last two lines of a feature and its notes stay together, and the notes
+    open with 12 px of space (flow.js's `withNotes`).
+
+    The note itself may end a column. The line it belongs to keeps it, and carries the
+    `tie` that lets the notes open the second column but never a page.
+    """
+    for section in build(edition):
+        items = _items(section)
+        if not any(item.kind == "line" for item in items):
+            continue  # a notice or an album prints its notes inside its card, not in a column
+        notes = [index for index, item in enumerate(items) if item.note_n is not None]
+        if notes and section.name == "lead":
+            check_lead_notes(section, notes)
+            continue
+        for first in notes:
+            if first >= 2 and items[first - 2].note_n is not None:
+                continue  # the second note of a group: the first one proved the rule
+            count = _run_length(items, first)
+            assert items[first - 1].kind == "gap", f"{section.name}: a note with no gap above it"
+            assert items[first - 1].height_px == 12, section.name
+            last = first - 2
+            last_item = items[last]
+            assert last_item.kind in ("line", "box"), (
+                f"{section.name}: a note follows a {last_item.kind}"
+            )
+            tied = last - 1 if last_item.kind == "line" and last_item.first_line > 0 else last
+            assert items[tied].tie is True, (
+                f"{section.name}: {items[tied].item_id} does not tie its notes"
+            )
+            assert items[tied].keep_with == (last - tied) + count, (
+                f"{section.name}: keeps {items[tied].keep_with} of {count} notes"
+            )
+
+
+def check_lead_notes(section: Any, notes: list[int]) -> None:
+    """§7.2: the lead's notes stand at its head, so they print on the page its head opens."""
+    assert notes == list(range(notes[0], notes[0] + 2 * len(notes), 2)), (
+        f"lead: notes at {notes}, expected the first items of the stream"
+    )
+    assert notes[0] == 1, f"lead: the stream opens with a gap, then the first note (at {notes[0]})"
+
+
+def _run_length(items: list[Any], first: int) -> int:
+    """How many notes stand in the group that starts at `first`: a gap, then a note, each."""
+    count = 0
+    index = first
+    while index < len(items) and items[index].note_n is not None:
+        count += 1
+        index += 2
+    return count
+
+
+@pytest.mark.parametrize("edition", KEYS)
+def test_a_mixed_feature_opens_with_its_card(edition: str) -> None:
+    """§7.2: a short article or a preview opens with its picture, title, credit and deck.
+
+    `flow.js`'s `featureItems` puts `card` first, keeping the first line of its text with
+    it; the words are here because no head spans for them in the mixed stream.
+    """
+    for section in build(edition):
+        if section.name != "mixed":
+            continue
+        for feature in section.features:
+            items = _items(section)
+            first = _card_index(section, feature)
+            card = items[first]
+            assert card.keep_with == _title_block_keep(), feature
+            assert any(part.type == "picture" for part in card.parts) or _no_picture(
+                edition, feature
+            ), f"{feature}: the card prints no picture"
+            assert items[first + 1].kind == "gap", f"{feature}: the card is not followed by a gap"
+
+
+@pytest.mark.parametrize("edition", KEYS)
+def test_a_full_article_opens_with_its_picture_at_the_column_width(edition: str) -> None:
+    """§7.2: an article printed in full opens its stream with its picture, then 12 px."""
+    for section in build(edition):
+        if section.name != "article":
+            continue
+        feature = section.features[0]
+        if load_facts()[feature].picture is None:
+            continue  # an article with no picture opens at its body, as flow.js does
+        items = _items(section)
+        card = items[0]
+        assert card.group_id == "card", f"{feature}: the stream opens with {card.group_id}"
+        assert any(part.type == "picture" for part in card.parts), feature
+        assert card.height_px == _column_picture_height(feature), feature
+        assert items[1].kind == "gap" and items[1].height_px == 12, feature
+
+
+def _card_index(section: Any, feature: str) -> int:
+    """Where a mixed feature's card stands: the last card before the feature's first line."""
+    items = _items(section)
+    first = next(
+        index
+        for index, item in enumerate(items)
+        if item.item_id == feature and item.group_id == "body:0"
+    )
+    cards = [index for index in range(first) if items[index].group_id == "card"]
+    assert cards, f"{feature}: no card opens its stream"
+    return cards[-1]
+
+
+def _title_block_keep() -> int:
+    """The keep the style gives a title block in a column (§7.3: its first two lines)."""
+    return next(rule.keep_with for rule in load_style().column_items if rule.item == "title_block")
+
+
+def _no_picture(edition: str, feature: str) -> bool:
+    """True when the item has no picture, so its card is words alone."""
+    return load_facts()[feature].picture is None
+
+
+def _column_picture_height(feature: str) -> int:
+    """The column width at the picture's own aspect: flow.js measures the box that way."""
+    facts = load_facts()[feature]
+    picture = facts.picture
+    assert picture is not None and picture.aspect is not None, feature
+    across, down = (int(side) for side in picture.aspect.split(":"))
+    return round(306 * down / across)

@@ -1,0 +1,151 @@
+"""Every row `check.mjs` prints is accounted for, and the critic stays an outside judge.
+
+The reference judge's rows are read out of `docs/mockups/curated-edition/check.mjs` itself,
+so a row added there fails here until the engine says what holds it: a rule in
+`critic.RULES`, or a named reason why the engine judges it another way. The rest of this
+module is the invariants the rules' arithmetic depends on, and `check` being the rule set
+and nothing else. That the critic imports no flow, facts or styles is import-linter's
+row, "The curated critic reads only the contracts, never the flow" (`pyproject.toml`).
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+from app.curated.critic import geometry
+from app.curated.critic import rules as critic
+from tests.test_curated_critic_fixture import (
+    FRAME,
+    LEFT,
+    PLENTY,
+    STYLE,
+    TOP,
+    page,
+    plenty,
+    text,
+    world_of,
+)
+
+HOLE_MAX = geometry.HOLE_MAX
+
+# --- the mapping: every row `check.mjs` prints is accounted for ----------------------
+
+CHECK_MJS = (
+    Path(__file__).parent.parent.parent / "docs" / "mockups" / "curated-edition" / "check.mjs"
+)
+
+#: Every row `check.mjs` prints, and what holds it in the engine: a rule name in
+#: `critic.RULES`, or why the engine judges it another way.
+CHECK_ROWS: dict[str, str] = {
+    "features": "once",
+    "hole": "hole",
+    "scroll": "browser",
+    "frame": "frame",
+    "overlap": "overlap",
+    "type": "type",
+    "junk": "junk",
+    "refs": "refs",
+    "whole": "whole",
+    "reasons": "reasons",
+    "orphan": "orphan",
+    "air": "air",
+    "edge": "browser",
+    "dup": "dup",
+    "rule": "rule",
+    "numbers": "numbers",
+    "touch": "touch",
+    "leadrepeat": "leadrepeat",
+    "once": "once",
+    "colour": "colour",
+    "picfill": "picfill",
+    "slack": "slack",
+    "balance": "balance",
+    "scale": "retired",
+    "fit": "slack",
+    "special": "browser",
+}
+
+#: Why a row is not a rule on the plan. A reason is a sentence, so a reader knows
+#: whether the gap is deliberate or forgotten.
+NOT_PORTED: dict[str, str] = {
+    "browser": (
+        "the row reads a browser: a document's scroll extent, a row's text against its "
+        "rule (per-line x is not on the plan), or the mockup's own source. The parity "
+        "rig, tests/test_curated_parity.py, holds the drawn result against the browser's "
+        "record instead."
+    ),
+    "retired": (
+        "page kit §11: the checker's `scale` reads nothing on a two-column page, so its "
+        "pass means nothing. It is not ported, and no rule replaces it."
+    ),
+}
+
+
+def check_mjs_rows() -> set[str]:
+    """The row ids `check.mjs` prints, read out of the file itself."""
+    source = CHECK_MJS.read_text()
+    return set(re.findall(r"add\((?:`|\")([a-z]+)(?=[ `\"])", source))
+
+
+def test_the_mapping_names_every_row_check_mjs_prints() -> None:
+    """A row added to the reference judge fails here until the engine accounts for it."""
+    assert check_mjs_rows() == set(CHECK_ROWS)
+
+
+def test_every_mapped_rule_exists_and_every_rule_is_mapped() -> None:
+    """The map and the rules cannot drift apart, in either direction."""
+    ported = {row for row in CHECK_ROWS.values() if row not in NOT_PORTED}
+    assert ported == set(critic.RULES)
+
+
+def test_every_row_the_engine_does_not_port_names_why() -> None:
+    """A gap without a reason is a forgotten row that looks deliberate."""
+    for row, verdict in CHECK_ROWS.items():
+        if verdict in NOT_PORTED:
+            assert len(NOT_PORTED[verdict]) > 40, row
+
+
+def test_each_rule_visits_every_page_and_names_its_own_codes() -> None:
+    """A rule's codes start with its row id, so a finding always says who found it."""
+    world = world_of(
+        [page(1, [text(10, TOP, words="undefined"), text(LEFT, TOP, size=3)]), plenty(2)]
+    )
+    for rule, run in critic.RULES.items():
+        for row in run(world.context):
+            assert row.code.startswith(f"{rule}."), (rule, row.code)
+            assert row.rule == rule
+            assert row.page is None or 1 <= row.page <= len(world.plan.pages)
+            assert row.finding.kind == "limit"
+
+
+# --- the invariants a reader cannot see but the numbers depend on --------------------
+
+
+def test_the_slack_limit_is_one_sixth_of_the_flow_area() -> None:
+    """Page kit §8's `one sixth of a page` and the style's number must not drift."""
+    flow = FRAME.height_px - FRAME.margin_top_px - FRAME.margin_bottom_px
+    assert STYLE.fit.slack_max_px == flow // 6 == 152
+
+
+def test_the_hole_limits_are_page_kit_s() -> None:
+    """Page kit §8: the rectangle that counts as a hole is 160 by 120."""
+    assert (critic.HOLE_MAX.w, critic.HOLE_MAX.h) == (160, 120)
+
+
+def test_check_returns_the_union_of_the_rules() -> None:
+    """`check` is the rule set and nothing else: no rule is skipped and none runs twice."""
+    world = world_of([page(1, [text(10, TOP, words="undefined")]), plenty(2)])
+    rows = critic.check(world.plan, world.editorial, world.facts, world.style)
+    expected = [row for rule in critic.RULES.values() for row in rule(world.context)]
+    assert [(row.code, row.page) for row in rows] == [(row.code, row.page) for row in expected]
+
+
+def test_an_unknown_frame_is_a_named_error() -> None:
+    """A frame the style does not hold is the caller's mistake, and it says so."""
+    world = world_of(PLENTY)
+    broken = world.plan.model_copy(update={"frame_id": "schoolbook"})
+    with pytest.raises(KeyError):
+        critic.Context.of(broken, world.editorial, world.facts, world.style)

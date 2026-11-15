@@ -74,6 +74,7 @@ def box_of(
     group_id: str | None = None,
     note_n: int | None = None,
     block_index: int | None = None,
+    rows: Sequence[str] = (),
 ) -> Item:
     """One unbreakable item: a heading, a quote, a card, a note, a pairing."""
     first = parts[0]
@@ -122,6 +123,8 @@ def item_words(style: Style, facts: ItemFacts) -> dict[str, str]:
         "item.series": facts.series or "",
         "item.length": length_label(style, facts),
         "item.when": facts.when.at.date().isoformat() if facts.when else "",
+        "item.episode": str(facts.episode) if facts.episode is not None else "",
+        "item.of": str(facts.of) if facts.of is not None else "",
     }
 
 
@@ -138,6 +141,7 @@ def block_item(
     group_id: str | None = None,
     note_n: int | None = None,
     block_index: int | None = None,
+    rows: Sequence[str] = (),
 ) -> Item:
     """Render a style block and wrap it as one item the flow may place."""
     parts = render(style, block_name, BlockContext(values=values, item=item), w_px, cuts)
@@ -218,8 +222,12 @@ def _block_item(
 
 def _rule(style: Style, kind: str) -> ColumnItem:
     """The style's §7.3 row for this item: what it keeps, and whether it may end a column."""
-    name = COLUMN_ITEM[kind]
+    return column_rule(style, COLUMN_ITEM[kind])
+
+
+def column_rule(style: Style, item: str) -> ColumnItem:
+    """The style's §7.3 row for a column item the style names (`text_line`, `title_block`)."""
     for rule in style.column_items:
-        if rule.item == name:
+        if rule.item == item:
             return rule
-    raise FlowError(f"the style's column_items lacks `{name}`")
+    raise FlowError(f"the style's column_items lacks `{item}`")

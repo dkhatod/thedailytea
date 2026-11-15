@@ -136,6 +136,101 @@
       "cut": "newsreader-400-opsz16",
       "size_px": 13,
       "line_px": 18
+    },
+    "statement": {
+      "cut": "fraunces-600-opsz44",
+      "size_px": 26,
+      "line_px": 30
+    },
+    "end-line": {
+      "cut": "fraunces-600-opsz44",
+      "size_px": 26,
+      "line_px": 29
+    },
+    "cover-line-title": {
+      "cut": "fraunces-600-opsz44",
+      "size_px": 19,
+      "line_px": 22
+    },
+    "contents-title": {
+      "cut": "fraunces-600-opsz44",
+      "size_px": 22,
+      "line_px": 25
+    },
+    "row-title": {
+      "cut": "newsreader-400-opsz16",
+      "size_px": 15,
+      "line_px": 20
+    },
+    "row-meta": {
+      "cut": "newsreader-400-opsz16",
+      "size_px": 13,
+      "line_px": 18
+    },
+    "note": {
+      "cut": "newsreader-400-opsz16",
+      "size_px": 13,
+      "line_px": 18
+    },
+    "note-number": {
+      "cut": "fraunces-600-opsz44",
+      "size_px": 13,
+      "line_px": 16
+    },
+    "setby": {
+      "cut": "newsreader-400i-opsz16",
+      "size_px": 12,
+      "line_px": 15
+    },
+    "plabel": {
+      "cut": "fraunces-600-opsz44",
+      "size_px": 17,
+      "line_px": 24
+    },
+    "pairing-title": {
+      "cut": "fraunces-600-opsz44",
+      "size_px": 15,
+      "line_px": 18
+    },
+    "pairing-meta": {
+      "cut": "newsreader-400-opsz16",
+      "size_px": 12,
+      "line_px": 12
+    },
+    "cover-title": {
+      "cut": "fraunces-600-opsz44",
+      "size_px": 40,
+      "line_px": 40
+    },
+    "end-line-band": {
+      "cut": "fraunces-600-opsz44",
+      "size_px": 22,
+      "line_px": 24
+    },
+    "end-count": {
+      "cut": "newsreader-400-opsz16",
+      "size_px": 14,
+      "line_px": 20
+    },
+    "end-name": {
+      "cut": "fraunces-600-opsz44",
+      "size_px": 40,
+      "line_px": 40
+    },
+    "numbers-label": {
+      "cut": "newsreader-400-opsz16",
+      "size_px": 12,
+      "line_px": 17
+    },
+    "numbers-value": {
+      "cut": "newsreader-400-opsz16",
+      "size_px": 13,
+      "line_px": 18
+    },
+    "up-label": {
+      "cut": "newsreader-400-opsz16",
+      "size_px": 12,
+      "line_px": 14
     }
   },
   "tokens": {

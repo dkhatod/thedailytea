@@ -40,7 +40,17 @@
     "sample": "sample",
     "favourite.mark": "✦",
     "picture.label": "{label}",
-    "picture.kind": "{kind}"
+    "picture.kind": "{kind}",
+    "paper.name": "The Daily Tea",
+    "extent.read": "minutes to read now",
+    "extent.watch": "minutes to watch later",
+    "extent.listen": "minutes to listen later",
+    "rundown.one": "{n} item",
+    "rundown.group.read": "To read",
+    "rundown.group.watch": "To watch",
+    "rundown.group.listen": "To listen",
+    "rundown.group.ahead": "Coming up",
+    "contents.index": "The rundown, {count} more items, page {page}"
   },
   "reason_text": {
     "favourite": {

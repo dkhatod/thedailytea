@@ -13,8 +13,8 @@ module's oracle: a block's rendered height is the browser's drawn height, within
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
-from typing import Literal, Protocol
+from dataclasses import dataclass, field, replace
+from typing import Literal
 
 from app.curated.contracts.common import Tone
 from app.curated.contracts.facts import ItemFacts
@@ -46,6 +46,27 @@ ROLE_BY_TYPE: dict[str, PrimitiveRole] = {
     "section": "label",
     "group": "label",
     "picture-label": "label",
+    # The furniture's roles (page kit §5). A display line is a title, a small label is a
+    # label, and the words a reader reads are body: the reader picks its face from this.
+    "statement": "title",
+    "end-line": "title",
+    "end-line-band": "title",
+    "end-name": "title",
+    "cover-title": "title",
+    "cover-line-title": "heading",
+    "contents-title": "heading",
+    "plabel": "heading",
+    "pairing-title": "heading",
+    "end-count": "deck",
+    "up-label": "label",
+    "row-title": "body",
+    "row-meta": "label",
+    "note": "body",
+    "note-number": "credit",
+    "setby": "credit",
+    "numbers-label": "label",
+    "numbers-value": "body",
+    "pairing-meta": "label",
 }
 
 #: The palette slot a part draws in when the style names none (page kit §6).
@@ -68,10 +89,13 @@ TONE_BY_ROLE: dict[PrimitiveRole, Tone] = {
 #: The slots a block's text may name, as one flat mapping, so a typo cannot print.
 Slots = Mapping[str, str]
 
+#: A width no line reaches, so a flow child is measured at the width of its own words.
+_NATURAL_PX = 10_000
+
 
 @dataclass(frozen=True)
 class Part:
-    """One measured part of a block, and the space the style puts above it."""
+    """One measured part of a block, where it sits in the block, and the space above it."""
 
     type: PartType
     role: PrimitiveRole
@@ -82,7 +106,8 @@ class Part:
     w_px: int
     height_px: int
     glue_px: int = 0
-    group: int = 0
+    x_px: int = 0
+    y_px: int = 0
     lines: tuple[TextLine, ...] = ()
     alt: str | None = None
 
@@ -94,6 +119,8 @@ class BlockContext:
     values: Slots = field(default_factory=dict)
     item: ItemFacts | None = None
     rows: Sequence[str] = ()
+    open: bool = False
+    """The block opens its column: its top rule and the space above it are dropped (§7.3)."""
 
 
 def render(
@@ -103,22 +130,19 @@ def render(
     block = style.blocks.get(block_name)
     if block is None:
         raise FlowError(f"the style has no block `{block_name}`")
-    counter = _Counter()
-    return _parts(style, block.primitives, ctx, w_px, cuts, counter)
+    parts, _ = _place(style, block.primitives, ctx, w_px, cuts, 0, 0)
+    return _opened(parts) if ctx.open else parts
 
 
 def height_of(parts: Sequence[Part]) -> int:
-    """A block's height: its stacked parts add up, a row's parts stand side by side."""
-    stack: dict[int, list[int]] = {}
-    for part in parts:
-        stack.setdefault(part.group, []).append(part.glue_px + part.height_px)
-    return sum(max(group) for group in stack.values())
+    """A block's height: the deepest bottom any of its parts reaches."""
+    return max((part.y_px + part.height_px for part in parts), default=0)
 
 
 def leaves(primitives: Sequence[StylePrimitive]) -> Iterator[StylePrimitive]:
     """The primitives that draw something, in reading order, through stacks and rows."""
     for primitive in primitives:
-        if primitive.type in ("stack", "row"):
+        if primitive.type in ("stack", "row", "flow"):
             yield from leaves(primitive.children)
         else:
             yield primitive
@@ -134,42 +158,42 @@ def fill(text: str, slots: Slots) -> str:
     return " ".join(filled.split())
 
 
-class _Groups(Protocol):
-    """Hands out group numbers, so `height_of` can tell a stack from a row."""
-
-    def take(self) -> int: ...
-
-
-@dataclass
-class _Counter:
-    """Names each stack level and row apart, so `height_of` can tell them apart."""
-
-    next: int = 0
-
-    def take(self) -> int:
-        self.next += 1
-        return self.next
-
-
-def _parts(
+def _place(
     style: Style,
     primitives: Sequence[StylePrimitive],
     ctx: BlockContext,
     w_px: int,
     cuts: Mapping[str, Cut],
-    counter: _Groups,
-) -> list[Part]:
+    x_px: int,
+    y_px: int,
+) -> tuple[list[Part], int]:
+    """Lay a run of primitives out at (x, y): its parts, and the height it advances.
+
+    A stack puts each child under the one before it; a row puts them side by side on one
+    line; a flow puts them side by side and starts a new line when the next one will not
+    fit (page kit §5's pairing line). Each part's `y_px` is where it is drawn, so a page
+    never has to re-derive the layout `height_of` already used.
+    """
     out: list[Part] = []
+    advance = 0
     for primitive in primitives:
+        glue = _glue(primitive)
+        top = y_px + advance + glue
         if primitive.type == "stack":
-            out.extend(_parts(style, primitive.children, ctx, w_px, cuts, counter))
+            parts, height = _place(style, primitive.children, ctx, w_px, cuts, x_px, top)
         elif primitive.type == "row":
-            out.extend(_row(style, primitive, ctx, w_px, cuts, counter))
+            parts, height = _row(style, primitive, ctx, w_px, cuts, x_px, top)
+        elif primitive.type == "flow":
+            parts, height = _flow(style, primitive, ctx, w_px, cuts, x_px, top)
         else:
-            part = _leaf(style, primitive, ctx, w_px, cuts, counter.take())
-            if part is not None:
-                out.append(part)
-    return out
+            part = _leaf(style, primitive, ctx, w_px, cuts, glue)
+            if part is None:
+                continue
+            parts = [replace(part, x_px=x_px, y_px=top)]
+            height = part.height_px
+        out.extend(parts)
+        advance += glue + height
+    return out, advance
 
 
 def _row(
@@ -178,25 +202,104 @@ def _row(
     ctx: BlockContext,
     w_px: int,
     cuts: Mapping[str, Cut],
-    counter: _Groups,
-) -> list[Part]:
-    """A row's children stand side by side: each takes an equal share of the width."""
-    group = counter.take()
-    share = w_px // max(len(primitive.children), 1)
+    x_px: int,
+    y_px: int,
+) -> tuple[list[Part], int]:
+    """A row's children stand side by side, each at the width its shares give it."""
+    gap = primitive.gap_px or 0
     out: list[Part] = []
+    tallest = 0
+    cursor = x_px
+    for child, width in zip(primitive.children, _widths(primitive, w_px), strict=True):
+        parts, height = _place(style, [child], ctx, width, cuts, cursor, y_px)
+        out.extend(parts)
+        tallest = max(tallest, height)
+        cursor += width + gap
+    return out, tallest
+
+
+def _flow(
+    style: Style,
+    primitive: StylePrimitive,
+    ctx: BlockContext,
+    w_px: int,
+    cuts: Mapping[str, Cut],
+    x_px: int,
+    y_px: int,
+) -> tuple[list[Part], int]:
+    """A flow's children stand side by side and wrap: a pairing line's title, kind, length."""
+    gap = primitive.gap_px or 0
+    row_gap = primitive.row_gap_px or 0
+    lines: list[list[Part]] = [[]]
     for child in primitive.children:
-        out.extend(_parts(style, [child], ctx, share, cuts, _Fixed(group)))
-    return out
+        part = _natural(style, child, ctx, cuts)
+        if part is None:
+            continue
+        filled = sum(one.w_px for one in lines[-1]) + gap * len(lines[-1])
+        if lines[-1] and filled + gap + part.w_px > w_px:
+            lines.append([part])
+        else:
+            lines[-1].append(part)
+    out: list[Part] = []
+    y = y_px
+    for index, line in enumerate(lines):
+        if index:
+            y += row_gap
+        cursor = x_px
+        for part in line:
+            out.append(replace(part, x_px=cursor, y_px=y))
+            cursor += part.w_px + gap
+        y += max((part.height_px for part in line), default=0)
+    return out, y - y_px
 
 
-@dataclass
-class _Fixed:
-    """Hands out one group number only, so every part of a row stays in that row."""
+def _widths(primitive: StylePrimitive, w_px: int) -> list[int]:
+    """Each child's width: its share, or an equal part of the width the row has left.
 
-    group: int
+    A share of zero takes a part of what the fixed shares and the gaps leave, which is
+    how a `1fr` column is written: `"shares": [20, 0]` is the note's number column and
+    its words (page kit §5, the margin note).
+    """
+    count = len(primitive.children)
+    gap = primitive.gap_px or 0
+    room = max(w_px - gap * (count - 1), 0)
+    if primitive.shares is None:
+        return [room // count] * count
+    flexible = [share for share in primitive.shares if share == 0]
+    rest = max(room - sum(primitive.shares), 0) // max(len(flexible), 1)
+    return [rest if share == 0 else share for share in primitive.shares]
 
-    def take(self) -> int:
-        return self.group
+
+def _natural(
+    style: Style, primitive: StylePrimitive, ctx: BlockContext, cuts: Mapping[str, Cut]
+) -> Part | None:
+    """One flow child, measured on no line at all: its own width, from its own words."""
+    if primitive.type not in ("text", "marks"):
+        raise FlowError(f"a flow may hold text or marks, not a `{primitive.type}`")
+    part = _leaf(style, primitive, ctx, _NATURAL_PX, cuts, 0)
+    if part is None:
+        return None
+    return replace(part, w_px=max((line.width_px for line in part.lines), default=0))
+
+
+def _opened(parts: Sequence[Part]) -> list[Part]:
+    """A block that opens its column: drop its top rule and the space above it (§7.3)."""
+    if not parts:
+        return []
+    top = min(part.y_px for part in parts)
+    first = next(part for part in parts if part.y_px == top)
+    if first.type == "rule":
+        drop = first.y_px + first.height_px
+        rest = [part for part in parts if part is not first]
+    else:
+        drop = first.glue_px
+        rest = list(parts)
+    return [replace(part, y_px=part.y_px - drop) for part in rest]
+
+
+def _glue(primitive: StylePrimitive) -> int:
+    """The space the style puts above a part."""
+    return primitive.glue.ideal_px if primitive.glue is not None else 0
 
 
 def _leaf(
@@ -205,20 +308,20 @@ def _leaf(
     ctx: BlockContext,
     w_px: int,
     cuts: Mapping[str, Cut],
-    group: int,
+    glue: int,
 ) -> Part | None:
-    glue = primitive.glue.ideal_px if primitive.glue is not None else 0
+    """One part that draws something, measured at `w_px`; its place is set by `_place`."""
     if primitive.type == "picture":
-        return _picture(primitive, ctx, w_px, glue, group)
+        return _picture(primitive, ctx, w_px, glue)
     if primitive.type == "rule":
-        return Part("rule", "rule", "ink", "", 0, 0, w_px, 1, glue, group)
+        return Part("rule", "rule", "ink", "", 0, 0, w_px, 1, glue)
     if primitive.type == "marks":
-        return Part("marks", "marks", "accent", "", 0, 0, w_px, 12, glue, group)
+        return Part("marks", "marks", "accent", "", 0, 0, w_px, 12, glue)
     if primitive.type == "rows":
-        return _rows(style, primitive, ctx, w_px, glue, group)
+        return _rows(style, primitive, ctx, w_px, glue)
     if primitive.type != "text":
         raise FlowError(f"a block may not print a `{primitive.type}` part")
-    return _text(style, primitive, ctx, w_px, cuts, glue, group)
+    return _text(style, primitive, ctx, w_px, cuts, glue)
 
 
 def _text(
@@ -228,7 +331,6 @@ def _text(
     w_px: int,
     cuts: Mapping[str, Cut],
     glue: int,
-    group: int,
 ) -> Part | None:
     role_name = primitive.style or "body"
     spec = style.types.get(role_name)
@@ -250,7 +352,6 @@ def _text(
         w_px=w_px,
         height_px=len(lines) * spec.line_px,
         glue_px=glue,
-        group=group,
         lines=tuple(TextLine(text=line.text, width_px=_up(line.width_px)) for line in lines),
     )
 
@@ -261,7 +362,6 @@ def _rows(
     ctx: BlockContext,
     w_px: int,
     glue: int,
-    group: int,
 ) -> Part | None:
     """A list part: one line a row, in the style's row role (page kit §5, a list)."""
     spec = style.types.get(primitive.style or "body") or style.types["body"]
@@ -278,14 +378,11 @@ def _rows(
         w_px=w_px,
         height_px=len(lines) * spec.line_px,
         glue_px=glue,
-        group=group,
         lines=lines,
     )
 
 
-def _picture(
-    primitive: StylePrimitive, ctx: BlockContext, w_px: int, glue: int, group: int
-) -> Part | None:
+def _picture(primitive: StylePrimitive, ctx: BlockContext, w_px: int, glue: int) -> Part | None:
     """A picture's box: the slot's width within the style's limits, at its own aspect."""
     picture = ctx.item.picture if ctx.item is not None else None
     if picture is None:
@@ -307,7 +404,6 @@ def _picture(
         w_px=width,
         height_px=round(width * shrink),
         glue_px=glue,
-        group=group,
         alt=picture.label,
     )
 

@@ -38,6 +38,12 @@ const PARTS = [
   { kind: 'picture', selector: '.art' },
 ];
 
+// The end panel is drawn to fill whatever room the last page has left (`.ep{height:...}`),
+// so its drawn box is the page's, not the block's. Its own height is what it needs: the
+// panel measured with no height at all, at the width `flow.js` measures it before it
+// chooses a form (`measure(endHTML(form), W - 48)`).
+const END_PANEL_WIDTH = 598;
+
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: VIEWPORT });
 await page.goto(pathToFileURL(FILE).href, { waitUntil: 'load' });
@@ -51,8 +57,13 @@ for (const key of keys) {
   await page.evaluate(() => window.__mock.printMode(true));
   await page.waitForTimeout(120);
   editions[key] = await page.evaluate(
-    ({ PARTS }) => {
+    ({ PARTS, END_PANEL_WIDTH }) => {
       const rows = [];
+      const host = document.createElement('div');
+      host.className = 'ep';
+      host.style.cssText =
+        'position:absolute;left:-99999px;top:0;width:646px;height:auto;padding:24px';
+      document.body.appendChild(host);
       for (const section of document.querySelectorAll('section[data-page]')) {
         const frame = section.getBoundingClientRect();
         const scale = frame.width / section.offsetWidth;
@@ -64,6 +75,30 @@ for (const key of keys) {
         });
         const pageNo = Number(section.getAttribute('data-page'));
         const feature = (section.getAttribute('data-feature') || '').split(' ').filter(Boolean);
+        for (const inner of section.querySelectorAll('[data-strip="end"] .ep-in')) {
+          const form = ['band', 'stack', 'back'].find((name) =>
+            inner.classList.contains('ep-' + name),
+          );
+          const clone = inner.cloneNode(true);
+          clone.style.height = 'auto';
+          clone.style.width = END_PANEL_WIDTH + 'px';
+          host.replaceChildren(clone);
+          const box = clone.getBoundingClientRect();
+          rows.push({
+            page: pageNo,
+            kind: 'end-panel',
+            form: form || null,
+            item: null,
+            block_index: null,
+            text: (clone.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 60),
+            classes: inner.className,
+            feature: null,
+            x: 0,
+            y: Math.round(box.top - box.top),
+            w: END_PANEL_WIDTH,
+            h: Math.round(box.height),
+          });
+        }
         for (const part of PARTS) {
           for (const node of section.querySelectorAll(part.selector)) {
             if (node.closest('[data-cell]') && part.kind === 'picture') continue;
@@ -90,9 +125,10 @@ for (const key of keys) {
           }
         }
       }
+      host.remove();
       return rows;
     },
-    { PARTS },
+    { PARTS, END_PANEL_WIDTH },
   );
   await page.evaluate(() => window.__mock.printMode(false));
 }
