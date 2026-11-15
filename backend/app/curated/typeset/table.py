@@ -13,31 +13,58 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
+
+from app.curated.errors import Refusal
 
 #: Where the committed tables live: one JSON file per cut, named by cut id.
 TABLES = Path(__file__).parent / "metrics"
 
+#: The last resort every cut ends at: the reader's system emoji and CJK faces, at one em.
+#: It is not a shipped file, so nothing measures it from a font; the convention is the
+#: measurement (page kit §3, and the owner's rule that a refusal names what it lacked).
+WIDE = "wide"
 
-class MetricsError(ValueError):
+
+class MetricsError(Refusal):
     """A cut cannot be measured: no table, or no advance for a codepoint."""
+
+
+class Span(NamedTuple):
+    """A run of codepoints that all take one advance: how a table states a whole script.
+
+    A system face we do not ship has no file to read advances from, so the table states the
+    convention instead: every emoji is one em wide, every ideograph is one em square. That
+    is a measurement with a reason, not a guess, and it is one line per run rather than
+    forty thousand lines of the same number.
+    """
+
+    first: int
+    last: int
+    advance: int
 
 
 @dataclass(frozen=True)
 class Cut:
-    """One static font file's advances, and the em they are stated in.
+    """One width table's advances, and the em they are stated in.
+
+    A cut read from a shipped font states `advances`, the file and its hash. A cut that
+    measures a face we do not ship — the reader's own emoji and CJK faces — states `spans`
+    instead: whole runs of codepoints at one advance, with no file to hash.
 
     A cut may name a `fallback`: the table that measures a character this one lacks. The
     chain is short and it is data, because the reader's `@font-face` stack names the same
-    fallback, and one file decides both (§2.6).
+    fallback, and one file decides both (§2.6). Every chain ends at `wide`, the system's
+    own emoji and CJK faces: a title with a bell composes instead of refusing.
     """
 
     cut: str
     upem: int
     advances: Mapping[int, int]
     source: str
-    sha256: str
+    sha256: str = ""
     fallback: Cut | None = None
+    spans: tuple[Span, ...] = ()
 
     def advance(self, char: str) -> float:
         """The advance of one character in *this* table's units, from the first table that has it.
@@ -45,15 +72,33 @@ class Cut:
         A fallback table states units in its own em, so its advance is converted here: the
         chain sums in one em, or two fonts with different upems would add nonsense.
         """
-        if ord(char) in self.advances:
-            return float(self.advances[ord(char)])
+        units = self._units(char)
+        if units is not None:
+            return float(units)
         if self.fallback is not None:
             return self.fallback.advance(char) * self.upem / self.fallback.upem
+        if self.cut != WIDE:
+            wide = load_cut(WIDE)
+            return wide.advance(char) * self.upem / wide.upem
         raise MetricsError(f"cut `{self.cut}` has no advance for {char!r} (U+{ord(char):04X})")
 
     def has(self, char: str) -> bool:
         """Whether some table in this chain measures `char`."""
-        return ord(char) in self.advances or (self.fallback is not None and self.fallback.has(char))
+        if self._units(char) is not None:
+            return True
+        if self.fallback is not None and self.fallback.has(char):
+            return True
+        return self.cut != WIDE and load_cut(WIDE).has(char)
+
+    def _units(self, char: str) -> int | None:
+        """This table's own advance for `char`, from its codepoints and then its spans."""
+        codepoint = ord(char)
+        if codepoint in self.advances:
+            return self.advances[codepoint]
+        for span in self.spans:
+            if span.first <= codepoint <= span.last:
+                return span.advance
+        return None
 
 
 @cache
@@ -79,7 +124,7 @@ def _load(cut_id: str, directory: Path, seen: tuple[str, ...]) -> Cut:
 def _read(path: Path, cut_id: str, directory: Path, seen: tuple[str, ...]) -> Cut:
     """Validate one table file. A malformed table is refused when it loads."""
     raw: dict[str, Any] = json.loads(path.read_text())
-    missing = {"cut", "upem", "advances", "source", "sha256"} - set(raw)
+    missing = {"cut", "upem", "source"} - set(raw)
     if missing:
         raise MetricsError(f"{path.name} lacks {sorted(missing)}")
     if raw["cut"] != cut_id:
@@ -87,15 +132,36 @@ def _read(path: Path, cut_id: str, directory: Path, seen: tuple[str, ...]) -> Cu
     upem = raw["upem"]
     if not isinstance(upem, int) or upem <= 0:
         raise MetricsError(f"{path.name} has no usable upem: {upem!r}")
-    advances = {int(codepoint): int(units) for codepoint, units in raw["advances"].items()}
-    if not advances:
-        raise MetricsError(f"{path.name} measures no codepoint")
+    advances = {int(codepoint): int(units) for codepoint, units in raw.get("advances", {}).items()}
+    spans = _spans(path, raw.get("ranges", []))
+    if not advances and not spans:
+        raise MetricsError(f"{path.name} measures no codepoint and states no range")
+    # A table read from a file states the file's hash, so an edit to either cannot pass
+    # unseen. A table that states a convention has no file to hash: the numbers are the file.
+    if not spans and not str(raw.get("sha256", "")).strip():
+        raise MetricsError(f"{path.name} names a font file but states no sha256")
     fallback = raw.get("fallback")
     return Cut(
         cut=cut_id,
         upem=upem,
         advances=advances,
         source=str(raw["source"]),
-        sha256=str(raw["sha256"]),
+        sha256=str(raw.get("sha256", "")),
         fallback=_load(str(fallback), directory, seen) if fallback else None,
+        spans=spans,
     )
+
+
+def _spans(path: Path, raw: Any) -> tuple[Span, ...]:
+    """The runs of codepoints a table states, refusing one that could never match."""
+    if not isinstance(raw, list):
+        raise MetricsError(f"{path.name} states ranges that are not a list")
+    spans: list[Span] = []
+    for entry in raw:
+        if not isinstance(entry, list) or len(entry) != 3:
+            raise MetricsError(f"{path.name} states a range that is not [first, last, advance]")
+        first, last, advance = (int(value) for value in entry)
+        if not 0 <= first <= last <= 0x10FFFF or advance < 0:
+            raise MetricsError(f"{path.name} states the range {entry} it could never measure")
+        spans.append(Span(first, last, advance))
+    return tuple(spans)

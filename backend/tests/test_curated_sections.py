@@ -76,21 +76,29 @@ def test_notes_are_numbered_once_through_the_edition(edition: str) -> None:
 
 @pytest.mark.parametrize("edition", KEYS)
 def test_the_rundown_holds_only_what_nothing_else_prints(edition: str) -> None:
-    """§7.3: the rundown rows are the items no feature and no pairing line prints."""
+    """§7.3: the rundown rows are the items no feature and no pairing line prints.
+
+    The rundown states its groups rather than one list of items, because a page that falls
+    short starts that group's rows before the rundown is reached (§7.4 step 6). The rows it
+    can print are its groups' rows, and its own head counts them.
+    """
     plan = _plan(edition)
     built = build(edition)
-    rows = [
-        item.item_id
-        for section in built
-        if section.name == "rundown"
-        for item in section.items
-        if item.item_id is not None
-    ]
+    run = next((section for section in built if section.name == "rundown"), None)
+    left = {item for group in plan.rundown for item in group.item_ids}
+    assert run is not None or not left, f"{edition}: the rundown is missing"
+    rows = (
+        {item.item_id for group in run.groups for item in group.rows if item.item_id}
+        if run
+        else set()
+    )
     features = {feature.item_id for feature in plan.features}
     paired = {item for pairing in plan.pairings for item in pairing.item_ids}
-    assert not features & set(rows)
-    assert not paired & set(rows)
-    assert set(rows) == {item for group in plan.rundown for item in group.item_ids} - paired
+    assert not features & rows
+    assert not paired & rows
+    assert rows == {item for group in plan.rundown for item in group.item_ids} - paired
+    if run is not None:
+        assert run.head_of is not None and run.head_of(len(rows)), "the section counts its rows"
 
 
 def test_a_section_that_has_no_rule_is_refused() -> None:

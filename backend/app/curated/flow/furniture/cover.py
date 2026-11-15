@@ -1,15 +1,16 @@
 """The cover: the page that breathes (page kit §5, §8).
 
 It is a whole page, so it is drawn as a whole: the blocks are rendered, stacked, and the
-spare height is spread evenly between their parts rather than left as one gap at the foot.
-When the page cannot hold every other feature, the list stops at the foot and the page says
-so as a structured finding: a cover that silently drops a feature is a defect, and so is
-one that overflows.
+spare height is spread evenly between its parts rather than left as one gap at the foot.
+The list holds **every** other feature (the owner's rule): the cover's picture is what gives
+way, shrinking from its ideal width towards the floor its kind allows (§5a), and never
+passing the foot. Only a cover that cannot list a feature even at the floor says so, as a
+structured finding.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import replace
 
 from app.curated.contracts.common import Reason
@@ -20,7 +21,8 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
 from ..blocks import Part, height_of
-from .page import blank, other_features, own, render, room, stack, written
+from .head import inset
+from .page import blank, other_features, own, render, stack, written
 from .words import edition_words, fact, item_words
 
 
@@ -34,16 +36,17 @@ def cover_page(
     n: int = 1,
     refs: Mapping[str, int] | None = None,
 ) -> Page:
-    """The cover: the lead once, the other features with their pages, the minutes (§5)."""
+    """The cover: the lead once, every other feature with its page, and the minutes (§5)."""
     lead = fact(facts, plan.lead)
     pages = dict(refs or {})
+    box = inset(style, frame, "cover")
+    room = box.height_px
     head = render(style, "cover-head", edition_words(style, plan), frame.content_px, cuts)
     body = render(style, "cover-lead", item_words(style, lead), frame.content_px, cuts, item=lead)
     tail = render(style, "cover-end", edition_words(style, plan), frame.content_px, cuts)
-    lines = []
-    kept_ids = []
+    lines: list[list[Part]] = []
+    listed: list[str] = []
     for item_id in other_features(style, plan):
-        kept_ids.append(item_id)
         item = fact(facts, item_id)
         lines.append(
             render(
@@ -59,17 +62,40 @@ def cover_page(
                 item=item,
             )
         )
-    kept, finding = _fitting(head, body, tail, lines, room(frame))
-    parts = stack([head, body, *kept, tail])
-    spread(parts, room(frame))
-    kept_ids = kept_ids[: len(kept)]
-    listed = [
-        name
-        for line, item_id in zip(kept, kept_ids, strict=True)
-        for name in own(line, item_id, "cover:list")
+        listed.append(item_id)
+    more = (
+        render(
+            style,
+            "cover-more",
+            {
+                **edition_words(style, plan),
+                "edition.features": str(len(plan.features)),
+                "contents.page": str(pages.get("_contents", 2)),
+            },
+            frame.content_px,
+            cuts,
+        )
+        if len(plan.features) - 1 > len(listed)
+        else []
+    )
+    picture, kept, finding = _fitted(
+        style, lead, cuts, frame, room, [head, body, more, tail], lines
+    )
+    parts = stack([head, body, picture, *kept, more, tail])
+    spread(parts, room)
+    owners = [
+        *blank(head),
+        *own(body, plan.lead, "cover:lead"),
+        *blank(picture),
+        *(
+            name
+            for line, item_id in zip(kept, listed, strict=False)
+            for name in own(line, item_id, "cover:list")
+        ),
+        *blank(more),
+        *blank(tail),
     ]
-    owners = [*blank(head), *own(body, plan.lead, "cover:lead"), *listed, *blank(tail)]
-    primitives, _ = written(parts, frame, owners=owners)
+    primitives, _ = written(parts, frame, owners=owners, top_px=box.top_px)
     return Page(
         n=n,
         role="cover",
@@ -79,9 +105,88 @@ def cover_page(
         slack_px=0,
         primitives=primitives,
         feats=[],
-        refs={plan.lead: pages.get(plan.lead, 0)},
+        # The cover's `refs` are the page numbers it *prints*, one a listed feature: the lead's
+        # own head names no page, so it is not a reference (page kit §5; the critic's leadrepeat).
+        refs={item_id: pages.get(item_id, 0) for item_id in listed[: len(kept)]},
         finding=finding,
     )
+
+
+def _fitted(
+    style: Style,
+    lead: ItemFacts,
+    cuts: Mapping[str, Cut],
+    frame: Frame,
+    room: int,
+    fixed: list[list[Part]],
+    lines: list[list[Part]],
+) -> tuple[list[Part], list[list[Part]], Reason | None]:
+    """The picture at the width that lets every feature line fit, and the lines that fit.
+
+    The picture gives way first, down to the floor its kind allows (§5a); a list line is
+    dropped only when the picture cannot give any more, and then the page says so.
+    """
+    if lead.picture is None:
+        kept = _fitted_lines(fixed, lines, room)
+        return [], kept, _finding(kept, lines)
+    block = _picture_block(lead)
+    ideal = render(style, block, {}, frame.content_px, cuts, item=lead)
+    if not ideal:
+        return [], lines, None
+    shrink = ideal[0].height_px / ideal[0].w_px if ideal[0].w_px else 1.0
+    floor_px = _floor(style, lead, ideal[0].w_px)
+    need = height_of(stack([*fixed, *lines]))
+    avail = room - need
+    ideal_w = ideal[0].w_px
+    if avail >= ideal[0].height_px:
+        return ideal, lines, None
+    width = max(floor_px, min(ideal_w, int(avail / shrink)))
+    picture = render(style, block, {}, width, cuts, item=lead)
+    kept = _fitted_lines([*fixed, picture], lines, room)
+    return picture, kept, _finding(kept, lines)
+
+
+def _picture_block(lead: ItemFacts) -> str:
+    """The cover's picture block: a picture taller than it is wide does not span the page.
+
+    magazine.html's `coverPage`: `cw = ratio > 1 ? 240 : 646`, and `.cover-art .art` fills
+    85 % of that. The choice is the picture's own shape, so it is a rule of the page, not a
+    number a hand sets.
+    """
+    picture = lead.picture
+    if picture is not None and picture.aspect:
+        across, down = (int(side) for side in picture.aspect.split(":"))
+        if down > across:
+            return "cover-picture-portrait"
+    return "cover-picture"
+
+
+def _fitted_lines(fixed: list[list[Part]], lines: list[list[Part]], room: int) -> list[list[Part]]:
+    """The feature lines that fit under `fixed`, in the order the plan lists them."""
+    kept = [list(line) for line in lines]
+    while kept and height_of(stack([*fixed, *kept])) > room:
+        kept.pop()
+    return kept
+
+
+def _finding(kept: list[list[Part]], lines: list[list[Part]]) -> Reason | None:
+    """A cover that cannot list every feature even at the picture's floor, and why."""
+    if len(kept) == len(lines):
+        return None
+    return Reason(
+        kind="limit",
+        code="fit.cover_list_cut",
+        params={"listed": len(kept), "features": len(lines)},
+    )
+
+
+def _floor(style: Style, lead: ItemFacts, ideal_px: int) -> int:
+    """The narrowest the cover's picture may be: its kind's `shrink` (§5a)."""
+    picture = lead.picture
+    if picture is None:
+        return ideal_px
+    stretch = next((one for one in style.picture_stretch if one.picture_kind == picture.kind), None)
+    return int(ideal_px * (stretch.shrink if stretch is not None else 0.85))
 
 
 def spread(parts: list[Part], available_px: int) -> None:
@@ -92,23 +197,3 @@ def spread(parts: list[Part], available_px: int) -> None:
     extra = spare // len(parts)
     for index, part in enumerate(parts):
         parts[index] = replace(part, y_px=part.y_px + extra * index)
-
-
-def _fitting(
-    head: Sequence[Part],
-    body: Sequence[Part],
-    tail: Sequence[Part],
-    lines: Sequence[Sequence[Part]],
-    available_px: int,
-) -> tuple[list[list[Part]], Reason | None]:
-    """As many feature lines as fit above the foot, and why if some are cut (§5)."""
-    kept = [list(line) for line in lines]
-    while kept and height_of(stack([head, body, *kept, tail])) > available_px:
-        kept.pop()
-    if len(kept) == len(lines):
-        return kept, None
-    return kept, Reason(
-        kind="limit",
-        code="fit.cover_list_cut",
-        params={"listed": len(kept), "features": len(lines)},
-    )

@@ -68,6 +68,7 @@ def written(
     frame: Frame,
     *,
     owners: Sequence[Owner] | None = None,
+    top_px: int | None = None,
 ) -> tuple[list[Primitive], int]:
     """A page's parts as primitives at the frame's content edge, and the deepest y.
 
@@ -75,7 +76,10 @@ def written(
     the item they name (`item_id`) and the plan's group (`cover:list`, `contents:list`).
     """
     primitives, depth = parts_primitives(
-        parts, frame.margin_left_px, frame.margin_top_px, frame.content_px
+        parts,
+        frame.margin_left_px,
+        frame.margin_top_px if top_px is None else top_px,
+        frame.content_px,
     )
     if owners is not None:
         primitives = [

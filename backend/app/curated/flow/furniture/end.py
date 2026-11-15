@@ -81,7 +81,7 @@ def end_panel(
                 _glue(coming, 24) if coming else [],
             ]
         )
-    primitives, _ = written(parts, frame, owners=_owners(style, parts))
+    primitives, _ = written(parts, frame, owners=_owners(style, parts, plan, facts))
     return Panel(form=form, primitives=tuple(primitives), height_px=_used(parts))
 
 
@@ -125,17 +125,40 @@ def _form(style: Style, room_px: int) -> str:
     return "band" if "band" in end.forms else end.forms[0]
 
 
-def _owners(style: Style, parts: Sequence) -> list[tuple[str | None, str | None]]:
-    """Name the three computed lines `numbers:<key>`, so a critic can tell them apart."""
+def _owners(
+    style: Style, parts: Sequence, plan: EditorialPlan, facts: Mapping[str, ItemFacts]
+) -> list[tuple[str | None, str | None]]:
+    """Name what each part prints, so a critic can read the panel as the browser draws it.
+
+    Two things are named: the three computed lines, `numbers:<key>`, and a Coming up row,
+    which is the item it announces in the `ahead` group the plan's words give that list
+    (page kit §5; `edition.html` carries the same id as `data-rundown-id`).
+    """
     labels = [style.labels.get(f"numbers.{key}", key) for key in NUMBER_KEYS]
+    rows = {
+        facts[item_id].title: (item_id, "rundown:ahead")
+        for item_id in plan.coming_up
+        if item_id in facts
+    }
     owners: list[tuple[str | None, str | None]] = [(None, None)] * len(parts)
     for index, part in enumerate(parts):
         if not part.lines:
             continue
         head = part.lines[0].text
+        if head in rows:
+            # A Coming up row is its title and the line under it; the rule between two
+            # rows prints no item, so it keeps no owner.
+            for offset in (0, 1):
+                if index + offset < len(parts):
+                    owners[index + offset] = rows[head]
+            continue
         for key, label in zip(NUMBER_KEYS, labels, strict=True):
             if head.startswith(label):
+                # The row is the label and the value that sits beside it: the critic reads
+                # the group's words as one line, so both parts carry `numbers:<key>`.
                 owners[index] = (None, f"numbers:{key}")
+                if index + 1 < len(parts):
+                    owners[index + 1] = (None, f"numbers:{key}")
     return owners
 
 

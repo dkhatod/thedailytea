@@ -8,6 +8,7 @@ the items still to come, and the extent.
 The reader's choices are inputs, not facts (§2.10). A favourite is a relation
 between a reader and a creator, so it lives here and never on an item.
 """
+
 from __future__ import annotations
 
 from datetime import date
@@ -73,10 +74,20 @@ class Pairing(CuratedModel):
 
 
 class RundownGroup(CuratedModel):
-    """A named group of the rundown, in the order the paper prints the groups."""
+    """One of the paper's sections, in the order the paper prints them.
+
+    A section holds both the features the edition gives room to and the items left over that
+    it lists in the rundown. `item_ids` is the rundown's half, in the order the rows print;
+    `features` is the other half, which is the one fact the composer needs to say what
+    section a page is in (the running head, page kit §2) and whose rundown rows a page that
+    falls short may start (§7.4 step 6).
+    """
 
     group_id: str = Field(min_length=1, description="`read`, `watch`, `listen` or `ahead`.")
     item_ids: list[str] = Field(default_factory=list)
+    features: list[str] = Field(
+        default_factory=list, description="The edition's features in this section, in order."
+    )
 
 
 class Extent(CuratedModel):

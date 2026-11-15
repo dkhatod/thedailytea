@@ -16,7 +16,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Literal
 
-from app.curated.contracts.common import Tone
+from app.curated.contracts.common import Reason, Tone
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import PrimitiveRole, TextLine
 from app.curated.contracts.style import Primitive as StylePrimitive
@@ -110,6 +110,9 @@ class Part:
     y_px: int = 0
     lines: tuple[TextLine, ...] = ()
     alt: str | None = None
+    finding: Reason | None = None
+    """A limit this part met while it was measured (a word cut at the measure): the page
+    that prints the part records it, so a broken word is explained and never refused."""
 
 
 @dataclass(frozen=True)
@@ -121,6 +124,8 @@ class BlockContext:
     rows: Sequence[str] = ()
     open: bool = False
     """The block opens its column: its top rule and the space above it are dropped (§7.3)."""
+    scale: float = 0.0
+    """The edition-wide scale this render is drawn at (§7.5 step 3); 0 is as drawn."""
 
 
 def render(
@@ -312,7 +317,7 @@ def _leaf(
 ) -> Part | None:
     """One part that draws something, measured at `w_px`; its place is set by `_place`."""
     if primitive.type == "picture":
-        return _picture(primitive, ctx, w_px, glue)
+        return _picture(style, primitive, ctx, w_px, glue)
     if primitive.type == "rule":
         return Part("rule", "rule", "ink", "", 0, 0, w_px, 1, glue)
     if primitive.type == "marks":
@@ -340,7 +345,8 @@ def _text(
     words = fill(primitive.text or "", ctx.values)
     if not words:
         return None
-    lines = break_lines(words, cuts[cut_id], spec.size_px, w_px)
+    limits: list[Reason] = []
+    lines = break_lines(words, cuts[cut_id], spec.size_px, w_px, findings=limits)
     role = ROLE_BY_TYPE.get(role_name, "label")
     return Part(
         type="text",
@@ -353,6 +359,7 @@ def _text(
         height_px=len(lines) * spec.line_px,
         glue_px=glue,
         lines=tuple(TextLine(text=line.text, width_px=_up(line.width_px)) for line in lines),
+        finding=limits[0] if limits else None,
     )
 
 
@@ -382,8 +389,15 @@ def _rows(
     )
 
 
-def _picture(primitive: StylePrimitive, ctx: BlockContext, w_px: int, glue: int) -> Part | None:
-    """A picture's box: the slot's width within the style's limits, at its own aspect."""
+def _picture(
+    style: Style, primitive: StylePrimitive, ctx: BlockContext, w_px: int, glue: int
+) -> Part | None:
+    """A picture's box: the slot's width within the style's limits, at its own aspect.
+
+    The edition's scale (§7.5 step 3) moves a picture that follows it by one step a setting,
+    inside the slot's own limits. A picture the size of its column states `scale_step: 0`; a
+    column picture that grew would be wider than the column it stands in.
+    """
     picture = ctx.item.picture if ctx.item is not None else None
     if picture is None:
         return None
@@ -391,6 +405,7 @@ def _picture(primitive: StylePrimitive, ctx: BlockContext, w_px: int, glue: int)
     width = max(width, primitive.min_px or 0)
     if primitive.ideal_px is not None:
         width = min(width, primitive.ideal_px)
+    width = _scaled(style, primitive, width, ctx.scale)
     shrink = _shrink(picture.aspect)
     if primitive.crop is not None:
         shrink *= 1 - primitive.crop
@@ -406,6 +421,19 @@ def _picture(primitive: StylePrimitive, ctx: BlockContext, w_px: int, glue: int)
         glue_px=glue,
         alt=picture.label,
     )
+
+
+def _scaled(style: Style, primitive: StylePrimitive, width: int, scale: float) -> int:
+    """A picture's width at the edition's scale, inside the slot's own limits."""
+    step = primitive.scale_step
+    if step is None:
+        step = style.picture_step()
+    if step == 0 or scale == 0:
+        return width
+    scaled = round(width * (1 + step * scale))
+    low = primitive.min_px or 0
+    high = primitive.max_px if primitive.max_px is not None else width
+    return max(low, min(scaled, high))
 
 
 def _shrink(aspect: str | None) -> float:

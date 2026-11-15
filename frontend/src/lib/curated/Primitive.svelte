@@ -42,7 +42,7 @@
 		style:width={box.width}
 		style:height={box.height}
 		style:color={colour}
-		style:font-family="'curated-{cut}'"
+		style:font-family="'curated-{cut}', var(--curated-fallback, sans-serif)"
 		style:font-size="{primitive.size_px ?? 0}px"
 	>
 		{#each primitive.lines ?? [] as line, index (index)}

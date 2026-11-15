@@ -144,8 +144,44 @@ function reasons(list) {
   }));
 }
 
-/** One edition: the fixture's feature list, its groups, its extent. */
-function edition({ editionId, label, features, groups, lead, extent, statement, preset }) {
+/**
+ * The pairing lines `flow.js` draws beside a feature (`pairingFor`, flow.js:97).
+ *
+ * `flow.js` computes them at compose time, so the mockup's editorial plan never states one.
+ * The fixture is the plan, so the converter plays the editor's part: first the item with the
+ * same creator and kind, else the first with the same creator, then up to two more of the
+ * same kind that air at the same time. A paired item leaves the rundown, so the rule is
+ * written once here and the composer only places what it names.
+ */
+function pairings(ordered, pool, featureIds) {
+  const paired = new Set();
+  const out = [];
+  for (const id of ordered) {
+    const me = pool[id];
+    if (!me) continue;
+    const rest = Object.keys(pool).filter(
+      (x) => x !== id && !featureIds.has(x) && !paired.has(x) && pool[x].kind !== "upcoming",
+    );
+    const creator = (x) => pool[x].creator;
+    const same =
+      rest.find((x) => creator(x) === creator(id) && pool[x].kind === me.kind) ||
+      rest.find((x) => creator(x) === creator(id));
+    if (!same) continue;
+    // The pool is the mockup's own items, because `flow.js` compares their `when` word
+    // ("Monday"), which the facts keep only when it names a date the engine can print.
+    const when = pool[same].when;
+    const more = rest
+      .filter((x) => x !== same && pool[x].kind === me.kind && pool[x].when && pool[x].when === when)
+      .slice(0, 2);
+    const ids = [same, ...more];
+    ids.forEach((x) => paired.add(x));
+    out.push({ feature_id: id, heading_kind: "creator", item_ids: ids });
+  }
+  return out;
+}
+
+/** One edition: the fixture's feature list, its groups, its pairings, its extent. */
+function edition({ editionId, label, features, groups, lead, extent, statement, preset, pool }) {
   const shaped = features.map((f, i) => ({
     item_id: f.id,
     mode: f.mode,
@@ -153,9 +189,15 @@ function edition({ editionId, label, features, groups, lead, extent, statement, 
     reasons: reasons(f.reasons),
   }));
   const featureIds = new Set(shaped.map((f) => f.item_id));
+  // flow.js pairs the lead first, then the features in the plan's order (flow.js:302), and a
+  // paired item leaves the rundown, so the pairings are decided before the groups are cut.
+  const ordered = [lead, ...shaped.map((f) => f.item_id).filter((id) => id !== lead)];
+  const pairs = pairings(ordered, pool || {}, featureIds);
+  const paired = new Set(pairs.flatMap((p) => p.item_ids));
   const rundown = groups.map((g) => ({
     group_id: g.id,
-    item_ids: g.items.filter((id) => !featureIds.has(id) && g.id !== "ahead"),
+    item_ids: g.items.filter((id) => !featureIds.has(id) && !paired.has(id) && g.id !== "ahead"),
+    features: g.items.filter((id) => featureIds.has(id)),
   }));
   const comingUp = (groups.find((g) => g.id === "ahead") || { items: [] }).items;
   const rows = rundown.reduce((n, g) => n + g.item_ids.length, 0);
@@ -177,7 +219,7 @@ function edition({ editionId, label, features, groups, lead, extent, statement, 
     lead,
     features: shaped,
     order: shaped.map((f) => f.item_id),
-    pairings: [],
+    pairings: pairs,
     rundown,
     coming_up: comingUp,
     extent: minutes,
@@ -193,11 +235,13 @@ const SCREEN_PRESET = { time: "long", lean: "read", articles: "auto", medium: "s
 let favouriteNames = material.data.favourites;
 
 const factsById = {};
+const rawById = {};
 const editions = [];
 
 // --- material.js: two editions, one pool -------------------------------------
 for (const [id, item] of Object.entries(material.data.items)) {
   factsById[`m-${id}`] = facts(`m-${id}`, item);
+  rawById[`m-${id}`] = item;
 }
 for (const [presetId, preset] of Object.entries(PRESETS)) {
   editions.push(
@@ -207,6 +251,9 @@ for (const [presetId, preset] of Object.entries(PRESETS)) {
       features: preset.features.map((f) => ({ ...f, id: `m-${f.id}` })),
       groups: material.data.groups.map((g) => ({ ...g, items: g.items.map((i) => `m-${i}`) })),
       lead: `m-${preset.lead}`,
+      pool: Object.fromEntries(
+        Object.keys(material.data.items).map((id) => [`m-${id}`, rawById[`m-${id}`]]),
+      ),
       extent: preset.extent,
       statement: preset.statement,
       preset: {
@@ -224,6 +271,7 @@ for (const [dayKey, day] of Object.entries(days.data.days)) {
   favouriteNames = days.data.favourites;
   for (const [id, item] of Object.entries(day.items)) {
     factsById[`d-${dayKey}-${id}`] = facts(`d-${dayKey}-${id}`, item);
+    rawById[`d-${dayKey}-${id}`] = item;
   }
   editions.push(
     edition({
@@ -235,6 +283,9 @@ for (const [dayKey, day] of Object.entries(days.data.days)) {
         items: g.items.map((i) => `d-${dayKey}-${i}`),
       })),
       lead: `d-${dayKey}-${day.lead}`,
+      pool: Object.fromEntries(
+        Object.keys(day.items).map((id) => [`d-${dayKey}-${id}`, rawById[`d-${dayKey}-${id}`]]),
+      ),
       extent: day.extent,
       statement: day.statement,
       preset: SCREEN_PRESET,

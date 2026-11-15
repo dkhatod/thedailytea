@@ -150,6 +150,18 @@ def test_the_baseline_holds_seven_editions_of_pages() -> None:
             }, f"{key} page {row['page']}"
 
 
+def test_a_page_that_prints_the_same_members_in_another_order_is_the_same_page() -> None:
+    """The baseline keeps a page's features in DOM order; the plan keeps the printed order.
+
+    Neither is a thing a reader sees on the page, so the comparison sorts both sides instead
+    of excusing an order-only difference one page at a time.
+    """
+    assert _same(["e1", "a3"], ["a3", "e1"])
+    assert not _same(["e1", "a3"], ["e1"])
+    assert _same(None, None)
+    assert not _same("body", "cover")
+
+
 def test_the_projection_reads_the_groups_a_page_prints() -> None:
     """The projection's own oracle: one page plan with each kind of thing on it, by hand."""
     lead = "d-reading-r1"
@@ -266,11 +278,24 @@ def test_every_exception_still_explains_a_difference() -> None:
 def _explained(edition: str, got: dict[str, Any], want: dict[str, Any]) -> bool:
     """True when every field that differs is excused by a row of the exceptions file."""
     for field, expected in want.items():
-        if got.get(field) == expected:
+        if _same(got.get(field), expected):
             continue
         if not any(_excuses(row, edition, got["page"], field) for row in exceptions()):
             return False
     return True
+
+
+def _same(ours: Any, theirs: Any) -> bool:
+    """The same value; for a list, the same members in any order.
+
+    The baseline records a page's items and features in the order the DOM held them, and the
+    plan records them in the order the composer printed them. Neither order is a thing a
+    reader sees on a page it prints, so a list that holds the same members is not a difference
+    (`flow.js` sorts nothing; the mockup's own report is in document order).
+    """
+    if isinstance(ours, list) and isinstance(theirs, list):
+        return sorted(ours) == sorted(theirs)
+    return ours == theirs
 
 
 def _excuses(row: dict[str, Any], edition: str, page: int, field: str) -> bool:

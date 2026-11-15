@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from app.curated.errors import Refusal
 
-class FlowError(ValueError):
+
+class FlowError(Refusal):
     """The flow cannot compose this input: it says which, and refuses."""

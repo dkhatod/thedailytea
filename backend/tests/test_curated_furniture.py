@@ -27,10 +27,15 @@ from app.curated.flow.furniture import (
     end_panel,
     foot,
 )
+from app.curated.flow.furniture.head import head, inset
 from app.curated.styles import load_style
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
 
-FRAME = load_style().frames[0]
+STYLE = load_style()
+FRAME = STYLE.frames[0]
+
+
+CUTS = cuts_for(STYLE)
 
 
 def _plan(edition: str = "reading"):
@@ -84,24 +89,26 @@ def test_the_cover_names_the_lead_once_and_lists_the_other_features() -> None:
         assert page.finding is None
 
 
-def test_the_cover_fills_the_frame_without_leaving_one_gap() -> None:
+def test_the_cover_fills_its_page_without_leaving_one_gap() -> None:
     """Spare height is spread between the cover's parts, never left at the foot (§8)."""
+    box = inset(STYLE, FRAME, "cover")
     page = _cover()
     bottom = max(primitive.y_px + primitive.h_px for primitive in page.primitives)
-    assert bottom > FRAME.height_px - FRAME.margin_bottom_px - 40
-    assert bottom <= FRAME.height_px - FRAME.margin_bottom_px
+    assert bottom > box.bottom_px - 40
+    assert bottom <= box.bottom_px
 
 
-def test_every_furniture_primitive_stays_inside_the_content_area() -> None:
-    """Nothing a furniture page draws leaves the frame's content box (§9, frame)."""
-    pages = [_cover(), _contents(), _end_page(room_px=400)]
+def test_every_furniture_primitive_stays_inside_its_page_s_inset() -> None:
+    """Nothing a furniture page draws leaves its own inset (§9, frame)."""
     left = FRAME.margin_left_px
     right = FRAME.width_px - FRAME.margin_right_px
-    for page in pages:
+    for page, role in ((_cover(), "cover"), (_contents(), "contents"), (_end_page(400), "body")):
+        box = inset(STYLE, FRAME, role)
         for primitive in page.primitives:
             assert primitive.x_px >= left, page.role
             assert primitive.x_px + primitive.w_px <= right, page.role
-            assert primitive.y_px >= FRAME.margin_top_px, page.role
+            assert primitive.y_px >= box.top_px, (page.role, primitive.y_px)
+            assert primitive.y_px + primitive.h_px <= box.bottom_px, page.role
 
 
 def test_the_contents_lists_every_feature_in_reading_order() -> None:
@@ -163,7 +170,7 @@ def test_the_foot_prints_the_paper_the_page_and_the_preset() -> None:
     """The folio: the paper's name, the page's number, the preset's name (§5)."""
     style = load_style()
     plan = _plan()
-    primitives = foot(style, plan, FRAME, 7)
+    primitives = foot(style, plan, FRAME, 7, cuts=CUTS)
     text = " ".join(line.text for primitive in primitives for line in primitive.lines)
     assert style.labels["paper.name"] in text
     assert " 7 " in f" {text} "
@@ -203,8 +210,8 @@ def test_each_furniture_block_heights_are_the_style_s_own() -> None:
         assert height_of(parts) == max(part.y_px + part.height_px for part in parts)
 
 
-def _end(style, room_px: int) -> Panel:
-    plan = _plan()
+def _end(style, room_px: int, edition: str | None = None) -> Panel:
+    plan = _plan() if edition is None else _plan(edition)
     return end_panel(style, plan, load_facts(), cuts_for(style), FRAME, room_px=room_px)
 
 
@@ -212,11 +219,11 @@ def _end_panel() -> Panel:
     return _end(load_style(), 600)
 
 
-def _end_page(room_px: int):
+def _end_page(room_px: int, edition: str | None = None):
     """The end panel as a page of its own, so the frame's bounds can be checked."""
     from app.curated.contracts.page_plan import Page
 
-    panel = _end(load_style(), room_px)
+    panel = _end(load_style(), room_px, edition)
     return Page(
         n=9,
         role="body",
@@ -225,6 +232,30 @@ def _end_page(room_px: int):
         slack_px=0,
         primitives=list(panel.primitives),
     )
+
+
+def test_the_coming_up_rows_are_named_rundown_rows() -> None:
+    """Every item the Coming up list prints carries its id and the `ahead` group (§5).
+
+    `edition.html` gives each row `data-rundown-id`, and `baseline.mjs` reads a page's
+    `rundown` field from it. A row with no owner is read as a body item instead, so the
+    browser's rundown list can never match.
+    """
+    for key in EDITIONS:
+        plan = _plan(key)
+        page = _end_page(600, key)
+        named = {
+            primitive.item_id
+            for primitive in page.primitives
+            if primitive.group_id == "rundown:ahead"
+        }
+        assert named == set(plan.coming_up), key
+        body = {
+            primitive.item_id
+            for primitive in page.primitives
+            if primitive.item_id and primitive.group_id != "rundown:ahead"
+        }
+        assert body == set(), (key, body)
 
 
 def test_the_end_panel_is_the_height_the_browser_drew() -> None:
@@ -277,3 +308,133 @@ def _end_panel_rows(edition: str) -> list[dict[str, Any]]:
         ).read_text()
     )
     return [record for record in table["editions"][edition] if record["kind"] == "end-panel"]
+
+
+def test_the_page_inset_is_the_mockup_s_body_box() -> None:
+    """magazine.html: the page body is 56..1019; a page with no running head runs to 1093.
+
+    The style states both in `paper.json`: 56 down from the page's top edge, 104 and 30 up
+    from its foot, which is `data-inset="56 74 104 74"` for a headed page and
+    `"56 74 30 74"` for the cover (page kit §2, §5). The cover's 1037 px is the owner's room.
+    """
+    body = inset(STYLE, FRAME, "body")
+    assert (body.top_px, body.bottom_px) == (56, 1019)
+    assert body.height_px == 963
+    cover = inset(STYLE, FRAME, "cover")
+    assert (cover.top_px, cover.bottom_px) == (56, 1093)
+    assert cover.height_px == 1037, "the owner's cover room"
+    assert inset(STYLE, FRAME, "back-cover") == cover
+    assert inset(STYLE, FRAME, "contents") == body, "the contents is a headed page"
+
+
+def test_the_style_states_a_box_for_every_page_role() -> None:
+    """The numbers are the style's, not the composer's arithmetic: all four are data."""
+    for role in ("body", "contents", "cover", "back-cover"):
+        assert role in FRAME.insets, role
+
+
+def test_a_box_stated_as_data_wins_over_the_frame_s_margins() -> None:
+    """`paper.json` answers, so a frame whose margins give other numbers still gets 56/1019.
+
+    Falsifier: a composer that worked the box out from the margins again would answer
+    200 - 51 and 1123 - 300 here instead of the stated numbers.
+    """
+    moved = FRAME.model_copy(update={"margin_top_px": 200, "margin_bottom_px": 300})
+    body = inset(STYLE, moved, "body")
+    assert (body.top_px, body.bottom_px) == (56, 1019)
+    cover = inset(STYLE, moved, "cover")
+    assert (cover.top_px, cover.bottom_px) == (56, 1093)
+    assert inset(STYLE, moved, "back-cover") == cover, "a back cover is the cover's twin"
+    assert inset(STYLE, moved, "contents") == body, "the contents is a headed page"
+
+
+def test_a_frame_that_states_no_box_gets_the_mockup_s_from_its_margins() -> None:
+    """A style written before the inset existed still composes: the margins give the box.
+
+    The phone frame states none, so this is the path it takes (paper.json frames[1]).
+    """
+    bare = FRAME.model_copy(update={"insets": {}})
+    body = inset(STYLE, bare, "body")
+    assert (body.top_px, body.bottom_px) == (56, 1019)
+    assert (inset(STYLE, bare, "cover").bottom_px) == 1093
+
+
+def test_the_running_head_is_the_section_and_a_label_over_a_rule() -> None:
+    """§2: the section's name at the left, one label at the right, and the rule under them.
+
+    Its band is 51 px - edition.html's own arithmetic, "24 + 11 + 1 + 15 = 51" - so the flow
+    starts at the frame's 107 and the head sits in the band above it.
+    """
+    plan = _plan()
+    primitives = head(STYLE, plan, FRAME, section="To read", label="12 min read", cuts=CUTS)
+    texts = [primitive for primitive in primitives if primitive.type == "text"]
+    assert [line.text for primitive in texts for line in primitive.lines] == [
+        "To read",
+        "12 min read",
+    ]
+    assert texts[0].x_px == FRAME.margin_left_px
+    assert texts[1].x_px > FRAME.margin_left_px
+    assert texts[0].y_px == inset(STYLE, FRAME, "body").top_px
+    rule = next(primitive for primitive in primitives if primitive.type == "rule")
+    assert rule.y_px + rule.h_px + 15 == FRAME.margin_top_px, "the flow starts under the head"
+
+
+def test_the_folio_names_the_paper_the_page_and_the_preset() -> None:
+    """§2: the paper's name, the page's number and the preset's name, at the page's foot."""
+    plan = _plan()
+    primitives = foot(STYLE, plan, FRAME, 7, cuts=CUTS)
+    text = " ".join(line.text for primitive in primitives for line in primitive.lines)
+    assert STYLE.labels["paper.name"] in text
+    assert "7" in text
+    assert plan.label in text
+    bottom = FRAME.height_px - 34
+    for primitive in primitives:
+        assert primitive.y_px + primitive.h_px <= bottom
+
+
+def test_every_edition_s_cover_lists_every_other_feature() -> None:
+    """The owner's rule: the cover lists them; the picture gives way, the list does not.
+
+    magazine.html lists four and then says `All 8 features with their pages, page 2`; a short
+    edition lists every other feature and prints no such line.
+    """
+    for key in EDITIONS:
+        style = load_style()
+        plan = _plan(key)
+        facts = load_facts()
+        page = cover_page(
+            style, plan, facts, cuts_for(style), FRAME, refs=dict.fromkeys(plan.order, 3)
+        )
+        printed = {primitive.item_id for primitive in page.primitives if primitive.item_id}
+        others = [feature.item_id for feature in plan.features if feature.item_id != plan.lead]
+        listed = [item_id for item_id in others if item_id in printed]
+        assert listed == others[: len(listed)], (key, "the list skips a feature")
+        text = " ".join(line.text for primitive in page.primitives for line in primitive.lines)
+        if len(others) > len(listed):
+            assert f"All {len(plan.features)} features with their pages" in text, key
+        assert page.finding is None, key
+
+
+def test_a_tall_lead_picture_shrinks_rather_than_pushing_the_list_off() -> None:
+    """§5a: a picture never passes the foot of the page; the cover's list is what stays."""
+    style = load_style()
+    plan = _plan("watching")
+    facts = load_facts()
+    page = cover_page(style, plan, facts, cuts_for(style), FRAME, refs=dict.fromkeys(plan.order, 3))
+    pictures = [primitive for primitive in page.primitives if primitive.type == "picture"]
+    assert pictures, "watching's lead has key art"
+    picture = pictures[0]
+    box = inset(style, FRAME, "cover")
+    assert picture.y_px + picture.h_px <= box.bottom_px
+    assert picture.w_px <= FRAME.content_px, "the picture never grows past the content width"
+
+
+def test_the_contents_fills_its_page() -> None:
+    """The rows take the page's height: no empty lower half (§8, the cover's rule)."""
+    page = _contents()
+    box = inset(STYLE, FRAME, "contents")
+    deepest = max(primitive.y_px + primitive.h_px for primitive in page.primitives)
+    assert deepest > box.bottom_px - 40, f"{deepest} of {box.bottom_px}"
+    assert deepest <= box.bottom_px
+    pages = [p for p in page.primitives if p.type == "text" and p.x_px > FRAME.margin_left_px + 500]
+    assert pages, "the page number sits at the right of its row"

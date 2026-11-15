@@ -100,9 +100,9 @@ def picture(x: int, y: int, w: int, h: int, *, alt: str | None = None) -> Primit
     return Primitive(type="picture", x_px=x, y_px=y, w_px=w, h_px=h, role="picture", alt=alt)
 
 
-def rule(x: int, y: int, w: int = 646) -> Primitive:
+def rule(x: int, y: int, w: int = 646, **extra: Any) -> Primitive:
     """A horizontal rule, one pixel tall."""
-    return Primitive(type="rule", x_px=x, y_px=y, w_px=w, h_px=1, role="rule")
+    return Primitive(type="rule", x_px=x, y_px=y, w_px=w, h_px=1, role="rule", **extra)
 
 
 def page(
@@ -300,11 +300,14 @@ def world_of(
     *,
     editorial: EditorialPlan | None = None,
     facts: dict[str, ItemFacts] | None = None,
+    style: Style | None = None,
     **kwargs: Any,
 ) -> World:
     """A probe world: hand-built pages over a four-item edition."""
     edition = editorial or editorial_of()
-    return World(plan_of(pages, **kwargs), edition, facts or facts_document(edition))
+    return World(
+        plan_of(pages, **kwargs), edition, facts or facts_document(edition), style or STYLE
+    )
 
 
 # --- the fill, so a page can be honestly full ----------------------------------------

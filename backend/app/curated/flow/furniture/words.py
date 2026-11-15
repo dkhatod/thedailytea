@@ -73,14 +73,15 @@ def number_words(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> dict[st
         return {f"numbers.{key}": "" for key in NUMBER_KEYS}
     longest = max(timed, key=_minutes_of)
     shortest = min(timed, key=_minutes_of)
-    read = sum(1 for item in counted if item.length and item.length.unit == "read")
-    watch = sum(1 for item in counted if item.length and item.length.unit == "watch")
-    listen = sum(1 for item in counted if item.length and item.length.unit == "listen")
+    # "In all" is the edition's own extent in minutes, the same numbers the cover prints
+    # with their labels (page kit §5: `31 to read, 71 to watch, ...`), never a count of items.
+    extent = plan.extent
     return {
         "numbers.longest": f"{longest.title}, {_minutes(longest)}",
         "numbers.shortest": f"{shortest.title}, {_minutes(shortest)}",
         "numbers.in_all": (
-            f"{read} to read, {watch} to watch, {listen} to listen, {len(plan.coming_up)} coming up"
+            f"{extent.read} to read, {extent.watch} to watch, "
+            f"{extent.listen} to listen, {len(plan.coming_up)} coming up"
         ),
     }
 
@@ -89,6 +90,7 @@ def pool(plan: EditorialPlan) -> list[str]:
     """Every item the edition prints, once, in the plan's own order (§5)."""
     order = [
         *plan.order,
+        *(item for pairing in plan.pairings for item in pairing.item_ids),
         *(item for group in plan.rundown for item in group.item_ids),
         *plan.coming_up,
     ]

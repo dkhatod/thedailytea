@@ -10,14 +10,32 @@
       "dpi": 96,
       "margin_left_px": 74,
       "margin_right_px": 74,
-      "margin_top_px": 136,
-      "margin_bottom_px": 75,
+      "margin_top_px": 107,
+      "margin_bottom_px": 104,
       "columns_px": [
         306,
         306
       ],
       "gutter_px": 34,
-      "line_px": 24
+      "line_px": 24,
+      "insets": {
+        "body": {
+          "top_px": 56,
+          "bottom_px": 104
+        },
+        "contents": {
+          "top_px": 56,
+          "bottom_px": 104
+        },
+        "cover": {
+          "top_px": 56,
+          "bottom_px": 30
+        },
+        "back-cover": {
+          "top_px": 56,
+          "bottom_px": 30
+        }
+      }
     },
     {
       "frame_id": "phone",
@@ -69,8 +87,8 @@
     },
     "lead-title": {
       "cut": "fraunces-600-opsz44",
-      "size_px": 48,
-      "line_px": 48
+      "size_px": 52,
+      "line_px": 52
     },
     "feature-title": {
       "cut": "fraunces-600-opsz44",
@@ -231,6 +249,36 @@
       "cut": "newsreader-400-opsz16",
       "size_px": 12,
       "line_px": 14
+    },
+    "head-section": {
+      "cut": "fraunces-600-opsz44",
+      "size_px": 20,
+      "line_px": 24
+    },
+    "head-label": {
+      "cut": "newsreader-400-opsz16",
+      "size_px": 12,
+      "line_px": 14
+    },
+    "folio": {
+      "cut": "fraunces-600-opsz44",
+      "size_px": 11,
+      "line_px": 11
+    },
+    "contents-number": {
+      "cut": "fraunces-600-opsz44",
+      "size_px": 14,
+      "line_px": 18
+    },
+    "contents-deck": {
+      "cut": "newsreader-400-opsz16",
+      "size_px": 14,
+      "line_px": 19
+    },
+    "contents-page": {
+      "cut": "fraunces-600-opsz44",
+      "size_px": 15,
+      "line_px": 18
     }
   },
   "tokens": {

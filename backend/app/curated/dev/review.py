@@ -1,0 +1,476 @@
+"""The review station's data: every edition it can compose, in every frame, one command.
+
+`uv run python -m app.curated.dev.review` writes what the owner reads when he judges the
+paper (`docs/curated-edition-implementation-plan.md` §6 item 4) and what the team opens
+after every composer change. One directory, `harness-local/review/`, and never a commit:
+
+- the seven fixture editions of `backend/tests/curated_fixture/`, their editorial plans
+  taken as given, composed in each frame the style declares;
+- each day of the private corpus (`harness-local/corpus/real/`), poured through the facts
+  builder and the editor at the default preset, when that directory exists. These carry
+  real sources' text, so the station marks them **private** and no file here is tracked.
+
+The critic is `app.curated.critic`: its rules, its cost and its report. Each frame's page
+plan is judged, the plan keeps the cost the critic charged it (`PagePlan.badness`), and
+the findings are pinned to their pages. A frame that refuses to compose is recorded as a
+refusal with its reason, not dropped: the station's job is to show what the engine did,
+including a failure.
+
+`--out DIR` writes the bundles somewhere else, which is how the station's Playwright rig
+generates its own copy without touching the owner's directory.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from collections.abc import Mapping, Sequence
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from app.curated.contracts.common import Reason
+from app.curated.contracts.editorial import EditorialPlan
+from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.page_plan import Page
+from app.curated.contracts.style import Frame, Style
+from app.curated.critic import as_dict, build, check, weights_for, with_badness
+from app.curated.editor import DEFAULT_PRESET, PRESETS, Edition, edit
+from app.curated.errors import Refusal
+from app.curated.facts import StoredVersion, build_facts
+from app.curated.flow import FlowError, compose, cuts_for
+from app.curated.styles import load_style
+
+#: The bundle shape the review route reads.
+SCHEMA_VERSION = "review/1"
+
+#: The station's index in the bundle directory, named so it cannot collide with the
+#: other scratch plans that live beside it (`plan-a4.json`, `recipe-a4.json`, ...).
+INDEX_NAME = "review-index.json"
+
+ROOT = Path(__file__).resolve().parents[4]
+
+#: The converted mockup: the editorial plans and facts the fixture editions are cut from.
+MATERIAL = ROOT / "backend" / "tests" / "curated_fixture"
+
+#: Where the station reads its bundles: untracked, fixture and real days together.
+BUNDLES = ROOT / "harness-local" / "review"
+
+#: The owner's captured days. Untracked, and possibly absent.
+CORPUS = ROOT / "harness-local" / "corpus" / "real"
+
+#: The owner's answer key, when he has saved one.
+ANSWER_KEY = ROOT / "harness-local" / "answer-key" / "answers.json"
+
+#: The owner's own comments, written by the station: `{edition_id, page_n, text}` per page.
+NOTES = BUNDLES / "notes.json"
+
+#: What a real day is cut for until the reader's choices reach the dev command (§8.0).
+READER = "Dhruv"
+
+#: Where the station's findings come from: the critic's own entry point.
+CRITIC_ENTRY = "app.curated.critic.critique"
+
+
+def build_fixture_bundles(
+    *,
+    style: Style | None = None,
+    cuts: Mapping[str, Any] | None = None,
+) -> dict[str, dict[str, Any]]:
+    """Every fixture edition's bundle, by edition id: the committed artifacts' content."""
+    house = style if style is not None else load_style()
+    tables = dict(cuts) if cuts is not None else cuts_for(house)
+    facts = _fixture_facts()
+    editions = _fixture_editions()
+    answers = answer_key()
+    return {
+        plan.edition_id: bundle_of(
+            kind="fixture",
+            style=house,
+            plan=plan,
+            facts={item_id: facts[item_id] for item_id in _placed(plan) if item_id in facts},
+            cuts=tables,
+            answer=answers.get(plan.edition_id),
+        )
+        for plan in editions
+    }
+
+
+def build_real_bundles(*, style: Style | None = None) -> dict[str, dict[str, Any]]:
+    """Every captured day's bundle, by day name. Empty when the corpus is not here."""
+    if not CORPUS.is_dir():
+        return {}
+    house = style if style is not None else load_style()
+    tables = cuts_for(house)
+    answers = answer_key()
+    return {
+        name: bundle_of(
+            kind="real",
+            style=house,
+            plan=plan,
+            facts={item.item_id: item for item in pool},
+            cuts=tables,
+            answer=answers.get(name),
+        )
+        for name, plan, pool in _real_days()
+    }
+
+
+def bundle_of(
+    *,
+    kind: str,
+    style: Style,
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    cuts: Mapping[str, Any],
+    answer: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """One edition, composed in every frame the style declares, as the route reads it.
+
+    `facts` holds the items the plan places. An item the plan names but the pool lacks is
+    left out of the item table, and the route prints its id instead of inventing a title.
+    """
+    frames = [_frame_bundle(style, plan, facts, cuts, frame.frame_id) for frame in style.frames]
+    criticized = _critic(frames)
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "kind": kind,
+        "edition_id": plan.edition_id,
+        "label": plan.label,
+        "date": plan.date.isoformat(),
+        "inputs": plan.inputs.model_dump(mode="json"),
+        "reason_text": {
+            code: {"says": text.says, "control": text.control}
+            for code, text in style.reason_text.items()
+        },
+        "frames": frames,
+        "editorial": plan.model_dump(mode="json"),
+        "items": {item_id: _item(item) for item_id, item in facts.items()},
+        "badness": next(
+            (frame["plan"]["badness"] for frame in frames if frame["plan"] is not None), None
+        ),
+        "findings": [
+            {"frame_id": frame["frame"]["frame_id"], **finding}
+            for frame in frames
+            for finding in frame["findings"]
+        ],
+        "critic": criticized,
+        "answer_key": dict(answer) if answer is not None else None,
+    }
+
+
+def index_of(bundles: Mapping[str, dict[str, Any]]) -> dict[str, Any]:
+    """What the station's index needs from every bundle, without the pages."""
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "editions": [
+            {
+                "edition_id": bundle["edition_id"],
+                "label": bundle["label"],
+                "date": bundle["date"],
+                "kind": bundle["kind"],
+                "private": bundle["kind"] == "real",
+                "pages": {
+                    frame["frame"]["frame_id"]: (
+                        len(frame["plan"]["pages"]) if frame["plan"] is not None else None
+                    )
+                    for frame in bundle["frames"]
+                },
+                "refusal": _first_refusal(bundle),
+                "badness": bundle["badness"],
+                "findings": len(bundle["findings"]),
+                "critic": bundle["critic"]["status"],
+            }
+            for bundle in sorted(bundles.values(), key=lambda entry: entry["edition_id"])
+        ],
+    }
+
+
+def write_bundles(bundles: Mapping[str, dict[str, Any]], root: Path) -> list[Path]:
+    """Write one file per edition plus the index, and say which files it wrote.
+
+    An edition's bundle is written compact: it is generated, it is a megabyte across the
+    seven, and a page plan's diff is read as a count of pages, not line by line. The index
+    is indented, because a person reads it. Nothing here is ever committed.
+    """
+    root.mkdir(parents=True, exist_ok=True)
+    written = []
+    for edition_id, bundle in sorted(bundles.items()):
+        path = root / f"{edition_id}.json"
+        _write(path, bundle, indent=None)
+        written.append(path)
+    index = root / INDEX_NAME
+    _write(index, index_of(bundles), indent=2)
+    written.append(index)
+    return written
+
+
+def answer_key(path: Path = ANSWER_KEY) -> dict[str, dict[str, Any]]:
+    """The owner's lead and picks per captured day, by day name. Empty when unsaved."""
+    if not path.is_file():
+        return {}
+    document = json.loads(path.read_text())
+    return {entry["day"]: entry for entry in document.get("days", []) if "day" in entry}
+
+
+def build_bundles(*, style: Style | None = None) -> dict[str, dict[str, Any]]:
+    """Every edition the command can compose: the fixtures, then the private days."""
+    house = style if style is not None else load_style()
+    bundles = build_fixture_bundles(style=house)
+    bundles |= _unclashing(build_real_bundles(style=house), bundles)
+    return bundles
+
+
+def _unclashing(
+    real: Mapping[str, dict[str, Any]], fixtures: Mapping[str, dict[str, Any]]
+) -> dict[str, dict[str, Any]]:
+    """The private days, minus any whose id a fixture already took (the id is the file)."""
+    return {name: bundle for name, bundle in real.items() if name not in fixtures}
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    """Write every bundle the command can compose, into one untracked directory."""
+    parser = argparse.ArgumentParser(description="Write the review station's bundles.")
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=BUNDLES,
+        help=f"where to write them (default: {BUNDLES.relative_to(ROOT)})",
+    )
+    target = parser.parse_args(argv).out
+    bundles = build_bundles()
+    written = write_bundles(bundles, target)
+    private = sum(1 for bundle in bundles.values() if bundle["kind"] == "real")
+    sys.stdout.write(
+        f"wrote {len(bundles)} editions ({private} private) and their index to {target}\n"
+    )
+    for path in written:
+        sys.stdout.write(f"  {path.name}\n")
+    if not CORPUS.is_dir():
+        sys.stdout.write(f"no private days: {CORPUS.relative_to(ROOT)} is not here\n")
+
+
+def _frame_bundle(
+    style: Style,
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    cuts: Mapping[str, Any],
+    frame_id: str,
+) -> dict[str, Any]:
+    """One frame's page plan, or the reason it refused to compose one."""
+    frame = next(entry for entry in style.frames if entry.frame_id == frame_id)
+    box = _box(frame)
+    try:
+        composed = compose(style=style, plan=plan, facts=facts, cuts=cuts, frame_id=frame_id)
+    except (Refusal, FlowError) as refusal:
+        # One type for every way the engine declines an input (`app.curated.errors.Refusal`):
+        # an unbreakable word, an unmeasurable character, a block the pour cannot print.
+        # The station records it; it never crashes on a page the engine would not draw.
+        # `FlowError` still names itself here until it derives from `Refusal` (lane A).
+        return {"frame": box, "plan": None, "refusal": str(refusal), "findings": []}
+    rows = check(composed, plan, facts, style)
+    judged = with_badness(composed, rows, weights_for(style))
+    return {
+        "frame": box,
+        "plan": json.loads(judged.model_dump_json()),
+        "refusal": None,
+        "findings": [
+            *_plan_findings(judged.pages),
+            *(
+                {"source": "critic", "page_n": row.page, "rule": row.rule, **_reason(row.finding)}
+                for row in rows
+                if row.page is not None
+            ),
+        ],
+        "edition_findings": [
+            {"rule": row.rule, **_reason(row.finding)} for row in rows if row.page is None
+        ],
+        "report": as_dict(build(judged, rows, style=style)),
+    }
+
+
+def _box(frame: Frame) -> dict[str, Any]:
+    """The frame, its content area and its columns, in px: the grid the station overlays.
+
+    One home for the arithmetic (`content_px`, each column's left edge), so the route draws
+    the grid the style declares without repeating it.
+    """
+    columns = []
+    left = frame.margin_left_px
+    for width in frame.columns_px:
+        columns.append({"x_px": left, "w_px": width})
+        left += width + frame.gutter_px
+    return {
+        **frame.model_dump(mode="json"),
+        "content": {
+            "x_px": frame.margin_left_px,
+            "y_px": frame.margin_top_px,
+            "w_px": frame.content_px,
+            "h_px": frame.height_px - frame.margin_top_px - frame.margin_bottom_px,
+        },
+        "columns": columns,
+    }
+
+
+def _sentence(style: Style, reason: Any) -> dict[str, str]:
+    """A reason as the edition prints it: the style's sentence, filled, and its control."""
+    text = style.reason_text.get(reason.code)
+    says = text.says if text is not None else ""
+    for name, value in reason.params.items():
+        says = says.replace("{" + name + "}", str(value))
+    control = text.control if text is not None else ""
+    return {"says": says, "control": style.labels.get(f"setby.{control.lower()}", control)}
+
+
+def _reason(reason: Reason) -> dict[str, Any]:
+    """A structured reason, as the contract states it: never prose."""
+    return {
+        "kind": reason.kind,
+        "code": reason.code,
+        "params": dict(reason.params),
+    }
+
+
+def _item(item: ItemFacts) -> dict[str, Any]:
+    """What the station prints above a primitive's item: a name, not the text of it."""
+    return {
+        "title": item.title,
+        "creator": item.creator.name,
+        "kind": item.kind,
+        "outlet": item.outlet,
+        "minutes": item.length.value if item.length is not None else None,
+        "unit": item.length.unit if item.length is not None else None,
+        "has_body": bool(item.body),
+    }
+
+
+def _critic(frames: Sequence[dict]) -> dict[str, Any]:
+    """The critic's report, and the findings about the edition rather than one page.
+
+    A finding is paid for once: a row that names a page is pinned on that page, in the
+    frame's own list. What is left is a finding about the edition, and it lives here.
+    """
+    judged = [frame for frame in frames if frame.get("report")]
+    if not judged:
+        return {
+            "status": "absent",
+            "entry": CRITIC_ENTRY,
+            "note": "no frame composed, so the critic judged nothing",
+            "badness": None,
+            "by_rule": {},
+            "by_page": {},
+            "worst_page": None,
+            "findings": [],
+        }
+    reports = {frame["frame"]["frame_id"]: frame["report"] for frame in judged}
+    first = next(iter(reports.values()))
+    return {
+        "status": "present",
+        "entry": CRITIC_ENTRY,
+        "note": "",
+        "frames": reports,
+        "badness": first["badness"],
+        "by_rule": first["by_rule"],
+        "by_page": first["by_page"],
+        "worst_page": first["worst_page"],
+        "findings": [
+            {"frame_id": frame["frame"]["frame_id"], **finding}
+            for frame in judged
+            for finding in frame["edition_findings"]
+        ],
+    }
+
+
+def _finding(page: Page) -> dict[str, Any]:
+    """One page's own finding, with the page it is pinned to."""
+    finding = page.finding
+    if finding is None:
+        return {}
+    return {"source": "plan", "page_n": page.n, **_reason(finding)}
+
+
+def _plan_findings(pages: Sequence[Page]) -> list[dict[str, Any]]:
+    """Every finding the frames' pages state, page by page."""
+    return [finding for finding in (_finding(page) for page in pages) if finding]
+
+
+def _first_refusal(bundle: Mapping[str, Any]) -> str | None:
+    """The first frame that refused, so the index can say why an edition has no pages."""
+    return next(
+        (frame["refusal"] for frame in bundle["frames"] if frame["refusal"] is not None), None
+    )
+
+
+def _write(path: Path, document: Mapping[str, Any], indent: int | None = 2) -> None:
+    """One document, unescaped, with a trailing newline."""
+    path.write_text(json.dumps(document, indent=indent, ensure_ascii=False) + "\n")
+
+
+def _placed(plan: EditorialPlan) -> list[str]:
+    """Every item id the plan accounts for."""
+    ids = [feature.item_id for feature in plan.features]
+    ids += [item for pairing in plan.pairings for item in pairing.item_ids]
+    ids += [item for group in plan.rundown for item in group.item_ids]
+    return ids + list(plan.coming_up)
+
+
+def _fixture_facts() -> dict[str, ItemFacts]:
+    """Every item of the converted mockup, by id."""
+    raw = json.loads((MATERIAL / "facts.json").read_text())["items"]
+    return {key: ItemFacts.model_validate(value) for key, value in raw.items()}
+
+
+def _fixture_editions() -> list[EditorialPlan]:
+    """The seven editorial plans the mockup converted into, as given."""
+    raw = json.loads((MATERIAL / "editions.json").read_text())["editions"]
+    return [EditorialPlan.model_validate(edition) for edition in raw]
+
+
+def _real_days() -> Sequence[tuple[str, EditorialPlan, list[ItemFacts]]]:
+    """Each captured day, poured through the facts builder and the editor."""
+    days = []
+    for path in sorted(CORPUS.glob("*.json")):
+        document = json.loads(path.read_text())
+        pool = _real_pool(document["items"])
+        when = datetime.fromisoformat(document["window"]["start"]).date()
+        plan = edit(
+            Edition(
+                edition_id=document["name"],
+                date=when,
+                pool=pool,
+                reader_name=READER,
+                facts_version="corpus-1",
+                preset=PRESETS[DEFAULT_PRESET],
+                label=DEFAULT_PRESET,
+            )
+        )
+        days.append((document["name"], plan, pool))
+    return days
+
+
+def _real_pool(items: Sequence[Mapping[str, Any]]) -> list[ItemFacts]:
+    """One captured day's items as facts, the same way the corpus's test builds them."""
+    return [build_facts(_version(item)) for item in items]
+
+
+def _version(item: Mapping[str, Any]) -> StoredVersion:
+    """One stored version, as the corpus file states it."""
+    published = item.get("published_at")
+    outlet = str(item.get("source") or "")
+    return StoredVersion(
+        item_id=str(item["item_id"]),
+        version_id=str(item["version_id"]),
+        source_id=f"src-{outlet}",
+        plugin_id=str(item["plugin"]),
+        type=str(item.get("kind") or "article"),
+        payload=item.get("payload") or {},
+        title=item.get("title"),
+        url=item.get("url"),
+        published_at=datetime.fromisoformat(published) if published else None,
+        outlet=outlet or None,
+    )
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,257 @@
+"""The review station's bundle: what it holds, what it refuses and where it lands.
+
+The station is the owner's judge of the paper (§6 item 4) and the team's view after a
+composer change, so the bundle must state what the engine did and never invent a page.
+Nothing here is committed: one command builds every bundle into `harness-local/review/`,
+and a test proves a fresh run builds each fixture edition.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from app.curated.dev.review import (
+    BUNDLES,
+    CORPUS,
+    INDEX_NAME,
+    ROOT,
+    SCHEMA_VERSION,
+    answer_key,
+    build_bundles,
+    build_fixture_bundles,
+    build_real_bundles,
+    index_of,
+    main,
+    write_bundles,
+)
+from app.curated.errors import Refusal
+from app.curated.flow import FlowError
+from app.curated.typeset import MetricsError, OversetError
+
+FIXTURES = 7
+
+
+def test_a_fresh_run_builds_every_fixture_edition() -> None:
+    """The seven fixture editions, each composed in A4 and in the phone."""
+    bundles = build_fixture_bundles()
+    assert len(bundles) == FIXTURES
+    for bundle in bundles.values():
+        assert bundle["schema_version"] == SCHEMA_VERSION
+        assert bundle["kind"] == "fixture"
+        assert [frame["frame"]["frame_id"] for frame in bundle["frames"]] == ["a4", "phone"]
+
+
+def test_a_frame_states_its_box_its_pages_or_its_refusal() -> None:
+    """A page plan is drawable, and a frame that refused says why (never a blank page)."""
+    for bundle in build_fixture_bundles().values():
+        for frame in bundle["frames"]:
+            box = frame["frame"]
+            assert set(box) >= {
+                "frame_id",
+                "width_px",
+                "height_px",
+                "columns_px",
+                "gutter_px",
+                "content",
+                "columns",
+            }
+            gaps = box["gutter_px"] * (len(box["columns_px"]) - 1)
+            assert box["content"]["w_px"] == sum(box["columns_px"]) + gaps
+            assert box["columns"][0]["x_px"] == box["content"]["x_px"]
+            if frame["refusal"] is None:
+                assert frame["plan"]["pages"], f"{bundle['edition_id']} composed no page"
+                assert frame["plan"]["frame_id"] == box["frame_id"]
+            else:
+                assert frame["plan"] is None
+
+
+def test_every_primitive_names_an_item_the_bundle_prints() -> None:
+    """The station prints a title for anything the page names, so the item table is whole."""
+    for bundle in build_fixture_bundles().values():
+        for frame in bundle["frames"]:
+            for page in (frame["plan"] or {}).get("pages", []):
+                for primitive in page["primitives"]:
+                    item_id = primitive.get("item_id")
+                    if item_id is None:
+                        continue
+                    assert item_id in bundle["items"], (
+                        f"{bundle['edition_id']} page {page['n']} prints {item_id}, "
+                        "and the bundle has no facts for it"
+                    )
+
+
+def test_every_placed_item_has_a_reason_the_style_can_print() -> None:
+    """`why is this here` has an answer for every feature, in the paper's own words."""
+    for bundle in build_fixture_bundles().values():
+        features = bundle["editorial"]["features"]
+        assert features
+        for feature in features:
+            assert feature["reasons"], feature["item_id"]
+            for reason in feature["reasons"]:
+                assert reason["code"] in bundle["reason_text"]
+                assert set(reason) >= {"kind", "code", "params"}
+                assert "{" not in _fill(bundle, reason["code"], reason["params"])
+
+
+def test_the_index_counts_what_the_bundle_holds() -> None:
+    """The index is the station's front page: its counts must equal the pages behind it."""
+    bundles = build_fixture_bundles()
+    index = index_of(bundles)
+    assert index["schema_version"] == SCHEMA_VERSION
+    assert len(index["editions"]) == FIXTURES
+    for entry in index["editions"]:
+        bundle = bundles[entry["edition_id"]]
+        for frame in bundle["frames"]:
+            frame_id = frame["frame"]["frame_id"]
+            pages = len(frame["plan"]["pages"]) if frame["plan"] is not None else None
+            assert entry["pages"][frame_id] == pages
+        assert entry["findings"] == len(bundle["findings"])
+        assert entry["private"] is False
+
+
+def test_the_private_days_are_marked_private_in_the_same_index() -> None:
+    """One index, both kinds: the owner reads the real days beside the fixtures."""
+    bundles = build_bundles()
+    index = index_of(bundles)
+    private = [entry for entry in index["editions"] if entry["private"]]
+    if not CORPUS.is_dir():
+        assert private == []
+        assert len(index["editions"]) == FIXTURES
+        return
+    assert private, "the corpus is here, so its days belong in the index"
+    for entry in private:
+        assert entry["kind"] == "real"
+        assert bundles[entry["edition_id"]]["kind"] == "real"
+
+
+def test_the_critic_judges_every_composed_frame() -> None:
+    """The station's findings are the critic's, and the plan keeps the cost it charged."""
+    for bundle in build_fixture_bundles().values():
+        critic = bundle["critic"]
+        assert critic["status"] == "present", critic.get("note")
+        assert critic["entry"] == "app.curated.critic.critique"
+        assert isinstance(critic["badness"], float)
+        assert critic["by_rule"], "a stub pour earns findings"
+        for frame in bundle["frames"]:
+            frame_id = frame["frame"]["frame_id"]
+            assert frame["plan"]["badness"] == pytest.approx(critic["frames"][frame_id]["badness"])
+            assert frame["report"]["pages"] == len(frame["plan"]["pages"])
+            pinned = [f for f in bundle["findings"] if f["frame_id"] == frame_id]
+            assert pinned, f"{bundle['edition_id']} {frame_id} earned no finding to pin"
+            for finding in pinned:
+                assert finding["source"] in {"plan", "critic"}
+                assert isinstance(finding["page_n"], int)
+                assert finding["page_n"] <= len(frame["plan"]["pages"])
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        FlowError("the body holds a `image` block: step 2 pours nothing"),
+        MetricsError("cut `newsreader-400-opsz16` has no advance for '🔔'"),
+        OversetError("`Saturday—but` is 348.04 px, wider than the 342 px measure"),
+    ],
+)
+def test_a_refused_compose_is_a_refusal_with_its_reason(
+    monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    """A page the engine cannot pour is shown as the reason, never dropped or faked.
+
+    Every way `compose` declines an input lands in one clause: an unmeasurable character
+    and an unbreakable word are `Refusal`s (lane C's `errors.py`), and the pour's own
+    `FlowError` joins them when it derives from the same type.
+    """
+    assert isinstance(error, (Refusal, FlowError))
+
+    def refuse(**_kwargs: Any) -> Any:
+        raise error
+
+    monkeypatch.setattr("app.curated.dev.review.compose", refuse)
+    bundle = next(iter(build_fixture_bundles().values()))
+    refusals = [frame["refusal"] for frame in bundle["frames"]]
+    assert refusals == [str(error)] * 2
+    assert all(frame["plan"] is None for frame in bundle["frames"])
+    assert index_of({bundle["edition_id"]: bundle})["editions"][0]["refusal"]
+
+
+def test_the_answer_key_marks_an_edition_when_it_is_saved(tmp_path: Path) -> None:
+    """A marked day says which item leads and which ones the owner picked."""
+    answers = tmp_path / "answers.json"
+    bundle = next(iter(build_fixture_bundles().values()))
+    answers.write_text(
+        json.dumps(
+            {
+                "schema": 1,
+                "days": [
+                    {
+                        "day": bundle["edition_id"],
+                        "lead": "the-lead",
+                        "features": ["the-lead", "another"],
+                    }
+                ],
+            }
+        )
+    )
+    key = answer_key(answers)
+    assert key[bundle["edition_id"]]["lead"] == "the-lead"
+    assert answer_key(tmp_path / "absent.json") == {}
+
+
+def test_writing_is_idempotent_and_writes_the_index(tmp_path: Path) -> None:
+    """The command is safe to re-run, and its index is one of the files it writes."""
+    bundles = build_fixture_bundles()
+    first = write_bundles(bundles, tmp_path)
+    assert [path.name for path in first][-1] == INDEX_NAME
+    assert len(first) == FIXTURES + 1
+    written = {path.name: path.read_text() for path in first}
+    again = write_bundles(bundles, tmp_path)
+    assert {path.name: path.read_text() for path in again} == written
+    assert json.loads((tmp_path / INDEX_NAME).read_text()) == index_of(bundles)
+    assert write_bundles({}, tmp_path / "empty")[0].name == INDEX_NAME
+
+
+def test_the_command_writes_both_kinds_where_it_says(tmp_path: Path) -> None:
+    """`--out` is one directory, and the index there names every edition it wrote."""
+    main(["--out", str(tmp_path)])
+    index = json.loads((tmp_path / INDEX_NAME).read_text())
+    assert len(index["editions"]) == len(list(tmp_path.glob("*.json"))) - 1
+    kinds = {entry["edition_id"]: entry["kind"] for entry in index["editions"]}
+    expected = {"fixture", "real"} if CORPUS.is_dir() else {"fixture"}
+    assert set(kinds.values()) == expected
+    for edition_id, entry in kinds.items():
+        document = json.loads((tmp_path / f"{edition_id}.json").read_text())
+        assert document["kind"] == entry
+
+
+def test_nothing_the_station_writes_is_tracked() -> None:
+    """Private sources' text is in these bundles: the directory is outside git."""
+    assert BUNDLES == ROOT / "harness-local" / "review"
+    assert ROOT / "frontend" not in BUNDLES.parents, "a bundle under frontend/ would ship"
+
+
+def test_a_real_day_is_a_bundle_of_its_own_kind() -> None:
+    """Each captured day, when the corpus is here: the editor's plan, in both frames."""
+    bundles = build_real_bundles()
+    if not bundles:
+        pytest.skip("the private corpus is not in this clone")
+    for bundle in bundles.values():
+        assert bundle["kind"] == "real"
+        assert bundle["inputs"]["reader_name"] == "Dhruv"
+        assert bundle["inputs"]["preset"]["time"] in {"short", "medium", "long"}
+        assert bundle["editorial"]["lead"] in {
+            f["item_id"] for f in bundle["editorial"]["features"]
+        }
+        refused = [frame for frame in bundle["frames"] if frame["refusal"] is not None]
+        assert len(refused) in {0, 2}, "one frame refusing alone would be surprising"
+
+
+def _fill(bundle: dict[str, Any], code: str, params: dict[str, Any]) -> str:
+    """A reason's sentence with its values in it, as the edition prints it."""
+    says = bundle["reason_text"][code]["says"]
+    for name, value in params.items():
+        says = says.replace("{" + name + "}", str(value))
+    return says

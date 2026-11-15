@@ -1,9 +1,9 @@
-"""The critic's rules, one at a time: a plan that must fail and one that must pass.
+"""The membership rules, one at a time: a plan that must fail and one that must pass.
 
-A rule that never fires and a rule that always fires look the same from a green suite, so
-each rule here is proved twice. The builders and the probe world are in
-`test_curated_critic_fixture.py`; the mapping from `check.mjs`'s rows to these rules is in
-`test_curated_critic_mapping.py`.
+Whether the edition printed what it said it would: each item once, a page number that is the
+page, a full article's blocks once and in order, one note for each reason of its own item,
+the three counted facts from the pool, no tint with the colour off, and a picture that fills
+its column unless it is beside words.
 """
 
 from __future__ import annotations
@@ -12,16 +12,13 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import BodyBlock
 from app.curated.contracts.style import Style
 from tests.test_curated_critic_fixture import (
-    BOTTOM,
     COLS,
     FRAME,
     LEFT,
-    PLENTY,
     STYLE,
     TOP,
     editorial_of,
     facts_document,
-    filled,
     page,
     palette_of,
     picture,
@@ -30,63 +27,6 @@ from tests.test_curated_critic_fixture import (
     text,
     world_of,
 )
-
-
-def test_frame_reports_a_box_outside_the_content_area() -> None:
-    """A box past the margin is off the page's content."""
-    bad = world_of([page(1, [text(10, TOP)]), plenty(2)])
-    assert bad.codes("frame") == ["frame.outside"]
-    good = world_of(PLENTY)
-    assert good.codes("frame") == []
-
-
-def test_overlap_reports_two_texts_that_collide() -> None:
-    """Two boxes occupying the same pixels cannot both be read."""
-    bad = world_of([page(1, [text(LEFT, TOP), text(LEFT, TOP, w=200)]), plenty(2)])
-    assert bad.codes("overlap") == ["overlap.two_boxes"]
-    good = world_of(PLENTY)
-    assert good.codes("overlap") == []
-
-
-def test_touch_reports_two_texts_under_eight_pixels_apart_on_one_line() -> None:
-    """Page kit §9: two texts on one line closer than 8 px read as one word."""
-    apart = [text(LEFT, TOP, w=100), text(LEFT + 104, TOP, w=100)]
-    bad = world_of([page(1, apart), plenty(2)])
-    assert bad.codes("touch") == ["touch.too_close"]
-    roomy = [text(LEFT, TOP, w=100), text(LEFT + 120, TOP, w=100)]
-    assert world_of([page(1, roomy), plenty(2)]).codes("touch") == []
-
-
-def test_rule_reports_a_text_that_sits_on_a_rule() -> None:
-    """A rule through a line of text is not a rule."""
-    bad = world_of([page(1, [text(LEFT, TOP, w=306), rule(LEFT, TOP + 10)]), plenty(2)])
-    assert bad.codes("rule") == ["rule.under_text"]
-    good = world_of([page(1, [text(LEFT, TOP, w=306), rule(LEFT, TOP + 40)]), plenty(2)])
-    assert good.codes("rule") == []
-
-
-def test_type_reports_text_under_the_floor() -> None:
-    """Nothing a reader reads is smaller than the style's floor (page kit §9)."""
-    bad = world_of([page(1, [text(LEFT, TOP, size=STYLE.tokens.floor_px - 1)]), plenty(2)])
-    assert bad.codes("type") == ["type.below_floor"]
-    good = world_of([page(1, [text(LEFT, TOP, size=STYLE.tokens.floor_px)]), plenty(2)])
-    assert good.codes("type") == []
-
-
-def test_junk_reports_a_stray_value_printed_as_text() -> None:
-    """`undefined` on a page is a builder's mistake, not a word."""
-    bad = world_of([page(1, [text(LEFT, TOP, words="undefined")]), plenty(2)])
-    assert bad.codes("junk") == ["junk.stray_value"]
-    good = world_of([page(1, [text(LEFT, TOP, words="a plain sentence")]), plenty(2)])
-    assert good.codes("junk") == []
-
-
-def test_dup_reports_a_name_printed_twice() -> None:
-    """Page kit §9: a name printed twice in a row reads as a fault."""
-    bad = world_of([page(1, [text(LEFT, TOP, words="Paris, Paris")]), plenty(2)])
-    assert bad.codes("dup") == ["dup.repeat"]
-    good = world_of([page(1, [text(LEFT, TOP, words="Paris and France")]), plenty(2)])
-    assert good.codes("dup") == []
 
 
 def test_once_reports_an_item_printed_twice() -> None:
@@ -300,45 +240,6 @@ def test_reasons_passes_one_note_for_each_reason() -> None:
     assert world_of(pages, editorial=edition, facts=facts).codes("reasons") == []
 
 
-def test_orphan_reports_a_heading_at_the_foot_of_its_column() -> None:
-    """Page kit §7.3: a heading keeps the lines after it."""
-    head = text(LEFT, BOTTOM - 24, role="heading", w=306)
-    bad = world_of([page(1, [*plenty(1).primitives[:37], head]), plenty(2)])
-    assert bad.codes("orphan") == ["orphan.heading"]
-    kept = [
-        *plenty(1).primitives[:36],
-        text(LEFT, BOTTOM - 48, role="heading", w=306),
-        text(LEFT, BOTTOM - 24, w=306),
-    ]
-    assert world_of([page(1, kept), plenty(2)]).codes("orphan") == []
-
-
-def test_leadrepeat_reports_the_lead_in_the_cover_s_list() -> None:
-    """Page kit §5: the lead appears once on the cover, never again in the list."""
-    cover = page(
-        1,
-        [text(LEFT, TOP, item_id="a1", group_id="cover:lead")],
-        role="cover",
-        air=True,
-        refs={"a1": 2},
-    )
-    assert world_of([cover, plenty(2)]).codes("leadrepeat") == ["leadrepeat.listed"]
-    fine = page(
-        1,
-        [text(LEFT, TOP, item_id="a1", group_id="cover:lead")],
-        role="cover",
-        air=True,
-        refs={"r1": 2},
-    )
-    assert world_of([fine, plenty(2)]).codes("leadrepeat") == []
-
-
-def test_leadrepeat_reports_a_cover_that_does_not_mark_the_lead() -> None:
-    """The cover names the lead as the lead, not as one of the others."""
-    cover = page(1, [text(LEFT, TOP, words="The lead")], role="cover", air=True)
-    assert world_of([cover, plenty(2)]).codes("leadrepeat") == ["leadrepeat.not_marked"]
-
-
 def test_numbers_reports_a_counted_fact_that_disagrees_with_the_pool() -> None:
     """Page kit §5: the numbers are computed from the whole pool, never typed."""
     correct = {
@@ -433,99 +334,32 @@ def test_picfill_does_not_let_a_placeholder_label_excuse_a_narrow_picture() -> N
     assert world_of(labelled).codes("picfill") == ["picfill.narrow"]
 
 
-def test_hole_reports_an_empty_rectangle_over_160_by_120() -> None:
-    """Page kit §8: any other empty rectangle inside the content area is a defect."""
-    sparse = [page(1, [text(LEFT, TOP)]), plenty(2)]
-    rows = world_of(sparse).rows("hole")
-    assert [row.code for row in rows] == ["hole.too_large"]
-    assert rows[0].page == 1
-    assert world_of(PLENTY).codes("hole") == []
-
-
-def test_hole_excuses_a_page_that_breaches_and_says_so() -> None:
-    """`Page.finding` is a recorded limit, not a pass (page kit §9)."""
-    sparse = [
-        page(1, [text(LEFT, TOP)], finding=Reason(kind="limit", code="fit.quiet_day")),
-        plenty(2),
-    ]
-    assert world_of(sparse).codes("hole") == []
-
-
-def test_hole_excuses_an_air_page_and_the_last_page() -> None:
-    """The cover may breathe, and the end panel fills the last page."""
-    cover = page(1, [text(LEFT, TOP)], role="cover", air=True)
-    assert world_of([cover, plenty(2)]).codes("hole") == []
-    short_last = [plenty(1), page(2, [text(LEFT, TOP)])]
-    assert world_of(short_last).codes("hole") == []
-
-
-def test_slack_reports_a_foot_over_one_sixth_of_the_page() -> None:
-    """Page kit §8: slack is lawful up to one sixth of a page and no more."""
-    shallow = filled(1, left=TOP + 24 * 25, right=TOP + 24 * 25)
-    assert world_of([shallow, plenty(2)]).codes("slack") == ["slack.over_limit"]
-
-
-def test_slack_passes_a_lawful_foot() -> None:
-    """A sixth of a page, in one piece, recorded: lawful."""
-    lawful = filled(1, left=TOP + 24 * 37, right=TOP + 24 * 37)
-    assert lawful.slack_px == 24
-    assert world_of([lawful, plenty(2)]).codes("slack") == []
-
-
-def test_slack_reports_a_record_that_disagrees_with_the_page() -> None:
-    """`check.mjs`'s `fit`: the record and the page must say the same thing."""
-    page_one = filled(1, left=TOP + 24 * 37, right=TOP + 24 * 37).model_copy(update={"slack_px": 0})
-    world = world_of([page_one, plenty(2)])
-    assert world.codes("slack") == ["slack.record"]
-
-
-def test_slack_leaves_a_breathing_page_to_the_air_rule() -> None:
-    """A breathing page's foot is `air`'s business, so the one-sixth limit is not its."""
-    cover = page(1, [text(LEFT, TOP)], role="cover", air=True, slack_px=BOTTOM - TOP - 24)
-    assert world_of([cover, plenty(2)]).codes("slack") == []
-
-
-def test_slack_reports_a_short_last_page() -> None:
-    """Page kit §8: slack is never lawful on the last page; the panel fills it."""
-    assert world_of([plenty(1), filled(2, left=TOP + 24 * 30, right=TOP + 24 * 30)]).codes(
-        "slack"
-    ) == ["slack.last_page"]
-
-
-def test_balance_reports_two_columns_that_end_far_apart() -> None:
-    """Page kit §11.1: a column that ends early beside a full one leaves a hole."""
-    lopsided = filled(1, right=TOP + 24 * 25)
-    rows = world_of([lopsided, plenty(2)]).rows("balance")
-    assert [row.code for row in rows] == ["balance.columns"]
-    assert rows[0].params["differ"] == 13 * 24
-    assert world_of(PLENTY).codes("balance") == []
-
-
-def test_balance_lets_a_column_differ_by_one_line() -> None:
-    """The line the pour holds for `Continued on page N` is not an imbalance."""
-    held = filled(2, left=BOTTOM - 24)
-    held = held.model_copy(update={"continued_on": 3, "slack_px": BOTTOM - (BOTTOM - 24) - 24})
-    assert world_of([plenty(1), held, plenty(3)]).codes("balance") == []
-
-
-def test_air_reports_more_than_two_breathing_pages() -> None:
-    """Page kit §9: only the cover and the lead opener may breathe."""
+def test_refs_ignores_a_sentinel_key_that_names_furniture() -> None:
+    """The contents prints a page number for the rundown, which is a section, not an item."""
     pages = [
-        plenty(1, air=True, section="lead"),
-        plenty(2, air=True, section="lead"),
-        plenty(3, air=True, section="lead"),
+        page(1, [text(LEFT, TOP, item_id="a1")], feats=["a1"], refs={"_rundown": 2}),
+        page(2, [text(LEFT, TOP, item_id="r1", group_id="rundown:read")]),
     ]
-    assert world_of(pages).codes("air") == ["air.too_many"]
+    assert world_of(pages).codes("refs") == []
 
 
-def test_air_reports_a_void_at_the_foot_of_a_breathing_page() -> None:
-    """Page kit §9: air is never a gap left at the foot."""
-    cover = page(1, [text(LEFT, TOP)], role="cover", air=True)
-    assert world_of([cover, plenty(2)]).codes("air") == ["air.void_at_foot"]
-
-
-def test_air_reports_a_body_page_that_breathes() -> None:
-    """`air` is the cover and the lead opener, not a page that ran short."""
-    assert world_of([plenty(1, air=True, section="article"), plenty(2)]).codes("air") == [
-        "air.not_allowed"
+def test_reasons_reads_a_note_by_its_group_when_its_words_do_not_carry_the_number() -> None:
+    """A note's parts name it by `note:<n>`, as a body names its blocks by `body:<i>`."""
+    sentence = "You marked A Creator as a favourite."
+    pages = [
+        page(
+            1,
+            [
+                rule(LEFT, TOP, item_id="a1", group_id="note:1", note_n=1),
+                text(LEFT, TOP + 1, item_id="a1", group_id="note:1", words=sentence),
+            ],
+            feats=["a1"],
+        )
     ]
+    assert world_of(pages).codes("reasons") == []
+
+
+def test_reasons_reports_a_note_that_prints_no_words() -> None:
+    """A note whose parts do not carry its words is a note the reader never reads."""
+    blank = page(1, [text(LEFT, TOP, item_id="a1", note_n=1, words="")], feats=["a1"])
+    assert world_of([blank]).codes("reasons") == ["reasons.blank"]

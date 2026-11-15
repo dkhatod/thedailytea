@@ -22,6 +22,8 @@ from app.curated.typeset import Cut, load_cut
 
 from .errors import FlowError
 from .furniture import contents_page, cover_page, end_panel
+from .furniture.end import Panel
+from .furniture.head import inset
 from .plan import Edition, page_plan
 from .pour import pour
 from .sections import build
@@ -40,16 +42,40 @@ def compose(
     cuts: Mapping[str, Cut] | None = None,
     frame_id: str = "a4",
 ) -> PagePlan:
-    """Compose an edition's page plan in `frame_id`'s frame.
+    """Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best.
 
-    Every section the style's rules produce, poured page by page (`pour.py`), with the cover
-    and the contents in front of it and the end panel closing it. `scale_step` is 0 until the
-    edition-wide search is ported, and `badness` is left to the critic.
+    `flow.js`'s `layout()`: every setting of `style.fit.scale_steps` is composed, the one with
+    the least empty space is kept, and the plan says which it was (§7.5 step 3). "Least empty
+    space" is the edition's own change, its pages, the room it leaves and the room the end
+    panel needs, weighted by the style (`_cost`). The smallest change wins a tie, because the
+    style lists 0 first and a strictly cheaper edition has to beat it. `badness` is the
+    critic's.
     """
     frame = next((f for f in style.frames if f.frame_id == frame_id), None)
     if frame is None:
         raise FlowError(f"the style has no frame `{frame_id}`")
     tables = dict(cuts) if cuts is not None else cuts_for(style)
+    steps = list(style.fit.scale_steps) or [0.0]
+    best: tuple[float, float, PagePlan] | None = None
+    for step in steps:
+        composed = _compose_at(style, plan, facts, tables, frame, step)
+        cost = _cost(composed, step, style, frame)
+        if best is None or cost < best[0]:
+            best = (cost, step, composed)
+    if best is None:  # pragma: no cover - `steps` is never empty
+        raise FlowError("the style names no scale to compose the edition at")
+    return best[2]
+
+
+def _compose_at(
+    style: Style,
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    tables: Mapping[str, Cut],
+    frame: Frame,
+    step: float,
+) -> PagePlan:
+    """One edition at one scale: every section poured, the front matter, the end panel."""
     offset = 1 + (1 if len(plan.features) > style.pages.contents.min_features else 0)
     built = build(
         style,
@@ -58,6 +84,7 @@ def compose(
         tables,
         frame_width=frame.content_px,
         column_width=frame.columns_px[0],
+        scale=step,
     )
     poured = pour(
         built,
@@ -86,7 +113,60 @@ def compose(
         )
     body = _close(style, plan, facts, tables, frame, body)
     edition = _edition(plan, style)
-    return page_plan(style, frame, [*front, *body], edition)
+    composed = page_plan(style, frame, [*front, *body], edition)
+    return composed.model_copy(update={"scale_step": step})
+
+
+#: The weights of the edition's cost, until the style states them (§7.5 step 3, flow.js's own).
+SCALE_WEIGHT_PX = 1500.0
+PAGE_WEIGHT_PX = 200.0
+SLACK_DIVISOR = 10.0
+PANEL_FREE_PX = 560.0
+PANEL_DIVISOR = 10.0
+
+
+def _cost(plan: PagePlan, step: float, style: Style, frame: Frame) -> float:
+    """How much empty space an edition at one scale leaves, in `flow.js`'s own money.
+
+    A step of the scale costs, each page costs, every page that falls more than a line short
+    costs the square of its slack, and an end panel that needs more than a screenful costs the
+    square of its excess. The weights are the style's where it states them.
+    """
+    weights = _weights(style)
+    body = [page for page in plan.pages if page.role == "body"]
+    cost = abs(step) * weights["scale"] + len(body) * weights["page"]
+    for page in body:
+        if page.slack_px > frame.line_px:
+            cost += page.slack_px**2 / weights["slack"]
+    room = _panel_room(plan)
+    if room > weights["panel_free"]:
+        cost += (room - weights["panel_free"]) ** 2 / weights["panel"]
+    return cost
+
+
+def _weights(style: Style) -> dict[str, float]:
+    """The cost's weights: the step-3 move's parameters where the style states them."""
+    params: Mapping[str, object] = {}
+    for move in style.fit.moves:
+        if move.step == 3:
+            params = move.params
+            break
+    return {
+        "scale": float(params.get("scale_cost_px", SCALE_WEIGHT_PX)),  # type: ignore[arg-type]
+        "page": float(params.get("page_cost_px", PAGE_WEIGHT_PX)),  # type: ignore[arg-type]
+        "slack": float(params.get("slack_cost_div", SLACK_DIVISOR)),  # type: ignore[arg-type]
+        "panel_free": float(params.get("panel_free_px", PANEL_FREE_PX)),  # type: ignore[arg-type]
+        "panel": float(params.get("panel_cost_div", PANEL_DIVISOR)),  # type: ignore[arg-type]
+    }
+
+
+def _panel_room(plan: PagePlan) -> int:
+    """The room the end panel took, off the page's fit record (0 when it took none)."""
+    for page in reversed(plan.pages):
+        for record in page.fit:
+            if record.code.startswith("fit.end_panel"):
+                return int(record.params["room_px"])
+    return 0
 
 
 #: The key the page map gives the rundown, which the contents names but no item owns.
@@ -94,6 +174,9 @@ RUNDOWN = "_rundown"
 
 #: The section a page of the rundown reports, which is how the contents finds it.
 RUNDOWN_SECTION = "rundown"
+
+#: The role the back cover's content box is named by (page kit §7.7).
+BACK_COVER = "back-cover"
 
 
 def _edition(plan: EditorialPlan, style: Style) -> Edition:
@@ -131,30 +214,69 @@ def _close(
     last = body[-1]
     space = style.tokens.spacing_px[2]
     room = max(bottom(frame) - _deepest(last) - space, 0)
-    panel = end_panel(style, plan, facts, cuts, frame, room_px=room)
-    if room >= _least_room(style):
-        # The panel is written from the frame's top edge, so move it to where it stands.
-        top = _deepest(last) + space - _top(frame)
-        body[-1] = last.model_copy(
-            update={
-                "primitives": [*last.primitives, *_shift(panel.primitives, top)],
-                "slack_px": 0,
-                "fit": [
-                    *last.fit,
-                    FitCode(
-                        step=5,
-                        code="fit.end_panel_closes_the_page",
-                        params={"room_px": room, "form": panel.form},
-                    ),
-                ],
-            }
-        )
-        return body
-    n = last.n + 1
+    panel = _panel_that_fits(style, plan, facts, cuts, frame, room)
+    if panel is None:
+        return _back_cover(style, plan, facts, cuts, frame, body)
+    # The panel is written from the frame's top edge, so move it to where it stands.
+    top = _deepest(last) + space - _top(frame)
+    body[-1] = last.model_copy(
+        update={
+            "primitives": [*last.primitives, *_shift(panel.primitives, top)],
+            "slack_px": 0,
+            "fit": [
+                *last.fit,
+                FitCode(
+                    step=5,
+                    code="fit.end_panel_closes_the_page",
+                    params={"room_px": room, "form": panel.form, "panel_px": panel.height_px},
+                ),
+            ],
+        }
+    )
+    return body
+
+
+def _panel_that_fits(
+    style: Style,
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    cuts: Mapping[str, Cut],
+    frame: Frame,
+    room: int,
+) -> Panel | None:
+    """The panel that stands in the room the last page leaves, or None for the back cover.
+
+    `flow.js` measures the panel and compares it with the room; a style states the room each
+    form needs, so the smallest form is tried when the one the room allows turns out taller
+    than the room (`Page.finding` is where a page says what it could not do, and a panel 200 px
+    over the foot is not something a reader should ever see).
+    """
+    for ask in (room, _least_room(style)):
+        panel = end_panel(style, plan, facts, cuts, frame, room_px=ask)
+        if panel.height_px <= room:
+            return panel
+    return None
+
+
+def _back_cover(
+    style: Style,
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    cuts: Mapping[str, Cut],
+    frame: Frame,
+    body: list[Page],
+) -> list[Page]:
+    """The panel on a page of its own, in the box a page with no running head may use.
+
+    It prints on the stock colour, starts where the cover starts and runs to the cover's foot:
+    a back cover is the cover's twin (page kit §7.6, §7.7).
+    """
+    box = inset(style, frame, BACK_COVER)
+    panel = end_panel(style, plan, facts, cuts, frame, room_px=box.height_px)
     return [
         *body,
         Page(
-            n=n,
+            n=body[-1].n + 1,
             role="body",
             section="end",
             stock=True,
@@ -164,10 +286,14 @@ def _close(
                 FitCode(
                     step=5,
                     code="fit.end_panel_takes_its_own_page",
-                    params={"room_px": room, "form": panel.form},
+                    params={
+                        "room_px": box.height_px,
+                        "form": panel.form,
+                        "panel_px": panel.height_px,
+                    },
                 )
             ],
-            primitives=list(panel.primitives),
+            primitives=_shift(panel.primitives, box.top_px - _top(frame)),
         ),
     ]
 

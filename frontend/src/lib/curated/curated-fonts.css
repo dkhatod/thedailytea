@@ -60,3 +60,23 @@
 	font-style: normal;
 	font-display: block;
 }
+
+/*
+ * The tail of every cut's stack: the reader's own system faces for the characters the
+ * shipped cuts do not have. No file ships for these, so the server measures them by the
+ * convention the `wide` metrics table states — an emoji and an ideograph are one em —
+ * and the reader must draw them with the same kind of face or the line it was given is
+ * not the line it sets (implementation plan §2.6, decision 2.1).
+ *
+ * Order: an emoji face first, because an emoji-presented character is the one a reader
+ * notices when it falls through to a text face; then the CJK faces, by platform; then
+ * the browser's own default. The property is appended to the cut in `Primitive.svelte`,
+ * because an inline `font-family` wins over any rule written here.
+ */
+:root {
+	--curated-fallback:
+		'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji',
+		'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic',
+		'Noto Sans CJK JP', 'Noto Sans JP', 'Noto Sans SC', 'Microsoft YaHei',
+		sans-serif;
+}

@@ -19,7 +19,7 @@ from app.curated.flow.columns import Item
 from app.curated.flow.pieces import box_of, gap
 from app.curated.flow.plan import Edition
 from app.curated.flow.pour import Poured, pour
-from app.curated.flow.sections import Section
+from app.curated.flow.sections import Section, SectionGroup
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
@@ -179,6 +179,59 @@ def test_a_note_is_named_once_on_the_page_that_prints_it() -> None:
     poured = at(section(box(24), note(1), note(2)))
     named = [p.note_n for p in poured.pages[0].primitives if p.note_n is not None]
     assert named == [1, 2]
+
+
+def test_a_page_that_starts_a_pairing_counts_the_feature_not_the_paired_item() -> None:
+    """`Page.feats` is the features a page prints, as the contract says and `flow.js` does.
+
+    A pairing line belongs to the feature it follows: `flow.js` stamps `x.f` (the feature)
+    on every item of the feature's stream, the pairing line included, so a page that starts
+    a pairing counts its feature and never the paired item. A paired item is in the pairing
+    group, and the edition's features unioned over its pages must stay the feature count
+    (`check.mjs`'s features row).
+    """
+    poured = at(
+        section(box(24, item_id="f1", group_id="body:f1")),
+        section(box(24, item_id="p1", group_id="pairing:f1")),
+    )
+    assert [page.feats for page in poured.pages] == [["f1"]]
+
+
+def test_a_page_that_falls_short_starts_the_rundown_rows_of_its_own_group() -> None:
+    """§7.4 step 6 (`flow.js`'s `filler()`): the last line of a short page is not white space.
+
+    The page keeps what it printed, then the rule, the group's name and as many of that
+    group's rows as fit, leveled in two columns. The rows leave the rundown, so its group head
+    counts what is left; a page before the rundown may never take another group's rows.
+    """
+    read = SectionGroup(
+        label="To read",
+        rows=tuple(box(60, item_id=f"a{i}", group_id="rundown:read") for i in range(14)),
+        head=lambda n: box(36, group_id="rundown:read"),
+    )
+    watch = SectionGroup(
+        label="To watch",
+        rows=(box(60, item_id="v1", group_id="rundown:watch"),),
+        head=lambda n: box(36, group_id="rundown:watch"),
+    )
+    run = Section(
+        name="rundown",
+        section_id="rundown",
+        items=(),
+        groups=(read, watch),
+        head_of=lambda n: (),
+        feature_groups={"f1": "To read"},
+    )
+    poured = at(section(box(600, item_id="f1", group_id="body:f1")), run)
+    printed = {p.item_id for p in poured.pages[0].primitives if p.item_id is not None}
+    taken = sorted(item for item in printed if item.startswith("a"))
+    assert taken, "the page that fell short starts its group's rundown rows"
+    assert "v1" not in printed, "a page takes the rows of its own group only"
+    assert len(taken) <= 12, "at most twelve rows (§7.4 step 6)"
+    page = poured.pages[0]
+    assert page.slack_px == slack_of(page)
+    later = {p.item_id for later in poured.pages[1:] for p in later.primitives}
+    assert set(taken) | later >= set(taken) | {"v1"}, "every row still prints somewhere"
 
 
 def note(n: int) -> Item:

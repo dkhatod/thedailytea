@@ -80,6 +80,9 @@
             "m-a5",
             "m-a6",
             "m-a7"
+          ],
+          "features": [
+            "m-a1"
           ]
         },
         {
@@ -91,6 +94,9 @@
             "m-v3",
             "m-v4",
             "m-v5"
+          ],
+          "features": [
+            "m-e1"
           ]
         },
         {
@@ -99,11 +105,13 @@
             "m-m1",
             "m-m2",
             "m-m3"
-          ]
+          ],
+          "features": []
         },
         {
           "group_id": "ahead",
-          "item_ids": []
+          "item_ids": [],
+          "features": []
         }
       ],
       "coming_up": [
@@ -295,23 +303,47 @@
         "m-v2",
         "m-e2"
       ],
-      "pairings": [],
+      "pairings": [
+        {
+          "feature_id": "m-a3",
+          "heading_kind": "creator",
+          "item_ids": [
+            "m-a6"
+          ]
+        },
+        {
+          "feature_id": "m-v2",
+          "heading_kind": "creator",
+          "item_ids": [
+            "m-v5"
+          ]
+        }
+      ],
       "rundown": [
         {
           "group_id": "read",
           "item_ids": [
             "m-a4",
             "m-a5",
-            "m-a6",
             "m-a7"
+          ],
+          "features": [
+            "m-a1",
+            "m-a2",
+            "m-a3"
           ]
         },
         {
           "group_id": "watch",
           "item_ids": [
             "m-v3",
-            "m-v4",
-            "m-v5"
+            "m-v4"
+          ],
+          "features": [
+            "m-e1",
+            "m-e2",
+            "m-v1",
+            "m-v2"
           ]
         },
         {
@@ -319,11 +351,15 @@
           "item_ids": [
             "m-m2",
             "m-m3"
+          ],
+          "features": [
+            "m-m1"
           ]
         },
         {
           "group_id": "ahead",
-          "item_ids": []
+          "item_ids": [],
+          "features": []
         }
       ],
       "coming_up": [
@@ -337,7 +373,7 @@
       },
       "counts": {
         "features": 8,
-        "rundown": 9
+        "rundown": 7
       }
     },
     {
@@ -464,21 +500,31 @@
           "group_id": "read",
           "item_ids": [
             "d-reading-r6"
+          ],
+          "features": [
+            "d-reading-r1",
+            "d-reading-r2",
+            "d-reading-r3",
+            "d-reading-r4",
+            "d-reading-r5"
           ]
         },
         {
           "group_id": "watch",
           "item_ids": [
             "d-reading-r7"
-          ]
+          ],
+          "features": []
         },
         {
           "group_id": "listen",
-          "item_ids": []
+          "item_ids": [],
+          "features": []
         },
         {
           "group_id": "ahead",
-          "item_ids": []
+          "item_ids": [],
+          "features": []
         }
       ],
       "coming_up": [],
@@ -696,27 +742,50 @@
         "d-watching-v6",
         "d-watching-a1"
       ],
-      "pairings": [],
+      "pairings": [
+        {
+          "feature_id": "d-watching-v1",
+          "heading_kind": "creator",
+          "item_ids": [
+            "d-watching-v8"
+          ]
+        }
+      ],
       "rundown": [
         {
           "group_id": "read",
-          "item_ids": []
+          "item_ids": [],
+          "features": [
+            "d-watching-a1"
+          ]
         },
         {
           "group_id": "watch",
           "item_ids": [
             "d-watching-v3",
-            "d-watching-v7",
-            "d-watching-v8"
+            "d-watching-v7"
+          ],
+          "features": [
+            "d-watching-e1",
+            "d-watching-e2",
+            "d-watching-e3",
+            "d-watching-e4",
+            "d-watching-v1",
+            "d-watching-v2",
+            "d-watching-v4",
+            "d-watching-v5",
+            "d-watching-v6"
           ]
         },
         {
           "group_id": "listen",
-          "item_ids": []
+          "item_ids": [],
+          "features": []
         },
         {
           "group_id": "ahead",
-          "item_ids": []
+          "item_ids": [],
+          "features": []
         }
       ],
       "coming_up": [],
@@ -727,7 +796,7 @@
       },
       "counts": {
         "features": 10,
-        "rundown": 3
+        "rundown": 2
       }
     },
     {
@@ -800,19 +869,27 @@
       "rundown": [
         {
           "group_id": "read",
-          "item_ids": []
+          "item_ids": [],
+          "features": [
+            "d-quiet-q1"
+          ]
         },
         {
           "group_id": "watch",
-          "item_ids": []
+          "item_ids": [],
+          "features": []
         },
         {
           "group_id": "listen",
-          "item_ids": []
+          "item_ids": [],
+          "features": [
+            "d-quiet-q2"
+          ]
         },
         {
           "group_id": "ahead",
-          "item_ids": []
+          "item_ids": [],
+          "features": []
         }
       ],
       "coming_up": [],
@@ -1036,37 +1113,87 @@
         "d-heavy-h4",
         "d-heavy-h5"
       ],
-      "pairings": [],
+      "pairings": [
+        {
+          "feature_id": "d-heavy-h1",
+          "heading_kind": "creator",
+          "item_ids": [
+            "d-heavy-h6"
+          ]
+        },
+        {
+          "feature_id": "d-heavy-he1",
+          "heading_kind": "creator",
+          "item_ids": [
+            "d-heavy-he3"
+          ]
+        },
+        {
+          "feature_id": "d-heavy-hv1",
+          "heading_kind": "creator",
+          "item_ids": [
+            "d-heavy-hv3",
+            "d-heavy-hv10"
+          ]
+        },
+        {
+          "feature_id": "d-heavy-h3",
+          "heading_kind": "creator",
+          "item_ids": [
+            "d-heavy-h10"
+          ]
+        },
+        {
+          "feature_id": "d-heavy-h4",
+          "heading_kind": "creator",
+          "item_ids": [
+            "d-heavy-h9"
+          ]
+        },
+        {
+          "feature_id": "d-heavy-h5",
+          "heading_kind": "creator",
+          "item_ids": [
+            "d-heavy-h12"
+          ]
+        }
+      ],
       "rundown": [
         {
           "group_id": "read",
           "item_ids": [
-            "d-heavy-h6",
             "d-heavy-h7",
             "d-heavy-h8",
-            "d-heavy-h9",
-            "d-heavy-h10",
-            "d-heavy-h11",
-            "d-heavy-h12"
+            "d-heavy-h11"
+          ],
+          "features": [
+            "d-heavy-h1",
+            "d-heavy-h2",
+            "d-heavy-h3",
+            "d-heavy-h4",
+            "d-heavy-h5"
           ]
         },
         {
           "group_id": "watch",
           "item_ids": [
-            "d-heavy-he3",
             "d-heavy-he4",
             "d-heavy-he5",
             "d-heavy-he6",
             "d-heavy-he7",
             "d-heavy-he8",
-            "d-heavy-hv3",
             "d-heavy-hv4",
             "d-heavy-hv5",
             "d-heavy-hv6",
             "d-heavy-hv7",
             "d-heavy-hv8",
-            "d-heavy-hv9",
-            "d-heavy-hv10"
+            "d-heavy-hv9"
+          ],
+          "features": [
+            "d-heavy-he1",
+            "d-heavy-he2",
+            "d-heavy-hv1",
+            "d-heavy-hv2"
           ]
         },
         {
@@ -1081,11 +1208,15 @@
             "d-heavy-hm8",
             "d-heavy-hm9",
             "d-heavy-hm10"
+          ],
+          "features": [
+            "d-heavy-hm1"
           ]
         },
         {
           "group_id": "ahead",
-          "item_ids": []
+          "item_ids": [],
+          "features": []
         }
       ],
       "coming_up": [
@@ -1102,7 +1233,7 @@
       },
       "counts": {
         "features": 10,
-        "rundown": 30
+        "rundown": 23
       }
     },
     {
@@ -1273,22 +1404,36 @@
       "rundown": [
         {
           "group_id": "read",
-          "item_ids": []
+          "item_ids": [],
+          "features": [
+            "d-nopix-n1",
+            "d-nopix-n2",
+            "d-nopix-n3"
+          ]
         },
         {
           "group_id": "watch",
           "item_ids": [
             "d-nopix-n6",
             "d-nopix-n7"
+          ],
+          "features": [
+            "d-nopix-n4",
+            "d-nopix-n5"
           ]
         },
         {
           "group_id": "listen",
-          "item_ids": []
+          "item_ids": [],
+          "features": [
+            "d-nopix-n8",
+            "d-nopix-n9"
+          ]
         },
         {
           "group_id": "ahead",
-          "item_ids": []
+          "item_ids": [],
+          "features": []
         }
       ],
       "coming_up": [],

@@ -13,7 +13,7 @@ from the style's spacing and `notices` rules. It chooses no size.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 from app.curated.contracts.editorial import EditorialPlan, Feature, Pairing
@@ -44,8 +44,30 @@ class Note:
 
 
 @dataclass(frozen=True)
+class SectionGroup:
+    """One named group of the rundown, kept whole until the pour reaches the rundown.
+
+    A page that falls short starts up to twelve of its own group's rows on itself
+    (page kit §7.4 step 6), so which rows the rundown prints, and the number its group head
+    shows, are only known after the pages before it are filled. `head(n)` prints the group's
+    head for the `n` rows still to come; every row carries the same `group_id`.
+    """
+
+    label: str
+    rows: tuple[Item, ...]
+    head: Callable[[int], Item]
+
+
+@dataclass(frozen=True)
 class Section:
-    """One section of the edition: its head (if any) and the items poured after it."""
+    """One section of the edition: its head (if any) and the items poured after it.
+
+    A section that is materialised when it is poured states `groups` instead of `items`: the
+    rundown is the one, because a short page before it may take rows out of it (§7.4 step 6).
+    `head_of(n)` then prints its head for the `n` rows it still holds, and `feature_groups`
+    says which group each of the edition's features belongs to, which is the key the filler
+    matches on.
+    """
 
     name: str
     section_id: str
@@ -57,6 +79,13 @@ class Section:
     starts_page: bool = False
     stock: bool = False
     stream: bool = True
+    groups: tuple[SectionGroup, ...] = ()
+    head_of: Callable[[int], tuple[Part, ...]] | None = None
+    feature_groups: Mapping[str, str] = field(default_factory=dict)
+
+    def item_count(self) -> int:
+        """Every item this section can print, whether it holds them or builds them later."""
+        return len(self.items) + sum(len(group.rows) for group in self.groups)
 
 
 @dataclass
@@ -402,11 +431,21 @@ def _notice_pair(state: _Built, pair: Sequence[tuple[Feature, ItemFacts, list[No
 
 
 def _rundown(state: _Built) -> None:
-    """Every item that is not a feature and not a pairing line (§7.3, "The rundown")."""
+    """Every item that is not a feature and not a pairing line (§7.3, "The rundown").
+
+    The rundown is built as groups, not as one list of items: a page that falls short starts
+    the rows of its own group before the rundown is reached (§7.4 step 6), so the rows left
+    and the counts its heads print are only known when the pour gets here.
+    """
     style = state.style
-    rows: list[Item] = []
-    total = 0
+    groups: list[SectionGroup] = []
+    feature_groups: dict[str, str] = {}
     for group in state.plan.rundown:
+        label = _label(style, f"sections.{group.group_id}", group.group_id)
+        for item_id in group.item_ids:
+            feature_groups[item_id] = label
+        for item_id in group.features:
+            feature_groups[item_id] = label
         ids = [
             item_id
             for item_id in group.item_ids
@@ -414,60 +453,80 @@ def _rundown(state: _Built) -> None:
         ]
         if not ids:
             continue
-        total += len(ids)
-        if rows:
-            rows.append(gap(style.tokens.spacing_px[2]))
-        rows.append(
-            block_item(
-                style,
-                "rundown-group",
-                {
-                    "group.label": _label(style, f"sections.{group.group_id}", group.group_id),
-                    "group.count": _label(style, "rundown.count", "{n} items").replace(
-                        "{n}", str(len(ids))
-                    ),
-                },
-                state.column_width,
-                state.cuts,
-                group_id=f"rundown:{group.group_id}",
+        groups.append(
+            SectionGroup(
+                label=label,
+                rows=tuple(_rundown_row(state, item_id, group.group_id) for item_id in ids),
+                head=_group_head(state, group.group_id, label),
             )
         )
-        for item_id in ids:
-            item = state.facts[item_id]
-            rows.append(
-                block_item(
-                    style,
-                    "rundown-row",
-                    _values(state, item),
-                    state.column_width,
-                    state.cuts,
-                    item=item,
-                    item_id=item_id,
-                    group_id=f"rundown:{group.group_id}",
-                )
-            )
-    if not rows:
+    if not groups:
         return
-    head = block_item(
-        style,
-        "rundown-head",
-        {"rundown.count": _label(style, "rundown.more", str(total)).replace("{n}", str(total))},
-        state.frame_width,
-        state.cuts,
-        group_id="rundown:head",
-    )
+    total = sum(len(group.rows) for group in groups)
     state.sections.append(
         Section(
             name=SECTION_RUNDOWN,
             section_id=SECTION_RUNDOWN,
-            items=tuple(rows),
-            head=tuple(head.parts),
-            rids=tuple(
-                primitive_item for row in rows if (primitive_item := row.item_id) is not None
-            ),
+            items=(),
+            groups=tuple(groups),
+            head_of=_rundown_head(state),
+            feature_groups=feature_groups,
             label=_label(style, "rundown.more", str(total)).replace("{n}", str(total)),
         )
     )
+
+
+def _rundown_row(state: _Built, item_id: str, group_id: str) -> Item:
+    """One row of the rundown: its title, who it is by, and how long it takes."""
+    return block_item(
+        state.style,
+        "rundown-row",
+        _values(state, state.facts[item_id]),
+        state.column_width,
+        state.cuts,
+        item=state.facts[item_id],
+        item_id=item_id,
+        group_id=f"rundown:{group_id}",
+    )
+
+
+def _group_head(state: _Built, group_id: str, label: str) -> Callable[[int], Item]:
+    """The group's name and the number of its rows still to print, for that many rows."""
+
+    def head(count: int) -> Item:
+        return block_item(
+            state.style,
+            "rundown-group",
+            {
+                "group.label": label,
+                "group.count": _label(state.style, "rundown.count", "{n} items").replace(
+                    "{n}", str(count)
+                ),
+            },
+            state.column_width,
+            state.cuts,
+            group_id=f"rundown:{group_id}",
+        )
+
+    return head
+
+
+def _rundown_head(state: _Built) -> Callable[[int], tuple[Part, ...]]:
+    """The section's own head: "The rundown" and how many rows it still holds."""
+
+    def head(count: int) -> tuple[Part, ...]:
+        words = _label(state.style, "rundown.more", str(count)).replace("{n}", str(count))
+        block = block_item(
+            state.style,
+            "rundown-head",
+            {"rundown.count": words},
+            state.frame_width,
+            state.cuts,
+            group_id="rundown:head",
+        )
+        return block.parts
+
+    return head
 
 
 def _head(state: _Built, block_name: str | None, item: ItemFacts, *, width: int) -> list[Part]:
@@ -517,40 +576,58 @@ def _note_items(state: _Built, notes: Sequence[Note]) -> list[Item]:
     return out
 
 
+#: The style block that prints a pairing, by how many lines it carries (flow.js caps at three).
+PAIRING_BLOCKS = {1: "pairing", 2: "pairing-two", 3: "pairing-three"}
+
+
 def _pairing_items(state: _Built, feature: Feature) -> list[Item]:
-    """The pairing line that follows a feature, when the editor made one (§5 pairing)."""
+    """The pairing line that follows a feature, when the editor made one (§5 pairing).
+
+    A paired item leaves the rundown, so the editor's pairing is recorded here as well as
+    printed: the same list decides what the back of the paper holds.
+    """
     pairing = next((p for p in state.plan.pairings if p.feature_id == feature.item_id), None)
     if pairing is None:
         return []
-    for item_id in pairing.item_ids:
-        state.paired.add(item_id)
-    rows = [
-        "  ".join(part for part in (facts.title, _length(state.style, facts)) if part)
-        for item_id in pairing.item_ids
-        if (facts := state.facts.get(item_id)) is not None
-    ]
+    rows = [facts for item_id in pairing.item_ids if (facts := state.facts.get(item_id))]
     if not rows:
         return []
+    for item_id in pairing.item_ids:
+        state.paired.add(item_id)
+    block = PAIRING_BLOCKS.get(len(rows))
+    if block is None:
+        raise FlowError(f"a pairing carries {len(rows)} lines: the style prints up to three")
     return [
         block_item(
             state.style,
-            "pairing",
-            {"pairing.who": _pairing_who(state, feature, pairing)},
+            block,
+            _pairing_values(state, feature, pairing, rows),
             state.column_width,
             state.cuts,
             item_id=pairing.item_ids[0],
             group_id=f"pairing:{feature.item_id}",
-            rows=rows,
         )
     ]
 
 
-def _pairing_who(state: _Built, feature: Feature, pairing: Pairing) -> str:
-    """The words a pairing heading prints: a creator, or the day (§4)."""
-    if pairing.heading_kind == "creator":
-        facts = state.facts.get(feature.item_id)
-        return facts.creator.name if facts is not None else ""
-    return ""
+def _pairing_values(
+    state: _Built, feature: Feature, pairing: Pairing, rows: Sequence[ItemFacts]
+) -> dict[str, str]:
+    """The slots a pairing block names: its heading, then each line's title, kind and length."""
+    style = state.style
+    label = style.labels.get(f"pairing.{pairing.heading_kind}", "{creator}")
+    values = {"pairing.heading": label.replace("{creator}", _pairing_creator(state, feature))}
+    for index, facts in enumerate(rows):
+        values[f"pairing.{index}.title"] = facts.title
+        values[f"pairing.{index}.kind"] = facts.kind
+        values[f"pairing.{index}.length"] = _length(style, facts)
+    return values
+
+
+def _pairing_creator(state: _Built, feature: Feature) -> str:
+    """The creator a pairing heading names: the feature's own (§5, "Also from ...")."""
+    facts = state.facts.get(feature.item_id)
+    return facts.creator.name if facts is not None else ""
 
 
 def _shape(item: ItemFacts) -> str:

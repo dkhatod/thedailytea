@@ -13,7 +13,7 @@ the style.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from app.curated.contracts.common import Reason
@@ -24,6 +24,7 @@ from app.curated.typeset import Cut
 from .blocks import Part
 from .columns import Item, fill_column
 from .errors import FlowError
+from .pieces import gap
 from .plan import Edition
 from .sections import Section
 from .write import column_primitives, head_primitives, label_primitive
@@ -64,6 +65,12 @@ class Poured:
 PAGES_PER_ITEM = 4
 PAGES_ALLOWANCE = 20
 
+#: The most rundown rows a page that falls short may start (`flow.js`'s `filler()`).
+FILLER_MAX_ROWS = 12
+
+#: The least room a page must leave before the rundown rows are worth starting (§7.4 step 6).
+FILLER_MIN_ROOM_PX = 60
+
 
 def page_bound(*, items: int) -> int:
     """The most pages a pour of `items` column items may make before it refuses."""
@@ -83,6 +90,7 @@ class _Pour:
         offset: int,
         reserve_px: int = 0,
         max_pages: int = PAGES_ALLOWANCE,
+        rundown: Section | None = None,
     ) -> None:
         self.max_pages = max_pages
         self.style = style
@@ -91,6 +99,14 @@ class _Pour:
         self.edition = edition
         self.offset = offset
         self.reserve = reserve_px
+        self.run = rundown
+        #: The rundown's rows by group name: a page that falls short takes from here (§7.4 step 6).
+        self.pool: dict[str, list[Item]] = (
+            {group.label: list(group.rows) for group in rundown.groups} if rundown else {}
+        )
+        #: The group the last feature printed belongs to, which is whose rows a page starts.
+        self.last_group = ""
+        self.rundown_started = False
         self.top = frame.margin_top_px
         self.bottom = frame.height_px - frame.margin_bottom_px
         self.column_widths = list(frame.columns_px)
@@ -115,6 +131,7 @@ class _Pour:
         self.page.closed = True
         if not self.page.primitives:
             return
+        self._filler()
         if len(self.pages) >= self.max_pages:
             raise FlowError(f"the pour passed its bound of {self.max_pages} pages; a rule loops")
         self.page.n = self.offset + len(self.pages) + 1
@@ -137,8 +154,9 @@ class _Pour:
         `last` is the section the edition ends with: the room kept for the end panel stands
         on its pages, so the panel has somewhere to close the edition (§7.6).
         """
-        items = list(section.items)
-        head = list(section.head)
+        items, head = self._material(section)
+        if section.groups:
+            self.rundown_started = True
         if not items and not head:
             return
         starts_fresh = section.starts_page
@@ -228,19 +246,96 @@ class _Pour:
         # `flow.js` closes a page only for a head that must move, an item taller than the
         # page, a continuation and the end panel.
 
-    # --- the pieces the pour needs ---------------------------------------------------
-    def _mark(self) -> tuple[int, int, int]:
-        return len(self.pages), self.page.y, len(self.page.primitives)
+    # --- the rundown's rows, before and during the pour -----------------------------
+    def _material(self, section: Section) -> tuple[list[Item], list[Part]]:
+        """A section's items and head: the ones it holds, or the rundown's, built now.
 
-    def _roll_back(self, mark: tuple[int, int, int]) -> bool:
+        The rundown states groups instead of items, because a short page before it may take
+        some of its rows (§7.4 step 6). Its counts are printed for the rows it still holds.
+        """
+        if not section.groups:
+            return list(section.items), list(section.head)
+        items = self._rundown_items()
+        head = list(section.head_of(_rows_left(self.pool))) if section.head_of else []
+        return items, head
+
+    def _rundown_items(self) -> list[Item]:
+        """The rundown's rows still to print: each group's name and count, then its rows."""
+        items: list[Item] = []
+        for label, rows in self.pool.items():
+            if not rows:
+                continue
+            if items:
+                items.append(gap(self.style.tokens.spacing_px[2]))
+            items.append(self._group_head(label)(len(rows)))
+            items.extend(rows)
+        return items
+
+    def _group_head(self, label: str) -> Callable[[int], Item]:
+        """The block that prints one group's name and the number of its rows left."""
+        for group in self.run.groups if self.run else ():
+            if group.label == label:
+                return group.head
+        raise FlowError(f"the rundown has no group `{label}`")
+
+    def _filler(self) -> None:
+        """A page that falls short starts the rundown rows of its own group (§7.4 step 6).
+
+        `flow.js`'s `filler()`: the rule over them, the group's name and its count, then as
+        many of its rows as the room holds, leveled in the page's columns. Twelve rows at
+        most. The rows leave the rundown, so its heads count what is left.
+        """
+        rows = self.pool.get(self.last_group) if self.run is not None else None
+        if not rows or self.rundown_started:
+            return
+        space = self.style.tokens.spacing_px[2]
+        for count in range(min(len(rows), FILLER_MAX_ROWS), 0, -1):
+            head = self._group_head(self.last_group)(count)
+            top = self.page.y + space * 2 + head.height_px
+            room = self.bottom - top
+            if room < FILLER_MIN_ROOM_PX:
+                continue
+            placed = self._level(tuple(rows[:count]), 0, room)
+            if placed is None:
+                continue
+            self.page.primitives.append(_rule_primitive(self.frame, self.page.y + space))
+            self.page.primitives.extend(
+                head_primitives(head.parts, self.frame, self.page.y + space * 2)
+            )
+            self.page.y = top
+            self._write(placed)
+            del rows[:count]
+            return
+
+    # --- the pieces the pour needs ---------------------------------------------------
+    def _mark(self) -> _Mark:
+        """Where the pour stands, so a head that prints nothing under it can be taken back."""
+        page = self.page
+        return _Mark(
+            pages=len(self.pages),
+            y=page.y,
+            primitives=len(page.primitives),
+            feats=len(page.feats),
+            rids=len(page.rids),
+            notes=len(page.notes),
+            finding=page.finding,
+        )
+
+    def _roll_back(self, mark: _Mark) -> bool:
         """A head that printed nothing under it goes to the next page with its section."""
-        pages, y, primitives = mark
-        if pages != len(self.pages) or y == self.top:
+        if mark.pages != len(self.pages) or mark.y == self.top:
             return False
-        if len(self.page.primitives) <= primitives:
+        if len(self.page.primitives) <= mark.primitives:
             return False
-        del self.page.primitives[primitives:]
-        self.page.y = y
+        del self.page.primitives[mark.primitives :]
+        # What the head claimed about its page goes with it: a feature, row or note the page
+        # no longer prints must not be named on it. A page that kept the claim printed the
+        # number the content section never printed, which is the refs bug of 15 November.
+        del self.page.feats[mark.feats :]
+        del self.page.rids[mark.rids :]
+        del self.page.notes[mark.notes :]
+        self.page.finding = mark.finding
+        self.page.y = mark.y
         self.close_page()
         self.page = _PageState(n=len(self.pages) + self.offset + 1, y=self.top)
         return True
@@ -255,14 +350,16 @@ class _Pour:
             self.page.y += self.style.tokens.spacing_px[2]
         if section.head:
             self.page.primitives.extend(head_primitives(section.head, self.frame, self.page.y))
+            self._limit(section.head)
             self.page.y += _stack(section.head)
         self.page.section = self.page.section or section.section_id
         for item_id in section.features:
             if item_id not in self.page.feats:
                 self.page.feats.append(item_id)
-        for item_id in section.rids:
-            if item_id not in self.page.rids:
-                self.page.rids.append(item_id)
+        # The rids are not stamped here: a rundown row counts on the page it prints on, which
+        # `_collect` records. Stamping the section's rows at its head put every row of a
+        # rundown that runs onto a further page on its first page, and the contents printed
+        # numbers a reader could not turn to (`check.mjs`'s refs row).
         self.page.label = self.page.label or section.label
 
     def _columns_at(self, top: int, height: int) -> list[tuple[int, int]]:
@@ -304,6 +401,19 @@ class _Pour:
             height += self.style.tokens.spacing_px[1]
         return taken
 
+    def _limit(self, parts: Sequence[Part]) -> None:
+        """A page names the first limit its words met, and keeps the first it named.
+        A word wider than the column is cut at the measure (page kit §3): the reader sees a
+        line broken inside a word and asks why, and `Page.finding` is where the page answers.
+        One reason per page, so the first stands for the rest; `Page.finding` is one field.
+        """
+        if self.page.finding is not None:
+            return
+        for part in parts:
+            if part.finding is not None:
+                self.page.finding = part.finding
+                return
+
     def _write(self, taken: _Taken) -> None:
         """Write what a fill took as one column of primitives per column."""
         x = self.frame.margin_left_px
@@ -319,21 +429,65 @@ class _Pour:
     def _collect(self, column: Sequence[Item]) -> None:
         """What a column prints: its items, their notes, and the rundown rows."""
         for item in column:
-            group = item.group_id or ""
-            printed = item.item_id and item.note_n is None
-            feats = self.page.feats
-            if (
-                printed
-                and item.item_id is not None
-                and group.startswith(("body:", "preview:", "notice:", "pairing:"))
-                and item.item_id not in feats
-            ):
-                feats.append(item.item_id)
+            self._limit(item.parts)
+            owner = _feature_printed(item)
+            if owner is not None:
+                if owner not in self.page.feats:
+                    self.page.feats.append(owner)
+                if self.run is not None:
+                    self.last_group = self.run.feature_groups.get(owner, self.last_group)
             if item.note_n is not None and item.note_n not in self.page.notes:
                 self.page.notes.append(item.note_n)
-            group = item.group_id or ""
-            if group.startswith("rundown:") and item.item_id and item.item_id not in self.page.rids:
-                self.page.rids.append(item.item_id)
+            row = _rundown_row_id(item)
+            if row is not None and row not in self.page.rids:
+                self.page.rids.append(row)
+
+
+#: The block groups whose items print a feature's stream (page kit §5, §7.4).
+STREAM_GROUPS = ("body", "preview", "notice")
+
+
+def _feature_printed(item: Item) -> str | None:
+    """The feature whose stream printed this item, which is what a page counts (`feat(x.f)`).
+
+    A body, preview or notice item is its own feature. A pairing line belongs to the feature
+    it follows, so it counts that feature and never the paired item: a paired item is in the
+    pairing group, and the edition's features must not outnumber the features it prints.
+    A note, a rundown row and a gap count no feature.
+    """
+    if item.item_id is None or item.note_n is not None:
+        return None
+    key, _, owner = (item.group_id or "").partition(":")
+    if key in STREAM_GROUPS:
+        return item.item_id
+    if key == "pairing":
+        return owner or None
+    return None
+
+
+def _rundown_row_id(item: Item) -> str | None:
+    """A rundown row's id, if the item is one: a group's head carries no id, its rows do."""
+    if not (item.group_id or "").startswith("rundown:"):
+        return None
+    return item.item_id
+
+
+def _rows_left(pool: Mapping[str, Sequence[Item]]) -> int:
+    """How many rundown rows are still to print, which is the number the section's head shows."""
+    return sum(len(rows) for rows in pool.values())
+
+
+@dataclass(frozen=True)
+class _Mark:
+    """Where the pour stood before a section's head printed: page, foot, and what it named."""
+
+    pages: int
+    y: int
+    primitives: int
+    feats: int
+    rids: int
+    notes: int
+    finding: Reason | None
 
 
 @dataclass(frozen=True)
@@ -381,8 +535,9 @@ def pour(
     bound = (
         max_pages
         if max_pages is not None
-        else page_bound(items=sum(len(section.items) for section in sections))
+        else page_bound(items=sum(section.item_count() for section in sections))
     )
+    run = sections[-1] if sections and sections[-1].groups else None
     state = _Pour(
         style=style,
         frame=frame,
@@ -391,6 +546,7 @@ def pour(
         offset=offset,
         reserve_px=reserve_px,
         max_pages=bound,
+        rundown=run,
     )
     last = len(sections) - 1
     for index, section in enumerate(sections):

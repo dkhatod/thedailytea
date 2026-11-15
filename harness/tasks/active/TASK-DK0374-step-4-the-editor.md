@@ -104,3 +104,4 @@ No layout. No learned model. No storage of outcomes (step 10).
 ``` bash
 make verify-fast
 ```
+- Step 4 follow-up: align the editor's pairing rule with flow.js's pairingFor (same creator and kind, else same creator, plus 'more' rows), as the fixture converter now encodes (DK0373 round 3).

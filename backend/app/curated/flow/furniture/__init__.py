@@ -11,20 +11,12 @@ the cover may breathe (`Page.air`) and prints on the stock colour (`Page.stock`)
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from dataclasses import replace
-
-from app.curated.contracts.editorial import EditorialPlan
-from app.curated.contracts.page_plan import Primitive
-from app.curated.contracts.style import Frame, Style
-from app.curated.typeset import Cut
-
-from ..write import parts_primitives
 from .contents import contents_page
 from .cover import cover_page
 from .end import Panel, end_panel
+from .head import folio as foot
+from .head import head
 from .page import render as render_block
-from .words import edition_words
 
 __all__ = [
     "Panel",
@@ -32,34 +24,6 @@ __all__ = [
     "cover_page",
     "end_panel",
     "foot",
+    "head",
     "render_block",
 ]
-
-
-def foot(
-    style: Style,
-    plan: EditorialPlan,
-    frame: Frame,
-    n: int,
-    cuts: Mapping[str, Cut] | None = None,
-) -> list[Primitive]:
-    """The foot line: the paper's name, the page's number and the preset (§5, the folio)."""
-    tables = dict(cuts) if cuts is not None else _cuts(style)
-    words = {**edition_words(style, plan), "page.n": str(n)}
-    parts = render_block(style, "foot", words, frame.content_px, tables)
-    share = frame.content_px // 3
-    placed = [replace(part, x_px=index * share, y_px=0) for index, part in enumerate(parts)]
-    primitives, _ = parts_primitives(
-        placed,
-        frame.margin_left_px,
-        frame.height_px - frame.margin_bottom_px,
-        frame.content_px,
-    )
-    return primitives
-
-
-def _cuts(style: Style) -> dict[str, Cut]:
-    """Every cut the style draws; imported here so furniture does not import the book."""
-    from ..book import cuts_for
-
-    return cuts_for(style)

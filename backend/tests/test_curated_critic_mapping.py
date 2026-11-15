@@ -29,8 +29,6 @@ from tests.test_curated_critic_fixture import (
     world_of,
 )
 
-HOLE_MAX = geometry.HOLE_MAX
-
 # --- the mapping: every row `check.mjs` prints is accounted for ----------------------
 
 CHECK_MJS = (
@@ -132,7 +130,7 @@ def test_the_slack_limit_is_one_sixth_of_the_flow_area() -> None:
 
 def test_the_hole_limits_are_page_kit_s() -> None:
     """Page kit §8: the rectangle that counts as a hole is 160 by 120."""
-    assert (critic.HOLE_MAX.w, critic.HOLE_MAX.h) == (160, 120)
+    assert (geometry.HOLE_MAX.w, geometry.HOLE_MAX.h) == (160, 120)
 
 
 def test_check_returns_the_union_of_the_rules() -> None:

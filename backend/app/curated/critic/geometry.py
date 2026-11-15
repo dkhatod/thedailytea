@@ -76,6 +76,27 @@ def content_area(frame: Frame) -> Box:
     )
 
 
+#: The page roles a frame may print without a running head, so their content is larger:
+#: the cover and the back cover (page kit §7.6). A style states the inset it gives each.
+INSET_KEY = "insets_by_role"
+
+
+def page_content(frame: Frame, page: Page) -> Box:
+    """The area one page prints inside: the frame's margins, or its role's own inset.
+
+    Page kit §2 puts the running head and the foot in the margins, so a page that prints
+    neither may use them: the cover and the back cover print no running head, and the
+    style states how much room each takes back. The plan carries no inset, so the style's
+    frame does — the same data the pour reads, which keeps the judge and the composer
+    looking at one number.
+    """
+    insets = getattr(frame, INSET_KEY, None) or {}
+    inset = insets.get(page.role) or {}
+    top = int(inset.get("top_px", frame.margin_top_px))
+    bottom = int(inset.get("bottom_px", frame.margin_bottom_px))
+    return Box(frame.margin_left_px, top, frame.content_px, frame.height_px - top - bottom)
+
+
 def boxes_of(page: Page) -> list[Box]:
     """One page's primitives, as rectangles."""
     return [Box(p.x_px, p.y_px, p.w_px, p.h_px, p) for p in page.primitives]
@@ -139,7 +160,7 @@ def column_bottoms(frame: Frame, page: Page) -> list[int]:
     A primitive that spans two columns — a section's head — raises both, because it sits
     over both (page kit §7.2).
     """
-    top = frame.margin_top_px
+    top = page_content(frame, page).y
     bottoms = [top] * len(frame.columns_px)
     for box in boxes_of(page):
         for index, (left, width) in enumerate(column_spans(frame)):
@@ -175,7 +196,7 @@ def measured_slack(frame: Frame, page: Page) -> int:
     A page that continues holds one line at the column foot for `Continued on page N`
     (page kit §5), and the pour's own record takes that line off, so this does too.
     """
-    content = content_area(frame)
+    content = page_content(frame, page)
     deepest = max((box.bottom for box in boxes_of(page)), default=content.y)
     deepest = min(deepest, content.bottom)
     held = frame.line_px if page.continued_on is not None else 0

@@ -15,6 +15,7 @@ import pytest
 
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.flow import compose
+from app.curated.flow.furniture.head import inset
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
@@ -93,35 +94,56 @@ def test_the_contents_names_every_feature_with_its_page() -> None:
     assert {feature.item_id for feature in edition.features} <= printed
 
 
-def test_the_end_panel_closes_the_edition_on_a_stock_page() -> None:
-    """§7.6: the edition ends on its stock colour, with the panel that closes it."""
-    last = plan().pages[-1]
-    assert last.stock is True
-    assert last.section == "end"
-    assert last.primitives, "the end panel prints nothing"
+@pytest.mark.parametrize("edition", sorted(EDITIONS))
+def test_a_printed_page_number_is_the_page_the_item_prints_on(edition: str) -> None:
+    """The cover and the contents print these numbers for a reader (`check.mjs`'s refs row).
 
-
-def test_the_panel_shares_the_last_page_only_when_the_room_allows_it() -> None:
-    """§7.6: the panel takes whatever room the last page leaves, or the back cover.
-
-    It stands on the edition's last page when the room under the last row is at least the
-    band's; otherwise the panel opens a page of its own, on the stock colour.
+    A page reference is measured off the finished body, never off the page the section
+    starts on: the rundown often runs onto a further page, and a number a reader cannot turn
+    to is the one wrong thing a contents page can do.
     """
+    plan_ed = next(e for e in load_editions() if e.edition_id == EDITIONS[edition])
+    made = compose(style=style(), plan=plan_ed, facts=load_facts(), frame_id="a4")
+    where: dict[str, int] = {}
+    for page in made.pages:
+        if page.role != "body":
+            continue
+        for primitive in page.primitives:
+            item_id = primitive.item_id
+            starts = primitive.block_index is not None or primitive.group_id is not None
+            if item_id is not None and primitive.note_n is None and starts:
+                where.setdefault(item_id, page.n)
+    wrong = [
+        (page.n, item_id, printed, where.get(item_id))
+        for page in made.pages
+        for item_id, printed in page.refs.items()
+        if item_id in where and where[item_id] != printed
+    ]
+    assert not wrong, f"{edition}: (on page, item, printed, prints on) {wrong[:4]}"
+
+
+def test_the_end_panel_closes_the_last_page() -> None:
+    """§7.6: the panel ends the edition, on the last page or on a stock back cover."""
     last = plan().pages[-1]
     assert _has_panel(last), "the end panel is not on the edition's last page"
     if last.section == "end":
-        assert last.stock is True, "the back cover is on the stock colour"
-        return
-    room = _room_recorded(last)
-    assert room >= style().pages.end.min_band_px, room
+        assert last.stock is True, "a back cover is on the stock colour"
 
 
-def _room_recorded(page: Any) -> int:
-    """The room the book says the panel took, off the page's fit record."""
-    for record in page.fit:
-        if record.code == "fit.end_panel_closes_the_page":
-            return int(record.params["room_px"])
-    raise AssertionError(f"page {page.n} prints the panel with no record of its room")
+def test_the_panel_never_stands_in_less_room_than_it_needs() -> None:
+    """§7.6: the room the panel is given is enough for the panel it chose.
+
+    A form taller than the room it stands in would print past the foot of the page, which is
+    the one thing a panel may never do: the smallest form and then the back cover are the ways
+    out, and the record says which was taken.
+    """
+    for record in _panel_records(plan().pages[-1]):
+        assert record.params["panel_px"] <= record.params["room_px"], record
+
+
+def _panel_records(page: Any) -> list[Any]:
+    """The page's end-panel fit records, which say the room, the form and the panel's height."""
+    return [record for record in page.fit if record.code.startswith("fit.end_panel")]
 
 
 def _has_panel(page: Any) -> bool:
@@ -133,15 +155,32 @@ def _panel(page: Any) -> list[Any]:
     return [p for p in page.primitives if (p.group_id or "").startswith("numbers:")]
 
 
+#: The content box a page stands in, by what kind of page it is (page kit §2, §7.7).
+ROLE = {"cover": "cover", "contents": "contents", "back cover": "back-cover"}
+
+
+def role_of(page: Any) -> str:
+    """Which content box this page stands in: a body page's flow, or a page with no head."""
+    if page.section == "end":
+        return ROLE["back cover"]
+    return ROLE.get(page.role, "body")
+
+
 @pytest.mark.parametrize("edition", sorted(EDITIONS))
-def test_every_edition_ends_inside_the_frame(edition: str) -> None:
-    """Nothing a page prints reaches past the foot of the flow."""
+def test_every_edition_ends_inside_its_page(edition: str) -> None:
+    """Nothing a page prints leaves the box its role gives it: the flow, or the whole page.
+
+    A page that prints no running head — the cover, the back cover — may use the page's own
+    inset, 56 px from the top and 30 px from the foot; every other page lives in the flow.
+    """
     plan_ed = next(e for e in load_editions() if e.edition_id == EDITIONS[edition])
     composed = compose(style=style(), plan=plan_ed, facts=load_facts(), frame_id="a4")
-    past = [
-        (page.n, deepest)
-        for page in composed.pages
-        if page.finding is None
-        and (deepest := max((p.y_px + p.h_px for p in page.primitives), default=0)) > bottom()
-    ]
-    assert not past, f"{edition}: (page, deepest) past {bottom()}: {past}"
+    past: list[tuple[int, str, int]] = []
+    for page in composed.pages:
+        if page.finding is not None:
+            continue
+        box = inset(style(), frame(), role_of(page))
+        deepest = max((p.y_px + p.h_px for p in page.primitives), default=0)
+        if deepest > box.bottom_px:
+            past.append((page.n, role_of(page), deepest))
+    assert not past, f"{edition}: (page, role, deepest) past its box: {past}"

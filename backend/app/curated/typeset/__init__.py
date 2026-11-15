@@ -13,11 +13,12 @@ outgrow its box — `font-cuts.md` §5).
 
 from __future__ import annotations
 
-from .lines import Line, OversetError, break_lines, width_px
+from .lines import WORD_CUT, Line, OversetError, break_lines, width_px
 from .table import TABLES, Cut, MetricsError, load_cut
 
 __all__ = [
     "TABLES",
+    "WORD_CUT",
     "Cut",
     "Line",
     "MetricsError",

@@ -966,6 +966,17 @@
   setColour("house");
   build(state.edition);
   render();
+  /* the review station links straight to one edition and one page (DK0375):
+     edition.html?edition=<key>&page=<n>. A URL is testable, and it is the only handle
+     another page needs on this one. */
+  (function fromUrl() {
+    var query = new URLSearchParams(window.location.search);
+    var key = query.get("edition");
+    var page = parseInt(query.get("page"), 10);
+    var known = EDITIONS.some(function (e) { return e.key === key; });
+    if (!known && !(page > 0)) return;
+    window.__mock.go(known ? key : state.edition, page > 0 ? page - 1 : 0);
+  })();
   /* the measurements must be true, so a page laid out before the faces arrive is laid
      out again once they are */
   window.__mock.ready = (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function () {

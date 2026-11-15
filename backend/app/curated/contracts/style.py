@@ -60,6 +60,26 @@ PrimitiveType = Literal["stack", "row", "flow", "text", "line", "picture", "rule
 FitStep = Annotated[int, Field(ge=1, le=5)]
 
 
+#: How much of the page a page that prints no running head takes back (page kit §2, §7.6).
+#: A body page is the frame's margins; the cover, the contents and a back cover are whole
+#: pages and print neither a running head nor a foot.
+PAGE_ROLES = ("body", "cover", "contents", "back")
+
+
+class Inset(CuratedModel):
+    """How far a page's content box stands from the page's top and foot, in px.
+
+    These are the page's own edges, not the flow's: `top_px` is measured from the page's top
+    edge and `bottom_px` from its foot, exactly as the mockup states `data-inset="56 74 30
+    74"` (56 px from the top, 30 px from the foot). A page that prints no running head — the
+    cover, the contents and a back cover — takes back the band the head would have used, so
+    its box is 56 px from the top and 30 px from the foot while a body page's is 56 and 104.
+    """
+
+    top_px: Px
+    bottom_px: Px
+
+
 class Frame(CuratedModel):
     """One page shape the style composes for: A4 desktop, or the phone (plan §2.7).
 
@@ -78,6 +98,14 @@ class Frame(CuratedModel):
     columns_px: list[Px] = Field(min_length=1)
     gutter_px: Px
     line_px: Px
+    insets: dict[str, Inset] = Field(
+        default_factory=dict,
+        description=(
+            "How far each page's content box stands from the page's top and foot, by page "
+            "role: `body`, `cover`, `contents` and `back` (page kit §2, §7.6). A role "
+            "without one is computed from the frame's margins, which is a body page."
+        ),
+    )
 
     @property
     def content_px(self) -> int:
@@ -162,6 +190,14 @@ class Primitive(CuratedModel):
     )
     row_gap_px: Px | None = Field(
         default=None, description="The space between two lines of a flow that wrapped."
+    )
+    scale_step: float | None = Field(
+        default=None,
+        description=(
+            "How far a picture moves per edition scale step (§7.5 step 3). None takes the "
+            "style's own step, so a picture in a head follows the edition; 0 is a picture "
+            "that does not move, which is what a picture the size of its column is."
+        ),
     )
     children: list[Primitive] = Field(default_factory=list)
 
@@ -262,6 +298,10 @@ class Notices(CuratedModel):
     max_per_row: Annotated[int, Field(ge=1, le=3)]
     lone_notice_becomes_feature: bool
     album_stands_alone: bool
+
+
+#: How far one edition scale step moves a picture, when the style does not say (§7.5 step 3).
+DEFAULT_PICTURE_STEP = 0.25
 
 
 class PictureStretch(CuratedModel):
@@ -369,6 +409,14 @@ class Style(CuratedModel):
     reason_text: dict[str, ReasonText] = Field(default_factory=dict)
     pages: Pages
     options: list[StyleOption] = Field(default_factory=list)
+
+    def picture_step(self) -> float:
+        """How far one edition scale step moves a picture (§7.5 step 3, flow.js's 0.25)."""
+        for move in self.fit.moves:
+            if move.step == 3:
+                value = move.params.get("picture_step")
+                return float(value) if value is not None else DEFAULT_PICTURE_STEP
+        return DEFAULT_PICTURE_STEP
 
     def head_block_for(self, section: SectionDef, item_kind: ItemKind) -> Block | None:
         """The block that prints an item of `item_kind` as this section's head."""
