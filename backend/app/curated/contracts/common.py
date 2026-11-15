@@ -1,0 +1,90 @@
+"""Pieces the four contracts share: the base model, units, and reasons.
+
+Every contract model is frozen and forbids extra fields. A field that carries a
+length or a coordinate is whole pixels at 96 dpi, measured from the frame's top
+left corner, and its name ends in `_px`
+(`docs/curated-edition-implementation-plan.md` §2.10).
+"""
+from __future__ import annotations
+
+import re
+from typing import Annotated, Literal
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+
+#: The contract version. One string for all four contracts at step 0; a change
+#: to a model's shape raises it and touches the ADR.
+SCHEMA_VERSION = "1"
+
+type SchemaVersion = Literal["1"]
+
+#: A length or a coordinate. Whole pixels, never negative, never a float.
+type Px = Annotated[int, Field(strict=True, ge=0)]
+
+#: A count of things in an order: a block's index, a line's index. Not a length.
+type Index = Annotated[int, Field(strict=True, ge=0)]
+
+#: A count of pixels on a page. The page frame is A4 at 96 dpi in the magazine.
+type Dpi = Literal[96]
+
+#: The kinds of thing the paper prints. `upcoming` is a notice of a later item.
+type ItemKind = Literal[
+    "article", "episode", "video", "album", "track", "podcast", "upcoming"
+]
+
+#: The kinds of body block a source can carry (design §11, page kit §5).
+type BlockKind = Literal[
+    "paragraph", "heading", "quote", "list", "image", "code"
+]
+
+#: How much of an item the edition prints.
+type Mode = Literal["full", "preview", "notice"]
+
+#: A value a reason carries. Reasons print their values into a sentence, so a
+#: nested object is never allowed.
+type JsonScalar = str | int | float | bool
+
+CODE = r"^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*$"
+
+
+class CuratedModel(BaseModel):
+    """The base of every contract model: frozen, no extras, no coercion."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class Reason(CuratedModel):
+    """Why an item is in the edition: `{kind, code, params}`, never prose.
+
+    `params` carries the values the style's sentence interpolates. The sentence
+    itself lives in the style, so the same reason reads in any language and any
+    style (`AGENTS.md`, structured reasons).
+    """
+
+    kind: Literal["signal", "limit"]
+    code: str = Field(min_length=1, pattern=CODE)
+    params: dict[str, JsonScalar] = Field(default_factory=dict)
+
+
+class FitCode(CuratedModel):
+    """One move the composer made to close a short page.
+
+    Step numbers are the page kit's §7.5 table, not `flow.js`'s
+    (`docs/curated-edition-implementation-plan.md` §2.10).
+    """
+
+    step: int = Field(ge=1, le=5)
+    code: str = Field(min_length=1, pattern=CODE)
+    params: dict[str, JsonScalar] = Field(default_factory=dict)
+
+
+def _hex_colour(value: str) -> str:
+    """Return `value` if it is a six-digit hex colour, or raise `ValueError`."""
+    if not re.fullmatch(r"#[0-9a-f]{6}", value):
+        raise ValueError(f"not a hex colour: {value!r}")
+    return value
+
+
+#: A colour as the reader draws it. The page plan carries resolved values, so a
+#: colour is never a name that needs the style to interpret it.
+type HexColour = Annotated[str, AfterValidator(_hex_colour)]

@@ -1,0 +1,184 @@
+"""The magazine style, and the seven mockup editions, against the contracts.
+
+This is step 0's proof: the style validates and satisfies its own rules, and every
+edition's editorial plan validates against the same facts and style. The fixture
+is the converted mockup (`curated_fixture/convert.mjs`), so a schema that only fits
+one hand-written example fails here.
+
+The last test is deliberately red until step 1: the font width tables do not exist
+yet, and naming the gap here is better than a silent pass.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from app.curated.contracts.editorial import Feature, RundownGroup
+from app.curated.contracts.rules import (
+    ContractError,
+    check_block_needs,
+    check_editorial_references,
+    check_style_body_kinds,
+    check_style_fonts,
+    check_style_sections,
+)
+from app.curated.contracts.style import Font, Style
+from app.curated.styles import load_style, style_document
+from tests.curated_fixture import load_editions, load_expectations, load_facts
+
+#: The width tables the server measures with, committed under the legacy measure.
+TABLES = Path(__file__).parents[1] / "app" / "composition" / "metrics"
+
+
+def test_the_magazine_style_validates() -> None:
+    """The pages of page kit §2 to §7 are data, and the data is a `Style`."""
+    style = load_style()
+    assert style.name == "magazine"
+    assert [frame.frame_id for frame in style.frames] == ["a4", "phone"]
+
+
+def test_the_loader_reads_any_named_style_not_only_the_magazine() -> None:
+    """The phone style of step 8 is a second directory; the loader takes its name."""
+    assert load_style("magazine") == load_style()
+    with pytest.raises(FileNotFoundError):
+        load_style("no-such-style")
+
+
+def test_the_magazine_frames_are_the_page_kits() -> None:
+    """A4 is 306 + 34 + 306 inside 646; the phone is one column, no design polish."""
+    a4, phone = load_style().frames
+    assert (a4.width_px, a4.height_px, a4.line_px) == (794, 1123, 24)
+    assert a4.columns_px == [306, 306] and a4.gutter_px == 34
+    assert a4.height_px - a4.margin_top_px - a4.margin_bottom_px == 912
+    assert phone.columns_px == [342] and len(phone.columns_px) == 1
+
+
+def test_the_style_satisfies_its_own_rules() -> None:
+    """Every cut is named, every body kind prints, every section names real blocks."""
+    style = load_style()
+    check_style_fonts(style)
+    check_style_body_kinds(style)
+    check_style_sections(style)
+
+
+def test_every_page_kit_label_is_in_the_style() -> None:
+    """Page kit §4 fixes the words; a label the style lacks cannot be printed."""
+    labels = load_style().labels
+    for key in ("sections.read", "rundown.head", "preview.tail", "continue.on", "sample"):
+        assert key in labels
+
+
+def test_every_fit_move_carries_the_page_kits_step() -> None:
+    """Five moves, one per step of page kit §7.5, and the slack limit is 152 px."""
+    fit = load_style().fit
+    assert [move.step for move in fit.moves] == [1, 2, 3, 4, 5]
+    assert fit.slack_max_px == 152
+
+
+def test_the_fixture_has_seven_editions() -> None:
+    """Two presets from `material.js` and five days from `days.js`."""
+    assert len(load_editions()) == 7
+    assert len(load_facts()) > 50
+
+
+@pytest.mark.parametrize("edition", load_editions(), ids=lambda plan: plan.edition_id)
+def test_an_edition_and_the_style_agree(edition) -> None:
+    """Every feature has a section whose block the item's facts can fill."""
+    style = load_style()
+    facts = load_facts()
+    check_editorial_references(edition, facts)
+    check_block_needs(style, edition, facts)
+
+
+def test_the_step_2_expectations_are_kept_out_of_the_contracts() -> None:
+    """`days.js` hand placements and statements are a test oracle, not a field."""
+    expectations = load_expectations()
+    assert set(expectations["editions"]) == {
+        "days-reading",
+        "days-watching",
+        "days-quiet",
+        "days-heavy",
+        "days-nopix",
+    }
+    assert expectations["statements"]["material-morning"].startswith("Five")
+
+
+def test_a_style_that_names_a_cut_with_no_table_is_refused() -> None:
+    """The negative control, run against the real magazine style rather than a toy."""
+    document = dict(style_document())
+    document["fonts"] = {"Newsreader": Font(file="newsreader-400.woff2", metrics_id="nr")}
+    broken = Style.model_validate(document)
+    with pytest.raises(ContractError, match="Fraunces"):
+        check_style_fonts(broken)
+
+
+def test_a_section_with_no_head_and_no_stream_is_refused() -> None:
+    """A section that prints nothing would take a page and leave it empty."""
+    style = load_style()
+    sections = dict(style.sections)
+    sections["mixed"] = sections["mixed"].model_copy(update={"stream": False})
+    with pytest.raises(ContractError, match="neither a head nor a stream"):
+        check_style_sections(style.model_copy(update={"sections": sections}))
+
+
+def test_a_feature_the_facts_lack_is_refused() -> None:
+    """The editorial plan cannot name an item the pool does not hold."""
+    plan = load_editions()[0]
+    broken = plan.model_copy(
+        update={
+            "features": [
+                Feature(
+                    item_id="nobody",
+                    mode="preview",
+                    weight=1,
+                    reasons=plan.features[0].reasons,
+                )
+            ],
+            "lead": "nobody",
+            "order": ["nobody"],
+            "rundown": [],
+            "pairings": [],
+            "coming_up": [],
+        }
+    )
+    with pytest.raises(ContractError, match="nobody"):
+        check_editorial_references(broken, load_facts())
+
+
+def test_an_episode_without_its_series_is_refused() -> None:
+    """A feature notice's head needs the series it prints as a label (page kit §5).
+
+    `model_copy` skips validation, which is deliberate here: the point is the
+    cross-contract rule, so the fact is made to lack a field it would normally hold.
+    """
+    style = load_style()
+    facts = dict(load_facts())
+    plan = next(p for p in load_editions() if p.edition_id == "material-weekend")
+    feature = next(f for f in plan.features if f.item_id == "m-e1")
+    facts[feature.item_id] = facts[feature.item_id].model_copy(update={"series": None})
+    with pytest.raises(ContractError, match="series"):
+        check_block_needs(style, plan, facts)
+
+
+def test_the_rundown_holds_only_non_features() -> None:
+    """Page kit §1: a feature is never repeated in the rundown."""
+    plan = load_editions()[1]
+    feature_ids = {feature.item_id for feature in plan.features}
+    rows = {item for group in plan.rundown for item in group.item_ids}
+    assert not feature_ids & rows
+    assert isinstance(plan.rundown[0], RundownGroup)
+
+
+@pytest.mark.xfail(
+    reason="width tables land in step 1: docs/curated-edition-implementation-plan.md, step 1",
+    strict=True,
+)
+def test_every_cut_has_a_committed_width_table() -> None:
+    """§2.6: the server must measure the cut the reader draws, from a real table.
+
+    The style names its cuts and their metrics ids now; the tables are generated
+    with `scripts/gen_font_metrics.py` in step 1. Until then this is red on purpose.
+    """
+    for cut, font in load_style().fonts.items():
+        assert (TABLES / f"{font.metrics_id}.json").is_file(), f"no committed table for {cut}"

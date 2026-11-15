@@ -1,0 +1,84 @@
+{
+  "schema_version": "1",
+  "name": "magazine",
+  "version": "1",
+  "labels": {
+    "sections.read": "To read",
+    "sections.watch": "To watch",
+    "sections.listen": "To listen",
+    "sections.ahead": "Coming up",
+    "rundown.head": "The rundown",
+    "rundown.more": "{n} more items",
+    "rundown.count": "{n} items",
+    "contents.head": "In this edition",
+    "lead.label": "The lead",
+    "length.read": "{n} min read",
+    "length.watch": "{n} min to watch",
+    "length.listen": "{n} min to listen",
+    "episode.of": "Episode {n} of {m}",
+    "episode.part": "Part {n} printed {date}",
+    "when.today": "Out today",
+    "when.yesterday": "Yesterday",
+    "when.weekday": "{weekday}",
+    "when.date": "{date}",
+    "continue.on": "Continued on page {n}",
+    "continue.from": "Continued from page {n}",
+    "rundown.continued": "The rundown, continued",
+    "preview.tail": "{n} min read. Continues in the reader view.",
+    "pairing.creator": "Also from {creator}",
+    "pairing.kind_day": "Also out today",
+    "setby.favourites": "Set by: your favourites",
+    "setby.lean": "Set by: catch up or read",
+    "setby.time": "Set by: your sitting",
+    "setby.articles": "Set by: preview or full",
+    "end.line": "The end of the edition",
+    "end.statement": "{features} features, {rundown} in the rundown.",
+    "numbers.head": "The numbers",
+    "numbers.longest": "Longest",
+    "numbers.shortest": "Shortest",
+    "numbers.in_all": "In all",
+    "sample": "sample",
+    "favourite.mark": "✦",
+    "picture.label": "{label}",
+    "picture.kind": "{kind}"
+  },
+  "reason_text": {
+    "favourite": {
+      "says": "You marked {who} as a favourite.",
+      "control": "Favourites"
+    },
+    "continuity": {
+      "says": "The next part of {series}, which you follow. The paper printed part {prev} on {prev_date}.",
+      "control": "Favourites"
+    },
+    "rarity": {
+      "says": "{who} publishes about {every}. This is new.",
+      "control": "Lean"
+    },
+    "freshness": {
+      "says": "Published {when}.",
+      "control": "Lean"
+    },
+    "fit": {
+      "says": "It takes {minutes} minutes, and this sitting has room.",
+      "control": "Time"
+    },
+    "preview": {
+      "says": "{minutes} minutes of unbroken text. This sitting prints the opening.",
+      "control": "Articles"
+    }
+  },
+  "options": [
+    {
+      "option_id": "colour",
+      "values": [
+        "House",
+        "Oxblood",
+        "Harbour",
+        "None"
+      ],
+      "default": "House",
+      "sentence": "The colour the paper is printed in; it changes nothing but the ink."
+    }
+  ]
+}

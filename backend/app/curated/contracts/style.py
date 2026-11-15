@@ -1,0 +1,355 @@
+"""The style contract: the data a designer writes, and the engine obeys.
+
+The engine's procedure is code and is shared by every style. Its numbers and its
+blocks are data (plan §2.4). A style therefore declares:
+
+- the frames it composes for, each with its columns (plan §2.7, §2.10);
+- the font cuts it draws and the metrics table each cut is measured with (§2.6);
+- the type roles, the tokens, and the blocks as trees of primitives;
+- the sections, the rule that maps an item's mode to a section, and a section's span;
+- the moves that close a short page, with the page kit's step numbers (§7.5);
+- the labels and reason sentences the paper may print (page kit §4);
+- the page order, the cover, the contents, the end panel, and the reader's options.
+
+A style that names a cut with no metrics table, or a body block kind with no
+block, is refused when it loads: `backend/app/curated/contracts/rules.py`.
+"""
+from __future__ import annotations
+
+from typing import Annotated, Literal, Self
+
+from pydantic import Field, model_validator
+
+from .common import (
+    BlockKind,
+    CuratedModel,
+    Dpi,
+    HexColour,
+    ItemKind,
+    JsonScalar,
+    Mode,
+    Px,
+    SchemaVersion,
+)
+
+#: The fields of an item a block may need (page kit §5, "Needs").
+FactSlot = Literal[
+    "title",
+    "creator",
+    "deck",
+    "when",
+    "length",
+    "series",
+    "episode",
+    "of",
+    "picture",
+    "body",
+    "tracks",
+    "url",
+    "lead_colour",
+]
+
+#: The six primitives, a stack and a row (plan §3). A seventh needs a reason.
+PrimitiveType = Literal[
+    "stack", "row", "text", "line", "picture", "rule", "marks", "rows"
+]
+
+#: The five moves of page kit §7.5, in the page kit's own numbering (§2.10).
+FitStep = Annotated[int, Field(ge=1, le=5)]
+
+
+class Frame(CuratedModel):
+    """One page shape the style composes for: A4 desktop, or the phone (plan §2.7).
+
+    The columns are the frame's own. `flow.js` hard-codes two of 306 px; the port
+    reads them here, so a five-column front is data and not a code change.
+    """
+
+    frame_id: str = Field(min_length=1)
+    width_px: Px
+    height_px: Px
+    dpi: Dpi = 96
+    margin_left_px: Px
+    margin_right_px: Px
+    margin_top_px: Px
+    margin_bottom_px: Px
+    columns_px: list[Px] = Field(min_length=1)
+    gutter_px: Px
+    line_px: Px
+
+    @property
+    def content_px(self) -> int:
+        """The width the columns and their gutters must fill exactly."""
+        return self.width_px - self.margin_left_px - self.margin_right_px
+
+    @model_validator(mode="after")
+    def _columns_fill_the_content_width(self) -> Self:
+        """One rule: the columns and gutters add up to the content width."""
+        gaps = self.gutter_px * (len(self.columns_px) - 1)
+        if sum(self.columns_px) + gaps != self.content_px:
+            raise ValueError(
+                f"columns {self.columns_px} and {gaps} px of gutters do not fill "
+                f"the content width {self.content_px}"
+            )
+        return self
+
+
+class Font(CuratedModel):
+    """A static cut that ships with the product, and the table that measures it."""
+
+    file: str = Field(min_length=1)
+    metrics_id: str = Field(
+        min_length=1, description="The committed width table's id; empty means unmeasured."
+    )
+
+
+class TypeSpec(CuratedModel):
+    """One type role: which cut, at which size, on which line."""
+
+    cut: str = Field(min_length=1)
+    size_px: Px
+    line_px: Px
+
+
+class Tokens(CuratedModel):
+    """Colour and space. Four spacing values and no others (page kit §7.1)."""
+
+    colours: dict[str, HexColour] = Field(default_factory=dict)
+    spacing_px: list[Px] = Field(min_length=1)
+    floor_px: Px = Field(default=11, description="Nothing a reader reads is smaller.")
+
+
+class Glue(CuratedModel):
+    """Space or material that may stretch between limits, with a priority."""
+
+    min_px: Px
+    ideal_px: Px
+    max_px: Px
+    priority: int = Field(default=1, ge=1)
+
+    @model_validator(mode="after")
+    def _limits_are_ordered(self) -> Self:
+        if not self.min_px <= self.ideal_px <= self.max_px:
+            raise ValueError("glue needs min_px <= ideal_px <= max_px")
+        return self
+
+
+class Primitive(CuratedModel):
+    """One part of a block. A tree, so a block composes its parts without code."""
+
+    type: PrimitiveType
+    style: str | None = Field(default=None, description="A type role, or a named style.")
+    text: str | None = Field(default=None, description="A label, or `{field}` to fill.")
+    glue: Glue | None = None
+    min_px: Px | None = Field(default=None, description="A picture slot's smallest width.")
+    ideal_px: Px | None = None
+    max_px: Px | None = None
+    crop: float | None = Field(default=None, ge=0, le=1)
+    children: list[Primitive] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _leaf_or_branch(self) -> Self:
+        """One rule: a primitive either arranges children or draws something."""
+        arranges = self.type in ("stack", "row")
+        if arranges and not self.children:
+            raise ValueError(f"a {self.type} primitive needs children")
+        if not arranges and self.children:
+            raise ValueError(f"a {self.type} primitive cannot have children")
+        return self
+
+
+class Block(CuratedModel):
+    """A named block: what it needs, and its parts in reading order."""
+
+    needs: list[FactSlot] = Field(default_factory=list)
+    primitives: list[Primitive] = Field(min_length=1)
+
+
+class SectionDef(CuratedModel):
+    """A kind of section: a head that spans columns, a stream, or neither."""
+
+    section_id: str = Field(min_length=1)
+    head_block: str | None = Field(
+        default=None, description="The block that prints the head, whatever the item is."
+    )
+    head_blocks: dict[ItemKind, str] = Field(
+        default_factory=dict,
+        description="Per-kind heads, for a section whose notices differ by kind (page kit §5).",
+    )
+    stream: bool = Field(default=False, description="Pour column items after the head.")
+    span_columns: Annotated[int, Field(ge=1)] | None = Field(
+        default=None, description="`None` spans every column of the frame."
+    )
+    starts_page: bool = False
+
+
+class SectionRule(CuratedModel):
+    """The rule that maps an item and its mode to the section that prints it.
+
+    Rules are tried in order and the first match wins, so a narrower rule is
+    written first. `max_minutes` carries page kit §7.2's six-minute rule: a full
+    article under six minutes joins the mixed stream instead of taking a head.
+    """
+
+    item_kind: ItemKind
+    mode: Mode
+    section_id: str = Field(min_length=1)
+    max_minutes: Annotated[int, Field(ge=0)] | None = None
+
+
+class ColumnItem(CuratedModel):
+    """One kind of item a stream pours into a column (page kit §7.3).
+
+    `keep_with` is how many following boxes must stay in the column, which is how
+    a heading keeps its first two lines and a title block keeps its text.
+    """
+
+    item: Literal[
+        "text_line",
+        "heading",
+        "quote",
+        "picture",
+        "title_block",
+        "note",
+        "pairing",
+        "group_name",
+        "rundown_row",
+        "gap",
+    ]
+    height_px: Px | None = Field(default=None, description="Fixed height, or `None` if measured.")
+    may_end_column: bool
+    keep_with: Annotated[int, Field(ge=0)] = 0
+
+
+class Notices(CuratedModel):
+    """How notices are arranged before they are placed (page kit §7.4)."""
+
+    run_by: Literal["picture_shape"]
+    odd_run_opens_with_feature: bool
+    max_per_row: Annotated[int, Field(ge=1, le=3)]
+    lone_notice_becomes_feature: bool
+    album_stands_alone: bool
+
+
+class PictureStretch(CuratedModel):
+    """How far a picture may move from its ideal size (page kit §5a)."""
+
+    picture_kind: str = Field(min_length=1)
+    shrink: float = Field(gt=0, le=1, description="The smallest share of its ideal size.")
+    grow: float = Field(ge=1, description="The largest share of its ideal size.")
+    max_width_px: Px | None = None
+    column_fixed: bool = Field(
+        default=False, description="A picture in a column is the column's width and does not move."
+    )
+
+
+class FitMove(CuratedModel):
+    """One move that closes a short page, with the limit the style sets for it."""
+
+    step: FitStep
+    code: str = Field(min_length=1)
+    limit_px: Px | None = None
+    params: dict[str, JsonScalar] = Field(default_factory=dict)
+
+
+class Fit(CuratedModel):
+    """The fill ladder as data: its moves, its slack, and its weights.
+
+    Penalty weights are optional: step 2 is the first step that reads them
+    (§2.10), and step 0 must not invent the numbers.
+    """
+
+    moves: list[FitMove] = Field(min_length=1)
+    slack_max_px: Px
+    scale_steps: list[float] = Field(
+        default_factory=list,
+        description="The edition-wide settings tried at step 3, e.g. [0, 0.5, -0.5, 1, -1].",
+    )
+    penalties: dict[str, int] | None = None
+
+
+class ReasonText(CuratedModel):
+    """How a reason reads, and which control would change it (page kit §4)."""
+
+    says: str = Field(min_length=1, description="The sentence, with `{param}` placeholders.")
+    control: str = Field(min_length=1, description="The reader choice that would change it.")
+
+
+class Contents(CuratedModel):
+    """When the edition gets a contents page, and what it prints."""
+
+    min_features: int = Field(ge=1, description="A shorter edition has no contents page.")
+
+
+class EndPanel(CuratedModel):
+    """The forms the end panel may take, and the room each needs (page kit §7.6)."""
+
+    forms: list[Annotated[str, Field(pattern=r"^(band|stack|back)$")]] = Field(min_length=1)
+    min_band_px: Px | None = None
+    min_stack_px: Px | None = None
+    min_back_px: Px | None = None
+    own_page_form: Annotated[str, Field(pattern=r"^(band|stack|back)$")] = "back"
+
+
+class Pages(CuratedModel):
+    """The page order, and the rules for the pages that are not sections."""
+
+    order: list[str] = Field(min_length=1)
+    cover_block: str = Field(min_length=1)
+    contents: Contents
+    end: EndPanel
+
+
+class StyleOption(CuratedModel):
+    """A choice a style offers the reader, with its values, default and one sentence."""
+
+    option_id: str = Field(min_length=1)
+    default: JsonScalar
+    sentence: str = Field(min_length=1)
+    values: list[JsonScalar] = Field(default_factory=list)
+
+
+class Style(CuratedModel):
+    """The top-level model of the style contract."""
+
+    schema_version: SchemaVersion
+    name: str = Field(min_length=1)
+    version: str = Field(min_length=1)
+    frames: list[Frame] = Field(min_length=1)
+    fonts: dict[str, Font] = Field(min_length=1)
+    types: dict[str, TypeSpec] = Field(min_length=1)
+    tokens: Tokens
+    blocks: dict[str, Block] = Field(min_length=1)
+    body_blocks: dict[BlockKind, str] = Field(
+        min_length=1, description="The block that prints each kind of body block."
+    )
+    sections: dict[str, SectionDef] = Field(min_length=1)
+    section_rules: list[SectionRule] = Field(min_length=1)
+    column_items: list[ColumnItem] = Field(min_length=1)
+    notices: Notices
+    picture_stretch: list[PictureStretch] = Field(min_length=1)
+    fit: Fit
+    labels: dict[str, str] = Field(
+        default_factory=dict,
+        description="The words the paper may print (page kit §4), `{n}` for a value.",
+    )
+    reason_text: dict[str, ReasonText] = Field(default_factory=dict)
+    pages: Pages
+    options: list[StyleOption] = Field(default_factory=list)
+
+    def head_block_for(self, section: SectionDef, item_kind: ItemKind) -> Block | None:
+        """The block that prints an item of `item_kind` as this section's head."""
+        name = section.head_blocks.get(item_kind, section.head_block)
+        return self.blocks.get(name) if name else None
+
+    def section_for(
+        self, item_kind: ItemKind, mode: Mode, minutes: int | None = None
+    ) -> SectionDef:
+        """The section that prints this item. The first rule that matches wins."""
+        for rule in self.section_rules:
+            if rule.item_kind != item_kind or rule.mode != mode:
+                continue
+            if rule.max_minutes is not None and (minutes is None or minutes > rule.max_minutes):
+                continue
+            return self.sections[rule.section_id]
+        raise KeyError(f"no section for a {mode} {item_kind}")

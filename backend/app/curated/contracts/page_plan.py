@@ -1,0 +1,186 @@
+"""The page plan: the frozen display list the reader draws.
+
+One page plan belongs to one frame of one edition (§2.7). The composer measured
+every line, so a text primitive carries its lines and the reader breaks nothing
+(§2.1). The plan holds resolved values — sizes, cuts, colours — so the reader
+needs no style (§2.10). Fit records, page numbers, note numbers and page
+references are stored here, never derived at draw time.
+"""
+from __future__ import annotations
+
+from typing import Annotated, Literal, Self
+
+from pydantic import Field, model_validator
+
+from .common import (
+    CuratedModel,
+    FitCode,
+    HexColour,
+    Index,
+    Px,
+    SchemaVersion,
+)
+
+#: What a primitive is for, so the reader can pick the element and a test can find it.
+PrimitiveRole = Literal[
+    "masthead",
+    "title",
+    "credit",
+    "deck",
+    "heading",
+    "body",
+    "label",
+    "note",
+    "folio",
+    "picture",
+    "rule",
+    "marks",
+    "row",
+]
+
+#: The parts of an edition that are whole pages rather than sections (page kit §5).
+PageRole = Literal["cover", "contents", "body"]
+
+
+class Provenance(CuratedModel):
+    """Which engine drew this plan, from which facts, style and contracts (§2.10)."""
+
+    engine: str = Field(min_length=1)
+    engine_version: str = Field(min_length=1)
+    style_name: str = Field(min_length=1)
+    style_version: str = Field(min_length=1)
+    contract_versions: dict[str, str] = Field(
+        min_length=1, description="One entry per contract: facts, editorial, style, page_plan."
+    )
+
+
+class Palette(CuratedModel):
+    """The resolved colours of the edition. A name here would need the style."""
+
+    stock: HexColour
+    accent: HexColour
+    paper: HexColour
+    ink: HexColour
+    chalk: HexColour
+    soft: HexColour
+
+
+def _print_palette() -> Palette:
+    """Print always uses None: white paper and black ink (page kit §6)."""
+    return Palette(
+        stock="#ffffff",
+        accent="#000000",
+        paper="#ffffff",
+        ink="#000000",
+        chalk="#000000",
+        soft="#000000",
+    )
+
+
+class TextLine(CuratedModel):
+    """One line, already broken by the composer, with its measured width."""
+
+    text: str
+    width_px: Px
+
+
+class Primitive(CuratedModel):
+    """One positioned thing on a page. The reader draws it and measures nothing."""
+
+    type: Literal["text", "line", "picture", "rule", "marks", "rows"]
+    x_px: Px
+    y_px: Px
+    w_px: Px
+    h_px: Px
+    role: PrimitiveRole
+    cut: str | None = Field(default=None, description="The font cut for text.")
+    size_px: Px | None = None
+    line_px: Px | None = None
+    lines: list[TextLine] = Field(default_factory=list)
+    item_id: str | None = None
+    block_index: Index | None = Field(
+        default=None, description="Which body block of the item this run prints."
+    )
+    line_index: Index | None = None
+    note_n: Annotated[int, Field(ge=1)] | None = Field(
+        default=None, description="The note's number, 1..N in page order."
+    )
+    group_id: str | None = Field(default=None, description="The block group this run belongs to.")
+    alt: str | None = Field(default=None, description="The words a picture or placeholder prints.")
+
+    @model_validator(mode="after")
+    def _text_holds_lines(self) -> Self:
+        """One rule: a text primitive carries lines, and no other type does."""
+        if (self.type == "text") != bool(self.lines):
+            raise ValueError(
+                f"a {self.type} primitive must carry lines" if self.type == "text"
+                else f"a {self.type} primitive cannot carry lines"
+            )
+        if self.type == "text" and self.cut is None:
+            raise ValueError("a text primitive needs a cut")
+        return self
+
+
+class BlockRef(CuratedModel):
+    """A block group kept visible in the plan, so the checker can name it (§2.2)."""
+
+    group_id: str = Field(min_length=1)
+    item_id: str = Field(min_length=1)
+    part: Annotated[int, Field(ge=1)]
+    of_parts: Annotated[int, Field(ge=1)]
+
+    @model_validator(mode="after")
+    def _part_is_within_the_whole(self) -> Self:
+        if self.part > self.of_parts:
+            raise ValueError("a block's part cannot exceed its part count")
+        return self
+
+
+class Page(CuratedModel):
+    """One page: its primitives, what it proves, and the moves that shaped it."""
+
+    n: Annotated[int, Field(ge=1)]
+    role: PageRole
+    section: str = Field(default="", description="The section's id, or empty.")
+    stock: bool = False
+    slack_px: Px
+    primitives: list[Primitive] = Field(default_factory=list)
+    fit: list[FitCode] = Field(default_factory=list)
+    blocks: list[BlockRef] = Field(default_factory=list)
+    feats: list[str] = Field(default_factory=list, description="Feature ids this page prints.")
+    rids: list[str] = Field(default_factory=list, description="Rundown row ids this page prints.")
+    refs: dict[str, int] = Field(
+        default_factory=dict, description="Item id to the page number the edition prints for it."
+    )
+    continued_from: Annotated[int, Field(ge=1)] | None = None
+    continued_on: Annotated[int, Field(ge=1)] | None = None
+
+
+class PrimitiveRef(CuratedModel):
+    """A primitive's address in the plan, used to state the document order."""
+
+    page_n: Annotated[int, Field(ge=1)]
+    index: Index
+
+
+class PagePlan(CuratedModel):
+    """The top-level model of the page plan contract."""
+
+    schema_version: SchemaVersion
+    edition_id: str = Field(min_length=1)
+    frame_id: str = Field(min_length=1)
+    provenance: Provenance
+    palette: Palette
+    print_palette: Palette = Field(default_factory=_print_palette)
+    pages: list[Page] = Field(min_length=1)
+    reading_order: list[PrimitiveRef] = Field(
+        default_factory=list, description="Document order for a screen reader (§2.9)."
+    )
+
+    @model_validator(mode="after")
+    def _pages_are_numbered_once_from_one(self) -> Self:
+        """One rule: page numbers run 1..N with no gap, and no page is printed twice."""
+        numbers = [page.n for page in self.pages]
+        if numbers != list(range(1, len(numbers) + 1)):
+            raise ValueError("page numbers must run 1..N in order")
+        return self

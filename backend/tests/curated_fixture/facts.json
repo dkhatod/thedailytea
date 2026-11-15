@@ -1,0 +1,3182 @@
+{
+  "schema_version": "1",
+  "items": {
+    "m-a1": {
+      "schema_version": "1",
+      "item_id": "m-a1",
+      "version_id": "m-a1@1",
+      "source_id": "small-presses",
+      "kind": "article",
+      "title": "The last hand-set newspaper in the valley",
+      "creator": {
+        "creator_id": "mara-okonkwo",
+        "name": "Mara Okonkwo"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "outlet": "Small Presses",
+      "deck": "A weekly paper still sets every line in metal. Its printer says the slowness is the product.",
+      "length": {
+        "value": 14,
+        "unit": "read",
+        "source": "counted"
+      },
+      "picture": {
+        "kind": "photograph",
+        "aspect": "3:2",
+        "colour": "#2b2a28",
+        "label": "the composing room"
+      },
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "On Thursday nights the lights stay on at 14 Mill Row. Inside, Tobias Wren stands at a case of type that his grandfather bought second-hand, and sets the week's front page one letter at a time."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The paper has 900 subscribers. It has never had a website. Wren says he is asked about that every month, and every month he gives the same answer."
+        },
+        {
+          "kind": "quote",
+          "text": "People think I am protecting the past. I am protecting Thursday. If it were faster I would fill the time with more of it.",
+          "by": "Tobias Wren"
+        },
+        {
+          "kind": "heading",
+          "text": "What slowness buys",
+          "level": 3
+        },
+        {
+          "kind": "paragraph",
+          "text": "A hand-set page holds about 2,400 words. That limit decides everything upstream of it. The council report is four paragraphs because four paragraphs is what fits, and the reporter knows it before she sits down in the meeting."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Readers describe the result the same way: they finish it. Several told me they read every word, including the notices, and could not say that about anything else they subscribe to."
+        },
+        {
+          "kind": "heading",
+          "text": "The arithmetic",
+          "level": 3
+        },
+        {
+          "kind": "paragraph",
+          "text": "It does not make much money. Wren showed me the ledger: the paper cleared a little under a schoolteacher's salary last year, most of it from the job printing that shares the press."
+        },
+        {
+          "kind": "paragraph",
+          "text": "He is training an apprentice, a nineteen-year-old who came to fix the roof and stayed. She sets the sports column now. It takes her three hours. It used to take her six."
+        },
+        {
+          "kind": "heading",
+          "text": "A week in metal",
+          "level": 3
+        },
+        {
+          "kind": "paragraph",
+          "text": "The week has a shape that nobody at the paper chose. Monday is for distribution: the used type goes back into its cases, letter by letter, which takes most of the day and which Wren calls the only honest way to proofread, because every mistake passes through your fingers a second time."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Tuesday and Wednesday belong to the inside pages. The notices come first, since they are paid for and cannot move. Then the council, the harbour board and the school. The columns are locked up as they are finished, and by Wednesday night three of the four pages cannot be changed without a mallet."
+        },
+        {
+          "kind": "paragraph",
+          "text": "That leaves the front. It is kept open until Thursday afternoon on purpose. Whatever the town is talking about on Thursday goes there, at whatever length the remaining space allows. Twice last year that was six lines."
+        },
+        {
+          "kind": "quote",
+          "text": "A blank column on Thursday morning is the most valuable thing I own. I try very hard not to spend it early.",
+          "by": "Tobias Wren"
+        },
+        {
+          "kind": "heading",
+          "text": "Who reads it",
+          "level": 3
+        },
+        {
+          "kind": "paragraph",
+          "text": "I spent a Friday on the delivery round. The paper goes out by bicycle and by one van, and most of it is handed to a person. At the bakery it is read aloud, front page first, while the second batch proves. At the ferry office it is pinned up whole, and by noon somebody has always underlined something."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Nobody I met described it as news. They described it as the week. A retired pilot told me he keeps every issue from the year his wife was ill, because it is the only record he has of what happened outside the house."
+        },
+        {
+          "kind": "paragraph",
+          "text": "A subscription costs less than a loaf a week. Wren has raised the price twice in eleven years, and both times he printed the arithmetic on the front page, in the open column."
+        },
+        {
+          "kind": "paragraph",
+          "text": "When I left, the forme for page one was locked and waiting. The headline was eleven words long, and every one of them had been picked up by hand."
+        }
+      ]
+    },
+    "m-a2": {
+      "schema_version": "1",
+      "item_id": "m-a2",
+      "version_id": "m-a2@1",
+      "source_id": "field-ledger",
+      "kind": "article",
+      "title": "Notes on a year of counting birds badly",
+      "creator": {
+        "creator_id": "field-ledger",
+        "name": "Field & Ledger"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "outlet": "Field & Ledger",
+      "length": {
+        "value": 22,
+        "unit": "read",
+        "source": "counted"
+      },
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "I started counting on the first of January with a notebook, a borrowed pair of binoculars and no method. This is an account of what that produced, which is mostly a record of my own mistakes, and a smaller record of birds."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The first mistake was to count at different times of day. For three months my numbers describe when I happened to be free, and almost nothing about the birds. A morning with forty sparrows and an evening with four are the same hedge."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The second mistake was to trust my ear. I logged a song thrush for six weeks before a neighbour, who has done this for thirty years, stood beside me and said it was a blackbird doing an impression. She was kind about it. She said everybody logs that thrush."
+        },
+        {
+          "kind": "paragraph",
+          "text": "By April I had a rule: the same bench, the same twenty minutes after sunrise, and a mark only for a bird I had seen as well as heard. The totals fell by half. I think they also became true."
+        },
+        {
+          "kind": "paragraph",
+          "text": "What surprised me is that the bad months are still useful. They are not data about birds. They are data about attention, and how long it takes a person to learn to look at one thing at a fixed time without wanting it to be more interesting than it is."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The rest of this note is the month-by-month table, the three species I am still unsure of, and what I will change next year."
+        }
+      ]
+    },
+    "m-a3": {
+      "schema_version": "1",
+      "item_id": "m-a3",
+      "version_id": "m-a3@1",
+      "source_id": "harbour-notes",
+      "kind": "article",
+      "title": "The ferry adds a 6:10 sailing",
+      "creator": {
+        "creator_id": "harbour-notes",
+        "name": "Harbour Notes"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "outlet": "Harbour Notes",
+      "deck": "The early boat returns after two winters away.",
+      "length": {
+        "value": 3,
+        "unit": "read",
+        "source": "counted"
+      },
+      "picture": {
+        "kind": "photograph",
+        "aspect": "16:9",
+        "colour": "#23405a",
+        "label": "the slipway at dawn"
+      },
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "From Monday the first ferry leaves the east slip at 6:10, forty minutes earlier than now. The operator dropped the sailing in 2024 when the second boat went for repair."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The 6:10 connects with the first train inland. Season tickets cover it at no extra cost."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The last sailing of the day does not change."
+        }
+      ]
+    },
+    "m-a4": {
+      "schema_version": "1",
+      "item_id": "m-a4",
+      "version_id": "m-a4@1",
+      "source_id": "edge-case",
+      "kind": "article",
+      "title": "A plain guide to sharpening a kitchen knife",
+      "creator": {
+        "creator_id": "edge-case",
+        "name": "Edge Case"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "outlet": "Edge Case",
+      "deck": "Two stones, ten minutes, and the one angle that matters.",
+      "length": {
+        "value": 7,
+        "unit": "read",
+        "source": "counted"
+      },
+      "picture": {
+        "kind": "photograph",
+        "aspect": "4:3",
+        "colour": "#3a3a3a",
+        "label": "a whetstone"
+      }
+    },
+    "m-a5": {
+      "schema_version": "1",
+      "item_id": "m-a5",
+      "version_id": "m-a5@1",
+      "source_id": "small-presses",
+      "kind": "article",
+      "title": "Open thread: what are you reading this week?",
+      "creator": {
+        "creator_id": "small-presses",
+        "name": "Small Presses"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "outlet": "Small Presses",
+      "length": {
+        "value": 1,
+        "unit": "read",
+        "source": "counted"
+      }
+    },
+    "m-a6": {
+      "schema_version": "1",
+      "item_id": "m-a6",
+      "version_id": "m-a6@1",
+      "source_id": "harbour-notes",
+      "kind": "article",
+      "title": "Why the town clock runs four minutes fast",
+      "creator": {
+        "creator_id": "harbour-notes",
+        "name": "Harbour Notes"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "outlet": "Harbour Notes",
+      "deck": "It is on purpose, and it dates from the railway.",
+      "length": {
+        "value": 5,
+        "unit": "read",
+        "source": "counted"
+      }
+    },
+    "m-a7": {
+      "schema_version": "1",
+      "item_id": "m-a7",
+      "version_id": "m-a7@1",
+      "source_id": "cartograph",
+      "kind": "article",
+      "title": "Changelog: the map editor gets layers",
+      "creator": {
+        "creator_id": "cartograph-dev-log",
+        "name": "Cartograph Dev Log"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "outlet": "Cartograph",
+      "length": {
+        "value": 4,
+        "unit": "read",
+        "source": "counted"
+      },
+      "picture": {
+        "kind": "screenshot",
+        "aspect": "16:10",
+        "colour": "#1d2330",
+        "label": "the layers panel"
+      }
+    },
+    "m-e1": {
+      "schema_version": "1",
+      "item_id": "m-e1",
+      "version_id": "m-e1@1",
+      "source_id": "studio-kiln",
+      "kind": "episode",
+      "title": "The Night Market",
+      "creator": {
+        "creator_id": "studio-kiln",
+        "name": "Studio Kiln"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-13T07:00:00+00:00",
+        "kind": "published"
+      },
+      "series": "Lantern Season",
+      "series_id": "lantern-season",
+      "episode": 8,
+      "of": 12,
+      "length": {
+        "value": 24,
+        "unit": "watch",
+        "source": "stated"
+      },
+      "picture": {
+        "kind": "key art",
+        "aspect": "2:3",
+        "colour": "#1a1433",
+        "label": "Lantern Season"
+      }
+    },
+    "m-e2": {
+      "schema_version": "1",
+      "item_id": "m-e2",
+      "version_id": "m-e2@1",
+      "source_id": "pier-nine",
+      "kind": "episode",
+      "title": "Low Tide",
+      "creator": {
+        "creator_id": "pier-nine",
+        "name": "Pier Nine"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-13T07:00:00+00:00",
+        "kind": "published"
+      },
+      "series": "Harbour Detectives",
+      "series_id": "harbour-detectives",
+      "episode": 3,
+      "of": 10,
+      "length": {
+        "value": 23,
+        "unit": "watch",
+        "source": "stated"
+      },
+      "picture": {
+        "kind": "key art",
+        "aspect": "2:3",
+        "colour": "#0f2b33",
+        "label": "Harbour Detectives"
+      }
+    },
+    "m-v1": {
+      "schema_version": "1",
+      "item_id": "m-v1",
+      "version_id": "m-v1@1",
+      "source_id": "slow-workshop",
+      "kind": "video",
+      "title": "Building a writing desk from one board",
+      "creator": {
+        "creator_id": "slow-workshop",
+        "name": "Slow Workshop"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-12T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 31,
+        "unit": "watch",
+        "source": "stated"
+      },
+      "picture": {
+        "kind": "video still",
+        "aspect": "16:9",
+        "colour": "#3b2a1c",
+        "label": "a desk, half built"
+      }
+    },
+    "m-v2": {
+      "schema_version": "1",
+      "item_id": "m-v2",
+      "version_id": "m-v2@1",
+      "source_id": "long-way-round",
+      "kind": "video",
+      "title": "Every bridge on the river, walked in a day",
+      "creator": {
+        "creator_id": "long-way-round",
+        "name": "Long Way Round"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-12T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 16,
+        "unit": "watch",
+        "source": "stated"
+      },
+      "picture": {
+        "kind": "video still",
+        "aspect": "16:9",
+        "colour": "#28343f",
+        "label": "a footbridge"
+      }
+    },
+    "m-v3": {
+      "schema_version": "1",
+      "item_id": "m-v3",
+      "version_id": "m-v3@1",
+      "source_id": "edge-case",
+      "kind": "video",
+      "title": "Sharpening stream (live replay)",
+      "creator": {
+        "creator_id": "edge-case",
+        "name": "Edge Case"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-11T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 122,
+        "unit": "watch",
+        "source": "stated"
+      }
+    },
+    "m-v4": {
+      "schema_version": "1",
+      "item_id": "m-v4",
+      "version_id": "m-v4@1",
+      "source_id": "cartograph-dev-log",
+      "kind": "video",
+      "title": "Devlog 41: layers, at last",
+      "creator": {
+        "creator_id": "cartograph-dev-log",
+        "name": "Cartograph Dev Log"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-12T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 9,
+        "unit": "watch",
+        "source": "stated"
+      },
+      "picture": {
+        "kind": "video still",
+        "aspect": "16:9",
+        "colour": "#1d2330",
+        "label": "a map with layers"
+      }
+    },
+    "m-v5": {
+      "schema_version": "1",
+      "item_id": "m-v5",
+      "version_id": "m-v5@1",
+      "source_id": "long-way-round",
+      "kind": "video",
+      "title": "Three knots worth knowing",
+      "creator": {
+        "creator_id": "long-way-round",
+        "name": "Long Way Round"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-10T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 6,
+        "unit": "watch",
+        "source": "stated"
+      },
+      "picture": {
+        "kind": "video still",
+        "aspect": "16:9",
+        "colour": "#2e3a2c",
+        "label": "rope on a cleat"
+      }
+    },
+    "m-m1": {
+      "schema_version": "1",
+      "item_id": "m-m1",
+      "version_id": "m-m1@1",
+      "source_id": "ines-varga",
+      "kind": "album",
+      "title": "Salt Year",
+      "creator": {
+        "creator_id": "ines-varga",
+        "name": "Ines Varga"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-13T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 38,
+        "unit": "listen",
+        "source": "stated"
+      },
+      "tracks": [
+        "Slipway",
+        "Salt Year",
+        "The 6:10",
+        "Small Hours",
+        "Ledger",
+        "Thursday",
+        "Low Tide",
+        "Mill Row",
+        "Home Light"
+      ],
+      "picture": {
+        "kind": "sleeve",
+        "aspect": "1:1",
+        "colour": "#d9d2c4",
+        "label": "Salt Year"
+      },
+      "synthetic": true
+    },
+    "m-m2": {
+      "schema_version": "1",
+      "item_id": "m-m2",
+      "version_id": "m-m2@1",
+      "source_id": "the-quiet-engine",
+      "kind": "track",
+      "title": "Paper Boats (single)",
+      "creator": {
+        "creator_id": "the-quiet-engine",
+        "name": "The Quiet Engine"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-13T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 4,
+        "unit": "listen",
+        "source": "stated"
+      },
+      "picture": {
+        "kind": "sleeve",
+        "aspect": "1:1",
+        "colour": "#f0c75e",
+        "label": "Paper Boats"
+      },
+      "synthetic": true
+    },
+    "m-m3": {
+      "schema_version": "1",
+      "item_id": "m-m3",
+      "version_id": "m-m3@1",
+      "source_id": "workbench-radio",
+      "kind": "podcast",
+      "title": "Episode 112: the people who repair clocks",
+      "creator": {
+        "creator_id": "workbench-radio",
+        "name": "Workbench Radio"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-12T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 47,
+        "unit": "listen",
+        "source": "stated"
+      },
+      "synthetic": true
+    },
+    "m-u1": {
+      "schema_version": "1",
+      "item_id": "m-u1",
+      "version_id": "m-u1@1",
+      "source_id": "studio-kiln",
+      "kind": "upcoming",
+      "title": "Lantern Season, episode 9",
+      "creator": {
+        "creator_id": "studio-kiln",
+        "name": "Studio Kiln"
+      },
+      "language": "en",
+      "text_extent": "full"
+    },
+    "m-u2": {
+      "schema_version": "1",
+      "item_id": "m-u2",
+      "version_id": "m-u2@1",
+      "source_id": "pier-nine",
+      "kind": "upcoming",
+      "title": "Harbour Detectives, episode 4",
+      "creator": {
+        "creator_id": "pier-nine",
+        "name": "Pier Nine"
+      },
+      "language": "en",
+      "text_extent": "full"
+    },
+    "d-reading-r1": {
+      "schema_version": "1",
+      "item_id": "d-reading-r1",
+      "version_id": "d-reading-r1@1",
+      "source_id": "the-long-shore",
+      "kind": "article",
+      "title": "The tide mill that grinds on the ebb",
+      "creator": {
+        "creator_id": "iris-okafor",
+        "name": "Iris Okafor"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "outlet": "The Long Shore",
+      "deck": "It has no engine, no dam and no staff. It still turns out flour for four bakeries, for two hours a day.",
+      "length": {
+        "value": 16,
+        "unit": "read",
+        "source": "counted"
+      },
+      "picture": {
+        "kind": "photograph",
+        "aspect": "3:2",
+        "colour": "#2f3330",
+        "label": "the wheel at slack water"
+      },
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "At the top of the tide the wheel turns backward for an hour, and nobody at the mill tries to stop it. The stones lift, the water does what water does, and the miller walks down to the sill with a mug and waits for the ebb."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The building is four hundred years old and has been repaired so often that its oldest part is the ironwork. Two sets of stones, one sack hoist, a wall of elm boards that swells shut in wet weather and has to be pushed. There is no engine anywhere in it, and no electricity beyond one cable that runs a lamp."
+        },
+        {
+          "kind": "paragraph",
+          "text": "It works two hours in twenty-four, and those two hours grind about three hundredweight of flour. That is enough for four bakeries and a farm shop, which is the whole of the business."
+        },
+        {
+          "kind": "quote",
+          "text": "People ask how I make it pay. It pays because it is small. If I doubled it I would need a second man, and then I would need to sell twice as much, and then I would need to grind three tides a day and I would be buying grain instead of growing it.",
+          "by": "Alice Fenwick, the miller"
+        },
+        {
+          "kind": "heading",
+          "text": "Why the ebb and not the flood",
+          "level": 3
+        },
+        {
+          "kind": "paragraph",
+          "text": "A tide mill can be built to work on either flow. This one works on the ebb because the pond behind the wall fills over six hours and empties in four, and a wheel wants a steady head rather than a large one."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The gear is oak, with apple for the teeth, because apple wears smooth instead of splintering. Fenwick replaces about a dozen teeth a year, on a bench by the door, in the weeks when the tides are poor and there is nothing to grind."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The wall itself is the expensive part. It is a scheduled monument, which means that when a stone moves nobody may simply put it back. A survey in March cost more than the year's flour sales."
+        },
+        {
+          "kind": "heading",
+          "text": "The two hours",
+          "level": 3
+        },
+        {
+          "kind": "paragraph",
+          "text": "Work starts when the water has fallen far enough to clear the wheel, which on a spring tide is about an hour and a half after high water. The sluice gate is a rack and pinion that takes two hands and most of a person's weight."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Then it is filling, watching, knocking the hopper, and sweeping. The stones have to be fed evenly or they heat, and a heated stone scorches the meal, which cannot be sold. Fenwick judges the feed by ear from the far end of the room, and stops the whole thing if the note changes."
+        },
+        {
+          "kind": "quote",
+          "text": "The grain comes from two fields I can see from the door. There is no part of this that I cannot walk to in ten minutes, and that is the whole of the design.",
+          "by": "Alice Fenwick"
+        },
+        {
+          "kind": "paragraph",
+          "text": "The flour is stoneground and wholemeal and tastes of the wheat it came from, which changes in June when the new crop comes in. Two of the bakeries have stopped buying it at least once, for the ordinary reason that a mill with no engine can also have a week with no wind to dry the grain."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Fenwick took the mill over from her uncle in 2011, when the last commercial miller on this coast retired. She had been a marine surveyor. She says the two jobs are the same job: you look at a thing that is mostly underwater and you decide what is holding it up."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The wheel was rebuilt in 2018 by a firm from the other side of the country, and it has not been touched since. The next big job is the wall, and there is no money for the wall, and there is no plan for the wall that does not involve a grant. Meanwhile the tide comes twice a day and the stones turn for two hours, and the flour goes out on a bicycle."
+        }
+      ]
+    },
+    "d-reading-r2": {
+      "schema_version": "1",
+      "item_id": "d-reading-r2",
+      "version_id": "d-reading-r2@1",
+      "source_id": "outpost",
+      "kind": "article",
+      "title": "Seven winters of measuring one tree",
+      "creator": {
+        "creator_id": "bram-holt",
+        "name": "Bram Holt"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "outlet": "Outpost",
+      "length": {
+        "value": 12,
+        "unit": "read",
+        "source": "counted"
+      },
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "The tree is a sessile oak on the parish boundary, and I have measured it every January since 2019, with a tape, at the same height above the ground, in the same week of the month. This is the record, and what I think it shows."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The first measurement was 212 centimetres. The seventh was 224. If you divide that by seven you get a tidy number and a false one, because the growth did not happen evenly and two of the seven winters were not winters."
+        },
+        {
+          "kind": "quote",
+          "text": "A record kept badly for seven years is worth more than a record designed well and kept for seven months.",
+          "by": "Ellen Marsh, who taught me the tape method"
+        },
+        {
+          "kind": "paragraph",
+          "text": "Winter one: 212. I was measuring at chest height because that was convenient, and I have kept to it, which means the number describes a tree at a height that was chosen by my own arm."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Winter two: 215. The tape had stretched. I bought a steel one and started again, and the two records do not join, so the series now has a seam in it that I cannot remove."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Winter three: 217. This is the year a neighbouring ash came down and the oak got light on its western side for the first time in decades. The ring of growth at the base, which a friend read for me, is wide on that side."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Winter four: 219. Nothing happened. It was a cold spring and a dry June and the tree did what trees do in a bad year, which is almost nothing, invisibly, at a scale of time I cannot see."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Winter five: 220. I began measuring the ground as well, because a tape around a trunk says nothing about what the roots are doing, and I had started to suspect that the interesting part of the tree is the part I cannot measure."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Winter six: 222. Two centimetres. I checked it four times on the day, and then again in February, and it stayed two centimetres, so it is in the record as two."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Winter seven: 224. The tree is now taller than the tape. I have started using a ladder, which means the height has changed and the record has another seam."
+        },
+        {
+          "kind": "paragraph",
+          "text": "What the seven numbers show, I think, is mostly me: a man who moved the height, changed the tape, skipped a February, and got better at standing still. The tree grew a little in the middle of all that."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Next January I will do it again, and I will write down the weather first, because the weather is the only part of this that I can still be wrong about on the day."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Winter eight is not due for another two months and I am already thinking about it, which is the part of a long record that nobody warns you about: it stops being about the tree and starts being about the keeping."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The tape hangs on a nail by the door. The notebook has a coffee ring on the cover and the first page has a height on it that I now know was wrong by three centimetres, and I have left it in, because a record with its mistakes in it is the only kind that can be trusted."
+        }
+      ]
+    },
+    "d-reading-r3": {
+      "schema_version": "1",
+      "item_id": "d-reading-r3",
+      "version_id": "d-reading-r3@1",
+      "source_id": "the-long-shore",
+      "kind": "article",
+      "title": "The recipe book the harbour bakery lost twice",
+      "creator": {
+        "creator_id": "neve-sandberg",
+        "name": "Neve Sandberg"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "outlet": "The Long Shore",
+      "deck": "A ledger of forty-one loaves, written by three hands, found in a box of tide tables.",
+      "length": {
+        "value": 9,
+        "unit": "read",
+        "source": "counted"
+      },
+      "picture": {
+        "kind": "photograph",
+        "aspect": "2:3",
+        "colour": "#4a4136",
+        "label": "the ledger, open"
+      },
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "The book is a hardbacked accounts ledger, the sort a shop would have kept its debts in, and the first eleven pages are a fortnight of somebody else's groceries. The recipes start on page twelve, in pencil, in a hand that presses hard."
+        },
+        {
+          "kind": "paragraph",
+          "text": "It came to the museum in a box of tide tables, which is where it had been for thirty years, because the person who donated the box was told it was a box of tide tables."
+        },
+        {
+          "kind": "paragraph",
+          "text": "There are forty-one recipes, and the ones worth reading are not the bread. They are the notes in the margin: 'too salt when the wind is east', 'this one rises while the kettle boils, so do it first'."
+        },
+        {
+          "kind": "quote",
+          "text": "The book is not a recipe book. It is a record of a kitchen arguing with the weather for sixty years.",
+          "by": "Ida Petrie, the museum's archivist"
+        },
+        {
+          "kind": "heading",
+          "text": "Three hands",
+          "level": 3
+        },
+        {
+          "kind": "paragraph",
+          "text": "The first hand writes to 1948 and uses ounces. The second starts in 1951, uses pounds, and crosses out most of the first hand's sugar. The third is a child's, and appears only in the margins, and asks questions that nobody answered."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The bakery closed in 1994. The oven was taken out in 1996 and is now a bench outside a garden centre on the coast road, which is where the second half of this story went."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Petrie has been transcribing the book for two years, at the rate of about four pages a month, because the pencil is soft and the paper is foxed and the whole thing has to be photographed before it is touched."
+        },
+        {
+          "kind": "quote",
+          "text": "Every transcription is a translation. I have written 'fold' where she wrote a word that is not fold, and I will put a note in the margin saying so.",
+          "by": "Ida Petrie"
+        },
+        {
+          "kind": "paragraph",
+          "text": "The book will be on display for six weeks from Saturday, open at the page with the saffron buns, under a case that keeps the light off it. After that it goes back into the dark, which is the only thing that has ever preserved it."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The museum has also put the forty-one recipes online, all of them, including the four that nobody can read. It seemed wrong to choose."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The oven that came out in 1996 is the reason the recipes read the way they do. It was a brick oven with no thermostat, so every temperature in the book is a description: a hand held in the mouth for a count, a loaf that sounds hollow, a tray that browns in the time it takes to walk to the harbour and back."
+        },
+        {
+          "kind": "paragraph",
+          "text": "That is why the modern bakers who have tried the book cannot reproduce it. The instructions are not incomplete. They are complete about a building that no longer exists."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The last page has a list of names and a date, 1961, and no explanation. Petrie thinks it is a rota. It is forty-one names, one for each recipe, which is either a coincidence or the tidiest thing in the whole book."
+        }
+      ]
+    },
+    "d-reading-r4": {
+      "schema_version": "1",
+      "item_id": "d-reading-r4",
+      "version_id": "d-reading-r4@1",
+      "source_id": "kite-comb",
+      "kind": "article",
+      "title": "The bus that waits for the 6:40",
+      "creator": {
+        "creator_id": "kite-comb",
+        "name": "Kite & Comb"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "outlet": "Kite & Comb",
+      "deck": "A timetable change of two minutes that has taken four years to agree.",
+      "length": {
+        "value": 3,
+        "unit": "read",
+        "source": "counted"
+      },
+      "picture": {
+        "kind": "photograph",
+        "aspect": "16:9",
+        "colour": "#28323f",
+        "label": "the stand at the station"
+      },
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "From Monday the 17A will hold at the station for two minutes longer, so that the 6:40 arrival has time to reach it. The change was requested in 2022 by the parish council and refused twice on the grounds that it would make the service late."
+        },
+        {
+          "kind": "paragraph",
+          "text": "It will make the service late, by about ninety seconds, for the six passengers who stay on past the hospital."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The operator has agreed to try it for twelve weeks and to count what happens."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The two minutes are not new time. They were already in the timetable at the depot, where the bus sat with its doors open and nobody on it."
+        }
+      ]
+    },
+    "d-reading-r5": {
+      "schema_version": "1",
+      "item_id": "d-reading-r5",
+      "version_id": "d-reading-r5@1",
+      "source_id": "outpost",
+      "kind": "article",
+      "title": "A correction, and an apology",
+      "creator": {
+        "creator_id": "outpost",
+        "name": "Outpost"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "outlet": "Outpost",
+      "length": {
+        "value": 2,
+        "unit": "read",
+        "source": "counted"
+      },
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "Last Friday we printed that the harbour wall had been closed for repair. It has not been closed. It was closed for one afternoon in October, for a survey, and the notice we read was the October one."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The error was ours and not the harbour board's, and it was in a paragraph that also contained the word urgent, which made it worse."
+        },
+        {
+          "kind": "paragraph",
+          "text": "We have corrected the online copy. The printed copy is what it is, and this is the correction."
+        }
+      ]
+    },
+    "d-reading-r6": {
+      "schema_version": "1",
+      "item_id": "d-reading-r6",
+      "version_id": "d-reading-r6@1",
+      "source_id": "the-long-shore",
+      "kind": "article",
+      "title": "What the harbour wall is actually made of",
+      "creator": {
+        "creator_id": "halvard-rue",
+        "name": "Halvard Rue"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "outlet": "The Long Shore",
+      "deck": "Not stone all the way down. A core sample answers a question the town has argued about since 1974.",
+      "length": {
+        "value": 5,
+        "unit": "read",
+        "source": "counted"
+      },
+      "picture": {
+        "kind": "photograph",
+        "aspect": "1:1",
+        "colour": "#3b3a35",
+        "label": "a core sample on a bench"
+      },
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "The core is eleven centimetres across and 2.4 metres long, and it sits on a trestle in the harbour office where anyone can look at it. The town has been arguing about the wall since 1974, when a lorry went through the top course and the repair was done in a hurry."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The top 40 centimetres are granite, set in a hard grey mortar. Below that is a rubble core of beach stone and lime, and below that, at 1.9 metres, is a layer of compacted clay that nobody expected."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The clay is why the wall leaks in one place and not another, and why the 2019 grouting programme worked at the north end and did nothing at all at the south."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The survey was paid for by the yacht club, which wanted to know whether its moorings were sheltered by a wall or by a rumour."
+        },
+        {
+          "kind": "paragraph",
+          "text": "They are sheltered by a wall. The report says the wall is sound and will need attention in about fifteen years, which is the answer that costs the least and satisfies nobody."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The core sample is to go to the school in the spring, where it will be the single heaviest object in the science cupboard."
+        }
+      ]
+    },
+    "d-reading-r7": {
+      "schema_version": "1",
+      "item_id": "d-reading-r7",
+      "version_id": "d-reading-r7@1",
+      "source_id": "second-window",
+      "kind": "video",
+      "title": "Rebuilding a herring boat by eye",
+      "creator": {
+        "creator_id": "second-window",
+        "name": "Second Window"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-12T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 21,
+        "unit": "watch",
+        "source": "stated"
+      },
+      "picture": {
+        "kind": "video still",
+        "aspect": "16:9",
+        "colour": "#2c3b3e",
+        "label": "the hull, right way up"
+      }
+    },
+    "d-watching-e1": {
+      "schema_version": "1",
+      "item_id": "d-watching-e1",
+      "version_id": "d-watching-e1@1",
+      "source_id": "tamarind-studio",
+      "kind": "episode",
+      "title": "The Tuesday Boat",
+      "creator": {
+        "creator_id": "tamarind-studio",
+        "name": "Tamarind Studio"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-13T07:00:00+00:00",
+        "kind": "published"
+      },
+      "series": "Tidewater",
+      "series_id": "tidewater",
+      "episode": 5,
+      "of": 8,
+      "length": {
+        "value": 31,
+        "unit": "watch",
+        "source": "stated"
+      },
+      "picture": {
+        "kind": "key art",
+        "aspect": "2:3",
+        "colour": "#1c2a30",
+        "label": "Tidewater"
+      }
+    },
+    "d-watching-e2": {
+      "schema_version": "1",
+      "item_id": "d-watching-e2",
+      "version_id": "d-watching-e2@1",
+      "source_id": "tamarind-studio",
+      "kind": "episode",
+      "title": "Slack Water",
+      "creator": {
+        "creator_id": "tamarind-studio",
+        "name": "Tamarind Studio"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-13T07:00:00+00:00",
+        "kind": "published"
+      },
+      "series": "Tidewater",
+      "series_id": "tidewater",
+      "episode": 6,
+      "of": 8,
+      "length": {
+        "value": 29,
+        "unit": "watch",
+        "source": "stated"
+      },
+      "picture": {
+        "kind": "key art",
+        "aspect": "2:3",
+        "colour": "#22303a",
+        "label": "Tidewater"
+      }
+    },
+    "d-watching-e3": {
+      "schema_version": "1",
+      "item_id": "d-watching-e3",
+      "version_id": "d-watching-e3@1",
+      "source_id": "kettle-rye-studio",
+      "kind": "episode",
+      "title": "Salt, Fat, Patience",
+      "creator": {
+        "creator_id": "kettle-rye-studio",
+        "name": "Kettle & Rye Studio"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-13T07:00:00+00:00",
+        "kind": "published"
+      },
+      "series": "The Long Kitchen",
+      "series_id": "the-long-kitchen",
+      "episode": 2,
+      "of": 6,
+      "length": {
+        "value": 26,
+        "unit": "watch",
+        "source": "stated"
+      },
+      "picture": {
+        "kind": "key art",
+        "aspect": "2:3",
+        "colour": "#3a2418",
+        "label": "The Long Kitchen"
+      }
+    },
+    "d-watching-e4": {
+      "schema_version": "1",
+      "item_id": "d-watching-e4",
+      "version_id": "d-watching-e4@1",
+      "source_id": "fen-field",
+      "kind": "episode",
+      "title": "Last Stop, Anyone",
+      "creator": {
+        "creator_id": "fen-field",
+        "name": "Fen & Field"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-13T07:00:00+00:00",
+        "kind": "published"
+      },
+      "series": "Night Bus",
+      "series_id": "night-bus",
+      "episode": 1,
+      "of": 4,
+      "length": {
+        "value": 24,
+        "unit": "watch",
+        "source": "stated"
+      },
+      "picture": {
+        "kind": "key art",
+        "aspect": "2:3",
+        "colour": "#151821",
+        "label": "Night Bus"
+      }
+    },
+    "d-watching-v1": {
+      "schema_version": "1",
+      "item_id": "d-watching-v1",
+      "version_id": "d-watching-v1@1",
+      "source_id": "second-window",
+      "kind": "video",
+      "title": "One plank, one chair, three hours",
+      "creator": {
+        "creator_id": "second-window",
+        "name": "Second Window"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-13T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 18,
+        "unit": "watch",
+        "source": "stated"
+      },
+      "picture": {
+        "kind": "video still",
+        "aspect": "16:9",
+        "colour": "#3a2c20",
+        "label": "a chair, half made"
+      }
+    },
+    "d-watching-v2": {
+      "schema_version": "1",
+      "item_id": "d-watching-v2",
+      "version_id": "d-watching-v2@1",
+      "source_id": "second-window",
+      "kind": "video",
+      "title": "How a rope walker lays a hundred fathoms",
+      "creator": {
+        "creator_id": "second-window",
+        "name": "Second Window"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-12T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 12,
+        "unit": "watch",
+        "source": "stated"
+      },
+      "picture": {
+        "kind": "video still",
+        "aspect": "16:9",
+        "colour": "#2f3628",
+        "label": "the rope walk"
+      }
+    },
+    "d-watching-v3": {
+      "schema_version": "1",
+      "item_id": "d-watching-v3",
+      "version_id": "d-watching-v3@1",
+      "source_id": "bench-dog",
+      "kind": "video",
+      "title": "I fixed the door for a year",
+      "creator": {
+        "creator_id": "bench-dog",
+        "name": "Bench Dog"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-11T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 9,
+        "unit": "watch",
+        "source": "stated"
+      },
+      "picture": {
+        "kind": "video still",
+        "aspect": "16:9",
+        "colour": "#332c26",
+        "label": "a workshop door"
+      }
+    },
+    "d-watching-v4": {
+      "schema_version": "1",
+      "item_id": "d-watching-v4",
+      "version_id": "d-watching-v4@1",
+      "source_id": "the-slow-mile",
+      "kind": "video",
+      "title": "Walking the whole sea wall at low water",
+      "creator": {
+        "creator_id": "the-slow-mile",
+        "name": "The Slow Mile"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-13T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 22,
+        "unit": "watch",
+        "source": "stated"
+      },
+      "picture": {
+        "kind": "video still",
+        "aspect": "16:9",
+        "colour": "#26333a",
+        "label": "the sea wall"
+      }
+    },
+    "d-watching-v5": {
+      "schema_version": "1",
+      "item_id": "d-watching-v5",
+      "version_id": "d-watching-v5@1",
+      "source_id": "quiet-signal",
+      "kind": "video",
+      "title": "A kettle, a whistle and a bad idea",
+      "creator": {
+        "creator_id": "quiet-signal",
+        "name": "Quiet Signal"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-13T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 7,
+        "unit": "watch",
+        "source": "stated"
+      },
+      "picture": {
+        "kind": "video still",
+        "aspect": "16:9",
+        "colour": "#2b2b33",
+        "label": "a kettle on a bench"
+      }
+    },
+    "d-watching-v6": {
+      "schema_version": "1",
+      "item_id": "d-watching-v6",
+      "version_id": "d-watching-v6@1",
+      "source_id": "quiet-signal",
+      "kind": "video",
+      "title": "Wiring a lamp for the shed",
+      "creator": {
+        "creator_id": "quiet-signal",
+        "name": "Quiet Signal"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-13T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 11,
+        "unit": "watch",
+        "source": "stated"
+      }
+    },
+    "d-watching-v7": {
+      "schema_version": "1",
+      "item_id": "d-watching-v7",
+      "version_id": "d-watching-v7@1",
+      "source_id": "nine-volt-kitchen",
+      "kind": "video",
+      "title": "Twenty knives, one sharpening stone",
+      "creator": {
+        "creator_id": "nine-volt-kitchen",
+        "name": "Nine Volt Kitchen"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-12T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 34,
+        "unit": "watch",
+        "source": "stated"
+      },
+      "picture": {
+        "kind": "video still",
+        "aspect": "16:9",
+        "colour": "#26262a",
+        "label": "twenty knives"
+      }
+    },
+    "d-watching-v8": {
+      "schema_version": "1",
+      "item_id": "d-watching-v8",
+      "version_id": "d-watching-v8@1",
+      "source_id": "second-window",
+      "kind": "video",
+      "title": "Three joints without a screw",
+      "creator": {
+        "creator_id": "second-window",
+        "name": "Second Window"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "length": {
+        "value": 15,
+        "unit": "watch",
+        "source": "stated"
+      },
+      "picture": {
+        "kind": "video still",
+        "aspect": "16:9",
+        "colour": "#3a2c20",
+        "label": "a dovetail"
+      }
+    },
+    "d-watching-a1": {
+      "schema_version": "1",
+      "item_id": "d-watching-a1",
+      "version_id": "d-watching-a1@1",
+      "source_id": "the-long-shore",
+      "kind": "article",
+      "title": "The season of the six o'clock ferry",
+      "creator": {
+        "creator_id": "iris-okafor",
+        "name": "Iris Okafor"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "outlet": "The Long Shore",
+      "deck": "What a small boat does for a town when the last train has already gone.",
+      "length": {
+        "value": 8,
+        "unit": "read",
+        "source": "counted"
+      },
+      "picture": {
+        "kind": "photograph",
+        "aspect": "16:9",
+        "colour": "#20303c",
+        "label": "the ferry at dusk"
+      },
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "The 6:10 out of the east slip carries, on an average evening in November, nine people and one bicycle. In July it carries sixty and no room for the bicycle. The operator runs it anyway, all year, because the licence is for the year."
+        },
+        {
+          "kind": "paragraph",
+          "text": "I have taken that boat four nights a week since the clocks changed. It is not a service. It is a room that moves."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The conductor knows which of us are going home and which are going out, and treats us differently. The people going out get told which door to use at the other end. The people going home get left alone."
+        },
+        {
+          "kind": "quote",
+          "text": "If the boat stopped I would still get home. I would just get home somewhere else, and I would never see anybody on the way.",
+          "by": "Jean Mercer, who has taken the 6:10 for eleven years"
+        },
+        {
+          "kind": "paragraph",
+          "text": "The economics are miserable and everybody on the boat knows them. The fare covers a fifth of the fuel. The county pays the rest under a contract that is renewed every three years and fought over every time."
+        },
+        {
+          "kind": "paragraph",
+          "text": "What the contract cannot count is the part that happens on the water. Two men who had not spoken since a row about a fence talked for the whole crossing in October. A child learned to read a tide chart from the conductor. I have filed three stories that began as overheard sentences."
+        },
+        {
+          "kind": "paragraph",
+          "text": "In December the timetable changes and the last boat goes at 5:40 for six weeks, because the crew have to take leave. Everybody on board has an opinion about this and nobody has a plan for it."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The season, then, is not weather. It is the six weeks when the town goes back to being a place you have to leave by road."
+        }
+      ]
+    },
+    "d-quiet-q1": {
+      "schema_version": "1",
+      "item_id": "d-quiet-q1",
+      "version_id": "d-quiet-q1@1",
+      "source_id": "the-long-shore",
+      "kind": "article",
+      "title": "A room with one window, and what it taught me about waiting",
+      "creator": {
+        "creator_id": "iris-okafor",
+        "name": "Iris Okafor"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "outlet": "The Long Shore",
+      "deck": "I spent a month in a hospital corridor. The light moved and almost nothing else did.",
+      "length": {
+        "value": 11,
+        "unit": "read",
+        "source": "counted"
+      },
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "The room had one window, high up, and it faced a wall. Between the window and the wall was an air shaft, and at eleven in the morning the sun crossed the shaft and put a shape on the plaster that lasted about twenty minutes."
+        },
+        {
+          "kind": "paragraph",
+          "text": "I was there because my father was there, and I had come to be a person in a chair. The chair was the fixed point. Everything else in the month was weather."
+        },
+        {
+          "kind": "quote",
+          "text": "The nurses told me I should go home and rest. I said I was resting. I was, in a way that had no name before that room.",
+          "by": "the author"
+        },
+        {
+          "kind": "paragraph",
+          "text": "The corridor did have a shape. Six in the morning was the trolley, which sounded like a gate opening. Nine was the ward round, which sounded like a meeting. Two was quiet, and quiet was when you noticed the lift."
+        },
+        {
+          "kind": "paragraph",
+          "text": "I read nothing for eleven days. This surprised me more than anything else in the month. I had brought four books and a pen, and I sat with them unopened and did not want them."
+        },
+        {
+          "kind": "paragraph",
+          "text": "What I did instead was learn the wall. There is a crack in the plaster above the third window ledge that looks like a river delta, and below it a patch where a bracket used to be. I could draw both from memory now, and I never once described them to my father, because he could not see that wall."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Waiting is not empty. It is full of small appointments that nobody made. The drug round at four. The tea at half past. The moment at eleven when the sun crosses the shaft and the plaster goes yellow and the room, for twenty minutes, is not a corridor."
+        },
+        {
+          "kind": "paragraph",
+          "text": "My father came home on the twenty-ninth day. He does not remember the room. He remembers the food, and one nurse, and a bird that got into the stairwell. He remembers nothing about the light, which is, I think, the whole point of my remembering it."
+        },
+        {
+          "kind": "paragraph",
+          "text": "I have been back once since. The corridor has been repainted and the crack above the ledge is gone. The window is still there and still faces the wall, and at eleven in the morning, if the sun is out, the shape still crosses the plaster for about twenty minutes."
+        },
+        {
+          "kind": "paragraph",
+          "text": "I did not stay to watch it. I had an appointment, and then a train, and the rest of the month, which is now three years ago, has arranged itself around that twenty minutes."
+        }
+      ]
+    },
+    "d-quiet-q2": {
+      "schema_version": "1",
+      "item_id": "d-quiet-q2",
+      "version_id": "d-quiet-q2@1",
+      "source_id": "tamarind-studio",
+      "kind": "album",
+      "title": "Low Water",
+      "creator": {
+        "creator_id": "tamarind-studio",
+        "name": "Tamarind Studio"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-13T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 34,
+        "unit": "listen",
+        "source": "stated"
+      },
+      "tracks": [
+        "Slack",
+        "Low Water",
+        "The Room With One Window",
+        "Six Bells",
+        "Trolley",
+        "Eleven",
+        "Repaint",
+        "Last Crossing"
+      ],
+      "picture": {
+        "kind": "sleeve",
+        "aspect": "1:1",
+        "colour": "#dcd6c8",
+        "label": "Low Water"
+      },
+      "synthetic": true
+    },
+    "d-heavy-h1": {
+      "schema_version": "1",
+      "item_id": "d-heavy-h1",
+      "version_id": "d-heavy-h1@1",
+      "source_id": "the-long-shore",
+      "kind": "article",
+      "title": "The ferry, the county and the fourteen-year contract",
+      "creator": {
+        "creator_id": "iris-okafor",
+        "name": "Iris Okafor"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "outlet": "The Long Shore",
+      "deck": "Two boats, one slip and a clause nobody read until it was the only thing left to argue about.",
+      "length": {
+        "value": 15,
+        "unit": "read",
+        "source": "counted"
+      },
+      "picture": {
+        "kind": "photograph",
+        "aspect": "3:2",
+        "colour": "#22333d",
+        "label": "the slip at high water"
+      },
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "The contract runs to 2038 and it was signed in a room with no windows by four people, two of whom are dead. It says the operator will run the crossing every day of the year, and it says what happens if the boat breaks, and it does not say what happens if the slip breaks."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The slip broke in February. Not badly, and not for long, but the repair needed a permit from the county and the permit needed a survey and the survey needed a spring tide, and by the time all three had happened the boat had been tied up for nineteen days."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Under the contract the operator was still paid. Under the contract the operator also still owed the crossing, which it could not make, so the two halves of the same clause cancelled each other out and the county's lawyers and the operator's lawyers wrote to each other for four months."
+        },
+        {
+          "kind": "quote",
+          "text": "We could have settled it in a week if anyone had been able to say who owned the slip. Nobody could, so nobody did.",
+          "by": "a county officer, who asked not to be named"
+        },
+        {
+          "kind": "heading",
+          "text": "Who owns the slip",
+          "level": 3
+        },
+        {
+          "kind": "paragraph",
+          "text": "The harbour board owns the water. The county owns the quay. The slip itself was built in 1908 by a company that was wound up in 1961, and its freehold has passed by inference three times and by deed once, and the deed describes a parcel by reference to a wall that was demolished in 1979."
+        },
+        {
+          "kind": "paragraph",
+          "text": "There is a file. I have seen the file. It is two inches thick and it contains four maps, none of which agree about where the wall was."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The practical answer everybody uses is that the county repairs the slip because the county has the equipment, and that the harbour board pays a third because the harbour board has the budget line, and that the rest is found by not doing something else."
+        },
+        {
+          "kind": "heading",
+          "text": "Nineteen days",
+          "level": 3
+        },
+        {
+          "kind": "paragraph",
+          "text": "In the nineteen days the boat did not run, the town's two taxis did very well and the shop by the slip lost about a fifth of its takings. The school's swimming lessons moved to a pool forty minutes away and half the class stopped going."
+        },
+        {
+          "kind": "quote",
+          "text": "If it happens again in winter, we will lose the shop. That is not a figure of speech. That is the arithmetic of a nineteen-day month in January.",
+          "by": "Sadie Vane, who runs the shop"
+        },
+        {
+          "kind": "paragraph",
+          "text": "The new agreement, which will be signed in the spring, moves the slip into the operator's lease and pays the operator to maintain it. It is a tidier arrangement, and it means that the next time the slip breaks, the argument will be between two parties who both have the invoice."
+        },
+        {
+          "kind": "paragraph",
+          "text": "It also means that the crossing can be cut to a seasonal timetable without anyone having to admit that is what is happening. The clause that guarantees every day of the year does not survive the redraft. I have read the draft. It says most days."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The boat is running now. It was full on Tuesday, in the rain, with the tide coming over the outer wall and the deck lights on at half past four in the afternoon, which is the hour when everybody on it stops talking and looks at the water."
+        }
+      ]
+    },
+    "d-heavy-h2": {
+      "schema_version": "1",
+      "item_id": "d-heavy-h2",
+      "version_id": "d-heavy-h2@1",
+      "source_id": "outpost",
+      "kind": "article",
+      "title": "What the town lost when the market moved indoors",
+      "creator": {
+        "creator_id": "bram-holt",
+        "name": "Bram Holt"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "outlet": "Outpost",
+      "length": {
+        "value": 12,
+        "unit": "read",
+        "source": "counted"
+      },
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "The covered market opened in 1998 and it has been warm, dry and half empty ever since. Before that the stalls stood in the square on Fridays and Saturdays, in all weathers, and there were more of them."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The move was not a mistake. The traders asked for it. The fishmonger's hands were the argument: ten winters of ice and salt and no gloves, and a lease on a heated unit made a difference to a man's life."
+        },
+        {
+          "kind": "paragraph",
+          "text": "What the move cost was the walk. In the square the market was the shortest path between the bus stop and the bank, so everybody crossed it. Inside the market building, the market is the destination, and people who are not going to the market do not pass through it."
+        },
+        {
+          "kind": "quote",
+          "text": "They came in because it was raining and they bought a cabbage. We have never solved the rain problem in here, because in here it does not rain.",
+          "by": "a stallholder of twenty-nine years"
+        },
+        {
+          "kind": "paragraph",
+          "text": "The stall count is now nine on a Friday and six on a Saturday. The lease requires eleven. The difference is made up by a bakery that comes in from the next town and by a charity that uses two tables and sells nothing."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The hall is also, since 2014, the only indoor public space in the town that is not a pub. The baby group meets in it on Tuesdays. The food bank uses the back two bays. When the market is not there, the building is not empty, it is just not a market."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The council has a plan for the front, which is to open the whole south wall in summer so that the stalls spill into the square. It has had this plan since 2019. It costs about a sixth of what the roof cost, and the roof is the item that keeps being put in front of it."
+        },
+        {
+          "kind": "paragraph",
+          "text": "I asked four traders what they would do if the market closed. Three said they would stop and one said she would go online, and none of them thought the building would be the thing that decided it."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The last Friday I was there, it rained hard all morning and the hall was warm and loud. There were nine stalls, a baby group, two men mending a bicycle and a queue for the fish. It was, if you did not count the empty bays, exactly what a market is supposed to be."
+        },
+        {
+          "kind": "paragraph",
+          "text": "That is the whole of the problem, and I do not have a suggestion, and I do not think the council does either."
+        },
+        {
+          "kind": "paragraph",
+          "text": "There is a version of this story in which the market is a victim of the car park, and it is not true. The car park was built in 1998 for the market, and it is full on Saturdays, and the people who use it walk past the market building to the high street because the high street is where the other shops are."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The covered hall was also the last place in town where you could buy a single potato and a quarter of tea from two different people who knew your name, and it is now one of two places, and the other is a garage."
+        },
+        {
+          "kind": "paragraph",
+          "text": "What would fix it is not a building. It is eleven more stalls, and eleven more stalls need eleven more traders, and traders go where the walk is."
+        }
+      ]
+    },
+    "d-heavy-h3": {
+      "schema_version": "1",
+      "item_id": "d-heavy-h3",
+      "version_id": "d-heavy-h3@1",
+      "source_id": "the-long-shore",
+      "kind": "article",
+      "title": "The last school crossing",
+      "creator": {
+        "creator_id": "neve-sandberg",
+        "name": "Neve Sandberg"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "outlet": "The Long Shore",
+      "deck": "Forty-one years at the same kerb, and the council has finally counted the children.",
+      "length": {
+        "value": 9,
+        "unit": "read",
+        "source": "counted"
+      },
+      "picture": {
+        "kind": "photograph",
+        "aspect": "4:3",
+        "colour": "#3b3a2f",
+        "label": "a lollipop sign against a wall"
+      },
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "The count is done twice a year, in the same week, at the same hour. This year it found four children crossing at eight in the morning, which is one fewer than the number the county uses to keep a crossing open."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The lollipop woman has been at that kerb since 1985. She knows the four children by name and she knows their parents, and she knows the two who are not counted because they cross at a different time."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The county's rule is arithmetic, and the arithmetic does not include the two boys who come at ten past eight because one of them has a paper round."
+        }
+      ]
+    },
+    "d-heavy-h4": {
+      "schema_version": "1",
+      "item_id": "d-heavy-h4",
+      "version_id": "d-heavy-h4@1",
+      "source_id": "the-long-shore",
+      "kind": "article",
+      "title": "A short history of the town's two clocks",
+      "creator": {
+        "creator_id": "halvard-rue",
+        "name": "Halvard Rue"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "outlet": "The Long Shore",
+      "length": {
+        "value": 6,
+        "unit": "read",
+        "source": "counted"
+      },
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "There are two public clocks in the town and they have not agreed since 1994. The one above the bank is set by the man who winds it, who keeps it four minutes fast on purpose. The one on the church tower is set by the railway."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The four minutes come from a football match. The bank's manager in 1994 missed the kick-off of a cup tie by four minutes and decided that his clock would never be responsible for such a thing again."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The church clock is on the railway's time because the railway paid for the mechanism in 1871 and installed it with an electric connection. When the connection failed in the nineties the church kept the last time it had, and set it by the station from then on."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Both clocks are correct. Neither will move. The town has been four minutes long for thirty years and mostly likes it."
+        }
+      ]
+    },
+    "d-heavy-h5": {
+      "schema_version": "1",
+      "item_id": "d-heavy-h5",
+      "version_id": "d-heavy-h5@1",
+      "source_id": "kite-comb",
+      "kind": "article",
+      "title": "Why the lifeboat is painted that colour",
+      "creator": {
+        "creator_id": "kite-comb",
+        "name": "Kite & Comb"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "outlet": "Kite & Comb",
+      "deck": "The answer is in a photograph from 1921 and a paint order from 2019.",
+      "length": {
+        "value": 5,
+        "unit": "read",
+        "source": "counted"
+      },
+      "picture": {
+        "kind": "photograph",
+        "aspect": "1:1",
+        "colour": "#26405a",
+        "label": "the bow, out of water"
+      },
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "The lifeboat is orange because of a photograph. In 1921 the station painted its boat to match the other boats on the coast, which is to say grey, and it was hit by a steamer in fog four months later because nobody could see it."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The boat has been orange since 1922. The shade has drifted about four times, because paint is mixed in buckets and the buckets come from different suppliers."
+        },
+        {
+          "kind": "paragraph",
+          "text": "In 2019 the station tried to standardise the colour against a modern chart and found that the 1922 paint, when compared with every photograph they had, was closer to the current code than the two codes either side of it."
+        },
+        {
+          "kind": "paragraph",
+          "text": "So the boat is painted to a colour that was chosen by eye in a shed in 1922 and happened to be the right one, and the chart is now checked against the boat rather than the other way round."
+        }
+      ]
+    },
+    "d-heavy-h6": {
+      "schema_version": "1",
+      "item_id": "d-heavy-h6",
+      "version_id": "d-heavy-h6@1",
+      "source_id": "the-long-shore",
+      "kind": "article",
+      "title": "A week of eating from the allotment, in November",
+      "creator": {
+        "creator_id": "iris-okafor",
+        "name": "Iris Okafor"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "outlet": "The Long Shore",
+      "deck": "Seven days, two rows of beds and one honesty box.",
+      "length": {
+        "value": 7,
+        "unit": "read",
+        "source": "counted"
+      },
+      "picture": {
+        "kind": "photograph",
+        "aspect": "3:2",
+        "colour": "#2e3528",
+        "label": "the beds in drizzle"
+      }
+    },
+    "d-heavy-h7": {
+      "schema_version": "1",
+      "item_id": "d-heavy-h7",
+      "version_id": "d-heavy-h7@1",
+      "source_id": "outpost",
+      "kind": "article",
+      "title": "The pump that nobody can find",
+      "creator": {
+        "creator_id": "outpost",
+        "name": "Outpost"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "outlet": "Outpost",
+      "length": {
+        "value": 4,
+        "unit": "read",
+        "source": "counted"
+      }
+    },
+    "d-heavy-h8": {
+      "schema_version": "1",
+      "item_id": "d-heavy-h8",
+      "version_id": "d-heavy-h8@1",
+      "source_id": "the-long-shore",
+      "kind": "article",
+      "title": "Notes from the harbour board, October",
+      "creator": {
+        "creator_id": "the-long-shore",
+        "name": "The Long Shore"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "outlet": "The Long Shore",
+      "length": {
+        "value": 3,
+        "unit": "read",
+        "source": "counted"
+      }
+    },
+    "d-heavy-h9": {
+      "schema_version": "1",
+      "item_id": "d-heavy-h9",
+      "version_id": "d-heavy-h9@1",
+      "source_id": "the-long-shore",
+      "kind": "article",
+      "title": "A beginner's guide to reading a tide table",
+      "creator": {
+        "creator_id": "halvard-rue",
+        "name": "Halvard Rue"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "outlet": "The Long Shore",
+      "length": {
+        "value": 6,
+        "unit": "read",
+        "source": "counted"
+      },
+      "picture": {
+        "kind": "photograph",
+        "aspect": "4:3",
+        "colour": "#3a3f45",
+        "label": "a tide table on a nail"
+      }
+    },
+    "d-heavy-h10": {
+      "schema_version": "1",
+      "item_id": "d-heavy-h10",
+      "version_id": "d-heavy-h10@1",
+      "source_id": "the-long-shore",
+      "kind": "article",
+      "title": "The repair café, three years on",
+      "creator": {
+        "creator_id": "neve-sandberg",
+        "name": "Neve Sandberg"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "outlet": "The Long Shore",
+      "deck": "Four hundred and twelve things mended, and one kettle nobody will touch.",
+      "length": {
+        "value": 8,
+        "unit": "read",
+        "source": "counted"
+      },
+      "picture": {
+        "kind": "photograph",
+        "aspect": "3:2",
+        "colour": "#332b24",
+        "label": "a bench of tools"
+      }
+    },
+    "d-heavy-h11": {
+      "schema_version": "1",
+      "item_id": "d-heavy-h11",
+      "version_id": "d-heavy-h11@1",
+      "source_id": "mist-compass",
+      "kind": "article",
+      "title": "Changelog: the tide app gets offline charts",
+      "creator": {
+        "creator_id": "mist-compass",
+        "name": "Mist & Compass"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "outlet": "Mist & Compass",
+      "length": {
+        "value": 2,
+        "unit": "read",
+        "source": "counted"
+      }
+    },
+    "d-heavy-h12": {
+      "schema_version": "1",
+      "item_id": "d-heavy-h12",
+      "version_id": "d-heavy-h12@1",
+      "source_id": "kite-comb",
+      "kind": "article",
+      "title": "Open thread: the old bus shelter",
+      "creator": {
+        "creator_id": "kite-comb",
+        "name": "Kite & Comb"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "outlet": "Kite & Comb",
+      "length": {
+        "value": 1,
+        "unit": "read",
+        "source": "counted"
+      }
+    },
+    "d-heavy-he1": {
+      "schema_version": "1",
+      "item_id": "d-heavy-he1",
+      "version_id": "d-heavy-he1@1",
+      "source_id": "tamarind-studio",
+      "kind": "episode",
+      "title": "Salt, Fat, Patience",
+      "creator": {
+        "creator_id": "tamarind-studio",
+        "name": "Tamarind Studio"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-13T07:00:00+00:00",
+        "kind": "published"
+      },
+      "series": "The Long Kitchen",
+      "series_id": "the-long-kitchen",
+      "episode": 3,
+      "of": 6,
+      "length": {
+        "value": 26,
+        "unit": "watch",
+        "source": "stated"
+      },
+      "picture": {
+        "kind": "key art",
+        "aspect": "2:3",
+        "colour": "#3a2418",
+        "label": "The Long Kitchen"
+      }
+    },
+    "d-heavy-he2": {
+      "schema_version": "1",
+      "item_id": "d-heavy-he2",
+      "version_id": "d-heavy-he2@1",
+      "source_id": "tamarind-studio",
+      "kind": "episode",
+      "title": "The Second Rise",
+      "creator": {
+        "creator_id": "tamarind-studio",
+        "name": "Tamarind Studio"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-13T07:00:00+00:00",
+        "kind": "published"
+      },
+      "series": "The Long Kitchen",
+      "series_id": "the-long-kitchen",
+      "episode": 4,
+      "of": 6,
+      "length": {
+        "value": 28,
+        "unit": "watch",
+        "source": "stated"
+      },
+      "picture": {
+        "kind": "key art",
+        "aspect": "2:3",
+        "colour": "#40261a",
+        "label": "The Long Kitchen"
+      }
+    },
+    "d-heavy-he3": {
+      "schema_version": "1",
+      "item_id": "d-heavy-he3",
+      "version_id": "d-heavy-he3@1",
+      "source_id": "tamarind-studio",
+      "kind": "episode",
+      "title": "The Watercress Line",
+      "creator": {
+        "creator_id": "tamarind-studio",
+        "name": "Tamarind Studio"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "series": "The Long Kitchen",
+      "series_id": "the-long-kitchen",
+      "episode": 1,
+      "of": 6,
+      "length": {
+        "value": 24,
+        "unit": "watch",
+        "source": "stated"
+      },
+      "picture": {
+        "kind": "key art",
+        "aspect": "2:3",
+        "colour": "#2c3320",
+        "label": "The Long Kitchen"
+      }
+    },
+    "d-heavy-he4": {
+      "schema_version": "1",
+      "item_id": "d-heavy-he4",
+      "version_id": "d-heavy-he4@1",
+      "source_id": "pier-pine",
+      "kind": "episode",
+      "title": "The Slip Road",
+      "creator": {
+        "creator_id": "pier-pine",
+        "name": "Pier & Pine"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-13T07:00:00+00:00",
+        "kind": "published"
+      },
+      "series": "Harbour Watch",
+      "series_id": "harbour-watch",
+      "episode": 2,
+      "of": 5,
+      "length": {
+        "value": 44,
+        "unit": "watch",
+        "source": "stated"
+      }
+    },
+    "d-heavy-he5": {
+      "schema_version": "1",
+      "item_id": "d-heavy-he5",
+      "version_id": "d-heavy-he5@1",
+      "source_id": "pier-pine",
+      "kind": "episode",
+      "title": "Low Season",
+      "creator": {
+        "creator_id": "pier-pine",
+        "name": "Pier & Pine"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-12T07:00:00+00:00",
+        "kind": "published"
+      },
+      "series": "Harbour Watch",
+      "series_id": "harbour-watch",
+      "episode": 3,
+      "of": 5,
+      "length": {
+        "value": 41,
+        "unit": "watch",
+        "source": "stated"
+      },
+      "picture": {
+        "kind": "key art",
+        "aspect": "2:3",
+        "colour": "#16232b",
+        "label": "Harbour Watch"
+      }
+    },
+    "d-heavy-he6": {
+      "schema_version": "1",
+      "item_id": "d-heavy-he6",
+      "version_id": "d-heavy-he6@1",
+      "source_id": "fen-field",
+      "kind": "episode",
+      "title": "Last Stop, Anyone",
+      "creator": {
+        "creator_id": "fen-field",
+        "name": "Fen & Field"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-11T07:00:00+00:00",
+        "kind": "published"
+      },
+      "series": "Night Bus",
+      "series_id": "night-bus",
+      "episode": 1,
+      "of": 4,
+      "length": {
+        "value": 24,
+        "unit": "watch",
+        "source": "stated"
+      },
+      "picture": {
+        "kind": "key art",
+        "aspect": "2:3",
+        "colour": "#151821",
+        "label": "Night Bus"
+      }
+    },
+    "d-heavy-he7": {
+      "schema_version": "1",
+      "item_id": "d-heavy-he7",
+      "version_id": "d-heavy-he7@1",
+      "source_id": "fen-field",
+      "kind": "episode",
+      "title": "The Night Shift",
+      "creator": {
+        "creator_id": "fen-field",
+        "name": "Fen & Field"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-12T07:00:00+00:00",
+        "kind": "published"
+      },
+      "series": "Night Bus",
+      "series_id": "night-bus",
+      "episode": 2,
+      "of": 4,
+      "length": {
+        "value": 23,
+        "unit": "watch",
+        "source": "stated"
+      }
+    },
+    "d-heavy-he8": {
+      "schema_version": "1",
+      "item_id": "d-heavy-he8",
+      "version_id": "d-heavy-he8@1",
+      "source_id": "fen-field",
+      "kind": "episode",
+      "title": "Terminus",
+      "creator": {
+        "creator_id": "fen-field",
+        "name": "Fen & Field"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-13T07:00:00+00:00",
+        "kind": "published"
+      },
+      "series": "Night Bus",
+      "series_id": "night-bus",
+      "episode": 3,
+      "of": 4,
+      "length": {
+        "value": 25,
+        "unit": "watch",
+        "source": "stated"
+      },
+      "picture": {
+        "kind": "key art",
+        "aspect": "2:3",
+        "colour": "#191c26",
+        "label": "Night Bus"
+      }
+    },
+    "d-heavy-hv1": {
+      "schema_version": "1",
+      "item_id": "d-heavy-hv1",
+      "version_id": "d-heavy-hv1@1",
+      "source_id": "second-window",
+      "kind": "video",
+      "title": "One plank, one chair, three hours",
+      "creator": {
+        "creator_id": "second-window",
+        "name": "Second Window"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-13T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 18,
+        "unit": "watch",
+        "source": "stated"
+      },
+      "picture": {
+        "kind": "video still",
+        "aspect": "16:9",
+        "colour": "#3a2c20",
+        "label": "a chair, half made"
+      }
+    },
+    "d-heavy-hv2": {
+      "schema_version": "1",
+      "item_id": "d-heavy-hv2",
+      "version_id": "d-heavy-hv2@1",
+      "source_id": "second-window",
+      "kind": "video",
+      "title": "How a rope walker lays a hundred fathoms",
+      "creator": {
+        "creator_id": "second-window",
+        "name": "Second Window"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-12T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 12,
+        "unit": "watch",
+        "source": "stated"
+      },
+      "picture": {
+        "kind": "video still",
+        "aspect": "16:9",
+        "colour": "#2f3628",
+        "label": "the rope walk"
+      }
+    },
+    "d-heavy-hv3": {
+      "schema_version": "1",
+      "item_id": "d-heavy-hv3",
+      "version_id": "d-heavy-hv3@1",
+      "source_id": "second-window",
+      "kind": "video",
+      "title": "Three joints without a screw",
+      "creator": {
+        "creator_id": "second-window",
+        "name": "Second Window"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "length": {
+        "value": 15,
+        "unit": "watch",
+        "source": "stated"
+      },
+      "picture": {
+        "kind": "video still",
+        "aspect": "16:9",
+        "colour": "#3a2c20",
+        "label": "a dovetail"
+      }
+    },
+    "d-heavy-hv4": {
+      "schema_version": "1",
+      "item_id": "d-heavy-hv4",
+      "version_id": "d-heavy-hv4@1",
+      "source_id": "quiet-signal",
+      "kind": "video",
+      "title": "A kettle, a whistle and a bad idea",
+      "creator": {
+        "creator_id": "quiet-signal",
+        "name": "Quiet Signal"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-13T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 7,
+        "unit": "watch",
+        "source": "stated"
+      },
+      "picture": {
+        "kind": "video still",
+        "aspect": "16:9",
+        "colour": "#2b2b33",
+        "label": "a kettle on a bench"
+      }
+    },
+    "d-heavy-hv5": {
+      "schema_version": "1",
+      "item_id": "d-heavy-hv5",
+      "version_id": "d-heavy-hv5@1",
+      "source_id": "quiet-signal",
+      "kind": "video",
+      "title": "Wiring a lamp for the shed",
+      "creator": {
+        "creator_id": "quiet-signal",
+        "name": "Quiet Signal"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-13T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 11,
+        "unit": "watch",
+        "source": "stated"
+      }
+    },
+    "d-heavy-hv6": {
+      "schema_version": "1",
+      "item_id": "d-heavy-hv6",
+      "version_id": "d-heavy-hv6@1",
+      "source_id": "bench-dog",
+      "kind": "video",
+      "title": "I fixed the door for a year",
+      "creator": {
+        "creator_id": "bench-dog",
+        "name": "Bench Dog"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-11T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 9,
+        "unit": "watch",
+        "source": "stated"
+      }
+    },
+    "d-heavy-hv7": {
+      "schema_version": "1",
+      "item_id": "d-heavy-hv7",
+      "version_id": "d-heavy-hv7@1",
+      "source_id": "the-slow-mile",
+      "kind": "video",
+      "title": "Walking the whole sea wall at low water",
+      "creator": {
+        "creator_id": "the-slow-mile",
+        "name": "The Slow Mile"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-13T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 22,
+        "unit": "watch",
+        "source": "stated"
+      },
+      "picture": {
+        "kind": "video still",
+        "aspect": "16:9",
+        "colour": "#26333a",
+        "label": "the sea wall"
+      }
+    },
+    "d-heavy-hv8": {
+      "schema_version": "1",
+      "item_id": "d-heavy-hv8",
+      "version_id": "d-heavy-hv8@1",
+      "source_id": "nine-volt-kitchen",
+      "kind": "video",
+      "title": "Twenty knives, one sharpening stone",
+      "creator": {
+        "creator_id": "nine-volt-kitchen",
+        "name": "Nine Volt Kitchen"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-12T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 34,
+        "unit": "watch",
+        "source": "stated"
+      },
+      "picture": {
+        "kind": "video still",
+        "aspect": "16:9",
+        "colour": "#26262a",
+        "label": "twenty knives"
+      }
+    },
+    "d-heavy-hv9": {
+      "schema_version": "1",
+      "item_id": "d-heavy-hv9",
+      "version_id": "d-heavy-hv9@1",
+      "source_id": "two-rivers",
+      "kind": "video",
+      "title": "Two rivers, one bridge, no ferry",
+      "creator": {
+        "creator_id": "two-rivers",
+        "name": "Two Rivers"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-10T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 27,
+        "unit": "watch",
+        "source": "stated"
+      },
+      "picture": {
+        "kind": "video still",
+        "aspect": "16:9",
+        "colour": "#22303a",
+        "label": "a bridge from below"
+      }
+    },
+    "d-heavy-hv10": {
+      "schema_version": "1",
+      "item_id": "d-heavy-hv10",
+      "version_id": "d-heavy-hv10@1",
+      "source_id": "sea-lane",
+      "kind": "video",
+      "title": "The lighthouse that is a shed",
+      "creator": {
+        "creator_id": "sea-lane",
+        "name": "Sea Lane"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "length": {
+        "value": 13,
+        "unit": "watch",
+        "source": "stated"
+      },
+      "picture": {
+        "kind": "video still",
+        "aspect": "16:9",
+        "colour": "#2a3038",
+        "label": "a small light"
+      }
+    },
+    "d-heavy-hm1": {
+      "schema_version": "1",
+      "item_id": "d-heavy-hm1",
+      "version_id": "d-heavy-hm1@1",
+      "source_id": "tamarind-studio",
+      "kind": "album",
+      "title": "Low Water",
+      "creator": {
+        "creator_id": "tamarind-studio",
+        "name": "Tamarind Studio"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-13T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 34,
+        "unit": "listen",
+        "source": "stated"
+      },
+      "tracks": [
+        "Slack",
+        "Low Water",
+        "Six Bells",
+        "Trolley",
+        "Eleven",
+        "Repaint",
+        "Last Crossing",
+        "Mill Row"
+      ],
+      "picture": {
+        "kind": "sleeve",
+        "aspect": "1:1",
+        "colour": "#dcd6c8",
+        "label": "Low Water"
+      },
+      "synthetic": true
+    },
+    "d-heavy-hm2": {
+      "schema_version": "1",
+      "item_id": "d-heavy-hm2",
+      "version_id": "d-heavy-hm2@1",
+      "source_id": "hollow-bell",
+      "kind": "album",
+      "title": "Mill Row",
+      "creator": {
+        "creator_id": "hollow-bell",
+        "name": "Hollow Bell"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-13T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 41,
+        "unit": "listen",
+        "source": "stated"
+      },
+      "tracks": [
+        "Mill Row",
+        "Chain",
+        "Two Fathoms",
+        "Sluice",
+        "Holt",
+        "Slack Tide"
+      ],
+      "synthetic": true
+    },
+    "d-heavy-hm3": {
+      "schema_version": "1",
+      "item_id": "d-heavy-hm3",
+      "version_id": "d-heavy-hm3@1",
+      "source_id": "pale-harbour",
+      "kind": "album",
+      "title": "Six Winters",
+      "creator": {
+        "creator_id": "pale-harbour",
+        "name": "Pale Harbour"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-13T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 29,
+        "unit": "listen",
+        "source": "stated"
+      },
+      "tracks": [
+        "Six Winters",
+        "The Wall",
+        "Sleet",
+        "January",
+        "Ninth"
+      ],
+      "picture": {
+        "kind": "sleeve",
+        "aspect": "1:1",
+        "colour": "#cfd3d8",
+        "label": "Six Winters"
+      },
+      "synthetic": true
+    },
+    "d-heavy-hm4": {
+      "schema_version": "1",
+      "item_id": "d-heavy-hm4",
+      "version_id": "d-heavy-hm4@1",
+      "source_id": "the-quiet-engine",
+      "kind": "track",
+      "title": "Paper Boats (single)",
+      "creator": {
+        "creator_id": "the-quiet-engine",
+        "name": "The Quiet Engine"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-13T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 4,
+        "unit": "listen",
+        "source": "stated"
+      },
+      "synthetic": true
+    },
+    "d-heavy-hm5": {
+      "schema_version": "1",
+      "item_id": "d-heavy-hm5",
+      "version_id": "d-heavy-hm5@1",
+      "source_id": "bell-foundry",
+      "kind": "track",
+      "title": "Trolley Song",
+      "creator": {
+        "creator_id": "bell-foundry",
+        "name": "Bell Foundry"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-12T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 3,
+        "unit": "listen",
+        "source": "stated"
+      },
+      "synthetic": true
+    },
+    "d-heavy-hm6": {
+      "schema_version": "1",
+      "item_id": "d-heavy-hm6",
+      "version_id": "d-heavy-hm6@1",
+      "source_id": "hollow-bell",
+      "kind": "track",
+      "title": "Low Season (single)",
+      "creator": {
+        "creator_id": "hollow-bell",
+        "name": "Hollow Bell"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-11T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 5,
+        "unit": "listen",
+        "source": "stated"
+      },
+      "synthetic": true
+    },
+    "d-heavy-hm7": {
+      "schema_version": "1",
+      "item_id": "d-heavy-hm7",
+      "version_id": "d-heavy-hm7@1",
+      "source_id": "pale-harbour",
+      "kind": "track",
+      "title": "Harbour Lights",
+      "creator": {
+        "creator_id": "pale-harbour",
+        "name": "Pale Harbour"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "length": {
+        "value": 4,
+        "unit": "listen",
+        "source": "stated"
+      },
+      "synthetic": true
+    },
+    "d-heavy-hm8": {
+      "schema_version": "1",
+      "item_id": "d-heavy-hm8",
+      "version_id": "d-heavy-hm8@1",
+      "source_id": "night-desk-audio",
+      "kind": "podcast",
+      "title": "Episode 12: the people who repair clocks",
+      "creator": {
+        "creator_id": "night-desk-audio",
+        "name": "Night Desk Audio"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-12T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 52,
+        "unit": "listen",
+        "source": "stated"
+      },
+      "synthetic": true
+    },
+    "d-heavy-hm9": {
+      "schema_version": "1",
+      "item_id": "d-heavy-hm9",
+      "version_id": "d-heavy-hm9@1",
+      "source_id": "harbour-talk",
+      "kind": "podcast",
+      "title": "Episode 9: who owns the slip",
+      "creator": {
+        "creator_id": "harbour-talk",
+        "name": "Harbour Talk"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-12T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 38,
+        "unit": "listen",
+        "source": "stated"
+      },
+      "synthetic": true
+    },
+    "d-heavy-hm10": {
+      "schema_version": "1",
+      "item_id": "d-heavy-hm10",
+      "version_id": "d-heavy-hm10@1",
+      "source_id": "night-desk-audio",
+      "kind": "podcast",
+      "title": "Episode 3: the market indoors",
+      "creator": {
+        "creator_id": "night-desk-audio",
+        "name": "Night Desk Audio"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-10T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 44,
+        "unit": "listen",
+        "source": "stated"
+      },
+      "synthetic": true
+    },
+    "d-heavy-hu1": {
+      "schema_version": "1",
+      "item_id": "d-heavy-hu1",
+      "version_id": "d-heavy-hu1@1",
+      "source_id": "tamarind-studio",
+      "kind": "upcoming",
+      "title": "The Long Kitchen, episode 5",
+      "creator": {
+        "creator_id": "tamarind-studio",
+        "name": "Tamarind Studio"
+      },
+      "language": "en",
+      "text_extent": "full"
+    },
+    "d-heavy-hu2": {
+      "schema_version": "1",
+      "item_id": "d-heavy-hu2",
+      "version_id": "d-heavy-hu2@1",
+      "source_id": "pier-pine",
+      "kind": "upcoming",
+      "title": "Harbour Watch, episode 4",
+      "creator": {
+        "creator_id": "pier-pine",
+        "name": "Pier & Pine"
+      },
+      "language": "en",
+      "text_extent": "full"
+    },
+    "d-heavy-hu3": {
+      "schema_version": "1",
+      "item_id": "d-heavy-hu3",
+      "version_id": "d-heavy-hu3@1",
+      "source_id": "fen-field",
+      "kind": "upcoming",
+      "title": "Night Bus, episode 4",
+      "creator": {
+        "creator_id": "fen-field",
+        "name": "Fen & Field"
+      },
+      "language": "en",
+      "text_extent": "full"
+    },
+    "d-heavy-hu4": {
+      "schema_version": "1",
+      "item_id": "d-heavy-hu4",
+      "version_id": "d-heavy-hu4@1",
+      "source_id": "tamarind-studio",
+      "kind": "upcoming",
+      "title": "Low Water, the film",
+      "creator": {
+        "creator_id": "tamarind-studio",
+        "name": "Tamarind Studio"
+      },
+      "language": "en",
+      "text_extent": "full"
+    },
+    "d-heavy-hu5": {
+      "schema_version": "1",
+      "item_id": "d-heavy-hu5",
+      "version_id": "d-heavy-hu5@1",
+      "source_id": "the-long-shore",
+      "kind": "upcoming",
+      "title": "The town's winter fair",
+      "creator": {
+        "creator_id": "the-long-shore",
+        "name": "The Long Shore"
+      },
+      "language": "en",
+      "text_extent": "full"
+    },
+    "d-nopix-n1": {
+      "schema_version": "1",
+      "item_id": "d-nopix-n1",
+      "version_id": "d-nopix-n1@1",
+      "source_id": "the-long-shore",
+      "kind": "article",
+      "title": "The harbour wall, the county and the fourteen missing metres",
+      "creator": {
+        "creator_id": "iris-okafor",
+        "name": "Iris Okafor"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "outlet": "The Long Shore",
+      "deck": "A survey found the wall shorter than its own record. Nobody knows where the rest went.",
+      "length": {
+        "value": 14,
+        "unit": "read",
+        "source": "counted"
+      },
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "The record says the wall is 412 metres long. The survey says 398. The difference is fourteen metres, which is not a rounding error and is not, in the opinion of the engineer who found it, anything to worry about."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The wall has been repaired eleven times since 1901 and each repair was recorded against a chainage that was measured from a stone that has since been moved twice. The fourteen metres are, most likely, an artefact of two surveys that started at different places."
+        },
+        {
+          "kind": "quote",
+          "text": "The wall is where it has always been. It is the numbers that have walked.",
+          "by": "Rhona Petrie, coastal engineer"
+        },
+        {
+          "kind": "heading",
+          "text": "What the numbers are for",
+          "level": 3
+        },
+        {
+          "kind": "paragraph",
+          "text": "The chainage matters because the grant is paid per metre. A fourteen-metre discrepancy in a 412-metre wall is three per cent of a budget that is already short, and it has to be resolved before the next application, which is in February."
+        },
+        {
+          "kind": "paragraph",
+          "text": "Resolving it means a new survey from a fixed datum, which costs about the same as the fourteen metres of wall would cost to build, which is the sort of arithmetic that makes an engineer laugh and then stop laughing."
+        },
+        {
+          "kind": "heading",
+          "text": "The stone",
+          "level": 3
+        },
+        {
+          "kind": "paragraph",
+          "text": "The datum stone is at the north end, set into the top course, with a broad arrow cut into it. It is not where the 1901 map puts it. It is not where the 1974 map puts it either, and the two maps disagree by nine metres, which is most of the missing fourteen."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The stone was almost certainly moved during the 1974 repair, when a lorry came through the top course and the work was done quickly and, it appears, from the wrong end of the wall."
+        },
+        {
+          "kind": "quote",
+          "text": "We are not going to find fourteen metres of wall. We are going to find out which of our numbers was wrong, and then we are going to write that down, and that is the whole of the job.",
+          "by": "Rhona Petrie"
+        },
+        {
+          "kind": "paragraph",
+          "text": "The survey will be repeated in March, from the stone, with the datum recorded twice by two people. The report will run to forty pages. The wall will not change at all."
+        },
+        {
+          "kind": "paragraph",
+          "text": "I walked the whole length of it on a cold Tuesday, from the stone to the south groyne, and it took eleven minutes. Whatever the county's records say, that is how long the wall is."
+        }
+      ]
+    },
+    "d-nopix-n2": {
+      "schema_version": "1",
+      "item_id": "d-nopix-n2",
+      "version_id": "d-nopix-n2@1",
+      "source_id": "the-long-shore",
+      "kind": "article",
+      "title": "What the tide took off the beach at half term",
+      "creator": {
+        "creator_id": "halvard-rue",
+        "name": "Halvard Rue"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "outlet": "The Long Shore",
+      "length": {
+        "value": 9,
+        "unit": "read",
+        "source": "counted"
+      },
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "The beach is two metres lower than it was in September, and the reason is not the storm in October but the four weeks before it, in which a series of small tides took sand away faster than the beach could recover."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The council's surveyor has a rule of thumb: a beach loses about a hand's width a week in a normal autumn, and about a boot's width a week when the weather is wrong."
+        },
+        {
+          "kind": "paragraph",
+          "text": "This autumn the weather was wrong from the first week of September, and the beach lost a boot's width every week for eleven weeks, which is why there are now steps at the north end where there used to be a ramp."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The sand has not gone far. It is in the bar, three hundred metres out, where it will stay until a spring tide with the right wind pushes it back, which may be in March and may be in 2029."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The steps are the visible part. The expensive part is the outfall, which is now exposed for four metres more than it was designed to be, and which will need a rock apron that was not in this year's budget."
+        }
+      ]
+    },
+    "d-nopix-n3": {
+      "schema_version": "1",
+      "item_id": "d-nopix-n3",
+      "version_id": "d-nopix-n3@1",
+      "source_id": "kite-comb",
+      "kind": "article",
+      "title": "Two minutes with the man who salts the roads",
+      "creator": {
+        "creator_id": "kite-comb",
+        "name": "Kite & Comb"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "outlet": "Kite & Comb",
+      "length": {
+        "value": 4,
+        "unit": "read",
+        "source": "counted"
+      },
+      "body": [
+        {
+          "kind": "paragraph",
+          "text": "He decides at four in the morning, from a forecast, a thermometer on his own wall and a look at the road outside his house. The decision is his and it is not reviewed by anybody."
+        },
+        {
+          "kind": "paragraph",
+          "text": "The gritter goes out if the surface is below one degree and there is moisture. Below minus five it goes out twice, because salt stops working at about minus eight and the second run is sand."
+        },
+        {
+          "kind": "paragraph",
+          "text": "He has been wrong twice in nine years, and both times were the same mistake: trusting the forecast over his own thermometer."
+        }
+      ]
+    },
+    "d-nopix-n4": {
+      "schema_version": "1",
+      "item_id": "d-nopix-n4",
+      "version_id": "d-nopix-n4@1",
+      "source_id": "pier-pine",
+      "kind": "episode",
+      "title": "The Slip Road",
+      "creator": {
+        "creator_id": "pier-pine",
+        "name": "Pier & Pine"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-13T07:00:00+00:00",
+        "kind": "published"
+      },
+      "series": "Harbour Watch",
+      "series_id": "harbour-watch",
+      "episode": 3,
+      "of": 5,
+      "length": {
+        "value": 44,
+        "unit": "watch",
+        "source": "stated"
+      }
+    },
+    "d-nopix-n5": {
+      "schema_version": "1",
+      "item_id": "d-nopix-n5",
+      "version_id": "d-nopix-n5@1",
+      "source_id": "pier-pine",
+      "kind": "episode",
+      "title": "Low Season",
+      "creator": {
+        "creator_id": "pier-pine",
+        "name": "Pier & Pine"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-12T07:00:00+00:00",
+        "kind": "published"
+      },
+      "series": "Harbour Watch",
+      "series_id": "harbour-watch",
+      "episode": 4,
+      "of": 5,
+      "length": {
+        "value": 41,
+        "unit": "watch",
+        "source": "stated"
+      }
+    },
+    "d-nopix-n6": {
+      "schema_version": "1",
+      "item_id": "d-nopix-n6",
+      "version_id": "d-nopix-n6@1",
+      "source_id": "kettle-rye-studio",
+      "kind": "video",
+      "title": "A kettle, a whistle and a bad idea",
+      "creator": {
+        "creator_id": "kettle-rye-studio",
+        "name": "Kettle & Rye Studio"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-13T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 7,
+        "unit": "watch",
+        "source": "stated"
+      }
+    },
+    "d-nopix-n7": {
+      "schema_version": "1",
+      "item_id": "d-nopix-n7",
+      "version_id": "d-nopix-n7@1",
+      "source_id": "quiet-signal",
+      "kind": "video",
+      "title": "Wiring a lamp for the shed",
+      "creator": {
+        "creator_id": "quiet-signal",
+        "name": "Quiet Signal"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-13T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 11,
+        "unit": "watch",
+        "source": "stated"
+      }
+    },
+    "d-nopix-n8": {
+      "schema_version": "1",
+      "item_id": "d-nopix-n8",
+      "version_id": "d-nopix-n8@1",
+      "source_id": "tamarind-studio",
+      "kind": "album",
+      "title": "Mill Row",
+      "creator": {
+        "creator_id": "tamarind-studio",
+        "name": "Tamarind Studio"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-13T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 41,
+        "unit": "listen",
+        "source": "stated"
+      },
+      "tracks": [
+        "Mill Row",
+        "Chain",
+        "Two Fathoms",
+        "Sluice",
+        "Holt",
+        "Slack Tide"
+      ],
+      "synthetic": true
+    },
+    "d-nopix-n9": {
+      "schema_version": "1",
+      "item_id": "d-nopix-n9",
+      "version_id": "d-nopix-n9@1",
+      "source_id": "night-desk-audio",
+      "kind": "podcast",
+      "title": "Episode 12: the people who repair clocks",
+      "creator": {
+        "creator_id": "night-desk-audio",
+        "name": "Night Desk Audio"
+      },
+      "language": "en",
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-12T07:00:00+00:00",
+        "kind": "published"
+      },
+      "length": {
+        "value": 52,
+        "unit": "listen",
+        "source": "stated"
+      },
+      "synthetic": true
+    }
+  }
+}

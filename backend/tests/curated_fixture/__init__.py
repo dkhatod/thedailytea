@@ -1,0 +1,45 @@
+"""The mockup fixture, as contract documents.
+
+`convert.mjs` turned `docs/mockups/curated-edition/material.js` and `days.js` into
+three JSON files beside this module, and the pytest suite reads them:
+
+- `facts.json` — every item the two mockups use, keyed by id;
+- `editions.json` — the seven editions' editorial plans;
+- `expectations.json` — the mockups' hand placements, for step 2 to reproduce.
+
+The style ships as fragments, one per concern, because one document is over the
+file ceiling. `app.curated.styles.load_style` merges them, and the merged document
+is what validates; the loader is production code because the engine loads a style
+with it too.
+"""
+from __future__ import annotations
+
+import json
+from functools import cache
+from pathlib import Path
+from typing import Any
+
+from app.curated.contracts.editorial import EditorialPlan
+from app.curated.contracts.facts import ItemFacts
+
+FIXTURE = Path(__file__).parent
+
+
+@cache
+def load_facts() -> dict[str, ItemFacts]:
+    """Every fixture item, by id."""
+    raw = json.loads((FIXTURE / "facts.json").read_text())
+    return {key: ItemFacts.model_validate(value) for key, value in raw["items"].items()}
+
+
+@cache
+def load_editions() -> list[EditorialPlan]:
+    """The seven editions' editorial plans."""
+    raw = json.loads((FIXTURE / "editions.json").read_text())
+    return [EditorialPlan.model_validate(value) for value in raw["editions"]]
+
+
+@cache
+def load_expectations() -> dict[str, Any]:
+    """The mockups' hand placements: a test expectation, not a contract field."""
+    return json.loads((FIXTURE / "expectations.json").read_text())

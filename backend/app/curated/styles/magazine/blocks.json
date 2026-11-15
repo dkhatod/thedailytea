@@ -1,0 +1,598 @@
+{
+  "schema_version": "1",
+  "name": "magazine",
+  "version": "1",
+  "blocks": {
+    "cover": {
+      "needs": [
+        "title"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "masthead",
+              "text": "{paper.name}"
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{edition.date}  {edition.label}  For {reader.name}"
+            },
+            {
+              "type": "text",
+              "style": "label",
+              "text": "The lead"
+            },
+            {
+              "type": "text",
+              "style": "lead-title",
+              "text": "{item.title}"
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{item.creator}  {item.when}  {item.length}"
+            },
+            {
+              "type": "picture",
+              "min_px": 230,
+              "ideal_px": 352,
+              "max_px": 430
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{edition.other_features}"
+            },
+            {
+              "type": "text",
+              "style": "body",
+              "text": "{edition.statement}"
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{edition.minutes}"
+            }
+          ]
+        }
+      ]
+    },
+    "contents": {
+      "needs": [],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "section",
+              "text": "In this edition"
+            },
+            {
+              "type": "stack",
+              "children": [
+                {
+                  "type": "text",
+                  "style": "body",
+                  "text": "{feature.number}  {feature.title}"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{feature.deck}"
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{feature.creator}  {feature.length}  page {feature.page}"
+            },
+            {
+              "type": "text",
+              "style": "group",
+              "text": "The rundown"
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{rundown.count}  page {rundown.page}"
+            }
+          ]
+        }
+      ]
+    },
+    "lead-head": {
+      "needs": [
+        "title",
+        "creator"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "lead-title",
+              "text": "{item.title}"
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{item.creator}  {item.length}"
+            },
+            {
+              "type": "text",
+              "style": "deck",
+              "text": "{item.deck}"
+            },
+            {
+              "type": "picture",
+              "min_px": 230,
+              "ideal_px": 352,
+              "max_px": 430
+            }
+          ]
+        }
+      ]
+    },
+    "article-head": {
+      "needs": [
+        "title",
+        "creator"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "feature-title",
+              "text": "{item.title}"
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{item.creator}  {item.length}"
+            },
+            {
+              "type": "text",
+              "style": "deck",
+              "text": "{item.deck}"
+            }
+          ]
+        }
+      ]
+    },
+    "preview": {
+      "needs": [
+        "title",
+        "body"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "band-title",
+              "text": "{item.title}"
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{item.creator}  {item.length}"
+            },
+            {
+              "type": "text",
+              "style": "deck",
+              "text": "{item.deck}"
+            },
+            {
+              "type": "text",
+              "style": "body",
+              "text": "{item.body}"
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{item.length}. Continues in the reader view."
+            }
+          ]
+        }
+      ]
+    },
+    "body-block": {
+      "needs": [
+        "body"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "body",
+              "text": "{block.text}"
+            }
+          ]
+        }
+      ]
+    },
+    "notice-episode": {
+      "needs": [
+        "title",
+        "series",
+        "episode"
+      ],
+      "primitives": [
+        {
+          "type": "row",
+          "children": [
+            {
+              "type": "picture",
+              "min_px": 180,
+              "ideal_px": 300,
+              "max_px": 400
+            },
+            {
+              "type": "stack",
+              "children": [
+                {
+                  "type": "text",
+                  "style": "label",
+                  "text": "{item.series}"
+                },
+                {
+                  "type": "text",
+                  "style": "band-title",
+                  "text": "{item.title}"
+                },
+                {
+                  "type": "stack",
+                  "children": [
+                    {
+                      "type": "marks"
+                    },
+                    {
+                      "type": "text",
+                      "style": "meta",
+                      "text": "Episode {item.episode} of {item.of}"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "style": "meta",
+                  "text": "{item.creator}  {item.when}  {item.length}"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "notice-video": {
+      "needs": [
+        "title",
+        "creator"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "picture",
+              "min_px": 180,
+              "ideal_px": 306,
+              "max_px": 400
+            },
+            {
+              "type": "text",
+              "style": "band-title",
+              "text": "{item.title}"
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{item.creator}  {item.when}  {item.length}"
+            }
+          ]
+        }
+      ]
+    },
+    "notice-album": {
+      "needs": [
+        "title",
+        "creator",
+        "tracks"
+      ],
+      "primitives": [
+        {
+          "type": "row",
+          "children": [
+            {
+              "type": "picture",
+              "min_px": 200,
+              "ideal_px": 306,
+              "max_px": 400
+            },
+            {
+              "type": "stack",
+              "children": [
+                {
+                  "type": "text",
+                  "style": "band-title",
+                  "text": "{item.title}"
+                },
+                {
+                  "type": "text",
+                  "style": "meta",
+                  "text": "{item.creator}  {item.length}"
+                },
+                {
+                  "type": "rows",
+                  "style": "row"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "band": {
+      "needs": [
+        "title",
+        "creator"
+      ],
+      "primitives": [
+        {
+          "type": "row",
+          "children": [
+            {
+              "type": "stack",
+              "children": [
+                {
+                  "type": "picture",
+                  "min_px": 104,
+                  "ideal_px": 104,
+                  "max_px": 130
+                },
+                {
+                  "type": "text",
+                  "style": "band-title",
+                  "text": "{item.title}"
+                },
+                {
+                  "type": "text",
+                  "style": "meta",
+                  "text": "{item.creator}  {item.length}"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "pairing": {
+      "needs": [],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "band-title",
+              "text": "Also from {pairing.who}"
+            },
+            {
+              "type": "stack",
+              "children": [
+                {
+                  "type": "rows",
+                  "style": "row"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "previously": {
+      "needs": [
+        "series",
+        "episode",
+        "of"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "marks"
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "Episode {item.episode} of {item.of}"
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "Part {reason.prev} printed {reason.prev_date}"
+            }
+          ]
+        }
+      ]
+    },
+    "margin-note": {
+      "needs": [],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{note.n}  {note.sentence}"
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "Set by: {note.control}"
+            }
+          ]
+        }
+      ]
+    },
+    "rundown-head": {
+      "needs": [],
+      "primitives": [
+        {
+          "type": "row",
+          "children": [
+            {
+              "type": "text",
+              "style": "section",
+              "text": "The rundown"
+            },
+            {
+              "type": "text",
+              "style": "label",
+              "text": "{rundown.count}"
+            }
+          ]
+        }
+      ]
+    },
+    "rundown-group": {
+      "needs": [],
+      "primitives": [
+        {
+          "type": "row",
+          "children": [
+            {
+              "type": "text",
+              "style": "group",
+              "text": "{group.label}"
+            },
+            {
+              "type": "text",
+              "style": "label",
+              "text": "{group.count}"
+            }
+          ]
+        }
+      ]
+    },
+    "rundown-row": {
+      "needs": [
+        "title",
+        "creator"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "body",
+              "text": "{item.title}"
+            }
+          ]
+        },
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{item.creator}"
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{item.length}"
+            }
+          ]
+        }
+      ]
+    },
+    "end-panel": {
+      "needs": [],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "body",
+              "text": "The end of the edition"
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{edition.statement}"
+            },
+            {
+              "type": "row",
+              "children": [
+                {
+                  "type": "text",
+                  "style": "group",
+                  "text": "The numbers"
+                },
+                {
+                  "type": "stack",
+                  "children": [
+                    {
+                      "type": "text",
+                      "style": "meta",
+                      "text": "Longest: {numbers.longest}"
+                    },
+                    {
+                      "type": "text",
+                      "style": "meta",
+                      "text": "Shortest: {numbers.shortest}"
+                    },
+                    {
+                      "type": "text",
+                      "style": "meta",
+                      "text": "In all: {numbers.counts}"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "stack",
+              "children": [
+                {
+                  "type": "text",
+                  "style": "label",
+                  "text": "Coming up"
+                },
+                {
+                  "type": "rows",
+                  "style": "row"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "body_blocks": {
+    "paragraph": "body-block",
+    "heading": "body-block",
+    "quote": "body-block",
+    "list": "body-block",
+    "image": "body-block",
+    "code": "body-block"
+  }
+}

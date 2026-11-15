@@ -1,0 +1,132 @@
+{
+  "schema_version": "1",
+  "name": "magazine",
+  "version": "1",
+  "frames": [
+    {
+      "frame_id": "a4",
+      "width_px": 794,
+      "height_px": 1123,
+      "dpi": 96,
+      "margin_left_px": 74,
+      "margin_right_px": 74,
+      "margin_top_px": 136,
+      "margin_bottom_px": 75,
+      "columns_px": [
+        306,
+        306
+      ],
+      "gutter_px": 34,
+      "line_px": 24
+    },
+    {
+      "frame_id": "phone",
+      "width_px": 390,
+      "height_px": 844,
+      "dpi": 96,
+      "margin_left_px": 24,
+      "margin_right_px": 24,
+      "margin_top_px": 96,
+      "margin_bottom_px": 64,
+      "columns_px": [
+        342
+      ],
+      "gutter_px": 0,
+      "line_px": 24
+    }
+  ],
+  "fonts": {
+    "Fraunces": {
+      "file": "fraunces-600.woff2",
+      "metrics_id": "fraunces-600-opsz72"
+    },
+    "Newsreader": {
+      "file": "newsreader-400.woff2",
+      "metrics_id": "newsreader-400"
+    }
+  },
+  "types": {
+    "masthead": {
+      "cut": "Fraunces",
+      "size_px": 96,
+      "line_px": 96
+    },
+    "lead-title": {
+      "cut": "Fraunces",
+      "size_px": 48,
+      "line_px": 48
+    },
+    "feature-title": {
+      "cut": "Fraunces",
+      "size_px": 32,
+      "line_px": 36
+    },
+    "band-title": {
+      "cut": "Fraunces",
+      "size_px": 24,
+      "line_px": 24
+    },
+    "section": {
+      "cut": "Fraunces",
+      "size_px": 20,
+      "line_px": 24
+    },
+    "group": {
+      "cut": "Fraunces",
+      "size_px": 18,
+      "line_px": 24
+    },
+    "long-read-body": {
+      "cut": "Newsreader",
+      "size_px": 17,
+      "line_px": 24
+    },
+    "body": {
+      "cut": "Newsreader",
+      "size_px": 15,
+      "line_px": 24
+    },
+    "deck": {
+      "cut": "Newsreader",
+      "size_px": 16,
+      "line_px": 24
+    },
+    "meta": {
+      "cut": "Newsreader",
+      "size_px": 13,
+      "line_px": 18
+    },
+    "label": {
+      "cut": "Newsreader",
+      "size_px": 11,
+      "line_px": 18
+    },
+    "picture-label": {
+      "cut": "Newsreader",
+      "size_px": 10,
+      "line_px": 12
+    }
+  },
+  "tokens": {
+    "colours": {
+      "house-stock": "#31423a",
+      "house-accent": "#9c7538",
+      "oxblood-stock": "#4a2028",
+      "oxblood-accent": "#8c3b2e",
+      "harbour-stock": "#22303f",
+      "harbour-accent": "#2f6076",
+      "none-stock": "#ffffff",
+      "none-accent": "#000000",
+      "paper": "#f2eee4",
+      "ink": "#1b221f",
+      "chalk": "#efe9db"
+    },
+    "spacing_px": [
+      6,
+      12,
+      24,
+      48
+    ],
+    "floor_px": 11
+  }
+}

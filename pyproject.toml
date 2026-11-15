@@ -222,3 +222,48 @@ name = "The fetch layer does not depend on domain layers"
 type = "forbidden"
 source_modules = ["app.fetch"]
 forbidden_modules = ["app.services", "app.repositories", "app.models", "app.api", "app.features"]
+
+# --- The curated engine (ADR-0088) -------------------------------------------
+# `app.curated` is a new engine built beside the two legacy composers so that no
+# legacy module shapes it (docs/curated-edition-implementation-plan.md §2.8).
+# The four contracts are the only shapes the other modules share.
+#
+# Planned modules, named in ADR-0088 and forbidden below *as they appear*:
+#   curated.editor, curated.typeset, curated.flow, curated.critic
+# import-linter rejects a source module that does not exist, so each one joins
+# the contracts in the step that creates it (steps 1 to 4).
+[[tool.importlinter.contracts]]
+name = "The curated contracts stand alone"
+type = "forbidden"
+source_modules = ["app.curated.contracts"]
+forbidden_modules = ["app.curated.facts", "app.curated.editor", "app.curated.typeset", "app.curated.flow", "app.curated.critic"]
+
+# The new engine never leans on the direction the owner expired (design §13).
+[[tool.importlinter.contracts]]
+name = "The curated engine does not import the legacy composers"
+type = "forbidden"
+source_modules = ["app.curated"]
+forbidden_modules = ["app.composition", "app.rankers"]
+
+# A style is data and one loader: the loader reads the contract and validates it,
+# and reaches nothing else — not the database, not the network, not a sibling.
+[[tool.importlinter.contracts]]
+name = "The curated styles import only the contracts"
+type = "forbidden"
+source_modules = ["app.curated.styles"]
+forbidden_modules = [
+  "app.api",
+  "app.config",
+  "app.core",
+  "app.db",
+  "app.features",
+  "app.fetch",
+  "app.models",
+  "app.repositories",
+  "app.services",
+  "app.curated.facts",
+  "app.curated.editor",
+  "app.curated.typeset",
+  "app.curated.flow",
+  "app.curated.critic",
+]

@@ -1,0 +1,263 @@
+{
+  "schema_version": "1",
+  "name": "magazine",
+  "version": "1",
+  "sections": {
+    "lead": {
+      "section_id": "lead",
+      "head_block": "lead-head",
+      "stream": true,
+      "starts_page": true
+    },
+    "article": {
+      "section_id": "article",
+      "head_block": "article-head",
+      "stream": true
+    },
+    "notices": {
+      "section_id": "notices",
+      "head_blocks": {
+        "episode": "notice-episode",
+        "video": "notice-video"
+      },
+      "stream": false
+    },
+    "album": {
+      "section_id": "album",
+      "head_blocks": {
+        "album": "notice-album"
+      },
+      "stream": false
+    },
+    "mixed": {
+      "section_id": "mixed",
+      "stream": true
+    },
+    "rundown": {
+      "section_id": "rundown",
+      "head_block": "rundown-head",
+      "stream": true
+    },
+    "end": {
+      "section_id": "end",
+      "head_block": "end-panel",
+      "stream": false
+    }
+  },
+  "section_rules": [
+    {
+      "item_kind": "article",
+      "mode": "full",
+      "max_minutes": 5,
+      "section_id": "mixed"
+    },
+    {
+      "item_kind": "article",
+      "mode": "full",
+      "section_id": "article"
+    },
+    {
+      "item_kind": "article",
+      "mode": "preview",
+      "section_id": "mixed"
+    },
+    {
+      "item_kind": "episode",
+      "mode": "notice",
+      "section_id": "notices"
+    },
+    {
+      "item_kind": "video",
+      "mode": "notice",
+      "section_id": "notices"
+    },
+    {
+      "item_kind": "track",
+      "mode": "notice",
+      "section_id": "notices"
+    },
+    {
+      "item_kind": "podcast",
+      "mode": "notice",
+      "section_id": "notices"
+    },
+    {
+      "item_kind": "album",
+      "mode": "notice",
+      "section_id": "album"
+    }
+  ],
+  "column_items": [
+    {
+      "item": "text_line",
+      "height_px": 24,
+      "may_end_column": true,
+      "keep_with": 0
+    },
+    {
+      "item": "heading",
+      "height_px": 24,
+      "may_end_column": false,
+      "keep_with": 2
+    },
+    {
+      "item": "quote",
+      "may_end_column": true,
+      "keep_with": 0
+    },
+    {
+      "item": "picture",
+      "may_end_column": true,
+      "keep_with": 0
+    },
+    {
+      "item": "title_block",
+      "may_end_column": false,
+      "keep_with": 2
+    },
+    {
+      "item": "note",
+      "may_end_column": true,
+      "keep_with": 0
+    },
+    {
+      "item": "pairing",
+      "may_end_column": true,
+      "keep_with": 0
+    },
+    {
+      "item": "group_name",
+      "height_px": 36,
+      "may_end_column": false,
+      "keep_with": 2
+    },
+    {
+      "item": "rundown_row",
+      "height_px": 60,
+      "may_end_column": true,
+      "keep_with": 0
+    },
+    {
+      "item": "gap",
+      "may_end_column": true,
+      "keep_with": 0
+    }
+  ],
+  "notices": {
+    "run_by": "picture_shape",
+    "odd_run_opens_with_feature": true,
+    "max_per_row": 2,
+    "lone_notice_becomes_feature": true,
+    "album_stands_alone": true
+  },
+  "picture_stretch": [
+    {
+      "picture_kind": "photograph",
+      "shrink": 0.85,
+      "grow": 1.15,
+      "column_fixed": false
+    },
+    {
+      "picture_kind": "screenshot",
+      "shrink": 0.85,
+      "grow": 1.15,
+      "column_fixed": false
+    },
+    {
+      "picture_kind": "illustration",
+      "shrink": 0.85,
+      "grow": 1.15,
+      "column_fixed": false
+    },
+    {
+      "picture_kind": "key art",
+      "shrink": 0.6,
+      "grow": 1.6,
+      "max_width_px": 430,
+      "column_fixed": false
+    },
+    {
+      "picture_kind": "sleeve",
+      "shrink": 0.6,
+      "grow": 1.6,
+      "max_width_px": 646,
+      "column_fixed": false
+    },
+    {
+      "picture_kind": "video still",
+      "shrink": 0.6,
+      "grow": 1.6,
+      "max_width_px": 646,
+      "column_fixed": false
+    }
+  ],
+  "fit": {
+    "moves": [
+      {
+        "step": 1,
+        "code": "fit.share_gaps",
+        "params": {
+          "gap_px": 6,
+          "rule_px": 24
+        }
+      },
+      {
+        "step": 2,
+        "code": "fit.grow_picture_in_head",
+        "limit_px": 430
+      },
+      {
+        "step": 3,
+        "code": "fit.edition_scale",
+        "params": {
+          "preview_paragraphs": 1
+        }
+      },
+      {
+        "step": 4,
+        "code": "fit.start_rundown_rows"
+      },
+      {
+        "step": 5,
+        "code": "fit.leave_slack_at_foot",
+        "limit_px": 152
+      }
+    ],
+    "slack_max_px": 152,
+    "scale_steps": [
+      0,
+      0.5,
+      -0.5,
+      1,
+      -1
+    ]
+  },
+  "pages": {
+    "order": [
+      "cover",
+      "contents",
+      "lead",
+      "article",
+      "notices",
+      "album",
+      "mixed",
+      "rundown",
+      "end"
+    ],
+    "cover_block": "cover",
+    "contents": {
+      "min_features": 4
+    },
+    "end": {
+      "forms": [
+        "band",
+        "stack",
+        "back"
+      ],
+      "min_band_px": 200,
+      "min_stack_px": 320,
+      "min_back_px": 480,
+      "own_page_form": "back"
+    }
+  }
+}

@@ -1,0 +1,211 @@
+"""The facts contract: what one item version carries into the engine.
+
+Facts are the only material the engine may print. A block prints text the source
+wrote and nothing else (page kit §1). Facts never carry a favourite, a mode, a
+seat or a reason: those belong to the reader and the editor, and they live in the
+editorial plan (`docs/curated-edition-implementation-plan.md` §2.10).
+
+The facts **builder** (step 3) derives what a source's payload cannot state: a
+stable `Creator.creator_id` from the source and the normalised name, and an
+`episode` item (`kind="episode"`, season `episode`, `of` and `series_id`) from an
+AniList entry. A facts document only ever states those values.
+"""
+from __future__ import annotations
+
+from typing import Annotated, Literal, Self
+
+from pydantic import AwareDatetime, Field, model_validator
+
+from .common import (
+    BlockKind,
+    CuratedModel,
+    HexColour,
+    ItemKind,
+    Px,
+    SchemaVersion,
+)
+
+#: What a picture is, which decides how far it may stretch (page kit §5a).
+PictureKind = Literal[
+    "photograph",
+    "key art",
+    "video still",
+    "sleeve",
+    "screenshot",
+    "illustration",
+]
+
+#: How a length is spent. The edition states reading, watching and listening
+#: apart from each other (page kit §5, "the minutes").
+LengthUnit = Literal["read", "watch", "listen"]
+
+#: How much of an item the edition prints. The engine's choice, not the source's
+#: (`common.Mode`); `preview` and `notice` price the text `text_extent` describes.
+type TextExtent = Literal["full", "excerpt", "none"]
+
+#: A shape as the source presents it: width to height, either side up to five
+#: digits. A real crop reduces to `300:157`, so two digits was too few.
+ASPECT = r"^\d{1,5}:\d{1,5}$"
+
+
+class Creator(CuratedModel):
+    """Who made the item. A favourite points at an id, never at this object."""
+
+    creator_id: str = Field(min_length=1)
+    name: str = Field(min_length=1)
+
+
+class When(CuratedModel):
+    """When the item happened: an instant, and what kind of instant it is.
+
+    The words "Out today", "Yesterday" or a weekday are not a fact. The style
+    renders them from `at` and the edition's date (page kit §4).
+    """
+
+    at: AwareDatetime
+    kind: Literal["published", "airs", "starts"]
+
+
+class Length(CuratedModel):
+    """How many minutes the item takes, and how the engine knows.
+
+    `stated` is the source's own number (a video's length, an album's run time).
+    `counted` is the engine's count from the body (design §5.2). An item may have
+    no length at all, and then the paper prints without one.
+    """
+
+    value: int = Field(ge=0)
+    unit: LengthUnit
+    source: Literal["stated", "counted"]
+
+
+class Picture(CuratedModel):
+    """A picture and the facts the engine needs to place it (page kit §5a).
+
+    An item's lead picture states what it is and its shape. A body's inline image
+    often states only a URL: 28 of 120 real ones had no size at all. The pixel size
+    is optional too, because ingest fills it at step 3. The engine draws no picture
+    beyond a size it cannot check.
+    """
+
+    kind: PictureKind | None = None
+    aspect: str | None = Field(default=None, pattern=ASPECT)
+    url: str | None = Field(default=None, min_length=1)
+    px_w: Px | None = None
+    px_h: Px | None = None
+    colour: HexColour | None = Field(
+        default=None, description="Computed from the picture at ingest, when a library exists."
+    )
+    label: str | None = Field(default=None, description="The placeholder's own words.")
+
+
+class BodyBlock(CuratedModel):
+    """One block of a source's body, in the source's order.
+
+    A quote keeps its attribution. A heading keeps its level. A list keeps its
+    items. A picture block keeps its own picture.
+    """
+
+    kind: BlockKind
+    text: str = ""
+    by: str | None = Field(default=None, description="A quote's attribution.")
+    level: int | None = Field(default=None, ge=1, le=6)
+    items: list[str] = Field(default_factory=list)
+    picture: Picture | None = None
+    words: int | None = Field(
+        default=None,
+        ge=0,
+        description="The block's own word count, so a preview is priced from facts.",
+    )
+
+    @model_validator(mode="after")
+    def _holds_what_its_kind_needs(self) -> Self:
+        """One rule: a block kind prints only with the fields that kind uses."""
+        needs: dict[str, tuple[str, ...]] = {
+            "paragraph": ("text",),
+            "heading": ("text", "level"),
+            "quote": ("text",),
+            "list": ("items",),
+            "image": ("picture",),
+            "code": ("text",),
+        }
+        for name in needs[self.kind]:
+            if getattr(self, name) in (None, "", []):
+                raise ValueError(f"a {self.kind} block needs `{name}`")
+        if self.kind != "heading" and self.level is not None:
+            raise ValueError("only a heading block carries a level")
+        if self.kind != "list" and self.items:
+            raise ValueError(f"only a list block carries items, not a {self.kind}")
+        if self.kind != "quote" and self.by is not None:
+            raise ValueError("only a quote block carries an attribution")
+        return self
+
+
+class ItemFacts(CuratedModel):
+    """One item version, as facts. This is the top-level model of the contract.
+
+    A style block states what it needs; these fields are the slots it names
+    (`backend/app/curated/contracts/rules.py`).
+    """
+
+    schema_version: SchemaVersion
+    item_id: str = Field(min_length=1)
+    version_id: str = Field(
+        min_length=1, description="The immutable item version these facts were built from."
+    )
+    source_id: str = Field(min_length=1)
+    kind: ItemKind
+    title: str = Field(min_length=1)
+    creator: Creator
+    outlet: str | None = Field(
+        default=None,
+        min_length=1,
+        description="The publication, apart from the person or channel that made it.",
+    )
+    deck: str | None = None
+    when: When | None = Field(
+        default=None, description="A source may state no date; the paper then prints none."
+    )
+    language: str | None = Field(
+        min_length=2,
+        description="The body's language, as the source states it. Never assumed English.",
+    )
+    text_extent: TextExtent = Field(
+        description=(
+            "Whether the body is the whole text, a source's excerpt or summary, or absent. "
+            "The editor must never feature an excerpt as a full article."
+        )
+    )
+    url: str | None = None
+    series: str | None = Field(default=None, description="A series' name, as the source prints it.")
+    series_id: str | None = Field(
+        default=None, min_length=1, description="A series' id, because a favourite names an id."
+    )
+    episode: Annotated[int, Field(ge=1)] | None = None
+    of: Annotated[int, Field(ge=1)] | None = None
+    length: Length | None = None
+    body: list[BodyBlock] = Field(default_factory=list)
+    tracks: list[str] = Field(default_factory=list)
+    picture: Picture | None = None
+    lead_colour: HexColour | None = Field(
+        default=None, description="The edition colour computed when the item was ingested."
+    )
+    synthetic: bool = Field(
+        default=False, description="Prints the `sample` label (page kit §4)."
+    )
+
+    @model_validator(mode="after")
+    def _episode_fields_agree(self) -> Self:
+        """One rule: an episode states its number and the series' total together."""
+        if self.kind == "episode":
+            if self.series is None or self.series_id is None or self.episode is None:
+                raise ValueError("an episode needs `series`, `series_id` and `episode`")
+            if self.of is not None and self.of < self.episode:
+                raise ValueError("`of` cannot be smaller than `episode`")
+        elif self.episode is not None or self.of is not None:
+            raise ValueError("only an episode carries `episode` and `of`")
+        if self.series_id is not None and self.series is None:
+            raise ValueError("a `series_id` needs the series' `series` name beside it")
+        if self.kind == "album" and not self.tracks:
+            raise ValueError("an album needs its tracks")
+        return self
