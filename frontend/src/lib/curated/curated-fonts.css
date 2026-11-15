@@ -1,0 +1,62 @@
+/*
+ * The curated edition's display cuts, self-hosted (implementation plan §2.6;
+ * DK0370 interface item 2). One file per cut, latin and latin-ext in it.
+ *
+ * Each cut is a static instance, so every family is declared weight 400 normal
+ * with no variation settings: the file itself carries the weight and the slant.
+ * The reader names the cut and nothing else; a cut with no file is a missing
+ * font, which the parity rig reports rather than hides.
+ *
+ * The composing rules that belong beside these faces — `font-optical-sizing:
+ * none`, `font-kerning: normal`, `font-variant-ligatures: none`,
+ * `font-variant-numeric: normal`, `hyphens: none` — are set on the drawn
+ * primitives (`Primitive.svelte`, `Page.svelte`), where the element is.
+ */
+
+@font-face {
+	font-family: 'curated-fraunces-400-opsz44';
+	src: url('/fonts/curated/fraunces-400-opsz44.woff2') format('woff2');
+	font-weight: 400;
+	font-style: normal;
+	font-display: block;
+}
+
+@font-face {
+	font-family: 'curated-fraunces-600-opsz44';
+	src: url('/fonts/curated/fraunces-600-opsz44.woff2') format('woff2');
+	font-weight: 400;
+	font-style: normal;
+	font-display: block;
+}
+
+@font-face {
+	font-family: 'curated-fraunces-600-opsz96';
+	src: url('/fonts/curated/fraunces-600-opsz96.woff2') format('woff2');
+	font-weight: 400;
+	font-style: normal;
+	font-display: block;
+}
+
+@font-face {
+	font-family: 'curated-newsreader-400-opsz16';
+	src: url('/fonts/curated/newsreader-400-opsz16.woff2') format('woff2');
+	font-weight: 400;
+	font-style: normal;
+	font-display: block;
+}
+
+@font-face {
+	font-family: 'curated-newsreader-600-opsz16';
+	src: url('/fonts/curated/newsreader-600-opsz16.woff2') format('woff2');
+	font-weight: 400;
+	font-style: normal;
+	font-display: block;
+}
+
+@font-face {
+	font-family: 'curated-newsreader-400i-opsz16';
+	src: url('/fonts/curated/newsreader-400i-opsz16.woff2') format('woff2');
+	font-weight: 400;
+	font-style: normal;
+	font-display: block;
+}

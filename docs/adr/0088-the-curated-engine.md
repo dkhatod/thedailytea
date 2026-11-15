@@ -81,6 +81,8 @@ owner approved it by eye. Step 0 fixes the contracts that procedure needs.
    reads the editorial plan only through `contracts`.
 9. **A change to a curated contract is gated.** `backend/app/curated/` joins the
    gated doc triggers in `harness/harness.toml`, as `app/composition/` does today.
+   Until step 5 stores a page plan with an edition, an additive optional field needs no
+   version bump. From step 5 on, every shape change raises `schema_version`.
 
 The reader's text size is a zoom of the composed page, and a small screen gets its
 own frame and its own page plan; the article reader view keeps a real text-size

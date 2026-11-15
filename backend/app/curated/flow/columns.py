@@ -1,0 +1,138 @@
+"""The column filler: what one column takes, and what it will not leave behind.
+
+Page kit §7.3 states the rules in one table, and this module is that table applied.
+A column fills from the top until the next item does not fit; an item that must keep
+company (a heading keeps its first two lines) moves as a whole; a quote that does not
+fit waits for the top of the next column while the text runs on past it. The rules
+themselves — which item keeps what, and which may end a column — are the style's
+`column_items`, so a second style fills by its own table and this file does not change.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Literal
+
+from app.curated.contracts.page_plan import PrimitiveRole, TextLine
+
+#: The kinds of thing a column holds. A gap is space; the rest print.
+Kind = Literal["line", "heading", "quote", "gap"]
+
+
+@dataclass(frozen=True)
+class Item:
+    """One thing a column may take, measured before the pour begins.
+
+    A `line` is one line of a paragraph, so a paragraph can break between any two of
+    its lines — that is what keeps pages full (page kit §7). `first_line` and
+    `whole_block_lines` are how the filler knows a paragraph's first or last line.
+    """
+
+    kind: Kind
+    height_px: int
+    role: PrimitiveRole = "body"
+    lines: tuple[TextLine, ...] = ()
+    block_index: int | None = None
+    first_line: int = 0
+    whole_block_lines: int = 1
+    keep_with: int = 0
+    cut: str = ""
+    size_px: int = 0
+    line_px: int = 0
+
+
+@dataclass(frozen=True)
+class Fill:
+    """What one column took, where the pour stands, and what it held back for later."""
+
+    items: tuple[Item, ...]
+    next_index: int
+    used_px: int
+    held: tuple[Item, ...] = ()
+
+
+def need(items: Sequence[Item], index: int) -> int:
+    """The height this item needs here, counting what it must keep in the same column."""
+    item = items[index]
+    if item.kind == "gap":
+        return 0
+    if not item.keep_with:
+        return _orphan_need(item)
+    total = item.height_px
+    left = item.keep_with
+    following = index + 1
+    while following < len(items) and left > 0:
+        total += items[following].height_px
+        if items[following].kind != "gap":
+            left -= 1
+        following += 1
+    last = following - 1
+    if last > index and items[last].kind == "line":
+        total += _orphan_need(items[last]) - items[last].height_px
+    return total
+
+
+def _orphan_need(item: Item) -> int:
+    """Page kit §7.3: never one line of a paragraph alone at a foot or at a top."""
+    if item.kind != "line":
+        return item.height_px
+    remaining = item.whole_block_lines - item.first_line
+    if item.first_line == 0:
+        return (remaining if remaining <= 3 else 2) * item.height_px
+    return (2 if remaining == 2 else 1) * item.height_px
+
+
+def fill_column(items: Sequence[Item], start: int, height_px: int) -> Fill:
+    """Fill one column from `items[start]` within `height_px`, first fit."""
+    placed: list[Item] = []
+    held: list[Item] = []
+    used = 0
+    index = start
+    while index < len(items):
+        item = items[index]
+        if item.kind == "gap":
+            if not placed:
+                index += 1
+                continue
+            following = _after_gaps(items, index)
+            if following >= len(items):
+                break
+            lead = sum(gap.height_px for gap in items[index:following])
+            if used + lead + need(items, following) > height_px:
+                if items[following].kind != "quote":
+                    break
+                held.append(items[following])
+                index = following + 1
+                continue
+            placed.extend(items[index:following])
+            used += lead
+            placed.append(items[following])
+            used += items[following].height_px
+            index = following + 1
+            continue
+        if used + need(items, index) > height_px:
+            if item.kind == "quote" and placed:
+                held.append(item)
+                index += 1
+                continue
+            if placed or item.kind == "line":
+                break
+            # A heading or a quote taller than an empty column prints anyway, because the
+            # flow may not lose a word. The page records its slack; the critic names it.
+            placed.append(item)
+            used += item.height_px
+            index += 1
+            continue
+        placed.append(item)
+        used += item.height_px
+        index += 1
+    return Fill(tuple(placed), index, used, tuple(held))
+
+
+def _after_gaps(items: Sequence[Item], index: int) -> int:
+    """The index of the first item after the run of gaps that starts at `index`."""
+    following = index
+    while following < len(items) and items[following].kind == "gap":
+        following += 1
+    return following

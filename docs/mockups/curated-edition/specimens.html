@@ -4,9 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Daily Tea — magazine</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
 <title>The Daily Tea — specimen book</title>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
+<link href="fonts.css" rel="stylesheet">
 <style>
   /* ---------- tokens ----------
      Fraunces is the display face: normal width, 600 at size, lining numerals that cannot
@@ -119,7 +118,7 @@
   .page[data-stock="green"] .muted{color:color-mix(in srgb, var(--chalk) 72%, transparent)}
 
   /* body text in columns */
-  .cols{columns:2;column-gap:32px;font-size:15px;line-height:1.54;hyphens:auto;}
+  .cols{columns:2;column-gap:32px;font-size:15px;line-height:1.54;}
   .cols p{margin:0 0 11px;text-indent:16px;orphans:2;widows:2}
   .cols p:first-child{text-indent:0}
   .cols h3{font-family:var(--display);font-weight:600;font-size:19px;line-height:1.2;margin:16px 0 6px;text-indent:0;break-after:avoid}
@@ -272,7 +271,7 @@
   .short-art{display:flex;flex-direction:column}
   .short-art .art{width:100%}
   .pair-top{display:grid;grid-template-columns:1fr 172px;gap:30px;align-items:start}
-  .single{columns:1;font-size:15px;line-height:1.56;hyphens:auto}
+  .single{columns:1;font-size:15px;line-height:1.56}
   .cols--long{font-size:16.5px;line-height:1.54}
   .single p{margin:0 0 11px;text-indent:0}
   .album{display:grid;grid-template-columns:248px 1fr;gap:26px;align-items:start;padding-top:20px}
@@ -417,6 +416,17 @@
   .contents--tight li{padding:7px 0 8px;gap:2px 16px}
   .contents--tight .ct{font-size:20px}
 
+
+  /* ---------- the static cuts (step 1): the optical size is baked into each cut ----------
+     The product ships static instances (plan §2.6) so the server can measure the same file
+     the reader draws (§2.1). A type role therefore names its own cut: 44 for the titles,
+     96 for the masthead, 16 for the text face. */
+  :root{
+    --display:"curated-fraunces-600-opsz44",Georgia,"Times New Roman",serif;
+    --text:"curated-newsreader-400-opsz16",Georgia,"Times New Roman",serif;
+  }
+  .name{font-family:"curated-fraunces-600-opsz96",Georgia,"Times New Roman",serif}
+  .deck,.pwhen,.setby{font-family:"curated-newsreader-400i-opsz16",Georgia,"Times New Roman",serif}
 </style>
 <body>
 <div id="app">

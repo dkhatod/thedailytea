@@ -1,0 +1,158 @@
+<script lang="ts">
+	/**
+	 * One primitive of the page plan, drawn exactly as the plan states it
+	 * (docs/curated-edition-implementation-plan.md §2.2, interface item 5): a
+	 * text primitive stacks its lines at `y_px + i * line_px`, each box
+	 * `line_px` tall, left-aligned at `x_px`, never re-broken (`white-space:
+	 * pre`). The reader measures and decides nothing.
+	 */
+	import { headingLevel, type Palette, type Primitive } from './page-plan';
+
+	interface Props {
+		primitive: Primitive;
+		palette: Palette;
+	}
+
+	let { primitive, palette }: Props = $props();
+
+	const level = $derived(headingLevel(primitive.role));
+	const tag = $derived(level ? `h${level}` : 'p');
+	const cut = $derived(primitive.cut ?? '');
+	// A note number and a label are the edition's accent (page kit §6); the
+	// rest of the type is ink. The plan stores no colour per primitive.
+	const colour = $derived(primitive.role === 'label' || primitive.role === 'note' ? palette.accent : palette.ink);
+	const box = $derived({
+		left: `${primitive.x_px}px`,
+		top: `${primitive.y_px}px`,
+		width: `${primitive.w_px}px`,
+		height: `${primitive.h_px}px`
+	});
+</script>
+
+{#if primitive.type === 'text'}
+	<svelte:element
+		this={tag}
+		class="curated-text"
+		class:curated-heading={level !== null}
+		data-primitive="text"
+		data-role={primitive.role}
+		data-cut={cut}
+		style:left={box.left}
+		style:top={box.top}
+		style:width={box.width}
+		style:height={box.height}
+		style:color={colour}
+		style:font-family="'curated-{cut}'"
+		style:font-size="{primitive.size_px ?? 0}px"
+	>
+		{#each primitive.lines ?? [] as line, index (index)}
+			<span
+				class="curated-line"
+				data-line={index}
+				data-role={primitive.role}
+				data-width={line.width_px}
+				style:height="{primitive.line_px ?? 0}px"
+				style:line-height="{primitive.line_px ?? 0}px"
+			>{line.text}</span>
+		{/each}
+	</svelte:element>
+{:else if primitive.type === 'picture'}
+	<div
+		class="curated-picture"
+		data-primitive="picture"
+		data-role={primitive.role}
+		style:left={box.left}
+		style:top={box.top}
+		style:width={box.width}
+		style:height={box.height}
+		style:border-color={palette.soft}
+		style:color={palette.chalk}
+	>
+		{#if primitive.alt}<span class="curated-picture-label">{primitive.alt}</span>{/if}
+	</div>
+{:else if primitive.type === 'line' || primitive.type === 'rule'}
+	<div
+		class="curated-rule"
+		data-primitive={primitive.type}
+		data-role={primitive.role}
+		style:left={box.left}
+		style:top={box.top}
+		style:width={box.width}
+		style:height={box.height}
+		style:background={palette.ink}
+	></div>
+{:else}
+	<!-- `marks` and `rows` are step 2's primitives; step 1 draws what it needs. -->
+	<div
+		class="curated-placeholder"
+		data-primitive={primitive.type}
+		data-role={primitive.role}
+		style:left={box.left}
+		style:top={box.top}
+		style:width={box.width}
+		style:height={box.height}
+		style:color={palette.soft}
+	>{primitive.alt ?? ''}</div>
+{/if}
+
+<style>
+	/* One page is print inside a fixed frame: no element here may inherit the
+	   application's line-height, wrapping or smoothing (page kit §2). */
+	.curated-text {
+		position: absolute;
+		margin: 0;
+		padding: 0;
+		/* Every cut is declared weight 400 normal and its file carries the weight
+		   and slant (interface item 2), so no synthetic bold or italic is drawn. */
+		font-weight: 400;
+		font-style: normal;
+		letter-spacing: 0;
+		word-spacing: 0;
+		white-space: pre;
+		text-align: left;
+		text-rendering: geometricPrecision;
+		font-optical-sizing: none;
+		font-variation-settings: normal;
+		font-kerning: normal;
+		font-variant-ligatures: none;
+		font-variant-numeric: normal;
+		hyphens: none;
+		-webkit-font-smoothing: antialiased;
+	}
+	.curated-line {
+		display: block;
+		white-space: pre;
+	}
+	/* A heading element carries the lines; its type comes from the plan. */
+	.curated-heading {
+		font-weight: inherit;
+		font-size: inherit;
+	}
+	.curated-picture {
+		position: absolute;
+		box-sizing: border-box;
+		border: 1px solid;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		font-family: 'curated-newsreader-400-opsz16';
+		font-size: 10px;
+		line-height: 12px;
+	}
+	.curated-picture-label {
+		max-width: 90%;
+		text-align: center;
+		white-space: pre-wrap;
+	}
+	.curated-rule {
+		position: absolute;
+	}
+	.curated-placeholder {
+		position: absolute;
+		box-sizing: border-box;
+		font-family: 'curated-newsreader-400-opsz16';
+		font-size: 10px;
+		line-height: 12px;
+		overflow: hidden;
+	}
+</style>

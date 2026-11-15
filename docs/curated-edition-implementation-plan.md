@@ -488,6 +488,15 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
 - **Carry-over:** an item from the last 7 days that was never featured and never opened may
   be featured once.
 - **Shipping:** commits on the branch; one pull request at the cut-over (step 9).
+- **Step 1's look is accepted** (static Fraunces at optical size 44 and 96, Newsreader at
+  16). fontTools and brotli are a dev-only dependency group; the product image never
+  installs them.
+- **Title trims, widened:** a trailing segment exactly equal to the outlet **or the creator**
+  that the payload states, and trailing hashtags. An episode's title that begins with exactly
+  its series name and a separator prints without that prefix under the series label. Each
+  removal is recorded; no other word changes.
+- **Parity rule:** no line over 1 px on a frozen fixture; at most one line in 200 over 1 px
+  on real corpus text.
 
 ### 8.1 The questions as first asked
 
@@ -526,6 +535,7 @@ reversible; step 0 builds to it unless the owner says otherwise.
 | Real pictures break the look | Strict picture rules (§4) and the real corpus at step 3. |
 | The work stalls in the middle | Every step ends in something that runs. Two lanes are independent. |
 | The server's fonts differ from the reader's | §2.6: one set of static files, tables made from them, a style that names a cut with no table is refused. |
+| A character the faces lack (the euro sign is missing from both; CJK titles) | The typesetter refuses an uncovered character by name. Step 2 adds a fallback cut with its own table, drawn by the reader in the same font stack. |
 | The style schema fits only the magazine | The paper test of a second style in step 0, before any code depends on the schema. |
 | The engine is judged only on the fixture | The corpus is the first part of step 3 and starts with step 0. |
 | The old direction returns through old code and documents | The engine is built beside the old one, the old documents are archived, and step 9 removes the rest. |

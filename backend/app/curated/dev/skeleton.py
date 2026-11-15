@@ -1,0 +1,74 @@
+"""The dev fixture the reader's development route draws (plan step 1, interface item 6).
+
+`uv run python -m app.curated.dev.skeleton` writes one page plan to
+`frontend/src/lib/curated/fixtures/lead.json`, and the reader's dev route reads that
+file. It exists because step 1 has no facts builder yet: the material is the converted
+mockup in `backend/tests/curated_fixture/`, and step 3 replaces that with real facts.
+
+The fixture is committed, so a test regenerates it and compares: the engine's output is
+the fixture, or the test says the committed one is stale.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+from app.curated.contracts.editorial import EditorialPlan
+from app.curated.contracts.facts import ItemFacts
+from app.curated.flow import compose_lead
+from app.curated.styles import load_style
+from app.curated.typeset import TABLES, load_cut
+
+#: The edition whose lead is the long article of page kit §7.2: headings and quotes.
+EDITION = "days-reading"
+
+ROOT = Path(__file__).resolve().parents[4]
+
+#: The committed page plan the dev route draws.
+FIXTURE = ROOT / "frontend" / "src" / "lib" / "curated" / "fixtures" / "lead.json"
+
+#: The converted mockup: facts, editorial plans and the mockups' own placements.
+MATERIAL = ROOT / "backend" / "tests" / "curated_fixture"
+
+
+def build_fixture(metrics_dir: Path | None = None) -> dict[str, Any]:
+    """Compose the fixture edition's lead and return it as the JSON the reader reads."""
+    style = load_style()
+    plan, facts = _material(EDITION)
+    cuts = {
+        font.metrics_id: load_cut(font.metrics_id, metrics_dir or TABLES)
+        for font in style.fonts.values()
+    }
+    page_plan = compose_lead(style=style, plan=plan, facts=facts, cuts=cuts)
+    return json.loads(page_plan.model_dump_json())
+
+
+def write_fixture(path: Path = FIXTURE, metrics_dir: Path | None = None) -> Path:
+    """Write the fixture, indented so a person can read it in a diff."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(build_fixture(metrics_dir), indent=2, ensure_ascii=False) + "\n")
+    return path
+
+
+def _material(edition_id: str) -> tuple[EditorialPlan, dict[str, ItemFacts]]:
+    """One edition's editorial plan and every item's facts, from the converted mockup.
+
+    Step 3's editor and facts builder replace this: the flow must not read a file, and
+    a development command is the one place a fixture path belongs.
+    """
+    raw_facts = json.loads((MATERIAL / "facts.json").read_text())["items"]
+    editions = json.loads((MATERIAL / "editions.json").read_text())["editions"]
+    plan = next(
+        EditorialPlan.model_validate(edition)
+        for edition in editions
+        if edition["edition_id"] == edition_id
+    )
+    return plan, {key: ItemFacts.model_validate(value) for key, value in raw_facts.items()}
+
+
+if __name__ == "__main__":
+    written = write_fixture()
+    sys.stdout.write(f"wrote {written.relative_to(ROOT)}\n")

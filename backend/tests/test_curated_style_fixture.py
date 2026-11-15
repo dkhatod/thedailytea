@@ -23,12 +23,12 @@ from app.curated.contracts.rules import (
     check_style_fonts,
     check_style_sections,
 )
-from app.curated.contracts.style import Font, Style
+from app.curated.contracts.style import Style
 from app.curated.styles import load_style, style_document
 from tests.curated_fixture import load_editions, load_expectations, load_facts
 
-#: The width tables the server measures with, committed under the legacy measure.
-TABLES = Path(__file__).parents[1] / "app" / "composition" / "metrics"
+#: The width tables the server measures the curated cuts with (plan §2.6, step 1).
+TABLES = Path(__file__).parents[1] / "app" / "curated" / "typeset" / "metrics"
 
 
 def test_the_magazine_style_validates() -> None:
@@ -107,9 +107,11 @@ def test_the_step_2_expectations_are_kept_out_of_the_contracts() -> None:
 def test_a_style_that_names_a_cut_with_no_table_is_refused() -> None:
     """The negative control, run against the real magazine style rather than a toy."""
     document = dict(style_document())
-    document["fonts"] = {"Newsreader": Font(file="newsreader-400.woff2", metrics_id="nr")}
+    fonts = dict(document["fonts"])
+    del fonts["fraunces-600-opsz96"]
+    document["fonts"] = fonts
     broken = Style.model_validate(document)
-    with pytest.raises(ContractError, match="Fraunces"):
+    with pytest.raises(ContractError, match="fraunces-600-opsz96"):
         check_style_fonts(broken)
 
 
@@ -170,15 +172,11 @@ def test_the_rundown_holds_only_non_features() -> None:
     assert isinstance(plan.rundown[0], RundownGroup)
 
 
-@pytest.mark.xfail(
-    reason="width tables land in step 1: docs/curated-edition-implementation-plan.md, step 1",
-    strict=True,
-)
 def test_every_cut_has_a_committed_width_table() -> None:
     """§2.6: the server must measure the cut the reader draws, from a real table.
 
-    The style names its cuts and their metrics ids now; the tables are generated
-    with `scripts/gen_font_metrics.py` in step 1. Until then this is red on purpose.
+    Green since step 1. `scripts/instance_curated_fonts.py` makes each cut and its
+    table together; `backend/tests/test_curated_width_tables.py` binds the two.
     """
     for cut, font in load_style().fonts.items():
         assert (TABLES / f"{font.metrics_id}.json").is_file(), f"no committed table for {cut}"

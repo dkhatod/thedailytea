@@ -1,0 +1,1002 @@
+{
+  "schema_version": "1",
+  "edition_id": "days-reading",
+  "frame_id": "a4",
+  "provenance": {
+    "engine": "curated",
+    "engine_version": "1",
+    "style_name": "magazine",
+    "style_version": "1",
+    "contract_versions": {
+      "facts": "1",
+      "editorial": "1",
+      "style": "1",
+      "page_plan": "1"
+    }
+  },
+  "palette": {
+    "stock": "#31423a",
+    "accent": "#9c7538",
+    "paper": "#f2eee4",
+    "ink": "#1b221f",
+    "chalk": "#efe9db",
+    "soft": "#1b221f"
+  },
+  "print_palette": {
+    "stock": "#ffffff",
+    "accent": "#000000",
+    "paper": "#ffffff",
+    "ink": "#000000",
+    "chalk": "#000000",
+    "soft": "#000000"
+  },
+  "pages": [
+    {
+      "n": 1,
+      "role": "body",
+      "section": "lead",
+      "stock": true,
+      "slack_px": 5,
+      "primitives": [
+        {
+          "type": "text",
+          "x_px": 74,
+          "y_px": 136,
+          "w_px": 646,
+          "h_px": 96,
+          "role": "title",
+          "cut": "fraunces-600-opsz44",
+          "size_px": 48,
+          "line_px": 48,
+          "lines": [
+            {
+              "text": "The tide mill that grinds on",
+              "width_px": 608
+            },
+            {
+              "text": "the ebb",
+              "width_px": 165
+            }
+          ],
+          "item_id": null,
+          "block_index": null,
+          "line_index": null,
+          "note_n": null,
+          "group_id": null,
+          "alt": null
+        },
+        {
+          "type": "text",
+          "x_px": 74,
+          "y_px": 244,
+          "w_px": 646,
+          "h_px": 18,
+          "role": "credit",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 13,
+          "line_px": 18,
+          "lines": [
+            {
+              "text": "Iris Okafor 16 min read",
+              "width_px": 131
+            }
+          ],
+          "item_id": null,
+          "block_index": null,
+          "line_index": null,
+          "note_n": null,
+          "group_id": null,
+          "alt": null
+        },
+        {
+          "type": "text",
+          "x_px": 74,
+          "y_px": 274,
+          "w_px": 646,
+          "h_px": 24,
+          "role": "deck",
+          "cut": "newsreader-400i-opsz16",
+          "size_px": 16,
+          "line_px": 24,
+          "lines": [
+            {
+              "text": "It has no engine, no dam and no staff. It still turns out flour for four bakeries, for two hours a day.",
+              "width_px": 620
+            }
+          ],
+          "item_id": null,
+          "block_index": null,
+          "line_index": null,
+          "note_n": null,
+          "group_id": null,
+          "alt": null
+        },
+        {
+          "type": "picture",
+          "x_px": 74,
+          "y_px": 310,
+          "w_px": 352,
+          "h_px": 235,
+          "role": "picture",
+          "cut": null,
+          "size_px": null,
+          "line_px": null,
+          "lines": [],
+          "item_id": null,
+          "block_index": null,
+          "line_index": null,
+          "note_n": null,
+          "group_id": null,
+          "alt": "the wheel at slack water"
+        },
+        {
+          "type": "text",
+          "x_px": 74,
+          "y_px": 569,
+          "w_px": 306,
+          "h_px": 120,
+          "role": "body",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 15,
+          "line_px": 24,
+          "lines": [
+            {
+              "text": "At the top of the tide the wheel turns backward",
+              "width_px": 301
+            },
+            {
+              "text": "for an hour, and nobody at the mill tries to stop",
+              "width_px": 301
+            },
+            {
+              "text": "it. The stones lift, the water does what water",
+              "width_px": 281
+            },
+            {
+              "text": "does, and the miller walks down to the sill with",
+              "width_px": 298
+            },
+            {
+              "text": "a mug and waits for the ebb.",
+              "width_px": 179
+            }
+          ],
+          "item_id": null,
+          "block_index": 0,
+          "line_index": 0,
+          "note_n": null,
+          "group_id": null,
+          "alt": null
+        },
+        {
+          "type": "text",
+          "x_px": 74,
+          "y_px": 701,
+          "w_px": 306,
+          "h_px": 168,
+          "role": "body",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 15,
+          "line_px": 24,
+          "lines": [
+            {
+              "text": "The building is four hundred years old and has",
+              "width_px": 296
+            },
+            {
+              "text": "been repaired so often that its oldest part is the",
+              "width_px": 298
+            },
+            {
+              "text": "ironwork. Two sets of stones, one sack hoist, a",
+              "width_px": 293
+            },
+            {
+              "text": "wall of elm boards that swells shut in wet",
+              "width_px": 260
+            },
+            {
+              "text": "weather and has to be pushed. There is no",
+              "width_px": 266
+            },
+            {
+              "text": "engine anywhere in it, and no electricity",
+              "width_px": 256
+            },
+            {
+              "text": "beyond one cable that runs a lamp.",
+              "width_px": 221
+            }
+          ],
+          "item_id": null,
+          "block_index": 1,
+          "line_index": 0,
+          "note_n": null,
+          "group_id": null,
+          "alt": null
+        },
+        {
+          "type": "text",
+          "x_px": 74,
+          "y_px": 881,
+          "w_px": 306,
+          "h_px": 96,
+          "role": "body",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 15,
+          "line_px": 24,
+          "lines": [
+            {
+              "text": "It works two hours in twenty-four, and those",
+              "width_px": 285
+            },
+            {
+              "text": "two hours grind about three hundredweight of",
+              "width_px": 296
+            },
+            {
+              "text": "flour. That is enough for four bakeries and a",
+              "width_px": 280
+            },
+            {
+              "text": "farm shop, which is the whole of the business.",
+              "width_px": 290
+            }
+          ],
+          "item_id": null,
+          "block_index": 2,
+          "line_index": 0,
+          "note_n": null,
+          "group_id": null,
+          "alt": null
+        },
+        {
+          "type": "text",
+          "x_px": 414,
+          "y_px": 569,
+          "w_px": 306,
+          "h_px": 144,
+          "role": "body",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 15,
+          "line_px": 24,
+          "lines": [
+            {
+              "text": "People ask how I make it pay. It pays because it",
+              "width_px": 300
+            },
+            {
+              "text": "is small. If I doubled it I would need a second",
+              "width_px": 284
+            },
+            {
+              "text": "man, and then I would need to sell twice as",
+              "width_px": 271
+            },
+            {
+              "text": "much, and then I would need to grind three",
+              "width_px": 276
+            },
+            {
+              "text": "tides a day and I would be buying grain instead",
+              "width_px": 298
+            },
+            {
+              "text": "of growing it.",
+              "width_px": 86
+            }
+          ],
+          "item_id": null,
+          "block_index": 3,
+          "line_index": 0,
+          "note_n": null,
+          "group_id": null,
+          "alt": null
+        },
+        {
+          "type": "text",
+          "x_px": 414,
+          "y_px": 749,
+          "w_px": 306,
+          "h_px": 24,
+          "role": "heading",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 15,
+          "line_px": 24,
+          "lines": [
+            {
+              "text": "Why the ebb and not the flood",
+              "width_px": 195
+            }
+          ],
+          "item_id": null,
+          "block_index": 4,
+          "line_index": 0,
+          "note_n": null,
+          "group_id": null,
+          "alt": null
+        },
+        {
+          "type": "text",
+          "x_px": 414,
+          "y_px": 791,
+          "w_px": 306,
+          "h_px": 120,
+          "role": "body",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 15,
+          "line_px": 24,
+          "lines": [
+            {
+              "text": "A tide mill can be built to work on either flow.",
+              "width_px": 293
+            },
+            {
+              "text": "This one works on the ebb because the pond",
+              "width_px": 282
+            },
+            {
+              "text": "behind the wall fills over six hours and empties",
+              "width_px": 298
+            },
+            {
+              "text": "in four, and a wheel wants a steady head rather",
+              "width_px": 298
+            },
+            {
+              "text": "than a large one.",
+              "width_px": 105
+            }
+          ],
+          "item_id": null,
+          "block_index": 5,
+          "line_index": 0,
+          "note_n": null,
+          "group_id": null,
+          "alt": null
+        },
+        {
+          "type": "text",
+          "x_px": 414,
+          "y_px": 923,
+          "w_px": 306,
+          "h_px": 96,
+          "role": "body",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 15,
+          "line_px": 24,
+          "lines": [
+            {
+              "text": "The gear is oak, with apple for the teeth,",
+              "width_px": 256
+            },
+            {
+              "text": "because apple wears smooth instead of",
+              "width_px": 245
+            },
+            {
+              "text": "splintering. Fenwick replaces about a dozen",
+              "width_px": 277
+            },
+            {
+              "text": "teeth a year, on a bench by the door, in the",
+              "width_px": 271
+            }
+          ],
+          "item_id": null,
+          "block_index": 6,
+          "line_index": 0,
+          "note_n": null,
+          "group_id": null,
+          "alt": null
+        },
+        {
+          "type": "text",
+          "x_px": 414,
+          "y_px": 1024,
+          "w_px": 306,
+          "h_px": 24,
+          "role": "label",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 13,
+          "line_px": 24,
+          "lines": [
+            {
+              "text": "Continued on page 2",
+              "width_px": 116
+            }
+          ],
+          "item_id": null,
+          "block_index": null,
+          "line_index": null,
+          "note_n": null,
+          "group_id": null,
+          "alt": null
+        }
+      ],
+      "fit": [],
+      "blocks": [
+        {
+          "group_id": "d-reading-r1:0",
+          "item_id": "d-reading-r1",
+          "part": 1,
+          "of_parts": 1
+        },
+        {
+          "group_id": "d-reading-r1:1",
+          "item_id": "d-reading-r1",
+          "part": 1,
+          "of_parts": 1
+        },
+        {
+          "group_id": "d-reading-r1:2",
+          "item_id": "d-reading-r1",
+          "part": 1,
+          "of_parts": 1
+        },
+        {
+          "group_id": "d-reading-r1:3",
+          "item_id": "d-reading-r1",
+          "part": 1,
+          "of_parts": 1
+        },
+        {
+          "group_id": "d-reading-r1:4",
+          "item_id": "d-reading-r1",
+          "part": 1,
+          "of_parts": 1
+        },
+        {
+          "group_id": "d-reading-r1:5",
+          "item_id": "d-reading-r1",
+          "part": 1,
+          "of_parts": 1
+        },
+        {
+          "group_id": "d-reading-r1:6",
+          "item_id": "d-reading-r1",
+          "part": 1,
+          "of_parts": 1
+        }
+      ],
+      "feats": [
+        "d-reading-r1"
+      ],
+      "rids": [],
+      "refs": {},
+      "continued_from": null,
+      "continued_on": 2
+    },
+    {
+      "n": 2,
+      "role": "body",
+      "section": "lead",
+      "stock": false,
+      "slack_px": 42,
+      "primitives": [
+        {
+          "type": "text",
+          "x_px": 74,
+          "y_px": 136,
+          "w_px": 646,
+          "h_px": 24,
+          "role": "label",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 13,
+          "line_px": 24,
+          "lines": [
+            {
+              "text": "Continued from page 1",
+              "width_px": 129
+            }
+          ],
+          "item_id": null,
+          "block_index": null,
+          "line_index": null,
+          "note_n": null,
+          "group_id": null,
+          "alt": null
+        },
+        {
+          "type": "text",
+          "x_px": 74,
+          "y_px": 160,
+          "w_px": 306,
+          "h_px": 48,
+          "role": "body",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 15,
+          "line_px": 24,
+          "lines": [
+            {
+              "text": "weeks when the tides are poor and there is",
+              "width_px": 270
+            },
+            {
+              "text": "nothing to grind.",
+              "width_px": 109
+            }
+          ],
+          "item_id": null,
+          "block_index": 6,
+          "line_index": 4,
+          "note_n": null,
+          "group_id": null,
+          "alt": null
+        },
+        {
+          "type": "text",
+          "x_px": 74,
+          "y_px": 220,
+          "w_px": 306,
+          "h_px": 120,
+          "role": "body",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 15,
+          "line_px": 24,
+          "lines": [
+            {
+              "text": "The wall itself is the expensive part. It is a",
+              "width_px": 265
+            },
+            {
+              "text": "scheduled monument, which means that when a",
+              "width_px": 305
+            },
+            {
+              "text": "stone moves nobody may simply put it back. A",
+              "width_px": 297
+            },
+            {
+              "text": "survey in March cost more than the year's flour",
+              "width_px": 301
+            },
+            {
+              "text": "sales.",
+              "width_px": 33
+            }
+          ],
+          "item_id": null,
+          "block_index": 7,
+          "line_index": 0,
+          "note_n": null,
+          "group_id": null,
+          "alt": null
+        },
+        {
+          "type": "text",
+          "x_px": 74,
+          "y_px": 364,
+          "w_px": 306,
+          "h_px": 24,
+          "role": "heading",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 15,
+          "line_px": 24,
+          "lines": [
+            {
+              "text": "The two hours",
+              "width_px": 93
+            }
+          ],
+          "item_id": null,
+          "block_index": 8,
+          "line_index": 0,
+          "note_n": null,
+          "group_id": null,
+          "alt": null
+        },
+        {
+          "type": "text",
+          "x_px": 74,
+          "y_px": 406,
+          "w_px": 306,
+          "h_px": 120,
+          "role": "body",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 15,
+          "line_px": 24,
+          "lines": [
+            {
+              "text": "Work starts when the water has fallen far",
+              "width_px": 262
+            },
+            {
+              "text": "enough to clear the wheel, which on a spring",
+              "width_px": 283
+            },
+            {
+              "text": "tide is about an hour and a half after high water.",
+              "width_px": 304
+            },
+            {
+              "text": "The sluice gate is a rack and pinion that takes",
+              "width_px": 287
+            },
+            {
+              "text": "two hands and most of a person's weight.",
+              "width_px": 261
+            }
+          ],
+          "item_id": null,
+          "block_index": 9,
+          "line_index": 0,
+          "note_n": null,
+          "group_id": null,
+          "alt": null
+        },
+        {
+          "type": "text",
+          "x_px": 74,
+          "y_px": 538,
+          "w_px": 306,
+          "h_px": 168,
+          "role": "body",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 15,
+          "line_px": 24,
+          "lines": [
+            {
+              "text": "Then it is filling, watching, knocking the",
+              "width_px": 257
+            },
+            {
+              "text": "hopper, and sweeping. The stones have to be",
+              "width_px": 285
+            },
+            {
+              "text": "fed evenly or they heat, and a heated stone",
+              "width_px": 271
+            },
+            {
+              "text": "scorches the meal, which cannot be sold.",
+              "width_px": 256
+            },
+            {
+              "text": "Fenwick judges the feed by ear from the far end",
+              "width_px": 303
+            },
+            {
+              "text": "of the room, and stops the whole thing if the",
+              "width_px": 282
+            },
+            {
+              "text": "note changes.",
+              "width_px": 86
+            }
+          ],
+          "item_id": null,
+          "block_index": 10,
+          "line_index": 0,
+          "note_n": null,
+          "group_id": null,
+          "alt": null
+        },
+        {
+          "type": "text",
+          "x_px": 74,
+          "y_px": 718,
+          "w_px": 306,
+          "h_px": 96,
+          "role": "body",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 15,
+          "line_px": 24,
+          "lines": [
+            {
+              "text": "The grain comes from two fields I can see from",
+              "width_px": 298
+            },
+            {
+              "text": "the door. There is no part of this that I cannot",
+              "width_px": 291
+            },
+            {
+              "text": "walk to in ten minutes, and that is the whole of",
+              "width_px": 297
+            },
+            {
+              "text": "the design.",
+              "width_px": 69
+            }
+          ],
+          "item_id": null,
+          "block_index": 11,
+          "line_index": 0,
+          "note_n": null,
+          "group_id": null,
+          "alt": null
+        },
+        {
+          "type": "text",
+          "x_px": 74,
+          "y_px": 838,
+          "w_px": 306,
+          "h_px": 168,
+          "role": "body",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 15,
+          "line_px": 24,
+          "lines": [
+            {
+              "text": "The flour is stoneground and wholemeal and",
+              "width_px": 284
+            },
+            {
+              "text": "tastes of the wheat it came from, which changes",
+              "width_px": 302
+            },
+            {
+              "text": "in June when the new crop comes in. Two of",
+              "width_px": 283
+            },
+            {
+              "text": "the bakeries have stopped buying it at least",
+              "width_px": 273
+            },
+            {
+              "text": "once, for the ordinary reason that a mill with no",
+              "width_px": 304
+            },
+            {
+              "text": "engine can also have a week with no wind to",
+              "width_px": 281
+            },
+            {
+              "text": "dry the grain.",
+              "width_px": 86
+            }
+          ],
+          "item_id": null,
+          "block_index": 12,
+          "line_index": 0,
+          "note_n": null,
+          "group_id": null,
+          "alt": null
+        },
+        {
+          "type": "text",
+          "x_px": 414,
+          "y_px": 160,
+          "w_px": 306,
+          "h_px": 144,
+          "role": "body",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 15,
+          "line_px": 24,
+          "lines": [
+            {
+              "text": "Fenwick took the mill over from her uncle in",
+              "width_px": 285
+            },
+            {
+              "text": "2011, when the last commercial miller on this",
+              "width_px": 291
+            },
+            {
+              "text": "coast retired. She had been a marine surveyor.",
+              "width_px": 293
+            },
+            {
+              "text": "She says the two jobs are the same job: you look",
+              "width_px": 302
+            },
+            {
+              "text": "at a thing that is mostly underwater and you",
+              "width_px": 281
+            },
+            {
+              "text": "decide what is holding it up.",
+              "width_px": 179
+            }
+          ],
+          "item_id": null,
+          "block_index": 13,
+          "line_index": 0,
+          "note_n": null,
+          "group_id": null,
+          "alt": null
+        },
+        {
+          "type": "text",
+          "x_px": 414,
+          "y_px": 316,
+          "w_px": 306,
+          "h_px": 192,
+          "role": "body",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 15,
+          "line_px": 24,
+          "lines": [
+            {
+              "text": "The wheel was rebuilt in 2018 by a firm from",
+              "width_px": 289
+            },
+            {
+              "text": "the other side of the country, and it has not",
+              "width_px": 274
+            },
+            {
+              "text": "been touched since. The next big job is the wall,",
+              "width_px": 302
+            },
+            {
+              "text": "and there is no money for the wall, and there is",
+              "width_px": 298
+            },
+            {
+              "text": "no plan for the wall that does not involve a",
+              "width_px": 272
+            },
+            {
+              "text": "grant. Meanwhile the tide comes twice a day",
+              "width_px": 282
+            },
+            {
+              "text": "and the stones turn for two hours, and the flour",
+              "width_px": 301
+            },
+            {
+              "text": "goes out on a bicycle.",
+              "width_px": 134
+            }
+          ],
+          "item_id": null,
+          "block_index": 14,
+          "line_index": 0,
+          "note_n": null,
+          "group_id": null,
+          "alt": null
+        }
+      ],
+      "fit": [],
+      "blocks": [
+        {
+          "group_id": "d-reading-r1:7",
+          "item_id": "d-reading-r1",
+          "part": 1,
+          "of_parts": 1
+        },
+        {
+          "group_id": "d-reading-r1:8",
+          "item_id": "d-reading-r1",
+          "part": 1,
+          "of_parts": 1
+        },
+        {
+          "group_id": "d-reading-r1:9",
+          "item_id": "d-reading-r1",
+          "part": 1,
+          "of_parts": 1
+        },
+        {
+          "group_id": "d-reading-r1:10",
+          "item_id": "d-reading-r1",
+          "part": 1,
+          "of_parts": 1
+        },
+        {
+          "group_id": "d-reading-r1:11",
+          "item_id": "d-reading-r1",
+          "part": 1,
+          "of_parts": 1
+        },
+        {
+          "group_id": "d-reading-r1:12",
+          "item_id": "d-reading-r1",
+          "part": 1,
+          "of_parts": 1
+        },
+        {
+          "group_id": "d-reading-r1:13",
+          "item_id": "d-reading-r1",
+          "part": 1,
+          "of_parts": 1
+        },
+        {
+          "group_id": "d-reading-r1:14",
+          "item_id": "d-reading-r1",
+          "part": 1,
+          "of_parts": 1
+        }
+      ],
+      "feats": [
+        "d-reading-r1"
+      ],
+      "rids": [],
+      "refs": {},
+      "continued_from": 1,
+      "continued_on": null
+    }
+  ],
+  "reading_order": [
+    {
+      "page_n": 1,
+      "index": 0
+    },
+    {
+      "page_n": 1,
+      "index": 1
+    },
+    {
+      "page_n": 1,
+      "index": 2
+    },
+    {
+      "page_n": 1,
+      "index": 3
+    },
+    {
+      "page_n": 1,
+      "index": 4
+    },
+    {
+      "page_n": 1,
+      "index": 5
+    },
+    {
+      "page_n": 1,
+      "index": 6
+    },
+    {
+      "page_n": 1,
+      "index": 7
+    },
+    {
+      "page_n": 1,
+      "index": 8
+    },
+    {
+      "page_n": 1,
+      "index": 9
+    },
+    {
+      "page_n": 1,
+      "index": 10
+    },
+    {
+      "page_n": 1,
+      "index": 11
+    },
+    {
+      "page_n": 2,
+      "index": 0
+    },
+    {
+      "page_n": 2,
+      "index": 1
+    },
+    {
+      "page_n": 2,
+      "index": 2
+    },
+    {
+      "page_n": 2,
+      "index": 3
+    },
+    {
+      "page_n": 2,
+      "index": 4
+    },
+    {
+      "page_n": 2,
+      "index": 5
+    },
+    {
+      "page_n": 2,
+      "index": 6
+    },
+    {
+      "page_n": 2,
+      "index": 7
+    },
+    {
+      "page_n": 2,
+      "index": 8
+    },
+    {
+      "page_n": 2,
+      "index": 9
+    }
+  ]
+}

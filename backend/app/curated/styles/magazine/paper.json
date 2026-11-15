@@ -36,73 +36,89 @@
     }
   ],
   "fonts": {
-    "Fraunces": {
-      "file": "fraunces-600.woff2",
-      "metrics_id": "fraunces-600-opsz72"
+    "fraunces-400-opsz44": {
+      "file": "fraunces-400-opsz44.woff2",
+      "metrics_id": "fraunces-400-opsz44"
     },
-    "Newsreader": {
-      "file": "newsreader-400.woff2",
-      "metrics_id": "newsreader-400"
+    "fraunces-600-opsz44": {
+      "file": "fraunces-600-opsz44.woff2",
+      "metrics_id": "fraunces-600-opsz44"
+    },
+    "fraunces-600-opsz96": {
+      "file": "fraunces-600-opsz96.woff2",
+      "metrics_id": "fraunces-600-opsz96"
+    },
+    "newsreader-400-opsz16": {
+      "file": "newsreader-400-opsz16.woff2",
+      "metrics_id": "newsreader-400-opsz16"
+    },
+    "newsreader-600-opsz16": {
+      "file": "newsreader-600-opsz16.woff2",
+      "metrics_id": "newsreader-600-opsz16"
+    },
+    "newsreader-400i-opsz16": {
+      "file": "newsreader-400i-opsz16.woff2",
+      "metrics_id": "newsreader-400i-opsz16"
     }
   },
   "types": {
     "masthead": {
-      "cut": "Fraunces",
+      "cut": "fraunces-600-opsz96",
       "size_px": 96,
       "line_px": 96
     },
     "lead-title": {
-      "cut": "Fraunces",
+      "cut": "fraunces-600-opsz44",
       "size_px": 48,
       "line_px": 48
     },
     "feature-title": {
-      "cut": "Fraunces",
+      "cut": "fraunces-600-opsz44",
       "size_px": 32,
       "line_px": 36
     },
     "band-title": {
-      "cut": "Fraunces",
+      "cut": "fraunces-600-opsz44",
       "size_px": 24,
       "line_px": 24
     },
     "section": {
-      "cut": "Fraunces",
+      "cut": "fraunces-600-opsz44",
       "size_px": 20,
       "line_px": 24
     },
     "group": {
-      "cut": "Fraunces",
+      "cut": "fraunces-600-opsz44",
       "size_px": 18,
       "line_px": 24
     },
     "long-read-body": {
-      "cut": "Newsreader",
+      "cut": "newsreader-400-opsz16",
       "size_px": 17,
       "line_px": 24
     },
     "body": {
-      "cut": "Newsreader",
+      "cut": "newsreader-400-opsz16",
       "size_px": 15,
       "line_px": 24
     },
     "deck": {
-      "cut": "Newsreader",
+      "cut": "newsreader-400i-opsz16",
       "size_px": 16,
       "line_px": 24
     },
     "meta": {
-      "cut": "Newsreader",
+      "cut": "newsreader-400-opsz16",
       "size_px": 13,
       "line_px": 18
     },
     "label": {
-      "cut": "Newsreader",
+      "cut": "newsreader-400-opsz16",
       "size_px": 11,
       "line_px": 18
     },
     "picture-label": {
-      "cut": "Newsreader",
+      "cut": "newsreader-400-opsz16",
       "size_px": 10,
       "line_px": 12
     }
