@@ -1,7 +1,7 @@
 # The curated edition: implementation plan
 
-**Status:** draft for the owner's review, November 2026 (TASK-DK0363). Not an ADR. No code
-exists for it. The design is `docs/curated-edition-design.md`. The pages are specified in
+**Status:** draft for the owner's review, November 2026 (TASK-DK0363; revised for step 0 in
+TASK-DK0366). Not an ADR. No code exists for it. The design is `docs/curated-edition-design.md`. The pages are specified in
 `docs/curated-edition-page-kit.md`. The target is `docs/mockups/curated-edition/magazine.html`.
 
 **How to read the marks.** *(decided)* is the owner's decision. *(proposed)* is this plan's
@@ -97,6 +97,13 @@ text between any two lines, and applies the moves in a fixed order. Page kit §7
 rules. `docs/mockups/curated-edition/flow.js` is the reference implementation: about 670
 lines that lay out seven very different editions with no hand placement.
 
+**The procedure is code. Its numbers and its blocks are data.** The pour, the notice
+arrangement, the fit moves and the end panel are engine code, shared by every style. A
+style supplies the frame, the column count, the spacing scale, the limits of each move,
+the sections and the blocks. `flow.js` hard-codes two columns of 306 px; the port must
+read the column count and widths from the style, or the second style (step 8) cannot
+ship without a code change. Step 0 tests this on paper (§5, step 0).
+
 The engine still never invents geometry: every width, limit and order comes from the
 style. Variety comes from the material, from the arrangement of notices, and from which
 moves a page needed. There is no randomness. The same input gives the same edition.
@@ -118,6 +125,93 @@ proved, and it is simple to port.
 Each contract is a versioned schema. Each part is tested alone. The editor pass can be
 replaced by a decision model. A style can be added without touching the editor or the
 composer.
+
+### 2.6 The fonts are fixed files, measured once. *(proposed, TASK-DK0366)*
+
+Decision 2.1 holds only if the server measures the same font files that the reader draws.
+Today that is not true:
+
+- The mockups load Fraunces and Newsreader as **variable** fonts from the Google CDN with
+  the optical-size axis on. The browser then changes letter widths with the type size.
+- The server's tables cover Source Serif 4 and Inter only. Fraunces is not installed.
+  `@fontsource/newsreader` 5.3.0 (OFL-1.1) is installed and ships **static** cuts.
+
+So: the product ships static instances of the two faces (one optical size for each cut),
+self-hosted, and the width tables are made from exactly those files with
+`scripts/gen_font_metrics.py`. The reader sets `font-optical-sizing: none` and no
+`font-variation-settings`. A cut that the style names and that has no table is an error
+at style load, not a fallback. Kerning and ligatures are off in the tables; step 1
+measures their effect and decides whether the reader also turns them off.
+
+The approved look used variable optical sizes. Static cuts differ a little at the
+largest and smallest sizes. The owner judges that in step 1, on the walking skeleton.
+
+### 2.7 The frame is part of the style. *(proposed, TASK-DK0366)*
+
+With lines broken on the server, a phone page is a second page plan, not a scaled page.
+The contracts must allow that from step 0, even though the phone is built at step 7:
+
+- A style declares one or more **frames**: size, margins, column count, column width,
+  gutter, the line, the type sizes. A4 desktop is one frame. The phone is another.
+- A page plan names the frame it was composed for. An edition may store one page plan for
+  each frame.
+- The reader picks the page plan for its frame. It never re-composes.
+
+### 2.8 Where the engine lives. *(proposed; the ADR decides)*
+
+A new package beside the old engine, `backend/app/curated/`, so no legacy module shapes
+it. One module for each job, each under the 700-line ceiling:
+
+| module | job | may import |
+|---|---|---|
+| `curated.contracts` | the four schemas (facts, editorial plan, style, page plan), Pydantic, versioned | nothing in `curated` |
+| `curated.facts` | build facts from an item version | `contracts` |
+| `curated.editor` | selector, lead, reading order, pairings, rundown, reasons | `contracts` |
+| `curated.typeset` | width tables, line breaking, stored breaks | `contracts` |
+| `curated.flow` | the port of `flow.js`: pour, notices, fit moves, end panel, split by job | `contracts`, `typeset` |
+| `curated.critic` | the checker's rules and badness, on a page plan | `contracts` |
+| `curated/styles/*.json` | style data, no code | nothing |
+
+import-linter enforces the table: `editor` never imports `typeset` or `flow`, and `flow`
+reads the editorial plan only through `contracts`. The ADR adds `backend/app/curated/` to
+the gated doc triggers in `harness/harness.toml`, as `composition/` is today.
+
+### 2.9 The page plan is accessible text. *(proposed)*
+
+The reader draws a page plan as positioned HTML text, not as an image or a canvas: the
+lines stay selectable, a screen reader reads them, and print uses the same markup. The
+document order is the reading order, and a heading primitive is a heading element.
+
+### 2.10 Contract rules for step 0. *(proposed, TASK-DK0366, from a cold read)*
+
+- **Input and contracts.** The reader's preset and favourites are inputs to the editor,
+  recorded in the editorial plan's `inputs`. A favourite is not a fact. The page plan
+  carries only the mark to draw.
+- **Sections.** The style declares the kinds of section and the rule that maps an item's
+  mode to one. The composer derives the sections from the editorial plan.
+- **Columns.** A frame declares its column widths and gutter. A section declares its span.
+- **Stored line breaks live in the page plan.** A text primitive holds its lines. There
+  is no separate typeset artifact: a page plan is already one for each frame.
+- **Units.** Integer px at 96 dpi, origin at the frame's top left. Names end in `_px`.
+- **Fit records are structured.** `{step, code, params}`, with the page's slack. Never prose.
+  `flow.js` numbers its moves differently from page kit §7.5 and writes prose; the
+  contract uses the page kit's steps.
+- **Reasons stay structured** in the editorial plan. The style holds each code's sentence
+  and its control (`Set by: …`). The composer prints the sentence into the page plan.
+- **Pairings are the editor's.** The composer places them; it does not find them.
+- **A style maps every body block kind** that facts can carry (paragraph, heading, quote,
+  list, image, code). A kind with no mapping is an error when the style loads.
+- **Page numbers and references** (contents rows, `Continued on page N`, note numbers) are
+  stored in the page plan, for each frame.
+- **Provenance.** A page plan records the engine, its version, the style and its version,
+  and each contract's version.
+- **The cover and the contents** are pages that the composer builds from style blocks,
+  with a `role`.
+- **The page plan holds resolved values**: sizes, cuts, colours. The reader never loads a
+  style. The palette carries its print form (None).
+- **Penalty weights** are optional in the style until step 2 uses them.
+- **The step-2 oracle.** The hand placements in `days.js` (`pages`, `CHECK_EXPECT`) move to
+  a test expectation file; they are not part of any contract.
 
 ## 3. What a block is, in the engine
 
@@ -187,13 +281,33 @@ before it has met its exit test.
   limit that is decided here is one that the engine does not have to discover.
 
 ### Step 0. Contracts and the ADR
-- **Deliver:** the four schemas (§2.5). The mockup's fixture rewritten as an editorial
-  plan. An ADR for the new engine. The answers to the open decisions in §8.
-- **Proof:** the fixture validates against the editorial plan schema.
+- **Deliver:**
+  - An ADR for the new engine: §2.1 to §2.9, the package of §2.8, the import contracts,
+    the doc trigger for the new path, and how an edition records which engine made it.
+  - The four schemas of §2.5 as Pydantic models in `curated.contracts`, each with a
+    version, and their JSON Schema exported for the reader.
+  - The magazine style as a draft data file that validates: one A4 frame, the tokens, the
+    sections and column items of page kit §7, the limits of §7.5, the labels of §4.
+  - **A paper test of a second style:** the newspaper front of `paged-front.html`, written
+    in the same schema, with six columns. Not drawn, not composed. Every field it needs
+    and the schema lacks is a defect in the schema, fixed in this step.
+  - A phone frame in the magazine style, as data only (§2.7).
+  - The fixture (`material.js`, `days.js`) converted to facts and editorial plans.
+  - Answers to §8, or the owner's acceptance of its recommendations.
+- **Proof:** the seven editions' editorial plans and both styles validate. A schema test
+  has a negative control for each contract (a reason without a code, a block that needs a
+  fact the facts lack, a style that names a font with no table). import-linter passes
+  with the contracts of §2.8 in place on an empty package.
+- **Exit test:** the real days of step 3 are poured through `flow.js` (converted to its
+  material format), and every fact they needed is in the facts contract. Then the owner
+  accepts the ADR. No code under `backend/app/curated/` beyond `contracts` lands before that.
 
 ### Step 1. The walking skeleton: one article, typeset on the server, drawn by the reader
 This step exists to test decision 2.1 before anything is built on it.
-- **Deliver:** width tables for the mockup's two faces, made with the existing script; the
+- **Deliver:** the static font files of §2.6, self-hosted in the frontend; the mockups
+  switched from the CDN to those files, and `edition.html` re-run so its page membership
+  and `FIT_REPORT` are recorded on the fonts the engine will use (the baseline for step
+  2); width tables for the cuts, made with the existing script; the
   line breaker on top of the existing text measure, with stored breaks; the text-flow and picture
   primitives; the lead section of page kit §7.2 (a head, then its body poured through two
   columns over two pages); a display-list renderer
@@ -201,7 +315,11 @@ This step exists to test decision 2.1 before anything is built on it.
   its box.
 - **Proof:** the long article from the fixture prints across two pages. In the browser
   test no line is wider than its box by more than one pixel, and every block of the text
-  prints once, in order.
+  prints once, in order. The test also runs the 200 longest paragraphs of the step-3
+  corpus when it exists, and a negative control: a table for the wrong cut must fail it.
+- **Also deliver:** the contact-sheet tool of §6 item 4, in its first form: one image of
+  every page of a page plan, made in development with the existing Playwright. The owner
+  judges the static fonts on it.
 - **Exit test, and the fallback:** if a drawn line is wider than its box by more than one
   pixel on more than one line in two hundred, stop. The first fallback is to add kerning to
   the width tables. The second is a shaping library on the server (the same kind that
@@ -213,17 +331,28 @@ This step exists to test decision 2.1 before anything is built on it.
   server's line breaker in place of the browser; the checker's rules computed on the page
   plan itself, with `slack` and `balance` rewritten for columns.
 - **Proof:** from the editorial plans of the seven editions, the engine produces the same
-  pages as `edition.html`: the same page count, and the same items on each page. Then the
+  pages as `edition.html` re-run on the static fonts (step 1): the same page count, and
+  the same items on each page. A difference is listed and explained, not tuned away. Then the
   defects of page kit §11 are closed one at a time, each with its check, until the browser
   checker (`check.mjs`, moved into the test suite) reports no failure.
+- **Also deliver:** the one-column phone proof of §8.0: the same engine and the same
+  editorial plans, with a narrow frame and no design polish.
 - **Exit test:** the owner accepts the engine's pages as equal to or better than `edition.html`.
 
 ### Step 3. Facts from real sources
-- **Deliver:** reading minutes counted from the body; video length carried through; episode
+Step 3 starts at the same time as step 0 (lane B). Its first part, the corpus, is the
+material that every later proof is judged on, so it comes first.
+
+- **Deliver first, the corpus:** real days captured from the owner's sources (YouTube,
+  Substack, AniList, feeds): at least a light day, a heavy day, a watching day and a day
+  with no pictures, frozen as item versions. It is private: it lives under
+  `harness-local/`, is never committed, and no log carries its content.
+- **Then deliver:** reading minutes counted from the body; video length carried through; episode
   number, total and series as fields; creator identity; picture size. A private corpus of
   real days captured from the owner's sources, for tests and review.
 - **Proof:** for each source, a test that the facts are present, and a list of what each
-  source cannot state.
+  source cannot state. The facts of the corpus validate against the facts contract of
+  step 0. A fact that a plugin must newly emit touches the plugin boundary (gated).
 
 ### Step 4. The editor pass
 - **Deliver:** the points selector with reasons; favourites; the lead; the reading order by
@@ -245,15 +374,13 @@ This step exists to test decision 2.1 before anything is built on it.
   style declares. The old settings screen is not extended; it is removed at step 9.
 - **Proof:** the same day cut at two presets gives two different, valid editions.
 
-### Step 7. The phone
-- **Deliver:** a narrow frame in the style, and a second page plan for each edition.
-- **Proof:** the checker passes at phone size with body text at a readable size.
-
-### Step 8. A second style
-- **Deliver:** one more style, for example the newspaper front from the second mockup round.
+### Steps 7 and 8. The phone, as the second style *(owner, 15 November 2026)*
+- **Deliver:** the phone as a designed style of its own, grown from the one-column proof of
+  step 2, and a second page plan for each edition.
 - **Proof, and the test of the whole design:** it ships with no change to the editor, the
-  composer or the reader. If a change is needed, the contracts were wrong, and they are
-  fixed here before more is built.
+  composer or the reader, and the checker passes at phone size with body text at a
+  readable size. If a change is needed, the contracts were wrong, and they are fixed here
+  before more is built. The newspaper front is not built; it was the paper test of step 0.
 
 ### Removal can start early *(decided: larger removals are allowed on this branch)*
 Code that the running product does not use can go before the cut-over, as its own tasks,
@@ -285,9 +412,10 @@ No single test can say so. Four instruments together can.
 2. **Server and browser parity, in the test suite.** The drawn page matches the page plan.
 3. **Badness, tracked.** The total and the worst page for each corpus day, compared with
    the last accepted run. A change that raises badness must say why.
-4. **A contact sheet for the owner.** One image of every page of a set of real days, made
-   for each change to the composer or a style. The owner looks. This is the judge that the
-   other three serve.
+4. **A contact sheet for the owner.** One image of every page of the seven fixture
+   editions and of the real days, made for each change to the composer or a style. It
+   carries the checker's result and names every page that the manager did not view. The
+   owner looks. This is the judge that the other three serve.
 
 ## 7. What the reader can change
 
@@ -318,14 +446,58 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
 
 ## 8. Decisions to make at step 0
 
+### 8.0 The owner's answers, 15 November 2026 *(owner)*
+
+- **Faces:** Fraunces and Newsreader, as static cuts. The display cut is made at the
+  optical size that the titles use, because a wrong cut shows there first.
+- **Text size:** zoom of the page. The article reader view is ordinary reflowing text and
+  honours a real text-size setting: that is where long reading happens.
+- **Kerning:** on in the reader, and measured. Step 1 reports the drift for titles and for
+  body text separately.
+- **Pictures:** pixel size now, from file headers with the standard library. Colour from
+  the lead waits for an image library; until then the colour picker does not offer it.
+- **Sittings:** 5, 20 and 60 minutes as a start. Watching and listening time do not count
+  against the sitting.
+- **Real days:** captured from a dev account set up with real sources, and poured through
+  `flow.js` before the facts contract is frozen (step 0 exit test), not only used for tests
+  afterwards.
+- **Old editions:** dropped at the cut-over. **Chromium:** left as it is.
+- **The phone:** a cheap one-column proof at step 2: the same engine with a narrow frame and
+  no design polish. The phone frame is the second style of step 8 (a real second layout
+  that the product needs). The newspaper front stays a paper test of the schema only.
+- **Favourites and source states:** replace the 1–5 priority. The dev data has all 410
+  sources at the default 3, so no mapping demotes anything. *(proposed, after two checks)*
+  A favourite is a **creator or a series**, as the reasons print it ("You marked Iris
+  Okafor as a favourite"). A source has two states, normal or rundown only. Marking a
+  source as a favourite marks its creator.
+- **Video length:** the YouTube plugin already reads the length from the watch page with
+  no key (`duration_limit`, off by default). Step 3 turns it on for the corpus sources and
+  decides its default. A video with no length prints without one.
+- **Sign-off:** every contact sheet shows every page of the seven fixture editions and the
+  real days, carries the checker's result, and names the pages the manager did not view.
+
+### 8.1 The questions as first asked
+
+The owner has not answered 1, 2 and 4 yet. Each has a recommendation, chosen as the most
+reversible; step 0 builds to it unless the owner says otherwise.
+
 1. **Old editions at the cut-over.** Keep a frozen renderer for them, or drop them. The
-   product is in development, so dropping is possible. *(owner)*
+   product is in development, so dropping is possible. *(owner)* **Recommended: drop.**
+   Nothing before step 9 depends on the answer.
 2. **Text size.** With lines broken on the server, the reader's text-size control becomes
    zoom of the page, or a small set of sizes that each have their own page plan. *(owner)*
+   **Recommended: zoom of the page**, with the phone frame (§2.7) as the answer for small
+   screens. More sizes stay possible later, because a page plan already names its frame.
+2a. **The faces.** The approved look's Fraunces and Newsreader as static cuts (§2.6), or
+   the Source Serif 4 and Inter that are measured today. *(owner)* **Recommended: Fraunces
+   and Newsreader**, judged again on the step-1 contact sheet.
 3. **The image's browser.** Whether Chromium stays in the server image for walled sources,
    becomes an optional add-on, or goes. It is not part of this engine either way. *(owner)*
 4. **Scripts other than Latin.** Titles from AniList can be Japanese. Wide characters are
    simple to measure. Mixed scripts need a fallback font with known metrics. *(to verify)*
+   **Recommended:** measure a character in the CJK ranges as one em, draw it in the
+   system's CJK face, and test the drift on the corpus's Japanese titles at step 1. A
+   bundled CJK font is large and is a last resort.
 5. **Where a picture's size and colour are computed**, and with which library. *(to verify)*
 6. **How much of the old code is reused.** The text measure and its tables, the page frame
    arithmetic, the camera, the pool and the edition store are candidates. Each is reused
@@ -340,6 +512,9 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
 | The engine's pages are valid but dull | Badness includes repetition and rhythm. The contact sheet shows it. Step 2 does not close without the owner. |
 | Real pictures break the look | Strict picture rules (§4) and the real corpus at step 3. |
 | The work stalls in the middle | Every step ends in something that runs. Two lanes are independent. |
+| The server's fonts differ from the reader's | §2.6: one set of static files, tables made from them, a style that names a cut with no table is refused. |
+| The style schema fits only the magazine | The paper test of a second style in step 0, before any code depends on the schema. |
+| The engine is judged only on the fixture | The corpus is the first part of step 3 and starts with step 0. |
 | The old direction returns through old code and documents | The engine is built beside the old one, the old documents are archived, and step 9 removes the rest. |
 
 ## 10. What this plan does not include

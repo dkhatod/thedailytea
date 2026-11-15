@@ -67,7 +67,8 @@ Sizes are at page scale.
 | picture label | 10 px | text | the label and kind printed on a placeholder |
 
 **The floor is 11 px.** Nothing a reader reads is smaller, except a picture label.
-Hyphenation is off in a column narrower than 280 px. A heading is never the last thing in
+Hyphenation is off everywhere; a line breaks at a space or after a hard hyphen
+(implementation plan §2.1). A heading is never the last thing in
 a column: it moves to the next column or page with the paragraph that follows it.
 
 ## 4. The words the paper may write
