@@ -360,12 +360,24 @@ material that every later proof is judged on, so it comes first.
 - **Proof:** on the corpus, every item is placed once and every feature has a reason. The
   selector is scored against the owner's answer key for a few real days.
 
-### Step 5. The product path
-- **Deliver:** the engine as a third value beside the two old ones; the page plan stored
-  with the edition; the reader drawing a page plan inside its existing camera, navigation
-  and chrome; a title opening the article reader; the edition colour; print.
-- **Proof:** a real edition composed, stored, reopened and printed. An old edition still
-  opens until the cut-over.
+### Step 5. The product path *(revised 15 November 2026, ADR-0089)*
+Tasks in order, each with its proof:
+1. **ADR-0089 accepted.**
+2. **Migration:** `profiles.composer` accepts `curated`; the `edition_page_plans` table. Proof: upgrade on a
+   copy; the CHECK refuses an unknown engine; a legacy paper composes byte-identical.
+3. **The curated compose service:** pool, facts, editor, flow for each frame, critic. Proof: the seven fixture
+   editions compose twice to identical bytes; a one-item and a sixty-item pool both compose; import-linter
+   shows `curated` importing no legacy module.
+4. **Dispatch, binding and the write** (`composer_plan`, the page-plan rows, placement-less `edition_items`).
+   Proof: a curated paper stores its plans and `curated/<schema>`; a legacy paper stores none; a curated
+   failure fails the job with a structured reason; every feature once; `item_reads.mark` succeeds.
+5. **API:** `GET /v1/editions/{id}/plan?frame=` with a response model. Proof: another user's edition is a 404;
+   `openapi.json` has no drift.
+6. **SvelteKit and the reader:** one page-plan sheet mounted where a page is mounted; a title opens the
+   article reader. Proof: a Playwright test draws a real edition and opens an article; a legacy edition still
+   renders.
+7. **Print and documents:** one plan page per A4 sheet in the print palette; `docs/data-model.md`,
+   `docs/auth-and-api.md`. Proof: a PDF of a real edition, one page per sheet, no colour.
 
 ### Step 6. The reader's choices and the new paper settings
 - **Deliver:** presets, time, catch up or read, article mode and colour, set in the reader.
@@ -500,6 +512,10 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
   (video, episode, album) have their own cap of about a third of the feature count (1, 2
   and 4 for short, medium, long) and cost no minutes. A notice may lead only as a favourite
   or the next part of a followed series. A preview costs the minutes it prints.
+- **Step 5** (ADR-0089, proposed): page plans in their own table `edition_page_plans`; the
+  editorial plan and the critic's summary in `editions.composer_plan`; a paper opts in through
+  `profiles.composer = 'curated'` and the default flips at step 9; a curated failure fails the
+  job with a structured reason, never a fallback to the legacy engine.
 - **Parity rule:** no line over 1 px on a frozen fixture; at most one line in 200 over 1 px
   on real corpus text.
 
