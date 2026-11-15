@@ -23,6 +23,7 @@ from app.curated.typeset import Cut
 
 from .blocks import Part
 from .columns import Item, fill_column
+from .errors import FlowError
 from .plan import Edition
 from .sections import Section
 from .write import column_primitives, head_primitives, label_primitive
@@ -58,6 +59,17 @@ class Poured:
     end_room_px: int
 
 
+#: Pages a pour may make for each item, beyond a fixed allowance. No real edition comes near
+#: it: the bound exists so a rule that loops refuses at once instead of eating the host's memory.
+PAGES_PER_ITEM = 4
+PAGES_ALLOWANCE = 20
+
+
+def page_bound(*, items: int) -> int:
+    """The most pages a pour of `items` column items may make before it refuses."""
+    return PAGES_ALLOWANCE + PAGES_PER_ITEM * items
+
+
 class _Pour:
     """The state a pour carries between sections: the page it is on, and what it printed."""
 
@@ -70,7 +82,9 @@ class _Pour:
         edition: Edition,
         offset: int,
         reserve_px: int = 0,
+        max_pages: int = PAGES_ALLOWANCE,
     ) -> None:
+        self.max_pages = max_pages
         self.style = style
         self.frame = frame
         self.cuts = cuts
@@ -101,6 +115,8 @@ class _Pour:
         self.page.closed = True
         if not self.page.primitives:
             return
+        if len(self.pages) >= self.max_pages:
+            raise FlowError(f"the pour passed its bound of {self.max_pages} pages; a rule loops")
         self.page.n = self.offset + len(self.pages) + 1
         deepest = max((p.y_px + p.h_px for p in self.page.primitives), default=self.top)
         self.page.slack = max(self.bottom - deepest, 0)
@@ -137,6 +153,7 @@ class _Pour:
             # §7.5: a section whose head fits but whose first lines do not moves whole.
             self.close_page()
             self.page = _PageState(n=len(self.pages) + self.offset + 1, y=self.top)
+        fresh = self.page.y == self.top
         self._begin(section)
         index = 0
         while index < len(items):
@@ -166,10 +183,13 @@ class _Pour:
             if taken.items_placed == 0:
                 if self._roll_back(mark):
                     continue
-                if self.page.y > self.top:
+                if self.page.y > self.top and not fresh:
+                    # Move once. A section that already stands on a fresh page does not
+                    # move again: that loop re-printed its head forever (the phone frame).
                     self.close_page()
                     self.page = _PageState(n=len(self.pages) + self.offset + 1, y=self.top)
                     self._begin(section)
+                    fresh = True
                     mark = self._mark()
                     continue
                 # An item taller than a page prints anyway, and the page records it: a flow
@@ -181,6 +201,7 @@ class _Pour:
                 )
                 taken = _Taken([[items[index]]], index + 1, 1)
             self._write(taken)
+            fresh = False
             index = taken.end
             while index < len(items) and items[index].kind == "gap":
                 index += 1
@@ -201,6 +222,7 @@ class _Pour:
                     )
                 )
                 self.page.y = self.top + self.frame.line_px
+                fresh = True
                 mark = self._mark()
         # The page stays open: the next section prints under this one after a rule (§7.2).
         # `flow.js` closes a page only for a head that must move, an item taller than the
@@ -349,14 +371,26 @@ def pour(
     edition: Edition,
     offset: int,
     reserve_px: int = 0,
+    max_pages: int | None = None,
 ) -> Poured:
     """Pour every section onto pages, and say what room the last page leaves.
 
     `reserve_px` is the room the end panel needs: it is held back on the pages of the last
     section, so the edition can close on them (§7.6).
     """
+    bound = (
+        max_pages
+        if max_pages is not None
+        else page_bound(items=sum(len(section.items) for section in sections))
+    )
     state = _Pour(
-        style=style, frame=frame, cuts=cuts, edition=edition, offset=offset, reserve_px=reserve_px
+        style=style,
+        frame=frame,
+        cuts=cuts,
+        edition=edition,
+        offset=offset,
+        reserve_px=reserve_px,
+        max_pages=bound,
     )
     last = len(sections) - 1
     for index, section in enumerate(sections):

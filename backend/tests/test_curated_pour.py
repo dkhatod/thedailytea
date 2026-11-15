@@ -226,3 +226,35 @@ def test_every_page_records_the_slack_it_really_has(edition: str) -> None:
         if page.role == "body" and not _closed_by_panel(page) and page.slack_px != slack_of(page)
     ]
     assert not wrong, f"{edition}: (page, recorded, measured) {wrong}"
+
+
+def test_the_watching_day_composes_at_the_phone_frame() -> None:
+    """Regression: on the phone frame a section's head and first item exceed a page, and the
+    pour moved the section to a new page, re-printed its head, and moved again, forever; the
+    process grew to 20 GB (15 November 2026). It must compose, within a bound.
+    """
+    from app.curated.flow.book import compose, cuts_for
+
+    plan = next(p for p in load_editions() if p.edition_id.endswith("watching"))
+    made = compose(
+        style=style(), plan=plan, facts=load_facts(), cuts=cuts_for(style()), frame_id="phone"
+    )
+    assert 0 < len(made.pages) < 40
+
+
+def test_the_pour_refuses_rather_than_grows_without_bound() -> None:
+    """A safety net: however the rules interact, pages never outnumber what the items allow."""
+    from app.curated.flow.errors import FlowError
+    from app.curated.flow.pour import page_bound
+
+    assert page_bound(items=10) < 1000
+    with pytest.raises(FlowError):
+        pour(
+            [section(box(100))],
+            style=style(),
+            frame=frame(),
+            cuts=cuts(),
+            edition=Edition(edition_id="probe", section="article", item_id="x"),
+            offset=1,
+            max_pages=0,
+        )
