@@ -87,7 +87,7 @@ def dirty_paths(root: Path) -> list[str]:
     return [line[3:].strip() for line in out.splitlines() if line.strip()]
 
 
-def run_tests(root: Path, tests: tuple[str, ...]) -> tuple[bool, str]:
+def run_tests(root: Path, tests: tuple[str, ...]) -> bool:
     """True when the suite still passes — i.e. the mutant **survived**.
 
     The tests run **beside the mutant**, not in the checkout the script was started from: a run that
@@ -104,15 +104,14 @@ def run_tests(root: Path, tests: tuple[str, ...]) -> tuple[bool, str]:
             cwd=backend, capture_output=True, text=True, check=False,
         )
         outcomes.append(done.returncode == 0)
-        _ = (done.stdout + done.stderr)[-400:]  # the reason, printed only by the caller below
     if scripts:
         done = subprocess.run(
             ["node", "--test", *scripts],
             cwd=root, capture_output=True, text=True, check=False,
         )
         outcomes.append(done.returncode == 0)
-        tail = (done.stdout + done.stderr)[-400:]
-    return all(outcomes), tail if outcomes else "the mutant lists no test: nothing could notice it"
+    # A mutant that lists no test is a survivor, not a kill: nothing could notice it.
+    return all(outcomes)
 
 
 def apply_mutant(root: Path, mutant: Mutant) -> tuple[Path, str]:
@@ -153,7 +152,7 @@ def run_one(root: Path, mutant: Mutant, *, skip_held: bool) -> str:
     except (LookupError, FileNotFoundError) as reason:
         return f"ERROR    {mutant.id:<38} {reason}"
     try:
-        survived, _detail = run_tests(root, mutant.tests)
+        survived = run_tests(root, mutant.tests)
     except Exception as reason:  # a mutant that will not even run is an error, not a kill
         restore(root, mutant, before)
         return f"ERROR    {mutant.id:<38} {type(reason).__name__}: {reason}"

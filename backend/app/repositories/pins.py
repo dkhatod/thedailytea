@@ -14,6 +14,8 @@ import uuid
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.repositories.base import rowcount
+
 
 class PinStore:
     def __init__(self, session: AsyncSession, *, user_id: uuid.UUID) -> None:
@@ -37,4 +39,4 @@ class PinStore:
             ),
             {"p": profile_id, "u": self.user_id},
         )
-        return row.rowcount == 1
+        return rowcount(row) == 1
