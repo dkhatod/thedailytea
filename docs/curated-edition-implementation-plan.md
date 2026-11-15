@@ -475,6 +475,19 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
   decides its default. A video with no length prints without one.
 - **Sign-off:** every contact sheet shows every page of the seven fixture editions and the
   real days, carries the checker's result, and names the pages the manager did not view.
+- **ADR-0088 is accepted** (15 November 2026). Steps 1 and 3 may build under
+  `backend/app/curated/`.
+- **Titles:** the facts builder removes a trailing segment that equals the outlet's name
+  ("… | BBC News") and trailing hashtags, and records each removal as a structured fact.
+  It changes no other word.
+- **Excerpts:** an item with `text_extent` `excerpt` never prints as a full article or a
+  preview. It is a rundown line, or a notice when its picture earns room.
+- **The answer key:** the owner marks the captured real days on a private tick list (what
+  to feature, and the lead). Step 4 is scored against it.
+- **The default preset** is Weekend for now.
+- **Carry-over:** an item from the last 7 days that was never featured and never opened may
+  be featured once.
+- **Shipping:** commits on the branch; one pull request at the cut-over (step 9).
 
 ### 8.1 The questions as first asked
 

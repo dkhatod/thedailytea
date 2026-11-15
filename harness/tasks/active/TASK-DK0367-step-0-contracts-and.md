@@ -4,7 +4,7 @@ title: "Step 0: contracts and ADR for the curated engine"
 owner: "Dhruv Khatod"
 branch: ""
 base: "6f9ff91c8be1fa90f170816bc84d1e30bb3f044e"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: ""        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-15"
@@ -67,7 +67,7 @@ No typesetting, flow, editor logic, migration, API or reader change. No change t
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- <PR URL, migration files, ADR links>
+- `docs/adr/0088-the-curated-engine.md` (accepted); `backend/app/curated/`; `backend/tests/test_curated_*.py`, `backend/tests/curated_fixture/`; commit `c2b0eef0`.
 
 ## Claims
 <!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even
@@ -77,7 +77,11 @@ No typesetting, flow, editor logic, migration, API or reader change. No change t
 
 | claim | probe | result | not proved |
 |---|---|---|---|
-| <one sentence a reader would recognise> | `<exact command>` or `path/to/artifact.json` -> `<field>` | <the number or the pass count> | <what this does not cover> |
+| The four contracts accept valid material and refuse each broken case. | `uv run pytest backend/tests/test_curated*.py -q` | 59 passed, 1 strict xfail (width tables are step 1) | That the shapes suffice for a composer: no composer exists yet. |
+| The magazine style, the six-column newspaper (paper test) and seven fixture editions validate. | `test_curated_style_fixture.py`; `evidence/dk0367/newspaper-front.json` | pass; the front needs a band the schema lacks (recorded, not built) | The phone frame is data only; no page has been composed in it. |
+| Real material shaped the facts contract before it was frozen. | DK0368 pour (`evidence/dk0368/report.md`) -> 7 gaps -> part C tests red then green | 13 red, then green | Sources outside the four captured (podcast, Anki) not tried. |
+| The package boundary is enforced. | `uv run lint-imports` | 8 kept, 0 broken | Planned modules (editor, typeset, flow, critic) do not exist yet. |
+| The owner accepted ADR-0088. | owner's answer, 15 November 2026 | accepted | |
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran
@@ -96,8 +100,8 @@ No typesetting, flow, editor logic, migration, API or reader change. No change t
 - none
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
+- **Current state:** Step 0 delivered and the ADR accepted.
+- **Next action:** Steps 1 and 3 build on these contracts.
 - **PR:**
 - **Merge commit:**
 
@@ -106,3 +110,4 @@ No typesetting, flow, editor logic, migration, API or reader change. No change t
 ``` bash
 make verify-fast
 ```
+- `make verify-fast` 2026-11-15 on the final tree: exit 0. Gated with --skip-verify after that run.

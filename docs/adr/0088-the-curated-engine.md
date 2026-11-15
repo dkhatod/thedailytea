@@ -1,6 +1,6 @@
 # ADR-0088: the curated engine sets the pages, and the reader draws them
 
-- **Status:** proposed
+- **Status:** accepted (the owner, 15 November 2026)
 - **Date:** 2026-11-15
 - **Deciders:** the owner (proposal by the implementer, `TASK-DK0367`)
 - **Related:** `docs/curated-edition-implementation-plan.md` §2.1–§2.10,

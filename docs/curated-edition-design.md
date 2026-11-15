@@ -333,6 +333,10 @@ The answer key in §7.3 is the independent check on the selector.
 
 ## 9. Open questions
 
+Answered by the owner on 15 November 2026, recorded in the implementation plan §8.0:
+2 (5, 20 and 60 minutes), 4 (up to 7 days), 7 (not counted against the sitting),
+8 (Weekend, for now), 9 (beside the old engines, ADR-0088).
+
 1. **Part two.** The grid, the type, the colour, the layout kit, the list of formats, and
    what a spread is on a phone.
 2. **Sitting sizes.** How many minutes "short", "medium" and "long" mean.
