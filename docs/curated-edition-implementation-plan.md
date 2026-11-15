@@ -362,7 +362,7 @@ material that every later proof is judged on, so it comes first.
 
 ### Step 5. The product path *(revised 15 November 2026, ADR-0089)*
 Tasks in order, each with its proof:
-1. **ADR-0089 accepted.**
+1. **ADR-0089 accepted** (15 November 2026).
 2. **Migration:** `profiles.composer` accepts `curated`; the `edition_page_plans` table. Proof: upgrade on a
    copy; the CHECK refuses an unknown engine; a legacy paper composes byte-identical.
 3. **The curated compose service:** pool, facts, editor, flow for each frame, critic. Proof: the seven fixture
@@ -512,7 +512,7 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
   (video, episode, album) have their own cap of about a third of the feature count (1, 2
   and 4 for short, medium, long) and cost no minutes. A notice may lead only as a favourite
   or the next part of a followed series. A preview costs the minutes it prints.
-- **Step 5** (ADR-0089, proposed): page plans in their own table `edition_page_plans`; the
+- **Step 5** (ADR-0089, accepted): page plans in their own table `edition_page_plans`; the
   editorial plan and the critic's summary in `editions.composer_plan`; a paper opts in through
   `profiles.composer = 'curated'` and the default flips at step 9; a curated failure fails the
   job with a structured reason, never a fallback to the legacy engine.

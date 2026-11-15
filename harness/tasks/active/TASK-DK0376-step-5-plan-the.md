@@ -104,3 +104,4 @@ No product code. No migration. Decisions the owner must make are listed, not tak
 ``` bash
 make verify-fast
 ```
+- 2026-11-15: The owner accepted ADR-0089.

@@ -1,6 +1,6 @@
 # ADR-0089: a curated edition stores its page plans in their own table, and the reader draws them
 
-- **Status:** proposed
+- **Status:** accepted (the owner, 15 November 2026)
 - **Date:** 2026-11-15
 - **Deciders:** the owner (decisions of 15 November 2026); draft by the manager from the step-5 scout (`TASK-DK0376`)
 - **Related:** ADR-0088 (the curated engine), `docs/curated-edition-implementation-plan.md` §8.0 and step 5,
