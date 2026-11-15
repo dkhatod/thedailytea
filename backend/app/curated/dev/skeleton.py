@@ -18,9 +18,9 @@ from typing import Any
 
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
-from app.curated.flow import compose_lead
+from app.curated.flow import compose_lead, cuts_for
 from app.curated.styles import load_style
-from app.curated.typeset import TABLES, load_cut
+from app.curated.typeset import load_cut
 
 #: The edition whose lead is the long article of page kit §7.2: headings and quotes.
 EDITION = "days-reading"
@@ -38,10 +38,7 @@ def build_fixture(metrics_dir: Path | None = None) -> dict[str, Any]:
     """Compose the fixture edition's lead and return it as the JSON the reader reads."""
     style = load_style()
     plan, facts = _material(EDITION)
-    cuts = {
-        font.metrics_id: load_cut(font.metrics_id, metrics_dir or TABLES)
-        for font in style.fonts.values()
-    }
+    cuts = cuts_for(style) if metrics_dir is None else _tables(style, metrics_dir)
     page_plan = compose_lead(style=style, plan=plan, facts=facts, cuts=cuts)
     return json.loads(page_plan.model_dump_json())
 
@@ -51,6 +48,13 @@ def write_fixture(path: Path = FIXTURE, metrics_dir: Path | None = None) -> Path
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(build_fixture(metrics_dir), indent=2, ensure_ascii=False) + "\n")
     return path
+
+
+def _tables(style: Any, metrics_dir: Path) -> dict[str, Any]:
+    """The style's cuts, read from another directory: how a test proves a missing table fails."""
+    return {
+        font.metrics_id: load_cut(font.metrics_id, metrics_dir) for font in style.fonts.values()
+    }
 
 
 def _material(edition_id: str) -> tuple[EditorialPlan, dict[str, ItemFacts]]:

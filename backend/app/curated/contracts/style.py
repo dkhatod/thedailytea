@@ -30,6 +30,7 @@ from .common import (
     Mode,
     Px,
     SchemaVersion,
+    Tone,
 )
 
 #: The fields of an item a block may need (page kit §5, "Needs").
@@ -145,6 +146,9 @@ class Primitive(CuratedModel):
     ideal_px: Px | None = None
     max_px: Px | None = None
     crop: float | None = Field(default=None, ge=0, le=1)
+    tone: Tone | None = Field(
+        default=None, description="The palette slot this part draws in; a role's default otherwise."
+    )
     children: list[Primitive] = Field(default_factory=list)
 
     @model_validator(mode="after")

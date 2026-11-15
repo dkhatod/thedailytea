@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from .table import Cut
+from .table import Cut, MetricsError
 
 
 class OversetError(ValueError):
@@ -32,7 +32,17 @@ PIECE = re.compile(r"[^\s-]*-+(?=\S)|[^\s-]+")
 
 
 def width_px(text: str, cut: Cut, size_px: int) -> float:
-    """The width of `text` set in `cut` at `size_px`, in px: its advances scaled."""
+    """The width of `text` set in `cut` at `size_px`, in px: its advances scaled.
+
+    One error names **every** character no table in the chain measures (the owner's rule,
+    DK0370 15:43): a missing advance is never measured by guess, and one round is enough
+    to report them all.
+    """
+    missing = sorted({char for char in text if not cut.has(char)})
+    if missing:
+        raise MetricsError(
+            f"cut `{cut.cut}` has no advance for {', '.join(repr(char) for char in missing)}"
+        )
     return sum(cut.advance(char) for char in text) * size_px / cut.upem
 
 

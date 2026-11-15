@@ -43,3 +43,17 @@ def load_editions() -> list[EditorialPlan]:
 def load_expectations() -> dict[str, Any]:
     """The mockups' hand placements: a test expectation, not a contract field."""
     return json.loads((FIXTURE / "expectations.json").read_text())
+
+
+#: The baseline's edition keys, and the fixture edition each one draws
+#: (`docs/mockups/curated-edition/baseline-static.json`). The baseline was captured from
+#: the mockup, whose item ids are short (`r1`); the contract's are prefixed (`d-reading-r1`).
+EDITIONS: dict[str, str] = {
+    "morning": "material-morning",
+    "weekend": "material-weekend",
+    "reading": "days-reading",
+    "watching": "days-watching",
+    "quiet": "days-quiet",
+    "heavy": "days-heavy",
+    "nopix": "days-nopix",
+}

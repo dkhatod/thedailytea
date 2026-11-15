@@ -153,7 +153,11 @@ def test_the_head_spans_the_columns_and_prints_once() -> None:
     """Page kit §7.2: title, credit and deck, then the picture, across both columns."""
     plan = compose()
     first = plan.pages[0]
-    head = [p for p in first.primitives if p.role in ("title", "credit", "deck", "picture")]
+    head = [
+        p
+        for p in first.primitives
+        if p.item_id is None and p.role in ("title", "credit", "deck", "picture")
+    ]
     assert [p.role for p in head] == ["title", "credit", "deck", "picture"]
     assert {p.w_px for p in head if p.type == "text"} == {646}
     assert head[-1].w_px <= 646

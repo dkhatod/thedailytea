@@ -36,7 +36,7 @@
       "role": "body",
       "section": "lead",
       "stock": true,
-      "slack_px": 5,
+      "slack_px": 20,
       "primitives": [
         {
           "type": "text",
@@ -62,19 +62,20 @@
           "block_index": null,
           "line_index": null,
           "note_n": null,
+          "tone": "ink",
           "group_id": null,
           "alt": null
         },
         {
           "type": "text",
           "x_px": 74,
-          "y_px": 244,
+          "y_px": 232,
           "w_px": 646,
-          "h_px": 18,
+          "h_px": 20,
           "role": "credit",
           "cut": "newsreader-400-opsz16",
           "size_px": 13,
-          "line_px": 18,
+          "line_px": 20,
           "lines": [
             {
               "text": "Iris Okafor 16 min read",
@@ -85,36 +86,42 @@
           "block_index": null,
           "line_index": null,
           "note_n": null,
+          "tone": "ink",
           "group_id": null,
           "alt": null
         },
         {
           "type": "text",
           "x_px": 74,
-          "y_px": 274,
+          "y_px": 252,
           "w_px": 646,
-          "h_px": 24,
+          "h_px": 46,
           "role": "deck",
           "cut": "newsreader-400i-opsz16",
-          "size_px": 16,
-          "line_px": 24,
+          "size_px": 17,
+          "line_px": 23,
           "lines": [
             {
-              "text": "It has no engine, no dam and no staff. It still turns out flour for four bakeries, for two hours a day.",
-              "width_px": 620
+              "text": "It has no engine, no dam and no staff. It still turns out flour for four bakeries, for two hours a",
+              "width_px": 626
+            },
+            {
+              "text": "day.",
+              "width_px": 29
             }
           ],
           "item_id": null,
           "block_index": null,
           "line_index": null,
           "note_n": null,
+          "tone": "ink",
           "group_id": null,
           "alt": null
         },
         {
           "type": "picture",
           "x_px": 74,
-          "y_px": 310,
+          "y_px": 298,
           "w_px": 352,
           "h_px": 235,
           "role": "picture",
@@ -126,13 +133,14 @@
           "block_index": null,
           "line_index": null,
           "note_n": null,
+          "tone": "ink",
           "group_id": null,
           "alt": "the wheel at slack water"
         },
         {
           "type": "text",
           "x_px": 74,
-          "y_px": 569,
+          "y_px": 593,
           "w_px": 306,
           "h_px": 120,
           "role": "body",
@@ -161,17 +169,18 @@
               "width_px": 179
             }
           ],
-          "item_id": null,
+          "item_id": "d-reading-r1",
           "block_index": 0,
           "line_index": 0,
           "note_n": null,
-          "group_id": null,
+          "tone": "ink",
+          "group_id": "body:0",
           "alt": null
         },
         {
           "type": "text",
           "x_px": 74,
-          "y_px": 701,
+          "y_px": 725,
           "w_px": 306,
           "h_px": 168,
           "role": "body",
@@ -208,17 +217,18 @@
               "width_px": 221
             }
           ],
-          "item_id": null,
+          "item_id": "d-reading-r1",
           "block_index": 1,
           "line_index": 0,
           "note_n": null,
-          "group_id": null,
+          "tone": "ink",
+          "group_id": "body:1",
           "alt": null
         },
         {
           "type": "text",
           "x_px": 74,
-          "y_px": 881,
+          "y_px": 905,
           "w_px": 306,
           "h_px": 96,
           "role": "body",
@@ -243,85 +253,162 @@
               "width_px": 290
             }
           ],
-          "item_id": null,
+          "item_id": "d-reading-r1",
           "block_index": 2,
           "line_index": 0,
           "note_n": null,
-          "group_id": null,
+          "tone": "ink",
+          "group_id": "body:2",
           "alt": null
         },
         {
-          "type": "text",
+          "type": "rule",
           "x_px": 414,
-          "y_px": 569,
+          "y_px": 593,
           "w_px": 306,
-          "h_px": 144,
-          "role": "body",
-          "cut": "newsreader-400-opsz16",
-          "size_px": 15,
-          "line_px": 24,
-          "lines": [
-            {
-              "text": "People ask how I make it pay. It pays because it",
-              "width_px": 300
-            },
-            {
-              "text": "is small. If I doubled it I would need a second",
-              "width_px": 284
-            },
-            {
-              "text": "man, and then I would need to sell twice as",
-              "width_px": 271
-            },
-            {
-              "text": "much, and then I would need to grind three",
-              "width_px": 276
-            },
-            {
-              "text": "tides a day and I would be buying grain instead",
-              "width_px": 298
-            },
-            {
-              "text": "of growing it.",
-              "width_px": 86
-            }
-          ],
-          "item_id": null,
+          "h_px": 1,
+          "role": "rule",
+          "cut": null,
+          "size_px": null,
+          "line_px": null,
+          "lines": [],
+          "item_id": "d-reading-r1",
           "block_index": 3,
           "line_index": 0,
           "note_n": null,
-          "group_id": null,
+          "tone": "ink",
+          "group_id": "body:3",
           "alt": null
         },
         {
           "type": "text",
           "x_px": 414,
-          "y_px": 749,
+          "y_px": 605,
+          "w_px": 306,
+          "h_px": 234,
+          "role": "body",
+          "cut": "fraunces-400-opsz44",
+          "size_px": 21,
+          "line_px": 26,
+          "lines": [
+            {
+              "text": "People ask how I make it pay. It",
+              "width_px": 299
+            },
+            {
+              "text": "pays because it is small. If I",
+              "width_px": 256
+            },
+            {
+              "text": "doubled it I would need a",
+              "width_px": 238
+            },
+            {
+              "text": "second man, and then I would",
+              "width_px": 284
+            },
+            {
+              "text": "need to sell twice as much, and",
+              "width_px": 291
+            },
+            {
+              "text": "then I would need to grind three",
+              "width_px": 304
+            },
+            {
+              "text": "tides a day and I would be",
+              "width_px": 244
+            },
+            {
+              "text": "buying grain instead of growing",
+              "width_px": 302
+            },
+            {
+              "text": "it.",
+              "width_px": 19
+            }
+          ],
+          "item_id": "d-reading-r1",
+          "block_index": null,
+          "line_index": null,
+          "note_n": null,
+          "tone": "ink",
+          "group_id": "body:3",
+          "alt": null
+        },
+        {
+          "type": "text",
+          "x_px": 414,
+          "y_px": 847,
+          "w_px": 306,
+          "h_px": 18,
+          "role": "credit",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 13,
+          "line_px": 18,
+          "lines": [
+            {
+              "text": "Alice Fenwick, the miller",
+              "width_px": 138
+            }
+          ],
+          "item_id": "d-reading-r1",
+          "block_index": null,
+          "line_index": null,
+          "note_n": null,
+          "tone": "ink",
+          "group_id": "body:3",
+          "alt": null
+        },
+        {
+          "type": "rule",
+          "x_px": 414,
+          "y_px": 877,
+          "w_px": 306,
+          "h_px": 1,
+          "role": "rule",
+          "cut": null,
+          "size_px": null,
+          "line_px": null,
+          "lines": [],
+          "item_id": "d-reading-r1",
+          "block_index": null,
+          "line_index": null,
+          "note_n": null,
+          "tone": "ink",
+          "group_id": "body:3",
+          "alt": null
+        },
+        {
+          "type": "text",
+          "x_px": 414,
+          "y_px": 914,
           "w_px": 306,
           "h_px": 24,
           "role": "heading",
-          "cut": "newsreader-400-opsz16",
-          "size_px": 15,
+          "cut": "fraunces-600-opsz44",
+          "size_px": 19,
           "line_px": 24,
           "lines": [
             {
               "text": "Why the ebb and not the flood",
-              "width_px": 195
+              "width_px": 266
             }
           ],
-          "item_id": null,
+          "item_id": "d-reading-r1",
           "block_index": 4,
           "line_index": 0,
           "note_n": null,
-          "group_id": null,
+          "tone": "ink",
+          "group_id": "body:4",
           "alt": null
         },
         {
           "type": "text",
           "x_px": 414,
-          "y_px": 791,
+          "y_px": 956,
           "w_px": 306,
-          "h_px": 120,
+          "h_px": 48,
           "role": "body",
           "cut": "newsreader-400-opsz16",
           "size_px": 15,
@@ -334,60 +421,14 @@
             {
               "text": "This one works on the ebb because the pond",
               "width_px": 282
-            },
-            {
-              "text": "behind the wall fills over six hours and empties",
-              "width_px": 298
-            },
-            {
-              "text": "in four, and a wheel wants a steady head rather",
-              "width_px": 298
-            },
-            {
-              "text": "than a large one.",
-              "width_px": 105
             }
           ],
-          "item_id": null,
+          "item_id": "d-reading-r1",
           "block_index": 5,
           "line_index": 0,
           "note_n": null,
-          "group_id": null,
-          "alt": null
-        },
-        {
-          "type": "text",
-          "x_px": 414,
-          "y_px": 923,
-          "w_px": 306,
-          "h_px": 96,
-          "role": "body",
-          "cut": "newsreader-400-opsz16",
-          "size_px": 15,
-          "line_px": 24,
-          "lines": [
-            {
-              "text": "The gear is oak, with apple for the teeth,",
-              "width_px": 256
-            },
-            {
-              "text": "because apple wears smooth instead of",
-              "width_px": 245
-            },
-            {
-              "text": "splintering. Fenwick replaces about a dozen",
-              "width_px": 277
-            },
-            {
-              "text": "teeth a year, on a bench by the door, in the",
-              "width_px": 271
-            }
-          ],
-          "item_id": null,
-          "block_index": 6,
-          "line_index": 0,
-          "note_n": null,
-          "group_id": null,
+          "tone": "ink",
+          "group_id": "body:5",
           "alt": null
         },
         {
@@ -410,6 +451,7 @@
           "block_index": null,
           "line_index": null,
           "note_n": null,
+          "tone": "ink",
           "group_id": null,
           "alt": null
         }
@@ -451,12 +493,6 @@
           "item_id": "d-reading-r1",
           "part": 1,
           "of_parts": 1
-        },
-        {
-          "group_id": "d-reading-r1:6",
-          "item_id": "d-reading-r1",
-          "part": 1,
-          "of_parts": 1
         }
       ],
       "feats": [
@@ -465,14 +501,16 @@
       "rids": [],
       "refs": {},
       "continued_from": null,
-      "continued_on": 2
+      "continued_on": 2,
+      "air": true,
+      "finding": null
     },
     {
       "n": 2,
       "role": "body",
       "section": "lead",
       "stock": false,
-      "slack_px": 42,
+      "slack_px": 129,
       "primitives": [
         {
           "type": "text",
@@ -494,6 +532,7 @@
           "block_index": null,
           "line_index": null,
           "note_n": null,
+          "tone": "ink",
           "group_id": null,
           "alt": null
         },
@@ -502,12 +541,60 @@
           "x_px": 74,
           "y_px": 160,
           "w_px": 306,
-          "h_px": 48,
+          "h_px": 72,
           "role": "body",
           "cut": "newsreader-400-opsz16",
           "size_px": 15,
           "line_px": 24,
           "lines": [
+            {
+              "text": "behind the wall fills over six hours and empties",
+              "width_px": 298
+            },
+            {
+              "text": "in four, and a wheel wants a steady head rather",
+              "width_px": 298
+            },
+            {
+              "text": "than a large one.",
+              "width_px": 105
+            }
+          ],
+          "item_id": "d-reading-r1",
+          "block_index": 5,
+          "line_index": 2,
+          "note_n": null,
+          "tone": "ink",
+          "group_id": "body:5",
+          "alt": null
+        },
+        {
+          "type": "text",
+          "x_px": 74,
+          "y_px": 244,
+          "w_px": 306,
+          "h_px": 144,
+          "role": "body",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 15,
+          "line_px": 24,
+          "lines": [
+            {
+              "text": "The gear is oak, with apple for the teeth,",
+              "width_px": 256
+            },
+            {
+              "text": "because apple wears smooth instead of",
+              "width_px": 245
+            },
+            {
+              "text": "splintering. Fenwick replaces about a dozen",
+              "width_px": 277
+            },
+            {
+              "text": "teeth a year, on a bench by the door, in the",
+              "width_px": 271
+            },
             {
               "text": "weeks when the tides are poor and there is",
               "width_px": 270
@@ -517,17 +604,18 @@
               "width_px": 109
             }
           ],
-          "item_id": null,
+          "item_id": "d-reading-r1",
           "block_index": 6,
-          "line_index": 4,
+          "line_index": 0,
           "note_n": null,
-          "group_id": null,
+          "tone": "ink",
+          "group_id": "body:6",
           "alt": null
         },
         {
           "type": "text",
           "x_px": 74,
-          "y_px": 220,
+          "y_px": 400,
           "w_px": 306,
           "h_px": 120,
           "role": "body",
@@ -556,40 +644,42 @@
               "width_px": 33
             }
           ],
-          "item_id": null,
+          "item_id": "d-reading-r1",
           "block_index": 7,
           "line_index": 0,
           "note_n": null,
-          "group_id": null,
+          "tone": "ink",
+          "group_id": "body:7",
           "alt": null
         },
         {
           "type": "text",
           "x_px": 74,
-          "y_px": 364,
+          "y_px": 544,
           "w_px": 306,
           "h_px": 24,
           "role": "heading",
-          "cut": "newsreader-400-opsz16",
-          "size_px": 15,
+          "cut": "fraunces-600-opsz44",
+          "size_px": 19,
           "line_px": 24,
           "lines": [
             {
               "text": "The two hours",
-              "width_px": 93
+              "width_px": 129
             }
           ],
-          "item_id": null,
+          "item_id": "d-reading-r1",
           "block_index": 8,
           "line_index": 0,
           "note_n": null,
-          "group_id": null,
+          "tone": "ink",
+          "group_id": "body:8",
           "alt": null
         },
         {
           "type": "text",
           "x_px": 74,
-          "y_px": 406,
+          "y_px": 586,
           "w_px": 306,
           "h_px": 120,
           "role": "body",
@@ -618,17 +708,18 @@
               "width_px": 261
             }
           ],
-          "item_id": null,
+          "item_id": "d-reading-r1",
           "block_index": 9,
           "line_index": 0,
           "note_n": null,
-          "group_id": null,
+          "tone": "ink",
+          "group_id": "body:9",
           "alt": null
         },
         {
           "type": "text",
           "x_px": 74,
-          "y_px": 538,
+          "y_px": 718,
           "w_px": 306,
           "h_px": 168,
           "role": "body",
@@ -665,52 +756,124 @@
               "width_px": 86
             }
           ],
-          "item_id": null,
+          "item_id": "d-reading-r1",
           "block_index": 10,
           "line_index": 0,
           "note_n": null,
-          "group_id": null,
+          "tone": "ink",
+          "group_id": "body:10",
           "alt": null
         },
         {
-          "type": "text",
-          "x_px": 74,
-          "y_px": 718,
+          "type": "rule",
+          "x_px": 414,
+          "y_px": 160,
           "w_px": 306,
-          "h_px": 96,
-          "role": "body",
-          "cut": "newsreader-400-opsz16",
-          "size_px": 15,
-          "line_px": 24,
-          "lines": [
-            {
-              "text": "The grain comes from two fields I can see from",
-              "width_px": 298
-            },
-            {
-              "text": "the door. There is no part of this that I cannot",
-              "width_px": 291
-            },
-            {
-              "text": "walk to in ten minutes, and that is the whole of",
-              "width_px": 297
-            },
-            {
-              "text": "the design.",
-              "width_px": 69
-            }
-          ],
-          "item_id": null,
+          "h_px": 1,
+          "role": "rule",
+          "cut": null,
+          "size_px": null,
+          "line_px": null,
+          "lines": [],
+          "item_id": "d-reading-r1",
           "block_index": 11,
           "line_index": 0,
           "note_n": null,
-          "group_id": null,
+          "tone": "ink",
+          "group_id": "body:11",
           "alt": null
         },
         {
           "type": "text",
-          "x_px": 74,
-          "y_px": 838,
+          "x_px": 414,
+          "y_px": 172,
+          "w_px": 306,
+          "h_px": 156,
+          "role": "body",
+          "cut": "fraunces-400-opsz44",
+          "size_px": 21,
+          "line_px": 26,
+          "lines": [
+            {
+              "text": "The grain comes from two",
+              "width_px": 250
+            },
+            {
+              "text": "fields I can see from the door.",
+              "width_px": 280
+            },
+            {
+              "text": "There is no part of this that I",
+              "width_px": 269
+            },
+            {
+              "text": "cannot walk to in ten minutes,",
+              "width_px": 285
+            },
+            {
+              "text": "and that is the whole of the",
+              "width_px": 255
+            },
+            {
+              "text": "design.",
+              "width_px": 68
+            }
+          ],
+          "item_id": "d-reading-r1",
+          "block_index": null,
+          "line_index": null,
+          "note_n": null,
+          "tone": "ink",
+          "group_id": "body:11",
+          "alt": null
+        },
+        {
+          "type": "text",
+          "x_px": 414,
+          "y_px": 336,
+          "w_px": 306,
+          "h_px": 18,
+          "role": "credit",
+          "cut": "newsreader-400-opsz16",
+          "size_px": 13,
+          "line_px": 18,
+          "lines": [
+            {
+              "text": "Alice Fenwick",
+              "width_px": 79
+            }
+          ],
+          "item_id": "d-reading-r1",
+          "block_index": null,
+          "line_index": null,
+          "note_n": null,
+          "tone": "ink",
+          "group_id": "body:11",
+          "alt": null
+        },
+        {
+          "type": "rule",
+          "x_px": 414,
+          "y_px": 366,
+          "w_px": 306,
+          "h_px": 1,
+          "role": "rule",
+          "cut": null,
+          "size_px": null,
+          "line_px": null,
+          "lines": [],
+          "item_id": "d-reading-r1",
+          "block_index": null,
+          "line_index": null,
+          "note_n": null,
+          "tone": "ink",
+          "group_id": "body:11",
+          "alt": null
+        },
+        {
+          "type": "text",
+          "x_px": 414,
+          "y_px": 391,
           "w_px": 306,
           "h_px": 168,
           "role": "body",
@@ -747,17 +910,18 @@
               "width_px": 86
             }
           ],
-          "item_id": null,
+          "item_id": "d-reading-r1",
           "block_index": 12,
           "line_index": 0,
           "note_n": null,
-          "group_id": null,
+          "tone": "ink",
+          "group_id": "body:12",
           "alt": null
         },
         {
           "type": "text",
           "x_px": 414,
-          "y_px": 160,
+          "y_px": 571,
           "w_px": 306,
           "h_px": 144,
           "role": "body",
@@ -790,17 +954,18 @@
               "width_px": 179
             }
           ],
-          "item_id": null,
+          "item_id": "d-reading-r1",
           "block_index": 13,
           "line_index": 0,
           "note_n": null,
-          "group_id": null,
+          "tone": "ink",
+          "group_id": "body:13",
           "alt": null
         },
         {
           "type": "text",
           "x_px": 414,
-          "y_px": 316,
+          "y_px": 727,
           "w_px": 306,
           "h_px": 192,
           "role": "body",
@@ -841,16 +1006,23 @@
               "width_px": 134
             }
           ],
-          "item_id": null,
+          "item_id": "d-reading-r1",
           "block_index": 14,
           "line_index": 0,
           "note_n": null,
-          "group_id": null,
+          "tone": "ink",
+          "group_id": "body:14",
           "alt": null
         }
       ],
       "fit": [],
       "blocks": [
+        {
+          "group_id": "d-reading-r1:6",
+          "item_id": "d-reading-r1",
+          "part": 1,
+          "of_parts": 1
+        },
         {
           "group_id": "d-reading-r1:7",
           "item_id": "d-reading-r1",
@@ -906,7 +1078,9 @@
       "rids": [],
       "refs": {},
       "continued_from": 1,
-      "continued_on": null
+      "continued_on": null,
+      "air": false,
+      "finding": null
     }
   ],
   "reading_order": [
@@ -959,6 +1133,14 @@
       "index": 11
     },
     {
+      "page_n": 1,
+      "index": 12
+    },
+    {
+      "page_n": 1,
+      "index": 13
+    },
+    {
       "page_n": 2,
       "index": 0
     },
@@ -997,6 +1179,24 @@
     {
       "page_n": 2,
       "index": 9
+    },
+    {
+      "page_n": 2,
+      "index": 10
+    },
+    {
+      "page_n": 2,
+      "index": 11
+    },
+    {
+      "page_n": 2,
+      "index": 12
+    },
+    {
+      "page_n": 2,
+      "index": 13
     }
-  ]
+  ],
+  "badness": null,
+  "scale_step": 0.0
 }

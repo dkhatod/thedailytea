@@ -74,8 +74,8 @@
     },
     "feature-title": {
       "cut": "fraunces-600-opsz44",
-      "size_px": 32,
-      "line_px": 36
+      "size_px": 30,
+      "line_px": 32
     },
     "band-title": {
       "cut": "fraunces-600-opsz44",
@@ -104,13 +104,13 @@
     },
     "deck": {
       "cut": "newsreader-400i-opsz16",
-      "size_px": 16,
-      "line_px": 24
+      "size_px": 17,
+      "line_px": 23
     },
     "meta": {
       "cut": "newsreader-400-opsz16",
       "size_px": 13,
-      "line_px": 18
+      "line_px": 20
     },
     "label": {
       "cut": "newsreader-400-opsz16",
@@ -121,6 +121,21 @@
       "cut": "newsreader-400-opsz16",
       "size_px": 10,
       "line_px": 12
+    },
+    "heading": {
+      "cut": "fraunces-600-opsz44",
+      "size_px": 19,
+      "line_px": 24
+    },
+    "quote": {
+      "cut": "fraunces-400-opsz44",
+      "size_px": 21,
+      "line_px": 26
+    },
+    "quote-by": {
+      "cut": "newsreader-400-opsz16",
+      "size_px": 13,
+      "line_px": 18
     }
   },
   "tokens": {

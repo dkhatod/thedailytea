@@ -1,0 +1,225 @@
+"""The pieces a column is poured from: a block's measured parts, as items the flow places.
+
+Page kit §7.3 lists what a column may hold and what each may do at a column foot. This
+module turns a style block's rendered parts (`blocks.render`) into those items: a paragraph
+becomes one item per line, so a column can break between any two of them; a heading, a
+quote, a notice card and a note are one item each, because they may not break.
+
+The numbers — the line, the keep, whether an item may end a column — are the style's
+`column_items` and the four spacing values of §7.1. Nothing here chooses a size or a gap.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+
+from app.curated.contracts.common import BlockKind
+from app.curated.contracts.facts import BodyBlock, ItemFacts
+from app.curated.contracts.style import ColumnItem, Style
+from app.curated.typeset import Cut
+
+from .blocks import BlockContext, Part, height_of, render
+from .columns import Item
+from .errors import FlowError
+
+#: The style's column-item name for each kind of item the flow pours (page kit §7.3).
+COLUMN_ITEM = {
+    "line": "text_line",
+    "heading": "heading",
+    "quote": "quote",
+    "picture": "picture",
+    "note": "note",
+    "pairing": "pairing",
+    "row": "rundown_row",
+    "group": "group_name",
+    "gap": "gap",
+}
+
+#: The kinds this flow prints. The rest are refused, never silently dropped.
+POURED: frozenset[BlockKind] = frozenset({"paragraph", "heading", "quote"})
+
+
+def body_items(
+    style: Style, facts: ItemFacts, cuts: Mapping[str, Cut], measure_px: int
+) -> list[Item]:
+    """The item's body as column items: lines, headings and quotes, measured (§7.3)."""
+    six, twelve, twenty_four = style.tokens.spacing_px[:3]
+    items: list[Item] = []
+    for index, block in enumerate(facts.body):
+        if block.kind == "paragraph":
+            if items:
+                items.append(gap(twelve))
+            items.extend(_lines(style, block, index, facts, cuts, measure_px))
+        elif block.kind in ("heading", "quote"):
+            if items:
+                items.append(gap(twenty_four if block.kind == "heading" else twelve))
+            items.append(_block_item(style, block, index, facts, cuts, measure_px))
+            items.append(gap(six if block.kind == "heading" else twelve))
+        else:
+            raise FlowError(f"the body holds a `{block.kind}` block: step 2 pours {sorted(POURED)}")
+    return items
+
+
+def gap(height_px: int) -> Item:
+    """Space between two items. The filler drops it at a column's top and foot."""
+    return Item(kind="gap", height_px=height_px)
+
+
+def box_of(
+    parts: Sequence[Part],
+    *,
+    kind: str = "box",
+    keep_with: int = 0,
+    item_id: str | None = None,
+    group_id: str | None = None,
+    note_n: int | None = None,
+    block_index: int | None = None,
+) -> Item:
+    """One unbreakable item: a heading, a quote, a card, a note, a pairing."""
+    first = parts[0]
+    return Item(
+        kind="heading" if kind == "heading" else "quote" if kind == "quote" else "box",
+        height_px=height_of(parts),
+        role=first.role,
+        tone=first.tone,
+        cut=first.cut,
+        size_px=first.size_px,
+        line_px=first.line_px,
+        block_index=block_index,
+        keep_with=keep_with,
+        parts=tuple(parts),
+        item_id=item_id,
+        group_id=group_id,
+        note_n=note_n,
+    )
+
+
+def column_item(style: Style, kind: str, height_px: int | None = None) -> Item:
+    """A bare item with the style's §7.3 row applied: whether it may end a column, its keep."""
+    rule = _rule(style, kind)
+    return Item(
+        kind="box",
+        height_px=height_px if height_px is not None else (rule.height_px or 0),
+        keep_with=rule.keep_with,
+    )
+
+
+def length_label(style: Style, facts: ItemFacts) -> str:
+    """`16 min read`, in the paper's own words for the unit (page kit §4)."""
+    if facts.length is None:
+        return ""
+    words = style.labels.get(f"length.{facts.length.unit}", "{n}")
+    return words.replace("{n}", str(facts.length.value))
+
+
+def item_words(style: Style, facts: ItemFacts) -> dict[str, str]:
+    """The slots a block names about an item, from the item's facts (page kit §5)."""
+    return {
+        "item.title": facts.title,
+        "item.creator": facts.creator.name,
+        "item.outlet": facts.outlet or "",
+        "item.deck": facts.deck or "",
+        "item.series": facts.series or "",
+        "item.length": length_label(style, facts),
+        "item.when": facts.when.at.date().isoformat() if facts.when else "",
+    }
+
+
+def block_item(
+    style: Style,
+    block_name: str,
+    values: Mapping[str, str],
+    w_px: int,
+    cuts: Mapping[str, Cut],
+    *,
+    item: ItemFacts | None = None,
+    keep_with: int = 0,
+    item_id: str | None = None,
+    group_id: str | None = None,
+    note_n: int | None = None,
+    block_index: int | None = None,
+) -> Item:
+    """Render a style block and wrap it as one item the flow may place."""
+    parts = render(style, block_name, BlockContext(values=values, item=item), w_px, cuts)
+    if not parts:
+        raise FlowError(f"the block `{block_name}` rendered nothing at {w_px} px")
+    return box_of(
+        parts,
+        keep_with=keep_with,
+        item_id=item_id,
+        group_id=group_id,
+        note_n=note_n,
+        block_index=block_index,
+    )
+
+
+def _lines(
+    style: Style,
+    block: BodyBlock,
+    index: int,
+    facts: ItemFacts,
+    cuts: Mapping[str, Cut],
+    measure_px: int,
+) -> list[Item]:
+    """A paragraph as one item per line, so a column can break between any two lines."""
+    parts = render(
+        style,
+        style.body_blocks["paragraph"],
+        BlockContext(values={"block.text": block.text, "block.by": block.by or ""}, item=facts),
+        measure_px,
+        cuts,
+    )
+    text = next((part for part in parts if part.type == "text"), None)
+    if text is None:
+        raise FlowError("the paragraph block printed no text")
+    return [
+        Item(
+            kind="line",
+            height_px=text.line_px,
+            role="body",
+            lines=(line,),
+            block_index=index,
+            first_line=number,
+            whole_block_lines=len(text.lines),
+            cut=text.cut,
+            size_px=text.size_px,
+            line_px=text.line_px,
+            tone=text.tone,
+            item_id=facts.item_id,
+            group_id=f"body:{index}",
+        )
+        for number, line in enumerate(text.lines)
+    ]
+
+
+def _block_item(
+    style: Style,
+    block: BodyBlock,
+    index: int,
+    facts: ItemFacts,
+    cuts: Mapping[str, Cut],
+    measure_px: int,
+) -> Item:
+    """A heading or a quote: measured whole, because it may not break."""
+    rule = _rule(style, "heading" if block.kind == "heading" else "quote")
+    return block_item(
+        style,
+        style.body_blocks[block.kind],
+        {"block.text": block.text, "block.by": block.by or ""},
+        measure_px,
+        cuts,
+        item=facts,
+        keep_with=rule.keep_with,
+        item_id=facts.item_id,
+        group_id=f"body:{index}",
+        block_index=index,
+    )
+
+
+def _rule(style: Style, kind: str) -> ColumnItem:
+    """The style's §7.3 row for this item: what it keeps, and whether it may end a column."""
+    name = COLUMN_ITEM[kind]
+    for rule in style.column_items:
+        if rule.item == name:
+            return rule
+    raise FlowError(f"the style's column_items lacks `{name}`")

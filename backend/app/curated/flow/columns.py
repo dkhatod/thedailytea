@@ -14,10 +14,13 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
+from app.curated.contracts.common import Tone
 from app.curated.contracts.page_plan import PrimitiveRole, TextLine
 
+from .blocks import Part
+
 #: The kinds of thing a column holds. A gap is space; the rest print.
-Kind = Literal["line", "heading", "quote", "gap"]
+Kind = Literal["line", "heading", "quote", "box", "gap"]
 
 
 @dataclass(frozen=True)
@@ -27,6 +30,11 @@ class Item:
     A `line` is one line of a paragraph, so a paragraph can break between any two of
     its lines — that is what keeps pages full (page kit §7). `first_line` and
     `whole_block_lines` are how the filler knows a paragraph's first or last line.
+
+    An item that cannot break (a heading, a quote, a notice card, a note) carries `parts`:
+    the block renderer's measured pieces, which the page writes as one primitive each.
+    `item_id`, `group_id` and `note_n` are what the page plan records about it, so the
+    critic and the parity rig can name what a page prints.
     """
 
     kind: Kind
@@ -40,6 +48,11 @@ class Item:
     cut: str = ""
     size_px: int = 0
     line_px: int = 0
+    tone: Tone = "ink"
+    parts: tuple[Part, ...] = ()
+    item_id: str | None = None
+    group_id: str | None = None
+    note_n: int | None = None
 
 
 @dataclass(frozen=True)

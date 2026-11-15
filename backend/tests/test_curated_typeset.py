@@ -116,3 +116,115 @@ def test_the_committed_tables_measure_the_style_cuts() -> None:
     for core, font in style.fonts.items():
         cut = load_cut(font.metrics_id)
         assert cut.cut == font.metrics_id, f"{core} loaded {cut.cut}"
+
+
+# --- the fallback chain, and the error that names every uncovered character -------------
+#
+# The owner's rule (DK0370, 15:43): a character a cut's table lacks is never measured by
+# guess. Typeset raises one typed error naming the characters and the cut. A table may
+# name a fallback cut, whose table measures the characters the first does not have.
+
+FALLBACK = Cut(
+    cut="stub-fallback",
+    upem=2000,
+    advances={ord("€"): 1000, ord("a"): 500},
+    source="stub-fallback.woff2",
+    sha256="2" * 64,
+)
+WITH_FALLBACK = Cut(
+    cut="stub-400",
+    upem=1000,
+    advances=ADVANCES,
+    source="stub.woff2",
+    sha256="0" * 64,
+    fallback=FALLBACK,
+)
+
+
+def test_one_error_names_every_uncovered_character_and_the_cut() -> None:
+    """Not the first missing character: all of them, and which cut lacked them."""
+    with pytest.raises(MetricsError) as caught:
+        width_px("€£", STUB, 15)
+    message = str(caught.value)
+    assert "€" in message and "£" in message and STUB.cut in message
+
+
+def test_a_fallback_table_measures_the_character_the_first_lacks() -> None:
+    """The chain: the first table that has the character measures it, in its own units."""
+    # in the primary's units: the fallback's 1000 of 2000 em is 500 of the primary's 1000
+    assert WITH_FALLBACK.advance("€") == pytest.approx(500.0)
+    assert width_px("€a", WITH_FALLBACK, 10) == pytest.approx(10.0)  # 1000/2000 + 500/1000 em
+    assert [line.text for line in break_lines("a €a", WITH_FALLBACK, 10, 15)] == ["a", "€a"]
+
+
+def test_a_character_no_table_in_the_chain_has_is_refused() -> None:
+    """A chain still refuses: it names the cut and the character nothing measured."""
+    with pytest.raises(MetricsError, match="£"):
+        width_px("£", WITH_FALLBACK, 10)
+
+
+def test_a_table_names_its_fallback_and_the_loader_resolves_it(tmp_path: Path) -> None:
+    """The fallback is data in the table, so one file decides both fonts (§2.6)."""
+    (tmp_path / "first-400.json").write_text(
+        json.dumps(
+            {
+                "cut": "first-400",
+                "upem": 1000,
+                "advances": {"97": 500},
+                "source": "first-400.woff2",
+                "sha256": "3" * 64,
+                "fallback": "second-400",
+            }
+        )
+    )
+    (tmp_path / "second-400.json").write_text(
+        json.dumps(
+            {
+                "cut": "second-400",
+                "upem": 1000,
+                "advances": {"8364": 600},
+                "source": "second-400.woff2",
+                "sha256": "4" * 64,
+            }
+        )
+    )
+    cut = load_cut("first-400", tmp_path)
+    assert cut.fallback is not None and cut.fallback.cut == "second-400"
+    assert width_px("€", cut, 10) == pytest.approx(6.0)
+
+
+def test_a_fallback_that_names_a_missing_table_is_refused(tmp_path: Path) -> None:
+    """A chain with a hole is a stylesheet waiting to draw in a face nobody measured."""
+    (tmp_path / "first-400.json").write_text(
+        json.dumps(
+            {
+                "cut": "first-400",
+                "upem": 1000,
+                "advances": {"97": 500},
+                "source": "first-400.woff2",
+                "sha256": "3" * 64,
+                "fallback": "absent-400",
+            }
+        )
+    )
+    with pytest.raises(MetricsError, match="absent-400"):
+        load_cut("first-400", tmp_path)
+
+
+def test_a_fallback_loop_is_refused(tmp_path: Path) -> None:
+    """Two tables that name each other would recurse for ever: refused when it loads."""
+    for name, other in (("a-400", "b-400"), ("b-400", "a-400")):
+        (tmp_path / f"{name}.json").write_text(
+            json.dumps(
+                {
+                    "cut": name,
+                    "upem": 1000,
+                    "advances": {"97": 500},
+                    "source": f"{name}.woff2",
+                    "sha256": "5" * 64,
+                    "fallback": other,
+                }
+            )
+        )
+    with pytest.raises(MetricsError, match="fallback"):
+        load_cut("a-400", tmp_path)

@@ -4,6 +4,7 @@ A page plan carries resolved values, so the reader loads no style (§2.10): the 
 is the colours, the provenance names the engine and every contract's version, and the
 reading order is the document order a screen reader follows (§2.9).
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass

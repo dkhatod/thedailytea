@@ -18,7 +18,9 @@ from .common import (
     HexColour,
     Index,
     Px,
+    Reason,
     SchemaVersion,
+    Tone,
 )
 
 #: What a primitive is for, so the reader can pick the element and a test can find it.
@@ -40,6 +42,7 @@ PrimitiveRole = Literal[
 
 #: The parts of an edition that are whole pages rather than sections (page kit §5).
 PageRole = Literal["cover", "contents", "body"]
+
 
 
 class Provenance(CuratedModel):
@@ -105,15 +108,17 @@ class Primitive(CuratedModel):
     note_n: Annotated[int, Field(ge=1)] | None = Field(
         default=None, description="The note's number, 1..N in page order."
     )
+    tone: Tone = Field(default="ink", description="Which palette slot this draws in.")
     group_id: str | None = Field(default=None, description="The block group this run belongs to.")
     alt: str | None = Field(default=None, description="The words a picture or placeholder prints.")
 
     @model_validator(mode="after")
     def _text_holds_lines(self) -> Self:
         """One rule: a text primitive carries lines, and no other type does."""
-        if (self.type == "text") != bool(self.lines):
+        prints_lines = self.type in ("text", "rows")
+        if prints_lines != bool(self.lines):
             raise ValueError(
-                f"a {self.type} primitive must carry lines" if self.type == "text"
+                f"a {self.type} primitive must carry lines" if prints_lines
                 else f"a {self.type} primitive cannot carry lines"
             )
         if self.type == "text" and self.cut is None:
@@ -154,6 +159,13 @@ class Page(CuratedModel):
     )
     continued_from: Annotated[int, Field(ge=1)] | None = None
     continued_on: Annotated[int, Field(ge=1)] | None = None
+    air: bool = Field(
+        default=False, description="A page that may breathe: the cover and the lead opener."
+    )
+    finding: Reason | None = Field(
+        default=None,
+        description="A page that shows a rule's limit, named as a structured reason.",
+    )
 
 
 class PrimitiveRef(CuratedModel):
@@ -175,6 +187,12 @@ class PagePlan(CuratedModel):
     pages: list[Page] = Field(min_length=1)
     reading_order: list[PrimitiveRef] = Field(
         default_factory=list, description="Document order for a screen reader (§2.9)."
+    )
+    badness: float | None = Field(
+        default=None, description="The fit search's cost for the plan it kept (§2.3)."
+    )
+    scale_step: float = Field(
+        default=0.0, description="The edition-wide scale the fit search kept (§7.5 step 3)."
     )
 
     @model_validator(mode="after")

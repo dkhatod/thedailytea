@@ -157,12 +157,22 @@
             {
               "type": "text",
               "style": "meta",
-              "text": "{item.creator}  {item.length}"
+              "text": "{item.creator}  {item.length}",
+              "glue": {
+                "min_px": 12,
+                "ideal_px": 12,
+                "max_px": 12
+              }
             },
             {
               "type": "text",
               "style": "deck",
-              "text": "{item.deck}"
+              "text": "{item.deck}",
+              "glue": {
+                "min_px": 6,
+                "ideal_px": 6,
+                "max_px": 6
+              }
             }
           ]
         }
@@ -585,12 +595,72 @@
           ]
         }
       ]
+    },
+    "heading-block": {
+      "needs": [
+        "body"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "heading",
+              "text": "{block.text}"
+            }
+          ]
+        }
+      ]
+    },
+    "quote-block": {
+      "needs": [
+        "body"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "rule"
+            },
+            {
+              "type": "text",
+              "style": "quote",
+              "text": "{block.text}",
+              "glue": {
+                "min_px": 11,
+                "ideal_px": 11,
+                "max_px": 11
+              }
+            },
+            {
+              "type": "text",
+              "style": "quote-by",
+              "text": "{block.by}",
+              "glue": {
+                "min_px": 8,
+                "ideal_px": 8,
+                "max_px": 8
+              }
+            },
+            {
+              "type": "rule",
+              "glue": {
+                "min_px": 12,
+                "ideal_px": 12,
+                "max_px": 12
+              }
+            }
+          ]
+        }
+      ]
     }
   },
   "body_blocks": {
     "paragraph": "body-block",
-    "heading": "body-block",
-    "quote": "body-block",
+    "heading": "heading-block",
+    "quote": "quote-block",
     "list": "body-block",
     "image": "body-block",
     "code": "body-block"

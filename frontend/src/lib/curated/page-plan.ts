@@ -50,7 +50,12 @@ export interface Primitive {
 	note_n?: number | null;
 	group_id?: string | null;
 	alt?: string | null;
+	/** Which palette slot this draws in (step 2, DK0373): a slot, never a hex. */
+	tone?: Tone;
 }
+
+/** The colour a primitive draws in, as a slot of the plan's palette (§2.10). */
+export type Tone = 'ink' | 'chalk' | 'accent' | 'stock' | 'soft' | 'paper';
 
 export interface Palette {
 	stock: string;
@@ -94,6 +99,10 @@ export interface Page {
 	refs?: Record<string, number>;
 	continued_from?: number | null;
 	continued_on?: number | null;
+	/** A page that may breathe: the cover and the lead opener (`check.mjs`'s data-air). */
+	air?: boolean;
+	/** A page that shows a rule's limit, named as a structured reason (§2.10). */
+	finding?: { kind: string; code: string; params: Record<string, unknown> } | null;
 }
 
 export interface PagePlan {
@@ -103,6 +112,9 @@ export interface PagePlan {
 	palette: Palette;
 	pages: Page[];
 	reading_order?: PrimitiveRef[];
+	/** The fit search's cost for the plan it kept, and the scale step (§2.3, §7.5 step 3). */
+	badness?: number | null;
+	scale_step?: number;
 }
 
 /** A frame's page box, at 96 dpi. Absent from the plan: the style owns it (§2.7). */

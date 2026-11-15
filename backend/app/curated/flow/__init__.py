@@ -8,7 +8,8 @@ the reader draws and breaks nothing.
 
 from __future__ import annotations
 
+from .book import compose, cuts_for
 from .errors import FlowError
 from .lead import compose_lead
 
-__all__ = ["FlowError", "compose_lead"]
+__all__ = ["FlowError", "compose", "compose_lead", "cuts_for"]
