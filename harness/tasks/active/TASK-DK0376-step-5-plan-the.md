@@ -4,7 +4,7 @@ title: "Step 5 plan: the curated engine in the product path"
 owner: "Dhruv Khatod"
 branch: ""
 base: "ade9df5073e0f3505602e6c92d085900a118d9b6"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: ""        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-15"
@@ -65,7 +65,7 @@ No product code. No migration. Decisions the owner must make are listed, not tak
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- <PR URL, migration files, ADR links>
+- `docs/adr/0089-a-curated-edition-stores-its-page-plans.md`; plan step 5.
 
 ## Claims
 <!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even
@@ -75,7 +75,7 @@ No product code. No migration. Decisions the owner must make are listed, not tak
 
 | claim | probe | result | not proved |
 |---|---|---|---|
-| <one sentence a reader would recognise> | `<exact command>` or `path/to/artifact.json` -> `<field>` | <the number or the pass count> | <what this does not cover> |
+| Step 5 is planned as seven tasks with proofs, and its gated decisions are accepted. | `docs/curated-edition-implementation-plan.md` step 5; `docs/adr/0089-*.md` | ADR-0089 accepted by the owner | Seam facts come from the scout's path:line reading; the manager re-read none of the reader mount. |
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran
@@ -94,12 +94,13 @@ No product code. No migration. Decisions the owner must make are listed, not tak
 - none
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
+- **Current state:** Planned; ADR accepted.
+- **Next action:** Step 5 task 2 (migration) when a slot frees.
 - **PR:**
 - **Merge commit:**
 
 ## Verification
+- Docs-only. `harness check --fail-on-seam` exit 0. `make verify-docs` not rerun: its `scrub` red (3 home paths) predates this task.
 
 ``` bash
 make verify-fast
