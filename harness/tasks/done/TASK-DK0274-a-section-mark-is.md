@@ -4,7 +4,7 @@ title: "A section mark is a derived treatment, not a widened heading kind"
 owner: "Dhruv Khatod"
 branch: ""
 base: "aee1b1e672d94ad1007c938af3acd5333bcbd623"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -117,3 +117,6 @@ twice.
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

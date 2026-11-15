@@ -4,7 +4,7 @@ title: "compose_intent: the region owns its story and the close page is drawn"
 owner: "Dhruv Khatod"
 branch: "feat/composition-overhaul"
 base: "6b6519acdb5704c96c0201bb1771c947d059c640"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -171,3 +171,6 @@ uv run python scripts/check_sizes.py
 cd backend && uv run pytest -k "compose or composition" -q -m "not slow"
 cd backend && uv run pytest -k "compose or composition" -q -m slow
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

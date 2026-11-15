@@ -4,7 +4,7 @@ title: "A body picture can reach the plate, or art says it cannot"
 owner: "Dhruv Khatod"
 branch: ""
 base: "404780959fb97cf6fdebf6c6e91f8ff20acf5c8f"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -115,3 +115,6 @@ picture the drawing path does not support.
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

@@ -4,7 +4,7 @@ title: "A fact has a route hierarchy, and the payload says which route it came f
 owner: "Dhruv Khatod"
 branch: ""
 base: "6924a11061ec2d8df11879cb6071c74d8a244e29"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: ABANDONED
 subproject: "ingestion"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -243,3 +243,6 @@ rules.
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

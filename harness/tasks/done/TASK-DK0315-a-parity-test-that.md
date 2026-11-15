@@ -4,7 +4,7 @@ title: "A parity test that stopped parsing has not been checking"
 owner: "Dhruv Khatod"
 branch: ""
 base: "d36c3ea8f60d3f14c0b0ae27ece70c736c5e8acc"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "testing"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -110,3 +110,6 @@ final claim can be verified against it.>
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

@@ -1,7 +1,7 @@
 ---
 id: TASK-DK0030
 title: Reader mockup parity - home link, side tabs, dark panels
-status: IN_PROGRESS
+status: ABANDONED
 created: 2026-10-18
 subproject: reader
 ---
@@ -69,3 +69,6 @@ which is exactly the case the shelf cap changes.
 ## Terminal Status
 
 IN_PROGRESS
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction; any code it left goes at plan step 9 (owner approved archiving; manager call on the reviewed-but-unmerged files).

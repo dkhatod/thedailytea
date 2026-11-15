@@ -4,7 +4,7 @@ title: "A lead may take half the edition, not the edition"
 owner: "Dhruv Khatod"
 branch: ""
 base: "5ce068b76ae615ddbd2259bde468d46be1686d30"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -120,3 +120,6 @@ stories (a jump with a cue), then place the rest until the ceiling. Report pages
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

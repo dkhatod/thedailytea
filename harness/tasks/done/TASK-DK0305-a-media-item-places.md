@@ -4,7 +4,7 @@ title: "A media item places, and its art prints"
 owner: "Dhruv Khatod"
 branch: ""
 base: "f4ff90d6643275111cd2f916af3dd5314fb183c6"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -127,3 +127,6 @@ drawn picture with its shape and charge recorded. Then measure the 15-item mater
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

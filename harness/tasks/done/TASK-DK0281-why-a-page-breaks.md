@@ -4,7 +4,7 @@ title: "Why a page breaks with 680px of room: the paginator's heights against th
 owner: "Dhruv Khatod"
 branch: ""
 base: "7b26246379666395171c688b1211b7f5450a68b5"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -235,3 +235,6 @@ there — a separate defect.
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

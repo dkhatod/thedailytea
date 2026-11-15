@@ -4,7 +4,7 @@ title: "Investigate shared-page whole-piece regression"
 owner: "Dhruv Khatod"
 branch: ""
 base: "8eb7e9aeb35aa2c4b2b808302d0d0e1560e0935e"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-12"
@@ -108,3 +108,6 @@ Do not change production behavior, archive or geometry contracts, or other write
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction; any code it left goes at plan step 9 (owner approved archiving; manager call on the reviewed-but-unmerged files).

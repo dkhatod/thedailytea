@@ -4,7 +4,7 @@ title: "A turn page earns its change with a device that spans both columns"
 owner: "Dhruv Khatod"
 branch: ""
 base: "1b37909ab99d270463b7bdb8e9432de5114dc06e"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -110,3 +110,6 @@ final claim can be verified against it.>
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

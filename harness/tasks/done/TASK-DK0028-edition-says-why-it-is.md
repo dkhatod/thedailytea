@@ -1,7 +1,7 @@
 ---
 id: TASK-DK0028
 title: An edition says why it is thin
-status: IN_PROGRESS
+status: ABANDONED
 created: 2026-10-18
 subproject: reader
 depends_on: TASK-DK0026
@@ -55,3 +55,6 @@ the sentence appears only on an edition the composer cut.
 
 IN_PROGRESS — awaiting the composer-side window decision that makes the line
 worth reading.
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

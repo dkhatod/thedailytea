@@ -4,7 +4,7 @@ title: "Audit every decision composition makes, and who consults it"
 owner: "Dhruv Khatod"
 branch: ""
 base: "e4c30dcc53f28ff0fea05798a9723d3ac24ea507"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -126,3 +126,6 @@ which is the layer above both.
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

@@ -4,7 +4,7 @@ title: "composition: the sequence's placement is the edition's contents"
 owner: "Dhruv Khatod"
 branch: "feat/composition-overhaul"
 base: "e9a40664dcd7853be8ab0572cc4c0b6c7cbb217a"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: ABANDONED
 subproject: "composition"
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -203,3 +203,6 @@ uv run python scripts/check_sizes.py
 uv run pytest backend/tests -q -m "not slow" -k "compose or composition"
 uv run pytest backend/tests -q -m slow -k "compose or composition or pin"
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

@@ -4,7 +4,7 @@ title: "The front opens with the story, not the publisher's promos"
 owner: "Dhruv Khatod"
 branch: ""
 base: "cb363780a315ad0a357c5cd67fafaf7639cef01c"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -132,3 +132,6 @@ Then assert the front's first printed block after the opening is the story's own
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

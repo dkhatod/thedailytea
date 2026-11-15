@@ -4,7 +4,7 @@ title: "Explore three bold procedural editorial directions"
 owner: "Dhruv Khatod"
 branch: ""
 base: "b095e65dc1cc3bc6e99b437958ef677f5a590130"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: ABANDONED
 subproject: "harness"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-08"
@@ -97,3 +97,6 @@ Do not change the production composer, selection, frozen-edition contracts, read
 make verify-fast
 PYTHONPATH=scripts:backend uv run pytest scripts/composition_workbench/tests -q
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

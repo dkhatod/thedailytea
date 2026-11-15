@@ -4,7 +4,7 @@ title: "a banner is not a picture, and a numeral is not a paragraph"
 owner: "Dhruv Khatod"
 branch: ""
 base: "9c3c61f193d623087563eac778d5c373fefbca1d"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -129,3 +129,6 @@ So the ad is **an image, not text** — which is why the sponsor-run exclusion (
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

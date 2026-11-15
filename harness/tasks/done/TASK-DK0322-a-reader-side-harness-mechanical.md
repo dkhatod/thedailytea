@@ -4,7 +4,7 @@ title: "A reader-side harness: mechanical invariants hard, editorial report hone
 owner: "Dhruv Khatod"
 branch: ""
 base: "e5350e23fd614ec7e4e0de7ec438da873480a214"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: ABANDONED
 subproject: "testing"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -175,3 +175,6 @@ one artefact, a report header that names its inputs.
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

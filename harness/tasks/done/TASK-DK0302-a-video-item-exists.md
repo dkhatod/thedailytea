@@ -4,7 +4,7 @@ title: "A video item exists before a video block can"
 owner: "Dhruv Khatod"
 branch: ""
 base: "81a85a4ff4eca6ca12a4d777155ce179751d066a"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "ingestion"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -126,3 +126,6 @@ sample), and say what a page would need that the payload does not carry. Do not 
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

@@ -4,7 +4,7 @@ title: "Unify paper desk folio controls"
 owner: "Dhruv Khatod"
 branch: ""
 base: "566c4dff8c68b4677625ee604516b15aaf35108b"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: ABANDONED
 subproject: "frontend"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-06"
@@ -86,3 +86,6 @@ Do not change composition semantics or replace a block's content type. Do not us
 ``` bash
 TDT_WORKERS=3 make verify-full  # passed; 441 Playwright tests; Docker boot not run locally
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

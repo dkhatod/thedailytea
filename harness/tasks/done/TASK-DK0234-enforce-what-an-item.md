@@ -4,7 +4,7 @@ title: "Enforce what an item can carry before a look is chosen"
 owner: "Dhruv Khatod"
 branch: ""
 base: "e4c30dcc53f28ff0fea05798a9723d3ac24ea507"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -132,3 +132,6 @@ choose the look (the composer and the reader do) and it does not decide the page
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

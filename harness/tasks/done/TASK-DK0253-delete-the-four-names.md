@@ -4,7 +4,7 @@ title: "Delete the four names the sweep proved dead"
 owner: "Dhruv Khatod"
 branch: ""
 base: "dc26d3ceffbb5132f117995ecd74e88fd232bf3c"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -117,3 +117,6 @@ DK0244) or `contract.py`/`plan.py`/`report.py` (another task's files).
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

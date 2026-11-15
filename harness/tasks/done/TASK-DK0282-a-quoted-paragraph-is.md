@@ -4,7 +4,7 @@ title: "A quoted paragraph is measured by its quote, not its lines"
 owner: "Dhruv Khatod"
 branch: ""
 base: "228aec1e0d7a526b3c6ba46a2bde53dca77c09ec"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -127,3 +127,6 @@ measured at its paragraph height and its real line count, and show which finding
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

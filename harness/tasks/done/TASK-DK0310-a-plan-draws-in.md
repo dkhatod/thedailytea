@@ -4,7 +4,7 @@ title: "A plan draws in the real reader"
 owner: "Dhruv Khatod"
 branch: ""
 base: "ee785d8f23c17387bfd58b1a242a5e65fdee6d21"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "frontend"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -159,3 +159,6 @@ vocabulary into a new one.
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

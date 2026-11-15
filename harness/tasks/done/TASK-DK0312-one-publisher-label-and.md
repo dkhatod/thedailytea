@@ -4,7 +4,7 @@ title: "One publisher label, and never two in a row"
 owner: "Dhruv Khatod"
 branch: ""
 base: "ccd15b17d1bf4f439070b12556ae67c762987585"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -174,3 +174,6 @@ The four A4 digests are unchanged, so the label rule changed no pagination.
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

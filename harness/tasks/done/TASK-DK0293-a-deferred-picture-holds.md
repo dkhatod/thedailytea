@@ -4,7 +4,7 @@ title: "A deferred picture holds its place in the reading order"
 owner: "Dhruv Khatod"
 branch: ""
 base: "1bd07a91e9b1cef6facda046cb2370fd5d513fba"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -118,3 +118,6 @@ deferral is named in the reader's furniture, not only in the record.
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

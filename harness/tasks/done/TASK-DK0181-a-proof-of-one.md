@@ -4,7 +4,7 @@ title: "A proof of one section keeps its tail"
 owner: "Dhruv Khatod"
 branch: ""
 base: "fe1f13ee9b394564cce280f2636e6bb229acf004"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: ABANDONED
 subproject: ""        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-07"
@@ -170,3 +170,6 @@ final claim can be verified against it.>
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

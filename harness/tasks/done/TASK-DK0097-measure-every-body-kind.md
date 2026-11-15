@@ -4,7 +4,7 @@ title: "Measure every body kind or refuse it"
 owner: "Dhruv Khatod"
 branch: ""
 base: "2e91b710af4d737d344cea49e1fb4c0db19b0b3f"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-DK0091"]        # facets name the body kinds; T1 owns the module
 created: "2026-11-01"
@@ -105,3 +105,6 @@ Design: `docs/composer-extensibility.md` §7; ADR-0040.
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

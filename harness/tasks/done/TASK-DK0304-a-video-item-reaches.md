@@ -4,7 +4,7 @@ title: "A video item reaches a plan"
 owner: "Dhruv Khatod"
 branch: ""
 base: "2eabe5704a70d0435c98ba194e8900106f51095d"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -124,3 +124,6 @@ finding that names a video. Then compare against the owner's two-shape rule and 
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

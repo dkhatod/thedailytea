@@ -4,7 +4,7 @@ title: "Draw the pictures and the nameplate the plan states"
 owner: "Dhruv Khatod"
 branch: "feat/composition-overhaul"
 base: "d5bcdd45dd844825d3730a9bcb71f6d47755221e"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: ABANDONED
 subproject: "layout"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -140,3 +140,6 @@ redesign of the masthead: only the two declarations the evidence names.
 READY_FOR_REVIEW — the five fixes are measured before → after by the evidence file's own probe, on
 its own route and viewport; every unit gate that covers the touched files is green; the two red
 gates name files this task does not touch.
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction; any code it left goes at plan step 9 (owner approved archiving; manager call on the reviewed-but-unmerged files).

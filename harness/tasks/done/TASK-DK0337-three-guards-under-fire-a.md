@@ -4,7 +4,7 @@ title: "three guards under-fire: a device lost to 0.7px, a bar below one page, a
 owner: "Dhruv Khatod"
 branch: ""
 base: "a372688a4a87b8c2b521fafd3a74fbe160780ab9"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -165,3 +165,6 @@ three tests that found them.
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

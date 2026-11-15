@@ -4,7 +4,7 @@ title: "A two-column page is filled to one column, not two"
 owner: "Dhruv Khatod"
 branch: ""
 base: "1c77fe8325d97b1fb42b37b45287b5d4505044a8"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -138,3 +138,6 @@ column carries suitable continuation material, in order, with nothing lost or ov
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

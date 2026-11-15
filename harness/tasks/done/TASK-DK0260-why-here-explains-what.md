@@ -4,7 +4,7 @@ title: "Why here? explains what the page refused, not only what it printed"
 owner: "Dhruv Khatod"
 branch: ""
 base: "92348f3e9f887b93e6bd916fbc29506065bc4caf"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "frontend"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -109,3 +109,6 @@ No change to the composer's rule, the placement's fields, or the settings answer
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

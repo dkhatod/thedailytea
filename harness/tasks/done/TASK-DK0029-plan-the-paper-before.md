@@ -1,7 +1,7 @@
 ---
 id: TASK-DK0029
 title: Plan the paper before it is generated
-status: NOT_STARTED
+status: ABANDONED
 created: 2026-10-18
 subproject: composition
 depends_on: TASK-DK0028
@@ -67,3 +67,6 @@ paper).
 ## Terminal Status
 
 NOT_STARTED
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

@@ -4,7 +4,7 @@ title: "The lead choice needs a falsifier"
 owner: "Dhruv Khatod"
 branch: ""
 base: "e4c30dcc53f28ff0fea05798a9723d3ac24ea507"
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"
 depends_on: []
 created: "2026-11-11"
@@ -83,3 +83,6 @@ design question the study does not raise.
 ``` bash
 uv run pytest backend/tests/test_composition_intent.py -q
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

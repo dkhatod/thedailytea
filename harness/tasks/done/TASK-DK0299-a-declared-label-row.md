@@ -4,7 +4,7 @@ title: "A declared label row stops the measured round binding"
 owner: "Dhruv Khatod"
 branch: ""
 base: "f50d97406a56dabf6f5db33f09ca01ad6cb17f07"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "tooling"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -126,3 +126,6 @@ the row that did not match — not only the page.
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

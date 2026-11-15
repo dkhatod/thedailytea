@@ -4,7 +4,7 @@ title: "An unresolved block prints, or it is recorded as omitted"
 owner: "Dhruv Khatod"
 branch: ""
 base: "dd484321b8202408f4fdfb6581a99ed3db9cc391"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -127,3 +127,6 @@ preserved blocks currently vanish.
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

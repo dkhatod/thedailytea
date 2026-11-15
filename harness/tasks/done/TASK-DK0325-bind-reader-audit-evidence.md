@@ -4,7 +4,7 @@ title: "Bind reader audit evidence to a private run"
 owner: "Dhruv Khatod"
 branch: ""
 base: "986618cc86bc59ee36d5cb5a2ce3e1b77ec3355f"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: ABANDONED
 subproject: "testing"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -111,3 +111,6 @@ Do not change the composer, reader layout, or another agent's work. Do not claim
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

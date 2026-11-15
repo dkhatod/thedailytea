@@ -4,7 +4,7 @@ title: "Let a day of media and no body earn a front page"
 owner: "Dhruv Khatod"
 branch: ""
 base: "e4c30dcc53f28ff0fea05798a9723d3ac24ea507"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -126,3 +126,6 @@ make verify-fast
 - **Corrected by the owner (Q99):** no cap on shelves and no adjacency rule. A limit is legitimate only when it is
   capacity, an explicit setting, or a refusal with a reason; "two shelves" was none of the three. A sparse day
   prints every shelf it has, and consolidation happens only when capacity forces it, recorded as `page.condensed`.
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

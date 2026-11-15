@@ -4,7 +4,7 @@ title: "the two monoliths nobody queued: measure.py and sources.py"
 owner: "Dhruv Khatod"
 branch: ""
 base: "5eb838a100969b87656b342103c8f0a7c069ac64"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -121,3 +121,6 @@ is a signal rather than a review argument.
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

@@ -4,7 +4,7 @@ title: "Give the paper a curated editorial rhythm"
 owner: "Dhruv Khatod"
 branch: ""
 base: "4fb9574ab96bc8c303e7dce02e12aa938272e0c9"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "layout"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-08"
@@ -123,3 +123,6 @@ Develop and validate a coherent editorial direction that makes the paper feel cu
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

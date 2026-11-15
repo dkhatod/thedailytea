@@ -4,7 +4,7 @@ title: "The surface draws each page's own grid"
 owner: "Dhruv Khatod"
 branch: ""
 base: "0e34e1ab17d10a4fb1df5a2354a68bed32184084"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: ABANDONED
 subproject: "tooling"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -179,3 +179,6 @@ gate that the surface must call `applyPageGrid(section, page.grid, page.number)`
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

@@ -4,7 +4,7 @@ title: "Drop what the audit dropped, and register the rest"
 owner: "Dhruv Khatod"
 branch: ""
 base: "f24ad247406fb33d355a009c9c205ea1730f7fc8"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -125,3 +125,6 @@ says a decision needs an ADR, this task stops and names it instead of deciding.
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

@@ -4,7 +4,7 @@ title: "A deferred picture prints in reading order"
 owner: "Dhruv Khatod"
 branch: ""
 base: "df2369d8e9b44ea73e72e33a3ef1514a2ca06460"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -121,3 +121,6 @@ and the blocks it passed. Assert the order for every snapshot, not only `long-re
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

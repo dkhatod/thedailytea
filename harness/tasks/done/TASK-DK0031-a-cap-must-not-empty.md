@@ -1,7 +1,7 @@
 ---
 id: TASK-DK0031
 title: A cap must not empty a paper
-status: IN_PROGRESS
+status: ABANDONED
 created: 2026-10-18
 subproject: composition
 ---
@@ -67,3 +67,6 @@ Also ruled out by measurement, not assumption:
 ## Terminal Status
 
 IN_PROGRESS — the failing unit test is the next step.
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

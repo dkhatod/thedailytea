@@ -4,7 +4,7 @@ title: "A page ends when it is full, not when a paragraph stops fitting"
 owner: "Dhruv Khatod"
 branch: ""
 base: "a2768048986615af21bb6b60651677ff5f2a6ca6"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: ABANDONED
 subproject: ""        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-08"
@@ -89,3 +89,6 @@ Reduce avoidable whitespace by flowing story text across page boundaries without
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

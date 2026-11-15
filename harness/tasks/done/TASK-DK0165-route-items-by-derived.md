@@ -80,3 +80,6 @@ TypeScript client for the new route.
 
 That gate covers this task's files. Do not reuse it after a code change: run
 `make verify-fast` again, and `--full` once frontend work lands.
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

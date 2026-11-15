@@ -4,7 +4,7 @@ title: "a publisher's own promotion is not the paper's content"
 owner: "Dhruv Khatod"
 branch: ""
 base: "31f0cb72d26eb0ec23b0de73e3e9b530645cef16"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -150,3 +150,6 @@ the middle of a story is legitimate.
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

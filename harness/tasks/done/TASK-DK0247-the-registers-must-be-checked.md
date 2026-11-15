@@ -4,7 +4,7 @@ title: "The registers must be checked: emitted ⊆ declared, and every decision 
 owner: "Dhruv Khatod"
 branch: ""
 base: "e4c30dcc53f28ff0fea05798a9723d3ac24ea507"
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"
 depends_on: []
 created: "2026-11-11"
@@ -105,3 +105,6 @@ uv run pytest backend/tests/test_composition_vocabulary.py backend/tests/test_co
 - **Seed row 19 is wrong.** It expected `_unsupported_findings` to consult `SUPPORTED_KINDS`; that wiring would *suppress*
   real findings (a `paragraph` with no text is `ledger.unresolved`, and `paragraph` is in the tuple). The dead-name task
   deleted the tuple instead, correctly. Correct the seed table before using it.
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

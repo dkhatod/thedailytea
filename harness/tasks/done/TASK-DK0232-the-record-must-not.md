@@ -4,7 +4,7 @@ title: "The record must not claim more than it measured"
 owner: "Dhruv Khatod"
 branch: ""
 base: "3b0ebefd48ab0a58cde440e570afa6e1e72c299e"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -132,3 +132,6 @@ prints. No reader-facing change. Not the ledger-scope falsifiers, which are a se
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

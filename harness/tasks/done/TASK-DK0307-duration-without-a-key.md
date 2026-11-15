@@ -4,7 +4,7 @@ title: "Duration without a key, and nothing gates on it"
 owner: "Dhruv Khatod"
 branch: ""
 base: "9f045a61d9b61f0848f6e89fba3bb0020ce415cb"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "ingestion"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -131,3 +131,6 @@ failure a typed non-fatal outcome.
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

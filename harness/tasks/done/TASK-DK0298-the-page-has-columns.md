@@ -4,7 +4,7 @@ title: "The page has columns; the plan never fills them"
 owner: "Dhruv Khatod"
 branch: ""
 base: "11d6db0b696f0887c6b9f5c0c9d3f9132799c319"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -259,3 +259,6 @@ Phase B may pass its own.
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

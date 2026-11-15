@@ -4,7 +4,7 @@ title: "Paper-first homepage and settings workspace"
 owner: "Dhruv Khatod"
 branch: ""
 base: "566c4dff8c68b4677625ee604516b15aaf35108b"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: ABANDONED
 subproject: "frontend"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-04"
@@ -105,3 +105,6 @@ Keep draft, save and preview state in `SettingsSurface.svelte`, the single owner
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction; any code it left goes at plan step 9 (owner approved archiving; manager call on the reviewed-but-unmerged files).

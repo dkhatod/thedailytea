@@ -4,7 +4,7 @@ title: "the composer flag composes one profile through the new engine"
 owner: "Dhruv Khatod"
 branch: ""
 base: "3603d9dcb9e7b547c079ecb00c486019b51eca3f"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "dual"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -125,3 +125,6 @@ defect arrives with a real edition attached — and the switch becomes a flag an
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

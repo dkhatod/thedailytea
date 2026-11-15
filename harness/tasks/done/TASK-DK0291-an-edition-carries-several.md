@@ -4,7 +4,7 @@ title: "An edition carries several stories, with a lead"
 owner: "Dhruv Khatod"
 branch: ""
 base: "4cafb8e9f85aab760e2d4e52b3559dd56bff2703"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -163,3 +163,6 @@ material runs out — never past 4 unless the day is genuinely thin, and never p
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

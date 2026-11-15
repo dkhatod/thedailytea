@@ -4,7 +4,7 @@ title: "A page's entry cap must be held where the page contract lives"
 owner: "Dhruv Khatod"
 branch: ""
 base: "92348f3e9f887b93e6bd916fbc29506065bc4caf"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -119,3 +119,6 @@ make verify-fast
 - **Tightened by the reviewer (Q101).** The test must assert that **every item is printed on a subsequent page or
   explicitly accounted for** (held with a reason), not merely that no page exceeds the count. "No page over 24" is
   satisfiable by dropping items, which is the defect this task exists to prevent.
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

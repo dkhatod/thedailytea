@@ -4,7 +4,7 @@ title: "The sequence runs where the witness is"
 owner: "Dhruv Khatod"
 branch: ""
 base: "e4c30dcc53f28ff0fea05798a9723d3ac24ea507"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -131,3 +131,6 @@ make verify-fast
 - **Merged:** `TASK-DK0241` (call the sequence from the slice) and `TASK-DK0243` (the roles' reserve must reach the
   plan) were filed separately by the decision audit and are the same two steps as this task's 2 and 3. They are merged
   here rather than kept as near-copies, which is the defect this audit exists to find.
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

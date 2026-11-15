@@ -4,7 +4,7 @@ title: "The material chooses a stance, and the plan says why"
 owner: "Dhruv Khatod"
 branch: ""
 base: "7020e43604794a09bbb64ef623933094d148a8bd"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -159,3 +159,6 @@ that I did not diagnose.
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

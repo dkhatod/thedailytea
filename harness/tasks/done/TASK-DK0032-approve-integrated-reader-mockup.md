@@ -4,7 +4,7 @@ title: "Approve integrated reader mockup"
 owner: "Dhruv Khatod"
 branch: "feat/reader-shell"
 base: "178fa06b32fbd97a4b73dc362a5fe6ef3d686e48"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: ABANDONED
 subproject: "reader"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-10-19"
@@ -94,3 +94,6 @@ No product reader code, migrations, stored annotations, or actual API calls. The
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction; any code it left goes at plan step 9 (owner approved archiving; manager call on the reviewed-but-unmerged files).

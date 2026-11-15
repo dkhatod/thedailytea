@@ -4,7 +4,7 @@ title: "the edition is an attention curve: the index page, the close that comple
 owner: "Dhruv Khatod"
 branch: ""
 base: "cda4b40c091f6d83b42766e4dec4e160cc3a82a9"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -156,3 +156,6 @@ count must **both** move by one — the check the close page's adapter just pass
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

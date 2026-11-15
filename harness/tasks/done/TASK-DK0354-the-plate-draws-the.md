@@ -4,7 +4,7 @@ title: "The plate draws the box the plan charged, not a fixed ratio"
 owner: "Dhruv Khatod"
 branch: ""
 base: "e0716c2d0ef9b7f154907103c117f8e5df9b2b0d"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: ABANDONED
 subproject: "layout"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -142,3 +142,6 @@ make verify-fast
 READY_FOR_REVIEW — both falsifiers measured on the live reader, before → after, in §8 of the study;
 `cover` is used nowhere but the frozen-contract path; the two red gate steps name files this task
 does not touch.
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction; any code it left goes at plan step 9 (owner approved archiving; manager call on the reviewed-but-unmerged files).

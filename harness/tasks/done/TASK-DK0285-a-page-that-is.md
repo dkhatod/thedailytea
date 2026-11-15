@@ -4,7 +4,7 @@ title: "A page that is cut is refilled, not left short"
 owner: "Dhruv Khatod"
 branch: ""
 base: "e35218b29a54920feade045c94a2dd50b6861a7e"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -133,3 +133,6 @@ changing the total page count except where material genuinely does not fit.
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

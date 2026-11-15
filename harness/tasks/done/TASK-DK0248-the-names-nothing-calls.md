@@ -4,7 +4,7 @@ title: "The names nothing calls: delete them, or give them a consumer"
 owner: "Dhruv Khatod"
 branch: ""
 base: "e4c30dcc53f28ff0fea05798a9723d3ac24ea507"
-status: IN_PROGRESS
+status: ABANDONED
 subproject: "composition"
 depends_on: ["TASK-DK0247"]
 created: "2026-11-11"
@@ -103,3 +103,6 @@ S2 classes `kept`/`necessary`, and does not touch a *measured* code (Q82 §2).
 ``` bash
 uv run pytest backend/tests/test_composition_intent.py backend/tests/test_composition_ledger_boundaries.py -q
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

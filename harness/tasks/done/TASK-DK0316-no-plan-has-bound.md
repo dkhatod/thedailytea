@@ -4,7 +4,7 @@ title: "No plan has bound a measured round since Phase B"
 owner: "Dhruv Khatod"
 branch: ""
 base: "a0d7474f02098c7d60acfe0bf0e2f0fc67529125"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "tooling"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -125,3 +125,6 @@ again on a fresh plan and a fresh DOM. Then report the page counts with the meas
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

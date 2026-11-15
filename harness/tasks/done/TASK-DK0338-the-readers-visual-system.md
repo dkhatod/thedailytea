@@ -4,7 +4,7 @@ title: "the reader's visual system is the legacy one, and it shows"
 owner: "Dhruv Khatod"
 branch: ""
 base: "82591761fb72e42a8fef589b364e9a6d8ff6fded"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "frontend"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -136,3 +136,6 @@ the dev surface or the product.
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction; any code it left goes at plan step 9 (owner approved archiving; manager call on the reviewed-but-unmerged files).

@@ -4,7 +4,7 @@ title: "One media payload, so a page can read any medium"
 owner: "Dhruv Khatod"
 branch: ""
 base: "e2499432f0a24157feea4ce78c5ae6a66a807249"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: ABANDONED
 subproject: "ingestion"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -248,3 +248,6 @@ field this table refused without evidence, and the table is the thing that chang
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

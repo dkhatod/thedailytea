@@ -4,7 +4,7 @@ title: "page.unbalanced compares two fields that are always equal"
 owner: "Dhruv Khatod"
 branch: ""
 base: "1e392ecd4ca07f390052bff670e9a8e4b73ae6ec"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -171,3 +171,6 @@ finding to it stays the amendment's open half (named below rather than claimed).
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction; any code it left goes at plan step 9 (owner approved archiving; manager call on the reviewed-but-unmerged files).

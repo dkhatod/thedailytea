@@ -4,7 +4,7 @@ title: "A round that binds part of a shape should say so"
 owner: "Dhruv Khatod"
 branch: ""
 base: "4f2979c8fdef490324e6fed04a67ea3f3f591109"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "tooling"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -110,3 +110,6 @@ final claim can be verified against it.>
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

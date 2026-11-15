@@ -4,7 +4,7 @@ title: "Link evidence is preserved, and a link is not an advertisement"
 owner: "Dhruv Khatod"
 branch: ""
 base: "c933fa7f096ae817539d717cfb139160296041d3"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "ingestion"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -352,3 +352,6 @@ versions are untouched.
 
 Ruff and pyrefly are red on two files this task did not touch; they are the composition round's
 in-flight work, not this change.
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

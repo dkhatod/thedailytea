@@ -4,7 +4,7 @@ title: "A brief can print a summary, not only a body"
 owner: "Dhruv Khatod"
 branch: ""
 base: "39cff41269021bfb24f6b6570d23ecaa8d099ce5"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -102,3 +102,6 @@ final claim can be verified against it.>
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

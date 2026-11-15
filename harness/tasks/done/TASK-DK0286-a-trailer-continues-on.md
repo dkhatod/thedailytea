@@ -4,7 +4,7 @@ title: "A trailer continues on the page with room"
 owner: "Dhruv Khatod"
 branch: ""
 base: "ebd97c84bdfd8ad89cc17844ba3cdfcbbbebd821"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -148,3 +148,6 @@ with the blocks that moved.
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

@@ -4,7 +4,7 @@ title: "The balance move must keep every page's records"
 owner: "Dhruv Khatod"
 branch: ""
 base: "3c245958775c1f20759a48b26b311e25b34988a4"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -118,3 +118,6 @@ the two pages, and a test fails on the pre-fix code.
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

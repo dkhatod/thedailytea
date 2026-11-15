@@ -4,7 +4,7 @@ title: "T2 probe what the current composer can and cannot express"
 owner: "Dhruv Khatod"
 branch: ""
 base: "0b2e37435ea798a3bb6109960cf21ea107d63bac"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-10"
@@ -61,3 +61,6 @@ implies, and one observation that would falsify it. For visual output, also read
 ## Terminal Status
 
 NOT_STARTED
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

@@ -4,7 +4,7 @@ title: "the pin: this paper, decided by the owner and remembered"
 owner: "Dhruv Khatod"
 branch: ""
 base: "5001e125f7985ce0bd4a9054e167b7423095b16d"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -182,3 +182,6 @@ refuses an unknown key; accepting `pin` costs that validator a split).
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction; any code it left goes at plan step 9 (owner approved archiving; manager call on the reviewed-but-unmerged files).

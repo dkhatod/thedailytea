@@ -4,7 +4,7 @@ title: "Redesign paper composition workspace"
 owner: "Dhruv Khatod"
 branch: ""
 base: "566c4dff8c68b4677625ee604516b15aaf35108b"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: BLOCKED
+status: ABANDONED
 subproject: ""        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-04"
@@ -88,3 +88,6 @@ Do not change backend schemas, composition semantics, or unrelated source manage
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

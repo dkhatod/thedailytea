@@ -4,7 +4,7 @@ title: "Swipe from the left edge closes the reader (superseded)"
 owner: "Dhruv Khatod"
 branch: ""
 base: "bfcf412a0418ba2f7c3110d52284241ae5ab9927"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: BLOCKED
+status: ABANDONED
 subproject: "reader"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-10-21"
@@ -127,3 +127,6 @@ selection are unaffected.
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

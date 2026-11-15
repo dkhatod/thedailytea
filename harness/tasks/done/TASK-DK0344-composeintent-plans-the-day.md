@@ -4,7 +4,7 @@ title: "compose_intent plans the day: the production path builds a sequence"
 owner: "Dhruv Khatod"
 branch: "feat/composition-overhaul"
 base: "d5bcdd45dd844825d3730a9bcb71f6d47755221e"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: ABANDONED
 subproject: "composition"
 depends_on: ["TASK-DK0340", "TASK-DK0351"]
 created: "2026-11-11"
@@ -130,3 +130,6 @@ cd backend && uv run pytest tests/test_compose_intent_sequence_db.py -q -m slow
 cd backend && uv run pytest tests -q -m "not slow" && uv run pytest tests -q -m slow
 uv run ruff check backend/app backend/tests && uv run python scripts/check_sizes.py
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

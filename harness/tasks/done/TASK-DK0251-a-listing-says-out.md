@@ -4,7 +4,7 @@ title: "A listing says out today, never a countdown"
 owner: "Dhruv Khatod"
 branch: ""
 base: "39cff41269021bfb24f6b6570d23ecaa8d099ce5"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -115,3 +115,6 @@ No change to how a listing is drawn beyond its wording and its date field; no ne
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction; any code it left goes at plan step 9 (owner approved archiving; manager call on the reviewed-but-unmerged files).

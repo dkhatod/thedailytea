@@ -4,7 +4,7 @@ title: "a picture's credit is not closing furniture"
 owner: "Dhruv Khatod"
 branch: ""
 base: "cc937979b8e52630c0ad36c01f150cc463a28774"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -123,3 +123,6 @@ it is the same two-fact rule that governs the opener, the promo run and the labe
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

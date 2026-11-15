@@ -4,7 +4,7 @@ title: "Art direction: a hand-composed target for the mixed day, beside the read
 owner: "Dhruv Khatod"
 branch: ""
 base: "d5bcdd45dd844825d3730a9bcb71f6d47755221e"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: ABANDONED
 subproject: "layout"
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -130,3 +130,6 @@ can paginate the target. No invented deck, quote, figure or photograph.
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction; any code it left goes at plan step 9 (owner approved archiving; manager call on the reviewed-but-unmerged files).

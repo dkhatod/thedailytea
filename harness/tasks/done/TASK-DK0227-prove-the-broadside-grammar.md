@@ -4,7 +4,7 @@ title: "Prove the Broadside grammar end to end"
 owner: "Dhruv Khatod"
 branch: ""
 base: "3814b43858d8527bbbaaa97e1c552ca767ca6f00"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-DK0226"]        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -98,3 +98,6 @@ No new stance (Broadside's TOML exists), no picture devices (Broadside refuses t
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

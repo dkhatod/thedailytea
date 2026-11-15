@@ -4,7 +4,7 @@ title: "A photo credit is not a link line"
 owner: "Dhruv Khatod"
 branch: ""
 base: "0ada00b05c617bffc8c770563865da504e30d700"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -112,3 +112,6 @@ after) is in the task's Artifacts.
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

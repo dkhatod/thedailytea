@@ -4,7 +4,7 @@ title: "A story prints whole, or it is held"
 owner: "Dhruv Khatod"
 branch: ""
 base: "29eea1fcbad589acd516c554637a9884456bf243"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -127,3 +127,6 @@ into the remainder; hold the rest with the pages they needed. No edition exceeds
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

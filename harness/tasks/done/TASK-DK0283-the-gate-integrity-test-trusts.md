@@ -4,7 +4,7 @@ title: "The gate-integrity test trusts artifacts it does not bind"
 owner: "Dhruv Khatod"
 branch: ""
 base: "228aec1e0d7a526b3c6ba46a2bde53dca77c09ec"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "testing"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -116,3 +116,6 @@ digest mismatch; with a `current` copy it runs and asserts; and it never reports
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

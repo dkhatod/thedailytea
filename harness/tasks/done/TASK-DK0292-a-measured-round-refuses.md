@@ -4,7 +4,7 @@ title: "A measured round refuses to fall back silently"
 owner: "Dhruv Khatod"
 branch: ""
 base: "1bd07a91e9b1cef6facda046cb2370fd5d513fba"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "tooling"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -154,3 +154,6 @@ and every file in `out/probe` keeps its `st_mtime_ns` and its name; the refusal 
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

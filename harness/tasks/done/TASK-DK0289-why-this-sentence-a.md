@@ -4,7 +4,7 @@ title: "Why this sentence: a device states its selection"
 owner: "Dhruv Khatod"
 branch: ""
 base: "b75966b32303b3d041199fd61761207f0eebb403"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -481,3 +481,6 @@ counts in a test, so the admit-rates become the evidence rather than this paragr
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

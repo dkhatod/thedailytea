@@ -4,7 +4,7 @@ title: "Sketch one section, not the paper"
 owner: "Dhruv Khatod"
 branch: ""
 base: "9d4f2bdcc9c59bf91f897fa7548d92d7826d30b9"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-07"
@@ -124,3 +124,6 @@ section and can stop at the page ceiling.
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

@@ -4,7 +4,7 @@ title: "A continued paragraph prints once per page, not whole on both"
 owner: "Dhruv Khatod"
 branch: ""
 base: "e5350e23fd614ec7e4e0de7ec438da873480a214"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -110,3 +110,6 @@ final claim can be verified against it.>
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

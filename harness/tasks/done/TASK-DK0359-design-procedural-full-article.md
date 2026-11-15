@@ -4,7 +4,7 @@ title: "Design procedural full article slice"
 owner: "Dhruv Khatod"
 branch: ""
 base: "b9868883d88f80470c7d726f885ebb8950db98c1"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-12"
@@ -108,3 +108,6 @@ Do not implement product behavior, create a hand-composed mockup, redesign ranki
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction; any code it left goes at plan step 9 (owner approved archiving; manager call on the reviewed-but-unmerged files).

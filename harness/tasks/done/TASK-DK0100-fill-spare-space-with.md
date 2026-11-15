@@ -4,7 +4,7 @@ title: "Fill spare space with earlier stories"
 owner: "Dhruv Khatod"
 branch: ""
 base: "2e91b710af4d737d344cea49e1fb4c0db19b0b3f"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: BLOCKED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-DK0098"]        # the promotion setting needs the editor
 created: "2026-11-01"
@@ -117,3 +117,6 @@ Design: `docs/composer-extensibility.md` §3 (E4), §5, §9; ADR-0041.
 ``` bash
 make verify-full
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

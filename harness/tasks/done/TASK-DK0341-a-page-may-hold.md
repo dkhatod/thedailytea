@@ -4,7 +4,7 @@ title: "a page may hold more than one item"
 owner: "Dhruv Khatod"
 branch: ""
 base: "9f8b02c35a8139485a198d27ef0ab11baf2b7ecd"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -205,3 +205,6 @@ difference between a chapter and a page, and it is the single cheapest change to
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

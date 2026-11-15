@@ -4,7 +4,7 @@ title: "One fixture module for the composer's items"
 owner: "Dhruv Khatod"
 branch: ""
 base: "491f40de6359d32558db0725e848e954daa558ee"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "testing"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -111,3 +111,6 @@ they prove different things, and a shared fixture is the fix, not a shared file.
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

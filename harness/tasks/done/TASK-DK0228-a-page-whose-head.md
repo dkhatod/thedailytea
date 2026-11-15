@@ -4,7 +4,7 @@ title: "A page whose head it prints can still be bound"
 owner: "Dhruv Khatod"
 branch: ""
 base: "f34e6ae15ca1632c8d048b1af2b0b301619873ef"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-DK0227"]        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -131,3 +131,6 @@ print a display title at all, that is a different task and it needs its own reas
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

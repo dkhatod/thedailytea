@@ -4,7 +4,7 @@ title: "The measured pass writes page ranges that disagree with its own charge"
 owner: "Dhruv Khatod"
 branch: ""
 base: "fb2256986c03209799c907a57bde1147e2d7b81e"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -125,3 +125,6 @@ every page, the union of its `ranges` is the block set its `used_px` charges, on
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

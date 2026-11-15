@@ -4,7 +4,7 @@ title: "Explore expressive multi-story editions"
 owner: "Dhruv Khatod"
 branch: ""
 base: "b095e65dc1cc3bc6e99b437958ef677f5a590130"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-08"
@@ -96,3 +96,6 @@ A postcard theme, production contracts or readers, automatic semantic inference,
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

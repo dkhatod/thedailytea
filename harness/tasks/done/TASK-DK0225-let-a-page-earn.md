@@ -4,7 +4,7 @@ title: "Let a page earn its role from the material"
 owner: "Dhruv Khatod"
 branch: ""
 base: "3814b43858d8527bbbaaa97e1c552ca767ca6f00"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-DK0224"]        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -104,3 +104,6 @@ No device rendering, no banker, no reader change, no stance file edit beyond rea
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

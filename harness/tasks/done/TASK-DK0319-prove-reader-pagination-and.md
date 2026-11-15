@@ -4,7 +4,7 @@ title: "Prove reader pagination and column continuity"
 owner: "Dhruv Khatod"
 branch: ""
 base: "4f2979c8fdef490324e6fed04a67ea3f3f591109"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -110,3 +110,6 @@ Do not change production composition policy or overlapping DK0317 implementation
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

@@ -4,7 +4,7 @@ title: "One block, one disposition"
 owner: "Dhruv Khatod"
 branch: ""
 base: "d0924e7a8b1bbcdb37fe11fedaeb03ac7f51ac33"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -127,3 +127,6 @@ assertion relaxed.
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

@@ -4,7 +4,7 @@ title: "Placed pages never clip text or crop previews"
 owner: "Dhruv Khatod"
 branch: "feat/reader-shell" # existing dirty workspace; isolate this task before PR
 base: "178fa06b32fbd97a4b73dc362a5fe6ef3d686e48"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-10-20"
@@ -100,3 +100,6 @@ No source cleanup, video embeds, editorial scoring or retroactive repairs.
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

@@ -4,7 +4,7 @@ title: "A forward look prints on the close page, or not at all"
 owner: "Dhruv Khatod"
 branch: ""
 base: "3f9c5b0e060769e05ac9a5c996a752101e089885"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -127,3 +127,6 @@ or when the horizon is empty.
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

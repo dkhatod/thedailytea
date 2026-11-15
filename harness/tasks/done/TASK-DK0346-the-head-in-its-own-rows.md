@@ -4,7 +4,7 @@ title: "The head in its own rows, the deck inside it, and a picture's rows from 
 owner: "Dhruv Khatod"
 branch: ""
 base: "6657fbcd"
-status: BLOCKED
+status: ABANDONED
 subproject: "layout"
 depends_on: []        # ["TASK-DK0345"] the composer's head box
 created: "2026-11-11"
@@ -65,3 +65,6 @@ stored edition belongs.
 - **Current state:** not started; `PlacedSheet` waits on `a03db7d6`'s commit.
 - **Next action:** one undivided turn: head rows, deck, picture rows, in that order.
 - **PR:** none. **Merge commit:** none.
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

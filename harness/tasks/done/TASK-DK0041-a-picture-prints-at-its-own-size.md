@@ -4,7 +4,7 @@ title: "A picture prints at its own size"
 owner: "Dhruv Khatod"
 branch: ""
 base: "178fa06b32fbd97a4b73dc362a5fe6ef3d686e48"
-status: IN_PROGRESS
+status: ABANDONED
 subproject: "composition"
 depends_on: ["TASK-DK0040"]
 created: "2026-10-23"
@@ -121,3 +121,6 @@ requester's instruction.
 - on_verification_failure: retry_once_then_block
 - on_seam_warning: recall_rules_then_continue
 - on_budget_exhausted: block_with_incomplete_list
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

@@ -4,7 +4,7 @@ title: "Take the 1004.5px hole on image-heavy A4 p11"
 owner: "Dhruv Khatod"
 branch: "feat/composition-overhaul"
 base: "b7d4aba1"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"
 depends_on: ["TASK-DK0352"]
 created: "2026-11-12"
@@ -81,3 +81,6 @@ than the head it states**, by 38.6px. Same class on every phone reading page: he
 That is a provable under-charge and it is the `chrome-mismatch` family: drawn furniture is larger
 than the reserve that was charged for it. The fix belongs in `reserve` as a floor from the page's own
 regions, not as a bigger guess.
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

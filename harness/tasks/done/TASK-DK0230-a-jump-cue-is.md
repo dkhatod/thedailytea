@@ -4,7 +4,7 @@ title: "A jump cue is a label, not an icon button"
 owner: "Dhruv Khatod"
 branch: ""
 base: "ae2b54b7a18a05b261ba2fb931f46e5aebae3d62"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: ABANDONED
 subproject: "frontend"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -122,3 +122,6 @@ work (that is a separate observation from the same smoke).
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

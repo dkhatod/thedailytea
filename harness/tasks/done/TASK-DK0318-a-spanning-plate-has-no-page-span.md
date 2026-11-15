@@ -4,7 +4,7 @@ title: "A spanning plate draws in the edition's tracks, because PageBox has no p
 owner: "Dhruv Khatod"
 branch: ""
 base: "c69da9ca"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "layout"
 depends_on: []        # ["TASK-DK0317"] (the per-page grid that made this visible)
 created: "2026-11-11"
@@ -52,3 +52,6 @@ drawing.
 2. The adapter states the span the plan states, per device, and the plan's `grid.span`/region span
    agrees with the drawn tracks on every page of `long-read` A4.
 3. No page gains a column: `drawn_columns` stays equal to `planned_columns` on all eight shapes.
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

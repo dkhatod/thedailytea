@@ -4,7 +4,7 @@ title: "A refusal names the candidate it refused"
 owner: "Dhruv Khatod"
 branch: ""
 base: "a23a9c6f42750a3e0febc8a97fb46e228130578a"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -105,3 +105,6 @@ No change to which look a page prints, beyond the `tile` requirement's own conse
 ``` bash
 uv run pytest backend/tests/test_composition_look_capability.py -q
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

@@ -4,7 +4,7 @@ title: "A pointer is its own page unit, as the ADR says"
 owner: "Dhruv Khatod"
 branch: ""
 base: "92e5b6f48c0d37c3f0504aaaddc0fe963279df4c"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -114,3 +114,6 @@ No change to what a contents block lists or to its pointers' targets. It does no
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

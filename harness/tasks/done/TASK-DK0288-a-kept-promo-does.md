@@ -4,7 +4,7 @@ title: "A kept promo does not print under the article's title"
 owner: "Dhruv Khatod"
 branch: ""
 base: "79d35c618c30fbec311b19c7d71b2b5272954a1b"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -167,3 +167,6 @@ considered and rejected on measurement** — that reasoning is the record, and t
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

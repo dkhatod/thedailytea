@@ -4,7 +4,7 @@ title: "Field Notes has broadside's type scale"
 owner: "Dhruv Khatod"
 branch: ""
 base: "f00e82ff60f35372d13d47b9fba17cec4abbfcd5"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -234,3 +234,6 @@ move pass.
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

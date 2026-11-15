@@ -4,7 +4,7 @@ title: "A device occurrence carries its own placement decision"
 owner: "Dhruv Khatod"
 branch: ""
 base: "c933fa7f096ae817539d717cfb139160296041d3"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -114,3 +114,6 @@ or records a distinct reason per occurrence; a second test asserts the code is d
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

@@ -4,7 +4,7 @@ title: "the banker serves the reading, not the empty rectangle"
 owner: "Dhruv Khatod"
 branch: ""
 base: "e6b74c55de89944071aa484f7cd26b462be7ba27"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -132,3 +132,6 @@ what belongs there or explained in one sentence.
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

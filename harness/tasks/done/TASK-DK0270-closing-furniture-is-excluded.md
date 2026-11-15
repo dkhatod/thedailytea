@@ -4,7 +4,7 @@ title: "A closing label is evidence about a boundary, not authority to omit"
 owner: "Dhruv Khatod"
 branch: ""
 base: "c933fa7f096ae817539d717cfb139160296041d3"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -161,3 +161,6 @@ check, and it is labelled as one now; the witness is the hand-written table, whi
 
 - `uv run pytest backend/tests -k "composition or segment" -q`
 - `uv run python scripts/slice/build.py` then the per-block disposition check against `plan-a4.json`
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).

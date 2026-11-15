@@ -4,7 +4,7 @@ title: "A listing line is charged what it prints"
 owner: "Dhruv Khatod"
 branch: ""
 base: "92e5b6f48c0d37c3f0504aaaddc0fe963279df4c"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: ABANDONED
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-11"
@@ -113,3 +113,6 @@ No new look, no change to a bound's value, no reader redesign. It does not touch
 ``` bash
 make verify-fast
 ```
+
+## Abandoned
+Abandoned 2026-11-15: expired composition direction (docs/README.md).
