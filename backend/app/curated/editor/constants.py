@@ -1,0 +1,107 @@
+"""Every number the editor uses, in one place.
+
+Design §7.3 asks for a selector a later decision model can replace. A model can
+only be swapped for a rule whose numbers are visible, so no weight, threshold or
+sitting lives beside the code that uses it: they all live here, with the sentence
+that justifies each one. A number without a reason in this file is a number
+nobody can review.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+
+from app.curated.contracts.editorial import Preset
+from app.curated.contracts.facts import ItemKind
+
+#: The three sittings, in reading minutes (owner, plan §8.0: "5, 20 and 60").
+SITTING_MINUTES: Mapping[str, int] = {"short": 5, "medium": 20, "long": 60}
+
+#: How many features a sitting gives room to. The mockup's own plans are the
+#: evidence: the five-minute edition features 2 items, the long editions 5 to 10.
+#: "Medium" is interpolated and is the first number to revisit with real days.
+FEATURES_PER_SITTING: Mapping[str, int] = {"short": 2, "medium": 5, "long": 10}
+
+#: A catch-up reader wants more rundown, so the feature count is halved (rounded up).
+CATCH_UP_FEATURE_SHARE = 0.5
+
+#: What each signal is worth (design §7.2). A favourite outranks everything,
+#: because the owner says it is what they reach for first; continuity is memory
+#: of a series the reader follows; freshness peaks at a today item and decays;
+#: rarity is small, because it says the source is unusual, not the item.
+POINTS: Mapping[str, int] = {
+    "favourite": 40,
+    "continuity": 35,
+    "freshness": 20,
+    "rarity": 12,
+    "fit": 10,
+}
+
+#: Freshness loses this much per day of age, and is worth nothing after
+#: `FRESHNESS_DAYS`, which is the same window the carry-over rule uses.
+FRESHNESS_STEP = 4
+FRESHNESS_DAYS = 5
+
+#: Variety: after a pick, another item from the same source and another item of
+#: the same kind are worth less, so one publication cannot fill the edition.
+VARIETY_PENALTY_SOURCE = 15
+VARIETY_PENALTY_KIND = 8
+
+#: An article is "fast" at or under this many minutes, and "slow" above it. This
+#: is the tempo band of design §2 (fast front, slow middle, fast back).
+FAST_MINUTES = 5
+
+#: "Sits well" (design §6.2): the reading time fits the room left **and** the text
+#: has enough ways in. A wall of text is one way in per `WAYS_IN_WORDS` words or
+#: worse; one heading, picture or quote per this many words is enough to break it.
+#: Provisional: calibrate on real days at step 5, and never expose it as a setting.
+WAYS_IN_WORDS = 300
+
+#: What a preview costs the sitting. A preview prints the opening and then says
+#: "12 minutes more" (design §6.2), so it does not spend the article's whole
+#: length. The editor cannot know how many paragraphs the composer prints, so the
+#: opening is priced at one fixed small cost and the composer works within it.
+PREVIEW_MINUTES = 2
+
+#: Nothing longer than this prints in full, however roomy the sitting. An article
+#: this long is what the reader view is for (design §6.2).
+SITS_WELL_MINUTES = 15
+
+#: Carry-over (owner, plan §8.0): an item this many days old may be featured once,
+#: if the paper never featured it and the reader never opened it.
+CARRY_OVER_DAYS = 7
+
+#: How many items may travel beside their feature (page kit §5 "pairing").
+PAIRING_ITEMS = 2
+
+#: A source's publishing cadence, as a band of days between its items, and the
+#: words the rarity reason prints ("{who} publishes about {every}"). The cadence is
+#: only ever stated from a measured history; a pool of one day cannot measure it.
+RARITY_BANDS: tuple[tuple[int, str], ...] = (
+    (1, "every day"),
+    (3, "a few times a week"),
+    (10, "once a week"),
+    (20, "twice a month"),
+)
+RARITY_SLOWEST = "once a month"
+
+#: How the rundown groups items (page kit §4 "To read", "To watch", "To listen").
+RUNDOWN_GROUPS: Mapping[str, tuple[ItemKind, ...]] = {
+    "read": ("article",),
+    "watch": ("video", "episode"),
+    "listen": ("album", "track", "podcast"),
+}
+GROUP_ORDER: tuple[str, ...] = ("read", "watch", "listen")
+
+#: The kinds that print in the end panel's "Coming up", not in the rundown.
+COMING_UP_KINDS: tuple[ItemKind, ...] = ("upcoming",)
+
+#: The three named presets (design §6) and the paper's default. The owner chose
+#: Weekend as the default for now (plan §8.0), so a new reader gets a good paper
+#: without touching a setting.
+PRESETS: Mapping[str, Preset] = {
+    "Morning tea": Preset(time="short", lean="catch up", articles="preview", medium="screen"),
+    "Weekend": Preset(time="long", lean="read", articles="auto", medium="screen"),
+    "Print": Preset(time="long", lean="read", articles="full", medium="print"),
+}
+DEFAULT_PRESET = "Weekend"

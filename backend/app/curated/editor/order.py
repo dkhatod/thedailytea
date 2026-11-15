@@ -1,0 +1,149 @@
+"""The reading order, the pairings, the rundown and the items still to come.
+
+Three of design §2's signals are made here, and none of them invents a word:
+
+- **Tempo.** Fast at the front, slow in the middle, fast at the back. A slow item
+  is a long article; a notice is fast however long the video it announces is,
+  because a reader scans it. The lead takes the cover, so it leads the order
+  (design §12.2: importance and order are two outputs, and the lead is both).
+- **Adjacency.** A pairing sets a feature beside another item from the same maker,
+  or another item of the same kind from the same day, under the page kit's two
+  headings. Its items leave the rundown, which is why the editor decides it and
+  the composer only places it (plan §2.10).
+- **An end.** The rundown carries every item that is not a feature, grouped by how
+  the reader will spend the time; the upcoming items print in the end panel.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+
+from app.curated.contracts.editorial import Pairing, RundownGroup
+from app.curated.contracts.facts import ItemFacts
+
+from .constants import (
+    COMING_UP_KINDS,
+    FAST_MINUTES,
+    GROUP_ORDER,
+    PAIRING_ITEMS,
+    RUNDOWN_GROUPS,
+)
+from .modes import minutes
+from .types import Placement
+
+
+def reading_order(features: Sequence[Placement], lead: str) -> list[str]:
+    """The features in the order the paper reads them: fast, slow, fast."""
+    fast = sorted(
+        (placement for placement in features if not is_slow(placement.item)),
+        key=lambda placement: (minutes(placement.item), placement.item.item_id),
+    )
+    slow = sorted(
+        (placement for placement in features if is_slow(placement.item)),
+        key=lambda placement: (minutes(placement.item), placement.item.item_id),
+    )
+    half = len(fast) // 2
+    order = [placement.item.item_id for placement in fast[:half]]
+    order += [placement.item.item_id for placement in slow]
+    order += [placement.item.item_id for placement in fast[half:]]
+    if lead in order:
+        order.remove(lead)
+        order.insert(0, lead)
+    return order
+
+
+def is_slow(item: ItemFacts) -> bool:
+    """A long article is a slow item; everything else is fast to read or to scan."""
+    return item.kind == "article" and minutes(item) > FAST_MINUTES
+
+
+def pairings(
+    features: Sequence[Placement],
+    order: Sequence[str],
+    pool: Sequence[ItemFacts],
+    coming_up: Sequence[str],
+) -> list[Pairing]:
+    """One pairing per feature at most, from the items the edition did not feature."""
+    featured = {placement.item.item_id for placement in features}
+    taken = set(featured) | set(coming_up)
+    by_id = {item.item_id: item for item in pool}
+    found: list[Pairing] = []
+    for item_id in order:
+        feature = by_id[item_id]
+        partners = _partners(feature, [item for item in pool if item.item_id not in taken])
+        if not partners:
+            continue
+        heading = "creator" if _shares_maker(feature, partners[0]) else "kind_day"
+        chosen = [item.item_id for item in partners][:PAIRING_ITEMS]
+        found.append(Pairing(feature_id=item_id, heading_kind=heading, item_ids=chosen))
+        taken.update(chosen)
+    return found
+
+
+def _partners(feature: ItemFacts, candidates: list[ItemFacts]) -> list[ItemFacts]:
+    """The items that may travel beside a feature: the same maker first, then the same day."""
+    same_maker = [item for item in candidates if _shares_maker(feature, item)]
+    if same_maker:
+        return same_maker
+    return [item for item in candidates if _same_kind_and_day(feature, item)]
+
+
+def _shares_maker(feature: ItemFacts, other: ItemFacts) -> bool:
+    """The same creator, or another part of the same series (page kit §5 "pairing")."""
+    if feature.creator.creator_id == other.creator.creator_id:
+        return True
+    return feature.series_id is not None and feature.series_id == other.series_id
+
+
+def _same_kind_and_day(feature: ItemFacts, other: ItemFacts) -> bool:
+    """`Also out today`: the same kind, and the same day the paper is for."""
+    if feature.kind != other.kind:
+        return False
+    if feature.when is None or other.when is None:
+        return False
+    return feature.when.at.date() == other.when.at.date()
+
+
+def rundown(
+    pool: Sequence[ItemFacts],
+    features: Sequence[Placement],
+    pairing_list: Sequence[Pairing],
+    coming_up: Sequence[str],
+) -> list[RundownGroup]:
+    """Every remaining item, grouped by how the reader will spend the time."""
+    placed = {placement.item.item_id for placement in features}
+    placed |= {item_id for pairing in pairing_list for item_id in pairing.item_ids}
+    placed |= set(coming_up)
+    groups: list[RundownGroup] = []
+    for group_id in GROUP_ORDER:
+        kinds = RUNDOWN_GROUPS[group_id]
+        rows = [item.item_id for item in pool if item.item_id not in placed and item.kind in kinds]
+        if rows:
+            groups.append(RundownGroup(group_id=group_id, item_ids=rows))
+    return groups
+
+
+def coming_up_items(pool: Sequence[ItemFacts], features: Sequence[Placement]) -> list[str]:
+    """The items the end panel announces, in the pool's own order."""
+    featured = {placement.item.item_id for placement in features}
+    return [
+        item.item_id
+        for item in pool
+        if item.kind in COMING_UP_KINDS and item.item_id not in featured
+    ]
+
+
+def by_weight(placements: Sequence[Placement]) -> list[Placement]:
+    """Features in importance order, which is not the reading order (design §12.2)."""
+    return sorted(placements, key=lambda placement: (-placement.weight, placement.item.item_id))
+
+
+def totals(features: Sequence[Placement]) -> Mapping[str, int]:
+    """The features' minutes by how they are spent, for the edition's own statement."""
+    sums = {"read": 0, "watch": 0, "listen": 0}
+    for placement in features:
+        length = placement.item.length
+        if length is None:
+            continue
+        sums[length.unit] += length.value
+    return sums

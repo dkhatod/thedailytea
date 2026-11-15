@@ -1,0 +1,165 @@
+"""The five signals of design §7.2, one function each, and the sentence each one owes.
+
+Every signal answers two questions: how much is this worth, and what may the paper
+say about it. The answer to the second is a `Reason` `{kind, code, params}`, and
+the codes are not chosen here: `styles/magazine/words.json` already holds a
+sentence for each one and the values it prints —
+
+| code | the style prints |
+|---|---|
+| `favourite` | "You marked {who} as a favourite." |
+| `continuity` | "The next part of {series}, which you follow. The paper printed
+  part {prev} on {prev_date}." |
+| `rarity` | "{who} publishes about {every}. This is new." |
+| `freshness` | "Published {when}." |
+| `fit` | "It takes {minutes} minutes, and this sitting has room." |
+| `preview` | "{minutes} minutes of unbroken text. This sitting prints the opening." |
+
+So a signal may emit no code the style cannot print, and no value the style has no
+slot for. A signal that cannot state its fact honestly emits nothing and is worth
+nothing: rarity without a measured cadence would print an invented sentence, which
+design §3 makes an anti-goal.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+
+from app.curated.contracts.common import Reason
+from app.curated.contracts.facts import ItemFacts
+
+from .constants import (
+    FRESHNESS_DAYS,
+    FRESHNESS_STEP,
+    POINTS,
+    RARITY_BANDS,
+    RARITY_SLOWEST,
+)
+from .types import Edition
+
+
+def score(item: ItemFacts, edition: Edition, *, remaining: int) -> tuple[int, list[Reason]]:
+    """What this item is worth, and every reason the paper may print for it."""
+    found: list[Reason] = []
+    total = 0
+    for signal in (favourite, continuity, rarity, freshness, fit):
+        points, reason = signal(item, edition, remaining)
+        total += points
+        if reason is not None:
+            found.append(reason)
+    return total, found
+
+
+def favourite(item: ItemFacts, edition: Edition, remaining: int) -> tuple[int, Reason | None]:
+    """A creator or a series the reader marked (design §6.4)."""
+    del remaining
+    marks = edition.favourites
+    if item.creator.creator_id in marks.creator_ids:
+        return POINTS["favourite"], _signal("favourite", who=item.creator.name)
+    if item.series_id is not None and item.series_id in marks.series_ids:
+        return POINTS["favourite"], _signal("favourite", who=item.series or item.series_id)
+    return 0, None
+
+
+def continuity(item: ItemFacts, edition: Edition, remaining: int) -> tuple[int, Reason | None]:
+    """The next part of a series the reader follows, when the paper printed one before."""
+    del remaining
+    if item.series_id is None or item.episode is None:
+        return 0, None
+    if item.series_id not in edition.favourites.series_ids:
+        return 0, None
+    printed = edition.history.series_printed.get(item.series_id)
+    if printed is None or printed.episode >= item.episode:
+        return 0, None
+    return POINTS["continuity"], _signal(
+        "continuity",
+        series=item.series or item.series_id,
+        prev=printed.episode,
+        prev_date=printed_date(printed.date),
+    )
+
+
+def rarity(item: ItemFacts, edition: Edition, remaining: int) -> tuple[int, Reason | None]:
+    """A source that rarely publishes, when the paper has measured how rarely.
+
+    One day's pool cannot state a cadence: a source with one item looks rare
+    whether it publishes daily or yearly. So the fact comes from the history, and
+    without it the signal is silent (design §3, no invented text).
+    """
+    del remaining
+    cadence = edition.history.source_cadence.get(item.source_id)
+    if cadence is None:
+        return 0, None
+    return POINTS["rarity"], _signal(
+        "rarity", who=item.outlet or item.creator.name, every=cadence_words(cadence)
+    )
+
+
+def freshness(item: ItemFacts, edition: Edition, remaining: int) -> tuple[int, Reason | None]:
+    """Newer before older. The reason prints the paper's own word for the day."""
+    del remaining
+    age = age_days(item, edition.date)
+    if age is None:
+        return 0, None
+    points = POINTS["freshness"] - FRESHNESS_STEP * age
+    if points <= 0 or age >= FRESHNESS_DAYS:
+        return 0, None
+    return points, _signal("freshness", when=day_words(item.when.at.date(), edition.date))  # type: ignore[union-attr]
+
+
+def fit(item: ItemFacts, edition: Edition, remaining: int) -> tuple[int, Reason | None]:
+    """A length that suits the room left in the sitting.
+
+    The floor reason: a feature the sitting has room for can always say so, which
+    is what keeps "every feature has a reason" true when nothing else fires.
+    """
+    del edition
+    if item.length is None or item.length.unit != "read":
+        return 0, None
+    if item.length.value > remaining:
+        return 0, None
+    return POINTS["fit"], _signal("fit", minutes=item.length.value)
+
+
+def preview_reason(item: ItemFacts) -> Reason | None:
+    """The reason a preview prints (design §6.2): how much text it holds back."""
+    if item.length is None:
+        return None
+    return _signal("preview", minutes=item.length.value)
+
+
+def age_days(item: ItemFacts, today: date) -> int | None:
+    """How many days ago the paper's day the item was published, or `None`."""
+    if item.when is None:
+        return None
+    return (today - item.when.at.date()).days
+
+
+def day_words(day: date, today: date) -> str:
+    """The word the paper prints for a day: never a countdown (page kit §4)."""
+    age = (today - day).days
+    if age <= 0:
+        return "out today"
+    if age == 1:
+        return "yesterday"
+    if age < 7:
+        return day.strftime("%A")
+    return f"on {day.day} {day.strftime('%B')}"
+
+
+def printed_date(day: date) -> str:
+    """A date as the paper prints it beside a part it printed before: `Friday 6 November`."""
+    return f"{day.strftime('%A')} {day.day} {day.strftime('%B')}"
+
+
+def cadence_words(days: int) -> str:
+    """A measured publishing cadence in the words the rarity sentence prints."""
+    for limit, words in RARITY_BANDS:
+        if days <= limit:
+            return words
+    return RARITY_SLOWEST
+
+
+def _signal(code: str, **params: str | int) -> Reason:
+    """One structured reason: a code the style has a sentence for, and its values."""
+    return Reason(kind="signal", code=code, params=dict(params))

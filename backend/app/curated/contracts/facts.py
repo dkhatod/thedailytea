@@ -11,6 +11,7 @@ stable `Creator.creator_id` from the source and the normalised name, an
 AniList entry, and a `TitleEdit` for each segment it removes from a title. A
 facts document only ever states those values.
 """
+
 from __future__ import annotations
 
 from typing import Annotated, Literal, Self
@@ -57,16 +58,17 @@ class Creator(CuratedModel):
 
 
 #: Why the builder removed a segment from a title (owner, 15 November 2026).
-type TitleEditKind = Literal["outlet", "creator", "hashtags"]
+type TitleEditKind = Literal["outlet", "creator", "series", "hashtags"]
 
 
 class TitleEdit(CuratedModel):
     """A segment the builder removed from a title, and which name it repeated.
 
     The owner ruled that a title loses a trailing segment equal to the outlet's
-    name and its trailing hashtags, and that **no other word changes**. Because
-    the paper then prints a word the source did not, the removal is a fact: the
-    reader is owed the reason (page kit §4, design §5.2).
+    or the maker's name, its trailing hashtags, and a leading segment equal to its
+    own series name, and that **no other word changes**. Because the paper then
+    prints a word the source did not, the removal is a fact: the reader is owed
+    the reason (page kit §4, design §5.2).
     """
 
     kind: TitleEditKind
@@ -212,9 +214,7 @@ class ItemFacts(CuratedModel):
     lead_colour: HexColour | None = Field(
         default=None, description="The edition colour computed when the item was ingested."
     )
-    synthetic: bool = Field(
-        default=False, description="Prints the `sample` label (page kit §4)."
-    )
+    synthetic: bool = Field(default=False, description="Prints the `sample` label (page kit §4).")
 
     @model_validator(mode="after")
     def _episode_fields_agree(self) -> Self:

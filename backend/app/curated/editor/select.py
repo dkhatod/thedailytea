@@ -1,0 +1,125 @@
+"""Choosing the features: one item at a time, by points, with variety and a budget.
+
+Design §7.2 states the two steps after the signals: variety lowers the score of
+what is like what was just picked, and the budget stops the loop when the
+sitting's minutes are spent. Design §5.1 says why the loop may be bold: every item
+the edition does not feature is still a rundown row, so curation is emphasis and
+never exclusion.
+
+An item with no reason the paper can print is not featured. That is the smallest
+form of the rule "every feature has a reason": a signal that could not state its
+fact truthfully is worth nothing and says nothing, and an item that earns nothing
+stays in the rundown.
+"""
+
+from __future__ import annotations
+
+import math
+
+from app.curated.contracts.common import Mode
+from app.curated.contracts.facts import ItemFacts
+
+from .constants import (
+    CARRY_OVER_DAYS,
+    CATCH_UP_FEATURE_SHARE,
+    FEATURES_PER_SITTING,
+    SITTING_MINUTES,
+    VARIETY_PENALTY_KIND,
+    VARIETY_PENALTY_SOURCE,
+)
+from .modes import can_feature, mode_of, read_cost
+from .signals import age_days, score
+from .types import EditError, Edition, Placement
+
+
+def feature_cap(edition: Edition) -> int:
+    """How many features this sitting gives room to, and what `lean` does to it."""
+    base = FEATURES_PER_SITTING[edition.preset.time]
+    if edition.preset.lean == "catch up":
+        return max(1, math.ceil(base * CATCH_UP_FEATURE_SHARE))
+    return base
+
+
+def eligible(item: ItemFacts, edition: Edition) -> bool:
+    """Whether the paper may feature this item today at all.
+
+    Today's items may be featured. An older one is a carry-over, and the owner
+    allows it once: within `CARRY_OVER_DAYS`, never featured, never opened. An item
+    with no date is taken as today's: the pool is the day's material.
+    """
+    age = age_days(item, edition.date)
+    if age is None or age <= 0:
+        return True
+    if age > CARRY_OVER_DAYS:
+        return False
+    return (
+        item.item_id not in edition.history.featured and item.item_id not in edition.history.opened
+    )
+
+
+def select(edition: Edition) -> list[Placement]:
+    """The features, in the order the selector picked them, each with its weight."""
+    sitting = SITTING_MINUTES[edition.preset.time]
+    candidates = [item for item in edition.pool if eligible(item, edition) and can_feature(item)]
+    chosen: list[Placement] = []
+    penalties: dict[str, int] = {}
+    remaining = sitting
+    cap = feature_cap(edition)
+    while candidates and len(chosen) < cap:
+        best = _best(candidates, edition, remaining, penalties)
+        if best is None:
+            break
+        item, weight, reasons = best
+        mode = mode_of(item, edition.preset, remaining_minutes=remaining)
+        chosen.append(Placement(item=item, mode=mode, weight=weight, reasons=tuple(reasons)))
+        remaining -= read_cost(item, mode)
+        candidates = [c for c in candidates if c.item_id != item.item_id]
+        _lower_scores(candidates, item, penalties)
+    if not chosen:
+        raise EditError(
+            "no item in this pool can be featured: nothing states a reason the paper can print"
+        )
+    return chosen
+
+
+def _best(
+    candidates: list[ItemFacts], edition: Edition, remaining: int, penalties: dict[str, int]
+) -> tuple[ItemFacts, int, list] | None:
+    """The highest-scoring candidate the sitting still has room for, or `None`."""
+    best: tuple[ItemFacts, int, list] | None = None
+    best_key: tuple[int, int, int, str] | None = None
+    for item in candidates:
+        points, reasons = score(item, edition, remaining=remaining)
+        if not reasons:
+            continue
+        weight = max(0, points - penalties.get(item.item_id, 0))
+        mode = mode_of(item, edition.preset, remaining_minutes=remaining)
+        if read_cost(item, mode) > remaining:
+            continue
+        key = (weight, _spends_the_sitting(item, mode), -_minutes(item), item.item_id)
+        if best_key is None or key > best_key:
+            best, best_key = (item, weight, reasons), key
+    return best
+
+
+def _lower_scores(
+    candidates: list[ItemFacts], picked: ItemFacts, penalties: dict[str, int]
+) -> None:
+    """Variety: what is like what was just picked is worth less (design §7.2)."""
+    for item in candidates:
+        penalty = 0
+        if item.source_id == picked.source_id:
+            penalty += VARIETY_PENALTY_SOURCE
+        if item.kind == picked.kind:
+            penalty += VARIETY_PENALTY_KIND
+        penalties[item.item_id] = penalties.get(item.item_id, 0) + penalty
+
+
+def _spends_the_sitting(item: ItemFacts, mode: Mode) -> int:
+    """Two items of one weight: the paper gives the sitting something to read first."""
+    return 1 if read_cost(item, mode) > 0 else 0
+
+
+def _minutes(item: ItemFacts) -> int:
+    """The item's length, for the tie-break a reader would notice: the shorter first."""
+    return item.length.value if item.length is not None else 0

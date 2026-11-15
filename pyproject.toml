@@ -249,6 +249,30 @@ type = "forbidden"
 source_modules = ["app.curated"]
 forbidden_modules = ["app.composition", "app.rankers"]
 
+# The editor reads facts and states the editorial plan, nothing else: it knows no
+# pixels and no style, so the composer and the reader stay the only consumers of
+# a style (design §7.1, plan §2.8).
+[[tool.importlinter.contracts]]
+name = "The curated editor imports only the contracts"
+type = "forbidden"
+source_modules = ["app.curated.editor"]
+forbidden_modules = [
+  "app.api",
+  "app.config",
+  "app.core",
+  "app.db",
+  "app.features",
+  "app.fetch",
+  "app.models",
+  "app.plugins",
+  "app.repositories",
+  "app.services",
+  "app.curated.typeset",
+  "app.curated.flow",
+  "app.curated.critic",
+  "app.curated.styles",
+]
+
 # The facts builder reads a stored payload and states the contracts, nothing
 # else: the database read is a service's job, so the builder is pure and a
 # hand-made payload tests every rule (step 3).

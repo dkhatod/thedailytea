@@ -42,7 +42,9 @@ def build_facts(version: StoredVersion) -> ItemFacts:
     maker = draft.creator or version.outlet
     if maker is None:
         raise FactsError(f"item {version.item_id} states no maker and its source no name")
-    trimmed, edits = trim_title(title, outlet=version.outlet, creator=draft.creator)
+    trimmed, edits = trim_title(
+        title, outlet=version.outlet, creator=draft.creator, series=draft.series
+    )
     return ItemFacts(
         schema_version=SCHEMA_VERSION,
         item_id=version.item_id,

@@ -191,6 +191,42 @@ def test_trailing_hashtags_are_removed_and_recorded() -> None:
     ]
 
 
+def test_an_episode_title_drops_its_series_prefix() -> None:
+    """The owner (15 Nov): a title that opens with its series name says it twice."""
+    facts = build_facts(version("anilist", anilist()))
+    assert facts.title == "Episode 5"
+    assert [(edit.kind, edit.text) for edit in facts.title_edits] == [("series", "Frieren:")]
+
+
+def test_a_series_prefix_that_is_not_the_whole_name_is_kept() -> None:
+    """Negative control: only a prefix equal to the whole series name, and a separator."""
+    assert trim_title("Frieren and the dragon: Episode 5", series="Frieren")[0] == (
+        "Frieren and the dragon: Episode 5"
+    )
+    assert trim_title("Frierens: Episode 5", series="Frieren")[0] == "Frierens: Episode 5"
+
+
+def test_a_series_prefix_never_empties_a_title() -> None:
+    """Negative control: a title that is only the prefix keeps its whole text."""
+    payload = anilist(title="Frieren:", url="https://anilist.co/anime/154587?episode=5")
+    assert build_facts(version("anilist", payload)).title == "Frieren:"
+
+
+def test_a_series_prefix_and_an_outlet_suffix_both_go_and_are_both_recorded() -> None:
+    """The three rules keep the order the words sit in: series, then the tail."""
+    title, edits = trim_title("Frieren: Episode 5 | AniList", outlet="AniList", series="Frieren")
+    assert title == "Episode 5"
+    assert [(edit.kind, edit.text) for edit in edits] == [
+        ("series", "Frieren:"),
+        ("outlet", "| AniList"),
+    ]
+
+
+def test_a_title_with_no_series_keeps_every_word() -> None:
+    """Negative control: only an episode carries a series to repeat."""
+    assert build_facts(version("rss", rss(title="Ferry adds a sailing"))).title_edits == []
+
+
 def test_no_other_word_of_a_title_changes() -> None:
     """Negative control: a pipe inside a title is the source's own wording."""
     payload = rss(title="Ferry | bus | rail: the timetable")
