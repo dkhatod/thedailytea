@@ -17,12 +17,19 @@ from app.curated.contracts.facts import ItemKind
 #: The three sittings, in reading minutes (owner, plan §8.0: "5, 20 and 60").
 SITTING_MINUTES: Mapping[str, int] = {"short": 5, "medium": 20, "long": 60}
 
-#: How many features a sitting gives room to. The mockup's own plans are the
-#: evidence: the five-minute edition features 2 items, the long editions 5 to 10.
-#: "Medium" is interpolated and is the first number to revisit with real days.
+#: How many **reading** features a sitting fills with its minutes. The mockup's own
+#: plans are the evidence: the five-minute edition features 2 items, the long
+#: editions 5 to 10. "Medium" is interpolated and is the first number to revisit
+#: with real days.
 FEATURES_PER_SITTING: Mapping[str, int] = {"short": 2, "medium": 5, "long": 10}
 
-#: A catch-up reader wants more rundown, so the feature count is halved (rounded up).
+#: How many **notices** a sitting gives room to (owner, plan §8.0 "Features and
+#: notices"). A notice costs no minutes, so it needs a count of its own: without
+#: one, a watching day fills every slot with videos and the sitting has no text.
+NOTICES_PER_SITTING: Mapping[str, int] = {"short": 1, "medium": 2, "long": 4}
+
+#: A catch-up reader wants more rundown than features, so both quotas are halved
+#: (rounded up, and never below one of each).
 CATCH_UP_FEATURE_SHARE = 0.5
 
 #: What each signal is worth (design §7.2). A favourite outranks everything,
@@ -57,7 +64,7 @@ FAST_MINUTES = 5
 #: Provisional: calibrate on real days at step 5, and never expose it as a setting.
 WAYS_IN_WORDS = 300
 
-#: What a preview costs the sitting. A preview prints the opening and then says
+#: What a preview costs the sitting, provisionally. A preview prints the opening and then says
 #: "12 minutes more" (design §6.2), so it does not spend the article's whole
 #: length. The editor cannot know how many paragraphs the composer prints, so the
 #: opening is priced at one fixed small cost and the composer works within it.

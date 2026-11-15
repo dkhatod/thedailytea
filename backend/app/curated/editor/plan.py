@@ -18,7 +18,15 @@ from app.curated.contracts.editorial import (
 )
 from app.curated.contracts.facts import ItemFacts
 
-from .order import by_weight, coming_up_items, pairings, reading_order, rundown, totals
+from .order import (
+    by_weight,
+    choose_lead,
+    coming_up_items,
+    pairings,
+    reading_order,
+    rundown,
+    totals,
+)
 from .select import select
 from .signals import preview_reason
 from .types import Edition, Placement
@@ -28,7 +36,7 @@ def make_plan(edition: Edition) -> EditorialPlan:
     """One cut of one day: the features, the order, the pairings and the rundown."""
     features = select(edition)
     grouped = coming_up_items(edition.pool, features)
-    lead = by_weight(features)[0].item.item_id
+    lead = choose_lead(features)
     order = reading_order(features, lead)
     pairs = pairings(features, order, edition.pool, grouped)
     groups = rundown(edition.pool, features, pairs, grouped)

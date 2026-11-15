@@ -495,6 +495,11 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
   that the payload states, and trailing hashtags. An episode's title that begins with exactly
   its series name and a separator prints without that prefix under the series label. Each
   removal is recorded; no other word changes.
+- **Features and notices** *(owner: video and music cost space, not time; the manager's
+  call)*: reading features fill the sitting's minutes up to the feature count; notices
+  (video, episode, album) have their own cap of about a third of the feature count (1, 2
+  and 4 for short, medium, long) and cost no minutes. A notice may lead only as a favourite
+  or the next part of a followed series. A preview costs the minutes it prints.
 - **Parity rule:** no line over 1 px on a frozen fixture; at most one line in 200 over 1 px
   on real corpus text.
 

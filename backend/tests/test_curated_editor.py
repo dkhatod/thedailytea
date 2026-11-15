@@ -10,6 +10,7 @@ to move. The tests assert the *ordering* a reader would notice.
 
 from __future__ import annotations
 
+from collections import Counter
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
@@ -359,6 +360,79 @@ def test_ways_in_counts_the_headings_and_pictures_the_source_wrote() -> None:
     assert ways_in(item) == 2, "one subhead in the body, one lead picture"
 
 
+def test_a_notice_spends_none_of_the_sitting_and_has_its_own_cap() -> None:
+    """Owner (plan §8.0): notices have a quota of their own and cost no minutes."""
+    items = [facts(f"v{i}", kind="video", minutes=90, source=f"s{i}") for i in range(8)]
+    plan = edit(edition(*items, preset=PRESETS["Weekend"]))
+    assert all(feature.mode == "notice" for feature in plan.features)
+    assert len(plan.features) == 4, "a long sitting gives room to four notices"
+    assert plan.extent.read == 0
+
+
+def test_reading_features_and_notices_have_separate_quotas() -> None:
+    """One quota filling must not stop the other: a paper is not all notices or all text."""
+    articles = [facts(f"a{i}", minutes=1, source=f"r{i}") for i in range(6)]
+    videos = [facts(f"v{i}", kind="video", minutes=3, source=f"s{i}") for i in range(6)]
+    medium = Preset(time="medium", lean="read", articles="auto", medium="screen")
+    plan = edit(edition(*articles, *videos, preset=medium))
+    modes = Counter(feature.mode for feature in plan.features)
+    assert modes["notice"] == 2, "the notice quota of a medium sitting"
+    assert modes["full"] + modes["preview"] == 5, "the reading quota of a medium sitting"
+
+
+def test_a_notice_leads_only_with_a_favourite_or_a_continuity_reason() -> None:
+    """Owner (plan §8.0): a cover that opens a video needs a reason the reader gave."""
+    video = facts("v", kind="video", minutes=9)
+    article = facts("a", minutes=6, words=300, ways=2, picture=True, source="src2")
+    plan = edit(edition(video, article, preset=PRESETS["Weekend"]))
+    assert plan.lead == "a", "the top reading feature takes the cover"
+    marked = edit(
+        edition(video, article, preset=PRESETS["Weekend"], favourites=(["src1:ana-ruiz"], []))
+    )
+    assert marked.lead == "v", "a favourite notice may lead"
+
+
+def test_a_notice_with_the_most_points_still_does_not_lead_unless_marked() -> None:
+    """The rule bites when the notice outranks every reading feature."""
+    video = facts("v", kind="video", minutes=9)
+    article = facts(
+        "a", minutes=6, words=300, ways=2, picture=True, published=WHEN - timedelta(days=3)
+    )
+    history = History(source_cadence={"src1": 30})
+    plan = edit(edition(video, article, preset=PRESETS["Weekend"], history=history))
+    weights = {feature.item_id: feature.weight for feature in plan.features}
+    assert weights["v"] > weights["a"], "the notice has the most points"
+    assert plan.lead == "a", "and still does not take the cover"
+
+
+def test_a_notice_that_marks_a_series_the_reader_follows_may_lead() -> None:
+    """Continuity is the other reason a notice may take the cover."""
+    episode = facts(
+        "e", kind="episode", minutes=None, series="Lantern", series_id="s-lantern", episode=4
+    )
+    article = facts("a", minutes=6, words=300, ways=2, picture=True, source="src2")
+    plan = edit(
+        edition(
+            episode,
+            article,
+            preset=PRESETS["Weekend"],
+            favourites=([], ["s-lantern"]),
+            history=History(
+                series_printed={"s-lantern": Printed(episode=3, date=date(2026, 11, 8))}
+            ),
+        )
+    )
+    assert plan.lead == "e"
+
+
+def test_the_lead_is_a_notice_when_there_is_nothing_to_read() -> None:
+    """Negative control: a watching day still needs a lead."""
+    items = [facts(f"v{i}", kind="video", minutes=5, source=f"s{i}") for i in range(2)]
+    plan = edit(edition(*items, preset=PRESETS["Weekend"]))
+    assert plan.lead in featured(plan)
+    assert all(feature.mode == "notice" for feature in plan.features)
+
+
 # --- Order and adjacency (design §2, §12.2, §12.7) -----------------------------
 
 
@@ -478,6 +552,13 @@ def test_extent_states_the_features_minutes_by_unit() -> None:
         )
     )
     assert (plan.extent.read, plan.extent.watch, plan.extent.listen) == (4, 20, 0)
+
+
+def test_the_edition_never_claims_more_reading_than_the_sitting() -> None:
+    """Design §12.5: reading time *is* the sitting, so a preview counts its opening."""
+    plan = edit(edition(facts("a", minutes=40, words=2000, ways=1)))
+    assert plan.features[0].mode == "preview"
+    assert plan.extent.read < 40
 
 
 def test_a_plan_names_the_edition_and_the_choices_it_was_cut_for() -> None:

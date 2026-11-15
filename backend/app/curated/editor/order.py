@@ -28,7 +28,7 @@ from .constants import (
     PAIRING_ITEMS,
     RUNDOWN_GROUPS,
 )
-from .modes import minutes
+from .modes import minutes, read_cost
 from .types import Placement
 
 
@@ -133,17 +133,48 @@ def coming_up_items(pool: Sequence[ItemFacts], features: Sequence[Placement]) ->
     ]
 
 
+def choose_lead(placements: Sequence[Placement]) -> str:
+    """The item that takes the cover and the largest opener (design §12.2, owner §8.0).
+
+    A notice may lead only when the reader gave it a reason to — a favourite or a
+    series they follow. Otherwise the cover opens the top reading feature, because a
+    cover whose largest block is a notice gives the reader nothing to read.
+    """
+    if not placements:
+        raise ValueError("an edition with no feature has no lead")
+    marked = {
+        "favourite",
+        "continuity",
+    }
+    can_lead = [
+        placement
+        for placement in placements
+        if placement.mode != "notice"
+        or any(reason.code in marked for reason in placement.reasons)
+    ]
+    return by_weight(can_lead or placements)[0].item.item_id
+
+
 def by_weight(placements: Sequence[Placement]) -> list[Placement]:
     """Features in importance order, which is not the reading order (design §12.2)."""
     return sorted(placements, key=lambda placement: (-placement.weight, placement.item.item_id))
 
 
 def totals(features: Sequence[Placement]) -> Mapping[str, int]:
-    """The features' minutes by how they are spent, for the edition's own statement."""
+    """The features' minutes, as the cover states them (design §12.5).
+
+    Reading is what this sitting prints now, so a preview counts as its printed
+    opening and a full article as its whole length — the cover never claims more
+    reading than the sitting has. Watching and listening are printed apart, as time
+    to spend later, so they are the features' own stated lengths.
+    """
     sums = {"read": 0, "watch": 0, "listen": 0}
     for placement in features:
         length = placement.item.length
         if length is None:
             continue
-        sums[length.unit] += length.value
+        if length.unit == "read":
+            sums["read"] += read_cost(placement.item, placement.mode)
+        else:
+            sums[length.unit] += length.value
     return sums

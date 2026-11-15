@@ -23,6 +23,7 @@ from .constants import (
     CARRY_OVER_DAYS,
     CATCH_UP_FEATURE_SHARE,
     FEATURES_PER_SITTING,
+    NOTICES_PER_SITTING,
     SITTING_MINUTES,
     VARIETY_PENALTY_KIND,
     VARIETY_PENALTY_SOURCE,
@@ -33,8 +34,17 @@ from .types import EditError, Edition, Placement
 
 
 def feature_cap(edition: Edition) -> int:
-    """How many features this sitting gives room to, and what `lean` does to it."""
-    base = FEATURES_PER_SITTING[edition.preset.time]
+    """How many reading features this sitting fills with its minutes."""
+    return _quota(edition, FEATURES_PER_SITTING[edition.preset.time])
+
+
+def notice_cap(edition: Edition) -> int:
+    """How many notices this sitting gives room to. They spend no minutes."""
+    return _quota(edition, NOTICES_PER_SITTING[edition.preset.time])
+
+
+def _quota(edition: Edition, base: int) -> int:
+    """What `lean` does to a quota: catch up wants more rundown, so it is halved."""
     if edition.preset.lean == "catch up":
         return max(1, math.ceil(base * CATCH_UP_FEATURE_SHARE))
     return base
@@ -58,21 +68,38 @@ def eligible(item: ItemFacts, edition: Edition) -> bool:
 
 
 def select(edition: Edition) -> list[Placement]:
-    """The features, in the order the selector picked them, each with its weight."""
+    """The features, in the order the selector picked them, each with its weight.
+
+    Two quotas run at once (owner, plan §8.0): reading features fill the sitting's
+    minutes up to `FEATURES_PER_SITTING`, and notices take up to
+    `NOTICES_PER_SITTING` without spending a minute. One quota filling never stops
+    the other, so a watching day still gives the reader something to read.
+    """
     sitting = SITTING_MINUTES[edition.preset.time]
     candidates = [item for item in edition.pool if eligible(item, edition) and can_feature(item)]
     chosen: list[Placement] = []
     penalties: dict[str, int] = {}
     remaining = sitting
-    cap = feature_cap(edition)
-    while candidates and len(chosen) < cap:
-        best = _best(candidates, edition, remaining, penalties)
+    readings, notices = 0, 0
+    while candidates:
+        best = _best(
+            candidates,
+            edition,
+            remaining,
+            penalties,
+            readings=readings,
+            notices=notices,
+        )
         if best is None:
             break
         item, weight, reasons = best
         mode = mode_of(item, edition.preset, remaining_minutes=remaining)
         chosen.append(Placement(item=item, mode=mode, weight=weight, reasons=tuple(reasons)))
-        remaining -= read_cost(item, mode)
+        if mode == "notice":
+            notices += 1
+        else:
+            readings += 1
+            remaining -= read_cost(item, mode)
         candidates = [c for c in candidates if c.item_id != item.item_id]
         _lower_scores(candidates, item, penalties)
     if not chosen:
@@ -83,9 +110,15 @@ def select(edition: Edition) -> list[Placement]:
 
 
 def _best(
-    candidates: list[ItemFacts], edition: Edition, remaining: int, penalties: dict[str, int]
+    candidates: list[ItemFacts],
+    edition: Edition,
+    remaining: int,
+    penalties: dict[str, int],
+    *,
+    readings: int,
+    notices: int,
 ) -> tuple[ItemFacts, int, list] | None:
-    """The highest-scoring candidate the sitting still has room for, or `None`."""
+    """The highest-scoring candidate both quotas and the sitting still have room for."""
     best: tuple[ItemFacts, int, list] | None = None
     best_key: tuple[int, int, int, str] | None = None
     for item in candidates:
@@ -94,6 +127,8 @@ def _best(
             continue
         weight = max(0, points - penalties.get(item.item_id, 0))
         mode = mode_of(item, edition.preset, remaining_minutes=remaining)
+        if not _has_room(edition, mode, readings=readings, notices=notices):
+            continue
         if read_cost(item, mode) > remaining:
             continue
         key = (weight, _spends_the_sitting(item, mode), -_minutes(item), item.item_id)
@@ -113,6 +148,13 @@ def _lower_scores(
         if item.kind == picked.kind:
             penalty += VARIETY_PENALTY_KIND
         penalties[item.item_id] = penalties.get(item.item_id, 0) + penalty
+
+
+def _has_room(edition: Edition, mode: Mode, *, readings: int, notices: int) -> bool:
+    """Whether one of the two quotas still has room for a feature in this mode."""
+    if mode == "notice":
+        return notices < notice_cap(edition)
+    return readings < feature_cap(edition)
 
 
 def _spends_the_sitting(item: ItemFacts, mode: Mode) -> int:

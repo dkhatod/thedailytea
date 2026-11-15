@@ -134,15 +134,33 @@ def test_the_features_fit_the_sitting(day: tuple[str, date, list[ItemFacts], Pre
     assert spent <= SITTING_MINUTES[preset.time], f"{name} spends {spent} minutes"
 
 
-def test_the_lead_is_a_feature_with_the_most_weight(
+def test_the_lead_obeys_the_owner_lead_rule(
     day: tuple[str, date, list[ItemFacts], Preset],
 ) -> None:
+    """Owner (plan §8.0): a notice leads only with a favourite or continuity reason."""
     name, when, pool, preset = day
     plan = cut(name, when, pool, preset)
-    weights = {feature.item_id: feature.weight for feature in plan.features}
-    assert plan.lead in weights
-    assert weights[plan.lead] == max(weights.values()), name
+    features = {feature.item_id: feature for feature in plan.features}
+    lead = features[plan.lead]
+    marked = {"favourite", "continuity"}
+    if lead.mode == "notice":
+        assert {reason.code for reason in lead.reasons} & marked, name
+    can_lead = [
+        feature
+        for feature in plan.features
+        if feature.mode != "notice" or {reason.code for reason in feature.reasons} & marked
+    ]
+    assert lead.weight == max(feature.weight for feature in can_lead), name
     assert plan.order[0] == plan.lead, "the lead takes the cover, so it opens the order"
+
+
+def test_the_edition_never_claims_more_reading_than_the_sitting(
+    day: tuple[str, date, list[ItemFacts], Preset],
+) -> None:
+    """Design §12.5: the cover's reading time is the sitting, never more."""
+    name, when, pool, preset = day
+    plan = cut(name, when, pool, preset)
+    assert plan.extent.read <= SITTING_MINUTES[preset.time], name
 
 
 def test_a_fixture_plan_names_only_items_its_facts_hold(
@@ -240,6 +258,7 @@ def test_every_real_day_cuts_a_plan_that_obeys_the_rules() -> None:
             for reason in feature.reasons:
                 assert reason.code in printable, f"{name}: `{reason.code}` has no sentence"
                 assert fills(printable[reason.code].says, reason.params), name
+        assert plan.extent.read <= SITTING_MINUTES[PRESET.time], name
         check_editorial_references(plan, {item.item_id: item for item in pool})
 
 
