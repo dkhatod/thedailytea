@@ -1,0 +1,68 @@
+"""What an adapter is handed, and what it hands back.
+
+The builder is pure: the database read happens in a service, which fills
+`StoredVersion` from one immutable row (`item_versions` +
+`items.source_id` + `sources.plugin_id/name`). Nothing here knows a connection,
+a session or a request — that is what makes every rule below testable with a
+hand-made payload, and what keeps `app.curated.facts` importing only the
+contracts (plan §2.8).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any
+
+from app.curated.contracts.facts import BodyBlock, ItemKind, LengthUnit, Picture, TextExtent
+
+
+class FactsError(ValueError):
+    """A version cannot become facts: it names what is missing and refuses."""
+
+
+@dataclass(frozen=True)
+class StoredVersion:
+    """One stored item version, and the source facts that sit beside it.
+
+    `payload` is the plugin's own JSON, unread by the contract. `outlet` is the
+    source's name as the owner gave it, which is the publication the page
+    prints — a plugin that stores the publisher's own name (a feed's channel
+    title, an archive's publication) should fill it from there instead.
+    """
+
+    item_id: str
+    version_id: str
+    source_id: str
+    plugin_id: str
+    type: str
+    payload: Mapping[str, Any]
+    title: str | None = None
+    url: str | None = None
+    published_at: datetime | None = None
+    outlet: str | None = None
+
+
+@dataclass(frozen=True)
+class Draft:
+    """What one source states about one item, before the shared rules apply.
+
+    An adapter answers only the questions its own payload can answer. The
+    builder adds what every source is measured on: the version it came from,
+    the creator id, the title trims, the counted minutes, the deck.
+    """
+
+    kind: ItemKind
+    body: list[BodyBlock] = field(default_factory=list)
+    creator: str | None = None
+    language: str | None = None
+    text_extent: TextExtent = "none"
+    summary: str = ""
+    series: str | None = None
+    series_id: str | None = None
+    episode: int | None = None
+    of: int | None = None
+    stated_seconds: int | None = None
+    stated_unit: LengthUnit = "watch"
+    picture: Picture | None = None

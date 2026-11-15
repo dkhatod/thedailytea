@@ -1,0 +1,170 @@
+"""The facts builder on the private corpus of real days (plan step 3, lane B).
+
+`harness-local/corpus/real/` is the owner's captured days from real sources. It is
+untracked, so this file skips — with the reason — in a clone that does not have
+it. CI never sees it; the manager runs it where the corpus lives.
+
+The table it prints is the per-source answer step 3's exit test asks for: what
+each source can and cannot state, counted. The assertions are the rules that must
+hold for *any* corpus, so a newly captured day tests the builder without editing
+this file.
+"""
+
+from __future__ import annotations
+
+import json
+from collections import Counter
+from datetime import datetime
+from fractions import Fraction
+from pathlib import Path
+
+import pytest
+
+from app.curated.contracts.facts import ItemFacts
+from app.curated.facts import FactsError, StoredVersion, build_facts
+from app.curated.facts.words import count_words
+
+CORPUS = Path(__file__).resolve().parents[2] / "harness-local" / "corpus" / "real"
+
+pytestmark = pytest.mark.skipif(
+    not CORPUS.is_dir(),
+    reason=f"the private corpus is not in this clone ({CORPUS}); harness-local/ is untracked",
+)
+
+
+def versions() -> list[tuple[str, StoredVersion]]:
+    """Every stored version in the corpus, with the day it came from."""
+    found: list[tuple[str, StoredVersion]] = []
+    for path in sorted(CORPUS.glob("*.json")):
+        day = json.loads(path.read_text())
+        for item in day["items"]:
+            source = str(item.get("source") or "")
+            published = item.get("published_at")
+            found.append(
+                (
+                    str(item["plugin"]),
+                    StoredVersion(
+                        item_id=str(item["item_id"]),
+                        version_id=str(item["version_id"]),
+                        source_id=f"src-{source}",
+                        plugin_id=str(item["plugin"]),
+                        type=str(item.get("kind") or "article"),
+                        payload=item.get("payload") or {},
+                        title=item.get("title"),
+                        url=item.get("url"),
+                        published_at=datetime.fromisoformat(published) if published else None,
+                        outlet=source or None,
+                    ),
+                )
+            )
+    return found
+
+
+@pytest.fixture(scope="module")
+def built() -> list[tuple[str, ItemFacts]]:
+    return [(plugin, build_facts(version)) for plugin, version in versions()]
+
+
+def test_every_real_item_becomes_valid_facts(built: list[tuple[str, ItemFacts]]) -> None:
+    """A real day must not need a rule the builder lacks."""
+    assert built, "the corpus is present but empty"
+    for _, facts in built:
+        assert isinstance(facts, ItemFacts)
+        assert facts.title.strip()
+        assert facts.creator.name.strip()
+
+
+def test_every_kind_agrees_with_its_episode_fields(built: list[tuple[str, ItemFacts]]) -> None:
+    for _, facts in built:
+        assert (facts.kind == "episode") == (facts.episode is not None)
+
+
+def test_every_picture_size_agrees_with_its_shape(built: list[tuple[str, ItemFacts]]) -> None:
+    for _, facts in built:
+        pictures = [facts.picture] + [
+            block.picture for block in facts.body if block.picture is not None
+        ]
+        for picture in pictures:
+            if picture is None:
+                continue
+            assert (picture.px_w is None) == (picture.px_h is None)
+            if picture.px_w is None:
+                assert picture.aspect is None
+                continue
+            assert picture.px_h is not None
+            ratio = Fraction(picture.px_w, picture.px_h)
+            assert picture.aspect == f"{ratio.numerator}:{ratio.denominator}"
+
+
+def test_every_block_word_count_is_the_block_it_counts(built: list[tuple[str, ItemFacts]]) -> None:
+    for _, facts in built:
+        for block in facts.body:
+            assert block.words == count_words(block.text, block.items)
+
+
+def test_a_length_says_how_it_was_known(built: list[tuple[str, ItemFacts]]) -> None:
+    for _, facts in built:
+        if facts.length is None:
+            continue
+        assert (facts.length.unit == "read") == (facts.length.source == "counted")
+
+
+def test_no_extent_with_no_text(built: list[tuple[str, ItemFacts]]) -> None:
+    for _, facts in built:
+        if facts.text_extent == "none":
+            assert not facts.body
+            assert facts.deck is None
+
+
+def test_an_unknown_plugin_is_refused_by_name() -> None:
+    """Negative control: the corpus names a source the builder must not guess at."""
+    version = StoredVersion(
+        item_id="i1",
+        version_id="v1",
+        source_id="s1",
+        plugin_id="all_events",
+        type="event",
+        payload={"title": "A wake"},
+    )
+    with pytest.raises(FactsError, match="all_events"):
+        build_facts(version)
+
+
+def test_print_the_per_source_fact_table(built: list[tuple[str, ItemFacts]]) -> None:
+    """The table plan step 3 asks for, counted from the corpus itself."""
+    rows: list[str] = []
+    header = (
+        "source    | items | kinds           | creator | length | extent (full/excerpt/none)"
+        " | lead picture | size | series | episode"
+    )
+    rows.append(header)
+    for plugin in sorted({plugin for plugin, _ in built}):
+        items = [facts for name, facts in built if name == plugin]
+        kinds = Counter(facts.kind for facts in items)
+        extents = Counter(facts.text_extent for facts in items)
+        pictures = [facts.picture for facts in items if facts.picture is not None]
+        rows.append(
+            " | ".join(
+                [
+                    f"{plugin:<9}",
+                    f"{len(items):>5}",
+                    f"{', '.join(f'{k}:{n}' for k, n in sorted(kinds.items())):<15}",
+                    f"{sum(1 for f in items if f.creator.name):>7}",
+                    f"{sum(1 for f in items if f.length):>6}",
+                    f"{extents['full']:>4}/{extents['excerpt']}/{extents['none']}",
+                    f"{len(pictures):>12}",
+                    f"{sum(1 for p in pictures if p.px_w):>4}",
+                    f"{sum(1 for f in items if f.series):>6}",
+                    f"{sum(1 for f in items if f.episode):>7}",
+                ]
+            )
+        )
+    rows.append(
+        "totals    | "
+        f"titles trimmed: {sum(1 for _, f in built if f.title_edits)}, "
+        f"decks kept: {sum(1 for _, f in built if f.deck)}, "
+        f"unstated lengths: {sum(1 for _, f in built if f.length is None)}"
+    )
+    table = "\n".join(rows)
+    print(f"\n{table}\n")
+    assert table

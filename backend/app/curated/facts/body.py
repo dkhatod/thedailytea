@@ -1,0 +1,127 @@
+"""A plugin's body blocks as contract blocks, and the two facts the set decides.
+
+A plugin emits the closed block set of `app/plugins/blocks.py` (ADR-0010):
+paragraph, heading, quote, list, image, code. The contract's `BodyBlock` is that
+set with its own refusals, so the mapping is a rename, not a rule. Two rules are
+not a rename and live here:
+
+- **`text_extent`** — whether the stored body is the whole text, an excerpt of a
+  longer one, or absent. Three facts decide it, and the source states them: a
+  body with words is `full` unless the source proved it is withholding text
+  (Substack's `paywall.body`), a body with no words but a summary is `excerpt`
+  (the source's own card copy is not the article), and neither is `none`.
+  Measured on the corpus: rss 27/27 items have a body, youtube 16 of 21, anilist
+  1 of 2, so "an RSS item is always an excerpt" would demote 27 real articles.
+- **`deck`** — the source's summary, kept only when it says something the body
+  does not already print. YouTube builds its summary *from* the first paragraph
+  and RSS's summary is that paragraph 23 times in 27, so a deck printed beside
+  the body repeats it (DK0368 report, fact 5).
+
+An unknown block kind or a block that cannot satisfy the contract raises
+`FactsError`: a closed set that drifted must not lose a block's words quietly.
+"""
+
+from __future__ import annotations
+
+from typing import Any, cast
+
+from app.curated.contracts.facts import BlockKind, BodyBlock, Picture, TextExtent
+
+from .pictures import sized
+from .types import FactsError
+from .words import block_words
+
+#: The block kinds a plugin may emit (ADR-0010), and the fields each one needs.
+_KINDS: dict[str, tuple[str, ...]] = {
+    "paragraph": ("text",),
+    "heading": ("text",),
+    "quote": ("text",),
+    "list": ("items",),
+    "image": ("url",),
+    "code": ("text",),
+}
+
+#: The text a block prints, for the comparison a deck needs.
+_PROSE = frozenset({"paragraph", "heading", "quote", "code"})
+
+
+def body_blocks(raw: object) -> list[BodyBlock]:
+    """The payload's body as contract blocks, each with its own word count."""
+    if not isinstance(raw, list):
+        return []
+    blocks: list[BodyBlock] = []
+    for entry in raw:
+        block = _one_block(entry)
+        if block is not None:
+            blocks.append(block)
+    return blocks
+
+
+def extent(blocks: list[BodyBlock], summary: str, *, whole: bool | None) -> TextExtent:
+    """How much of the item the stored text is (`contracts.facts.TextExtent`)."""
+    words = sum(block.words or 0 for block in blocks)
+    if words:
+        return "excerpt" if whole is False else "full"
+    return "excerpt" if summary.strip() else "none"
+
+
+def deck(summary: str, blocks: list[BodyBlock]) -> str | None:
+    """The source's summary, when the body does not already open with it."""
+    text = " ".join(summary.split())
+    if not text:
+        return None
+    opening = _opening(blocks)
+    if opening and (opening.startswith(text) or text.startswith(opening)):
+        return None
+    return text
+
+
+def summary_of(payload: Any) -> str:
+    """`payload.summary` as a string: the source's own card copy, or nothing."""
+    value = payload.get("summary") if isinstance(payload, dict) else None
+    return value if isinstance(value, str) else ""
+
+
+def _opening(blocks: list[BodyBlock]) -> str:
+    """The first words the body prints, normalised the way a deck is."""
+    for block in blocks:
+        if block.kind in _PROSE and block.text.strip():
+            return " ".join(block.text.split())
+        if block.kind == "list" and block.items:
+            return " ".join(" ".join(block.items).split())
+    return ""
+
+
+def _one_block(entry: object) -> BodyBlock | None:
+    """One source block as a contract block, or `None` for a block with no words."""
+    if not isinstance(entry, dict):
+        raise FactsError("a body block is not an object")
+    name = entry.get("kind")
+    if not isinstance(name, str) or name not in _KINDS:
+        raise FactsError(f"a body block kind the contract does not carry: {name!r}")
+    kind = cast(BlockKind, name)
+    for field_name in _KINDS[kind]:
+        if not entry.get(field_name):
+            return None
+    if kind == "image":
+        picture = _picture(entry)
+        if picture is None:
+            return None
+        return BodyBlock(kind=kind, picture=picture, words=0)
+    text = entry.get("text")
+    items = [str(item) for item in entry["items"]] if kind == "list" else []
+    words = block_words(kind, text if isinstance(text, str) else None, items)
+    if words == 0:
+        return None
+    if kind == "list":
+        return BodyBlock(kind=kind, items=items, words=words)
+    block: dict[str, Any] = {"kind": kind, "text": text, "words": words}
+    if kind == "heading":
+        level = entry.get("level")
+        block["level"] = level if isinstance(level, int) and 1 <= level <= 6 else 3
+    return BodyBlock(**block)
+
+
+def _picture(entry: dict[str, Any]) -> Picture | None:
+    """A body picture, sized only where its URL states a size."""
+    return sized(url=entry.get("url"), width=entry.get("width"), height=entry.get("height"))

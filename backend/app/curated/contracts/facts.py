@@ -6,9 +6,10 @@ seat or a reason: those belong to the reader and the editor, and they live in th
 editorial plan (`docs/curated-edition-implementation-plan.md` §2.10).
 
 The facts **builder** (step 3) derives what a source's payload cannot state: a
-stable `Creator.creator_id` from the source and the normalised name, and an
+stable `Creator.creator_id` from the source and the normalised name, an
 `episode` item (`kind="episode"`, season `episode`, `of` and `series_id`) from an
-AniList entry. A facts document only ever states those values.
+AniList entry, and a `TitleEdit` for each segment it removes from a title. A
+facts document only ever states those values.
 """
 from __future__ import annotations
 
@@ -53,6 +54,23 @@ class Creator(CuratedModel):
 
     creator_id: str = Field(min_length=1)
     name: str = Field(min_length=1)
+
+
+#: Why the builder removed a segment from a title (owner, 15 November 2026).
+type TitleEditKind = Literal["outlet", "creator", "hashtags"]
+
+
+class TitleEdit(CuratedModel):
+    """A segment the builder removed from a title, and which name it repeated.
+
+    The owner ruled that a title loses a trailing segment equal to the outlet's
+    name and its trailing hashtags, and that **no other word changes**. Because
+    the paper then prints a word the source did not, the removal is a fact: the
+    reader is owed the reason (page kit §4, design §5.2).
+    """
+
+    kind: TitleEditKind
+    text: str = Field(min_length=1, description="The words removed, with their separator.")
 
 
 class When(CuratedModel):
@@ -156,6 +174,10 @@ class ItemFacts(CuratedModel):
     source_id: str = Field(min_length=1)
     kind: ItemKind
     title: str = Field(min_length=1)
+    title_edits: list[TitleEdit] = Field(
+        default_factory=list,
+        description="What the builder removed from the source's title, in order.",
+    )
     creator: Creator
     outlet: str | None = Field(
         default=None,

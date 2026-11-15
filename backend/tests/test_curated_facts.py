@@ -1,0 +1,462 @@
+"""The facts builder: what each source can state, and the rules it must not break.
+
+Every test here uses a small hand-made payload shaped like the real one the
+plugin stores (`harness-local/agent-workflow/evidence/dk0368/report.md` §"Account
+and sources"), so a red test names one rule rather than one network day.
+
+One negative control per rule: a fact the source does **not** state must come out
+absent, never guessed.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+
+import pytest
+
+from app.curated.contracts.facts import ItemFacts, Picture
+from app.curated.facts import ADAPTERS, FactsError, StoredVersion, build_facts
+from app.curated.facts.titles import creator_id, trim_title
+from app.curated.facts.words import READING_WORDS_PER_MINUTE, count_words
+
+PUBLISHED = "2026-11-13T07:00:00+00:00"
+AT = datetime(2026, 11, 13, 7, 0, tzinfo=UTC)
+
+
+def version(plugin_id: str, payload: dict[str, object], **overrides: object) -> StoredVersion:
+    """One stored item version, as the service will hand it over."""
+    data: dict[str, object] = {
+        "item_id": "i1",
+        "version_id": "v1",
+        "source_id": "src1",
+        "plugin_id": plugin_id,
+        "type": "video" if plugin_id == "youtube" else "article",
+        "title": None,
+        "url": None,
+        "published_at": AT,
+        "payload": payload,
+        "outlet": "BBC News",
+    }
+    data.update(overrides)
+    return StoredVersion(**data)  # type: ignore[arg-type]
+
+
+def substack(**overrides: object) -> dict[str, object]:
+    """A Substack post: the author, the whole body, and a sized CDN picture."""
+    payload: dict[str, object] = {
+        "title": "The ferry adds a 6:10 sailing",
+        "url": "https://harbournotes.substack.com/p/ferry",
+        "summary": "The harbour board met on Tuesday.",
+        "author": "Ana Ruiz",
+        "published_at": PUBLISHED,
+        "body": [
+            {"kind": "paragraph", "text": "The harbour board met on Tuesday."},
+            {"kind": "paragraph", "text": "word " * 300},
+        ],
+        "image": {
+            "url": "https://substackcdn.com/image/fetch/w_1456,c_limit/https%3A%2F%2Fbucketeer-e05bbc84-baa3-437e-9518-adb32be77984.s3.amazonaws.com%2Fpublic%2Fimages%2Fabc_1200x630.jpeg",
+            "alt": "A ferry at the quay",
+        },
+    }
+    payload.update(overrides)
+    return payload
+
+
+def youtube(**overrides: object) -> dict[str, object]:
+    """A video: a stated length, a 4:3 letterboxed still, and a description body."""
+    payload: dict[str, object] = {
+        "title": "How a plane iron is ground",
+        "url": "https://www.youtube.com/watch?v=abc123",
+        "summary": "A quiet half hour at the sharpening bench.",
+        "author": "Cutting Board",
+        "published_at": PUBLISHED,
+        "body": [{"kind": "paragraph", "text": "A quiet half hour at the sharpening bench."}],
+        "image": {
+            "url": "https://i1.ytimg.com/vi/abc123/hqdefault.jpg",
+            "width": 480,
+            "height": 360,
+            "alt": "Thumbnail of How a plane iron is ground",
+        },
+        "video": {
+            "id": "abc123",
+            "channel_title": "Cutting Board",
+            "duration_s": 1814,
+            "duration_source": "watch page",
+        },
+    }
+    payload.update(overrides)
+    return payload
+
+
+def rss(**overrides: object) -> dict[str, object]:
+    """A feed item: full-text body from `content:encoded`, an unsized picture."""
+    payload: dict[str, object] = {
+        "title": "Ferry adds a sailing | BBC News",
+        "url": "https://www.bbc.co.uk/news/ferry",
+        "summary": "A second boat joins the morning run.",
+        "author": "Eric Bangeman",
+        "published_at": PUBLISHED,
+        "body": [
+            {"kind": "paragraph", "text": "A second boat joins the morning run."},
+            {"kind": "paragraph", "text": "Tickets stay the same."},
+            {
+                "kind": "image",
+                "url": "https://ichef.bbci.co.uk/news/800/cpsprodpb/abc.jpg",
+                "alt": "",
+            },
+        ],
+        "image": {"url": "https://ichef.bbci.co.uk/news/240/cpsprodpb/abc.jpg", "alt": ""},
+    }
+    payload.update(overrides)
+    return payload
+
+
+def anilist(**overrides: object) -> dict[str, object]:
+    """An episode notice: the number in the URL, the total only in the sentence."""
+    payload: dict[str, object] = {
+        "title": "Frieren: Episode 5",
+        "url": "https://anilist.co/anime/154587?episode=5",
+        "summary": "Episode 5 of 28 aired Mon 10 Nov · 18:00.",
+        "published_at": PUBLISHED,
+        "image": {
+            "url": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587.jpg"
+        },
+    }
+    payload.update(overrides)
+    return payload
+
+
+# --- The registry -------------------------------------------------------------
+
+
+def test_every_source_the_paper_reads_has_an_adapter() -> None:
+    """A source without an adapter is a source the engine cannot print."""
+    assert set(ADAPTERS) == {"substack", "rss", "youtube", "anilist"}
+
+
+def test_an_unknown_plugin_is_an_error_not_an_empty_item() -> None:
+    """Negative control: a source nobody wrote an adapter for must refuse."""
+    with pytest.raises(FactsError, match="all_events"):
+        build_facts(version("all_events", {"title": "A wake"}))
+
+
+# --- Creator and outlet (rule 1) ----------------------------------------------
+
+
+def test_the_creator_is_the_name_the_source_states() -> None:
+    facts = build_facts(version("substack", substack()))
+    assert facts.creator.name == "Ana Ruiz"
+    assert facts.outlet == "BBC News"
+
+
+def test_a_creator_id_is_stable_and_carries_its_source() -> None:
+    """Two people called Sam are two creators when they write on two sources."""
+    assert creator_id("src1", "Ana  Ruiz") == creator_id("src1", "ana ruiz")
+    assert creator_id("src1", "Sam") != creator_id("src2", "Sam")
+
+
+def test_the_creator_id_is_derived_from_the_source_and_the_normalised_name() -> None:
+    assert creator_id("src1", "Ana Ruiz") == "src1:ana-ruiz"
+
+
+def test_an_outlet_stays_separate_from_the_creator() -> None:
+    """The page prints the publication beside the maker (page kit §4)."""
+    facts = build_facts(version("rss", rss()))
+    assert (facts.creator.name, facts.outlet) == ("Eric Bangeman", "BBC News")
+
+
+# --- Titles (rule 5) ----------------------------------------------------------
+
+
+def test_a_title_loses_a_trailing_segment_that_equals_the_outlet() -> None:
+    facts = build_facts(version("rss", rss()))
+    assert facts.title == "Ferry adds a sailing"
+    assert [(edit.kind, edit.text) for edit in facts.title_edits] == [("outlet", "| BBC News")]
+
+
+def test_a_title_loses_a_trailing_segment_that_equals_its_creator() -> None:
+    """A channel that repeats its own name after a pipe says nothing new."""
+    payload = youtube(title="How a plane iron is ground | Cutting Board")
+    facts = build_facts(version("youtube", payload))
+    assert facts.title == "How a plane iron is ground"
+    assert [edit.kind for edit in facts.title_edits] == ["creator"]
+
+
+def test_trailing_hashtags_are_removed_and_recorded() -> None:
+    payload = youtube(title="A plane iron #woodwork #sharpening")
+    facts = build_facts(version("youtube", payload))
+    assert facts.title == "A plane iron"
+    assert [(edit.kind, edit.text) for edit in facts.title_edits] == [
+        ("hashtags", "#woodwork #sharpening")
+    ]
+
+
+def test_no_other_word_of_a_title_changes() -> None:
+    """Negative control: a pipe inside a title is the source's own wording."""
+    payload = rss(title="Ferry | bus | rail: the timetable")
+    assert build_facts(version("rss", payload)).title == "Ferry | bus | rail: the timetable"
+
+
+def test_a_title_is_never_emptied() -> None:
+    """Negative control: a title that is only the outlet keeps its whole text."""
+    payload = rss(title="| BBC News")
+    assert build_facts(version("rss", payload)).title == "| BBC News"
+
+
+def test_a_trim_names_what_it_removed() -> None:
+    title, edits = trim_title("A ferry | BBC News", outlet="BBC News")
+    assert title == "A ferry"
+    assert [(edit.kind, edit.text) for edit in edits] == [("outlet", "| BBC News")]
+
+
+# --- Length (rule 3) ----------------------------------------------------------
+
+
+def test_a_video_length_is_stated_and_exact_to_the_minute() -> None:
+    facts = build_facts(version("youtube", youtube()))
+    assert facts.length is not None
+    assert (facts.length.value, facts.length.unit, facts.length.source) == (31, "watch", "stated")
+
+
+def test_a_video_with_no_stated_length_prints_none() -> None:
+    """Negative control: no length rather than a guess."""
+    payload = youtube(video={"id": "abc123", "channel_title": "Cutting Board"})
+    facts = build_facts(version("youtube", payload))
+    assert facts.length is None
+
+
+def test_reading_minutes_are_counted_from_the_body_words() -> None:
+    facts = build_facts(version("substack", substack()))
+    assert facts.length is not None
+    assert (facts.length.source, facts.length.unit) == ("counted", "read")
+    words = count_words("The harbour board met on Tuesday.") + 300
+    assert facts.length.value == -(-words // READING_WORDS_PER_MINUTE)
+
+
+def test_a_reading_rate_is_one_number_the_paper_states() -> None:
+    """Brysbaert 2019 (J. Mem. Lang. 109) puts silent reading of English at 238 wpm."""
+    assert READING_WORDS_PER_MINUTE == 238
+
+
+def test_a_part_minute_still_costs_a_minute() -> None:
+    facts = build_facts(version("rss", rss()))
+    assert facts.length is not None
+    assert facts.length.value == 1
+
+
+def test_a_body_of_no_words_has_no_length() -> None:
+    """Negative control: a picture-only body is not a zero-minute article."""
+    payload = substack(summary="", body=[], image={"url": "https://x.test/a_900x600.jpg"})
+    assert build_facts(version("substack", payload)).length is None
+
+
+def test_words_are_counted_per_block_so_a_preview_can_be_priced() -> None:
+    facts = build_facts(version("rss", rss()))
+    assert [block.words for block in facts.body] == [
+        count_words("A second boat joins the morning run."),
+        count_words("Tickets stay the same."),
+        0,
+    ]
+
+
+def test_a_list_counts_its_items() -> None:
+    assert count_words("one two", ["three four five"]) == 5
+
+
+# --- text_extent (rule 4) -----------------------------------------------------
+
+
+def test_a_whole_body_is_full_text() -> None:
+    assert build_facts(version("substack", substack())).text_extent == "full"
+
+
+def test_a_preview_body_is_an_excerpt() -> None:
+    """The one source that can say a body is half a post: Substack's paywall."""
+    payload = substack(paywall={"state": "paid", "body": "preview", "audience": "only_paid"})
+    assert build_facts(version("substack", payload)).text_extent == "excerpt"
+
+
+def test_an_unproved_body_is_an_excerpt_never_a_full_article() -> None:
+    payload = substack(paywall={"state": "unverified", "body": "unknown"})
+    assert build_facts(version("substack", payload)).text_extent == "excerpt"
+
+
+def test_a_summary_with_no_body_is_an_excerpt() -> None:
+    """Negative control: the source's own card copy is not the article."""
+    payload = rss(body=[], image=None)
+    facts = build_facts(version("rss", payload))
+    assert (facts.body, facts.text_extent) == ([], "excerpt")
+
+
+def test_an_item_with_no_text_at_all_has_no_extent() -> None:
+    payload = youtube(body=[], summary="")
+    assert build_facts(version("youtube", payload)).text_extent == "none"
+
+
+# --- Kind, series and episode (rule 2) ----------------------------------------
+
+
+def test_an_anilist_episode_is_an_episode() -> None:
+    facts = build_facts(version("anilist", anilist()))
+    assert (facts.kind, facts.series, facts.series_id, facts.episode, facts.of) == (
+        "episode",
+        "Frieren",
+        "anilist:154587",
+        5,
+        28,
+    )
+
+
+def test_the_episode_total_may_be_unstated() -> None:
+    payload = anilist(summary="Episode 5 aired Mon 10 Nov · 18:00.")
+    facts = build_facts(version("anilist", payload))
+    assert (facts.episode, facts.of) == (5, None)
+
+
+def test_a_media_entry_with_no_episode_number_is_an_article() -> None:
+    """Negative control: a trending title has no episode, so it states none."""
+    payload = anilist(
+        title="Frieren", url="https://anilist.co/anime/154587", summary="Trending anime on AniList."
+    )
+    facts = build_facts(version("anilist", payload))
+    assert (facts.kind, facts.episode, facts.of) == ("article", None, None)
+
+
+def test_an_episode_number_is_read_from_the_url_before_the_title() -> None:
+    """Structured first: the address says episode 6, the title still says 5."""
+    payload = anilist(url="https://anilist.co/anime/154587?episode=6")
+    assert build_facts(version("anilist", payload)).episode == 6
+
+
+def test_a_title_suffix_alone_cannot_make_a_series_id() -> None:
+    """Negative control: a favourite names an id, and the title states none."""
+    payload = anilist(url="https://anilist.co/user/ana/animelist?coming=2026-11-13")
+    facts = build_facts(version("anilist", payload))
+    assert (facts.kind, facts.series_id) == ("article", None)
+
+
+def test_an_anilist_listing_states_the_outlet_because_it_names_no_maker() -> None:
+    payload = anilist(
+        title="Coming up on your list",
+        url="https://anilist.co/user/ana/animelist?coming=2026-11-13",
+        summary="2 episodes air in the next 7 days.",
+        body=[{"kind": "list", "ordered": False, "items": ["Frieren, episode 6"]}],
+    )
+    facts = build_facts(version("anilist", payload))
+    assert (facts.kind, facts.creator.name) == ("article", "BBC News")
+
+
+def test_a_video_is_a_video_and_a_feed_item_is_an_article() -> None:
+    assert build_facts(version("youtube", youtube())).kind == "video"
+    assert build_facts(version("rss", rss())).kind == "article"
+
+
+# --- Pictures (rule 6) --------------------------------------------------------
+
+
+def test_a_cdn_url_states_the_pixel_size() -> None:
+    facts = build_facts(version("substack", substack()))
+    assert facts.picture is not None
+    assert (facts.picture.px_w, facts.picture.px_h, facts.picture.aspect) == (1200, 630, "40:21")
+
+
+def test_a_picture_with_no_stated_size_has_none() -> None:
+    """Negative control: 0 of 17 RSS lead pictures state a size in the store."""
+    facts = build_facts(version("rss", rss()))
+    assert facts.picture is not None
+    assert (facts.picture.url, facts.picture.px_w, facts.picture.px_h) == (
+        "https://ichef.bbci.co.uk/news/240/cpsprodpb/abc.jpg",
+        None,
+        None,
+    )
+
+
+def test_a_body_picture_is_a_picture_of_its_own() -> None:
+    facts = build_facts(version("rss", rss()))
+    block = facts.body[2]
+    assert block.picture is not None
+    assert block.picture.url == "https://ichef.bbci.co.uk/news/800/cpsprodpb/abc.jpg"
+
+
+def test_a_video_still_is_the_sixteen_by_nine_form() -> None:
+    """The API states hqdefault: 480x360 with black bars. mqdefault is true 16:9."""
+    facts = build_facts(version("youtube", youtube()))
+    assert facts.picture is not None
+    assert facts.picture.url == "https://i.ytimg.com/vi/abc123/mqdefault.jpg"
+    assert (facts.picture.px_w, facts.picture.px_h, facts.picture.aspect) == (320, 180, "16:9")
+    assert facts.picture.kind == "video still"
+
+
+def test_a_stated_sixteen_by_nine_thumbnail_is_kept_as_stated() -> None:
+    """Negative control: a payload that already states a 16:9 still is not rebuilt."""
+    payload = youtube(
+        image={
+            "url": "https://i.ytimg.com/vi/abc123/maxresdefault.jpg",
+            "width": 1280,
+            "height": 720,
+        }
+    )
+    facts = build_facts(version("youtube", payload))
+    assert facts.picture is not None
+    assert (facts.picture.url, facts.picture.px_w) == (
+        "https://i.ytimg.com/vi/abc123/maxresdefault.jpg",
+        1280,
+    )
+
+
+def test_a_picture_states_no_kind_the_source_never_gave() -> None:
+    """Only a video names its picture: `thumbnails` is the source's own word."""
+    facts = build_facts(version("rss", rss()))
+    assert facts.picture is not None
+    assert facts.picture.kind is None
+
+
+def test_a_picture_carries_no_colour_because_nothing_computed_one() -> None:
+    facts = build_facts(version("substack", substack()))
+    assert facts.picture is not None
+    assert (facts.picture.colour, facts.picture.label) == (None, None)
+
+
+def test_picture_is_none_when_the_source_states_none() -> None:
+    payload = substack(image=None)
+    assert build_facts(version("substack", payload)).picture is None
+
+
+# --- Time, language and the contract -----------------------------------------
+
+
+def test_a_date_is_the_instant_the_source_published() -> None:
+    facts = build_facts(version("rss", rss()))
+    assert facts.when is not None
+    assert (facts.when.at, facts.when.kind) == (AT, "published")
+
+
+def test_an_item_with_no_date_states_none() -> None:
+    assert build_facts(version("anilist", anilist(), published_at=None)).when is None
+
+
+def test_language_is_stated_only_when_the_source_states_it() -> None:
+    assert build_facts(version("rss", rss())).language is None
+    facts = build_facts(
+        version("youtube", youtube(video={"id": "abc123", "default_language": "ja"}))
+    )
+    assert facts.language == "ja"
+
+
+def test_every_fact_names_the_version_it_came_from() -> None:
+    facts = build_facts(version("rss", rss(), item_id="i9", version_id="v9", source_id="src9"))
+    assert (facts.item_id, facts.version_id, facts.source_id) == ("i9", "v9", "src9")
+    assert facts.schema_version == "1"
+
+
+def test_a_deck_is_the_source_copy_the_body_does_not_already_print() -> None:
+    """The first paragraph is the summary 23 of 27 times; printing both repeats it."""
+    assert build_facts(version("rss", rss())).deck is None
+    payload = substack(summary="A one-line standfirst the body never repeats.")
+    assert build_facts(version("substack", payload)).deck == payload["summary"]
+
+
+def test_the_built_facts_are_a_contract_model() -> None:
+    facts = build_facts(version("substack", substack()))
+    assert isinstance(facts, ItemFacts)
+    assert isinstance(facts.picture, Picture)
