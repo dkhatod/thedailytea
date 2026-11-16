@@ -561,6 +561,10 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
 - **The rundown is set like the mockup** *(owner, 16 November)*: group heads (`To read`,
   `To watch`, ...), their counts, and the rows align to the column grid and the type of
   `docs/mockups/curated-edition/magazine.html`'s rundown, not a looser approximation.
+- **The rundown's size** *(owner, 16 November)*: the rundown prints the best rows by weight,
+  about two pages' worth (a provisional number), then one line per source for the rest
+  (`BBC News, 31 more`), each opening that source's items in the reader. Every item stays
+  reachable; none is printed twice.
 - **Parity rule:** no line over 1 px on a frozen fixture; at most one line in 200 over 1 px
   on real corpus text.
 
