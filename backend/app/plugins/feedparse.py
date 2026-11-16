@@ -35,6 +35,11 @@ CONTENT = "{http://purl.org/rss/1.0/modules/content/}"
 
 # Summaries are for the item card, not for reading. Keep them short.
 _SUMMARY_MAX = 500
+
+#: The shortest summary worth fetching a story for (ADR-0091 amendment 01). A feed that
+#: states only a label — "Comments", the Hacker News shape — adds nothing to fetch, so
+#: the entry stays dropped; BBC's one-line description (about twenty words) does not.
+STORY_MIN_SUMMARY_WORDS = 5
 FEED_ACCEPT = "application/rss+xml, application/atom+xml, application/xml;q=0.9, */*;q=0.5"
 _TAG_RE = re.compile(r"<[^>]+>")
 _SPACE_RE = re.compile(r"\s+")
@@ -65,9 +70,20 @@ def http_failure(status: int) -> TypedFailure | None:
 
 
 def parse_feed(
-    document: bytes, *, full_text: bool = True, include_images: bool = True
+    document: bytes,
+    *,
+    full_text: bool = True,
+    include_images: bool = True,
+    stories: bool = False,
 ) -> FetchResult:
-    """Parse RSS 2.0, RSS 1.0 or Atom bytes into items, or a `parse_error`."""
+    """Parse RSS 2.0, RSS 1.0 or Atom bytes into items, or a `parse_error`.
+
+    `stories` says the caller will fetch the article an entry only summarises
+    (ADR-0091). Without it, an entry that states a link and a summary but no full
+    content is dropped (ADR-0010 §2: a full-text source with no text is not an
+    item). BBC News's own feed is exactly that shape — 33 entries, a description
+    and a link each — so with `stories`, the entry is kept and the fetch fills it.
+    """
     if b"<!ENTITY" in document:
         return TypedFailure("parse_error", "feed declares entities")
     try:
@@ -77,7 +93,7 @@ def parse_feed(
 
     if root.tag == f"{ATOM}feed":
         entries = [
-            _atom_entry(e, full_text=full_text, include_images=include_images)
+            _atom_entry(e, full_text=full_text, include_images=include_images, stories=stories)
             for e in root.findall(f"{ATOM}entry")
         ]
     elif root.tag == "rss" or root.tag.endswith("RDF"):
@@ -85,7 +101,10 @@ def parse_feed(
         nodes = channel.findall("item") if channel is not None else []
         if not nodes:  # RSS 1.0 puts items beside the channel
             nodes = [n for n in root if n.tag.endswith("item")]
-        entries = [_rss_item(n, full_text=full_text, include_images=include_images) for n in nodes]
+        entries = [
+            _rss_item(n, full_text=full_text, include_images=include_images, stories=stories)
+            for n in nodes
+        ]
     else:
         return TypedFailure("parse_error", "not an RSS or Atom document")
 
@@ -94,6 +113,11 @@ def parse_feed(
 
 def _text(node: ET.Element | None) -> str:
     return (node.text or "").strip() if node is not None else ""
+
+
+def _worth_a_story(summary: str) -> bool:
+    """Whether a text-less entry states enough to be worth fetching its article."""
+    return len(summary.split()) >= STORY_MIN_SUMMARY_WORDS
 
 
 def _summary(raw: str) -> str:
@@ -547,12 +571,19 @@ def _item(
 
 
 def _rss_item(
-    node: ET.Element, *, full_text: bool = True, include_images: bool = True
+    node: ET.Element, *,
+    full_text: bool = True,
+    include_images: bool = True,
+    stories: bool = False,
 ) -> Item | None:
     link = _text(node.find("link"))
     encoded = _text(node.find(f"{CONTENT}encoded"))
     body = article_blocks(encoded, url=link or None) if full_text else []
-    if full_text and not body:  # full content requested, found none: not an item (ADR-0010 §2)
+    summary = _summary(_text(node.find("description")))
+    # Full content requested and none stated: not an item (ADR-0010 §2), unless the
+    # caller will fetch the story this entry summarises and there is a summary to be
+    # worth fetching (ADR-0091 amendment 01).
+    if full_text and not body and not (stories and _worth_a_story(summary)):
         return None
     if not include_images:
         body = [b for b in body if b.get("kind") != "image"]
@@ -563,7 +594,7 @@ def _rss_item(
         title=_text(node.find("title")),
         url=link,
         published_at=published,
-        summary=_summary_from_blocks(body) or _summary(_text(node.find("description"))),
+        summary=_summary_from_blocks(body) or summary,
         author=_text(node.find(f"{DC}creator")) or _text(node.find("author")),
         body=body,
     )
@@ -579,7 +610,10 @@ def _atom_content(node: ET.Element) -> str:
 
 
 def _atom_entry(
-    node: ET.Element, *, full_text: bool = True, include_images: bool = True
+    node: ET.Element, *,
+    full_text: bool = True,
+    include_images: bool = True,
+    stories: bool = False,
 ) -> Item | None:
     url = ""
     for link in node.findall(f"{ATOM}link"):
@@ -590,17 +624,17 @@ def _atom_entry(
         _text(node.find(f"{ATOM}updated"))
     )
     body = article_blocks(_atom_content(node), url=url or None) if full_text else []
-    if full_text and not body:  # full content requested, found none: not an item (ADR-0010 §2)
-        return None
+    summary = _summary(_text(node.find(f"{ATOM}summary")))
+    if full_text and not body and not (stories and _worth_a_story(summary)):
+        return None  # ADR-0010 §2, or ADR-0091's story when there is one to fetch
     if not include_images:
         body = [b for b in body if b.get("kind") != "image"]
-    summary = _text(node.find(f"{ATOM}summary"))
     return _item(
         external_id=_text(node.find(f"{ATOM}id")) or url,
         title=_text(node.find(f"{ATOM}title")),
         url=url,
         published_at=published,
-        summary=_summary_from_blocks(body) or _summary(summary),
+        summary=_summary_from_blocks(body) or summary,
         author=_text(node.find(f"{ATOM}author/{ATOM}name")),
         body=body,
     )

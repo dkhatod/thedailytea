@@ -253,9 +253,41 @@ async def test_fetch_reads_the_configured_url(rss) -> None:
         seen.append(str(request.url))
         return httpx.Response(200, content=SUBSTACK_RSS)
 
-    items = await rss.fetch(_ctx(handler), {"url": "https://example.substack.com/feed"})
+    items = await rss.fetch(
+        _ctx(handler), {"url": "https://example.substack.com/feed", "fetch_full_story": False}
+    )
     assert seen == ["https://example.substack.com/feed"]
     assert isinstance(items, list) and len(items) == 2
+
+
+async def test_the_feed_fetches_a_story_its_entry_only_summarised(rss) -> None:
+    """ADR-0091: on by default, robots.txt first, and the body becomes the story."""
+    story = (
+        "<html><body><article><h1>Second post</h1>"
+        + "".join(f"<p>Paragraph {n} of the story, with its own words in it.</p>" for n in range(8))
+        + "</article></body></html>"
+    ).encode()
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        seen.append(url)
+        if url.endswith("/robots.txt"):
+            return httpx.Response(404)
+        if url == "https://example.substack.com/p/second-post":
+            return httpx.Response(200, content=story)
+        return httpx.Response(200, content=SUBSTACK_RSS)
+
+    items = await rss.fetch(_ctx(handler), {"url": "https://example.substack.com/feed"})
+    assert isinstance(items, list)
+    story_item = next(i for i in items if i["title"] == "Second post")
+    assert story_item["payload"]["story"]["state"] == "fetched"
+    assert story_item["payload"]["story"]["words"] > 40
+    assert "Paragraph 0 of the story" in " ".join(
+        str(block.get("text") or "") for block in story_item["payload"]["body"]
+    )
+    assert seen[0] == "https://example.substack.com/feed"
+    assert "https://example.substack.com/robots.txt" in seen
 
 
 async def test_fetch_threads_extraction_settings_from_config(rss) -> None:

@@ -95,6 +95,25 @@ class BodyEdit(CuratedModel):
     )
 
 
+#: What a feed's attempt to fetch the story behind an entry came to (ADR-0091).
+#: `fetched` is a story the paper holds; `robots`, `paywall` and `failed` are the three
+#: honest refusals; `capped` is "next run"; `skipped` is "this version was already read".
+type StoryState = Literal["fetched", "robots", "paywall", "failed", "capped", "skipped"]
+
+
+class StoryFetch(CuratedModel):
+    """A feed entry's story, and what happened when the source went to read it.
+
+    The planner never prints this as prose: the *outcome* is a fact, so a reader of the
+    record can see why a story printed as a summary (ADR-0091 rule 7). `words` is the
+    story's own length, stated only when the extraction measured one.
+    """
+
+    state: StoryState
+    url: str | None = Field(default=None, min_length=1)
+    words: int | None = Field(default=None, ge=0)
+
+
 class When(CuratedModel):
     """When the item happened: an instant, and what kind of instant it is.
 
@@ -233,6 +252,9 @@ class ItemFacts(CuratedModel):
     of: Annotated[int, Field(ge=1)] | None = None
     length: Length | None = None
     body: list[BodyBlock] = Field(default_factory=list)
+    story: StoryFetch | None = Field(
+        default=None, description="What the feed's story fetch came to, when it tried (ADR-0091)."
+    )
     tracks: list[str] = Field(default_factory=list)
     picture: Picture | None = None
     lead_colour: HexColour | None = Field(

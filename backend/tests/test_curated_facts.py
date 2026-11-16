@@ -426,6 +426,29 @@ def test_link_chrome_alone_leaves_a_whole_body_whole() -> None:
     assert [edit.text for edit in facts.body_edits] == ["Comments"]
 
 
+# --- A fetched story (ADR-0091) -----------------------------------------------
+
+
+def test_a_fetched_story_is_a_fact_on_the_item() -> None:
+    """The outcome is recorded so a reader of the record can see why a story is short."""
+    payload = rss(story={"state": "fetched", "url": "https://example.test/story", "words": 812})
+    story = build_facts(version("rss", payload)).story
+    assert story is not None
+    assert (story.state, story.url, story.words) == ("fetched", "https://example.test/story", 812)
+
+
+def test_a_refusal_is_a_fact_too() -> None:
+    payload = rss(story={"state": "paywall", "url": "https://example.test/story", "words": 40})
+    assert build_facts(version("rss", payload)).story.state == "paywall"
+
+
+def test_a_state_the_contract_does_not_carry_is_no_fact() -> None:
+    """Negative control: an unknown outcome is not guessed at."""
+    assert build_facts(version("rss", rss(story={"state": "maybe"}))).story is None
+    assert build_facts(version("rss", rss(story=None))).story is None
+    assert build_facts(version("rss", rss())).story is None
+
+
 # --- A publisher's promotion (rule 6) -----------------------------------------
 
 

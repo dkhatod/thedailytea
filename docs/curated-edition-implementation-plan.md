@@ -382,6 +382,9 @@ Tasks in order, each with its proof:
 
 ### Step 6. The reader's choices and the new paper settings
 - **Deliver:** presets, time, catch up or read, article mode and colour, set in the reader.
+  The sources card offers suggestion groups (News, Tech, Video and so on) that the reader taps
+  to follow; nothing is followed automatically. News starts with BBC News and Ars Technica
+  *(owner, 16 November)*.
   A changed choice makes a new edition. The four-card paper settings of design §6.4
   (sources, editions, reading, look), with the look card's options generated from what the
   style declares. The old settings screen is not extended; it is removed at step 9.
