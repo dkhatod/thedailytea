@@ -104,26 +104,75 @@
   .cols{display:grid;grid-template-columns:minmax(0,322px) minmax(0,1fr);gap:0 46px;align-items:start;margin-top:26px}
   .cols>.col{min-width:0}
 
-  /* when your paper arrives: one line per arrival */
-  .er{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 9px;width:100%;background:none;border:0;border-bottom:1px solid var(--rule);padding:11px 0;text-align:left;font:600 15.5px/1.25 var(--display)}
-  .er:hover .t{color:var(--accent)}
+  /* when your paper arrives: one line per arrival, and a desktop editor under the row */
+  .erwrap{border-bottom:1px solid var(--rule)}
+  .erwrap.open,.drowwrap.open{background:color-mix(in srgb,var(--ink) 4%,transparent)}
+  .er{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 9px;width:100%;background:none;border:0;padding:11px 0;text-align:left;font:600 15.5px/1.25 var(--display)}
   .er .sep::before{content:"·";color:var(--muted);font-weight:400;margin-right:9px}
   .er .nm2{font:400 12.5px var(--text);color:var(--muted)}
   .er .x{color:var(--muted);font-size:13px;margin-left:auto}
   .add{background:none;border:0;padding:12px 0;font:600 14px var(--display);color:var(--accent)}
 
-  /* desks: drawing + one line */
-  .drow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1px 12px;align-items:center;width:100%;background:none;border:0;border-bottom:1px solid var(--rule);padding:8px 0;text-align:left}
-  .drow:hover .dn{color:var(--accent)}
-  .drow .art{grid-row:1/3;color:var(--ink)}
+  /* sections: grip, drawing + one line */
+  .drowwrap{border-bottom:1px solid var(--rule)}
+  .drow{position:relative;display:grid;grid-template-columns:minmax(0,1fr);align-items:center;padding:8px 0}
+  .drow .grip{position:absolute;left:-22px;top:8px;display:grid;place-items:center;width:16px;height:26px;background:none;border:0;padding:0;color:var(--muted);opacity:0;cursor:grab;transition:opacity 120ms var(--ease)}
+  .drow .grip:active{cursor:grabbing}
+  .drow .dmain{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1px 12px;align-items:center;width:100%;background:none;border:0;padding:0;text-align:left}
+  .drow .dmain .art{grid-row:1/3;color:var(--ink)}
   .drow .dn{font:600 18px/1.15 var(--display);display:flex;align-items:baseline;gap:8px}
   .drow .dinfo{grid-column:2;font:400 13px var(--text);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .drow .dinfo b{font:600 13px var(--text);color:var(--ink)}
   .drow .who{color:var(--muted)}
   .drow.hid .dn,.drow.hid .how{opacity:.45;text-decoration:line-through}
   .drow .hidtag{font:600 10.5px var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--bad)}
+  /* the drop line sits on the edge of the row it would land beside */
+  .drow.dl-before{box-shadow:inset 0 2px 0 var(--accent)}
+  .drow.dl-after{box-shadow:inset 0 -2px 0 var(--accent)}
+  .drow.dragging{opacity:.45}
+  .movebar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;background:var(--stock);color:var(--chalk);font:600 12px/1 var(--display)}
+  .movebar button{background:none;border:1px solid color-mix(in srgb,var(--chalk) 40%,transparent);color:var(--chalk);border-radius:2px;padding:5px 9px;font:600 12px var(--display)}
+  .mmove{display:flex;gap:6px;padding:2px 0 4px}
+  .mmove button{background:none;border:1px solid var(--rule);border-radius:2px;padding:5px 9px;font:600 12.5px var(--display)}
   .hint{display:flex;align-items:baseline;gap:9px;padding:11px 0;border-bottom:1px solid var(--rule);font:400 13px var(--text);color:var(--muted)}
   .hint .art{color:var(--muted);opacity:.5}
+
+  /* inline editors: the same facts as the sheet, opened in place on a desktop */
+  .pedit,.iedit{display:flex;flex-direction:column;gap:12px;padding:14px 14px 16px;border-top:1px solid var(--rule);background:color-mix(in srgb,var(--ink) 3%,transparent)}
+  .pedit>.grp,.iedit>.grp{display:flex;flex-direction:column;gap:9px;border-top:1px solid var(--rule);padding-top:12px}
+  .pedit>.grp:first-of-type,.iedit>.grp:first-of-type{border-top:0;padding-top:0}
+  .pedit .lb,.iedit .lb,.sidep .lb{font:600 11.5px/1 var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .pedit .acts,.iedit .acts,.sidep .acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .pedit-top{display:flex;align-items:center;gap:18px}
+  .pedit-facts{display:flex;flex-direction:column;gap:7px}
+  .pedit .bigart{flex:none;color:var(--ink)}
+  .pedit .row,.iedit .row{display:flex;gap:8px;align-items:center}
+  .pedit .btn.sp,.iedit .btn.sp{margin-left:auto}
+  .pedit .chips .tg,.iedit .chips .tg{padding:5px 8px;font-size:12px}
+  .pedit .chips,.iedit .chips{gap:6px}
+
+  /* the source panel: the Library's rows are virtualised, so a panel keeps them where they are */
+  .sidep{position:absolute;top:0;right:0;bottom:0;width:392px;z-index:20;display:flex;flex-direction:column;gap:14px;
+    padding:22px 22px 28px;background:var(--paper);border-left:1px solid var(--rule);box-shadow:-20px 0 44px -34px #000b;overflow:auto}
+  .sidep .sh{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+  .sidep .sh b{font:600 22px/1.1 var(--display)}
+  .sidep .sh button{background:none;border:0;font:600 13px var(--display);color:var(--muted);padding:0}
+  .sidep .sub{font:400 14px var(--text);color:var(--muted);margin-top:-6px}
+  .sidep .grp{display:flex;flex-direction:column;gap:9px;border-top:1px solid var(--rule);padding-top:13px}
+  .sidep .btn.bad{align-self:flex-start}
+  /* a 392 px panel has no room for a name and two menus on one line */
+  .sidep .prow{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .sidep .prow .pick{grid-column:1/-1}
+  .sidep .prow select{max-width:none}
+
+  /* a mouse is the only thing that hovers; a desktop shows the grip, a phone shows it too (it is the long-press target) */
+  body[data-w=desk] .er:hover .t{color:var(--accent)}
+  body[data-w=desk] .drow:hover .dn{color:var(--accent)}
+  body[data-w=desk] .drow:hover .grip,body[data-w=desk] .drow:focus-within .grip{opacity:1}
+  body[data-w=phone] .drow .grip{opacity:1;cursor:default}
+  /* a desktop never gets a sheet rising from the bottom: its dialogs sit in the middle */
+  body[data-w=desk] .ov{align-items:center}
+  body[data-w=desk] .ov .sheet{width:min(560px,92%);max-height:82%;box-shadow:0 24px 60px -24px #000c}
 
   /* a desk's format drawn as a page */
   .art{display:block;flex:none}
@@ -277,7 +326,7 @@
   .picklist .more{padding:7px 11px;font:400 12.5px var(--text);color:var(--muted)}
 
   /* the change toast with Undo */
-  .toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;background:var(--chrome);color:#f2ede0;font:600 13px var(--display);padding:10px 14px;border-radius:99px;box-shadow:0 10px 30px -12px #000b}
+  .toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:45;display:flex;align-items:center;gap:12px;background:var(--chrome);color:#f2ede0;font:600 13px var(--display);padding:10px 14px;border-radius:99px;box-shadow:0 10px 30px -12px #000b}
   .toast button{background:none;border:0;color:var(--soft);font:600 13px var(--display);padding:0}
 
   /* narrow container: phone, or a narrow window */
@@ -509,9 +558,12 @@ function fmtArt(f,scale=1){
 /* ============================================================== state */
 const done={feature:0,bundle:0,move:0,when:0,look:0,list:0};
 let screen='paper', last=null, sel=new Set(), rec=null;
+let openSec=null, openWhen=null, sideId=null, moveMode=null, dragFrom=null, dropAt=null;
+const isDesk=()=>$('#app').dataset.w!=='phone';
 let lib={mode:'browse',q:'',chip:'',desk:'',kind:'',bundle:'',group:'',key:'',paper:''}, F=[], libMs=0;
 function commit(label,doIt,undoIt){
-  doIt(); AC.p=null; last={label,undo:()=>{undoIt();AC.p=null;last=null;paint()}}; paint();
+  doIt(); AC.p=null; last={label,undo:()=>{undoIt();AC.p=null;last=null;paint()},at:Date.now()}; paint();
+  clearTimeout(commit.t); commit.t=setTimeout(()=>{last=null;paintToast()},3600);
 }
 const nf=n=>n.toLocaleString('en-GB');
 const rate=i=>S.quiet[i]?'silent '+S.why[i]:S.wk[i]>=7?Math.round(S.wk[i]/7)+'/day':S.wk[i]>=1?S.wk[i].toFixed(1).replace('.0','')+'/wk':'~1/mo';
@@ -529,7 +581,7 @@ const leadWith=s=>`<div class="lead l-${s.l}" style="--bg:${s.bg};--ink:${s.ink}
 function srow(i,{ck=false,style='',p=null}={}){
   const t=p?p.treat[i]:0;
   return `<div class="srow" data-id="${i}" style="${style}">${ck?`<input type="checkbox" class="ck" data-act="ck" data-id="${i}" ${sel.has(i)?'checked':''} aria-label="Select ${S.name[i]}">`:''}
-    <button class="nm" data-act="sheet" data-id="${i}"><b>${starred(i)?'<span class="st">★</span>':''}${S.name[i]}</b><small>${S.writer[i]}</small></button>
+    <button class="nm" data-act="opensrc" data-id="${i}"><b>${starred(i)?'<span class="st">★</span>':''}${S.name[i]}</b><small>${S.writer[i]}</small></button>
     <span class="mt num">${KINDS[S.kind[i]]} · ${S.fail[i]?`<em>failing: ${S.why[i]}</em>`:rate(i)}</span>
     <span class="tr">${t?TREAT[t]:''}</span></div>`;
 }
@@ -543,7 +595,7 @@ function paintPaper(){
       <div class="m"><button class="btn go" data-act="preview">Preview</button></div></header>
     <div class="cols">
       <div class="col sec"><div class="hd"><h2>When your paper arrives</h2></div>
-        ${P.eds.map((e,k)=>arrivalRow(e,k)).join('')}
+        ${P.eds.map((e,k)=>arrivalBlock(e,k)).join('')}
         <button class="add" data-act="addtime">Add a time</button>
       </div>
       <div class="col sec"><div class="hd"><h2>Sections of your paper</h2><button class="i" data-help="A section is how the paper is organized. The count is how many items from this section make today's paper. Tap a row to rename it, change its format, hide it or move it.">i</button></div>
@@ -553,15 +605,31 @@ function paintPaper(){
     <section class="sec" style="margin-top:34px"><div class="hd"><h2>Look</h2><span class="r">Today's lead page</span></div>
       ${lookGallery()}</section></div>`;
 }
-function arrivalRow(e,k){
+function arrivalBlock(e,k){
+  const open=openWhen===k&&isDesk();
+  return `<div class="erwrap ${open?'open':''}">${arrivalRow(e,k,open)}${open?arrivalEdit(e,k):''}</div>`;
+}
+function arrivalRow(e,k,open){
   const minutes=e.min===0?'No length':`${e.min} min`;
-  return `<button class="er" data-act="wopen" data-k="${k}">
+  return `<button class="er" data-act="wopen" data-k="${k}" aria-expanded="${open}">
     <span class="t">${e.days}</span><span class="t sep">${e.time}</span><span class="t sep">${minutes}</span>
-    ${e.name?`<span class="nm2">${e.name}</span>`:''}<span class="x">▸</span></button>`;
+    ${e.name?`<span class="nm2">${e.name}</span>`:''}<span class="x">${open?'▾':'>'}</span></button>`;
+}
+function arrivalEdit(e,k){
+  const custom=!MINUTES.includes(e.min);
+  return `<div class="iedit" role="region" aria-label="When your paper arrives">
+    <div class="grp"><span class="lb">Days</span><div class="chips">${['Weekdays','Saturday','Sunday','Daily'].map(d=>`<button class="tg" data-act="eday" data-k="${k}" data-v="${d}" aria-pressed="${e.days===d}">${d}</button>`).join('')}</div></div>
+    <div class="grp"><span class="lb">Time</span><div class="row"><input class="sel" type="time" value="${e.time}" data-act="etime" data-k="${k}" aria-label="Time"></div></div>
+    <div class="grp"><span class="lb">Length</span><div class="chips">${MINUTES.map(m=>`<button class="tg" data-act="emin" data-k="${k}" data-v="${m}" aria-pressed="${e.min===m}">${m} min</button>`).join('')}
+      <input class="sel" type="number" min="1" max="240" step="5" value="${custom?e.min:''}" placeholder="Custom" data-act="eminc" data-k="${k}" aria-label="Custom minutes" style="width:96px"></div></div>
+    <div class="grp"><span class="lb">Name · optional</span><input class="txt" data-act="ename" data-k="${k}" value="${e.name||''}" placeholder="Morning tea" aria-label="Name"></div>
+    <div class="acts">${P.eds.length>1?`<button class="btn bad" data-act="edel" data-k="${k}">Remove this time</button>`:''}
+      <button class="btn sp" data-act="closewhen">Done</button></div></div>`;
 }
 function deskColumn(){
   const shown=deskRowsOf(P), rows=[];
-  shown.forEach(d=>rows.push(deskRow(d)));
+  if(moveMode!==null&&!isDesk())rows.push(`<div class="movebar"><span>Moving ${deskName(P,moveMode)} · use the arrows</span><button data-act="movdone">Done</button></div>`);
+  shown.forEach(d=>{rows.push(deskRow(d));if(openSec===d&&isDesk())rows.push(sectionEdit(d))});
   const absent=[0,1,2,3,4].filter(d=>!shown.includes(d));
   if(absent.length){const a=absent[0], nm=deskName(P,a), fm=fmtOf(P,a);
     rows.push(`<div class="hint">${fmtArt(fm,.5)}<span>${nm} appears when you follow ${DESKS[a].hint}</span></div>`);}
@@ -575,10 +643,37 @@ function deskRow(d){
   const more=Math.max(0,printed-top.length);
   const line=top.length?`<b>${printed} today</b><span class="who"> · ${top.join(', ')}${more?' +'+nf(more):''}</span>`:`<b>0 today</b>`;
   const hid=P.desk[deskKey(d)]&&P.desk[deskKey(d)].hidden;
-  return `<button class="drow ${hid?'hid':''}" data-act="dopen" data-d="${d}">
-    ${fmtArt(fmt,1)}
-    <span class="dn">${name}${hid?'<span class="hidtag">Hidden</span>':''}</span>
-    <span class="dinfo">${deskHow(P,d)} · ${line}</span></button>`;
+  const open=openSec===d&&isDesk();
+  const arrows=moveMode===d?`<div class="mmove"><button data-act="mmove" data-d="${d}" data-v="-1" aria-label="Move ${name} up">▲ up</button><button data-act="mmove" data-d="${d}" data-v="1" aria-label="Move ${name} down">▼ down</button></div>`:'';
+  return `<div class="drowwrap ${open?'open':''}"><div class="drow ${hid?'hid':''} ${dragFrom===d?'dragging':''}" data-d="${d}">
+    <button class="grip" draggable="true" data-grip="${d}" aria-label="Reorder ${name}" title="Drag to reorder · Alt+↑/↓">${GRIP}</button>
+    <button class="dmain" data-act="dopen" data-d="${d}" aria-expanded="${open}">
+      ${fmtArt(fmt,1)}
+      <span class="dn">${name}${hid?'<span class="hidtag">Hidden</span>':''}</span>
+      <span class="dinfo">${deskHow(P,d)} · ${line}</span></button>
+  </div>${arrows}</div>`;
+}
+const GRIP='<svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true"><g fill="currentColor"><circle cx="2.5" cy="3" r="1.3"/><circle cx="7.5" cy="3" r="1.3"/><circle cx="2.5" cy="8" r="1.3"/><circle cx="7.5" cy="8" r="1.3"/><circle cx="2.5" cy="13" r="1.3"/><circle cx="7.5" cy="13" r="1.3"/></g></svg>';
+function sectionEdit(d){
+  const name=deskName(P,d), fmt=fmtOf(P,d), s=deskStats(P,d);
+  const hid=!!(P.desk[deskKey(d)]&&P.desk[deskKey(d)].hidden);
+  return `<div class="pedit" role="region" aria-label="${name}">
+    <div class="pedit-top">
+      <span class="bigart">${fmtArt(fmt,2.2)}</span>
+      <div class="pedit-facts"><span class="lb num">${nf(s.n)} sources · ${capOf(P,d)} in today&rsquo;s paper</span>
+        <span class="lb">${deskHow(P,d)}</span></div>
+    </div>
+    <div class="grp"><span class="lb">Name</span><input class="txt" id="dname" data-act="dname" data-d="${d}" value="${name}" aria-label="Section name"></div>
+    <div class="grp"><span class="lb">Format · choose by picture</span>
+      <div class="fmts">${Object.keys(FORMATS).map(f=>`<button class="fmt" data-act="dfmt" data-d="${d}" data-v="${f}" aria-pressed="${fmt===f}">${fmtArt(f,.8)}<b>${FORMATS[f]}</b></button>`).join('')}</div></div>
+    <div class="grp"><span class="lb">Place in the paper</span>
+      <div class="acts">
+        <button class="btn" data-act="dorder" data-d="${d}" data-v="-1">Move up</button>
+        <button class="btn" data-act="dorder" data-d="${d}" data-v="1">Move down</button>
+        <button class="btn" data-act="dhide" data-d="${d}">${hid?'Show in the paper':'Hide from the paper'}</button>
+        <button class="btn sp" data-act="closesec">Done</button>
+      </div></div>
+  </div>`;
 }
 function lookGallery(){
   return `<div class="gal">${STYLES.map(s=>`<button class="gt" data-act="style" data-v="${s.id}" aria-pressed="${P.style===s.id}">${leadWith(s)}<span class="nmx">${s.n}<small>${s.g} · ${s.s}</small></span></button>`).join('')}</div>`;
@@ -737,6 +832,31 @@ function paintReader(){
   </div></div>`;
 }
 
+/* one row per paper: checkbox · paper · section · treatment (sheet on a phone, panel on a desktop) */
+function paperRows(i){
+  return PAPERS.map((p,pi)=>{
+    const fed=inPaper(p,i);
+    return `<div class="prow ${fed?'':'off'}">
+      <label class="pick"><input type="checkbox" data-act="feeds" data-id="${i}" data-p="${pi}" ${fed?'checked':''}> <span>${p.name}</span></label>
+      <select class="sel" data-act="odesk" data-id="${i}" data-p="${pi}" aria-label="Section in ${p.name}">
+        <option value="-1" ${p.own[i]<0?'selected':''}>Auto (${deskName(p,autoDesk(p,i))})</option>
+        ${p.order.filter(d=>d!==MORED||true).map(d=>`<option value="${d}" ${p.own[i]===d?'selected':''}>${deskName(p,d)}</option>`).join('')}
+      </select>
+      ${treatSelect(p.treat[i],`data-act="otreat" data-id="${i}" data-p="${pi}"`)}
+    </div>`;
+  }).join('');
+}
+function paintSide(){
+  const i=sideId; if(i==null||!isDesk())return '';
+  return `<aside class="sidep" aria-label="${S.name[i]}">
+    <div class="sh"><b>${S.name[i]}</b><button data-act="closeside">Close</button></div>
+    <div class="sub">${S.writer[i]} · ${KINDS[S.kind[i]]} · ${S.fail[i]?'failing: '+S.why[i]:rate(i)}</div>
+    <div class="grp"><span class="lb">Papers · section · treatment</span>${paperRows(i)}</div>
+    <div class="grp"><span class="lb">This source</span>
+      <div class="acts"><button class="btn bad" data-act="unfollow" data-id="${i}">Unfollow</button></div></div>
+  </aside>`;
+}
+
 /* ============================================================== sheets */
 let sheet=null; // {kind:'source'|'desk'|'newdesk'|'when'|'move', id, k}
 function paintSheet(){
@@ -744,22 +864,11 @@ function paintSheet(){
   const k=sheet.kind;
   if(k==='source'){
     const i=sheet.id;
-    const rows=PAPERS.map((p,pi)=>{
-      const fed=inPaper(p,i);
-      return `<div class="prow ${fed?'':'off'}">
-        <label class="pick"><input type="checkbox" data-act="feeds" data-id="${i}" data-p="${pi}" ${fed?'checked':''}> <span>${p.name}</span></label>
-        <select class="sel" data-act="odesk" data-id="${i}" data-p="${pi}" aria-label="Section in ${p.name}">
-          <option value="-1" ${p.own[i]<0?'selected':''}>Auto (${deskName(p,autoDesk(p,i))})</option>
-          ${p.order.filter(d=>d!==MORED||true).map(d=>`<option value="${d}" ${p.own[i]===d?'selected':''}>${deskName(p,d)}</option>`).join('')}
-        </select>
-        ${treatSelect(p.treat[i],`data-act="otreat" data-id="${i}" data-p="${pi}"`)}
-      </div>`;
-    }).join('');
     ov.innerHTML=`<div class="ov"><div class="scrim" data-act="closesheet"></div>
       <div class="sheet" role="dialog" aria-label="${S.name[i]}">
         <div class="sh"><b>${S.name[i]}</b><button data-act="closesheet">Close</button></div>
         <div class="sub">${S.writer[i]} · ${KINDS[S.kind[i]]} · ${S.fail[i]?'failing: '+S.why[i]:rate(i)}</div>
-        <div class="grp"><span class="lb">Papers · section · treatment</span>${rows}</div>
+        <div class="grp"><span class="lb">Papers · section · treatment</span>${paperRows(i)}</div>
         <div class="acts"><button class="btn bad" data-act="unfollow" data-id="${i}">Unfollow</button>
           <button class="btn sp" data-act="closesheet">Done</button></div>
       </div></div>`;
@@ -833,12 +942,37 @@ function ndRows(){
   return out.map(i=>`<label><input type="checkbox" class="ck" data-act="ndsrc" data-v="${i}" ${nd.sources.includes(i)?'checked':''} aria-label="${S.name[i]}"><span>${S.name[i]} · ${S.writer[i]}</span></label>`).join('')
     + `<div class="more">${nd.sources.length?nd.sources.length+' chosen · ':''}showing ${out.length} of ${nf(N)}</div>`;
 }
+/* move a section one visible row up or down, and undo it from the toast */
+function moveSection(d,dir){
+  const shown=deskRowsOf(P), i=shown.indexOf(d), t=shown[i+dir];
+  if(i<0||t===undefined)return;
+  const o=P.order.slice();
+  commit(`${deskName(P,d)}: moved ${dir<0?'up':'down'}`,()=>{
+    P.order.splice(P.order.indexOf(d),1);
+    P.order.splice(P.order.indexOf(t)+(dir>0?1:0),0,d);
+  },()=>{P.order.length=0;P.order.push(...o)});
+  const g=$(`[data-grip="${d}"]`); if(g&&isDesk())g.focus();
+}
+function dropSection(from,to,after){
+  if(from===to||to===undefined)return;
+  const o=P.order.slice();
+  commit(`${deskName(P,from)}: moved ${after?'below':'above'} ${deskName(P,to)}`,()=>{
+    P.order.splice(P.order.indexOf(from),1);
+    P.order.splice(P.order.indexOf(to)+(after?1:0),0,from);
+  },()=>{P.order.length=0;P.order.push(...o)});
+}
+function clearDrag(){
+  dragFrom=null;dropAt=null;
+  $$('.drow').forEach(x=>{x.classList.remove('dl-before','dl-after','dragging')});
+}
+
 /* ============================================================== try these */
 const TRY=[['feature','Find a source and set it to Always feature'],['bundle','Remove a bundle from the paper'],['move','Move a source to another section'],['when','Change when the paper arrives'],['look','Pick a look'],['list','From the reader, set a source to List only']];
 function paintTry(){$('#try').innerHTML=TRY.map(([k,t])=>`<li class="${done[k]?'ok':''}" data-act="try" data-k="${k}">${t}</li>`).join('')}
 
 /* ============================================================== paint */
 function paintToast(){
+  if(last&&Date.now()-last.at>3600)last=null;
   $('#toast').innerHTML=last&&last.undo?`<div class="toast"><span>${last.label}</span><button data-act="undo">Undo</button></div>`:'';
 }
 function paint(){
@@ -846,7 +980,7 @@ function paint(){
   if(screen==='paper')app.innerHTML=paintPaper();
   else if(screen==='library'){
     if(lib.mode==='list')filterLib();
-    app.innerHTML=paintLibrary();
+    app.innerHTML=paintLibrary()+paintSide();
     if(lib.mode==='list'){const vl=$('#vl');vl.addEventListener('scroll',drawVL,{passive:true});drawVL()}
   }
   else app.innerHTML=paintReader();
@@ -858,28 +992,36 @@ function repaintList(){filterLib();const b=$('#bulk');if(b)b.innerHTML=bulkBar()
 /* ============================================================== actions */
 const setLibMode=()=>{lib.mode=(lib.q||lib.chip||lib.desk||lib.kind||lib.bundle||lib.group)?'list':'browse'};
 const ACT={
-  screen:e=>{screen=e.dataset.v;sheet=null;if(screen==='library')lib={mode:'browse',q:'',chip:'',desk:'',kind:'',bundle:'',group:'',key:'',paper:''};
+  screen:e=>{screen=e.dataset.v;sheet=null;openSec=null;openWhen=null;sideId=null;moveMode=null;if(screen==='library')lib={mode:'browse',q:'',chip:'',desk:'',kind:'',bundle:'',group:'',key:'',paper:''};
     $$('[data-act=screen]').forEach(b=>{if(b.closest('.bar'))b.setAttribute('aria-pressed',b.dataset.v===screen)});paint()},
-  width:e=>{$$('[data-act=width]').forEach(b=>b.setAttribute('aria-pressed',b===e));$('#app').dataset.w=e.dataset.v;document.body.dataset.w=e.dataset.v;paint()},
+  width:e=>{$$('[data-act=width]').forEach(b=>b.setAttribute('aria-pressed',b===e));$('#app').dataset.w=e.dataset.v;document.body.dataset.w=e.dataset.v;
+    openSec=null;openWhen=null;sideId=null;moveMode=null;sheet=null;paint()},
   preview:e=>{last={label:'Opening today\u2019s paper',undo:null};paintToast()},
   undo:()=>{if(last&&last.undo)last.undo()},
 
   /* --- when your paper arrives --- */
-  wopen:e=>{sheet={kind:'when',k:+e.dataset.k};paintSheet()},
+  wopen:e=>{const k=+e.dataset.k;
+    if(isDesk()){openWhen=openWhen===k?null:k;openSec=null;paint()}
+    else{sheet={kind:'when',k};paintSheet()}},
+  closewhen:()=>{openWhen=null;paint()},
+  closesec:()=>{openSec=null;paint()},
+  closeside:()=>{sideId=null;paint()},
   addtime:()=>{P.eds.push({days:'Weekdays',time:'18:00',min:20,name:''});sheet={kind:'when',k:P.eds.length-1};done.when=1;paintTry();paint()},
   eday:e=>{const e2=P.eds[+e.dataset.k],o=e2.days,v=e.dataset.v;commit(`${v}`,()=>e2.days=v,()=>e2.days=o);done.when=1;paintTry();paintSheet()},
   emin:e=>{const e2=P.eds[+e.dataset.k],o=e2.min,v=+e.dataset.v;commit(`${v} min`,()=>e2.min=v,()=>e2.min=o);done.when=1;paintTry();paintSheet()},
   eminc:e=>{const e2=P.eds[+e.dataset.k],o=e2.min,v=Math.max(1,Math.min(240,+e.value||0));if(!v||v===o)return;commit(`${v} min`,()=>e2.min=v,()=>e2.min=o);paintSheet()},
   ename:e=>{const e2=P.eds[+e.dataset.k],o=e2.name,v=e.value.trim();commit(v||'no name',()=>e2.name=v,()=>e2.name=o);paintSheet()},
-  edel:e=>{const k=+e.dataset.k,rem=P.eds.splice(k,1)[0];commit(`${rem.days} ${rem.time} removed`,()=>{},()=>P.eds.splice(k,0,rem));sheet=null;paint()},
+  edel:e=>{const k=+e.dataset.k,rem=P.eds.splice(k,1)[0];commit(`${rem.days} ${rem.time} removed`,()=>{},()=>P.eds.splice(k,0,rem));sheet=null;openWhen=null;paint()},
 
   /* --- desks --- */
-  dopen:e=>{sheet={kind:'desk',id:+e.dataset.d};paintSheet()},
+  dopen:e=>{const d=+e.dataset.d;
+    if(isDesk()){openSec=openSec===d?null:d;openWhen=null;paint()}
+    else{sheet={kind:'desk',id:d};paintSheet()}},
   dfmt:e=>{const d=+e.dataset.d,key=deskKey(d),n=deskName(P,d),o=fmtOf(P,d),v=e.dataset.v;
     commit(`${n}: ${FORMATS[v]}`,()=>{P.desk[key]=P.desk[key]||{};P.desk[key].fmt=v},()=>{P.desk[key].fmt=o});paintSheet();paint()},
-  dorder:e=>{const d=+e.dataset.d,v=+e.dataset.v,o=P.order.slice(),j=o.indexOf(d),nj=j+v;
-    if(j<0||nj<0||nj>=o.length)return;
-    commit(`${deskName(P,d)}: moved`,()=>{P.order.splice(j,1);P.order.splice(nj,0,d)},()=>{P.order.length=0;P.order.push(...o)});paintSheet();paint()},
+  dorder:e=>moveSection(+e.dataset.d,+e.dataset.v),
+  mmove:e=>{moveSection(+e.dataset.d,+e.dataset.v);const d=+e.dataset.d;moveMode=d;paint()},
+  movdone:()=>{moveMode=null;paint()},
   dhide:e=>{const d=+e.dataset.d,key=deskKey(d),n=deskName(P,d),o=!!(P.desk[key]&&P.desk[key].hidden);
     commit(`${n}: ${o?'shown':'hidden'}`,()=>{P.desk[key]=P.desk[key]||{};P.desk[key].hidden=!o},()=>{P.desk[key].hidden=o});paintSheet();paint()},
   dnew:()=>{sheet={kind:'newdesk',draft:{name:'',kinds:[0],bundle:'',sources:[],q:'',pick:false,fmt:'briefing'}};paintSheet()},
@@ -899,7 +1041,9 @@ const ACT={
   grp:e=>{lib.group=e.dataset.g;lib.key=e.dataset.k;lib.chip='';lib.desk='';lib.kind='';lib.bundle='';sel.clear();setLibMode();paint()},
   lchip:e=>{const k=e.dataset.k;lib.chip=lib.chip===k?'':k;lib.desks='';sel.clear();setLibMode();paint()},
   libback:()=>{lib={mode:'browse',q:'',chip:'',desk:'',kind:'',bundle:'',group:'',key:'',paper:''};sel.clear();paint()},
-  sheet:e=>{sheet={kind:'source',id:+e.dataset.id};paintSheet()},
+  opensrc:e=>{const id=+e.dataset.id;
+    if(isDesk()){sideId=sideId===id?null:id;paint()}
+    else{sheet={kind:'source',id};paintSheet()}},
   closesheet:()=>{sheet=null;$('#ov').innerHTML='';paint()},
   ck:e=>{const i=+e.dataset.id;e.checked?sel.add(i):sel.delete(i);const b=$('#bulk');if(b)b.innerHTML=bulkBar();drawVL()},
   ckall:e=>{e.checked?F.forEach(i=>sel.add(i)):sel.clear();const b=$('#bulk');if(b)b.innerHTML=bulkBar();drawVL()},
@@ -921,7 +1065,7 @@ const ACT={
   otreat:e=>{const i=+e.dataset.id,pi=+e.dataset.p,p=PAPERS[pi],v=+e.value,o=p.treat[i];
     commit(`${p.short}: ${TREAT[v]}`,()=>p.treat[i]=v,()=>p.treat[i]=o);
     if(v===1)done.feature=1;if(v===-1)done.list=1;paintTry();paintSheet();paint()},
-  unfollow:e=>{const i=+e.dataset.id,o=S.gone[i];commit(`${S.name[i]}: unfollowed`,()=>S.gone[i]=1,()=>S.gone[i]=o);sheet=null;paint()},
+  unfollow:e=>{const i=+e.dataset.id,o=S.gone[i];commit(`${S.name[i]}: unfollowed`,()=>S.gone[i]=1,()=>S.gone[i]=o);sheet=null;sideId=null;paint()},
   style:e=>{const o=P.style,v=e.dataset.v;commit(`Look: ${styleOf(v).n}`,()=>P.style=v,()=>P.style=o);done.look=1;paintTry()},
 
   /* --- reader tap sheet --- */
@@ -944,6 +1088,44 @@ const ACT={
     if(k==='look'){screen='paper'}
     paint()}
 };
+/* reorder by drag: grab the grip, a line shows where the row will land */
+document.addEventListener('dragstart',ev=>{
+  const g=ev.target.closest&&ev.target.closest('[data-grip]'); if(!g||!isDesk())return;
+  dragFrom=+g.dataset.grip;
+  try{ev.dataTransfer.effectAllowed='move';ev.dataTransfer.setData('text/plain',String(dragFrom))}catch(_){}
+  const row=g.closest('.drow'); if(row)row.classList.add('dragging');
+});
+document.addEventListener('dragover',ev=>{
+  if(dragFrom===null)return;
+  const row=ev.target.closest&&ev.target.closest('.drow[data-d]'); if(!row)return;
+  ev.preventDefault();
+  const r=row.getBoundingClientRect(), after=ev.clientY>r.top+r.height/2;
+  $$('.drow').forEach(x=>x.classList.remove('dl-before','dl-after'));
+  row.classList.add(after?'dl-after':'dl-before');
+  dropAt={d:+row.dataset.d,after};
+});
+document.addEventListener('drop',ev=>{
+  if(dragFrom===null)return; ev.preventDefault();
+  const from=dragFrom, at=dropAt; clearDrag();
+  if(at)dropSection(from,at.d,at.after);
+});
+document.addEventListener('dragend',clearDrag);
+/* keyboard: focus the grip and hold Alt with the arrow keys */
+document.addEventListener('keydown',ev=>{
+  const g=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('[data-grip]');
+  if(!g||!ev.altKey)return;
+  if(ev.key==='ArrowUp'){ev.preventDefault();moveSection(+g.dataset.grip,-1)}
+  if(ev.key==='ArrowDown'){ev.preventDefault();moveSection(+g.dataset.grip,1)}
+});
+/* phone: hold the grip to start moving, then use the arrows it shows */
+let lpT=null;
+document.addEventListener('pointerdown',ev=>{
+  const g=ev.target.closest&&ev.target.closest('[data-grip]'); if(!g||isDesk())return;
+  const d=+g.dataset.grip;
+  lpT=setTimeout(()=>{lpT=null;moveMode=d;paint()},450);
+});
+['pointerup','pointercancel','pointerleave'].forEach(t=>document.addEventListener(t,()=>{if(lpT){clearTimeout(lpT);lpT=null}}));
+
 document.addEventListener('click',ev=>{
   const e=ev.target.closest('[data-act]'); if(!e)return;
   if(e.tagName==='A')ev.preventDefault();
@@ -955,9 +1137,10 @@ document.addEventListener('change',ev=>{
   const e=ev.target.closest('[data-act]'); if(!e)return; const a=e.dataset.act;
   if(['ck','ckall','feeds','odesk','otreat','bulkmove','ndbundle','ndsrc','eminc','ename'].includes(a)){ACT[a]&&ACT[a](e);return}
   if(a==='etime'){const e2=P.eds[+e.dataset.k],o=e2.time;if(e.value&&e.value!==o)commit(`${e.value}`,()=>e2.time=e.value,()=>e2.time=o);return}
-  if(a==='dname'&&sheet&&sheet.kind==='desk'){const d=sheet.id,key=deskKey(d),o=deskName(P,d),v=e.value.trim()||o;
+  if(a==='dname'&&(sheet&&sheet.kind==='desk'||openSec!==null)){
+    const d=sheet&&sheet.kind==='desk'?sheet.id:openSec,key=deskKey(d),o=deskName(P,d),v=e.value.trim()||o;
     const rec=Object.assign({},P.desk[key]||{});
-    commit(`${o} renamed`,()=>{P.desk[key]=Object.assign({},rec,{name:v})},()=>{P.desk[key]=rec});paintSheet();paint();return}
+    commit(`${o} renamed`,()=>{P.desk[key]=Object.assign({},rec,{name:v})},()=>{P.desk[key]=rec});return}
   if(a==='lf'){const k=e.dataset.k;lib[k]=e.value;
     if(k==='paper'){lib.desk='';lib.group='';lib.key=''}
     sel.clear();setLibMode();paint()}
