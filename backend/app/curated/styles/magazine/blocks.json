@@ -3,64 +3,6 @@
   "name": "magazine",
   "version": "1",
   "blocks": {
-    "cover": {
-      "needs": [
-        "title"
-      ],
-      "primitives": [
-        {
-          "type": "stack",
-          "children": [
-            {
-              "type": "text",
-              "style": "masthead",
-              "text": "{paper.name}"
-            },
-            {
-              "type": "text",
-              "style": "meta",
-              "text": "{edition.date}  {edition.label}  For {reader.name}"
-            },
-            {
-              "type": "text",
-              "style": "label",
-              "text": "The lead"
-            },
-            {
-              "type": "text",
-              "style": "lead-title",
-              "text": "{item.title}"
-            },
-            {
-              "type": "text",
-              "style": "meta",
-              "text": "{item.creator}  {item.when}  {item.length}"
-            },
-            {
-              "type": "picture",
-              "min_px": 230,
-              "ideal_px": 352,
-              "max_px": 430
-            },
-            {
-              "type": "text",
-              "style": "meta",
-              "text": "{edition.other_features}"
-            },
-            {
-              "type": "text",
-              "style": "body",
-              "text": "{edition.statement}"
-            },
-            {
-              "type": "text",
-              "style": "meta",
-              "text": "{edition.minutes}"
-            }
-          ]
-        }
-      ]
-    },
     "contents": {
       "needs": [],
       "primitives": [
@@ -2239,6 +2181,42 @@
             "ideal_px": 14,
             "max_px": 14
           }
+        }
+      ]
+    },
+    "cover-head-phone": {
+      "needs": [
+        "title"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "masthead-phone",
+              "text": "{paper.name}"
+            },
+            {
+              "type": "text",
+              "style": "cover-date",
+              "text": "{edition.date}   {edition.label}   For {reader.name}",
+              "tone": "chalk",
+              "glue": {
+                "min_px": 16,
+                "ideal_px": 16,
+                "max_px": 16
+              }
+            },
+            {
+              "type": "rule",
+              "glue": {
+                "min_px": 12,
+                "ideal_px": 12,
+                "max_px": 12
+              }
+            }
+          ]
         }
       ]
     }

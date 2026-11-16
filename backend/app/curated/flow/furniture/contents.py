@@ -79,13 +79,15 @@ def contents_pages(
         move = _move(TIGHT, rows=len(tight), saved_px=save)
         return [_page(style, plan, frame, cuts, n, tight, index, pages, fit=[move])]
 
-    column = frame.columns_px[0]
-    narrow = _rows(style, plan, facts, cuts, column, pages, "contents-row-tight")
-    left, right = _split(narrow, max(room - height_of(index) - INDEX_GAP_PX, 0))
-    tallest = max(_height(left), _height(right))
-    if tallest + height_of(index) + INDEX_GAP_PX <= room:
-        move = _move(COLUMNS, rows=len(narrow), column_px=column)
-        return [_two_columns(style, plan, frame, cuts, n, left, right, index, pages, [move])]
+    if len(frame.columns_px) >= 2:
+        # A second column is the frame's own: a one-column frame (the phone) has none, so there
+        # the rows simply run on to another page rather than pretending to be two columns.
+        column = frame.columns_px[0]
+        narrow = _rows(style, plan, facts, cuts, column, pages, "contents-row-tight")
+        left, right = _split(narrow, max(room - height_of(index) - INDEX_GAP_PX, 0))
+        if right and max(_height(left), _height(right)) + height_of(index) + INDEX_GAP_PX <= room:
+            move = _move(COLUMNS, rows=len(narrow), column_px=column)
+            return [_two_columns(style, plan, frame, cuts, n, left, right, index, pages, [move])]
 
     groups = _continued(tight, room, height_of(index) + INDEX_GAP_PX)
     move = _move(CONTINUED, pages=len(groups), rows=len(tight))
@@ -301,18 +303,18 @@ def _page(
     if index:
         owners.extend(own(index, None, "contents:rundown"))
     parts = _filled(blocks, room)
-    primitives, _ = written(parts, frame, owners=owners, top_px=flow_top)
+    primitives, deepest = written(parts, frame, owners=owners, top_px=flow_top)
     return Page(
         n=n,
         role="contents",
         section="contents",
-        slack_px=0,
         primitives=[
             *_head(style, plan, frame, cuts, continued),
             *primitives,
         ],
         refs=dict(pages),
         fit=list(fit),
+        slack_px=_slack(style, frame, deepest),
     )
 
 
@@ -342,12 +344,12 @@ def _two_columns(
         owners.extend(own(parts, item_id, "contents:list"))
     owners.extend(own(index, None, "contents:rundown"))
     parts = [*both, *_moved(index, top + INDEX_GAP_PX)]
-    primitives, _ = written(parts, frame, owners=owners, top_px=flow_top)
+    primitives, deepest = written(parts, frame, owners=owners, top_px=flow_top)
     return Page(
         n=n,
         role="contents",
         section="contents",
-        slack_px=0,
+        slack_px=_slack(style, frame, deepest),
         primitives=[
             *_head(style, plan, frame, cuts, False),
             *primitives,
@@ -355,6 +357,16 @@ def _two_columns(
         refs=dict(pages),
         fit=list(fit),
     )
+
+
+def _slack(style: Style, frame: Frame, deepest_px: int) -> int:
+    """The room the page leaves at its flow's foot: what `Page.slack_px` means for a body page.
+
+    The rows spread to the foot when they can (page kit §5, "spread as the cover is"), so a
+    contents page normally records 0. A continuation page with two rows cannot, and a record of
+    0 there is a claim the critic is right to refuse: this is the true number.
+    """
+    return max(inset(style, frame, "contents").bottom_px - deepest_px, 0)
 
 
 def _head(

@@ -803,6 +803,53 @@ def test_a_contents_that_cannot_fit_one_page_continues_on_a_second() -> None:
         assert deepest <= box.bottom_px, (page.n, deepest)
 
 
+def test_no_contents_primitive_leaves_its_frame() -> None:
+    """Every contents page stays inside the frame's content box, on every edition and frame.
+
+    The rows are measured for the frame they print in: a one-column phone frame must not get
+    the two-column a4 offsets (lane C's census: 169 findings, a title at x=68 with w=342 whose
+    right edge is 410 against a content right of 366).
+    """
+    style = load_style()
+    facts = load_facts()
+    wrong: list[tuple[str, str, str, int, int]] = []
+    for key in EDITIONS:
+        plan = _plan(key)
+        for frame in style.frames:
+            pages = contents_pages(style, plan, facts, cuts_for(style), frame, refs={})
+            left = frame.margin_left_px
+            right = frame.width_px - frame.margin_right_px
+            box = inset(style, frame, "contents")
+            for page in pages:
+                for primitive in page.primitives:
+                    if primitive.role == "folio":
+                        continue
+                    if (
+                        primitive.x_px < left
+                        or primitive.x_px + primitive.w_px > right
+                        or primitive.y_px + primitive.h_px > box.bottom_px
+                    ):
+                        wrong.append(
+                            (key, frame.frame_id, primitive.role, primitive.x_px, primitive.w_px)
+                        )
+    assert not wrong, wrong[:6]
+
+
+def test_a_contents_page_records_the_slack_it_leaves() -> None:
+    """A page that does not fill its foot says so: `slack_px` is the room it left (page kit §5).
+
+    The rows spread to the foot when they can; a continuation page with two rows cannot, and a
+    record of 0 there is a lie the critic is right to refuse.
+    """
+    style = load_style()
+    plan = _plan("weekend")
+    pages = _contents_pages("weekend", height_px=430)
+    box = inset(style, style.frames[0].model_copy(update={"height_px": 430}), "contents")
+    for page in pages:
+        deepest = max(primitive.y_px + primitive.h_px for primitive in page.primitives)
+        assert page.slack_px == max(box.bottom_px - deepest, 0), (page.n, page.slack_px, deepest)
+
+
 def test_the_contents_fills_its_page() -> None:
     """The rows take the page's height: no empty lower half (§8, the cover's rule)."""
     page = _contents()

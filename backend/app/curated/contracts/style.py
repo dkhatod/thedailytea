@@ -378,13 +378,6 @@ class Pages(CuratedModel):
     """The page order, and the rules for the pages that are not sections."""
 
     order: list[str] = Field(min_length=1)
-    cover_block: str = Field(
-        min_length=1,
-        description=(
-            "The step-0 cover block, kept until its data goes: nothing renders it "
-            "(furniture/cover.py draws cover-head, cover-lead, cover-line, cover-end)."
-        ),
-    )
     contents: Contents
     end: EndPanel
 
