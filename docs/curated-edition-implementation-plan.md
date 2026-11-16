@@ -678,6 +678,18 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
   with nothing today is skipped quickly in the paper (one contents line at most). The reader
   can add a desk (name, which items, format). **A Listening desk** joins the defaults
   (podcasts, albums, tracks).
+- **Many kinds of data** *(owner, 16 November)*: expect marketplace finds (eBay, Facebook
+  Marketplace), today's package deliveries (Amazon), invitations (Partiful), Hacker News, and
+  more. The engine must not need a change for each. Direction (ADR to draft): **an item is a
+  kind over facets.** The engine understands a small closed set of facets (text and length,
+  media, when and where, price, status and its time, people and RSVP, score and discussion);
+  a plugin's kind is open and maps to facets. Desk rules and formats select on facets, never
+  on a plugin's name. **Any plugin prints without an adapter**: a generic adapter builds facts
+  from the item envelope (title, url, time, summary, picture, `length_hint`) so a new kind
+  prints as a row or notice at worst; today the facts builder refuses an unknown plugin, and
+  that refusal goes. **State is not reading**: a delivery, a reservation or an RSVP is a
+  status with a time, printed at a glance (an "At a glance" desk in a briefing-like
+  format), never a feature.
 - **Parity rule:** no line over 1 px on a frozen fixture; at most one line in 200 over 1 px
   on real corpus text.
 
