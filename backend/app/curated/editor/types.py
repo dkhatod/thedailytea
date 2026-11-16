@@ -62,6 +62,7 @@ class Edition:
     history: History = field(default_factory=History)
     label: str = DEFAULT_PRESET
     source_desks: Mapping[str, str | None] | None = None
+    capped_sources: Mapping[str, tuple[str, int]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         """Accept the contract's shapes as plain values, so a caller need not build models."""

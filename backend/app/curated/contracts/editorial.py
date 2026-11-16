@@ -113,7 +113,10 @@ class RundownMore(CuratedModel):
     source_name: str = Field(min_length=1, description="The name the row prints.")
     desk_id: str | None = Field(default=None, min_length=1)
     count: int = Field(ge=1, description="How many items this line stands for.")
-    item_ids: list[str] = Field(min_length=1, description="The items the count counts.")
+    item_ids: list[str] = Field(
+        default_factory=list, description="The known items the count counts."
+    )
+    capped_count: int = Field(default=0, ge=0, description="Versions excluded before facts.")
 
 
 class Counts(CuratedModel):
@@ -174,6 +177,7 @@ class EditorialPlan(CuratedModel):
     )
     coming_up: list[str] = Field(default_factory=list)
     desks: list[DeskPlan] = Field(default_factory=list)
+    desk_reasons: dict[str, Reason] = Field(default_factory=dict)
     extent: Extent
     counts: Counts
 
@@ -224,15 +228,17 @@ class EditorialPlan(CuratedModel):
         if len(sources) != len(set(sources)):
             raise ValueError("a source's remainder is stated twice")
         for entry in self.rundown_more:
-            if entry.count != len(entry.item_ids):
+            if entry.count != len(entry.item_ids) + entry.capped_count:
                 raise ValueError("a remainder's count disagrees with the items it names")
         if self.desks:
+            if self.desk_reasons and set(self.desk_reasons) != set(placed):
+                raise ValueError("desk reasons must cover every classified item")
+            if any(reason.kind != "desk" for reason in self.desk_reasons.values()):
+                raise ValueError("desk membership reasons must have kind desk")
             self._validate_desks(feature_ids, paired, rows)
         return self
 
-    def _validate_desks(
-        self, feature_ids: list[str], paired: list[str], rows: list[str]
-    ) -> None:
+    def _validate_desks(self, feature_ids: list[str], paired: list[str], rows: list[str]) -> None:
         """Explicit desks own every non-More item and refer to the global placements."""
         desk_ids = [desk.desk_id for desk in self.desks]
         if len(desk_ids) != len(set(desk_ids)):
@@ -252,10 +258,9 @@ class EditorialPlan(CuratedModel):
             for pairing in self.pairings:
                 if pairing.feature_id in items and not set(pairing.item_ids) <= items:
                     raise ValueError("a pairing crosses desks")
-            if (
-                len(desk.features) != len(set(desk.features))
-                or set(desk.features) != items.intersection(feature_ids)
-            ):
+            if len(desk.features) != len(set(desk.features)) or set(
+                desk.features
+            ) != items.intersection(feature_ids):
                 raise ValueError("desk features disagree with the global features")
             desk_rows = desk.briefs + desk.rows
             if len(desk_rows) != len(set(desk_rows)) or set(desk_rows) != items.intersection(rows):

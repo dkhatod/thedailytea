@@ -74,6 +74,38 @@ REASON_KIND = "composer"
 #: The group a notice prints in: the plan's "still to come" section (`RundownGroup`).
 AHEAD = "ahead"
 
+#: Bound the work from a prolific source before building item facts.
+SOURCE_POOL_CAP = 40
+
+
+def cap_source_pool(
+    candidates: Sequence[PoolCandidate], sources: Sequence[Source]
+) -> tuple[list[PoolCandidate], list[dict[str, object]]]:
+    """Keep each source's newest versions; record every excluded item without guessing its desk."""
+    grouped: dict[uuid.UUID, list[PoolCandidate]] = {}
+    for candidate in candidates:
+        grouped.setdefault(candidate.source_id, []).append(candidate)
+    kept_ids: set[uuid.UUID] = set()
+    excluded: list[dict[str, object]] = []
+    priorities = {source.source_id: source.priority for source in sources}
+    for source_id, items in grouped.items():
+        ordered = sorted(
+            items,
+            key=lambda item: (
+                item.ref.published_at or item.ref.first_seen_at,
+                priorities.get(source_id, 0),
+                str(item.ref.item_id),
+            ),
+            reverse=True,
+        )
+        kept_ids.update(item.ref.item_id for item in ordered[:SOURCE_POOL_CAP])
+        overflow = ordered[SOURCE_POOL_CAP:]
+        excluded.extend(
+            _left_out(item, "pool.source_cap", source_id=str(source_id), count=len(overflow))
+            for item in overflow
+        )
+    return [item for item in candidates if item.ref.item_id in kept_ids], excluded
+
 
 class CuratedFailure(ValueError):
     """The curated engine will not print this paper, and the job must say why.
@@ -203,9 +235,7 @@ def compose_plans(
     critic: dict[str, Mapping[str, object]] = {}
     for frame_id in frame_ids:
         with _refused_at("compose"):
-            page_plan = compose_book(
-                style=style, plan=editorial, facts=facts, frame_id=frame_id
-            )
+            page_plan = compose_book(style=style, plan=editorial, facts=facts, frame_id=frame_id)
             critic[frame_id] = as_dict(critique(page_plan, editorial, facts, style))
         page_plans[frame_id] = page_plan
     return CuratedPlans(editorial=editorial, page_plans=page_plans, critic=critic, facts=facts)
@@ -233,8 +263,7 @@ def composer_plan(
     return {
         "editorial": plans.editorial.model_dump(mode="json"),
         "critic": {
-            frame_id: {**summary, "left_out": refused}
-            for frame_id, summary in plans.critic.items()
+            frame_id: {**summary, "left_out": refused} for frame_id, summary in plans.critic.items()
         },
         "left_out": [dict(entry) for entry in left_out],
     }
@@ -342,9 +371,7 @@ def _stored_reason(reason: Any) -> dict[str, object]:
     return reason.model_dump(mode="json")
 
 
-def _left_out(
-    candidate: PoolCandidate, code: str, **params: object
-) -> dict[str, object]:
+def _left_out(candidate: PoolCandidate, code: str, **params: object) -> dict[str, object]:
     """One item the engine could not read, in the shape every reason takes.
 
     Two codes: `no_adapter` (its source's plugin states nothing this engine can read, with
@@ -359,9 +386,7 @@ def _left_out(
     }
 
 
-def _stored(
-    candidate: PoolCandidate, *, outlet: str | None, plugin_id: str
-) -> StoredVersion:
+def _stored(candidate: PoolCandidate, *, outlet: str | None, plugin_id: str) -> StoredVersion:
     """One pool candidate as the facts builder reads it: one immutable version."""
     return StoredVersion(
         item_id=str(candidate.ref.item_id),
@@ -394,9 +419,7 @@ class CuratedComposeService:
 
     async def run(self, profile: Profile, *, now: datetime) -> CuratedRun:
         """Decide one curated edition: its header, its facts, its plan, its pages."""
-        sources = await self._reads.load_sources(
-            profile_id=profile.id, user_id=profile.user_id
-        )
+        sources = await self._reads.load_sources(profile_id=profile.id, user_id=profile.user_id)
         loaded = await self._reads.load_pool(
             profile_id=profile.id,
             user_id=profile.user_id,
@@ -412,10 +435,25 @@ class CuratedComposeService:
             now=now,
         )
         style = load_style(self._style_name)
-        facts, left_out = await self.facts(loaded.candidates, sources)
+        candidates, capped = cap_source_pool(loaded.candidates, sources)
+        facts, left_out = await self.facts(candidates, sources)
+        left_out.extend(capped)
         edition_id = uuid.uuid4()
+        source_by_item = {
+            str(candidate.ref.item_id): str(candidate.source_id) for candidate in loaded.candidates
+        }
+        capped_counts: dict[str, int] = {}
+        for entry in capped:
+            source_id = source_by_item[str(entry["item_id"])]
+            capped_counts[source_id] = capped_counts.get(source_id, 0) + 1
         editorial = await self.editorial(
-            profile=profile, now=now, day=day, edition_id=edition_id, facts=facts, sources=sources
+            profile=profile,
+            now=now,
+            day=day,
+            edition_id=edition_id,
+            facts=facts,
+            sources=sources,
+            capped=capped_counts,
         )
         return CuratedRun(
             edition_id=edition_id,
@@ -470,6 +508,7 @@ class CuratedComposeService:
         edition_id: uuid.UUID,
         facts: Mapping[str, ItemFacts],
         sources: Sequence[Source],
+        capped: Mapping[str, int] | None = None,
     ) -> EditorialPlan:
         """This cut's editorial plan: the default preset, no favourites, a week's history.
 
@@ -480,6 +519,7 @@ class CuratedComposeService:
         memory = await self._history.read(
             profile_id=profile.id, since=now - timedelta(days=HISTORY_DAYS)
         )
+        source_names = {str(source.source_id): source.name for source in sources}
         with _refused_at("edit"):
             return edit(
                 Edition(
@@ -490,5 +530,9 @@ class CuratedComposeService:
                     facts_version=SCHEMA_VERSION,
                     history=History(featured=memory.featured, opened=memory.opened),
                     source_desks={str(source.source_id): source.desk for source in sources},
+                    capped_sources={
+                        source: (source_names[source], count)
+                        for source, count in (capped or {}).items()
+                    },
                 )
             )

@@ -68,7 +68,7 @@ def eligible(item: ItemFacts, edition: Edition) -> bool:
     )
 
 
-def select(edition: Edition) -> list[Placement]:
+def select(edition: Edition, *, budget: int | None = None) -> list[Placement]:
     """The features, in the order the selector picked them, each with its weight.
 
     Two quotas run at once (owner, plan §8.0): reading features fill the sitting's
@@ -80,8 +80,14 @@ def select(edition: Edition) -> list[Placement]:
     feature, and the plan then states a **rundown edition** — a cover and every
     item as a row (owner, 16 November 2026, plan §8.0).
     """
-    sitting = SITTING_MINUTES[edition.preset.time]
-    candidates = [item for item in edition.pool if eligible(item, edition) and can_feature(item)]
+    sitting = SITTING_MINUTES[edition.preset.time] if budget is None else budget
+    candidates = [
+        item
+        for item in edition.pool
+        if eligible(item, edition)
+        and can_feature(item)
+        and (edition.source_desks is None or item.text_extent != "excerpt")
+    ]
     chosen: list[Placement] = []
     penalties: dict[str, int] = {}
     remaining = sitting
@@ -125,7 +131,10 @@ def _one_brief(edition: Edition, sitting: int) -> list[Placement]:
     printable = [
         item
         for item in edition.pool
-        if eligible(item, edition) and may_print(item) and item.kind not in COMING_UP_KINDS
+        if eligible(item, edition)
+        and may_print(item)
+        and item.kind not in COMING_UP_KINDS
+        and (edition.source_desks is None or item.text_extent != "excerpt")
     ]
     scored = []
     for item in printable:
@@ -136,6 +145,8 @@ def _one_brief(edition: Edition, sitting: int) -> list[Placement]:
         return []
     _, weight, item, reasons = max(scored, key=lambda row: (row[0], row[1], row[2].item_id))
     mode = mode_of(item, edition.preset, remaining_minutes=sitting)
+    if edition.source_desks is not None and read_cost(item, mode) > sitting:
+        return []
     return [Placement(item=item, mode=mode, weight=weight, reasons=tuple(reasons))]
 
 

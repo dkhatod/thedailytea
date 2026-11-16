@@ -39,6 +39,10 @@ from .types import EditError, Edition, Placement
 
 def make_plan(edition: Edition) -> EditorialPlan:
     """One cut of one day: the features, the order, the pairings and the rundown."""
+    if edition.source_desks is not None:
+        from .desk_plan import make_desk_plan
+
+        return make_desk_plan(edition)
     features = select(edition)
     grouped = coming_up_items(edition.pool, features)
     if not features:
