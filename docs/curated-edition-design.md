@@ -267,6 +267,58 @@ The replacement asks four plain questions. **(proposed)**
 Whether the three source states reuse the existing 1 to 5 priority of a source is a
 question for the build.
 
+#### The step 6 mockup: what each setting does **(proposed; owner to review)**
+
+Mockup: `docs/mockups/curated-edition/settings.html`. A sentence at the top says how the
+paper is made ("follows 4 sources, is made weekdays at 07:00 as Morning tea, otherwise
+Weekend, coloured House"); each phrase opens the card that sets it. Each setting has a
+default and one sentence, or it is not offered.
+
+| setting | default | what the reader perceives |
+|---|---|---|
+| Sources: follow list | empty; nothing is followed unless tapped | The paper is made from these and nothing else. Suggestion groups (News, Tech, Video, Podcasts, Writing) offer sources to tap; BBC News and Ars Technica start the list. |
+| Room per source: More, Normal, Less, Rundown only | Normal | More gives a source more space and first pick; Less, fewer features and less space; Rundown only lists it and never features it. Set by a tap on the page or on the Sources card; the page says why ("More room: you asked"). |
+| Starred writers and series | none | A new item from one is featured first. Starred by a tap on the name where it prints; listed on the Sources card. |
+| Edition rows: days, time, preset | one row, every day, Weekend | An edition is ready at that time as that preset. A row may use Print ("Saturday 09:00, Print"): that edition is made ready to print. |
+| Default preset, and its time, lean and articles | Weekend: long, read, auto | New editions start from it. Print keeps its own choices. A reader can save a copy under a name (level 3). |
+| Edition colour | House | Recolours the pages at once; no new edition. None prints black on white. "From the lead" is shown disabled until pictures can be read for colour (plan §8.0). |
+| Paper size, for print | A4 | The sheet size when printing. |
+| The style's own options | the style's | Generated from what the style declares. The mockup shows two as examples (pictures, reading time). |
+
+**Source control is layered** *(owner, 16 November; plan §8.0)*.
+1. **Level 0.** A casual reader sets nothing.
+2. **In the paper (level 1).** A tap on a source name or a byline opens a small sheet: More
+   room, Less room, Rundown only, and a star for a writer or a series. It is one tap and
+   undoable (a toast with Undo). The page later says why ("More room: you asked").
+3. **The Sources card is the record.** Each source has More, Normal, Less and Rundown only;
+   the starred list sits below; each row carries a short line, "You told the paper: 16 Nov ·
+   More room (in the paper)". Everything the reader told the paper is here and editable.
+4. **Behind "More options" (shown in the mockup, not built).** A cap per edition for one
+   source, and muted topics or keywords. Closed by default.
+5. **One nudge at most, on the end page** *(step 10, not built; example only)*: "You skipped
+   Slow Boring's last 10. Less room?" with Yes and Not now. It comes from opens and verdicts
+   and changes nothing until the reader taps Yes. A Yes appears on the Sources card.
+
+In the reader bar (level 2): preset, time and colour are always on the bar; lean and
+articles sit under "More". Preset, time, lean and articles last for one sitting and make a
+new edition from the same material. Colour is saved with the paper, because it is a look
+and moves no article. On a phone the bar is one button that opens a sheet with the same
+three choices, and the same name taps work on the page.
+
+**Cut, and why.**
+- **Medium (screen or print) as a stored choice.** Print is an act, not a taste. It is the
+  Print preset and a button in "More". This leaves three choices and a preset.
+- **The 1 to 5 priority, and every structural setting** (sections, blocks, widths, margins,
+  allowances, ranking). They change nothing a reader can name.
+- **A "favourite" source state.** Plan §8.0 makes a star belong to a writer or a series, not
+  a source; a source gets room instead (the layers above).
+- **A separate print setting.** Any edition prints; an edition row may use the Print preset.
+- **Merged:** colour is one value, shown in both the reader bar and the Look card.
+
+**Left for the owner.** The mockup's example options for the house style, the suggestion
+groups' contents and their per-day counts, and whether the editions rows need a day set
+beyond "every day, weekdays, weekends, one day" are fixtures, not decisions.
+
 ## 7. The engine
 
 ### 7.1 Three passes

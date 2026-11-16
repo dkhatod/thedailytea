@@ -1,0 +1,727 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Daily Tea — paper settings and the reader's quick choices</title>
+<link href="fonts.css" rel="stylesheet">
+<!--
+  Step 6 mockup (design §6, §6.4; plan step 6). Static, clickable, no build step. Every
+  control works on a local state object so the owner can try it; nothing is saved. All
+  names and numbers are fixtures. The three views are tabs at the top:
+
+    Paper settings   the four cards: Sources, Editions, Reading, Look
+    In the reader    the reader's quick choices: preset, time, colour (and "More")
+    Phone            the same cards and the same quick choices in a phone frame
+
+  Reading order of one glance: the sentence at the top of the settings view says how the
+  paper is made, and each bold phrase jumps to the card that sets it.
+-->
+<style>
+  :root{
+    --stock:#31423a; --accent:#9c7538; --paper:#f2eee4; --ink:#1b221f; --chalk:#efe9db; --soft:#d8b276;
+    --rule:color-mix(in srgb,var(--ink) 18%,transparent);
+    --muted:color-mix(in srgb,var(--ink) 66%,transparent);
+    --display:"curated-fraunces-600-opsz44",Georgia,"Times New Roman",serif;
+    --display-light:"curated-fraunces-400-opsz44",Georgia,serif;
+    --text:"curated-newsreader-400-opsz16",Georgia,"Times New Roman",serif;
+    --text-i:"curated-newsreader-400i-opsz16",Georgia,serif;
+    --text-b:"curated-newsreader-600-opsz16",Georgia,serif;
+    --chrome:#1a1e1b; --stage:#cbc6ba; --ease:cubic-bezier(.23,1,.32,1);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--chrome)}
+  body{font:400 16px/1.4 var(--text);color:var(--ink);-webkit-font-smoothing:antialiased}
+  button,select,input{font:inherit;color:inherit}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+  /* ---------- the dark chrome, as in the reader ---------- */
+  .bar{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:48px;padding:0 16px;
+    background:var(--chrome);color:#dbd6c9;font:400 12px/1 var(--text)}
+  .wordmark{font:600 19px/1 var(--display);color:#f2ede0;white-space:nowrap}
+  .seg-dark{display:flex;gap:2px;background:#232823;border-radius:2px;padding:2px}
+  .seg-dark button{font:600 12px/1 var(--display);letter-spacing:.02em;color:#aaa596;background:none;border:0;
+    padding:7px 11px;border-radius:1px;cursor:pointer;transition:color 160ms var(--ease),background 160ms var(--ease);white-space:nowrap}
+  .seg-dark button:hover{color:#f2ede0}
+  .seg-dark button[aria-pressed="true"]{background:#3b423b;color:#f6f1e5}
+  .seg-dark .lbl{font:400 12px/1 var(--text);color:#84877d;padding:7px 6px 7px 8px;align-self:center}
+  .dots{display:flex;gap:2px;background:#232823;border-radius:2px;padding:2px;align-items:center}
+  .dots .lbl{font:400 12px/1 var(--text);color:#84877d;padding:0 6px 0 8px}
+  .dot{width:26px;height:26px;border:0;background:none;display:grid;place-items:center;cursor:pointer;border-radius:1px}
+  .dot i{width:14px;height:14px;border-radius:50%;display:block;border:1px solid #ffffff55}
+  .dot[aria-pressed="true"]{background:#3b423b}
+  .dot[aria-pressed="true"] i{box-shadow:0 0 0 2px #f6f1e5}
+  .dot:disabled{opacity:.35;cursor:default}
+  .view{display:none}.view.on{display:block}
+
+  /* ---------- settings view (desktop first) ---------- */
+  .settings{background:var(--paper);min-height:calc(100vh - 48px)}
+  .wrap{max-width:1120px;margin:0 auto;padding:36px 40px 72px}
+  .glance{margin:0 0 6px;font:400 28px/1.28 var(--display-light);letter-spacing:-.005em;max-width:30em;text-wrap:balance}
+  .glance button{font:600 28px/1.28 var(--display);background:none;border:0;padding:0;cursor:pointer;color:var(--ink);
+    border-bottom:2px solid var(--accent)}
+  .glance button:hover{color:var(--accent)}
+  .glance-sub{margin:0 0 30px;color:var(--muted);font-size:15px}
+  .layout{display:grid;grid-template-columns:272px 1fr;gap:44px;align-items:start}
+  .rail{display:flex;flex-direction:column;border-top:1px solid var(--rule);position:sticky;top:20px}
+  .rail button{display:grid;grid-template-columns:28px 1fr;gap:2px 8px;text-align:left;background:none;border:0;
+    border-bottom:1px solid var(--rule);padding:14px 10px 14px 12px;cursor:pointer;position:relative;
+    transition:background 160ms var(--ease)}
+  .rail button:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+  .rail button[aria-current="true"]{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+  .rail button[aria-current="true"]::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent)}
+  .rail .n{grid-row:1/3;font:600 20px/1 var(--display);color:var(--accent);padding-top:3px}
+  .rail .t{font:600 17px/1.15 var(--display)}
+  .rail .q{font:400 14px/1.3 var(--text-i);color:var(--muted)}
+  .rail .v{grid-column:2;font:400 13px/1.3 var(--text);color:var(--ink);margin-top:3px}
+  .rail-foot{margin-top:18px;font-size:14px;color:var(--muted);line-height:1.45}
+
+  .card{container-type:inline-size;background:#faf7ef;border:1px solid var(--rule);padding:30px 34px 34px}
+  .card h2{margin:0;font:600 30px/1.06 var(--display)}
+  .card .ask{margin:4px 0 0;font:400 18px/1.35 var(--text-i);color:var(--muted)}
+  .card .note{margin:22px 0 0;padding-top:12px;border-top:1px solid var(--rule);font-size:14px;color:var(--muted)}
+  .card .note b{font-family:var(--text-b);font-weight:600;color:var(--ink)}
+  .sec{margin-top:30px}
+  .sec>h3{margin:0 0 4px;font:600 12px/1.2 var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+  .sec>p.one{margin:0 0 12px;font-size:15px;color:var(--muted)}
+  .empty{padding:14px 0;color:var(--muted);font:400 15px/1.4 var(--text-i)}
+
+  /* a source row */
+  .rows{border-top:1px solid var(--rule)}
+  .row{display:grid;grid-template-columns:1fr auto auto;gap:6px 16px;align-items:center;padding:11px 0;border-bottom:1px solid var(--rule)}
+  .row .who{font:600 17px/1.2 var(--display)}
+  .row .what{font-size:14px;color:var(--muted)}
+  .row .stat{grid-column:1/-1;font-size:13.5px;color:var(--muted);margin-top:-2px}
+  .star{background:none;border:0;cursor:pointer;font-size:19px;line-height:1;padding:4px 6px;color:color-mix(in srgb,var(--ink) 35%,transparent)}
+  .star[aria-pressed="true"]{color:var(--accent)}
+  .x{background:none;border:0;cursor:pointer;color:var(--muted);font-size:18px;line-height:1;padding:4px 7px}
+  .x:hover{color:var(--ink)}
+
+  /* paper-coloured segmented control */
+  .seg{display:inline-flex;border:1px solid var(--rule);border-radius:2px;overflow:hidden;background:var(--paper)}
+  .seg button{background:none;border:0;border-right:1px solid var(--rule);padding:7px 13px;cursor:pointer;font:600 13px/1.1 var(--display);
+    transition:background 160ms var(--ease),color 160ms var(--ease);white-space:nowrap}
+  .seg button:last-child{border-right:0}
+  .seg button:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+  .seg button[aria-pressed="true"]{background:var(--stock);color:var(--chalk)}
+  .btn{background:none;border:1px solid var(--rule);border-radius:2px;padding:7px 13px;cursor:pointer;font:600 13px/1.1 var(--display)}
+  .btn:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+  .btn.primary{background:var(--stock);color:var(--chalk);border-color:var(--stock)}
+  .btn.primary:hover{background:color-mix(in srgb,var(--stock) 85%,#000)}
+  .field{background:#fff8;border:1px solid var(--rule);border-radius:2px;padding:8px 10px;min-width:0}
+  .adder{display:flex;gap:8px;margin-top:14px}.adder .field{flex:1}
+
+  /* suggestion groups */
+  .groups{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+  .groups button{background:none;border:1px solid var(--rule);border-radius:99px;padding:6px 14px;cursor:pointer;font:600 13px/1 var(--display)}
+  .groups button[aria-pressed="true"]{background:var(--stock);color:var(--chalk);border-color:var(--stock)}
+  .groups small{font:400 12px/1 var(--text);opacity:.75;margin-left:4px}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(236px,1fr));gap:10px}
+  .tile{display:flex;flex-direction:column;gap:3px;text-align:left;background:var(--paper);border:1px solid var(--rule);border-radius:2px;
+    padding:12px 14px 12px;cursor:pointer;transition:transform 140ms var(--ease),border-color 160ms var(--ease),background 160ms var(--ease)}
+  .tile:hover{border-color:var(--rule-strong,#8a8d82)}
+  .tile:active{transform:scale(.985)}
+  .tile .nm{font:600 17px/1.15 var(--display)}
+  .tile .ds{font-size:14px;color:var(--muted);line-height:1.3}
+  .tile .ft{display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:13px;color:var(--muted)}
+  .tile .go{font:600 12px/1 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+  .tile[aria-pressed="true"]{background:var(--stock);color:var(--chalk);border-color:var(--stock)}
+  .tile[aria-pressed="true"] .ds,.tile[aria-pressed="true"] .ft{color:color-mix(in srgb,var(--chalk) 78%,transparent)}
+  .tile[aria-pressed="true"] .go{color:var(--soft)}
+
+  /* editions */
+  .erow{display:grid;grid-template-columns:150px 140px 1fr auto;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--rule)}
+  .erow select,.erow input{width:100%}
+  .erow .eff{grid-column:1/-1;font:400 14px/1.35 var(--text-i);color:var(--muted);margin-top:-2px}
+
+  /* reading */
+  .presets{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+  .pcard{text-align:left;background:var(--paper);border:1px solid var(--rule);border-radius:2px;padding:12px 14px;cursor:pointer;
+    transition:transform 140ms var(--ease),background 160ms var(--ease)}
+  .pcard:active{transform:scale(.985)}
+  .pcard .nm{font:600 18px/1.1 var(--display);display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+  .pcard .nm em{font:600 11px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-style:normal}
+  .pcard .sm{font-size:14px;color:var(--muted);margin-top:5px;line-height:1.35}
+  .pcard[aria-pressed="true"]{background:var(--stock);color:var(--chalk);border-color:var(--stock)}
+  .pcard[aria-pressed="true"] .sm{color:color-mix(in srgb,var(--chalk) 80%,transparent)}
+  .pcard[aria-pressed="true"] .nm em{color:var(--soft)}
+  .choice{display:grid;grid-template-columns:150px 1fr;gap:6px 18px;align-items:center;padding:13px 0;border-bottom:1px solid var(--rule)}
+  .choice:first-of-type{border-top:1px solid var(--rule)}
+  .choice .k{font:600 16px/1.1 var(--display)}
+  .choice .s{grid-column:2;font-size:14px;color:var(--muted);margin-top:0}
+  details.more{margin-top:26px;border-top:1px solid var(--rule);padding-top:12px}
+  details.more summary{cursor:pointer;font:600 14px/1.2 var(--display);color:var(--muted)}
+  details.more[open] summary{color:var(--ink);margin-bottom:12px}
+
+  /* look */
+  .swatches{display:flex;flex-wrap:wrap;gap:10px}
+  .sw{display:flex;align-items:center;gap:10px;background:var(--paper);border:1px solid var(--rule);border-radius:2px;padding:9px 14px 9px 10px;cursor:pointer;text-align:left}
+  .sw i{width:30px;height:30px;border-radius:50%;border:1px solid #0003;flex:none;display:block}
+  .sw b{display:block;font:600 15px/1.1 var(--display)}
+  .sw small{display:block;font-size:13px;color:var(--muted);line-height:1.2}
+  .sw[aria-pressed="true"]{background:var(--stock);color:var(--chalk);border-color:var(--stock)}
+  .sw[aria-pressed="true"] i{border-color:#fff8}
+  .sw[aria-pressed="true"] small{color:color-mix(in srgb,var(--chalk) 75%,transparent)}
+  .sw:disabled{opacity:.55;cursor:default}
+  .lookwrap{display:grid;grid-template-columns:1fr 168px;gap:30px;align-items:start}
+  .thumb{display:flex;box-shadow:0 1px 0 #0002,0 8px 22px -12px #0007}
+  .thumb .pg{width:84px;height:119px;padding:9px 8px;position:relative;display:flex;flex-direction:column;gap:5px}
+  .thumb .pg.a{background:var(--stock);color:var(--chalk)}
+  .thumb .pg.b{background:var(--paper);color:var(--ink);border-left:1px solid #0002}
+  .thumb .pg .lb{font:600 5.5px/1 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--soft)}
+  .thumb .pg.b .lb{color:var(--accent)}
+  .thumb .pg .tt{font:600 12px/1 var(--display)}
+  .thumb .pg .ln{height:2px;background:currentColor;opacity:.3;border-radius:1px}
+  .thumb .pg .pic{height:26px;background:currentColor;opacity:.2}
+  .thumb-cap{font-size:13px;color:var(--muted);margin-top:8px;text-align:center}
+  .opt{display:grid;grid-template-columns:150px 1fr;gap:6px 18px;align-items:center;padding:13px 0;border-bottom:1px solid var(--rule)}
+  .opt:first-of-type{border-top:1px solid var(--rule)}
+  .opt .k{font:600 16px/1.1 var(--display)}.opt .s{grid-column:2;font-size:14px;color:var(--muted)}
+  .choice .seg,.opt .seg{justify-self:start;flex-wrap:wrap}
+  .more2{grid-column:1/-1}.more2 summary{cursor:pointer;font:600 12.5px/1.2 var(--display);color:var(--muted);padding:2px 0}
+  .opts2{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:8px 0 2px}
+  .opts2 label{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--muted)}
+  .opts2 .field:disabled{opacity:.55}
+  .declared{font:400 13px/1.4 var(--text-i);color:var(--muted);margin:10px 0 0}
+  .tag{font:600 11px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border:1px solid var(--rule);border-radius:99px;padding:3px 8px;margin-left:8px;vertical-align:2px}
+
+  /* narrow containers (the phone, and a narrow window): stack everything */
+  @container (max-width:560px){
+    .card{padding:22px 18px 26px}
+    .card h2{font-size:26px}
+    .erow{grid-template-columns:1fr 100px}
+    .erow>:nth-child(3){grid-column:1/-1}
+    .choice,.opt{grid-template-columns:1fr}
+    .choice .s,.opt .s{grid-column:1}
+    .lookwrap{grid-template-columns:1fr}
+    .tiles{grid-template-columns:1fr}
+    .presets{grid-template-columns:1fr}
+    .seg{flex-wrap:wrap}
+    .row{grid-template-columns:1fr auto}
+    .row>.seg{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr 1fr 1.7fr}
+    .row>.seg button{padding:8px 6px;text-align:center}
+    .row>.x{grid-row:1;grid-column:2}
+  }
+  @media (max-width:860px){.layout{grid-template-columns:1fr}.rail{position:static;flex-direction:row;overflow:auto}.rail button{min-width:200px}}
+
+  /* ---------- the reader view ---------- */
+  .reader{display:flex;flex-direction:column;height:calc(100vh - 48px);min-height:640px;background:var(--stage)}
+  .rbar{display:flex;align-items:center;justify-content:space-between;gap:14px;height:48px;padding:0 16px;background:var(--chrome);color:#dbd6c9;font:400 12px/1 var(--text);position:relative;flex:none}
+  .rbar .left,.rbar .right{display:flex;align-items:center;gap:14px}
+  .rbar .name{font:600 14px/1 var(--display);color:#f2ede0}
+  .rbar .sep{width:1px;height:20px;background:#3d443c}
+  .rbar .ghost{background:none;border:1px solid #3d443c;color:#dbd6c9;border-radius:1px;padding:7px 10px;font:600 12px/1 var(--display);cursor:pointer}
+  .rbar .ghost:hover{border-color:#8d8a7d;color:#f6f1e5}
+  .rbar .ghost[aria-expanded="true"]{background:#3b423b;color:#f6f1e5}
+  .pop{position:absolute;right:16px;top:52px;width:340px;background:#232823;color:#dbd6c9;border:1px solid #3d443c;border-radius:2px;padding:16px;z-index:5;box-shadow:0 14px 34px -10px #000a}
+  .pop[hidden]{display:none}
+  .pop h4{margin:0 0 3px;font:600 14px/1.2 var(--display);color:#f2ede0}
+  .pop p{margin:0 0 10px;font-size:13px;color:#aaa596;line-height:1.35}
+  .pop .grp{margin-bottom:16px}.pop .grp:last-child{margin-bottom:0}
+  .pop .seg-dark{display:inline-flex}
+  .stage{flex:1;display:grid;place-items:center;padding:24px;position:relative;overflow:hidden}
+  .spread{display:flex;box-shadow:0 20px 50px -20px #000a;transition:opacity 180ms var(--ease)}
+  .spread.cut{opacity:.15}
+  .pgx{width:320px;height:452px;padding:30px 28px;position:relative;display:flex;flex-direction:column;gap:10px}
+  .pgx.a{background:var(--stock);color:var(--chalk)}
+  .pgx.b{background:var(--paper);color:var(--ink);border-left:1px solid #0002}
+  .pgx .lb{font:600 10px/1.2 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--soft)}
+  .pgx.b .lb{color:var(--accent)}
+  .pgx .nm{font:600 50px/.94 var(--display);letter-spacing:-.02em;margin-top:6px}
+  .pgx .dk{font:400 15px/1.3 var(--text-i)}
+  .pgx .tl{margin-top:auto;font:400 13px/1.45 var(--text);opacity:.85}
+  .pgx .h{font:600 21px/1.1 var(--display)}
+  .pgx .ln{height:3px;background:currentColor;opacity:.22;border-radius:1px}
+  .pgx .pic{height:96px;background:currentColor;opacity:.16}
+  .pgx .tap{background:none;border:0;border-bottom:1px dotted currentColor;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer;text-align:left}
+  .pgx .tap:hover{border-bottom-style:solid;color:var(--accent)}
+  .pgx .by{font:400 13px/1.45 var(--text);opacity:.9}
+  .pgx .why{font:600 10px/1.3 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+  .tapsheet{position:absolute;left:14px;right:14px;bottom:14px;background:#232823;color:#dbd6c9;border-radius:3px;padding:12px;z-index:3;box-shadow:0 14px 30px -10px #000b;display:flex;flex-direction:column;gap:4px}
+  .tapsheet h5{margin:0 0 4px;font:600 13px/1.2 var(--display);color:#f2ede0}
+  .tapsheet h5 small{display:block;font:400 12px/1.3 var(--text);color:#aaa596;margin-top:2px}
+  .tapsheet button{background:#2d332d;border:0;color:#dbd6c9;text-align:left;padding:9px 10px;border-radius:2px;font:600 12px/1.1 var(--display);cursor:pointer}
+  .tapsheet button:hover{background:#3b423b;color:#f6f1e5}
+  .tapsheet button[aria-pressed="true"]{background:#3b423b;color:#f6f1e5}
+  .tapsheet .cl{background:none;color:#84877d;text-align:right;padding:4px 2px 0}
+  .toast{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);background:#1a1e1b;color:#efe9db;padding:10px 14px;border-radius:3px;font-size:14px;display:flex;gap:14px;align-items:center;z-index:6;white-space:nowrap}
+  .toast button{background:none;border:0;color:var(--soft,#d8b276);font:600 13px var(--display);cursor:pointer;padding:0}
+  .nudge{border-top:1px solid var(--rule);padding-top:12px;margin-top:auto}
+  .nudge p{margin:0 0 10px;font:400 17px/1.3 var(--display-light)}
+  .nudge .btns{display:flex;gap:8px}.nudge .btns button{border:1px solid var(--rule);background:none;border-radius:2px;padding:7px 12px;font:600 12px var(--display);cursor:pointer}
+  .nudge .btns .y{background:var(--stock);color:var(--chalk);border-color:var(--stock)}
+  .tag10{display:inline-block;font:600 10px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--rule);border-radius:99px;padding:3px 7px;color:var(--muted)}
+  .caption{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:13px;color:#4a4a44}
+  .tip{position:absolute;left:16px;top:16px;max-width:300px;background:#fff9;padding:10px 12px;border-radius:2px;font-size:13.5px;line-height:1.4;color:#2b2b27}
+  .tip b{font-family:var(--text-b);font-weight:600}
+
+  /* ---------- the phone view ---------- */
+  .phones{display:flex;gap:56px;justify-content:center;flex-wrap:wrap;padding:36px 20px 60px;background:var(--stage);min-height:calc(100vh - 48px)}
+  .phone-col{display:flex;flex-direction:column;align-items:center;gap:10px}
+  .phone-col>p{margin:0;color:#4a4a44;font-size:14px;max-width:390px;text-align:center}
+  .phone{width:390px;height:800px;border-radius:40px;background:#0c0e0d;padding:11px;box-shadow:0 30px 60px -30px #000b}
+  .screen{width:100%;height:100%;border-radius:30px;overflow:hidden;background:var(--paper);position:relative;display:flex;flex-direction:column}
+  .p-top{flex:none;display:flex;align-items:center;justify-content:space-between;height:46px;padding:0 14px;background:var(--chrome);color:#dbd6c9}
+  .p-scroll{flex:1;overflow:auto;padding:14px 12px 24px}
+  .p-scroll .card{margin-bottom:10px;padding:0;border:0;background:none}
+  .acc{border:1px solid var(--rule);background:#faf7ef;margin-bottom:8px}
+  .acc>button{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;background:none;border:0;text-align:left;padding:14px 16px;cursor:pointer}
+  .acc>button .t{font:600 19px/1.1 var(--display)}
+  .acc>button .q{display:block;font:400 13px/1.3 var(--text-i);color:var(--muted)}
+  .acc>button .v{font-size:12.5px;color:var(--ink);text-align:right;max-width:120px;line-height:1.25}
+  .acc .card{border:0;border-top:1px solid var(--rule);background:none}
+  .acc .card>h2,.acc .card>.ask{display:none}
+  .acc .card{padding:4px 12px 14px}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:#232823;color:#dbd6c9;padding:18px 16px 22px;border-radius:18px 18px 0 0;box-shadow:0 -14px 30px -10px #000a}
+  .sheet h4{margin:0 0 3px;font:600 15px/1.2 var(--display);color:#f2ede0}
+  .sheet p{margin:0 0 10px;font-size:13px;color:#aaa596}
+  .sheet .grp{margin-bottom:14px}
+  .sheet .seg-dark{display:flex}.sheet .seg-dark button{flex:1;padding:9px 6px}
+  .sheet .dots{display:flex;justify-content:space-between}.sheet .dots .lbl{display:none}.sheet .dot{flex:1}
+  .screen .stage{padding:16px}
+  .screen .pgx{padding:22px 20px}
+  .screen .pgx .nm{font-size:32px}.screen .pgx .dk{font-size:12px}.screen .pgx.a{display:none}.screen .pgx.b{width:312px;height:452px}.screen .toast{bottom:10px}
+  .screen .pgx .tl{font-size:11px}
+  .reader-phone{flex:1;display:grid;place-items:center;background:var(--stage);padding-bottom:230px}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <span class="wordmark">The Daily Tea</span>
+  <div class="seg-dark" role="group" aria-label="View" id="tabs">
+    <button data-view="settings" aria-pressed="true">Paper settings</button>
+    <button data-view="reader" aria-pressed="false">In the reader</button>
+    <button data-view="phone" aria-pressed="false">Phone</button>
+  </div>
+  <span style="min-width:120px;text-align:right;color:#84877d">mockup · fixture data</span>
+</div>
+
+<!-- 1. settings, desktop -->
+<section class="view on settings" id="v-settings">
+  <div class="wrap">
+    <p class="glance" id="glance"></p>
+    <p class="glance-sub">That is the whole paper. Each underlined phrase opens the card that sets it. Every card already works as it is.</p>
+    <div class="layout">
+      <nav class="rail" id="rail" aria-label="Paper settings"></nav>
+      <div id="main"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 2. the reader's quick choices -->
+<section class="view" id="v-reader">
+  <div class="reader">
+    <div class="rbar">
+      <div class="left">
+        <span class="name">The Daily Tea</span><span class="sep"></span>
+        <span id="r-where"></span>
+      </div>
+      <div class="right" id="r-right"></div>
+      <div class="pop" id="pop" hidden></div>
+    </div>
+    <div class="stage">
+      <div class="tip" id="r-tip"></div>
+      <div class="spread" id="spread"></div>
+      <div class="caption" id="r-cap"></div><div id="r-toast"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 3. the phone -->
+<section class="view" id="v-phone">
+  <div class="phones">
+    <div class="phone-col">
+      <div class="phone"><div class="screen" id="ph-reader"></div></div>
+      <p>The reader on a phone: tap a dotted name to star a writer or give a source more or less room. The bar is one button; it opens a sheet with preset, time and colour.</p>
+    </div>
+    <div class="phone-col">
+      <div class="phone"><div class="screen" id="ph-settings"></div></div>
+      <p>The four cards as a list. Tap a card to open it. The same card as on the desktop, one column.</p>
+    </div>
+  </div>
+</section>
+
+<script>
+/* ------------------------------------------------------------------ fixtures */
+const COLOURS = {
+  house:   {name:'House',   sub:'Green and brass', stock:'#31423a', accent:'#9c7538', paper:'#f2eee4', ink:'#1b221f', chalk:'#efe9db', soft:'#d8b276', dot:'#31423a'},
+  oxblood: {name:'Oxblood', sub:'Deep red',        stock:'#4a2028', accent:'#8c3b2e', paper:'#f2ece2', ink:'#20191a', chalk:'#f0e6dc', soft:'#d9988a', dot:'#4a2028'},
+  harbour: {name:'Harbour', sub:'Slate blue',      stock:'#22303f', accent:'#2f6076', paper:'#eceee9', ink:'#161c22', chalk:'#e8eef0', soft:'#9dc0cc', dot:'#22303f'},
+  none:    {name:'None',    sub:'Black on white',  stock:'#ffffff', accent:'#000000', paper:'#ffffff', ink:'#000000', chalk:'#000000', soft:'#3d3d3d', dot:'#ffffff'},
+  lead:    {name:'From the lead', sub:'Needs picture colour', disabled:true, dot:'conic-gradient(#8c3b2e,#2f6076,#9c7538,#8c3b2e)'}
+};
+const TIMES = {short:{label:'Short',min:5,notices:1}, medium:{label:'Medium',min:20,notices:2}, long:{label:'Long',min:60,notices:4}};
+const LEAN = {catch:'Catch up', read:'Read'};
+const ART  = {preview:'Preview', auto:'Auto', full:'Full'};
+const SUGGEST = {
+  News:     [['BBC News','World and UK headlines, one story at a time.','about 40 a day','RSS'],
+             ['The Guardian','Long-form news and comment, with pictures.','about 30 a day','RSS'],
+             ['NPR News','Short reports and the odd long read.','about 20 a day','RSS'],
+             ['Al Jazeera','World news from outside the usual desks.','about 25 a day','RSS']],
+  Tech:     [['Ars Technica','Careful technology reporting, often long.','about 12 a day','RSS'],
+             ['The Verge','Gadgets, software and the people behind them.','about 18 a day','RSS'],
+             ['Hacker News','What programmers are reading right now.','about 30 a day','RSS'],
+             ['MIT Technology Review','Slower, deeper pieces on what is coming.','about 4 a day','RSS']],
+  Video:    [['Kurzgesagt','Animated explainers, about ten minutes.','about 1 a week','YouTube'],
+             ['Veritasium','Physics and curiosity, with experiments.','about 1 a week','YouTube'],
+             ['Computerphile','Short talks by people who build computers.','about 3 a week','YouTube'],
+             ['Vox','Explained, in video.','about 4 a week','YouTube']],
+  Podcasts: [['99% Invisible','The hidden design of ordinary things.','about 1 a week','Podcast'],
+             ['Radiolab','Science and ideas told as a story.','about 1 a week','Podcast'],
+             ['Hardcore History','Very long, very good.','about 1 a month','Podcast'],
+             ['In Our Time','Melvyn Bragg and three experts, 45 minutes.','about 1 a week','Podcast']],
+  Writing:  [['Aeon','Essays on philosophy and the sciences.','about 3 a day','RSS'],
+             ['Longreads','A daily choice of the best long stories.','about 5 a day','RSS'],
+             ['Quanta Magazine','Maths and physics for patient readers.','about 1 a day','RSS'],
+             ['Works in Progress','Ideas on progress, in plain prose.','about 2 a week','RSS']]
+};
+const STYLE = { /* what the house style declares; the Look card is generated from this list */
+  id:'house', name:'House', sentence:'Fraunces and Newsreader on warm paper, one colour for emphasis.',
+  options:[
+    {id:'pictures', label:'Pictures',        type:'choice', values:[['all','With features'],['lead','Lead only'],['none','None']], sentence:'How many features print with their picture.'},
+    {id:'minutes',  label:'Reading time',    type:'toggle', sentence:'Show how many minutes an item takes, next to its title.'}
+  ],
+  defaults:{pictures:'all', minutes:true}
+};
+
+const S = {
+  view:'settings', card:'sources', groupTab:'News',
+  sources:[
+    {id:'s1', name:'Iris Okafor',     kind:'Newsletter', rate:'about 2 a week',  room:'normal', log:[]},
+    {id:'s2', name:'Kurzgesagt',      kind:'YouTube',    rate:'about 1 a week',  room:'more',   log:['12 Nov \u00b7 More room (in the paper)']},
+    {id:'s3', name:'The Gradient',    kind:'RSS',        rate:'about 3 a week',  room:'normal', log:[]},
+    {id:'s4', name:'Slow Boring',     kind:'RSS',        rate:'about 1 a day',   room:'normal', log:[]}
+  ],
+  favs:[{name:'Iris Okafor', type:'Writer', log:['9 Nov \u00b7 Starred (in the paper)']}, {name:'Tide Tables', type:'Series', log:['9 Nov \u00b7 Starred (on this card)']}],
+  page:'lead', tap:null, toast:null, nudge:'open',
+  editions:[{days:'Weekdays', time:'07:00', preset:'morning'},{days:'Saturday', time:'09:00', preset:'print'}],
+  presets:{
+    morning:{name:'Morning tea', time:'short',  lean:'catch', articles:'preview', note:'A quick cut. Mostly the rundown.'},
+    weekend:{name:'Weekend',     time:'long',   lean:'read',  articles:'auto',    note:'An hour. Features first.'},
+    print:  {name:'Print',       time:'long',   lean:'read',  articles:'full',    note:'Full text on white paper, with a code where a link was.', fixed:true}
+  },
+  defaultPreset:'weekend',
+  look:{colour:'house', paper:'A4', opts:{...STYLE.defaults}},
+  /* the reader's sitting: a preset, then any one-sitting overrides */
+  sitting:{preset:'weekend', time:null, lean:null, articles:null},
+  popOpen:null, cutting:false, sheet:false, acc:'sources', customN:0
+};
+const pre = k => S.presets[k];
+const eff = () => { const p=pre(S.sitting.preset); return {time:S.sitting.time||p.time, lean:S.sitting.lean||p.lean, articles:S.sitting.articles||p.articles}; };
+const ROOM = {more:'More room', normal:'Normal room', less:'Less room', rundown:'Rundown only'};
+const snap = () => JSON.stringify({sources:S.sources,favs:S.favs});
+function told(label, why, via){ S.toast={text:`${why}: ${label}.`, snap:S.snap0}; clearTimeout(told.t); told.t=setTimeout(()=>{S.toast=null;renderAll();},7000); return `16 Nov \u00b7 ${label} (${via})`; }
+function setRoom(name, room, via){ const x=S.sources.find(q=>q.name===name); if(!x) return;
+  S.snap0=snap(); x.room=room; x.log.push(told(ROOM[room], name, via)); }
+function toggleStar(name, type, via){ S.snap0=snap(); const i=S.favs.findIndex(f=>f.name===name);
+  if(i>=0){ S.favs.splice(i,1); told('star removed', name, via); }
+  else { S.favs.push({name,type,log:[told('Starred', name, via)]}); } }
+const followed = n => S.sources.some(s=>s.name===n);
+const esc = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ------------------------------------------------------------------ small pieces */
+const seg = (act, opts, val, extra='') => `<div class="seg" role="group">${opts.map(([v,l])=>
+  `<button type="button" data-act="${act}" data-arg="${v}" ${extra} aria-pressed="${v===val}">${esc(l)}</button>`).join('')}</div>`;
+const segDark = (act, opts, val, label) => `<div class="seg-dark" role="group" aria-label="${label}">${opts.map(([v,l])=>
+  `<button type="button" data-act="${act}" data-arg="${v}" aria-pressed="${v===val}">${esc(l)}</button>`).join('')}</div>`;
+const dots = (act, val) => `<div class="dots" role="group" aria-label="Colour"><span class="lbl">Colour</span>${
+  ['house','oxblood','harbour','none'].map(k=>`<button class="dot" type="button" data-act="${act}" data-arg="${k}" aria-pressed="${k===val}" title="${COLOURS[k].name}"><i style="background:${COLOURS[k].dot}"></i></button>`).join('')}</div>`;
+
+function effectLine(p){ const t=TIMES[p.time]; return `${t.label} (${t.min} min), ${LEAN[p.lean].toLowerCase()}, ${ART[p.articles].toLowerCase()} articles`; }
+function whenLine(e){ const p=pre(e.preset); const t=TIMES[p.time];
+  if(e.preset==='print') return `${e.days} at ${e.time}: ready to print on ${S.look.paper}, about ${t.min} minutes, every article in full, black on white, a code where a link was.`;
+  return `${e.days} at ${e.time}: a ${p.name} edition, about ${t.min} minutes${p.lean==='catch'?', mostly the rundown':', features first'}${p.articles==='full'?', every article in full':p.articles==='auto'?', articles in full when they sit well':', article previews'}.`; }
+
+/* ------------------------------------------------------------------ the four cards */
+const hist = l => l.length? 'You told the paper: '+esc(l.slice(-2).join('; '))+'.' : 'Nothing from you yet: the paper decides.';
+function cardSources(){
+  const rows = S.sources.map(s=>`
+    <div class="row">
+      <div><div class="who">${esc(s.name)}</div><div class="what">${esc(s.kind)} \u00b7 ${esc(s.rate)}</div></div>
+      ${seg('src-room',[['more','More'],['normal','Normal'],['less','Less'],['rundown','Rundown only']],s.room,`data-id="${s.id}"`)}
+      <button class="x" type="button" data-act="src-remove" data-arg="${s.id}" aria-label="Stop following ${esc(s.name)}">\u00d7</button>
+      <div class="stat">${s.room==='rundown'?'Listed in the rundown. Never featured. ':s.room==='less'?'Fewer features and less space. ':s.room==='more'?'More space, and first pick of the features. ':''}${hist(s.log)}</div>
+      <details class="more2"><summary>More options</summary>
+        <div class="opts2"><span class="tag">Shown, not built</span>
+          <label>Most per edition <select class="field" disabled><option>No cap</option></select></label>
+          <label>Muted topics <input class="field" disabled placeholder="Later: words or topics to keep out"></label></div></details>
+    </div>`).join('');
+  const favs = S.favs.map(f=>`
+    <div class="row" style="grid-template-columns:1fr auto">
+      <div><div class="who">★ ${esc(f.name)}</div><div class="what">${f.type} · ${hist(f.log)}</div></div>
+      <button class="x" type="button" data-act="fav-remove" data-arg="${esc(f.name)}" aria-label="Remove ${esc(f.name)} from favourites">×</button>
+    </div>`).join('');
+  const group = Object.keys(SUGGEST);
+  const tabs = group.map(g=>{ const n=SUGGEST[g].filter(x=>followed(x[0])).length;
+    return `<button type="button" data-act="group" data-arg="${g}" aria-pressed="${g===S.groupTab}">${g}<small>${n}/${SUGGEST[g].length}</small></button>`; }).join('');
+  const tiles = SUGGEST[S.groupTab].map(([nm,ds,rate,kind])=>{ const on=followed(nm);
+    return `<button class="tile" type="button" data-act="suggest" data-arg="${esc(nm)}" aria-pressed="${on}">
+      <span class="nm">${esc(nm)}</span><span class="ds">${esc(ds)}</span>
+      <span class="ft"><span>${kind} · ${rate}</span><span class="go">${on?'Following ✓':'Follow'}</span></span></button>`; }).join('');
+  return `<article class="card" data-card="sources">
+    <h2>Sources</h2><p class="ask">What do you follow?</p>
+    <div class="sec"><h3>Following · ${S.sources.length}</h3>
+      <p class="one">A paper is made from these, and from nothing else.</p>
+      <div class="rows">${rows||'<div class="empty">Nothing yet. Pick a few below, or paste an address.</div>'}</div>
+      <form class="adder" data-form="add"><input class="field" data-key="add" placeholder="Add a source: a site, a feed, a channel or a podcast" aria-label="Add a source"><button class="btn primary" type="submit">Add</button></form>
+    </div>
+    <div class="sec"><h3>Suggestions</h3>
+      <p class="one">Tap to follow. Nothing is followed until you tap it.</p>
+      <div class="groups" role="group" aria-label="Suggestion groups">${tabs}</div>
+      <div class="tiles">${tiles}</div>
+    </div>
+    <div class="sec"><h3>Starred · ${S.favs.length}</h3>
+      <p class="one">A writer or a series you are most excited by. A new item from one is featured first. Tap a name in the paper to star it.</p>
+      <div class="rows">${favs||'<div class="empty">None yet. Tap a name where it prints.</div>'}</div>
+    </div>
+    <p class="note"><b>This card is the record.</b> Every tap you make on a page, and every nudge you accept, is listed here and can be changed. <b>Less</b> gives a source fewer features and less space; <b>Rundown only</b> lists it and never features it.</p>
+  </article>`;
+}
+
+function cardEditions(){
+  const rows = S.editions.map((e,i)=>`
+    <div class="erow">
+      <select class="field" data-act-change="ed-days" data-i="${i}" aria-label="Days">${['Every day','Weekdays','Weekends','Saturday','Sunday'].map(d=>`<option ${d===e.days?'selected':''}>${d}</option>`).join('')}</select>
+      <input class="field" type="time" value="${e.time}" data-act-change="ed-time" data-i="${i}" data-key="time${i}" aria-label="Time">
+      <select class="field" data-act-change="ed-preset" data-i="${i}" aria-label="Preset">${Object.keys(S.presets).map(k=>`<option value="${k}" ${k===e.preset?'selected':''}>${esc(pre(k).name)}</option>`).join('')}</select>
+      <button class="x" type="button" data-act="ed-remove" data-arg="${i}" aria-label="Remove this edition">×</button>
+      <div class="eff">${esc(whenLine(e))}</div>
+    </div>`).join('');
+  return `<article class="card" data-card="editions">
+    <h2>Editions</h2><p class="ask">When do you want which edition?</p>
+    <div class="sec"><h3>Your editions · ${S.editions.length}</h3>
+      <p class="one">Each row is made at its time, as its preset. The paper is ready when you open it.</p>
+      <div style="border-top:1px solid var(--rule)">${rows||'<div class="empty">No rows: you get one edition each day as the default preset.</div>'}</div>
+      <div class="adder"><button class="btn" type="button" data-act="ed-add">Add an edition</button></div>
+    </div>
+    <p class="note"><b>The reader can still switch.</b> Picking another preset in the reader changes one sitting. It does not change these rows.</p>
+  </article>`;
+}
+
+function cardReading(){
+  const d = pre(S.defaultPreset), key=S.defaultPreset;
+  const cards = Object.entries(S.presets).map(([k,p])=>`
+    <button class="pcard" type="button" data-act="def-preset" data-arg="${k}" aria-pressed="${k===S.defaultPreset}">
+      <span class="nm">${esc(p.name)}<em>${k===S.defaultPreset?'Default':''}</em></span>
+      <span class="sm">${esc(effectLine(p))}.<br>${esc(p.note||'')}</span></button>`).join('');
+  const locked = !!d.fixed;
+  const ch = (id,label,sentence,opts,val)=>`<div class="choice"><span class="k">${label}</span>
+      ${locked?`<div><span class="tag">Fixed</span> ${esc(opts.find(o=>o[0]===val)[1])}</div>`:seg(id,opts,val)}
+      <span class="s">${sentence}</span></div>`;
+  return `<article class="card" data-card="reading">
+    <h2>Reading</h2><p class="ask">How do you like to read?</p>
+    <div class="sec"><h3>Presets</h3>
+      <p class="one">A preset is a ready-made answer. Pick the one new editions start from. You can still switch in the reader.</p>
+      <div class="presets">${cards}</div></div>
+    <div class="sec"><h3>${esc(d.name)} sets</h3>
+      <p class="one">${locked?'The Print preset keeps its own choices, so a printed edition always reads the same way. Pick another preset to change them.':'Change one of these and the preset changes. Most readers never open this.'}</p>
+      ${ch('def-time','Time','How long you plan to sit with this edition.',Object.entries(TIMES).map(([k,t])=>[k,`${t.label} · ${t.min} min`]),d.time)}
+      ${ch('def-lean','Lean','Whether you want more of the rundown, or more features.',[['catch','Catch up'],['read','Read']],d.lean)}
+      ${ch('def-articles','Articles','How much of an article prints. Auto prints it in full when it sits well.',[['preview','Preview'],['auto','Auto'],['full','Full']],d.articles)}
+    </div>
+    <details class="more"><summary>Make my own preset</summary>
+      <p class="one" style="margin:0 0 10px;font-size:15px;color:var(--muted)">Copies what ${esc(d.name)} sets now, under a name you pick.</p>
+      <form class="adder" style="margin:0" data-form="preset"><input class="field" data-key="pname" placeholder="Name, for example Lunch break" aria-label="Preset name"><button class="btn primary" type="submit">Save preset</button></form>
+    </details>
+    <p class="note"><b>A changed choice makes a new edition</b> from the same material. Nothing else about the paper changes.</p>
+  </article>`;
+}
+
+function cardLook(){
+  const c = COLOURS[S.look.colour];
+  const sw = ['house','oxblood','harbour','none','lead'].map(k=>{ const o=COLOURS[k];
+    return `<button class="sw" type="button" data-act="look-colour" data-arg="${k}" aria-pressed="${k===S.look.colour}" ${o.disabled?'disabled':''}><i style="background:${o.dot}"></i><span><b>${o.name}</b><small>${o.sub}</small></span></button>`; }).join('');
+  const opts = STYLE.options.map(o=>`<div class="opt"><span class="k">${o.label}</span>
+      ${o.type==='toggle'?seg('look-opt',[['on','On'],['off','Off']],S.look.opts[o.id]?'on':'off',`data-opt="${o.id}"`):seg('look-opt',o.values,S.look.opts[o.id],`data-opt="${o.id}"`)}
+      <span class="s">${o.sentence}</span></div>`).join('');
+  const thumb = `<div class="thumb" style="--stock:${c.stock};--accent:${c.accent};--paper:${c.paper};--ink:${c.ink};--chalk:${c.chalk};--soft:${c.soft}">
+      <div class="pg a"><span class="lb">Weekend</span><span class="tt">Thursday</span><span class="ln" style="width:70%"></span><span class="ln"></span><span class="ln" style="width:55%"></span></div>
+      <div class="pg b"><span class="lb">Feature</span><span class="tt">A title</span>${S.look.opts.pictures!=='none'?'<span class="pic"></span>':''}<span class="ln"></span><span class="ln"></span><span class="ln" style="width:60%"></span></div></div>`;
+  return `<article class="card" data-card="look">
+    <h2>Look</h2><p class="ask">How should it look?</p>
+    <div class="lookwrap">
+      <div>
+        <div class="sec" style="margin-top:22px"><h3>Style</h3>
+          <p class="one">${esc(STYLE.sentence)}</p>
+          <div class="seg"><button type="button" aria-pressed="true">${STYLE.name}</button></div>
+          <span class="tag">The only style so far</span></div>
+        <div class="sec"><h3>Colour</h3>
+          <p class="one">The colour that marks an edition. None prints black on white.</p>
+          <div class="swatches">${sw}</div>
+          <p class="declared">“From the lead” takes the colour from the lead's picture. It is offered once pictures can be read for colour.</p></div>
+      </div>
+      <div style="padding-top:22px">${thumb}<div class="thumb-cap">${c.name}${S.look.opts.pictures==='none'?', no pictures':''}</div></div>
+    </div>
+    <div class="sec"><h3>Paper size, for print</h3>
+      <p class="one">The size of the sheet when you print an edition.</p>
+      ${seg('look-paper',[['A4','A4'],['Letter','Letter']],S.look.paper)}</div>
+    <div class="sec"><h3>${STYLE.name} options</h3>
+      <p class="one">These come from the style. A different style would list its own.</p>
+      ${opts}
+      <p class="declared">Declared by the style: ${STYLE.options.map(o=>o.label.toLowerCase()).join(', ')}. Each has a default and one sentence, or it is not offered.</p></div>
+    <p class="note"><b>Look changes apply at once.</b> They do not make a new edition, because no article moves.</p>
+  </article>`;
+}
+const CARDS = {sources:cardSources,editions:cardEditions,reading:cardReading,look:cardLook};
+const TITLES = {sources:['Sources','What do you follow?'],editions:['Editions','When do you want which edition?'],reading:['Reading','How do you like to read?'],look:['Look','How should it look?']};
+function summary(k){ const d=pre(S.defaultPreset);
+  return {sources:`${S.sources.length} followed · ${S.favs.length} starred`,
+    editions:S.editions.length?S.editions.map(e=>`${e.days} ${e.time}`).join(' · '):'One a day',
+    reading:`${d.name} by default · ${TIMES[d.time].min} min`, look:`Colour: ${COLOURS[S.look.colour].name}`}[k]; }
+
+/* ------------------------------------------------------------------ the desktop settings view */
+function renderSettings(){
+  const d=pre(S.defaultPreset), e=S.editions[0];
+  document.getElementById('glance').innerHTML =
+    `Your paper follows <button data-act="jump" data-arg="sources">${S.sources.length} sources</button>. It is made `+
+    (e?`<button data-act="jump" data-arg="editions">${esc(e.days.toLowerCase())} at ${e.time} as ${esc(pre(e.preset).name)}${S.editions.length>1?', and '+(S.editions.length-1)+' more':''}</button>`:`<button data-act="jump" data-arg="editions">once a day</button>`)+
+    `, otherwise <button data-act="jump" data-arg="reading">${esc(d.name)}</button> (${TIMES[d.time].min} minutes), `+
+    `and is coloured <button data-act="jump" data-arg="look">${COLOURS[S.look.colour].name}</button>.`;
+  document.getElementById('rail').innerHTML = Object.keys(CARDS).map((k,i)=>
+    `<button type="button" data-act="jump" data-arg="${k}" aria-current="${k===S.card}"><span class="n">${i+1}</span><span class="t">${TITLES[k][0]}</span><span class="q">${TITLES[k][1]}</span><span class="v">${esc(summary(k))}</span></button>`).join('')+
+    `<p class="rail-foot">Level 0: add sources and read. Levels 1 and 2 live in the reader. This page is for what you want to set once.</p>`;
+  document.getElementById('main').innerHTML = CARDS[S.card]();
+}
+
+/* ------------------------------------------------------------------ the reader view */
+function barRight(compact){
+  const p=pre(S.sitting.preset), t=S.sitting.time||p.time;
+  const presetOpts = Object.entries(S.presets).map(([k,v])=>[k,v.name]);
+  return `${segDark('r-preset',presetOpts,S.sitting.preset,'Preset')}
+    ${segDark('r-time',Object.entries(TIMES).map(([k,v])=>[k,`${v.min} min`]),t,'Time')}
+    ${dots('r-colour',S.look.colour)}
+    <button class="ghost" type="button" data-act="more" aria-expanded="${S.popOpen==='more'}">More</button>`;
+}
+function morePanel(cls){
+  const e=eff();
+  return `<div class="grp"><h4>Lean</h4><p>More rundown, or more features.</p>${segDark('r-lean',[['catch','Catch up'],['read','Read']],e.lean,'Lean')}</div>
+    <div class="grp"><h4>Articles</h4><p>How much of an article prints. Auto prints it in full when it sits well.</p>${segDark('r-articles',[['preview','Preview'],['auto','Auto'],['full','Full']],e.articles,'Articles')}</div>
+    <div class="grp"><h4>Print this edition</h4><p>Switches to the Print preset: full text, white paper.</p><button class="ghost" style="border-color:#3d443c;color:#dbd6c9;background:none;padding:8px 12px;font:600 12px var(--display);cursor:pointer" type="button" data-act="r-preset" data-arg="print">Use Print</button></div>`;
+}
+const tapBtn=(kind,name,type)=>`<button class="tap" type="button" data-act="tap" data-arg="${kind}|${esc(name)}|${type||''}">${esc(name)}</button>`;
+function tapSheet(){
+  if(!S.tap) return '';
+  const [kind,name,type]=S.tap.split('|'); let body='';
+  if(kind==='src'){ const x=S.sources.find(q=>q.name===name)||{room:'normal'};
+    body=`<h5>${esc(name)}<small>How much room should it get?</small></h5>`+
+      ['more','less','rundown'].map(k=>`<button type="button" data-act="tap-room" data-arg="${name}|${k}" aria-pressed="${x.room===k}">${ROOM[k]}</button>`).join('');
+  } else { const on=S.favs.some(f=>f.name===name);
+    body=`<h5>${esc(name)}<small>${type==='Series'?'A series':'A writer'}: a new item is featured first.</small></h5>
+      <button type="button" data-act="tap-star" data-arg="${name}|${type}" aria-pressed="${on}">${on?'★ Starred. Tap to remove':'★ Star this '+(type==='Series'?'series':'writer')}</button>`; }
+  return `<div class="tapsheet" role="dialog" aria-label="${esc(name)}">${body}<button class="cl" type="button" data-act="tap-close">Close</button></div>`;
+}
+function toastHtml(){ return S.toast?`<div class="toast">${esc(S.toast.text)} <button type="button" data-act="undo">Undo</button></div>`:''; }
+function leadPage(){
+  const g=S.sources.find(q=>q.name==='The Gradient')||{room:'normal'}, star=S.favs.some(f=>f.name==='Iris Okafor');
+  const why = g.room==='more'?'More room: you asked':g.room==='less'?'Less room: you asked':star?'Featured: you starred Iris Okafor':'';
+  return `<div class="pgx b"><span class="lb">The lead</span><div class="h">The harbour that learned to count its own tides</div>
+      <div class="by">By ${tapBtn('fav','Iris Okafor','Writer')} in ${tapBtn('fav','Tide Tables','Series')}<br>from ${tapBtn('src','The Gradient')}</div>
+      ${why?`<div class="why">${why}</div>`:''}
+      ${S.look.opts.pictures==='none'?'':'<div class="pic"></div>'}
+      <div class="ln"></div><div class="ln"></div><div class="ln" style="width:80%"></div><div class="ln"></div><div class="ln" style="width:55%"></div>${tapSheet()}</div>`;
+}
+function endPage(){
+  const sb=S.sources.find(q=>q.name==='Slow Boring');
+  const nudge = S.nudge==='open' && sb && sb.room==='normal' ? `<div class="nudge"><span class="tag10">Step 10 \u00b7 not built \u00b7 example</span>
+      <p style="margin-top:8px">You skipped Slow Boring's last 10. Less room?</p>
+      <div class="btns"><button class="y" type="button" data-act="nudge-yes">Yes</button><button type="button" data-act="nudge-no">Not now</button></div></div>`
+    : `<div class="nudge"><p style="color:var(--muted)">${S.nudge==='yes'?'Done. Slow Boring gets less room. It is on the Sources card.':'Nothing to suggest today.'}</p></div>`;
+  return `<div class="pgx b"><span class="lb">The end</span><div class="h">That is the paper.</div>
+      <div class="by">You have seen 9 features and 3 notices. Nothing more today.</div>${nudge}</div>`;
+}
+function spreadHtml(){
+  const e=eff(), t=TIMES[e.time];
+  if(S.page==='end') return `<div class="pgx a"><span class="lb">${esc(pre(S.sitting.preset).name)} \u00b7 ${t.min} min</span><div class="nm" style="font-size:36px">Done for now</div><div class="tl">One nudge at most, on the last page. It changes nothing until you tap.</div></div>`+endPage();
+  const feat = e.lean==='read'? 'Features first.':'The rundown first.';
+  return `<div class="pgx a"><span class="lb">${esc(pre(S.sitting.preset).name)} \u00b7 ${t.min} min</span><div class="nm">The Daily Tea</div><div class="dk">Thursday 19 November</div>
+      <div class="tl">${feat} ${ART[e.articles]} articles. Up to ${t.notices} notice${t.notices>1?'s':''} for video and music.</div></div>`+leadPage();
+}
+function renderReader(){
+  const c=COLOURS[S.look.colour];
+  const root=document.getElementById('v-reader'); root.style.cssText=cssVars(c);
+  document.getElementById('r-where').innerHTML=segDark('r-page',[['lead','Cover and lead'],['end','End page']],S.page,'Page');
+  document.getElementById('r-right').innerHTML=barRight();
+  document.getElementById('r-toast').innerHTML=toastHtml();
+  const pop=document.getElementById('pop'); pop.hidden=S.popOpen!=='more'; pop.innerHTML=morePanel();
+  const sp=document.getElementById('spread'); sp.innerHTML=spreadHtml(); sp.classList.toggle('cut',S.cutting);
+  const e=eff();
+  document.getElementById('r-cap').textContent = S.cutting?'Cutting a new edition from the same material…':`${esc(pre(S.sitting.preset).name)}${S.sitting.time||S.sitting.lean||S.sitting.articles?' (changed for this sitting)':''} · ${TIMES[e.time].min} min · ${LEAN[e.lean].toLowerCase()} · ${ART[e.articles].toLowerCase()} articles`;
+  document.getElementById('r-tip').innerHTML='<b>Try it.</b> Tap a dotted name on the lead page: a source, a writer, a series. The page says why, and the Sources card records it. A preset or a time makes a new edition for this sitting; colour is saved.';
+}
+const cssVars = c => `--stock:${c.stock};--accent:${c.accent};--paper:${c.paper};--ink:${c.ink};--chalk:${c.chalk};--soft:${c.soft}`;
+function cut(){ S.cutting=true; renderAll(); clearTimeout(cut.t); cut.t=setTimeout(()=>{S.cutting=false;renderAll();},520); }
+
+/* ------------------------------------------------------------------ the phone view */
+function renderPhone(){
+  const c=COLOURS[S.look.colour], e=eff();
+  const a=document.getElementById('ph-reader'); a.style.cssText=cssVars(c);
+  a.innerHTML=`<div class="p-top"><span class="wordmark" style="font-size:16px">The Daily Tea</span>
+      <button class="ghost" style="background:#3b423b;border:0;color:#f6f1e5;border-radius:2px;padding:8px 12px;font:600 12px var(--display);cursor:pointer" type="button" data-act="sheet" aria-expanded="${S.sheet}">${esc(pre(S.sitting.preset).name)} · ${TIMES[e.time].min} min ▾</button></div>
+    <div class="reader-phone" style="padding-bottom:${S.sheet?'250px':'0'}"><div class="spread ${S.cutting?'cut':''}">${spreadHtml()}</div></div>
+    ${toastHtml()}
+    ${S.sheet?`<div class="sheet"><div class="grp"><h4>Preset</h4><p>Your usual cuts.</p>${segDark('r-preset',Object.entries(S.presets).map(([k,v])=>[k,v.name]),S.sitting.preset,'Preset')}</div>
+      <div class="grp"><h4>Time</h4><p>How long you have.</p>${segDark('r-time',Object.entries(TIMES).map(([k,v])=>[k,`${v.min} min`]),e.time,'Time')}</div>
+      <div class="grp"><h4>Colour</h4>${dots('r-colour',S.look.colour)}</div></div>`:''}`;
+  const b=document.getElementById('ph-settings');
+  b.style.cssText='';
+  b.innerHTML=`<div class="p-top"><span class="wordmark" style="font-size:16px">Paper settings</span><span style="font-size:12px;color:#84877d">${S.sources.length} sources</span></div>
+    <div class="p-scroll"><p style="font:400 19px/1.25 var(--display-light);margin:2px 4px 14px">Your paper: <b style="font-family:var(--display);font-weight:600">${S.sources.length} sources</b>, <b style="font-family:var(--display);font-weight:600">${TIMES[pre(S.defaultPreset).time].min} minutes</b>, in <b style="font-family:var(--display);font-weight:600">${COLOURS[S.look.colour].name}</b>.</p>
+    ${Object.keys(CARDS).map(k=>`<div class="acc"><button type="button" data-act="acc" data-arg="${k}" aria-expanded="${S.acc===k}"><span><span class="t">${TITLES[k][0]}</span><span class="q">${TITLES[k][1]}</span></span><span class="v">${esc(summary(k))}</span></button>${S.acc===k?CARDS[k]():''}</div>`).join('')}</div>`;
+}
+
+/* ------------------------------------------------------------------ actions */
+function renderAll(){
+  const f=document.activeElement, key=f&&f.dataset?f.dataset.key:null, val=f&&'value' in f?f.value:null;
+  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===S.view));
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+S.view));
+  if(S.view==='settings') renderSettings(); else if(S.view==='reader') renderReader(); else renderPhone();
+  if(key){ const n=document.querySelector(`[data-key="${key}"]`); if(n){ n.focus(); if(val!=null&&n.type==='text') n.value=val; } }
+}
+const A = {
+  jump:k=>{S.card=k;}, group:g=>{S.groupTab=g;}, acc:k=>{S.acc=S.acc===k?null:k;},
+  suggest:n=>{ const g=Object.values(SUGGEST).flat().find(x=>x[0]===n);
+    if(followed(n)) S.sources=S.sources.filter(s=>s.name!==n);
+    else S.sources.push({id:'g'+n,name:n,kind:g[3],rate:g[2],room:'normal',log:[]}); },
+  'src-remove':id=>{S.sources=S.sources.filter(s=>s.id!==id);},
+  'fav-remove':n=>{toggleStar(n,'','on this card');},
+  'src-room':(v,el)=>{setRoom(S.sources.find(s=>s.id===el.dataset.id).name,v,'on this card');},
+  tap:v=>{S.tap=S.tap===v?null:v;}, 'tap-close':()=>{S.tap=null;},
+  'tap-room':v=>{const [n,k]=v.split('|'); setRoom(n,k,'in the paper'); S.tap=null;},
+  'tap-star':v=>{const [n,t]=v.split('|'); toggleStar(n,t,'in the paper'); S.tap=null;},
+  undo:()=>{ if(S.toast){const o=JSON.parse(S.toast.snap); S.sources=o.sources; S.favs=o.favs; S.toast=null;} },
+  'r-page':v=>{S.page=v; S.tap=null;},
+  'nudge-yes':()=>{ setRoom('Slow Boring','less','nudge: yes'); S.nudge='yes'; }, 'nudge-no':()=>{S.nudge='no';},
+  'ed-remove':i=>{S.editions.splice(+i,1);}, 'ed-add':()=>{S.editions.push({days:'Sunday',time:'09:00',preset:S.defaultPreset});},
+  'def-preset':k=>{S.defaultPreset=k;},
+  'def-time':v=>{pre(S.defaultPreset).time=v;}, 'def-lean':v=>{pre(S.defaultPreset).lean=v;}, 'def-articles':v=>{pre(S.defaultPreset).articles=v;},
+  'look-colour':k=>{S.look.colour=k;}, 'look-paper':v=>{S.look.paper=v;},
+  'look-opt':(v,el)=>{ const id=el.dataset.opt; S.look.opts[id]= (id==='minutes')? v==='on' : v; },
+  more:()=>{S.popOpen=S.popOpen==='more'?null:'more';}, sheet:()=>{S.sheet=!S.sheet;},
+  'r-preset':k=>{S.sitting={preset:k,time:null,lean:null,articles:null}; return 'cut';},
+  'r-time':v=>{S.sitting.time=v; return 'cut';}, 'r-lean':v=>{S.sitting.lean=v; return 'cut';}, 'r-articles':v=>{S.sitting.articles=v; return 'cut';},
+  'r-colour':k=>{S.look.colour=k;}
+};
+document.addEventListener('click',ev=>{
+  const t=ev.target.closest('[data-view]'); if(t){S.view=t.dataset.view;renderAll();return;}
+  const b=ev.target.closest('[data-act]'); if(!b)return;
+  const r=A[b.dataset.act](b.dataset.arg,b);
+  if(b.dataset.act==='jump'){ S.view='settings'; }
+  if(r==='cut') cut(); else renderAll();
+});
+document.addEventListener('change',ev=>{
+  const el=ev.target, a=el.dataset.actChange; if(!a)return; const e=S.editions[+el.dataset.i];
+  if(a==='ed-days')e.days=el.value; if(a==='ed-time')e.time=el.value; if(a==='ed-preset')e.preset=el.value; renderAll();
+});
+document.addEventListener('submit',ev=>{
+  ev.preventDefault(); const f=ev.target;
+  if(f.dataset.form==='add'){ const v=f.querySelector('input').value.trim(); if(v){S.sources.push({id:'a'+Date.now(),name:v,kind:'RSS',rate:'checking…',room:'normal',log:[]});} }
+  if(f.dataset.form==='preset'){ const v=f.querySelector('input').value.trim(); if(v){ const d=pre(S.defaultPreset); const k='c'+(++S.customN); S.presets[k]={...d,name:v,fixed:false,note:'Yours.'}; S.defaultPreset=k; } }
+  renderAll();
+});
+document.addEventListener('keydown',ev=>{ if(ev.key==='Escape'&&S.popOpen){S.popOpen=null;renderAll();} });
+renderAll();
+</script>
+</body>
+</html>
