@@ -605,6 +605,180 @@
         }
       ]
     },
+    "notice-episode-cell": {
+      "needs": [
+        "title",
+        "series",
+        "episode"
+      ],
+      "primitives": [
+        {
+          "type": "row",
+          "gap_px": 16,
+          "shares": [
+            104,
+            0
+          ],
+          "children": [
+            {
+              "type": "picture",
+              "min_px": 78,
+              "ideal_px": 104,
+              "max_px": 130,
+              "scale_step": 0.25
+            },
+            {
+              "type": "stack",
+              "children": [
+                {
+                  "type": "text",
+                  "style": "label",
+                  "text": "{item.series}"
+                },
+                {
+                  "type": "text",
+                  "style": "band-title",
+                  "text": "{item.title}",
+                  "glue": {
+                    "min_px": 6,
+                    "ideal_px": 6,
+                    "max_px": 6
+                  }
+                },
+                {
+                  "type": "stack",
+                  "children": [
+                    {
+                      "type": "marks"
+                    },
+                    {
+                      "type": "text",
+                      "style": "meta",
+                      "text": "{episode.of}"
+                    },
+                    {
+                      "type": "text",
+                      "style": "meta",
+                      "text": "{episode.part}"
+                    }
+                  ],
+                  "glue": {
+                    "min_px": 6,
+                    "ideal_px": 6,
+                    "max_px": 6
+                  }
+                },
+                {
+                  "type": "text",
+                  "style": "meta",
+                  "text": "{item.creator}  {item.when}  {item.length}",
+                  "glue": {
+                    "min_px": 6,
+                    "ideal_px": 6,
+                    "max_px": 6
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "notice-video-cell": {
+      "needs": [
+        "title",
+        "creator"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "picture",
+              "min_px": 260,
+              "ideal_px": 306,
+              "max_px": 306,
+              "scale_step": 0
+            },
+            {
+              "type": "text",
+              "style": "band-title",
+              "text": "{item.title}",
+              "glue": {
+                "min_px": 12,
+                "ideal_px": 12,
+                "max_px": 12
+              }
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{item.creator}  {item.when}  {item.length}",
+              "glue": {
+                "min_px": 6,
+                "ideal_px": 6,
+                "max_px": 6
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "notice-album-cell": {
+      "needs": [
+        "title",
+        "creator",
+        "tracks"
+      ],
+      "primitives": [
+        {
+          "type": "row",
+          "gap_px": 16,
+          "shares": [
+            104,
+            0
+          ],
+          "children": [
+            {
+              "type": "picture",
+              "min_px": 78,
+              "ideal_px": 104,
+              "max_px": 130,
+              "scale_step": 0.25
+            },
+            {
+              "type": "stack",
+              "children": [
+                {
+                  "type": "text",
+                  "style": "band-title",
+                  "text": "{item.title}"
+                },
+                {
+                  "type": "text",
+                  "style": "meta",
+                  "text": "{item.creator}  {item.length}",
+                  "glue": {
+                    "min_px": 6,
+                    "ideal_px": 6,
+                    "max_px": 6
+                  }
+                },
+                {
+                  "type": "rows",
+                  "style": "row",
+                  "glue": {
+                    "min_px": 12,
+                    "ideal_px": 12,
+                    "max_px": 12
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
     "band": {
       "needs": [
         "title",
