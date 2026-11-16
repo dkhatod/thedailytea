@@ -608,6 +608,15 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
   come from any desk. A desk with nothing new prints one line on the contents page. Today's
   edition becomes one desk in the feature format, so nothing breaks. Design and ADR now; build
   desks and the agenda format (events) before step 6's build.
+- **Desks, decided** *(owner, 16 November, ADR-0092 accepted)*: a desk front names its desk
+  once in the page and once in the running head (no `Desk N · format` eyebrow). An excerpt may
+  print as a brief inside a briefing (title, one line of the source's summary, source); it is
+  still never a feature or a preview. The reader may state a place (a town or a postcode) in
+  the Local desk's settings, stored on the paper only; with no place, the agenda shows no
+  distance and filters nothing by it. **A source's desk is a source tag** (the existing
+  `sources.tags`): a suggested source ships its tag, another source's is guessed from its kind
+  (video to Watching, events to Local, otherwise Reading), and the reader moves a source by
+  changing it, on the Sources card or from the tap sheet. No new table.
 - **Parity rule:** no line over 1 px on a frozen fixture; at most one line in 200 over 1 px
   on real corpus text.
 

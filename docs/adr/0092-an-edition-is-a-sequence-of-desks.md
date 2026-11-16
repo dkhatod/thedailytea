@@ -1,6 +1,6 @@
 # ADR-0092: an edition is a sequence of desks, each printed in a format
 
-- **Status:** proposed
+- **Status:** accepted (owner, 16 November 2026), with the desk eyebrow dropped (print a fact once)
 - **Date:** 2026-11-16
 - **Deciders:** the owner (direction of 16 November 2026, plan §8.0 "Desks"); draft by DK0387 for `TASK-DK0382`
 - **Related:** ADR-0088 (the curated engine), ADR-0089 (page plans), `docs/curated-edition-design.md` §14,
