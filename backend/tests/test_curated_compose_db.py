@@ -280,11 +280,14 @@ async def test_an_item_that_cannot_become_facts_is_recorded_not_hidden(
 
     The anti-goal this proves against is the edition that hides an item with no way to
     find it: the plan names every item it refused and why, and the critic's summary counts
-    them, so a reader (or a reviewer) can ask what the paper could not read.
+    them, so a reader (or a reviewer) can ask what the paper could not read. Since plan
+    §8.0 an unknown plugin is not unreadable — the generic adapter builds facts from the
+    envelope (`facts.adapters.generic`) — so the item the engine truly cannot read is one
+    that states no title at all.
     """
     user = await make_user(session)
     profile_id = await paper(session, user_id=user, items=2)
-    # A source whose plugin states nothing the engine has an adapter for.
+    # A source whose plugin the engine has no adapter for: it still prints (plan §8.0).
     unreadable = await seed_source(session, user_id=user, alias="beta")
     await link_source(
         session, user_id=user, profile_id=profile_id, source_id=unreadable, alias="beta"
@@ -319,8 +322,9 @@ async def test_an_item_that_cannot_become_facts_is_recorded_not_hidden(
         session, "SELECT composer_plan FROM editions WHERE id = :e", e=edition_id
     )
     left_out = sorted(record["composer_plan"]["left_out"], key=lambda entry: entry["item_id"])
-    assert [entry["item_id"] for entry in left_out] == sorted([str(mystery), str(untitled)])
-    assert {entry["reason"]["code"] for entry in left_out} == {"no_adapter", "facts"}
+    assert [entry["item_id"] for entry in left_out] == [str(untitled)]
+    assert {entry["reason"]["code"] for entry in left_out} == {"facts"}
+    assert str(mystery) not in {entry["item_id"] for entry in left_out}
     for entry in left_out:
         assert entry["reason"]["kind"] == "refusal"
         assert set(entry["reason"]) == {"kind", "code", "params"}
@@ -328,8 +332,8 @@ async def test_an_item_that_cannot_become_facts_is_recorded_not_hidden(
         frame: summary["left_out"]
         for frame, summary in record["composer_plan"]["critic"].items()
     }
-    assert counts == {"a4": 2, "phone": 2}
-    # The paper still printed: a refusal of two items is not a refusal of the edition.
+    assert counts == {"a4": 1, "phone": 1}
+    # The paper still printed: a refusal of one item is not a refusal of the edition.
     assert await rows(session, "SELECT 1 FROM edition_items WHERE edition_id = :e", e=edition_id)
 
 

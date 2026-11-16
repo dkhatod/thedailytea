@@ -29,6 +29,7 @@ from .order import (
     pairings,
     reading_order,
     row_minutes,
+    row_reasons,
     rundown,
     totals,
 )
@@ -67,6 +68,7 @@ def make_plan(edition: Edition) -> EditorialPlan:
         rundown=groups,
         rundown_more=more,
         coming_up=grouped,
+        rundown_reasons=row_reasons(edition.pool, groups),
         extent=Extent(read=sums["read"], watch=sums["watch"], listen=sums["listen"]),
         counts=Counts(features=len(features), rundown=rows),
     )
@@ -130,6 +132,7 @@ def _rundown_edition(edition: Edition, coming_up: Sequence[str]) -> EditorialPla
         rundown=groups,
         rundown_more=more,
         coming_up=list(coming_up),
+        rundown_reasons=row_reasons(edition.pool, groups),
         extent=Extent(
             read=spent.get("read", 0),
             watch=spent.get("watch", 0),

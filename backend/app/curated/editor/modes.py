@@ -101,14 +101,27 @@ def may_print(item: ItemFacts) -> bool:
     return True
 
 
+def can_trust_length(item: ItemFacts) -> bool:
+    """Whether the item's length, or its absence, can be trusted.
+
+    A length outside `facts.words`' bounds is an extraction or stream artefact: a body
+    that counts as 2,496 minutes, a video that states 549 (DK0393, the two real cases).
+    The item still prints — it is a rundown row — but the paper never gives it room,
+    because a feature's minutes, its place in the sitting and its share of a desk would
+    all rest on a number nobody can use (ADR-0093).
+    """
+    return item.length_issue is None
+
+
 def can_feature(item: ItemFacts) -> bool:
     """Whether the edition may give this item room at all.
 
     A printable item still has to earn a feature: under the floor it needs more to
     read than a preview prints, or it is a line in the rundown (`_one_brief` keeps
-    one feature for a day where nothing clears the floor).
+    one feature for a day where nothing clears the floor). An item with an impossible
+    length is never a feature at all, so not even that one feature can be it.
     """
-    if not may_print(item):
+    if not may_print(item) or not can_trust_length(item):
         return False
     if not enough_to_read(item):
         return more_to_read(item)

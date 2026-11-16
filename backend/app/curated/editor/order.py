@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
+from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import Pairing, RundownGroup, RundownMore
 from app.curated.contracts.facts import ItemFacts
 
@@ -124,6 +125,31 @@ def rundown(
         if rows:
             groups.append(RundownGroup(group_id=group_id, item_ids=rows))
     return groups
+
+
+def row_reasons(
+    pool: Sequence[ItemFacts], groups: Sequence[RundownGroup]
+) -> dict[str, Reason]:
+    """Why a held-back rundown row is a row: the fact the paper could not trust.
+
+    A rundown row normally needs no reason: it is there because the edition ran out of
+    room, which the reader sees. Two rows are held back for a stated reason instead —
+    an item whose length is outside `facts.words`' bounds (DK0393) and one the generic
+    adapter built from the envelope alone (`facts.adapters.generic`, plan §8.0) — and
+    the plan says which, so the row can print why it is not a feature (ADR-0093).
+    """
+    by_id = {item.item_id: item for item in pool}
+    found: dict[str, Reason] = {}
+    for group in groups:
+        for item_id in group.item_ids:
+            item = by_id.get(item_id)
+            if item is None:
+                continue
+            if item.length_issue is not None:
+                found[item_id] = Reason(kind="limit", code="length.implausible")
+            elif item.generic:
+                found[item_id] = Reason(kind="limit", code="facts.generic")
+    return found
 
 
 def capped_rows(

@@ -29,7 +29,7 @@ from .constants import (
     VARIETY_PENALTY_KIND,
     VARIETY_PENALTY_SOURCE,
 )
-from .modes import can_feature, may_print, mode_of, read_cost
+from .modes import can_feature, can_trust_length, may_print, mode_of, read_cost
 from .signals import age_days, score
 from .types import Edition, Placement
 
@@ -133,6 +133,7 @@ def _one_brief(edition: Edition, sitting: int) -> list[Placement]:
         for item in edition.pool
         if eligible(item, edition)
         and may_print(item)
+        and can_trust_length(item)
         and item.kind not in COMING_UP_KINDS
         and (edition.source_desks is None or item.text_extent != "excerpt")
     ]

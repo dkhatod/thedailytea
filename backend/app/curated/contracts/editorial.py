@@ -176,6 +176,13 @@ class EditorialPlan(CuratedModel):
         description="One line per source for the items the rundown was too small to list.",
     )
     coming_up: list[str] = Field(default_factory=list)
+    rundown_reasons: dict[str, Reason] = Field(
+        default_factory=dict,
+        description=(
+            "Why a rundown row is a row: the fact the editor could not trust. Only the rows "
+            "the editor held back state one (DK0395, ADR-0093)."
+        ),
+    )
     desks: list[DeskPlan] = Field(default_factory=list)
     desk_reasons: dict[str, Reason] = Field(default_factory=dict)
     extent: Extent
@@ -224,6 +231,11 @@ class EditorialPlan(CuratedModel):
             raise ValueError("`counts.features` disagrees with the features")
         if self.counts.rundown != len(rows):
             raise ValueError("`counts.rundown` disagrees with the rundown rows")
+        for item_id, reason in self.rundown_reasons.items():
+            if item_id not in rows:
+                raise ValueError("a rundown reason names an item that is not a rundown row")
+            if reason.kind != "limit":
+                raise ValueError("a rundown reason is a limit the engine could not pass")
         sources = [(entry.desk_id, entry.source_id) for entry in self.rundown_more]
         if len(sources) != len(set(sources)):
             raise ValueError("a source's remainder is stated twice")

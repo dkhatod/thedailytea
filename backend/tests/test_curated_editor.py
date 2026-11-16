@@ -11,17 +11,16 @@ to move. The tests assert the *ordering* a reader would notice.
 from __future__ import annotations
 
 from collections import Counter
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, timedelta
 
 import pytest
 
-from app.curated.contracts.editorial import Counts, EditorialPlan, Extent, Preset
-from app.curated.contracts.facts import BodyBlock, Creator, ItemFacts, Length, LengthUnit, When
+from app.curated.contracts.editorial import Counts, Extent, Preset
+from app.curated.contracts.facts import ItemFacts
 from app.curated.editor import (
     DEFAULT_PRESET,
     PRESETS,
     EditError,
-    Edition,
     History,
     Printed,
     edit,
@@ -37,98 +36,7 @@ from app.curated.editor.modes import mode_of, more_to_read, read_cost, sits_well
 from app.curated.editor.order import rundown
 from app.curated.editor.score import score_verdicts
 from app.curated.editor.signals import score
-
-DAY = date(2026, 11, 15)
-WHEN = datetime(2026, 11, 15, 7, 0, tzinfo=UTC)
-
-
-def unit_for(kind: str) -> LengthUnit:
-    """How the time for this kind is spent, so a length is measured in the right unit."""
-    if kind == "video":
-        return "watch"
-    if kind in ("album", "track", "podcast"):
-        return "listen"
-    return "read"
-
-
-def facts(
-    item_id: str = "i1",
-    *,
-    kind: str = "article",
-    minutes: int | None = 10,
-    words: int = 200,
-    ways: int = 1,
-    source: str = "src1",
-    creator: str = "Ana Ruiz",
-    outlet: str = "Harbour Notes",
-    series: str | None = None,
-    series_id: str | None = None,
-    episode: int | None = None,
-    extent: str = "full",
-    picture: bool = False,
-    published: datetime | None = WHEN,
-) -> ItemFacts:
-    """One item as the facts builder would state it, at the size a test needs."""
-    blocks: list[BodyBlock] = []
-    left = words
-    while left > 0:
-        chunk = max(1, words // max(ways, 1))
-        size = min(chunk, left)
-        blocks.append(BodyBlock(kind="paragraph", text=" ".join(["word"] * size), words=size))
-        left -= size
-        if len(blocks) < ways:
-            blocks.append(BodyBlock(kind="heading", text="A subhead", level=3, words=2))
-    return ItemFacts(
-        schema_version="1",
-        item_id=item_id,
-        version_id=f"{item_id}@1",
-        source_id=source,
-        kind=kind,  # type: ignore[arg-type]
-        title=f"A title for {item_id}",
-        creator=Creator(
-            creator_id=f"{source}:{creator.casefold().replace(' ', '-')}", name=creator
-        ),
-        outlet=outlet,
-        when=When(at=published, kind="published") if published else None,
-        language="en",
-        text_extent=extent,  # type: ignore[arg-type]
-        length=Length(value=minutes, unit=unit_for(kind), source="counted") if minutes else None,
-        tracks=["One"] if kind == "album" else [],
-        series=series,
-        series_id=series_id,
-        episode=episode,
-        of=30 if episode else None,
-        body=blocks,
-        picture={"url": "https://example.test/p.jpg", "kind": "photograph", "aspect": "3:2"}
-        if picture
-        else None,  # type: ignore[arg-type]
-    )
-
-
-def edition(
-    *items: ItemFacts,
-    preset: Preset | None = None,
-    favourites: tuple[list[str], list[str]] | None = None,
-    history: History | None = None,
-    day: date = DAY,
-) -> Edition:
-    """One cut of one day, with the reader's choices."""
-    favourites = favourites or ([], [])
-    return Edition(
-        edition_id="ed-1",
-        date=day,
-        preset=preset or PRESETS[DEFAULT_PRESET],
-        pool=list(items),
-        reader_name="Dhruv",
-        facts_version="test-1",
-        favourites={"creator_ids": favourites[0], "series_ids": favourites[1]},  # type: ignore[arg-type]
-        history=history or History(),
-    )
-
-
-def featured(plan: EditorialPlan) -> list[str]:
-    return [feature.item_id for feature in plan.features]
-
+from tests.curated_editor_fixtures import DAY, WHEN, edition, facts, featured
 
 # --- The selector (design §7.2) ------------------------------------------------
 

@@ -47,7 +47,7 @@ from app.curated.editor import (
     edit,
 )
 from app.curated.errors import Refusal
-from app.curated.facts import ADAPTERS, FactsError, StoredVersion, build_facts
+from app.curated.facts import FactsError, StoredVersion, build_facts
 from app.curated.flow import FlowError
 from app.curated.flow import compose as compose_book
 from app.curated.styles import load_style
@@ -470,11 +470,13 @@ class CuratedComposeService:
     ) -> tuple[dict[str, ItemFacts], list[dict[str, object]]]:
         """The pool as facts, by item id, in the pool's own order.
 
-        An item whose stored version states nothing printable — a source with no facts
-        adapter, a body the builder cannot measure — is not material: it is left out of
-        the pool the editor reads, the way the paywall gate already leaves out a body the
-        paper cannot prove is whole (`app.composition.paywall`). An engine that refused
-        the whole paper for one unprintable item would let one source stop the paper.
+        An item whose stored version states nothing printable — no title, a body the
+        builder cannot measure — is not material: it is left out of the pool the editor
+        reads, the way the paywall gate already leaves out a body the paper cannot prove
+        is whole (`app.composition.paywall`). An engine that refused the whole paper for
+        one unprintable item would let one source stop the paper. A plugin with no
+        adapter of its own is not unprintable: the builder reads the item envelope
+        (`facts.adapters.generic`), so plan §8.0's "any plugin prints" holds here too.
         """
         outlets = {source.source_id: source.name for source in sources}
         plugins = await self._plugins.plugins([source.source_id for source in sources])
@@ -482,9 +484,6 @@ class CuratedComposeService:
         left_out: list[dict[str, object]] = []
         for candidate in candidates:
             plugin = plugins[candidate.source_id]
-            if plugin not in ADAPTERS:
-                left_out.append(_left_out(candidate, "no_adapter", plugin=plugin))
-                continue
             try:
                 facts = build_facts(
                     _stored(

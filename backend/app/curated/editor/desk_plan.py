@@ -17,11 +17,12 @@ from .order import (
     coming_up_items,
     pairings,
     reading_order,
+    row_reasons,
     rundown,
     totals,
 )
 from .select import notice_cap, select
-from .types import Edition, Placement
+from .types import EditError, Edition, Placement
 
 DESK_META: dict[
     str, tuple[str, Literal["feature", "briefing", "agenda", "watch_grid", "digest"]]
@@ -99,6 +100,9 @@ def make_desk_plan(edition: Edition) -> EditorialPlan:
 
     if edition.source_desks is None:
         raise ValueError("desk plans require an explicit source mapping")
+    if not edition.pool:
+        # The same refusal as the legacy path's empty rundown: nothing to print, no edition.
+        raise EditError("no item in this pool can be printed: there is no edition to make")
     matches = {item.item_id: desk_for(item, edition.source_desks) for item in edition.pool}
     membership = {item_id: match[0] for item_id, match in matches.items()}
     features, spent, lead = _select_desks(edition, membership)
@@ -192,6 +196,7 @@ def make_desk_plan(edition: Edition) -> EditorialPlan:
         rundown=groups,
         rundown_more=more,
         coming_up=coming,
+        rundown_reasons=row_reasons(edition.pool, groups),
         desks=desks,
         desk_reasons={i: match[1] for i, match in matches.items()},
         extent=Extent(**sums),
