@@ -17,6 +17,7 @@ import pytest
 
 from app.curated.contracts.common import Reason
 from app.curated.typeset import (
+    GLYPH_MISSING,
     WORD_CUT,
     Cut,
     MetricsError,
@@ -38,17 +39,67 @@ def _every_letter(text: str, advance: int = 500) -> Cut:
     return Cut(cut="letters", upem=1000, advances=advances, source="stub.woff2", sha256="0" * 64)
 
 
+def test_a_character_the_face_lacks_is_substituted_not_refused() -> None:
+    """A missing glyph must never refuse a paper: the line draws what the measure measured.
+
+    U+21A9 (leftwards arrow with hook) is printable and outside every table: the breaker
+    draws it as the substitution its table names, and the plan's text carries that, so the
+    reader draws the same character the server measured (the owner's rule, 16 November).
+    """
+    cut = _every_letter("abcxy")
+    lines = break_lines("a \u21a9 b", cut, 10, 100)
+    assert "".join(line.text for line in lines) == "a <- b"
+
+
+def test_the_missing_characters_are_recorded_once_per_text_with_their_codes() -> None:
+    """One structured reason per text, with each codepoint's count — never the words."""
+    cut = _every_letter("abcxy")
+    found: list[Reason] = []
+    break_lines("a \u21a9 \u21a9", cut, 10, 100, findings=found)
+    assert [reason.code for reason in found] == [GLYPH_MISSING]
+    assert found[0].params == {"U+21A9": 2}
+    assert found[0].kind == "limit"
+
+
+def test_a_decomposable_character_is_drawn_as_its_base() -> None:
+    """NFKD first: a fullwidth `a` (U+FF41) draws and measures as the `a` the face has."""
+    cut = _every_letter("abcxyfi")
+    lines = break_lines("x \ufb01 y", cut, 10, 100)
+    assert "".join(line.text for line in lines) == "x fi y"
+
+
+def test_a_character_with_no_base_and_no_entry_draws_a_question_mark() -> None:
+    """The last resort is the face's own `?`: measured at its width and drawn as it."""
+    cut = _every_letter("abcxy?")
+    found: list[Reason] = []
+    lines = break_lines("a \u0378 b", cut, 10, 100, findings=found)
+    assert "".join(line.text for line in lines) == "a ? b"
+    assert found[0].params == {"U+0378": 1}
+
+
+def test_a_covered_text_records_nothing_and_draws_as_written() -> None:
+    """The common case must stay the common case: no reason, no change to the words."""
+    cut = _every_letter("abc")
+    found: list[Reason] = []
+    lines = break_lines("a b c", cut, 10, 100, findings=found)
+    assert found == []
+    assert "".join(line.text for line in lines) == "a b c"
+
+
 def test_width_is_advances_times_size_over_upem() -> None:
     """§interface 4: `sum(advances) * size_px / upem`, in font units and no rounding."""
     assert width_px("ab", STUB, 100) == pytest.approx(75.0)
     assert width_px("aba", STUB, 20) == pytest.approx(25.0)
 
 
-def test_a_codepoint_the_table_lacks_is_refused() -> None:
-    """A missing advance is a typed error, never a silent zero: a silent zero hides
-    the drift decision 2.1 exists to prevent."""
-    with pytest.raises(MetricsError, match="z"):
-        width_px("z", STUB, 15)
+def test_a_codepoint_the_table_lacks_is_set_at_one_em() -> None:
+    """A missing advance is one em - a documented assumption, never a silent zero.
+
+    The old policy refused the day; the owner's rule of 16 November is that a missing glyph
+    may never refuse a paper, so the arithmetic states the assumption and `break_lines`
+    substitutes a character the face can draw (see the substitution tests above).
+    """
+    assert width_px("z", STUB, 15) == pytest.approx(15.0)
 
 
 def test_a_line_breaks_at_a_space() -> None:
@@ -191,12 +242,12 @@ WITH_FALLBACK = Cut(
 )
 
 
-def test_one_error_names_every_uncovered_character_and_the_cut() -> None:
-    """Not the first missing character: all of them, and which cut lacked them."""
-    with pytest.raises(MetricsError) as caught:
-        width_px("€£", STUB, 15)
-    message = str(caught.value)
-    assert "€" in message and "£" in message and STUB.cut in message
+def test_every_uncovered_character_is_named_in_the_one_reason_with_its_count() -> None:
+    """Not the first missing character: all of them, each with its code and its count."""
+    cut = _every_letter("ab")
+    found: list[Reason] = []
+    break_lines("€£ €", cut, 15, 100, findings=found)
+    assert found[0].params == {"U+00A3": 1, "U+20AC": 2}
 
 
 def test_a_fallback_table_measures_the_character_the_first_lacks() -> None:
@@ -207,10 +258,9 @@ def test_a_fallback_table_measures_the_character_the_first_lacks() -> None:
     assert [line.text for line in break_lines("a €a", WITH_FALLBACK, 10, 15)] == ["a", "€a"]
 
 
-def test_a_character_no_table_in_the_chain_has_is_refused() -> None:
-    """A chain still refuses: it names the cut and the character nothing measured."""
-    with pytest.raises(MetricsError, match="£"):
-        width_px("£", WITH_FALLBACK, 10)
+def test_a_character_no_table_in_the_chain_has_is_set_at_one_em() -> None:
+    """A chain's last answer is one em: the caller substitutes before it comes to this."""
+    assert width_px("£", WITH_FALLBACK, 10) == pytest.approx(10.0)
 
 
 def test_a_table_names_its_fallback_and_the_loader_resolves_it(tmp_path: Path) -> None:
@@ -323,10 +373,9 @@ def test_a_title_in_cjk_measures_and_breaks() -> None:
     assert lines
 
 
-def test_a_character_outside_every_table_is_still_refused() -> None:
-    """Wide is the last resort, not a licence to measure anything: an unassigned codepoint dies."""
-    with pytest.raises(MetricsError, match="U\\+0378"):
-        width_px("\u0378", REAL, 15)
+def test_a_character_outside_every_table_is_set_at_one_em() -> None:
+    """Wide is the last resort; past it the arithmetic assumes one em and the breaker draws `?`."""
+    assert width_px("\u0378", REAL, 15) == pytest.approx(15.0)
 
 
 def test_a_range_table_measures_without_a_file(tmp_path: Path) -> None:
@@ -406,17 +455,17 @@ def test_a_typeset_refusal_is_a_refusal_and_still_a_value_error() -> None:
     from app.curated.errors import Refusal
 
     with pytest.raises(Refusal):
-        width_px("\u0378", REAL, 15)
+        break_lines("aa", _every_letter("a"), 40, 10)  # a glyph wider than the whole measure
     assert issubclass(MetricsError, Refusal) and issubclass(MetricsError, ValueError)
     assert issubclass(OversetError, Refusal) and issubclass(OversetError, ValueError)
 
 
-def test_catching_the_refusal_type_catches_an_unmeasurable_character() -> None:
+def test_catching_the_refusal_type_catches_a_glyph_wider_than_the_measure() -> None:
     """A caller that catches one type stops needing a list of the engine's errors."""
     from app.curated.errors import Refusal
 
     with pytest.raises(Refusal):
-        width_px("\u0378", REAL, 15)
+        break_lines("aa", _every_letter("a"), 40, 10)
 
 
 def test_a_single_glyph_wider_than_the_whole_measure_is_refused() -> None:

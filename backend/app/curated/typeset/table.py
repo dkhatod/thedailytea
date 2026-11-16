@@ -79,9 +79,15 @@ class Cut:
         if self.fallback is not None:
             return self.fallback.advance(char) * self.upem / self.fallback.upem
         if self.cut != WIDE:
-            wide = load_cut(WIDE)
+            # `_cut`, not `load_cut`: the chain's own lookups must not pay a copy, and nothing
+            # here mutates the table it reads.
+            wide = _cut(WIDE)
             return wide.advance(char) * self.upem / wide.upem
-        raise MetricsError(f"cut `{self.cut}` has no advance for {char!r} (U+{ord(char):04X})")
+        # Nothing in the chain measures it (a code snippet's `\u21a9`, an uncommon arrow): a
+        # real paper may not refuse over one character. It is set at one em - a documented
+        # assumption, not a guess - and `break_lines` records the character as a reason, so a
+        # reader sees why the glyph is a box.
+        return float(self.upem)
 
     def has(self, char: str) -> bool:
         """Whether some table in this chain measures `char`."""
@@ -89,7 +95,7 @@ class Cut:
             return True
         if self.fallback is not None and self.fallback.has(char):
             return True
-        return self.cut != WIDE and load_cut(WIDE).has(char)
+        return self.cut != WIDE and _cut(WIDE).has(char)
 
     def _units(self, char: str) -> int | None:
         """This table's own advance for `char`, from its codepoints and then its spans."""

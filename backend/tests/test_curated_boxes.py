@@ -113,3 +113,11 @@ def test_a_real_day_draws_nothing_past_the_paper(frame_id: str) -> None:
             if primitive["role"] != "folio"
         ]
         assert not out, f"{name}/{frame_id} (page, type, x, right): {out[:3]} of {width}"
+        ink = [
+            (page["n"], primitive["type"], line["width_px"], primitive["w_px"], line["text"][:40])
+            for page in plan["pages"]
+            for primitive in page["primitives"]
+            for line in primitive.get("lines") or []
+            if line["width_px"] > primitive["w_px"] + 1
+        ]
+        assert not ink, f"{name}/{frame_id} (page, type, ink, box, text): {ink[:3]}"

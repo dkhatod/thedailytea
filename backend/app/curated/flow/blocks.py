@@ -13,6 +13,7 @@ module's oracle: a block's rendered height is the browser's drawn height, within
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Literal
@@ -22,7 +23,7 @@ from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.page_plan import PrimitiveRole, TextLine
 from app.curated.contracts.style import Primitive as StylePrimitive
 from app.curated.contracts.style import Style, TypeScale
-from app.curated.typeset import Cut, break_lines
+from app.curated.typeset import GLYPH_MISSING, Cut, break_lines, drawable, glyph_reason
 
 from .errors import FlowError
 
@@ -135,6 +136,9 @@ class Part:
     finding: Reason | None = None
     """A limit this part met while it was measured (a word cut at the measure): the page
     that prints the part records it, so a broken word is explained and never refused."""
+    glyphs: tuple[Reason, ...] = ()
+    """Characters this part had to substitute, one reason each: the edition merges them into
+    one `typeset.glyph_missing` reason with every codepoint and its count."""
     grow_to_px: int | None = None
     """The widest this picture may be drawn (§7.5 step 2, §5a): a head's picture grows into
     the room its page leaves, up to the kind's `grow` and the slot's own ceiling."""
@@ -178,7 +182,12 @@ def render(
     block = style.blocks.get(block_name)
     if block is None:
         raise FlowError(f"the style has no block `{block_name}`")
-    parts, _ = _place(style, block.primitives, ctx, w_px, cuts, 0, 0)
+    findings: list[Reason] = []
+    parts, _ = _place(style, block.primitives, ctx, w_px, cuts, 0, 0, findings)
+    if findings and not any(part.finding is not None for part in parts):
+        # The part that could not fill its slot printed nothing (its words were all slots), so
+        # the reason rides the block's first part: the page still says what it could not print.
+        parts = [replace(parts[0], finding=findings[0]), *parts[1:]] if parts else parts
     return _opened(parts) if ctx.open else parts
 
 
@@ -202,14 +211,30 @@ def leaves(primitives: Sequence[StylePrimitive]) -> Iterator[StylePrimitive]:
 SLOT = re.compile(r"\{[a-z][a-z0-9_.]*\}")
 
 
-def fill(text: str, slots: Slots) -> str:
-    """Replace `{slot}` in a block's text, and refuse a slot nothing filled."""
+def fill(text: str, slots: Slots, findings: list[Reason] | None = None) -> str:
+    """Replace `{slot}` in a block's text; an unfilled slot prints nothing and is recorded.
+
+    A style and its facts can disagree - a template names a slot the caller does not pass - and
+    refusing the edition over one slot loses the whole paper. The words print, the slot is
+    dropped, and `findings` (when the caller collects them) gets a structured reason naming it,
+    the way `break_lines` reports a word cut at the measure.
+    """
     filled = text
     for name, value in slots.items():
         filled = filled.replace("{" + name + "}", value)
-    if SLOT.search(filled):
-        raise FlowError(f"the block prints a slot nothing filled: {text!r}")
-    return " ".join(filled.split()) if not SLOT.search(text) else filled
+    for match in SLOT.finditer(filled):
+        if findings is not None:
+            findings.append(
+                Reason(
+                    kind="limit",
+                    code="fit.block_slot_unfilled",
+                    params={"slot": match.group(0)[1:-1]},
+                )
+            )
+        filled = filled.replace(match.group(0), "")
+    if "{" not in text:
+        return " ".join(filled.split())
+    return " ".join(filled.split())
 
 
 def _place(
@@ -220,6 +245,7 @@ def _place(
     cuts: Mapping[str, Cut],
     x_px: int,
     y_px: int,
+    findings: list[Reason],
 ) -> tuple[list[Part], int]:
     """Lay a run of primitives out at (x, y): its parts, and the height it advances.
 
@@ -234,13 +260,13 @@ def _place(
         glue = _glue(primitive)
         top = y_px + advance + glue
         if primitive.type == "stack":
-            parts, height = _place(style, primitive.children, ctx, w_px, cuts, x_px, top)
+            parts, height = _place(style, primitive.children, ctx, w_px, cuts, x_px, top, findings)
         elif primitive.type == "row":
-            parts, height = _row(style, primitive, ctx, w_px, cuts, x_px, top)
+            parts, height = _row(style, primitive, ctx, w_px, cuts, x_px, top, findings)
         elif primitive.type == "flow":
-            parts, height = _flow(style, primitive, ctx, w_px, cuts, x_px, top)
+            parts, height = _flow(style, primitive, ctx, w_px, cuts, x_px, top, findings)
         else:
-            part = _leaf(style, primitive, ctx, w_px, cuts, glue)
+            part = _leaf(style, primitive, ctx, w_px, cuts, glue, findings)
             if part is None:
                 continue
             parts = [replace(part, x_px=x_px, y_px=top)]
@@ -258,6 +284,7 @@ def _row(
     cuts: Mapping[str, Cut],
     x_px: int,
     y_px: int,
+    findings: list[Reason],
 ) -> tuple[list[Part], int]:
     """A row's children stand side by side, each at the width its shares give it."""
     gap = primitive.gap_px or 0
@@ -267,7 +294,7 @@ def _row(
     for child, width in zip(
         primitive.children, _widths(style, primitive, ctx, w_px, cuts), strict=True
     ):
-        parts, height = _place(style, [child], ctx, width, cuts, cursor, y_px)
+        parts, height = _place(style, [child], ctx, width, cuts, cursor, y_px, findings)
         out.extend(parts)
         tallest = max(tallest, height)
         cursor += width + gap
@@ -282,6 +309,7 @@ def _flow(
     cuts: Mapping[str, Cut],
     x_px: int,
     y_px: int,
+    findings: list[Reason],
 ) -> tuple[list[Part], int]:
     """A flow's children stand side by side and wrap: a pairing line's title, kind, length."""
     gap = primitive.gap_px or 0
@@ -295,7 +323,7 @@ def _flow(
             # A child whose words are wider than the flow wraps at the flow's width: measured
             # at that width it breaks into lines, and it stands on a line of its own. A pairing
             # title 349 px wide in a 306 px column is the case (the manager's review, round 12).
-            wrapped = _leaf(style, child, ctx, w_px, cuts, 0)
+            wrapped = _leaf(style, child, ctx, w_px, cuts, 0, findings)
             if wrapped is None:
                 continue
             if lines[-1]:
@@ -404,7 +432,7 @@ def _natural(
     """One flow child, measured on no line at all: its own width, from its own words."""
     if primitive.type not in ("text", "marks"):
         raise FlowError(f"a flow may hold text or marks, not a `{primitive.type}`")
-    part = _leaf(style, primitive, ctx, _NATURAL_PX, cuts, 0)
+    part = _leaf(style, primitive, ctx, _NATURAL_PX, cuts, 0, [])
     if part is None:
         return None
     return replace(part, w_px=max((line.width_px for line in part.lines), default=0))
@@ -437,6 +465,7 @@ def _leaf(
     w_px: int,
     cuts: Mapping[str, Cut],
     glue: int,
+    findings: list[Reason],
 ) -> Part | None:
     """One part that draws something, measured at `w_px`; its place is set by `_place`."""
     if primitive.type == "picture":
@@ -460,10 +489,10 @@ def _leaf(
             marks_of=of,
         )
     if primitive.type == "rows":
-        return _rows(style, primitive, ctx, w_px, glue)
+        return _rows(style, primitive, ctx, w_px, glue, cuts)
     if primitive.type != "text":
         raise FlowError(f"a block may not print a `{primitive.type}` part")
-    return _text(style, primitive, ctx, w_px, cuts, glue)
+    return _text(style, primitive, ctx, w_px, cuts, glue, findings)
 
 
 def _text(
@@ -473,6 +502,7 @@ def _text(
     w_px: int,
     cuts: Mapping[str, Cut],
     glue: int,
+    sink: list[Reason],
 ) -> Part | None:
     role_name = primitive.style or "body"
     spec = style.types.get(role_name)
@@ -480,13 +510,14 @@ def _text(
         raise FlowError(f"the style has no type role `{role_name}`")
     font = style.fonts[spec.cut]
     cut_id = font.metrics_id
-    words = fill(primitive.text or "", ctx.values)
+    limits: list[Reason] = []
+    words = fill(primitive.text or "", ctx.values, findings=limits)
+    sink.extend(limits)
     if not words:
         return None
     factor = ctx.type_scale.of(font.family)
     size_px = max(1, round(spec.size_px * factor))
     line_px = max(1, round(spec.line_px * factor))
-    limits: list[Reason] = []
     lines = break_lines(words, cuts[cut_id], size_px, w_px, findings=limits)
     role = ROLE_BY_TYPE.get(role_name, "label")
     return Part(
@@ -500,7 +531,8 @@ def _text(
         height_px=len(lines) * line_px,
         glue_px=glue,
         lines=tuple(TextLine(text=line.text, width_px=_up(line.width_px)) for line in lines),
-        finding=limits[0] if limits else None,
+        finding=next((one for one in limits if one.code != GLYPH_MISSING), None),
+        glyphs=tuple(one for one in limits if one.code == GLYPH_MISSING),
     )
 
 
@@ -510,23 +542,36 @@ def _rows(
     ctx: BlockContext,
     w_px: int,
     glue: int,
+    cuts: Mapping[str, Cut],
 ) -> Part | None:
-    """A list part: one line a row, in the style's row role (page kit §5, a list)."""
+    """A list part: one line a row, in the style's row role (page kit §5, a list).
+
+    A row is drawn, not set: it keeps its own line, so it is not broken here. It is still
+    *substituted* here, because the reader draws what this part says — a row with a glyph the
+    face lacks would print as a box otherwise (the owner's rule, 16 November).
+    """
     spec = style.types.get(primitive.style or "body") or style.types["body"]
-    lines = tuple(TextLine(text=row, width_px=0) for row in ctx.rows)
+    cut_id = style.fonts[spec.cut].metrics_id
+    missing: Counter[str] = Counter()
+    lines: list[TextLine] = []
+    for row in ctx.rows:
+        drawn, gone = drawable(row, cuts[cut_id])
+        missing.update(gone)
+        lines.append(TextLine(text=drawn, width_px=0))
     if not lines:
         return None
     return Part(
         type="rows",
         role="row",
         tone=primitive.tone or "ink",
-        cut=style.fonts[spec.cut].metrics_id,
+        cut=cut_id,
         size_px=spec.size_px,
         line_px=spec.line_px,
         w_px=w_px,
         height_px=len(lines) * spec.line_px,
         glue_px=glue,
-        lines=lines,
+        lines=tuple(lines),
+        glyphs=(glyph_reason(missing),) if missing else (),
     )
 
 

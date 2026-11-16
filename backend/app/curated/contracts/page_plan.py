@@ -237,6 +237,14 @@ class PagePlan(CuratedModel):
     scale_step: float = Field(
         default=0.0, description="The edition-wide scale the fit search kept (§7.5 step 3)."
     )
+    findings: list[Reason] = Field(
+        default_factory=list,
+        description=(
+            "What the edition had to accept rather than refuse, as structured reasons — one "
+            "per thing, not one per item: a character the typeface has no glyph for is set as "
+            "`typeset.glyph_missing` with its codepoints and counts (owner's rule, 16 November)."
+        ),
+    )
 
     @model_validator(mode="after")
     def _pages_are_numbered_once_from_one(self) -> Self:

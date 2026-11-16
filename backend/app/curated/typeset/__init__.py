@@ -13,10 +13,20 @@ outgrow its box — `font-cuts.md` §5).
 
 from __future__ import annotations
 
-from .lines import WORD_CUT, Line, OversetError, break_lines, width_px
+from .lines import (
+    GLYPH_MISSING,
+    WORD_CUT,
+    Line,
+    OversetError,
+    break_lines,
+    drawable,
+    glyph_reason,
+    width_px,
+)
 from .table import TABLES, Cut, MetricsError, load_cut
 
 __all__ = [
+    "GLYPH_MISSING",
     "TABLES",
     "WORD_CUT",
     "Cut",
@@ -24,6 +34,8 @@ __all__ = [
     "MetricsError",
     "OversetError",
     "break_lines",
+    "drawable",
+    "glyph_reason",
     "load_cut",
     "width_px",
 ]

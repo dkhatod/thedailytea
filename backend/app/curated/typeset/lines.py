@@ -15,16 +15,41 @@ One glyph wider than the measure cannot be cut at all; that is a refused input.
 from __future__ import annotations
 
 import re
-from collections.abc import MutableSequence
+import unicodedata
+from collections import Counter
+from collections.abc import Mapping, MutableSequence
 from dataclasses import dataclass
 
 from app.curated.contracts.common import Reason
 from app.curated.errors import Refusal
 
-from .table import Cut, MetricsError
+from .table import Cut
 
 #: The reason a line records when a word was cut at the measure: `{kind, code, params}`.
 WORD_CUT = "fit.word_wider_than_measure"
+
+#: The reason a text records when a character had to be substituted: one per text, with each
+#: codepoint and how often it appeared. A paper may never refuse for a glyph its face lacks
+#: (the owner's rule, 16 November), so an uncovered character is drawn as something the face
+#: has and the edition says which and how many.
+GLYPH_MISSING = "typeset.glyph_missing"
+
+#: What an uncovered character draws as when NFKD has no base the face covers. Small on
+#: purpose: an entry is a drawing decision, and the reader draws the substitution because the
+#: breaker writes it into the plan's text. A character not named here draws as `?`.
+SUBSTITUTIONS: Mapping[str, str] = {
+    "\u21a9": "<-",  # leftwards arrow with hook: a return key, common in extracted posts
+    "\u21aa": "->",  # rightwards arrow with hook
+    "\u2190": "<-",  # leftwards arrow
+    "\u2192": "->",  # rightwards arrow
+    "\u2191": "^",  # upwards arrow
+    "\u2193": "v",  # downwards arrow
+    "\u2022": "*",  # bullet
+    "\u00a0": " ",  # no-break space: a space the face does not name
+}
+
+#: The last resort, and the character it is measured at.
+UNKNOWN_CHAR = "?"
 
 
 class OversetError(Refusal):
@@ -44,7 +69,7 @@ DASHES = "\u2013\u2014"
 #: An unbreakable piece of text. A dash or a hard hyphen stays with the piece before it
 #: (page kit §3), so `well-known` offers one break, after `well-`, and `Saturday—but` one,
 #: after the em dash.
-PIECE = re.compile(rf"[^\s{DASHES}-]*[{DASHES}-]+(?=\S)|[^\s{DASHES}-]+")
+PIECE = re.compile(rf"[^\s{DASHES}-]*[{DASHES}-]+(?=\S)|[^\s{DASHES}-]+|[{DASHES}-]+")
 
 
 def width_px(text: str, cut: Cut, size_px: int) -> float:
@@ -54,10 +79,6 @@ def width_px(text: str, cut: Cut, size_px: int) -> float:
     DK0370 15:43): a missing advance is never measured by guess, and one round is enough
     to report them all.
     """
-    missing = sorted({char for char in text if not cut.has(char)})
-    if missing:
-        named = ", ".join(f"{char!r} (U+{ord(char):04X})" for char in missing)
-        raise MetricsError(f"cut `{cut.cut}` has no advance for {named}")
     return sum(cut.advance(char) for char in text) * size_px / cut.upem
 
 
@@ -93,6 +114,59 @@ def _word_cut(piece_px: float, measure_px: float, characters: int) -> Reason:
     )
 
 
+def _substitute(char: str, cut: Cut) -> str:
+    """What the face can draw for a character it has no glyph for.
+
+    The chain is the owner's (16 November): the base character NFKD decomposes to, when the
+    face covers it; else the substitution table's entry; else the face's own `?`. A character
+    with none of those — a face without a question mark — is dropped rather than refused, and
+    the reason still counts it.
+    """
+    base = "".join(
+        part
+        for part in unicodedata.normalize("NFKD", char)
+        if cut.has(part) and not unicodedata.combining(part)
+    )
+    if base:
+        return base
+    if char in SUBSTITUTIONS:
+        return SUBSTITUTIONS[char]
+    return UNKNOWN_CHAR if cut.has(UNKNOWN_CHAR) else ""
+
+
+def drawable(text: str, cut: Cut) -> tuple[str, Counter[str]]:
+    """The text as this cut can draw it, and how often each uncovered character appeared.
+
+    Nothing is refused: a text is always something the face can set, which is what keeps a
+    real day's stray arrow or curly quote from stopping the paper. The counts are the whole
+    record of what was substituted — one reason per text, never one per item's words.
+    """
+    if all(cut.has(char) for char in text):
+        return text, Counter()
+    missing: Counter[str] = Counter()
+    drawn: list[str] = []
+    for char in text:
+        if cut.has(char):
+            drawn.append(char)
+            continue
+        missing[char] += 1
+        drawn.append(_substitute(char, cut))
+    return "".join(drawn), missing
+
+
+def glyph_reason(missing: Counter[str]) -> Reason:
+    """The one reason a text states for what it had to substitute: `{kind, code, params}`.
+
+    `params` is one entry per codepoint, its `U+XXXX` code to its count: the codes and the
+    counts, and never the words they came from (`AGENTS.md`, structured reasons).
+    """
+    return Reason(
+        kind="limit",
+        code=GLYPH_MISSING,
+        params={f"U+{ord(char):04X}": count for char, count in sorted(missing.items())},
+    )
+
+
 def break_lines(
     text: str,
     cut: Cut,
@@ -103,10 +177,17 @@ def break_lines(
 ) -> list[Line]:
     """Cut `text` into lines no wider than `measure_px`, first fit, never hyphenating.
 
-    A piece wider than the whole measure is cut at the measure, character by character,
-    and `findings` — when the caller keeps one — receives the limit it crossed as a
-    structured reason. The piece's words are not in it; its numbers are.
+    A piece wider than the whole measure is cut at the measure, character by character, and
+    `findings` — when the caller keeps one — receives the limit it crossed as a structured
+    reason. The piece's words are not in it; its numbers are.
+
+    A character the face has no glyph for is never a refusal: `drawable()` substitutes one it
+    can set, the lines carry that substitution (so the reader draws what was measured), and
+    `findings` receives one `typeset.glyph_missing` reason with the codepoints and counts.
     """
+    text, missing = drawable(text, cut)
+    if missing and findings is not None:
+        findings.append(glyph_reason(missing))
     lines: list[Line] = []
     current, width = "", 0.0
     space = width_px(" ", cut, size_px)

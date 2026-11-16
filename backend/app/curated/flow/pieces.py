@@ -342,6 +342,7 @@ def _lines(
             tone=printed.tone,
             item_id=facts.item_id,
             group_id=f"body:{index}",
+            glyphs=printed.glyphs,
         )
         for number, line in enumerate(printed.lines)
     ]

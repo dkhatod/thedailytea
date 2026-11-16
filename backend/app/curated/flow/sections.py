@@ -272,7 +272,9 @@ def _lead(state: _Built, feature: Feature, item: ItemFacts, notes: Sequence[Note
             starts_page=section.starts_page,
             stock=section.starts_page,
             stream=section.stream,
-            head_below_px=style.tokens.spacing_px[2],
+            # `flow.js`: a lead head states `below: 24`; a notice-like head (`watch`) states 0,
+            # so the section after it may follow on the same page.
+            head_below_px=style.tokens.spacing_px[2] if own_head else 0,
         )
     )
 

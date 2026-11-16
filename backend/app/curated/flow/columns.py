@@ -41,6 +41,9 @@ class Item:
     height_px: int
     role: PrimitiveRole = "body"
     lines: tuple[TextLine, ...] = ()
+    glyphs: tuple[Reason, ...] = ()
+    """Characters this item's words had to substitute: the book merges them into one
+    `typeset.glyph_missing` reason for the edition, so a paper never refuses for a glyph."""
     block_index: int | None = None
     first_line: int = 0
     whole_block_lines: int = 1

@@ -25,11 +25,12 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 from collections.abc import Mapping, Sequence
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -467,7 +468,7 @@ def _real_days() -> Sequence[tuple[str, EditorialPlan, list[ItemFacts]]]:
     for path in sorted(CORPUS.glob("*.json")):
         document = json.loads(path.read_text())
         pool = _real_pool(document["items"])
-        when = datetime.fromisoformat(document["window"]["start"]).date()
+        when = _day_of(document)
         plan = edit(
             Edition(
                 edition_id=document["name"],
@@ -481,6 +482,22 @@ def _real_days() -> Sequence[tuple[str, EditorialPlan, list[ItemFacts]]]:
         )
         days.append((document["name"], plan, pool))
     return days
+
+
+def _day_of(document: Mapping[str, Any]) -> date:
+    """The day a corpus file is about: its window's start, or the date in its name.
+
+    A live pool is captured outside a day window (`window.start` is null), and its file is
+    named for the day it was taken: `live-2026-11-16`.
+    """
+    start = (document.get("window") or {}).get("start")
+    if start:
+        return datetime.fromisoformat(str(start)).date()
+    name = str(document.get("name") or "")
+    match = re.search(r"(\d{4}-\d{2}-\d{2})", name)
+    if match:
+        return date.fromisoformat(match.group(1))
+    raise ValueError(f"the corpus file {name!r} names no day")
 
 
 def _real_pool(items: Sequence[Mapping[str, Any]]) -> list[ItemFacts]:

@@ -108,14 +108,16 @@ def test_every_picture_names_the_item_whose_picture_it_is() -> None:
 
     A picture without the field borrows the page's item (the inspector showed a Verge image
     under a YouTube item's name), and the cover's list and a notice's still carried none at all.
-    Every picture in both frames of the day must name an item, and its `src` must be one of
-    that item's own addresses.
+    Every picture in both frames of every day must name an item, and its `src` must be one of
+    that item's own addresses. The pair is taken per day: two captured days can hold the same
+    item id with different payloads, so a day is judged against its own pool.
     """
     from app.curated.dev.review import _real_days
 
-    buckets = _addresses([item for _n, _plan, pool in _real_days() for item in pool])
-    for name, bundle in build_real_bundles().items():
-        items = bundle["items"]
+    for name, _plan, pool in _real_days():
+        buckets = _addresses(pool)
+        bundle = build_real_bundles().get(name)
+        assert bundle is not None, f"no bundle for {name}"
         for frame in bundle["frames"]:
             if frame["plan"] is None:
                 continue
@@ -125,8 +127,8 @@ def test_every_picture_names_the_item_whose_picture_it_is() -> None:
                         continue
                     owner = one.get("picture_item_id")
                     assert owner, f"{name}/{frame['frame']['frame_id']} p{page['n']}: no owner"
-                    assert owner in items, f"{name}: the owner {owner} has no facts"
-                    assert one["src"] in buckets.get(owner, set()), (
+                    assert owner in buckets, f"{name}: the owner {owner} has no facts"
+                    assert one["src"] in buckets[owner], (
                         f"{name} p{page['n']}: {one['src'][-40:]} is not {owner[:8]}'s picture"
                     )
 

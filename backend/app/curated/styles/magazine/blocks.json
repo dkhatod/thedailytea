@@ -2238,34 +2238,19 @@
               "scale_step": 0
             },
             {
-              "type": "row",
-              "shares": [
-                0,
-                0
-              ],
-              "gap_px": 12,
+              "type": "text",
+              "style": "band-title",
+              "text": "{item.title}",
               "glue": {
                 "min_px": 12,
                 "ideal_px": 12,
                 "max_px": 12
-              },
-              "children": [
-                {
-                  "type": "text",
-                  "style": "band-title",
-                  "text": "{item.title}"
-                },
-                {
-                  "type": "text",
-                  "style": "label",
-                  "text": "{item.length}"
-                }
-              ]
+              }
             },
             {
               "type": "text",
               "style": "meta",
-              "text": "{item.creator}   {item.outlet}",
+              "text": "{item.creator}",
               "glue": {
                 "min_px": 6,
                 "ideal_px": 6,
@@ -2275,7 +2260,7 @@
             {
               "type": "text",
               "style": "contents-deck",
-              "text": "{item.deck}",
+              "text": "{item.description}",
               "glue": {
                 "min_px": 6,
                 "ideal_px": 6,

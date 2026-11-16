@@ -1294,5 +1294,6 @@
     }
   ],
   "badness": null,
-  "scale_step": 0.0
+  "scale_step": 0.0,
+  "findings": []
 }

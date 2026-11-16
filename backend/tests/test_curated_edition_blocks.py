@@ -221,7 +221,7 @@ def test_a_video_prints_as_a_watch_block_not_an_article() -> None:
         BlockContext(
             values={
                 **item_words(style(), item),
-                "item.deck": description,
+                "item.description": description,
             },
             item=item,
         ),

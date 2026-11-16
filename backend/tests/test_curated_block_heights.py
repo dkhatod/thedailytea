@@ -22,7 +22,6 @@ import pytest
 
 from app.curated.contracts.facts import ItemFacts
 from app.curated.flow.blocks import BlockContext, height_of, render
-from app.curated.flow.errors import FlowError
 from app.curated.flow.pieces import length_label
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
@@ -472,8 +471,24 @@ def test_the_height_table_covers_the_seven_editions() -> None:
     assert sum(len(records) for records in table().values()) > 200
 
 
-def test_a_slot_nothing_filled_is_refused() -> None:
-    """A block that prints `{typo}` must fail loudly, not print a hole."""
+def test_a_slot_nothing_filled_prints_and_is_named() -> None:
+    """A block that prints `{typo}` prints what it can and records the slot it could not fill.
+
+    A missing slot used to refuse the whole edition; a real paper's style and facts can drift
+    apart, and one unfilled slot may not lose the paper (the manager's rule, round 15). The
+    part carries `fit.block_slot_unfilled` naming the slot, so the page explains the hole.
+    """
     style = load_style()
-    with pytest.raises(FlowError, match="slot nothing filled"):
-        render(style, "article-head", BlockContext(values={"item.typo": "x"}), 646, cuts())
+    parts = render(
+        style,
+        "article-head",
+        BlockContext(values={"item.title": "A story", "item.typo": "x"}),
+        646,
+        cuts(),
+    )
+    assert parts, "the head still prints its other words"
+    text = " ".join(line.text for part in parts for line in part.lines)
+    assert "A story" in text
+    findings = [part.finding for part in parts if part.finding is not None]
+    assert findings and findings[0].code == "fit.block_slot_unfilled", findings
+    assert findings[0].params["slot"].startswith("item.")

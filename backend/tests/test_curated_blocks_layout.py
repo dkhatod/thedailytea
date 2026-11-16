@@ -151,6 +151,26 @@ def test_a_picture_never_draws_past_the_slot_it_stands_in() -> None:
     assert parts[0].w_px == 260
 
 
+def test_a_slot_nothing_filled_prints_what_it_can_and_says_so() -> None:
+    """Page kit §4: a block that names a slot nothing filled prints its other words and records it.
+
+    A real paper's style and facts can disagree — a block template names a slot the caller does
+    not pass — and refusing the day over one slot loses the whole edition. The words print, the
+    unfilled slot is dropped, and the part carries a structured reason naming it.
+    """
+    block = Primitive(
+        type="text",
+        style="meta",
+        text="filled words {nonsense.slot}",
+    )
+    parts = _parts(block)
+    assert parts, "the block still prints its words"
+    assert " ".join(line.text for part in parts for line in part.lines) == "filled words"
+    finding = parts[0].finding
+    assert finding is not None and finding.code == "fit.block_slot_unfilled", finding
+    assert finding.params["slot"] == "nonsense.slot"
+
+
 def test_a_row_gives_each_child_its_share_and_the_gap_between_them() -> None:
     """A row's shares are widths: the note's 20 px column, the gap, then the rest."""
     row = Primitive(
