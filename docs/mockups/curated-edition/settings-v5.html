@@ -93,6 +93,7 @@
   .sec>.hd{display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-bottom:1px solid var(--rule);padding-bottom:6px;margin-bottom:2px}
   .sec>.hd h2{font:600 19px/1.1 var(--display)}
   .sec>.hd .r{font:400 12.5px var(--text);color:var(--muted);white-space:nowrap}
+  .secsub{font:400 13px/1.4 var(--text);color:var(--muted);margin:8px 0 4px;max-width:34em}
 
   /* paper header */
   .ph{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 20px;border-bottom:3px solid var(--ink);padding-bottom:10px}
@@ -403,7 +404,7 @@ const capOf=(p,d)=>d>=100?(ITEMS_PER_PAGE[fmtOf(p,d)]||6):d===MORED?16:(DESKS[d]
 const MINUTES=[10,20,45,60];
 const deskKey=d=>d===MORED?'more':(d>=100?'x'+d:(DESKS[d]?DESKS[d].k:'-'));
 function deskName(p,d){
-  if(d>=100){const x=p.extra[d-100];return x?x.name:'Desk'}
+  if(d>=100){const x=p.extra[d-100];return x?x.name:'Section'}
   const rec=p.desk[deskKey(d)];
   if(rec&&rec.name)return rec.name;
   return d===MORED?'More':(DESKS[d]?DESKS[d].n:'—');
@@ -532,7 +533,7 @@ function srow(i,{ck=false,style='',p=null}={}){
     <span class="mt num">${KINDS[S.kind[i]]} · ${S.fail[i]?`<em>failing: ${S.why[i]}</em>`:rate(i)}</span>
     <span class="tr">${t?TREAT[t]:''}</span></div>`;
 }
-const nav=here=>`<nav class="nav"><a href="#" data-act="screen" data-v="paper" ${here==='paper'?'aria-current="page"':''}>Papers</a><a href="#" data-act="screen" data-v="library" ${here==='library'?'aria-current="page"':''}>Library</a></nav>`;
+const nav=here=>`<nav class="nav"><a href="#" data-act="screen" data-v="paper" ${here==='paper'?'aria-current="page"':''}>${P.name}</a><a href="#" data-act="screen" data-v="library" ${here==='library'?'aria-current="page"':''}>Library</a></nav>`;
 const inName=p=>`In\u00a0${p.name.replace(/ /g,'\u00a0')}`;
 
 /* ============================================================== screen: paper settings */
@@ -544,11 +545,9 @@ function paintPaper(){
       <div class="col sec"><div class="hd"><h2>When your paper arrives</h2></div>
         ${P.eds.map((e,k)=>arrivalRow(e,k)).join('')}
         <button class="add" data-act="addtime">Add a time</button>
-        <div class="sec" style="margin-top:26px"><div class="hd"><h2>Sources</h2></div>
-          <div class="srcard"><div><div class="b num">${nf(sourcesIn(P))} sources</div>
-            <div class="h num">${failing(P)} failing · ${changedByYou()} changed by you</div></div>
-          <button class="btn go" data-act="openlib">Open Library</button></div></div></div>
-      <div class="col sec"><div class="hd"><h2>Desks</h2><button class="i" data-help="A desk is how the paper is organized. The count is how many items from this desk make today's paper. Tap a row to rename it, change its format, hide it or move it.">i</button></div>
+      </div>
+      <div class="col sec"><div class="hd"><h2>Sections of your paper</h2><button class="i" data-help="A section is how the paper is organized. The count is how many items from this section make today's paper. Tap a row to rename it, change its format, hide it or move it.">i</button></div>
+        <p class="secsub">The paper sorts what arrives into these. Tap one to change it.</p>
         ${deskColumn()}</div>
     </div>
     <section class="sec" style="margin-top:34px"><div class="hd"><h2>Look</h2><span class="r">Today's lead page</span></div>
@@ -566,7 +565,7 @@ function deskColumn(){
   const absent=[0,1,2,3,4].filter(d=>!shown.includes(d));
   if(absent.length){const a=absent[0], nm=deskName(P,a), fm=fmtOf(P,a);
     rows.push(`<div class="hint">${fmtArt(fm,.5)}<span>${nm} appears when you follow ${DESKS[a].hint}</span></div>`);}
-  rows.push(`<button class="add" data-act="dnew">Add a desk</button>`);
+  rows.push(`<button class="add" data-act="dnew">Add a section</button>`);
   return rows.join('');
 }
 function deskRow(d){
@@ -614,7 +613,7 @@ function chipRow(){
     ${tg('attention','Needs attention',`${nf(scopeFailing())} failing, ${nf(scopeQuiet())} quiet`,'att')}
     ${tg('starred','Starred',nf(scopeStarred()))}
     ${tg('failing','Failing',nf(scopeFailing()))}
-    ${p?`<select class="sel" data-act="lf" data-k="desk" aria-label="Desk">${opts(deskRowsOf(p).map(d=>[d,deskName(p,d)]),lib.desk,'Desk')}</select>`:''}
+    ${p?`<select class="sel" data-act="lf" data-k="desk" aria-label="Section">${opts(deskRowsOf(p).map(d=>[d,deskName(p,d)]),lib.desk,'Section')}</select>`:''}
     <select class="sel" data-act="lf" data-k="kind" aria-label="Kind">${opts(KINDS.map((k,i)=>[i,k]),lib.kind,'Kind')}</select>
     <select class="sel" data-act="lf" data-k="bundle" aria-label="Bundle">${opts(BUNDLES.map((b,i)=>b&&[i,b.n]).filter(Boolean),lib.bundle,'Bundle')}</select>
   </div>`;
@@ -631,7 +630,7 @@ function libBrowse(){
     ${paperPicker()}
     ${chipRow()}
     ${lib.q||lib.chip||lib.desk||lib.kind||lib.bundle||lib.group?'':`
-    ${p?`<div class="grp"><div class="hd"><h2>By desk</h2><span class="num">${nf(sourcesIn(p))} in ${p.name}</span></div>
+    ${p?`<div class="grp"><div class="hd"><h2>By section</h2><span class="num">${nf(sourcesIn(p))} in ${p.name}</span></div>
       ${byDesk.map(({d,n})=>grow('desk',d,deskName(p,d),deskHow(p,d),n)).join('')}</div>`
     :`<div class="grp"><div class="hd"><h2>By paper</h2><span class="num">${nf(scopeTotal())} in a paper</span></div>
       ${PAPERS.map((q,qi)=>grow('paper',qi,q.name,q.eds.map(e=>e.days+' '+e.time).join(' · '),sourcesIn(q))).join('')}</div>`}
@@ -683,7 +682,7 @@ function bulkBar(){
   const scope=sel.size?`${nf(sel.size)} selected`:`All ${nf(F.length)} shown`;
   return `<label style="display:flex;gap:7px;align-items:center"><input type="checkbox" class="ck" data-act="ckall" ${F.length&&F.every(i=>sel.has(i))?'checked':''} aria-label="Select all"> <span class="scope num">${scope}</span></label>
     <button class="btn bad" data-act="bulkremove">Remove from paper</button>
-    <select class="sel" data-act="bulkmove" aria-label="Move to desk"><option value="">Move to desk</option>${p.order.filter(d=>d!==MORED).map(d=>`<option value="${d}">${deskName(p,d)}</option>`).join('')}</select>
+    <select class="sel" data-act="bulkmove" aria-label="Move to section"><option value="">Move to section</option>${p.order.filter(d=>d!==MORED).map(d=>`<option value="${d}">${deskName(p,d)}</option>`).join('')}</select>
     <button class="btn" data-act="bulklist">List only</button>
     ${sel.size?`<button class="btn" data-act="bulkclear">Clear</button>`:''}`;
 }
@@ -732,7 +731,7 @@ function paintReader(){
     ${readerSheet?`<div class="rsheet" role="dialog" aria-label="Source">
       <div><div class="rt">${S.name[i]}</div><div class="rs">${S.writer[i]} · ${KINDS[S.kind[i]]} · ${rate(i)} · ${inName(P)}</div></div>
       <div class="seg" role="group" aria-label="Treatment">${[1,0,-1].map(v=>`<button data-act="rtreat" data-v="${v}" aria-pressed="${t===v}">${TREAT[v]}</button>`).join('')}</div>
-      <div class="two"><button class="btn" data-act="rmove" data-id="${i}">Move to desk</button><button class="btn bad" data-act="runfollow" data-id="${i}">Unfollow</button></div>
+      <div class="two"><button class="btn" data-act="rmove" data-id="${i}">Move to section</button><button class="btn bad" data-act="runfollow" data-id="${i}">Unfollow</button></div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span class="rs" style="font-size:12px">The paper decides unless you say otherwise.</span><button class="link" data-act="rclose">Close</button></div>
     </div>`:`<div style="position:absolute;left:0;right:0;bottom:0;padding:14px;display:flex;justify-content:center"><button class="btn" data-act="ropen">Tap a source</button></div>`}
   </div></div>`;
@@ -749,7 +748,7 @@ function paintSheet(){
       const fed=inPaper(p,i);
       return `<div class="prow ${fed?'':'off'}">
         <label class="pick"><input type="checkbox" data-act="feeds" data-id="${i}" data-p="${pi}" ${fed?'checked':''}> <span>${p.name}</span></label>
-        <select class="sel" data-act="odesk" data-id="${i}" data-p="${pi}" aria-label="Desk in ${p.name}">
+        <select class="sel" data-act="odesk" data-id="${i}" data-p="${pi}" aria-label="Section in ${p.name}">
           <option value="-1" ${p.own[i]<0?'selected':''}>Auto (${deskName(p,autoDesk(p,i))})</option>
           ${p.order.filter(d=>d!==MORED||true).map(d=>`<option value="${d}" ${p.own[i]===d?'selected':''}>${deskName(p,d)}</option>`).join('')}
         </select>
@@ -760,7 +759,7 @@ function paintSheet(){
       <div class="sheet" role="dialog" aria-label="${S.name[i]}">
         <div class="sh"><b>${S.name[i]}</b><button data-act="closesheet">Close</button></div>
         <div class="sub">${S.writer[i]} · ${KINDS[S.kind[i]]} · ${S.fail[i]?'failing: '+S.why[i]:rate(i)}</div>
-        <div class="grp"><span class="lb">Papers · desk · treatment</span>${rows}</div>
+        <div class="grp"><span class="lb">Papers · section · treatment</span>${rows}</div>
         <div class="acts"><button class="btn bad" data-act="unfollow" data-id="${i}">Unfollow</button>
           <button class="btn sp" data-act="closesheet">Done</button></div>
       </div></div>`;
@@ -771,7 +770,7 @@ function paintSheet(){
         <div class="sh"><b>${name}</b><button data-act="closesheet">Close</button></div>
         <div class="sub num">${nf(s.n)} sources · ${capOf(P,d)} in today\u2019s paper</div>
         <div class="bigart">${fmtArt(fmt,3.2)}</div>
-        <div class="grp"><span class="lb">Name</span><input class="txt" id="dname" data-act="dname" value="${name}" aria-label="Desk name"></div>
+        <div class="grp"><span class="lb">Name</span><input class="txt" id="dname" data-act="dname" value="${name}" aria-label="Section name"></div>
         <div class="grp"><span class="lb">Format · choose by picture</span>
           <div class="fmts">${Object.keys(FORMATS).map(f=>`<button class="fmt" data-act="dfmt" data-d="${d}" data-v="${f}" aria-pressed="${fmt===f}">${fmtArt(f,.8)}<b>${FORMATS[f]}</b></button>`).join('')}</div></div>
         <div class="grp"><span class="lb">Place in the paper</span><div class="acts" style="border:0;padding:0">
@@ -783,10 +782,10 @@ function paintSheet(){
   } else if(k==='newdesk'){
     const nd=sheet.draft;
     ov.innerHTML=`<div class="ov"><div class="scrim" data-act="closesheet"></div>
-      <div class="sheet" role="dialog" aria-label="Add a desk">
-        <div class="sh"><b>Add a desk</b><button data-act="closesheet">Close</button></div>
-        <div class="sub">A desk appears in the paper when it has items.</div>
-        <div class="grp"><span class="lb">Name</span><input class="txt" id="ndname" data-act="ndname" value="${nd.name}" aria-label="Desk name" placeholder="Desk name"></div>
+      <div class="sheet" role="dialog" aria-label="Add a section">
+        <div class="sh"><b>Add a section</b><button data-act="closesheet">Close</button></div>
+        <div class="sub">A section appears in the paper when it has items.</div>
+        <div class="grp"><span class="lb">Name</span><input class="txt" id="ndname" data-act="ndname" value="${nd.name}" aria-label="Section name" placeholder="Section name"></div>
         <div class="grp"><span class="lb">Which items</span>
           <div class="chips">${KINDS.map((kn,ki)=>`<button class="tg" data-act="ndkind" data-v="${ki}" aria-pressed="${nd.kinds.includes(ki)}">${kn}</button>`).join('')}</div>
           <select class="sel" data-act="ndbundle" aria-label="Or a bundle"><option value="">Or a bundle</option>${BUNDLES.map((b,i)=>b&&`<option value="${i}" ${nd.bundle===String(i)?'selected':''}>${b.n}</option>`).filter(Boolean).join('')}</select>
@@ -795,7 +794,7 @@ function paintSheet(){
             <div class="rows" id="ndrows">${ndRows()}</div></div>`:''}</div>
         <div class="grp"><span class="lb">Format · choose by picture</span>
           <div class="fmts">${Object.keys(FORMATS).map(f=>`<button class="fmt" data-act="ndfmt" data-v="${f}" aria-pressed="${nd.fmt===f}">${fmtArt(f,.8)}<b>${FORMATS[f]}</b></button>`).join('')}</div></div>
-        <div class="acts"><button class="btn go" data-act="ndadd">Add desk</button><button class="btn sp" data-act="closesheet">Cancel</button></div>
+        <div class="acts"><button class="btn go" data-act="ndadd">Add section</button><button class="btn sp" data-act="closesheet">Cancel</button></div>
       </div></div>`;
   } else if(k==='when'){
     const e=P.eds[sheet.k], custom=!MINUTES.includes(e.min);
@@ -814,8 +813,8 @@ function paintSheet(){
   } else if(k==='move'){
     const i=sheet.id;
     ov.innerHTML=`<div class="ov"><div class="scrim" data-act="closesheet"></div>
-      <div class="sheet" role="dialog" aria-label="Move to desk">
-        <div class="sh"><b>Move to desk</b><button data-act="closesheet">Close</button></div>
+      <div class="sheet" role="dialog" aria-label="Move to section">
+        <div class="sh"><b>Move to section</b><button data-act="closesheet">Close</button></div>
         <div class="sub">${S.name[i]} · now Auto (${deskName(P,autoDesk(P,i))})</div>
         <div class="grp">${P.order.filter(d=>d!==MORED).map(d=>`<button class="btn" data-act="moveto" data-id="${i}" data-d="${d}" style="text-align:left;padding:12px 13px;font-size:15px;margin-bottom:8px">${deskName(P,d)}${deskOf(P,i)===d?' · now':''}</button>`).join('')}
           <button class="btn" data-act="moveauto" data-id="${i}" style="text-align:left;padding:12px 13px;font-size:15px">Auto (${deskName(P,autoDesk(P,i))})</button></div>
@@ -835,7 +834,7 @@ function ndRows(){
     + `<div class="more">${nd.sources.length?nd.sources.length+' chosen · ':''}showing ${out.length} of ${nf(N)}</div>`;
 }
 /* ============================================================== try these */
-const TRY=[['feature','Find a source and set it to Always feature'],['bundle','Remove a bundle from the paper'],['move','Move a source to another desk'],['when','Change when the paper arrives'],['look','Pick a look'],['list','From the reader, set a source to List only']];
+const TRY=[['feature','Find a source and set it to Always feature'],['bundle','Remove a bundle from the paper'],['move','Move a source to another section'],['when','Change when the paper arrives'],['look','Pick a look'],['list','From the reader, set a source to List only']];
 function paintTry(){$('#try').innerHTML=TRY.map(([k,t])=>`<li class="${done[k]?'ok':''}" data-act="try" data-k="${k}">${t}</li>`).join('')}
 
 /* ============================================================== paint */
@@ -891,7 +890,7 @@ const ACT={
   ndsrc:e=>{const d=sheet.draft,i=+e.dataset.v;e.checked?d.sources.push(i):d.sources=d.sources.filter(x=>x!==i);paintSheet()},
   ndclear:()=>{sheet.draft.sources=[];paintSheet()},
   ndfmt:e=>{sheet.draft.fmt=e.dataset.v;paintSheet()},
-  ndadd:()=>{const d=sheet.draft,mine={name:d.name||'New desk',fmt:d.fmt,kinds:d.sources.length?[]:d.kinds.slice(),bundle:d.sources.length?'':d.bundle,sources:d.sources.slice()};
+  ndadd:()=>{const d=sheet.draft,mine={name:d.name||'New section',fmt:d.fmt,kinds:d.sources.length?[]:d.kinds.slice(),bundle:d.sources.length?'':d.bundle,sources:d.sources.slice()};
     commit(`${mine.name} added`,()=>{P.extra.push(mine);P.order.unshift(100+P.extra.length-1);AC.p=null},
       ()=>{P.extra.pop();P.order.shift();AC.p=null});sheet=null;paint()},
 

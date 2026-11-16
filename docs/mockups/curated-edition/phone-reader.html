@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Daily Tea — phone reader</title>
+<!--
+  PHONE READER (TASK-DK0392, plan steps 7 and 8; §8.0 "the phone frame's pages scroll").
+  One phone frame, 390 x 844. The pages of the plan scroll vertically, each still a page with
+  its own edges, under a small bar that hides on scroll down and shows on scroll up. The bar
+  carries the paper's name, the page (n of N) and Aa; the name's button opens the contents
+  sheet, which lists the desks. Tapping a source opens the same tap sheet as settings-v5:
+  Always feature / Paper decides / List only, Move to desk, Unfollow. Text size is three
+  steps (16 / 17 / 20 px of body text) because §8.0 makes text size a zoom of the page; the
+  long-read page is also where long reading happens, so body text never drops under 16 px.
+
+  Four pages of ONE fictional day, Friday 13 November 2026, the day of covers.html and
+  desks.html: the desks cover, the News briefing, the Watching watch grid and the Long reads
+  feature. This proof prints four of the day's pages and numbers them 1 to 4; the day's other
+  desks are not drawn here. Same house style as magazine.html, desks.html and covers.html:
+  the page kit's tokens and the static cuts. Title first, no blurbs, labels not sentences.
+  Every name, title and number is FICTIONAL. Pictures are drawn placeholders.
+  Static file, no build step.
+-->
+<link href="fonts.css" rel="stylesheet">
+<style>
+  :root{
+    --stock:#31423a; --accent:#9c7538; --paper:#f2eee4; --ink:#1b221f; --chalk:#efe9db;
+    --accent-soft:#d8b276;
+    --rule:color-mix(in srgb, var(--ink) 22%, transparent);
+    --rule-strong:color-mix(in srgb, var(--ink) 50%, transparent);
+    --display:"curated-fraunces-600-opsz44",Georgia,"Times New Roman",serif;
+    --light:"curated-fraunces-400-opsz44",Georgia,"Times New Roman",serif;
+    --text:"curated-newsreader-400-opsz16",Georgia,"Times New Roman",serif;
+    --italic:"curated-newsreader-400i-opsz16",Georgia,"Times New Roman",serif;
+    --chrome:#1a1e1b; --stage:#cbc6ba;
+    /* the three text sizes of the Aa control: body never under 16 px */
+    --body:17px; --lead:30px; --sub:23px; --meta:13px; --lh:1.56;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--stage);font-family:var(--text);-webkit-font-smoothing:antialiased;color:var(--ink)}
+  .demo{display:flex;flex-direction:column;align-items:center;gap:18px;padding:22px 16px 60px}
+  .demo .titlebar{width:100%;max-width:900px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline;font:400 13px/1.4 var(--text);color:#3a3d36}
+  .demo .titlebar b{font:600 19px/1 var(--display);letter-spacing:-.01em;color:#1b221f}
+
+  /* ---------- the phone ---------- */
+  .phone{position:relative;width:390px;height:844px;flex:none;background:var(--paper);color:var(--ink);
+    border:11px solid #0c0e0d;border-radius:34px;box-shadow:0 26px 60px -30px #000c;overflow:hidden}
+  .phone:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+
+  /* the bar: small, and it hides on scroll down, shows on scroll up */
+  .bar{position:absolute;left:0;right:0;top:0;z-index:30;height:48px;display:flex;align-items:center;gap:10px;
+    padding:0 12px;background:var(--chrome);color:#dbd6c9;font:400 12px/1 var(--text);
+    transform:none;transition:transform 200ms cubic-bezier(.23,1,.32,1);will-change:transform}
+  .bar[data-hidden="1"]{transform:translateY(-105%)}
+  .bar .cbtn{display:grid;place-items:center;width:26px;height:26px;background:none;border:0;color:#dbd6c9;padding:0;border-radius:2px}
+  .bar .cbtn:hover{color:#fff}
+  .bar .pn{font:600 14.5px/1 var(--display);color:#f2ede0;white-space:nowrap}
+  .bar .pg{margin-left:auto;font:400 12px/1 var(--text);color:#aaa596;font-variant-numeric:lining-nums;white-space:nowrap}
+  .bar .aa{font:600 14px/1 var(--display);color:#dbd6c9;background:none;border:1px solid #3d443c;border-radius:2px;padding:5px 8px}
+  .bar .aa:hover{color:#fff;border-color:#8d8a7d}
+
+  /* the scrolling column of pages; the stage colour shows between one page and the next */
+  .scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;background:var(--stage);scrollbar-width:none}
+  .scroll::-webkit-scrollbar{display:none}
+  .pages{padding-bottom:14px}
+  .page{position:relative;background:var(--paper);padding:60px 22px 18px;display:flex;flex-direction:column;min-height:0;
+    box-shadow:0 1px 0 #0002,0 10px 22px -18px #000a;border-top:1px solid #0001}
+  .page + .page{margin-top:14px}
+  .page[data-stock="green"]{background:var(--stock);color:var(--chalk);--rule:color-mix(in srgb, var(--chalk) 28%, transparent);--rule-strong:color-mix(in srgb, var(--chalk) 55%, transparent)}
+  .page[data-min="1"]{min-height:790px}
+  .page .foot{margin-top:auto;padding-top:18px;display:flex;justify-content:space-between;gap:12px;
+    font:600 10.5px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:color-mix(in srgb, var(--ink) 58%, transparent)}
+  .page[data-stock="green"] .foot{color:color-mix(in srgb, var(--chalk) 64%, transparent)}
+
+  /* ---------- type ---------- */
+  .mast{font:600 42px/.96 var(--display);letter-spacing:-.02em;margin:10px 0 0}
+  .h1{font:600 var(--lead)/1.06 var(--display);letter-spacing:-.014em;margin:0}
+  .h2{font:600 var(--sub)/1.1 var(--display);letter-spacing:-.01em;margin:0}
+  .h3{font:600 17.5px/1.18 var(--display);margin:0}
+  .label{font:600 10.5px/1.2 var(--display);letter-spacing:.1em;text-transform:uppercase;margin:0;color:var(--accent)}
+  .page[data-stock="green"] .label{color:var(--accent-soft)}
+  .label--ink{color:color-mix(in srgb, var(--ink) 60%, transparent)}
+  .page[data-stock="green"] .label--ink{color:color-mix(in srgb, var(--chalk) 68%, transparent)}
+  .run{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding-bottom:7px;border-bottom:1px solid var(--rule-strong);margin-bottom:14px}
+  .statement{font:400 20px/1.2 var(--light);margin:0;max-width:22em}
+  .meta{font:400 var(--meta)/1.35 var(--text);color:color-mix(in srgb, var(--ink) 70%, transparent);margin:0}
+  .page[data-stock="green"] .meta{color:color-mix(in srgb, var(--chalk) 76%, transparent)}
+  .body p{font:400 var(--body)/var(--lh) var(--text);margin:0 0 15px;text-indent:0}
+  .body p:first-child{text-indent:0}
+  .body blockquote{margin:18px 0;padding:12px 0 10px;border-top:1px solid var(--rule-strong);border-bottom:1px solid var(--rule-strong)}
+  .body blockquote p{font:400 21px/1.2 var(--light);margin:0}
+  .src{font:600 var(--meta)/1.3 var(--display);color:inherit;background:none;border:0;border-bottom:1px solid var(--accent);padding:0 0 1px;margin:0}
+  .page[data-stock="green"] .src{border-bottom-color:var(--accent-soft)}
+  .muted{color:color-mix(in srgb, var(--ink) 66%, transparent)}
+  .page[data-stock="green"] .muted{color:color-mix(in srgb, var(--chalk) 72%, transparent)}
+  .num{font-variant-numeric:lining-nums}
+
+  /* ---------- pictures ---------- */
+  .art{position:relative;margin:14px 0 0;overflow:hidden;background:var(--c1);aspect-ratio:var(--a);outline:1px solid color-mix(in srgb, var(--ink) 25%, transparent);outline-offset:-1px}
+  .art::before{content:"";position:absolute;inset:0}
+  .art::after{content:"";position:absolute;inset:0;pointer-events:none;background-image:repeating-radial-gradient(circle at 1px 1px,rgba(255,255,255,.12) 0 1px,transparent 1px 3px)}
+  .art--photograph::before{background:radial-gradient(78% 66% at 30% 24%,var(--c3) 0%,var(--c2) 46%,var(--c1) 100%)}
+  .art--videostill::before{background:linear-gradient(90deg,var(--c1) 0 14%,var(--c2) 14% 58%,var(--c3) 58% 100%),linear-gradient(0deg,var(--c1) 0 22%,transparent 22%)}
+  .play{position:absolute;left:8px;bottom:8px;z-index:1;display:flex;align-items:center;gap:7px;background:rgba(14,18,16,.8);color:#f2ede0;padding:4px 8px 4px 6px;font:600 11.5px/1 var(--display)}
+  .play i{width:0;height:0;border-left:8px solid #f2ede0;border-top:5px solid transparent;border-bottom:5px solid transparent;display:block}
+
+  /* ---------- page 1: the desks cover ---------- */
+  .cdesks{list-style:none;margin:18px 0 0;padding:0}
+  .cdesks li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:2px 10px;align-items:baseline;padding:11px 0 12px;border-bottom:1px solid var(--rule)}
+  .cdesks .n{grid-row:1 / span 2;font:600 13px/1.2 var(--display);color:var(--accent)}
+  .cdesks .t{font:600 20px/1.1 var(--display)}
+  .cdesks .pg{font:600 14px/1 var(--display);color:var(--accent);text-align:right}
+  .cdesks .c{grid-column:2;font:400 12.5px/1.3 var(--text);color:color-mix(in srgb, var(--ink) 70%, transparent)}
+
+  /* ---------- page 2: the briefing ---------- */
+  .tops{margin-top:14px;display:flex;flex-direction:column;gap:8px}
+  .briefs{list-style:none;margin:16px 0 0;padding:0}
+  .briefs li{padding:11px 0 12px;border-bottom:1px solid var(--rule);display:flex;flex-direction:column;gap:5px}
+
+  /* ---------- page 3: the watch grid, one column on a phone ---------- */
+  .cells{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-direction:column;gap:20px}
+  .cells li{display:flex;flex-direction:column;gap:6px}
+  .cells .art{margin:0}
+  .cells .ser{font:600 10.5px/1.2 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--accent-soft)}
+  .cells .h3{font-size:18px}
+  .eps{list-style:none;margin:12px 0 0;padding:0;border-top:1px solid var(--rule-strong)}
+  .eps li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:10px 0 11px;border-bottom:1px solid var(--rule);align-items:baseline}
+  .eps b{font:600 15.5px/1.2 var(--display)}
+  .eps .len{font:600 13px/1 var(--display);font-variant-numeric:lining-nums;text-align:right}
+  .eps .part{grid-column:1;font:400 12px/1.3 var(--text);color:color-mix(in srgb, var(--chalk) 70%, transparent)}
+
+  /* ---------- sheets: contents, the tap sheet, Aa ---------- */
+  .ov{position:absolute;inset:0;z-index:40;display:flex;align-items:flex-end}
+  .ov[hidden]{display:none}
+  .ov .scrim{position:absolute;inset:0;background:#12160ec2}
+  .sheet{position:relative;width:100%;max-height:86%;overflow:auto;background:var(--paper);color:var(--ink);
+    box-shadow:0 -18px 50px -20px #000c;padding:16px 18px 20px;display:flex;flex-direction:column;gap:12px;
+    animation:up 200ms cubic-bezier(.23,1,.32,1)}
+  @keyframes up{from{transform:translateY(16px);opacity:0}to{transform:none;opacity:1}}
+  .sheet .sh{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+  .sheet .sh b{font:600 20px/1.1 var(--display)}
+  .sheet .sh button{background:none;border:0;font:600 12.5px var(--display);color:color-mix(in srgb, var(--ink) 66%, transparent);padding:0}
+  .sheet .sub{margin-top:-6px;font:400 13px/1.4 var(--text);color:color-mix(in srgb, var(--ink) 68%, transparent)}
+  .sheet .lb{font:600 10.5px/1 var(--display);letter-spacing:.1em;text-transform:uppercase;color:color-mix(in srgb, var(--ink) 62%, transparent)}
+  .sheet .rows{display:flex;flex-direction:column;border-top:1px solid var(--rule)}
+  .sheet .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:baseline;width:100%;
+    background:none;border:0;border-bottom:1px solid var(--rule);padding:11px 2px;text-align:left}
+  .sheet .row .rn{font:600 16px/1.2 var(--display)}
+  .sheet .row .rs{grid-column:1;font:400 12.5px/1.3 var(--text);color:color-mix(in srgb, var(--ink) 66%, transparent)}
+  .sheet .row .rp{grid-row:1 / span 2;grid-column:2;font:600 13px/1.2 var(--display);color:var(--accent);font-variant-numeric:lining-nums}
+  .sheet .row:hover .rn{color:var(--accent)}
+  .sheet .row[aria-current="true"] .rn{color:var(--accent)}
+  .sheet .seg{display:flex;flex-direction:column;border-top:1px solid var(--rule)}
+  .sheet .seg button{display:flex;justify-content:space-between;align-items:baseline;gap:10px;background:none;border:0;
+    border-bottom:1px solid var(--rule);padding:12px 2px;text-align:left;font:600 14.5px/1.2 var(--display)}
+  .sheet .seg button[aria-pressed="true"]{color:var(--chalk);background:var(--stock);padding-left:10px;padding-right:10px}
+  .sheet .seg button small{font:400 12px/1 var(--text);color:inherit;opacity:.75}
+  .sheet .tw{display:flex;gap:8px}
+  .sheet .tw .btn{flex:1;padding:11px 12px;font-size:14px}
+  .sheet .acts{margin-top:2px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .btn{background:none;border:1px solid var(--rule);border-radius:2px;padding:9px 12px;font:600 13px/1.1 var(--display)}
+  .btn.bad{color:#a0402f;border-color:color-mix(in srgb,#a0402f 45%,transparent)}
+  .link{background:none;border:0;padding:0;font:600 12.5px var(--display);color:var(--accent);border-bottom:1px solid currentColor}
+
+  .toast{position:absolute;left:12px;right:12px;bottom:14px;z-index:50;display:flex;justify-content:space-between;align-items:center;gap:10px;
+    background:var(--chrome);color:#f2ede0;font:600 12.5px/1.2 var(--display);padding:10px 12px;border-radius:99px;box-shadow:0 12px 26px -12px #000b}
+  .toast[hidden]{display:none}
+  .toast button{background:none;border:0;color:var(--accent-soft);font:600 12.5px var(--display);padding:0}
+
+  @media (prefers-reduced-motion:reduce){.bar,.sheet{transition:none;animation:none}}
+</style>
+</head>
+<body>
+<div class="demo">
+  <p class="titlebar"><b>The Daily Tea</b><span>Phone reader · 390 × 844 · four pages of Friday 13 November 2026, the day of covers.html. The pages scroll; the bar hides on scroll down and shows on scroll up. Aa sets 16, 17 or 20 px of body text.</span></p>
+
+  <div class="phone" id="phone" tabindex="0" aria-label="The Daily Tea on a phone">
+    <div class="bar" id="bar" data-hidden="0">
+      <button class="cbtn" data-act="contents" aria-label="Contents" title="Contents">
+        <svg width="16" height="12" viewBox="0 0 16 12" aria-hidden="true"><path d="M0 1h16M0 6h16M0 11h16" stroke="currentColor" stroke-width="1.6"/></svg>
+      </button>
+      <span class="pn">The Daily Tea</span>
+      <span class="pg" id="pgno">1 of 4</span>
+      <button class="aa" data-act="size" aria-label="Text size">Aa</button>
+    </div>
+
+    <div class="scroll" id="scroll">
+      <div class="pages">
+
+        <!-- ============ page 1 · the desks cover ============ -->
+        <section class="page" id="p1" data-page="1" data-min="1" data-name="Contents">
+          <div class="run"><span class="label">Friday 13 November 2026</span><span class="label label--ink">Twenty minutes</span></div>
+          <h1 class="mast">The Daily Tea</h1>
+          <p class="label" style="margin-top:22px">In this edition</p>
+          <p class="statement" style="margin-top:8px">Twenty minutes. Three desks.</p>
+          <ul class="cdesks">
+            <li><span class="n num">1</span><span class="t">News</span><span class="pg num">2</span><span class="c">Briefing · 8 briefs · 6 min</span></li>
+            <li><span class="n num">2</span><span class="t">Watching</span><span class="pg num">3</span><span class="c">Watch grid · 6 to watch · 2 h 14 min</span></li>
+            <li><span class="n num">3</span><span class="t">Long reads</span><span class="pg num">4</span><span class="c">Feature · 2 features · 14 min</span></li>
+          </ul>
+          <div class="foot"><span>The Daily Tea</span><span class="num">1</span></div>
+        </section>
+
+        <!-- ============ page 2 · the News briefing ============ -->
+        <section class="page" id="p2" data-page="2" data-name="News">
+          <div class="run"><span class="label">News</span><span class="label label--ink num">Briefing · 8 briefs · 6 min</span></div>
+          <div class="tops">
+            <p class="label">Top story</p>
+            <h2 class="h2">The ferry adds a 6:10 sailing from Monday</h2>
+            <p class="meta"><button class="src" data-act="src" data-src="harbour">Harbour Notes</button> · 2 hours ago · 2 min</p>
+            <figure class="art art--photograph" style="--a:3/2;--c1:#1d2c33;--c2:#4a6b74;--c3:#b9c8c4"></figure>
+          </div>
+          <ul class="briefs">
+            <li><h3 class="h3">Why the town clock runs four minutes fast</h3><p class="meta"><button class="src" data-act="src" data-src="pier">Pier Nine</button> · yesterday · 1 min</p></li>
+            <li><h3 class="h3">Library hours cut to five days from January</h3><p class="meta"><button class="src" data-act="src" data-src="harbour">Harbour Notes</button> · yesterday · 1 min</p></li>
+            <li><h3 class="h3">Bridge repairs finish a week early</h3><p class="meta"><button class="src" data-act="src" data-src="pier">Pier Nine</button> · Thursday · 1 min</p></li>
+            <li><h3 class="h3">Small Presses names its autumn list</h3><p class="meta"><button class="src" data-act="src" data-src="small">Small Presses</button> · Thursday · 1 min</p></li>
+            <li><h3 class="h3">Changelog: the map editor gets layers</h3><p class="meta"><button class="src" data-act="src" data-src="carto">Cartograph Dev Log</button> · Wednesday · 1 min</p></li>
+            <li><h3 class="h3">Open thread: what are you reading this week?</h3><p class="meta"><button class="src" data-act="src" data-src="field">Field &amp; Ledger</button> · Wednesday · 1 min</p></li>
+            <li><h3 class="h3">A rare frost warning for the lower fields</h3><p class="meta"><button class="src" data-act="src" data-src="harbour">Harbour Notes</button> · Tuesday · 1 min</p></li>
+          </ul>
+          <div class="foot"><span>The Daily Tea</span><span class="num">2</span></div>
+        </section>
+
+        <!-- ============ page 3 · the Watching watch grid ============ -->
+        <section class="page" id="p3" data-page="3" data-stock="green" data-name="Watching" style="--accent:#d8b276;--accent-soft:#d8b276">
+          <div class="run"><span class="label">Watching</span><span class="label label--ink num">Watch grid · 6 to watch</span></div>
+          <ul class="cells">
+            <li>
+              <figure class="art art--videostill" style="--a:16/9;--c1:#1c2a2a;--c2:#37605b;--c3:#d8b276"><span class="play"><i></i>38:12</span></figure>
+              <p class="ser">Workbench</p>
+              <h3 class="h3">Building a writing desk from one board</h3>
+              <p class="meta"><button class="src" data-act="src" data-src="slow">Slow Workshop</button> · yesterday</p>
+            </li>
+            <li>
+              <figure class="art art--videostill" style="--a:16/9;--c1:#2b2430;--c2:#6b4a63;--c3:#e0b8a0"><span class="play"><i></i>24:50</span></figure>
+              <p class="ser">Walks</p>
+              <h3 class="h3">Every bridge on the river, walked in a day</h3>
+              <p class="meta"><button class="src" data-act="src" data-src="longway">Long Way Round</button> · Thursday</p>
+            </li>
+            <li>
+              <figure class="art art--videostill" style="--a:16/9;--c1:#262a1c;--c2:#5b6a3c;--c3:#d6d09a"><span class="play"><i></i>11:05</span></figure>
+              <p class="ser">Dev log</p>
+              <h3 class="h3">Devlog 41: layers, at last</h3>
+              <p class="meta"><button class="src" data-act="src" data-src="carto">Cartograph Dev Log</button> · Wednesday</p>
+            </li>
+            <li>
+              <figure class="art art--videostill" style="--a:16/9;--c1:#2b1f1f;--c2:#7a4a40;--c3:#e8c4a8"><span class="play"><i></i>24:10</span></figure>
+              <p class="ser">Interviews</p>
+              <h3 class="h3">The woman who keeps the lighthouse lamp</h3>
+              <p class="meta"><button class="src" data-act="src" data-src="edge">Edge Case</button> · Tuesday</p>
+            </li>
+          </ul>
+          <p class="label" style="margin-top:24px">Episodes you follow</p>
+          <ul class="eps">
+            <li><b>Lantern Season, episode 9</b><span class="len num">44 min</span><span class="part">Part 9 of 10</span></li>
+            <li><b>Harbour Detectives, episode 4</b><span class="len num">31 min</span><span class="part">Part 4 of 8</span></li>
+          </ul>
+          <div class="foot"><span>The Daily Tea</span><span class="num">3</span></div>
+        </section>
+
+        <!-- ============ page 4 · the Long reads feature ============ -->
+        <section class="page" id="p4" data-page="4" data-name="Long reads">
+          <div class="run"><span class="label">Long reads</span><span class="label label--ink num">Feature · 12 min</span></div>
+          <h1 class="h1">The last hand-set newspaper in the valley</h1>
+          <p class="meta" style="margin-top:10px">By Ines Varga · <button class="src" data-act="src" data-src="longway">Long Way Round</button> · 12 min</p>
+          <figure class="art art--photograph" style="--a:3/2;--c1:#2a2a1f;--c2:#6d6a45;--c3:#d4c690"></figure>
+          <div class="body" style="margin-top:18px">
+            <p>The press room smells of lead and linseed oil, and on Thursday night it smells like coffee as well. Maren sets the front page by hand, a letter at a time, from a case that was her grandfather's.</p>
+            <p>Nobody here pretends it is efficient. The weekly paper has four staff and a mailing list of nine hundred, and its machine will print about as many sheets in an hour as a laser printer does in a minute.</p>
+            <blockquote><p>We are the only people in the valley who have to agree on the spelling of every word.</p></blockquote>
+            <p>What the paper has instead is a habit of attention. A correction runs the following week, in the same place, in the same size of type, whoever was wrong.</p>
+            <p>On the day we visit, the front page holds a notice about the ferry, an obituary and a recipe for quince. The press runs until six, and the first of nine hundred copies sits on the counter by the door.</p>
+          </div>
+          <div class="foot"><span>The Daily Tea</span><span class="num">4</span></div>
+        </section>
+
+      </div>
+    </div>
+
+    <!-- ---------- sheets ---------- -->
+    <div class="ov" id="ov" hidden>
+      <div class="scrim" data-act="closesheet"></div>
+      <div class="sheet" id="sheet" role="dialog" aria-label="Sheet"></div>
+    </div>
+    <div class="toast" id="toast" hidden><span id="tmsg"></span><button data-act="undo">Undo</button></div>
+  </div>
+</div>
+
+<script>
+/* ============================================================== the day's sources, for the tap sheet */
+const SRC={
+  harbour:{name:'Harbour Notes', meta:'Siv Lindqvist · Article · 6.1/wk · 14 items today'},
+  pier:{name:'Pier Nine', meta:'Tomas Haldane · Article · 5/day · 3 items today'},
+  small:{name:'Small Presses', meta:'Odile Moreau · Article · ~1/mo · 1 item today'},
+  carto:{name:'Cartograph Dev Log', meta:'Kai Voss · Video · 1.3/wk · 1 item today'},
+  field:{name:'Field & Ledger', meta:'Mara Okonkwo · Article · 2/day · 1 item today'},
+  slow:{name:'Slow Workshop', meta:'Remy Quill · Video · ~1/mo · 1 item today'},
+  longway:{name:'Long Way Round', meta:'Ines Varga · Article · 4/day · 1 item today'},
+  edge:{name:'Edge Case', meta:'Ines Varga · Video · 2/day · 1 item today'}
+};
+const TREAT={'-1':'List only',0:'Paper decides',1:'Always feature'};
+const DESKS=[['News','Briefing',2],['Watching','Watch grid',3],['Long reads','Feature',4]];
+const SIZE={s:{body:'16px',lead:'28px',sub:'21px',meta:'12.5px'},m:{body:'17px',lead:'30px',sub:'23px',meta:'13px'},l:{body:'20px',lead:'34px',sub:'26px',meta:'15px'}};
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+
+/* state: the treatment of each source, remembered for the session */
+const treat={}; Object.keys(SRC).forEach(k=>treat[k]=0);
+let lastAction=null, sheetKind=null, sheetSrc=null, size='m', page=1;
+
+/* ============================================================== the bar: page count, hide and show */
+const scrollEl=$('#scroll'), bar=$('#bar'), pages=$$('.page');
+let lastY=0;
+function setPage(n){
+  if(n===page)return; page=n;
+  $('#pgno').textContent=`${n} of ${pages.length}`;
+  if(sheetKind==='contents')paintSheet();
+}
+function onScroll(){
+  const y=scrollEl.scrollTop, dy=y-lastY;
+  if(y<20)bar.dataset.hidden='0';
+  else if(dy>6)bar.dataset.hidden='1';
+  else if(dy<-6)bar.dataset.hidden='0';
+  lastY=y;
+  let n=1; pages.forEach((p,i)=>{if(p.offsetTop-8<=y)n=i+1});
+  setPage(n);
+}
+scrollEl.addEventListener('scroll',onScroll,{passive:true});
+
+/* ============================================================== sheets */
+function openSheet(kind,src){$('#toast').hidden=true;clearTimeout(toast.t);sheetKind=kind;sheetSrc=src;paintSheet()}
+function closeSheet(){sheetKind=null;sheetSrc=null;$('#ov').hidden=true;$('#sheet').innerHTML=''}
+function paintSheet(){
+  const ov=$('#ov'), sh=$('#sheet');
+  if(!sheetKind){ov.hidden=true;return}
+  ov.hidden=false;
+  if(sheetKind==='contents'){
+    sh.setAttribute('aria-label','Contents');
+    sh.innerHTML=`<div class="sh"><b>Contents</b><button data-act="closesheet">Close</button></div>
+      <p class="sub">Friday 13 November 2026 · twenty minutes for Dhruv</p>
+      <div class="rows">${DESKS.map(([name,format,pg],i)=>`
+        <button class="row" data-act="jump" data-p="${pg}" aria-current="${page===pg}">
+          <span class="rn">${i+1} · ${name}</span><span class="rp num">${pg}</span>
+          <span class="rs">${format}</span>
+        </button>`).join('')}</div>
+      <div class="acts"><span class="lb">Four pages</span><button class="link" data-act="closesheet">Close</button></div>`;
+  } else if(sheetKind==='size'){
+    sh.setAttribute('aria-label','Text size');
+    sh.innerHTML=`<div class="sh"><b>Text size</b><button data-act="closesheet">Close</button></div>
+      <p class="sub">Body text at the size you read at.</p>
+      <div class="seg">${[['s','Small','16 px'],['m','Default','17 px'],['l','Large','20 px']].map(([k,label,px])=>`
+        <button data-act="setsize" data-v="${k}" aria-pressed="${size===k}">${label}<small>${px}</small></button>`).join('')}</div>`;
+  } else if(sheetKind==='move'){
+    sh.setAttribute('aria-label','Move to desk');
+    sh.innerHTML=`<div class="sh"><b>Move to desk</b><button data-act="closesheet">Close</button></div>
+      <p class="sub">${SRC[sheetSrc].name} · now ${DESKS[0][0]} (auto)</p>
+      <div class="seg">${DESKS.map(([name,format,pg])=>`<button data-act="moveto" data-v="${name}">${name}<small>${format}</small></button>`).join('')}
+        <button data-act="moveto" data-v="auto">Auto, let the paper place it<small></small></button></div>`;
+  } else if(sheetKind==='tap'){
+    const s=SRC[sheetSrc], t=treat[sheetSrc];
+    sh.setAttribute('aria-label',s.name);
+    sh.innerHTML=`<div class="sh"><b>${s.name}</b><button data-act="closesheet">Close</button></div>
+      <p class="sub">${s.meta}</p>
+      <div class="seg" role="group" aria-label="Treatment">${[1,0,-1].map(v=>`
+        <button data-act="treat" data-v="${v}" aria-pressed="${t===v}">${TREAT[v]}<small>${v===1?'in every edition':v===0?'the paper sorts it':'in the rundown only'}</small></button>`).join('')}</div>
+      <div class="tw"><button class="btn" data-act="move" style="flex:1">Move to desk</button><button class="btn bad" data-act="unfollow" style="flex:1">Unfollow</button></div>
+      <div class="acts"><span class="lb">Paper decides by default</span><button class="link" data-act="closesheet">Close</button></div>`;
+  }
+}
+function toast(msg,undo){
+  const t=$('#toast'); $('#tmsg').textContent=msg;
+  t.hidden=false; t.querySelector('button').style.display=undo?'':'none';
+  clearTimeout(toast.t); toast.t=setTimeout(()=>{t.hidden=true},3200);
+}
+
+/* ============================================================== actions */
+const ACT={
+  contents:()=>openSheet('contents'),
+  size:()=>openSheet('size'),
+  closesheet:()=>closeSheet(),
+  jump:e=>{const p=+e.dataset.p,el=$('#p'+p);closeSheet();
+    scrollEl.scrollTo({top:el.offsetTop-2,behavior:'smooth'});
+    lastY=el.offsetTop-2;bar.dataset.hidden='0';setPage(p)},
+  setsize:e=>{size=e.dataset.v;const z=SIZE[size];const r=document.documentElement.style;
+    r.setProperty('--body',z.body);r.setProperty('--lead',z.lead);r.setProperty('--sub',z.sub);r.setProperty('--meta',z.meta);
+    closeSheet();toast(`Text size: ${size==='s'?'small':size==='m'?'default':'large'}`,false)},
+  src:e=>{openSheet('tap',e.dataset.src)},
+  treat:e=>{const v=+e.dataset.v,name=SRC[sheetSrc].name,o=treat[sheetSrc];treat[sheetSrc]=v;
+    lastAction={label:`${name}: ${TREAT[v]}`,undo:()=>{treat[sheetSrc]=o}};
+    closeSheet();toast(`${TREAT[v]}`,true)},
+  move:e=>{openSheet('move',sheetSrc)},
+  moveto:e=>{const v=e.dataset.v;closeSheet();
+    lastAction={label:`${SRC[sheetSrc]?SRC[sheetSrc].name:'Source'} → ${v==='auto'?'Auto':v}`,undo:()=>{}};
+    toast(`Moved to ${v==='auto'?'Auto':v}`,false)},
+  unfollow:()=>{const name=SRC[sheetSrc].name;closeSheet();toast(`${name} unfollowed`,false)},
+  undo:()=>{if(lastAction&&lastAction.undo)lastAction.undo();$('#toast').hidden=true}
+};
+document.addEventListener('click',ev=>{
+  const e=ev.target.closest('[data-act]'); if(!e)return;
+  ACT[e.dataset.act]&&ACT[e.dataset.act](e);
+});
+/* a tap on the pages themselves does nothing; a tap on a source opens the tap sheet */
+onScroll();
+</script>
+</body>
+</html>
