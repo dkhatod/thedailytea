@@ -26,6 +26,7 @@ import pytest
 from app.curated.contracts.facts import ItemFacts
 from app.curated.facts import FactsError, StoredVersion, build_facts
 from app.curated.facts.clean import chrome_kind, promotion_kind, same_picture
+from app.curated.facts.pictures import is_beacon
 from app.curated.facts.words import count_words
 
 #: An HTML entity a feed escaped: `&#8217;`, `&nbsp;`, `&amp;`.
@@ -201,7 +202,7 @@ def test_no_real_body_prints_a_promotion(built: list[tuple[str, ItemFacts]]) -> 
 
 def test_a_real_removal_names_its_kind(built: list[tuple[str, ItemFacts]]) -> None:
     """Every drop is a fact with one of the kinds the contract states."""
-    kinds = {"chrome", "promo", "links", "duplicate_picture"}
+    kinds = {"chrome", "promo", "links", "duplicate_picture", "beacon"}
     for _, facts in built:
         for edit in facts.body_edits:
             assert edit.kind in kinds
@@ -238,6 +239,36 @@ def test_no_real_text_keeps_a_character_nobody_can_print(
                         offenders.append((facts.item_id, category, repr(char)))
     assert offenders == []
     assert all(unicodedata.is_normalized("NFC", facts.title) for _, facts in built)
+
+
+def test_no_real_item_keeps_a_beacon_as_its_picture(built: list[tuple[str, ItemFacts]]) -> None:
+    """A tracking pixel is a counter, not a picture: none survives on a real day (DK0377)."""
+    kept = [
+        (facts.item_id, picture.url)
+        for _, facts in built
+        for picture in [facts.picture, *(block.picture for block in facts.body)]
+        if picture is not None
+        and is_beacon(
+            picture.url, width=picture.px_w, height=picture.px_h
+        )
+    ]
+    assert kept == []
+
+
+def test_a_real_body_edit_that_names_a_beacon_matches_a_dropped_picture(
+    built: list[tuple[str, ItemFacts]],
+) -> None:
+    """The record and the removal agree: a beacon edit names an address, none prints it."""
+    for _, facts in built:
+        printed = {
+            picture.url
+            for picture in [facts.picture, *(block.picture for block in facts.body)]
+            if picture is not None
+        }
+        for edit in facts.body_edits:
+            if edit.kind == "beacon":
+                assert edit.text.strip()
+                assert edit.text not in printed
 
 
 def test_an_unknown_plugin_is_refused_by_name() -> None:

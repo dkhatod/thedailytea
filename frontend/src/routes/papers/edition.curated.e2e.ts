@@ -27,9 +27,13 @@ test.beforeEach(async ({ context }) => {
 
 /** The edition page, once the reader has mounted on the client. */
 async function openEdition(page: Page, id: string, number: number) {
-	await page.goto(`/papers/${id}/editions/${number}`, { waitUntil: 'networkidle' });
-	// The reader decides what to draw on the first frame: a plan, or the placements.
+	await page.goto(`/papers/${id}/editions/${number}`, { waitUntil: 'domcontentloaded' });
+	// The reader decides what to draw on the first frame: a plan, or the placements — and since
+	// the plan arrives over its own route (DK0379 round 14), every case waits for the sheets the
+	// plan draws before it looks at anything the plan put on the page.
 	await expect(page.locator('html[data-js]')).toHaveCount(1);
+	// The reader decides what to draw on the first frame: a plan, or the placements.
+	await page.waitForLoadState('networkidle', { timeout: 30_000 });
 }
 
 test('the plan is drawn, one sheet per plan page', async ({ page }) => {
@@ -104,6 +108,17 @@ test("the reader draws the style's own faces, not a system fallback", async ({ p
 	expect(widths).not.toBeNull();
 	const { drawn, stated } = widths as { drawn: number; stated: number };
 	expect(Math.abs(drawn - stated), `drawn ${drawn}px vs measured ${stated}px`).toBeLessThan(3);
+});
+
+test('the first sheet loads its pictures eagerly, later sheets lazily', async ({ page }) => {
+	// A reader's first page must not show empty frames while lazy loading catches up; every
+	// later sheet pays nothing for a picture no one has scrolled to yet.
+	await openEdition(page, PROFILE, 3);
+	const cover = page.locator('.curated-sheet').first().locator('.curated-image');
+	if ((await cover.count()) === 0) test.skip(true, 'the first sheet prints no picture');
+	await expect(cover.first()).toHaveAttribute('loading', 'eager');
+	const later = page.locator('.curated-sheet').nth(1).locator('.curated-image');
+	if ((await later.count()) > 0) await expect(later.first()).toHaveAttribute('loading', 'lazy');
 });
 
 test('a legacy edition draws no curated page', async ({ page }) => {

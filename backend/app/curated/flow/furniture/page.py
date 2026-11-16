@@ -14,7 +14,7 @@ from dataclasses import replace
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Primitive
-from app.curated.contracts.style import Frame, Style
+from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.typeset import Cut
 
 from ..blocks import BlockContext, Part, height_of
@@ -32,9 +32,20 @@ def render(
     item: ItemFacts | None = None,
     rows: Sequence[str] = (),
     opened: bool = False,
+    type_scale: TypeScale | None = None,
 ) -> list[Part]:
-    """One furniture block, measured at the width the page gives it."""
-    ctx = BlockContext(values=dict(values), item=item, rows=tuple(rows), open=opened)
+    """One furniture block, measured at the width the page gives it.
+
+    `type_scale` is the frame's own (§12): a furniture page sets the paper's type like any
+    other page, so a phone cover's masthead and a phone contents row follow the same factors.
+    """
+    ctx = BlockContext(
+        values=dict(values),
+        item=item,
+        rows=tuple(rows),
+        open=opened,
+        type_scale=type_scale or TypeScale(),
+    )
     return render_block(style, block, ctx, w_px, cuts)
 
 

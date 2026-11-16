@@ -51,8 +51,23 @@ def cover_page(
     lead = fact(facts, plan.lead)
     room = box.height_px
     head = _head(style, plan, facts, frame, cuts)
-    body = render(style, "cover-lead", item_words(style, lead), frame.content_px, cuts, item=lead)
-    tail = render(style, "cover-end", edition_words(style, plan), frame.content_px, cuts)
+    body = render(
+        style,
+        "cover-lead",
+        item_words(style, lead),
+        frame.content_px,
+        cuts,
+        item=lead,
+        type_scale=frame.type_scale,
+    )
+    tail = render(
+        style,
+        "cover-end",
+        edition_words(style, plan),
+        frame.content_px,
+        cuts,
+        type_scale=frame.type_scale,
+    )
     lines: list[list[Part]] = []
     listed: list[str] = []
     for item_id in other_features(style, plan):
@@ -69,6 +84,7 @@ def cover_page(
                 frame.content_px,
                 cuts,
                 item=item,
+                type_scale=frame.type_scale,
             )
         )
         listed.append(item_id)
@@ -83,6 +99,7 @@ def cover_page(
             },
             frame.content_px,
             cuts,
+            type_scale=frame.type_scale,
         )
         # The owner's decision (15 November): an edition with a contents page says where the
         # rest of the features are, whether or not the cover had to drop a row for the room
@@ -93,6 +110,11 @@ def cover_page(
     picture, kept, keep_end, finding = _fitted(
         style, lead, cuts, frame, room, [head, body, more], lines, tail
     )
+    # The page never prints past its box: the fitter chooses the picture's width from an
+    # arithmetic of its own, so the *stacked* height is checked and the end line, then a list
+    # row, give way until the ink stands inside the box. A pixel of rounding is enough to trip
+    # this (the phone's reading cover did, at 763 px in a 754 px box).
+    kept, keep_end, finding = _guard(kept, keep_end, finding, tail, more, head, body, picture, room)
     parts = stack([head, body, picture, *kept, more, *([tail] if keep_end else [])])
     spread(parts, room)
     owners = [
@@ -151,7 +173,12 @@ def _rundown(
     """
     head = _head(style, plan, facts, frame, cuts)
     opening = render(
-        style, "cover-rundown-open", edition_words(style, plan), frame.content_px, cuts
+        style,
+        "cover-rundown-open",
+        edition_words(style, plan),
+        frame.content_px,
+        cuts,
+        type_scale=frame.type_scale,
     )
     rows: list[list[Part]] = []
     listed: list[str] = []
@@ -165,6 +192,7 @@ def _rundown(
                 frame.content_px,
                 cuts,
                 item=item,
+                type_scale=frame.type_scale,
             )
         )
         listed.append(item_id)
@@ -174,6 +202,7 @@ def _rundown(
         {**edition_words(style, plan), "contents.page": str(pages.get(RUNDOWN_KEY, 2))},
         frame.content_px,
         cuts,
+        type_scale=frame.type_scale,
     )
     minutes = render(style, "cover-minutes", edition_words(style, plan), frame.content_px, cuts)
     parts = stack([head, opening, *rows, more, minutes])
@@ -236,11 +265,13 @@ def _head(
     sizes and the block are data; a style that names no narrow head keeps the one head it has.
     """
     words = edition_words(style, plan)
-    head = render(style, "cover-head", words, frame.content_px, cuts)
+    head = render(style, "cover-head", words, frame.content_px, cuts, type_scale=frame.type_scale)
     narrow = style.blocks.get(NARROW_COVER_HEAD)
     if narrow is None or not head or len(head[0].lines) <= 1:
         return head
-    return render(style, NARROW_COVER_HEAD, words, frame.content_px, cuts)
+    return render(
+        style, NARROW_COVER_HEAD, words, frame.content_px, cuts, type_scale=frame.type_scale
+    )
 
 
 def _first_rows(plan: EditorialPlan, count: int) -> list[str]:
@@ -253,6 +284,39 @@ def _first_rows(plan: EditorialPlan, count: int) -> list[str]:
             if len(out) == count:
                 return out
     return out
+
+
+def _guard(
+    kept: list[list[Part]],
+    keep_end: bool,
+    finding: Reason | None,
+    tail: list[Part],
+    more: list[Part],
+    head: list[Part],
+    body: list[Part],
+    picture: list[Part],
+    room: int,
+) -> tuple[list[list[Part]], bool, Reason | None]:
+    """The page never prints past its box: the end line, then a list row, give way."""
+
+    def height() -> int:
+        blocks = [head, body, picture, *kept, more, *([tail] if keep_end else [])]
+        return height_of(stack(blocks))
+
+    while kept and height() > room:
+        if keep_end:
+            keep_end = False
+            finding = Reason(
+                kind="limit", code="fit.cover_end_cut", params={"features": len(kept) + 1}
+            )
+            continue
+        kept = kept[:-1]
+        finding = Reason(
+            kind="limit",
+            code="fit.cover_list_cut",
+            params={"listed": len(kept), "features": len(kept) + 1, "end_line": keep_end},
+        )
+    return kept, keep_end, finding
 
 
 def _fitted(
@@ -276,7 +340,7 @@ def _fitted(
     if lead is None or lead.picture is None:
         return _fit_lines([], fixed, lines, tail, room)
     block = _picture_block(style, lead)
-    ideal = render(style, block, {}, frame.content_px, cuts, item=lead)
+    ideal = render(style, block, {}, frame.content_px, cuts, item=lead, type_scale=frame.type_scale)
     if not ideal:
         return _fit_lines([], fixed, lines, tail, room)
     shrink = ideal[0].height_px / ideal[0].w_px if ideal[0].w_px else 1.0
@@ -286,7 +350,7 @@ def _fitted(
     if avail >= ideal[0].height_px:
         return ideal, lines, True, None
     width = max(floor_px, min(ideal[0].w_px, int(avail / shrink)))
-    picture = render(style, block, {}, width, cuts, item=lead)
+    picture = render(style, block, {}, width, cuts, item=lead, type_scale=frame.type_scale)
     return _fit_lines(picture, fixed, lines, tail, room)
 
 

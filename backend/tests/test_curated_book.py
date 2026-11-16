@@ -109,7 +109,7 @@ def test_a_frame_scales_the_text_faces_and_the_display_faces() -> None:
         }
     )
     scale = scaled.frames[0].type_scale
-    flat = phone.type_scale
+    flat = TypeScale()
 
     def title_size(type_scale: TypeScale) -> int:
         parts = render(

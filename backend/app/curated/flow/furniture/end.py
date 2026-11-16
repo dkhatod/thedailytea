@@ -18,7 +18,7 @@ from dataclasses import dataclass, replace
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Primitive
-from app.curated.contracts.style import Frame, Style
+from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.typeset import Cut
 
 from ..pieces import item_words
@@ -54,17 +54,23 @@ def end_panel(
     words = {**edition_words(style, plan), **number_words(plan, facts)}
     form = _form(style, room_px)
     head = render(
-        style, "end-panel-head-band" if form == "band" else "end-panel-head", words, width, cuts
+        style,
+        "end-panel-head-band" if form == "band" else "end-panel-head",
+        words,
+        width,
+        cuts,
+        type_scale=frame.type_scale,
     )
-    numbers = render(style, "end-panel-numbers", words, width, cuts)
+    numbers = render(style, "end-panel-numbers", words, width, cuts, type_scale=frame.type_scale)
+    more = _rundown_more(style, plan, width, cuts, frame)
     # The band's right column is half the content width: render it at the width it stands in,
     # or its parts are laid out 646 px wide and placed at x=414 (lane C's 340 px out).
     column = (width - frame.gutter_px) // 2 if form == "band" else width
-    coming = _coming(style, plan, facts, cuts, column)
+    coming = _coming(style, plan, facts, cuts, column, type_scale=frame.type_scale)
     if form == "band":
         half = (width - frame.gutter_px) // 2
-        head = render(style, "end-panel-head-band", words, half, cuts)
-        narrow = render(style, "end-panel-numbers", words, half, cuts)
+        head = render(style, "end-panel-head-band", words, half, cuts, type_scale=frame.type_scale)
+        narrow = render(style, "end-panel-numbers", words, half, cuts, type_scale=frame.type_scale)
         right = coming or narrow
         left = stack([head, _glue(narrow, 18)]) if coming else head
         parts = side_by_side(left, right, half, frame.gutter_px)
@@ -72,21 +78,73 @@ def end_panel(
         parts = stack(
             [
                 head,
+                _glue(more, 24) if more else [],
                 _glue(numbers, 48),
                 _glue(coming, 48) if coming else [],
-                _glue(render(style, "end-panel-name", words, width, cuts), 48),
+                _glue(
+                    render(
+                        style,
+                        "end-panel-name",
+                        words,
+                        width,
+                        cuts,
+                        type_scale=frame.type_scale,
+                    ),
+                    48,
+                ),
             ]
         )
     else:
         parts = stack(
             [
                 head,
+                _glue(more, 24) if more else [],
                 _glue(numbers, 24),
                 _glue(coming, 24) if coming else [],
             ]
         )
-    primitives, _ = written(parts, frame, owners=_owners(style, parts, plan, facts))
+    owners = _owners(style, parts, plan, facts)
+    for index, part in enumerate(parts):
+        if part.lines and any(
+            part.lines[0].text.startswith(f"{entry.source_name}, ") for entry in plan.rundown_more
+        ):
+            entry = next(
+                one
+                for one in plan.rundown_more
+                if part.lines[0].text.startswith(f"{one.source_name}, ")
+            )
+            owners[index] = (None, f"rundown:more:{entry.source_id}")
+            if index + 1 < len(owners):
+                owners[index + 1] = (None, f"rundown:more:{entry.source_id}")
+    primitives, _ = written(parts, frame, owners=owners)
     return Panel(form=form, primitives=tuple(primitives), height_px=_used(parts))
+
+
+def _rundown_more(
+    style: Style,
+    plan: EditorialPlan,
+    width: int,
+    cuts: Mapping[str, Cut],
+    frame: Frame,
+) -> list:
+    """The items the rundown was too small to list, one line a source (plan §8.0).
+
+    `BBC News, 24 more` in the rundown's own row style, after the rows and before the numbers:
+    each line names the source it opens, so every item of a big day stays reachable.
+    """
+    out: list = []
+    for entry in plan.rundown_more:
+        out.extend(
+            render(
+                style,
+                "rundown-more",
+                {"source.name": entry.source_name, "source.count": str(entry.count)},
+                width,
+                cuts,
+                type_scale=frame.type_scale,
+            )
+        )
+    return out
 
 
 def _coming(
@@ -95,15 +153,34 @@ def _coming(
     facts: Mapping[str, ItemFacts],
     cuts: Mapping[str, Cut],
     width: int,
+    *,
+    type_scale: TypeScale | None = None,
 ) -> list:
     """`Coming up` and one row an item still to come; nothing at all when there is none."""
     if not plan.coming_up:
         return []
-    blocks = [render(style, "end-panel-coming", edition_words(style, plan), width, cuts)]
+    blocks = [
+        render(
+            style,
+            "end-panel-coming",
+            edition_words(style, plan),
+            width,
+            cuts,
+            type_scale=type_scale,
+        )
+    ]
     for item_id in plan.coming_up:
         item = fact(facts, item_id)
         blocks.append(
-            render(style, "coming-up-row", item_words(style, item), width, cuts, item=item)
+            render(
+                style,
+                "coming-up-row",
+                item_words(style, item),
+                width,
+                cuts,
+                item=item,
+                type_scale=type_scale,
+            )
         )
     parts = stack(blocks)
     # `Coming up` sits 6 px above its first row (edition.html `.ep .label{margin-bottom:6px}`).

@@ -76,7 +76,7 @@ class TitleEdit(CuratedModel):
 
 
 #: Why the builder removed a paragraph or a picture from a body (DK0378, 16 November 2026).
-type BodyEditKind = Literal["chrome", "promo", "links", "duplicate_picture"]
+type BodyEditKind = Literal["chrome", "promo", "links", "duplicate_picture", "beacon"]
 
 
 class BodyEdit(CuratedModel):
@@ -85,7 +85,9 @@ class BodyEdit(CuratedModel):
     A feed prints its own navigation into the body it sends: "Comments", "Read
     full article". Those labels are not the publisher's sentence, so the paper
     does not print them — and because the removal changes what the source sent,
-    it is a fact, the way a `TitleEdit` is (`facts.clean`).
+    it is a fact, the way a `TitleEdit` is (`facts.clean`). A picture removed as a
+    **beacon** (`facts/pictures.is_beacon`) is recorded here too: it is a picture the
+    source sent and the paper does not print.
     """
 
     kind: BodyEditKind

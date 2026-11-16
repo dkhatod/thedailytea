@@ -113,7 +113,16 @@ def _compose_at(
     )
     body = list(poured.pages)
     pages = _page_of(body)
-    front = [cover_page(style, plan, facts, tables, frame, n=1, refs=pages)]
+    # A video lead's page is the cover (§8.0, the owner's decision of 16 November): the build
+    # prints no watch page for it in the body, so the cover states the lead as the feature it
+    # prints and the page number the contents prints for it is the cover's own.
+    on_the_cover = plan.lead is not None and plan.lead not in pages
+    if on_the_cover:
+        pages[str(plan.lead)] = 1
+    cover = cover_page(style, plan, facts, tables, frame, n=1, refs=pages)
+    front = [
+        cover.model_copy(update={"feats": [str(plan.lead)]}) if on_the_cover else cover
+    ]
     if has_contents:
         front.extend(
             contents_pages(

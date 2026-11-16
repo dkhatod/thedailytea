@@ -16,16 +16,17 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
-from app.curated.contracts.editorial import EditorialPlan, Feature, Pairing
+from app.curated.contracts.editorial import EditorialPlan, Feature
 from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.style import SectionDef, Style, TypeScale
 from app.curated.typeset import Cut
 
-from .blocks import BlockContext, Part, render
+from .blocks import BlockContext, Part, is_video, render
 from .columns import Item
 from .errors import FlowError
 from .leadhead import Note, head_parts, lead_head, note_item
 from .notices import Notices, NoticeSection
+from .pairing import pairing_items
 from .pieces import block_item, body_items, box_of, column_rule, gap, item_words, length_label
 
 #: What a feature prints as. The style's section rules decide; these are the cases.
@@ -214,42 +215,49 @@ def _lead(state: _Built, feature: Feature, item: ItemFacts, notes: Sequence[Note
     picture"): `flow.js`'s `.lead-row` puts the rail in what the picture leaves, 34 px away.
     A lead whose picture leaves no room for a rail (the phone frame) keeps its notes in the
     stream, under the picture, which is where they printed before the rail existed.
+
+    A lead the style gives a head block of its own kind — a video's `watch` head — prints on the
+    cover alone (§8.0, the owner's decision of 16 November): the cover is its page, so the body
+    prints no watch page for it. What is left of such a lead is not the video — its reasons'
+    notes and its pairing line — and it opens the body, so the next section follows it there.
     """
     style = state.style
     section = _lede(style, SECTION_LEAD)
     name = _head_name(style, section, item)
-    own_head = name == section.head_block
-    # A `watch` head prints its own still and its own line of description: it is not the
-    # opener, so no lead picture is spliced beside it and its notes stay in the stream.
-    if own_head:
-        head, railed = lead_head(
-            style,
-            state.cuts,
-            item,
-            notes,
-            block_name=name,
-            values=_values(state, item),
-            width_px=state.frame_width,
-            gutter_px=state.gutter_px,
-            scale=state.scale,
-            opener_picture=state.lead_picture,
-            picture_stated=state.lead_picture_stated,
+    if name != section.head_block:
+        leftovers = _stream_of(
+            state, feature, item, notes, card=None, notes_first=True, body=False
         )
-    else:
-        # A `watch` head: the style's own block draws the item's still and its description,
-        # so no picture is spliced beside it and its notes stay in the stream under it.
-        head = head_parts(
-            style,
-            state.cuts,
-            name,
-            item,
-            width_px=state.frame_width,
-            feature=feature,
-            scale=state.scale,
-            values=_values(state, item),
-            type_scale=state.type_scale,
+        # The pairing line is not the video, so it names no feature on its page: the lead's page
+        # is the cover, and one feature stands on one page (`Page.feats`).
+        items = [
+            replace(one, group_id="pairing")
+            if (one.group_id or "").startswith("pairing")
+            else one
+            for one in leftovers
+        ]
+        state.sections.append(
+            Section(
+                name=SECTION_LEAD,
+                section_id=SECTION_LEAD,
+                items=tuple(items),
+                stream=section.stream,
+            )
         )
-        railed = False
+        return
+    head, railed = lead_head(
+        style,
+        state.cuts,
+        item,
+        notes,
+        block_name=name,
+        values=_values(state, item),
+        width_px=state.frame_width,
+        gutter_px=state.gutter_px,
+        scale=state.scale,
+        opener_picture=state.lead_picture,
+        picture_stated=state.lead_picture_stated,
+    )
     # The lead's head already prints its picture and its words, so its stream has no card.
     items = _stream_of(
         state,
@@ -272,9 +280,7 @@ def _lead(state: _Built, feature: Feature, item: ItemFacts, notes: Sequence[Note
             starts_page=section.starts_page,
             stock=section.starts_page,
             stream=section.stream,
-            # `flow.js`: a lead head states `below: 24`; a notice-like head (`watch`) states 0,
-            # so the section after it may follow on the same page.
-            head_below_px=style.tokens.spacing_px[2] if own_head else 0,
+            head_below_px=style.tokens.spacing_px[2],
         )
     )
 
@@ -317,19 +323,24 @@ def _stream_of(
     card: str | None,
     tail: str | None = None,
     notes_first: bool = False,
+    body: bool = True,
 ) -> list[Item]:
     """A feature's own stream: its card, its body (full or preview), its notes, its pairing.
 
     The card is what `flow.js` calls `card`: the picture and the words a spanning head
     would print. A section whose head prints them already names no card (page kit §7.2).
+
+    `body=False` is a lead whose page is the cover (§8.0): only what is left of it prints, so
+    the video's words are not set a second time. `tail` is the line a preview adds, and a video
+    prints none: the length over its still already names the time (plan §8.0).
     """
     style = state.style
     items: list[Item] = []
     if card is not None:
         items.extend(_card_of(state, item, card))
-    if item.body:
+    if body and item.body:
         items.extend(_body(state, feature, item))
-        if feature.mode != "full" and tail is not None:
+        if feature.mode != "full" and tail is not None and not is_video(item):
             items.append(gap(12))
             items.append(
                 block_item(
@@ -592,78 +603,18 @@ def _note_items(state: _Built, notes: Sequence[Note]) -> list[Item]:
     return [note_item(state.style, state.cuts, state.column_width, note) for note in notes]
 
 
-#: The style block that prints a pairing, by how many lines it carries (flow.js caps at three).
-PAIRING_BLOCKS = {1: "pairing", 2: "pairing-two", 3: "pairing-three"}
-
-
 def _pairing_items(state: _Built, feature: Feature) -> list[Item]:
-    """The pairing line that follows a feature, when the editor made one (§5 pairing).
-
-    A paired item leaves the rundown, so the editor's pairing is recorded here as well as
-    printed: the same list decides what the back of the paper holds.
-    """
-    pairing = next((p for p in state.plan.pairings if p.feature_id == feature.item_id), None)
-    if pairing is None:
-        return []
-    rows = [facts for item_id in pairing.item_ids if (facts := state.facts.get(item_id))]
-    if not rows:
-        return []
-    for item_id in pairing.item_ids:
-        state.paired.add(item_id)
-    block = PAIRING_BLOCKS.get(len(rows))
-    if block is None:
-        raise FlowError(f"a pairing carries {len(rows)} lines: the style prints up to three")
-    item = block_item(
-        state.style,
-        block,
-        _pairing_values(state, feature, pairing, rows),
-        state.column_width,
-        state.cuts,
+    """The pairing line that follows a feature, from the builder's own state (§5 pairing)."""
+    return pairing_items(
+        feature,
+        style=state.style,
+        cuts=state.cuts,
+        pairings=state.plan.pairings,
+        facts=state.facts,
+        paired=state.paired,
+        column_width=state.column_width,
         type_scale=state.type_scale,
-        item_id=pairing.item_ids[0],
-        group_id=f"pairing:{feature.item_id}",
     )
-    return [replace(item, parts=_row_ids(item.parts, rows))]
-
-
-def _row_ids(parts: Sequence[Part], rows: Sequence[ItemFacts]) -> tuple[Part, ...]:
-    """Name each row a pairing prints with the paired item it is.
-
-    `flow.js` stamps every pairing row with its own `data-pairing-id`, so a reader can open
-    the paired item; our block prints one row per paired item, whose words are that item's
-    title. A part that prints no row keeps no id (the heading names none).
-    """
-    remaining = {facts.title: facts.item_id for facts in rows}
-    out: list[Part] = []
-    for part in parts:
-        # A row's words may have wrapped into several lines at the column's width, so the row
-        # is its parts' text joined, not the first line alone.
-        words = " ".join(line.text for line in part.lines).strip()
-        if words in remaining:
-            out.append(replace(part, line_ids=(remaining.pop(words),)))
-        else:
-            out.append(part)
-    return tuple(out)
-
-
-def _pairing_values(
-    state: _Built, feature: Feature, pairing: Pairing, rows: Sequence[ItemFacts]
-) -> dict[str, str]:
-    """The slots a pairing block names: its heading, then each line's title, kind and length."""
-    style = state.style
-    label = style.labels.get(f"pairing.{pairing.heading_kind}", "{creator}")
-    values = {"pairing.heading": label.replace("{creator}", _pairing_creator(state, feature))}
-    for index, facts in enumerate(rows):
-        values[f"pairing.{index}.title"] = facts.title
-        values[f"pairing.{index}.kind"] = facts.kind
-        values[f"pairing.{index}.length"] = length_label(style, facts)
-    return values
-
-
-def _pairing_creator(state: _Built, feature: Feature) -> str:
-    """The creator a pairing heading names: the feature's own (§5, "Also from ...")."""
-    facts = state.facts.get(feature.item_id)
-    return facts.creator.name if facts is not None else ""
 
 
 def _separator(style: Style) -> Item:

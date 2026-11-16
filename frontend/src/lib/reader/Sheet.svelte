@@ -66,7 +66,7 @@
 		style:width="{width}px"
 		style:height="{height}px"
 	>
-		<CuratedPage page={planned} {plan} frame={frameOf(plan)} />
+		<CuratedPage page={planned} {plan} frame={frameOf(plan)} first={planned.n === 1} />
 	</div>
 {:else}
 	<PlacedSheet

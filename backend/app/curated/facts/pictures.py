@@ -23,6 +23,8 @@ thumbnail is kept exactly as stated — a derivation never overwrites a fact.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import re
 from fractions import Fraction
 from typing import Any
@@ -42,11 +44,96 @@ _STILL_PX = (320, 180)
 #: The ratio a still is drawn at, and the one the API's own default states.
 SIXTEEN_BY_NINE = Fraction(16, 9)
 
+#: The smallest picture the paper draws. Below this on either side it is not a picture:
+#: it is a beacon, or an icon that stands for nothing once it is placed on a sheet of
+#: newsprint. Provisional, and measured against the corpus rather than chosen: no real
+#: picture in the private days states fewer than this (`facts/pictures.is_beacon`).
+MIN_PICTURE_PX = 32
+
+#: The addresses a web page carries to count a reader, not to show them anything. One
+#: closed list, matched on the whole address: a path label (`/pixel`, `noscript.gif`,
+#: `p.gif`), a well-known analytics host, or a tracking query (`?tr=`).
+BEACON_HOSTS = (
+    "google-analytics.com",
+    "googletagmanager.com",
+    "simpleanalyticscdn.com",
+    "scorecardresearch.com",
+    "quantserve.com",
+    "chartbeat.com",
+    "doubleclick.net",
+    "facebook.com/tr",
+)
+BEACON_LABELS = (
+    "pixel",
+    "noscript.gif",
+    "transparent.gif",
+    "spacer.gif",
+    "/tr",
+    "/collect",
+    "/beacon",
+    "/hit",
+)
+BEACON_QUERIES = ("?tr=", "&tr=", "utm_")
+
 
 def aspect_of(width: int, height: int) -> str:
     """A shape as the contract states it: `width:height`, reduced to whole numbers."""
     ratio = Fraction(width, height)
     return f"{ratio.numerator}:{ratio.denominator}"
+
+
+def is_beacon(
+    url: str | None, *, width: int | None = None, height: int | None = None
+) -> bool:
+    """Whether this picture is a beacon: a counter the page carries, not a picture.
+
+    Three facts, and any one of them is enough (DK0377 measured the first on a real day:
+    a 1x1 analytics GIF inside a story body, which the proxy refused and the plan still
+    drew as an empty box):
+
+    - **A stated size under the minimum.** `MIN_PICTURE_PX` on either side is not a
+      picture on a sheet of newsprint. A picture that states no size is *not* a beacon:
+      the builder never guesses a measurement it does not have (`ingest` states one).
+    - **An address on the list.** One closed list in this module, matched against the
+      whole address, so a path label, an analytics host or a tracking query all count.
+    - **A 1x1 data URI.** An inline address is never a story's picture, and a 1x1 one is
+      the oldest beacon there is.
+    """
+    if width is not None and height is not None and min(width, height) < MIN_PICTURE_PX:
+        return True
+    if not isinstance(url, str) or not url.strip():
+        return False
+    address = url.strip().casefold()
+    if address.startswith("data:"):
+        # An inline address is measured from its own header: a header we cannot read is a
+        # picture the paper cannot cache, resize or route, so it is not a picture here.
+        pixels = data_uri_px(address)
+        return pixels is None or min(pixels) < MIN_PICTURE_PX
+    if any(host in address for host in BEACON_HOSTS):
+        return True
+    if any(label in address for label in BEACON_LABELS):
+        return True
+    return any(query in address for query in BEACON_QUERIES)
+
+
+def data_uri_px(uri: str) -> tuple[int, int] | None:
+    """The size a `data:` image states in its own header, for PNG and GIF.
+
+    Two formats only, and both read from the first bytes: a PNG's `IHDR` and a GIF's
+    logical screen. Anything else, an unreadable body, or a non-base64 payload is `None`.
+    """
+    header, _, payload = uri.partition(",")
+    if not payload or "base64" not in header:
+        return None
+    try:
+        raw = base64.b64decode(payload[:64] + "=" * (-len(payload[:64]) % 4), validate=False)
+    except (ValueError, binascii.Error):
+        return None
+    if raw.startswith(b"\x89PNG\r\n\x1a\n") and len(raw) >= 24:
+        return int.from_bytes(raw[16:20], "big"), int.from_bytes(raw[20:24], "big")
+    if raw[:6] in (b"GIF87a", b"GIF89a") and len(raw) >= 10:
+        return int.from_bytes(raw[6:8], "little"), int.from_bytes(raw[8:10], "little")
+    return None
 
 
 def size_in_url(url: str | None) -> tuple[int, int] | None:

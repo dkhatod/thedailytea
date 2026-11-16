@@ -2298,6 +2298,34 @@
           ]
         }
       ]
+    },
+    "rundown-more": {
+      "needs": [],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "row-title",
+              "text": "{source.name}, {source.count} more",
+              "glue": {
+                "min_px": 8,
+                "ideal_px": 8,
+                "max_px": 8
+              }
+            },
+            {
+              "type": "rule",
+              "glue": {
+                "min_px": 9,
+                "ideal_px": 9,
+                "max_px": 9
+              }
+            }
+          ]
+        }
+      ]
     }
   },
   "body_blocks": {

@@ -39,7 +39,7 @@ from typing import Any, cast
 from app.curated.contracts.facts import BlockKind, BodyBlock, BodyEditKind, Picture, TextExtent
 
 from .clean import chrome_kind, promotion_kind, prose, same_picture
-from .pictures import sized
+from .pictures import is_beacon, sized
 from .types import FactsError
 from .words import block_words
 
@@ -92,6 +92,11 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
             address = block.picture.url if block.picture is not None else None
             if lead and address and same_picture(address, lead):
                 edits.append(("duplicate_picture", address))
+                continue
+            if block.picture is not None and is_beacon(
+                block.picture.url, width=block.picture.px_w, height=block.picture.px_h
+            ):
+                edits.append(("beacon", address or ""))
                 continue
             blocks.append(block)
             continue

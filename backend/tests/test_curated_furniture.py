@@ -410,6 +410,33 @@ def test_a_rundown_edition_s_numbers_count_the_whole_pool() -> None:
     assert "numbers:in_all" in row
 
 
+def test_the_rundown_s_remainder_prints_on_a_real_day() -> None:
+    """`rundown_more`: 259 items on live-2026-11-16 print nowhere unless the end panel says so.
+
+    The owner's decision (plan §8.0): the rundown keeps the rows the paper can print, then one
+    line a source — `BBC News, 24 more` — so every item stays reachable. The panel carries them,
+    each line grouped by its source.
+    """
+    from app.curated.dev.review import _real_days
+    from app.curated.flow import book
+
+    style = load_style()
+    live = next(day for day in _real_days() if day[0].startswith("live"))
+    _name, plan, pool = live
+    assert plan.rundown_more, "the day states the items the rundown did not list"
+    facts = {item.item_id: item for item in pool}
+    composed = book.compose(
+        style=style, plan=plan, facts=facts, cuts=cuts_for(style), frame_id="a4"
+    )
+    text = " ".join(
+        line.text for page in composed.pages for part in page.primitives for line in part.lines
+    )
+    groups = {part.group_id for page in composed.pages for part in page.primitives if part.group_id}
+    for entry in plan.rundown_more:
+        assert f"{entry.source_name}, {entry.count} more" in text, entry.source_name
+        assert f"rundown:more:{entry.source_id}" in groups, entry.source_id
+
+
 def test_the_end_panel_names_the_three_computed_facts() -> None:
     """Longest, shortest and the totals are computed from the pool, never typed (§5)."""
     panel = _end_panel()

@@ -106,7 +106,9 @@ def head(
     """
     top = frame.margin_top_px - HEAD_BAND_PX if top_px is None else top_px
     words = {**edition_words(style, plan), "section.name": section, "section.label": label}
-    parts = render(style, "running-head", words, frame.content_px, cuts)
+    parts = render(
+        style, "running-head", words, frame.content_px, cuts, type_scale=frame.type_scale
+    )
     primitives, _ = parts_primitives(parts, frame.margin_left_px, top, frame.content_px)
     return primitives
 
@@ -121,7 +123,7 @@ def folio(
 ) -> list[Primitive]:
     """The foot: the paper's name at the left, the page's number, the preset at the right."""
     words = {**edition_words(style, plan), "page.n": str(n)}
-    parts = render(style, "folio", words, frame.content_px, cuts)
+    parts = render(style, "folio", words, frame.content_px, cuts, type_scale=frame.type_scale)
     top = frame.height_px - FOLIO_BOTTOM_PX - max((part.height_px for part in parts), default=0)
     primitives, _ = parts_primitives(parts, frame.margin_left_px, top, frame.content_px)
     return primitives

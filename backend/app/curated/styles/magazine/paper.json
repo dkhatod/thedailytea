@@ -68,33 +68,43 @@
           "top_px": 45,
           "bottom_px": 30
         }
+      },
+      "type_scale": {
+        "text": 0.93,
+        "display": 0.75
       }
     }
   ],
   "fonts": {
     "fraunces-400-opsz44": {
       "file": "fraunces-400-opsz44.woff2",
-      "metrics_id": "fraunces-400-opsz44"
+      "metrics_id": "fraunces-400-opsz44",
+      "family": "display"
     },
     "fraunces-600-opsz44": {
       "file": "fraunces-600-opsz44.woff2",
-      "metrics_id": "fraunces-600-opsz44"
+      "metrics_id": "fraunces-600-opsz44",
+      "family": "display"
     },
     "fraunces-600-opsz96": {
       "file": "fraunces-600-opsz96.woff2",
-      "metrics_id": "fraunces-600-opsz96"
+      "metrics_id": "fraunces-600-opsz96",
+      "family": "display"
     },
     "newsreader-400-opsz16": {
       "file": "newsreader-400-opsz16.woff2",
-      "metrics_id": "newsreader-400-opsz16"
+      "metrics_id": "newsreader-400-opsz16",
+      "family": "text"
     },
     "newsreader-600-opsz16": {
       "file": "newsreader-600-opsz16.woff2",
-      "metrics_id": "newsreader-600-opsz16"
+      "metrics_id": "newsreader-600-opsz16",
+      "family": "text"
     },
     "newsreader-400i-opsz16": {
       "file": "newsreader-400i-opsz16.woff2",
-      "metrics_id": "newsreader-400i-opsz16"
+      "metrics_id": "newsreader-400i-opsz16",
+      "family": "text"
     }
   },
   "types": {
@@ -305,8 +315,8 @@
     },
     "masthead-phone": {
       "cut": "fraunces-600-opsz96",
-      "size_px": 48,
-      "line_px": 48
+      "size_px": 64,
+      "line_px": 64
     },
     "code": {
       "cut": "newsreader-400-opsz16",

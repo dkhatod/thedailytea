@@ -478,6 +478,83 @@ def test_a_plain_character_a_face_lacks_is_not_mine_to_drop() -> None:
     assert build_facts(version("rss", payload)).body[0].text == "A reply \u21a9 mark."
 
 
+# --- A tracking pixel is not a picture (rule 8) -------------------------------
+
+
+def beacon_body(url: str, **block: object) -> dict[str, object]:
+    """A payload whose body carries one picture, plus the prose around it."""
+    return rss(
+        body=[
+            {"kind": "paragraph", "text": "The board met on Tuesday."},
+            {"kind": "image", "url": url, "alt": "", **block},
+        ]
+    )
+
+
+def test_a_named_beacon_is_not_a_picture() -> None:
+    """DK0377 measured it: a 1x1 analytics GIF inside a story body drew an empty box."""
+    payload = beacon_body("https://queue.simpleanalyticscdn.com/noscript.gif")
+    facts = build_facts(version("rss", payload))
+    assert [block.kind for block in facts.body] == ["paragraph"]
+    assert [(edit.kind, edit.text) for edit in facts.body_edits] == [
+        ("beacon", "https://queue.simpleanalyticscdn.com/noscript.gif")
+    ]
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://example.test/pixel.gif",
+        "https://example.test/p.gif?tr=abc",
+        "https://www.google-analytics.com/collect?v=1",
+        "https://stats.example.test/hit.png",
+    ],
+)
+def test_a_beacon_shaped_address_is_not_a_picture(url: str) -> None:
+    facts = build_facts(version("rss", beacon_body(url)))
+    assert [block.kind for block in facts.body] == ["paragraph"]
+    assert facts.body_edits[0].kind == "beacon"
+
+
+def test_a_picture_smaller_than_the_minimum_is_not_a_picture() -> None:
+    """A stated 1x1 is a beacon whatever it is called."""
+    tiny = beacon_body("https://example.test/a.gif", width=1, height=1)
+    facts = build_facts(version("rss", tiny))
+    assert [block.kind for block in facts.body] == ["paragraph"]
+    assert facts.body_edits[0].kind == "beacon"
+    under = beacon_body("https://example.test/b.gif", width=31, height=31)
+    small = build_facts(version("rss", under))
+    assert [block.kind for block in small.body] == ["paragraph"]
+
+
+def test_a_one_by_one_data_uri_is_not_a_picture() -> None:
+    facts = build_facts(version("rss", beacon_body("data:image/gif;base64,R0lGODlhAQABAAAAACw=")))
+    assert [block.kind for block in facts.body] == ["paragraph"]
+    assert facts.body_edits[0].kind == "beacon"
+
+
+def test_a_small_icon_above_the_minimum_stays() -> None:
+    """Negative control: 48 px is a favicon, not a beacon, and a reader would miss it."""
+    facts = build_facts(version("rss", beacon_body("https://example.test/icon-48.png")))
+    assert [block.kind for block in facts.body] == ["paragraph", "image"]
+
+
+def test_a_picture_with_no_stated_size_stays() -> None:
+    """Negative control: an unmeasured picture is not a beacon; size is not guessed."""
+    facts = build_facts(version("rss", beacon_body("https://example.test/photo.jpg")))
+    assert [block.kind for block in facts.body] == ["paragraph", "image"]
+    assert facts.body_edits == []
+
+
+def test_a_beacon_lead_picture_is_dropped_and_recorded() -> None:
+    payload = rss(image={"url": "https://queue.simpleanalyticscdn.com/noscript.gif", "alt": ""})
+    facts = build_facts(version("rss", payload))
+    assert facts.picture is None
+    assert [(edit.kind, edit.text) for edit in facts.body_edits] == [
+        ("beacon", "https://queue.simpleanalyticscdn.com/noscript.gif")
+    ]
+
+
 # --- A fetched story (ADR-0091) -----------------------------------------------
 
 

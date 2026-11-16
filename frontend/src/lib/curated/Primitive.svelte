@@ -13,9 +13,11 @@
 	interface Props {
 		primitive: Primitive;
 		palette: Palette;
+		/** The first sheet a reader sees: its pictures load now, not when scrolled to. */
+		eager?: boolean;
 	}
 
-	let { primitive, palette }: Props = $props();
+	let { primitive, palette, eager = false }: Props = $props();
 
 	// The reader proxies; a station with no session states `raw` above the pages (picture-mode.ts).
 	const pictures = pictureMode();
@@ -91,7 +93,7 @@
 				class="curated-image"
 				src={pictureSrc(primitive, pictures) ?? ''}
 				alt={primitive.alt ?? ''}
-				loading="lazy"
+				loading={eager ? 'eager' : 'lazy'}
 				decoding="async"
 				onerror={() => (broken = true)}
 			/>

@@ -30,7 +30,7 @@ from app.curated.contracts.common import FitCode
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Page
-from app.curated.contracts.style import Frame, Style
+from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.typeset import Cut
 
 from ..blocks import Part, height_of
@@ -68,12 +68,16 @@ def contents_pages(
     """The contents: the features in reading order, then the rundown, in the form that fits."""
     pages = dict(refs or {})
     room = inset(style, frame, "contents").bottom_px - frame.margin_top_px
-    index = _index(style, plan, cuts, frame.content_px, pages, rundown_page)
+    index = _index(style, plan, cuts, frame.content_px, pages, rundown_page, frame.type_scale)
 
-    full = _rows(style, plan, facts, cuts, frame.content_px, pages, "contents-row")
+    full = _rows(
+        style, plan, facts, cuts, frame.content_px, pages, "contents-row", frame.type_scale
+    )
     if _fits(full, index, room):
         return [_page(style, plan, frame, cuts, n, full, index, pages, fit=[])]
-    tight = _rows(style, plan, facts, cuts, frame.content_px, pages, "contents-row-tight")
+    tight = _rows(
+        style, plan, facts, cuts, frame.content_px, pages, "contents-row-tight", frame.type_scale
+    )
     if _fits(tight, index, room):
         save = _saved(full, tight)
         move = _move(TIGHT, rows=len(tight), saved_px=save)
@@ -83,7 +87,9 @@ def contents_pages(
         # A second column is the frame's own: a one-column frame (the phone) has none, so there
         # the rows simply run on to another page rather than pretending to be two columns.
         column = frame.columns_px[0]
-        narrow = _rows(style, plan, facts, cuts, column, pages, "contents-row-tight")
+        narrow = _rows(
+            style, plan, facts, cuts, column, pages, "contents-row-tight", frame.type_scale
+        )
         left, right = _split(narrow, max(room - height_of(index) - INDEX_GAP_PX, 0))
         if right and max(_height(left), _height(right)) + height_of(index) + INDEX_GAP_PX <= room:
             move = _move(COLUMNS, rows=len(narrow), column_px=column)
@@ -154,6 +160,7 @@ def _rows(
     width: int,
     pages: Mapping[str, int],
     block: str,
+    type_scale: TypeScale,
 ) -> list[Row]:
     """One rendered row a feature, in the block the form names, at the width it prints."""
     read = {feature.item_id for feature in plan.features}
@@ -171,6 +178,7 @@ def _rows(
             width,
             cuts,
             item=item,
+            type_scale=type_scale,
         )
         out.append((item_id, parts))
     return out
@@ -183,6 +191,7 @@ def _index(
     width: int,
     pages: Mapping[str, int],
     rundown_page: int,
+    type_scale: TypeScale,
 ) -> list[Part]:
     """The rundown's line: its count and its page, then the count in each group."""
     del pages
@@ -199,6 +208,7 @@ def _index(
         },
         width,
         cuts,
+        type_scale=type_scale,
     )
 
 

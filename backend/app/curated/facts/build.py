@@ -28,6 +28,7 @@ from app.curated.contracts.facts import (
     Creator,
     ItemFacts,
     Length,
+    Picture,
     StoryFetch,
     When,
 )
@@ -35,6 +36,7 @@ from app.curated.contracts.facts import (
 from .adapters import ADAPTERS
 from .body import deck
 from .clean import prose
+from .pictures import is_beacon
 from .titles import creator_id, trim_title
 from .types import Draft, FactsError, StoredVersion
 from .values import text
@@ -55,6 +57,7 @@ def build_facts(version: StoredVersion) -> ItemFacts:
     maker = draft.creator or version.outlet
     if maker is None:
         raise FactsError(f"item {version.item_id} states no maker and its source no name")
+    picture, picture_edit = _kept_picture(draft.picture)
     trimmed, edits = trim_title(
         title, outlet=version.outlet, creator=draft.creator, series=draft.series
     )
@@ -66,7 +69,8 @@ def build_facts(version: StoredVersion) -> ItemFacts:
         kind=draft.kind,
         title=trimmed,
         title_edits=list(edits),
-        body_edits=[BodyEdit(kind=kind, text=text) for kind, text in draft.body_edits],
+        body_edits=[BodyEdit(kind=kind, text=text) for kind, text in draft.body_edits]
+        + ([picture_edit] if picture_edit is not None else []),
         creator=Creator(creator_id=creator_id(version.source_id, maker), name=maker),
         outlet=version.outlet,
         deck=deck(draft.summary, draft.body),
@@ -81,12 +85,19 @@ def build_facts(version: StoredVersion) -> ItemFacts:
         length=_length(draft),
         body=draft.body,
         story=_story(version.payload),
-        picture=draft.picture,
+        picture=picture,
     )
 
 
 #: The outcomes a feed may state about its story fetch (ADR-0091 rule 7).
 _STORY_STATES = frozenset({"fetched", "robots", "paywall", "failed", "capped", "skipped"})
+
+
+def _kept_picture(picture: Picture | None) -> tuple[Picture | None, BodyEdit | None]:
+    """The item's own picture, unless it is a beacon — which is recorded like a body drop."""
+    if picture is None or not is_beacon(picture.url, width=picture.px_w, height=picture.px_h):
+        return picture, None
+    return None, BodyEdit(kind="beacon", text=picture.url or "")
 
 
 def _story(payload: object) -> StoryFetch | None:

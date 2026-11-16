@@ -205,6 +205,26 @@ def test_a_notice_s_picture_grows_a_step_with_the_edition(kind: str) -> None:
         assert picture.w_px == min(round(base * share), column), (kind, scale)
 
 
+def test_a_rundown_s_remainder_prints_one_line_a_source() -> None:
+    """The owner's decision (plan §8.0): after the rows, one line a source, `BBC News, 24 more`.
+
+    The line stands in the rundown's own row style — the title face over a rule — so a reader
+    reads it as one more row, and it opens the items it counts.
+    """
+    parts = render(
+        style(),
+        "rundown-more",
+        BlockContext(values={"source.name": "BBC News", "source.count": "24"}),
+        frame().columns_px[0],
+        cuts(),
+    )
+    text = " ".join(line.text for part in parts for line in part.lines)
+    assert "BBC News, 24 more" in text, text
+    assert [part.type for part in parts] == ["text", "rule"]
+    rule = parts[1]
+    assert rule.y_px - (parts[0].y_px + parts[0].height_px) == 9, "a rule under it, as a row has"
+
+
 def test_a_video_prints_as_a_watch_block_not_an_article() -> None:
     """Plan §8.0, 16 Nov: an item with no text of its own is a watch, never an article.
 
@@ -243,26 +263,42 @@ def test_a_video_prints_as_a_watch_block_not_an_article() -> None:
     assert len(shown[0].lines) <= 2, "one line of it at most, two on a wide measure"
 
 
-def test_a_video_lead_prints_the_watch_block() -> None:
-    """watching-2026-11-15's lead is a video: it prints a watch head, not an article's columns.
+def test_a_video_lead_prints_on_the_cover_alone() -> None:
+    """§8.0, the owner's decision of 16 Nov: a video lead is the cover's, and no body page.
 
-    The section names the block per kind (`lead.head_blocks.video`); the flow reads it. Red
-    until A's `_lead` takes `head_block_for`.
+    The cover names it — its title and its source — and the body prints no watch page for it;
+    what is left of that lead is its reasons' notes and its pairing line. The `watch` block
+    still serves a video that is not the lead, which the style names per section.
     """
     from app.curated.dev.review import _real_days
     from app.curated.flow import book
     from app.curated.flow.book import cuts_for
+    from app.curated.flow.sections import SECTION_LEAD, _head_name
 
     style = load_style()
     watching = next(day for day in _real_days() if day[0].startswith("watching"))
     _name, plan, pool = watching
     facts = {item.item_id: item for item in pool}
+    lead = facts[plan.lead]
+    assert lead.kind == "video", "watching's lead is the video"
     composed = book.compose(
         style=style, plan=plan, facts=facts, cuts=cuts_for(style), frame_id="a4"
     )
-    lead_page = next(page for page in composed.pages if page.section == "lead")
-    text = " ".join(line.text for part in lead_page.primitives for line in part.lines)
-    assert "Watch on YouTube" in text, "the video lead prints as a watch, not an article"
+    cover_text = " ".join(line.text for part in composed.pages[0].primitives for line in part.lines)
+    assert lead.title[:30] in cover_text, "the cover names the video lead"
+    assert lead.creator.name in cover_text, "and its source"
+    body = [page for page in composed.pages if page.role == "body"]
+    body_text = " ".join(
+        line.text for page in body for part in page.primitives for line in part.lines
+    )
+    assert "Watch on YouTube" not in body_text, "no body page prints a watch page for the lead"
+    assert "Set by" in body_text, "the lead's notes still print, under the next section"
+    assert _head_name(style, style.sections[SECTION_LEAD], lead) == "watch", (
+        "the style still names the watch head for the lead"
+    )
+    notices = style.sections["notices"]
+    video = next(one for one in facts.values() if one.kind == "video" and one.item_id != plan.lead)
+    assert _head_name(style, notices, video) == "watch", "a video that is not the lead is a watch"
 
 
 def test_a_rundown_row_with_an_excerpt_prints_the_source_s_words_under_the_title() -> None:

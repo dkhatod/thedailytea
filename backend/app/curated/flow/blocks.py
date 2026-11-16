@@ -603,15 +603,19 @@ def _picture(
         glue_px=glue,
         alt=picture.label,
         src=picture.url,
-        play=_is_video(ctx.item),
+        play=is_video(ctx.item),
         badge=length_label_of(ctx.item),
         picture_item_id=ctx.item.item_id if ctx.item is not None else None,
         grow_to_px=_grow_to(style, primitive, picture.kind, width),
     )
 
 
-def _is_video(item: ItemFacts | None) -> bool:
-    """Whether a picture is a video's still, which a reader marks with a play glyph (§5)."""
+def is_video(item: ItemFacts | None) -> bool:
+    """Whether an item is a video: its still takes a play mark and its length over it (§5).
+
+    The owner's decisions of 16 November 2026 hang off this one fact (plan §8.0): a video lead's
+    page is the cover, and a video's length prints once, over its still.
+    """
     return item is not None and item.kind == "video"
 
 
