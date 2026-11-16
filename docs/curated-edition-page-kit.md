@@ -36,7 +36,7 @@ Three rules decide most questions:
 | frame | 794 × 1123 px (A4 at 96 dpi). Fixed. Content never makes it grow. |
 | content area | 646 px wide, 74 px from the left and right edges. |
 | columns | Two columns of 306 px with a 34 px gap. A block may span both. |
-| page head | The section name on the left (§3 "section"), one short label on the right, a rule under both. |
+| page head | The section name on the left (§3 "section") and a rule under it. No label on the right while the only candidate is a length the page already prints *(owner, 16 November: print a fact once)*. |
 | page foot | The paper's name on the left, the page number in the centre, the preset's name on the right. Nothing else may enter this band. |
 | on screen | The frame is scaled by one transform so that a whole page is visible. Two pages side by side on a wide screen. The document never scrolls. |
 | turning | Previous and next controls, the arrow keys, and a position ("3–4 of 8"). |

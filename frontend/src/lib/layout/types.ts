@@ -437,6 +437,12 @@ export interface Edition {
    * decides which page source the reader draws, and it is read once.
    */
   pagePlan?: PagePlan | null;
+  /**
+   * Where the reader fetches that plan, when the server kept it out of the payload (ADR-0089 §7).
+   * The plan is 1.36 MB; a real edition names a url and the reader reads it after it mounts.
+   * A fixture may still carry `pagePlan` inline, and then there is no url.
+   */
+  planUrl?: string | null;
   /** Why items did not print, when the API reported any cuts. */
   cuts?: CutCounts;
   /**

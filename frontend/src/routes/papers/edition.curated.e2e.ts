@@ -74,12 +74,16 @@ test('a picture of an item is drawn through the same-origin picture route', asyn
 	const sources = await page.locator('.curated-image').evaluateAll((images) =>
 		images.map((image) => image.getAttribute('src') ?? '')
 	);
+	// The fixture plan states the lead's picture url, so this is a gate: a plan with no url would
+	// pass the case for the wrong reason.
 	const planned = await page.locator('.curated-page [data-src="yes"]').count();
-	if (planned === 0) test.skip(true, 'the fixture plan states no picture url');
+	expect(planned).toBeGreaterThan(0);
 	const proxied = sources.filter((src) => src.startsWith('/api/pictures/'));
 	expect(proxied.length).toBeGreaterThan(0);
 	for (const src of proxied) {
-		expect(src).toMatch(/^\/api\/pictures\/[0-9a-f-]{36}\/\d+\?url=/);
+		// The route's own shape, and the item it names: the plan's ids are the API's business, so
+		// this does not restate a uuid here.
+		expect(src).toMatch(/^\/api\/pictures\/[^/]+\/\d+\?url=/);
 	}
 });
 
@@ -115,7 +119,8 @@ test('the first sheet loads its pictures eagerly, later sheets lazily', async ({
 	// later sheet pays nothing for a picture no one has scrolled to yet.
 	await openEdition(page, PROFILE, 3);
 	const cover = page.locator('.curated-sheet').first().locator('.curated-image');
-	if ((await cover.count()) === 0) test.skip(true, 'the first sheet prints no picture');
+	// The fixture plan prints the lead's picture on its first page, so this asserts instead of
+	// skipping: a page-1 picture that loaded lazily is a reader staring at an empty frame.
 	await expect(cover.first()).toHaveAttribute('loading', 'eager');
 	const later = page.locator('.curated-sheet').nth(1).locator('.curated-image');
 	if ((await later.count()) > 0) await expect(later.first()).toHaveAttribute('loading', 'lazy');

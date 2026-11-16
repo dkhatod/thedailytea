@@ -36,6 +36,7 @@ from app.curated.flow.furniture import (
 )
 from app.curated.flow.furniture.head import FOLIO_BOTTOM_PX, head, inset, print_box
 from app.curated.flow.furniture.words import edition_words, number_words
+from app.curated.flow.pieces import length_label
 from app.curated.styles import load_style
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
 
@@ -727,24 +728,48 @@ def test_a_frame_that_states_no_box_is_refused() -> None:
         inset(STYLE, bare, "body")
 
 
-def test_the_running_head_is_the_section_and_a_label_over_a_rule() -> None:
-    """§2: the section's name at the left, one label at the right, and the rule under them.
+def test_the_running_head_is_the_section_over_a_rule() -> None:
+    """§2: the section's name, and the rule under it. Its band is 51 px.
 
-    Its band is 51 px - edition.html's own arithmetic, "24 + 11 + 1 + 15 = 51" - so the flow
-    starts at the frame's 107 and the head sits in the band above it.
+    edition.html's own arithmetic, "24 + 11 + 1 + 15 = 51", so the flow starts at the frame's
+    107 and the head sits in the band above it. The label that stood at the right was the
+    page's length, which the credit line below it prints: a fact prints once (plan §8.0).
     """
     plan = _plan()
     primitives = head(STYLE, plan, FRAME, section="To read", label="12 min read", cuts=CUTS)
     texts = [primitive for primitive in primitives if primitive.type == "text"]
-    assert [line.text for primitive in texts for line in primitive.lines] == [
-        "To read",
-        "12 min read",
-    ]
+    assert [line.text for primitive in texts for line in primitive.lines] == ["To read"]
     assert texts[0].x_px == FRAME.margin_left_px
-    assert texts[1].x_px > FRAME.margin_left_px
     assert texts[0].y_px == inset(STYLE, FRAME, "body").top_px
     rule = next(primitive for primitive in primitives if primitive.type == "rule")
     assert rule.y_px + rule.h_px + 15 == FRAME.margin_top_px, "the flow starts under the head"
+
+
+def test_the_running_head_prints_no_length() -> None:
+    """Plan §8.0, 16 Nov: a fact prints once. The head's label was the page's length, which the
+    credit line under it already prints — 162 repeats over the fixtures on both frames, and the
+    owner's first candidate ("a video's running head says '1 min to watch'").
+    """
+    from app.curated.flow import compose as compose_fn
+
+    style = load_style()
+    facts = load_facts()
+    lengths = {length_label(style, item) for item in facts.values() if item.length is not None}
+    offenders: list[tuple[str, str, int, str]] = []
+    for key in EDITIONS:
+        plan = _plan(key)
+        for frame in style.frames:
+            composed = compose_fn(
+                style=style, plan=plan, facts=facts, cuts=cuts_for(style), frame_id=frame.frame_id
+            )
+            for page in composed.pages:
+                for primitive in page.primitives:
+                    if primitive.role != "label" or primitive.y_px > frame.margin_top_px:
+                        continue
+                    text = " ".join(line.text for line in primitive.lines)
+                    if text in lengths:
+                        offenders.append((key, frame.frame_id, page.n, text))
+    assert not offenders, offenders[:4]
 
 
 def test_the_folio_names_the_paper_the_page_and_the_preset() -> None:

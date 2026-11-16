@@ -68,10 +68,15 @@ function cancelFrame(id: number) {
 
 export class ReaderState {
 	/**
-	 * The server payload. Assigned in the constructor, before any derived value
-	 * is read, so the getter below is what the rest of the class talks to.
+	 * The server payload. Assigned in the constructor, before any derived value is
+	 * read, so the getter below is what the rest of the class talks to.
+	 *
+	 * Proxy state, not a plain field: the reader writes one field into it after the page
+	 * loads (the plan, `loadPlan`), and every sheet and the print output read that field
+	 * from the payload they are given. A plain field would freeze them on the payload the
+	 * server sent.
 	 */
-	declare source: EditionPageData;
+	source = $state<EditionPageData>()!;
 	prefs: ReaderPrefsPayload | null = null;
 
 	// ---- the edition -------------------------------------------------------
@@ -83,12 +88,17 @@ export class ReaderState {
 	/**
 	 * The curated plan, when this edition has one: the one field that decides which page
 	 * source the reader draws (ADR-0089 §7). `null` on a legacy edition, which draws its
-	 * placements exactly as before. A getter, like `edition`: both read the payload the
-	 * constructor assigns, before any derived value is taken.
+	 * placements exactly as before.
+	 *
+	 * It is a field *of the payload*, and the payload is proxy state, so the plan that
+	 * arrives after the reader mounts (`loadPlan`) reaches this derived value, the sheets
+	 * and the print output at once.
 	 */
 	get plan(): PagePlan | null {
 		return this.edition.pagePlan ?? null;
 	}
+	/** The plan read `load()` started, so a caller can wait for the page source to settle. */
+	planRead: Promise<void> = Promise.resolve();
 	readonly pages = $derived(this.plan ? planPages(this.plan) : placedPages(this.edition));
 	readonly grid = $derived(pageBox(this.edition));
 	readonly pageSize = $derived(
@@ -632,6 +642,28 @@ export class ReaderState {
 		const remembered = readPosition(this.editionKey, this.pages.length);
 		if (remembered !== null) this.gi = this.groupFor(remembered);
 		this.mounted = true;
+		// The plan is a url, not a payload: the read starts with the reader (ADR-0089 §7).
+		this.planRead = this.loadPlan();
+	}
+
+	/**
+	 * Read the plan the payload names, and draw it (ADR-0089 §7).
+	 *
+	 * The plan is 1.36 MB of page primitives: inlined into the page it costs the reader every
+	 * byte on every visit, so it travels on its own same-origin url, compressed, once. A
+	 * failed read leaves the pages the payload already gives, which is what a legacy edition
+	 * draws: an edition that cannot load its sheets is a worse defect than no sheets.
+	 */
+	async loadPlan(): Promise<void> {
+		const url = this.edition.planUrl;
+		if (!url) return;
+		try {
+			const response = await fetch(url);
+			if (!response.ok) return;
+			this.source.edition.pagePlan = (await response.json()) as PagePlan;
+		} catch {
+			/* The reader keeps the page source it has; there is nothing to report to it. */
+		}
 	}
 
 	/** Remember the page as the reader moves, so the next visit resumes here. */

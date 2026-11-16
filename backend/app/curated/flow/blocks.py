@@ -154,6 +154,9 @@ class Part:
     note_n: int | None = None
     """What this part prints, when it prints something a page must name and it stands in a
     head: a block that is a spanning head names its item once, as a column item does."""
+    align: Literal["left", "right"] = "left"
+    """Which edge of its box this text part stands against (§7.1): the style's own choice,
+    the mockup's right-hand column in a rundown row."""
 
 
 @dataclass(frozen=True)
@@ -530,6 +533,7 @@ def _text(
         w_px=w_px,
         height_px=len(lines) * line_px,
         glue_px=glue,
+        align=primitive.align,
         lines=tuple(TextLine(text=line.text, width_px=_up(line.width_px)) for line in lines),
         finding=next((one for one in limits if one.code != GLYPH_MISSING), None),
         glyphs=tuple(one for one in limits if one.code == GLYPH_MISSING),

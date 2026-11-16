@@ -110,6 +110,13 @@ class Primitive(CuratedModel):
         default=None, description="The note's number, 1..N in page order."
     )
     tone: Tone = Field(default="ink", description="Which palette slot this draws in.")
+    align: Literal["left", "right"] = Field(
+        default="left",
+        description=(
+            "Which edge of its box a text primitive stands against (§7.1): `right` is a "
+            "rundown row's length, or a group's count at the block's right edge."
+        ),
+    )
     group_id: str | None = Field(default=None, description="The block group this run belongs to.")
     alt: str | None = Field(default=None, description="The words a picture or placeholder prints.")
     src: str | None = Field(

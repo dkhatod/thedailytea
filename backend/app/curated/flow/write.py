@@ -140,6 +140,7 @@ def _part_primitive(part: Part, item: Item | _NoItem, x_px: int, y_px: int, w_px
             size_px=part.size_px,
             line_px=part.line_px,
             lines=list(part.lines),
+            align=part.align,
             **common,
         )
     return Primitive(
@@ -149,6 +150,7 @@ def _part_primitive(part: Part, item: Item | _NoItem, x_px: int, y_px: int, w_px
         size_px=part.size_px,
         line_px=part.line_px,
         lines=list(part.lines),
+        align=part.align,
         **common,
     )
 

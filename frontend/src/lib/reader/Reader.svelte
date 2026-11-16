@@ -358,7 +358,7 @@
 		edgeSide={reader.edgeIntent?.dir === -1 ? 'left' : 'right'}
 		flash={reader.flashMessage}
 		help={reader.helpText}
-		{data}
+		data={reader.source}
 	/>
 {/if}
 

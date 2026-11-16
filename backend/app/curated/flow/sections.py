@@ -29,6 +29,11 @@ from .notices import Notices, NoticeSection
 from .pairing import pairing_items
 from .pieces import block_item, body_items, box_of, column_rule, gap, item_words, length_label
 
+#: The width of the rundown's one block: `magazine.html`'s `.groups{max-width:520px}`, which is
+#: where its 58 px row is measured (a title stands on one line there; at a 306 px column it
+#: wraps and the row grows). A narrower frame pours the block at its own width (§5, §8.0).
+RUNDOWN_BLOCK_PX = 520
+
 #: What a feature prints as. The style's section rules decide; these are the cases.
 SECTION_LEAD = "lead"
 SECTION_ARTICLE = "article"
@@ -78,6 +83,9 @@ class Section:
     groups: tuple[SectionGroup, ...] = ()
     head_of: Callable[[int], tuple[Part, ...]] | None = None
     feature_groups: Mapping[str, str] = field(default_factory=dict)
+    width_px: int | None = None
+    """The width of the one column this section pours into, where it is one block and not the
+    frame's columns: the rundown's 520 px `groups` block (§5). None pours the frame's columns."""
 
     def item_count(self) -> int:
         """Every item this section can print, whether it holds them or builds them later."""
@@ -496,6 +504,7 @@ def _rundown(state: _Built) -> None:
     and the counts its heads print are only known when the pour gets here.
     """
     style = state.style
+    width = min(RUNDOWN_BLOCK_PX, state.frame_width)
     groups: list[SectionGroup] = []
     feature_groups: dict[str, str] = {}
     for group in state.plan.rundown:
@@ -514,8 +523,10 @@ def _rundown(state: _Built) -> None:
         groups.append(
             SectionGroup(
                 label=label,
-                rows=tuple(_rundown_row(state, item_id, group.group_id) for item_id in ids),
-                head=_group_head(state, group.group_id, label),
+                rows=tuple(
+                    _rundown_row(state, item_id, group.group_id, width) for item_id in ids
+                ),
+                head=_group_head(state, group.group_id, label, width),
             )
         )
     if not groups:
@@ -529,18 +540,19 @@ def _rundown(state: _Built) -> None:
             groups=tuple(groups),
             head_of=_rundown_head(state),
             feature_groups=feature_groups,
+            width_px=width,
             label=_label(style, "rundown.more", str(total)).replace("{n}", str(total)),
         )
     )
 
 
-def _rundown_row(state: _Built, item_id: str, group_id: str) -> Item:
+def _rundown_row(state: _Built, item_id: str, group_id: str, width_px: int) -> Item:
     """One row of the rundown: its title, who it is by, and how long it takes."""
     return block_item(
         state.style,
         "rundown-row",
         _values(state, state.facts[item_id]),
-        state.column_width,
+        width_px,
         state.cuts,
         type_scale=state.type_scale,
         item=state.facts[item_id],
@@ -549,7 +561,9 @@ def _rundown_row(state: _Built, item_id: str, group_id: str) -> Item:
     )
 
 
-def _group_head(state: _Built, group_id: str, label: str) -> Callable[[int], Item]:
+def _group_head(
+    state: _Built, group_id: str, label: str, width_px: int
+) -> Callable[[int], Item]:
     """The group's name and the number of its rows still to print, for that many rows."""
 
     keep = column_rule(state.style, "group_name").keep_with
@@ -564,7 +578,7 @@ def _group_head(state: _Built, group_id: str, label: str) -> Callable[[int], Ite
                     "{n}", str(count)
                 ),
             },
-            state.column_width,
+            width_px,
             state.cuts,
             type_scale=state.type_scale,
             group_id=f"rundown:{group_id}",

@@ -3,8 +3,9 @@
 	 * One primitive of the page plan, drawn exactly as the plan states it
 	 * (docs/curated-edition-implementation-plan.md §2.2, interface item 5): a
 	 * text primitive stacks its lines at `y_px + i * line_px`, each box
-	 * `line_px` tall, left-aligned at `x_px`, never re-broken (`white-space:
-	 * pre`). The reader measures and decides nothing.
+	 * `line_px` tall, at `x_px`, never re-broken (`white-space: pre`), and
+	 * against the edge the plan names (`align`: left, or right for a rundown's
+	 * length and a group's count). The reader measures and decides nothing.
 	 */
 	import { headingLevel, type Palette, type Primitive } from './page-plan';
 	import { pictureMode } from './picture-mode';
@@ -54,6 +55,7 @@
 		class:curated-heading={level !== null}
 		data-primitive="text"
 		data-role={primitive.role}
+		data-align={primitive.align ?? 'left'}
 		data-item={primitive.item_id ?? undefined}
 		data-cut={cut}
 		style:left={box.left}
@@ -63,6 +65,7 @@
 		style:color={colour}
 		style:font-family="'curated-{cut}', var(--curated-fallback, sans-serif)"
 		style:font-size="{primitive.size_px ?? 0}px"
+		style:text-align={primitive.align ?? 'left'}
 	>
 		{#each primitive.lines ?? [] as line, index (index)}
 			<span

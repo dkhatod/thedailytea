@@ -153,8 +153,21 @@ class _Pour:
         """Place one section: its head, then its stream, page by page.
 
         `last` is the section the edition ends with: the room kept for the end panel stands
-        on its pages, so the panel has somewhere to close the edition (§7.6).
+        on its pages, so the panel has somewhere to close the edition (§7.6). A section that
+        states `width_px` pours into one column of that width — the rundown's 520 px block
+        (`magazine.html`'s `.groups`) — and the frame's columns come back after it.
         """
+        widths, self.column_widths = self.column_widths, self._columns_of(section)
+        try:
+            self._place(section, last=last)
+        finally:
+            self.column_widths = widths
+
+    def _columns_of(self, section: Section) -> list[int]:
+        """The columns a section pours into: its own one block, or the frame's columns."""
+        return [section.width_px] if section.width_px is not None else self.column_widths
+
+    def _place(self, section: Section, *, last: bool) -> None:
         items, head = self._material(section)
         if section.groups:
             self.rundown_started = True
@@ -320,12 +333,21 @@ class _Pour:
         """A page that falls short starts the rundown rows of its own group (§7.4 step 6).
 
         `flow.js`'s `filler()`: the rule over them, the group's name and its count, then as
-        many of its rows as the room holds, leveled in the page's columns. Twelve rows at
-        most. The rows leave the rundown, so its heads count what is left.
+        many of its rows as the room holds. Twelve rows at most, and they are the rundown's
+        block, so they print in its one column (§5) and not in the page's. The rows leave the
+        rundown, so its heads count what is left.
         """
         rows = self.pool.get(self.last_group) if self.run is not None else None
-        if not rows or self.rundown_started:
+        if not rows or self.rundown_started or self.run is None:
             return
+        widths, self.column_widths = self.column_widths, self._columns_of(self.run)
+        try:
+            self._fill_short_page(rows)
+        finally:
+            self.column_widths = widths
+
+    def _fill_short_page(self, rows: list[Item]) -> None:
+        """The rule, the group's name and count, and as many rows as the room holds."""
         space = self.style.tokens.spacing_px[2]
         for count in range(min(len(rows), FILLER_MAX_ROWS), 0, -1):
             head = self._group_head(self.last_group)(count)

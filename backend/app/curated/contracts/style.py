@@ -214,6 +214,13 @@ class Primitive(CuratedModel):
     gap_px: Px | None = Field(
         default=None, description="The space between two children of a row or a flow."
     )
+    align: Literal["left", "right"] = Field(
+        default="left",
+        description=(
+            "Which edge of its box a text part stands against (§7.1). `right` is the mockup's "
+            "right-hand column: a rundown row's length, a group's count."
+        ),
+    )
     row_gap_px: Px | None = Field(
         default=None, description="The space between two lines of a flow that wrapped."
     )

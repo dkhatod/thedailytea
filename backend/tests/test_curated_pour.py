@@ -27,6 +27,10 @@ from tests.curated_fixture import EDITIONS, load_editions, load_facts
 #: The frame the baseline was drawn in: 646 px of content in two 306 px columns.
 A4 = "a4"
 
+#: The rundown's one block (`magazine.html`'s `.groups{max-width:520px}`), which the mockup's
+#: 58 px row is measured at (§5, §8.0).
+RUNDOWN_BLOCK_PX = 520
+
 
 @cache
 def style():
@@ -485,6 +489,70 @@ def test_an_item_taller_than_the_page_prints_in_the_first_column() -> None:
     tall = next(p for p in page.primitives if p.type == "text")
     assert tall.x_px == frame().margin_left_px, "the tall item stands in the first column"
     assert len(poured.pages) >= 1
+
+
+def _rundown_parts(page) -> list:
+    """Every primitive a rundown prints on a page, but the section's own head."""
+    return [
+        primitive
+        for primitive in page.primitives
+        if (primitive.group_id or "").startswith("rundown:")
+        and primitive.group_id != "rundown:head"
+    ]
+
+
+def test_a_section_that_states_one_width_pours_one_column() -> None:
+    """The rundown is one block of 520 px, not the page's two 306 px columns (§5, §8.0).
+
+    `magazine.html`'s `.groups{max-width:520px}`: the whole set is one column at the content's
+    left edge. Its rows are 58 px tall only there, where a title stands on one line (lane B's
+    measurement), so the width is a pour question and not a restyle.
+    """
+    tall = replace(section(*[box(400) for _ in range(4)]), width_px=RUNDOWN_BLOCK_PX)
+    poured = at(tall)
+    xs = {primitive.x_px for page in poured.pages for primitive in page.primitives}
+    assert xs == {frame().margin_left_px}, "one column, at the content's left edge"
+    assert len(poured.pages) == 2, "two items a page in one column"
+
+
+def test_the_rundown_of_a_fixture_edition_is_one_block() -> None:
+    """Composed: the rundown is one 520 px block at the content's left edge.
+
+    Inside it a row has its own two columns (a title, and the length at the right), which is
+    the block's business; what the pour decides is the block: it starts at the margin and its
+    right edge is 520 px along, never the page's 306 px column.
+    """
+    from app.curated.flow import compose
+
+    plan_ed = next(e for e in load_editions() if e.edition_id == EDITIONS["watching"])
+    plan = compose(style=style(), plan=plan_ed, facts=load_facts(), frame_id=A4)
+    rows = [part for page in plan.pages for part in _rundown_parts(page)]
+    assert rows, "the edition prints a rundown"
+    assert min(part.x_px for part in rows) == frame().margin_left_px, "left-aligned, not centred"
+    right = max(part.x_px + part.w_px for part in rows)
+    assert right == frame().margin_left_px + RUNDOWN_BLOCK_PX, "the block is 520 px wide"
+
+
+def test_a_page_that_falls_short_takes_its_rows_in_the_block_s_column() -> None:
+    """A short page's rows are the rundown's block too, so they stand in its one column."""
+    read = SectionGroup(
+        label="To read",
+        rows=tuple(box(60, item_id=f"a{i}", group_id="rundown:read") for i in range(14)),
+        head=lambda n: box(36, group_id="rundown:read"),
+    )
+    run = Section(
+        name="rundown",
+        section_id="rundown",
+        items=(),
+        groups=(read,),
+        head_of=lambda n: (),
+        width_px=RUNDOWN_BLOCK_PX,
+    )
+    poured = at(section(box(600, item_id="f1", group_id="body:f1")), run)
+    page = poured.pages[0]
+    taken = [part for part in page.primitives if (part.item_id or "").startswith("a")]
+    assert taken, "the page that fell short starts its group's rows"
+    assert {part.x_px for part in taken} == {frame().margin_left_px}, "in the block's column"
 
 
 def test_the_watching_day_composes_at_the_phone_frame() -> None:

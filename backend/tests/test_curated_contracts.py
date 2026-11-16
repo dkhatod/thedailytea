@@ -452,3 +452,19 @@ def test_fit_records_use_the_page_kits_steps() -> None:
     """Step numbers are page kit §7.5's five, and a step of six cannot exist."""
     with pytest.raises(ValidationError):
         FitCode.model_validate({"step": 6, "code": "fit.rundown_rows"})
+
+
+def test_a_primitive_stands_against_the_edge_the_plan_names() -> None:
+    """§7.1: a text part is left-aligned unless the plan says `right` (the mockup's column).
+
+    The mockup right-aligns a rundown row's length in its 142 px column and a group's count at
+    the block's right edge (`magazine.html` §242 to 251). The reader draws the line against the
+    edge the plan names and measures nothing, so the field is the plan's; it is additive, so a
+    plan written before it existed draws exactly as it did.
+    """
+    made = page_plan_document()
+    text = made.pages[0].primitives[0]
+    assert text.align == "left", "a primitive that names no edge stands at the left"
+    assert text.model_copy(update={"align": "right"}).align == "right"
+    with pytest.raises(ValidationError):
+        Primitive.model_validate(text.model_dump() | {"align": "centre"})

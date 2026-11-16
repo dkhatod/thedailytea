@@ -334,3 +334,21 @@ def test_shares_must_name_one_width_a_child() -> None:
             shares=[20],
             children=[_text("note-number", "7"), _text("note", "A short note.")],
         )
+
+
+def test_a_part_that_names_its_edge_says_so_in_the_plan() -> None:
+    """§7.1: `align: right` is the mockup's right-hand column, and the plan carries it.
+
+    A rundown row right-aligns its length in its own column; a group's count stands at the
+    block's right edge. The style says which parts do, `Part` carries it, and the writer puts
+    it on the primitive the reader draws from, so the reader aligns and measures nothing.
+    """
+    from app.curated.flow.pieces import box_of
+    from app.curated.flow.write import item_primitives
+
+    title = _text("body", "I fixed the door for a year")
+    length = _text("label", "9 min to watch").model_copy(update={"align": "right"})
+    parts = _parts(title, length, w=520)
+    assert [part.align for part in parts] == ["left", "right"], "the default is the left edge"
+    primitives, _ = item_primitives(box_of(parts), x_px=74, top_px=136, w_px=520)
+    assert [primitive.align for primitive in primitives] == ["left", "right"]

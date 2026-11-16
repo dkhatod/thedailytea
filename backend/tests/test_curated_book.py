@@ -313,11 +313,10 @@ def test_a_body_page_prints_its_running_head_and_every_page_its_folio() -> None:
 
 
 def test_the_running_head_names_the_pages_section() -> None:
-    """§2, `edition.html`'s `pageHead(sect, label)`: the reading section and its length.
+    """§2: a page names the section of the first thing it prints, and nothing else.
 
-    A page names the section of the first thing it prints: the reading group a feature
-    belongs to (`sectionOf`) and that feature's length; a page that starts the rundown
-    names `The rundown` and prints no length (flow.js tags its rows with that section).
+    The owner's rule of 16 November (print a fact once) took the length out of the head: the
+    credit line under it already prints it. A page that starts the rundown names `The rundown`.
     """
     composed = plan()
     page = next(p for p in composed.pages if p.role == "body" and p.feats)
@@ -327,9 +326,9 @@ def test_the_running_head_names_the_pages_section() -> None:
         if p.role == "label" and p.y_px < frame().margin_top_px
         for line in p.lines
     ]
-    assert len(words) == 2, words
+    assert len(words) == 1, words
     assert words[0], "the head names a section"
-    assert words[1].endswith("min read") or "min to" in words[1], words
+    assert "min read" not in words[0] and "min to" not in words[0], words
 
 
 def test_the_back_cover_is_a_page_with_no_running_head_of_its_own() -> None:
@@ -377,3 +376,36 @@ def test_every_edition_ends_inside_its_page(edition: str) -> None:
         if deepest > box.bottom_px:
             past.append((page.n, role_of(page), deepest))
     assert not past, f"{edition}: (page, role, deepest) past its box: {past}"
+
+
+def _numbers(composed: PagePlan) -> dict[tuple[str, str], tuple[int, int]]:
+    """The end panel's computed lines: group and role, and the size and line they draw at."""
+    return {
+        (primitive.group_id or "", primitive.role): (primitive.size_px, primitive.line_px)
+        for page in composed.pages
+        for primitive in page.primitives
+        if (primitive.group_id or "").startswith("numbers:") and primitive.type == "text"
+    }
+
+
+def test_the_end_panel_s_numbers_follow_the_frame_s_type_scale() -> None:
+    """§8.0: the phone sets text at 93 %, and the end panel's numbers are text.
+
+    The furniture draws the numbers in the frame it closes with, so every computed line of the
+    panel is the a4 size at the phone's text scale. The owner's numbers must reach the page the
+    reader ends on and not stop at the body (DK0373b's band rewrite dropped them once, and a
+    composer that draws the panel at the content width cannot know which frame it is in).
+    """
+    edition = next(e for e in load_editions() if e.edition_id == EDITIONS[EDITION])
+    phone_frame = next(f for f in style().frames if f.frame_id == "phone")
+    factor = phone_frame.type_scale.text
+    a4 = _numbers(compose(style=style(), plan=edition, facts=load_facts(), frame_id="a4"))
+    phone = _numbers(compose(style=style(), plan=edition, facts=load_facts(), frame_id="phone"))
+    assert a4, "the edition closes with an end panel's numbers"
+    assert a4.keys() == phone.keys(), "the same lines, in both frames"
+    wrong = {
+        key: (sizes, phone[key])
+        for key, (sizes, lines) in a4.items()
+        if phone[key] != (round(sizes * factor), round(lines * factor))
+    }
+    assert not wrong, f"the phone's numbers are the a4's at {factor}: {wrong}"

@@ -134,9 +134,10 @@ export async function loadEdition(
 		readNextEdition(reader, token, slug)
 	]);
 	const edition = toEdition(detail);
-	// The plan is one page source among two, and it is fetched only when the engine that
-	// wrote it says so: a legacy edition never pays for a request it cannot use.
-	edition.pagePlan = await readPagePlan(reader, token, found.match.id, edition.composerVersion);
+	// The plan is one page source among two, and the reader fetches it only when the engine that
+	// wrote it says so: a legacy edition never pays for a request it cannot use. It stays out of
+	// this payload (1.36 MB to the browser) and travels on its own compressed url (ADR-0089 §7).
+	edition.planUrl = planUrlFor(found.match.id, edition.composerVersion);
 	return {
 		slug,
 		edition,
@@ -148,31 +149,18 @@ export async function loadEdition(
 }
 
 /**
- * The curated page plan, when the curated engine composed this edition (ADR-0089 §6).
+ * Where the reader reads the curated page plan, when the curated engine composed this edition
+ * (ADR-0089 §7).
  *
- * The version string is the claim: `curated/<schema>` is written only when the plan was
- * stored with the edition (`composer_record.check_binding`), so this asks for the plan
- * exactly when one exists. A failed read leaves the plan out rather than failing the
- * edition page: an edition that cannot load its sheet is a worse defect than a sheet drawn
- * from its placements, which is the reader's behaviour before step 5.
+ * The version string is the claim: `curated/<schema>` is written only when the plan was stored
+ * with the edition (`composer_record.check_binding`), so this names a url exactly when there is a
+ * plan behind it. The url is the reader's own route, which asks the internal API as this reader:
+ * another reader's edition is a 404 there, and a failed read leaves the reader the page source its
+ * payload already gives.
  */
-async function readPagePlan(
-	reader: Reader,
-	token: string,
-	editionId: string,
-	composerVersion: string | undefined
-): Promise<PagePlan | null> {
+function planUrlFor(editionId: string, composerVersion: string | undefined): string | null {
 	if (!composerVersion?.startsWith('curated/')) return null;
-	try {
-		const plan = await getJson<{ page_plan: PagePlan }>(
-			reader,
-			token,
-			`/v1/editions/${editionId}/plan?frame=a4`
-		);
-		return plan.page_plan;
-	} catch {
-		return null;
-	}
+	return `/api/editions/${encodeURIComponent(editionId)}/plan/a4`;
 }
 
 /**

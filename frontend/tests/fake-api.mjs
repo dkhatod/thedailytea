@@ -661,6 +661,18 @@ const CURATED_PLAN = JSON.parse(
 	readFileSync(new URL('../src/lib/curated/fixtures/lead.json', import.meta.url), 'utf8')
 );
 
+/**
+ * One picture of one of the reader's own items (ADR-0090 §4).
+ *
+ * A white 1x1 PNG at any width: the suite pins the request the reader makes and the box the page
+ * drew, not the resized bytes, and a picture that fails to load would be replaced by its alt box
+ * before the eager/lazy assertion could look at it.
+ */
+const PIXEL = Buffer.from(
+	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mP4//8/AAX+Av4zEpUUAAAAAElFTkSuQmCC',
+	'base64'
+);
+
 /** One item per item the plan prints, in document order, named by the plan's item id. */
 function curatedItems(plan) {
 	const named = plan.pages.flatMap((page) =>
@@ -1473,6 +1485,13 @@ const server = http.createServer(async (req, res) => {
 			return send(res, 422, { code: 'invalid_preview_mode' });
 		}
 		return send(res, 200, previewEdition(draft, mode));
+	}
+	const picture = url.pathname.match(/^\/v1\/items\/[^/]+\/picture$/);
+	if (picture && req.method === 'GET') {
+		// The reader's picture route asks for one picture of one of its items (ADR-0090 §4); this
+		// stand-in answers every request with one pixel.
+		res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'private' });
+		return res.end(PIXEL);
 	}
 	const plan = url.pathname.match(/^\/v1\/editions\/([^/]+)\/plan$/);
 	if (plan && req.method === 'GET') {

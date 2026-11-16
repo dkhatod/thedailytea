@@ -63,6 +63,8 @@ export interface Primitive {
 	marks_of?: number | null;
 	/** Which palette slot this draws in (step 2, DK0373): a slot, never a hex. */
 	tone?: Tone;
+	/** Which edge of its box a text primitive stands against (the mockup's right column). */
+	align?: 'left' | 'right';
 }
 
 /** The colour a primitive draws in, as a slot of the plan's palette (§2.10). */

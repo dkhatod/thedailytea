@@ -32,6 +32,14 @@ FIXTURE = ROOT / "frontend" / "src" / "lib" / "curated" / "fixtures" / "lead.jso
 
 #: The converted mockup: facts, editorial plans and the mockups' own placements.
 MATERIAL = ROOT / "backend" / "tests" / "curated_fixture"
+#: The lead whose picture the fixture draws, and where that picture lives.
+#:
+#: The conversion keeps a picture's shape and label and drops its url (it was read from a static
+#: mockup), so the reader's picture path (ADR-0090 §4) would never draw an image from this fixture
+#: and the first sheet's eager picture could not be tested. A real item's picture states a url, so
+#: the dev command states one for this one picture. Nothing else in the material changes.
+PICTURE_ITEM = "d-reading-r1"
+PICTURE_URL = "https://images.example.com/the-long-shore/tide-mill.jpg"
 
 
 def build_fixture(metrics_dir: Path | None = None) -> dict[str, Any]:
@@ -64,6 +72,7 @@ def _material(edition_id: str) -> tuple[EditorialPlan, dict[str, ItemFacts]]:
     a development command is the one place a fixture path belongs.
     """
     raw_facts = json.loads((MATERIAL / "facts.json").read_text())["items"]
+    raw_facts[PICTURE_ITEM]["picture"]["url"] = PICTURE_URL
     editions = json.loads((MATERIAL / "editions.json").read_text())["editions"]
     plan = next(
         EditorialPlan.model_validate(edition)
