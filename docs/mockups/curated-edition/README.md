@@ -21,6 +21,7 @@ browser; there is no build step.
 | `edition.html`, `flow.js` | 5 | **The reference.** One layout procedure that fills every page of seven editions from page kit §7, with no hand placement: a two-column flow, notices arranged in pairs with an odd one large, spare space spent on a picture, an end panel that closes the last page. | **approved in direction by the owner, 15 November 2026** ("a lot better"). Not finished: 16 checker failures, listed with causes in page kit §11. |
 | `check.mjs` | 3 | The shared checker. `node check.mjs <file.html>`. It states the `data-` attributes it needs at the top. | current; passes on `magazine.html`, reports 16 failures on `edition.html` (page kit §11), fails on `paged-feature.html` as it should |
 | `desks.html` | 6 | **Proposed.** One edition as desks (design §14, ADR-0092): contents, News (briefing), Local (agenda), Watching (watch grid), Long reads (feature), More (digest), and a phone agenda. Hand-placed, static, fictional. Not run through `check.mjs`. |
+| `settings-v3.html` | 6 | **Proposed.** Two concepts over 10,214 synthetic sources (A paper-first, B search-first), desktop and phone; shared flatplan, desk, source, edition, look and virtualised Library. Static, fictional. Not run through `check.mjs`. |
 
 ## What the owner said
 
