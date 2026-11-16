@@ -38,8 +38,11 @@ def test_a_title_with_no_break_point_composes_and_the_page_records_the_cut() -> 
     cut = [finding for finding in recorded if finding.code == WORD_CUT]
     assert cut, "a word cut at the measure must be recorded on the page that prints it"
     assert cut[0].kind == "limit"
-    assert cut[0].params["measure_px"] > 0
-    assert cut[0].params["word_px"] > cut[0].params["measure_px"]
+    measure = cut[0].params["measure_px"]
+    word = cut[0].params["word_px"]
+    assert isinstance(measure, int | float) and isinstance(word, int | float)
+    assert measure > 0
+    assert word > measure
 
 
 def test_a_real_day_is_not_refused_and_records_no_cut() -> None:
