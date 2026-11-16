@@ -533,6 +533,9 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
 - **Pictures are resized for the page** *(owner, 16 November)*: the backend fetches each
   picture once, resizes it with Pillow to a few fixed widths, caches it, and SvelteKit serves
   it; only pictures from the reader's own items. ADR to follow.
+- **The phone masthead** *(owner, 16 November)*: a frame narrower than 400 px sets the
+  masthead smaller (48 px), so the cover fits its page. This is the first rule of the phone
+  style (steps 7 and 8).
 - **Parity rule:** no line over 1 px on a frozen fixture; at most one line in 200 over 1 px
   on real corpus text.
 

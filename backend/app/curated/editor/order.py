@@ -124,6 +124,23 @@ def rundown(
     return groups
 
 
+def row_minutes(pool: Sequence[ItemFacts], groups: Sequence[RundownGroup]) -> Mapping[str, int]:
+    """The minutes a rundown edition holds, group by group (page kit §5 "In all").
+
+    A rundown edition prints no feature, so nothing of it is priced by a mode: each
+    row states its own length, and the cover's minutes line is what those rows add up
+    to. Grouped by the sheet the reader spends the time on, which is how the paper
+    says it. A row that states no length adds nothing, and is never guessed at.
+    """
+    by_id = {item.item_id: item for item in pool}
+    return {
+        group.group_id: sum(
+            minutes(by_id[item_id]) for item_id in group.item_ids if item_id in by_id
+        )
+        for group in groups
+    }
+
+
 def coming_up_items(pool: Sequence[ItemFacts], features: Sequence[Placement]) -> list[str]:
     """The items the end panel announces, in the pool's own order."""
     featured = {placement.item.item_id for placement in features}

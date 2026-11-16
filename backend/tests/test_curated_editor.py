@@ -15,7 +15,7 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
-from app.curated.contracts.editorial import Counts, EditorialPlan, Preset
+from app.curated.contracts.editorial import Counts, EditorialPlan, Extent, Preset
 from app.curated.contracts.facts import BodyBlock, Creator, ItemFacts, Length, LengthUnit, When
 from app.curated.editor import (
     DEFAULT_PRESET,
@@ -483,6 +483,22 @@ def test_a_day_of_excerpts_with_no_picture_is_a_rundown_edition() -> None:
     assert (plan.lead, plan.features, plan.order) == (None, [], [])
     assert sorted(i for group in plan.rundown for i in group.item_ids) == ["a0", "a1", "a2"]
     assert plan.counts == Counts(features=0, rundown=3)
+
+
+def test_a_rundown_edition_states_the_minutes_its_rows_hold() -> None:
+    """A cover that says what the paper holds counts its own rows, not zeros (page kit §5)."""
+    article = facts("a", extent="excerpt", minutes=3, source="s1")
+    video = facts("v", kind="video", extent="excerpt", minutes=9, source="s2", creator="Bea")
+    plan = edit(edition(article, video, preset=PRESETS["Weekend"]))
+    assert plan.kind == "rundown"
+    assert plan.extent == Extent(read=3, watch=9, listen=0)
+
+
+def test_a_rundown_edition_with_no_stated_lengths_states_zero_minutes() -> None:
+    """Negative control: a row that states no length is not invented into the minutes."""
+    plan = edit(edition(facts("a", extent="excerpt", minutes=None), preset=PRESETS["Weekend"]))
+    assert plan.kind == "rundown"
+    assert plan.extent == Extent(read=0, watch=0, listen=0)
 
 
 def test_a_pool_with_nothing_printable_at_all_refuses_by_name() -> None:

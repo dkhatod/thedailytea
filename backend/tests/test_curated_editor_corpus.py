@@ -395,6 +395,11 @@ def test_a_real_day_with_nothing_to_feature_is_a_rundown_edition() -> None:
         rows = [item for group in plan.rundown for item in group.item_ids]
         assert sorted(rows) == sorted(item.item_id for item in pool), f"{name} loses an item"
         assert plan.counts.features == 0
+        by_id = {item.item_id: item for item in pool}
+        assert plan.extent.read == sum(
+            minutes(by_id[item]) for group in plan.rundown if group.group_id == "read"
+            for item in group.item_ids
+        ), f"{name} states no minutes for its own rows"
     assert rundowns >= 1, "no corpus day is a rundown edition, so this rule is untested"
 
 

@@ -26,6 +26,7 @@ from .order import (
     coming_up_items,
     pairings,
     reading_order,
+    row_minutes,
     rundown,
     totals,
 )
@@ -100,6 +101,7 @@ def _rundown_edition(edition: Edition, coming_up: Sequence[str]) -> EditorialPla
     """
     groups = rundown(edition.pool, [], [], coming_up)
     rows = sum(len(group.item_ids) for group in groups)
+    spent = row_minutes(edition.pool, groups)
     if rows < 1:
         raise EditError(
             "no item in this pool can be printed: the rundown is empty, so there is no "
@@ -118,7 +120,11 @@ def _rundown_edition(edition: Edition, coming_up: Sequence[str]) -> EditorialPla
         pairings=[],
         rundown=groups,
         coming_up=list(coming_up),
-        extent=Extent(read=0, watch=0, listen=0),
+        extent=Extent(
+            read=spent.get("read", 0),
+            watch=spent.get("watch", 0),
+            listen=spent.get("listen", 0),
+        ),
         counts=Counts(features=0, rundown=rows),
     )
 
