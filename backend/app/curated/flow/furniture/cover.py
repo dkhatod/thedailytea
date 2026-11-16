@@ -50,9 +50,9 @@ def cover_page(
         return _rundown(style, plan, facts, cuts, frame, box, pages, n=n)
     lead = fact(facts, plan.lead)
     room = box.height_px
-    head = render(style, "cover-head", edition_words(style, plan, facts), frame.content_px, cuts)
+    head = _head(style, plan, facts, frame, cuts)
     body = render(style, "cover-lead", item_words(style, lead), frame.content_px, cuts, item=lead)
-    tail = render(style, "cover-end", edition_words(style, plan, facts), frame.content_px, cuts)
+    tail = render(style, "cover-end", edition_words(style, plan), frame.content_px, cuts)
     lines: list[list[Part]] = []
     listed: list[str] = []
     for item_id in other_features(style, plan):
@@ -149,9 +149,9 @@ def _rundown(
     minutes), the line that says where every other item is, and the minutes. The spare height
     is spread as the other cover spreads it, so the page never ends in a void.
     """
-    head = render(style, "cover-head", edition_words(style, plan, facts), frame.content_px, cuts)
+    head = _head(style, plan, facts, frame, cuts)
     opening = render(
-        style, "cover-rundown-open", edition_words(style, plan, facts), frame.content_px, cuts
+        style, "cover-rundown-open", edition_words(style, plan), frame.content_px, cuts
     )
     rows: list[list[Part]] = []
     listed: list[str] = []
@@ -171,13 +171,11 @@ def _rundown(
     more = render(
         style,
         "cover-rundown-more",
-        {**edition_words(style, plan, facts), "contents.page": str(pages.get(RUNDOWN_KEY, 2))},
+        {**edition_words(style, plan), "contents.page": str(pages.get(RUNDOWN_KEY, 2))},
         frame.content_px,
         cuts,
     )
-    minutes = render(
-        style, "cover-minutes", edition_words(style, plan, facts), frame.content_px, cuts
-    )
+    minutes = render(style, "cover-minutes", edition_words(style, plan), frame.content_px, cuts)
     parts = stack([head, opening, *rows, more, minutes])
     # The rows are the only part of this cover that may give way: the masthead, the date line
     # and the statement are the edition's name. A narrow frame prints fewer teasers and says so.
@@ -216,6 +214,33 @@ def _rundown(
         refs={item_id: pages.get(item_id, 0) for item_id in listed},
         finding=finding,
     )
+
+
+#: The cover head a narrow frame sets its masthead smaller in (plan §8.0, the owner's decision).
+NARROW_COVER_HEAD = "cover-head-phone"
+
+
+def _head(
+    style: Style,
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    frame: Frame,
+    cuts: Mapping[str, Cut],
+) -> list[Part]:
+    """The cover's masthead block: the narrow frame's own when the paper's name cannot fit.
+
+    The owner's rule of 16 November is "on a frame narrower than 400 px the masthead is set at
+    48 px". The engine asks the rule's own question instead of carrying its number: `The Daily
+    Tea` needs 538 px at 96 px and the phone's measure is 342, so the masthead wraps and the
+    style's `cover-head-phone` — the same head with the smaller masthead — is used. Both the
+    sizes and the block are data; a style that names no narrow head keeps the one head it has.
+    """
+    words = edition_words(style, plan)
+    head = render(style, "cover-head", words, frame.content_px, cuts)
+    narrow = style.blocks.get(NARROW_COVER_HEAD)
+    if narrow is None or not head or len(head[0].lines) <= 1:
+        return head
+    return render(style, NARROW_COVER_HEAD, words, frame.content_px, cuts)
 
 
 def _first_rows(plan: EditorialPlan, count: int) -> list[str]:

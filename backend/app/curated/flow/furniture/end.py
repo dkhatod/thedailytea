@@ -51,13 +51,16 @@ def end_panel(
     style's `own_page_form`; the caller asks for that form by passing that much room.
     """
     width = w_px if w_px is not None else frame.content_px
-    words = {**edition_words(style, plan, facts), **number_words(plan, facts)}
+    words = {**edition_words(style, plan), **number_words(plan, facts)}
     form = _form(style, room_px)
     head = render(
         style, "end-panel-head-band" if form == "band" else "end-panel-head", words, width, cuts
     )
     numbers = render(style, "end-panel-numbers", words, width, cuts)
-    coming = _coming(style, plan, facts, cuts, width)
+    # The band's right column is half the content width: render it at the width it stands in,
+    # or its parts are laid out 646 px wide and placed at x=414 (lane C's 340 px out).
+    column = (width - frame.gutter_px) // 2 if form == "band" else width
+    coming = _coming(style, plan, facts, cuts, column)
     if form == "band":
         half = (width - frame.gutter_px) // 2
         head = render(style, "end-panel-head-band", words, half, cuts)
@@ -96,7 +99,7 @@ def _coming(
     """`Coming up` and one row an item still to come; nothing at all when there is none."""
     if not plan.coming_up:
         return []
-    blocks = [render(style, "end-panel-coming", edition_words(style, plan, facts), width, cuts)]
+    blocks = [render(style, "end-panel-coming", edition_words(style, plan), width, cuts)]
     for item_id in plan.coming_up:
         item = fact(facts, item_id)
         blocks.append(

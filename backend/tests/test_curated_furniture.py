@@ -98,20 +98,20 @@ def test_the_cover_names_the_lead_once_and_lists_the_other_features() -> None:
 
 
 def test_a_cover_that_cannot_fit_says_how_far_over_it_is() -> None:
-    """The phone frame sets the a4 type in a 342 px column, so some covers cannot fit at all.
+    """A cover whose words alone are too tall records the overflow, not a list it never had.
 
-    The page then says so — `fit.cover_overfull` and the pixels — instead of reporting a list
-    it never had room to print. The end line and the list still give way first; this is what
-    remains when even that is not enough.
+    The narrow frame's own masthead keeps the real frames on the page, so this needs a frame
+    short enough that even the minimal cover cannot fit: the record then says by how much.
     """
     style = load_style()
     phone = next(frame for frame in style.frames if frame.frame_id == "phone")
+    short = phone.model_copy(update={"height_px": 420})
     plan = _plan("heavy")
-    page = cover_page(style, plan, load_facts(), cuts_for(style), phone, refs={})
+    page = cover_page(style, plan, load_facts(), cuts_for(style), short, refs={})
     assert page.finding is not None
     assert page.finding.code == "fit.cover_overfull", page.finding
     assert page.finding.params["overflow_px"] > 0
-    box = print_box(style, phone, "cover")
+    box = print_box(style, short, "cover")
     deepest = max(primitive.y_px + primitive.h_px for primitive in page.primitives)
     assert deepest <= box.bottom_px + page.finding.params["overflow_px"]
 
@@ -143,7 +143,7 @@ def test_a_rundown_edition_s_cover_shows_the_rundown_s_first_rows() -> None:
     style = load_style()
     facts = load_facts()
     plan = _plan("heavy").model_copy(
-        update={"lead": None, "features": [], "extent": Extent(read=0, watch=0, listen=0)}
+        update={"lead": None, "features": [], "extent": Extent(read=11, watch=0, listen=34)}
     )
     page = cover_page(style, plan, facts, cuts_for(style), FRAME, refs={})
     text = " ".join(line.text for primitive in page.primitives for line in primitive.lines)
@@ -166,6 +166,67 @@ def test_a_rundown_edition_s_cover_shows_the_rundown_s_first_rows() -> None:
     assert page.finding is None, page.finding
 
 
+def test_a_narrow_frame_sets_the_masthead_smaller() -> None:
+    """Plan §8.0, the owner's decision: on a narrow frame the masthead is set at 48 px.
+
+    The style states the smaller type and the smaller head block; the cover takes it when the
+    masthead cannot stand on one line at the frame's own measure (that is what "narrow" means
+    here — 96 px needs 538 px, the phone has 342).
+    """
+    style = load_style()
+    facts = load_facts()
+    phone = next(frame for frame in style.frames if frame.frame_id == "phone")
+    a4 = next(frame for frame in style.frames if frame.frame_id == "a4")
+    for key in EDITIONS:
+        plan = _plan(key)
+        wide = cover_page(style, plan, facts, cuts_for(style), a4, refs={})
+        narrow = cover_page(style, plan, facts, cuts_for(style), phone, refs={})
+        assert _masthead(wide).size_px == 96, key
+        assert _masthead(narrow).size_px == 48, key
+
+
+def _masthead(page) -> Any:
+    """The paper's name: the first text the cover prints, whatever role its type carries."""
+    return min(
+        (primitive for primitive in page.primitives if primitive.type == "text"),
+        key=lambda primitive: (primitive.y_px, primitive.x_px),
+    )
+
+
+def test_every_phone_cover_ends_above_its_folio() -> None:
+    """Every cover on the phone: no primitive past the folio's line, and none outside the frame.
+
+    The fixtures, the four real days and the rundown fixture, which is the one that printed
+    its rows and its statement on a page too short for them.
+    """
+    from app.curated.dev.review import _real_days
+
+    style = load_style()
+    facts = load_facts()
+    phone = next(frame for frame in style.frames if frame.frame_id == "phone")
+    folio_top = phone.height_px - FOLIO_BOTTOM_PX - style.types["folio"].line_px
+    plans = [(key, _plan(key), facts) for key in EDITIONS]
+    plans += [
+        (p.edition_id, p, {i.item_id: i for i in pool})
+        for p, pool in [(plan, pool) for _n, plan, pool in _real_days()]
+    ]
+    for name, plan, plan_facts in plans:
+        page = cover_page(style, plan, plan_facts, cuts_for(style), phone, refs={})
+        body = [p for p in page.primitives if p.role != "folio"]
+        deepest = max(p.y_px + p.h_px for p in body)
+        assert deepest <= folio_top, (name, deepest, folio_top, page.finding)
+        if page.finding is not None:
+            assert page.finding.code != "fit.cover_overfull", (name, page.finding)
+        left, right = phone.margin_left_px, phone.width_px - phone.margin_right_px
+        for primitive in body:
+            assert primitive.x_px >= left, (name, primitive.role, primitive.x_px)
+            assert primitive.x_px + primitive.w_px <= right, (
+                name,
+                primitive.role,
+                primitive.x_px + primitive.w_px,
+            )
+
+
 def test_a_rundown_edition_s_cover_fits_a_narrow_frame_too() -> None:
     """On the phone the same cover prints fewer rows rather than running over its folio.
 
@@ -176,7 +237,7 @@ def test_a_rundown_edition_s_cover_fits_a_narrow_frame_too() -> None:
     facts = load_facts()
     phone = next(frame for frame in style.frames if frame.frame_id == "phone")
     plan = _plan("heavy").model_copy(
-        update={"lead": None, "features": [], "extent": Extent(read=0, watch=0, listen=0)}
+        update={"lead": None, "features": [], "extent": Extent(read=11, watch=0, listen=34)}
     )
     page = cover_page(style, plan, facts, cuts_for(style), phone, refs={})
     box = print_box(style, phone, "cover")
@@ -213,7 +274,9 @@ def test_a_rundown_edition_s_cover_names_the_edition_and_no_lead() -> None:
     lead block and no list, because there is no lead to name and no feature to list.
     """
     style = load_style()
-    plan = _plan("reading").model_copy(update={"lead": None, "features": []})
+    plan = _plan("reading").model_copy(
+        update={"lead": None, "features": [], "extent": Extent(read=42, watch=21, listen=0)}
+    )
     page = cover_page(style, plan, load_facts(), cuts_for(style), FRAME, refs={})
     text = " ".join(line.text for primitive in page.primitives for line in primitive.lines)
     assert "The Daily Tea" in text, "the masthead is the cover's own head"
@@ -315,7 +378,7 @@ def test_a_rundown_edition_s_numbers_count_the_whole_pool() -> None:
     from app.curated.contracts.editorial import Extent
 
     plan = _plan("heavy").model_copy(
-        update={"lead": None, "features": [], "extent": Extent(read=0, watch=0, listen=0)}
+        update={"lead": None, "features": [], "extent": Extent(read=11, watch=0, listen=34)}
     )
     words = number_words(plan, facts)
     assert words["numbers.in_all"], "a rundown edition still counts its minutes"
@@ -842,7 +905,6 @@ def test_a_contents_page_records_the_slack_it_leaves() -> None:
     record of 0 there is a lie the critic is right to refuse.
     """
     style = load_style()
-    plan = _plan("weekend")
     pages = _contents_pages("weekend", height_px=430)
     box = inset(style, style.frames[0].model_copy(update={"height_px": 430}), "contents")
     for page in pages:

@@ -302,6 +302,11 @@
       "cut": "fraunces-600-opsz44",
       "size_px": 15,
       "line_px": 18
+    },
+    "masthead-phone": {
+      "cut": "fraunces-600-opsz96",
+      "size_px": 48,
+      "line_px": 48
     }
   },
   "tokens": {
