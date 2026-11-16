@@ -585,6 +585,19 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
 - **A video's credit carries no length** *(owner, 16 November)*: the still's badge prints it.
 - **The edition read drops the legacy placement fields now** *(owner, 16 November)*: an OpenAPI
   change for curated editions, ahead of the step 9 removal.
+- **Step 6, how a reader shapes the paper** *(owner, 16 November)*:
+  - **Source control is layered.** A casual reader sets nothing. In the paper, a tap on a
+    source or a byline offers More room, Less room, Rundown only, and a star for a writer or a
+    series: one tap, undoable, and the page later says why (`More room: you asked`). The
+    Sources card is the record of everything the reader told the paper, editable, with More /
+    Normal / Less per source. Behind `More options`: a per-source cap per edition and muted
+    topics or keywords (later). At most one nudge per edition on the end page, from opens and
+    verdicts, changing nothing until the reader taps (step 10).
+  - **Reader-bar choices last one sitting**; colour is saved to the paper.
+  - **Printing**: any edition prints; an edition row may use the Print preset (e.g. `Saturday
+    09:00, Print`). No separate screen or print setting.
+  - **Suggestions**: a small static list in the repo, grouped (News, Tech, Video, Podcasts,
+    Writing); tap to follow; nothing followed automatically. Ars Technica is under Tech.
 - **Parity rule:** no line over 1 px on a frozen fixture; at most one line in 200 over 1 px
   on real corpus text.
 
