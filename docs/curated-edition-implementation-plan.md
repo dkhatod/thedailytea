@@ -641,6 +641,21 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
   that states the obvious. A title is read first: a picture never sits left of its title in
   the same row. Design: two contrasting concepts over a synthetic 10,000-source set, then the
   owner picks (step 6 mockup v3).
+- **Settings v3 review** *(owner, 16 November)*: **the paper sorts; the reader overrides.**
+  Desk membership is a rule over each item's facts (kind, measured length, the source's
+  stated desk; later, signals from the reader's own accounts, such as an AniList or IMDb
+  watching list), so one source's items may land on different desks; a per-paper desk on a
+  source is an override, not a chore. **No Off / Less / Usual / More** in settings: the
+  paper curates. A source's treatment is chosen in the reader, in plain words
+  (`Always feature`, `Paper decides` (default), `List only`), and shown in the Library only
+  when changed. **No page strip** in settings (it confused; pages vary, an edition may run to
+  30): a changed choice states its cost in one line (`about 20 min · 8 pages`), and `Preview`
+  opens the paper. The Look gallery stays. **Editions read as a schedule** a new reader
+  understands (`When your paper arrives`). **The Library is a prominent destination** (in the
+  main navigation and as a Sources card on each paper), browsed by desk, kind and bundle;
+  search is present but not its main purpose. Labels a newcomer understands: no `told this
+  paper` / `in this paper` pair. Layout as compact as concept B. **No Claude implementers**
+  (usage): Terra, then DeepSeek; the manager directs taste.
 - **Parity rule:** no line over 1 px on a frozen fixture; at most one line in 200 over 1 px
   on real corpus text.
 
