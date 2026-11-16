@@ -193,18 +193,18 @@
           <div class="run"><span class="label">Friday 13 November 2026</span><span class="label label--ink">Twenty minutes</span></div>
           <h1 class="mast">The Daily Tea</h1>
           <p class="label" style="margin-top:22px">In this edition</p>
-          <p class="statement" style="margin-top:8px">Twenty minutes. Three desks.</p>
+          <p class="statement" style="margin-top:8px">Three sections.</p>
           <ul class="cdesks">
-            <li><span class="n num">1</span><span class="t">News</span><span class="pg num">2</span><span class="c">Briefing · 8 briefs · 6 min</span></li>
-            <li><span class="n num">2</span><span class="t">Watching</span><span class="pg num">3</span><span class="c">Watch grid · 6 to watch · 2 h 14 min</span></li>
-            <li><span class="n num">3</span><span class="t">Long reads</span><span class="pg num">4</span><span class="c">Feature · 2 features · 14 min</span></li>
+            <li><span class="n num">1</span><span class="t">News</span><span class="pg num">2</span><span class="c">8 briefs · 6 min</span></li>
+            <li><span class="n num">2</span><span class="t">Watching</span><span class="pg num">3</span><span class="c">6 to watch · 2 h 14 min later</span></li>
+            <li><span class="n num">3</span><span class="t">Long reads</span><span class="pg num">4</span><span class="c">2 features · 14 min</span></li>
           </ul>
           <div class="foot"><span>The Daily Tea</span><span class="num">1</span></div>
         </section>
 
         <!-- ============ page 2 · the News briefing ============ -->
         <section class="page" id="p2" data-page="2" data-name="News">
-          <div class="run"><span class="label">News</span><span class="label label--ink num">Briefing · 8 briefs · 6 min</span></div>
+          <div class="run"><span class="label">News</span><span class="label label--ink num">8 briefs · 6 min</span></div>
           <div class="tops">
             <p class="label">Top story</p>
             <h2 class="h2">The ferry adds a 6:10 sailing from Monday</h2>
@@ -225,7 +225,7 @@
 
         <!-- ============ page 3 · the Watching watch grid ============ -->
         <section class="page" id="p3" data-page="3" data-stock="green" data-name="Watching" style="--accent:#d8b276;--accent-soft:#d8b276">
-          <div class="run"><span class="label">Watching</span><span class="label label--ink num">Watch grid · 6 to watch</span></div>
+          <div class="run"><span class="label">Watching</span><span class="label label--ink num">6 to watch · 2 h 14 min later</span></div>
           <ul class="cells">
             <li>
               <figure class="art art--videostill" style="--a:16/9;--c1:#1c2a2a;--c2:#37605b;--c3:#d8b276"><span class="play"><i></i>38:12</span></figure>
@@ -262,7 +262,7 @@
 
         <!-- ============ page 4 · the Long reads feature ============ -->
         <section class="page" id="p4" data-page="4" data-name="Long reads">
-          <div class="run"><span class="label">Long reads</span><span class="label label--ink num">Feature · 12 min</span></div>
+          <div class="run"><span class="label">Long reads</span><span class="label label--ink num">12 min</span></div>
           <h1 class="h1">The last hand-set newspaper in the valley</h1>
           <p class="meta" style="margin-top:10px">By Ines Varga · <button class="src" data-act="src" data-src="longway">Long Way Round</button> · 12 min</p>
           <figure class="art art--photograph" style="--a:3/2;--c1:#2a2a1f;--c2:#6d6a45;--c3:#d4c690"></figure>
@@ -301,7 +301,7 @@ const SRC={
   edge:{name:'Edge Case', meta:'Ines Varga · Video · 2/day · 1 item today'}
 };
 const TREAT={'-1':'List only',0:'Paper decides',1:'Always feature'};
-const DESKS=[['News','Briefing',2],['Watching','Watch grid',3],['Long reads','Feature',4]];
+const DESKS=[['News','8 briefs · 6 min',2],['Watching','6 to watch · 2 h 14 min later',3],['Long reads','2 features · 14 min',4]];
 const SIZE={s:{body:'16px',lead:'28px',sub:'21px',meta:'12.5px'},m:{body:'17px',lead:'30px',sub:'23px',meta:'13px'},l:{body:'20px',lead:'34px',sub:'26px',meta:'15px'}};
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
 
