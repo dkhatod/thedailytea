@@ -552,6 +552,15 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
   the source fetches the linked page and extracts the story, on by default for every feed
   source, with a per-source switch off. It respects robots.txt, stops at a paywall and keeps
   the excerpt then. ADR to follow (plugin boundary, gated).
+- **A video's length prints once** *(owner, 16 November)*: the still's badge carries it, so
+  no `N min to watch` line repeats it beside the still, and a video's notice prints no
+  `Continues in the reader view` tail.
+- **A video lead is not repeated** *(owner, 16 November)*: when a video leads, the cover is its
+  page. The body does not print the same video again as a watch page; it starts with the next
+  section.
+- **The rundown is set like the mockup** *(owner, 16 November)*: group heads (`To read`,
+  `To watch`, ...), their counts, and the rows align to the column grid and the type of
+  `docs/mockups/curated-edition/magazine.html`'s rundown, not a looser approximation.
 - **Parity rule:** no line over 1 px on a frozen fixture; at most one line in 200 over 1 px
   on real corpus text.
 
