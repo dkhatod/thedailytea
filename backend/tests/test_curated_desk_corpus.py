@@ -7,6 +7,7 @@ import pytest
 
 from app.curated.editor import PRESETS, Edition, edit
 from app.curated.editor.constants import SITTING_MINUTES
+from app.curated.editor.modes import read_cost
 from tests.test_curated_editor_corpus import _placed, corpus_days, every_day
 
 
@@ -27,11 +28,16 @@ def test_every_day_is_partitioned_and_fits(name, day, pool, preset) -> None:
         "news",
         "local",
         "watching",
+        "listening",
         "long_reads",
         "more",
     ]
     assert sum(d.given_minutes for d in plan.desks) <= SITTING_MINUTES[preset.time]
-    assert all(d.given_minutes <= SITTING_MINUTES[preset.time] * 3 // 5 for d in plan.desks)
+    lead = next((feature for feature in plan.features if feature.item_id == plan.lead), None)
+    facts_by_id = {item.item_id: item for item in pool}
+    lead_cost = read_cost(facts_by_id[lead.item_id], lead.mode) if lead else 0
+    cap = SITTING_MINUTES[preset.time] * 3 // 5
+    assert all(d.given_minutes <= max(cap, lead_cost if d.lead else 0) for d in plan.desks)
     assert set(plan.desk_reasons) == {item.item_id for item in pool}
     legacy = replace(edition, source_desks=None)
     assert edit(legacy) == edit(

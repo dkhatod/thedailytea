@@ -29,6 +29,7 @@ DESK_META: dict[
     "news": ("News", "briefing"),
     "local": ("Local", "agenda"),
     "watching": ("Watching", "watch_grid"),
+    "listening": ("Listening", "digest"),
     "long_reads": ("Long reads", "feature"),
     "more": ("More", "digest"),
 }
@@ -41,7 +42,8 @@ def _select_desks(
     """Lead first, then each desk's share, then return unused minutes to the pool."""
     sitting = SITTING_MINUTES[edition.preset.time]
     desk_cap = sitting * 3 // 5
-    all_features = select(edition, budget=desk_cap)
+    # Select the lead against the whole sitting: the desk cap must not evict it.
+    all_features = select(edition)
     if not all_features:
         return [], dict.fromkeys(DESK_IDS, 0), None
     lead_id = choose_lead(all_features)

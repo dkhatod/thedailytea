@@ -2,7 +2,7 @@
 
 from dataclasses import replace
 
-from app.curated.editor import edit
+from app.curated.editor import PRESETS, edit
 from app.curated.editor.modes import read_cost
 from tests.test_curated_editor import edition, facts
 
@@ -10,7 +10,14 @@ from tests.test_curated_editor import edition, facts
 def test_explicit_desks_classify_items_and_record_reasons() -> None:
     pool = [facts("short", minutes=4), facts("long", minutes=15), facts("video", kind="video")]
     plan = edit(replace(edition(*pool), source_desks={}))
-    assert [d.desk_id for d in plan.desks] == ["news", "local", "watching", "long_reads", "more"]
+    assert [d.desk_id for d in plan.desks] == [
+        "news",
+        "local",
+        "watching",
+        "listening",
+        "long_reads",
+        "more",
+    ]
     assert {i: r.code for i, r in plan.desk_reasons.items()} == {
         "short": "desk.kind",
         "long": "desk.length",
@@ -21,6 +28,23 @@ def test_explicit_desks_classify_items_and_record_reasons() -> None:
         "long": "long_reads",
         "video": "watching",
     }
+
+
+def test_listening_desk_owns_listen_kinds_and_keeps_empty_desks() -> None:
+    pool = [facts("pod", kind="podcast"), facts("album", kind="album"), facts("song", kind="track")]
+    plan = edit(replace(edition(*pool), source_desks={}))
+    assert [desk.desk_id for desk in plan.desks] == [
+        "news",
+        "local",
+        "watching",
+        "listening",
+        "long_reads",
+        "more",
+    ]
+    listening = next(desk for desk in plan.desks if desk.desk_id == "listening")
+    assert listening.format == "digest"
+    assert set(listening.item_ids) == {item.item_id for item in pool}
+    assert all(desk.empty == "no_new_items" for desk in plan.desks if desk.desk_id != "listening")
 
 
 def test_excerpt_is_not_a_feature_and_pairings_stay_within_their_desks() -> None:
@@ -34,6 +58,22 @@ def test_excerpt_is_not_a_feature_and_pairings_stay_within_their_desks() -> None
     owners = {item: desk.desk_id for desk in plan.desks for item in desk.item_ids}
     for pairing in plan.pairings:
         assert all(owners[item] == owners[pairing.feature_id] for item in pairing.item_ids)
+
+
+def test_lead_can_exceed_cap_but_other_items_cannot_add_to_it() -> None:
+    lead = facts("lead", minutes=50)
+    same_desk = facts("another", minutes=15, source="src2")
+    preset = PRESETS["Weekend"].model_copy(update={"articles": "full"})
+    plan = edit(
+        replace(
+            edition(lead, same_desk, preset=preset, favourites=(["src1:ana-ruiz"], [])),
+            source_desks={},
+        )
+    )
+    assert plan.lead == "lead"
+    desk = next(d for d in plan.desks if d.desk_id == "long_reads")
+    assert desk.given_minutes == 50
+    assert "another" not in desk.features
 
 
 def test_unused_share_is_pooled_without_exceeding_desk_cap() -> None:

@@ -14,9 +14,9 @@ from tests.test_curated_editor import facts
         ("event", 5, "local", "desk.kind"),
         ("article", 15, "long_reads", "desk.length"),
         ("article", 14, "news", "desk.kind"),
-        ("podcast", 5, "more", "desk.fallback"),
-        ("album", 5, "more", "desk.fallback"),
-        ("track", 5, "more", "desk.fallback"),
+        ("podcast", 5, "listening", "desk.kind"),
+        ("album", 5, "listening", "desk.kind"),
+        ("track", 5, "listening", "desk.kind"),
     ],
 )
 def test_fact_rules(kind: str, minutes: int, expected: str, code: str) -> None:
