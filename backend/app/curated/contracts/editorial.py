@@ -98,6 +98,23 @@ class Extent(CuratedModel):
     listen: int = Field(ge=0)
 
 
+class RundownMore(CuratedModel):
+    """One source's items the rundown did not list: a count, and the ids it counts.
+
+    The owner's decision (plan §8.0, 16 November 2026): a rundown keeps the rows the
+    paper can print — about two pages' worth — and then says, once per source, how many
+    more it holds ("BBC News, 31 more"). Each row opens that source's items in the reader,
+    so every item stays reachable and none is printed twice. `item_ids` is what makes that
+    checkable: the plan names the items the count counts, and the partition rule below
+    proves the whole pool is accounted for exactly once.
+    """
+
+    source_id: str = Field(min_length=1)
+    source_name: str = Field(min_length=1, description="The name the row prints.")
+    count: int = Field(ge=1, description="How many items this line stands for.")
+    item_ids: list[str] = Field(min_length=1, description="The items the count counts.")
+
+
 class Counts(CuratedModel):
     """How many items print where. Computed by the editor, never typed by a hand."""
 
@@ -133,6 +150,10 @@ class EditorialPlan(CuratedModel):
     )
     pairings: list[Pairing] = Field(default_factory=list)
     rundown: list[RundownGroup] = Field(default_factory=list)
+    rundown_more: list[RundownMore] = Field(
+        default_factory=list,
+        description="One line per source for the items the rundown was too small to list.",
+    )
     coming_up: list[str] = Field(default_factory=list)
     extent: Extent
     counts: Counts
@@ -169,7 +190,8 @@ class EditorialPlan(CuratedModel):
                 raise ValueError("the reading order must name every feature once")
         paired = [i for p in self.pairings for i in p.item_ids]
         rows = [i for g in self.rundown for i in g.item_ids]
-        placed = feature_ids + paired + rows + self.coming_up
+        more = [i for entry in self.rundown_more for i in entry.item_ids]
+        placed = feature_ids + paired + rows + more + self.coming_up
         if len(placed) != len(set(placed)):
             raise ValueError("an item is printed twice")
         for pairing in self.pairings:
@@ -179,4 +201,10 @@ class EditorialPlan(CuratedModel):
             raise ValueError("`counts.features` disagrees with the features")
         if self.counts.rundown != len(rows):
             raise ValueError("`counts.rundown` disagrees with the rundown rows")
+        sources = [entry.source_id for entry in self.rundown_more]
+        if len(sources) != len(set(sources)):
+            raise ValueError("a source's remainder is stated twice")
+        for entry in self.rundown_more:
+            if entry.count != len(entry.item_ids):
+                raise ValueError("a remainder's count disagrees with the items it names")
         return self

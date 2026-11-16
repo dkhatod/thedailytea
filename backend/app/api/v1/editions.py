@@ -382,14 +382,29 @@ async def get_edition(
     edition = row.mappings().first()
     if edition is None:
         raise NotFoundError("edition")
+    # A curated edition's detail holds no item text (ADR-0090/0089 §7): the *plan* draws the
+    # page, and the article view fetches one item when a title is opened
+    # (`GET /v1/item-versions/{id}`). Measured on the live dev paper, the unfiltered read was
+    # 27.8 MB for 283 items and the database dropped the connection mid-stream.
+    curated = str(edition["composer_version"] or "").startswith("curated/")
+    columns = (
+        "SELECT ei.section_key, ei.position, ei.reasons, v.title, v.url,"
+        " v.type, v.published_at, v.item_id, ei.item_version_id,"
+        " ei.page, ei.row, ei.col, ei.col_span, ei.row_span, ei.block_key,"
+        " ei.role, ei.part, ei.parts, ei.continues_on_page, ei.continued_from_page,"
+        " ei.block_start, ei.block_end, ei.lines"
+        if curated
+        else
+        "SELECT ei.section_key, ei.position, ei.reasons, v.title, v.url,"
+        " v.type, v.published_at, v.payload, v.item_id, ei.item_version_id,"
+        " ei.page, ei.row, ei.col, ei.col_span, ei.row_span, ei.block_key,"
+        " ei.role, ei.part, ei.parts, ei.continues_on_page, ei.continued_from_page,"
+        " ei.block_start, ei.block_end, ei.lines, ei.display"
+    )
     items = await session.execute(
         text(
-            "SELECT ei.section_key, ei.position, ei.reasons, v.title, v.url,"
-            " v.type, v.published_at, v.payload, v.item_id, ei.item_version_id,"
-            " ei.page, ei.row, ei.col, ei.col_span, ei.row_span, ei.block_key,"
-            " ei.role, ei.part, ei.parts, ei.continues_on_page, ei.continued_from_page,"
-            " ei.block_start, ei.block_end, ei.lines, ei.display"
-            " FROM edition_items ei"
+            columns
+            + " FROM edition_items ei"
             " JOIN item_versions v ON v.id = ei.item_version_id AND v.user_id = :u"
             " WHERE ei.edition_id = :id AND ei.user_id = :u"
             " ORDER BY ei.section_key, ei.position"
@@ -397,7 +412,16 @@ async def get_edition(
         {"id": edition_id, "u": user.id},
     )
     entries = [
-        item_entry({**cast("Mapping[str, Any]", r), "frozen_sources": edition["frozen_sources"]})
+        item_entry(
+            {
+                **cast("Mapping[str, Any]", r),
+                # No payload on a curated read: `item_entry` reads an absent body as none.
+                "payload": cast("Mapping[str, Any]", r).get("payload", {}),
+                # A curated row prints nothing from `display` either: the plan draws it.
+                "display": cast("Mapping[str, Any]", r).get("display"),
+                "frozen_sources": edition["frozen_sources"],
+            }
+        )
         for r in items.mappings()
     ]
     body = EditionDetailResponse(

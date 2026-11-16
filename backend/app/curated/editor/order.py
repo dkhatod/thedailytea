@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-from app.curated.contracts.editorial import Pairing, RundownGroup
+from app.curated.contracts.editorial import Pairing, RundownGroup, RundownMore
 from app.curated.contracts.facts import ItemFacts
 
 from .constants import (
@@ -28,9 +28,11 @@ from .constants import (
     LEAD_MINIMUM_MINUTES,
     PAIRING_ITEMS,
     RUNDOWN_GROUPS,
+    SITTING_MINUTES,
 )
 from .modes import minutes, read_cost
-from .types import Placement
+from .signals import score
+from .types import Edition, Placement
 
 
 def reading_order(features: Sequence[Placement], lead: str) -> list[str]:
@@ -122,6 +124,66 @@ def rundown(
         if rows:
             groups.append(RundownGroup(group_id=group_id, item_ids=rows))
     return groups
+
+
+def capped_rows(
+    groups: Sequence[RundownGroup],
+    pool: Sequence[ItemFacts],
+    edition: Edition,
+    *,
+    cap: int,
+) -> tuple[list[RundownGroup], list[RundownMore]]:
+    """The rundown cut to `cap` rows, and one line per source for the rest (owner §8.0).
+
+    The rows kept are the best by the selector's own weight, so a small rundown holds what
+    the paper would have featured next rather than the tail of the pool. They print in the
+    pool's order inside their group — the reader's familiar order, newest first — because
+    the cap decides *membership* and not emphasis.
+
+    Every item stays reachable: the rest is grouped by source, in the pool's order, and
+    each group becomes one `RundownMore` row the reader can open. The remainder is stated
+    largest first, so the line that stands for the most items leads.
+    """
+    by_id = {item.item_id: item for item in pool}
+    flat = [item_id for group in groups for item_id in group.item_ids]
+    if len(flat) <= cap:
+        return list(groups), []
+    sitting = SITTING_MINUTES[edition.preset.time]
+    weights = {item_id: score(by_id[item_id], edition, remaining=sitting)[0] for item_id in flat}
+    order = {item_id: index for index, item_id in enumerate(flat)}
+    kept = set(
+        sorted(flat, key=lambda item_id: (-weights[item_id], order[item_id]))[: max(cap, 0)]
+    )
+    trimmed = [
+        RundownGroup(
+            group_id=group.group_id,
+            item_ids=[item_id for item_id in group.item_ids if item_id in kept],
+            features=list(group.features),
+        )
+        for group in groups
+    ]
+    rest = [item_id for item_id in flat if item_id not in kept]
+    return [group for group in trimmed if group.item_ids], _remainder(rest, by_id)
+
+
+def _remainder(rest: Sequence[str], by_id: Mapping[str, ItemFacts]) -> list[RundownMore]:
+    """One line per source, for the items the rundown was too small to list."""
+    grouped: dict[str, list[str]] = {}
+    names: dict[str, str] = {}
+    for item_id in rest:
+        item = by_id[item_id]
+        grouped.setdefault(item.source_id, []).append(item_id)
+        names.setdefault(item.source_id, item.outlet or item.creator.name)
+    rows = [
+        RundownMore(
+            source_id=source_id,
+            source_name=names[source_id],
+            count=len(item_ids),
+            item_ids=item_ids,
+        )
+        for source_id, item_ids in grouped.items()
+    ]
+    return sorted(rows, key=lambda row: (-row.count, row.source_name, row.source_id))
 
 
 def row_minutes(pool: Sequence[ItemFacts], groups: Sequence[RundownGroup]) -> Mapping[str, int]:

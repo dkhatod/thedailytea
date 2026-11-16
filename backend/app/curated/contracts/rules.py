@@ -117,6 +117,8 @@ def check_editorial_references(
         named.update(pairing.item_ids)
     for group in plan.rundown:
         named.update(group.item_ids)
+    for entry in plan.rundown_more:
+        named.update(entry.item_ids)
     unknown = sorted(item_id for item_id in named if item_id not in facts)
     if unknown:
         raise ContractError(f"the editorial plan names items the facts lack: {unknown}")

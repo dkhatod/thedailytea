@@ -139,6 +139,36 @@ async def test_the_plan_route_returns_one_frame_of_a_curated_edition(
     assert phone.json()["page_plan"]["frame_id"] == "phone"
 
 
+async def test_a_curated_edition_detail_holds_no_item_body(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """A curated edition's detail is metadata plus what opens an article — never the text.
+
+    The plan draws the page, so the detail has no body to draw. Measured on the live dev paper:
+    the unfiltered read was 27.8 MB for 283 items and the database dropped the connection while
+    streaming it (`consuming input failed: SSL connection has been closed unexpectedly`). The
+    article view fetches one item when a title is opened (`/v1/item-versions/{id}`), which is
+    where the text belongs.
+    """
+    user = await make_user(session)
+    edition_id, _profile = await composed_edition(session, user_id=user)
+    await auth(client, session, user)
+
+    response = await client.get(f"/v1/editions/{edition_id}")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["items"], "the edition prints items"
+    for entry in body["items"]:
+        assert entry.get("body") is None, "a curated detail carries no item body"
+        assert entry.get("summary") is None, "and no excerpt either"
+    assert len(response.content) < 200_000, f"{len(response.content)} bytes for a small edition"
+    # The text is still reachable the way the reader opens a story.
+    version_id = body["items"][0]["item_version_id"]
+    story = await client.get(f"/v1/item-versions/{version_id}")
+    assert story.status_code == 200
+    assert story.json()["payload"], "the one item's payload is served on open"
+
+
 async def test_the_plan_route_defaults_to_the_edition_frame(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:

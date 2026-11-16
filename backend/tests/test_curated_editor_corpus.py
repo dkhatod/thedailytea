@@ -31,6 +31,7 @@ from app.curated.editor.constants import (
     FEATURE_MINIMUM_MINUTES,
     LEAD_MINIMUM_MINUTES,
     PREVIEW_MINIMUM_MINUTES,
+    RUNDOWN_ROWS,
     SITTING_MINUTES,
 )
 from app.curated.editor.modes import minutes
@@ -62,6 +63,7 @@ def _placed(plan: EditorialPlan) -> list[str]:
     ids = [feature.item_id for feature in plan.features]
     ids += [item for pairing in plan.pairings for item in pairing.item_ids]
     ids += [item for group in plan.rundown for item in group.item_ids]
+    ids += [item for entry in plan.rundown_more for item in entry.item_ids]
     ids += plan.coming_up
     return ids
 
@@ -399,6 +401,26 @@ def test_no_real_feature_prints_full_below_the_feature_floor() -> None:
             if feature.mode != "full" or item.kind != "article":
                 continue
             assert minutes(item) >= FEATURE_MINIMUM_MINUTES, f"{name}: {feature.item_id}"
+
+
+@requires_corpus
+def test_no_real_rundown_lists_more_rows_than_the_cap() -> None:
+    """Owner (plan §8.0): about two pages of rows, then one line per source (DK0380)."""
+    for name, when, pool in corpus_days():
+        plan, refusal = cut_or_refuse(name, when, pool)
+        assert plan is not None, f"{name} refuses: {refusal}"
+        rows = [item for group in plan.rundown for item in group.item_ids]
+        assert len(rows) <= RUNDOWN_ROWS, f"{name} lists {len(rows)} rows"
+        for entry in plan.rundown_more:
+            assert entry.count == len(entry.item_ids)
+            assert entry.source_name.strip()
+        assert len({entry.source_id for entry in plan.rundown_more}) == len(plan.rundown_more)
+        rest = sum(entry.count for entry in plan.rundown_more)
+        paired = sum(len(pairing.item_ids) for pairing in plan.pairings)
+        total = len(rows) + rest + paired + plan.counts.features + len(plan.coming_up)
+        assert total == len(pool), f"{name} loses or repeats an item"
+        placed = _placed(plan)
+        assert len(placed) == len(set(placed)), f"{name} prints an item twice"
 
 
 @requires_corpus

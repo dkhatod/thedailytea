@@ -116,6 +116,14 @@ RARITY_BANDS: tuple[tuple[int, str], ...] = (
 )
 RARITY_SLOWEST = "once a month"
 
+#: How many rows the rundown lists, in total across its groups. The rest prints as one
+#: line per source ("BBC News, 31 more"), so a paper that arrives with 300 items is not
+#: 68 pages long (measured: live-2026-11-16, DK0380). Provisional, and measured rather
+#: than derived: on the nopictures day 12 rows fill one a4 rundown page, so two pages is
+#: 24. The alternative — deriving it from the style's row height — couples the editor to
+#: a look, and the plan says the editor knows no pixels.
+RUNDOWN_ROWS = 24
+
 #: How the rundown groups items (page kit §4 "To read", "To watch", "To listen").
 RUNDOWN_GROUPS: Mapping[str, tuple[ItemKind, ...]] = {
     "read": ("article",),

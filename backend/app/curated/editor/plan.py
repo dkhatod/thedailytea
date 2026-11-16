@@ -20,8 +20,10 @@ from app.curated.contracts.editorial import (
 )
 from app.curated.contracts.facts import ItemFacts
 
+from .constants import RUNDOWN_ROWS
 from .order import (
     by_weight,
+    capped_rows,
     choose_lead,
     coming_up_items,
     pairings,
@@ -44,7 +46,8 @@ def make_plan(edition: Edition) -> EditorialPlan:
     lead = choose_lead(features)
     order = reading_order(features, lead)
     pairs = pairings(features, order, edition.pool, grouped)
-    groups = rundown(edition.pool, features, pairs, grouped)
+    full = rundown(edition.pool, features, pairs, grouped)
+    groups, more = capped_rows(full, edition.pool, edition, cap=RUNDOWN_ROWS)
     sums = totals(features)
     rows = sum(len(group.item_ids) for group in groups)
     return EditorialPlan(
@@ -58,6 +61,7 @@ def make_plan(edition: Edition) -> EditorialPlan:
         order=order,
         pairings=pairs,
         rundown=groups,
+        rundown_more=more,
         coming_up=grouped,
         extent=Extent(read=sums["read"], watch=sums["watch"], listen=sums["listen"]),
         counts=Counts(features=len(features), rundown=rows),
@@ -99,7 +103,8 @@ def _rundown_edition(edition: Edition, coming_up: Sequence[str]) -> EditorialPla
     carry every item. The contract ties the two shapes together
     (`contracts.editorial.EditorialPlan.kind`).
     """
-    groups = rundown(edition.pool, [], [], coming_up)
+    full = rundown(edition.pool, [], [], coming_up)
+    groups, more = capped_rows(full, edition.pool, edition, cap=RUNDOWN_ROWS)
     rows = sum(len(group.item_ids) for group in groups)
     spent = row_minutes(edition.pool, groups)
     if rows < 1:
@@ -119,6 +124,7 @@ def _rundown_edition(edition: Edition, coming_up: Sequence[str]) -> EditorialPla
         order=[],
         pairings=[],
         rundown=groups,
+        rundown_more=more,
         coming_up=list(coming_up),
         extent=Extent(
             read=spent.get("read", 0),

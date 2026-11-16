@@ -30,6 +30,7 @@ from app.curated.editor.constants import (
     FEATURE_MINIMUM_MINUTES,
     LEAD_MINIMUM_MINUTES,
     PREVIEW_MINIMUM_MINUTES,
+    RUNDOWN_ROWS,
     SITTING_MINUTES,
 )
 from app.curated.editor.modes import mode_of, more_to_read, read_cost, sits_well, ways_in
@@ -631,6 +632,71 @@ def test_an_item_from_another_day_does_not_pair_as_also_out_today() -> None:
     plan = edit(edition(lead, older, third, preset=PRESETS["Morning tea"]))
     paired = [i for pairing in plan.pairings for i in pairing.item_ids]
     assert "v2" not in paired
+
+
+# --- The rundown's size (plan §8.0, 16 Nov) -----------------------------------
+
+
+def many(count: int, *, kind: str = "article", per_source: int = 3) -> list[ItemFacts]:
+    """`count` items across a few sources, so the remainder has something to group."""
+    return [
+        facts(
+            f"i{n}",
+            kind=kind,
+            minutes=2,
+            source=f"s{n // per_source}",
+            creator=f"Writer {n // per_source}",
+            outlet=f"Source {n // per_source}",
+        )
+        for n in range(count)
+    ]
+
+
+def test_the_rundown_keeps_at_most_the_row_cap() -> None:
+    """Two hundred items are not two hundred lines: the rest is one line per source."""
+    plan = edit(edition(*many(200), preset=PRESETS["Weekend"]))
+    rows = [item for group in plan.rundown for item in group.item_ids]
+    more = [item for entry in plan.rundown_more for item in entry.item_ids]
+    paired = [item for pairing in plan.pairings for item in pairing.item_ids]
+    assert len(rows) <= RUNDOWN_ROWS
+    assert len(rows) + len(more) + len(paired) == 200 - plan.counts.features
+    placed = rows + more + paired + [feature.item_id for feature in plan.features]
+    assert sorted(placed) == sorted(f"i{n}" for n in range(200)), "every item is reachable once"
+
+
+def test_every_left_out_item_is_counted_once_per_source() -> None:
+    plan = edit(edition(*many(60), preset=PRESETS["Weekend"]))
+    assert plan.rundown_more, "a day over the cap states a remainder"
+    for entry in plan.rundown_more:
+        assert entry.count == len(entry.item_ids)
+        assert entry.source_name
+    assert len({entry.source_id for entry in plan.rundown_more}) == len(plan.rundown_more)
+    counted = sum(entry.count for entry in plan.rundown_more)
+    rows = sum(len(group.item_ids) for group in plan.rundown)
+    paired = sum(len(pairing.item_ids) for pairing in plan.pairings)
+    assert rows + counted + paired + plan.counts.features == 60
+
+
+def test_a_short_rundown_states_no_remainder() -> None:
+    """Negative control: under the cap the paper lists every row and says nothing more."""
+    plan = edit(edition(*many(6, per_source=6), preset=PRESETS["Weekend"]))
+    assert plan.rundown_more == []
+    rows = sum(len(group.item_ids) for group in plan.rundown)
+    paired = sum(len(pairing.item_ids) for pairing in plan.pairings)
+    assert rows + paired + plan.counts.features == 6
+
+
+def test_the_kept_rows_are_the_better_ones() -> None:
+    """The cap keeps weight, not the tail of the pool: an item with no reason is the first out."""
+    plain = [
+        facts(f"p{n}", minutes=2, source=f"ps{n}", creator=f"P{n}", outlet="Plain")
+        for n in range(30)
+    ]
+    liked = facts("liked", minutes=2, source="src1", creator="Ana Ruiz")
+    plan = edit(edition(liked, *plain, favourites=(["src1:ana-ruiz"], [])))
+    rows = [item for group in plan.rundown for item in group.item_ids]
+    assert len(rows) == RUNDOWN_ROWS
+    assert "liked" in [feature.item_id for feature in plan.features] or "liked" in rows
 
 
 # --- The rundown (design §5.1) -------------------------------------------------
