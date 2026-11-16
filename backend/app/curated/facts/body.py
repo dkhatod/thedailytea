@@ -56,6 +56,200 @@ _KINDS: dict[str, tuple[str, ...]] = {
 #: The text a block prints, for the comparison a deck needs.
 _PROSE = frozenset({"paragraph", "heading", "quote", "code"})
 
+# --- the page's own furniture, on a body that still carries it -------------------
+#
+# 35 of 68 stories could not be fetched again, so their stored blocks are the whole page:
+# the site's section bar, its text-size settings, its sign-in and comment loaders, its
+# rights footer and a caption the page printed twice (live 2026-11-16, the FT lead printed
+# whole). Two mechanisms drop them and neither needs a re-fetch, because both read the
+# blocks that are stored:
+#
+# - **a stock phrase** the site prints in a control, matched anywhere in the paragraph;
+# - **a label run**, a short paragraph whose every word belongs to the vocabulary of page
+#   furniture ("Forum Subscribe Story text Size Small Standard Large"). It has to be short
+#   and it must not end a sentence: prose ends, a menu does not.
+#
+# A rights line is the third shape (a `©`, or "all rights reserved").
+
+#: Stock phrases a page prints in its own chrome. Matched case-insensitively, anywhere in
+#: the paragraph: a sentence that quotes one of these is furniture with words around it.
+UI_PHRASES: tuple[str, ...] = (
+    "skip to content",
+    "this is the title for the native ad",
+    "will be added to your daily email digest",
+    "advertiser content from",
+    "sign in to see your notifications",
+    "manage preferences",
+    "minimize to nav",
+    "text settings",
+    "loading comments",
+)
+
+#: The words a page writes in its controls and never in its article (measured over every
+#: private day: each one appears in chrome, and a paragraph made only of them is chrome).
+_UI_VOCABULARY = """
+sign in out log login logout subscribe subscriber subscribers subscription subscriptions
+follow notifications notification search share print customize preferences settings text
+story size small standard large wide links orange only theme dark light system day night
+pin learn more to width minimize nav navigation drawer hamburger menu button close logo forum
+comments comment loading prev previous next most read popular contact about us staff directory
+newsletters newsletter faq posting guidelines policy rss feeds feed dashboard edit post profile
+account howdy connecting changelog customize
+"""
+UI_WORDS = frozenset(_UI_VOCABULARY.split())
+
+#: The longest a label run can be: a control bar, not a paragraph.
+UI_LINE_WORDS = 24
+
+#: What a sentence ends with; a label run never has one (a menu is not a sentence).
+_SENTENCE_END = (".", "!", "?", "\u2026", ":")
+
+#: The marks a rights footer carries. A `\u00a9` alone is a rights line only in a short
+#: paragraph: a binary block decodes stray bytes to `\u00a9` and is not a footer, so the
+#: phrase "all rights reserved" is what convicts a long paragraph.
+RIGHTS_PHRASES: tuple[str, ...] = ("all rights reserved", "all rights are reserved")
+RIGHTS_SIGN = "\u00a9"
+RIGHTS_MAX_WORDS = 60
+
+#: A duplicated sentence belongs to a caption the page printed twice, never to prose.
+REPEAT_MIN_WORDS = 8
+REPEAT_MAX_WORDS = 90
+
+#: A menu is a list of short section names, and a majority of them name sections.
+NAV_MIN_ITEMS = 4
+NAV_ITEM_WORDS = 3
+NAV_SECTION_NAMES = (
+    "ai",
+    "biz it",
+    "biz and it",
+    "cars",
+    "culture",
+    "gaming",
+    "health",
+    "policy",
+    "science",
+    "security",
+    "space",
+    "tech",
+    "reviews",
+    "feature",
+    "entertainment",
+    "business",
+    "sports",
+    "world",
+    "opinion",
+    "politics",
+    "technology",
+    "gadgets",
+    "apps",
+    "video",
+    "videos",
+    "podcasts",
+    "news",
+    "home",
+    "about us",
+    "staff directory",
+    "newsletters",
+    "general faq",
+    "posting guidelines",
+    "ai policy",
+    "rss feeds",
+    "facebook",
+    "threads",
+    "instagram",
+    "youtube",
+    "rss",
+    "hyperlight",
+    "day and night",
+    "dark",
+    "system",
+    "notifications",
+)
+NAV_SECTIONS = frozenset(NAV_SECTION_NAMES)
+
+
+def page_chrome(text: str) -> bool:
+    """Whether a paragraph is the page's own furniture rather than the publisher's prose.
+
+    A caption the page printed twice is furniture too: the same sentence twice is a
+    duplicate the reader has already read beside the picture.
+    """
+    flat = " ".join(text.split())
+    if not flat:
+        return True
+    low = flat.casefold()
+    if any(phrase in low for phrase in UI_PHRASES):
+        return True
+    if any(phrase in low for phrase in RIGHTS_PHRASES):
+        return True
+    if RIGHTS_SIGN in low and len(flat.split()) <= RIGHTS_MAX_WORDS:
+        return True
+    if _label_run(flat):
+        return True
+    return _repeated_sentence(flat)
+
+
+def _label_run(text: str) -> bool:
+    """Whether every word of a short paragraph belongs to the vocabulary of controls."""
+    words = len(text.split())
+    if words > UI_LINE_WORDS or text.endswith(_SENTENCE_END):
+        return False
+    labels = [word for word in _label_words(text) if word]
+    return bool(labels) and all(word in UI_WORDS for word in labels)
+
+
+def _label_words(text: str) -> list[str]:
+    """A control bar's words: split at spaces, punctuation and the camel joins a page uses."""
+    words: list[str] = []
+    for token in text.split():
+        current = ""
+        for index, char in enumerate(token):
+            if not char.isalnum():
+                words.append(current.casefold())
+                current = ""
+                continue
+            if char.isupper() and index and token[index - 1].islower():
+                words.append(current.casefold())
+                current = ""
+            current += char
+        words.append(current.casefold())
+    return words
+
+
+def _repeated_sentence(text: str) -> bool:
+    """Whether the same sentence stands twice in one paragraph, as a caption does.
+
+    A page prints a picture's caption in the figure and again in the body's first
+    paragraph (the FT lead's 66-word block is one caption twice). Prose that repeats
+    itself for effect is not this: the repetition has to be a whole sentence and the
+    paragraph has to be short enough to be a caption block.
+    """
+    words = text.split()
+    if len(words) > REPEAT_MAX_WORDS:
+        return False
+    sentences = _sentences(text)
+    seen: set[tuple[str, ...]] = set()
+    for sentence in sentences:
+        key = tuple(word.casefold() for word in sentence)
+        if len(key) >= REPEAT_MIN_WORDS and key in seen:
+            return True
+        seen.add(key)
+    return False
+
+
+def _sentences(text: str) -> list[list[str]]:
+    """A paragraph's sentences, as lists of words (a full stop and a space split them)."""
+    out: list[list[str]] = []
+    current: list[str] = []
+    for word in text.split():
+        current.append(word)
+        if word.endswith((".", "!", "?")):
+            out.append(current)
+            current = []
+    if current:
+        out.append(current)
+    return out
+
 
 @dataclass(frozen=True)
 class Body:
@@ -83,6 +277,7 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
         return Body(blocks=[])
     blocks: list[BodyBlock] = []
     edits: list[tuple[BodyEditKind, str]] = []
+    lists_seen: list[tuple[str, ...]] = []
     withholds = False
     for entry in raw:
         block = _one_block(entry)
@@ -101,10 +296,12 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
             blocks.append(block)
             continue
         kind = _removal(block)
+        if kind is None and block.kind == "list":
+            kind = _list_removal(block, lists_seen)
         if kind is None:
             blocks.append(block)
             continue
-        edits.append((kind, block.text))
+        edits.append((kind, block.text or " ".join(block.items)))
         withholds = withholds or (kind == "chrome" and chrome_kind(block.text) == "continue")
     return Body(blocks=blocks, edits=tuple(edits), withholds=withholds)
 
@@ -115,7 +312,37 @@ def _removal(block: BodyBlock) -> BodyEditKind | None:
         return None
     if chrome_kind(block.text) is not None:
         return "chrome"
+    if page_chrome(block.text):
+        return "chrome"
     return promotion_kind(block.text)
+
+
+def _list_removal(block: BodyBlock, seen: list[tuple[str, ...]]) -> BodyEditKind | None:
+    """Why a list is the site's menu rather than the article's list, or `None`.
+
+    `seen` is every list before this one in the same body, which the menus of a fetched
+    page repeat (a section bar printed twice, a footer once).
+    """
+    items = tuple(_flatten(item) for item in block.items if item.strip())
+    if not items:
+        return None
+    numbered = any(any(char.isdigit() for char in item) for item in items)
+    repeated = (
+        len(items) >= NAV_MIN_ITEMS and not numbered and any(items == other for other in seen)
+    )
+    seen.append(items)
+    if repeated:
+        return "chrome"
+    if len(items) < NAV_MIN_ITEMS or any(len(item.split()) > NAV_ITEM_WORDS for item in items):
+        return None
+    sections = sum(1 for item in items if item in NAV_SECTIONS)
+    return "chrome" if sections * 3 >= len(items) * 2 else None
+
+
+def _flatten(text: str) -> str:
+    """A menu label as one comparable string: folded, `&` spelled, punctuation gone."""
+    folded = text.casefold().replace("&", " and ")
+    return " ".join("".join(char if char.isalnum() else " " for char in folded).split())
 
 
 def extent(body: Body, summary: str, *, whole: bool | None) -> TextExtent:
