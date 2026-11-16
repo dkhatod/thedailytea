@@ -13,7 +13,6 @@ the style.
 
 from __future__ import annotations
 
-from collections import deque
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 
@@ -24,12 +23,13 @@ from app.curated.typeset import Cut
 
 from .blocks import Part, height_of
 from .columns import Item, fill_column
+from .driver import drive
 from .errors import FlowError
 from .fits import Growable, grow, share_gaps, share_px
 from .pieces import gap
 from .plan import Edition
 from .sections import Section
-from .tempo import TEMPO_YIELD, held_over, waiting_after
+from .tempo import TEMPO_YIELD, held_over
 from .write import column_primitives, head_primitives
 
 
@@ -645,19 +645,7 @@ def pour(
         max_pages=bound,
         rundown=run,
     )
-    todo = deque(sections)
-    settled: set[int] = set()
-    while todo:
-        section = todo.popleft()
-        after = list(todo)
-        wait = waiting_after(section, after) if id(section) not in settled else None
-        rest = state.section(section, last=not todo, yields=wait is not None)
-        if rest is not None and wait is not None:
-            # A long notice run stops at its first page: the section that waits prints next,
-            # and what is left of the run follows it (`tempo.py`).
-            run = [todo.popleft() for _ in range(wait + 1)]
-            settled.update(id(one) for one in (rest, *run[:-1]))
-            todo.extendleft(reversed([run[-1], rest, *run[:-1]]))
+    drive(state, sections)
     state.close_page()
     pages = [
         Page(

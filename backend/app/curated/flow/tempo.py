@@ -29,6 +29,8 @@ def waiting_after(section: Section, after: Sequence[Section]) -> int | None:
     if section.section_id != SECTION_NOTICES:
         return None
     for index, following in enumerate(after):
+        if following.desk_id != section.desk_id:
+            return None
         if following.section_id == SECTION_NOTICES:
             continue
         return None if following.groups else index

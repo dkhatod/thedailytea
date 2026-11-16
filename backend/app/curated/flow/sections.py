@@ -87,6 +87,8 @@ class Section:
     width_px: int | None = None
     """The width of the one column this section pours into, where it is one block and not the
     frame's columns: the rundown's 520 px `groups` block (§5). None pours the frame's columns."""
+    desk_id: str | None = None
+    """The owning desk, or None for legacy sections; tempo never crosses its boundary."""
 
     def item_count(self) -> int:
         """Every item this section can print, whether it holds them or builds them later."""
