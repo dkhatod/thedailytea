@@ -656,6 +656,16 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
   search is present but not its main purpose. Labels a newcomer understands: no `told this
   paper` / `in this paper` pair. Layout as compact as concept B. **No Claude implementers**
   (usage): Terra, then DeepSeek; the manager directs taste.
+- **Tempo, decided** *(manager, owner delegated the call, 16 November)*: **keep** the rule
+  that a notice run longer than a page yields to the next section of another kind
+  (`flow/tempo.py`, `fit.tempo_yield`). Why: it serves design §2's tempo directly; it moves
+  only page breaks between sections, never the editor's order or an item; it costs no page
+  (watching a4 6 -> 5, fullstory phone 180 -> 179, others equal); it records its reason; it is
+  48 lines. Two limits: **with desks, it never moves a section across a desk boundary** (a desk
+  is a unit in a stable order; inside a desk its format owns the rhythm, and a briefing is
+  dense on purpose); and it stays a constant until a second style needs another tempo, then
+  it becomes style data. `pour.py` stays at its ceiling: any growth there first moves the
+  driver loop out.
 - **Parity rule:** no line over 1 px on a frozen fixture; at most one line in 200 over 1 px
   on real corpus text.
 
