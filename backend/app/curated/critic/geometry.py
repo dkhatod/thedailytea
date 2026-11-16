@@ -123,6 +123,52 @@ def boxes_of(page: Page) -> list[Box]:
     return [Box(p.x_px, p.y_px, p.w_px, p.h_px, p) for p in page.primitives]
 
 
+#: The pages that print a running head: a body page and the contents. The cover and the back
+#: cover print none (page kit §7.6), so their own art may use the top of the page.
+HEAD_ROLES = ("body", "contents")
+
+#: The role the running head's words carry, and the page foot's.
+HEAD_ROLE = "label"
+FOLIO_ROLE = "folio"
+
+
+def head_band(frame: Frame, page: Page) -> Box | None:
+    """The running head's band: the top of the page's box down to the flow's first line.
+
+    A page that prints no running head has no head band, because the band is the head's: the
+    cover and the back cover start their content at the top of their own box (page kit §7.6).
+    The band is the page's own inset's top down to the frame's margin, both the style's data.
+    """
+    if page.role not in HEAD_ROLES:
+        return None
+    top, _ = inset_of(frame, page.role, page.section)
+    height = frame.margin_top_px - top
+    if height <= 0:
+        return None
+    return Box(frame.margin_left_px, top, frame.content_px, height)
+
+
+def folio_band(frame: Frame, page: Page) -> Box | None:
+    """The page foot's band: the strip the page's folio prints in, across the content width.
+
+    The band is read from the plan rather than from a constant, because the plan is what
+    prints the folio: a page with none has no band to protect. Its width is
+    `furniture_area`'s, so a line that runs into the foot is over the page number wherever
+    on the line it stands.
+    """
+    boxes = [
+        box
+        for box in boxes_of(page)
+        if box.primitive is not None and box.primitive.role == FOLIO_ROLE
+    ]
+    if not boxes:
+        return None
+    area = furniture_area(frame)
+    top = min(box.y for box in boxes)
+    bottom = max(box.bottom for box in boxes)
+    return Box(area.x, top, area.w, bottom - top)
+
+
 def largest_hole(boxes: list[Box], content: Box, floor: int) -> Box:
     """The largest empty rectangle inside `content`, above `floor`.
 

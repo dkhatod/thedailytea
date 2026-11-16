@@ -31,7 +31,6 @@
 	import type { DrawnPage } from '../layout/page';
 	import type { Edition, PageBox } from '../layout/types';
 	import Sheet from './Sheet.svelte';
-	import type { PagePlan } from '../curated/page-plan';
 
 	interface Props {
 		flight: CoverFlight;
@@ -44,11 +43,9 @@
 		/** The page's section name, already resolved by the reader. */
 		sectionOf: (page: DrawnPage) => string;
 		onFollow: (page: string) => void;
-		/** The edition's page plan, when the curated engine composed it (ADR-0089 §7). */
-		plan?: PagePlan | null;
 	}
 
-	let { flight, pages, edition, pageSize, grid, narrow, sectionOf, onFollow, plan = null }: Props =
+	let { flight, pages, edition, pageSize, grid, narrow, sectionOf, onFollow }: Props =
 		$props();
 
 	// The flight state is mutable, so a typeof narrowing on flight.spread[i]
@@ -61,7 +58,6 @@
 	<div class="cover-zoom-face {side}">
 		<Sheet
 			{page}
-			{plan}
 			{edition}
 			width={pageSize.w}
 			height={pageSize.h}

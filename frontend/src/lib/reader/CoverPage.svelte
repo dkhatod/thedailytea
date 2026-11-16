@@ -10,7 +10,6 @@
 	import type { Edition, PageBox } from '../layout/types';
 	import { formatLongDate } from '../layout/format';
 	import Sheet from './Sheet.svelte';
-	import type { PagePlan } from '../curated/page-plan';
 	import { coverLayout } from './coverLayout';
 
 	interface Props {
@@ -19,11 +18,9 @@
 		pageSize: { w: number; h: number };
 		grid: PageBox;
 		onOpen: (index: number, el: HTMLElement) => void;
-		/** The edition's page plan, when the curated engine composed it (ADR-0089 §7). */
-		plan?: PagePlan | null;
 	}
 
-	let { edition, pages, pageSize, grid, onOpen, plan = null }: Props = $props();
+	let { edition, pages, pageSize, grid, onOpen }: Props = $props();
 
 	/**
 	 * The cover's columns, margins, and scroll mode are solved, not chosen
@@ -83,7 +80,6 @@
 						>
 							<Sheet
 								{page}
-								{plan}
 								{edition}
 								width={pageSize.w}
 								height={pageSize.h}

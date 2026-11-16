@@ -13,15 +13,13 @@
 	import type { Edition } from '../layout/types';
 	import type { DrawnPage } from '../layout/page';
 	import CuratedPage from '../curated/Page.svelte';
-	import { frameOf, type PagePlan } from '../curated/page-plan';
+	import { frameOf } from '../curated/page-plan';
 	import { planPageOf } from '../curated/reader';
 	import PlacedSheet from './PlacedSheet.svelte';
 
 	interface Props {
 		/** The page as the camera names it; for a curated edition, `P<n>`. */
 		page: DrawnPage;
-		/** The edition's plan, when the curated engine composed it. */
-		plan?: PagePlan | null;
 		edition: Edition;
 		width: number;
 		height: number;
@@ -39,7 +37,6 @@
 
 	let {
 		page,
-		plan = null,
 		edition,
 		width,
 		height,
@@ -55,6 +52,8 @@
 		galleryCurrent = false
 	}: Props = $props();
 
+	// A curated edition carries its plan; a legacy one has none, and draws its placements.
+	const plan = $derived(edition.pagePlan ?? null);
 	const planned = $derived(plan ? planPageOf(plan, page.key) : null);
 </script>
 

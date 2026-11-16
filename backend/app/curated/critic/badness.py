@@ -24,6 +24,9 @@ from .rules import RULES, RuleRow
 
 #: What one finding of each rule costs. **Provisional**: see the module's docstring.
 PROVISIONAL_WEIGHTS: Mapping[str, int] = {
+    # The bands first: a word printed over the running head or the page number is unreadable,
+    # and it is the defect the flow rules cannot see.
+    "furniture": 100,
     "frame": 100,
     "overlap": 100,
     "once": 80,

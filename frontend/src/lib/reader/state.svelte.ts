@@ -87,7 +87,7 @@ export class ReaderState {
 	 * constructor assigns, before any derived value is taken.
 	 */
 	get plan(): PagePlan | null {
-		return this.source.pagePlan ?? null;
+		return this.edition.pagePlan ?? null;
 	}
 	readonly pages = $derived(this.plan ? planPages(this.plan) : placedPages(this.edition));
 	readonly grid = $derived(pageBox(this.edition));

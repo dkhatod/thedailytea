@@ -5,18 +5,25 @@ rectangle over 160 by 120 inside the content area, slack is lawful only at the f
 piece and up to one sixth, two columns end within a line, and only the cover, the lead
 opener and a back cover may breathe. The rest are `check.mjs`'s own rows: nothing leaves
 the content area, two texts do not collide, two on one line are not under 8 px apart, no
-text sits on a rule, and the fit record agrees with the page it describes.
+text sits on a rule, and the fit record agrees with the page it describes. One rule is the
+page kit's and not the judge's: nothing but the running head prints in the head band and
+nothing but the folio in the foot band (§2), which `check.mjs` never had a row for.
 """
 
 from __future__ import annotations
+
+from app.curated.contracts.page_plan import Page
 
 from ..geometry import (
     GRID_PX,
     HOLE_MAX,
     OUTSIDE_PX,
     TOLERANCE_PX,
+    Box,
     column_bottoms,
+    folio_band,
     furniture_area,
+    head_band,
     largest_hole,
     measured_slack,
     page_content,
@@ -26,7 +33,6 @@ from .base import Context, RuleRow, _row
 
 #: Page kit §9: two texts on one line closer than this read as one word.
 TOUCH_PX = 8
-
 #: Two boxes must collide by more than this to be an overlap: a browser rounds by a pixel.
 OVERLAP_PX = 2
 
@@ -45,6 +51,11 @@ BACK_COVER_SECTION = "end"
 #: the paper may leave by design (page kit §7.1), so a record within a line is the same
 #: foot and a record further off is a real disagreement.
 SLACK_RECORD_TOLERANCE_PX = 24
+
+
+#: What may print in a band: the running head's words and its rule, and the folio.
+HEAD_INK = frozenset({"label", "rule"})
+FOOT_INK = frozenset({"folio"})
 
 
 def frame(ctx: Context) -> list[RuleRow]:
@@ -194,6 +205,54 @@ def slack(ctx: Context) -> list[RuleRow]:
                 rows.append(_row("slack.last_page", page.n, measured=measured))
         elif measured > limit:
             rows.append(_row("slack.over_limit", page.n, measured=measured, limit_px=limit))
+    return rows
+
+
+def furniture(ctx: Context) -> list[RuleRow]:
+    """Page kit §2: "Nothing else may enter this band."
+
+    A page has two bands of its own furniture: the running head's, at the top of a body page
+    and of the contents, and the folio's, at the foot of every page. Words or art from the
+    flow that reach into one of them print on top of it, and a page number under a line of
+    the cover cannot be read. No other rule looks there — each judges the flow — which is why
+    a cover printed over its own folio could be seen on a screenshot and caught by no test.
+
+    A product rule: `check.mjs` has no row for the bands, because the mockup drew them by
+    hand. `tests/test_curated_critic_mapping.py` names it as one.
+    """
+    rows: list[RuleRow] = []
+    for page in ctx.plan.pages:
+        head = head_band(ctx.frame, page)
+        if head is not None:
+            rows.extend(_overprints(ctx, page, head, HEAD_INK, "head"))
+        foot = folio_band(ctx.frame, page)
+        if foot is not None:
+            rows.extend(_overprints(ctx, page, foot, FOOT_INK, "foot"))
+    return rows
+
+
+def _overprints(
+    ctx: Context, page: Page, band: Box, allowed: frozenset[str], which: str
+) -> list[RuleRow]:
+    """Every box on `page` that reaches into `band` and is not furniture of it."""
+    rows: list[RuleRow] = []
+    for box in ctx.boxes(page):
+        role = box.primitive.role if box.primitive is not None else None
+        if role in allowed:
+            continue
+        across, down = band.overlap_px(box)
+        if across > OUTSIDE_PX and down > OUTSIDE_PX:
+            rows.append(
+                _row(
+                    "furniture.overprint",
+                    page.n,
+                    band=which,
+                    x=box.x,
+                    y=box.y,
+                    w=box.w,
+                    h=box.h,
+                )
+            )
     return rows
 
 

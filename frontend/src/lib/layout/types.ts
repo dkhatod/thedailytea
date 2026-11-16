@@ -431,6 +431,12 @@ export interface CutCounts {
 export interface Edition {
   /** Placement-range semantics; v3 indexes original body blocks. */
   composerVersion?: string;
+  /**
+   * The curated page plan, when the curated engine composed this edition (ADR-0089 §6, §7).
+   * `null`/absent: the edition draws from its placements, as it always has. One field
+   * decides which page source the reader draws, and it is read once.
+   */
+  pagePlan?: PagePlan | null;
   /** Why items did not print, when the API reported any cuts. */
   cuts?: CutCounts;
   /**
@@ -471,12 +477,6 @@ export interface EditionLink {
 export interface EditionPageData {
   slug: string;
   edition: Edition;
-  /**
-   * The curated page plan, when the curated engine composed this edition and the API
-   * served it (ADR-0089 §6). `null`/absent: the edition draws from its placements, as it
-   * always has. One field decides which page source the reader uses, and it is read once.
-   */
-  pagePlan?: PagePlan | null;
   previous: EditionLink | null;
   next: EditionLink | null;
   /** Every past edition, newest first, for the reader's sidebar. */

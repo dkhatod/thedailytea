@@ -10,6 +10,7 @@ from __future__ import annotations
 from app.curated.contracts.common import Reason
 from tests.test_curated_critic_fixture import (
     BOTTOM,
+    COLS,
     FRAME,
     LEFT,
     PLENTY,
@@ -18,6 +19,7 @@ from tests.test_curated_critic_fixture import (
     content,
     filled,
     page,
+    picture,
     plenty,
     rule,
     text,
@@ -186,6 +188,57 @@ def test_a_body_text_in_the_foot_band_is_still_outside_the_content() -> None:
     _, foot = content("body")
     prose = text(LEFT, foot + 40, words="a line under the flow")
     assert world_of([page(1, [prose]), plenty(2)]).codes("frame") == ["frame.outside"]
+
+
+def test_furniture_reports_a_cover_line_over_its_folio() -> None:
+    """Page kit §2: "Nothing else may enter this band."
+    A cover's last line laid on its page number is the defect a screenshot showed and no
+    test caught: every other rule judges the flow, and the cover's line is inside the
+    cover's own box.
+    """
+    _, foot = content("cover")
+    folio = [
+        text(LEFT, foot - 11, role="folio", words="The Daily Tea"),
+        text(COLS[1], foot - 11, role="folio", words="1"),
+    ]
+    cover = page(
+        1, [*folio, text(LEFT, foot - 14, w=306, words="31 minutes to read now")], role="cover"
+    )
+    assert world_of([cover, plenty(2)]).codes("furniture") == ["furniture.overprint"]
+    clean = page(
+        1, [*folio, text(LEFT, foot - 40, w=306, words="31 minutes to read now")], role="cover"
+    )
+    assert world_of([clean, plenty(2)]).codes("furniture") == []
+
+
+def test_furniture_reports_a_body_line_in_the_running_heads_band() -> None:
+    """The head's band is the head's: a line of the flow printed into it covers the head."""
+    head = [
+        text(LEFT, TOP - 51, w=323, role="label", words="To read"),
+        text(COLS[1], TOP - 51, w=323, role="label", words="14 min read"),
+        rule(LEFT, TOP - 16, w=FRAME.content_px),
+    ]
+    over = page(1, [*head, text(LEFT, TOP - 40, words="a line of the flow")])
+    assert world_of([over, plenty(2)]).codes("furniture") == ["furniture.overprint"]
+    under = page(1, [*head, text(LEFT, TOP, words="a line of the flow")])
+    assert world_of([under, plenty(2)]).codes("furniture") == []
+
+
+def test_furniture_leaves_the_covers_own_top_alone() -> None:
+    """The cover prints no running head, so the top of its page is its own (page kit §7.6)."""
+    masthead = page(
+        1, [text(LEFT, TOP - 51, w=646, role="masthead", words="The Daily Tea")], role="cover"
+    )
+    assert masthead.primitives  # the masthead stands in the band a body page's head uses
+    assert world_of([masthead, plenty(2)]).codes("furniture") == []
+
+
+def test_furniture_finds_a_picture_laid_over_the_folio() -> None:
+    """Art is not exempt: a picture that reaches the foot band is over the page number."""
+    _, foot = content("body")
+    folio = [text(LEFT, foot - 11, role="folio", words="1")]
+    page_one = page(1, [*folio, picture(LEFT, foot - 60, w=306, h=80)])
+    assert world_of([page_one, plenty(2)]).codes("furniture") == ["furniture.overprint"]
 
 
 def test_air_lets_a_back_cover_breathe() -> None:

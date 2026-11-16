@@ -1959,6 +1959,76 @@
         }
       }
     },
+    "/v1/editions/{edition_id}/plan": {
+      "get": {
+        "tags": [
+          "editions"
+        ],
+        "summary": "Get Edition Plan",
+        "description": "One frame of a curated edition's page plan, for the reader to draw (ADR-0089 \u00a76).\n\nThe plan row is the artifact, so the read is the scope: another reader's edition has no\nplan and answers 404, exactly as an unknown frame does. Nothing is composed here; the\nplan was frozen with its edition.",
+        "operationId": "get_edition_plan_v1_editions__edition_id__plan_get",
+        "parameters": [
+          {
+            "name": "edition_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Edition Id"
+            }
+          },
+          {
+            "name": "frame",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "a4",
+              "title": "Frame"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditionPagePlanResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/editions/{edition_id}/cuts": {
       "get": {
         "tags": [
@@ -4941,6 +5011,40 @@
         "title": "BlockAnswers",
         "description": "One block of a layout read: the two answers, and the authored keys beside them."
       },
+      "BlockRef": {
+        "properties": {
+          "group_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Group Id"
+          },
+          "item_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Item Id"
+          },
+          "part": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Part"
+          },
+          "of_parts": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Of Parts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "group_id",
+          "item_id",
+          "part",
+          "of_parts"
+        ],
+        "title": "BlockRef",
+        "description": "A block group kept visible in the plan, so the checker can name it (\u00a72.2)."
+      },
       "ChosenBlock": {
         "properties": {
           "look": {
@@ -5406,6 +5510,17 @@
               }
             ],
             "title": "Composer Version"
+          },
+          "plan_index_rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Index Rows"
           }
         },
         "type": "object",
@@ -5786,6 +5901,34 @@
         "title": "EditionNote",
         "description": "A quiet section's line, where the composer charged it (ADR-0047).\n\nA note is not an item: it names the section, the sentence the section itself\ncarries, and the page and row it takes. The renderer draws it there and\nmeasures nothing, the same rule every other row follows."
       },
+      "EditionPagePlanResponse": {
+        "properties": {
+          "edition_id": {
+            "type": "string",
+            "title": "Edition Id"
+          },
+          "frame_id": {
+            "type": "string",
+            "title": "Frame Id"
+          },
+          "schema_version": {
+            "type": "string",
+            "title": "Schema Version"
+          },
+          "page_plan": {
+            "$ref": "#/components/schemas/PagePlan"
+          }
+        },
+        "type": "object",
+        "required": [
+          "edition_id",
+          "frame_id",
+          "schema_version",
+          "page_plan"
+        ],
+        "title": "EditionPagePlanResponse",
+        "description": "One frame's page plan, in the envelope that names what it is."
+      },
       "EditionPreviewResponse": {
         "properties": {
           "id": {
@@ -5893,6 +6036,17 @@
               }
             ],
             "title": "Composer Version"
+          },
+          "plan_index_rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Index Rows"
           },
           "ms": {
             "type": "integer",
@@ -6218,6 +6372,37 @@
         ],
         "title": "FieldStatusOut"
       },
+      "FitCode": {
+        "properties": {
+          "step": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Step"
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$",
+            "title": "Code"
+          },
+          "params": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonScalar"
+            },
+            "type": "object",
+            "title": "Params"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "step",
+          "code"
+        ],
+        "title": "FitCode",
+        "description": "One move the composer made to close a short page.\n\nStep numbers are the page kit's \u00a77.5 table, not `flow.js`'s\n(`docs/curated-edition-implementation-plan.md` \u00a72.10)."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -6230,6 +6415,9 @@
         },
         "type": "object",
         "title": "HTTPValidationError"
+      },
+      "HexColour": {
+        "type": "string"
       },
       "HighlightCreate": {
         "properties": {
@@ -6405,6 +6593,10 @@
         },
         "type": "object",
         "title": "HighlightPatch"
+      },
+      "Index": {
+        "type": "integer",
+        "minimum": 0.0
       },
       "ItemCandidateOut": {
         "properties": {
@@ -6653,6 +6845,30 @@
         ],
         "title": "ItemVersionOut"
       },
+      "JobFailureReason": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "params": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Params"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "code"
+        ],
+        "title": "JobFailureReason",
+        "description": "Why a job failed, in the shape every reason takes: `{kind, code, params}`.\n\n`error` on the status is the code a caller can branch on (`curated_failed`,\n`edition_page_limit`). This is the record behind it: the stage a curated paper failed\nat and a short code for the error, never a sentence (AGENTS.md, structured reasons)."
+      },
       "JobStatusResponse": {
         "properties": {
           "status": {
@@ -6669,6 +6885,16 @@
               }
             ],
             "title": "Error"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobFailureReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -6676,6 +6902,22 @@
           "status"
         ],
         "title": "JobStatusResponse"
+      },
+      "JsonScalar": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
       },
       "KeptMarkOut": {
         "properties": {
@@ -7204,6 +7446,240 @@
         ],
         "title": "OnboardingResponse"
       },
+      "Page": {
+        "properties": {
+          "n": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "N"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "cover",
+              "contents",
+              "body",
+              "back-cover"
+            ],
+            "title": "Role"
+          },
+          "section": {
+            "type": "string",
+            "title": "Section",
+            "description": "The section's id, or empty.",
+            "default": ""
+          },
+          "stock": {
+            "type": "boolean",
+            "title": "Stock",
+            "default": false
+          },
+          "slack_px": {
+            "$ref": "#/components/schemas/Px"
+          },
+          "primitives": {
+            "items": {
+              "$ref": "#/components/schemas/Primitive"
+            },
+            "type": "array",
+            "title": "Primitives"
+          },
+          "fit": {
+            "items": {
+              "$ref": "#/components/schemas/FitCode"
+            },
+            "type": "array",
+            "title": "Fit"
+          },
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/BlockRef"
+            },
+            "type": "array",
+            "title": "Blocks"
+          },
+          "feats": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Feats",
+            "description": "Feature ids this page prints."
+          },
+          "rids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Rids",
+            "description": "Rundown row ids this page prints."
+          },
+          "refs": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Refs",
+            "description": "Item id to the page number the edition prints for it."
+          },
+          "continued_from": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Continued From"
+          },
+          "continued_on": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Continued On"
+          },
+          "air": {
+            "type": "boolean",
+            "title": "Air",
+            "description": "A page that may breathe: the cover and the lead opener.",
+            "default": false
+          },
+          "finding": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Reason"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A page that shows a rule's limit, named as a structured reason."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "n",
+          "role",
+          "slack_px"
+        ],
+        "title": "Page",
+        "description": "One page: its primitives, what it proves, and the moves that shaped it."
+      },
+      "PagePlan": {
+        "properties": {
+          "schema_version": {
+            "$ref": "#/components/schemas/SchemaVersion"
+          },
+          "edition_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Edition Id"
+          },
+          "frame_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Frame Id"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/Provenance"
+          },
+          "palette": {
+            "$ref": "#/components/schemas/Palette"
+          },
+          "print_palette": {
+            "$ref": "#/components/schemas/Palette"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/Page"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Pages"
+          },
+          "reading_order": {
+            "items": {
+              "$ref": "#/components/schemas/PrimitiveRef"
+            },
+            "type": "array",
+            "title": "Reading Order",
+            "description": "Document order for a screen reader (\u00a72.9)."
+          },
+          "badness": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Badness",
+            "description": "The fit search's cost for the plan it kept (\u00a72.3)."
+          },
+          "scale_step": {
+            "type": "number",
+            "title": "Scale Step",
+            "description": "The edition-wide scale the fit search kept (\u00a77.5 step 3).",
+            "default": 0.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "schema_version",
+          "edition_id",
+          "frame_id",
+          "provenance",
+          "palette",
+          "pages"
+        ],
+        "title": "PagePlan",
+        "description": "The top-level model of the page plan contract."
+      },
+      "Palette": {
+        "properties": {
+          "stock": {
+            "$ref": "#/components/schemas/HexColour"
+          },
+          "accent": {
+            "$ref": "#/components/schemas/HexColour"
+          },
+          "paper": {
+            "$ref": "#/components/schemas/HexColour"
+          },
+          "ink": {
+            "$ref": "#/components/schemas/HexColour"
+          },
+          "chalk": {
+            "$ref": "#/components/schemas/HexColour"
+          },
+          "soft": {
+            "$ref": "#/components/schemas/HexColour"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "stock",
+          "accent",
+          "paper",
+          "ink",
+          "chalk",
+          "soft"
+        ],
+        "title": "Palette",
+        "description": "The resolved colours of the edition. A name here would need the style."
+      },
       "PaperOut": {
         "properties": {
           "id": {
@@ -7304,6 +7780,224 @@
         "title": "PluginOut",
         "description": "A loaded plugin from the catalog the worker writes."
       },
+      "Primitive": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "text",
+              "line",
+              "picture",
+              "rule",
+              "marks",
+              "rows"
+            ],
+            "title": "Type"
+          },
+          "x_px": {
+            "$ref": "#/components/schemas/Px"
+          },
+          "y_px": {
+            "$ref": "#/components/schemas/Px"
+          },
+          "w_px": {
+            "$ref": "#/components/schemas/Px"
+          },
+          "h_px": {
+            "$ref": "#/components/schemas/Px"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "masthead",
+              "title",
+              "credit",
+              "deck",
+              "heading",
+              "body",
+              "label",
+              "note",
+              "folio",
+              "picture",
+              "rule",
+              "marks",
+              "row"
+            ],
+            "title": "Role"
+          },
+          "cut": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cut",
+            "description": "The font cut for text."
+          },
+          "size_px": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Px"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "line_px": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Px"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/TextLine"
+            },
+            "type": "array",
+            "title": "Lines"
+          },
+          "item_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id"
+          },
+          "block_index": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Index"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which body block of the item this run prints."
+          },
+          "line_index": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Index"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note_n": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note N",
+            "description": "The note's number, 1..N in page order."
+          },
+          "tone": {
+            "$ref": "#/components/schemas/Tone",
+            "description": "Which palette slot this draws in.",
+            "default": "ink"
+          },
+          "group_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id",
+            "description": "The block group this run belongs to."
+          },
+          "alt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alt",
+            "description": "The words a picture or placeholder prints."
+          },
+          "marks_filled": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marks Filled",
+            "description": "A marks part's filled marks: which episode of its series this is (\u00a75)."
+          },
+          "marks_of": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marks Of",
+            "description": "How many marks a marks part draws: the series' length (\u00a75)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "x_px",
+          "y_px",
+          "w_px",
+          "h_px",
+          "role"
+        ],
+        "title": "Primitive",
+        "description": "One positioned thing on a page. The reader draws it and measures nothing."
+      },
+      "PrimitiveRef": {
+        "properties": {
+          "page_n": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Page N"
+          },
+          "index": {
+            "$ref": "#/components/schemas/Index"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "page_n",
+          "index"
+        ],
+        "title": "PrimitiveRef",
+        "description": "A primitive's address in the plan, used to state the document order."
+      },
       "ProfileTagReportOut": {
         "properties": {
           "profile_id": {
@@ -7330,6 +8024,54 @@
           "impacts"
         ],
         "title": "ProfileTagReportOut"
+      },
+      "Provenance": {
+        "properties": {
+          "engine": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Engine"
+          },
+          "engine_version": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Engine Version"
+          },
+          "style_name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Style Name"
+          },
+          "style_version": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Style Version"
+          },
+          "contract_versions": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "minProperties": 1,
+            "title": "Contract Versions",
+            "description": "One entry per contract: facts, editorial, style, page_plan."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "engine",
+          "engine_version",
+          "style_name",
+          "style_version",
+          "contract_versions"
+        ],
+        "title": "Provenance",
+        "description": "Which engine drew this plan, from which facts, style and contracts (\u00a72.10)."
+      },
+      "Px": {
+        "type": "integer",
+        "minimum": 0.0
       },
       "QuietSection": {
         "properties": {
@@ -7436,6 +8178,39 @@
           "motion"
         ],
         "title": "ReaderPrefsPayload"
+      },
+      "Reason": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "signal",
+              "limit"
+            ],
+            "title": "Kind"
+          },
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$",
+            "title": "Code"
+          },
+          "params": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonScalar"
+            },
+            "type": "object",
+            "title": "Params"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "code"
+        ],
+        "title": "Reason",
+        "description": "Why an item is in the edition: `{kind, code, params}`, never prose.\n\n`params` carries the values the style's sentence interpolates. The sentence\nitself lives in the style, so the same reason reads in any language and any\nstyle (`AGENTS.md`, structured reasons)."
       },
       "RecipeIn": {
         "properties": {
@@ -8096,6 +8871,10 @@
           "next_compose_at"
         ],
         "title": "ScheduleOut"
+      },
+      "SchemaVersion": {
+        "type": "string",
+        "const": "1"
       },
       "SecretStatus": {
         "properties": {
@@ -8896,6 +9675,36 @@
         ],
         "title": "TagsParams",
         "description": "The tags that decided the look, in the order the block names them."
+      },
+      "TextLine": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "width_px": {
+            "$ref": "#/components/schemas/Px"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text",
+          "width_px"
+        ],
+        "title": "TextLine",
+        "description": "One line, already broken by the composer, with its measured width."
+      },
+      "Tone": {
+        "type": "string",
+        "enum": [
+          "ink",
+          "chalk",
+          "accent",
+          "stock",
+          "soft",
+          "paper"
+        ]
       },
       "UpdateSettingsRequest": {
         "properties": {

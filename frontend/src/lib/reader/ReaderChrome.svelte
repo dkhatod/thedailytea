@@ -8,8 +8,7 @@
 	 * reader decides what shows, so a chrome change can never move the camera.
 	 */
 	import type { EditionPageData } from '../layout/types';
-	import EditionPage from '../layout/EditionPage.svelte';
-	import CuratedPrint from '../curated/Print.svelte';
+	import PrintEdition from './PrintEdition.svelte';
 
 	interface Props {
 		edgeHint: string | null;
@@ -32,15 +31,9 @@
 
 <p class="help" aria-hidden="true">{help}</p>
 
-<!-- Print is a separate output: white stock, black ink, semantic order. The two engines
-     print from the page source each one froze: a curated edition from its plan, a legacy
-     edition from its placements. -->
+<!-- Print is a separate output: white stock, black ink, semantic order. -->
 <div class="print-edition" aria-hidden="true">
-	{#if data.pagePlan}
-		<CuratedPrint plan={data.pagePlan} />
-	{:else}
-		<EditionPage {...data} />
-	{/if}
+	<PrintEdition {data} />
 </div>
 
 <style>

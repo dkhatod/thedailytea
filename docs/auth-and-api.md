@@ -106,8 +106,8 @@ URLs.
 |---|---|
 | Auth and account | signup, login, logout, `GET/PATCH /me`, change password, list and revoke sessions |
 | Papers | CRUD on `/profiles`, including schedule; `PUT .../layout` validates on save |
-| Preview and compose | `POST .../preview` (dry run, nothing stored); `POST .../editions` (compose now, **202** with a job ID, UI polls); `GET /jobs/{id}` (poll; the caller's own jobs, 404 otherwise) |
-| History | `GET .../editions`, `GET /editions/{id}`, `GET /editions/{id}/cuts` |
+| Preview and compose | `POST .../preview` (dry run, nothing stored); `POST .../editions` (compose now, **202** with a job ID, UI polls); `GET /jobs/{id}` (poll; the caller's own jobs, 404 otherwise; a failed job states `error` — the code — and `reason` — `{kind, code, params}`, e.g. the stage a curated paper could not be printed at) |
+| History | `GET .../editions`, `GET /editions/{id}`, `GET /editions/{id}/cuts`, `GET /editions/{id}/plan?frame=<id>` (one frame's page plan for a curated edition, the curated contract's own document; another reader's edition or an uncomposed frame is 404 — ADR-0089 §6) |
 | Saved reading | `GET /item-versions/{item_version_id}` (exact owned version); `GET /items/{item_id}/latest-version` (explicit latest-saved attachment; ADR-0027). Payload blocks are returned unchanged; foreign/missing targets are 404. `POST /items/search` (read-only JSON search; ADR-0028) pages all owned stored reading, including uncomposed and archived-source items, over deterministic latest versions. Literal keywords match title, current source name, summary and textual body/list blocks; result rows contain metadata only, no total count. |
 | Notebook appearance | `GET/PUT /notebook/prefs` (ADR-0026); authenticated account defaults, no device geometry. GET distinguishes no row from an unavailable service; `PUT ?only_if_unset=true` is atomic, explicit legacy import. |
 | Reader | `GET/PUT /reader/prefs`; `POST /editions/{id}/reads`, `DELETE /editions/{id}/reads/{item_id}`, `GET /editions/{id}/reads`; `GET /items/{item_version_id}/highlights`, `POST /highlights`, `PATCH /highlights/{id}`, `DELETE /highlights/{id}` |

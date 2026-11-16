@@ -157,8 +157,10 @@ def test_a_wide_notice_prints_its_notes_in_its_right_column(edition: str) -> Non
         ]
         bottom = max(part.y_px + part.height_px for part in words)
         assert notes[0].y_px == bottom, "the notes stack from the bottom of the words"
-        assert all(part.y_px + part.height_px <= max(one.y_px + one.height_px for one in section.head)
-                   for part in notes), "the head is as tall as its tallest column"
+        tallest = max(one.y_px + one.height_px for one in section.head)
+        assert all(part.y_px + part.height_px <= tallest for part in notes), (
+            "the head is as tall as its tallest column"
+        )
         assert not [item for item in section.items if item.note_n is not None], (
             "a railed note is not a column item too"
         )
@@ -175,7 +177,7 @@ def test_a_pairing_names_each_paired_item_on_its_own_row(edition: str) -> None:
     prints the rows, so each row's parts carry that item's id (`Part.line_ids`).
     """
     facts = load_facts()
-    pairings = [pairing for pairing in _plan(edition).pairings]
+    pairings = list(_plan(edition).pairings)
     checked = 0
     for section in build(edition):
         for item in section.items:

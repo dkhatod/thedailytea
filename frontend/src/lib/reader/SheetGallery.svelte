@@ -6,7 +6,6 @@
 	import { type DrawnPage } from '../layout/page';
 	import { type SheetBox } from './desk';
 	import Sheet from './Sheet.svelte';
-	import type { PagePlan } from '../curated/page-plan';
 
 	interface Props {
 		sheets: SheetBox[];
@@ -29,8 +28,6 @@
 		/** While true, sheets glide to a new desk position as the layout reflows. */
 		glide?: boolean;
 		onFollow: (page: string) => void;
-		/** The edition's page plan, when the curated engine composed it (ADR-0089 §7). */
-		plan?: PagePlan | null;
 	}
 
 	let {
@@ -49,7 +46,6 @@
 		sectionTitles,
 		glide = false,
 		onFollow,
-		plan = null
 	}: Props = $props();
 
 	// A default, not a required prop: the reader resolves these once and passes
@@ -69,7 +65,6 @@
 		>
 			<Sheet
 				{page}
-				{plan}
 				{edition}
 				width={sheet.w}
 				height={sheet.h}

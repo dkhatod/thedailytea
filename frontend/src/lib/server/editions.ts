@@ -134,12 +134,12 @@ export async function loadEdition(
 		readNextEdition(reader, token, slug)
 	]);
 	const edition = toEdition(detail);
+	// The plan is one page source among two, and it is fetched only when the engine that
+	// wrote it says so: a legacy edition never pays for a request it cannot use.
+	edition.pagePlan = await readPagePlan(reader, token, found.match.id, edition.composerVersion);
 	return {
 		slug,
 		edition,
-		// The plan is one page source among two, and it is fetched only when the engine
-		// that wrote it says so: a legacy edition never pays for a request it cannot use.
-		pagePlan: await readPagePlan(reader, token, found.match.id, edition.composerVersion),
 		editions: found.newest.map((s) => editionLink(s)),
 		hasMore: found.hasMore,
 		nextEdition,

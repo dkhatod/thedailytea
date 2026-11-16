@@ -429,11 +429,11 @@ def _one_notice(
     if not parts:
         raise FlowError(f"the notice for `{item.item_id}` rendered nothing")
     group_id = f"notice:{item.item_id}"
-    head = [replace(part, item_id=item.item_id, group_id=group_id) for part in parts]
-    head, railed = rail_beside(
+    named = tuple(replace(part, item_id=item.item_id, group_id=group_id) for part in parts)
+    placed, railed = rail_beside(
         state.style,
         state.cuts,
-        head,
+        named,
         notes,
         width_px=state.frame_width,
         gutter_px=state.gutter_px,
@@ -444,7 +444,7 @@ def _one_notice(
             name="album" if album else "notices",
             section_id="album" if album else "notices",
             items=tuple(items),
-            head=head,
+            head=tuple(placed),
             features=(item.item_id,),
             label=length_label(state.style, item),
         )

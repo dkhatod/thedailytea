@@ -81,6 +81,20 @@ NOT_PORTED: dict[str, str] = {
     ),
 }
 
+#: The rules that are the product's own, beyond the reference judge: `check.mjs` never had
+#: a row for them, and the sentence says what the page kit requires instead. They are rules
+#: all the same — `test_every_mapped_rule_exists_and_every_rule_is_mapped` holds them to the
+#: same set — so a new rule is either a ported row or a sentence here.
+PRODUCT_RULES: dict[str, str] = {
+    "furniture": (
+        "page kit §2: 'Nothing else may enter this band.' The running head's band and the "
+        "page foot's belong to the page's own furniture, and nothing from the flow may print "
+        "in them. The mockup drew both bands by hand, so `check.mjs` never had a row to catch "
+        "a cover line printed over its own folio — the owner's screenshot of 15 November is "
+        "the defect this rule finds."
+    ),
+}
+
 
 def check_mjs_rows() -> set[str]:
     """The row ids `check.mjs` prints, read out of the file itself."""
@@ -94,9 +108,20 @@ def test_the_mapping_names_every_row_check_mjs_prints() -> None:
 
 
 def test_every_mapped_rule_exists_and_every_rule_is_mapped() -> None:
-    """The map and the rules cannot drift apart, in either direction."""
+    """The map and the rules cannot drift apart, in either direction.
+    A rule is either a `check.mjs` row the engine ports, or one the page kit requires and the
+    reference judge never had — and it says which.
+    """
     ported = {row for row in CHECK_ROWS.values() if row not in NOT_PORTED}
-    assert ported == set(critic.RULES)
+    assert ported | set(PRODUCT_RULES) == set(critic.RULES)
+    assert not ported & set(PRODUCT_RULES), "a rule cannot be both a port and a product rule"
+
+
+def test_a_product_rule_names_what_the_page_kit_requires() -> None:
+    """A rule beyond `check.mjs` still has a source, and the source is named."""
+    for rule, why in PRODUCT_RULES.items():
+        assert rule in critic.RULES
+        assert len(why) > 40, rule
 
 
 def test_every_row_the_engine_does_not_port_names_why() -> None:

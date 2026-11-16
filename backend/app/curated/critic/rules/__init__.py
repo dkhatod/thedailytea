@@ -22,6 +22,7 @@ from .base import Context, RuleRow
 #: Every rule the critic runs, in the reference judge's own order.
 RULES = {
     "frame": space.frame,
+    "furniture": space.furniture,
     "overlap": space.overlap,
     "type": text.type_,
     "junk": text.junk,

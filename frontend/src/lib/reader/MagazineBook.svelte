@@ -8,7 +8,6 @@
 	import { type DrawnPage } from '../layout/page';
 	import CoverPage from './CoverPage.svelte';
 	import Sheet from './Sheet.svelte';
-	import type { PagePlan } from '../curated/page-plan';
 
 	interface Props {
 		flip: Flip | null;
@@ -23,36 +22,20 @@
 		targetKey: string | null;
 		onOpen: (index: number, el: HTMLElement) => void;
 		onFollow: (page: string) => void;
-		/** The edition's page plan, when the curated engine composed it (ADR-0089 §7). */
-		plan?: PagePlan | null;
 	}
-	let {
-		flip,
-		cover,
-		narrow,
-		pageSize,
-		book,
-		spread,
-		edition,
-		pages,
-		grid,
-		targetKey,
-		onOpen,
-		onFollow,
-		plan = null
-	}: Props = $props();
+	let { flip, cover, narrow, pageSize, book, spread, edition, pages, grid, targetKey, onOpen, onFollow }: Props =
+		$props();
 </script>
 
 {#snippet pageFace(ref: PageRef)}
 	{#if ref === 'cover'}
-		<CoverPage {edition} {pages} {pageSize} grid={grid} onOpen={onOpen} {plan} />
+		<CoverPage {edition} {pages} {pageSize} grid={grid} onOpen={onOpen} />
 	{:else if ref === 'inside'}
 		<div class="blank-sheet" aria-hidden="true"></div>
 	{:else if typeof ref === 'number' && pages[ref]}
 		{@const page = pages[ref] as DrawnPage}
 		<Sheet
 			{page}
-			{plan}
 			{edition}
 			width={pageSize.w}
 			height={pageSize.h}
