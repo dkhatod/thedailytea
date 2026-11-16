@@ -21,8 +21,9 @@ from typing import Any
 
 import pytest
 
+from app.curated.contracts.editorial import Extent
 from app.curated.contracts.facts import When
-from app.curated.flow.blocks import height_of, render
+from app.curated.flow.blocks import BlockContext, height_of, render
 from app.curated.flow.book import cuts_for
 from app.curated.flow.errors import FlowError
 from app.curated.flow.furniture import (
@@ -34,7 +35,7 @@ from app.curated.flow.furniture import (
     foot,
 )
 from app.curated.flow.furniture.head import FOLIO_BOTTOM_PX, head, inset, print_box
-from app.curated.flow.furniture.words import number_words
+from app.curated.flow.furniture.words import edition_words, number_words
 from app.curated.styles import load_style
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
 
@@ -130,6 +131,79 @@ def test_the_cover_s_content_stands_above_the_folio_s_line() -> None:
         page = _cover(key)
         deepest = max(p.y_px + p.h_px for p in page.primitives)
         assert deepest <= folio_top, (key, deepest)
+
+
+def test_a_rundown_edition_s_cover_shows_the_rundown_s_first_rows() -> None:
+    """The owner's decision (§8.0) and the manager's review of 16 Nov: a cover, not a void.
+
+    With no lead the page prints the masthead and its date line, the edition's own statement,
+    the rundown's first five rows in the cover's list style (title, source, minutes), the line
+    that says where the rest are, and the minutes — and it fills its page.
+    """
+    style = load_style()
+    facts = load_facts()
+    plan = _plan("heavy").model_copy(
+        update={"lead": None, "features": [], "extent": Extent(read=0, watch=0, listen=0)}
+    )
+    page = cover_page(style, plan, facts, cuts_for(style), FRAME, refs={})
+    text = " ".join(line.text for primitive in page.primitives for line in primitive.lines)
+    assert "The Daily Tea" in text
+    assert "A rundown edition." in text
+    assert "The lead" not in text, "a rundown edition has no lead"
+    rows = [primitive for primitive in page.primitives if primitive.group_id == "cover:rundown"]
+    listed = list(dict.fromkeys(primitive.item_id for primitive in rows))
+    assert len(listed) == 5, listed
+    expected = [item_id for group in plan.rundown for item_id in group.item_ids][:5]
+    assert listed == expected, (listed, expected)
+    for item_id in listed:
+        assert facts[item_id].creator.name in text
+    assert "items, page 2" in text, "it says where every other item is"
+    assert "minutes to read now" in text
+    box = print_box(style, FRAME, "cover")
+    deepest = max(primitive.y_px + primitive.h_px for primitive in page.primitives)
+    assert deepest <= box.bottom_px, deepest
+    assert deepest > box.bottom_px - 120, f"the cover fills its page: {deepest} of {box.bottom_px}"
+    assert page.finding is None, page.finding
+
+
+def test_a_rundown_edition_s_cover_fits_a_narrow_frame_too() -> None:
+    """On the phone the same cover prints fewer rows rather than running over its folio.
+
+    The rows are the only part of a rundown cover that can give way: the masthead, the date
+    line and the statement are the edition's name. So the page keeps what fits and says so.
+    """
+    style = load_style()
+    facts = load_facts()
+    phone = next(frame for frame in style.frames if frame.frame_id == "phone")
+    plan = _plan("heavy").model_copy(
+        update={"lead": None, "features": [], "extent": Extent(read=0, watch=0, listen=0)}
+    )
+    page = cover_page(style, plan, facts, cuts_for(style), phone, refs={})
+    box = print_box(style, phone, "cover")
+    deepest = max(primitive.y_px + primitive.h_px for primitive in page.primitives)
+    assert deepest <= box.bottom_px, (deepest, box.bottom_px)
+    rows = {
+        primitive.item_id for primitive in page.primitives if primitive.group_id == "cover:rundown"
+    }
+    assert 0 < len(rows) <= 5, rows
+
+
+def test_the_cover_s_date_line_is_set_in_chalk() -> None:
+    """On a stocked page the small date line prints in chalk: gold on green is illegible."""
+    style = load_style()
+    head = render(
+        style,
+        "cover-head",
+        BlockContext(values=edition_words(style, _plan("heavy"))),
+        FRAME.content_px,
+        cuts_for(style),
+    )
+    date_line = next(part for part in head if "For" in " ".join(line.text for line in part.lines))
+    assert date_line.tone == "chalk", date_line.tone
+    assert date_line.size_px >= 12, "the date line is legible: the reference sets 12 px"
+    assert date_line.cut == load_style().fonts["fraunces-600-opsz44"].metrics_id, (
+        "in the display face, as the reference sets its dateline"
+    )
 
 
 def test_a_rundown_edition_s_cover_names_the_edition_and_no_lead() -> None:
@@ -228,6 +302,33 @@ def test_in_all_omits_a_zero_cell() -> None:
         assert not [cell for cell in cells if cell.startswith("0 ")], (key, cells)
     morning = next(p for p in load_editions() if p.edition_id == EDITIONS["morning"])
     assert number_words(morning, facts)["numbers.in_all"] == "5 to read, 24 to watch, 2 coming up"
+
+
+def test_a_rundown_edition_s_numbers_count_the_whole_pool() -> None:
+    """§5: the numbers come from the whole pool. A rundown edition states no extent of its own.
+
+    With no features the plan's extent is three zeros, so `In all` printed an empty value under
+    a printed label. The minutes are in the pool, so the line counts them.
+    """
+    style = load_style()
+    facts = load_facts()
+    from app.curated.contracts.editorial import Extent
+
+    plan = _plan("heavy").model_copy(
+        update={"lead": None, "features": [], "extent": Extent(read=0, watch=0, listen=0)}
+    )
+    words = number_words(plan, facts)
+    assert words["numbers.in_all"], "a rundown edition still counts its minutes"
+    assert "to read" in words["numbers.in_all"]
+    panel = end_panel(style, plan, facts, cuts_for(style), FRAME, room_px=600)
+    text = " ".join(line.text for part in panel.primitives for line in part.lines)
+    assert "In all" in text
+    row = {
+        primitive.group_id
+        for primitive in panel.primitives
+        if primitive.group_id and primitive.group_id.startswith("numbers:")
+    }
+    assert "numbers:in_all" in row
 
 
 def test_the_end_panel_names_the_three_computed_facts() -> None:

@@ -191,6 +191,13 @@
       "grow": 1.6,
       "max_width_px": 646,
       "column_fixed": false
+    },
+    {
+      "picture_kind": "unspecified",
+      "aspect": "3:2",
+      "shrink": 0.6,
+      "grow": 1.6,
+      "column_fixed": false
     }
   ],
   "fit": {

@@ -59,7 +59,7 @@ def build_facts(version: StoredVersion) -> ItemFacts:
         kind=draft.kind,
         title=trimmed,
         title_edits=list(edits),
-        body_edits=[BodyEdit(kind="chrome", text=label) for label in draft.body_edits],
+        body_edits=[BodyEdit(kind=kind, text=text) for kind, text in draft.body_edits],
         creator=Creator(creator_id=creator_id(version.source_id, maker), name=maker),
         outlet=version.outlet,
         deck=deck(draft.summary, draft.body),

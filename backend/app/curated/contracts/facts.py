@@ -75,8 +75,8 @@ class TitleEdit(CuratedModel):
     text: str = Field(min_length=1, description="The words removed, with their separator.")
 
 
-#: Why the builder removed a paragraph from a body (DK0378, 16 November 2026).
-type BodyEditKind = Literal["chrome"]
+#: Why the builder removed a paragraph or a picture from a body (DK0378, 16 November 2026).
+type BodyEditKind = Literal["chrome", "promo", "links", "duplicate_picture"]
 
 
 class BodyEdit(CuratedModel):
@@ -89,7 +89,10 @@ class BodyEdit(CuratedModel):
     """
 
     kind: BodyEditKind
-    text: str = Field(min_length=1, description="The paragraph removed, as the feed wrote it.")
+    text: str = Field(
+        min_length=1,
+        description="The paragraph removed as the source wrote it, or a picture's address.",
+    )
 
 
 class When(CuratedModel):

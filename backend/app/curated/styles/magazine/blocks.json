@@ -1182,8 +1182,9 @@
             },
             {
               "type": "text",
-              "style": "label",
+              "style": "cover-date",
               "text": "{edition.date}   {edition.label}   For {reader.name}",
+              "tone": "chalk",
               "glue": {
                 "min_px": 16,
                 "ideal_px": 16,
@@ -1304,6 +1305,74 @@
               }
             }
           ]
+        }
+      ]
+    },
+    "cover-rundown-row": {
+      "needs": [
+        "title",
+        "creator"
+      ],
+      "primitives": [
+        {
+          "type": "text",
+          "style": "cover-line-title",
+          "text": "{item.title}",
+          "glue": {
+            "min_px": 8,
+            "ideal_px": 8,
+            "max_px": 8
+          }
+        },
+        {
+          "type": "text",
+          "style": "meta",
+          "text": "{item.creator}   {item.length}",
+          "glue": {
+            "min_px": 4,
+            "ideal_px": 4,
+            "max_px": 4
+          }
+        }
+      ]
+    },
+    "cover-rundown-open": {
+      "needs": [],
+      "primitives": [
+        {
+          "type": "text",
+          "style": "statement",
+          "text": "{edition.statement}"
+        }
+      ]
+    },
+    "cover-rundown-more": {
+      "needs": [],
+      "primitives": [
+        {
+          "type": "text",
+          "style": "meta",
+          "text": "All {edition.items} items, page {contents.page}",
+          "glue": {
+            "min_px": 6,
+            "ideal_px": 6,
+            "max_px": 6
+          }
+        }
+      ]
+    },
+    "cover-minutes": {
+      "needs": [],
+      "primitives": [
+        {
+          "type": "text",
+          "style": "meta",
+          "text": "{edition.minutes}",
+          "glue": {
+            "min_px": 16,
+            "ideal_px": 16,
+            "max_px": 16
+          }
         }
       ]
     },

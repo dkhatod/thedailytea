@@ -426,6 +426,113 @@ def test_link_chrome_alone_leaves_a_whole_body_whole() -> None:
     assert [edit.text for edit in facts.body_edits] == ["Comments"]
 
 
+# --- A publisher's promotion (rule 6) -----------------------------------------
+
+
+def test_a_body_picture_that_repeats_the_item_picture_is_dropped() -> None:
+    """A cover picture drawn again on page three is one box twice, and a wasted hole."""
+    payload = rss(
+        image={"url": "https://ichef.bbci.co.uk/news/abc.jpg?width=240", "alt": ""},
+        body=[
+            {"kind": "paragraph", "text": "The boat joins the morning run."},
+            {
+                "kind": "image",
+                "url": "https://ichef.bbci.co.uk/news/abc.jpg?width=800",
+                "alt": "A boat",
+            },
+        ],
+    )
+    facts = build_facts(version("rss", payload))
+    assert [block.kind for block in facts.body] == ["paragraph"]
+    assert [(edit.kind, edit.text) for edit in facts.body_edits] == [
+        ("duplicate_picture", "https://ichef.bbci.co.uk/news/abc.jpg?width=800")
+    ]
+
+
+def test_a_body_picture_of_another_photograph_stays() -> None:
+    """Negative control: the query string is ignored, the photograph is not."""
+    payload = rss(
+        image={"url": "https://ichef.bbci.co.uk/news/abc.jpg?width=240", "alt": ""},
+        body=[
+            {"kind": "paragraph", "text": "The boat joins the morning run."},
+            {
+                "kind": "image",
+                "url": "https://ichef.bbci.co.uk/news/quay.jpg?width=800",
+                "alt": "A quay",
+            },
+        ],
+    )
+    facts = build_facts(version("rss", payload))
+    assert [block.kind for block in facts.body] == ["paragraph", "image"]
+    assert facts.body_edits == []
+
+
+def test_a_video_promo_line_is_dropped_and_recorded() -> None:
+    """A description's call to action is the publisher's, not the video's content."""
+    said = (
+        "Subscribe to our channel and turn on notifications so you don't miss any videos: "
+        "http://goo.gl/0bsAjO"
+    )
+    payload = youtube(
+        body=[
+            {"kind": "paragraph", "text": "The gorilla was found in Gabon."},
+            {"kind": "paragraph", "text": said},
+        ]
+    )
+    facts = build_facts(version("youtube", payload))
+    assert [block.text for block in facts.body] == ["The gorilla was found in Gabon."]
+    assert [(edit.kind, edit.text) for edit in facts.body_edits] == [("promo", said)]
+
+
+def test_a_podcast_plug_is_dropped() -> None:
+    """The one sentence a video description ends with to send the reader elsewhere."""
+    said = "Hear more about it on Explain It To Me, wherever you get your podcasts."
+    payload = youtube(body=[{"kind": "paragraph", "text": said}])
+    assert build_facts(version("youtube", payload)).body == []
+
+
+def test_a_prose_paragraph_that_mentions_a_podcast_stays() -> None:
+    """Negative control: a guest is a podcast host, and the paragraph is the story."""
+    said = (
+        "Rachelle Hampton is a writer and a co-owner at the magazine, and the host of a podcast "
+        "of anonymous listener-submitted stories about everyday drama, which she says is the "
+        "most interesting work she has done in years and the reason she left her last job."
+    )
+    payload = rss(body=[{"kind": "paragraph", "text": said}])
+    facts = build_facts(version("rss", payload))
+    assert [block.text for block in facts.body] == [said]
+    assert facts.body_edits == []
+
+
+def test_a_paragraph_of_bare_links_is_dropped_and_recorded() -> None:
+    """A line of store links is a way out of the article, not a paragraph of it."""
+    said = (
+        "Apple App Store: https://apps.apple.com/us/app/vox-news-video-podcasts/id6760492732 "
+        "Google Play Store: https://play.google.com/store/apps/details?id=com.voxmedia.vox"
+    )
+    payload = youtube(
+        body=[
+            {"kind": "paragraph", "text": "The app brings the work together."},
+            {"kind": "paragraph", "text": said},
+        ]
+    )
+    facts = build_facts(version("youtube", payload))
+    assert [block.text for block in facts.body] == ["The app brings the work together."]
+    assert [(edit.kind, edit.text) for edit in facts.body_edits] == [("links", said)]
+
+
+def test_a_prose_paragraph_with_a_link_at_its_end_stays() -> None:
+    """Negative control: a paragraph is prose when it says something besides the address."""
+    said = (
+        "The board met on Tuesday and agreed to add the sailing after the ferry company "
+        "published its timetable, which you can read here: https://harbournotes.example/tt"
+    )
+    payload = rss(body=[{"kind": "paragraph", "text": said}])
+    facts = build_facts(version("rss", payload))
+    assert [block.text for block in facts.body] == [said]
+    assert facts.body_edits == []
+
+
 # --- Kind, series and episode (rule 2) ----------------------------------------
 
 

@@ -21,17 +21,18 @@ def draft(version: StoredVersion) -> Draft:
     """A video: its stated length in seconds, and its channel as the maker."""
     payload = version.payload
     video = mapping(payload.get("video"))
-    body = cleaned(payload.get("body"))
+    picture = video_still(payload, video)
+    body = cleaned(payload.get("body"), lead=picture.url if picture is not None else None)
     summary = summary_of(payload)
     return Draft(
         kind="video",
         body=body.blocks,
-        body_edits=body.chrome,
+        body_edits=body.edits,
         creator=text(payload.get("author")) or text(video.get("channel_title")),
         language=text(payload.get("language")) or text(video.get("default_language")),
         text_extent=extent(body, summary, whole=None),
         summary=summary,
         stated_seconds=positive(video.get("duration_s")),
         stated_unit="watch",
-        picture=video_still(payload, video),
+        picture=picture,
     )

@@ -22,7 +22,7 @@ from app.curated.typeset import Cut
 
 from ..blocks import Part, height_of
 from ..pieces import item_words
-from .head import print_box
+from .head import PageBox, print_box
 from .page import blank, other_features, own, render, stack, written
 from .words import edition_words, fact
 
@@ -40,20 +40,19 @@ def cover_page(
     """The cover: the lead once, every other feature with its page, and the minutes (§5).
 
     A **rundown edition** has no lead and no features (§8.0, the owner's decision): its cover
-    is the masthead, the date line, the edition statement and the rundown's count, and the
-    minutes. Nothing else prints, because there is no lead to name and no list to keep.
+    is the masthead, the date line, the edition statement, the first rows of the rundown
+    themselves, the line that says where the rest are, and the minutes. A masthead over a void
+    is not a cover (the manager's review, 16 November), so the paper shows what it has.
     """
-    lead = fact(facts, plan.lead) if plan.lead else None
     pages = dict(refs or {})
     box = print_box(style, frame, "cover")
+    if plan.lead is None:
+        return _rundown(style, plan, facts, cuts, frame, box, pages, n=n)
+    lead = fact(facts, plan.lead)
     room = box.height_px
-    head = render(style, "cover-head", edition_words(style, plan), frame.content_px, cuts)
-    body = (
-        render(style, "cover-lead", item_words(style, lead), frame.content_px, cuts, item=lead)
-        if lead is not None
-        else []
-    )
-    tail = render(style, "cover-end", edition_words(style, plan), frame.content_px, cuts)
+    head = render(style, "cover-head", edition_words(style, plan, facts), frame.content_px, cuts)
+    body = render(style, "cover-lead", item_words(style, lead), frame.content_px, cuts, item=lead)
+    tail = render(style, "cover-end", edition_words(style, plan, facts), frame.content_px, cuts)
     lines: list[list[Part]] = []
     listed: list[str] = []
     for item_id in other_features(style, plan):
@@ -123,6 +122,112 @@ def cover_page(
         refs={item_id: pages.get(item_id, 0) for item_id in listed[: len(kept)]},
         finding=finding,
     )
+
+
+#: The page map's key for the rundown (`flow.book.RUNDOWN`), which the cover names.
+RUNDOWN_KEY = "_rundown"
+
+#: How many of the rundown's first rows a rundown edition's cover shows (§5).
+COVER_RUNDOWN_ROWS = 5
+
+
+def _rundown(
+    style: Style,
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    cuts: Mapping[str, Cut],
+    frame: Frame,
+    box: PageBox,
+    pages: Mapping[str, int],
+    *,
+    n: int,
+) -> Page:
+    """A rundown edition's cover: the masthead, the statement, the first rows, the rest's page.
+
+    The page kit's cover order without a lead: the masthead and its date line, the edition's
+    own statement, then the rundown's first rows in the cover's list style (title, source,
+    minutes), the line that says where every other item is, and the minutes. The spare height
+    is spread as the other cover spreads it, so the page never ends in a void.
+    """
+    head = render(style, "cover-head", edition_words(style, plan, facts), frame.content_px, cuts)
+    opening = render(
+        style, "cover-rundown-open", edition_words(style, plan, facts), frame.content_px, cuts
+    )
+    rows: list[list[Part]] = []
+    listed: list[str] = []
+    for item_id in _first_rows(plan, COVER_RUNDOWN_ROWS):
+        item = fact(facts, item_id)
+        rows.append(
+            render(
+                style,
+                "cover-rundown-row",
+                item_words(style, item),
+                frame.content_px,
+                cuts,
+                item=item,
+            )
+        )
+        listed.append(item_id)
+    more = render(
+        style,
+        "cover-rundown-more",
+        {**edition_words(style, plan, facts), "contents.page": str(pages.get(RUNDOWN_KEY, 2))},
+        frame.content_px,
+        cuts,
+    )
+    minutes = render(
+        style, "cover-minutes", edition_words(style, plan, facts), frame.content_px, cuts
+    )
+    parts = stack([head, opening, *rows, more, minutes])
+    # The rows are the only part of this cover that may give way: the masthead, the date line
+    # and the statement are the edition's name. A narrow frame prints fewer teasers and says so.
+    finding: Reason | None = None
+    while rows and height_of(parts) > box.height_px:
+        rows.pop()
+        listed.pop()
+        finding = Reason(
+            kind="limit",
+            code="fit.cover_rundown_cut",
+            params={"rows": len(rows), "asked": COVER_RUNDOWN_ROWS},
+        )
+        parts = stack([head, opening, *rows, more, minutes])
+    spread(parts, box.height_px)
+    owners = [
+        *blank(head),
+        *blank(opening),
+        *(
+            name
+            for row, item_id in zip(rows, listed, strict=False)
+            for name in own(row, item_id, "cover:rundown")
+        ),
+        *blank(more),
+        *blank(minutes),
+    ]
+    primitives, _ = written(parts, frame, owners=owners, top_px=box.top_px)
+    return Page(
+        n=n,
+        role="cover",
+        section="cover",
+        stock=True,
+        air=True,
+        slack_px=0,
+        primitives=primitives,
+        feats=[],
+        refs={item_id: pages.get(item_id, 0) for item_id in listed},
+        finding=finding,
+    )
+
+
+def _first_rows(plan: EditorialPlan, count: int) -> list[str]:
+    """The rundown's first `count` items, in the plan's own order (the editor's by weight)."""
+    out: list[str] = []
+    for group in plan.rundown:
+        for item_id in group.item_ids:
+            if item_id not in out:
+                out.append(item_id)
+            if len(out) == count:
+                return out
+    return out
 
 
 def _fitted(

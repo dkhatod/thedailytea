@@ -507,7 +507,7 @@ def _picture(
     if picture is None:
         return None
     width = _picture_width(style, primitive, ctx, w_px)
-    shrink = _shrink(_shape(style, picture))
+    shrink = _shrink(aspect_of(style, picture))
     if primitive.crop is not None:
         shrink *= 1 - primitive.crop
     return Part(
@@ -594,7 +594,7 @@ def _marks(ctx: BlockContext) -> tuple[int | None, int | None]:
     return item.episode, item.of
 
 
-def _shape(style: Style, picture: Picture) -> str:
+def aspect_of(style: Style, picture: Picture) -> str:
     """A picture's shape: what its facts state, else its kind's style row (§5a).
 
     The facts state an aspect when the source did, and `px_w`/`px_h` when ingest measured the

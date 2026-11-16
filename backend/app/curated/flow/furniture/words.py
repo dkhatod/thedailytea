@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 
 from app.curated.contracts.common import Reason
-from app.curated.contracts.editorial import EditorialPlan
+from app.curated.contracts.editorial import EditorialPlan, Extent
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style
 
@@ -20,10 +20,16 @@ from ..errors import FlowError
 NUMBER_KEYS = ("longest", "shortest", "in_all")
 
 
-def edition_words(style: Style, plan: EditorialPlan) -> dict[str, str]:
-    """The words the cover, the contents and the end panel print about the edition (§4)."""
+def edition_words(
+    style: Style, plan: EditorialPlan, facts: Mapping[str, ItemFacts] | None = None
+) -> dict[str, str]:
+    """The words the cover, the contents and the end panel print about the edition (§4).
+
+    `facts` is only needed for a rundown edition, whose plan states no extent of its own (see
+    `extent_of`).
+    """
     labels = style.labels
-    extent = plan.extent
+    extent = extent_of(plan, facts)
     minutes = [
         f"{value} {labels.get(f'extent.{name}', name)}"
         for name, value in (
@@ -46,6 +52,7 @@ def edition_words(style: Style, plan: EditorialPlan) -> dict[str, str]:
         "edition.label": plan.label,
         "reader.name": plan.inputs.reader_name,
         "edition.statement": statement,
+        "edition.items": str(len(pool(plan))),
         "edition.minutes": "   ".join(minutes),
         "rundown.count": count(style, plan.counts.rundown),
         "rundown.more": labels.get("rundown.more", "{n} more items").replace(
@@ -94,7 +101,7 @@ def number_words(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> dict[st
     shortest = min(timed, key=_minutes_of)
     # "In all" is the edition's own extent in minutes, the same numbers the cover prints
     # with their labels (page kit §5: `31 to read, 71 to watch, ...`), never a count of items.
-    extent = plan.extent
+    extent = extent_of(plan, facts)
     # The owner's rule of 15 November: a zero cell is not printed, exactly as the cover
     # omits a zero from its minutes line. The critic reads the same rule, so a new cell here
     # is a change in `critic/reading.py::computed_numbers` too.
@@ -109,6 +116,33 @@ def number_words(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> dict[st
         "numbers.shortest": f"{shortest.title}, {_minutes(shortest)}",
         "numbers.in_all": ", ".join(f"{value} {what}" for value, what in cells if value > 0),
     }
+
+
+def extent_of(plan: EditorialPlan, facts: Mapping[str, ItemFacts] | None = None) -> Extent:
+    """The edition's own size in minutes: the plan's, or the pool's for a rundown edition.
+
+    A rundown edition has no features, so its plan states three zeros and both the cover's
+    minutes line and the end panel's `In all` printed nothing. The minutes are in the pool, so
+    they are counted in the plan's own rundown groups (page kit §5, "from the whole pool").
+    The plan should state this itself; until it does, this is the one place the fallback lives.
+    """
+    if (
+        plan.lead is None
+        and facts is not None
+        and not any((plan.extent.read, plan.extent.watch, plan.extent.listen))
+    ):
+        counted = {
+            group.group_id: sum(
+                _minutes_of(facts[item_id]) if item_id in facts else 0 for item_id in group.item_ids
+            )
+            for group in plan.rundown
+        }
+        return Extent(
+            read=counted.get("read", 0),
+            watch=counted.get("watch", 0),
+            listen=counted.get("listen", 0),
+        )
+    return plan.extent
 
 
 def pool(plan: EditorialPlan) -> list[str]:

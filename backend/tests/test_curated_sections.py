@@ -180,6 +180,57 @@ def test_a_notice_s_head_states_the_marks_of_its_series(edition: str) -> None:
 
 
 @pytest.mark.parametrize("edition", KEYS)
+def _row_style(shape: str):
+    """The magazine's style with the row an unsized picture of any kind takes (§5a)."""
+    from app.curated.contracts.style import PictureStretch
+
+    style = load_style()
+    return style.model_copy(
+        update={
+            "picture_stretch": [
+                one
+                for one in style.picture_stretch
+                if one.picture_kind != "unspecified"
+            ]
+            + [PictureStretch(picture_kind="unspecified", shrink=0.6, grow=1.6, aspect=shape)]
+        }
+    )
+
+
+def _unsized(item: Any) -> Any:
+    """The item's own picture with nothing stated about its shape (a real feed's picture)."""
+    assert item.picture is not None
+    bare = item.picture.model_copy(update={"aspect": None, "px_w": None, "px_h": None})
+    return item.model_copy(update={"picture": bare})
+
+
+def test_an_unsized_picture_takes_its_style_shape_where_a_block_is_chosen() -> None:
+    """§5a: every path that asks a picture's shape asks the style, not the facts alone.
+
+    The lead's head block is chosen by the picture's shape (`flow.js`'s `leadHead`: a tall
+    picture narrows the head). A picture whose facts state nothing must be read at the style's
+    shape, or the opener picks the wide block for a picture the page draws 3:2 (or tall).
+    """
+    from app.curated.flow.leadhead import lead_block
+
+    style = _row_style("2:3")
+    pictured = next(item for item in load_facts().values() if item.picture is not None)
+    assert lead_block(style, _unsized(pictured), "lead-head") == "lead-head-tall"
+
+def test_an_unsized_notice_is_arranged_by_its_style_shape() -> None:
+    """§7.4: a run of notices is arranged by picture shape, and the style states the shape.
+
+    A notice whose facts state no aspect used to count as `none` (no picture shape at all), so
+    a run mixed shapes that print the same. With the style's row the run sees what the page
+    draws: 3:2 is a wide picture, so it pairs with wide ones.
+    """
+    from app.curated.flow.notices import _shape as notice_shape
+
+    style = _row_style("3:2")
+    pictured = next(item for item in load_facts().values() if item.picture is not None)
+    assert notice_shape(style, _unsized(pictured)) == "wide"
+
+@pytest.mark.parametrize("edition", KEYS)
 def test_a_wide_notice_prints_its_notes_in_its_right_column(edition: str) -> None:
     """§5, `flow.js`'s `wideHead`: a notice's notes stand under its words, beside the picture.
 

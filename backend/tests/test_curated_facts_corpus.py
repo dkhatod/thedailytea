@@ -23,7 +23,7 @@ import pytest
 
 from app.curated.contracts.facts import ItemFacts
 from app.curated.facts import FactsError, StoredVersion, build_facts
-from app.curated.facts.clean import chrome_kind
+from app.curated.facts.clean import chrome_kind, promotion_kind, same_picture
 from app.curated.facts.words import count_words
 
 #: An HTML entity a feed escaped: `&#8217;`, `&nbsp;`, `&amp;`.
@@ -162,6 +162,33 @@ def test_a_real_body_that_says_it_withheld_text_is_an_excerpt(
         said = {edit.text.casefold().strip(" .!") for edit in facts.body_edits}
         if said & {"read full article", "read the full article", "continue reading", "read more"}:
             assert facts.text_extent == "excerpt", f"{plugin}: {facts.item_id}"
+
+
+def test_no_real_body_repeats_the_item_s_picture(built: list[tuple[str, ItemFacts]]) -> None:
+    """The cover's photograph drawn again inside the body is one box twice (review 2, item 1)."""
+    for _, facts in built:
+        if facts.picture is None or facts.picture.url is None:
+            continue
+        for block in facts.body:
+            if block.picture is None or block.picture.url is None:
+                continue
+            assert not same_picture(block.picture.url, facts.picture.url), facts.item_id
+
+
+def test_no_real_body_prints_a_promotion(built: list[tuple[str, ItemFacts]]) -> None:
+    """A description keeps its prose: no call to action, no plug line, no bare links."""
+    for plugin, facts in built:
+        for block in facts.body:
+            assert promotion_kind(block.text) is None, f"{plugin}: {facts.item_id}"
+
+
+def test_a_real_removal_names_its_kind(built: list[tuple[str, ItemFacts]]) -> None:
+    """Every drop is a fact with one of the kinds the contract states."""
+    kinds = {"chrome", "promo", "links", "duplicate_picture"}
+    for _, facts in built:
+        for edit in facts.body_edits:
+            assert edit.kind in kinds
+            assert edit.text.strip()
 
 
 def test_an_unknown_plugin_is_refused_by_name() -> None:

@@ -21,7 +21,7 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style
 from app.curated.typeset import Cut
 
-from .blocks import BlockContext, Part, height_of, render
+from .blocks import BlockContext, Part, aspect_of, height_of, render
 from .columns import Item
 from .errors import FlowError
 from .furniture.words import previously_words
@@ -114,9 +114,13 @@ def lead_block(style: Style, item: ItemFacts, block_name: str | None) -> str:
     picture's slot; the edition's scale still moves it by a quarter a step.
     """
     picture = item.picture
-    if picture is None or picture.aspect is None:
+    if picture is None:
         return block_name or "lead-head"
-    across, down = (int(side) for side in picture.aspect.split(":"))
+    # The shape the page will draw: the facts' own, or the style's row for an unsized kind
+    # (§5a). Reading `picture.aspect` alone sent an unsized picture to the wide block while a
+    # tall or square one printed - the opener's box and its block disagreed.
+    shape = aspect_of(style, picture)
+    across, down = (int(side) for side in shape.split(":"))
     ratio = down / across
     for name in ("lead-head-tall", "lead-head-square", block_name):
         if name in style.blocks:

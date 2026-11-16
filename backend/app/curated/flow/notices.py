@@ -22,7 +22,7 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style
 from app.curated.typeset import Cut
 
-from .blocks import BlockContext, Part, render
+from .blocks import BlockContext, Part, aspect_of, render
 from .columns import Item
 from .errors import FlowError
 from .furniture.words import previously_words
@@ -78,7 +78,7 @@ class Notices:
             sections.extend(self.flush())
             sections.append(self._alone((feature, item, list(notes)), album=True))
             return sections
-        if self.run and _shape(self.run[-1][1]) != _shape(item):
+        if self.run and _shape(self.style, self.run[-1][1]) != _shape(self.style, item):
             sections.extend(self.flush())
         self.run.append((feature, item, list(notes)))
         return sections
@@ -178,11 +178,16 @@ class Notices:
         }
 
 
-def _shape(item: ItemFacts) -> str:
-    """A notice's picture shape, which is how a run of notices is arranged (§7.4)."""
-    aspect = item.picture.aspect if item.picture is not None else None
-    if aspect is None:
+def _shape(style: Style, item: ItemFacts) -> str:
+    """A notice's picture shape, which is how a run of notices is arranged (§7.4).
+
+    The shape is the one the page draws: what the facts state, else the style's row for the
+    picture's kind, else its row for an unstated kind. A notice with no picture at all is
+    `none`, and the run pairs it with the next notice that has none.
+    """
+    if item.picture is None:
         return "none"
+    aspect = aspect_of(style, item.picture)
     across, down = (int(side) for side in aspect.split(":"))
     return "wide" if down / across < 0.8 else "tall"
 

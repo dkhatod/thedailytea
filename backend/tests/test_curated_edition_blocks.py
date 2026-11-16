@@ -116,6 +116,23 @@ def test_a_marks_row_with_no_episode_says_nothing() -> None:
     assert (marks.marks_filled, marks.marks_of) == (None, None)
 
 
+def test_an_unsized_picture_gets_the_owner_s_3_2() -> None:
+    """§5a, the owner's decision of 16 November: a picture with no stated shape prints 3:2.
+
+    A real day's body pictures often state no size at all. The style names the shape an
+    unstated picture of a kind gets, and the row for an unstated *kind* is the last word; a
+    stated shape always wins.
+    """
+    from app.curated.contracts.style import UNSPECIFIED_PICTURE
+
+    row = style().stretch_for(UNSPECIFIED_PICTURE)
+    assert row is not None, "the style names the shape an unstated picture gets"
+    assert row.aspect == "3:2", row.aspect
+    assert style().aspect_for(None, None) == "3:2"
+    assert style().aspect_for("photograph", None) == "3:2", "no row for the kind states a shape"
+    assert style().aspect_for("photograph", "16:9") == "16:9", "a stated shape always wins"
+
+
 #: The style block a notice of each kind prints in, and the picture width flow.js's `wideHead`
 #: gives it: 306 px for a wide picture, 230 for a square one, 200 for a tall one (§5a). The
 #: kinds' pictures have one shape each (an episode's key art 2:3, a sleeve 1:1, a still 16:9),

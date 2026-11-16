@@ -21,15 +21,16 @@ from app.curated.facts.values import text
 def feed_draft(version: StoredVersion, *, whole: bool | None) -> Draft:
     """An article from a feed payload; `whole` says whether the body is provably whole."""
     payload = version.payload
-    body = cleaned(payload.get("body"))
+    picture = lead_picture(payload)
+    body = cleaned(payload.get("body"), lead=picture.url if picture is not None else None)
     summary = summary_of(payload)
     return Draft(
         kind="article",
         body=body.blocks,
-        body_edits=body.chrome,
+        body_edits=body.edits,
         creator=text(payload.get("author")),
         language=text(payload.get("language")),
         text_extent=extent(body, summary, whole=whole),
         summary=summary,
-        picture=lead_picture(payload),
+        picture=picture,
     )

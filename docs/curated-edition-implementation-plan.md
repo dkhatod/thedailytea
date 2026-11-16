@@ -527,6 +527,12 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
   lead. The editorial plan's lead is optional for that case only.
 - **Unsized pictures** *(owner, 16 November)*: a picture whose facts state no shape prints at
   3:2 until ingest records its real size from the file header (standard library).
+- **The lead's picture appears once on a spread** *(owner, 16 November)*: when the cover
+  shows the lead's picture, the lead's opener uses the item's second picture, or prints with
+  none.
+- **Pictures are resized for the page** *(owner, 16 November)*: the backend fetches each
+  picture once, resizes it with Pillow to a few fixed widths, caches it, and SvelteKit serves
+  it; only pictures from the reader's own items. ADR to follow.
 - **Parity rule:** no line over 1 px on a frozen fixture; at most one line in 200 over 1 px
   on real corpus text.
 

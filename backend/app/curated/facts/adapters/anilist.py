@@ -48,7 +48,8 @@ SERIES_PREFIX = "anilist:"
 def draft(version: StoredVersion) -> Draft:
     """An AniList entry, with its episode facts read from the address first."""
     payload = version.payload
-    body = cleaned(payload.get("body"))
+    picture = lead_picture(payload)
+    body = cleaned(payload.get("body"), lead=picture.url if picture is not None else None)
     summary = summary_of(payload)
     title = text(payload.get("title")) or version.title or ""
     url = text(payload.get("url")) or version.url
@@ -56,7 +57,7 @@ def draft(version: StoredVersion) -> Draft:
     return Draft(
         kind="episode" if episode is not None else "article",
         body=body.blocks,
-        body_edits=body.chrome,
+        body_edits=body.edits,
         creator=series or version.outlet,
         text_extent=extent(body, summary, whole=None),
         summary=summary,
@@ -64,7 +65,7 @@ def draft(version: StoredVersion) -> Draft:
         series_id=series_id,
         episode=episode,
         of=of,
-        picture=lead_picture(payload),
+        picture=picture,
     )
 
 

@@ -148,6 +148,11 @@
       "size_px": 13,
       "line_px": 20
     },
+    "cover-date": {
+      "cut": "fraunces-600-opsz44",
+      "size_px": 12,
+      "line_px": 16
+    },
     "label": {
       "cut": "newsreader-400-opsz16",
       "size_px": 11,

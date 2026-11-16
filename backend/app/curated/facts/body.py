@@ -20,6 +20,12 @@ not a rename and live here:
 - **feed chrome** — a paragraph that is only a link label ("Comments", "Read full
   article") is the feed's navigation, not the publisher's sentence, and it is
   removed with its label recorded (`facts.clean`, `contracts.facts.BodyEdit`).
+- **a publisher's promotion** — a description's call to action, a plug, or a line
+  of bare links is the publisher asking the reader to go elsewhere; it does not
+  print (`facts.clean.promotion_kind`).
+- **a repeated picture** — a body picture that is the item's own picture resized
+  is the same photograph twice on two pages, so the body copy goes and the record
+  says so (`clean.same_picture`).
 
 An unknown block kind or a block that cannot satisfy the contract raises
 `FactsError`: a closed set that drifted must not lose a block's words quietly.
@@ -30,9 +36,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, cast
 
-from app.curated.contracts.facts import BlockKind, BodyBlock, Picture, TextExtent
+from app.curated.contracts.facts import BlockKind, BodyBlock, BodyEditKind, Picture, TextExtent
 
-from .clean import chrome_kind, decode
+from .clean import chrome_kind, decode, promotion_kind, same_picture
 from .pictures import sized
 from .types import FactsError
 from .words import block_words
@@ -55,35 +61,56 @@ _PROSE = frozenset({"paragraph", "heading", "quote", "code"})
 class Body:
     """A payload's body: its blocks, the chrome it dropped, and what it withholds.
 
-    `chrome` is the label of every paragraph removed, so the removal is a fact a
-    reader of the record can see (`contracts.facts.BodyEdit`). `withholds` is the
-    one thing the removed labels can prove: a body that ends in "Read full
-    article" is not the article, whatever the source calls it.
+    `edits` is every removal, as the kind the record states and the words removed,
+    so the removal is a fact a reader of the record can see
+    (`contracts.facts.BodyEdit`). `withholds` is the one thing the removed labels
+    can prove: a body that ends in "Read full article" is not the article,
+    whatever the source calls it.
     """
 
     blocks: list[BodyBlock]
-    chrome: tuple[str, ...] = ()
+    edits: tuple[tuple[BodyEditKind, str], ...] = ()
     withholds: bool = False
 
 
-def cleaned(raw: object) -> Body:
-    """The payload's body as contract blocks, without its feed chrome."""
+def cleaned(raw: object, *, lead: str | None = None) -> Body:
+    """The payload's body as contract blocks, without what the publisher wrapped in it.
+
+    `lead` is the item's own picture address, so a body picture that is that picture
+    resized is dropped as a repeat.
+    """
     if not isinstance(raw, list):
         return Body(blocks=[])
     blocks: list[BodyBlock] = []
-    chrome: list[str] = []
+    edits: list[tuple[BodyEditKind, str]] = []
     withholds = False
     for entry in raw:
         block = _one_block(entry)
         if block is None:
             continue
-        kind = chrome_kind(block.text) if block.kind == "paragraph" else None
+        if block.kind == "image":
+            address = block.picture.url if block.picture is not None else None
+            if lead and address and same_picture(address, lead):
+                edits.append(("duplicate_picture", address))
+                continue
+            blocks.append(block)
+            continue
+        kind = _removal(block)
         if kind is None:
             blocks.append(block)
             continue
-        chrome.append(block.text)
-        withholds = withholds or kind == "continue"
-    return Body(blocks=blocks, chrome=tuple(chrome), withholds=withholds)
+        edits.append((kind, block.text))
+        withholds = withholds or (kind == "chrome" and chrome_kind(block.text) == "continue")
+    return Body(blocks=blocks, edits=tuple(edits), withholds=withholds)
+
+
+def _removal(block: BodyBlock) -> BodyEditKind | None:
+    """Why this paragraph does not print, or `None` when it is the publisher's prose."""
+    if block.kind != "paragraph":
+        return None
+    if chrome_kind(block.text) is not None:
+        return "chrome"
+    return promotion_kind(block.text)
 
 
 def extent(body: Body, summary: str, *, whole: bool | None) -> TextExtent:

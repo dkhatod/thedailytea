@@ -15,7 +15,14 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from app.curated.contracts.facts import BodyBlock, ItemKind, LengthUnit, Picture, TextExtent
+from app.curated.contracts.facts import (
+    BodyBlock,
+    BodyEditKind,
+    ItemKind,
+    LengthUnit,
+    Picture,
+    TextExtent,
+)
 
 
 class FactsError(ValueError):
@@ -55,7 +62,7 @@ class Draft:
 
     kind: ItemKind
     body: list[BodyBlock] = field(default_factory=list)
-    body_edits: tuple[str, ...] = ()
+    body_edits: tuple[tuple[BodyEditKind, str], ...] = ()
     creator: str | None = None
     language: str | None = None
     text_extent: TextExtent = "none"
