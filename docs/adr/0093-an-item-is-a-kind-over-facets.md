@@ -1,6 +1,6 @@
 # ADR-0093: an item is a kind over facets, and any plugin prints
 
-- **Status:** proposed
+- **Status:** accepted (owner, 16 November 2026)
 - **Date:** 2026-11-16
 - **Deciders:** the owner (direction of 16 November 2026, plan §8.0 "Many kinds of data"),
   draft by DK0395 for `TASK-DK0382`

@@ -696,6 +696,12 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
   for a news-heavy day, quiet day, desks contents-led), each chosen by a one-line rule from
   the day's shape, are the direction. Build them after desks print; the variety measure
   (`critic/variety.py`) must show the cover part's distance rise.
+- **Settings v5 review** *(owner, 16 November)*: ADR-0093 accepted. **No Sources card on a
+  paper's page** (it drew too much attention); **the Library is a tab beside the paper**
+  (`Papers · Library` at the top), the one way in. **"Desks" must explain itself to a new
+  reader**: name the idea in the reader's words (sections of your paper), with a one-line
+  subtitle and each desk showing what goes in it; consider calling them **Sections** in the
+  interface (the engine keeps `desk`).
 - **Parity rule:** no line over 1 px on a frozen fixture; at most one line in 200 over 1 px
   on real corpus text.
 
