@@ -258,13 +258,19 @@ def cell_px(frame: Frame, box: Box) -> int | None:
 
 
 def measured_slack(frame: Frame, page: Page) -> int:
-    """How much empty page is left at the foot, as the plan's own primitives show it.
+    """How much empty page is left at the foot, as the plan's own flow shows it.
 
     A page that continues holds one line at the column foot for `Continued on page N`
-    (page kit §5), and the pour's own record takes that line off, so this does too.
+    (page kit §5), and the pour's own record takes that line off, so this does too. The
+    page's furniture is not flow: the folio prints in the foot's own band (§2), and counting
+    it as content measured every composed page as full — 64 `slack.record` findings against
+    records the pour had made correctly.
     """
     content = page_content(frame, page)
-    deepest = max((box.bottom for box in boxes_of(page)), default=content.y)
+    flow = [
+        box for box in boxes_of(page) if box.primitive is None or box.primitive.role != FOLIO_ROLE
+    ]
+    deepest = max((box.bottom for box in flow), default=content.y)
     deepest = min(deepest, content.bottom)
     held = frame.line_px if page.continued_on is not None else 0
     return max(content.bottom - deepest - held, 0)

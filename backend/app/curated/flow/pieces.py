@@ -14,7 +14,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 
 from app.curated.contracts.common import BlockKind
-from app.curated.contracts.facts import BodyBlock, ItemFacts
+from app.curated.contracts.facts import BodyBlock, ItemFacts, Picture
 from app.curated.contracts.style import ColumnItem, Style
 from app.curated.typeset import Cut
 
@@ -77,6 +77,36 @@ def body_items(
         else:
             raise FlowError(f"the body holds a `{block.kind}` block: step 2 pours {sorted(POURED)}")
     return items
+
+
+def pictures_of(item: ItemFacts) -> tuple[Picture, ...]:
+    """An item's pictures in the order a reader meets them: its own, then its body's.
+
+    The lead's opener may not repeat the picture the cover already shows (§8.0, the owner's
+    decision of 16 November), so it takes the next one - a body image - and a item with one
+    picture prints its opener without art. Two addresses of the same file (the query differs)
+    are one picture, the way the facts' duplicate-picture rule counts them.
+    """
+    out: list[Picture] = []
+    seen: set[str] = set()
+    for picture in (
+        *( [item.picture] if item.picture is not None else [] ),
+        *(block.picture for block in item.body if block.kind == "image" and block.picture),
+    ):
+        key = _picture_key(picture)
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(picture)
+    return tuple(out)
+
+
+def _picture_key(picture: Picture) -> str:
+    """The address that decides "the same picture": the host and the path, no query."""
+    url = picture.url or ""
+    _scheme, _, rest = url.partition("://")
+    host, _, path = rest.partition("/")
+    return f"{host}/{path}" if host else url
 
 
 def gap(height_px: int) -> Item:

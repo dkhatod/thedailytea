@@ -57,38 +57,25 @@ def page_of(plan_: PagePlan, n: int) -> Any:
 def test_a_rundown_edition_composes_a_cover_and_its_rundown_pages() -> None:
     """§8.0: a cover and every item as a rundown row - no lead, no contents, no feature.
 
-    The owner's decision of 16 November: a day with nothing to feature still prints. The
-    book draws the cover at page 1, skips the contents (there are no features), and pours
-    the rundown from page 2; every row names its item and every item prints once.
+    The owner's decision of 16 November: a day with nothing to feature still prints. The book
+    draws the cover at page 1, skips the contents (there are no features), and pours the
+    rundown from page 2; every row names its item and every item prints once. The fixture
+    states one such plan (`days-quiet-rundown`), so this is a ten-second check: no corpus, no
+    hand-built plan.
     """
-    from app.curated.contracts.editorial import Counts, RundownGroup
-
-    edition = next(e for e in load_editions() if e.edition_id == EDITIONS["quiet"])
-    groups = [
-        RundownGroup(group_id=group.group_id, item_ids=[*group.item_ids, *group.features])
-        for group in edition.rundown
-    ]
-    groups = [group for group in groups if group.item_ids]
-    rows = sum(len(group.item_ids) for group in groups)
-    plan_ed = edition.model_copy(
-        update={
-            "kind": "rundown",
-            "lead": None,
-            "features": [],
-            "order": [],
-            "pairings": [],
-            "rundown": groups,
-            "counts": Counts(features=0, rundown=rows),
-        }
-    )
+    plan_ed = next(e for e in load_editions() if e.edition_id.endswith("-rundown"))
+    assert plan_ed.kind == "rundown" and plan_ed.lead is None and plan_ed.features == []
     composed = compose(style=style(), plan=plan_ed, facts=load_facts(), frame_id="a4")
     roles = [(page.n, page.role) for page in composed.pages]
     assert roles[0] == (1, "cover"), "the cover is the first page"
     assert all(role != "contents" for _n, role in roles), "no features, so no contents page"
     printed = {item for page in composed.pages for item in (*page.feats, *page.rids)}
-    expected = {item for group in groups for item in group.item_ids}
+    expected = {item for group in plan_ed.rundown for item in group.item_ids}
     assert printed == expected, "every item prints once as a rundown row"
     assert [page for page in composed.pages if page.role == "body"], "the rundown has pages"
+    assert plan_ed.extent.read or plan_ed.extent.watch or plan_ed.extent.listen, (
+        "the fixture states the edition's own minutes (§8.0)"
+    )
 
 
 def test_the_cover_lists_the_other_features_with_the_page_they_print_on() -> None:
@@ -205,26 +192,39 @@ def test_the_lead_s_notes_sit_beside_its_picture_in_a_rail() -> None:
     """§7.2, §5 opener, "beside the picture": the lead's notes stand to the right of its art.
 
     `flow.js`'s `leadHead`: `.lead-row{display:flex;gap:34px}`, the picture at its aspect's
-    width and the notes in what is left, stacked 12 apart. Above us the notes opened the
-    lead's stream, which put them under the picture and made the head shorter than the
-    browser's, so the rundown started a page early (morning's extra page).
+    width and the notes in what is left, stacked 12 apart. The opener prints a picture only
+    when the spread has one to give it (the cover shows the lead's own, §8.0), so this test
+    hands the head a picture and asks where the rail stands: directly beside it.
     """
-    composed = plan()
-    page = next(p for p in composed.pages if p.role == "body" and p.feats)
-    picture = next(
-        p for p in page.primitives if p.type == "picture" and p.alt is not None and p.y_px < 400
+    from app.curated.flow.leadhead import lead_head
+    from app.curated.flow.pieces import item_words
+    from app.curated.flow.sections import Note
+
+    edition = next(e for e in load_editions() if e.edition_id == EDITIONS[EDITION])
+    item = load_facts()[edition.lead]
+    notes = [
+        Note(n=1, item_id=item.item_id, sentence="because you like it", control="your favourites"),
+        Note(n=2, item_id=item.item_id, sentence="and it is new", control="catch up or read"),
+    ]
+    parts, railed = lead_head(
+        style(),
+        cuts(),
+        item,
+        notes,
+        block_name="lead-head",
+        values=item_words(style(), item),
+        width_px=frame().content_px,
+        gutter_px=frame().gutter_px,
+        scale=0.0,
     )
-    notes = [p for p in page.primitives if p.note_n is not None]
-    assert notes, "the lead's page prints its notes"
-    assert min(p.x_px for p in notes) == picture.x_px + picture.w_px + frame().gutter_px
-    assert min(p.y_px for p in notes) < picture.y_px + picture.h_px, "beside it, not under it"
-    # The head, and with it the body, ends below the taller of the picture and the rail.
-    body = next(
-        p
-        for p in page.primitives
-        if p.item_id is not None and p.group_id and p.group_id.startswith("body:")
+    picture = next(part for part in parts if part.type == "picture")
+    assert railed, "notes beside a picture make a rail"
+    note_parts = [part for part in parts if part.note_n is not None]
+    assert note_parts
+    assert min(part.x_px for part in note_parts) == picture.x_px + picture.w_px + frame().gutter_px
+    assert min(part.y_px for part in note_parts) < picture.y_px + picture.height_px, (
+        "beside it, not under it"
     )
-    assert body.y_px >= max(p.y_px + p.h_px for p in notes)
 
 
 def test_a_body_page_prints_its_running_head_and_every_page_its_folio() -> None:

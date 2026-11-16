@@ -22,6 +22,9 @@ from app.curated.styles import load_style
 #: The day the manager reviewed, which has pictures with and without facts' shapes.
 DAY = "heavy-2026-11-14"
 
+#: The day whose cover and opener drew the same still (the owner's review, 16 November).
+DAY_WATCHING = "watching-2026-11-15"
+
 pytestmark = pytest.mark.skipif(not CORPUS.is_dir(), reason="the private corpus is not here")
 
 
@@ -53,6 +56,31 @@ def _pictures(bundle: dict) -> list[dict]:
 def _ratio(shape: str) -> float:
     across, down = (int(side) for side in shape.split(":"))
     return down / across
+
+
+def _src_on(bundle: dict, page_n: int, frame_id: str = "a4") -> list[str]:
+    """Every picture's address on one page of one frame of a bundle."""
+    frame = next(f for f in bundle["frames"] if f["frame"]["frame_id"] == frame_id)
+    page = next(one for one in frame["plan"]["pages"] if one["n"] == page_n)
+    return [one["src"] for one in page["primitives"] if one["type"] == "picture" and one["src"]]
+
+
+def test_a_real_days_lead_picture_appears_once_on_the_spread() -> None:
+    """§8.0, the owner's decision of 16 November: the lead's picture appears once on a spread.
+
+    The cover (page 1) shows the lead's picture; the opener (page 2) must not repeat it. It
+    prints the item's second picture, or no picture at all. Watching-2026-11-15 drew the same
+    still on both pages before this rule.
+    """
+    bundle = build_real_bundles().get(DAY_WATCHING)
+    assert bundle is not None, f"the corpus does not hold {DAY_WATCHING}"
+    lead = bundle["editorial"]["lead"]
+    cover = _src_on(bundle, 1)
+    opener = _src_on(bundle, 2)
+    assert cover, "the cover shows the lead's picture"
+    twice = set(cover) & set(opener)
+    assert not twice, f"the same picture on both pages: {twice}"
+    assert lead is not None
 
 
 def test_a_real_day_draws_its_pictures_at_the_shape_the_style_states() -> None:

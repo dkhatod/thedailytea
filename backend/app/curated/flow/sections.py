@@ -17,7 +17,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 from app.curated.contracts.editorial import EditorialPlan, Feature, Pairing
-from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.style import SectionDef, Style
 from app.curated.typeset import Cut
 
@@ -96,6 +96,8 @@ class _Built:
     paired: set[str] = field(default_factory=set)
     sections: list[Section] = field(default_factory=list)
     notices: Notices | None = None
+    lead_picture: Picture | None = None
+    lead_picture_stated: bool = False
 
 
 def build(
@@ -108,6 +110,8 @@ def build(
     column_width: int,
     gutter_px: int = 0,
     scale: float = 0.0,
+    lead_picture: Picture | None = None,
+    lead_picture_stated: bool = False,
 ) -> list[Section]:
     """The edition's sections, in the reading order the editorial plan gives."""
     state = _Built(
@@ -119,6 +123,8 @@ def build(
         column_width=column_width,
         gutter_px=gutter_px,
         scale=scale,
+        lead_picture=lead_picture,
+        lead_picture_stated=lead_picture_stated,
     )
     state.notices = Notices(
         style=style,
@@ -203,6 +209,8 @@ def _lead(state: _Built, feature: Feature, item: ItemFacts, notes: Sequence[Note
         width_px=state.frame_width,
         gutter_px=state.gutter_px,
         scale=state.scale,
+        opener_picture=state.lead_picture,
+        picture_stated=state.lead_picture_stated,
     )
     # The lead's head already prints its picture and its words, so its stream has no card.
     items = _stream_of(

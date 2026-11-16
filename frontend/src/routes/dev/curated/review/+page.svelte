@@ -8,7 +8,7 @@
 	 */
 	import { onMount } from 'svelte';
 	import type { ReviewIndex } from '../../../../lib/curated/review/bundle';
-	import { badness } from '../../../../lib/curated/review/bundle';
+	import { badness, builtWhen } from '../../../../lib/curated/review/bundle';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -79,6 +79,10 @@
 			<p class="muted">Then reload this page. Nothing it writes is committed.</p>
 		</section>
 	{:else}
+		<p class="stamp" data-built={data.index?.built_at ?? 'unknown'}>
+			Built {builtWhen(data.index)}. A bundle older than the code it shows is a picture of
+			another tree: rebuild before judging a change.
+		</p>
 		<p class="source">
 			Reading <code>{data.source}</code>. Rebuild these bundles with
 			<code>{data.hint}</code> after a composer or style change. The private days carry real

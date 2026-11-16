@@ -1446,6 +1446,61 @@
         "features": 7,
         "rundown": 2
       }
+    },
+    {
+      "schema_version": "1",
+      "edition_id": "days-quiet-rundown",
+      "date": "2026-11-13",
+      "label": "A quiet day, as a rundown",
+      "inputs": {
+        "preset": {
+          "time": "long",
+          "lean": "read",
+          "articles": "auto",
+          "medium": "screen"
+        },
+        "favourites": {
+          "creator_ids": [
+            "iris-okafor",
+            "tamarind-studio",
+            "second-window"
+          ],
+          "series_ids": []
+        },
+        "reader_name": "Dhruv",
+        "facts_version": "fixture-1"
+      },
+      "kind": "rundown",
+      "lead": null,
+      "features": [],
+      "order": [],
+      "pairings": [],
+      "rundown": [
+        {
+          "group_id": "read",
+          "item_ids": [
+            "d-quiet-q1"
+          ],
+          "features": []
+        },
+        {
+          "group_id": "listen",
+          "item_ids": [
+            "d-quiet-q2"
+          ],
+          "features": []
+        }
+      ],
+      "coming_up": [],
+      "extent": {
+        "read": 11,
+        "watch": 0,
+        "listen": 34
+      },
+      "counts": {
+        "features": 0,
+        "rundown": 2
+      }
     }
   ]
 }

@@ -15,7 +15,7 @@ from collections.abc import Mapping, Sequence
 
 from app.curated.contracts.common import FitCode
 from app.curated.contracts.editorial import EditorialPlan
-from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut, load_cut
@@ -25,7 +25,7 @@ from .furniture import contents_pages, cover_page, end_panel
 from .furniture.contents import contents_page_count
 from .furniture.end import Panel
 from .furniture.head import folio, head, inset
-from .pieces import length_label
+from .pieces import length_label, pictures_of
 from .plan import Edition, page_plan
 from .pour import pour
 from .sections import build
@@ -87,6 +87,7 @@ def _compose_at(
     offset = 1 + (
         contents_page_count(style, plan, facts, tables, frame) if has_contents else 0
     )
+    opener, stated = _opener_picture(plan, facts)
     built = build(
         style,
         plan,
@@ -96,6 +97,8 @@ def _compose_at(
         column_width=frame.columns_px[0],
         gutter_px=frame.gutter_px,
         scale=step,
+        lead_picture=opener,
+        lead_picture_stated=stated,
     )
     poured = pour(
         built,
@@ -190,6 +193,27 @@ RUNDOWN_SECTION = "rundown"
 
 #: The role the back cover's content box is named by (page kit §7.7).
 BACK_COVER = "back-cover"
+
+
+def _opener_picture(
+    plan: EditorialPlan, facts: Mapping[str, ItemFacts]
+) -> tuple[Picture | None, bool]:
+    """The picture the lead's opener prints, and whether that answer is the whole truth.
+
+    The owner's decision of 16 November (plan §8.0): the lead's picture appears once on a
+    spread. The cover shows it, so the opener takes the item's *second* picture - a body image -
+    and a lead with one picture prints its opener without art rather than the same file twice.
+    A lead with no picture states nothing, and the opener is what it always was.
+    """
+    if plan.lead is None:
+        return None, False
+    item = facts.get(plan.lead)
+    if item is None:
+        return None, False
+    pictures = pictures_of(item)
+    if not pictures:
+        return None, False
+    return (pictures[1] if len(pictures) > 1 else None), True
 
 
 def _edition(plan: EditorialPlan, style: Style) -> Edition:

@@ -32,11 +32,12 @@ from app.curated.errors import Refusal
 from app.curated.flow import FlowError
 from app.curated.typeset import MetricsError, OversetError
 
-FIXTURES = 7
+#: The seven mockup editions, and the rundown edition the fixture states beside them (§8.0).
+FIXTURES = 8
 
 
 def test_a_fresh_run_builds_every_fixture_edition() -> None:
-    """The seven fixture editions, each composed in A4 and in the phone."""
+    """The eight fixture editions (seven mockups and one rundown), in A4 and in the phone."""
     bundles = build_fixture_bundles()
     assert len(bundles) == FIXTURES
     for bundle in bundles.values():
@@ -85,8 +86,15 @@ def test_every_primitive_names_an_item_the_bundle_prints() -> None:
 
 
 def test_every_placed_item_has_a_reason_the_style_can_print() -> None:
-    """`why is this here` has an answer for every feature, in the paper's own words."""
+    """`why is this here` has an answer for every feature, in the paper's own words.
+
+    A rundown edition features nothing, so there is no reason for it to print (§8.0); every
+    other edition's features carry reasons the style can say.
+    """
     for bundle in build_fixture_bundles().values():
+        if bundle["editorial"]["kind"] == "rundown":
+            assert bundle["editorial"]["features"] == []
+            continue
         features = bundle["editorial"]["features"]
         assert features
         for feature in features:

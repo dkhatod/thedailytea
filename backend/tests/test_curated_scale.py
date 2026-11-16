@@ -75,17 +75,36 @@ def test_the_composed_lead_head_prints_its_picture_at_the_edition_scale() -> Non
     every head at 0, so the picture stayed 352 px at +1 where the browser drew it 430. At +1
     the picture is already past what its kind may grow to, so no other move can hide the
     difference: what the plan prints is what the scale drew, or the scale never arrived.
+
+    The opener prints a picture only when the spread has one for it (the cover shows the
+    lead's own, §8.0), so this composes the lead with a second picture in its body and asks
+    the scale of that one.
     """
+    from app.curated.contracts.facts import BodyBlock, Picture
     from app.curated.flow import book
 
     plan_ed = next(e for e in load_editions() if e.edition_id == EDITIONS["morning"])
-    plan = book._compose_at(style(), plan_ed, facts(), book.cuts_for(style()), frame(), 1.0)
+    lead = facts()[plan_ed.lead]
+    with_second = lead.model_copy(
+        update={
+            "body": [
+                *lead.body,
+                BodyBlock(
+                    kind="image",
+                    picture=Picture(url="https://example.test/second.jpg", aspect="3:2"),
+                ),
+            ]
+        }
+    )
+    made = {**facts(), lead.item_id: with_second}
+    plan = book._compose_at(style(), plan_ed, made, book.cuts_for(style()), frame(), 1.0)
     page = next(page for page in plan.pages if page.role == "body")
     picture = next(
         p
         for p in page.primitives
-        if p.type == "picture" and p.x_px == frame().margin_left_px and p.y_px < 300
+        if p.type == "picture" and p.x_px == frame().margin_left_px and p.y_px < 400
     )
+    assert picture.src == "https://example.test/second.jpg", "the opener takes the second picture"
     assert picture.w_px == lead_picture_width(1.0) == 430
 
 

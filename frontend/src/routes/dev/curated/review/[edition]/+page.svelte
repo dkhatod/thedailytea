@@ -19,6 +19,7 @@
 	import FeatureVerdicts from '../../../../../lib/curated/review/FeatureVerdicts.svelte';
 	import NotesBox from '../../../../../lib/curated/review/NotesBox.svelte';
 	import ReferencePanel from '../../../../../lib/curated/review/ReferencePanel.svelte';
+	import { builtWhen } from '../../../../../lib/curated/review/bundle';
 	import {
 		badness,
 		findingsOnPage,
@@ -400,6 +401,8 @@
 		<span>{pages.length} pages</span>
 		<span class="sep">·</span>
 		<span>{data.source}</span>
+		<span class="sep">·</span>
+		<span data-built={index.built_at ?? 'unknown'}>built {builtWhen(index)}</span>
 		{#if bundle.kind === 'real'}
 			<span class="sep">·</span>
 			<span title="real sources’ text: never committed">private source text</span>

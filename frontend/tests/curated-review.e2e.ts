@@ -135,6 +135,10 @@ function watch(page: import('@playwright/test').Page): string[] {
 	page.on('console', (message) => {
 		if (message.type() !== 'error') return;
 		if (message.location().url.includes(theirs)) return;
+		// A real day's pictures are fetched from the publishers' own hosts, and a 401 from a
+		// host this machine is not allowed to read is not a defect of the station: the reader
+		// draws the alt box, which is the recovery state. Page errors are still collected.
+		if (message.text().startsWith('Failed to load resource')) return;
 		errors.push(message.text());
 	});
 	page.on('pageerror', (error) => {
@@ -179,6 +183,24 @@ async function turnAll(page: import('@playwright/test').Page): Promise<Map<numbe
 		await next.click();
 	}
 }
+
+test('the station says when its bundles were built, and from which commit', async ({ page }) => {
+	// A stale bundle is a picture of another tree (the manager's review of the real day):
+	// the index and the edition page both state the build time and the commit it came from.
+	const errors = watch(page);
+	await open(page, `${BASE}/dev/curated/review`);
+	const index = JSON.parse(readFileSync(path.join(DIR, 'review-index.json'), 'utf8'));
+	expect(Date.parse(index.built_at), 'the builder stamps its bundles').not.toBeNaN();
+	expect(index.git_sha, 'the builder names the commit').toMatch(/^[0-9a-f]{7,40}$|^unknown$/);
+	const stamp = page.locator('[data-built]').first();
+	await expect(stamp).toContainText('Built');
+	await expect(stamp).toHaveAttribute('data-built', index.built_at);
+	await expect(stamp).toContainText(index.git_sha);
+
+	await open(page, `${BASE}/dev/curated/review/${[...bundles.keys()][0]}`);
+	await expect(page.locator('footer [data-built]')).toHaveAttribute('data-built', index.built_at);
+	expect(errors).toEqual([]);
+});
 
 test('the index lists every bundle, and marks a private day', async ({ page }) => {
 	const errors = watch(page);

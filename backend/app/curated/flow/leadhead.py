@@ -17,7 +17,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from app.curated.contracts.editorial import Feature
-from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.style import Style
 from app.curated.typeset import Cut
 
@@ -51,6 +51,8 @@ def head_parts(
     feature: Feature | None = None,
     scale: float = 0.0,
     values: Mapping[str, str] = {},
+    picture: Picture | None = None,
+    picture_stated: bool = False,
 ) -> list[Part]:
     """A section's head block, rendered at the width it spans.
 
@@ -65,7 +67,13 @@ def head_parts(
     return render(
         style,
         block_name,
-        BlockContext(values=slots, item=item, scale=scale),
+        BlockContext(
+            values=slots,
+            item=item,
+            scale=scale,
+            picture=picture,
+            picture_stated=picture_stated,
+        ),
         width_px,
         cuts,
     )
@@ -82,6 +90,8 @@ def lead_head(
     width_px: int,
     gutter_px: int,
     scale: float,
+    opener_picture: Picture | None = None,
+    picture_stated: bool = False,
 ) -> tuple[list[Part], bool]:
     """The lead's head, with its notes beside the picture when the picture leaves them room.
 
@@ -91,7 +101,17 @@ def lead_head(
     where the body starts - comes from `height_of` like any other block's.
     """
     block = lead_block(style, item, block_name)
-    head = head_parts(style, cuts, block, item, width_px=width_px, scale=scale, values=values)
+    head = head_parts(
+        style,
+        cuts,
+        block,
+        item,
+        width_px=width_px,
+        scale=scale,
+        values=values,
+        picture=opener_picture,
+        picture_stated=picture_stated,
+    )
     picture = next((part for part in head if part.type == "picture"), None)
     if picture is None or not notes:
         return head, False

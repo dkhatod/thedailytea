@@ -156,6 +156,8 @@ class BlockContext:
     """The block opens its column: its top rule and the space above it are dropped (§7.3)."""
     picture: Picture | None = None
     """The picture this block prints, when it is not the item's own: a body's inline image."""
+    picture_stated: bool = False
+    """Whether `picture` is the whole truth: a block told to print no picture prints none."""
     scale: float = 0.0
     """The edition-wide scale this render is drawn at (§7.5 step 3); 0 is as drawn."""
 
@@ -503,7 +505,7 @@ def _picture(
     inside the slot's own limits. A picture the size of its column states `scale_step: 0`; a
     column picture that grew would be wider than the column it stands in.
     """
-    picture = ctx.picture or (ctx.item.picture if ctx.item is not None else None)
+    picture = _context_picture(ctx)
     if picture is None:
         return None
     width = _picture_width(style, primitive, ctx, w_px)
@@ -524,6 +526,17 @@ def _picture(
         src=picture.url,
         grow_to_px=_grow_to(style, primitive, picture.kind, width),
     )
+
+
+def _context_picture(ctx: BlockContext) -> Picture | None:
+    """The picture a block prints: the one its context states, or the item's own.
+
+    A stated picture that is None means "none": the lead's opener is told it may not repeat
+    the cover's picture, and a lead with one picture prints no art at all (§8.0).
+    """
+    if ctx.picture_stated:
+        return ctx.picture
+    return ctx.picture or (ctx.item.picture if ctx.item is not None else None)
 
 
 def _grow_to(
@@ -555,7 +568,7 @@ def _picture_width(
     edition's scale, and clamped to the slot again: a picture that the scale enlarges still
     stands inside the box the block gave it (page kit §5a, §7.1). Zero when nothing fills it.
     """
-    picture = ctx.picture or (ctx.item.picture if ctx.item is not None else None)
+    picture = _context_picture(ctx)
     if picture is None:
         return 0
     width = min(w_px, primitive.max_px if primitive.max_px is not None else w_px)

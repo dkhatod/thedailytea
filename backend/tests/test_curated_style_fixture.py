@@ -76,9 +76,16 @@ def test_every_fit_move_carries_the_page_kits_step() -> None:
     assert fit.slack_max_px == 152
 
 
-def test_the_fixture_has_seven_editions() -> None:
-    """Two presets from `material.js` and five days from `days.js`."""
-    assert len(load_editions()) == 7
+def test_the_fixture_has_seven_mockup_editions_and_a_rundown() -> None:
+    """Two presets from `material.js`, five days from `days.js`, and one rundown edition.
+
+    The rundown edition is the fixture's own (§8.0): no mockup has one, and the flow's rundown
+    path needs a plan that a test can compose without the private corpus.
+    """
+    editions = load_editions()
+    rundown = [plan for plan in editions if plan.kind == "rundown"]
+    assert len(editions) == 8
+    assert [plan.edition_id for plan in rundown] == ["days-quiet-rundown"]
     assert len(load_facts()) > 50
 
 

@@ -20,7 +20,7 @@ from app.curated.contracts.page_plan import Page
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from ..blocks import Part, height_of
+from ..blocks import Part, aspect_of, height_of
 from ..pieces import item_words
 from .head import PageBox, print_box
 from .page import blank, other_features, own, render, stack, written
@@ -250,7 +250,7 @@ def _fitted(
     """
     if lead is None or lead.picture is None:
         return _fit_lines([], fixed, lines, tail, room)
-    block = _picture_block(lead)
+    block = _picture_block(style, lead)
     ideal = render(style, block, {}, frame.content_px, cuts, item=lead)
     if not ideal:
         return _fit_lines([], fixed, lines, tail, room)
@@ -316,16 +316,17 @@ def _fit_lines(
     )
 
 
-def _picture_block(lead: ItemFacts) -> str:
+def _picture_block(style: Style, lead: ItemFacts) -> str:
     """The cover's picture block: a picture taller than it is wide does not span the page.
 
     magazine.html's `coverPage`: `cw = ratio > 1 ? 240 : 646`, and `.cover-art .art` fills
     85 % of that. The choice is the picture's own shape, so it is a rule of the page, not a
-    number a hand sets.
+    number a hand sets — and the shape is `blocks.aspect_of`'s answer, so the cover reads a
+    stated aspect, a measured pixel size and the style's row for the kind the way the flow does.
     """
     picture = lead.picture
-    if picture is not None and picture.aspect:
-        across, down = (int(side) for side in picture.aspect.split(":"))
+    if picture is not None:
+        across, down = (int(side) for side in aspect_of(style, picture).split(":"))
         if down > across:
             return "cover-picture-portrait"
     return "cover-picture"

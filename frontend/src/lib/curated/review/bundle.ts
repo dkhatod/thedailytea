@@ -147,7 +147,20 @@ export interface ReviewIndexEntry {
 
 export interface ReviewIndex {
 	schema_version: string;
+	/** When the bundles were built, and from which commit: a stale station must say so. */
+	built_at?: string;
+	git_sha?: string;
 	editions: ReviewIndexEntry[];
+}
+
+/** When a station's bundles were built, as a person reads it (with the commit beside it). */
+export function builtWhen(index: ReviewIndex | null | undefined): string {
+	if (!index?.built_at) return 'build time not recorded';
+	const at = new Date(index.built_at);
+	const stamp = Number.isNaN(at.valueOf())
+		? index.built_at
+		: `${at.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+	return `${stamp} at ${index.git_sha ?? 'unknown'}`;
 }
 
 /**

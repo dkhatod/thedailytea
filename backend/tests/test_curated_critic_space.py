@@ -159,6 +159,48 @@ def test_air_reports_a_body_page_that_breathes() -> None:
     ]
 
 
+def test_slack_leaves_the_last_pages_record_to_the_panel() -> None:
+    """The last page's room is the end panel's: `slack.last_page` already judges it.
+    The pour records 0 there because the panel fills what is left, so comparing that record
+    with the ink charges one defect twice.
+    """
+    short = page(2, [text(LEFT, TOP, w=306, words="the end panel's last line")], slack_px=0)
+    assert world_of([plenty(1), short]).codes("slack") == ["slack.last_page"]
+
+
+def test_slack_leaves_a_breathing_pages_record_to_the_air_rule() -> None:
+    """A page that breathes records 0 by design, and its void is `air`'s business."""
+    cover = page(
+        1,
+        [text(LEFT, TOP - 51, w=646, role="masthead", words="The Daily Tea")],
+        role="cover",
+        air=True,
+        slack_px=0,
+    )
+    assert world_of([cover, plenty(2)]).codes("slack") == []
+
+
+def test_slack_measures_the_flow_not_the_page_foot_band() -> None:
+    """The folio prints in the page foot's band, so it is not flow and cannot fill the foot.
+
+    Every composed page carries a folio at ~34 px above the foot. A page whose flow stops
+    87 px short records 87; the measure must agree with that record, and seeing the folio at
+    the foot made it report 0 on every such page — 64 findings of noise on the tree.
+    """
+    _, foot = content("body")
+    flow_end = foot - 87
+    page_one = page(
+        1,
+        [
+            text(LEFT, TOP, w=306, words="a first line"),
+            text(LEFT, flow_end - 24, w=306, words="a last line"),
+            text(LEFT, foot - 11, w=306, role="folio", words="1"),
+        ],
+        slack_px=87,
+    )
+    assert world_of([page_one, plenty(2)]).codes("slack") == []
+
+
 def test_slack_treats_a_record_within_a_line_as_the_same_foot() -> None:
     """The plan cannot see the glue after its last part, so a record within a line agrees."""
     lawful = filled(1, left=TOP + 24 * 37, right=TOP + 24 * 37)

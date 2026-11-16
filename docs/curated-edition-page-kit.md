@@ -447,6 +447,11 @@ Each of these passed a builder's own checks. Do not repeat them.
 the engine, in the order the owner would notice them. The checker's count on
 `edition.html` was 16 failures on 15 November 2026; `magazine.html` passes.
 
+**Where the engine differs from the reference on purpose** *(owner, 16 November)*: the
+lead's picture appears once on a spread. When the cover shows it, the lead's opener prints
+the item's second picture, or none. The reference repeats it, so heavy and watching run one
+page shorter than the reference. Do not restore the repeat to reach page parity.
+
 1. **A column that ends early beside a full one.** When the next box does not fit, a
    column stops short and its neighbour does not. This is most of the checker's `hole`
    failures (twelve pages). The fix is a rule for the foot of a column: grow a picture in

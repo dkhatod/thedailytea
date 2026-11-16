@@ -187,20 +187,22 @@ def slack(ctx: Context) -> list[RuleRow]:
 
     Page kit §8: slack is lawful up to one sixth of a page, and the plan carries the
     number the pour recorded, so the record must also agree with what the page shows —
-    that is `check.mjs`'s `fit` row. The last page is never allowed slack: the end panel
-    takes whatever is left (§7.6). A page that breathes is judged by `air`: its foot is a
-    breathing space by design, not a page that ran short, so the limit does not apply to
-    it — though the record must still agree.
+    that is `check.mjs`'s `fit` row. Two pages are not the flow's: a page that breathes
+    (the cover, the lead opener) records 0 by design and `air` owns its void, and the last
+    page's room is the end panel's, where `slack.last_page` says what is left. Checking the
+    record on either charges one defect twice — 63 `slack.record` findings of noise on the
+    tree, every one on a cover or a last page.
     """
     limit = ctx.style.fit.slack_max_px
     rows: list[RuleRow] = []
     for page in ctx.plan.pages:
         measured = measured_slack(ctx.frame, page)
-        if abs(page.slack_px - measured) > SLACK_RECORD_TOLERANCE_PX:
+        last = page.n == ctx.last_page
+        if not page.air and not last and abs(page.slack_px - measured) > SLACK_RECORD_TOLERANCE_PX:
             rows.append(_row("slack.record", page.n, recorded=page.slack_px, measured=measured))
         if page.air:
             continue
-        if page.n == ctx.last_page:
+        if last:
             if measured > TOLERANCE_PX:
                 rows.append(_row("slack.last_page", page.n, measured=measured))
         elif measured > limit:

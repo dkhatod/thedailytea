@@ -250,6 +250,55 @@ const factsById = {};
 const rawById = {};
 const editions = [];
 
+/**
+ * One **rundown edition** (page kit §8.0, the owner's decision of 16 November): a day with
+ * nothing worth featuring still prints - a cover and every item as a rundown row, no lead.
+ * It is built from the quiet day's pool so the shape is a fixture the flow can compose in a
+ * second, with no private corpus: the plan states its own extent, because a rundown edition
+ * has no features to sum.
+ */
+function rundownEdition(dayKey, label) {
+  const day = days.data.days[dayKey];
+  const named = (id) => `d-${dayKey}-${id}`;
+  const groups = day.groups
+    .map((g) => ({
+      group_id: g.id,
+      item_ids: g.id === "ahead" ? [] : g.items.map(named),
+      features: [],
+    }))
+    .filter((g) => g.item_ids.length > 0);
+  const comingUp = (day.groups.find((g) => g.id === "ahead") || { items: [] }).items.map(named);
+  const rows = groups.reduce((n, g) => n + g.item_ids.length, 0);
+  const minutes = (unit) =>
+    groups
+      .flatMap((g) => g.item_ids)
+      .reduce((n, id) => n + (UNIT[rawById[id].kind] === unit ? rawById[id].minutes || 0 : 0), 0);
+  return {
+    schema_version: "1",
+    edition_id: `days-${dayKey}-rundown`,
+    date: EDITION_DATE,
+    label,
+    inputs: {
+      preset: SCREEN_PRESET,
+      favourites: {
+        creator_ids: [...new Set((favouriteNames || []).map(slug))],
+        series_ids: [],
+      },
+      reader_name: PAPER.reader,
+      facts_version: "fixture-1",
+    },
+    kind: "rundown",
+    lead: null,
+    features: [],
+    order: [],
+    pairings: [],
+    rundown: groups,
+    coming_up: comingUp,
+    extent: { read: minutes("read"), watch: minutes("watch"), listen: minutes("listen") },
+    counts: { features: 0, rundown: rows },
+  };
+}
+
 // --- material.js: two editions, one pool -------------------------------------
 for (const [id, item] of Object.entries(material.data.items)) {
   factsById[`m-${id}`] = facts(`m-${id}`, item);
@@ -331,5 +380,7 @@ const write = (name, value) => {
 
 fs.mkdirSync(OUT, { recursive: true });
 write("facts.json", { schema_version: "1", items: factsById });
+editions.push(rundownEdition("quiet", "A quiet day, as a rundown"));
+
 write("editions.json", { schema_version: "1", editions });
 write("expectations.json", expectations);

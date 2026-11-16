@@ -79,9 +79,10 @@ def test_a_rundown_edition_builds_only_its_rundown() -> None:
     """§8.0: a rundown edition has no lead, so its sections are the rundown and nothing else.
 
     The builder must not reach for a lead it does not have, and every item prints once as a
-    rundown row whose head names its group.
+    rundown row whose head names its group. The fixture states such a plan, so this runs
+    without the private corpus.
     """
-    plan = rundown_plan_from("heavy")
+    plan = next(e for e in load_editions() if e.edition_id.endswith("-rundown"))
     style = load_style()
     frame = next(one for one in style.frames if one.frame_id == "a4")
     built = sections.build(

@@ -24,9 +24,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import shutil
+import subprocess
 import sys
 from collections.abc import Mapping, Sequence
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -160,10 +163,39 @@ def bundle_of(
     }
 
 
+def build_stamp() -> dict[str, str]:
+    """When these bundles were built, and from which commit (the station prints both).
+
+    A station that shows a stale bundle without saying so is the defect the manager's review
+    found: the pictures were square because the file predated the facts' measured sizes. The
+    stamp makes the age of the data visible on the page.
+    """
+    commit = os.environ.get("CURATED_BUILD_SHA") or _git_sha()
+    return {
+        "built_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "git_sha": commit,
+    }
+
+
+def _git_sha() -> str:
+    """The repository's HEAD, or `unknown` when the station is not in a checkout."""
+    try:
+        return subprocess.run(  # noqa: S603 - a fixed command, no input from the page
+            [shutil.which("git") or "/usr/bin/git", "rev-parse", "--short", "HEAD"],
+            check=True,
+            capture_output=True,
+            text=True,
+            cwd=Path(__file__).resolve().parents[4],
+        ).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+
+
 def index_of(bundles: Mapping[str, dict[str, Any]]) -> dict[str, Any]:
     """What the station's index needs from every bundle, without the pages."""
     return {
         "schema_version": SCHEMA_VERSION,
+        **build_stamp(),
         "editions": [
             {
                 "edition_id": bundle["edition_id"],

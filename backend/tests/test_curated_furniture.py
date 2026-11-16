@@ -686,6 +686,29 @@ def test_every_edition_s_cover_lists_every_other_feature() -> None:
         assert page.finding is None, key
 
 
+def test_the_cover_reads_a_picture_s_shape_the_way_the_flow_does() -> None:
+    """A lead whose facts state no aspect but whose pixels are tall draws the portrait block.
+
+    `blocks.aspect_of` is the one reader of a picture's shape: stated, else its pixels, else
+    the style's row for its kind. The cover used to read `picture.aspect` itself, so a lead
+    measured only in pixels took the wide block and printed square.
+    """
+    style = load_style()
+    plan = _plan("watching")
+    facts = dict(load_facts())
+    lead = facts[plan.lead]
+    assert lead.picture is not None
+    tall = lead.picture.model_copy(update={"aspect": None, "px_w": 600, "px_h": 900})
+    facts[plan.lead] = lead.model_copy(update={"picture": tall})
+    page = cover_page(style, plan, facts, cuts_for(style), FRAME, refs={})
+    pictures = [primitive for primitive in page.primitives if primitive.type == "picture"]
+    assert pictures, "the cover draws the lead's picture"
+    picture = pictures[0]
+    assert picture.w_px <= 240, f"a tall picture does not span the page: {picture.w_px}"
+    assert picture.h_px > picture.w_px, (picture.w_px, picture.h_px)
+    assert picture.y_px + picture.h_px <= print_box(style, FRAME, "cover").bottom_px
+
+
 def test_a_tall_lead_picture_shrinks_rather_than_pushing_the_list_off() -> None:
     """§5a: a picture never passes the foot of the page; the cover's list is what stays."""
     style = load_style()
