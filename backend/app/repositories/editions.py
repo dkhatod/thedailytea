@@ -63,6 +63,7 @@ class Source:
     # configuration, not the name: a section routes a source by what it is,
     # never by the letters of what it is called.
     tags: tuple[str, ...]
+    desk: str | None = None
 
 
 _PROFILE_SQL = "SELECT id, user_id, name, layout, schedule, composer FROM profiles WHERE id = :p"
@@ -137,9 +138,9 @@ class EditionReadRepo:
     async def load_sources(self, *, profile_id: uuid.UUID, user_id: uuid.UUID) -> list[Source]:
         rows = await self._session.execute(
             text(
-                "SELECT ps.source_id, s.name, ps.alias, ps.priority, s.tags"
+                "SELECT ps.source_id, s.name, ps.alias, ps.priority, s.tags, ps.desk"
                 " FROM profile_sources ps JOIN sources s ON s.id = ps.source_id"
-                " WHERE ps.profile_id = :p AND s.user_id = :u"
+                " WHERE ps.profile_id = :p AND ps.user_id = :u AND s.user_id = :u"
                 "   AND s.enabled AND s.archived_at IS NULL AND NOT ps.muted"
                 " ORDER BY ps.alias"
             ),
@@ -152,6 +153,7 @@ class EditionReadRepo:
                 alias=r["alias"],
                 priority=r["priority"],
                 tags=tuple(r["tags"] or ()),
+                desk=r["desk"],
             )
             for r in rows.mappings()
         ]

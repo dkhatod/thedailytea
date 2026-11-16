@@ -111,6 +111,7 @@ class RundownMore(CuratedModel):
 
     source_id: str = Field(min_length=1)
     source_name: str = Field(min_length=1, description="The name the row prints.")
+    desk_id: str | None = Field(default=None, min_length=1)
     count: int = Field(ge=1, description="How many items this line stands for.")
     item_ids: list[str] = Field(min_length=1, description="The items the count counts.")
 
@@ -120,6 +121,23 @@ class Counts(CuratedModel):
 
     features: int = Field(ge=0)
     rundown: int = Field(ge=0)
+
+
+class DeskPlan(CuratedModel):
+    """A desk's ordered ownership and references into the global plan."""
+
+    desk_id: str = Field(min_length=1)
+    name: str = Field(min_length=1)
+    format: Literal["feature", "briefing", "agenda", "watch_grid", "digest"]
+    item_ids: list[str] = Field(default_factory=list)
+    lead: str | None = None
+    features: list[str] = Field(default_factory=list)
+    briefs: list[str] = Field(default_factory=list)
+    rows: list[str] = Field(default_factory=list)
+    usual_minutes: int = Field(ge=0)
+    given_minutes: int = Field(ge=0)
+    reasons: list[Reason] = Field(min_length=1)
+    empty: Literal["no_new_items", "no_room"] | None = None
 
 
 class EditorialPlan(CuratedModel):
@@ -155,6 +173,7 @@ class EditorialPlan(CuratedModel):
         description="One line per source for the items the rundown was too small to list.",
     )
     coming_up: list[str] = Field(default_factory=list)
+    desks: list[DeskPlan] = Field(default_factory=list)
     extent: Extent
     counts: Counts
 
@@ -201,10 +220,52 @@ class EditorialPlan(CuratedModel):
             raise ValueError("`counts.features` disagrees with the features")
         if self.counts.rundown != len(rows):
             raise ValueError("`counts.rundown` disagrees with the rundown rows")
-        sources = [entry.source_id for entry in self.rundown_more]
+        sources = [(entry.desk_id, entry.source_id) for entry in self.rundown_more]
         if len(sources) != len(set(sources)):
             raise ValueError("a source's remainder is stated twice")
         for entry in self.rundown_more:
             if entry.count != len(entry.item_ids):
                 raise ValueError("a remainder's count disagrees with the items it names")
+        if self.desks:
+            self._validate_desks(feature_ids, paired, rows)
         return self
+
+    def _validate_desks(
+        self, feature_ids: list[str], paired: list[str], rows: list[str]
+    ) -> None:
+        """Explicit desks own every non-More item and refer to the global placements."""
+        desk_ids = [desk.desk_id for desk in self.desks]
+        if len(desk_ids) != len(set(desk_ids)):
+            raise ValueError("a desk appears twice")
+        if any(
+            entry.desk_id is not None and entry.desk_id not in desk_ids
+            for entry in self.rundown_more
+        ):
+            raise ValueError("a remainder names an unknown desk")
+        owned = [item for desk in self.desks for item in desk.item_ids]
+        if len(owned) != len(set(owned)):
+            raise ValueError("an item belongs to more than one desk")
+        if set(owned) != set(feature_ids + paired + rows + self.coming_up):
+            raise ValueError("desk ownership disagrees with the global partition and More")
+        for desk in self.desks:
+            items = set(desk.item_ids)
+            for pairing in self.pairings:
+                if pairing.feature_id in items and not set(pairing.item_ids) <= items:
+                    raise ValueError("a pairing crosses desks")
+            if (
+                len(desk.features) != len(set(desk.features))
+                or set(desk.features) != items.intersection(feature_ids)
+            ):
+                raise ValueError("desk features disagree with the global features")
+            desk_rows = desk.briefs + desk.rows
+            if len(desk_rows) != len(set(desk_rows)) or set(desk_rows) != items.intersection(rows):
+                raise ValueError("desk rows and briefs disagree with the global rundown")
+            if desk.lead != (self.lead if self.lead in items else None):
+                raise ValueError("desk lead disagrees with the global lead")
+            if desk.empty is not None:
+                if items:
+                    raise ValueError("an empty desk owns items")
+                if not any(
+                    reason.kind == "desk" and reason.code == desk.empty for reason in desk.reasons
+                ):
+                    raise ValueError("an empty desk needs its structured reason")

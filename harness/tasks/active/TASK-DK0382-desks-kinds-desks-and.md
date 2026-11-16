@@ -59,6 +59,7 @@ No engine code in this task (the build is a follow-up). No change to plugins bey
 
 ## Recall
 ### 2026-11-16T18:57:02+00:00 composition: RULE-006, INBOX
+### 2026-11-16T20:49:53+00:00 schema: INBOX, INBOX, INBOX, INBOX, INBOX
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 

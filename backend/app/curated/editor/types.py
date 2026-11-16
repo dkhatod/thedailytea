@@ -61,6 +61,7 @@ class Edition:
     favourites: Favourites = field(default_factory=Favourites)
     history: History = field(default_factory=History)
     label: str = DEFAULT_PRESET
+    source_desks: Mapping[str, str | None] | None = None
 
     def __post_init__(self) -> None:
         """Accept the contract's shapes as plain values, so a caller need not build models."""

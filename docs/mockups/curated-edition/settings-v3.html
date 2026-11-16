@@ -385,7 +385,7 @@ function pageTile(p,cls,st){
 function paintFlat(big){
   const el=$('#flat'); if(!el)return;
   const base=plan(), shown=PV?plan(PV):base, st=styleOf(P.style), ed=P.eds[P.sel];
-  const chg=PV?diffDesks(base,shown):(last?last.chg:new Set()); let n=0,pageNo=0;
+  const chg=PV?diffDesks(base,shown):(last?last.chg:new Set()); let pageNo=0;
   let html='',prev=null;
   shown.pages.forEach(p=>{
     pageNo++;
@@ -535,15 +535,12 @@ function paint(){paintFlat(concept==='A');paintDesks();paintEds();paintLook();pa
   if(view==='lib')paintLibRows(false)}
 
 /* ============================================================== events */
-function applyIds(ids,v,label){
-  if(v===-2||v===-1||v===0||v===1)change(ids,{room:v},label);
-}
+const applyIds=(ids,v,label)=>change(ids,{room:v},label);
 const ACT={
   concept:e=>{concept=e.dataset.v;$$('[data-act=concept]').forEach(b=>b.setAttribute('aria-pressed',b===e));view='paper';PV=null;skeleton()},
   width:e=>{$('#app').dataset.w=e.dataset.v;$$('[data-act=width]').forEach(b=>b.setAttribute('aria-pressed',b===e));if(view==='lib')drawVL();skeleton()},
   room:e=>{const i=+e.dataset.id,v=+e.dataset.v;applyIds([i],v,`${S.name[i]}: ${ROOM[v]}`)},
   star:e=>{const i=+e.dataset.id;change([i],{star:P.star[i]?0:1},`${S.name[i]}: ${P.star[i]?'unstarred':'starred'}`)},
-  ssel:e=>{},
   droom:e=>{const d=P.desks[+e.dataset.d],v=+e.dataset.v,o=d.room;PV=null;commit(`${d.name}: ${ROOM[v]} room`,()=>d.room=v,()=>d.room=o);if(d.name==='Watching'&&v===1)done.whatif=1;paintTry()},
   dexp:e=>{const d=+e.dataset.d;P.exp.has(d)?P.exp.delete(d):P.exp.add(d);paintDesks()},
   lib:e=>{last=null;const d=e.dataset.desk,q=e.dataset.q;lib={q:q||'',desk:d??'',kind:'',room:'',bundle:'',star:0,quiet:0,fail:0,inP:0,told:0};sel.clear();view='lib';skeleton()},
@@ -557,7 +554,6 @@ const ACT={
     applyIds(ids,v,`${ROOM[v]} for ${nf(ids.length)} sources`);if(v===-2&&bn&&ids.length>=bn.c-1)done.bundle=1;paintTry()},
   broom:e=>{const b=+e.dataset.b,ids=bundleIds(b),v=+e.dataset.v;applyIds(ids,v,`${ROOM[v]} for ${BUNDLES[b].n} (${nf(ids.length)})`);if(v===-2)done.bundle=1;paintTry()},
   wroom:e=>{const ids=WRITERS.get(e.dataset.w),v=+e.dataset.v;applyIds(ids,v,`${ROOM[v]} for ${e.dataset.w}`)},
-  eday:()=>{},etime:()=>{},
   ecut:e=>{const k=+e.dataset.k;P.eds[k].open=!P.eds[k].open;if(P.eds[k].open){P.sel=k}paintEds();paintFlat(concept==='A')},
   esel:e=>{P.sel=+e.dataset.k;paint()},
   ecm:e=>{const k=+e.dataset.k,c=P.cuts[P.eds[k].cut],o=c.min,v=+e.dataset.v;P.sel=k;commit(`${c.name}: ${v} min`,()=>c.min=v,()=>c.min=o);done.cut=1;paintTry()},

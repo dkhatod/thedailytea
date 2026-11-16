@@ -415,7 +415,7 @@ class CuratedComposeService:
         facts, left_out = await self.facts(loaded.candidates, sources)
         edition_id = uuid.uuid4()
         editorial = await self.editorial(
-            profile=profile, now=now, day=day, edition_id=edition_id, facts=facts
+            profile=profile, now=now, day=day, edition_id=edition_id, facts=facts, sources=sources
         )
         return CuratedRun(
             edition_id=edition_id,
@@ -469,6 +469,7 @@ class CuratedComposeService:
         day: date,
         edition_id: uuid.UUID,
         facts: Mapping[str, ItemFacts],
+        sources: Sequence[Source],
     ) -> EditorialPlan:
         """This cut's editorial plan: the default preset, no favourites, a week's history.
 
@@ -488,5 +489,6 @@ class CuratedComposeService:
                     reader_name=profile.name,
                     facts_version=SCHEMA_VERSION,
                     history=History(featured=memory.featured, opened=memory.opened),
+                    source_desks={str(source.source_id): source.desk for source in sources},
                 )
             )
