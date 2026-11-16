@@ -666,6 +666,18 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
   dense on purpose); and it stays a constant until a second style needs another tempo, then
   it becomes style data. `pour.py` stays at its ceiling: any growth there first moves the
   driver loop out.
+- **Settings v4 review** *(owner, 16 November)*: the **Library opens with search and quick
+  filters** as in v3 (chips: changed by you, needs attention, starred, failing, desk, kind,
+  bundle), with the browse groups under them when nothing is typed. **A length reads as
+  minutes first** (`Weekdays 07:00 · 20 min`); a cut's name (Morning tea) is optional and
+  secondary. **Arrival and desks sit side by side** on a wide screen, stacked on a phone,
+  each compact. **Each desk shows what it looks like**: a small drawing of its format
+  (briefing, agenda, watch grid, feature, digest), not a page strip. **Desks are generated**
+  to cover the basics, so every source lands somewhere: a desk appears when the reader has
+  sources for it (News, Local, Watching, Listening, Long reads; More takes the rest); a desk
+  with nothing today is skipped quickly in the paper (one contents line at most). The reader
+  can add a desk (name, which items, format). **A Listening desk** joins the defaults
+  (podcasts, albums, tracks).
 - **Parity rule:** no line over 1 px on a frozen fixture; at most one line in 200 over 1 px
   on real corpus text.
 
