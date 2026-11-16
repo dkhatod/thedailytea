@@ -301,7 +301,7 @@ async def _one_story(
 
     html = response.text
     try:
-        blocks = article_blocks(html, url=url)
+        blocks = article_blocks(html, url=url, page=True)
     except Exception:  # an unreadable page is a proof lost, not a crash
         ctx.log("warning", "story extraction failed")
         return {"state": "failed"}, _with_state(item, "failed", url, None)
@@ -313,7 +313,7 @@ async def _one_story(
     if _walled(blocks, words, html, feed_words):
         return {"state": "paywall", "words": words}, _with_state(item, "paywall", url, words)
 
-    rebuilt = with_body_html(item, html, include_images=include_images)
+    rebuilt = with_body_html(item, html, include_images=include_images, page=True)
     if rebuilt is item:  # the extractor found nothing to print: keep the feed's body
         return {"state": "failed"}, _with_state(item, "failed", url, None)
     rebuilt = _tidy(rebuilt, url)

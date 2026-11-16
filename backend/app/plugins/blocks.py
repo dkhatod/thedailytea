@@ -206,7 +206,7 @@ class _BlockBuilder(HTMLParser):
             self._flush()
             self._quote = True
             return
-        if tag in ("pre", "code"):
+        if tag == "pre":
             self._flush()
             self._code = True
             return
@@ -243,8 +243,8 @@ class _BlockBuilder(HTMLParser):
         elif tag == "blockquote":
             self._flush()
             self._quote = False
-        elif tag in _HEADING_TAGS or tag in ("pre", "code"):
-            # headings, code and pre all close with a flush
+        elif tag in _HEADING_TAGS or tag == "pre":
+            # Headings and preformatted code close with a flush.
             self._flush()
         elif tag in ("strong", "b"):
             self._bold = max(0, self._bold - 1)

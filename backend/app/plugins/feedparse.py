@@ -212,7 +212,9 @@ def _links_as_text(html: str) -> str:
     return _ANCHOR.sub(r"\1", html)
 
 
-def article_blocks(html: str, url: str | None = None) -> list[dict[str, object]]:
+def article_blocks(
+    html: str, url: str | None = None, *, page: bool = False
+) -> list[dict[str, object]]:
     """The article, not the page around it: ads, nav and subscribe appeals go.
 
     Feed bodies often carry the whole page: a promo strip before the story, a
@@ -220,9 +222,10 @@ def article_blocks(html: str, url: str | None = None) -> list[dict[str, object]]
     asked for the story. Trafilatura isolates the main content, and the block
     converter still decides the closed block set.
 
-    Extraction is best-effort. A body it cannot read falls back to the plain
-    converter, so a feed never loses its text because the extractor changed its
-    mind. The dependency is pinned to a major for that reason.
+    Extraction is best-effort for feed fragments: if it cannot read them,
+    the plain converter keeps their text. A fetched page is different: its
+    plain conversion includes navigation, so `page=True` returns no blocks
+    when extraction fails. The caller then keeps the feed excerpt.
 
     The page it reads has its anchors flattened to their text first
     (`_links_as_text`): the extractor drops an all-link paragraph whole, and a
@@ -233,7 +236,7 @@ def article_blocks(html: str, url: str | None = None) -> list[dict[str, object]]
     is the only way to catch paid runs that are not labelled with a marker.
     """
     plain = html_to_blocks(html)
-    if not html.strip() or _text_length(plain) < _MIN_EXTRACT_CHARS:
+    if not html.strip() or (not page and _text_length(plain) < _MIN_EXTRACT_CHARS):
         # A short body is an article, not a page: there is no boilerplate to
         # strip, and a precision-first extractor may drop a heading.
         result = plain
@@ -241,7 +244,7 @@ def article_blocks(html: str, url: str | None = None) -> list[dict[str, object]]
         try:
             trafilatura = importlib.import_module("trafilatura")
         except ImportError:  # pragma: no cover - the dependency is declared
-            result = plain
+            result = [] if page else plain
         else:
             try:
                 extracted = trafilatura.extract(
@@ -257,7 +260,7 @@ def article_blocks(html: str, url: str | None = None) -> list[dict[str, object]]
             except (ValueError, TypeError):  # pragma: no cover - defensive
                 extracted = None
             if not extracted or not extracted.strip():
-                result = plain
+                result = [] if page else plain
             else:
                 # The extraction is a whitelist of *text*, not the article to
                 # print: its block output drops pictures (a real Substack body
@@ -270,15 +273,14 @@ def article_blocks(html: str, url: str | None = None) -> list[dict[str, object]]
                 kept_blocks = [
                     block for block in plain if _belongs(block, article_text) is not False
                 ]
-                # A short feed body can look like boilerplate to a
-                # precision-first extractor. Only accept the trim when it keeps
-                # most of the text, so cutting ads never costs a story its
-                # words.
+                # Feed fragments can look like boilerplate, so retain their
+                # plain conversion if the trim is too severe. Full pages are
+                # mostly chrome; there, trust a non-empty extract instead.
                 kept = _text_length(kept_blocks)
-                if kept and kept >= _text_length(plain) * _KEEP_FRACTION:
+                if kept and (page or kept >= _text_length(plain) * _KEEP_FRACTION):
                     result = kept_blocks
                 else:
-                    result = plain
+                    result = [] if page else plain
     # Marker-anchored paid blocks first, so `_drop_orphan_images` can act on
     # the post-prune list: a banner whose surrounding copy was dropped has no
     # kept prose to sit next to.
@@ -500,7 +502,9 @@ def _image_card(body: list[dict[str, object]]) -> dict[str, object] | None:
     return card
 
 
-def with_body_html(item: Item, html: str, *, include_images: bool = True) -> Item:
+def with_body_html(
+    item: Item, html: str, *, include_images: bool = True, page: bool = False
+) -> Item:
     """The same item with its body rebuilt from a fuller copy of the post.
 
     For a plugin that can fetch more of a post than its feed carried (e.g. a
@@ -508,9 +512,10 @@ def with_body_html(item: Item, html: str, *, include_images: bool = True) -> Ite
     the same conversion as a feed body (`article_blocks`), and the card's
     picture and summary follow the new body. HTML that yields no body leaves
     the item unchanged, so a fetch that came back empty never costs a post
-    its preview.
+    its preview. `page=True` identifies a fetched web page, whose chrome
+    must not be restored when extraction fails or drops most of its text.
     """
-    body = article_blocks(html, url=item.get("url") or None)
+    body = article_blocks(html, url=item.get("url") or None, page=page)
     if not include_images:
         body = [block for block in body if block.get("kind") != "image"]
     if not body:

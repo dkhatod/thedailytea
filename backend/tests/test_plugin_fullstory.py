@@ -372,3 +372,38 @@ async def test_a_run_fetches_at_most_the_cap_and_says_so() -> None:
 async def run(ctx: Context, items: list[Item]) -> list[Item]:
     """The one call a plugin makes."""
     return await fullstory.fetch_story(ctx, items)
+
+
+async def test_fetched_ars_page_does_not_restore_chrome_when_trim_is_small() -> None:
+    """The feed fallback must not put a fetched page's navigation in the story."""
+    url = "https://arstechnica.com/news/ferry"
+    html = page("ars-story.html").decode()
+    nav = "<nav>" + "".join(
+        f"<p>Site navigation link {i} account preferences and sections.</p>"
+        for i in range(20)
+    ) + "</nav>"
+    html = html.replace('<body>', '<body>' + nav)
+    # The same HTML supplied as a feed fragment retains the conservative fallback.
+    feed_blocks = fullstory.article_blocks(html, url=url)
+    assert any('Site navigation link' in str(block) for block in feed_blocks)
+    ctx = Context({"https://arstechnica.com/robots.txt": robots_allowing(), url: html.encode()})
+    [item] = await run(ctx, [excerpt_item(url)])
+    assert story_of(item)["state"] == "fetched"
+    assert "The vendor shipped a part" in body_text(item)
+    assert "Site navigation link" not in body_text(item)
+
+
+async def test_fetched_page_without_an_extract_keeps_the_feed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An unreadable page must not replace an excerpt with unknown site chrome."""
+    import trafilatura
+
+    monkeypatch.setattr(trafilatura, 'extract', lambda *_args, **_kwargs: None)
+    url = 'https://example.test/news/ferry'
+    ctx = Context(
+        {'https://example.test/robots.txt': robots_allowing(), url: page('ars-story.html')}
+    )
+    [item] = await run(ctx, [excerpt_item(url)])
+    assert story_of(item)['state'] == 'failed'
+    assert body_text(item).endswith('Read full article')
