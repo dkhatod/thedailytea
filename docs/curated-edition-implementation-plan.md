@@ -708,6 +708,13 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
   bottom; sections **reorder by drag** (with a handle, and keyboard move up/down for access).
   On a **phone**, bottom sheets and a long-press drag stay. Hover, right-click and keyboard
   shortcuts are laptop affordances; swipe and sheets are phone ones.
+- **The sections paper** *(owner, 16 November)*: **why notes go behind a tap** (not printed on
+  the page; the reader asks an item why it is here). **A section opens with a full section
+  front**: a designed page like a magazine divider (the section's name, what is inside today
+  with counts and the top titles, a picture from the section), never an empty page.
+  **Empty sections** print one quiet contents line when the contents page has room; when
+  it would cost paper, they are hidden. **A briefing holds about 8 to 12 briefs**; the rest
+  go to the section's "N more" line.
 - **Parity rule:** no line over 1 px on a frozen fixture; at most one line in 200 over 1 px
   on real corpus text.
 
