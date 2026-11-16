@@ -20,6 +20,7 @@ browser; there is no build step.
 | `days.html`, `days.js` | 4 | Five whole editions placed by hand from the fixed templates (42 pages). `days.js` is good material and is reused. | **failed on space**: holes on 36 pages. The material stays; the pages are replaced by `edition.html`. |
 | `edition.html`, `flow.js` | 5 | **The reference.** One layout procedure that fills every page of seven editions from page kit §7, with no hand placement: a two-column flow, notices arranged in pairs with an odd one large, spare space spent on a picture, an end panel that closes the last page. | **approved in direction by the owner, 15 November 2026** ("a lot better"). Not finished: 16 checker failures, listed with causes in page kit §11. |
 | `check.mjs` | 3 | The shared checker. `node check.mjs <file.html>`. It states the `data-` attributes it needs at the top. | current; passes on `magazine.html`, reports 16 failures on `edition.html` (page kit §11), fails on `paged-feature.html` as it should |
+| `desks.html` | 6 | **Proposed.** One edition as desks (design §14, ADR-0092): contents, News (briefing), Local (agenda), Watching (watch grid), Long reads (feature), More (digest), and a phone agenda. Hand-placed, static, fictional. Not run through `check.mjs`. |
 
 ## What the owner said
 

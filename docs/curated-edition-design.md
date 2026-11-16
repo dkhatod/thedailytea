@@ -581,3 +581,279 @@ Four parts stay separate, each with a narrow contract: the **facts** an item car
 page order, theme); and the frozen **page plan** that the reader draws. A second style must
 ship with no change to the selector or the composer. That is the test of "modular".
 
+
+## 14. Desks (proposed)
+
+**Status: proposed.** The owner chose the direction on 16 November 2026 (plan §8.0, "Desks").
+This section is the design; `docs/adr/0092-an-edition-is-a-sequence-of-desks.md` is the
+decision, and `docs/mockups/curated-edition/desks.html` is the picture (one edition, A4,
+and one phone view). The mockup is hand-placed, as `magazine.html` is: it shows the target,
+not a pour.
+
+### 14.1 Three axes
+
+Today an edition has one shape: lead, features, notices, rundown. The paper cannot say "the
+news, briefly" and "what is on this week" in two different ways. Three separate things fix
+that, and the engine never lets one stand in for another.
+
+| axis | question it answers | who owns it | example |
+|---|---|---|---|
+| **kind** | What is this item? | The plugin (facts) | article, video, episode, album, event |
+| **desk** | How is the paper organised? | The reader (data), with defaults | News, Local this week, Watching, Long reads |
+| **format** | How does a desk print? | The style (a section template) | feature, briefing, agenda, watch grid, digest |
+
+A desk is data: a name, a **rule** that says which items belong, a format, a **room** and a
+position. A format is a template: the material it needs, its parts in order, its sizes. The
+engine chooses nothing by hand: a desk's items come from its rule, and its format decides
+how they print.
+
+Two refinements to the first framing, for the owner to judge:
+
+- **A format states what it needs, and a desk is checked against it.** This is §5.3 again,
+  one level up. An agenda needs an item with a start time; a watch grid needs a still and a
+  length; a briefing needs a title and prints a deck or excerpt if there is one. An item
+  that lacks the need does not print in that desk's format: it goes to the digest, with a
+  structured reason. A reader can still pick the format by hand; the checker only refuses
+  a format whose need no item can meet.
+- **The rundown is the last desk.** Section 5.1's two layers still hold: features and the
+  rundown, with nothing absent. The rundown is the digest format of an implicit last desk,
+  "More". It lists every item that no other desk printed, grouped by the desk it came from.
+  With one desk, it groups by kind exactly as it does today.
+
+Rejected: **topics as the desk axis** (Politics, Science, Sport). A topic needs a
+classifier, and the model that would supply one is a reserved seam (§7.3,
+`docs/extension-seams.md`). A source group is something the reader already chose. A topic
+rule can be added later as another rule predicate without a change of shape.
+
+### 14.2 What a desk is
+
+```
+desk: { desk_id, name, rule, format, room, position, hidden }
+rule: { source_groups: [id] , kinds: [kind] }     both optional; both must match
+room: "less" | "usual" | "more"
+format: "feature" | "briefing" | "agenda" | "watch_grid" | "digest"
+```
+
+- **The rule is a closed set of predicates**: the item's source group and the item's kind.
+  No free text, no expression language. A new predicate needs a written reason.
+- **An item belongs to the first desk, in order, whose rule matches it.** The desks
+  partition the pool. An item that no rule matches belongs to "More". Moving a desk up or
+  down can therefore move an item between desks; the settings say so in the one place the
+  reader reorders.
+- **The partition rule of the editorial plan holds** (`contracts/editorial.py`): each item
+  prints once, as a feature, a pairing line, a desk line (a brief, an event, a still, a
+  digest row) or a rundown row. A desk's lines are drawn from the same set; the check that
+  counts every item once gets one more kind of place and no looser rule.
+- **A desk's decisions carry structured reasons**, `{kind: "desk", code, params}`: which
+  rule placed an item (`source_group`, `kind`), why a desk is empty (`no_new_items`,
+  `no_room`), why it got the room it got (§14.4). No prose.
+
+### 14.3 Where desks come from, and how they change
+
+**Derived once, then the reader's.** When a reader's sources are set up, the engine
+proposes one desk for each source group (News, Tech, Video, Podcasts, Writing are the
+suggestion groups of the step 6 mockup) and saves it as data. The reader may rename,
+reorder, hide, make a desk, give a desk a different format, or set its room. A new source
+joins the desk of its group. Re-deriving never overwrites an edit: a desk the reader
+touched is marked as theirs, and derivation adds only desks for groups that have none.
+
+**The default format follows what the group holds**, by the kind that most of its sources
+emit: video and episodes make a watch grid; events make an agenda; articles whose source
+states only an excerpt make a briefing; the rest make a feature desk. The reader sees the
+default as the format chosen, not as a rule.
+
+**Settings.** Desks appear in the Sources card of the step 6 mockup (DK0386). Three
+controls, each one sentence: *Name* (what the desk is called), *Order* (drag; the paper
+prints desks in this order every day), *Room* (less, usual, more: how much of your sitting
+this desk may take). A format menu and "Hide" sit behind a desk's row. A reader who ignores
+all of them gets the derived desks and a good paper.
+
+**Hidden is not empty.** A hidden desk prints nothing, not even a line, and its items go
+to "More". An empty desk prints one line (§14.7).
+
+### 14.4 Room: how the editor shares the minutes
+
+The sitting (5, 20 or 60 minutes) is a budget for **reading**. Only desks that cost reading
+minutes share it: feature and briefing. An agenda, a watch grid and a digest cost room on
+the page, not minutes (the owner's rule that watching and listening do not count against
+the sitting, plan §8.0). Each has its own cap, in rows or cells (§14.6).
+
+The editor takes five steps, in order. The rule is data and its numbers are defaults.
+
+1. **The lead first.** The selector names one lead from any desk, from the items that may
+   lead (§12.2: a reading feature, a favourite, the next part of a followed series). The
+   lead's minutes are charged to its own desk.
+2. **Usual shares.** A desk's usual weight is its room: less 0.5, usual 1, more 2.
+3. **The day's factor.** For each desk, `f = clamp(W_today / W_usual, 0.5, 2)`, where
+   `W_today` is the sum of the selector's weights for the desk's best few candidates and
+   `W_usual` is the same sum averaged over the last 14 editions (1 for a new desk). A busy
+   day grows a desk's share. A quiet one gives it back.
+4. **Minutes.** Each minutes-costing desk gets `S × (room × f) / Σ(room × f)`, rounded by
+   largest remainder. No desk may take more than 60% of the sitting unless it holds the
+   lead.
+5. **Fill, then return.** Each desk fills its minutes with its best candidates by the
+   selector (the engine's existing selection, run once for each desk with its own
+   budget). Minutes that no candidate fits are pooled and offered, one candidate at a time,
+   to the desk whose next candidate weighs most, until nothing fits.
+
+Why not fixed shares: a desk with nothing to say would hold empty room, and a day with a
+great long read could not use it. Why not one pool with no desks: the paper would drift
+to whichever source publishes most. The factor is clamped so no day removes a desk and no
+day lets one swallow the paper.
+
+The edition shows its split on the contents page (mockup, page 2): minutes for each desk,
+and one short reason in the plan's words: `usual`, `heavy_day` (+2), `quiet_day`
+(−1), `lead`, `empty`. Each is a structured reason of kind `room`.
+
+### 14.5 Order, and the lead
+
+- **Desks print in the reader's order, every day.** Room changes the pages a desk takes,
+  never its place. A reader learns where Watching is.
+- **The lead may come from any desk.** It takes the cover and its desk's opener (§12.2).
+  Its desk prints it once, as the desk's first item with a line "Lead · on the cover".
+  The cover's picture is not repeated: the opener uses the item's second picture or none
+  (plan §8.0, 16 November).
+- **A desk whose format cannot lead** (agenda, watch grid, digest) never supplies the lead,
+  except that a video may lead a watch grid desk as the plan already allows. An event never
+  leads.
+- **Tempo.** The page order is the desk order, so the editor cannot reorder pages for
+  tempo any more. Tempo is the reader's: the default desk order alternates by format
+  (briefing, agenda, grid, feature) and the mockup's page stock follows (paper, paper,
+  chalk on green, paper). A desk front is a page start; the fill ladder (§12.4) works
+  within a desk.
+
+### 14.6 The formats, in page-kit style
+
+A desk starts a page. Its **head** is the same for every format: a 3 px top rule, the line
+`Desk N · <format>` and the extent (counts and minutes) at the right, the desk's name
+(display 52, with its number in the accent), and one line of what the desk holds. The
+running head is `<desk name>` left and `<format>` right. A desk may fill more than one page;
+its last page takes rows from its own digest group (the fill ladder's rung "bring in rundown
+lines of the same group", read as "of the same desk").
+
+Every format ends with a **why line**: the note block of the page kit, one numbered note
+beside the desk's last item, saying the rule and the room in the reader's words.
+
+**Feature** (today's engine, unchanged). Needs: a title and a body or a picture. Parts:
+lead or opener, continuation, short, preview, notice, band, pairing, margin notes, all as in
+the page kit. Counts: the minutes of §14.4. A desk in this format with one desk in the paper
+prints no desk head (§14.10).
+
+**Briefing.** Needs: a title. Uses: the deck or the source's own excerpt, a picture for the
+top story only. Parts, in order:
+
+| part | rule |
+|---|---|
+| top story | The desk's heaviest item. Display 30, deck 17 italic, byline 13.5, a picture at 230 px wide and 4:3 on the right when it has one. |
+| briefs | 5 to 9. Two columns, 36 px apart. Each: title (display 19, two lines at most), two lines of the source's words at 14/1.42, then source, when and minutes at 12. A rule below each; no brief splits across a column. |
+| more line | One line, `N more from <sources>` and the digest page, when briefs were left out. |
+
+The briefing prints the source's words, cut at a sentence, never rewritten (plan §8.0). A
+brief costs one minute and the top story its stated minutes, which is what the sitting is
+charged. A briefing with fewer than three items prints as digest rows and says so in its
+extent. It never leads; the top story may be the lead, and then it prints as the pointer
+line `On the cover · page 1`.
+
+**Agenda.** Needs: an event with a start time and a title. Parts:
+
+| part | rule |
+|---|---|
+| day head | Display 20 and a rule; the day in the event's own time zone. `Today` as a boxed label on the edition's day. |
+| row | Four columns: time (70 px; display 16, with "doors" or "to" in 11.5 below), title (display 16) over its kind (12.5), place (176 px, 13.5), distance (50 px, right, display 13 in the accent when near, grey when far). |
+| more line | One line for events outside the window and events with no date. |
+
+Rules. Events sort by start, then title. The window is the next 7 days (a style value) and
+a radius (a reader value, default 15 km). An event that has begun is dropped unless the
+source states an end later than the edition's time. An event with no start goes to the
+digest, labelled `no date`. At most 12 rows on a page; an agenda that needs more takes a
+second page with its day heads repeated. An agenda costs no minutes.
+
+**Distance needs two things the product does not hold today** (§14.10): a home place for
+the reader and a position for the event. Until both exist the distance column is absent,
+not empty, and the radius rule is off. The row prints time, title, kind and place only.
+
+**Watch grid.** Needs: a still (or a placeholder from the kind) and a length when the
+source states one. Parts:
+
+| part | rule |
+|---|---|
+| cell | A 16:9 still with a play mark and the length on it (display 11.5), then a series or topic label (display 11.5, caps, soft), title (display 17, two lines), creator and when (12.5). |
+| grid | Three columns, 22 px apart, 26 px between rows. Cells come in threes: 3, 6 or 9. A row is never ragged. |
+| episodes | A table below the grid for followed series: title, part `N of M`, length. |
+| more line | One line, as in the briefing. |
+
+A watch grid costs no sitting minutes; it prints its total time apart (`2 h 14 min`). A
+video with no length prints without a badge. A favourite is marked with its star beside the
+creator. It is drawn on the dark stock when the day's page rhythm needs it (a style choice,
+not a rule).
+
+**Digest.** Today's rundown: group head, count, rows aligned to the page kit's grid (§12.1).
+It is the format of "More" and the fallback of every format that cannot print an item. A
+reader may make any desk a digest.
+
+### 14.7 The contents page
+
+The contents page lists desks, not items. One row for each desk: number, name, format, one
+line of what it holds, and its page. A desk that is empty prints **one line and no page**:
+`Listening — nothing new since Tuesday 10 November.` The line carries a structured reason
+(`desk/empty/no_new_items`, with the date of the last item) and the desk's room goes to the
+others. A desk with items but no room says `no_room` and its items go to "More". Below the
+list, the page prints the minutes for each desk and why (§14.4), and one note on why the
+order is the reader's.
+
+### 14.8 The editorial plan and the style
+
+**Editorial plan.** `EditorialPlan` gains `desks: list[DeskPlan]`. A `DeskPlan` holds the
+desk id, name, format, the ordered ids of its items, the ids of its features, its room
+(`usual_minutes`, `given_minutes`), and its reasons. `lead`, `features`, `order`, `pairings`
+and the rundown stay where they are; a `DeskPlan` points at them. The partition validator
+counts each item once across features, pairings, desk lines and rundown rows. The schema
+version is raised (ADR-0088 rule 9). A plan without desks is one desk (§14.10).
+
+**Style.** `Style.sections` are the feature format's section templates today. The style
+gains `formats`, a map of the five names to templates of the same kind (blocks, sizes,
+gaps), so a second style may print a briefing its own way with no change to the selector or
+the composer. New blocks: `brief`, `top_story`, `day_head`, `agenda_row`, `watch_cell`. The
+page-plan contract is unchanged in shape; whether the six primitives can draw a three-column
+grid is checked first (§14.10).
+
+**Facts.** The facts contract has no `event` kind today (`ItemKind` lists article, episode,
+video, album, track, podcast, upcoming) and no place. It needs `event` and a `place`
+string, and `When.kind = "starts"` already exists. The AllEvents plugin states `starts_at`,
+`date_text`, `location` and `timezone` in its payload; the facts builder reads them.
+
+### 14.9 The phone
+
+One column, at the phone's type scale (§8.0: 93% text, 75% display). The briefing is
+already one column of briefs. The agenda row becomes three lines: time and title, kind,
+place; the distance moves to the first line's right. The watch grid becomes two columns. A
+desk front is a page start there too. The mockup shows the agenda (the hardest case).
+
+### 14.10 Migration and what stays the same
+
+- **Today's edition is one desk, in the feature format**, with the rule `any item`, and the
+  implicit "More". Nothing else changes. With one feature desk the page prints no desk
+  head and no desk number: the cover, the contents, the features and the rundown are
+  today's pages. The proof is a parity test: each existing fixture edition, wrapped in one
+  desk, produces the same page plan as today except for the schema version.
+- **Unchanged:** the facts' authorship (§2.10), the selector's weights, the reasons, the
+  page kit's blocks and type, the pour and the fill ladder, the stored page plans
+  (ADR-0089), the reader's four choices, the lead rule.
+- **Old editions** were dropped at the cut-over (plan §8.0); there is nothing to migrate in
+  the store.
+
+### 14.11 Open, for the owner
+
+1. **Source groups do not exist as data.** A source has no group. The step 6 mockup has
+   suggestion groups and the old layouts had `tags` and `groups` that expire with them.
+   Desks need a source's group stored on the source (or a `source_groups` table with the
+   reader's own names).
+2. **Distance** needs a reader's home place and an event position. Neither is in the product.
+   Options: a place setting and geocoding at ingest, or no distance and a city filter only.
+3. **Do excerpts print as briefs?** The plan says an excerpt is a rundown line or a notice.
+   A brief is neither; it is the source's own words, short. Recommended: yes, in a briefing
+   desk only.
+4. **A grid primitive.** If a watch grid cannot be drawn with the existing six primitives,
+   a seventh needs its written reason (plan §9).
+5. **Contracts have no real corpus proof yet.** The mockup is hand-placed. The first
+   build step pours a real day into desks before the contract is frozen, as step 0 did.
