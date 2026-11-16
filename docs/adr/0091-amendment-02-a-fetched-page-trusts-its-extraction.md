@@ -21,3 +21,12 @@ became its own line.
 ## Consequences
 - Additive SDK change: the default keeps every existing plugin's behaviour; no manifest field.
 - Stored bodies are not re-parsed; an item gets the fix the next time its story is fetched.
+
+## Addendum (same day): pictures and their stated size
+- On a fetched page (`page=True`), a picture prints only when the extractor's article names it;
+  related-story cards and galleries go (a Verge story kept 23 card pictures in a 5-block
+  article). If the extractor names no picture at all, the rule is silent and pictures stay.
+- An `<img>`'s stated `width`/`height` are kept on the image block, so an unsized picture is
+  known to be unsized. Feed bodies are unchanged.
+- Measured on the owner's re-captured days: live 58 -> 33 A4 pages (140 -> 67 phone),
+  fullstory 72 -> 33 (179 -> 68); no A4 page under 51 words.

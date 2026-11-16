@@ -25,6 +25,7 @@ import xml.etree.ElementTree as ET
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from html import unescape
+from urllib.parse import urlsplit
 
 from app.plugins.blocks import html_to_blocks
 from app.plugins.sdk import FetchResult, Item, TypedFailure
@@ -43,6 +44,8 @@ STORY_MIN_SUMMARY_WORDS = 5
 FEED_ACCEPT = "application/rss+xml, application/atom+xml, application/xml;q=0.9, */*;q=0.5"
 _TAG_RE = re.compile(r"<[^>]+>")
 _SPACE_RE = re.compile(r"\s+")
+#: A picture the extractor's own HTML kept, address as written.
+_EXTRACT_IMG = re.compile(r"<img\b[^>]*?\ssrc\s*=\s*[\"']([^\"']+)[\"']", re.IGNORECASE)
 
 
 def http_failure(status: int) -> TypedFailure | None:
@@ -270,8 +273,19 @@ def article_blocks(
                 # found it in the article. Images are undecided here; the image
                 # policy below is their gate.
                 article_text = _normalise_text(extracted)
+                # The extractor names the pictures it kept (`include_images=True`). On a
+                # fetched page those addresses are its own verdict on which pictures are the
+                # article's, so a plain picture the extract does not name is a teaser card,
+                # an avatar or a second copy of the same file under a different crop (DK0402:
+                # 23 card pictures in a 5-block article, one page each). A feed body is the
+                # publisher's own fragment, and its banners are the ad policy's business
+                # (DK0362 pinned that a sponsor banner survives the plain conversion).
+                article_pictures = _picture_keys(extracted) if page else set()
                 kept_blocks = [
-                    block for block in plain if _belongs(block, article_text) is not False
+                    block
+                    for block in plain
+                    if _belongs(block, article_text) is not False
+                    and _picture_belongs(block, article_pictures)
                 ]
                 # Feed fragments can look like boilerplate, so retain their
                 # plain conversion if the trim is too severe. Full pages are
@@ -285,6 +299,46 @@ def article_blocks(
     # the post-prune list: a banner whose surrounding copy was dropped has no
     # kept prose to sit next to.
     return _drop_orphan_images(_prune_ads(result))
+
+
+def _picture_keys(extracted: str) -> set[str]:
+    """The pictures the extractor kept, by address without its query or fragment.
+
+    An extract that names no picture returns an empty set, which is the signal to leave
+    every picture undecided: the extractor regularly drops every picture of a real body
+    (a five-picture Substack post came back with none), and that silence is not a no.
+    """
+    keys: set[str] = set()
+    for match in _EXTRACT_IMG.finditer(extracted):
+        key = _picture_key(match.group(1))
+        if key:
+            keys.add(key)
+    return keys
+
+
+def _picture_key(address: str | None) -> str:
+    """What two addresses for the same file have in common: their path.
+
+    A CDN hands out one file under many queries (`?crop=16.66%2C0%2C66.6%2C100`, the same
+    photograph in a card and in the story) and a page may state it relative or absolute.
+    The path is what is left when both are set aside.
+    """
+    if not isinstance(address, str) or not address.strip():
+        return ""
+    path = unescape(urlsplit(address.strip()).path)
+    return path.strip("/")
+
+
+def _picture_belongs(block: dict[str, object], article_pictures: set[str]) -> bool:
+    """Whether the extractor's own list of pictures allows this block to print.
+
+    Silent when the extractor named no picture at all: a page whose pictures it did not
+    read keeps the conversion's own order and images.
+    """
+    if block.get("kind") != "image" or not article_pictures:
+        return True
+    address = block.get("url")
+    return isinstance(address, str) and _picture_key(address) in article_pictures
 
 
 def _normalise_text(html: str) -> str:

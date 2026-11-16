@@ -16,6 +16,7 @@ post fails ElementTree on a bare `&`). No network, no database, stdlib only.
 
 from __future__ import annotations
 
+import re
 from html.parser import HTMLParser
 
 _HEADING_TAGS = {f"h{i}": i for i in range(1, 7)}
@@ -185,6 +186,9 @@ class _BlockBuilder(HTMLParser):
                 block: dict[str, object] = {"kind": "image", "url": url}
                 if values.get("alt"):
                     block["alt"] = values["alt"]
+                stated = _stated_px(values.get("width"), values.get("height"))
+                if stated is not None:
+                    block["width"], block["height"] = stated
                 self.blocks.append(block)
             return
         if tag in ("ul", "ol"):
@@ -253,6 +257,29 @@ class _BlockBuilder(HTMLParser):
             self._href = None
         elif tag == "p":
             self._flush()
+
+
+#: A pixel size an `<img>` states in whole pixels, `16` or `16px` (never `100%`).
+_STATED_PX = re.compile(r"^(\d{1,6})(?:px)?$")
+
+
+def _stated_px(width: str | None, height: str | None) -> tuple[int, int] | None:
+    """The size the `<img>` tag states, as the page states it and only when both sides do.
+
+    A page states the box its picture occupies (`<img width="16" height="16">` on a
+    favicon, `width="100%"` on a banner). That is a measurement the block can carry, and
+    a block that carries none is drawn at a column's width, whatever it really is — so a
+    16 px icon took a fifth of a page over and over (live 2026-11-16, DK0402). Two rules
+    keep it a measurement and not a guess: half a size is no size, and a percentage or
+    any other unit is a layout instruction rather than pixels.
+    """
+    sides = []
+    for side in (width, height):
+        match = _STATED_PX.match((side or "").strip())
+        if match is None or int(match.group(1)) <= 0:
+            return None
+        sides.append(int(match.group(1)))
+    return sides[0], sides[1]
 
 
 def html_to_blocks(html: str) -> list[dict[str, object]]:
