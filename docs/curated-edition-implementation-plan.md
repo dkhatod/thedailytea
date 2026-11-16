@@ -521,6 +521,12 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
   editorial plan and the critic's summary in `editions.composer_plan`; a paper opts in through
   `profiles.composer = 'curated'` and the default flips at step 9; a curated failure fails the
   job with a structured reason, never a fallback to the legacy engine.
+- **A day with nothing to feature** *(owner, 16 November)*: when every item is an excerpt or
+  a notice that may not lead, the edition is a rundown edition: the cover and a rundown of
+  every item (title, source, a line of the source's own excerpt), each opening its article. No
+  lead. The editorial plan's lead is optional for that case only.
+- **Unsized pictures** *(owner, 16 November)*: a picture whose facts state no shape prints at
+  3:2 until ingest records its real size from the file header (standard library).
 - **Parity rule:** no line over 1 px on a frozen fixture; at most one line in 200 over 1 px
   on real corpus text.
 
