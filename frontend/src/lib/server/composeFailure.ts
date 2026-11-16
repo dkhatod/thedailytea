@@ -58,7 +58,7 @@ export async function loadComposeFailure(
 ): Promise<ComposeFailure | null> {
 	const list = await getJson<{ items: FailedJob[] }>(
 		reader,
-		`/v1/jobs?profile_id=${paperId}&unresolved=true&limit=1`
+		`/v1/jobs/failures?profile_id=${paperId}&unresolved=true&limit=1`
 	);
 	const job = list?.items?.[0];
 	if (!job) return null;

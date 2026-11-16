@@ -36,6 +36,7 @@ from app.plugins.sdk import RenderedPage, ScrapedPage, ScrapeRecipe, TypedFailur
 from app.repositories.pool import PoolRepository
 from app.repositories.sources import SourceRepository
 from app.services.clock import utcnow
+from app.services.picture_sizes import sized_item
 
 logger = logging.getLogger("app.ingest")
 
@@ -249,10 +250,9 @@ async def run_ingest(
         error_code, error_detail = outcome.kind, outcome.detail[:_DETAIL_MAX]
     else:
         fetched_at = now()
-        # Valid, run-deduped items ready for the pool. The writes are three
-        # round trips for the whole run, not one chain per item (see
-        # `_store_batch`); the per-item semantics (validity, first-wins
-        # dedupe, version diff) are unchanged.
+        # Valid, run-deduped items ready for the pool: three round trips for the whole run
+        # (see `_store_batch`), plus one header read per unsized picture. The per-item
+        # semantics (validity, first-wins dedupe, version diff) are unchanged.
         rows: list[dict[str, Any]] = []
         external_ids: set[str] = set()
         declared = set(plugin.manifest.produces) if plugin is not None else set()
@@ -265,7 +265,7 @@ async def run_ingest(
             if external_id in external_ids:
                 continue  # the feed listed the same entry twice
             external_ids.add(external_id)
-            rows.append(_version_row(raw))
+            rows.append(_version_row(await sized_item(raw, http)))
         new = await _store_batch(pool, source_id, rows, fetched_at)
         status = "partial" if invalid else "ok"
 

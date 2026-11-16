@@ -31,6 +31,10 @@ export function curatedFailureMessage(reason: ComposeFailureReason | null | unde
 	if (stage === 'facts' || error === 'facts') {
 		return 'A source sent something the magazine engine could not read. The edition names every item it left out.';
 	}
+	if (error === 'value') {
+		// A fault, not a refusal: the engine stopped. Say that, rather than blame the stories.
+		return 'The magazine engine stopped before it could print this edition.';
+	}
 	if (stage === 'compose' || error === 'flow') {
 		return 'The magazine engine could not fit today’s stories onto the page.';
 	}

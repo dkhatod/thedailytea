@@ -70,6 +70,16 @@ test('a legacy edition draws no curated page', async ({ page }) => {
 	await expect(page.locator('.curated-page')).toHaveCount(0);
 });
 
+test('print is one A4 sheet per plan page', async ({ page }) => {
+	await openEdition(page, PROFILE, 3);
+	// The page as paper, counted the only way a browser can be believed: the PDF it makes.
+	// `/Type /Page` (not `/Pages`) is one page object each; the format is A4, which the
+	// stylesheet sets with `@page`.
+	const pdf = await page.pdf({ format: 'A4', printBackground: true });
+	const pages = (pdf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length;
+	expect(pages).toBe(PLAN.pages.length);
+});
+
 test('print draws the plan, one sheet per page, in the print palette', async ({ page }) => {
 	await openEdition(page, PROFILE, 3);
 	// The print output is a sibling of the screen reader, hidden on screen and shown on paper.

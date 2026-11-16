@@ -12,6 +12,12 @@ describe('curatedFailureMessage', () => {
 		expect(curatedFailureMessage({ kind: 'composer', code: 'curated-failed', params: { stage: 'facts', error: 'facts' } })).toContain('could not read');
 	});
 
+	it('names a fault as a fault, not as the stories being wrong', () => {
+		expect(
+			curatedFailureMessage({ kind: 'composer', code: 'curated-failed', params: { stage: 'compose', error: 'value' } })
+		).toBe('The magazine engine stopped before it could print this edition.');
+	});
+
 	it('says the plain thing for a code it does not know, and nothing for no reason', () => {
 		expect(
 			curatedFailureMessage({ kind: 'composer', code: 'curated-failed', params: { stage: 'critic' } })

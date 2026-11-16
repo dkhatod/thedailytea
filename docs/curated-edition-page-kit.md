@@ -123,6 +123,7 @@ A block states what it **needs**. Use a block only for an item that has those th
 - **Needs:** more than three features. A shorter edition has no contents page.
 - **Order:** `In this edition`; one row for each feature in reading order: its number, title, deck when it has one, creator with the favourite mark, length, page; then `The rundown`, the count, the page, and the count for each group.
 - **Rules:** every page number is computed from where the item is. Counts are computed from the rundown, never typed.
+- **When the rows do not fit one page** *(16 November, measured on a real day with eleven features)*: try, in this order, the full rows; tight rows (no deck); two columns of rows; then more pages, each after the first headed `In this edition, continued`. Choose the page count first, then share the rows evenly: six and five, never eleven and an index alone. Each step records itself on the page as a fit record.
 
 ### opener
 - **Needs:** a title and a body. For the lead and for any full article.
