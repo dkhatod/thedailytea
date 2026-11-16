@@ -17,6 +17,7 @@ import re
 from collections import Counter
 from datetime import datetime
 from fractions import Fraction
+from html import unescape
 from pathlib import Path
 
 import pytest
@@ -127,20 +128,27 @@ def test_no_real_text_prints_an_html_entity(
 ) -> None:
     """A feed's escape (`can&#8217;t`) is not a word the paper may print (DK0378)."""
     escaped = [
-        facts.item_id
+        (facts.item_id, value)
         for _, facts in built
-        if (value := getattr(facts, field)) is not None and ENTITY.search(value)
+        if (value := getattr(facts, field)) is not None and unescape(value) != value
     ]
     assert escaped == []
 
 
 def test_no_real_body_prints_an_html_entity(built: list[tuple[str, ItemFacts]]) -> None:
+    """The rule, stated as a reader reads it: nothing the browser would decode is left.
+
+    A pattern like `&H;` is not an entity — `html.unescape` leaves it alone, and so does
+    the builder — so the check is "the text does not change under `unescape`", not "no
+    ampersand and name anywhere". The first version of this test flagged a page's own
+    `&H;` on the live corpus day and sent me looking for a bug that was not there.
+    """
     escaped = [
-        facts.item_id
+        (facts.item_id, part)
         for _, facts in built
         for block in facts.body
         for part in [block.text, *block.items]
-        if ENTITY.search(part)
+        if unescape(part) != part
     ]
     assert escaped == []
 
@@ -176,9 +184,17 @@ def test_no_real_body_repeats_the_item_s_picture(built: list[tuple[str, ItemFact
 
 
 def test_no_real_body_prints_a_promotion(built: list[tuple[str, ItemFacts]]) -> None:
-    """A description keeps its prose: no call to action, no plug line, no bare links."""
+    """A description keeps its prose: no call to action, no plug line, no bare links.
+
+    The rule removes a **paragraph** (`facts/body._removal`), so this checks paragraphs:
+    a code block that reads `OPENTODO_BASE_URL=https://…` is the source's own code, and
+    the first version of this test — every block kind — called it a bare link and failed
+    on the live corpus day for a reason that was not a defect.
+    """
     for plugin, facts in built:
         for block in facts.body:
+            if block.kind != "paragraph":
+                continue
             assert promotion_kind(block.text) is None, f"{plugin}: {facts.item_id}"
 
 

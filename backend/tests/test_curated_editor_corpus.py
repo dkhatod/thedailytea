@@ -235,6 +235,26 @@ requires_corpus = pytest.mark.skipif(
 )
 
 
+def day_of(document: Mapping[str, object], name: str) -> date:
+    """The day a captured file is for: its window's end, else the date in its name.
+
+    A file may hold a paper's whole pool rather than one day (DK0377's `live-2026-11-16`
+    records 322 items with no window), so the window is not the only place the date can
+    come from. The name carries one, and a day with no date at all is read as the day
+    the file was captured.
+    """
+    window = document.get("window")
+    end = window.get("end") if isinstance(window, Mapping) else None
+    if isinstance(end, str) and end:
+        return date.fromisoformat(end[:10])
+    for part in str(name).split("-"):
+        if len(part) == 4 and part.isdigit():
+            rest = str(name).split(part, 1)[1].lstrip("-")
+            if rest[:10].count("-") == 2:
+                return date.fromisoformat(rest[:10])
+    return date.today()
+
+
 def corpus_days() -> list[tuple[str, date, list[ItemFacts]]]:
     """Each captured real day, as facts the editor reads."""
     days: list[tuple[str, date, list[ItemFacts]]] = []
@@ -243,6 +263,8 @@ def corpus_days() -> list[tuple[str, date, list[ItemFacts]]]:
         facts = []
         for item in document["items"]:
             published = item.get("published_at")
+            if not isinstance(published, str) or not published or published == "None":
+                published = None
             facts.append(
                 build_facts(
                     StoredVersion(
@@ -259,9 +281,7 @@ def corpus_days() -> list[tuple[str, date, list[ItemFacts]]]:
                     )
                 )
             )
-        days.append(
-            (document["name"], date.fromisoformat(str(document["window"]["end"])[:10]), facts)
-        )
+        days.append((document["name"], day_of(document, document["name"]), facts))
     return days
 
 

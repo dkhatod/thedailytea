@@ -243,6 +243,51 @@ async def test_a_network_error_is_recorded_and_the_item_is_kept() -> None:
     assert item["title"] == "Ferry sailing added"
 
 
+async def test_a_relative_picture_in_a_story_is_resolved_against_the_story() -> None:
+    """A page states `/img/a.png`; a fetcher that keeps it asks for a relative address.
+
+    Found live on the Hacker News feed: the extractor kept a relative og:image, and the
+    ingest's picture sizer raised `ValueError: unknown url type` on it.
+    """
+    url = "https://example.test/news/ferry"
+    html = page("bbc-story.html").replace(
+        b"https://ichef.bbci.co.uk/news/480/cpsprodpb/ferry.jpg", b"/img/ferry.png"
+    )
+    routes = {"https://example.test/robots.txt": robots_allowing(), url: html}
+    [item] = await run(Context(routes), [excerpt_item(url)])
+    assert story_of(item)["state"] == "fetched"
+    pictures = [
+        block["url"] for block in body_of(item) if block.get("kind") == "image"
+    ] + [payload_of(item)["image"]["url"]]
+    assert pictures, "the story keeps its picture"
+    assert all(str(address).startswith("https://") for address in pictures)
+
+
+async def test_a_story_with_a_control_character_is_stored_clean() -> None:
+    """Postgres refuses a NUL in jsonb; one stray byte must not fail the whole source."""
+    url = "https://example.test/news/nul"
+    html = page("bbc-story.html").replace(
+        b"The harbour board met on Tuesday",
+        b"The harbour board met on \x00 Tuesday",
+    )
+    routes = {"https://example.test/robots.txt": robots_allowing(), url: html}
+    [item] = await run(Context(routes), [excerpt_item(url)])
+    assert story_of(item)["state"] == "fetched"
+    assert "\x00" not in body_text(item)
+
+
+async def test_a_story_with_a_byte_order_mark_is_stored_clean() -> None:
+    """A BOM has no glyph in the paper's face: live, it refused a whole edition."""
+    url = "https://example.test/news/bom"
+    html = page("bbc-story.html").replace(
+        b"The harbour board met on Tuesday", "\ufeffThe harbour board met on Tuesday".encode()
+    )
+    routes = {"https://example.test/robots.txt": robots_allowing(), url: html}
+    [item] = await run(Context(routes), [excerpt_item(url)])
+    assert story_of(item)["state"] == "fetched"
+    assert "\ufeff" not in body_text(item)
+
+
 # --- A feed that states only a summary (the BBC shape) -------------------------
 
 #: BBC News's own feed states a description and a link per entry and no full text.
