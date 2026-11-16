@@ -19,6 +19,7 @@ Rules, and each one is a test:
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Any
 
@@ -34,6 +35,86 @@ HEADER_RANGE = f"bytes=0-{HEADER_BYTES - 1}"
 
 #: A fetch that returns the first bytes of a URL, or `None` when it cannot.
 type HeaderFetch = Callable[[str], Awaitable[bytes | None]]
+
+#: How many header reads one source's run may spend. A feed of forty items is forty reads
+#: without this, and a full refresh of a paper's sources becomes minutes of range requests.
+MAX_READS_PER_RUN = 64
+
+#: How many of those may be in flight at once: a picture host is not a job queue.
+MAX_CONCURRENT = 4
+
+
+class HeaderBudget:
+    """One run's allowance of picture-header reads, with a ceiling and no repeats.
+
+    Three rules, each a test: at most `max_reads` per run, one read per unique url (a feed
+    repeats a stock picture across items), and at most `concurrency` in flight. What it
+    refuses it counts, so a run can say what it did not read instead of hiding it.
+    """
+
+    def __init__(
+        self,
+        fetch: HeaderFetch,
+        *,
+        max_reads: int = MAX_READS_PER_RUN,
+        concurrency: int = MAX_CONCURRENT,
+    ) -> None:
+        self._fetch = fetch
+        self._max_reads = max(0, max_reads)
+        self._slots = asyncio.Semaphore(max(1, concurrency))
+        self._seen: set[str] = set()
+        self.reads = 0
+        self.deduped = 0
+        self.skipped = 0
+        self._in_flight = 0
+        self.peak = 0
+
+    async def fill(self, payload: Mapping[str, Any]) -> tuple[dict[str, Any], int]:
+        """One item's payload, with at most the allowance spent on it."""
+        updated, filled = await record_sizes(payload, self._read)
+        return updated, filled
+
+    async def _read(self, url: str) -> bytes | None:
+        if url in self._seen:
+            self.deduped += 1
+            return None
+        if self.reads >= self._max_reads:
+            self.skipped += 1
+            return None
+        self._seen.add(url)
+        self.reads += 1
+        async with self._slots:
+            self._in_flight += 1
+            self.peak = max(self.peak, self._in_flight)
+            try:
+                return await self._fetch(url)
+            finally:
+                self._in_flight -= 1
+
+    def stats(self) -> dict[str, int]:
+        """What the run spent, so a log line can say it without saying any url."""
+        return {"reads": self.reads, "deduped": self.deduped, "skipped": self.skipped}
+
+
+def budget_for(http: httpx.AsyncClient) -> HeaderBudget:
+    """One run's budget over the run's client: the header fetch is this module's business."""
+    return HeaderBudget(_headers_from(http))
+
+
+async def fill_changed(
+    rows: list[dict[str, Any]], budget: HeaderBudget
+) -> dict[str, int]:
+    """Record picture sizes on the rows a run is about to insert, and only those.
+
+    A version that is not being inserted is a version whose payload already states what its
+    pictures are, so an unchanged item costs nothing on the next run — which is the whole
+    reason this runs after the version diff rather than on every fetched item.
+    """
+    for row in rows:
+        payload = row.get("payload")
+        if isinstance(payload, dict):
+            row["payload"], _filled = await budget.fill(payload)
+    return budget.stats()
 
 
 async def sized_item(raw: Mapping[str, Any], http: httpx.AsyncClient) -> dict[str, Any]:

@@ -124,3 +124,97 @@ async def test_a_payload_with_no_picture_costs_no_fetch() -> None:
     fetch = Fetch({})
     updated, filled = await record_sizes(payload, fetch)
     assert filled == 0 and updated == payload and fetch.asked == []
+
+
+# --- The run's budget (DK0377 round 4): a ceiling, no repeats, little concurrency -------
+
+
+class Counting:
+    """A fetch that answers a small PNG and records how many reads were in flight."""
+
+    def __init__(self, *, delay: float = 0.0, answer: bytes | None = None) -> None:
+        import asyncio
+
+        self.asked: list[str] = []
+        self.in_flight = 0
+        self.peak = 0
+        self._delay = delay
+        self._answer = answer if answer is not None else png(10, 10)
+        self._lock = asyncio.Lock()
+
+    async def __call__(self, url: str) -> bytes | None:
+        import asyncio
+
+        async with self._lock:
+            self.asked.append(url)
+            self.in_flight += 1
+            self.peak = max(self.peak, self.in_flight)
+        try:
+            if self._delay:
+                await asyncio.sleep(self._delay)
+            return self._answer
+        finally:
+            async with self._lock:
+                self.in_flight -= 1
+
+
+@pytest.mark.asyncio()
+async def test_a_run_spends_at_most_its_allowance() -> None:
+    """A feed of forty pictures is not forty reads: the ceiling is the run's, not the item's."""
+    from app.services.picture_sizes import HeaderBudget
+
+    fetch = Counting()
+    budget = HeaderBudget(fetch, max_reads=2)
+    payloads = [{"image": {"url": f"https://example.test/{i}.png"}} for i in range(5)]
+    filled = 0
+    for payload in payloads:
+        _updated, done = await budget.fill(payload)
+        filled += done
+    assert fetch.asked == ["https://example.test/0.png", "https://example.test/1.png"]
+    assert filled == 2
+    assert budget.stats() == {"reads": 2, "deduped": 0, "skipped": 3}
+
+
+@pytest.mark.asyncio()
+async def test_a_url_repeated_across_items_is_read_once() -> None:
+    """A stock picture printed by ten items is one file, so it is one read."""
+    from app.services.picture_sizes import HeaderBudget
+
+    fetch = Counting()
+    budget = HeaderBudget(fetch, max_reads=64)
+    payload = {"image": {"url": "https://example.test/same.png"}}
+    for _ in range(3):
+        await budget.fill(payload)
+    assert fetch.asked == ["https://example.test/same.png"]
+    assert budget.stats()["deduped"] == 2
+
+
+@pytest.mark.asyncio()
+async def test_only_a_few_reads_are_in_flight_at_once() -> None:
+    """Four at a time, not forty: a picture host is not a job queue."""
+    import asyncio
+
+    from app.services.picture_sizes import HeaderBudget
+
+    fetch = Counting(delay=0.02)
+    budget = HeaderBudget(fetch, max_reads=64, concurrency=3)
+    await asyncio.gather(
+        *[
+            budget.fill({"body": [{"kind": "image", "url": f"https://example.test/{i}.png"}]})
+            for i in range(8)
+        ]
+    )
+    assert fetch.peak <= 3, fetch.peak
+    assert budget.stats()["reads"] == 8
+
+
+@pytest.mark.asyncio()
+async def test_an_item_that_states_its_size_costs_nothing() -> None:
+    """The second run of an unchanged item reads nothing: its payload already states the size."""
+    from app.services.picture_sizes import HeaderBudget
+
+    fetch = Counting()
+    budget = HeaderBudget(fetch, max_reads=64)
+    await budget.fill({"image": {"url": "https://example.test/a.png", "width": 800, "height": 600}})
+    assert fetch.asked == []
+    assert budget.stats()["reads"] == 0

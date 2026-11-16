@@ -26,9 +26,7 @@ from typing import Any
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.composition.versions import content_hash, should_insert_version
 from app.core.source_secrets import SecretsUnreadableError, decrypt_secrets
-from app.core.sources.canonical import CANONICAL_URL_VERSION, canonical_url
 from app.fetch.render import RenderError
 from app.fetch.scrape import ScrapeError, ScrapeService
 from app.plugins.host import LoadedPlugin
@@ -36,16 +34,11 @@ from app.plugins.sdk import RenderedPage, ScrapedPage, ScrapeRecipe, TypedFailur
 from app.repositories.pool import PoolRepository
 from app.repositories.sources import SourceRepository
 from app.services.clock import utcnow
-from app.services.picture_sizes import sized_item
+from app.services.ingest_store import store_batch, version_row
+from app.services.picture_sizes import budget_for
 
 logger = logging.getLogger("app.ingest")
 
-# `content_hash_version` on item_versions: bump when STABLE_FIELDS changes.
-# 3: `paywall` joined the allowlist (docs/adr/0070). A claim that changes
-# printability now appends a version; an item stored before this lands gets one
-# extra version on its next fetch, which is the only way an append-only store
-# can pick the claim up.
-CONTENT_HASH_VERSION = 3
 _DETAIL_MAX = 200
 
 _LOG_LEVELS = {
@@ -255,6 +248,7 @@ async def run_ingest(
         # semantics (validity, first-wins dedupe, version diff) are unchanged.
         rows: list[dict[str, Any]] = []
         external_ids: set[str] = set()
+        pictures = budget_for(http)
         declared = set(plugin.manifest.produces) if plugin is not None else set()
         for raw in outcome:
             seen += 1
@@ -265,8 +259,8 @@ async def run_ingest(
             if external_id in external_ids:
                 continue  # the feed listed the same entry twice
             external_ids.add(external_id)
-            rows.append(_version_row(await sized_item(raw, http)))
-        new = await _store_batch(pool, source_id, rows, fetched_at)
+            rows.append(version_row(raw))
+        new = await store_batch(pool, source_id, rows, fetched_at, pictures)
         status = "partial" if invalid else "ok"
 
     await pool.finish_run(
@@ -293,60 +287,3 @@ async def run_ingest(
     return IngestResult(source_id, status, error_code, seen, new, invalid)
 
 
-def _version_row(raw: dict[str, Any]) -> dict[str, Any]:
-    """One version row from a fetched item. The pool owns the SQL."""
-    title = raw.get("title") or None
-    url = raw.get("url") or None
-    published_at = raw.get("published_at")
-    hashed = {
-        **raw["payload"],
-        "type": raw["type"],
-        "schema_version": raw["schema_version"],
-        "title": title,
-        "url": url,
-        "payload_published_at": raw["payload"].get("published_at"),
-        "published_at": published_at.isoformat() if published_at else None,
-    }
-    canonical = canonical_url(url)
-    return {
-        "external_id": raw["external_id"].strip(),
-        "type": raw["type"],
-        "schema_version": raw["schema_version"],
-        "title": title,
-        "url": url,
-        "canonical_url": canonical,
-        "canonical_url_version": CANONICAL_URL_VERSION if canonical else None,
-        "published_at": published_at,
-        "payload": raw["payload"],
-        "content_hash": content_hash(hashed),
-        "content_hash_version": CONTENT_HASH_VERSION,
-    }
-
-
-async def _store_batch(
-    pool: PoolRepository,
-    source_id: uuid.UUID,
-    rows: list[dict[str, Any]],
-    fetched_at: dt.datetime,
-) -> int:
-    """Write the run's changed versions; returns how many were appended.
-
-    Three round trips for the whole run: resolve every identity, read every
-    latest hash, insert the changed versions in one executemany. The version
-    diff is `should_insert_version` from `app.composition.versions`, the same
-    rule the per-item path used.
-    """
-    if not rows:
-        return 0
-    item_ids = await pool.resolve_item_ids(source_id, [row["external_id"] for row in rows])
-    latest = await pool.latest_hashes([item_ids[row["external_id"]] for row in rows])
-    changed = [
-        {**row, "item_id": item_ids[row["external_id"]], "fetched_at": fetched_at}
-        for row in rows
-        if should_insert_version(
-            new_hash=row["content_hash"],
-            latest_hash=latest.get(item_ids[row["external_id"]]),
-        )
-    ]
-    await pool.insert_versions(changed)
-    return len(changed)
