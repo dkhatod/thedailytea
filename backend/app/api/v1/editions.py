@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_session, require_same_origin, require_user
 from app.api.v1.edition_entries import item_entry
+from app.api.v1.pictures import router as pictures_router
 from app.composition.page_bounds import EDITION_PAGES_MAX
 from app.core.auth import service as auth_service
 from app.core.errors import AppError
@@ -78,6 +79,10 @@ class PreviewSectionError(AppError):
 
 
 router = APIRouter(prefix="/v1", tags=["editions"], dependencies=[Depends(require_same_origin)])
+
+# The picture route lives in its own module (ADR-0090) and rides this router, so the
+# application's router list does not grow for one route.
+router.include_router(pictures_router)
 
 SESSION_COOKIE = "tdt_session"
 _LIST_CACHE = "private, max-age=60"

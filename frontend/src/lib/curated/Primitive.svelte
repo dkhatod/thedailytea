@@ -7,6 +7,7 @@
 	 * pre`). The reader measures and decides nothing.
 	 */
 	import { headingLevel, type Palette, type Primitive } from './page-plan';
+	import { pictureSrc } from './picture-src';
 
 	interface Props {
 		primitive: Primitive;
@@ -84,7 +85,7 @@
 		{#if showImage}
 			<img
 				class="curated-image"
-				src={primitive.src ?? ''}
+				src={pictureSrc(primitive) ?? ''}
 				alt={primitive.alt ?? ''}
 				loading="lazy"
 				decoding="async"

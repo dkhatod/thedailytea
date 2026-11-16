@@ -1,0 +1,21 @@
+import { error } from '@sveltejs/kit';
+import { pictureProxy } from '#lib/server/pictureProxy.js';
+import type { RequestHandler } from './$types';
+
+/**
+ * One picture of one of the reader's own items, at one width (ADR-0090 §2, §4).
+ *
+ * The browser never calls FastAPI. The url is checked again by the internal route against the
+ * item's own stored payload, so this route passing a url on cannot widen what is reachable.
+ */
+export const GET: RequestHandler = (event) => {
+	const url = event.url.searchParams.get('url');
+	if (!url || url.length > 2048) error(400, 'invalid picture url');
+	const width = Number(event.params.width);
+	if (!Number.isInteger(width) || width < 1 || width > 20_000) error(400, 'invalid width');
+	const item = encodeURIComponent(event.params.item);
+	return pictureProxy(
+		event,
+		`/v1/items/${item}/picture?url=${encodeURIComponent(url)}&width=${width}`
+	);
+};
