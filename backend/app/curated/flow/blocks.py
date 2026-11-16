@@ -288,7 +288,10 @@ def _flow(
             y += row_gap
         cursor = x_px
         for part in line:
-            out.append(replace(part, x_px=cursor, y_px=y))
+            # A flow child's box is the measure it stands in, not the natural width of its
+            # words: a long span (a pairing's title) is 349 px of text in a 306 px column, and
+            # the plan's box must not leave the paper (lane C's 275 px out).
+            out.append(replace(part, x_px=cursor, y_px=y, w_px=min(part.w_px, w_px)))
             cursor += part.w_px + gap
         y += max((part.height_px for part in line), default=0)
     return out, y - y_px

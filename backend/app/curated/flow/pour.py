@@ -443,6 +443,10 @@ class _Pour:
         if taken.end < len(items):
             return None
         rest = sum(item.height_px for item in items[start : taken.end])
+        # flow.js starts at `up12(rest / 2 - 24)`; measured on reading, the tighter first try
+        # only made our pages denser (p4 then carried the next feature too) and moved no page
+        # count, so the difference lives elsewhere. The faithful start is still worth trying
+        # with the lead's head gap fixed.
         height = max(self.style.tokens.spacing_px[1], rest // max(len(self.column_widths), 1))
         while height < limit:
             candidate = self._take(items, start, height)

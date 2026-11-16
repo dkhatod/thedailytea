@@ -1,0 +1,86 @@
+"""Every primitive a page states stands inside the frame's content box.
+
+The critic reads each primitive's box against the page's inset, and a box that leaves it is a
+reader-visible defect: text drawn past the paper's right edge (lane C's census, round 11, found
+two causes and both were ours - the end panel's Coming up column rendered at the content width
+inside a half-width cell, and a pairing row's title measured at its natural text width inside a
+column).
+
+A page's *content box* is the frame's margins: the left edge plus the content width. Furniture
+in the margins (the running head, the folio) is not part of it, so a primitive's box is judged
+only when it stands in the flow.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from app.curated.dev.review import CORPUS, build_real_bundles
+from app.curated.flow import compose
+from app.curated.styles import load_style
+from tests.curated_fixture import EDITIONS, load_editions, load_facts
+
+STYLE = load_style()
+FRAMES = [frame.frame_id for frame in STYLE.frames]
+
+#: The fixture editions, by the baseline's names.
+KEYS = sorted(EDITIONS)
+
+
+def _outside(plan, frame_id: str) -> list[tuple[int, str, int, int]]:
+    """Every primitive whose box leaves the frame's content box: page, type, x, right edge."""
+    frame = next(one for one in STYLE.frames if one.frame_id == frame_id)
+    left = frame.margin_left_px
+    right = left + frame.content_px
+    out: list[tuple[int, str, int, int, str]] = []
+    for page in plan.pages:
+        for primitive in page.primitives:
+            if primitive.y_px + primitive.h_px <= frame.margin_top_px:
+                continue  # the running head stands in the band above the flow
+            if primitive.role == "folio":
+                continue
+            if primitive.x_px < left or primitive.x_px + primitive.w_px > right:
+                text = primitive.lines[0].text if primitive.lines else primitive.type
+                out.append(
+                    (
+                        page.n,
+                        primitive.type,
+                        primitive.x_px,
+                        primitive.x_px + primitive.w_px,
+                        text[:40],
+                    )
+                )
+    return out
+
+
+@pytest.mark.parametrize("edition", KEYS)
+@pytest.mark.parametrize("frame_id", FRAMES)
+def test_no_primitive_leaves_the_content_box(edition: str, frame_id: str) -> None:
+    """Every fixture edition, both frames: nothing is drawn past the paper's right edge."""
+    plan_ed = next(e for e in load_editions() if e.edition_id == EDITIONS[edition])
+    composed = compose(style=STYLE, plan=plan_ed, facts=load_facts(), frame_id=frame_id)
+    assert not _outside(composed, frame_id), f"{edition}/{frame_id}: (page, type, x, right, text)"
+
+
+@pytest.mark.skipif(not CORPUS.is_dir(), reason="the private corpus is not here")
+@pytest.mark.parametrize("frame_id", FRAMES)
+def test_a_real_day_draws_nothing_past_the_paper(frame_id: str) -> None:
+    """The real days too: a bundles' every page, both frames, inside the content box."""
+    for name, bundle in build_real_bundles(style=STYLE).items():
+        frame = next(one for one in bundle["frames"] if one["frame"]["frame_id"] == frame_id)
+        if frame["plan"] is None:
+            continue
+        plan = frame["plan"]
+        width = frame["frame"]["width_px"]
+        left = frame["frame"]["margin_left_px"]
+        right = left + frame["frame"]["content"]["w_px"]
+        out = [
+            (page["n"], primitive["type"], primitive["x_px"], primitive["x_px"] + primitive["w_px"])
+            for page in plan["pages"]
+            for primitive in page["primitives"]
+            if primitive["x_px"] < left
+            or primitive["x_px"] + primitive["w_px"] > right
+            if not (primitive["y_px"] + primitive["h_px"] <= frame["frame"]["margin_top_px"])
+            if primitive["role"] != "folio"
+        ]
+        assert not out, f"{name}/{frame_id} (page, type, x, right): {out[:3]} of {width}"

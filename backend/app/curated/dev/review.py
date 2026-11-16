@@ -30,6 +30,7 @@ import subprocess
 import sys
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -163,6 +164,7 @@ def bundle_of(
     }
 
 
+@cache
 def build_stamp() -> dict[str, str]:
     """When these bundles were built, and from which commit (the station prints both).
 

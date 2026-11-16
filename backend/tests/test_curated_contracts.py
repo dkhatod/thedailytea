@@ -245,7 +245,6 @@ def magazine_style() -> Style:
         ),
         pages=Pages(
             order=["cover", "body"],
-            cover_block="article-head",
             contents=Contents(min_features=4),
             end=EndPanel(forms=["band", "stack", "back"]),
         ),
