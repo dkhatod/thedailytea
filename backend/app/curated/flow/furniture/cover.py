@@ -21,10 +21,21 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
 from ..blocks import Part, aspect_of, height_of
+from ..pairing import pairing_items
 from ..pieces import item_words
 from .head import PageBox, print_box
 from .page import blank, other_features, own, render, stack, written
 from .words import edition_words, fact
+
+
+def _for_kind(style: Style, block: str, item: ItemFacts) -> str:
+    """The block a cover prints for this item: the kind's own when the style has one.
+
+    A video's credit carries no length, because its still's badge prints it (§8.0), so the
+    style names `<block>-video` and a style without it prints the plain block.
+    """
+    own_block = f"{block}-{item.kind}"
+    return own_block if own_block in style.blocks else block
 
 
 def cover_page(
@@ -36,6 +47,7 @@ def cover_page(
     *,
     n: int = 1,
     refs: Mapping[str, int] | None = None,
+    pairing_on_cover: bool = False,
 ) -> Page:
     """The cover: the lead once, every other feature with its page, and the minutes (§5).
 
@@ -43,6 +55,9 @@ def cover_page(
     is the masthead, the date line, the edition statement, the first rows of the rundown
     themselves, the line that says where the rest are, and the minutes. A masthead over a void
     is not a cover (the manager's review, 16 November), so the paper shows what it has.
+
+    A video lead's pairing prints beneath the still when `pairing_on_cover` says so (§8.0, the
+    owner's decision of 16 November); `cover_holds_pairing` is how the book decides.
     """
     pages = dict(refs or {})
     box = print_box(style, frame, "cover")
@@ -53,7 +68,7 @@ def cover_page(
     head = _head(style, plan, facts, frame, cuts)
     body = render(
         style,
-        "cover-lead",
+        _for_kind(style, "cover-lead", lead),
         item_words(style, lead),
         frame.content_px,
         cuts,
@@ -68,6 +83,7 @@ def cover_page(
         cuts,
         type_scale=frame.type_scale,
     )
+    pairing = _pairing(style, plan, facts, cuts, frame) if pairing_on_cover else []
     lines: list[list[Part]] = []
     listed: list[str] = []
     for item_id in other_features(style, plan):
@@ -108,19 +124,26 @@ def cover_page(
         else []
     )
     picture, kept, keep_end, finding = _fitted(
-        style, lead, cuts, frame, room, [head, body, more], lines, tail
+        style, lead, cuts, frame, room, [head, body, pairing, more], lines, tail
     )
     # The page never prints past its box: the fitter chooses the picture's width from an
     # arithmetic of its own, so the *stacked* height is checked and the end line, then a list
     # row, give way until the ink stands inside the box. A pixel of rounding is enough to trip
     # this (the phone's reading cover did, at 763 px in a 754 px box).
-    kept, keep_end, finding = _guard(kept, keep_end, finding, tail, more, head, body, picture, room)
-    parts = stack([head, body, picture, *kept, more, *([tail] if keep_end else [])])
+    kept, keep_end, finding = _guard(
+        kept, keep_end, finding, tail, more, head, body, picture, pairing, room
+    )
+    parts = stack([head, body, picture, pairing, *kept, more, *([tail] if keep_end else [])])
     spread(parts, room)
     owners = [
         *blank(head),
         *own(body, plan.lead, "cover:lead"),
         *blank(picture),
+        # a pairing row names the paired item it prints, so a reader can open it
+        *(
+            (part.line_ids[0] if part.line_ids else None, f"pairing:{plan.lead}")
+            for part in pairing
+        ),
         *(
             name
             for line, item_id in zip(kept, listed, strict=False)
@@ -144,6 +167,48 @@ def cover_page(
         refs={item_id: pages.get(item_id, 0) for item_id in listed[: len(kept)]},
         finding=finding,
     )
+
+
+def _pairing(
+    style: Style,
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    cuts: Mapping[str, Cut],
+    frame: Frame,
+) -> list[Part]:
+    """The lead's pairing block ("Also from <source>" and its items), as the body prints it."""
+    feature = next((one for one in plan.features if one.item_id == plan.lead), None)
+    if feature is None:
+        return []
+    items = pairing_items(
+        feature,
+        style=style,
+        cuts=cuts,
+        pairings=plan.pairings,
+        facts=facts,
+        paired=set(),
+        column_width=frame.content_px,
+        type_scale=frame.type_scale,
+    )
+    return list(items[0].parts) if items else []
+
+
+def cover_holds_pairing(
+    style: Style,
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    cuts: Mapping[str, Cut],
+    frame: Frame,
+) -> bool:
+    """Whether the cover prints the lead's pairing and still lists every feature (§8.0).
+
+    The pairing is the first thing to give way after the picture's floor: a cover that would cut
+    its list or its end line for it hands the items to the rundown instead.
+    """
+    if not _pairing(style, plan, facts, cuts, frame):
+        return False
+    page = cover_page(style, plan, facts, cuts, frame, pairing_on_cover=True)
+    return page.finding is None
 
 
 #: The page map's key for the rundown (`flow.book.RUNDOWN`), which the cover names.
@@ -295,12 +360,13 @@ def _guard(
     head: list[Part],
     body: list[Part],
     picture: list[Part],
+    pairing: list[Part],
     room: int,
 ) -> tuple[list[list[Part]], bool, Reason | None]:
     """The page never prints past its box: the end line, then a list row, give way."""
 
     def height() -> int:
-        blocks = [head, body, picture, *kept, more, *([tail] if keep_end else [])]
+        blocks = [head, body, picture, pairing, *kept, more, *([tail] if keep_end else [])]
         return height_of(stack(blocks))
 
     while kept and height() > room:

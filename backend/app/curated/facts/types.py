@@ -22,6 +22,7 @@ from app.curated.contracts.facts import (
     LengthUnit,
     Picture,
     TextExtent,
+    When,
 )
 
 
@@ -74,3 +75,5 @@ class Draft:
     stated_seconds: int | None = None
     stated_unit: LengthUnit = "watch"
     picture: Picture | None = None
+    when: When | None = None
+    place: str | None = None

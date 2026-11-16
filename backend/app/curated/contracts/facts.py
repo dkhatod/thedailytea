@@ -235,6 +235,9 @@ class ItemFacts(CuratedModel):
     when: When | None = Field(
         default=None, description="A source may state no date; the paper then prints none."
     )
+    place: str | None = Field(
+        default=None, min_length=1, description="The event's stated location."
+    )
     language: str | None = Field(
         min_length=2,
         description="The body's language, as the source states it. Never assumed English.",

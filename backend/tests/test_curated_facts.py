@@ -131,13 +131,13 @@ def anilist(**overrides: object) -> dict[str, object]:
 
 def test_every_source_the_paper_reads_has_an_adapter() -> None:
     """A source without an adapter is a source the engine cannot print."""
-    assert set(ADAPTERS) == {"substack", "rss", "youtube", "anilist"}
+    assert set(ADAPTERS) == {"substack", "rss", "youtube", "anilist", "all_events"}
 
 
 def test_an_unknown_plugin_is_an_error_not_an_empty_item() -> None:
     """Negative control: a source nobody wrote an adapter for must refuse."""
-    with pytest.raises(FactsError, match="all_events"):
-        build_facts(version("all_events", {"title": "A wake"}))
+    with pytest.raises(FactsError, match="unknown_plugin"):
+        build_facts(version("unknown_plugin", {"title": "A wake"}))
 
 
 # --- Creator and outlet (rule 1) ----------------------------------------------

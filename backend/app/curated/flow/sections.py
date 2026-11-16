@@ -28,6 +28,7 @@ from .leadhead import Note, head_parts, lead_head, note_item
 from .notices import Notices, NoticeSection
 from .pairing import pairing_items
 from .pieces import block_item, body_items, box_of, column_rule, gap, item_words, length_label
+from .returned import with_returned
 
 #: The width of the rundown's one block: `magazine.html`'s `.groups{max-width:520px}`, which is
 #: where its 58 px row is measured (a title stands on one line there; at a 306 px column it
@@ -111,6 +112,18 @@ class _Built:
     lead_picture: Picture | None = None
     lead_picture_stated: bool = False
     type_scale: TypeScale = field(default_factory=TypeScale)
+    pairing_on_cover: bool = False
+    #: Paired items the cover did not hold: the rundown prints them as ordinary rows.
+    returned: list[str] = field(default_factory=list)
+
+
+def lead_on_cover(style: Style, plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> bool:
+    """Whether the lead prints on the cover alone: the style gives its kind a head of its own."""
+    item = facts.get(plan.lead) if plan.lead is not None else None
+    if item is None:
+        return False
+    section = _lede(style, SECTION_LEAD)
+    return _head_name(style, section, item) != section.head_block
 
 
 def build(
@@ -126,6 +139,7 @@ def build(
     lead_picture: Picture | None = None,
     lead_picture_stated: bool = False,
     type_scale: TypeScale | None = None,
+    pairing_on_cover: bool = False,
 ) -> list[Section]:
     """The edition's sections, in the reading order the editorial plan gives."""
     state = _Built(
@@ -140,6 +154,7 @@ def build(
         lead_picture=lead_picture,
         lead_picture_stated=lead_picture_stated,
         type_scale=type_scale or TypeScale(),
+        pairing_on_cover=pairing_on_cover,
     )
     state.notices = Notices(
         style=style,
@@ -233,17 +248,20 @@ def _lead(state: _Built, feature: Feature, item: ItemFacts, notes: Sequence[Note
     section = _lede(style, SECTION_LEAD)
     name = _head_name(style, section, item)
     if name != section.head_block:
-        leftovers = _stream_of(
-            state, feature, item, notes, card=None, notes_first=True, body=False
-        )
-        # The pairing line is not the video, so it names no feature on its page: the lead's page
-        # is the cover, and one feature stands on one page (`Page.feats`).
-        items = [
-            replace(one, group_id="pairing")
-            if (one.group_id or "").startswith("pairing")
-            else one
-            for one in leftovers
-        ]
+        held = set(state.paired)
+        leftovers = _stream_of(state, feature, item, notes, card=None, notes_first=True, body=False)
+        # The lead's pairing prints on the cover or in the rundown, never on this page (§8.0, the
+        # owner's decision of 16 November): the cover holds its items, or they are rundown rows.
+        items = [one for one in leftovers if not (one.group_id or "").startswith("pairing")]
+        if not state.pairing_on_cover:
+            state.paired = held
+            state.returned = [
+                item_id
+                for pairing in state.plan.pairings
+                if pairing.feature_id == feature.item_id
+                for item_id in pairing.item_ids
+                if item_id in state.facts
+            ]
         state.sections.append(
             Section(
                 name=SECTION_LEAD,
@@ -402,9 +420,7 @@ def _card_of(state: _Built, item: ItemFacts, block_name: str) -> list[Item]:
 def _body(state: _Built, feature: Feature, item: ItemFacts) -> list[Item]:
     """The item's body as column items: all of it, or the opening paragraphs of a preview."""
     if feature.mode == "full":
-        return body_items(
-            state.style, item, state.cuts, state.column_width, state.type_scale
-        )
+        return body_items(state.style, item, state.cuts, state.column_width, state.type_scale)
     count = _preview_paragraphs(state.style, item, state.scale)
     return body_items(
         state.style,
@@ -507,7 +523,7 @@ def _rundown(state: _Built) -> None:
     width = min(RUNDOWN_BLOCK_PX, state.frame_width)
     groups: list[SectionGroup] = []
     feature_groups: dict[str, str] = {}
-    for group in state.plan.rundown:
+    for group in with_returned(state.plan, state.facts, state.returned):
         label = _label(style, f"sections.{group.group_id}", group.group_id)
         for item_id in group.item_ids:
             feature_groups[item_id] = label
@@ -523,9 +539,7 @@ def _rundown(state: _Built) -> None:
         groups.append(
             SectionGroup(
                 label=label,
-                rows=tuple(
-                    _rundown_row(state, item_id, group.group_id, width) for item_id in ids
-                ),
+                rows=tuple(_rundown_row(state, item_id, group.group_id, width) for item_id in ids),
                 head=_group_head(state, group.group_id, label, width),
             )
         )
@@ -561,9 +575,7 @@ def _rundown_row(state: _Built, item_id: str, group_id: str, width_px: int) -> I
     )
 
 
-def _group_head(
-    state: _Built, group_id: str, label: str, width_px: int
-) -> Callable[[int], Item]:
+def _group_head(state: _Built, group_id: str, label: str, width_px: int) -> Callable[[int], Item]:
     """The group's name and the number of its rows still to print, for that many rows."""
 
     keep = column_rule(state.style, "group_name").keep_with

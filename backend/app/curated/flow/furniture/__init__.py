@@ -12,7 +12,7 @@ the cover may breathe (`Page.air`) and prints on the stock colour (`Page.stock`)
 from __future__ import annotations
 
 from .contents import contents_page, contents_page_count, contents_pages
-from .cover import cover_page
+from .cover import cover_holds_pairing, cover_page
 from .end import Panel, end_panel
 from .head import folio as foot
 from .head import head
@@ -23,6 +23,7 @@ __all__ = [
     "contents_page",
     "contents_page_count",
     "contents_pages",
+    "cover_holds_pairing",
     "cover_page",
     "end_panel",
     "foot",

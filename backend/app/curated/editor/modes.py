@@ -94,7 +94,7 @@ def may_print(item: ItemFacts) -> bool:
     rundown row, which is where the reader still finds it. An upcoming item is
     announced in the end panel, so it is never a feature either.
     """
-    if item.kind in COMING_UP_KINDS:
+    if item.kind == "event" or item.kind in COMING_UP_KINDS:
         return False
     if item.text_extent == "excerpt":
         return item.picture is not None

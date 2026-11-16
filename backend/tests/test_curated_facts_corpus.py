@@ -277,11 +277,11 @@ def test_an_unknown_plugin_is_refused_by_name() -> None:
         item_id="i1",
         version_id="v1",
         source_id="s1",
-        plugin_id="all_events",
+        plugin_id="no_such_plugin",
         type="event",
         payload={"title": "A wake"},
     )
-    with pytest.raises(FactsError, match="all_events"):
+    with pytest.raises(FactsError, match="no_such_plugin"):
         build_facts(version)
 
 

@@ -29,7 +29,7 @@ type Dpi = Literal[96]
 
 #: The kinds of thing the paper prints. `upcoming` is a notice of a later item.
 type ItemKind = Literal[
-    "article", "episode", "video", "album", "track", "podcast", "upcoming"
+    "article", "episode", "video", "album", "track", "podcast", "upcoming", "event"
 ]
 
 #: The kinds of body block a source can carry (design §11, page kit §5).

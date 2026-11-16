@@ -21,7 +21,7 @@ from app.curated.contracts.page_plan import Primitive
 from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.typeset import Cut
 
-from ..pieces import item_words
+from ..pieces import item_words, part_words
 from .page import render, side_by_side, stack, written
 from .words import NUMBER_KEYS, edition_words, fact, number_words
 
@@ -225,7 +225,7 @@ def _owners(
     for index, part in enumerate(parts):
         if not part.lines:
             continue
-        head = part.lines[0].text
+        head = part_words(part)
         if head in rows:
             # A Coming up row is its title and the line under it; the rule between two
             # rows prints no item, so it keeps no owner.

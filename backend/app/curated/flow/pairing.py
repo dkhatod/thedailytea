@@ -23,7 +23,7 @@ from app.curated.typeset import Cut
 from .blocks import Part
 from .columns import Item
 from .errors import FlowError
-from .pieces import block_item, length_label
+from .pieces import block_item, length_label, part_words
 
 #: The style block that prints a pairing, by how many lines it carries (`flow.js` caps three).
 PAIRING_BLOCKS = {1: "pairing", 2: "pairing-two", 3: "pairing-three"}
@@ -76,7 +76,7 @@ def _row_ids(parts: Sequence[Part], rows: Sequence[ItemFacts]) -> tuple[Part, ..
     for part in parts:
         # A row's words may have wrapped into several lines at the column's width, so the row
         # is its parts' text joined, not the first line alone.
-        words = " ".join(line.text for line in part.lines).strip()
+        words = part_words(part)
         if words in remaining:
             out.append(replace(part, line_ids=(remaining.pop(words),)))
         else:

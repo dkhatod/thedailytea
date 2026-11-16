@@ -117,16 +117,20 @@ def _records(kind: str) -> list[dict[str, Any]]:
         {**record, "edition": edition}
         for edition, records in sorted(table().items())
         for record in records
-        if record["kind"] == kind and _compared(record)
+        if record["kind"] == kind and _compared(record, edition)
     ]
 
 
-def _compared(record: dict[str, Any]) -> bool:
+def _compared(record: dict[str, Any], edition: str) -> bool:
     """A head is compared only when it is an article's own head (page kit §5 "opener").
 
     The lead opener's head carries a note rail, and the rundown's head is page furniture:
-    both are their own blocks, and neither is in this test yet.
+    both are their own blocks, and neither is in this test yet. A rundown row is the
+    magazine's now (520 px, the length in the title's row): `test_curated_rundown_row.py`
+    measures it against `rundown-rows-magazine.json`, so only a Coming up row stays here.
     """
+    if record["kind"] == "rundown-row":
+        return bool(record["item"]) and _item(edition, record["item"], load_facts()).kind == "upcoming"
     if record["kind"] != "head":
         return True
     return "sp-head" in record["classes"]

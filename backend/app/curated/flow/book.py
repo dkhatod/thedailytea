@@ -22,14 +22,14 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import GLYPH_MISSING, Cut, load_cut
 
 from .errors import FlowError
-from .furniture import contents_pages, cover_page, end_panel
+from .furniture import contents_pages, cover_holds_pairing, cover_page, end_panel
 from .furniture.contents import contents_page_count
 from .furniture.end import Panel
 from .furniture.head import folio, head, inset
 from .pieces import length_label, pictures_of
 from .plan import Edition, page_plan
 from .pour import pour
-from .sections import build
+from .sections import build, lead_on_cover
 
 
 def cuts_for(style: Style) -> dict[str, Cut]:
@@ -85,10 +85,13 @@ def _compose_at(
     first, from a form that needs no page numbers, and sets the offset the pour starts at.
     """
     has_contents = len(plan.features) > style.pages.contents.min_features
-    offset = 1 + (
-        contents_page_count(style, plan, facts, tables, frame) if has_contents else 0
-    )
+    offset = 1 + (contents_page_count(style, plan, facts, tables, frame) if has_contents else 0)
     opener, stated = _opener_picture(plan, facts)
+    # The cover holds a video lead's pairing or hands its items to the rundown; the pour needs
+    # the answer first, because a paired item leaves the rundown (§8.0, 16 November).
+    on_cover = lead_on_cover(style, plan, facts) and cover_holds_pairing(
+        style, plan, facts, tables, frame
+    )
     built = build(
         style,
         plan,
@@ -101,6 +104,7 @@ def _compose_at(
         lead_picture=opener,
         lead_picture_stated=stated,
         type_scale=frame.type_scale,
+        pairing_on_cover=on_cover,
     )
     poured = pour(
         built,
@@ -119,10 +123,10 @@ def _compose_at(
     on_the_cover = plan.lead is not None and plan.lead not in pages
     if on_the_cover:
         pages[str(plan.lead)] = 1
-    cover = cover_page(style, plan, facts, tables, frame, n=1, refs=pages)
-    front = [
-        cover.model_copy(update={"feats": [str(plan.lead)]}) if on_the_cover else cover
-    ]
+    cover = cover_page(
+        style, plan, facts, tables, frame, n=1, refs=pages, pairing_on_cover=on_cover
+    )
+    front = [cover.model_copy(update={"feats": [str(plan.lead)]}) if on_the_cover else cover]
     if has_contents:
         front.extend(
             contents_pages(

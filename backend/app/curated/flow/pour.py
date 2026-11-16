@@ -13,6 +13,7 @@ the style.
 
 from __future__ import annotations
 
+from collections import deque
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 
@@ -28,6 +29,7 @@ from .fits import Growable, grow, share_gaps, share_px
 from .pieces import gap
 from .plan import Edition
 from .sections import Section
+from .tempo import TEMPO_YIELD, held_over, waiting_after
 from .write import column_primitives, head_primitives
 
 
@@ -149,17 +151,22 @@ class _Pour:
         self.pages.append(self.page)
 
     # --- one section ---------------------------------------------------------------
-    def section(self, section: Section, *, last: bool = False) -> None:
+    def section(
+        self, section: Section, *, last: bool = False, yields: bool = False
+    ) -> Section | None:
         """Place one section: its head, then its stream, page by page.
 
         `last` is the section the edition ends with: the room kept for the end panel stands
         on its pages, so the panel has somewhere to close the edition (§7.6). A section that
         states `width_px` pours into one column of that width — the rundown's 520 px block
         (`magazine.html`'s `.groups`) — and the frame's columns come back after it.
+
+        `yields` is the tempo rule (`tempo.py`): the section stops at its first page break and
+        hands back what is left of it, for the caller to pour after the next section.
         """
         widths, self.column_widths = self.column_widths, self._columns_of(section)
         try:
-            self._place(section, last=last)
+            return self._place(section, last=last, yields=yields)
         finally:
             self.column_widths = widths
 
@@ -167,12 +174,12 @@ class _Pour:
         """The columns a section pours into: its own one block, or the frame's columns."""
         return [section.width_px] if section.width_px is not None else self.column_widths
 
-    def _place(self, section: Section, *, last: bool) -> None:
+    def _place(self, section: Section, *, last: bool, yields: bool = False) -> Section | None:
         items, head = self._material(section)
         if section.groups:
             self.rundown_started = True
         if not items and not head:
-            return
+            return None
         starts_fresh = section.starts_page
         head_height = height_of(head)
         reserve = self.reserve if last else 0
@@ -241,6 +248,11 @@ class _Pour:
             index = taken.end
             while index < len(items) and items[index].kind == "gap":
                 index += 1
+            if index < len(items) and yields:
+                self.page.fit.append(
+                    {"step": 5, "code": TEMPO_YIELD, "params": {"section": section.section_id}}
+                )
+                return held_over(section, items[index:])
             if index < len(items):
                 # No jump line (page kit, the owner's decision of 16 November): the text runs
                 # on to the next page and the room the label took goes back to it.
@@ -252,6 +264,7 @@ class _Pour:
         # The page stays open: the next section prints under this one after a rule (§7.2).
         # `flow.js` closes a page only for a head that must move, an item taller than the
         # page, a continuation and the end panel.
+        return None
 
     # --- the rundown's rows, before and during the pour -----------------------------
     def _material(self, section: Section) -> tuple[list[Item], list[Part]]:
@@ -632,9 +645,19 @@ def pour(
         max_pages=bound,
         rundown=run,
     )
-    last = len(sections) - 1
-    for index, section in enumerate(sections):
-        state.section(section, last=index == last)
+    todo = deque(sections)
+    settled: set[int] = set()
+    while todo:
+        section = todo.popleft()
+        after = list(todo)
+        wait = waiting_after(section, after) if id(section) not in settled else None
+        rest = state.section(section, last=not todo, yields=wait is not None)
+        if rest is not None and wait is not None:
+            # A long notice run stops at its first page: the section that waits prints next,
+            # and what is left of the run follows it (`tempo.py`).
+            run = [todo.popleft() for _ in range(wait + 1)]
+            settled.update(id(one) for one in (rest, *run[:-1]))
+            todo.extendleft(reversed([run[-1], rest, *run[:-1]]))
     state.close_page()
     pages = [
         Page(

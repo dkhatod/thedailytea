@@ -62,6 +62,11 @@ needs_engine = pytest.mark.xfail(
     strict=False,
 )
 
+#: Editions that print one page more than the browser, on purpose (plan §8.0, owner, 16 November):
+#: the rundown is one 520 px block as in the mockup, and one column holds half the rows two did.
+#: The owner accepted the page; two columns are not restored to reach parity.
+RUNDOWN_BLOCK_EXTRA_PAGE = {"heavy": 1, "morning": 1, "weekend": 1}
+
 #: Each baseline key and the fixture edition whose editorial plan draws it.
 EDITIONS = {
     "morning": "material-morning",
@@ -113,9 +118,7 @@ REFERENCE_GROUPS = ("cover:lead",)
 def _row(page: Page, plan_ed: EditorialPlan) -> dict[str, Any]:
     text = [primitive for primitive in page.primitives if primitive.item_id is not None]
     prints = {
-        owner
-        for p in text
-        if (owner := p.item_id) and p.note_n is None and not _reference(p)
+        owner for p in text if (owner := p.item_id) and p.note_n is None and not _reference(p)
     }
     prints |= {
         owner
@@ -280,11 +283,15 @@ def test_the_engine_prints_the_pages_the_browser_printed(edition: str) -> None:
     plan = compose(style=style, plan=plan_ed, facts=load_facts(), frame_id="a4")
     want = baseline()[edition]
     got = project(plan, plan_ed)
-    assert len(got) == want["pages"], (
-        f"{edition}: {len(got)} pages, the browser had {want['pages']}"
+    expected = want["pages"] + RUNDOWN_BLOCK_EXTRA_PAGE.get(edition, 0)
+    assert len(got) == expected, (
+        f"{edition}: {len(got)} pages, the browser had {want['pages']} (+ the rundown block's "
+        f"accepted {expected - want['pages']})"
     )
     unexpected = [
-        row for row in got if not _explained(edition, row, want["membership"][row["page"] - 1])
+        row
+        for row in got[: want["pages"]]
+        if not _explained(edition, row, want["membership"][row["page"] - 1])
     ]
     assert not unexpected, f"{edition}: unexplained difference on page {unexpected[:1]}"
 

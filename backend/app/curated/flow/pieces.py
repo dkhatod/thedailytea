@@ -39,9 +39,7 @@ COLUMN_ITEM = {
 #: The kinds this flow prints. A kind it does not know is printed as body text with a
 #: structured finding, never refused: a real paper may carry a block nobody planned for
 #: (`fit.block_kind_not_poured`).
-POURED: frozenset[BlockKind] = frozenset(
-    {"paragraph", "heading", "quote", "image", "list", "code"}
-)
+POURED: frozenset[BlockKind] = frozenset({"paragraph", "heading", "quote", "image", "list", "code"})
 
 
 def body_items(
@@ -59,16 +57,12 @@ def body_items(
             if items:
                 items.append(gap(twelve))
             items.extend(
-                _lines(
-                    style, index, facts, cuts, measure_px, block.text, type_scale=type_scale
-                )
+                _lines(style, index, facts, cuts, measure_px, block.text, type_scale=type_scale)
             )
         elif block.kind in ("heading", "quote"):
             if items:
                 items.append(gap(twenty_four if block.kind == "heading" else twelve))
-            items.append(
-                _block_item(style, block, index, facts, cuts, measure_px, type_scale)
-            )
+            items.append(_block_item(style, block, index, facts, cuts, measure_px, type_scale))
             items.append(gap(six if block.kind == "heading" else twelve))
         elif block.kind == "list":
             # A source's list prints its items one under another at the body size, 6 px apart
@@ -107,9 +101,7 @@ def body_items(
             # real day's body carries them, often with no size stated, and a paper that
             # refuses the day over one is a paper nobody can read.
             if block.picture is not None:
-                items.append(
-                    _image_item(style, block, index, facts, cuts, measure_px, type_scale)
-                )
+                items.append(_image_item(style, block, index, facts, cuts, measure_px, type_scale))
                 items.append(gap(twelve))
         elif block.text:
             # A kind nobody planned for: print what the source wrote, in the body face, and
@@ -153,7 +145,7 @@ def pictures_of(item: ItemFacts) -> tuple[Picture, ...]:
     out: list[Picture] = []
     seen: set[str] = set()
     for picture in (
-        *( [item.picture] if item.picture is not None else [] ),
+        *([item.picture] if item.picture is not None else []),
         *(block.picture for block in item.body if block.kind == "image" and block.picture),
     ):
         key = _picture_key(picture)
@@ -448,3 +440,15 @@ def column_rule(style: Style, item: str) -> ColumnItem:
         if rule.item == item:
             return rule
     raise FlowError(f"the style's column_items lacks `{item}`")
+
+
+def part_words(part: Part) -> str:
+    """The words a part prints, its wrapped lines joined as the text they were broken from.
+
+    A line the typesetter broke at a hyphen rejoins without the space it was broken at, so a
+    title that wrapped is the title the facts state.
+    """
+    words = ""
+    for line in part.lines:
+        words += line.text if words.endswith("-") else f" {line.text}"
+    return words.strip()
