@@ -617,6 +617,18 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
   `sources.tags`): a suggested source ships its tag, another source's is guessed from its kind
   (video to Watching, events to Local, otherwise Reading), and the reader moves a source by
   changing it, on the Sources card or from the tap sheet. No new table.
+- **A paper with many sources** *(owner, 16 November)*: settings are desks first (one line
+  each: name, source count, room, format), then the record of only the sources the reader
+  told the paper about (`You told the paper about 14 of 10,214 sources`), then a search-first
+  index of every source (filter chips: desk, kind, room, starred, quiet, failing; only the
+  visible rows drawn; bulk actions on a filter or a tag), and one health line (`9 sources
+  silent 90 days · 3 failing`). Labels, not sentences; help behind an (i). At most two levels:
+  desk, then source. **Bundles** (an OPML import or a curated list) stay one unit, a tag over
+  their sources, given room or removed at once; one source inside can still be changed.
+  **The engine scales with the desks build**: the rundown's remainder collapses per desk
+  (`News: 2,104 more from 290 sources`, the largest sources named); each desk's pool is
+  narrowed by recency and weight before full facts; a synthetic 10,000-source pool is a
+  standing test (compose time, pages, memory; the settings index's search time and rows drawn).
 - **Parity rule:** no line over 1 px on a frozen fixture; at most one line in 200 over 1 px
   on real corpus text.
 
