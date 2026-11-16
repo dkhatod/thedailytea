@@ -29,7 +29,9 @@ from app.composition.versions import content_hash, should_insert_version
 from app.plugins.feedparse import article_blocks, html_to_blocks, is_ad_marker, parse_feed
 from app.plugins.host import LoadedPlugin
 from app.plugins.sdk import PluginManifest
-from app.services.ingest import CONTENT_HASH_VERSION, _version_row, run_ingest
+from app.services.ingest import run_ingest
+from app.services.ingest_store import CONTENT_HASH_VERSION
+from app.services.ingest_store import version_row as _version_row
 from tests.compose_fixtures import link_source, seed_profile, seed_source
 from tests.support import make_user
 

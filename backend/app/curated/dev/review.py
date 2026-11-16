@@ -311,7 +311,7 @@ def _frame_bundle(
         "plan": json.loads(judged.model_dump_json()),
         "refusal": None,
         "findings": [
-            *_plan_findings(judged.pages),
+            *_plan_findings(judged.pages, judged.findings),
             *(
                 {"source": "critic", "page_n": row.page, "rule": row.rule, **_reason(row.finding)}
                 for row in rows
@@ -425,9 +425,17 @@ def _finding(page: Page) -> dict[str, Any]:
     return {"source": "plan", "page_n": page.n, **_reason(finding)}
 
 
-def _plan_findings(pages: Sequence[Page]) -> list[dict[str, Any]]:
-    """Every finding the frames' pages state, page by page."""
-    return [finding for finding in (_finding(page) for page in pages) if finding]
+def _plan_findings(pages: Sequence[Page], findings: Sequence[Reason] = ()) -> list[dict[str, Any]]:
+    """Every finding the frame states: page by page, and the edition's own (page 0).
+
+    The edition's findings are what the composer accepted rather than refused — a character
+    the typeface had no glyph for, substituted and counted (`typeset.glyph_missing`). They
+    belong to no page, so they carry `page_n: 0` and the station shows them on the paper it
+    says they came from.
+    """
+    stated = [finding for finding in (_finding(page) for page in pages) if finding]
+    stated.extend({"source": "plan", "page_n": 0, **_reason(reason)} for reason in findings)
+    return stated
 
 
 def _first_refusal(bundle: Mapping[str, Any]) -> str | None:
