@@ -79,6 +79,33 @@ test('a picture of an item is drawn through the same-origin picture route', asyn
 	}
 });
 
+test("the reader draws the style's own faces, not a system fallback", async ({ page }) => {
+	// Measured line breaks only hold if the drawn font is the measured one: the parity rig broke
+	// every line from these files, so a reader in Helvetica breaks every line differently. The
+	// station loads the faces; the product route must too (DK0379 round 11).
+	await openEdition(page, PROFILE, 3);
+	const text = page.locator('.curated-page .curated-text').first();
+	await expect(text).toBeVisible();
+	// A declared family name is not a loaded font: `document.fonts` is the only honest witness.
+	const faces = await page.evaluate(() =>
+		[...document.fonts].map((face) => ({ family: face.family.replace(/["']/g, ''), status: face.status }))
+	);
+	const curated = faces.filter((face) => face.family.startsWith('curated-'));
+	expect(curated.length, 'no curated face is declared on the reader route').toBeGreaterThan(0);
+	expect(curated.filter((face) => face.status === 'loaded').map((face) => face.family)).not.toHaveLength(0);
+	// And the drawn line is the width the composer measured with that face.
+	const widths = await page.evaluate(() => {
+		const line = document.querySelector('.curated-page .curated-line') as HTMLElement | null;
+		if (!line) return null;
+		const range = document.createRange();
+		range.selectNodeContents(line);
+		return { drawn: range.getBoundingClientRect().width, stated: Number(line.dataset.width ?? '0') };
+	});
+	expect(widths).not.toBeNull();
+	const { drawn, stated } = widths as { drawn: number; stated: number };
+	expect(Math.abs(drawn - stated), `drawn ${drawn}px vs measured ${stated}px`).toBeLessThan(3);
+});
+
 test('a legacy edition draws no curated page', async ({ page }) => {
 	await openEdition(page, PROFILE, 2);
 	// The negative control: this edition names no curated version, so no plan is fetched
