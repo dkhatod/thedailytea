@@ -358,7 +358,8 @@ material that every later proof is judged on, so it comes first.
 - **Deliver:** the points selector with reasons; favourites; the lead; the reading order by
   tempo; pairing by creator and by day; the time budget; the rundown groups.
 - **Proof:** on the corpus, every item is placed once and every feature has a reason. The
-  selector is scored against the owner's answer key for a few real days.
+  owner judges the selector's features in the review station (one tap each: right to
+  feature, or would not have); the selector's numbers are not tuned to that small sample.
 
 ### Step 5. The product path *(revised 15 November 2026, ADR-0089)*
 Tasks in order, each with its proof:
@@ -494,8 +495,12 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
   It changes no other word.
 - **Excerpts:** an item with `text_extent` `excerpt` never prints as a full article or a
   preview. It is a rundown line, or a notice when its picture earns room.
-- **The answer key:** the owner marks the captured real days on a private tick list (what
-  to feature, and the lead). Step 4 is scored against it.
+- **No answer key** *(owner, 15 November 2026, replacing the earlier decision)*: a tick list
+  over a few days is too small and too cold to tune against, and taste differs by mood. The
+  selector is judged in three ways instead: the owner's one-tap verdict on each feature in the
+  review station (it catches gross errors); what the reader actually opens once step 5 ships
+  (`item_reads`, the long-term measure, step 10); and the reader's own controls (favourites,
+  rundown-only sources, presets). The selector's numbers stay explainable defaults.
 - **The default preset** is Weekend for now.
 - **Carry-over:** an item from the last 7 days that was never featured and never opened may
   be featured once.

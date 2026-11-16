@@ -315,8 +315,11 @@ Two things to do now so that a later model can be trained and checked: **(propos
 - **Record outcomes.** Store which items an edition featured and which the reader opened,
   by item id only. Never store item content. The click from a preview to the reader view
   is the clearest signal.
-- **Keep an answer key.** For a few real days, the owner marks the items that they would
-  feature. The points system is checked against the key. So is any model that replaces it.
+- **Judge the output, then learn from use.** *(owner, 15 November 2026: replaces an answer
+  key, which was too small a sample and blind to mood)* The owner marks each feature the
+  engine chose as right or not, where he reviews editions. Outcome records (what was opened)
+  become the measure that the points system, and any model that replaces it, is checked
+  against.
 
 ## 8. Proof
 
@@ -329,7 +332,7 @@ second.
   two presets, and answers: what led, was it the right thing, did you finish, and would
   you open the next one.
 
-The answer key in §7.3 is the independent check on the selector.
+The owner's verdicts on features and the outcome records (§7.3) are the independent checks on the selector.
 
 ## 9. Open questions
 
