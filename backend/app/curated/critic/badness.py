@@ -37,6 +37,9 @@ PROVISIONAL_WEIGHTS: Mapping[str, int] = {
     "reasons": 60,
     "numbers": 60,
     "leadrepeat": 60,
+    # An edition longer than its sitting has no end; a picture left of its title reads backwards.
+    "length": 60,
+    "title": 40,
     "dup": 40,
     "rule": 40,
     "orphan": 40,

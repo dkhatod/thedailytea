@@ -16,11 +16,13 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
 
-from . import membership, space, text
+from . import length, membership, space, text
 from .base import Context, RuleRow
 
 #: Every rule the critic runs, in the reference judge's own order.
 RULES = {
+    "length": length.length,
+    "title": text.title,
     "frame": space.frame,
     "furniture": space.furniture,
     "overlap": space.overlap,

@@ -86,6 +86,8 @@ NOT_PORTED: dict[str, str] = {
 #: all the same — `test_every_mapped_rule_exists_and_every_rule_is_mapped` holds them to the
 #: same set — so a new rule is either a ported row or a sentence here.
 PRODUCT_RULES: dict[str, str] = {
+    "title": "The owner requires a title before its picture when they sit beside each other.",
+    "length": "The printed edition keeps its stated sitting, measured from actual emitted words.",
     "furniture": (
         "page kit §2: 'Nothing else may enter this band.' The running head's band and the "
         "page foot's belong to the page's own furniture, and nothing from the flow may print "

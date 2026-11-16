@@ -22,6 +22,10 @@ from collections.abc import Iterable, Sequence
 #: Silent reading of English prose, words per minute (Brysbaert 2019).
 READING_WORDS_PER_MINUTE = 238
 
+#: Larger measurements are extraction or stream artefacts, not useful lengths.
+MAX_READING_MINUTES = 180
+MAX_STATED_MINUTES = 360
+
 #: The block kinds whose words a reader reads as prose (`contracts.common.BlockKind`).
 PROSE_KINDS = frozenset({"paragraph", "heading", "quote", "code", "list"})
 
@@ -48,13 +52,13 @@ def block_words(kind: str, text: str | None, items: Iterable[str] | None = None)
 
 def reading_minutes(words: int) -> int | None:
     """Minutes to read `words`, rounded up; `None` when there is nothing to read."""
-    if words <= 0:
+    if words <= 0 or words > MAX_READING_MINUTES * READING_WORDS_PER_MINUTE:
         return None
     return -(-words // READING_WORDS_PER_MINUTE)
 
 
 def stated_minutes(seconds: int | None) -> int | None:
     """A length the source states in seconds, in whole minutes, rounded up."""
-    if seconds is None or seconds <= 0:
+    if seconds is None or seconds <= 0 or seconds > MAX_STATED_MINUTES * 60:
         return None
     return -(-seconds // 60)

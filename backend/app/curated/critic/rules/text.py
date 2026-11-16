@@ -116,3 +116,23 @@ def leadrepeat(ctx: Context) -> list[RuleRow]:
     if lead in cover.refs:
         rows.append(_row("leadrepeat.listed", cover.n, lead=lead))
     return rows
+
+
+def title(ctx: Context) -> list[RuleRow]:
+    """A block's picture may be above or to the right of its title, never left."""
+    findings: list[RuleRow] = []
+    for page in ctx.plan.pages:
+        titles = [p for p in page.primitives if p.role == 'title' and p.item_id and p.group_id]
+        for picture in page.primitives:
+            if picture.type != 'picture' or not picture.item_id or not picture.group_id:
+                continue
+            for heading in titles:
+                if (
+                    picture.item_id == heading.item_id
+                    and picture.group_id == heading.group_id
+                    and picture.x_px + picture.w_px <= heading.x_px
+                    and picture.y_px < heading.y_px + heading.h_px
+                    and heading.y_px < picture.y_px + picture.h_px
+                ):
+                    findings.append(_row('title.picture_left', page.n, item_id=picture.item_id))
+    return findings
