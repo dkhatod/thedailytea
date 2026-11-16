@@ -17,8 +17,7 @@ from app.curated.styles import load_style
 from tests.test_curated_block_heights import cuts
 
 TABLE = (
-    Path(__file__).parent.parent.parent
-    / "docs/mockups/curated-edition/rundown-rows-magazine.json"
+    Path(__file__).parent.parent.parent / "docs/mockups/curated-edition/rundown-rows-magazine.json"
 )
 RECORD = json.loads(TABLE.read_text())
 STYLE = load_style()
@@ -37,7 +36,8 @@ def test_a_rundown_row_is_the_height_the_browser_drew(row: dict) -> None:
 
 def test_the_length_stands_against_the_right_edge() -> None:
     parts = _row("A title", "A creator", "9 min to watch")
-    assert [part.align for part in parts if part.lines and part.lines[0].text.startswith("9 min")] == ["right"]
+    lengths = [p for p in parts if p.lines and p.lines[0].text.startswith("9 min")]
+    assert [part.align for part in lengths] == ["right"]
 
 
 def test_a_long_title_wraps_and_the_row_grows() -> None:

@@ -130,7 +130,8 @@ def _compared(record: dict[str, Any], edition: str) -> bool:
     measures it against `rundown-rows-magazine.json`, so only a Coming up row stays here.
     """
     if record["kind"] == "rundown-row":
-        return bool(record["item"]) and _item(edition, record["item"], load_facts()).kind == "upcoming"
+        item = record["item"]
+        return bool(item) and _item(edition, item, load_facts()).kind == "upcoming"
     if record["kind"] != "head":
         return True
     return "sp-head" in record["classes"]

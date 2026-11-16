@@ -1,6 +1,7 @@
 """A video's credit carries no length where its still shows it (plan §8.0).
 
-A list row (cover, contents, rundown) has no still, so it keeps the length: the only place it prints.
+A list row (cover, contents, rundown) has no still, so it keeps the length:
+the only place it prints.
 """
 
 from __future__ import annotations
@@ -28,15 +29,17 @@ def _credits_with_length(plan: EditorialPlan, facts: dict[str, ItemFacts]) -> li
             if primitive.role != "credit" or listed or item is None or item.kind != "video":
                 continue
             words = length_label(STYLE, item)
-            found += [f"{page.role} {item.item_id}: {line.text}" for line in primitive.lines if words in line.text]
+            found += [
+                f"{page.role} {item.item_id}: {line.text}"
+                for line in primitive.lines
+                if words in line.text
+            ]
     return found
 
 
 def test_no_fixture_video_credit_prints_a_length() -> None:
     facts = load_facts()
-    printed = [
-        found for plan in load_editions() for found in _credits_with_length(plan, facts)
-    ]
+    printed = [found for plan in load_editions() for found in _credits_with_length(plan, facts)]
     assert not printed
 
 
