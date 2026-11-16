@@ -4,7 +4,7 @@ title: "a variety measure: editions differ from day to day"
 owner: "Dhruv Khatod"
 branch: ""
 base: "071cbf8ffab81d2a1b858438bd7b57839e57e525"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: IN_PROGRESS
 subproject: ""        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-16"
@@ -13,12 +13,15 @@ updated: "2026-11-16"
 
 ## Goal
 
-<One or two sentences. What does "done" mean? Be precise enough that the
-final claim can be verified against it.>
+Show, in numbers, how alike our papers are. `app.curated.critic.variety` states a
+signature per page plan and a distance between two signatures (0 same, 1 fully apart) using
+only the contracts. A dev command prints the corpus matrix and what repeats. A test pins
+today's numbers as a baseline so a change that makes the papers samier shows up.
 
 ## Non-goals
 
-<What this task deliberately does NOT touch.>
+No change to the composer, the style or the editorial plan. No new setting. No target
+number for variety: the pins are a baseline, not a goal.
 
 ## Definition
 <!-- Read .agents/skills/be-ambitious/SKILL.md before you fill this in: the seven
@@ -27,18 +30,28 @@ final claim can be verified against it.>
      until every field is answered. A task without a Definition is a request, not
      a task. Routine work still gets one line per field, plus one sentence saying
      why it is routine. -->
-- **Assumptions and readings:** <what you assumed, and the interpretations you
-  saw; say why you chose this one>
-- **Questions asked:** <the questions you put to the owner and the answers you
-  got; write "none needed — one reasonable approach" when the ask was specific>
-- **Beyond the ask:** <what a top professional in this field would do here that
-  the requester is not asking for>
-- **Raw material:** <the rawest sources to work from — spec sections, invariants,
-  a failing repro, real data — not a digest or summary of them>
-- **Method and tools:** <the specific methods and tools to use>
-- **Independent proof:** <what, other than the agent or the requester, would
-  show the result is right>
-- **Rewritten ask:** <the request restated to ask for exactly the above>
+- **Assumptions and readings:** "Cover shape" reads as three facts of page 1: the lead
+  kind (the role its lead block prints a headline with), whether a picture is drawn, and
+  the block ids it carries; "lead kind" cannot mean the item's source kind because a page
+  plan names no kind. A block id is a group id with its per-item index or uuid dropped, so
+  two days' `body:3` compare equal. The distance is the unweighted mean of five parts in
+  `[0, 1]`, because no owner has said one matters more.
+- **Questions asked:** none needed. I recorded the formula and the corpus scope in
+  `harness-local/inbox/oaknova.md` and took the most reversible option: no weights, and
+  private days skipped silently when the corpus is absent.
+- **Beyond the ask:** The printout ranks the five distance parts by mean distance, so the
+  report names which part repeats rather than resting on one number. The corpus loader is
+  shared by the printout and the test, so the pinned baseline and the table cannot drift.
+- **Raw material:** `backend/app/curated/contracts/page_plan.py` (the only input),
+  design §2 ("recurring formats", "a different edition daily", anti-goal "every page is
+  expressive in the same way"), the eight fixture editions and six private days.
+- **Method and tools:** red-first pytest, `ruff`, `pyrefly`, `lint-imports` (the critic may
+  import only contracts), `check_sizes`, memguard 3000 MB.
+- **Independent proof:** the composer composes the corpus; the test recomputes the
+  signature from the composed `PagePlan` and compares it to a hand-read baseline table.
+  A second, independent reading of the same plans is the review station's page counts.
+- **Rewritten ask:** Measure how alike the corpus's editions are, from page plans alone,
+  and pin today's numbers so a change toward sameness is visible.
 
 ## Budget
 - The manager sets a proportionate budget and reviews scope, time, and cost as work proceeds.
@@ -51,14 +64,28 @@ final claim can be verified against it.>
 <!-- For non-trivial work, use evidence-discipline before implementation.
      Keep this proportional; for a mechanical task, say why it does not apply. -->
 
-- **Consumer and outcome:** What must receive or use the result?
-- **Plausible failure:** What could look correct here but fail at the boundary?
-- **Falsifier:** What independent check would catch it, and what valid case must pass?
+- **Consumer and outcome:** The owner and the varied-covers lane read the printout; the
+  test suite reads the pins. The measure must move when the pages change shape and stay
+  put when only text changes.
+- **Plausible failure:** A signature that reads composer-internal detail (a uuid, a block
+  index) would differ between two identical papers; an over-weighted part would hide the
+  cover's sameness behind page count.
+- **Falsifier:** Two editions with the same pages must measure `0.0`; a plan and the same
+  plan with one page renamed must move exactly the structure part; the test pins each
+  composed edition's full page-label arc, so a silent re-shape fails.
 
 ## Plan
-1.
-2.
-3.
+1. State the signature and the five-part distance in `app.curated/critic/variety.py`,
+   from the contracts only.
+2. Compose fixture and private editions once in `app/curated/dev/variety.py` and print
+   the matrix, the repeats and the consecutive-day distances.
+3. Pin the corpus numbers in `backend/tests/test_curated_variety.py` as a baseline; name
+   the three biggest sources of sameness in the handoff.
+
+## Progress
+- 2026-11-16: measured the corpus (14 editions, mean consecutive-day distance 0.593;
+  9 of 14 covers share one shape). Signatures, distance, printout and 11 tests are in
+  place; the pins match the tree at this revision.
 
 ## Progress
 - <date>: <what happened, what was decided>

@@ -1,0 +1,332 @@
+"""How different one edition is from another, from its pages alone.
+
+The critic proves an edition is right. Nothing proved that it is not the same paper every
+day, which is the design's §2 ("a different edition daily", "recurring formats"). This
+module pins what the corpus measures **today**: a baseline, never a target. A change that
+makes the papers samier moves a number here, and the diff says which part moved.
+"""
+
+from __future__ import annotations
+
+from collections import Counter
+from itertools import pairwise
+
+import pytest
+
+from app.curated.contracts.page_plan import Page, PagePlan
+from app.curated.critic.variety import Signature, distance, matrix, parts, signature
+from app.curated.dev.review import CORPUS
+from app.curated.dev.variety import Composed, corpus
+from tests.test_curated_critic_fixture import page, picture, plan_of, text
+
+# --- a small world, so the distance is proved by two plans and not by a composition ---
+
+
+def _edition(edition_id: str, pages: list[Page]) -> PagePlan:
+    """A page plan with a name, so two hand-built plans read as two editions."""
+    return plan_of(pages).model_copy(update={"edition_id": edition_id})
+
+
+def _cover(*, with_picture: bool, list_section: bool = True) -> Page:
+    """A cover page: a masthead, a lead's label and title, and a picture or not."""
+    primitives = [
+        text(0, 0, role="masthead", words="The Daily Tea"),
+        text(0, 30, role="label", group_id="cover:lead", words="The lead"),
+        text(0, 60, role="title", group_id="cover:lead", words="A lead title"),
+    ]
+    if with_picture:
+        primitives.append(picture(0, 90, 306, 200))
+    if list_section:
+        primitives.append(text(0, 320, role="heading", group_id="cover:list", words="A list"))
+    return page(1, primitives, role="cover", section="cover", stock=True)
+
+
+def _body(n: int, section: str = "") -> Page:
+    """One body page of one block, named by its section or left unnamed."""
+    return page(n, [text(0, 0, group_id="body:0")], section=section)
+
+
+def test_a_plan_is_zero_away_from_itself() -> None:
+    """The distance is a distance: an edition is not different from itself."""
+    plan = _edition("a", [_cover(with_picture=True), _body(2, "lead")])
+    assert distance(signature(plan), signature(plan)) == 0.0
+
+
+def test_a_cover_picture_moves_the_cover_and_the_picture_share() -> None:
+    """A picture on page 1 is one of the cover's three facts, and a page that draws one."""
+    drawn = signature(_edition("a", [_cover(with_picture=True), _body(2)]))
+    blank = signature(_edition("b", [_cover(with_picture=False), _body(2)]))
+    moved = parts(drawn, blank)
+    assert moved["cover"] == pytest.approx(1 / 3)
+    assert moved["pictures"] == pytest.approx(0.5)
+    assert distance(drawn, blank) == pytest.approx(sum(moved.values()) / len(moved))
+
+
+def test_a_different_page_arc_is_a_different_structure() -> None:
+    """Order and section names are the edition's shape, so a renamed page moves the part."""
+    plain = signature(_edition("a", [_cover(with_picture=True), _body(2), _body(3)]))
+    shaped = signature(
+        _edition("b", [_cover(with_picture=True), _body(2, "lead"), _body(3, "rundown")])
+    )
+    assert parts(plain, shaped)["structure"] > 0.5
+    assert distance(plain, shaped) > 0.0
+
+
+def test_the_distance_stays_between_zero_and_one() -> None:
+    """Two very different editions fill the scale; no pair goes past it."""
+    small = signature(_edition("a", [_cover(with_picture=False, list_section=False)]))
+    longer = [_body(n) for n in range(3, 12)]
+    large = signature(_edition("b", [_cover(with_picture=True), _body(2, "lead"), *longer]))
+    assert 0.0 < distance(small, large) <= 1.0
+    assert all(0.0 <= value <= 1.0 for value in parts(small, large).values())
+
+
+def test_a_matrix_is_symmetric_and_diagonal() -> None:
+    """The printed matrix is the shape a reader expects: zero on it, one number per pair."""
+    first = signature(_edition("a", [_cover(with_picture=True), _body(2)]))
+    second = signature(_edition("b", [_cover(with_picture=False), _body(2, "lead")]))
+    names, cells = matrix((first, second))
+    assert names == ("a", "b")
+    assert cells[0][0] == cells[1][1] == 0.0
+    assert cells[0][1] == cells[1][0] > 0.0
+
+
+# --- the corpus baseline: what the papers measure today, not what they should measure ---
+
+#: The fixture editions, as this tree composes them: page count, the cover's lead kind,
+#: whether page 1 draws a picture, its block ids, and every page's `role:section` label.
+FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
+    "days-heavy": (
+        10,
+        "title",
+        True,
+        ("cover:lead", "cover:list"),
+        (
+            "cover:cover",
+            "contents:contents",
+            "body:lead",
+            "body:article",
+            "body",
+            "body:notices",
+            "body:album",
+            "body",
+            "body:rundown",
+            "body",
+        ),
+    ),
+    "days-nopix": (
+        6,
+        "title",
+        False,
+        ("cover:lead", "cover:list"),
+        (
+            "cover:cover",
+            "contents:contents",
+            "body:lead",
+            "body:article",
+            "body:notices",
+            "body:rundown",
+        ),
+    ),
+    "days-quiet": (
+        3,
+        "title",
+        False,
+        ("cover:lead", "cover:list"),
+        ("cover:cover", "body:lead", "back-cover:end"),
+    ),
+    "days-quiet-rundown": (
+        2,
+        "heading",
+        False,
+        ("cover:rundown",),
+        ("cover:cover", "body:rundown"),
+    ),
+    "days-reading": (
+        8,
+        "title",
+        True,
+        ("cover:lead", "cover:list"),
+        (
+            "cover:cover",
+            "contents:contents",
+            "body:lead",
+            "body",
+            "body:article",
+            "body:article",
+            "body:mixed",
+            "body:rundown",
+        ),
+    ),
+    "days-watching": (
+        6,
+        "title",
+        True,
+        ("cover:lead", "cover:list"),
+        (
+            "cover:cover",
+            "contents:contents",
+            "body:lead",
+            "body:notices",
+            "body:notices",
+            "body:rundown",
+        ),
+    ),
+    "material-morning": (
+        4,
+        "title",
+        True,
+        ("cover:lead", "cover:list"),
+        ("cover:cover", "body:lead", "body:rundown", "body"),
+    ),
+    "material-weekend": (
+        9,
+        "title",
+        True,
+        ("cover:lead", "cover:list"),
+        (
+            "cover:cover",
+            "contents:contents",
+            "body:lead",
+            "body",
+            "body:notices",
+            "body:notices",
+            "body:album",
+            "body:notices",
+            "body:notices",
+        ),
+    ),
+}
+
+#: The private days on 16 November, as this tree composes them: page count, cover facts,
+#: and the share of pages that carry a picture.
+REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
+    "quiet-2026-11-10": (2, "title", True, ("cover:lead", "cover:list"), 1.0),
+    "nopictures-2026-11-13": (3, "heading", False, ("cover:rundown",), 0.0),
+    "heavy-2026-11-14": (16, "title", True, ("cover:lead", "cover:list"), 0.875),
+    "watching-2026-11-15": (3, "title", True, ("cover:lead", "pairing", "cover:list"), 0.667),
+    "fullstory-2026-11-16": (72, "title", True, ("cover:lead", "cover:list"), 0.611),
+    "live-2026-11-16": (58, "title", True, ("cover:lead", "cover:list"), 0.621),
+}
+
+#: The mean distance of every fixture pair: one number for "how alike are our fixtures".
+FIXTURE_MEAN_PAIR = 0.461
+
+#: Each private day against the next one captured, in day order, and the mean of them.
+CONSECUTIVE = {
+    ("quiet-2026-11-10", "nopictures-2026-11-13"): 0.782,
+    ("nopictures-2026-11-13", "heavy-2026-11-14"): 0.902,
+    ("heavy-2026-11-14", "watching-2026-11-15"): 0.557,
+    ("watching-2026-11-15", "fullstory-2026-11-16"): 0.622,
+    ("fullstory-2026-11-16", "live-2026-11-16"): 0.102,
+}
+CONSECUTIVE_MEAN = 0.593
+
+#: Named pairs from the matrix, so a shift in one part of the corpus is named.
+PAIRS = {
+    ("days-heavy", "days-reading"): 0.221,
+    ("material-morning", "material-weekend"): 0.422,
+    ("quiet-2026-11-10", "watching-2026-11-15"): 0.349,
+    ("fullstory-2026-11-16", "live-2026-11-16"): 0.102,
+}
+
+
+@pytest.fixture(scope="module")
+def measured() -> tuple[Composed, ...]:
+    """Every edition this tree composes once, so the module composes the corpus once."""
+    return corpus().editions
+
+
+def _signatures(measured: tuple[Composed, ...], kind: str | None = None) -> dict[str, Signature]:
+    """The signatures by edition id, of one corpus kind or of all of them."""
+    return {
+        entry.edition_id: signature(entry.page_plan)
+        for entry in measured
+        if kind is None or entry.kind == kind
+    }
+
+
+def _measured(baseline: dict[str, tuple], readings: dict[str, Signature]) -> dict[str, tuple]:
+    """What the pins compare: the same tuple shape for every edition."""
+    return {
+        edition_id: (
+            reading.page_count,
+            reading.cover.lead_kind,
+            reading.cover.picture,
+            reading.cover.blocks,
+        )
+        for edition_id, reading in readings.items()
+        if edition_id in baseline
+    }
+
+
+def test_the_fixture_editions_are_the_shape_they_are_today(measured: tuple[Composed, ...]) -> None:
+    """Page counts, covers and every page label of the eight fixture editions."""
+    readings = _signatures(measured, "fixture")
+    assert set(readings) == set(FIXTURES)
+    assert _measured(FIXTURES, readings) == {
+        edition_id: pinned[:4] for edition_id, pinned in FIXTURES.items()
+    }
+    for edition_id, pinned in FIXTURES.items():
+        assert readings[edition_id].page_labels == pinned[4], edition_id
+
+
+def test_the_sameness_baseline_holds_for_the_fixtures(measured: tuple[Composed, ...]) -> None:
+    """The sameness the fixtures show today: one cover shape, and how often pages are unnamed."""
+    readings = _signatures(measured, "fixture")
+    covers = Counter(reading.cover for reading in readings.values())
+    assert covers.most_common(1)[0][1] == 5, covers
+    assert len(covers) == 3, covers
+    pages = [label for reading in readings.values() for label in reading.page_labels]
+    assert pages.count("body") == 6, pages
+    assert len(pages) == 48
+
+
+def test_the_fixture_pairs_are_as_different_as_they_are_today(
+    measured: tuple[Composed, ...],
+) -> None:
+    """One mean over every fixture pair: the corpus's own variety, pinned as a baseline."""
+    readings = list(_signatures(measured, "fixture").values())
+    pairs = [
+        distance(first, second)
+        for index, first in enumerate(readings)
+        for second in readings[index + 1 :]
+    ]
+    assert sum(pairs) / len(pairs) == pytest.approx(FIXTURE_MEAN_PAIR, abs=0.0005)
+
+
+@pytest.mark.skipif(not CORPUS.is_dir(), reason="the private corpus is not here")
+def test_the_private_days_are_the_shape_they_are_today(measured: tuple[Composed, ...]) -> None:
+    """Page counts, covers and picture shares of the six captured days."""
+    readings = _signatures(measured, "real")
+    assert set(readings) == set(REAL)
+    assert _measured(REAL, readings) == {
+        edition_id: pinned[:4] for edition_id, pinned in REAL.items()
+    }
+    for edition_id, pinned in REAL.items():
+        assert readings[edition_id].picture_share == pytest.approx(pinned[4], abs=0.0005)
+
+
+@pytest.mark.skipif(not CORPUS.is_dir(), reason="the private corpus is not here")
+def test_consecutive_days_are_as_far_apart_as_they_are_today(
+    measured: tuple[Composed, ...],
+) -> None:
+    """Yesterday against today, for every pair of consecutive captured days."""
+    order = [entry for entry in measured if entry.kind == "real"]
+    got = {
+        (first.edition_id, second.edition_id): distance(
+            signature(first.page_plan), signature(second.page_plan)
+        )
+        for first, second in pairwise(order)
+    }
+    assert set(got) == set(CONSECUTIVE)
+    assert {pair: round(value, 3) for pair, value in got.items()} == CONSECUTIVE
+    assert sum(got.values()) / len(got) == pytest.approx(CONSECUTIVE_MEAN, abs=0.0005)
+
+
+@pytest.mark.skipif(not CORPUS.is_dir(), reason="the private corpus is not here")
+def test_named_pairs_keep_their_distance(measured: tuple[Composed, ...]) -> None:
+    """A handful of pairs across the corpus, so a shift names the editions it moved."""
+    readings = _signatures(measured)
+    got = {(first, second): distance(readings[first], readings[second]) for first, second in PAIRS}
+    assert {pair: round(value, 3) for pair, value in got.items()} == PAIRS
