@@ -97,6 +97,12 @@ async def enqueue_compose(
     )
 
 
+#: The job errors a reader may see, by code; anything else stays internal.
+_READER_ERRORS = frozenset(
+    {"compose_failed", "bad_payload", "stale_running", "edition_page_limit", "curated-failed"}
+)
+
+
 class FailedPaperJob(TypedDict):
     id: int
     profile_id: uuid.UUID
@@ -146,10 +152,7 @@ async def recent_failed_paper_jobs(
             id=row["id"],
             profile_id=row["profile_id"],
             status=row["status"],
-            error=row["error"]
-            if row["error"]
-            in {"compose_failed", "bad_payload", "stale_running", "edition_page_limit", "curated-failed"}
-            else None,
+            error=row["error"] if row["error"] in _READER_ERRORS else None,
             updated_at=row["updated_at"],
         )
         for row in rows.mappings()
