@@ -71,6 +71,9 @@ class Section:
     starts_page: bool = False
     stock: bool = False
     stream: bool = True
+    head_below_px: int = 0
+    """The space a section's head leaves under itself before its first item (§7.2): the lead
+    and an article state 24 px (`flow.js`'s `leadHead.below` / `longHead.below`), a notice 0."""
     groups: tuple[SectionGroup, ...] = ()
     head_of: Callable[[int], tuple[Part, ...]] | None = None
     feature_groups: Mapping[str, str] = field(default_factory=dict)
@@ -182,6 +185,18 @@ def _section_id(style: Style, feature: Feature, item: ItemFacts) -> str:
         ) from error
 
 
+def _head_name(style: Style, section: SectionDef, item: ItemFacts) -> str | None:
+    """The block that prints this item as this section's head (`head_blocks` by kind).
+
+    A video never prints as an article: the style gives the lead and the article sections a
+    `watch` head for it (page kit §5, the owner's decision of 16 November).
+    """
+    name = section.head_blocks.get(item.kind)
+    if name is not None and name in style.blocks:
+        return name
+    return section.head_block
+
+
 def _lede(style: Style, section_id: str) -> SectionDef:
     section = style.sections.get(section_id)
     if section is None:
@@ -199,19 +214,38 @@ def _lead(state: _Built, feature: Feature, item: ItemFacts, notes: Sequence[Note
     """
     style = state.style
     section = _lede(style, SECTION_LEAD)
-    head, railed = lead_head(
-        style,
-        state.cuts,
-        item,
-        notes,
-        block_name=section.head_block,
-        values=_values(state, item),
-        width_px=state.frame_width,
-        gutter_px=state.gutter_px,
-        scale=state.scale,
-        opener_picture=state.lead_picture,
-        picture_stated=state.lead_picture_stated,
-    )
+    name = _head_name(style, section, item)
+    own_head = name == section.head_block
+    # A `watch` head prints its own still and its own line of description: it is not the
+    # opener, so no lead picture is spliced beside it and its notes stay in the stream.
+    if own_head:
+        head, railed = lead_head(
+            style,
+            state.cuts,
+            item,
+            notes,
+            block_name=name,
+            values=_values(state, item),
+            width_px=state.frame_width,
+            gutter_px=state.gutter_px,
+            scale=state.scale,
+            opener_picture=state.lead_picture,
+            picture_stated=state.lead_picture_stated,
+        )
+    else:
+        # A `watch` head: the style's own block draws the item's still and its description,
+        # so no picture is spliced beside it and its notes stay in the stream under it.
+        head = head_parts(
+            style,
+            state.cuts,
+            name,
+            item,
+            width_px=state.frame_width,
+            feature=feature,
+            scale=state.scale,
+            values=_values(state, item),
+        )
+        railed = False
     # The lead's head already prints its picture and its words, so its stream has no card.
     items = _stream_of(
         state,
@@ -222,6 +256,7 @@ def _lead(state: _Built, feature: Feature, item: ItemFacts, notes: Sequence[Note
         tail="preview-tail",
         notes_first=not railed,
     )
+
     state.sections.append(
         Section(
             name=SECTION_LEAD,
@@ -233,6 +268,7 @@ def _lead(state: _Built, feature: Feature, item: ItemFacts, notes: Sequence[Note
             starts_page=section.starts_page,
             stock=section.starts_page,
             stream=section.stream,
+            head_below_px=style.tokens.spacing_px[2],
         )
     )
 
@@ -244,7 +280,7 @@ def _article(state: _Built, feature: Feature, item: ItemFacts, notes: Sequence[N
     head = head_parts(
         state.style,
         state.cuts,
-        section.head_block,
+        _head_name(state.style, section, item),
         item,
         width_px=state.frame_width,
         feature=feature,
@@ -261,6 +297,7 @@ def _article(state: _Built, feature: Feature, item: ItemFacts, notes: Sequence[N
             features=(item.item_id,),
             label=length_label(style, item),
             stream=section.stream,
+            head_below_px=style.tokens.spacing_px[2],
         )
     )
 
@@ -580,9 +617,11 @@ def _row_ids(parts: Sequence[Part], rows: Sequence[ItemFacts]) -> tuple[Part, ..
     remaining = {facts.title: facts.item_id for facts in rows}
     out: list[Part] = []
     for part in parts:
-        title = part.lines[0].text if part.lines else ""
-        if title in remaining:
-            out.append(replace(part, line_ids=(remaining.pop(title),)))
+        # A row's words may have wrapped into several lines at the column's width, so the row
+        # is its parts' text joined, not the first line alone.
+        words = " ".join(line.text for line in part.lines).strip()
+        if words in remaining:
+            out.append(replace(part, line_ids=(remaining.pop(words),)))
         else:
             out.append(part)
     return tuple(out)

@@ -62,6 +62,35 @@ def test_no_primitive_leaves_the_content_box(edition: str, frame_id: str) -> Non
     assert not _outside(composed, frame_id), f"{edition}/{frame_id}: (page, type, x, right, text)"
 
 
+def _ink_over(plan, frame_id: str) -> list[tuple[int, str, int, int, str]]:
+    """Every line whose ink is wider than the box its primitive states.
+
+    A box inside the paper can still hold a line that draws past it: the pairing row the
+    manager's review found ('Does climate activism need violence? | BBC Radical') was one
+    unbroken span 40 px wider than the column it stood in.
+    """
+    out: list[tuple[int, str, int, int, str]] = []
+    for page in plan.pages:
+        for primitive in page.primitives:
+            if not primitive.lines:
+                continue
+            for line in primitive.lines:
+                if line.width_px > primitive.w_px + 1:  # a line is rounded up to a whole px
+                    out.append(
+                        (page.n, primitive.type, line.width_px, primitive.w_px, line.text[:40])
+                    )
+    return out
+
+
+@pytest.mark.parametrize("edition", KEYS)
+@pytest.mark.parametrize("frame_id", FRAMES)
+def test_no_line_of_ink_is_wider_than_its_box(edition: str, frame_id: str) -> None:
+    """Every fixture edition, both frames: no line draws past the box the plan gives it."""
+    plan_ed = next(e for e in load_editions() if e.edition_id == EDITIONS[edition])
+    composed = compose(style=STYLE, plan=plan_ed, facts=load_facts(), frame_id=frame_id)
+    assert not _ink_over(composed, frame_id), f"{edition}/{frame_id}: (page, type, ink, box, text)"
+
+
 @pytest.mark.skipif(not CORPUS.is_dir(), reason="the private corpus is not here")
 @pytest.mark.parametrize("frame_id", FRAMES)
 def test_a_real_day_draws_nothing_past_the_paper(frame_id: str) -> None:

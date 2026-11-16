@@ -65,16 +65,6 @@ def refs(ctx: Context) -> list[RuleRow]:
                 rows.append(
                     _row("refs.wrong_page", page.n, item=item, says=target, is_on=where[item])
                 )
-    by_number = {page.n: page for page in ctx.plan.pages}
-    for page in ctx.plan.pages:
-        if page.continued_on is not None:
-            following = by_number.get(page.continued_on)
-            if following is None or following.continued_from != page.n:
-                rows.append(_row("refs.continuation", page.n, on=page.continued_on))
-        if page.continued_from is not None:
-            previous = by_number.get(page.n - 1)
-            if previous is None or previous.continued_on != page.n:
-                rows.append(_row("refs.continuation", page.n, came_from=page.continued_from))
     return rows
 
 

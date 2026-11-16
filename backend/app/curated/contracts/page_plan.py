@@ -116,6 +116,22 @@ class Primitive(CuratedModel):
         default=None,
         description="A picture's image url: the reader fits it inside the box the plan states.",
     )
+    play: bool = Field(
+        default=False, description="A picture that is a video still: the reader draws a play mark."
+    )
+    badge: str | None = Field(
+        default=None,
+        description="The words a picture carries over it: a still's length, e.g. `18:24`.",
+    )
+    picture_item_id: str | None = Field(
+        default=None,
+        description=(
+            "The item whose picture this is, the way an item_id names a text's item: a body "
+            "picture, a notice's still, a sleeve and the cover's picture all state it, so a "
+            "reader opens the right article from a picture and no picture borrows a neighbour's "
+            "id."
+        ),
+    )
     marks_filled: Annotated[int, Field(ge=1)] | None = Field(
         default=None,
         description="A marks part's filled marks: which episode of its series this is (§5).",
@@ -186,8 +202,6 @@ class Page(CuratedModel):
     refs: dict[str, int] = Field(
         default_factory=dict, description="Item id to the page number the edition prints for it."
     )
-    continued_from: Annotated[int, Field(ge=1)] | None = None
-    continued_on: Annotated[int, Field(ge=1)] | None = None
     air: bool = Field(
         default=False, description="A page that may breathe: the cover and the lead opener."
     )

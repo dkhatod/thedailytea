@@ -75,12 +75,60 @@ def test_a_real_days_lead_picture_appears_once_on_the_spread() -> None:
     bundle = build_real_bundles().get(DAY_WATCHING)
     assert bundle is not None, f"the corpus does not hold {DAY_WATCHING}"
     lead = bundle["editorial"]["lead"]
+    assert lead is not None
+    kind = bundle["items"][lead]["kind"]
     cover = _src_on(bundle, 1)
     opener = _src_on(bundle, 2)
     assert cover, "the cover shows the lead's picture"
+    if kind == "video":
+        # A watch head prints the video's own still on the opener (page kit §5): the still is
+        # the block, so the spread repeats it by design.
+        assert opener, "a video's opener prints its still"
+        return
     twice = set(cover) & set(opener)
     assert not twice, f"the same picture on both pages: {twice}"
-    assert lead is not None
+
+
+def _addresses(facts) -> dict[str, set[str]]:
+    """Every picture address the facts state, by item: its own and its body's."""
+    out: dict[str, set[str]] = {}
+    for item in facts:
+        urls = {item.picture.url} if item.picture is not None and item.picture.url else set()
+        urls |= {
+            block.picture.url
+            for block in item.body
+            if block.kind == "image" and block.picture is not None and block.picture.url
+        }
+        out[item.item_id] = urls
+    return out
+
+
+def test_every_picture_names_the_item_whose_picture_it_is() -> None:
+    """§2.10: a picture primitive says whose picture it prints, and it is that item's.
+
+    A picture without the field borrows the page's item (the inspector showed a Verge image
+    under a YouTube item's name), and the cover's list and a notice's still carried none at all.
+    Every picture in both frames of the day must name an item, and its `src` must be one of
+    that item's own addresses.
+    """
+    from app.curated.dev.review import _real_days
+
+    buckets = _addresses([item for _n, _plan, pool in _real_days() for item in pool])
+    for name, bundle in build_real_bundles().items():
+        items = bundle["items"]
+        for frame in bundle["frames"]:
+            if frame["plan"] is None:
+                continue
+            for page in frame["plan"]["pages"]:
+                for one in page["primitives"]:
+                    if one["type"] != "picture" or not one["src"]:
+                        continue
+                    owner = one.get("picture_item_id")
+                    assert owner, f"{name}/{frame['frame']['frame_id']} p{page['n']}: no owner"
+                    assert owner in items, f"{name}: the owner {owner} has no facts"
+                    assert one["src"] in buckets.get(owner, set()), (
+                        f"{name} p{page['n']}: {one['src'][-40:]} is not {owner[:8]}'s picture"
+                    )
 
 
 def test_a_real_day_draws_its_pictures_at_the_shape_the_style_states() -> None:

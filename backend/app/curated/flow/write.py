@@ -7,12 +7,10 @@ tone, the cut and the group the plan names them by (interface item 5).
 
 from __future__ import annotations
 
-import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 
-from app.curated.contracts.page_plan import Primitive, TextLine
-from app.curated.contracts.style import Frame, Style
-from app.curated.typeset import Cut, break_lines
+from app.curated.contracts.page_plan import Primitive
+from app.curated.contracts.style import Frame
 
 from .blocks import Part
 from .columns import Item
@@ -114,7 +112,16 @@ def _part_primitive(part: Part, item: Item | _NoItem, x_px: int, y_px: int, w_px
         "note_n": part.note_n if part.note_n is not None else item.note_n,
     }
     if part.type == "picture":
-        return Primitive(type="picture", role="picture", alt=part.alt, src=part.src, **common)
+        return Primitive(
+            type="picture",
+            role="picture",
+            alt=part.alt,
+            src=part.src,
+            play=part.play,
+            badge=part.badge,
+            picture_item_id=part.picture_item_id,
+            **common,
+        )
     if part.type == "rule":
         return Primitive(type="rule", role="rule", **common)
     if part.type == "marks":
@@ -176,33 +183,3 @@ def head_primitives(head: Sequence[Part], frame: Frame, top: int) -> list[Primit
         )
         for part in head
     ]
-
-
-def label_primitive(
-    style: Style,
-    cuts: Mapping[str, Cut],
-    words: str,
-    n: int,
-    frame: Frame,
-    *,
-    x_px: int,
-    y_px: int,
-    w_px: int,
-) -> Primitive:
-    """`Continued on page N` / `Continued from page N`, in the style's own words."""
-    spec = style.types["meta"]
-    cut_id = style.fonts[spec.cut].metrics_id
-    text = style.labels[words].replace("{n}", str(n))
-    lines = break_lines(text, cuts[cut_id], spec.size_px, w_px)
-    return Primitive(
-        type="text",
-        x_px=x_px,
-        y_px=y_px,
-        w_px=w_px,
-        h_px=frame.line_px,
-        role="label",
-        cut=cut_id,
-        size_px=spec.size_px,
-        line_px=frame.line_px,
-        lines=[TextLine(text=line.text, width_px=math.ceil(line.width_px)) for line in lines],
-    )

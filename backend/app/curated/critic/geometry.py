@@ -272,5 +272,6 @@ def measured_slack(frame: Frame, page: Page) -> int:
     ]
     deepest = max((box.bottom for box in flow), default=content.y)
     deepest = min(deepest, content.bottom)
-    held = frame.line_px if page.continued_on is not None else 0
-    return max(content.bottom - deepest - held, 0)
+    # No jump line holds a line at the foot (page kit §4, the owner's decision): the text runs
+    # to the column's foot and the folio alone stands below it.
+    return max(content.bottom - deepest, 0)

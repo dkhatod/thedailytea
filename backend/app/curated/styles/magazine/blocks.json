@@ -2220,6 +2220,82 @@
           ]
         }
       ]
+    },
+    "watch": {
+      "needs": [
+        "title",
+        "creator"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "picture",
+              "min_px": 260,
+              "ideal_px": 646,
+              "max_px": 646,
+              "scale_step": 0
+            },
+            {
+              "type": "row",
+              "shares": [
+                0,
+                0
+              ],
+              "gap_px": 12,
+              "glue": {
+                "min_px": 12,
+                "ideal_px": 12,
+                "max_px": 12
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "style": "band-title",
+                  "text": "{item.title}"
+                },
+                {
+                  "type": "text",
+                  "style": "label",
+                  "text": "{item.length}"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{item.creator}   {item.outlet}",
+              "glue": {
+                "min_px": 6,
+                "ideal_px": 6,
+                "max_px": 6
+              }
+            },
+            {
+              "type": "text",
+              "style": "contents-deck",
+              "text": "{item.deck}",
+              "glue": {
+                "min_px": 6,
+                "ideal_px": 6,
+                "max_px": 6
+              }
+            },
+            {
+              "type": "text",
+              "style": "label",
+              "text": "Watch on YouTube",
+              "glue": {
+                "min_px": 12,
+                "ideal_px": 12,
+                "max_px": 12
+              },
+              "tone": "accent"
+            }
+          ]
+        }
+      ]
     }
   },
   "body_blocks": {

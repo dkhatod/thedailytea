@@ -62,6 +62,23 @@ test('a title opens the article reader', async ({ page }) => {
 	await expect(article).toHaveCount(0);
 });
 
+test('a picture of an item is drawn through the same-origin picture route', async ({ page }) => {
+	// ADR-0090 §4-5: an item's own picture goes through `/api/pictures/{item}/{width}`, and
+	// furniture art (no item id) keeps its raw url. The stand-in has no picture backend yet, so
+	// this pins the request the reader makes, not the bytes it receives.
+	await openEdition(page, PROFILE, 3);
+	const sources = await page.locator('.curated-image').evaluateAll((images) =>
+		images.map((image) => image.getAttribute('src') ?? '')
+	);
+	const planned = await page.locator('.curated-page [data-src="yes"]').count();
+	if (planned === 0) test.skip(true, 'the fixture plan states no picture url');
+	const proxied = sources.filter((src) => src.startsWith('/api/pictures/'));
+	expect(proxied.length).toBeGreaterThan(0);
+	for (const src of proxied) {
+		expect(src).toMatch(/^\/api\/pictures\/[0-9a-f-]{36}\/\d+\?url=/);
+	}
+});
+
 test('a legacy edition draws no curated page', async ({ page }) => {
 	await openEdition(page, PROFILE, 2);
 	// The negative control: this edition names no curated version, so no plan is fetched

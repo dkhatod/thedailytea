@@ -118,8 +118,6 @@ def page(
     refs: dict[str, int] | None = None,
     air: bool = False,
     finding: Reason | None = None,
-    continued_from: int | None = None,
-    continued_on: int | None = None,
 ) -> Page:
     """One page of a hand-built plan."""
     return Page(
@@ -133,8 +131,6 @@ def page(
         refs=refs or {},
         air=air,
         finding=finding,
-        continued_from=continued_from,
-        continued_on=continued_on,
     )
 
 

@@ -205,6 +205,66 @@ def test_a_notice_s_picture_grows_a_step_with_the_edition(kind: str) -> None:
         assert picture.w_px == min(round(base * share), column), (kind, scale)
 
 
+def test_a_video_prints_as_a_watch_block_not_an_article() -> None:
+    """Plan §8.0, 16 Nov: an item with no text of its own is a watch, never an article.
+
+    The still large, its length beside the title, the source, one line of the source's own
+    description, and the way out — no body columns of description text. The words are passed
+    the way the flow passes them; a source's description is its body's first paragraph, which
+    `item_words` must carry (asked of A: `item.description`).
+    """
+    item = next(one for one in load_facts().values() if one.kind == "video")
+    description = "SpaceX catches part of Starship rocket on the launch tower"
+    parts = render(
+        style(),
+        "watch",
+        BlockContext(
+            values={
+                **item_words(style(), item),
+                "item.deck": description,
+            },
+            item=item,
+        ),
+        frame().content_px,
+        cuts(),
+    )
+    text = " ".join(line.text for part in parts for line in part.lines)
+    assert item.title[:30] in text
+    assert item.creator.name in text
+    assert "Watch on YouTube" in text
+    picture = next(part for part in parts if part.type == "picture")
+    assert picture.w_px >= frame().columns_px[0], "the still is large, not a column thumbnail"
+    shown = [
+        part
+        for part in parts
+        if part.type == "text" and any(description[:20] in line.text for line in part.lines)
+    ]
+    assert len(shown) == 1, "one description part, not a body"
+    assert len(shown[0].lines) <= 2, "one line of it at most, two on a wide measure"
+
+
+def test_a_video_lead_prints_the_watch_block() -> None:
+    """watching-2026-11-15's lead is a video: it prints a watch head, not an article's columns.
+
+    The section names the block per kind (`lead.head_blocks.video`); the flow reads it. Red
+    until A's `_lead` takes `head_block_for`.
+    """
+    from app.curated.dev.review import _real_days
+    from app.curated.flow import book
+    from app.curated.flow.book import cuts_for
+
+    style = load_style()
+    watching = next(day for day in _real_days() if day[0].startswith("watching"))
+    _name, plan, pool = watching
+    facts = {item.item_id: item for item in pool}
+    composed = book.compose(
+        style=style, plan=plan, facts=facts, cuts=cuts_for(style), frame_id="a4"
+    )
+    lead_page = next(page for page in composed.pages if page.section == "lead")
+    text = " ".join(line.text for part in lead_page.primitives for line in part.lines)
+    assert "Watch on YouTube" in text, "the video lead prints as a watch, not an article"
+
+
 def test_a_rundown_row_with_an_excerpt_prints_the_source_s_words_under_the_title() -> None:
     """The rundown edition's row (§8.0): the source's own words, one line, in the deck face.
 

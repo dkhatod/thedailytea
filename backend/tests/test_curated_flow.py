@@ -101,14 +101,23 @@ def _columns(primitives: list[Primitive]) -> list[list[Primitive]]:
     return [sorted(items, key=lambda p: p.y_px) for items in columns.values()]
 
 
-def test_the_body_says_it_continues_and_where_from() -> None:
-    """Page kit §4's two labels, with the page number the plan actually prints."""
+def test_a_page_never_prints_a_jump_line() -> None:
+    """Page kit §4, the owner's decision of 16 November: no "Continued on/from page N".
+
+    The labels went everywhere and the space they took went back to the text; a reader who
+    loses their place has the folio's page number, which every page already prints. The words
+    are B's (`words.json` drops `continue.on`/`continue.from` the moment nothing reads them).
+    """
     plan = compose()
-    first, second = plan.pages[0], plan.pages[1]
-    assert "Continued on page 2" in _labels(first)
-    assert "Continued from page 1" in _labels(second)
-    assert second.continued_from == 1
-    assert first.continued_on == 2
+    printed = [
+        line.text
+        for page in plan.pages
+        for primitive in page.primitives
+        for line in primitive.lines
+    ]
+    jumps = [text for text in printed if text.startswith("Continued from page")]
+    assert not jumps, jumps
+    assert not any(text.startswith("Continued on page") for text in printed)
 
 
 def _labels(page: Any) -> list[str]:

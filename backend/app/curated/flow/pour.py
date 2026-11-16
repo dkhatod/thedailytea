@@ -28,7 +28,7 @@ from .fits import Growable, grow, share_gaps, share_px
 from .pieces import gap
 from .plan import Edition
 from .sections import Section
-from .write import column_primitives, head_primitives, label_primitive
+from .write import column_primitives, head_primitives
 
 
 @dataclass
@@ -45,8 +45,6 @@ class _PageState:
     label: str = ""
     stock: bool = False
     air: bool = False
-    continued_from: int | None = None
-    continued_on: int | None = None
     slack: int = 0
     fit: list = field(default_factory=list)
     finding: Reason | None = None
@@ -231,22 +229,11 @@ class _Pour:
             while index < len(items) and items[index].kind == "gap":
                 index += 1
             if index < len(items):
+                # No jump line (page kit, the owner's decision of 16 November): the text runs
+                # on to the next page and the room the label took goes back to it.
                 from_page = len(self.pages) + self.offset + 1
                 self.close_page()
                 self.page = _PageState(n=from_page + 1, y=self.top)
-                self.page.primitives.append(
-                    label_primitive(
-                        self.style,
-                        self.cuts,
-                        "continue.from",
-                        from_page,
-                        self.frame,
-                        x_px=self.frame.margin_left_px,
-                        y_px=self.top,
-                        w_px=self.frame.content_px,
-                    )
-                )
-                self.page.y = self.top + self.frame.line_px
                 fresh = True
                 mark = self._mark()
         # The page stays open: the next section prints under this one after a rule (§7.2).
@@ -290,7 +277,8 @@ class _Pour:
         for index, part in enumerate(head):
             if part.type != "picture" or not part.grow_to_px or not part.height_px:
                 continue
-            if part.grow_to_px <= part.w_px:
+            room = self._grow_room(part)
+            if room <= part.w_px:
                 continue
             self.page.grow = Growable(
                 picture=start + index,
@@ -299,9 +287,19 @@ class _Pour:
                 top_px=top_px + part.y_px,
                 width_px=part.w_px,
                 height_px=part.height_px,
-                grow_to_px=part.grow_to_px,
+                grow_to_px=min(part.grow_to_px, room),
             )
             return
+
+    def _grow_room(self, picture: Part) -> int:
+        """How wide a head's picture may grow: to the content's right edge, never past it.
+
+        `flow.js` grows a notice's picture into the row and lets the words narrow; our pour
+        does not reflow a row, so the growth is bounded by the page's own edge here - a picture
+        400 px wide in a 342 px phone column printed past the paper (the manager's review,
+        round 12). Reflowing the row is the next step, and it needs the block re-rendered.
+        """
+        return self.frame.content_px - picture.x_px
 
     def _grow(self) -> None:
         """§7.5 step 2: the picture in the page's head takes the room the page leaves."""
@@ -396,6 +394,9 @@ class _Pour:
             self._record_grow(section.head, start, self.page.y)
             self._limit(section.head)
             self.page.y += height_of(section.head)
+            if section.head_below_px and (section.items or section.groups):
+                # `flow.js`'s head `below`: the body does not start against the head.
+                self.page.y += section.head_below_px
         self.page.section = self.page.section or section.section_id
         # A feature a section's *head* prints is counted here, because a head is not a column
         # item and the collector never sees it. A section with no head stamps nothing: its
@@ -625,8 +626,6 @@ def pour(
             blocks=_blocks_on(page.primitives, edition.item_id),
             feats=page.feats,
             rids=page.rids,
-            continued_from=page.continued_from,
-            continued_on=page.continued_on,
         )
         for page in state.pages
     ]

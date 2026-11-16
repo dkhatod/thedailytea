@@ -169,10 +169,6 @@ def check_page_plan(plan: PagePlan) -> None:
         for target in page.refs.values():
             if not 1 <= target <= last:
                 raise ContractError(f"page {page.n} refers to the missing page {target}")
-        for field in ("continued_from", "continued_on"):
-            value = getattr(page, field)
-            if value is not None and not 1 <= value <= last:
-                raise ContractError(f"page {page.n} continues to the missing page {value}")
     for ref in plan.reading_order:
         if not 1 <= ref.page_n <= last:
             raise ContractError(f"the reading order names the missing page {ref.page_n}")

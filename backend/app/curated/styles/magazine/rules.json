@@ -7,19 +7,25 @@
       "section_id": "lead",
       "head_block": "lead-head",
       "stream": true,
-      "starts_page": true
+      "starts_page": true,
+      "head_blocks": {
+        "video": "watch"
+      }
     },
     "article": {
       "section_id": "article",
       "head_block": "article-head",
       "card_block": "column-picture",
-      "stream": true
+      "stream": true,
+      "head_blocks": {
+        "video": "watch"
+      }
     },
     "notices": {
       "section_id": "notices",
       "head_blocks": {
         "episode": "notice-episode",
-        "video": "notice-video"
+        "video": "watch"
       },
       "stream": false
     },

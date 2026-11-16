@@ -32,6 +32,9 @@ PartType = Literal["text", "picture", "rule", "marks", "rows"]
 #: prints as `label`, which draws nothing smaller; a new role needs a new row here.
 ROLE_BY_TYPE: dict[str, PrimitiveRole] = {
     "masthead": "masthead",
+    # The phone's masthead is the same piece of furniture at the narrow frame's type scale:
+    # it reads as the paper's name, not as a label.
+    "masthead-phone": "masthead",
     "lead-title": "title",
     "feature-title": "title",
     "band-title": "title",
@@ -125,6 +128,9 @@ class Part:
     lines: tuple[TextLine, ...] = ()
     alt: str | None = None
     src: str | None = None
+    play: bool = False
+    badge: str | None = None
+    picture_item_id: str | None = None
     finding: Reason | None = None
     """A limit this part met while it was measured (a word cut at the measure): the page
     that prints the part records it, so a broken word is explained and never refused."""
@@ -275,6 +281,18 @@ def _flow(
     for child in primitive.children:
         part = _natural(style, child, ctx, cuts)
         if part is None:
+            continue
+        if part.w_px > w_px and child.type == "text":
+            # A child whose words are wider than the flow wraps at the flow's width: measured
+            # at that width it breaks into lines, and it stands on a line of its own. A pairing
+            # title 349 px wide in a 306 px column is the case (the manager's review, round 12).
+            wrapped = _leaf(style, child, ctx, w_px, cuts, 0)
+            if wrapped is None:
+                continue
+            if lines[-1]:
+                lines.append([])
+            lines[-1].append(replace(wrapped, w_px=w_px))
+            lines.append([])
             continue
         filled = sum(one.w_px for one in lines[-1]) + gap * len(lines[-1])
         if lines[-1] and filled + gap + part.w_px > w_px:
@@ -527,8 +545,30 @@ def _picture(
         glue_px=glue,
         alt=picture.label,
         src=picture.url,
+        play=_is_video(ctx.item),
+        badge=length_label_of(ctx.item),
+        picture_item_id=ctx.item.item_id if ctx.item is not None else None,
         grow_to_px=_grow_to(style, primitive, picture.kind, width),
     )
+
+
+def _is_video(item: ItemFacts | None) -> bool:
+    """Whether a picture is a video's still, which a reader marks with a play glyph (§5)."""
+    return item is not None and item.kind == "video"
+
+
+def length_label_of(item: ItemFacts | None) -> str | None:
+    """A still's length over it, as the paper writes it: `18:24`, or None.
+
+    The value is the item's own length in minutes, because that is what the facts state; a
+    style may print the words beside the title instead (`watch` does), and this is the badge
+    a reader may draw over the picture.
+    """
+    if item is None or item.length is None:
+        return None
+    if item.length.unit != "watch":
+        return None
+    return f"{item.length.value} min"
 
 
 def _context_picture(ctx: BlockContext) -> Picture | None:

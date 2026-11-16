@@ -89,9 +89,10 @@ EXPLAINED: dict[tuple[str, str, int, str, int], tuple[int, str]] = {
     ("note", "weekend", 5, "e1", 0): (18, "12.5 px against 13 px: one more line"),
     ("note", "quiet", 2, "q1", 0): (-18, "the mockup stretches it to its note row's pair"),
     ("pairing", "heavy", 4, "", 0): (
-        -17,
-        "the display cut measures ~3 % narrow at 15 px, so the title does not wrap: "
-        "one 18 px line fewer, less the pixel the single line rounds",
+        1,
+        "the display cut measures ~3 % narrow at 15 px, so the title wraps at our measure "
+        "and the browser's does not: one line more, less the pixel it rounds (the manager's "
+        "review, round 12: the ink of that row drew past the column)",
     ),
     ("pairing", "heavy", 7, "", 2): (
         1,

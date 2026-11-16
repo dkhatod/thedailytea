@@ -54,6 +54,10 @@ export interface Primitive {
 	alt?: string | null;
 	/** A picture's image url: the reader fits it inside the box the plan states. */
 	src?: string | null;
+	/** A video's still: the reader draws a play mark on its box. */
+	play?: boolean;
+	/** The words a picture carries over it: a still's length. */
+	badge?: string | null;
 	/** A marks part's counts: the filled marks, and how many it draws (page kit §5). */
 	marks_filled?: number | null;
 	marks_of?: number | null;

@@ -36,7 +36,7 @@
       "role": "body",
       "section": "lead",
       "stock": true,
-      "slack_px": 19,
+      "slack_px": 43,
       "primitives": [
         {
           "type": "text",
@@ -66,6 +66,9 @@
           "group_id": null,
           "alt": null,
           "src": null,
+          "play": false,
+          "badge": null,
+          "picture_item_id": null,
           "marks_filled": null,
           "marks_of": null
         },
@@ -93,6 +96,9 @@
           "group_id": null,
           "alt": null,
           "src": null,
+          "play": false,
+          "badge": null,
+          "picture_item_id": null,
           "marks_filled": null,
           "marks_of": null
         },
@@ -124,6 +130,9 @@
           "group_id": null,
           "alt": null,
           "src": null,
+          "play": false,
+          "badge": null,
+          "picture_item_id": null,
           "marks_filled": null,
           "marks_of": null
         },
@@ -146,6 +155,9 @@
           "group_id": null,
           "alt": "the wheel at slack water",
           "src": null,
+          "play": false,
+          "badge": null,
+          "picture_item_id": "d-reading-r1",
           "marks_filled": null,
           "marks_of": null
         },
@@ -189,6 +201,9 @@
           "group_id": "body:0",
           "alt": null,
           "src": null,
+          "play": false,
+          "badge": null,
+          "picture_item_id": null,
           "marks_filled": null,
           "marks_of": null
         },
@@ -240,6 +255,9 @@
           "group_id": "body:1",
           "alt": null,
           "src": null,
+          "play": false,
+          "badge": null,
+          "picture_item_id": null,
           "marks_filled": null,
           "marks_of": null
         },
@@ -271,6 +289,9 @@
           "group_id": "body:2",
           "alt": null,
           "src": null,
+          "play": false,
+          "badge": null,
+          "picture_item_id": null,
           "marks_filled": null,
           "marks_of": null
         },
@@ -302,6 +323,9 @@
           "group_id": "body:2",
           "alt": null,
           "src": null,
+          "play": false,
+          "badge": null,
+          "picture_item_id": null,
           "marks_filled": null,
           "marks_of": null
         },
@@ -324,6 +348,9 @@
           "group_id": "body:3",
           "alt": null,
           "src": null,
+          "play": false,
+          "badge": null,
+          "picture_item_id": null,
           "marks_filled": null,
           "marks_of": null
         },
@@ -383,6 +410,9 @@
           "group_id": "body:3",
           "alt": null,
           "src": null,
+          "play": false,
+          "badge": null,
+          "picture_item_id": null,
           "marks_filled": null,
           "marks_of": null
         },
@@ -410,6 +440,9 @@
           "group_id": "body:3",
           "alt": null,
           "src": null,
+          "play": false,
+          "badge": null,
+          "picture_item_id": null,
           "marks_filled": null,
           "marks_of": null
         },
@@ -432,33 +465,9 @@
           "group_id": "body:3",
           "alt": null,
           "src": null,
-          "marks_filled": null,
-          "marks_of": null
-        },
-        {
-          "type": "text",
-          "x_px": 414,
-          "y_px": 995,
-          "w_px": 306,
-          "h_px": 24,
-          "role": "label",
-          "cut": "newsreader-400-opsz16",
-          "size_px": 13,
-          "line_px": 24,
-          "lines": [
-            {
-              "text": "Continued on page 2",
-              "width_px": 116
-            }
-          ],
-          "item_id": null,
-          "block_index": null,
-          "line_index": null,
-          "note_n": null,
-          "tone": "ink",
-          "group_id": null,
-          "alt": null,
-          "src": null,
+          "play": false,
+          "badge": null,
+          "picture_item_id": null,
           "marks_filled": null,
           "marks_of": null
         }
@@ -495,8 +504,6 @@
       ],
       "rids": [],
       "refs": {},
-      "continued_from": null,
-      "continued_on": 2,
       "air": true,
       "finding": null
     },
@@ -505,39 +512,12 @@
       "role": "body",
       "section": "lead",
       "stock": false,
-      "slack_px": 72,
+      "slack_px": 96,
       "primitives": [
         {
           "type": "text",
           "x_px": 74,
           "y_px": 107,
-          "w_px": 646,
-          "h_px": 24,
-          "role": "label",
-          "cut": "newsreader-400-opsz16",
-          "size_px": 13,
-          "line_px": 24,
-          "lines": [
-            {
-              "text": "Continued from page 1",
-              "width_px": 129
-            }
-          ],
-          "item_id": null,
-          "block_index": null,
-          "line_index": null,
-          "note_n": null,
-          "tone": "ink",
-          "group_id": null,
-          "alt": null,
-          "src": null,
-          "marks_filled": null,
-          "marks_of": null
-        },
-        {
-          "type": "text",
-          "x_px": 74,
-          "y_px": 131,
           "w_px": 306,
           "h_px": 24,
           "role": "heading",
@@ -558,13 +538,16 @@
           "group_id": "body:4",
           "alt": null,
           "src": null,
+          "play": false,
+          "badge": null,
+          "picture_item_id": null,
           "marks_filled": null,
           "marks_of": null
         },
         {
           "type": "text",
           "x_px": 74,
-          "y_px": 173,
+          "y_px": 149,
           "w_px": 306,
           "h_px": 120,
           "role": "body",
@@ -601,13 +584,16 @@
           "group_id": "body:5",
           "alt": null,
           "src": null,
+          "play": false,
+          "badge": null,
+          "picture_item_id": null,
           "marks_filled": null,
           "marks_of": null
         },
         {
           "type": "text",
           "x_px": 74,
-          "y_px": 305,
+          "y_px": 281,
           "w_px": 306,
           "h_px": 144,
           "role": "body",
@@ -648,13 +634,16 @@
           "group_id": "body:6",
           "alt": null,
           "src": null,
+          "play": false,
+          "badge": null,
+          "picture_item_id": null,
           "marks_filled": null,
           "marks_of": null
         },
         {
           "type": "text",
           "x_px": 74,
-          "y_px": 461,
+          "y_px": 437,
           "w_px": 306,
           "h_px": 120,
           "role": "body",
@@ -691,13 +680,16 @@
           "group_id": "body:7",
           "alt": null,
           "src": null,
+          "play": false,
+          "badge": null,
+          "picture_item_id": null,
           "marks_filled": null,
           "marks_of": null
         },
         {
           "type": "text",
           "x_px": 74,
-          "y_px": 605,
+          "y_px": 581,
           "w_px": 306,
           "h_px": 24,
           "role": "heading",
@@ -718,13 +710,16 @@
           "group_id": "body:8",
           "alt": null,
           "src": null,
+          "play": false,
+          "badge": null,
+          "picture_item_id": null,
           "marks_filled": null,
           "marks_of": null
         },
         {
           "type": "text",
           "x_px": 74,
-          "y_px": 647,
+          "y_px": 623,
           "w_px": 306,
           "h_px": 120,
           "role": "body",
@@ -761,13 +756,16 @@
           "group_id": "body:9",
           "alt": null,
           "src": null,
+          "play": false,
+          "badge": null,
+          "picture_item_id": null,
           "marks_filled": null,
           "marks_of": null
         },
         {
           "type": "text",
           "x_px": 74,
-          "y_px": 779,
+          "y_px": 755,
           "w_px": 306,
           "h_px": 168,
           "role": "body",
@@ -812,13 +810,16 @@
           "group_id": "body:10",
           "alt": null,
           "src": null,
+          "play": false,
+          "badge": null,
+          "picture_item_id": null,
           "marks_filled": null,
           "marks_of": null
         },
         {
           "type": "rule",
           "x_px": 414,
-          "y_px": 131,
+          "y_px": 107,
           "w_px": 306,
           "h_px": 1,
           "role": "rule",
@@ -834,13 +835,16 @@
           "group_id": "body:11",
           "alt": null,
           "src": null,
+          "play": false,
+          "badge": null,
+          "picture_item_id": null,
           "marks_filled": null,
           "marks_of": null
         },
         {
           "type": "text",
           "x_px": 414,
-          "y_px": 143,
+          "y_px": 119,
           "w_px": 306,
           "h_px": 156,
           "role": "body",
@@ -881,13 +885,16 @@
           "group_id": "body:11",
           "alt": null,
           "src": null,
+          "play": false,
+          "badge": null,
+          "picture_item_id": null,
           "marks_filled": null,
           "marks_of": null
         },
         {
           "type": "text",
           "x_px": 414,
-          "y_px": 307,
+          "y_px": 283,
           "w_px": 306,
           "h_px": 18,
           "role": "credit",
@@ -908,13 +915,16 @@
           "group_id": "body:11",
           "alt": null,
           "src": null,
+          "play": false,
+          "badge": null,
+          "picture_item_id": null,
           "marks_filled": null,
           "marks_of": null
         },
         {
           "type": "rule",
           "x_px": 414,
-          "y_px": 337,
+          "y_px": 313,
           "w_px": 306,
           "h_px": 1,
           "role": "rule",
@@ -930,13 +940,16 @@
           "group_id": "body:11",
           "alt": null,
           "src": null,
+          "play": false,
+          "badge": null,
+          "picture_item_id": null,
           "marks_filled": null,
           "marks_of": null
         },
         {
           "type": "text",
           "x_px": 414,
-          "y_px": 362,
+          "y_px": 338,
           "w_px": 306,
           "h_px": 168,
           "role": "body",
@@ -981,13 +994,16 @@
           "group_id": "body:12",
           "alt": null,
           "src": null,
+          "play": false,
+          "badge": null,
+          "picture_item_id": null,
           "marks_filled": null,
           "marks_of": null
         },
         {
           "type": "text",
           "x_px": 414,
-          "y_px": 542,
+          "y_px": 518,
           "w_px": 306,
           "h_px": 144,
           "role": "body",
@@ -1028,13 +1044,16 @@
           "group_id": "body:13",
           "alt": null,
           "src": null,
+          "play": false,
+          "badge": null,
+          "picture_item_id": null,
           "marks_filled": null,
           "marks_of": null
         },
         {
           "type": "text",
           "x_px": 414,
-          "y_px": 698,
+          "y_px": 674,
           "w_px": 306,
           "h_px": 192,
           "role": "body",
@@ -1083,6 +1102,9 @@
           "group_id": "body:14",
           "alt": null,
           "src": null,
+          "play": false,
+          "badge": null,
+          "picture_item_id": null,
           "marks_filled": null,
           "marks_of": null
         }
@@ -1161,8 +1183,6 @@
       ],
       "rids": [],
       "refs": {},
-      "continued_from": 1,
-      "continued_on": null,
       "air": false,
       "finding": null
     }
@@ -1215,10 +1235,6 @@
     {
       "page_n": 1,
       "index": 11
-    },
-    {
-      "page_n": 1,
-      "index": 12
     },
     {
       "page_n": 2,
@@ -1275,10 +1291,6 @@
     {
       "page_n": 2,
       "index": 13
-    },
-    {
-      "page_n": 2,
-      "index": 14
     }
   ],
   "badness": null,

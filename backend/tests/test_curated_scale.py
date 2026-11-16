@@ -185,6 +185,9 @@ def test_a_cheaper_setting_is_kept_even_when_it_prints_the_same_pages() -> None:
     assert same, "at least one edition keeps its page count at every setting"
     for edition, cheap in same.items():
         assert composed(edition).scale_step == min(cheap, key=lambda step: cheap[step][0]), cheap
-    assert any(composed(edition).scale_step != 0.0 for edition in same), (
-        "the drawn size is not the least empty edition everywhere"
+    # And the search can pick a setting other than the drawn size. After the owner's
+    # once-per-spread decision no edition keeps its page count *and* moves its scale, so this
+    # asks any edition at all: morning's previews and heavier art win at -1.
+    assert any(composed(edition).scale_step != 0.0 for edition in sorted(EDITIONS)), (
+        "the drawn size is the least empty edition everywhere"
     )

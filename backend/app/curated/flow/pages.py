@@ -20,7 +20,7 @@ from .blocks import Part
 from .columns import Item, fill_column
 from .errors import FlowError
 from .plan import Edition, page_plan
-from .write import column_primitives, head_primitives, label_primitive
+from .write import column_primitives, head_primitives
 
 
 def place(
@@ -46,46 +46,15 @@ def place(
     pages: list[Page] = []
     while index < len(pending):
         page_n = len(pages) + 1
-        continued_from: int | None = None
         primitives: list[Primitive] = []
         y = top
         if page_n == 1:
             primitives.extend(head_primitives(head, frame, top))
             y = top + head_height + spacing[2]
-        elif pages:
-            continued_from = pages[-1].n
-            primitives.append(
-                label_primitive(
-                    style,
-                    cuts,
-                    "continue.from",
-                    continued_from,
-                    frame,
-                    x_px=frame.margin_left_px,
-                    y_px=top,
-                    w_px=frame.content_px,
-                )
-            )
-            y = top + frame.line_px
         columns = _fill_page(pending, index, frame, y, bottom, page_n)
         index = columns.index
         for written in columns.built:
             primitives.extend(written)
-        continued_on = page_n + 1 if columns.reserved else None
-        if continued_on is not None:
-            last = len(frame.columns_px) - 1
-            primitives.append(
-                label_primitive(
-                    style,
-                    cuts,
-                    "continue.on",
-                    continued_on,
-                    frame,
-                    x_px=_column_x(frame, last),
-                    y_px=bottom - frame.line_px,
-                    w_px=frame.columns_px[last],
-                )
-            )
         deepest = max(columns.bottoms)
         pages.append(
             Page(
@@ -94,12 +63,10 @@ def place(
                 section=edition.section,
                 stock=starts_page and page_n == 1,
                 air=starts_page and page_n == 1,
-                slack_px=max(bottom - deepest - (frame.line_px if continued_on else 0), 0),
+                slack_px=max(bottom - deepest, 0),
                 primitives=primitives,
                 blocks=_blocks_on(primitives, edition.item_id),
                 feats=[edition.item_id],
-                continued_from=continued_from,
-                continued_on=continued_on,
             )
         )
     return page_plan(style, frame, pages, edition)
@@ -128,27 +95,18 @@ class _Columns:
     built: list[list[Primitive]]
     bottoms: list[int]
     index: int
-    reserved: bool
 
 
 def _fill_page(
     pending: list[Item], index: int, frame: Frame, y: int, bottom: int, page_n: int
 ) -> _Columns:
-    """Fill every column of a page from `pending`; hold the foot line for the label."""
+    """Fill every column of a page from `pending`."""
     built: list[list[Primitive]] = []
     bottoms: list[int] = []
-    last = len(frame.columns_px) - 1
-    reserved = False
     for column in range(len(frame.columns_px)):
         height = bottom - y
         start = index
         fill = fill_column(pending, start, height)
-        continues = bool(fill.held) or fill.next_index < len(pending)
-        if column == last and continues and fill.items:
-            # The body needs a line at the column foot for `Continued on page N`, so the
-            # last column is filled again with that line held back.
-            fill = fill_column(pending, start, height - frame.line_px)
-            reserved = True
         index = _hold(pending, fill.next_index, fill.held)
         primitives, deepest = column_primitives(
             fill.items, _column_x(frame, column), y, frame.columns_px[column]
@@ -157,7 +115,7 @@ def _fill_page(
         bottoms.append(deepest)
     if not any(built):
         raise FlowError(f"nothing fits page {page_n}: the first item is taller than a column")
-    return _Columns(built, bottoms, index, reserved)
+    return _Columns(built, bottoms, index)
 
 
 def _hold(pending: list[Item], index: int, held: Sequence[Item]) -> int:

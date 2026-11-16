@@ -295,7 +295,8 @@ def test_a_pairing_names_each_paired_item_on_its_own_row(edition: str) -> None:
             named = {
                 title: part.line_ids[0]
                 for part in item.parts
-                if part.line_ids and (title := part.lines[0].text) in titles
+                if part.line_ids
+                and (title := " ".join(line.text for line in part.lines).strip()) in titles
             }
             assert named == titles, (edition, pairing.feature_id, named, titles)
             checked += 1

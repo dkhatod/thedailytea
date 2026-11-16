@@ -154,6 +154,25 @@ def column_item(style: Style, kind: str, height_px: int | None = None) -> Item:
     )
 
 
+def _description(facts: ItemFacts) -> str:
+    """The source's own first sentence, for a video that states no deck.
+
+    A video's facts hold no deck, so the `watch` head prints the opening sentence of the
+    source's own description instead of an empty line (page kit §5, the owner's decision of
+    16 November). One sentence, cut at the first full stop, question mark or exclamation, and
+    no word the source did not write.
+    """
+    paragraph = next(
+        (block.text for block in facts.body if block.kind == "paragraph" and block.text), ""
+    )
+    text = " ".join(paragraph.split())
+    for end in (". ", "? ", "! "):
+        at = text.find(end)
+        if at >= 0:
+            return text[: at + 1]
+    return text
+
+
 def length_label(style: Style, facts: ItemFacts) -> str:
     """`16 min read`, in the paper's own words for the unit (page kit §4)."""
     if facts.length is None:
@@ -169,6 +188,7 @@ def item_words(style: Style, facts: ItemFacts) -> dict[str, str]:
         "item.creator": facts.creator.name,
         "item.outlet": facts.outlet or "",
         "item.deck": facts.deck or "",
+        "item.description": _description(facts),
         "item.series": facts.series or "",
         "item.length": length_label(style, facts),
         "item.when": facts.when.at.date().isoformat() if facts.when else "",

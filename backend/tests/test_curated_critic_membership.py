@@ -94,14 +94,6 @@ def test_refs_reports_a_page_number_for_an_item_no_page_prints() -> None:
     assert world_of(pages).codes("refs") == ["refs.unknown_item"]
 
 
-def test_refs_reports_a_continuation_that_does_not_pair_up() -> None:
-    """`Continued on page 3` needs page 3 to say `Continued from page 1`."""
-    pages = [page(1, continued_on=2), page(2, continued_from=2)]
-    assert world_of(pages).codes("refs") == ["refs.continuation"]
-    good = [page(1, continued_on=2), page(2, continued_from=1)]
-    assert world_of(good).codes("refs") == []
-
-
 def test_whole_reports_a_full_article_missing_a_block() -> None:
     """Every block of a full article prints once, in order (page kit §9)."""
     body = [

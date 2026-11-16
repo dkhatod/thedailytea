@@ -94,6 +94,13 @@
 		{:else if primitive.alt}
 			<span class="curated-picture-label">{primitive.alt}</span>
 		{/if}
+		{#if primitive.play}
+			<!-- A video's still says so: a play mark, and its length over the corner. -->
+			<span class="curated-play" data-play aria-hidden="true"></span>
+		{/if}
+		{#if primitive.badge}
+			<span class="curated-badge" data-badge>{primitive.badge}</span>
+		{/if}
 	</div>
 {:else if primitive.type === 'line' || primitive.type === 'rule'}
 	<div
@@ -198,6 +205,41 @@
 		height: 100%;
 		object-fit: cover;
 		display: block;
+	}
+	/* The play mark: a triangle in a soft disc, centred on the still. */
+	.curated-play {
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		width: 44px;
+		height: 44px;
+		margin: -22px 0 0 -22px;
+		border-radius: 50%;
+		background: color-mix(in srgb, var(--curated-ink, #000) 55%, transparent);
+		box-shadow: 0 0 0 1px color-mix(in srgb, #fff 55%, transparent);
+	}
+	.curated-play::after {
+		content: '';
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		margin: -8px 0 0 -5px;
+		border-style: solid;
+		border-width: 8px 0 8px 13px;
+		border-color: transparent transparent transparent #fff;
+	}
+	/* The length over the still: the paper's own words, in the corner. */
+	.curated-badge {
+		position: absolute;
+		right: 6px;
+		bottom: 6px;
+		padding: 1px 6px;
+		border-radius: 3px;
+		background: color-mix(in srgb, #000 62%, transparent);
+		color: #fff;
+		font-family: 'curated-newsreader-400-opsz16';
+		font-size: 11px;
+		line-height: 16px;
 	}
 	.curated-picture-label {
 		max-width: 90%;
