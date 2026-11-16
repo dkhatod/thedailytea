@@ -29,6 +29,8 @@ from typing import Any
 
 from app.curated.contracts.facts import Picture
 
+from .clean import readable
+
 #: A size a CDN writes into a filename: `_1200x630.jpeg`, `/1200x630/`.
 _SIZE_IN_URL = re.compile(r"[_/](\d{2,4})x(\d{2,4})[._/]")
 
@@ -61,18 +63,35 @@ def size_in_url(url: str | None) -> tuple[int, int] | None:
 
 
 def sized(
-    *, kind: Any = None, url: str | None = None, width: Any = None, height: Any = None
+    *,
+    kind: Any = None,
+    url: str | None = None,
+    width: Any = None,
+    height: Any = None,
+    label: str | None = None,
 ) -> Picture | None:
-    """A picture from a URL, sized by its stated pixels or else by its own filename."""
+    """A picture from a URL, sized by its stated pixels or else by its own filename.
+
+    `label` is the placeholder's own words (a picture the paper could not draw), so it
+    goes through the same character sanitiser as every other text (`clean.readable`).
+    """
     if not url:
         return None
     stated = None
     if isinstance(width, int) and isinstance(height, int) and width > 0 and height > 0:
         stated = (width, height)
     pixels = stated or size_in_url(url)
+    words = readable(label) if label else None
     if pixels is None:
-        return Picture(kind=kind, url=url)
-    return Picture(kind=kind, url=url, px_w=pixels[0], px_h=pixels[1], aspect=aspect_of(*pixels))
+        return Picture(kind=kind, url=url, label=words)
+    return Picture(
+        kind=kind,
+        url=url,
+        px_w=pixels[0],
+        px_h=pixels[1],
+        aspect=aspect_of(*pixels),
+        label=words,
+    )
 
 
 def lead_picture(payload: Any) -> Picture | None:

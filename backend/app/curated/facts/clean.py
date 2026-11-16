@@ -35,12 +35,36 @@ the prose ones are all over 40 words.
 A third shape leaves nothing to print: a paragraph that is **mostly a bare link**
 — under `LINK_LABEL_WORDS` words beside its addresses — is a way out of the
 article, not a paragraph of it.
+
+**The characters are untrusted too.** A page written for a browser carries bytes
+that no column and no face will take: a NUL breaks `jsonb`, a byte-order mark has
+no advance in the paper's type, a zero-width space hides inside a word. `readable`
+is the one sanitiser, applied to every text the builder states (`facts/body`,
+`facts/build`):
+
+- control characters (C0, C1) go, except a tab and a newline, which are spacing a
+  source may write;
+- format characters (Unicode `Cf`) go — U+FEFF, U+200B, U+200E, the soft hyphen —
+  **except** a zero-width joiner that holds an emoji sequence together: dropping
+  that one turns one family into four people;
+- the text is normalised to NFC, so two spellings of one accented letter are one
+  word and a search agrees with a sort;
+- a small table of *typographic look-alikes* is mapped where it changes a word a
+  reader would search for: the `fi` and `fl` ligatures. Quotes and dashes stay, and
+  a printable character the faces lack is the typesetter's to fall back on.
+
+Nothing here is recorded: a reader never sees a character that was never printed,
+so there is no decision to explain (unlike a `BodyEdit`, which changes a word the
+source wrote). A **printable** character the face lacks — U+21A9, a reply mark —
+is not dropped here: the facts keep the source's character, and glyph coverage is
+the typesetter's problem (`typeset`, lane C).
 """
 
 from __future__ import annotations
 
 import html
 import re
+import unicodedata
 from typing import Literal
 from urllib.parse import urlsplit
 
@@ -102,9 +126,69 @@ LINK_LABEL_WORDS = 6
 _URL = re.compile(r"https?://\S+")
 
 
+#: The bytes no column and no face will take: C0 and C1 controls, less the two a
+#: source may write as spacing.
+_UNREADABLE = dict.fromkeys(
+    [code for code in (*range(0x20), *range(0x7F, 0xA0)) if chr(code) not in "\t\n"], ""
+)
+
+#: A zero-width joiner, and the characters that make it an emoji sequence rather than a
+#: stray format character. Anything at or above U+1F000 is a pictograph.
+_ZWJ = 0x200D
+_EMOJI_START = 0x1F000
+
+#: Typographic look-alikes, mapped **only where needed**: the ligatures stand for the two
+#: letters a reader would type, and a text search for "fi" must find them. Curly quotes and
+#: dashes are *kept*: the paper's faces set them, they are the source's own typography, and
+#: the owner's rule is that no other word changes. A character the faces lack is the
+#: typesetter's problem, not this table's (U+21A9 is set from the wide fallback at one em,
+#: `typeset.table.Cut.advance`).
+_LOOK_ALIKE = str.maketrans({"\ufb01": "fi", "\ufb02": "fl"})
+
+
 def decode(text: str) -> str:
     """The text a reader sees, with the source's HTML entities resolved."""
     return html.unescape(text)
+
+
+def readable(text: str) -> str:
+    """The text with nothing a column, a renderer or a face cannot take (design §3).
+
+    Idempotent, and it changes no word: it drops what a browser would not draw, maps a
+    typographic look-alike the faces lack, and folds the text to NFC.
+    """
+    if not text:
+        return text
+    folded = text.translate(_UNREADABLE)
+    kept = "".join(
+        char
+        for index, char in enumerate(folded)
+        if unicodedata.category(char) != "Cf" or _joins_emoji(folded, index)
+    )
+    return unicodedata.normalize("NFC", kept).translate(_LOOK_ALIKE)
+
+
+def _joins_emoji(text: str, index: int) -> bool:
+    """Whether the character at `index` is a joiner holding two pictographs together.
+
+    The one format character the paper keeps is a zero-width joiner inside an emoji
+    sequence: dropping it turns one family into four people. A lone one joins nothing,
+    so it goes with the rest.
+    """
+    if ord(text[index]) != _ZWJ:
+        return False
+    before = ord(text[index - 1]) if index > 0 else 0
+    after = ord(text[index + 1]) if index + 1 < len(text) else 0
+    return before >= _EMOJI_START and after >= _EMOJI_START
+
+
+def prose(text: str) -> str:
+    """One source text as the paper may print it: entities decoded, then made readable.
+
+    Both steps live here and the builder calls only this, so a new text field cannot
+    pick up one and forget the other.
+    """
+    return readable(decode(text))
 
 
 def chrome_kind(text: str) -> ChromeKind | None:

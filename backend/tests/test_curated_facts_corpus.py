@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from collections import Counter
 from datetime import datetime
 from fractions import Fraction
@@ -205,6 +206,38 @@ def test_a_real_removal_names_its_kind(built: list[tuple[str, ItemFacts]]) -> No
         for edit in facts.body_edits:
             assert edit.kind in kinds
             assert edit.text.strip()
+
+
+def test_no_real_text_keeps_a_character_nobody_can_print(
+    built: list[tuple[str, ItemFacts]],
+) -> None:
+    """Extracted text is untrusted *characters* (DK0380): no Cc, and no Cf but a joiner.
+
+    A control character breaks a column or a page, and a format character is invisible to
+    the reader who is being shown a word they cannot see. The one exception is a
+    zero-width joiner holding an emoji sequence together.
+    """
+    offenders: list[tuple[str, str, str]] = []
+    for _, facts in built:
+        texts = [facts.title, facts.deck or ""]
+        texts += [part for block in facts.body for part in [block.text, *block.items]]
+        labels = [
+            picture.label
+            for picture in [facts.picture, *(block.picture for block in facts.body)]
+            if picture is not None and picture.label
+        ]
+        for text in [*texts, *labels]:
+            for index, char in enumerate(text):
+                category = unicodedata.category(char)
+                if category == "Cc" and char not in "\t\n":
+                    offenders.append((facts.item_id, category, repr(char)))
+                elif category == "Cf":
+                    before = ord(text[index - 1]) if index else 0
+                    after = ord(text[index + 1]) if index + 1 < len(text) else 0
+                    if not (char == "\u200d" and before >= 0x1F000 and after >= 0x1F000):
+                        offenders.append((facts.item_id, category, repr(char)))
+    assert offenders == []
+    assert all(unicodedata.is_normalized("NFC", facts.title) for _, facts in built)
 
 
 def test_an_unknown_plugin_is_refused_by_name() -> None:

@@ -426,6 +426,58 @@ def test_link_chrome_alone_leaves_a_whole_body_whole() -> None:
     assert [edit.text for edit in facts.body_edits] == ["Comments"]
 
 
+# --- The characters (rule 7) --------------------------------------------------
+
+
+def test_a_control_character_never_reaches_a_fact() -> None:
+    """Extracted text is untrusted *characters*: a NUL fails the column, a BOM has no glyph."""
+    payload = rss(
+        title="The ferry\ufeff can\x00t sail",
+        summary="The board met\u200bon Tuesday.",
+        body=[
+            {"kind": "paragraph", "text": "The quay\x0bwas closed\ufeff for repairs."},
+            {"kind": "list", "items": ["one\u200e", "two\x00"]},
+        ],
+    )
+    facts = build_facts(version("rss", payload))
+    assert facts.title == "The ferry cant sail"
+    assert facts.deck == "The board meton Tuesday."
+    assert [block.text for block in facts.body if block.kind == "paragraph"] == [
+        "The quaywas closed for repairs."
+    ]
+    assert [block.items for block in facts.body if block.kind == "list"] == [["one", "two"]]
+
+
+def test_a_tab_and_a_newline_stay() -> None:
+    """Negative control: a tab inside a line is the source's own spacing."""
+    payload = rss(body=[{"kind": "paragraph", "text": "a\tb\nc"}])
+    assert build_facts(version("rss", payload)).body[0].text == "a\tb\nc"
+
+
+def test_text_is_normalised_to_nfc() -> None:
+    """Two spellings of one accented letter are one word, so a search and a sort agree."""
+    payload = rss(
+        title="Cafe\u0301 opens",
+        body=[{"kind": "paragraph", "text": "Cafe\u0301 opens."}],
+    )
+    facts = build_facts(version("rss", payload))
+    assert facts.title == "Caf\u00e9 opens"
+    assert facts.body[0].text == "Caf\u00e9 opens."
+
+
+def test_a_zero_width_joiner_inside_an_emoji_sequence_stays() -> None:
+    """Negative control: dropping the ZWJ would split one family into four people."""
+    family = "\U0001f468\u200d\U0001f469\u200d\U0001f467"
+    payload = rss(body=[{"kind": "paragraph", "text": f"The family {family} came aboard."}])
+    assert build_facts(version("rss", payload)).body[0].text == f"The family {family} came aboard."
+
+
+def test_a_plain_character_a_face_lacks_is_not_mine_to_drop() -> None:
+    """Negative control: U+21A9 is a real character. Glyph coverage is the typesetter's."""
+    payload = rss(body=[{"kind": "paragraph", "text": "A reply \u21a9 mark."}])
+    assert build_facts(version("rss", payload)).body[0].text == "A reply \u21a9 mark."
+
+
 # --- A fetched story (ADR-0091) -----------------------------------------------
 
 
@@ -439,7 +491,8 @@ def test_a_fetched_story_is_a_fact_on_the_item() -> None:
 
 def test_a_refusal_is_a_fact_too() -> None:
     payload = rss(story={"state": "paywall", "url": "https://example.test/story", "words": 40})
-    assert build_facts(version("rss", payload)).story.state == "paywall"
+    story = build_facts(version("rss", payload)).story
+    assert story is not None and story.state == "paywall"
 
 
 def test_a_state_the_contract_does_not_carry_is_no_fact() -> None:

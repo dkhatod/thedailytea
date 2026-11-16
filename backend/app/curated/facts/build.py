@@ -34,7 +34,7 @@ from app.curated.contracts.facts import (
 
 from .adapters import ADAPTERS
 from .body import deck
-from .clean import decode
+from .clean import prose
 from .titles import creator_id, trim_title
 from .types import Draft, FactsError, StoredVersion
 from .values import text
@@ -51,7 +51,7 @@ def build_facts(version: StoredVersion) -> ItemFacts:
     title = text(version.title) or text(version.payload.get("title"))
     if title is None:
         raise FactsError(f"item {version.item_id} states no title")
-    title = decode(title)
+    title = prose(title)
     maker = draft.creator or version.outlet
     if maker is None:
         raise FactsError(f"item {version.item_id} states no maker and its source no name")

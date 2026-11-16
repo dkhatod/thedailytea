@@ -38,7 +38,7 @@ from typing import Any, cast
 
 from app.curated.contracts.facts import BlockKind, BodyBlock, BodyEditKind, Picture, TextExtent
 
-from .clean import chrome_kind, decode, promotion_kind, same_picture
+from .clean import chrome_kind, promotion_kind, prose, same_picture
 from .pictures import sized
 from .types import FactsError
 from .words import block_words
@@ -129,7 +129,7 @@ def extent(body: Body, summary: str, *, whole: bool | None) -> TextExtent:
 
 def deck(summary: str, blocks: list[BodyBlock]) -> str | None:
     """The source's summary, when the body does not already open with it."""
-    text = " ".join(decode(summary).split())
+    text = " ".join(prose(summary).split())
     if not text:
         return None
     opening = _opening(blocks)
@@ -170,8 +170,8 @@ def _one_block(entry: object) -> BodyBlock | None:
         if picture is None:
             return None
         return BodyBlock(kind=kind, picture=picture, words=0)
-    text = decode(entry["text"]) if isinstance(entry.get("text"), str) else entry.get("text")
-    items = [decode(str(item)) for item in entry["items"]] if kind == "list" else []
+    text = prose(entry["text"]) if isinstance(entry.get("text"), str) else entry.get("text")
+    items = [prose(str(item)) for item in entry["items"]] if kind == "list" else []
     words = block_words(kind, text if isinstance(text, str) else None, items)
     if words == 0:
         return None
@@ -185,5 +185,9 @@ def _one_block(entry: object) -> BodyBlock | None:
 
 
 def _picture(entry: dict[str, Any]) -> Picture | None:
-    """A body picture, sized only where its URL states a size."""
-    return sized(url=entry.get("url"), width=entry.get("width"), height=entry.get("height"))
+    """A body picture, sized only where its URL states a size, its caption made printable."""
+    return sized(
+        url=entry.get("url"),
+        width=entry.get("width"),
+        height=entry.get("height"),
+    )
