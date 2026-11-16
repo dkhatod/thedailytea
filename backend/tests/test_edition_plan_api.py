@@ -169,6 +169,33 @@ async def test_a_curated_edition_detail_holds_no_item_body(
     assert story.json()["payload"], "the one item's payload is served on open"
 
 
+async def test_a_curated_edition_detail_sends_no_legacy_placement_or_facets(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """The plan places every item, so the row carries no legacy placement and no facets.
+
+    Measured on the dev paper's edition No. 3: 14 null placement fields per row were 115 KB of
+    335 KB, and `facets` 75 KB more. The reader draws `reasons`, so they stay.
+    """
+    user = await make_user(session)
+    edition_id, _profile = await composed_edition(session, user_id=user)
+    await auth(client, session, user)
+
+    body = (await client.get(f"/v1/editions/{edition_id}")).json()
+    legacy = {
+        "page", "row", "col", "col_span", "row_span", "block_key", "role", "part", "parts",
+        "continues_on_page", "continued_from_page", "block_start", "block_end", "lines",
+        "display", "facets",
+    }  # fmt: skip
+    for entry in body["items"]:
+        assert not legacy & entry.keys(), legacy & entry.keys()
+        assert entry["reasons"], "the reader draws the reasons"
+    # Another reader's edition is still a 404.
+    other = await make_user(session)
+    await auth(client, session, other)
+    assert (await client.get(f"/v1/editions/{edition_id}")).status_code == 404
+
+
 async def test_the_plan_route_defaults_to_the_edition_frame(
     client: httpx.AsyncClient, session: AsyncSession
 ) -> None:

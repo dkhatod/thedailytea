@@ -1537,6 +1537,88 @@
         }
       }
     },
+    "/v1/items/{item_id}/picture": {
+      "get": {
+        "tags": [
+          "editions",
+          "pictures"
+        ],
+        "summary": "Get Picture",
+        "description": "One picture at one width, or 404 with no detail about why.\n\nAny width is accepted and snapped (`pictures.snap_width`): a phone that asks for 5000 px\nwants the largest width the paper draws, not a 422.",
+        "operationId": "get_picture_v1_items__item_id__picture_get",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Item Id"
+            }
+          },
+          {
+            "name": "url",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048,
+              "title": "Url"
+            }
+          },
+          {
+            "name": "width",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 20000,
+              "minimum": 1,
+              "default": 960,
+              "title": "Width"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/profiles/{profile_id}/editions": {
       "post": {
         "tags": [
@@ -5855,15 +5937,21 @@
             "title": "Display"
           },
           "facets": {
-            "$ref": "#/components/schemas/FacetView"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FacetView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "required": [
           "section_key",
           "position",
-          "reasons",
-          "facets"
+          "reasons"
         ],
         "title": "EditionItemEntry"
       },
@@ -7522,30 +7610,6 @@
             "title": "Refs",
             "description": "Item id to the page number the edition prints for it."
           },
-          "continued_from": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 1.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Continued From"
-          },
-          "continued_on": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 1.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Continued On"
-          },
           "air": {
             "type": "boolean",
             "title": "Air",
@@ -7631,6 +7695,14 @@
             "title": "Scale Step",
             "description": "The edition-wide scale the fit search kept (\u00a77.5 step 3).",
             "default": 0.0
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/Reason"
+            },
+            "type": "array",
+            "title": "Findings",
+            "description": "What the edition had to accept rather than refuse, as structured reasons \u2014 one per thing, not one per item: a character the typeface has no glyph for is set as `typeset.glyph_missing` with its codepoints and counts (owner's rule, 16 November)."
           }
         },
         "additionalProperties": false,
@@ -7914,6 +7986,16 @@
             "description": "Which palette slot this draws in.",
             "default": "ink"
           },
+          "align": {
+            "type": "string",
+            "enum": [
+              "left",
+              "right"
+            ],
+            "title": "Align",
+            "description": "Which edge of its box a text primitive stands against (\u00a77.1): `right` is a rundown row's length, or a group's count at the block's right edge.",
+            "default": "left"
+          },
           "group_id": {
             "anyOf": [
               {
@@ -7937,6 +8019,48 @@
             ],
             "title": "Alt",
             "description": "The words a picture or placeholder prints."
+          },
+          "src": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Src",
+            "description": "A picture's image url: the reader fits it inside the box the plan states."
+          },
+          "play": {
+            "type": "boolean",
+            "title": "Play",
+            "description": "A picture that is a video still: the reader draws a play mark.",
+            "default": false
+          },
+          "badge": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Badge",
+            "description": "The words a picture carries over it: a still's length, e.g. `18:24`."
+          },
+          "picture_item_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picture Item Id",
+            "description": "The item whose picture this is, the way an item_id names a text's item: a body picture, a notice's still, a sleeve and the cover's picture all state it, so a reader opens the right article from a picture and no picture borrows a neighbour's id."
           },
           "marks_filled": {
             "anyOf": [

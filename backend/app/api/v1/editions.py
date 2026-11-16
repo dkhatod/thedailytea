@@ -112,6 +112,13 @@ class NotFoundError(AppError):
         self.resource = resource
 
 
+_LEGACY_ROW_FIELDS = {
+    "page", "row", "col", "col_span", "row_span", "block_key", "role", "part", "parts",
+    "continues_on_page", "continued_from_page", "block_start", "block_end", "lines",
+    "display", "facets",
+}  # fmt: skip
+
+
 async def _etag_body(body: Mapping[str, object], cache_control: str) -> JSONResponse:
     """Immutable reads: ETag from the body, long-lived private cache."""
     digest = hashlib.sha256(json.dumps(body, sort_keys=True, default=str).encode()).hexdigest()
@@ -445,7 +452,10 @@ async def get_edition(
         ),
         notes=cast("list[EditionNote]", edition["notes"] or []),
     )
-    return await _etag_body(body.model_dump(mode="json"), _IMMUTABLE_CACHE)
+    # The plan places every curated item, so its rows carry no legacy placement and no facets
+    # (measured: 190 of 335 KB on edition No. 3). `reasons` stay: the reader draws them.
+    drop = {"items": {"__all__": _LEGACY_ROW_FIELDS}} if curated else None
+    return await _etag_body(body.model_dump(mode="json", exclude=drop), _IMMUTABLE_CACHE)
 
 
 @router.get(

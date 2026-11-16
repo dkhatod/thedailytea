@@ -419,6 +419,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/items/{item_id}/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Picture
+         * @description One picture at one width, or 404 with no detail about why.
+         *
+         *     Any width is accepted and snapped (`pictures.snap_width`): a phone that asks for 5000 px
+         *     wants the largest width the paper draws, not a 422.
+         */
+        get: operations["get_picture_v1_items__item_id__picture_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/profiles/{profile_id}/editions": {
         parameters: {
             query?: never;
@@ -1591,7 +1614,7 @@ export interface components {
             display?: {
                 [key: string]: unknown;
             } | null;
-            facets: components["schemas"]["FacetView"];
+            facets?: components["schemas"]["FacetView"] | null;
         };
         /**
          * EditionNote
@@ -2322,10 +2345,6 @@ export interface components {
             refs?: {
                 [key: string]: number;
             };
-            /** Continued From */
-            continued_from?: number | null;
-            /** Continued On */
-            continued_on?: number | null;
             /**
              * Air
              * @description A page that may breathe: the cover and the lead opener.
@@ -2366,6 +2385,11 @@ export interface components {
              * @default 0
              */
             scale_step: number;
+            /**
+             * Findings
+             * @description What the edition had to accept rather than refuse, as structured reasons — one per thing, not one per item: a character the typeface has no glyph for is set as `typeset.glyph_missing` with its codepoints and counts (owner's rule, 16 November).
+             */
+            findings?: components["schemas"]["Reason"][];
         };
         /**
          * Palette
@@ -2472,6 +2496,13 @@ export interface components {
              */
             tone: components["schemas"]["Tone"];
             /**
+             * Align
+             * @description Which edge of its box a text primitive stands against (§7.1): `right` is a rundown row's length, or a group's count at the block's right edge.
+             * @default left
+             * @enum {string}
+             */
+            align: "left" | "right";
+            /**
              * Group Id
              * @description The block group this run belongs to.
              */
@@ -2481,6 +2512,27 @@ export interface components {
              * @description The words a picture or placeholder prints.
              */
             alt?: string | null;
+            /**
+             * Src
+             * @description A picture's image url: the reader fits it inside the box the plan states.
+             */
+            src?: string | null;
+            /**
+             * Play
+             * @description A picture that is a video still: the reader draws a play mark.
+             * @default false
+             */
+            play: boolean;
+            /**
+             * Badge
+             * @description The words a picture carries over it: a still's length, e.g. `18:24`.
+             */
+            badge?: string | null;
+            /**
+             * Picture Item Id
+             * @description The item whose picture this is, the way an item_id names a text's item: a body picture, a notice's still, a sleeve and the cover's picture all state it, so a reader opens the right article from a picture and no picture borrows a neighbour's id.
+             */
+            picture_item_id?: string | null;
             /**
              * Marks Filled
              * @description A marks part's filled marks: which episode of its series this is (§5).
@@ -4073,6 +4125,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TagDryRunOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_picture_v1_items__item_id__picture_get: {
+        parameters: {
+            query: {
+                url: string;
+                width?: number;
+            };
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

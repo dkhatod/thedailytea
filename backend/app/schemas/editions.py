@@ -93,7 +93,8 @@ class EditionItemEntry(BaseModel):
     display: dict[str, object] | None = None
     # Derived on read from the stored version, so every edition has it. T3
     # freezes it on the placement; this field then reads the frozen copy.
-    facets: FacetView
+    # Absent on a curated edition's detail: the page plan draws the row.
+    facets: FacetView | None = None
 
 
 class SectionHeldBack(BaseModel):
