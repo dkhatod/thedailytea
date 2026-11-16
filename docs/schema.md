@@ -595,29 +595,6 @@ CREATE INDEX edition_cuts_source_id_idx ON edition_cuts USING btree (source_id) 
 CREATE INDEX edition_cuts_user_id_idx ON edition_cuts USING btree (user_id);
 ```
 
-``` sql
-CREATE TABLE edition_page_plans (
-    edition_id UUID NOT NULL,
-    user_id UUID NOT NULL,
-    frame_id TEXT NOT NULL,
-    schema_version SMALLINT NOT NULL,
-    page_plan JSONB NOT NULL,
-    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    PRIMARY KEY (edition_id, frame_id),
-    CHECK ((jsonb_typeof(page_plan) = 'object'::text)),
-    CHECK ((schema_version >= 1))
-);
-ALTER TABLE edition_page_plans ADD CONSTRAINT edition_page_plans_edition_id_fkey
-  FOREIGN KEY (edition_id) REFERENCES editions(id) ON DELETE CASCADE;
-ALTER TABLE edition_page_plans ADD CONSTRAINT edition_page_plans_user_id_fkey
-  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
-CREATE INDEX idx_edition_page_plans_user ON edition_page_plans USING btree (user_id, edition_id);
-```
-
-One row per frame of one curated edition (ADR-0089 §3). The primary key makes the plans
-append-only — a second plan for one frame cannot replace the first — and the row dies with
-its edition. Every read is scoped by `user_id`; another reader's edition has no plan.
-
 ### 3.5 Instance-level
 
 Tables that belong to the instance rather than to a user. `jobs` is
@@ -790,6 +767,20 @@ CREATE TABLE auth_throttle (
     attempts INT DEFAULT 0 NOT NULL,
     PRIMARY KEY (scope, key, window_start),
     CHECK ((attempts >= 0))
+);
+```
+
+``` sql
+CREATE TABLE edition_page_plans (
+    edition_id UUID NOT NULL,
+    user_id UUID NOT NULL,
+    frame_id TEXT NOT NULL,
+    schema_version SMALLINT NOT NULL,
+    page_plan JSONB NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (edition_id, frame_id),
+    CHECK ((jsonb_typeof(page_plan) = 'object'::text)),
+    CHECK ((schema_version >= 1))
 );
 ```
 

@@ -13,32 +13,35 @@ updated: "2026-11-16"
 
 ## Goal
 
-<One or two sentences. What does "done" mean? Be precise enough that the
-final claim can be verified against it.>
+Serve the Library and a paper's source settings on the internal API. The Library lists
+the account's sources with search, filter chips, keyset pages and a summary, and it stays
+fast at 10,000 sources. A patch sets one paper's link to a source: desk, treatment
+(`always_feature` | `list_only` | null) and muted.
 
 ## Non-goals
 
-<What this task deliberately does NOT touch.>
+No frontend. No `app/curated/` change. The editor does not read `treatment` yet. No
+per-paper desk registry: a desk id is a bounded string the reader states.
 
 ## Definition
-<!-- Read .agents/skills/be-ambitious/SKILL.md before you fill this in: the seven
-     fields below are its output plus the four rules in AGENTS.md "Before you
-     start", not a form to guess at. Fill it before Plan and do not start work
-     until every field is answered. A task without a Definition is a request, not
-     a task. Routine work still gets one line per field, plus one sentence saying
-     why it is routine. -->
-- **Assumptions and readings:** <what you assumed, and the interpretations you
-  saw; say why you chose this one>
-- **Questions asked:** <the questions you put to the owner and the answers you
-  got; write "none needed — one reasonable approach" when the ask was specific>
-- **Beyond the ask:** <what a top professional in this field would do here that
-  the requester is not asking for>
-- **Raw material:** <the rawest sources to work from — spec sections, invariants,
-  a failing repro, real data — not a digest or summary of them>
-- **Method and tools:** <the specific methods and tools to use>
-- **Independent proof:** <what, other than the agent or the requester, would
-  show the result is right>
-- **Rewritten ask:** <the request restated to ask for exactly the above>
+- **Assumptions and readings:** treatment is per paper, on `profile_sources`, beside
+  `desk` (ADR-0092 amendment; manager's reversible choice in the brief). Quiet means the
+  source produced no new item in 90 days. Kind means the kinds its plugin declares
+  (`plugins.manifest.produces`), because a source's kind tags are reader-editable. The
+  schema has no creator column, so search covers name, alias, feed URL and tags.
+- **Questions asked:** none needed. The brief fixed the column's home and the filter set.
+- **Beyond the ask:** one statement answers a page and its total (`count(*) OVER ()`);
+  filters are constants that fold away, so no chip costs a query; bulk edits resolve to
+  ids first, so no filter reaches a write.
+- **Raw material:** plan §8.0 (Settings at scale, v3, v4), ADR-0092 amendment,
+  `docs/data-model.md` §3, `docs/schema.md` §3.3, `settings-v4.html` (TREAT map, KINDS,
+  BUNDLES, quiet/fail), `repositories/paper_settings_search.py` (keyset cursor).
+- **Method and tools:** red-first DB tests on the route, memguard, ruff, pyrefly, a
+  10,000-source seed test with measured times.
+- **Independent proof:** another user's source or paper is 404; the query plan of the
+  page statement uses the new indexes; the 10,000-source test prints the times.
+- **Rewritten ask:** add the Library read paths and the paper-link writes as internal
+  FastAPI routes, with one migration, and prove scoping, filters and scale by test.
 
 ## Budget
 - The manager sets a proportionate budget and reviews scope, time, and cost as work proceeds.
@@ -56,12 +59,21 @@ final claim can be verified against it.>
 - **Falsifier:** What independent check would catch it, and what valid case must pass?
 
 ## Plan
-1.
-2.
-3.
+1. One migration: nullable `profile_sources.treatment` with a CHECK, plus the Library's
+   two indexes. Applied to the local test DB only.
+2. `repositories/library.py`: the page (keyset, total, filters), the summary, and the
+   link reads and writes. No by-filter write: a bulk edit resolves to ids first.
+3. `services/library.py` and `api/v1/library.py`: the import-linter contract forbids an
+   entry point from importing a repository, so a thin service is required.
+4. Register the router in `main.py`, regenerate `openapi.json`.
+5. Tests: route tests for scoping, filters, cursor, treatment round-trip and bulk; a
+   10,000-source test that prints the times.
 
 ## Progress
-- <date>: <what happened, what was decided>
+- 2026-11-16: The owner paused this lane to put composition first. Done: migration 0022
+  (applied to the local test DB), `repositories/library.py` (all statements executed
+  against the real schema in a rolled-back probe). Left: service, routes, registration,
+  OpenAPI, tests. See `harness-local/agent-workflow/evidence/dk0396/handoff.md`.
 
 ## Recall
 ### 2026-11-16T22:17:42+00:00 schema: INBOX, INBOX, INBOX, INBOX, INBOX
