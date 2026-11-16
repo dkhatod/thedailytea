@@ -31,6 +31,7 @@ from .constants import (
 )
 from .modes import can_feature, can_trust_length, may_print, mode_of, read_cost
 from .signals import age_days, score
+from .treatment import always_first, feature_reason, may_feature
 from .types import Edition, Placement
 
 
@@ -86,6 +87,7 @@ def select(edition: Edition, *, budget: int | None = None) -> list[Placement]:
         for item in edition.pool
         if eligible(item, edition)
         and can_feature(item)
+        and may_feature(item, edition)
         and (edition.source_desks is None or item.text_extent != "excerpt")
     ]
     chosen: list[Placement] = []
@@ -133,6 +135,7 @@ def _one_brief(edition: Edition, sitting: int) -> list[Placement]:
         for item in edition.pool
         if eligible(item, edition)
         and may_print(item)
+        and may_feature(item, edition)
         and can_trust_length(item)
         and item.kind not in COMING_UP_KINDS
         and (edition.source_desks is None or item.text_extent != "excerpt")
@@ -141,10 +144,21 @@ def _one_brief(edition: Edition, sitting: int) -> list[Placement]:
     for item in printable:
         points, reasons = score(item, edition, remaining=sitting)
         if reasons:
-            scored.append((_minutes(item), points, item, reasons))
+            treatment = feature_reason(item, edition)
+            scored.append(
+                (
+                    int(always_first(item, edition)),
+                    _minutes(item),
+                    points,
+                    item,
+                    [*reasons, *([treatment] if treatment is not None else [])],
+                )
+            )
     if not scored:
         return []
-    _, weight, item, reasons = max(scored, key=lambda row: (row[0], row[1], row[2].item_id))
+    _, _, weight, item, reasons = max(
+        scored, key=lambda row: (row[0], row[1], row[2], row[3].item_id)
+    )
     mode = mode_of(item, edition.preset, remaining_minutes=sitting)
     if edition.source_desks is not None and read_cost(item, mode) > sitting:
         return []
@@ -162,7 +176,7 @@ def _best(
 ) -> tuple[ItemFacts, int, list] | None:
     """The highest-scoring candidate both quotas and the sitting still have room for."""
     best: tuple[ItemFacts, int, list] | None = None
-    best_key: tuple[int, int, int, str] | None = None
+    best_key: tuple[int, int, int, int, str] | None = None
     for item in candidates:
         points, reasons = score(item, edition, remaining=remaining)
         if not reasons:
@@ -173,7 +187,16 @@ def _best(
             continue
         if read_cost(item, mode) > remaining:
             continue
-        key = (weight, _spends_the_sitting(item, mode), -_minutes(item), item.item_id)
+        treatment = feature_reason(item, edition)
+        if treatment is not None:
+            reasons = [*reasons, treatment]
+        key = (
+            int(always_first(item, edition)),
+            weight,
+            _spends_the_sitting(item, mode),
+            -_minutes(item),
+            item.item_id,
+        )
         if best_key is None or key > best_key:
             best, best_key = (item, weight, reasons), key
     return best

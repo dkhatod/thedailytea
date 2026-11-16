@@ -97,6 +97,8 @@ def edition(
     favourites: tuple[list[str], list[str]] | None = None,
     history: History | None = None,
     day: date = DAY,
+    source_desks: dict[str, str | None] | None = None,
+    source_treatment: dict[str, str | None] | None = None,
 ) -> Edition:
     """One cut of one day, with the reader's choices."""
     favourites = favourites or ([], [])
@@ -109,6 +111,8 @@ def edition(
         facts_version="test-1",
         favourites={"creator_ids": favourites[0], "series_ids": favourites[1]},  # type: ignore[arg-type]
         history=history or History(),
+        source_desks=source_desks,
+        source_treatment=source_treatment or {},
     )
 
 

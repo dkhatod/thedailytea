@@ -25,6 +25,7 @@ from app.composition.itemtime import is_current, parse_event_time
 from app.composition.paywall import Tally, Verdict, classify, verdict
 from app.composition.pipeline import ItemRef
 from app.models import edition_cuts, edition_items, editions, profile_item_seen
+from app.repositories.edition_sources import Source
 
 
 @dataclass(frozen=True)
@@ -53,17 +54,6 @@ class PoolRead:
     refused_counts: dict[str, dict[str, int]]
 
 
-@dataclass(frozen=True)
-class Source:
-    source_id: uuid.UUID
-    name: str
-    alias: str
-    priority: int
-    # The source's own tags, which a section's `feed.tags` matches. They are
-    # configuration, not the name: a section routes a source by what it is,
-    # never by the letters of what it is called.
-    tags: tuple[str, ...]
-    desk: str | None = None
 
 
 _PROFILE_SQL = "SELECT id, user_id, name, layout, schedule, composer FROM profiles WHERE id = :p"
@@ -138,7 +128,8 @@ class EditionReadRepo:
     async def load_sources(self, *, profile_id: uuid.UUID, user_id: uuid.UUID) -> list[Source]:
         rows = await self._session.execute(
             text(
-                "SELECT ps.source_id, s.name, ps.alias, ps.priority, s.tags, ps.desk"
+                "SELECT ps.source_id, s.name, ps.alias, ps.priority, s.tags, ps.desk,"
+                " ps.treatment"
                 " FROM profile_sources ps JOIN sources s ON s.id = ps.source_id"
                 " WHERE ps.profile_id = :p AND ps.user_id = :u AND s.user_id = :u"
                 "   AND s.enabled AND s.archived_at IS NULL AND NOT ps.muted"
@@ -154,6 +145,7 @@ class EditionReadRepo:
                 priority=r["priority"],
                 tags=tuple(r["tags"] or ()),
                 desk=r["desk"],
+                treatment=r["treatment"],
             )
             for r in rows.mappings()
         ]

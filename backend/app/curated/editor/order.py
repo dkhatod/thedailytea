@@ -33,6 +33,7 @@ from .constants import (
 )
 from .modes import minutes, read_cost
 from .signals import score
+from .treatment import may_feature, row_reason
 from .types import Edition, Placement
 
 
@@ -66,15 +67,23 @@ def pairings(
     order: Sequence[str],
     pool: Sequence[ItemFacts],
     coming_up: Sequence[str],
+    edition: Edition,
 ) -> list[Pairing]:
-    """One pairing per feature at most, from the items the edition did not feature."""
+    """One pairing per feature at most, from the items the edition did not feature.
+
+    A source the reader put on `list_only` is never a partner: its row is where the
+    paper says why, and a pairing line states no reason (editor.treatment).
+    """
     featured = {placement.item.item_id for placement in features}
     taken = set(featured) | set(coming_up)
     by_id = {item.item_id: item for item in pool}
     found: list[Pairing] = []
     for item_id in order:
         feature = by_id[item_id]
-        partners = _partners(feature, [item for item in pool if item.item_id not in taken])
+        partners = _partners(
+            feature,
+            [item for item in pool if item.item_id not in taken and may_feature(item, edition)],
+        )
         if not partners:
             continue
         heading = "creator" if _shares_maker(feature, partners[0]) else "kind_day"
@@ -127,25 +136,27 @@ def rundown(
     return groups
 
 
-def row_reasons(
-    pool: Sequence[ItemFacts], groups: Sequence[RundownGroup]
-) -> dict[str, Reason]:
+def row_reasons(edition: Edition, groups: Sequence[RundownGroup]) -> dict[str, Reason]:
     """Why a held-back rundown row is a row: the fact the paper could not trust.
 
     A rundown row normally needs no reason: it is there because the edition ran out of
-    room, which the reader sees. Two rows are held back for a stated reason instead —
-    an item whose length is outside `facts.words`' bounds (DK0393) and one the generic
-    adapter built from the envelope alone (`facts.adapters.generic`, plan §8.0) — and
-    the plan says which, so the row can print why it is not a feature (ADR-0093).
+    room, which the reader sees. Three rows are held back for a stated reason instead —
+    an item whose length is outside `facts.words`' bounds (DK0393), one the generic
+    adapter built from the envelope alone (`facts.adapters.generic`, plan §8.0), and one
+    whose source the reader put on `list_only` (`editor.treatment`) — and the plan says
+    which, so the row can print why it is not a feature (ADR-0093).
     """
-    by_id = {item.item_id: item for item in pool}
+    by_id = {item.item_id: item for item in edition.pool}
     found: dict[str, Reason] = {}
     for group in groups:
         for item_id in group.item_ids:
             item = by_id.get(item_id)
             if item is None:
                 continue
-            if item.length_issue is not None:
+            held = row_reason(item, edition)
+            if held is not None:
+                found[item_id] = held
+            elif item.length_issue is not None:
                 found[item_id] = Reason(kind="limit", code="length.implausible")
             elif item.generic:
                 found[item_id] = Reason(kind="limit", code="facts.generic")
@@ -229,13 +240,21 @@ def row_minutes(pool: Sequence[ItemFacts], groups: Sequence[RundownGroup]) -> Ma
     }
 
 
-def coming_up_items(pool: Sequence[ItemFacts], features: Sequence[Placement]) -> list[str]:
-    """The items the end panel announces, in the pool's own order."""
+def coming_up_items(
+    pool: Sequence[ItemFacts], features: Sequence[Placement], edition: Edition
+) -> list[str]:
+    """The items the end panel announces, in the pool's own order.
+
+    A `list_only` source is never announced: it prints as a rundown row, which is
+    where the reader finds it and where the paper says why (editor.treatment).
+    """
     featured = {placement.item.item_id for placement in features}
     return [
         item.item_id
         for item in pool
-        if item.kind in COMING_UP_KINDS and item.item_id not in featured
+        if item.kind in COMING_UP_KINDS
+        and item.item_id not in featured
+        and may_feature(item, edition)
     ]
 
 

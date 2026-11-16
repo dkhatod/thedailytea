@@ -529,6 +529,9 @@ class CuratedComposeService:
                     facts_version=SCHEMA_VERSION,
                     history=History(featured=memory.featured, opened=memory.opened),
                     source_desks={str(source.source_id): source.desk for source in sources},
+                    source_treatment={
+                        str(source.source_id): source.treatment for source in sources
+                    },
                     capped_sources={
                         source: (source_names[source], count)
                         for source, count in (capped or {}).items()

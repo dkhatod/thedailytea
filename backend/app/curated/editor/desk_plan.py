@@ -106,14 +106,14 @@ def make_desk_plan(edition: Edition) -> EditorialPlan:
     matches = {item.item_id: desk_for(item, edition.source_desks) for item in edition.pool}
     membership = {item_id: match[0] for item_id, match in matches.items()}
     features, spent, lead = _select_desks(edition, membership)
-    coming = coming_up_items(edition.pool, features)
+    coming = coming_up_items(edition.pool, features, edition)
     order = reading_order(features, lead) if lead else []
     pairs = []
     for desk in DESK_IDS:
         desk_pool = [item for item in edition.pool if membership[item.item_id] == desk]
         desk_features = [p for p in features if membership[p.item.item_id] == desk]
         desk_order = [item_id for item_id in order if membership[item_id] == desk]
-        pairs.extend(pairings(desk_features, desk_order, desk_pool, coming))
+        pairs.extend(pairings(desk_features, desk_order, desk_pool, coming, edition))
     full = rundown(edition.pool, features, pairs, coming)
     groups, raw_more = capped_rows(full, edition.pool, edition, cap=RUNDOWN_ROWS)
     by_id = {item.item_id: item for item in edition.pool}
@@ -196,7 +196,7 @@ def make_desk_plan(edition: Edition) -> EditorialPlan:
         rundown=groups,
         rundown_more=more,
         coming_up=coming,
-        rundown_reasons=row_reasons(edition.pool, groups),
+        rundown_reasons=row_reasons(edition, groups),
         desks=desks,
         desk_reasons={i: match[1] for i, match in matches.items()},
         extent=Extent(**sums),

@@ -45,12 +45,12 @@ def make_plan(edition: Edition) -> EditorialPlan:
 
         return make_desk_plan(edition)
     features = select(edition)
-    grouped = coming_up_items(edition.pool, features)
+    grouped = coming_up_items(edition.pool, features, edition)
     if not features:
         return _rundown_edition(edition, grouped)
     lead = choose_lead(features)
     order = reading_order(features, lead)
-    pairs = pairings(features, order, edition.pool, grouped)
+    pairs = pairings(features, order, edition.pool, grouped, edition)
     full = rundown(edition.pool, features, pairs, grouped)
     groups, more = capped_rows(full, edition.pool, edition, cap=RUNDOWN_ROWS)
     sums = totals(features)
@@ -68,7 +68,7 @@ def make_plan(edition: Edition) -> EditorialPlan:
         rundown=groups,
         rundown_more=more,
         coming_up=grouped,
-        rundown_reasons=row_reasons(edition.pool, groups),
+        rundown_reasons=row_reasons(edition, groups),
         extent=Extent(read=sums["read"], watch=sums["watch"], listen=sums["listen"]),
         counts=Counts(features=len(features), rundown=rows),
     )
@@ -132,7 +132,7 @@ def _rundown_edition(edition: Edition, coming_up: Sequence[str]) -> EditorialPla
         rundown=groups,
         rundown_more=more,
         coming_up=list(coming_up),
-        rundown_reasons=row_reasons(edition.pool, groups),
+        rundown_reasons=row_reasons(edition, groups),
         extent=Extent(
             read=spent.get("read", 0),
             watch=spent.get("watch", 0),

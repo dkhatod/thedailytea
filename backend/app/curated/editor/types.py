@@ -62,6 +62,7 @@ class Edition:
     history: History = field(default_factory=History)
     label: str = DEFAULT_PRESET
     source_desks: Mapping[str, str | None] | None = None
+    source_treatment: Mapping[str, str | None] = field(default_factory=dict)
     capped_sources: Mapping[str, tuple[str, int]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
