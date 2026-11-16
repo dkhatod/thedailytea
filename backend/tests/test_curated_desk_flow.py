@@ -10,6 +10,9 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+import pytest
+
+from app.curated.critic import check
 from app.curated.critic.rules.base import Context
 from app.curated.critic.rules.membership import once
 from app.curated.editor import edit
@@ -122,3 +125,77 @@ def test_a_plan_without_desks_builds_the_legacy_sections() -> None:
         column_width=STYLE.frames[0].columns_px[0],
     )
     assert sections and all(section.desk_id is None for section in sections)
+
+
+def _captured_days():
+    """Every captured day the station composes: the legacy plan and its desk paper."""
+    from app.curated.dev import review
+
+    if not review.CORPUS.is_dir() and not review.REFETCHED.is_dir():
+        pytest.skip("the private corpus is not available")
+    return [
+        (name, plan, {item.item_id: item for item in pool})
+        for name, plan, pool in review.real_day_plans()
+    ]
+
+
+def _desk_sections(plan, facts, frame):
+    return build(
+        STYLE,
+        plan,
+        facts,
+        CUTS,
+        frame_width=frame.content_px,
+        column_width=frame.columns_px[0],
+    )
+
+
+@pytest.mark.parametrize("frame_id", ["a4", "phone"])
+def test_a_captured_days_desks_print_in_order_and_every_item_once(frame_id: str) -> None:
+    frame = next(one for one in STYLE.frames if one.frame_id == frame_id)
+    failures: list[str] = []
+    for name, plan, day_facts in _captured_days():
+        if not plan.desks:
+            continue
+        composed = compose(style=STYLE, plan=plan, facts=day_facts, frame_id=frame_id)
+        for row in once(Context.of(composed, plan, day_facts, STYLE)):
+            failures.append(f"{name}/{frame_id}: {row.code} {row.params}")
+        sections = _desk_sections(plan, day_facts, frame)
+        order: list[str] = []
+        for section in sections:
+            if section.desk_id is None:
+                failures.append(f"{name}/{frame_id}: `{section.name}` belongs to no desk")
+            elif not order or order[-1] != section.desk_id:
+                order.append(section.desk_id)
+        expected = [desk.desk_id for desk in plan.desks if desk.item_ids]
+        if order != expected:
+            failures.append(f"{name}/{frame_id}: desks ran {order}, the plan gives {expected}")
+    assert not failures, failures
+
+
+@pytest.mark.parametrize("frame_id", ["a4", "phone"])
+def test_a_desk_paper_does_not_print_more_than_its_sitting(frame_id: str) -> None:
+    days = {name: (plan, day_facts) for name, plan, day_facts in _captured_days()}
+    failures: list[str] = []
+    for name, (plan, day_facts) in days.items():
+        if "-desks" not in name:
+            continue
+        legacy_name = name.replace("-desks", "").replace("-refetched", "")
+        legacy = days.get(legacy_name)
+        if legacy is None:
+            continue
+        if plan.extent.read + plan.extent.watch + plan.extent.listen == 0:
+            # The desk editor states a zero extent for a rundown edition (out of this lane:
+            # `editor/desk_plan.py`), so there is no sitting to compare against until it does.
+            continue
+        composed = compose(style=STYLE, plan=plan, facts=day_facts, frame_id=frame_id)
+        before = compose(style=STYLE, plan=legacy[0], facts=legacy[1], frame_id=frame_id)
+        was = [row.code for row in check(before, legacy[0], legacy[1], STYLE)].count(
+            "length.over_sitting"
+        )
+        now = [row.code for row in check(composed, plan, day_facts, STYLE)].count(
+            "length.over_sitting"
+        )
+        if now > was:
+            failures.append(f"{name}/{frame_id}: {now} editions over the sitting, was {was}")
+    assert not failures, failures

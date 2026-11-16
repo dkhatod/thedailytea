@@ -7,7 +7,10 @@ after every composer change. One directory, `harness-local/review/`, and never a
 - the seven fixture editions of `backend/tests/curated_fixture/`, their editorial plans
   taken as given, composed in each frame the style declares;
 - each day of the private corpus (`harness-local/corpus/real/`), poured through the facts
-  builder and the editor at the default preset, when that directory exists. These carry
+  builder and the editor at the default preset, when that directory exists — as the legacy
+  plan, and as a desk paper (`<day>-desks`), because the paper now prints desks;
+- the re-fetched days (`harness-local/corpus/refetched/`) as desk papers
+  (`<day>-refetched-desks`), since a re-fetched body is a different edition. These carry
   real sources' text, so the station marks them **private** and no file here is tracked.
 
 The critic is `app.curated.critic`: its rules, its cost and its report. Each frame's page
@@ -65,6 +68,9 @@ BUNDLES = ROOT / "harness-local" / "review"
 #: The owner's captured days. Untracked, and possibly absent.
 CORPUS = ROOT / "harness-local" / "corpus" / "real"
 
+#: The same days re-fetched with their full stories (DK0395's live capture). Untracked.
+REFETCHED = ROOT / "harness-local" / "corpus" / "refetched"
+
 #: The owner's answer key, when he has saved one.
 ANSWER_KEY = ROOT / "harness-local" / "answer-key" / "answers.json"
 
@@ -103,8 +109,14 @@ def build_fixture_bundles(
 
 
 def build_real_bundles(*, style: Style | None = None) -> dict[str, dict[str, Any]]:
-    """Every captured day's bundle, by day name. Empty when the corpus is not here."""
-    if not CORPUS.is_dir():
+    """Every captured day's bundle, by version name. Empty when the corpus is not here.
+
+    Each day composes twice: as the legacy plan, and as desks (`<day>-desks`). A desk paper
+    needs an explicit source mapping, and the station states an empty one, so the editor's own
+    guess decides every desk: the station shows what a reader would get before he arranges his
+    desks (plan §8.0). The re-fetched days compose as desks too, named `<day>-refetched-desks`.
+    """
+    if not CORPUS.is_dir() and not REFETCHED.is_dir():
         return {}
     house = style if style is not None else load_style()
     tables = cuts_for(house)
@@ -118,7 +130,7 @@ def build_real_bundles(*, style: Style | None = None) -> dict[str, dict[str, Any
             cuts=tables,
             answer=answers.get(name),
         )
-        for name, plan, pool in _real_days()
+        for name, plan, pool in real_day_plans()
     }
 
 
@@ -471,24 +483,48 @@ def _fixture_editions() -> list[EditorialPlan]:
 
 
 def _real_days() -> Sequence[tuple[str, EditorialPlan, list[ItemFacts]]]:
-    """Each captured day, poured through the facts builder and the editor."""
+    """Each captured day as the legacy plan, poured through the facts builder and the editor."""
+    return _corpus_plans(CORPUS, tag="", desks=False)
+
+
+def real_day_plans() -> Sequence[tuple[str, EditorialPlan, list[ItemFacts]]]:
+    """Every captured day the station composes, and every version of it.
+
+    The legacy plan of each day, its desk paper (`-desks`), and the re-fetched days as desk
+    papers (`-refetched-desks`): re-fetching replaces the bodies, so the two cannot be the same
+    edition.
+    """
+    return [
+        *_corpus_plans(CORPUS, tag="", desks=False),
+        *_corpus_plans(CORPUS, tag="-desks", desks=True),
+        *_corpus_plans(REFETCHED, tag="-refetched-desks", desks=True),
+    ]
+
+
+def _corpus_plans(
+    directory: Path, *, tag: str, desks: bool
+) -> Sequence[tuple[str, EditorialPlan, list[ItemFacts]]]:
+    """One directory of captured days, each poured and edited, named for its version."""
+    if not directory.is_dir():
+        return []
     days = []
-    for path in sorted(CORPUS.glob("*.json")):
+    for path in sorted(directory.glob("*.json")):
         document = json.loads(path.read_text())
         pool = _real_pool(document["items"])
-        when = _day_of(document)
+        name = f"{document['name']}{tag}"
         plan = edit(
             Edition(
-                edition_id=document["name"],
-                date=when,
+                edition_id=name,
+                date=_day_of(document),
                 pool=pool,
                 reader_name=READER,
                 facts_version="corpus-1",
                 preset=PRESETS[DEFAULT_PRESET],
                 label=DEFAULT_PRESET,
+                source_desks={} if desks else None,
             )
         )
-        days.append((document["name"], plan, pool))
+        days.append((name, plan, pool))
     return days
 
 

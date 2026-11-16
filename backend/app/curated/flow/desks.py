@@ -164,6 +164,27 @@ def rows(
     return items
 
 
+def returned_rows(
+    style: Style,
+    facts: Mapping[str, ItemFacts],
+    ids: Sequence[str],
+    *,
+    width: int,
+    cuts: Mapping[str, Cut],
+    type_scale: TypeScale | None = None,
+) -> list[Item]:
+    """Items the cover did not hold, printed as rundown rows (page kit §5, "returned").
+
+    A video lead's pairing prints on the cover or nowhere (§8.0): a cover that cannot hold it
+    hands its items to the rows, so the paper still names what it printed beside the lead.
+    """
+    return [
+        _row(style, "rundown-row", facts[item_id], width, cuts, type_scale)
+        for item_id in ids
+        if item_id in facts
+    ]
+
+
 def _agenda(
     style: Style,
     facts: Mapping[str, ItemFacts],
@@ -244,7 +265,11 @@ def _row(
     cuts: Mapping[str, Cut],
     type_scale: TypeScale | None,
 ) -> Item:
-    """One item of a desk's rows, in its format's block."""
+    """One item of a desk's rows, in its format's block.
+
+    A desk's rows are the rundown's rows, split per desk (DK0391's handoff), so they carry the
+    `rundown` group: a page, the critic and `once` count them the same way as the rundown's.
+    """
     return block_item(
         style,
         block,
@@ -253,7 +278,7 @@ def _row(
         cuts,
         item=facts,
         item_id=facts.item_id,
-        group_id=f"desk-row:{facts.item_id}",
+        group_id=f"rundown:desk:{facts.item_id}",
         type_scale=type_scale,
     )
 

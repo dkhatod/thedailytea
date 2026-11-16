@@ -18,7 +18,7 @@ from collections.abc import Sequence
 
 from app.curated.contracts.editorial import Feature
 
-from .desks import DESK_BLOCK_PX, DeskPlan
+from .desks import DESK_BLOCK_PX, DeskPlan, returned_rows
 from .desks import front as desk_front
 from .desks import more as desk_more
 from .desks import rows as desk_rows
@@ -71,7 +71,8 @@ def build_desks(state: _Built) -> None:
             cuts=state.cuts,
             type_scale=state.type_scale,
         )
-        if not features and not items and not tail:
+        returned = [one for one in state.returned if one in owned]
+        if not features and not items and not tail and not returned:
             state.desk_id = None
             continue
         state.sections.append(
@@ -94,6 +95,21 @@ def build_desks(state: _Built) -> None:
         )
         print_features(state, features)
         _flush_notices(state)
+        # A cover that could not hold the lead's pairing hands its items here, after the lead
+        # (`_lead` fills `state.returned` while it prints): the desk that owns them prints rows.
+        returned = [one for one in state.returned if one in owned]
+        if returned:
+            state.returned = [one for one in state.returned if one not in owned]
+            items.extend(
+                returned_rows(
+                    state.style,
+                    state.facts,
+                    returned,
+                    width=width,
+                    cuts=state.cuts,
+                    type_scale=state.type_scale,
+                )
+            )
         if items or tail:
             state.sections.append(
                 _section(
