@@ -208,6 +208,38 @@ async def served(
     return resized
 
 
+def cache_from_env() -> Cache:
+    """The cache the process serves from: one directory, configurable, disposable."""
+    root = os.environ.get("PICTURE_CACHE_DIR") or ".cache/pictures"
+    cap = int(os.environ.get("PICTURE_CACHE_MAX_BYTES") or DEFAULT_MAX_BYTES)
+    return Cache.at(root, max_bytes=cap)
+
+
+async def served_for(
+    session: object,
+    *,
+    user_id: uuid.UUID,
+    item_id: uuid.UUID,
+    url: str,
+    width: int,
+    cache: Cache | None = None,
+) -> bytes:
+    """One reader's picture, through the service layer: the route never reaches a repository.
+
+    `pyproject.toml`'s "Entry points do not touch repositories" is why this wrapper exists: the
+    scope read is a repository read, so the service owns it and the route owns the HTTP answer.
+    """
+    from app.repositories.pictures import PictureScopeRepo
+
+    return await served(
+        cache=cache or cache_from_env(),
+        scope=PictureScopeRepo(session, user_id=user_id),  # type: ignore[arg-type]
+        item_id=item_id,
+        url=url,
+        width=width,
+    )
+
+
 async def _fetch(url: str) -> bytes:
     """The original bytes, through the fetch layer's guard: one client, one picture."""
     from app.fetch import BlockedDestinationError, ResponseTooLargeError, build_client

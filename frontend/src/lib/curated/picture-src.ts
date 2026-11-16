@@ -13,8 +13,11 @@ const RETINA = 2;
 export function pictureSrc(primitive: Primitive): string | null {
 	const raw = primitive.src ?? null;
 	if (!raw) return null;
-	if (!primitive.item_id) return raw;
+	// A furniture picture (cover list, notice still, pairing still) names the item whose picture
+	// it prints; a story's own picture names itself (ADR-0090 §5).
+	const owner = primitive.picture_item_id ?? primitive.item_id;
+	if (!owner) return raw;
 	const width = Math.max(1, Math.round((primitive.w_px ?? 0) * RETINA));
-	const item = encodeURIComponent(primitive.item_id);
+	const item = encodeURIComponent(owner);
 	return `/api/pictures/${item}/${width}?url=${encodeURIComponent(raw)}`;
 }

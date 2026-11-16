@@ -185,6 +185,22 @@ def test_a_narrow_frame_sets_the_masthead_smaller() -> None:
         assert _masthead(narrow).size_px == 48, key
 
 
+def test_the_phone_masthead_prints_in_the_a4_masthead_s_tone() -> None:
+    """The paper's name is cream on the green stock at every size — never the accent's gold.
+
+    The smaller masthead is its own type role, and a role the flow does not map falls back to
+    `label`, whose tone is the accent: the phone's masthead printed gold on green (real3 shots,
+    heavy phone page 1) while a4's printed ink. The block states the tone the way the date line
+    states chalk, so the name reads the same on both frames.
+    """
+    style = load_style()
+    facts = load_facts()
+    for frame in style.frames:
+        page = cover_page(style, _plan("heavy"), facts, cuts_for(style), frame, refs={})
+        masthead = _masthead(page)
+        assert masthead.tone == "ink", (frame.frame_id, masthead.tone)
+
+
 def _masthead(page) -> Any:
     """The paper's name: the first text the cover prints, whatever role its type carries."""
     return min(

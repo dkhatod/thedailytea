@@ -45,6 +45,8 @@ export interface Primitive {
 	line_px?: number | null;
 	lines?: TextLine[];
 	item_id?: string | null;
+	/** The item whose picture this is: a furniture still names the feature it stands beside. */
+	picture_item_id?: string | null;
 	block_index?: number | null;
 	line_index?: number | null;
 	note_n?: number | null;

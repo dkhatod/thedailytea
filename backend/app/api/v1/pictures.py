@@ -19,8 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_session, require_same_origin, require_user
 from app.core.auth.service import AuthenticatedUser
-from app.repositories.errors import NotFoundError
-from app.repositories.pictures import PictureScopeRepo
+from app.core.errors import AppError
 from app.services import pictures
 
 # No prefix of its own: `api/v1/editions.py` includes this router under `/v1` (one place that
@@ -28,14 +27,11 @@ from app.services import pictures
 router = APIRouter(tags=["pictures"], dependencies=[Depends(require_same_origin)])
 
 
-def _cache() -> pictures.Cache:
-    """The disk cache the pictures live in: one directory, configurable, disposable."""
-    import os
-    from pathlib import Path
+class PictureNotFound(AppError):
+    """No such picture *for this reader*: the same 404 an unknown item gets (AGENTS.md)."""
 
-    root = os.environ.get("PICTURE_CACHE_DIR") or ".cache/pictures"
-    cap = int(os.environ.get("PICTURE_CACHE_MAX_BYTES") or pictures.DEFAULT_MAX_BYTES)
-    return pictures.Cache.at(Path(root), max_bytes=cap)
+    code = "not_found"
+    http_status = 404
 
 
 @router.get("/items/{item_id}/picture")
@@ -52,15 +48,11 @@ async def get_picture(
     wants the largest width the paper draws, not a 422.
     """
     try:
-        body = await pictures.served(
-            cache=_cache(),
-            scope=PictureScopeRepo(session, user_id=user.id),
-            item_id=item_id,
-            url=url,
-            width=width,
+        body = await pictures.served_for(
+            session, user_id=user.id, item_id=item_id, url=url, width=width
         )
     except (LookupError, pictures.PictureUnavailable):
-        raise NotFoundError("picture") from None
+        raise PictureNotFound("picture") from None
     return Response(
         content=body,
         media_type=f"image/{pictures.FORMAT}",

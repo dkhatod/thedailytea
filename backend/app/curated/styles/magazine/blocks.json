@@ -2195,7 +2195,8 @@
             {
               "type": "text",
               "style": "masthead-phone",
-              "text": "{paper.name}"
+              "text": "{paper.name}",
+              "tone": "ink"
             },
             {
               "type": "text",

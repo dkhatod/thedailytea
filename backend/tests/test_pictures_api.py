@@ -41,7 +41,9 @@ async def database() -> AsyncIterator[Database]:
 
 
 @pytest.fixture()
-async def client(database: Database, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[httpx.AsyncClient]:
+async def client(
+    database: Database, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[httpx.AsyncClient]:
     # One cache per test, so a stored picture can never leak between cases.
     monkeypatch.setenv("PICTURE_CACHE_DIR", str(tmp_path / "pictures"))
     app = create_app(app_settings())
@@ -106,6 +108,90 @@ async def test_a_cached_picture_is_served_at_the_snapped_width(
 
     big = await client.get(f"/v1/items/{item_id}/picture", params={"url": HELD, "width": 5000})
     assert big.content == b"resized-1440", "anything past the set snaps to the largest"
+
+
+async def test_an_avif_original_is_resized_not_refused(
+    client: httpx.AsyncClient, session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The Verge serves `.avif`; Pillow 13 decodes it, so the pipeline must not 404 on the format.
+
+    This is the red-first answer to "why do the .avif pictures fall back to a label": not the
+    content type, not the guard, not the decoder. The case stubs only the network (a real AVIF
+    encode from Pillow) so a refusal here would name the resize, and nothing else.
+    """
+    import io
+
+    from PIL import Image
+
+    from app.services import pictures as picture_service
+
+    async def avif(url: str) -> bytes:
+        image = Image.new("RGB", (1000, 642), (30, 90, 140))
+        out = io.BytesIO()
+        image.save(out, format="AVIF", quality=60)
+        return out.getvalue()
+
+    monkeypatch.setattr(picture_service, "_fetch", avif)
+    user = await make_user(session)
+    source_id = await seed_source(session, user_id=user, alias="alpha")
+    avif_url = "https://example.test/photo.avif?w=300"
+    item_id, _version = await seed_item(
+        session,
+        user_id=user,
+        source_id=source_id,
+        external_id="avif",
+        title="A story with an AVIF picture",
+        url="https://example.test/avif",
+        published_at=None,
+        payload={"image": {"url": avif_url}},
+    )
+    await session.commit()
+    await auth(client, session, user)
+
+    response = await client.get(
+        f"/v1/items/{item_id}/picture", params={"url": avif_url, "width": 480}
+    )
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == "image/webp"
+    from io import BytesIO
+
+    with Image.open(BytesIO(response.content)) as image:
+        assert (image.width, image.format) == (480, "WEBP")
+
+
+async def test_a_picture_url_that_names_another_item_is_refused(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """The scope is item-exact: a url held by a *different* item of the same reader is a 404.
+
+    Measured on the dev edition: a furniture picture's primitive named the neighbouring item, so
+    its url was not in that item's payload and the reader drew a label. Narrow on purpose — the
+    fix belongs on the flow side (the primitive names the item whose picture it prints), not in a
+    wider scope that would let one item's id fetch another item's pictures.
+    """
+    user = await make_user(session)
+    item_id = await item_with_picture(session, user)
+    source_id = await session.scalar(
+        text("SELECT source_id FROM items WHERE id = :i"), {"i": item_id}
+    )
+    neighbour, _version = await seed_item(
+        session,
+        user_id=user,
+        source_id=source_id,
+        external_id="neighbour",
+        title="A neighbouring story",
+        url="https://example.test/neighbour",
+        published_at=None,
+        payload={"image": {"url": OTHER}},
+    )
+    await session.commit()
+    await auth(client, session, user)
+    cached(OTHER, 480, b"resized-480")
+    response = await client.get(
+        f"/v1/items/{item_id}/picture", params={"url": OTHER, "width": 480}
+    )
+    assert response.status_code == 404, "the neighbour holds it, this item does not"
+    assert neighbour is not None
 
 
 async def test_another_readers_item_has_no_picture(
