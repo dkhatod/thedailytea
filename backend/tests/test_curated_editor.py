@@ -26,7 +26,11 @@ from app.curated.editor import (
     Printed,
     edit,
 )
-from app.curated.editor.constants import SITTING_MINUTES
+from app.curated.editor.constants import (
+    FEATURE_MINIMUM_MINUTES,
+    LEAD_MINIMUM_MINUTES,
+    SITTING_MINUTES,
+)
 from app.curated.editor.modes import mode_of, read_cost, sits_well, ways_in
 from app.curated.editor.order import rundown
 from app.curated.editor.signals import score
@@ -259,9 +263,9 @@ def test_rarity_is_stated_only_when_the_paper_knows_the_cadence() -> None:
 
 def test_carry_over_features_an_old_item_once() -> None:
     """The owner's rule: within seven days, never featured, never opened, once."""
-    old = facts("old", minutes=2, published=WHEN - timedelta(days=3))
-    stale = facts("stale", minutes=2, published=WHEN - timedelta(days=10))
-    fresh = facts("fresh", minutes=2, source="src2", creator="Bea")
+    old = facts("old", minutes=4, published=WHEN - timedelta(days=3))
+    stale = facts("stale", minutes=4, published=WHEN - timedelta(days=10))
+    fresh = facts("fresh", minutes=4, source="src2", creator="Bea")
     plan = edit(edition(old, stale, fresh, preset=PRESETS["Weekend"]))
     assert "old" in featured(plan)
     assert "stale" not in featured(plan)
@@ -371,13 +375,74 @@ def test_a_notice_spends_none_of_the_sitting_and_has_its_own_cap() -> None:
 
 def test_reading_features_and_notices_have_separate_quotas() -> None:
     """One quota filling must not stop the other: a paper is not all notices or all text."""
-    articles = [facts(f"a{i}", minutes=1, source=f"r{i}") for i in range(6)]
+    articles = [facts(f"a{i}", minutes=3, source=f"r{i}") for i in range(6)]
     videos = [facts(f"v{i}", kind="video", minutes=3, source=f"s{i}") for i in range(6)]
     medium = Preset(time="medium", lean="read", articles="auto", medium="screen")
     plan = edit(edition(*articles, *videos, preset=medium))
     modes = Counter(feature.mode for feature in plan.features)
     assert modes["notice"] == 2, "the notice quota of a medium sitting"
     assert modes["full"] + modes["preview"] == 5, "the reading quota of a medium sitting"
+
+
+def test_a_short_item_never_takes_the_cover() -> None:
+    """A one-minute post opens nothing: the cover is the piece with text to sit with."""
+    brief = facts("brief", minutes=1, ways=2)
+    piece = facts("piece", minutes=6, words=400, ways=1, source="src2", creator="Bea")
+    plan = edit(edition(brief, piece, preset=PRESETS["Weekend"]))
+    assert plan.lead == "piece"
+
+
+def test_the_cover_offers_at_least_the_lead_minimum() -> None:
+    """Owner (DK0378): a cover promises something to read, so it clears the floor."""
+    items = [facts(f"a{i}", minutes=size, ways=2) for i, size in enumerate((1, 2, 5, 9))]
+    plan = edit(edition(*items, preset=PRESETS["Weekend"]))
+    chosen = next(item for item in items if item.item_id == plan.lead)
+    assert chosen.length is not None
+    assert chosen.length.value >= LEAD_MINIMUM_MINUTES
+
+
+def test_a_day_of_briefs_still_has_a_cover() -> None:
+    """Nothing clears the floor: the longest reading feature opens the paper anyway."""
+    items = [facts(f"a{i}", minutes=1, ways=2, source=f"s{i}") for i in range(3)]
+    plan = edit(edition(*items, preset=PRESETS["Weekend"]))
+    assert plan.lead in featured(plan)
+    assert plan.order[0] == plan.lead
+
+
+def test_an_item_under_the_feature_floor_prints_small() -> None:
+    """Under the floor an article is a preview when it has more to read than that."""
+    brief = facts("brief", minutes=1, ways=3)
+    assert brief.length is not None and brief.length.value < FEATURE_MINIMUM_MINUTES
+    plan = edit(edition(brief, preset=PRESETS["Weekend"]))
+    assert [feature.mode for feature in plan.features] == ["preview"]
+
+
+def test_an_item_with_nothing_more_to_read_is_a_rundown_line() -> None:
+    """Negative control: a single paragraph is all the paper would print anyway."""
+    plan = edit(
+        edition(
+            facts("crumb", minutes=1, words=200, ways=1),
+            *[facts(f"v{i}", kind="video", minutes=4, source=f"s{i}") for i in range(2)],
+            preset=PRESETS["Weekend"],
+        )
+    )
+    assert "crumb" not in featured(plan)
+    assert "crumb" in [item for group in plan.rundown for item in group.item_ids]
+
+
+def test_the_feature_floor_measures_reading_not_watching() -> None:
+    """A two-minute video is a notice, and a notice spends none of the sitting."""
+    notice = facts("v", kind="video", minutes=2)
+    assert mode_of(notice, PRESETS["Weekend"], remaining_minutes=60) == "notice"
+    plan = edit(edition(notice, preset=PRESETS["Weekend"]))
+    assert [feature.mode for feature in plan.features] == ["notice"]
+
+
+def test_a_day_of_excerpts_with_no_picture_refuses_by_name() -> None:
+    """Every item withheld its text: the engine says what it cannot print (DK0378)."""
+    items = [facts(f"a{i}", extent="excerpt", minutes=1, source=f"s{i}") for i in range(3)]
+    with pytest.raises(EditError, match="excerpt with no picture"):
+        edit(edition(*items, preset=PRESETS["Weekend"]))
 
 
 def test_a_notice_leads_only_with_a_favourite_or_a_continuity_reason() -> None:

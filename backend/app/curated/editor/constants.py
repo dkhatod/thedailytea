@@ -74,6 +74,20 @@ PREVIEW_MINUTES = 2
 #: this long is what the reader view is for (design §6.2).
 SITS_WELL_MINUTES = 15
 
+#: The least reading time that earns a full feature. A shorter item is a brief:
+#: the paper gives it a preview when the source sent more text than the opening,
+#: and a rundown line when it did not (`modes.can_feature`). Provisional, and the
+#: owner's figure to change: on the real days it is what separates an article from
+#: a one-paragraph post (DK0378, 16 November 2026: a 60-minute Weekend featured 9
+#: full items, 8 of them under three minutes, for 22 of its 60 minutes).
+FEATURE_MINIMUM_MINUTES = 3
+
+#: The least reading time that may take the cover. A cover is a promise that there
+#: is something to sit down with, so the lead below this is the longest thing the
+#: day has instead (`order.choose_lead`). Provisional, like the feature floor:
+#: four minutes is the first reading a reader would call a piece.
+LEAD_MINIMUM_MINUTES = 4
+
 #: Carry-over (owner, plan §8.0): an item this many days old may be featured once,
 #: if the paper never featured it and the reader never opened it.
 CARRY_OVER_DAYS = 7

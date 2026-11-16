@@ -25,6 +25,7 @@ from .constants import (
     COMING_UP_KINDS,
     FAST_MINUTES,
     GROUP_ORDER,
+    LEAD_MINIMUM_MINUTES,
     PAIRING_ITEMS,
     RUNDOWN_GROUPS,
 )
@@ -136,23 +137,39 @@ def coming_up_items(pool: Sequence[ItemFacts], features: Sequence[Placement]) ->
 def choose_lead(placements: Sequence[Placement]) -> str:
     """The item that takes the cover and the largest opener (design §12.2, owner §8.0).
 
-    A notice may lead only when the reader gave it a reason to — a favourite or a
-    series they follow. Otherwise the cover opens the top reading feature, because a
-    cover whose largest block is a notice gives the reader nothing to read.
+    Three rules, in order, and each one is the owner's:
+
+    - **The lead earns the cover.** It is a reading feature with at least
+      `LEAD_MINIMUM_MINUTES` of text, and the best of those by weight. A cover
+      whose largest block is one paragraph is not an edition a reader can sit
+      down with (DK0378, 16 November 2026).
+    - **A notice leads only when the reader gave it a reason to** — a favourite or
+      a series they follow (owner, plan §8.0). Such a notice then competes on its
+      own weight with the reading features, because a favourite is what the reader
+      reaches for first.
+    - **A short day still has a cover.** When nothing is long enough, the cover
+      opens the longest reading feature the day has, because a day of briefs still
+      needs its front page.
     """
     if not placements:
         raise ValueError("an edition with no feature has no lead")
-    marked = {
-        "favourite",
-        "continuity",
-    }
-    can_lead = [
+    marked = {"favourite", "continuity"}
+    reading = [placement for placement in placements if placement.mode != "notice"]
+    noticed = [
         placement
         for placement in placements
-        if placement.mode != "notice"
-        or any(reason.code in marked for reason in placement.reasons)
+        if placement.mode == "notice"
+        and any(reason.code in marked for reason in placement.reasons)
     ]
-    return by_weight(can_lead or placements)[0].item.item_id
+    worthy = [placement for placement in reading if minutes(placement.item) >= LEAD_MINIMUM_MINUTES]
+    if worthy or noticed:
+        return by_weight(worthy + noticed)[0].item.item_id
+    if reading:
+        longest = max(minutes(placement.item) for placement in reading)
+        return by_weight(
+            [placement for placement in reading if minutes(placement.item) == longest]
+        )[0].item.item_id
+    return by_weight(placements)[0].item.item_id
 
 
 def by_weight(placements: Sequence[Placement]) -> list[Placement]:

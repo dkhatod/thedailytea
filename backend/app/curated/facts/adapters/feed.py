@@ -12,7 +12,7 @@ whole article. Only Substack classifies its own posts (`payload.paywall`,
 
 from __future__ import annotations
 
-from app.curated.facts.body import body_blocks, extent, summary_of
+from app.curated.facts.body import cleaned, extent, summary_of
 from app.curated.facts.pictures import lead_picture
 from app.curated.facts.types import Draft, StoredVersion
 from app.curated.facts.values import text
@@ -21,14 +21,15 @@ from app.curated.facts.values import text
 def feed_draft(version: StoredVersion, *, whole: bool | None) -> Draft:
     """An article from a feed payload; `whole` says whether the body is provably whole."""
     payload = version.payload
-    blocks = body_blocks(payload.get("body"))
+    body = cleaned(payload.get("body"))
     summary = summary_of(payload)
     return Draft(
         kind="article",
-        body=blocks,
+        body=body.blocks,
+        body_edits=body.chrome,
         creator=text(payload.get("author")),
         language=text(payload.get("language")),
-        text_extent=extent(blocks, summary, whole=whole),
+        text_extent=extent(body, summary, whole=whole),
         summary=summary,
         picture=lead_picture(payload),
     )

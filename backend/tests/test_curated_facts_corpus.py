@@ -13,6 +13,7 @@ this file.
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter
 from datetime import datetime
 from fractions import Fraction
@@ -22,7 +23,11 @@ import pytest
 
 from app.curated.contracts.facts import ItemFacts
 from app.curated.facts import FactsError, StoredVersion, build_facts
+from app.curated.facts.clean import chrome_kind
 from app.curated.facts.words import count_words
+
+#: An HTML entity a feed escaped: `&#8217;`, `&nbsp;`, `&amp;`.
+ENTITY = re.compile(r"&(?:#\d+|#x[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);")
 
 CORPUS = Path(__file__).resolve().parents[2] / "harness-local" / "corpus" / "real"
 
@@ -114,6 +119,49 @@ def test_no_extent_with_no_text(built: list[tuple[str, ItemFacts]]) -> None:
         if facts.text_extent == "none":
             assert not facts.body
             assert facts.deck is None
+
+
+@pytest.mark.parametrize("field", ["title", "deck"])
+def test_no_real_text_prints_an_html_entity(
+    built: list[tuple[str, ItemFacts]], field: str
+) -> None:
+    """A feed's escape (`can&#8217;t`) is not a word the paper may print (DK0378)."""
+    escaped = [
+        facts.item_id
+        for _, facts in built
+        if (value := getattr(facts, field)) is not None and ENTITY.search(value)
+    ]
+    assert escaped == []
+
+
+def test_no_real_body_prints_an_html_entity(built: list[tuple[str, ItemFacts]]) -> None:
+    escaped = [
+        facts.item_id
+        for _, facts in built
+        for block in facts.body
+        for part in [block.text, *block.items]
+        if ENTITY.search(part)
+    ]
+    assert escaped == []
+
+
+def test_no_real_body_prints_a_feed_s_link_label(built: list[tuple[str, ItemFacts]]) -> None:
+    """The chrome is gone from every body, and the drop is recorded where it happened."""
+    for _, facts in built:
+        for block in facts.body:
+            assert chrome_kind(block.text) is None, facts.item_id
+        dropped = sum(1 for edit in facts.body_edits if edit.kind == "chrome")
+        assert dropped == 0 or facts.text_extent != "none"
+
+
+def test_a_real_body_that_says_it_withheld_text_is_an_excerpt(
+    built: list[tuple[str, ItemFacts]],
+) -> None:
+    """The source's own label is the proof, so the paper never prints it as the article."""
+    for plugin, facts in built:
+        said = {edit.text.casefold().strip(" .!") for edit in facts.body_edits}
+        if said & {"read full article", "read the full article", "continue reading", "read more"}:
+            assert facts.text_extent == "excerpt", f"{plugin}: {facts.item_id}"
 
 
 def test_an_unknown_plugin_is_refused_by_name() -> None:

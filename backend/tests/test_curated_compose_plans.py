@@ -107,6 +107,21 @@ def test_a_frozen_layout_names_the_style_and_carries_no_legacy_schema() -> None:
     assert "schema" not in frozen
 
 
+def test_an_engine_fault_becomes_a_refusal_with_its_own_code() -> None:
+    """A `ValueError` that is not one of the engine's refusals still fails honestly.
+
+    A fault must not reach the reader as a bare `compose_failed`: the reason says which
+    stage it happened at and that it was a fault (`params.error == "value"`), and the
+    traceback stays in the log rather than in a stored reason.
+    """
+    failure = CuratedFailure("compose", ValueError("zip() argument 2 is longer than argument 1"))
+    assert failure.reason == {
+        "kind": "composer",
+        "code": "curated-failed",
+        "params": {"stage": "compose", "error": "value"},
+    }
+
+
 def test_a_refusal_names_its_stage_and_carries_no_prose() -> None:
     """A failure is `{kind, code, params}`: the stage it failed at, and a short code."""
     with pytest.raises(CuratedFailure) as raised:

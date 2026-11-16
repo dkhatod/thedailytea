@@ -188,6 +188,54 @@ def test_a_notice_s_picture_grows_a_step_with_the_edition(kind: str) -> None:
         assert picture.w_px == min(round(base * share), column), (kind, scale)
 
 
+def test_a_rundown_row_with_an_excerpt_prints_the_source_s_words_under_the_title() -> None:
+    """The rundown edition's row (§8.0): the source's own words, one line, in the deck face.
+
+    The words are the fact's deck — the source's own sentence — never a summary the engine
+    wrote. An item whose source stated no deck prints the row without the line.
+    """
+    item = next(one for one in load_facts().values() if one.deck)
+    plain = render(
+        style(),
+        "rundown-row",
+        BlockContext(values=item_words(style(), item), item=item),
+        frame().columns_px[0],
+        cuts(),
+    )
+    excerpt = render(
+        style(),
+        "rundown-row-excerpt",
+        BlockContext(values=item_words(style(), item), item=item),
+        frame().columns_px[0],
+        cuts(),
+    )
+    plain_text = " ".join(line.text for part in plain for line in part.lines)
+    excerpt_text = " ".join(line.text for part in excerpt for line in part.lines)
+    assert item.deck[:40] in excerpt_text
+    assert item.deck[:40] not in plain_text
+    title = next(part for part in excerpt if part.type == "text")
+    deck = next(part for part in excerpt if any(item.deck[:20] in line.text for line in part.lines))
+    assert deck.y_px - (title.y_px + title.height_px) == 6, "6 px under the title"
+    bare = next(one for one in load_facts().values() if not one.deck)
+    bare_parts = render(
+        style(),
+        "rundown-row-excerpt",
+        BlockContext(values=item_words(style(), bare), item=bare),
+        frame().columns_px[0],
+        cuts(),
+    )
+    plain_bare = render(
+        style(),
+        "rundown-row",
+        BlockContext(values=item_words(style(), bare), item=bare),
+        frame().columns_px[0],
+        cuts(),
+    )
+    assert len([part for part in bare_parts if part.type == "text"]) == len(
+        [part for part in plain_bare if part.type == "text"]
+    ), "no deck, no extra line"
+
+
 #: The heading and one line a paired item, as the pour builds them (sections._pairing_values).
 def _pairing_values(feature: Any, paired: list[Any]) -> dict[str, str]:
     creator = load_facts()[feature.item_id].creator.name

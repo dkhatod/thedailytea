@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import re
 
-from app.curated.facts.body import body_blocks, extent, summary_of
+from app.curated.facts.body import cleaned, extent, summary_of
 from app.curated.facts.pictures import lead_picture
 from app.curated.facts.types import Draft, StoredVersion
 from app.curated.facts.values import positive, text
@@ -48,16 +48,17 @@ SERIES_PREFIX = "anilist:"
 def draft(version: StoredVersion) -> Draft:
     """An AniList entry, with its episode facts read from the address first."""
     payload = version.payload
-    blocks = body_blocks(payload.get("body"))
+    body = cleaned(payload.get("body"))
     summary = summary_of(payload)
     title = text(payload.get("title")) or version.title or ""
     url = text(payload.get("url")) or version.url
     series_id, series, episode, of = _episode(url, title, summary)
     return Draft(
         kind="episode" if episode is not None else "article",
-        body=blocks,
+        body=body.blocks,
+        body_edits=body.chrome,
         creator=series or version.outlet,
-        text_extent=extent(blocks, summary, whole=None),
+        text_extent=extent(body, summary, whole=None),
         summary=summary,
         series=series,
         series_id=series_id,

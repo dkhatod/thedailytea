@@ -3,9 +3,10 @@
 The shared rules live here, and only here, because every source is measured by
 them:
 
-1. **The title** is the source's own, less a trailing segment that repeats a name
-   the record states (the outlet, the maker) and less trailing hashtags; each
-   removal is a `TitleEdit` (`facts.titles`).
+1. **The title** is the source's own, with its HTML entities decoded, less a
+   trailing segment that repeats a name the record states (the outlet, the maker,
+   the series) and less trailing hashtags; each removal is a `TitleEdit`
+   (`facts.titles`).
 2. **The creator** is a name plus an id derived from the source and the name.
 3. **The outlet** is the source's name, never the maker's.
 4. **The length** is the source's stated number when it states one, else minutes
@@ -13,16 +14,20 @@ them:
 5. **The deck** is the source's summary when the body does not already print it.
 6. **The date** is the instant the source published, and nothing else.
 
+Every text the paper prints is decoded first, and the body loses the feed's own
+link labels with each drop recorded (`facts.clean`).
+
 An adapter answers everything a payload alone can answer (`facts.adapters`).
 """
 
 from __future__ import annotations
 
 from app.curated.contracts.common import SCHEMA_VERSION
-from app.curated.contracts.facts import Creator, ItemFacts, Length, When
+from app.curated.contracts.facts import BodyEdit, Creator, ItemFacts, Length, When
 
 from .adapters import ADAPTERS
 from .body import deck
+from .clean import decode
 from .titles import creator_id, trim_title
 from .types import Draft, FactsError, StoredVersion
 from .values import text
@@ -39,6 +44,7 @@ def build_facts(version: StoredVersion) -> ItemFacts:
     title = text(version.title) or text(version.payload.get("title"))
     if title is None:
         raise FactsError(f"item {version.item_id} states no title")
+    title = decode(title)
     maker = draft.creator or version.outlet
     if maker is None:
         raise FactsError(f"item {version.item_id} states no maker and its source no name")
@@ -53,6 +59,7 @@ def build_facts(version: StoredVersion) -> ItemFacts:
         kind=draft.kind,
         title=trimmed,
         title_edits=list(edits),
+        body_edits=[BodyEdit(kind="chrome", text=label) for label in draft.body_edits],
         creator=Creator(creator_id=creator_id(version.source_id, maker), name=maker),
         outlet=version.outlet,
         deck=deck(draft.summary, draft.body),

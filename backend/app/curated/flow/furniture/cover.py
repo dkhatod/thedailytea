@@ -37,13 +37,22 @@ def cover_page(
     n: int = 1,
     refs: Mapping[str, int] | None = None,
 ) -> Page:
-    """The cover: the lead once, every other feature with its page, and the minutes (§5)."""
-    lead = fact(facts, plan.lead)
+    """The cover: the lead once, every other feature with its page, and the minutes (§5).
+
+    A **rundown edition** has no lead and no features (§8.0, the owner's decision): its cover
+    is the masthead, the date line, the edition statement and the rundown's count, and the
+    minutes. Nothing else prints, because there is no lead to name and no list to keep.
+    """
+    lead = fact(facts, plan.lead) if plan.lead else None
     pages = dict(refs or {})
     box = print_box(style, frame, "cover")
     room = box.height_px
     head = render(style, "cover-head", edition_words(style, plan), frame.content_px, cuts)
-    body = render(style, "cover-lead", item_words(style, lead), frame.content_px, cuts, item=lead)
+    body = (
+        render(style, "cover-lead", item_words(style, lead), frame.content_px, cuts, item=lead)
+        if lead is not None
+        else []
+    )
     tail = render(style, "cover-end", edition_words(style, plan), frame.content_px, cuts)
     lines: list[list[Part]] = []
     listed: list[str] = []
@@ -82,10 +91,10 @@ def cover_page(
         if plan.features and len(plan.features) > style.pages.contents.min_features
         else []
     )
-    picture, kept, finding = _fitted(
-        style, lead, cuts, frame, room, [head, body, more, tail], lines
+    picture, kept, keep_end, finding = _fitted(
+        style, lead, cuts, frame, room, [head, body, more], lines, tail
     )
-    parts = stack([head, body, picture, *kept, more, tail])
+    parts = stack([head, body, picture, *kept, more, *([tail] if keep_end else [])])
     spread(parts, room)
     owners = [
         *blank(head),
@@ -97,7 +106,7 @@ def cover_page(
             for name in own(line, item_id, "cover:list")
         ),
         *blank(more),
-        *blank(tail),
+        *(blank(tail) if keep_end else []),
     ]
     primitives, _ = written(parts, frame, owners=owners, top_px=box.top_px)
     return Page(
@@ -118,36 +127,69 @@ def cover_page(
 
 def _fitted(
     style: Style,
-    lead: ItemFacts,
+    lead: ItemFacts | None,
     cuts: Mapping[str, Cut],
     frame: Frame,
     room: int,
     fixed: list[list[Part]],
     lines: list[list[Part]],
-) -> tuple[list[Part], list[list[Part]], Reason | None]:
-    """The picture at the width that lets every feature line fit, and the lines that fit.
+    tail: list[Part],
+) -> tuple[list[Part], list[list[Part]], bool, Reason | None]:
+    """What the cover prints when its room is short: the picture, the list, and the end line.
 
-    The picture gives way first, down to the floor its kind allows (§5a); a list line is
-    dropped only when the picture cannot give any more, and then the page says so.
+    The order is the page's own priority (§5): the picture gives way first, down to the floor
+    its kind allows (§5a); then the edition's end line (the statement and the minutes) is
+    left out; then a list line is dropped, and the page says so. A cover never prints past its
+    box, so on a frame where the words alone are too tall — the phone, whose type is the a4
+    type — this is what keeps it on the page.
     """
-    if lead.picture is None:
-        kept = _fitted_lines(fixed, lines, room)
-        return [], kept, _finding(kept, lines)
+    if lead is None or lead.picture is None:
+        return _fit_lines([], fixed, lines, tail, room)
     block = _picture_block(lead)
     ideal = render(style, block, {}, frame.content_px, cuts, item=lead)
     if not ideal:
-        return [], lines, None
+        return _fit_lines([], fixed, lines, tail, room)
     shrink = ideal[0].height_px / ideal[0].w_px if ideal[0].w_px else 1.0
     floor_px = _floor(style, lead, ideal[0].w_px)
-    need = height_of(stack([*fixed, *lines]))
+    need = height_of(stack([*fixed, *lines, tail]))
     avail = room - need
-    ideal_w = ideal[0].w_px
     if avail >= ideal[0].height_px:
-        return ideal, lines, None
-    width = max(floor_px, min(ideal_w, int(avail / shrink)))
+        return ideal, lines, True, None
+    width = max(floor_px, min(ideal[0].w_px, int(avail / shrink)))
     picture = render(style, block, {}, width, cuts, item=lead)
+    return _fit_lines(picture, fixed, lines, tail, room)
+
+
+def _fit_lines(
+    picture: list[Part],
+    fixed: list[list[Part]],
+    lines: list[list[Part]],
+    tail: list[Part],
+    room: int,
+) -> tuple[list[Part], list[list[Part]], bool, Reason | None]:
+    """The end line, then the list, give way until the page holds what it prints."""
+    if height_of(stack([*fixed, picture, *lines, tail])) <= room:
+        return picture, lines, True, None
+    # The edition's end line (its statement and its minutes) is the first thing to go: the
+    # list is how a reader finds the rest of the paper, the end line is not.
+    if height_of(stack([*fixed, picture, *lines])) <= room:
+        return (
+            picture,
+            lines,
+            False,
+            Reason(kind="limit", code="fit.cover_end_cut", params={"features": len(lines) + 1}),
+        )
     kept = _fitted_lines([*fixed, picture], lines, room)
-    return picture, kept, _finding(kept, lines)
+    return (
+        picture,
+        kept,
+        False,
+        Reason(
+            kind="limit",
+            code="fit.cover_list_cut",
+            params={"listed": len(kept), "features": len(lines), "end_line": False},
+        ),
+    )
 
 
 def _picture_block(lead: ItemFacts) -> str:

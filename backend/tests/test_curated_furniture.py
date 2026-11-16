@@ -28,11 +28,12 @@ from app.curated.flow.errors import FlowError
 from app.curated.flow.furniture import (
     Panel,
     contents_page,
+    contents_pages,
     cover_page,
     end_panel,
     foot,
 )
-from app.curated.flow.furniture.head import FOLIO_BOTTOM_PX, head, inset
+from app.curated.flow.furniture.head import FOLIO_BOTTOM_PX, head, inset, print_box
 from app.curated.flow.furniture.words import number_words
 from app.curated.styles import load_style
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
@@ -112,6 +113,25 @@ def test_the_cover_s_content_stands_above_the_folio_s_line() -> None:
         assert deepest <= folio_top, (key, deepest)
 
 
+def test_a_rundown_edition_s_cover_names_the_edition_and_no_lead() -> None:
+    """A day with nothing to feature: the masthead, the statement, the count, the minutes.
+
+    The owner's decision (§8.0): a rundown edition has no lead. The cover then prints no
+    lead block and no list, because there is no lead to name and no feature to list.
+    """
+    style = load_style()
+    plan = _plan("reading").model_copy(update={"lead": None, "features": []})
+    page = cover_page(style, plan, load_facts(), cuts_for(style), FRAME, refs={})
+    text = " ".join(line.text for primitive in page.primitives for line in primitive.lines)
+    assert "The Daily Tea" in text, "the masthead is the cover's own head"
+    assert "The lead" not in text
+    assert "in the rundown" in text, "the statement and the count carry the edition"
+    assert page.finding is None, page.finding
+    box = print_box(style, FRAME, "cover")
+    deepest = max(primitive.y_px + primitive.h_px for primitive in page.primitives)
+    assert deepest <= box.bottom_px, deepest
+
+
 def test_the_cover_fills_its_page_without_leaving_one_gap() -> None:
     """Spare height is spread between the cover's parts, never left at the foot (§8)."""
     box = inset(STYLE, FRAME, "cover")
@@ -132,6 +152,15 @@ def test_every_furniture_primitive_stays_inside_its_page_s_inset() -> None:
             assert primitive.x_px + primitive.w_px <= right, page.role
             assert primitive.y_px >= box.top_px, (page.role, primitive.y_px)
             assert primitive.y_px + primitive.h_px <= box.bottom_px, page.role
+
+
+def _contents_pages(edition: str = "reading", height_px: int | None = None):
+    """Every page the contents prints for an edition, in a frame of `height_px` if asked."""
+    style = load_style()
+    plan = _plan(edition)
+    refs = {item_id: index + 3 for index, item_id in enumerate(plan.order)}
+    frame = FRAME if height_px is None else FRAME.model_copy(update={"height_px": height_px})
+    return contents_pages(style, plan, load_facts(), cuts_for(style), frame, refs=refs)
 
 
 def test_the_contents_lists_every_feature_in_reading_order() -> None:
@@ -548,6 +577,71 @@ def test_a_tall_lead_picture_shrinks_rather_than_pushing_the_list_off() -> None:
     box = inset(style, FRAME, "cover")
     assert picture.y_px + picture.h_px <= box.bottom_px
     assert picture.w_px <= FRAME.content_px, "the picture never grows past the content width"
+
+
+def test_a_contents_that_fits_prints_the_full_row_and_records_no_move() -> None:
+    """The first form is the full row, deck and all: nothing to record on a page that fits."""
+    pages = _contents_pages("weekend")
+    assert len(pages) == 1
+    assert pages[0].fit == []
+    text = " ".join(line.text for p in pages[0].primitives for line in p.lines)
+    assert "In this edition" in text
+
+
+def test_a_contents_that_does_not_fit_drops_its_decks_first() -> None:
+    """The tight row, no deck, one column, and the page says which move it used (§7.5)."""
+    plan = _plan("weekend")
+    facts = load_facts()
+    decks = [facts[f.item_id].deck for f in plan.features if facts[f.item_id].deck]
+    assert decks, "the fixture's weekend has decks to drop"
+    roomy = _contents_pages("weekend")[0]
+    tight = _contents_pages("weekend", height_px=820)[0]
+    roomy_text = " ".join(line.text for p in roomy.primitives for line in p.lines)
+    tight_text = " ".join(line.text for p in tight.primitives for line in p.lines)
+    assert decks[0][:40] in roomy_text, "the full row prints the deck"
+    assert all(deck[:40] not in tight_text for deck in decks), "the tight row drops it"
+    assert [move.code for move in tight.fit] == ["fit.contents_tight"]
+    assert tight.fit[0].step == 1
+    assert tight.fit[0].params["saved_px"] > 0
+
+
+def test_a_contents_that_still_does_not_fit_uses_two_columns() -> None:
+    """Rows in two level columns at the frame's own column width, the index across the foot."""
+    pages = _contents_pages("weekend", height_px=770)
+    assert len(pages) == 1
+    assert [move.code for move in pages[0].fit] == ["fit.contents_columns"]
+    rows = [p for p in pages[0].primitives if p.group_id == "contents:list"]
+    starts: dict[str, int] = {}
+    for part in rows:
+        assert part.item_id is not None
+        starts[part.item_id] = min(part.x_px, starts.get(part.item_id, part.x_px))
+    x_positions = set(starts.values())
+    assert len(x_positions) == 2, x_positions
+    assert min(x_positions) == FRAME.margin_left_px
+    assert max(x_positions) == FRAME.margin_left_px + FRAME.columns_px[0] + FRAME.gutter_px
+    index = [p for p in pages[0].primitives if p.group_id == "contents:rundown"]
+    assert index, "the index still prints"
+    assert all(p.x_px == FRAME.margin_left_px for p in index), "across the foot"
+
+
+def test_a_contents_that_cannot_fit_one_page_continues_on_a_second() -> None:
+    """The rows that fit, then `In this edition, continued` (§5), and every feature still once."""
+    plan = _plan("weekend")
+    pages = _contents_pages("weekend", height_px=430)
+    assert len(pages) == 2, [p.n for p in pages]
+    assert [move.code for move in pages[0].fit] == ["fit.contents_continued"]
+    assert [p.n for p in pages] == [2, 3]
+    second = " ".join(line.text for p in pages[1].primitives for line in p.lines)
+    assert "In this edition, continued" in second
+    named = [
+        item_id
+        for page in pages
+        for item_id in {p.item_id for p in page.primitives if p.group_id == "contents:list"}
+    ]
+    assert sorted(named) == sorted(feature.item_id for feature in plan.features)
+    assert [p for page in pages for p in page.primitives if p.group_id == "contents:rundown"], (
+        "the index prints on the page that ends the list"
+    )
 
 
 def test_the_contents_fills_its_page() -> None:

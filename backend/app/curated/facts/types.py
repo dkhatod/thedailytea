@@ -55,6 +55,7 @@ class Draft:
 
     kind: ItemKind
     body: list[BodyBlock] = field(default_factory=list)
+    body_edits: tuple[str, ...] = ()
     creator: str | None = None
     language: str | None = None
     text_extent: TextExtent = "none"

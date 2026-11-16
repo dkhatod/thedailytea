@@ -106,17 +106,30 @@ class Counts(CuratedModel):
 
 
 class EditorialPlan(CuratedModel):
-    """The top-level model of the editorial plan contract."""
+    """The top-level model of the editorial plan contract.
+
+    A day with nothing to feature is a **rundown edition** (§8.0, the owner's decision of 16
+    November): a cover and every item as a rundown row, no lead. `kind` states which plan this
+    is, and the validator ties the two: only a rundown edition may have no lead and no features,
+    and only an edition prints them.
+    """
 
     schema_version: SchemaVersion
     edition_id: str = Field(min_length=1)
     date: date
     label: str = Field(min_length=1, description="The preset's name, printed on the cover.")
     inputs: Inputs
-    lead: str = Field(min_length=1)
-    features: list[Feature] = Field(min_length=1)
+    kind: Literal["edition", "rundown"] = Field(
+        default="edition",
+        description=(
+            "Which plan this is: a featured edition, or a cover and a rundown of every item."
+        ),
+    )
+    lead: str | None = Field(default=None, min_length=1)
+    features: list[Feature] = Field(default_factory=list)
     order: list[str] = Field(
-        min_length=1, description="The reading order. The lead is not necessarily first."
+        default_factory=list,
+        description="The reading order. The lead is not necessarily first.",
     )
     pairings: list[Pairing] = Field(default_factory=list)
     rundown: list[RundownGroup] = Field(default_factory=list)
@@ -126,14 +139,34 @@ class EditorialPlan(CuratedModel):
 
     @model_validator(mode="after")
     def _the_plan_is_one_partition(self) -> Self:
-        """One rule: each item is a feature, a pairing line, or a rundown row, once."""
+        """One rule: each item is a feature, a pairing line, or a rundown row, once.
+
+        And one rule for the form: a rundown edition states that it is one, and only it may
+        print no lead and no features (§8.0). An edition that loses its lead is refused here
+        rather than composed into a cover with nothing on it; a rundown edition with nothing
+        to list is refused because an empty day is not an edition.
+        """
         feature_ids = [f.item_id for f in self.features]
         if len(feature_ids) != len(set(feature_ids)):
             raise ValueError("a feature appears twice")
-        if self.lead not in feature_ids:
-            raise ValueError("the lead is not one of the features")
-        if sorted(self.order) != sorted(feature_ids):
-            raise ValueError("the reading order must name every feature once")
+        if self.kind == "rundown":
+            if self.lead is not None:
+                raise ValueError("a rundown edition prints no lead")
+            if feature_ids or self.order:
+                raise ValueError("a rundown edition prints no features")
+            if self.pairings:
+                raise ValueError("a rundown edition prints no pairings")
+            if self.counts.rundown < 1:
+                raise ValueError("a rundown edition lists at least one row")
+        else:
+            if self.lead is None or self.lead not in feature_ids:
+                raise ValueError("the lead is not one of the features")
+            if not feature_ids:
+                raise ValueError(
+                    "an edition features at least one item; otherwise state a rundown edition"
+                )
+            if sorted(self.order) != sorted(feature_ids):
+                raise ValueError("the reading order must name every feature once")
         paired = [i for p in self.pairings for i in p.item_ids]
         rows = [i for g in self.rundown for i in g.item_ids]
         placed = feature_ids + paired + rows + self.coming_up

@@ -11,6 +11,11 @@ Three rules decide it, and each is the owner's:
   not judged: the reading time must fit the room left *and* the text must have
   enough ways in. Thresholds are `constants.WAYS_IN_WORDS` and
   `constants.SITS_WELL_MINUTES`, both provisional.
+- **A feature earns its room.** An item under `constants.FEATURE_MINIMUM_MINUTES`
+  of reading is not a full feature at all: it prints a preview when the source
+  sent more than the opening, and it is a rundown line when it did not. The rule
+  runs before the reader's setting, because a one-minute item printed in full is
+  the thing that made a real edition 23 pages long (DK0378, 16 November 2026).
 """
 
 from __future__ import annotations
@@ -19,7 +24,13 @@ from app.curated.contracts.common import Mode
 from app.curated.contracts.editorial import Preset
 from app.curated.contracts.facts import ItemFacts
 
-from .constants import COMING_UP_KINDS, PREVIEW_MINUTES, SITS_WELL_MINUTES, WAYS_IN_WORDS
+from .constants import (
+    COMING_UP_KINDS,
+    FEATURE_MINIMUM_MINUTES,
+    PREVIEW_MINUTES,
+    SITS_WELL_MINUTES,
+    WAYS_IN_WORDS,
+)
 
 #: The body blocks that give a reader a way into a wall of text (design §6.2).
 WAYS_IN_KINDS = frozenset({"heading", "quote", "image"})
@@ -48,8 +59,31 @@ def sits_well(item: ItemFacts, remaining_minutes: int) -> bool:
     return words(item) <= max(ways_in(item), 1) * WAYS_IN_WORDS
 
 
-def can_feature(item: ItemFacts) -> bool:
-    """Whether the edition may give this item room at all.
+def enough_to_read(item: ItemFacts) -> bool:
+    """Whether the item holds enough reading to be a full feature at all.
+
+    A reading item under `FEATURE_MINIMUM_MINUTES` is a brief, not a feature: it
+    is the crumbs that filled a 60-minute edition with 14 features (DK0378). Only
+    reading is measured, so a video or a track keeps its notice: its length is
+    watching time, and a notice costs the sitting no minutes.
+    """
+    if item.kind != "article" or item.length is None or item.length.unit != "read":
+        return True
+    return item.length.value >= FEATURE_MINIMUM_MINUTES
+
+
+def more_to_read(item: ItemFacts) -> bool:
+    """Whether the source sent more than the preview prints (design §6.2).
+
+    A preview prints the opening up to a paragraph break and then names the time
+    that remains, so an item whose whole body is one paragraph has nothing to
+    point at: it prints as a rundown line instead.
+    """
+    return sum(1 for block in item.body if (block.words or 0) > 0) > 1
+
+
+def may_print(item: ItemFacts) -> bool:
+    """Whether this item has a form the paper can print, before any floor is applied.
 
     An excerpt with no picture has no mode left: it cannot be the article, and a
     notice with no picture earns no room (design §6.2, page kit §5). It stays a
@@ -63,12 +97,28 @@ def can_feature(item: ItemFacts) -> bool:
     return True
 
 
+def can_feature(item: ItemFacts) -> bool:
+    """Whether the edition may give this item room at all.
+
+    A printable item still has to earn a feature: under the floor it needs more to
+    read than a preview prints, or it is a line in the rundown (`_one_brief` keeps
+    one feature for a day where nothing clears the floor).
+    """
+    if not may_print(item):
+        return False
+    if not enough_to_read(item):
+        return more_to_read(item)
+    return True
+
+
 def mode_of(item: ItemFacts, preset: Preset, *, remaining_minutes: int) -> Mode:
     """The mode this item prints in, given the room left in the sitting."""
     if item.kind != "article" or not item.body:
         return "notice"
     if item.text_extent != "full":
         return "notice"
+    if not enough_to_read(item):
+        return "preview"
     if preset.articles == "preview":
         return "preview"
     if preset.articles == "full":

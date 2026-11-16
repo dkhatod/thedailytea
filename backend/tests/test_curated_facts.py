@@ -329,6 +329,103 @@ def test_an_item_with_no_text_at_all_has_no_extent() -> None:
     assert build_facts(version("youtube", payload)).text_extent == "none"
 
 
+def test_a_title_publishes_the_character_the_source_escaped() -> None:
+    """A feed writes `can&#8217;t`; the paper prints the apostrophe the reader sees."""
+    payload = rss(title="The ferry can&#8217;t sail | BBC News")
+    facts = build_facts(version("rss", payload))
+    assert facts.title == "The ferry can\u2019t sail"
+
+
+def test_a_body_paragraph_publishes_the_character_the_source_escaped() -> None:
+    payload = rss(
+        body=[{"kind": "paragraph", "text": "The board said it can&#8217;t decide."}]
+    )
+    facts = build_facts(version("rss", payload))
+    assert facts.body[0].text == "The board said it can\u2019t decide."
+
+
+def test_a_deck_publishes_the_character_the_source_escaped() -> None:
+    payload = rss(summary="The board can&#8217;t decide.")
+    assert build_facts(version("rss", payload)).deck == "The board can\u2019t decide."
+
+
+def test_a_title_loses_a_trailing_segment_that_equals_its_series() -> None:
+    """A feed that writes the show after a pipe repeats it, the way a creator does."""
+    title, edits = trim_title("Episode 5 | Lantern", series="Lantern")
+    assert title == "Episode 5"
+    assert [(edit.kind, edit.text) for edit in edits] == [("series", "| Lantern")]
+
+
+def test_a_trailing_series_that_is_not_the_whole_name_is_kept() -> None:
+    """Negative control: exact match only, the owner's rule."""
+    assert trim_title("Episode 5 | Lanterns", series="Lantern")[0] == "Episode 5 | Lanterns"
+
+
+# --- Feed chrome (rule 5) -----------------------------------------------------
+
+
+def test_a_feed_s_link_label_is_not_a_paragraph() -> None:
+    """A whole paragraph of chrome is the feed's navigation, not a sentence."""
+    payload = rss(
+        body=[
+            {"kind": "paragraph", "text": "The boat joins the morning run."},
+            {"kind": "paragraph", "text": "Read full article"},
+            {"kind": "paragraph", "text": "Comments"},
+        ]
+    )
+    facts = build_facts(version("rss", payload))
+    assert [block.text for block in facts.body] == ["The boat joins the morning run."]
+    assert [(edit.kind, edit.text) for edit in facts.body_edits] == [
+        ("chrome", "Read full article"),
+        ("chrome", "Comments"),
+    ]
+
+
+def test_a_paragraph_that_only_mentions_a_label_stays() -> None:
+    """Negative control: a sentence with the words in it is the source's own."""
+    said = "Read more about the harbour board's plan"
+    payload = rss(body=[{"kind": "paragraph", "text": said}])
+    facts = build_facts(version("rss", payload))
+    assert [block.text for block in facts.body] == [said]
+    assert facts.body_edits == []
+
+
+def test_a_label_is_matched_whatever_its_case_and_punctuation() -> None:
+    payload = rss(
+        body=[
+            {"kind": "paragraph", "text": "The boat joins the morning run."},
+            {"kind": "paragraph", "text": "COMMENTS."},
+        ]
+    )
+    facts = build_facts(version("rss", payload))
+    assert [block.text for block in facts.body] == ["The boat joins the morning run."]
+    assert [edit.text for edit in facts.body_edits] == ["COMMENTS."]
+
+
+def test_a_body_that_says_it_withheld_text_is_an_excerpt() -> None:
+    """The source's own label is the proof: "Read full article" means it stopped."""
+    payload = rss(
+        body=[
+            {"kind": "paragraph", "text": "The boat joins the morning run."},
+            {"kind": "paragraph", "text": "Read full article"},
+        ]
+    )
+    assert build_facts(version("rss", payload)).text_extent == "excerpt"
+
+
+def test_link_chrome_alone_leaves_a_whole_body_whole() -> None:
+    """Negative control: a link to the comments says nothing about the text."""
+    payload = rss(
+        body=[
+            {"kind": "paragraph", "text": "The boat joins the morning run."},
+            {"kind": "paragraph", "text": "Comments"},
+        ]
+    )
+    facts = build_facts(version("rss", payload))
+    assert facts.text_extent == "full"
+    assert [edit.text for edit in facts.body_edits] == ["Comments"]
+
+
 # --- Kind, series and episode (rule 2) ----------------------------------------
 
 

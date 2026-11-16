@@ -26,8 +26,9 @@ from app.curated.contracts.rules import (
     check_block_needs,
     check_editorial_references,
 )
-from app.curated.editor import DEFAULT_PRESET, PRESETS, Edition, edit
-from app.curated.editor.constants import SITTING_MINUTES
+from app.curated.editor import DEFAULT_PRESET, PRESETS, EditError, Edition, edit
+from app.curated.editor.constants import FEATURE_MINIMUM_MINUTES, LEAD_MINIMUM_MINUTES, SITTING_MINUTES
+from app.curated.editor.modes import minutes
 from app.curated.editor.score import score_day
 from app.curated.facts import StoredVersion, build_facts
 from app.curated.styles import load_style
@@ -137,20 +138,28 @@ def test_the_features_fit_the_sitting(day: tuple[str, date, list[ItemFacts], Pre
 def test_the_lead_obeys_the_owner_lead_rule(
     day: tuple[str, date, list[ItemFacts], Preset],
 ) -> None:
-    """Owner (plan §8.0): a notice leads only with a favourite or continuity reason."""
+    """Owner (plan §8.0, DK0378): a notice leads only with a favourite or continuity
+    reason, and a reading feature leads only when it earns the cover."""
     name, when, pool, preset = day
     plan = cut(name, when, pool, preset)
     features = {feature.item_id: feature for feature in plan.features}
+    by_id = {item.item_id: item for item in pool}
     lead = features[plan.lead]
     marked = {"favourite", "continuity"}
+    reading = [feature for feature in plan.features if feature.mode != "notice"]
     if lead.mode == "notice":
-        assert {reason.code for reason in lead.reasons} & marked, name
-    can_lead = [
-        feature
-        for feature in plan.features
-        if feature.mode != "notice" or {reason.code for reason in feature.reasons} & marked
-    ]
-    assert lead.weight == max(feature.weight for feature in can_lead), name
+        assert {reason.code for reason in lead.reasons} & marked or not reading, name
+    elif any(minutes(by_id[f.item_id]) >= LEAD_MINIMUM_MINUTES for f in reading):
+        assert minutes(by_id[plan.lead]) >= LEAD_MINIMUM_MINUTES, name
+        worthy = [
+            feature
+            for feature in plan.features
+            if (feature.mode != "notice" or {r.code for r in feature.reasons} & marked)
+            and (feature.mode == "notice" or minutes(by_id[feature.item_id]) >= LEAD_MINIMUM_MINUTES)
+        ]
+        assert lead.weight == max(feature.weight for feature in worthy), name
+    else:
+        assert minutes(by_id[plan.lead]) == max(minutes(by_id[f.item_id]) for f in reading), name
     assert plan.order[0] == plan.lead, "the lead takes the cover, so it opens the order"
 
 
@@ -246,11 +255,31 @@ def corpus_days() -> list[tuple[str, date, list[ItemFacts]]]:
     return days
 
 
+def cut_or_refuse(
+    name: str, when: date, pool: list[ItemFacts]
+) -> tuple[EditorialPlan | None, str]:
+    """One real day's cut, or the reason this pool cannot make an edition at all.
+
+    A day whose every item withheld its text and carries no picture has nothing the
+    paper may print as a feature, and the plan names one (`contracts.editorial`).
+    The refusal is recorded here rather than skipped, so the day is still counted
+    (`DK0378`; the manager's ruling on a rundown edition is pending).
+    """
+    try:
+        return cut(name, when, pool, PRESET), ""
+    except EditError as error:
+        return None, str(error)
+
+
 @requires_corpus
 def test_every_real_day_cuts_a_plan_that_obeys_the_rules() -> None:
     printable = load_style("magazine").reason_text
+    composed = 0
     for name, when, pool in corpus_days():
-        plan = cut(name, when, pool, PRESET)
+        plan, _ = cut_or_refuse(name, when, pool)
+        if plan is None:
+            continue
+        composed += 1
         placed = _placed(plan)
         assert sorted(placed) == sorted(item.item_id for item in pool), name
         for feature in plan.features:
@@ -263,16 +292,74 @@ def test_every_real_day_cuts_a_plan_that_obeys_the_rules() -> None:
 
 
 @requires_corpus
+def test_every_real_lead_earns_the_cover() -> None:
+    """DK0378 rule 1: a lead has the floor's text, or it is the day's longest piece."""
+    for name, when, pool in corpus_days():
+        plan, _ = cut_or_refuse(name, when, pool)
+        if plan is None:
+            continue
+        by_id = {item.item_id: item for item in pool}
+        lead = next(feature for feature in plan.features if feature.item_id == plan.lead)
+        reading = [
+            minutes(by_id[feature.item_id])
+            for feature in plan.features
+            if feature.mode != "notice"
+        ]
+        if lead.mode == "notice":
+            marked = any(
+                reason.code in {"favourite", "continuity"} for reason in lead.reasons
+            )
+            assert marked or not reading, f"{name}: a notice leads with no reason given"
+            continue
+        if any(length >= LEAD_MINIMUM_MINUTES for length in reading):
+            assert minutes(by_id[plan.lead]) >= LEAD_MINIMUM_MINUTES, name
+        else:
+            assert minutes(by_id[plan.lead]) == max(reading), name
+
+
+@requires_corpus
+def test_no_real_feature_prints_full_below_the_feature_floor() -> None:
+    """DK0378 rule 2: the features are what the sitting's minutes buy, not crumbs."""
+    for name, when, pool in corpus_days():
+        plan, _ = cut_or_refuse(name, when, pool)
+        if plan is None:
+            continue
+        by_id = {item.item_id: item for item in pool}
+        for feature in plan.features:
+            item = by_id[feature.item_id]
+            if feature.mode != "full" or item.kind != "article":
+                continue
+            assert minutes(item) >= FEATURE_MINIMUM_MINUTES, f"{name}: {feature.item_id}"
+
+
+@requires_corpus
+def test_a_real_day_with_nothing_printable_refuses_by_name() -> None:
+    """The one refusal a real day may produce, and the fact that produces it."""
+    refusals = [
+        (name, reason) for name, when, pool in corpus_days() if (reason := cut_or_refuse(name, when, pool)[1])
+    ]
+    for name, reason in refusals:
+        assert "excerpt with no picture" in reason, f"{name}: {reason}"
+
+
+@requires_corpus
 def test_a_day_of_summaries(capsys: pytest.CaptureFixture[str]) -> None:
     rows = []
     for name, when, pool in corpus_days():
-        plan = cut(name, when, pool, PRESET)
+        plan, refusal = cut_or_refuse(name, when, pool)
+        if plan is None:
+            rows.append(f"{name:<22} items {len(pool):>2} | REFUSED: {refusal}")
+            continue
+        by_id = {item.item_id: item for item in pool}
+        modes = Counter(
+            f"{feature.mode}:{minutes(by_id[feature.item_id])}" for feature in plan.features
+        )
         rows.append(
             f"{name:<22} items {len(pool):>2} | features {plan.counts.features:>2} | "
-            f"rundown {plan.counts.rundown:>2} | "
-            f"modes {dict(Counter(f.mode for f in plan.features))} | "
-            f"minutes read {plan.extent.read:>3} watch {plan.extent.watch:>3} "
-            f"listen {plan.extent.listen:>3} | lead {plan.lead}"
+            f"rundown {plan.counts.rundown:>2} | modes {dict(sorted(modes.items()))} | "
+            f"minutes read {plan.extent.read:>3} / {SITTING_MINUTES[PRESET.time]:>2} "
+            f"watch {plan.extent.watch:>3} listen {plan.extent.listen:>3} | "
+            f"lead {plan.lead} ({minutes(by_id[plan.lead])} min)"
         )
     print("\n" + "\n".join(rows) + "\n")
     assert rows

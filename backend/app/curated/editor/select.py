@@ -22,13 +22,14 @@ from app.curated.contracts.facts import ItemFacts
 from .constants import (
     CARRY_OVER_DAYS,
     CATCH_UP_FEATURE_SHARE,
+    COMING_UP_KINDS,
     FEATURES_PER_SITTING,
     NOTICES_PER_SITTING,
     SITTING_MINUTES,
     VARIETY_PENALTY_KIND,
     VARIETY_PENALTY_SOURCE,
 )
-from .modes import can_feature, mode_of, read_cost
+from .modes import can_feature, may_print, mode_of, read_cost
 from .signals import age_days, score
 from .types import EditError, Edition, Placement
 
@@ -103,10 +104,41 @@ def select(edition: Edition) -> list[Placement]:
         candidates = [c for c in candidates if c.item_id != item.item_id]
         _lower_scores(candidates, item, penalties)
     if not chosen:
+        chosen = _one_brief(edition, sitting)
+    if not chosen:
         raise EditError(
-            "no item in this pool can be featured: nothing states a reason the paper can print"
+            "no item in this pool can be featured: every item that could be given room is "
+            "an excerpt with no picture, an upcoming item, or an item with no reason the "
+            "paper can print (design §6.2, page kit §5)"
         )
     return chosen
+
+
+def _one_brief(edition: Edition, sitting: int) -> list[Placement]:
+    """The one feature a day of briefs still gets: its longest item, printed small.
+
+    Design §5.1: "a short edition is a rundown with one feature". A real day can
+    hold nothing above the feature floor (`modes.can_feature`) — 12 one-minute
+    items on 13 November 2026 — and the paper still needs a cover, because the
+    plan's lead must be one of its features (`contracts.editorial`). So the
+    longest printable item is featured, in the mode `mode_of` gives it: a preview,
+    which prints the opening and says how much more there is.
+    """
+    printable = [
+        item
+        for item in edition.pool
+        if eligible(item, edition) and may_print(item) and item.kind not in COMING_UP_KINDS
+    ]
+    scored = []
+    for item in printable:
+        points, reasons = score(item, edition, remaining=sitting)
+        if reasons:
+            scored.append((_minutes(item), points, item, reasons))
+    if not scored:
+        return []
+    _, weight, item, reasons = max(scored, key=lambda row: (row[0], row[1], row[2].item_id))
+    mode = mode_of(item, edition.preset, remaining_minutes=sitting)
+    return [Placement(item=item, mode=mode, weight=weight, reasons=tuple(reasons))]
 
 
 def _best(

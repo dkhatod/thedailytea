@@ -109,6 +109,78 @@ def editorial_plan() -> EditorialPlan:
     )
 
 
+def rundown_plan() -> EditorialPlan:
+    """A day with nothing to feature: a cover, and every item as a rundown row."""
+    return EditorialPlan(
+        schema_version="1",
+        edition_id="e2",
+        date=date(2026, 11, 13),
+        label="Quiet day",
+        inputs=Inputs(
+            preset=Preset(time="short", lean="catch up", articles="auto", medium="screen"),
+            reader_name="Dhruv",
+            facts_version="f1",
+        ),
+        kind="rundown",
+        rundown=[RundownGroup(group_id="read", item_ids=["a1", "a2"])],
+        extent=Extent(read=6, watch=0, listen=0),
+        counts=Counts(features=0, rundown=2),
+    )
+
+
+def test_a_rundown_edition_has_no_lead_and_no_features() -> None:
+    """§8.0, the owner's decision: a day with nothing to feature is a rundown edition.
+
+    It states that it is one; being one is what lets it have no lead and no features, so a
+    plan cannot lose its lead by accident and still pass as an edition.
+    """
+    plan = rundown_plan()
+    assert plan.kind == "rundown"
+    assert plan.lead is None and plan.features == [] and plan.order == []
+
+
+def test_an_edition_that_states_nothing_is_an_edition() -> None:
+    """The field is defaulted: every plan that exists today still validates as one."""
+    assert editorial_plan().kind == "edition"
+
+
+def test_a_rundown_edition_that_names_a_lead_is_refused() -> None:
+    """The tie: a rundown edition prints no lead, and an edition prints one."""
+    with pytest.raises(ValidationError, match="rundown"):
+        rundown_plan().model_copy(update={"lead": "a1"}).model_validate(
+            {**rundown_plan().model_dump(), "lead": "a1"}
+        )
+    with pytest.raises(ValidationError):
+        rundown_plan().model_copy(
+            update={"features": [Feature(item_id="a1", mode="full", weight=1,
+                                          reasons=[Reason(kind="signal", code="favourite")])]}
+        ).model_validate(
+            {**rundown_plan().model_dump(),
+             "features": [{"item_id": "a1", "mode": "full", "weight": 1,
+                           "reasons": [{"kind": "signal", "code": "favourite"}]}]}
+        )
+
+
+def test_an_edition_with_no_lead_or_no_features_is_refused() -> None:
+    """An edition with nothing to feature must say it is a rundown edition instead."""
+    with pytest.raises(ValidationError):
+        EditorialPlan.model_validate({**editorial_plan().model_dump(), "lead": None})
+    with pytest.raises(ValidationError):
+        EditorialPlan.model_validate({**editorial_plan().model_dump(), "features": [], "order": []})
+
+
+def test_a_rundown_edition_that_prints_nothing_is_refused() -> None:
+    """A rundown edition lists at least one row: an empty day is not an edition."""
+    with pytest.raises(ValidationError, match="rundown"):
+        EditorialPlan.model_validate(
+            {
+                **rundown_plan().model_dump(),
+                "rundown": [{"group_id": "read", "item_ids": []}],
+                "counts": {"features": 0, "rundown": 0},
+            }
+        )
+
+
 def magazine_style() -> Style:
     """The smallest true style: one A4 frame, one cut, one section, one block."""
     return Style(

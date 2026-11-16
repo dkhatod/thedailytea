@@ -9,7 +9,7 @@ video's description is subscribe copy and a catalogue link).
 
 from __future__ import annotations
 
-from app.curated.facts.body import body_blocks, extent, summary_of
+from app.curated.facts.body import cleaned, extent, summary_of
 from app.curated.facts.pictures import video_still
 from app.curated.facts.types import Draft, StoredVersion
 from app.curated.facts.values import mapping, positive, text
@@ -21,14 +21,15 @@ def draft(version: StoredVersion) -> Draft:
     """A video: its stated length in seconds, and its channel as the maker."""
     payload = version.payload
     video = mapping(payload.get("video"))
-    blocks = body_blocks(payload.get("body"))
+    body = cleaned(payload.get("body"))
     summary = summary_of(payload)
     return Draft(
         kind="video",
-        body=blocks,
+        body=body.blocks,
+        body_edits=body.chrome,
         creator=text(payload.get("author")) or text(video.get("channel_title")),
         language=text(payload.get("language")) or text(video.get("default_language")),
-        text_extent=extent(blocks, summary, whole=None),
+        text_extent=extent(body, summary, whole=None),
         summary=summary,
         stated_seconds=positive(video.get("duration_s")),
         stated_unit="watch",

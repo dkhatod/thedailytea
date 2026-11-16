@@ -7,10 +7,11 @@ Two rules live here, and both exist because a fact must be the source's word:
   people called Sam on two publications are two creators; the same Sam under two
   versions of one source is one, which is what a favourite needs.
 - **A title loses only what repeats a name the record itself states** — a
-  trailing segment equal to the outlet's name or to the maker's, trailing
-  hashtags, and a leading segment equal to the item's own series name. The owner
-  approved the outlet-or-creator trim and the series prefix on 15 November 2026,
-  with "no other word changes". Every removal is recorded
+  trailing segment equal to the outlet's name, to the maker's, or to the item's
+  own series name, trailing hashtags, and a leading segment equal to the series
+  name. The owner approved the outlet-or-creator trim and the series prefix on 15
+  November 2026, and the trailing series on 16 November 2026 (`DK0378`), with "no
+  other word changes". Every removal is recorded
   (`contracts.facts.TitleEdit`), because the paper changed a word the source
   wrote and a reader is owed the reason. A title is never emptied.
 
@@ -91,7 +92,9 @@ def trim_title(
     """The title with a series prefix, trailing hashtags and repeated names removed.
 
     The order is the order the words sit in: the series prefix leads, hashtags
-    trail everything, and a name that follows them is then at the end.
+    trail everything, and a name that follows them is then at the end. A series
+    is a name like the outlet and the maker: a feed that writes it after a pipe
+    (`Episode 5 | Frieren`) repeats it the same way (`DK0378`, 16 November 2026).
     """
     text = title.strip()
     edits: list[TitleEdit] = []
@@ -103,7 +106,7 @@ def trim_title(
         if shortened:
             text = shortened
             edits.append(TitleEdit(kind="hashtags", text=match.group(0).strip()))
-    for kind, name in (("outlet", outlet), ("creator", creator)):
+    for kind, name in (("outlet", outlet), ("creator", creator), ("series", series)):
         text, edit = _remove_name(text, kind, name)
         if edit is not None:
             edits.append(edit)

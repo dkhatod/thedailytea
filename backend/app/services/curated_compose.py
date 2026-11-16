@@ -103,10 +103,17 @@ class CuratedFailure(ValueError):
 
 @contextmanager
 def _refused_at(stage: str) -> Iterator[None]:
-    """Name the stage a refusal came from, so the job's reason says where."""
+    """Name the stage a refusal came from, so the job's reason says where.
+
+    `ValueError` is the whole of the engine's refusal vocabulary (`Refusal`, `FlowError`,
+    `FactsError`, `EditError` all descend from it), and it is also what an engine fault
+    surfaces as. Both are the same answer to the reader — this paper did not print — so
+    both become one `CuratedFailure`; the traceback stays in the log, and the reason stays
+    codes (`params.error` says which kind).
+    """
     try:
         yield
-    except (Refusal, FactsError, EditError) as error:
+    except ValueError as error:
         raise CuratedFailure(stage, error) from error
 
 
@@ -118,7 +125,11 @@ def _error_code(error: Exception) -> str:
         return "facts"
     if isinstance(error, EditError):
         return "edit"
-    return "refused"
+    if isinstance(error, Refusal):
+        return "refused"
+    # A `ValueError` that is none of the engine's own: a fault, named as one so a reader
+    # and a reviewer can tell it from a refusal the engine meant.
+    return "value"
 
 
 @dataclass(frozen=True)

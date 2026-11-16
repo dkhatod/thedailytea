@@ -75,6 +75,23 @@ class TitleEdit(CuratedModel):
     text: str = Field(min_length=1, description="The words removed, with their separator.")
 
 
+#: Why the builder removed a paragraph from a body (DK0378, 16 November 2026).
+type BodyEditKind = Literal["chrome"]
+
+
+class BodyEdit(CuratedModel):
+    """A paragraph the builder removed from a body, and which wrapper it repeated.
+
+    A feed prints its own navigation into the body it sends: "Comments", "Read
+    full article". Those labels are not the publisher's sentence, so the paper
+    does not print them — and because the removal changes what the source sent,
+    it is a fact, the way a `TitleEdit` is (`facts.clean`).
+    """
+
+    kind: BodyEditKind
+    text: str = Field(min_length=1, description="The paragraph removed, as the feed wrote it.")
+
+
 class When(CuratedModel):
     """When the item happened: an instant, and what kind of instant it is.
 
@@ -179,6 +196,10 @@ class ItemFacts(CuratedModel):
     title_edits: list[TitleEdit] = Field(
         default_factory=list,
         description="What the builder removed from the source's title, in order.",
+    )
+    body_edits: list[BodyEdit] = Field(
+        default_factory=list,
+        description="What the builder removed from the source's body, in order.",
     )
     creator: Creator
     outlet: str | None = Field(

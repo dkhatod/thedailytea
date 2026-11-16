@@ -17,16 +17,22 @@ not a rename and live here:
   and RSS's summary is that paragraph 23 times in 27, so a deck printed beside
   the body repeats it (DK0368 report, fact 5).
 
+- **feed chrome** — a paragraph that is only a link label ("Comments", "Read full
+  article") is the feed's navigation, not the publisher's sentence, and it is
+  removed with its label recorded (`facts.clean`, `contracts.facts.BodyEdit`).
+
 An unknown block kind or a block that cannot satisfy the contract raises
 `FactsError`: a closed set that drifted must not lose a block's words quietly.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any, cast
 
 from app.curated.contracts.facts import BlockKind, BodyBlock, Picture, TextExtent
 
+from .clean import chrome_kind, decode
 from .pictures import sized
 from .types import FactsError
 from .words import block_words
@@ -45,29 +51,58 @@ _KINDS: dict[str, tuple[str, ...]] = {
 _PROSE = frozenset({"paragraph", "heading", "quote", "code"})
 
 
-def body_blocks(raw: object) -> list[BodyBlock]:
-    """The payload's body as contract blocks, each with its own word count."""
+@dataclass(frozen=True)
+class Body:
+    """A payload's body: its blocks, the chrome it dropped, and what it withholds.
+
+    `chrome` is the label of every paragraph removed, so the removal is a fact a
+    reader of the record can see (`contracts.facts.BodyEdit`). `withholds` is the
+    one thing the removed labels can prove: a body that ends in "Read full
+    article" is not the article, whatever the source calls it.
+    """
+
+    blocks: list[BodyBlock]
+    chrome: tuple[str, ...] = ()
+    withholds: bool = False
+
+
+def cleaned(raw: object) -> Body:
+    """The payload's body as contract blocks, without its feed chrome."""
     if not isinstance(raw, list):
-        return []
+        return Body(blocks=[])
     blocks: list[BodyBlock] = []
+    chrome: list[str] = []
+    withholds = False
     for entry in raw:
         block = _one_block(entry)
-        if block is not None:
+        if block is None:
+            continue
+        kind = chrome_kind(block.text) if block.kind == "paragraph" else None
+        if kind is None:
             blocks.append(block)
-    return blocks
+            continue
+        chrome.append(block.text)
+        withholds = withholds or kind == "continue"
+    return Body(blocks=blocks, chrome=tuple(chrome), withholds=withholds)
 
 
-def extent(blocks: list[BodyBlock], summary: str, *, whole: bool | None) -> TextExtent:
-    """How much of the item the stored text is (`contracts.facts.TextExtent`)."""
-    words = sum(block.words or 0 for block in blocks)
+def extent(body: Body, summary: str, *, whole: bool | None) -> TextExtent:
+    """How much of the item the stored text is (`contracts.facts.TextExtent`).
+
+    Three facts decide it, and the source states them: a body that says it
+    withheld text is an excerpt however many words it kept, a body the payload
+    cannot vouch for is an excerpt (`whole` is `False`), and a body with no words
+    but a summary is an excerpt too (the source's card copy is not the article).
+    """
+    words = sum(block.words or 0 for block in body.blocks)
     if words:
-        return "excerpt" if whole is False else "full"
+        return "excerpt" if whole is False or body.withholds else "full"
     return "excerpt" if summary.strip() else "none"
 
 
 def deck(summary: str, blocks: list[BodyBlock]) -> str | None:
     """The source's summary, when the body does not already open with it."""
-    text = " ".join(summary.split())
+    text = " ".join(decode(summary).split())
     if not text:
         return None
     opening = _opening(blocks)
@@ -108,8 +143,8 @@ def _one_block(entry: object) -> BodyBlock | None:
         if picture is None:
             return None
         return BodyBlock(kind=kind, picture=picture, words=0)
-    text = entry.get("text")
-    items = [str(item) for item in entry["items"]] if kind == "list" else []
+    text = decode(entry["text"]) if isinstance(entry.get("text"), str) else entry.get("text")
+    items = [decode(str(item)) for item in entry["items"]] if kind == "list" else []
     words = block_words(kind, text if isinstance(text, str) else None, items)
     if words == 0:
         return None
