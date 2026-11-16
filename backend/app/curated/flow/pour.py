@@ -494,6 +494,8 @@ class _Pour:
     def _collect(self, column: Sequence[Item]) -> None:
         """What a column prints: its items, their notes, and the rundown rows."""
         for item in column:
+            if item.finding is not None and self.page.finding is None:
+                self.page.finding = item.finding
             self._limit(item.parts)
             owner = _feature_printed(item)
             if owner is not None:

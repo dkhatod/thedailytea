@@ -78,6 +78,64 @@ def test_a_rundown_edition_composes_a_cover_and_its_rundown_pages() -> None:
     )
 
 
+def test_a_frame_scales_the_text_faces_and_the_display_faces() -> None:
+    """§12, the owner's decision: a phone sets text at 93 % and display at 75 % of A4's type.
+
+    The frame states the pair and the style states each cut's family; every block reads them,
+    so a body line and a title shrink together. The style's own phone frame states neither yet
+    (B's data comes after this shape), so the test writes both into a copy and renders one
+    head and one body with the frame's scale.
+    """
+    from app.curated.contracts.style import TypeScale
+    from app.curated.flow.blocks import BlockContext, render
+    from app.curated.flow.pieces import body_items, item_words
+
+    edition = next(e for e in load_editions() if e.edition_id == EDITIONS["reading"])
+    item = load_facts()[edition.lead]
+    base = style()
+    phone = next(frame for frame in base.frames if frame.frame_id == "phone")
+    families = {
+        name: font.model_copy(
+            update={"family": "display" if name.startswith("fraunces") else "text"}
+        )
+        for name, font in base.fonts.items()
+    }
+    scaled = base.model_copy(
+        update={
+            "fonts": families,
+            "frames": [
+                phone.model_copy(update={"type_scale": TypeScale(text=0.93, display=0.75)})
+            ],
+        }
+    )
+    scale = scaled.frames[0].type_scale
+    flat = phone.type_scale
+
+    def title_size(type_scale: TypeScale) -> int:
+        parts = render(
+            scaled,
+            "lead-head",
+            BlockContext(
+                values=item_words(scaled, item), item=item, type_scale=type_scale
+            ),
+            phone.content_px,
+            {font.metrics_id: load_cut(font.metrics_id) for font in scaled.fonts.values()},
+        )
+        return next(part for part in parts if part.role == "title").size_px
+
+    def body_line(type_scale: TypeScale) -> tuple[int, int]:
+        cuts = {font.metrics_id: load_cut(font.metrics_id) for font in scaled.fonts.values()}
+        lines = body_items(scaled, item, cuts, 342, type_scale)
+        line = next(one for one in lines if one.kind == "line")
+        return line.size_px, line.line_px
+
+    assert title_size(flat) == 52, "the drawn title size, unscaled"
+    assert title_size(scale) == round(52 * 0.75)
+    flat_size = body_line(flat)
+    assert flat_size == (15, 24), flat_size
+    assert body_line(scale) == (round(15 * 0.93), round(24 * 0.93))
+
+
 def test_the_cover_lists_the_other_features_with_the_page_they_print_on() -> None:
     """§5: the cover names the other features with the page each one starts on.
 

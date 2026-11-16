@@ -80,6 +80,23 @@ class Inset(CuratedModel):
     bottom_px: Px
 
 
+class TypeScale(CuratedModel):
+    """How a frame sets the paper's type: one factor for each family of faces (§12).
+
+    A phone is not a smaller A4: the owner's numbers are 93 % for the text faces and 75 % for
+    the display ones, because a 342 px column is read from further away than 646 px. The
+    frames state the pair; every block the flow renders reads it, so a body line and a title
+    scale together instead of one hard-coded size in `paper.json`.
+    """
+
+    text: float = Field(default=1.0, gt=0, le=1.5)
+    display: float = Field(default=1.0, gt=0, le=1.5)
+
+    def of(self, family: str) -> float:
+        """The factor for a face family: a display face or a text face."""
+        return self.display if family == "display" else self.text
+
+
 class Frame(CuratedModel):
     """One page shape the style composes for: A4 desktop, or the phone (plan §2.7).
 
@@ -98,6 +115,10 @@ class Frame(CuratedModel):
     columns_px: list[Px] = Field(min_length=1)
     gutter_px: Px
     line_px: Px
+    type_scale: TypeScale = Field(
+        default_factory=TypeScale,
+        description="The frame's factors for the text and display faces (§12); 1/1 on A4.",
+    )
     insets: dict[str, Inset] = Field(
         default_factory=dict,
         description=(
@@ -128,6 +149,10 @@ class Font(CuratedModel):
     """A static cut that ships with the product, and the table that measures it."""
 
     file: str = Field(min_length=1)
+    family: Literal["text", "display"] = Field(
+        default="text",
+        description="Which of the frame's two scales sets this cut: the text faces or the display.",
+    )
     metrics_id: str = Field(
         min_length=1, description="The committed width table's id; empty means unmeasured."
     )

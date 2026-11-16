@@ -18,7 +18,7 @@ from dataclasses import dataclass, field, replace
 
 from app.curated.contracts.editorial import EditorialPlan, Feature, Pairing
 from app.curated.contracts.facts import ItemFacts, Picture
-from app.curated.contracts.style import SectionDef, Style
+from app.curated.contracts.style import SectionDef, Style, TypeScale
 from app.curated.typeset import Cut
 
 from .blocks import BlockContext, Part, render
@@ -101,6 +101,7 @@ class _Built:
     notices: Notices | None = None
     lead_picture: Picture | None = None
     lead_picture_stated: bool = False
+    type_scale: TypeScale = field(default_factory=TypeScale)
 
 
 def build(
@@ -115,6 +116,7 @@ def build(
     scale: float = 0.0,
     lead_picture: Picture | None = None,
     lead_picture_stated: bool = False,
+    type_scale: TypeScale | None = None,
 ) -> list[Section]:
     """The edition's sections, in the reading order the editorial plan gives."""
     state = _Built(
@@ -128,6 +130,7 @@ def build(
         scale=scale,
         lead_picture=lead_picture,
         lead_picture_stated=lead_picture_stated,
+        type_scale=type_scale or TypeScale(),
     )
     state.notices = Notices(
         style=style,
@@ -244,6 +247,7 @@ def _lead(state: _Built, feature: Feature, item: ItemFacts, notes: Sequence[Note
             feature=feature,
             scale=state.scale,
             values=_values(state, item),
+            type_scale=state.type_scale,
         )
         railed = False
     # The lead's head already prints its picture and its words, so its stream has no card.
@@ -332,6 +336,7 @@ def _stream_of(
                     _values(state, item),
                     state.column_width,
                     state.cuts,
+                    type_scale=state.type_scale,
                     item=item,
                     item_id=item.item_id,
                     group_id="tail",
@@ -356,7 +361,12 @@ def _card_of(state: _Built, item: ItemFacts, block_name: str) -> list[Item]:
     parts = render(
         style,
         block_name,
-        BlockContext(values=_values(state, item), item=item, scale=state.scale),
+        BlockContext(
+            values=_values(state, item),
+            item=item,
+            scale=state.scale,
+            type_scale=state.type_scale,
+        ),
         state.column_width,
         state.cuts,
     )
@@ -371,13 +381,16 @@ def _card_of(state: _Built, item: ItemFacts, block_name: str) -> list[Item]:
 def _body(state: _Built, feature: Feature, item: ItemFacts) -> list[Item]:
     """The item's body as column items: all of it, or the opening paragraphs of a preview."""
     if feature.mode == "full":
-        return body_items(state.style, item, state.cuts, state.column_width)
+        return body_items(
+            state.style, item, state.cuts, state.column_width, state.type_scale
+        )
     count = _preview_paragraphs(state.style, item, state.scale)
     return body_items(
         state.style,
         item.model_copy(update={"body": item.body[:count]}),
         state.cuts,
         state.column_width,
+        state.type_scale,
     )
 
 
@@ -516,6 +529,7 @@ def _rundown_row(state: _Built, item_id: str, group_id: str) -> Item:
         _values(state, state.facts[item_id]),
         state.column_width,
         state.cuts,
+        type_scale=state.type_scale,
         item=state.facts[item_id],
         item_id=item_id,
         group_id=f"rundown:{group_id}",
@@ -539,6 +553,7 @@ def _group_head(state: _Built, group_id: str, label: str) -> Callable[[int], Ite
             },
             state.column_width,
             state.cuts,
+            type_scale=state.type_scale,
             group_id=f"rundown:{group_id}",
             keep_with=keep,
         )
@@ -557,6 +572,7 @@ def _rundown_head(state: _Built) -> Callable[[int], tuple[Part, ...]]:
             {"rundown.count": words},
             state.frame_width,
             state.cuts,
+            type_scale=state.type_scale,
             group_id="rundown:head",
         )
         return block.parts
@@ -601,6 +617,7 @@ def _pairing_items(state: _Built, feature: Feature) -> list[Item]:
         _pairing_values(state, feature, pairing, rows),
         state.column_width,
         state.cuts,
+        type_scale=state.type_scale,
         item_id=pairing.item_ids[0],
         group_id=f"pairing:{feature.item_id}",
     )

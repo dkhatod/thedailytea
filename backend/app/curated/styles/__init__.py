@@ -9,8 +9,10 @@ Merging is a top-level key update in `STYLE_PARTS` order: no fragment restates a
 key of another, and a restatement would be a silent overwrite, so the order is
 written down here rather than discovered.
 """
+
 from __future__ import annotations
 
+import copy
 import json
 from functools import cache
 from pathlib import Path
@@ -26,15 +28,29 @@ STYLE_PARTS = ("paper", "blocks", "rules", "words")
 
 
 @cache
-def style_document(name: str = "magazine") -> dict[str, Any]:
-    """The named style as plain data, for a caller that breaks one field."""
+def _style_document(name: str) -> dict[str, Any]:
+    """The named style's fragments merged, as the cache keeps it."""
     document: dict[str, Any] = {}
     for part in STYLE_PARTS:
         document.update(json.loads((STYLES / name / f"{part}.json").read_text()))
     return document
 
 
+def style_document(name: str = "magazine") -> dict[str, Any]:
+    """The named style as plain data, for a caller that breaks one field.
+
+    A caller gets its own copy: this is the one style cache that holds plain mutable data, and
+    a caller that edits it (a test breaking one field on purpose) would edit it for every
+    caller after — a suite that passes alone and fails in a shuffled order (round 7).
+    """
+    return copy.deepcopy(_style_document(name))
+
+
 @cache
 def load_style(name: str = "magazine") -> Style:
-    """The named style, merged from its fragments and validated against the contract."""
-    return Style.model_validate(style_document(name))
+    """The named style, merged from its fragments and validated against the contract.
+
+    The model is frozen (`contracts.common.CuratedModel`), so sharing one validated style is
+    safe: no caller can edit it.
+    """
+    return Style.model_validate(_style_document(name))

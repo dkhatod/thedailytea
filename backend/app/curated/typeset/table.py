@@ -8,6 +8,7 @@ budget before kerning (`harness-local/agent-workflow/evidence/dk0370/font-cuts.m
 
 from __future__ import annotations
 
+import copy
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -102,13 +103,24 @@ class Cut:
 
 
 @cache
+def _cut(cut_id: str, directory: Path = TABLES) -> Cut:
+    """The committed table itself, as the cache keeps it: one object per cut."""
+    return _load(cut_id, directory, seen=())
+
+
 def load_cut(cut_id: str, directory: Path = TABLES) -> Cut:
     """Read the committed table for `cut_id`, or raise `MetricsError`.
 
     A cut the style names and no table measures is an error, never a fallback
     (§2.6): the server must measure the file the reader draws.
+
+    A caller gets its own copy. `Cut` is frozen, but its `advances` are a dict, and this is a
+    process-wide cache: a caller that edited one advance (a test breaking one on purpose)
+    would change every line measured after it, so the suite would pass alone and fail in a
+    shuffled order (round 7). A caller that needs many measures caches its own cuts and pays
+    for the copy once.
     """
-    return _load(cut_id, directory, seen=())
+    return copy.deepcopy(_cut(cut_id, directory))
 
 
 def _load(cut_id: str, directory: Path, seen: tuple[str, ...]) -> Cut:

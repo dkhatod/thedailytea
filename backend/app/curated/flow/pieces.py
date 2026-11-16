@@ -12,10 +12,11 @@ The numbers — the line, the keep, whether an item may end a column — are the
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 
-from app.curated.contracts.common import BlockKind
+from app.curated.contracts.common import BlockKind, Reason
 from app.curated.contracts.facts import BodyBlock, ItemFacts, Picture
-from app.curated.contracts.style import ColumnItem, Style
+from app.curated.contracts.style import ColumnItem, Style, TypeScale
 from app.curated.typeset import Cut
 
 from .blocks import BlockContext, Part, height_of, render
@@ -35,12 +36,20 @@ COLUMN_ITEM = {
     "gap": "gap",
 }
 
-#: The kinds this flow prints. The rest are refused, never silently dropped.
-POURED: frozenset[BlockKind] = frozenset({"paragraph", "heading", "quote", "image", "list"})
+#: The kinds this flow prints. A kind it does not know is printed as body text with a
+#: structured finding, never refused: a real paper may carry a block nobody planned for
+#: (`fit.block_kind_not_poured`).
+POURED: frozenset[BlockKind] = frozenset(
+    {"paragraph", "heading", "quote", "image", "list", "code"}
+)
 
 
 def body_items(
-    style: Style, facts: ItemFacts, cuts: Mapping[str, Cut], measure_px: int
+    style: Style,
+    facts: ItemFacts,
+    cuts: Mapping[str, Cut],
+    measure_px: int,
+    type_scale: TypeScale | None = None,
 ) -> list[Item]:
     """The item's body as column items: lines, headings and quotes, measured (§7.3)."""
     six, twelve, twenty_four = style.tokens.spacing_px[:3]
@@ -49,11 +58,17 @@ def body_items(
         if block.kind == "paragraph":
             if items:
                 items.append(gap(twelve))
-            items.extend(_lines(style, index, facts, cuts, measure_px, block.text))
+            items.extend(
+                _lines(
+                    style, index, facts, cuts, measure_px, block.text, type_scale=type_scale
+                )
+            )
         elif block.kind in ("heading", "quote"):
             if items:
                 items.append(gap(twenty_four if block.kind == "heading" else twelve))
-            items.append(_block_item(style, block, index, facts, cuts, measure_px))
+            items.append(
+                _block_item(style, block, index, facts, cuts, measure_px, type_scale)
+            )
             items.append(gap(six if block.kind == "heading" else twelve))
         elif block.kind == "list":
             # A source's list prints its items one under another at the body size, 6 px apart
@@ -66,17 +81,65 @@ def body_items(
             for number, entry in enumerate(block.items):
                 if number:
                     items.append(gap(six))
-                items.extend(_lines(style, index, facts, cuts, measure_px, entry, "list"))
+                items.extend(
+                    _lines(
+                        style,
+                        index,
+                        facts,
+                        cuts,
+                        measure_px,
+                        entry,
+                        "list",
+                        type_scale,
+                    )
+                )
+        elif block.kind == "code":
+            # A snippet is text: at the measure, in the style's `code` role, broken and never
+            # cut. A style that names no `code` block prints the words in the body face and
+            # says so, rather than refusing the day (DK0368's real paper, round 14).
+            if not block.text:
+                continue
+            if items:
+                items.append(gap(twelve))
+            items.extend(_described_lines(style, block, index, facts, cuts, measure_px, type_scale))
         elif block.kind == "image":
             # §5a, "In a column": the picture is the column's width and keeps its aspect. A
             # real day's body carries them, often with no size stated, and a paper that
             # refuses the day over one is a paper nobody can read.
             if block.picture is not None:
-                items.append(_image_item(style, block, index, facts, cuts, measure_px))
+                items.append(
+                    _image_item(style, block, index, facts, cuts, measure_px, type_scale)
+                )
                 items.append(gap(twelve))
-        else:
-            raise FlowError(f"the body holds a `{block.kind}` block: step 2 pours {sorted(POURED)}")
+        elif block.text:
+            # A kind nobody planned for: print what the source wrote, in the body face, and
+            # record why. Losing the words or refusing the paper are both worse.
+            if items:
+                items.append(gap(twelve))
+            items.extend(_described_lines(style, block, index, facts, cuts, measure_px, type_scale))
     return items
+
+
+def _described_lines(
+    style: Style,
+    block: BodyBlock,
+    index: int,
+    facts: ItemFacts,
+    cuts: Mapping[str, Cut],
+    measure_px: int,
+    type_scale: TypeScale | None,
+) -> list[Item]:
+    """A block's words as lines, in its own role when the style has one, else in the body's.
+
+    The first line's first part carries the reason the page prints the words this way, so the
+    critic and the reader can see that the block kind is not one the paper sets.
+    """
+    kind: BlockKind = block.kind if block.kind in style.body_blocks else "paragraph"
+    lines = _lines(style, index, facts, cuts, measure_px, block.text, kind, type_scale)
+    if kind == block.kind or not lines:
+        return lines
+    reason = Reason(kind="limit", code="fit.block_kind_not_poured", params={"kind": block.kind})
+    return [replace(lines[0], finding=reason), *lines[1:]]
 
 
 def pictures_of(item: ItemFacts) -> tuple[Picture, ...]:
@@ -212,12 +275,18 @@ def block_item(
     block_index: int | None = None,
     rows: Sequence[str] = (),
     scale: float = 0.0,
+    type_scale: TypeScale | None = None,
 ) -> Item:
     """Render a style block and wrap it as one item the flow may place."""
     parts = render(
         style,
         block_name,
-        BlockContext(values=values, item=item, scale=scale),
+        BlockContext(
+            values=values,
+            item=item,
+            scale=scale,
+            type_scale=type_scale or TypeScale(),
+        ),
         w_px,
         cuts,
     )
@@ -241,12 +310,17 @@ def _lines(
     measure_px: int,
     text: str,
     kind: BlockKind = "paragraph",
+    type_scale: TypeScale | None = None,
 ) -> list[Item]:
     """A block's words as one item per line, so a column can break between any two lines."""
     parts = render(
         style,
         style.body_blocks[kind],
-        BlockContext(values={"block.text": text, "block.by": ""}, item=facts),
+        BlockContext(
+            values={"block.text": text, "block.by": ""},
+            item=facts,
+            type_scale=type_scale or TypeScale(),
+        ),
         measure_px,
         cuts,
     )
@@ -280,6 +354,7 @@ def _image_item(
     facts: ItemFacts,
     cuts: Mapping[str, Cut],
     measure_px: int,
+    type_scale: TypeScale | None = None,
 ) -> Item:
     """One picture from the body, at the column's width (§5a, §7.3).
 
@@ -294,7 +369,10 @@ def _image_item(
             style,
             name,
             BlockContext(
-                values={"block.text": block.text, "block.by": ""}, item=facts, picture=picture
+                values={"block.text": block.text, "block.by": ""},
+                item=facts,
+                picture=picture,
+                type_scale=type_scale or TypeScale(),
             ),
             measure_px,
             cuts,
@@ -307,7 +385,12 @@ def _image_item(
         parts = render(
             style,
             name,
-            BlockContext(values=item_words(style, facts), item=facts, picture=picture),
+            BlockContext(
+                values=item_words(style, facts),
+                item=facts,
+                picture=picture,
+                type_scale=type_scale or TypeScale(),
+            ),
             measure_px,
             cuts,
         )
@@ -334,6 +417,7 @@ def _block_item(
     facts: ItemFacts,
     cuts: Mapping[str, Cut],
     measure_px: int,
+    type_scale: TypeScale | None = None,
 ) -> Item:
     """A heading or a quote: measured whole, because it may not break."""
     rule = _rule(style, "heading" if block.kind == "heading" else "quote")
@@ -348,6 +432,7 @@ def _block_item(
         item_id=facts.item_id,
         group_id=f"body:{index}",
         block_index=index,
+        type_scale=type_scale,
     )
 
 

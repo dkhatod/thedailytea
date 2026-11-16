@@ -99,6 +99,7 @@ def _compose_at(
         scale=step,
         lead_picture=opener,
         lead_picture_stated=stated,
+        type_scale=frame.type_scale,
     )
     poured = pour(
         built,

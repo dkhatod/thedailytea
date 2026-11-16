@@ -491,6 +491,93 @@ def test_a_full_article_opens_with_its_picture_at_the_column_width(edition: str)
         assert items[1].kind == "gap" and items[1].height_px == 12, feature
 
 
+def test_a_body_code_block_prints_as_body_text() -> None:
+    """A real article's body can hold a `code` block: it prints, it never refuses the paper.
+
+    DK0368's paper failed to compose because `pieces.body_items` poured four kinds and a real
+    article carried a fifth. A code block is text: it prints at the measure in the style's own
+    `code` role, broken at spaces and never cut.
+    """
+    from app.curated.contracts.facts import BodyBlock
+
+    style = load_style()
+    facts = next(iter(load_facts().values()))
+    item = facts.model_copy(
+        update={
+            "body": [
+                BodyBlock(kind="paragraph", text="Before the snippet."),
+                BodyBlock(
+                kind="code", text="curl -X POST https://example.test/v1/items --data '{}'"
+            ),
+                BodyBlock(kind="paragraph", text="After the snippet."),
+            ]
+        }
+    )
+    poured = body_items(style, item, cuts(), 306)
+    first = next(
+        one for one in poured if one.lines and one.lines[0].text.startswith("curl -X POST")
+    )
+    assert first.kind == "line"
+    assert first.group_id == "body:1"
+    assert first.size_px == style.types["code"].size_px
+    assert first.line_px == style.types["code"].line_px
+
+
+@pytest.mark.parametrize("kind", ["paragraph", "heading", "quote", "list", "image", "code"])
+def test_every_body_kind_the_facts_can_build_is_poured(kind: str) -> None:
+    """Every kind the facts contract states pours: a new kind can never refuse a real paper.
+
+    The facts' `BlockKind` is the list the adapters can produce; the flow must print each one
+    (or, for a kind the style does not describe, print its words as body text and record a
+    structured reason - never raise). This is the test DK0368's failure asked for.
+    """
+    from app.curated.contracts.facts import BodyBlock, Picture
+
+    style = load_style()
+    facts = next(iter(load_facts().values()))
+    block = BodyBlock(
+        kind=kind,
+        text="some words" if kind != "image" else "",
+        level=2 if kind == "heading" else None,
+        items=["one", "two"] if kind == "list" else [],
+        picture=Picture(url="https://example.test/a.jpg", aspect="3:2")
+        if kind == "image"
+        else None,
+    )
+    poured = body_items(
+        style, facts.model_copy(update={"body": [block]}), cuts(), 306
+    )
+    assert poured, f"the {kind} block printed nothing"
+
+
+def test_a_body_kind_the_style_cannot_print_keeps_its_words() -> None:
+    """A block kind the style describes no block for prints its words and says why.
+
+    The engine may not lose what a source wrote and may not refuse the paper: the words print
+    in the body face and the page records a structured reason (`fit.block_kind_not_poured`),
+    so a kind added to the facts tomorrow is visible instead of fatal.
+    """
+    from app.curated.contracts.facts import BodyBlock
+
+    style = load_style()
+    facts = next(iter(load_facts().values()))
+    unpoured = style.model_copy(
+        update={"body_blocks": {**style.body_blocks, "statement": "body-block"}}
+    )
+    # A kind the style maps to no block at all: drop one mapping and pour that kind.
+    del unpoured.body_blocks["code"]
+    poured = body_items(
+        unpoured,
+        facts.model_copy(update={"body": [BodyBlock(kind="code", text="printf hello")]}),
+        cuts(),
+        306,
+    )
+    assert poured, "the words print rather than refuse the paper"
+    findings = [item.finding for item in poured if item.finding is not None]
+    assert findings and findings[0].code == "fit.block_kind_not_poured", findings
+    assert findings[0].params["kind"] == "code"
+
+
 def test_a_body_picture_is_poured_at_the_column_width() -> None:
     """§5a, "In a column": an article's own picture is the column's width, at its aspect.
 

@@ -12,8 +12,10 @@ file ceiling. `app.curated.styles.load_style` merges them, and the merged docume
 is what validates; the loader is production code because the engine loads a style
 with it too.
 """
+
 from __future__ import annotations
 
+import copy
 import json
 from functools import cache
 from pathlib import Path
@@ -26,23 +28,42 @@ FIXTURE = Path(__file__).parent
 
 
 @cache
-def load_facts() -> dict[str, ItemFacts]:
-    """Every fixture item, by id."""
+def _facts() -> dict[str, ItemFacts]:
+    """Every fixture item, by id, as the cache keeps it."""
     raw = json.loads((FIXTURE / "facts.json").read_text())
     return {key: ItemFacts.model_validate(value) for key, value in raw["items"].items()}
 
 
 @cache
-def load_editions() -> list[EditorialPlan]:
-    """The seven editions' editorial plans."""
+def _editions() -> list[EditorialPlan]:
+    """The fixture editions, as the cache keeps them."""
     raw = json.loads((FIXTURE / "editions.json").read_text())
     return [EditorialPlan.model_validate(value) for value in raw["editions"]]
 
 
 @cache
-def load_expectations() -> dict[str, Any]:
+def _expectations() -> dict[str, Any]:
     """The mockups' hand placements: a test expectation, not a contract field."""
     return json.loads((FIXTURE / "expectations.json").read_text())
+
+
+# The three caches above are process-wide, so the public readers hand out copies of what they
+# hold: the models inside are frozen, but the dict and the list around them are not, and a test
+# that added or dropped a key would add or drop it for every test after (the isolation failures
+# of round 7: the suite passed alone and failed in a shuffled order).
+def load_facts() -> dict[str, ItemFacts]:
+    """Every fixture item, by id, in a copy the caller may edit."""
+    return dict(_facts())
+
+
+def load_editions() -> list[EditorialPlan]:
+    """The fixture editions, in a copy the caller may edit."""
+    return list(_editions())
+
+
+def load_expectations() -> dict[str, Any]:
+    """The mockups' hand placements, in a copy the caller may edit."""
+    return copy.deepcopy(_expectations())
 
 
 #: The baseline's edition keys, and the fixture edition each one draws

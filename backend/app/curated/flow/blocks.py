@@ -12,6 +12,7 @@ module's oracle: a block's rendered height is the browser's drawn height, within
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Literal
@@ -20,7 +21,7 @@ from app.curated.contracts.common import Reason, Tone
 from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.page_plan import PrimitiveRole, TextLine
 from app.curated.contracts.style import Primitive as StylePrimitive
-from app.curated.contracts.style import Style
+from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut, break_lines
 
 from .errors import FlowError
@@ -162,6 +163,8 @@ class BlockContext:
     """The block opens its column: its top rule and the space above it are dropped (§7.3)."""
     picture: Picture | None = None
     """The picture this block prints, when it is not the item's own: a body's inline image."""
+    type_scale: TypeScale = field(default_factory=TypeScale)
+    """The frame's type factors: a phone sets the text faces and the display faces smaller."""
     picture_stated: bool = False
     """Whether `picture` is the whole truth: a block told to print no picture prints none."""
     scale: float = 0.0
@@ -193,14 +196,20 @@ def leaves(primitives: Sequence[StylePrimitive]) -> Iterator[StylePrimitive]:
             yield primitive
 
 
+#: What a slot looks like in a block's text: a lower-case name, its parts joined by dots. A
+#: block's words are not only slots - a code snippet's `{}` or a JSON body's braces are the
+#: source's own characters and must print as they are.
+SLOT = re.compile(r"\{[a-z][a-z0-9_.]*\}")
+
+
 def fill(text: str, slots: Slots) -> str:
     """Replace `{slot}` in a block's text, and refuse a slot nothing filled."""
     filled = text
     for name, value in slots.items():
         filled = filled.replace("{" + name + "}", value)
-    if "{" in filled:
+    if SLOT.search(filled):
         raise FlowError(f"the block prints a slot nothing filled: {text!r}")
-    return " ".join(filled.split())
+    return " ".join(filled.split()) if not SLOT.search(text) else filled
 
 
 def _place(
@@ -469,22 +478,26 @@ def _text(
     spec = style.types.get(role_name)
     if spec is None:
         raise FlowError(f"the style has no type role `{role_name}`")
-    cut_id = style.fonts[spec.cut].metrics_id
+    font = style.fonts[spec.cut]
+    cut_id = font.metrics_id
     words = fill(primitive.text or "", ctx.values)
     if not words:
         return None
+    factor = ctx.type_scale.of(font.family)
+    size_px = max(1, round(spec.size_px * factor))
+    line_px = max(1, round(spec.line_px * factor))
     limits: list[Reason] = []
-    lines = break_lines(words, cuts[cut_id], spec.size_px, w_px, findings=limits)
+    lines = break_lines(words, cuts[cut_id], size_px, w_px, findings=limits)
     role = ROLE_BY_TYPE.get(role_name, "label")
     return Part(
         type="text",
         role=role,
         tone=primitive.tone or TONE_BY_ROLE[role],
         cut=cut_id,
-        size_px=spec.size_px,
-        line_px=spec.line_px,
+        size_px=size_px,
+        line_px=line_px,
         w_px=w_px,
-        height_px=len(lines) * spec.line_px,
+        height_px=len(lines) * line_px,
         glue_px=glue,
         lines=tuple(TextLine(text=line.text, width_px=_up(line.width_px)) for line in lines),
         finding=limits[0] if limits else None,

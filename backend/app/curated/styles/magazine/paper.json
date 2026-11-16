@@ -307,6 +307,11 @@
       "cut": "fraunces-600-opsz96",
       "size_px": 48,
       "line_px": 48
+    },
+    "code": {
+      "cut": "newsreader-400-opsz16",
+      "size_px": 13,
+      "line_px": 18
     }
   },
   "tokens": {

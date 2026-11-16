@@ -2296,6 +2296,23 @@
           ]
         }
       ]
+    },
+    "code-block": {
+      "needs": [
+        "body"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "code",
+              "text": "{block.text}"
+            }
+          ]
+        }
+      ]
     }
   },
   "body_blocks": {
@@ -2304,6 +2321,6 @@
     "quote": "quote-block",
     "list": "body-block",
     "image": "column-picture",
-    "code": "body-block"
+    "code": "code-block"
   }
 }

@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-from app.curated.contracts.common import Tone
+from app.curated.contracts.common import Reason, Tone
 from app.curated.contracts.page_plan import PrimitiveRole, TextLine
 
 from .blocks import Part
@@ -54,6 +54,9 @@ class Item:
     item_id: str | None = None
     group_id: str | None = None
     note_n: int | None = None
+    finding: Reason | None = None
+    """A limit this item met before it was placed (a body kind the style cannot set): the page
+    that prints it records it, so the reason reaches the plan and the critic."""
 
 
 @dataclass(frozen=True)
