@@ -84,7 +84,7 @@ def _compose_at(
     number depends on how many pages stand in front of the first body page: the count comes
     first, from a form that needs no page numbers, and sets the offset the pour starts at.
     """
-    has_contents = len(plan.features) > style.pages.contents.min_features
+    has_contents = bool(plan.desks) or len(plan.features) > style.pages.contents.min_features
     offset = 1 + (contents_page_count(style, plan, facts, tables, frame) if has_contents else 0)
     opener, stated = _opener_picture(plan, facts)
     # The cover holds a video lead's pairing or hands its items to the rundown; the pour needs
@@ -138,6 +138,7 @@ def _compose_at(
                 n=2,
                 refs=pages,
                 rundown_page=pages.get(RUNDOWN, 0),
+                desk_pages=desk_pages(plan, pages),
             )
         )
     body = _close(style, plan, facts, tables, frame, body)
@@ -270,6 +271,23 @@ def _edition(plan: EditorialPlan, style: Style) -> Edition:
         return Edition(edition_id=plan.edition_id, section="lead", item_id=plan.lead)
     rows = [item_id for group in plan.rundown for item_id in group.item_ids]
     return Edition(edition_id=plan.edition_id, section="rundown", item_id=rows[0] if rows else "")
+
+
+def desk_pages(plan: EditorialPlan, pages: Mapping[str, int]) -> dict[str, int] | None:
+    """The page each desk starts on: the first page any of its items prints on, or none.
+
+    A desk whose items print nowhere has no page, and the contents gives it its one line
+    instead (DK0382's brief). It reads the same map the contents prints page numbers from, so
+    the desk's number and its items' numbers cannot disagree.
+    """
+    if not plan.desks:
+        return None
+    out: dict[str, int] = {}
+    for desk in plan.desks:
+        found = [pages[item_id] for item_id in desk.item_ids if item_id in pages]
+        if found:
+            out[desk.desk_id] = min(found)
+    return out
 
 
 def _page_of(body: Sequence[Page]) -> dict[str, int]:

@@ -64,9 +64,16 @@ def contents_pages(
     n: int = 2,
     refs: Mapping[str, int] | None = None,
     rundown_page: int = 0,
+    desk_pages: Mapping[str, int] | None = None,
 ) -> list[Page]:
-    """The contents: the features in reading order, then the rundown, in the form that fits."""
+    """The contents: the features in reading order, then the rundown, in the form that fits.
+
+    A paper that prints desks lists the desks instead, each with its page: the reader's order
+    is the desk order, and an empty desk keeps its line and prints no page (DK0382's brief).
+    """
     pages = dict(refs or {})
+    if desk_pages is not None:
+        pages.update({f"_desk:{desk}": page for desk, page in desk_pages.items()})
     room = inset(style, frame, "contents").bottom_px - frame.margin_top_px
     index = _index(style, plan, cuts, frame.content_px, pages, rundown_page, frame.type_scale)
 
@@ -124,6 +131,7 @@ def contents_page(
     n: int = 2,
     refs: Mapping[str, int] | None = None,
     rundown_page: int = 0,
+    desk_pages: Mapping[str, int] | None = None,
 ) -> Page:
     """The contents as one page: the first of `contents_pages`.
 
@@ -132,7 +140,15 @@ def contents_page(
     `contents_pages` and `contents_page_count` instead.
     """
     return contents_pages(
-        style, plan, facts, cuts, frame, n=n, refs=refs, rundown_page=rundown_page
+        style,
+        plan,
+        facts,
+        cuts,
+        frame,
+        n=n,
+        refs=refs,
+        rundown_page=rundown_page,
+        desk_pages=desk_pages,
     )[0]
 
 
@@ -162,7 +178,14 @@ def _rows(
     block: str,
     type_scale: TypeScale,
 ) -> list[Row]:
-    """One rendered row a feature, in the block the form names, at the width it prints."""
+    """One rendered row a feature, in the block the form names, at the width it prints.
+
+    A paper that prints desks lists them instead: one row each, in the reader's order, with the
+    page the desk's first item prints on and the desk's line about itself. An empty desk keeps
+    its line and states its structured reason, and no page.
+    """
+    if plan.desks:
+        return _desk_rows(style, plan, cuts, width, pages, type_scale)
     read = {feature.item_id for feature in plan.features}
     out: list[Row] = []
     for number, item_id in enumerate((one for one in plan.order if one in read), start=1):
@@ -184,6 +207,42 @@ def _rows(
     return out
 
 
+#: A desk row's key: it finds the desk's page, and it is not an item.
+DESK_KEY = "_desk:"
+
+
+def _item(key: str) -> str | None:
+    """The item a contents row prints, or None for a desk's row (a desk is not an item)."""
+    return None if key.startswith(DESK_KEY) else key
+
+
+def _desk_rows(
+    style: Style,
+    plan: EditorialPlan,
+    cuts: Mapping[str, Cut],
+    width: int,
+    pages: Mapping[str, int],
+    type_scale: TypeScale,
+) -> list[Row]:
+    """One row a desk: its number, name, line about itself and page, or its empty reason."""
+    from .. import desks
+
+    out: list[Row] = []
+    for number, desk in enumerate(plan.desks, start=1):
+        page = pages.get(f"_desk:{desk.desk_id}", 0)
+        values = {
+            "desk.number": str(number),
+            "desk.name": desk.name,
+            "desk.page": str(page),
+            "desk.detail": desks.detail(style, desk, len(desk.item_ids)),
+            "desk.empty": desks.empty_line(style, desk),
+        }
+        block = "contents-desk-empty" if desk.empty is not None else "contents-desk"
+        parts = render(style, block, values, width, cuts, type_scale=type_scale)
+        out.append((f"_desk:{desk.desk_id}", parts))
+    return out
+
+
 def _index(
     style: Style,
     plan: EditorialPlan,
@@ -194,6 +253,9 @@ def _index(
     type_scale: TypeScale,
 ) -> list[Part]:
     """The rundown's line: its count and its page, then the count in each group."""
+    if plan.desks:
+        # The desks' rows carry the rundown: the digest desk is the last desk (§8.0).
+        return []
     del pages
     return render(
         style,
@@ -309,7 +371,7 @@ def _page(
     blocks = [parts for _item_id, parts in rows] + ([list(index)] if index else [])
     owners: list[Owner] = []
     for item_id, parts in rows:
-        owners.extend(own(parts, item_id, "contents:list"))
+        owners.extend(own(parts, _item(item_id), "contents:list"))
     if index:
         owners.extend(own(index, None, "contents:rundown"))
     parts = _filled(blocks, room)
@@ -349,9 +411,9 @@ def _two_columns(
     top = max(height_of(rows_left), height_of(rows_right))
     owners: list[Owner] = []
     for item_id, parts in left:
-        owners.extend(own(parts, item_id, "contents:list"))
+        owners.extend(own(parts, _item(item_id), "contents:list"))
     for item_id, parts in right:
-        owners.extend(own(parts, item_id, "contents:list"))
+        owners.extend(own(parts, _item(item_id), "contents:list"))
     owners.extend(own(index, None, "contents:rundown"))
     parts = [*both, *_moved(index, top + INDEX_GAP_PX)]
     primitives, deepest = written(parts, frame, owners=owners, top_px=flow_top)

@@ -40,6 +40,7 @@ SECTION_LEAD = "lead"
 SECTION_ARTICLE = "article"
 SECTION_MIXED = "mixed"
 SECTION_RUNDOWN = "rundown"
+SECTION_DESK = "desk"
 
 
 @dataclass(frozen=True)
@@ -117,6 +118,9 @@ class _Built:
     pairing_on_cover: bool = False
     #: Paired items the cover did not hold: the rundown prints them as ordinary rows.
     returned: list[str] = field(default_factory=list)
+    #: The desk being printed, or None on the legacy path: every section it makes carries it,
+    #: so tempo never yields across a desk boundary (the owner's decision, 16 November).
+    desk_id: str | None = None
 
 
 def lead_on_cover(style: Style, plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> bool:
@@ -167,28 +171,29 @@ def build(
         scale=scale,
         pairing=lambda feature: _pairing_items(state, feature),
     )
+    from .deskflow import build_desks, print_features
+
+    if plan.desks:
+        # The paper prints desks: each one in the plan's order, in its own format (§8.0).
+        build_desks(state)
+        return state.sections
     if plan.kind == "rundown":
         # A rundown edition prints no lead and no feature: cover, then the day's rows (§8.0).
         _rundown(state)
         return state.sections
-    for index, feature in enumerate(_ordered(plan)):
-        item = facts.get(feature.item_id)
-        if item is None:
-            raise FlowError(f"the plan features `{feature.item_id}`, which the facts lack")
-        notes = _notes(state, feature)
-        if index == 0:
-            _lead(state, feature, item, notes)
-        elif _section_id(style, feature, item) == SECTION_ARTICLE:
-            _flush_notices(state)
-            _article(state, feature, item, notes)
-        elif not item.body:
-            _place(state, state.notices.add(feature, item, notes))
-        else:
-            _flush_notices(state)
-            _mixed(state, feature, item, notes)
+    print_features(state, _ordered(plan))
     _flush_notices(state)
     _rundown(state)
     return state.sections
+
+
+def _section(state: _Built, **fields: object) -> Section:
+    """One section of the edition, owned by the desk the builder is printing for.
+
+    The desk is stamped here and nowhere else: a section without it would let tempo yield
+    across a desk boundary, which the owner's decision of 16 November forbids.
+    """
+    return Section(**{**fields, "desk_id": state.desk_id})  # type: ignore[arg-type]
 
 
 def _ordered(plan: EditorialPlan) -> list[Feature]:
@@ -265,7 +270,8 @@ def _lead(state: _Built, feature: Feature, item: ItemFacts, notes: Sequence[Note
                 if item_id in state.facts
             ]
         state.sections.append(
-            Section(
+            _section(
+                state,
                 name=SECTION_LEAD,
                 section_id=SECTION_LEAD,
                 items=tuple(items),
@@ -298,7 +304,8 @@ def _lead(state: _Built, feature: Feature, item: ItemFacts, notes: Sequence[Note
     )
 
     state.sections.append(
-        Section(
+        _section(
+            state,
             name=SECTION_LEAD,
             section_id=SECTION_LEAD,
             items=tuple(items),
@@ -329,7 +336,8 @@ def _article(state: _Built, feature: Feature, item: ItemFacts, notes: Sequence[N
     )
     items = _stream_of(state, feature, item, notes, card=section.card_block)
     state.sections.append(
-        Section(
+        _section(
+            state,
             name=SECTION_ARTICLE,
             section_id=SECTION_ARTICLE,
             items=tuple(items),
@@ -468,7 +476,9 @@ def _preview_paragraphs(style: Style, item: ItemFacts, scale: float) -> int:
 def _mixed(state: _Built, feature: Feature, item: ItemFacts, notes: Sequence[Note]) -> None:
     """Short articles and previews poured one after another, a rule between them (§7.2)."""
     if not state.sections or state.sections[-1].name != SECTION_MIXED:
-        state.sections.append(Section(name=SECTION_MIXED, section_id=SECTION_MIXED, items=()))
+        state.sections.append(
+            _section(state, name=SECTION_MIXED, section_id=SECTION_MIXED, items=())
+        )
     mixed = state.sections[-1]
     items = list(mixed.items)
     if items:
@@ -483,7 +493,8 @@ def _mixed(state: _Built, feature: Feature, item: ItemFacts, notes: Sequence[Not
             tail="preview-tail",
         )
     )
-    state.sections[-1] = Section(
+    state.sections[-1] = _section(
+        state,
         name=SECTION_MIXED,
         section_id=SECTION_MIXED,
         items=tuple(items),
@@ -491,19 +502,24 @@ def _mixed(state: _Built, feature: Feature, item: ItemFacts, notes: Sequence[Not
     )
 
 
+def _notices(state: _Built) -> Notices:
+    """The edition's run of notices, which `build()` sets before the first feature (§7.4)."""
+    if state.notices is None:
+        raise FlowError("the notices run is missing: build() sets it before the first feature")
+    return state.notices
+
+
 def _flush_notices(state: _Built) -> None:
     """Place the run of notices the edition has collected so far (§7.4)."""
-    run = state.notices
-    if run is None:
-        raise FlowError("the notices run is missing: build() sets it before the first feature")
-    _place(state, run.flush())
+    _place(state, _notices(state).flush())
 
 
 def _place(state: _Built, drawn: Sequence[NoticeSection]) -> None:
     """Turn what a notice run drew into the builder's sections."""
     for one in drawn:
         state.sections.append(
-            Section(
+            _section(
+                state,
                 name=one.name,
                 section_id=one.section_id,
                 items=one.items,
@@ -549,7 +565,8 @@ def _rundown(state: _Built) -> None:
         return
     total = sum(len(group.rows) for group in groups)
     state.sections.append(
-        Section(
+        _section(
+            state,
             name=SECTION_RUNDOWN,
             section_id=SECTION_RUNDOWN,
             items=(),
@@ -648,24 +665,6 @@ def _pairing_items(state: _Built, feature: Feature) -> list[Item]:
 def _separator(style: Style) -> Item:
     """A rule between two features in the mixed stream (§7.2): 24, a rule, 24."""
     return gap(style.tokens.spacing_px[3])
-
-
-def _notes(state: _Built, feature: Feature) -> list[Note]:
-    """This feature's reasons, numbered through the edition in page order (§5)."""
-    out: list[Note] = []
-    for reason in feature.reasons:
-        state.notes += 1
-        text = state.style.reason_text.get(reason.code)
-        sentence = text.says if text is not None else ""
-        for name, value in reason.params.items():
-            sentence = sentence.replace("{" + name + "}", str(value))
-        control = (
-            _label(state.style, f"setby.{text.control.lower()}", text.control)
-            if text is not None
-            else ""
-        )
-        out.append(Note(n=state.notes, item_id=feature.item_id, sentence=sentence, control=control))
-    return out
 
 
 def _label(style: Style, key: str, default: str) -> str:

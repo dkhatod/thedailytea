@@ -52,7 +52,23 @@
     "rundown.group.watch": "To watch",
     "rundown.group.listen": "To listen",
     "rundown.group.ahead": "Coming up",
-    "contents.index": "The rundown, {count} more items, page {page}"
+    "contents.index": "The rundown, {count} more items, page {page}",
+    "desk.line": "Desk {n} · {format}",
+    "desk.format.briefing": "Briefing",
+    "desk.format.agenda": "Agenda",
+    "desk.format.watch_grid": "Watch grid",
+    "desk.format.feature": "Feature",
+    "desk.format.digest": "Digest",
+    "desk.detail.briefs": "{n} briefs · {minutes} min",
+    "desk.detail.events": "{n} events",
+    "desk.detail.watch": "{n} to watch",
+    "desk.detail.items": "{n} items",
+    "desk.detail.features": "{n} features · {minutes} min",
+    "desk.count": "{n}",
+    "desk.empty.no_new_items": "Nothing new today.",
+    "desk.empty.no_room": "No room in the sitting today.",
+    "agenda.day": "{weekday} {day} {month}",
+    "agenda.no_date": "No date"
   },
   "reason_text": {
     "favourite": {

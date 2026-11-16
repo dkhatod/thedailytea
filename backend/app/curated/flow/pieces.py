@@ -247,8 +247,12 @@ def item_words(style: Style, facts: ItemFacts) -> dict[str, str]:
         "item.series": facts.series or "",
         "item.length": length_label(style, facts),
         "item.when": facts.when.at.date().isoformat() if facts.when else "",
+        "item.time": facts.when.at.strftime("%H:%M") if facts.when else "",
         "item.episode": str(facts.episode) if facts.episode is not None else "",
         "item.of": str(facts.of) if facts.of is not None else "",
+        "item.place": facts.place or "",
+        "item.brief": facts.deck or _description(facts),
+        "item.source": facts.outlet or facts.creator.name,
     }
 
 

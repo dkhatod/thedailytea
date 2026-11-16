@@ -131,7 +131,12 @@ def _rundown_more(
 
     `BBC News, 24 more` in the rundown's own row style, after the rows and before the numbers:
     each line names the source it opens, so every item of a big day stays reachable.
+
+    A paper that prints desks names each desk's remaining items inside that desk, so the panel
+    prints none of them here: a reader must not read the same source's count twice.
     """
+    if plan.desks:
+        return []
     out: list = []
     for entry in plan.rundown_more:
         out.extend(
