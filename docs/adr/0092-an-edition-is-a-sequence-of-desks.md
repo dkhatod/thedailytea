@@ -1,6 +1,6 @@
 # ADR-0092: an edition is a sequence of desks, each printed in a format
 
-- **Status:** accepted (owner, 16 November 2026), with the desk eyebrow dropped (print a fact once)
+- **Status:** accepted (owner, 16 November 2026), with the desk eyebrow dropped (print a fact once); amended the same day: a source's desk is per paper (see the end)
 - **Date:** 2026-11-16
 - **Deciders:** the owner (direction of 16 November 2026, plan §8.0 "Desks"); draft by DK0387 for `TASK-DK0382`
 - **Related:** ADR-0088 (the curated engine), ADR-0089 (page plans), `docs/curated-edition-design.md` §14,
@@ -106,3 +106,19 @@ choices; the structured-reason rule; the API's rule that the browser talks only 
   the flat plan with references is additive.
 - **An agenda as a feature section.** An event is a row, not a story; the feature format would give it a
   notice and lose the day, time and place columns.
+
+## Amendment, 16 November 2026: a source's desk is per paper *(owner)*
+
+The owner decided that a source's desk belongs to the paper, not to the account. Sources belong to
+the user and are shared by all of the user's papers (`docs/data-model.md`), so a tag on `sources`
+would put a source on the same desk in every paper.
+
+- **Where it lives:** a nullable `desk` column on `profile_sources` (the paper's link to a source,
+  beside `alias`, `priority` and `muted`). It holds a desk id of that paper. One migration, additive.
+- **Null means guessed:** with no stated desk, the editor guesses from the item kind (video and
+  episode to Watching, event to Local, otherwise Reading) and records the guess as a structured
+  reason. A suggested source sets the column when the reader follows it.
+- **Tags stay** account-wide, for bundles and suggestions. A bundle may carry a desk suggestion;
+  following the bundle writes the column for each of its sources in that paper.
+- **Scoping:** the repository reads the column only through the paper, with `user_id`, as today.
+- **Supersedes** "A source's desk is a source tag" in plan §8.0 ("Desks, decided").
