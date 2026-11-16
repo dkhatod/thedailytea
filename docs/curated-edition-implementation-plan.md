@@ -565,6 +565,16 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
   about two pages' worth (a provisional number), then one line per source for the rest
   (`BBC News, 31 more`), each opening that source's items in the reader. Every item stays
   reachable; none is printed twice.
+- **A video lead's pairing is on the cover** *(owner, 16 November)*: under a video that leads,
+  the cover prints its pairing (`Also from BBC News` and its items) beneath the still. When
+  the cover cannot fit it, those items become rundown rows; they never open page 2.
+- **Print a fact once** *(owner, 16 November)*: every label, line and number prints once, in
+  the place a reader looks for it. A label that repeats a fact the page already shows goes.
+- **Direction** *(owner, 16 November)*: emphasis is the product (a few things get much more
+  room, and the reader can see why); the paper has tempo (after a long read, something light;
+  never two dense notice pages in a row); one grid, matched to the mockup exactly; the
+  source's words cleaned, never rewritten; decisions shown quietly. Covers that vary with the
+  day (one picture, a typographic cover, a grid) come after step 6.
 - **Parity rule:** no line over 1 px on a frozen fixture; at most one line in 200 over 1 px
   on real corpus text.
 
