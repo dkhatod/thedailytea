@@ -22,10 +22,17 @@ browser; there is no build step.
 | `check.mjs` | 3 | The shared checker. `node check.mjs <file.html>`. It states the `data-` attributes it needs at the top. | current; passes on `magazine.html`, reports 16 failures on `edition.html` (page kit §11), fails on `paged-feature.html` as it should |
 | `desks.html` | 6 | **Proposed.** One edition as desks (design §14, ADR-0092): contents, News (briefing), Local (agenda), Watching (watch grid), Long reads (feature), More (digest), and a phone agenda. Hand-placed, static, fictional. Not run through `check.mjs`. |
 | `settings-v3.html` | 6 | **Superseded by v4.** Two concepts over 10,214 synthetic sources (A paper-first, B search-first), desktop and phone; shared flatplan, desk, source, edition, look and virtualised Library. Static, fictional. Not run through `check.mjs`. |
-| `settings-v4.html` | 6 | **Proposed.** One compact concept after the owner's v3 review: when your paper arrives, one-line desks (the paper sorts), a Sources card, the Look gallery; a browse-first Library; a source sheet and the reader tap sheet with three plain treatments. Static, fictional. Not run through `check.mjs`. |
+| `settings-v4.html` | 6 | **Superseded by v5.** One compact concept after the owner's v3 review: when your paper arrives, one-line desks (the paper sorts), a Sources card, the Look gallery; a browse-first Library; a source sheet and the reader tap sheet with three plain treatments. Static, fictional. Not run through `check.mjs`. |
+| `settings-v5.html` | 6 | **Proposed, awaiting the owner.** The v4 concept after the owner's v4 review: the Library opens with a prominent search box and quick-filter chips (changed by you, needs attention, starred, failing, desk, kind, bundle) and the browse groups under them; arrival and desks sit side by side, a length reads in minutes first (`Weekdays · 07:00 · 20 min`) and the editor offers 10 / 20 / 45 / 60 or custom; each desk row carries a 36 × 48 drawing of the page its format prints and the desk sheet picks a format by picture; desks are generated (News, Local, Watching, Listening, Long reads, then More), one grey hint line for an absent desk, and Add a desk takes kinds, a bundle or chosen sources; the source sheet has one row per paper (checkbox · paper · desk · treatment, treatment per paper); a bundle is one unit, removed with Undo; the reader tap sheet keeps the three plain treatments. Static, fictional. Not run through `check.mjs`. | current |
 
 ## What the owner said
 
+- Round 6, on `settings-v4.html` (16 November): the Library opens with search and quick filters
+  as in v3; a length reads as minutes first and the cut's name is optional; arrival and desks
+  sit side by side on a wide screen and stack on a phone, both compact; each desk shows what it
+  looks like as a small drawing of its format, and a desk appears only when the paper has
+  sources for it; a Listening desk joins the defaults; the source sheet is one row per paper.
+  Recorded in plan §8.0.
 - Round 1: "It's not supposed to be a webpage." Pages that the reader turns, and no airy
   gaps unless they feel intentional.
 - Round 2, on `paged-feature.html`: likes the Weekend magazine and its back page of what

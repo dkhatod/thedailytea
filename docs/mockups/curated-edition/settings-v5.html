@@ -1,0 +1,948 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Daily Tea — settings v5</title>
+<link href="fonts.css" rel="stylesheet">
+<!--
+  Step 6 mockup v5 (plan §8.0 "Settings v4 review"; TASK-DK0392). One file, static, no build.
+  Built from settings-v4.html. What the owner's v4 review changed:
+    · the Library opens with a prominent search box and quick-filter chips; the browse groups sit
+      under them and give way to the list when something is typed or a chip is on
+    · a length reads as minutes first (`Weekdays · 07:00 · 20 min`); a cut's name is small and
+      optional; the row editor offers minutes (10 / 20 / 45 / 60 or custom), not named presets
+    · arrival and desks sit side by side on a wide screen, stacked on a phone, and both are compact
+    · each desk row carries a small drawing of its format (briefing, agenda, watch grid, feature,
+      digest); the desk sheet shows it large and you pick a format by picture
+    · desks are generated (News, Local, Watching, Listening, Long reads, then More). A desk shows
+      only when the paper has sources for it; an absent one leaves one grey hint line. Add a desk.
+    · fixes: one row per paper in the source sheet (checkbox · paper · desk menu, treatment in the
+      same row, per paper); no cost line in the header; the Library names the paper and counts only
+      that paper's sources; bulk actions are Remove from paper / Move to desk / List only; no chips
+      over the Look gallery; a bundle is one unit and Undo comes from the toast; a desk can be added
+      with chosen sources; a phone sheet is as wide as the phone.
+  Reused from v4/v3: the seeded 10,214-source generator, fonts, colours, the Look gallery, the
+  virtualised list, the reader tap sheet. Nothing is saved. All names are fictional.
+-->
+<style>
+  :root{
+    --stock:#31423a; --accent:#9c7538; --paper:#f2eee4; --ink:#1b221f; --chalk:#efe9db; --soft:#d8b276;
+    --rule:color-mix(in srgb,var(--ink) 18%,transparent);
+    --muted:color-mix(in srgb,var(--ink) 66%,transparent);
+    --display:"curated-fraunces-600-opsz44",Georgia,"Times New Roman",serif;
+    --light:"curated-fraunces-400-opsz44",Georgia,serif;
+    --text:"curated-newsreader-400-opsz16",Georgia,"Times New Roman",serif;
+    --text-i:"curated-newsreader-400i-opsz16",Georgia,serif;
+    --chrome:#1a1e1b; --stage:#cbc6ba; --ease:cubic-bezier(.23,1,.32,1); --bad:#a0402f;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--stage)}
+  body{font:400 16px/1.35 var(--text);color:var(--ink);-webkit-font-smoothing:antialiased}
+  button,select,input{font:inherit;color:inherit}
+  button{cursor:pointer}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+  /* ---------- the bar and the try-list ---------- */
+  .bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;min-height:48px;padding:6px 16px;background:var(--chrome);color:#dbd6c9;font:400 12px/1 var(--text)}
+  .wm{font:600 19px/1 var(--display);color:#f2ede0;white-space:nowrap}
+  .dk{display:flex;gap:2px;background:#232823;border-radius:2px;padding:2px;align-items:center}
+  .dk button{font:600 12px/1 var(--display);color:#aaa596;background:none;border:0;padding:7px 11px;border-radius:1px;white-space:nowrap}
+  .dk button:hover{color:#f2ede0}.dk button[aria-pressed=true]{background:#3b423b;color:#f6f1e5}
+  .dk .l{color:#84877d;padding:0 6px 0 8px}
+  .try{background:#232823;color:#dbd6c9;padding:8px 16px;font:400 13px/1.3 var(--text)}
+  .try summary{cursor:pointer;font:600 12px var(--display);letter-spacing:.06em;text-transform:uppercase;color:#aaa596}
+  .try ol{margin:8px 0 2px;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px 22px}
+  .try li{cursor:pointer}
+  .try li::before{content:"○ ";color:#84877d}.try li.ok::before{content:"● ";color:var(--soft)}.try li.ok{color:#f6f1e5}
+
+  /* ---------- the stage and the app ---------- */
+  .stage{display:flex;justify-content:center;padding:22px 12px 60px}
+  .app{container:app/inline-size;position:relative;background:var(--paper);width:min(1120px,100%);box-shadow:0 20px 50px -26px #000a}
+  .app[data-w=phone]{width:390px;min-height:844px;border-radius:30px;border:11px solid #0c0e0d;box-shadow:0 30px 60px -30px #000b}
+  .pad{padding:26px 38px 60px}
+  h1,h2,h3{margin:0}
+  .kick{font:600 12px/1.2 var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+  .muted{color:var(--muted)}.num{font-variant-numeric:lining-nums tabular-nums}
+
+  /* the app's own top navigation: Papers · Library */
+  .nav{display:flex;align-items:baseline;gap:22px;padding:0 0 14px;border-bottom:1px solid var(--rule);margin-bottom:18px}
+  .nav a{font:600 15px/1 var(--display);color:var(--muted);text-decoration:none;padding:0 0 3px;border-bottom:2px solid transparent}
+  .nav a[aria-current=page]{color:var(--ink);border-bottom-color:var(--accent)}
+  .nav a:hover{color:var(--ink)}
+
+  /* small controls */
+  .seg{display:inline-flex;border:1px solid var(--rule);border-radius:2px;overflow:hidden;background:var(--paper);flex:none}
+  .seg button{background:none;border:0;border-right:1px solid var(--rule);padding:7px 12px;font:600 12.5px/1.1 var(--display);white-space:nowrap;transition:background 140ms var(--ease)}
+  .seg button:last-child{border:0}.seg button:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+  .seg button[aria-pressed=true]{background:var(--stock);color:var(--chalk)}
+  .sel{background:#fff8;border:1px solid var(--rule);border-radius:2px;padding:6px 8px;font:600 12.5px var(--display);min-width:0;max-width:100%}
+  .btn{background:none;border:1px solid var(--rule);border-radius:2px;padding:7px 12px;font:600 12.5px/1.1 var(--display);white-space:nowrap}
+  .btn:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+  .btn.go{background:var(--stock);color:var(--chalk);border-color:var(--stock)}
+  .btn.bad{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,transparent)}
+  .btn.bad:hover{background:color-mix(in srgb,var(--bad) 10%,transparent)}
+  .btn[aria-pressed=true]{background:var(--stock);color:var(--chalk);border-color:var(--stock)}
+  .link{background:none;border:0;padding:0;font:600 12.5px var(--display);color:var(--accent);border-bottom:1px solid currentColor}
+  .chip{display:inline-flex;gap:8px;align-items:center;font:600 12.5px/1 var(--display);padding:7px 12px;border-radius:99px;background:var(--stock);color:var(--chalk);white-space:nowrap}
+  .chip.ghost{background:none;color:var(--accent);border:1px dashed var(--accent)}
+  .i{position:relative;display:inline-grid;place-items:center;width:17px;height:17px;border:1px solid var(--muted);border-radius:50%;background:none;color:var(--muted);font:italic 600 11px/1 var(--text);padding:0;vertical-align:2px}
+  .i:focus::after,.i:hover::after{content:attr(data-help);position:absolute;z-index:9;left:50%;top:22px;transform:translateX(-50%);width:220px;background:var(--chrome);color:#dbd6c9;font:400 13px/1.35 var(--text);font-style:normal;padding:8px 10px;border-radius:2px;text-align:left}
+
+  /* section shell */
+  .sec>.hd{display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-bottom:1px solid var(--rule);padding-bottom:6px;margin-bottom:2px}
+  .sec>.hd h2{font:600 19px/1.1 var(--display)}
+  .sec>.hd .r{font:400 12.5px var(--text);color:var(--muted);white-space:nowrap}
+
+  /* paper header */
+  .ph{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 20px;border-bottom:3px solid var(--ink);padding-bottom:10px}
+  .ph h1{font:600 44px/.96 var(--display);letter-spacing:-.015em;margin-top:4px}
+  .ph .m{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+
+  /* arrival and desks, side by side on a wide screen */
+  .cols{display:grid;grid-template-columns:minmax(0,322px) minmax(0,1fr);gap:0 46px;align-items:start;margin-top:26px}
+  .cols>.col{min-width:0}
+
+  /* when your paper arrives: one line per arrival */
+  .er{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 9px;width:100%;background:none;border:0;border-bottom:1px solid var(--rule);padding:11px 0;text-align:left;font:600 15.5px/1.25 var(--display)}
+  .er:hover .t{color:var(--accent)}
+  .er .sep::before{content:"·";color:var(--muted);font-weight:400;margin-right:9px}
+  .er .nm2{font:400 12.5px var(--text);color:var(--muted)}
+  .er .x{color:var(--muted);font-size:13px;margin-left:auto}
+  .add{background:none;border:0;padding:12px 0;font:600 14px var(--display);color:var(--accent)}
+
+  /* desks: drawing + one line */
+  .drow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1px 12px;align-items:center;width:100%;background:none;border:0;border-bottom:1px solid var(--rule);padding:8px 0;text-align:left}
+  .drow:hover .dn{color:var(--accent)}
+  .drow .art{grid-row:1/3;color:var(--ink)}
+  .drow .dn{font:600 18px/1.15 var(--display);display:flex;align-items:baseline;gap:8px}
+  .drow .dinfo{grid-column:2;font:400 13px var(--text);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .drow .dinfo b{font:600 13px var(--text);color:var(--ink)}
+  .drow .who{color:var(--muted)}
+  .drow.hid .dn,.drow.hid .how{opacity:.45;text-decoration:line-through}
+  .drow .hidtag{font:600 10.5px var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--bad)}
+  .hint{display:flex;align-items:baseline;gap:9px;padding:11px 0;border-bottom:1px solid var(--rule);font:400 13px var(--text);color:var(--muted)}
+  .hint .art{color:var(--muted);opacity:.5}
+
+  /* a desk's format drawn as a page */
+  .art{display:block;flex:none}
+  .art svg{display:block}
+
+  /* sources card */
+  .srcard{display:flex;flex-direction:column;align-items:flex-start;gap:14px;background:var(--stock);color:var(--chalk);padding:20px 22px;margin-top:12px}
+  .srcard .b{font:600 27px/1.05 var(--display)}
+  .srcard .h{font:400 13.5px var(--text);color:#cfc9b8;margin-top:5px}
+  .srcard .btn.go{background:var(--chalk);color:var(--stock);border-color:var(--chalk)}
+
+  /* look */
+  .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:14px;margin-top:14px}
+  .gt{background:none;border:0;padding:0;text-align:left;display:flex;flex-direction:column;gap:6px}
+  .gt .nmx{font:600 13.5px/1.1 var(--display)}.gt small{display:block;font:400 12px var(--text);color:var(--muted)}
+  .gt .lead{box-shadow:0 1px 0 #0002,0 8px 18px -12px #0008;outline:2px solid transparent;outline-offset:2px;transition:transform 160ms var(--ease),outline-color 160ms}
+  .gt:hover .lead{transform:translateY(-2px)}
+  .gt[aria-pressed=true] .lead{outline-color:var(--accent)}
+  .lead{aspect-ratio:3/4;background:var(--bg);color:var(--ink);position:relative;overflow:hidden;padding:10px;display:flex;flex-direction:column;gap:6px;font-family:var(--display)}
+  .lead .ms{font:600 7px/1 var(--display);letter-spacing:.14em;text-transform:uppercase;color:var(--ac)}
+  .lead .pc{background:linear-gradient(160deg,var(--ac),var(--pc2));opacity:.85;height:36%}
+  .lead h4{margin:0;font:var(--hw,600) 14px/1 var(--display);letter-spacing:-.01em}
+  .lead p{margin:0;font:400 7.5px/1.3 var(--text);opacity:.75}
+  .lead.l-split{flex-direction:row;flex-wrap:wrap;align-content:flex-start}.lead.l-split .ms{width:100%}.lead.l-split h4{flex:1 1 55%}.lead.l-split .pc{flex:0 0 36%;height:44%;order:2}.lead.l-split p{width:100%;order:3}
+  .lead.l-full{padding:0;justify-content:flex-end}.lead.l-full .pc{position:absolute;inset:0;height:auto;opacity:1}.lead.l-full .ms,.lead.l-full h4,.lead.l-full p{position:relative;padding:0 10px;color:#fff}.lead.l-full h4{font-size:15px}.lead.l-full .ms{position:absolute;top:9px;left:0;color:#fffd}.lead.l-full p{padding-bottom:10px}
+  .lead.l-type{justify-content:center}.lead.l-type .pc{display:none}.lead.l-type h4{font-size:19px;line-height:1.02}
+
+  /* Library */
+  .libhead{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 20px;border-bottom:3px solid var(--ink);padding-bottom:10px}
+  .libhead h1{font:600 44px/1.04 var(--display);letter-spacing:-.015em}
+  .libhead .in{font:400 14px var(--text);color:var(--muted);margin-top:7px}
+  .lsearch{width:100%;margin:16px 0 0}
+  .lsearch input{width:100%;background:#fff;border:1px solid var(--ink);border-radius:2px;padding:13px 15px;font:400 19px var(--text)}
+  .fl{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:10px 0 0}
+  .fl .tg{background:none;border:1px solid var(--rule);border-radius:99px;padding:6px 12px;font:600 12.5px/1 var(--display);white-space:nowrap}
+  .fl .tg:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+  .fl .tg[aria-pressed=true]{background:var(--stock);color:var(--chalk);border-color:var(--stock)}
+  .fl .tg small{font:400 11.5px var(--text);opacity:.8;margin-left:4px}
+  .fl .tg.att[aria-pressed=true]{background:var(--bad);border-color:var(--bad)}
+  .fl .sel{padding:6px 8px}
+
+  .grp .hd{display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-bottom:1px solid var(--rule);padding-bottom:5px;margin:24px 0 2px}
+  .grp .hd h2{font:600 18px/1.1 var(--display)}
+  .grp .hd span{font:400 13px var(--text);color:var(--muted)}
+  .grow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 14px;align-items:baseline;width:100%;background:none;border:0;border-bottom:1px solid var(--rule);padding:11px 0;text-align:left}
+  .grow .gn{font:600 17px/1.15 var(--display)}
+  .grow:hover .gn{color:var(--accent)}
+  .grow .gs{font:400 13.5px var(--text);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .grow .gc{font:600 14px var(--display);color:var(--muted)}
+
+  .lbar{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 16px;padding:16px 0 12px;border-bottom:1px solid var(--rule)}
+  .lbar .ttl{font:600 24px/1.1 var(--display)}
+  .lbar .ttl small{font:400 14px var(--text);color:var(--muted);margin-left:10px}
+  .unit{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;background:#faf7ef;border:1px solid var(--rule);padding:12px 14px;margin:14px 0 4px}
+  .unit .un{font:600 17px/1.15 var(--display)}.unit .us{font:400 13.5px var(--text);color:var(--muted)}
+  .unit .acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-left:auto;border-left:1px solid var(--rule);padding-left:14px}
+  .unit .lb{font:600 11px var(--display);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+  .bulk{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:9px 0;border-bottom:1px solid var(--rule);position:sticky;top:0;background:var(--paper);z-index:3}
+  .bulk .scope{font:600 13.5px var(--display);margin-right:auto}
+  .vl{position:relative;overflow:auto;height:min(56vh,calc(var(--rh,58px)*9));border-bottom:1px solid var(--rule)}
+  .vl .in{position:relative}
+  .vl .srow{position:absolute;left:0;right:0}
+  .stat{font-size:13px;color:var(--muted);padding:8px 0;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .none{padding:26px 0;color:var(--muted);font:400 17px var(--text-i)}
+
+  .srow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:4px 16px;align-items:center;padding:0 2px;border-bottom:1px solid var(--rule);height:var(--rh,58px)}
+  .srow:not(:has(.ck)){grid-template-columns:minmax(0,1fr) auto auto}
+  .srow .nm{min-width:0;line-height:1.2;background:none;border:0;padding:0;text-align:left}
+  .srow .nm b{font:600 16px/1.15 var(--display);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .srow .nm small{display:block;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .srow .nm:hover b{color:var(--accent)}
+  .srow .mt{font:400 13.5px var(--text);color:var(--muted);white-space:nowrap}
+  .srow .mt em{font-style:normal;color:var(--bad);font-weight:600}
+  .srow .tr{min-width:118px;text-align:right;font:600 12.5px var(--display);color:var(--muted);white-space:nowrap}
+  .srow .st{color:var(--accent);font-size:12px;margin-right:4px}
+  .ck{width:17px;height:17px;accent-color:var(--stock)}
+
+  /* reader */
+  .readerwrap{display:flex;justify-content:center;padding:6px 0 10px}
+  .rframe{position:relative;display:flex;flex-direction:column;width:372px;height:672px;overflow:hidden;background:var(--paper);border-radius:26px;border:9px solid #0c0e0d;box-shadow:0 26px 50px -26px #000b}
+  .rpage{position:relative;flex:1;min-height:0;overflow:hidden;padding:20px 20px 0;display:flex;flex-direction:column;gap:10px;font-family:var(--display)}
+  .rpage .mast{font:600 26px/1 var(--display);text-align:center;letter-spacing:-.01em}
+  .rpage .rh{display:flex;justify-content:space-between;font:600 8.5px/1 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--accent);border-top:1px solid var(--ink);border-bottom:1px solid var(--ink);padding:5px 0;margin-top:2px}
+  .rpage h3{font:600 24px/1.02 var(--display);letter-spacing:-.015em}
+  .rpage .by{display:flex;align-items:center;gap:7px;font:400 12px var(--text);color:var(--muted)}
+  .rpage .by button{background:none;border:0;border-bottom:1px solid var(--accent);padding:0 0 1px;font:600 12px var(--display);color:var(--ink)}
+  .rpage .pic{flex:none;height:132px;background:linear-gradient(150deg,#9c7538,#3b3f35);opacity:.85}
+  .rpage p{margin:0;font:400 12.5px/1.42 var(--text);column-count:2;column-gap:14px;text-align:left;hyphens:auto;color:var(--ink)}
+  .rpage p::first-letter{font:600 30px/1 var(--display);float:left;padding:2px 4px 0 0}
+  .rpage .fade{position:absolute;left:0;right:0;bottom:0;height:64px;background:linear-gradient(transparent,var(--paper))}
+  .rsheet{position:relative;flex:none;background:var(--paper);border-top:2px solid var(--ink);box-shadow:0 -16px 40px -22px #000a;padding:16px 18px 18px;display:flex;flex-direction:column;gap:11px;animation:up 240ms var(--ease)}
+  @keyframes up{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
+  .rsheet .rt{font:600 19px/1.1 var(--display)}
+  .rsheet .rs{font:400 12.5px var(--text);color:var(--muted)}
+  .rsheet .seg{display:flex;flex-direction:column;border-radius:2px}
+  .rsheet .seg button{border-right:0;border-bottom:1px solid var(--rule);text-align:left;padding:11px 13px;font-size:14px}
+  .rsheet .seg button:last-child{border-bottom:0}
+  .rsheet .two{display:flex;gap:8px}
+  .rsheet .two .btn{flex:1;padding:10px 12px;font-size:14px}
+
+  /* sheets (overlay) */
+  .ov{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center}
+  .ov .scrim{position:absolute;inset:0;background:#12160ecc}
+  .sheet{position:relative;width:min(520px,100%);background:var(--paper);box-shadow:0 -18px 60px -20px #000c;padding:20px 22px 24px;display:flex;flex-direction:column;gap:14px;max-height:90vh;overflow:auto;animation:up 220ms var(--ease)}
+  .sheet .sh{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+  .sheet .sh b{font:600 22px/1.1 var(--display)}
+  .sheet .sh button{background:none;border:0;font:600 13px var(--display);color:var(--muted)}
+  .sheet .sub{font:400 14px var(--text);color:var(--muted);margin-top:-8px}
+  .sheet .grp{display:flex;flex-direction:column;gap:9px;border-top:1px solid var(--rule);padding-top:13px}
+  .sheet .lb{font:600 11.5px/1 var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .sheet .row{display:flex;align-items:center;gap:8px}
+  .sheet .acts{display:flex;gap:10px;flex-wrap:wrap;border-top:1px solid var(--rule);padding-top:14px}
+  .sheet .acts .btn{padding:10px 13px;font-size:13.5px}
+  .sheet .acts .sp{margin-left:auto}
+  .txt{background:#fffb;border:1px solid var(--rule);border-radius:2px;padding:9px 11px;font:400 16px var(--display);width:100%;min-width:0}
+  /* one row per paper: checkbox · paper · desk menu · treatment menu */
+  /* on a phone a sheet is as wide as the phone, so its rows stack */
+  body[data-w=phone] .sheet{width:390px}
+  body[data-w=phone] .prow{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  body[data-w=phone] .prow .pick{grid-column:1/-1}
+  body[data-w=phone] .prow select{max-width:none}
+  body[data-w=phone] .fmts{grid-template-columns:repeat(3,minmax(0,1fr))}
+  /* the reader is the phone, so it fills the frame */
+  body[data-w=phone] .readerwrap{padding:0}
+  body[data-w=phone] .rframe{width:100%;height:844px;border:0;border-radius:0;box-shadow:none}
+  .prow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px 10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--rule)}
+  .prow .pick{display:flex;align-items:center;gap:9px;font:400 14.5px var(--text);cursor:pointer;min-width:0}
+  .prow .pick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .prow select{max-width:170px}
+  .prow.off{opacity:.5}
+  /* format chosen by picture */
+  .fmts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+  .fmt{background:none;border:1px solid var(--rule);border-radius:2px;padding:10px 6px 8px;display:flex;flex-direction:column;align-items:center;gap:7px;color:var(--ink)}
+  .fmt:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+  .fmt[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+  .fmt b{font:600 11.5px/1.1 var(--display);text-align:center}
+  .bigart{display:flex;justify-content:center;padding:2px 0 6px;color:var(--ink)}
+  .chips{display:flex;flex-wrap:wrap;gap:7px}
+  .chips .tg{background:none;border:1px solid var(--rule);border-radius:99px;padding:6px 12px;font:600 12.5px/1 var(--display)}
+  .chips .tg[aria-pressed=true]{background:var(--stock);color:var(--chalk);border-color:var(--stock)}
+  /* chosen sources: a short search over the account, a few rows at a time */
+  .picklist{margin-top:9px;border:1px solid var(--rule);background:#fffb}
+  .picklist .srch{width:100%;border:0;border-bottom:1px solid var(--rule);padding:9px 11px;font:400 15px var(--text);background:none}
+  .picklist .rows{max-height:204px;overflow:auto}
+  .picklist label{display:flex;gap:9px;align-items:center;padding:7px 11px;border-bottom:1px solid var(--rule);font:400 13.5px var(--text);cursor:pointer}
+  .picklist label:last-child{border:0}
+  .picklist label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .picklist .more{padding:7px 11px;font:400 12.5px var(--text);color:var(--muted)}
+
+  /* the change toast with Undo */
+  .toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;background:var(--chrome);color:#f2ede0;font:600 13px var(--display);padding:10px 14px;border-radius:99px;box-shadow:0 10px 30px -12px #000b}
+  .toast button{background:none;border:0;color:var(--soft);font:600 13px var(--display);padding:0}
+
+  /* narrow container: phone, or a narrow window */
+  @container app (max-width:760px){
+    .pad{padding:16px 14px 50px}
+    .nav{gap:16px;margin-bottom:14px}
+    .ph h1{font-size:30px}
+    .cols{grid-template-columns:1fr;gap:26px 0}
+    .er{font-size:15px;padding:10px 0}
+    .drow{padding:8px 0}
+    .libhead h1{font-size:32px}
+    .lsearch input{font-size:16px;padding:11px 13px}
+    .srcard{padding:18px}
+    .srcard .b{font-size:24px}
+    .grow{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto}
+    .grow .gs{grid-row:2;grid-column:1/-1;white-space:normal}
+    .srow{grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;gap:2px 12px;padding:9px 2px;height:auto}
+    .srow:not(:has(.ck)){grid-template-columns:minmax(0,1fr) auto}
+    .srow .nm{grid-row:1;grid-column:2}
+    .srow .tr{grid-row:1;grid-column:3;justify-self:end;min-width:0}
+    .srow .mt{grid-row:2;grid-column:2/-1}
+    .srow:not(:has(.ck)) .nm{grid-column:1}
+    .srow:not(:has(.ck)) .mt{grid-column:1/-1}
+    .drow .who{display:none}
+    .vl{height:calc(var(--rh,76px)*5)}
+    .unit{flex-direction:column;align-items:flex-start}
+    .unit .acts{margin-left:0;border-left:0;padding-left:0;border-top:1px solid var(--rule);padding-top:10px;width:100%}
+    .rframe{width:100%;max-width:332px;height:600px;border-radius:22px;border-width:7px}
+    .try ol{flex-direction:column}
+    .prow{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+    .prow .pick{grid-column:1/-1}
+    .prow select{max-width:none}
+    .fmts{grid-template-columns:repeat(3,minmax(0,1fr))}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <span class="wm">The Daily Tea</span>
+  <div class="dk" role="group" aria-label="Screen"><span class="l">Screen</span>
+    <button data-act="screen" data-v="paper" aria-pressed="true">Paper settings</button>
+    <button data-act="screen" data-v="library" aria-pressed="false">Library</button>
+    <button data-act="screen" data-v="reader" aria-pressed="false">Reader</button></div>
+  <div class="dk" role="group" aria-label="Width"><span class="l">Width</span>
+    <button data-act="width" data-v="desk" aria-pressed="true">Desktop</button>
+    <button data-act="width" data-v="phone" aria-pressed="false">Phone</button></div>
+  <span style="margin-left:auto;color:#84877d" id="scale"></span>
+</div>
+<details class="try" open><summary>Try these</summary><ol id="try"></ol></details>
+<div class="stage"><div class="app" id="app" data-w="desk"></div></div>
+<div id="ov"></div>
+<div id="toast"></div>
+
+<script>
+/* ============================================================== data: seeded, synthetic, 10,214 sources */
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const R=rng(20261116), pick=a=>a[R()*a.length|0];
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=R()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+const N=10214, KINDS=['Article','Video','Podcast','Events'];
+const PRE='Harbour Pier Field Quiet Salt Copper Northern Slow Little Open Marsh Lantern Granite Orchard Tidal Paper Cinder Hollow Brass Wren Alder Quay Fen Atlas Kestrel Maple Signal Thistle Meridian Cedar Ember Flint Gable Heron Ivory Juniper Knot Linden Moss Nettle Oak Plover Rook Sedge Tern Umber Vale Willow Yarrow'.split(' ');
+const NOUN=[['Notes','Dispatch','Weekly','Journal','Review','Letters','Ledger','Almanac','Bulletin','Digest','Post','Courier','Gazette','Chronicle','Sketchbook','Field Guide','Quarterly','Wire','Dispatches','Record','Report','Column','Brief','Standard'],
+  ['Workshop','Channel','Films','Studio','Lab','Tapes','Reels','Walks','Sessions','Cuts','Live','Archive','Screen','Bench'],['Cast','Radio','Hour','Podcast','Talks','FM','Audio','Conversations'],['Listings','Events','Diary','Calendar','Box Office','Rota','Programme']];
+const SUF=['','',' North',' South',' East',' West',' Vale',' Row',' Hill',' Bay',' Cross',' Works'];
+const FIRST='Ines Mara Dhruv Tomas Priya Lena Omar Siv Hana Jonas Aiko Remy Noor Felix Wren Ada Ivo Leah Kofi Mina Otto Sana Teo Vera Yusuf Zara Anika Bruno Cleo Dario Elin Gus Ilse Kai Lior Maeve Niko Odile Pablo Rhea'.split(' ');
+const LAST='Varga Okonkwo Haldane Ferreira Lindqvist Moreau Adeyemi Kowal Brandt Sato Quill Ibarra Nakamura Petrov Rowe Santos Thorne Ueda Voss Weir Xu Yeo Ziegler Abbott Bell Crane Dunmore Eliot Frost Grayson Hale Iyer Joss Keane Lund Marsh Nolan Orr Pike Reyes'.split(' ');
+const BUNDLES=[null,{n:'Feedly export',k:0,c:2000},{n:'Hacker blogs',k:0,c:310},{n:'Newsroom pack',k:0,c:120},{n:'Maker video',k:1,c:140},{n:'City listings',k:3,c:60},{n:'Podcast starter',k:2,c:85}];
+/* TAG: the desk the source states for itself (ADR-0092). 0 News · 1 Local · 2 Watching · 3 Long reads */
+const PLANT=[ /* the names the paper's pages already use (desks.html) */
+ ['Slow Workshop',1,'Remy Quill',2],['Pier Nine',0,'Tomas Haldane',0],['Harbour Notes',0,'Siv Lindqvist',0],['Field & Ledger',0,'Mara Okonkwo',3],
+ ['Cartograph Dev Log',1,'Kai Voss',2],['Small Presses',0,'Odile Moreau',0],['Long Way Round',0,'Ines Varga',3],['Edge Case',0,'Ines Varga',3]];
+const S={name:new Array(N),writer:new Array(N),kind:new Uint8Array(N),bundle:new Uint8Array(N),tag:new Uint8Array(N),
+  wk:new Float32Array(N),today:new Uint8Array(N),quiet:new Uint8Array(N),fail:new Uint8Array(N),gone:new Uint8Array(N),why:{},hay:new Array(N)};
+const TAGNAME=['News','Local','Watching','Long reads'];
+const TAGALL=[3900,700,2100,3514];
+(function gen(){
+  const used=new Set(); PLANT.forEach(p=>used.add(p[0].toLowerCase()));
+  const left=[7600,1600,700,314]; PLANT.forEach(p=>left[p[1]]--);
+  const rest=shuffle(left.flatMap((c,k)=>Array(c).fill(k))); const all=PLANT.map(p=>p[1]).concat(rest);
+  for(let i=0;i<N;i++){
+    S.kind[i]=all[i];
+    if(i<PLANT.length){S.name[i]=PLANT[i][0];S.writer[i]=PLANT[i][2]}
+    else{let nm,t=0;do{nm=pick(PRE)+' '+pick(NOUN[S.kind[i]])+pick(SUF);if(++t>40)nm+=' '+(R()*90+10|0)}while(used.has(nm.toLowerCase()));used.add(nm.toLowerCase());S.name[i]=nm;S.writer[i]=pick(FIRST)+' '+pick(LAST)}
+    S.wk[i]=Math.round(Math.pow(10,R()*2.3-.7)*10)/10;
+  }
+  // bundles: take members from the unplanted pool of their kind
+  const pool=k=>shuffle([...Array(N).keys()].filter(i=>i>=PLANT.length&&S.kind[i]===k));
+  const pools=[pool(0),pool(1),pool(2),pool(3)];
+  BUNDLES.forEach((b,bi)=>{if(!b)return;for(let j=0;j<b.c;j++)S.bundle[pools[b.k].pop()]=bi});
+  // tags: the planted ones first, then the account's totals, led by each source's kind
+  const tagLeft=TAGALL.slice();
+  PLANT.forEach((p,i)=>{S.tag[i]=p[3];tagLeft[p[3]]--});
+  for(let i=PLANT.length;i<N;i++){
+    const k=S.kind[i], want=k===1?2:k===3?1:k===2?2:(R()<.72?0:3);
+    let t=want; if(tagLeft[t]<=0)t=[3,2,1,0].find(x=>tagLeft[x]>0);
+    if(t===undefined)t=0;
+    S.tag[i]=t; tagLeft[t]--;
+  }
+  // today's items: a source's weight decides how many of its items landed today
+  for(let i=0;i<N;i++)S.today[i]=Math.min(4,Math.round(S.wk[i]/7*(.4+R()*1.4)));
+  for(let i=0;i<N;i++)S.hay[i]=(S.name[i]+' '+S.writer[i]+' '+(BUNDLES[S.bundle[i]]?BUNDLES[S.bundle[i]].n:'')+' '+TAGNAME[S.tag[i]]+' '+KINDS[S.kind[i]]).toLowerCase();
+})();
+const WRITERS=new Map(); for(let i=0;i<N;i++){const k=S.writer[i];(WRITERS.get(k)||WRITERS.set(k,[]).get(k)).push(i)}
+const bundleIds=new Uint32Array(BUNDLES.length); const BUNDLE_OF=new Array(BUNDLES.length); for(let b=1;b<BUNDLES.length;b++)BUNDLE_OF[b]=[];
+for(let i=0;i<N;i++){const b=S.bundle[i];if(b){bundleIds[b]++;BUNDLE_OF[b].push(i)}}
+/* a favourite is a creator, so the star lives on the writer (plan §8.0) */
+const STARRED_W=new Set(['Ines Varga','Mara Okonkwo','Kai Voss','Odile Moreau']);
+const starred=i=>STARRED_W.has(S.writer[i]);
+
+/* ---- desks: generated to cover the basics, so every source lands somewhere ---- */
+const DESKS=[
+  {k:'news',   n:'News',       f:'briefing', how:'Other articles',              hint:'news sources', test:i=>S.kind[i]===0&&S.tag[i]!==3},
+  {k:'local',  n:'Local',      f:'agenda',   how:'Events',                      hint:'events',       test:i=>S.kind[i]===3},
+  {k:'watch',  n:'Watching',   f:'watch',    how:'Videos and episodes',         hint:'videos',       test:i=>S.kind[i]===1},
+  {k:'listen', n:'Listening',  f:'watch',    how:'Podcasts, albums and tracks', hint:'podcasts',     test:i=>S.kind[i]===2},
+  {k:'long',   n:'Long reads', f:'feature',  how:'Articles over 15 min',        hint:'long articles',test:i=>S.kind[i]===0&&S.tag[i]===3}];
+const MORED=DESKS.length; /* index of More, the digest that takes the rest */
+const FORMATS={briefing:'Briefing',agenda:'Agenda',watch:'Watch grid',feature:'Feature',digest:'Digest'};
+const ITEMS_PER_PAGE={briefing:12,agenda:8,watch:6,feature:3,digest:20};
+const MINUTES=[10,20,45,60];
+const deskKey=d=>d===MORED?'more':(d>=100?'x'+d:(DESKS[d]?DESKS[d].k:'-'));
+function deskName(p,d){
+  if(d>=100){const x=p.extra[d-100];return x?x.name:'Desk'}
+  const rec=p.desk[deskKey(d)];
+  if(rec&&rec.name)return rec.name;
+  return d===MORED?'More':(DESKS[d]?DESKS[d].n:'—');
+}
+function fmtOf(p,d){
+  if(d>=100){const x=p.extra[d-100];return x?x.fmt:'digest'}
+  const rec=p.desk[deskKey(d)];
+  return (rec&&rec.fmt)||(d===MORED?'digest':DESKS[d].f);
+}
+const deskHow=(p,d)=>{
+  if(d>=100){const x=p.extra[d-100];if(!x)return'';if(x.sources&&x.sources.length)return`${x.sources.length} chosen sources`;if(x.bundle!=='')return BUNDLES[+x.bundle].n;
+    return x.kinds.length?x.kinds.map(k=>KINDS[k]).join(', '):'Chosen sources'}
+  return d===MORED?'Everything else':(DESKS[d]?DESKS[d].how:'');
+};
+const TREAT={'-1':'List only',0:'Paper decides',1:'Always feature'};
+
+function makePaper(name,short,eds){
+  return {name,short,eds,style:'paper',inp:new Uint8Array(N),own:new Int8Array(N).fill(-1),
+    treat:new Int8Array(N),desk:{},extra:[],order:[0,1,2,3,4,DESKS.length]};
+}
+const P1=makePaper('The Daily Tea · Dhruv','Dhruv',[{days:'Weekdays',time:'07:00',min:20,name:'Morning tea'},{days:'Saturday',time:'08:00',min:45,name:''}]);
+const P2=makePaper('Work reading','Work reading',[{days:'Weekdays',time:'12:00',min:10,name:''}]);
+const PAPERS=[P1,P2]; let P=P1;
+(function link(){
+  // paper 1 takes 4,000 articles, 1,000 videos and 527 podcasts — no events, so Local is absent
+  const byKind=[[],[],[],[]]; for(let i=PLANT.length;i<N;i++)byKind[S.kind[i]].push(i);
+  byKind.forEach(b=>shuffle(b));
+  const quota=[4000,1000,527,0];
+  PLANT.forEach(p=>{P1.inp[promoIdx(p)]=1;quota[p[1]]--});
+  byKind.forEach((b,k)=>{while(quota[k]>0&&b.length){P1.inp[b.pop()]=1;quota[k]--}});
+  function promoIdx(p){return PLANT.indexOf(p)}
+  // 14 things the reader told paper 1 about: 6 treatments and 8 desk overrides
+  [[0,0,0],[1,0,0],[2,-1,-1],[3,-1,-1],[4,1,-1],[5,0,2],[6,0,3],[7,0,4]].forEach(([i,t,o])=>{P1.treat[i]=t;if(o>=0)P1.own[i]=o});
+  const free=shuffle([...Array(N).keys()].filter(i=>i>=PLANT.length&&P1.inp[i]));
+  P1.treat[free[0]]=1; P1.treat[free[1]]=1; P1.treat[free[6]]=1;
+  P1.own[free[3]]=3; P1.own[free[4]]=2; P1.own[free[5]]=0;
+  // health: 3 failing and 9 quiet, all in paper 1, so the Library's two lines add up
+  ['404 not found','timeout','not a feed'].forEach((w,j)=>{const i=free[j];S.fail[i]=1;S.why[i]=w;S.today[i]=0});
+  for(let j=10;j<19;j++){const i=free[j];S.quiet[i]=1;S.wk[i]=0;S.today[i]=0;S.why[i]=(92+R()*60|0)+' days'}
+  // paper 2: the work sources, no events and no podcasts
+  let p2=0;
+  for(let i=0;i<N;i++){const b=S.bundle[i];if((b===3||b===4)&&S.kind[i]!==3){P2.inp[i]=1;p2++}}
+  for(let i=0;i<N&&p2<420;i++)if(S.kind[i]===0&&!P2.inp[i]){P2.inp[i]=1;p2++}
+})();
+
+/* ============================================================== desks of a paper */
+/* A desk is a rule over each item's facts. The paper's order decides who claims an item first,
+   so desks partition the paper exactly: every source lands in one and only one. */
+function deskTest(p,d){
+  if(d===MORED)return()=>true;
+  if(d>=100){const x=p.extra[d-100];if(!x)return()=>false;
+    return i=>x.sources&&x.sources.length?x.sources.includes(i):(x.kinds.length===0||x.kinds.includes(S.kind[i]))&&(x.bundle===''||S.bundle[i]===+x.bundle);}
+  return DESKS[d]?DESKS[d].test:()=>false;
+}
+let AC={p:null,of:null};
+function assignment(p){
+  if(AC.p===p&&AC.of)return AC.of;
+  const of=new Int32Array(N);
+  for(let i=0;i<N;i++){let d=MORED;for(const k of p.order){if(deskTest(p,k)(i)){d=k;break}}of[i]=d}
+  AC={p,of};return of;
+}
+const autoDesk=(p,i)=>assignment(p)[i];
+const deskOf=(p,i)=>p.own[i]>=0?p.own[i]:assignment(p)[i];
+const inPaper=(p,i)=>p.inp[i]&&!S.gone[i];
+function deskStats(p,d){
+  const o={n:0,src:[],af:0,lo:0};
+  for(let i=0;i<N;i++)if(inPaper(p,i)&&deskOf(p,i)===d){o.n++;if(S.today[i])o.src.push(i);if(p.treat[i]===1)o.af++;if(p.treat[i]===-1)o.lo++}
+  return o;
+}
+const deskRowsOf=p=>p.order.filter(d=>deskStats(p,d).n>0);
+const sourcesIn=p=>{let n=0;for(let i=0;i<N;i++)if(inPaper(p,i))n++;return n};
+const failing=p=>{let n=0;for(let i=0;i<N;i++)if(inPaper(p,i)&&S.fail[i])n++;return n};
+const quietCount=p=>{let n=0;for(let i=0;i<N;i++)if(inPaper(p,i)&&S.quiet[i])n++;return n};
+const changedByYou=(p=P)=>{let n=0;for(let i=0;i<N;i++)if(inPaper(p,i)&&(p.treat[i]!==0||p.own[i]>=0))n++;return n};
+const starredIn=p=>{let n=0;for(let i=0;i<N;i++)if(inPaper(p,i)&&starred(i))n++;return n};
+
+/* ============================================================== a desk's format drawn as a page */
+function fmtArt(f,scale=1){
+  const W=36,H=48, bar=(x,y,w,h,o=0.3,r=0.6)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" opacity="${o}"/>`;
+  const tri=(cx,cy)=>`<path d="M${cx-1.6} ${cy-2.2}L${cx+2.4} ${cy}L${cx-1.6} ${cy+2.2}Z" opacity=".5"/>`;
+  let b='';
+  if(f==='briefing'){
+    b=bar(3,3,30,2.6,.5);
+    for(let k=0;k<11;k++)b+=bar(3,9+k*3.3,(k%4===3?20:30),1.2,.24);
+  } else if(f==='agenda'){
+    b=bar(3,3,30,2.6,.5);
+    for(let k=0;k<4;k++){const y=9.5+k*9.2;b+=bar(3,y,8.5,6.5,.34,1);b+=bar(14,y+1,19,1.7,.42);b+=bar(14,y+5,13,1.1,.22);}
+  } else if(f==='watch'){
+    b=bar(3,3,30,2.6,.5);
+    [[3,9.5],[19.5,9.5],[3,26],[19.5,26]].forEach(([x,y])=>{b+=bar(x,y,13.5,13,.2,1)+tri(x+6.7,y+6.5)});
+  } else if(f==='feature'){
+    b=bar(3,3,30,2.6,.5)+bar(3,9.5,30,19,.22,1);
+    b+=bar(3,31.5,26,2.6,.5)+bar(3,35.6,17,2.6,.5);
+    for(let k=0;k<3;k++)b+=bar(3,41+k*2.6,30,1.1,.22);
+  } else if(f==='digest'){
+    b=bar(3,3,30,2.6,.5);
+    for(let k=0;k<6;k++){const y=9.5+k*6;b+=`<circle cx="4.6" cy="${y+1.8}" r="1" opacity=".4"/>`+bar(8.5,y,24-k*1.5,1.5,.28);}
+  }
+  return `<svg class="art" viewBox="0 0 ${W} ${H}" width="${Math.round(W*scale)}" height="${Math.round(H*scale)}" aria-hidden="true"><rect x="0.5" y="0.5" width="${W-1}" height="${H-1}" rx="1.5" fill="none" stroke="currentColor" stroke-opacity=".22" fill="currentColor" fill-opacity=".04"/><g fill="currentColor">${b}</g></svg>`;
+}
+
+/* ============================================================== state */
+const done={feature:0,bundle:0,move:0,when:0,look:0,list:0};
+let screen='paper', last=null, sel=new Set(), rec=null;
+let lib={mode:'browse',q:'',chip:'',desk:'',kind:'',bundle:'',group:'',key:''}, F=[], libMs=0;
+function commit(label,doIt,undoIt){
+  doIt(); AC.p=null; last={label,undo:()=>{undoIt();AC.p=null;last=null;paint()}}; paint();
+}
+const nf=n=>n.toLocaleString('en-GB');
+const rate=i=>S.quiet[i]?'silent '+S.why[i]:S.wk[i]>=7?Math.round(S.wk[i]/7)+'/day':S.wk[i]>=1?S.wk[i].toFixed(1).replace('.0','')+'/wk':'~1/mo';
+
+/* ============================================================== shared pieces */
+const STYLES=[
+  {id:'paper',g:'Page',n:'Paper',s:'House style',bg:'#31423a',ink:'#efe9db',ac:'#d8b276',pc2:'#5b6e57',l:'cover'},
+  {id:'daylight',g:'Page',n:'Daylight',s:'Light stock',bg:'#f2eee4',ink:'#1b221f',ac:'#9c7538',pc2:'#c9b27a',l:'cover'},
+  {id:'quiet',g:'Page',n:'Quiet',s:'Type only',bg:'#f7f4ec',ink:'#222',ac:'#777',pc2:'#ccc',l:'type',hw:400},
+  {id:'vivid',g:'Page',n:'Vivid',s:'Colour and big pictures',bg:'#1c2a2a',ink:'#fff',ac:'#e0b26a',pc2:'#37605b',l:'full'},
+  {id:'cover',g:'Magazine',n:'Cover story',s:'Full-bleed cover',bg:'#2b2430',ink:'#fff',ac:'#e0b8a0',pc2:'#6b4a63',l:'full'},
+  {id:'grid',g:'Magazine',n:'Split',s:'Title left, picture right',bg:'#efe9db',ink:'#1b221f',ac:'#3c5680',pc2:'#b9c8e0',l:'split'}];
+const styleOf=id=>STYLES.find(s=>s.id===id);
+const leadWith=s=>`<div class="lead l-${s.l}" style="--bg:${s.bg};--ink:${s.ink};--ac:${s.ac};--pc2:${s.pc2};--hw:${s.hw||600};color:${s.ink}"><span class="ms">The Daily Tea</span><div class="pc"></div><h4>The last hand-set newspaper in the valley</h4><p>Ines Varga · 12 min</p></div>`;
+function srow(i,{ck=false,style=''}={}){
+  const t=P.treat[i];
+  return `<div class="srow" data-id="${i}" style="${style}">${ck?`<input type="checkbox" class="ck" data-act="ck" data-id="${i}" ${sel.has(i)?'checked':''} aria-label="Select ${S.name[i]}">`:''}
+    <button class="nm" data-act="sheet" data-id="${i}"><b>${starred(i)?'<span class="st">★</span>':''}${S.name[i]}</b><small>${S.writer[i]}</small></button>
+    <span class="mt num">${KINDS[S.kind[i]]} · ${S.fail[i]?`<em>failing: ${S.why[i]}</em>`:rate(i)}</span>
+    <span class="tr">${t?TREAT[t]:''}</span></div>`;
+}
+const nav=here=>`<nav class="nav"><a href="#" data-act="screen" data-v="paper" ${here==='paper'?'aria-current="page"':''}>Papers</a><a href="#" data-act="screen" data-v="library" ${here==='library'?'aria-current="page"':''}>Library</a></nav>`;
+const inName=p=>`In\u00a0${p.name.replace(/ /g,'\u00a0')}`;
+
+/* ============================================================== screen: paper settings */
+function paintPaper(){
+  return `<div class="pad">${nav('paper')}
+    <header class="ph"><div><div class="kick">Settings</div><h1>${P.name}</h1></div>
+      <div class="m"><button class="btn go" data-act="preview">Preview</button></div></header>
+    <div class="cols">
+      <div class="col sec"><div class="hd"><h2>When your paper arrives</h2></div>
+        ${P.eds.map((e,k)=>arrivalRow(e,k)).join('')}
+        <button class="add" data-act="addtime">Add a time</button>
+        <div class="sec" style="margin-top:26px"><div class="hd"><h2>Sources</h2></div>
+          <div class="srcard"><div><div class="b num">${nf(sourcesIn(P))} sources</div>
+            <div class="h num">${failing(P)} failing · ${changedByYou()} changed by you</div></div>
+          <button class="btn go" data-act="openlib">Open Library</button></div></div></div>
+      <div class="col sec"><div class="hd"><h2>Desks</h2><button class="i" data-help="A desk is how the paper is organized. The count is how many items from this desk make today's paper. Tap a row to rename it, change its format, hide it or move it.">i</button></div>
+        ${deskColumn()}</div>
+    </div>
+    <section class="sec" style="margin-top:34px"><div class="hd"><h2>Look</h2><span class="r">Today's lead page</span></div>
+      ${lookGallery()}</section></div>`;
+}
+function arrivalRow(e,k){
+  const minutes=e.min===0?'No length':`${e.min} min`;
+  return `<button class="er" data-act="wopen" data-k="${k}">
+    <span class="t">${e.days}</span><span class="t sep">${e.time}</span><span class="t sep">${minutes}</span>
+    ${e.name?`<span class="nm2">${e.name}</span>`:''}<span class="x">▸</span></button>`;
+}
+function deskColumn(){
+  const shown=deskRowsOf(P), rows=[];
+  shown.forEach(d=>rows.push(deskRow(d)));
+  const absent=[0,1,2,3,4].filter(d=>!shown.includes(d));
+  if(absent.length){const a=absent[0], nm=deskName(P,a), fm=fmtOf(P,a);
+    rows.push(`<div class="hint">${fmtArt(fm,.5)}<span>${nm} appears when you follow ${DESKS[a].hint}</span></div>`);}
+  rows.push(`<button class="add" data-act="dnew">Add a desk</button>`);
+  return rows.join('');
+}
+function deskRow(d){
+  const s=deskStats(P,d), name=deskName(P,d), fmt=fmtOf(P,d);
+  const top=s.src.slice().sort((a,b)=>S.today[b]-S.today[a]||S.wk[b]-S.wk[a]).slice(0,2).map(i=>S.name[i]);
+  const printed=ITEMS_PER_PAGE[fmt]||6;
+  const more=Math.max(0,printed-top.length);
+  const line=top.length?`<b>${printed} today</b><span class="who"> · ${top.join(', ')}${more?' +'+nf(more):''}</span>`:`<b>0 today</b>`;
+  const hid=P.desk[deskKey(d)]&&P.desk[deskKey(d)].hidden;
+  return `<button class="drow ${hid?'hid':''}" data-act="dopen" data-d="${d}">
+    ${fmtArt(fmt,1)}
+    <span class="dn">${name}${hid?'<span class="hidtag">Hidden</span>':''}</span>
+    <span class="dinfo">${deskHow(P,d)} · ${line}</span></button>`;
+}
+function lookGallery(){
+  return `<div class="gal">${STYLES.map(s=>`<button class="gt" data-act="style" data-v="${s.id}" aria-pressed="${P.style===s.id}">${leadWith(s)}<span class="nmx">${s.n}<small>${s.g} · ${s.s}</small></span></button>`).join('')}</div>`;
+}
+
+/* ============================================================== screen: Library */
+function paintLibrary(){return lib.mode==='list'?libList():libBrowse()}
+function chipRow(){
+  const tg=(k,label,extra='',cls='')=>`<button class="tg ${cls}" data-act="lchip" data-k="${k}" aria-pressed="${lib.chip===k}">${label}${extra?`<small>${extra}</small>`:''}</button>`;
+  const opts=(arr,cur,all)=>`<option value="">${all}</option>`+arr.map(([v,l])=>`<option value="${v}"${String(cur)===String(v)?' selected':''}>${l}</option>`).join('');
+  return `<div class="fl">
+    ${tg('changed','Changed by you',nf(changedByYou()))}
+    ${tg('attention','Needs attention',`${failing(P)} failing, ${quietCount(P)} quiet`,'att')}
+    ${tg('starred','Starred',nf(starredIn(P)))}
+    ${tg('failing','Failing',nf(failing(P)))}
+    <select class="sel" data-act="lf" data-k="desk" aria-label="Desk">${opts(deskRowsOf(P).map(d=>[d,deskName(P,d)]),lib.desk,'Desk')}</select>
+    <select class="sel" data-act="lf" data-k="kind" aria-label="Kind">${opts(KINDS.map((k,i)=>[i,k]),lib.kind,'Kind')}</select>
+    <select class="sel" data-act="lf" data-k="bundle" aria-label="Bundle">${opts(BUNDLES.map((b,i)=>b&&[i,b.n]).filter(Boolean),lib.bundle,'Bundle')}</select>
+  </div>`;
+}
+function libBrowse(){
+  const byDesk=deskRowsOf(P).map(d=>({d,n:deskStats(P,d).n}));
+  const byKind=KINDS.map((k,ki)=>{let n=0;for(let i=0;i<N;i++)if(inPaper(P,i)&&S.kind[i]===ki)n++;return n});
+  const byBundle=BUNDLES.map((b,bi)=>b?{b,bi,n:BUNDLE_OF[bi].filter(i=>inPaper(P,i)).length}:null).filter(Boolean).sort((a,b)=>b.n-a.n);
+  const grow=(g,k,name,sub,count)=>`<button class="grow" data-act="grp" data-g="${g}" data-k="${k}"><span class="gn">${name}</span><span class="gs">${sub}</span><span class="gc num">${nf(count)}</span></button>`;
+  return `<div class="pad">${nav('library')}
+    <header class="libhead"><div><h1>Library</h1><div class="in">${inName(P)} · ${nf(sourcesIn(P))} sources</div></div></header>
+    <div class="lsearch"><input type="search" id="lq" placeholder="Search ${nf(sourcesIn(P))} sources, writers, bundles" value="${lib.q.replace(/"/g,'&quot;')}" autocomplete="off" aria-label="Search sources"></div>
+    ${chipRow()}
+    ${lib.q||lib.chip||lib.desk||lib.kind||lib.bundle?'':`
+    <div class="grp"><div class="hd"><h2>By desk</h2><span class="num">${nf(sourcesIn(P))} in ${P.name}</span></div>
+      ${byDesk.map(({d,n})=>grow('desk',d,deskName(P,d),deskHow(P,d),n)).join('')}</div>
+    <div class="grp"><div class="hd"><h2>By kind</h2><span>Every source</span></div>
+      ${KINDS.map((k,ki)=>grow('kind',ki,k,'',byKind[ki])).join('')}</div>
+    <div class="grp"><div class="hd"><h2>By bundle</h2><span>in ${P.short}</span></div>
+      ${byBundle.map(({b,bi,n})=>grow('bundle',bi,b.n,nf(bundleIds[bi])+' sources',n)).join('')}</div>`}
+  </div>`;
+}
+function libTitle(){
+  if(lib.q)return{name:`“${lib.q}”`};
+  if(lib.chip==='changed')return{name:'Changed by you'};
+  if(lib.chip==='attention')return{name:'Needs attention'};
+  if(lib.chip==='starred')return{name:'Starred'};
+  if(lib.chip==='failing')return{name:'Failing'};
+  if(lib.desk!=='')return{name:deskName(P,+lib.desk)};
+  if(lib.kind!=='')return{name:KINDS[+lib.kind]};
+  if(lib.bundle!=='')return{name:BUNDLES[+lib.bundle].n,unit:bundleUnit(+lib.bundle)};
+  if(lib.group==='desk')return{name:deskName(P,+lib.key)};
+  if(lib.group==='kind')return{name:KINDS[+lib.key]};
+  if(lib.group==='bundle')return{name:BUNDLES[+lib.key].n,unit:bundleUnit(+lib.key)};
+  return{name:'Every source'};
+}
+function libList(){
+  const t=libTitle();
+  return `<div class="pad">${nav('library')}
+    <header class="libhead"><div><h1 style="font-size:34px">${t.name}</h1>
+      <div class="in"><button class="link" data-act="libback">← Library</button> · ${inName(P)} · <span class="num">${nf(F.length)} sources</span></div></div></header>
+    <div class="lsearch"><input type="search" id="lq" placeholder="Search ${nf(sourcesIn(P))} sources, writers, bundles" value="${lib.q.replace(/"/g,'&quot;')}" autocomplete="off" aria-label="Search sources"></div>
+    ${chipRow()}
+    ${t.unit||''}
+    <div class="bulk" id="bulk">${bulkBar()}</div>
+    <div class="vl" id="vl" tabindex="0"><div class="in" id="vin"></div></div>
+    <div class="stat" id="lstat"></div></div>`;
+}
+function bundleUnit(bi){
+  const b=BUNDLES[bi], n=BUNDLE_OF[bi].filter(i=>inPaper(P,i)).length;
+  return `<div class="unit"><div><div class="un">${b.n}</div>
+      <div class="us num">${nf(bundleIds[bi])} sources · ${nf(n)} in ${P.short} · one unit</div></div></div>`;
+}
+function treatSelect(cur,attrs){
+  return `<select class="sel" ${attrs} aria-label="Treatment">${[1,0,-1].map(v=>`<option value="${v}"${cur===v?' selected':''}>${TREAT[v]}</option>`).join('')}</select>`;
+}
+function bulkBar(){
+  const scope=sel.size?`${nf(sel.size)} selected`:`All ${nf(F.length)} shown`;
+  return `<label style="display:flex;gap:7px;align-items:center"><input type="checkbox" class="ck" data-act="ckall" ${F.length&&F.every(i=>sel.has(i))?'checked':''} aria-label="Select all"> <span class="scope num">${scope}</span></label>
+    <button class="btn bad" data-act="bulkremove">Remove from paper</button>
+    <select class="sel" data-act="bulkmove" aria-label="Move to desk"><option value="">Move to desk</option>${P.order.filter(d=>d!==MORED).map(d=>`<option value="${d}">${deskName(P,d)}</option>`).join('')}</select>
+    <button class="btn" data-act="bulklist">List only</button>
+    ${sel.size?`<button class="btn" data-act="bulkclear">Clear</button>`:''}`;
+}
+const ROWH=()=>$('#app').dataset.w==='phone'?76:58;
+function drawVL(){
+  const el=$('#vl'); if(!el)return; const rh=ROWH(), a=Math.max(0,(el.scrollTop/rh|0)-3), z=Math.min(F.length,a+Math.ceil(el.clientHeight/rh)+6);
+  el.style.setProperty('--rh',rh+'px'); $('#vin').style.height=F.length*rh+'px';
+  let h=''; for(let k=a;k<z;k++)h+=srow(F[k],{ck:true,style:`top:${k*rh}px;height:${rh}px`});
+  $('#vin').innerHTML=F.length?h:`<div class="none">Nothing in this paper matches.</div>`;
+  $('#lstat').innerHTML=`<span class="num">${nf(F.length)} of ${nf(sourcesIn(P))} · ${z-a} rows drawn · filtered in ${libMs.toFixed(1)} ms</span>`;
+}
+function filterLib(){
+  const t0=performance.now(), toks=lib.q.toLowerCase().split(/\s+/).filter(Boolean), out=[];
+  for(let i=0;i<N;i++){
+    if(!inPaper(P,i))continue;
+    if(lib.desk!==''&&deskOf(P,i)!==+lib.desk)continue;
+    if(lib.kind!==''&&S.kind[i]!==+lib.kind)continue;
+    if(lib.bundle!==''&&S.bundle[i]!==+lib.bundle)continue;
+    if(lib.group==='desk'&&deskOf(P,i)!==+lib.key)continue;
+    if(lib.group==='kind'&&S.kind[i]!==+lib.key)continue;
+    if(lib.group==='bundle'&&S.bundle[i]!==+lib.key)continue;
+    if(lib.chip==='changed'&&!(P.treat[i]!==0||P.own[i]>=0))continue;
+    if(lib.chip==='attention'&&!(S.fail[i]||S.quiet[i]))continue;
+    if(lib.chip==='starred'&&!starred(i))continue;
+    if(lib.chip==='failing'&&!S.fail[i])continue;
+    let ok=true; for(const x of toks)if(!S.hay[i].includes(x)){ok=false;break} if(ok)out.push(i);
+  }
+  F=out; libMs=performance.now()-t0;
+}
+
+/* ============================================================== screen: reader + tap sheet */
+const READER_SRC=1; /* Pier Nine, an article */
+let readerSheet=true;
+function paintReader(){
+  const i=READER_SRC, t=P.treat[i];
+  return `<div class="readerwrap"><div class="rframe">
+    <div class="rpage"><div class="mast">The Daily Tea</div>
+      <div class="rh"><span>News · page 3</span><span>Weekdays · 07:00</span></div>
+      <h3>The last hand-set newspaper in the valley</h3>
+      <div class="by"><span>By</span><button data-act="rtap" data-id="${i}">${S.name[i]}</button><span>· 12 min</span></div>
+      <div class="pic"></div>
+      <p>Every Thursday the presses start at four, and by six the first of nine hundred copies sits on the counter by the door. The type is set by hand, the pictures are halftones, and the whole thing takes eleven hours to make. Nobody has asked for it to change.</p>
+      <p>What the reader gets is a paper that knows what it is. The valley has three weeklies and one of them still runs the school board minutes in full.</p>
+      <div class="fade"></div></div>
+    ${readerSheet?`<div class="rsheet" role="dialog" aria-label="Source">
+      <div><div class="rt">${S.name[i]}</div><div class="rs">${S.writer[i]} · ${KINDS[S.kind[i]]} · ${rate(i)} · ${inName(P)}</div></div>
+      <div class="seg" role="group" aria-label="Treatment">${[1,0,-1].map(v=>`<button data-act="rtreat" data-v="${v}" aria-pressed="${t===v}">${TREAT[v]}</button>`).join('')}</div>
+      <div class="two"><button class="btn" data-act="rmove" data-id="${i}">Move to desk</button><button class="btn bad" data-act="runfollow" data-id="${i}">Unfollow</button></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span class="rs" style="font-size:12px">The paper decides unless you say otherwise.</span><button class="link" data-act="rclose">Close</button></div>
+    </div>`:`<div style="position:absolute;left:0;right:0;bottom:0;padding:14px;display:flex;justify-content:center"><button class="btn" data-act="ropen">Tap a source</button></div>`}
+  </div></div>`;
+}
+
+/* ============================================================== sheets */
+let sheet=null; // {kind:'source'|'desk'|'newdesk'|'when'|'move', id, k}
+function paintSheet(){
+  const ov=$('#ov'); if(!sheet){ov.innerHTML='';return}
+  const k=sheet.kind;
+  if(k==='source'){
+    const i=sheet.id;
+    const rows=PAPERS.map((p,pi)=>{
+      const fed=inPaper(p,i);
+      return `<div class="prow ${fed?'':'off'}">
+        <label class="pick"><input type="checkbox" data-act="feeds" data-id="${i}" data-p="${pi}" ${fed?'checked':''}> <span>${p.name}</span></label>
+        <select class="sel" data-act="odesk" data-id="${i}" data-p="${pi}" aria-label="Desk in ${p.name}">
+          <option value="-1" ${p.own[i]<0?'selected':''}>Auto (${deskName(p,autoDesk(p,i))})</option>
+          ${p.order.filter(d=>d!==MORED||true).map(d=>`<option value="${d}" ${p.own[i]===d?'selected':''}>${deskName(p,d)}</option>`).join('')}
+        </select>
+        ${treatSelect(p.treat[i],`data-act="otreat" data-id="${i}" data-p="${pi}"`)}
+      </div>`;
+    }).join('');
+    ov.innerHTML=`<div class="ov"><div class="scrim" data-act="closesheet"></div>
+      <div class="sheet" role="dialog" aria-label="${S.name[i]}">
+        <div class="sh"><b>${S.name[i]}</b><button data-act="closesheet">Close</button></div>
+        <div class="sub">${S.writer[i]} · ${KINDS[S.kind[i]]} · ${S.fail[i]?'failing: '+S.why[i]:rate(i)}</div>
+        <div class="grp"><span class="lb">Papers · desk · treatment</span>${rows}</div>
+        <div class="acts"><button class="btn bad" data-act="unfollow" data-id="${i}">Unfollow</button>
+          <button class="btn sp" data-act="closesheet">Done</button></div>
+      </div></div>`;
+  } else if(k==='desk'){
+    const d=sheet.id, name=deskName(P,d), fmt=fmtOf(P,d), s=deskStats(P,d), hid=P.desk[deskKey(d)]&&P.desk[deskKey(d)].hidden;
+    ov.innerHTML=`<div class="ov"><div class="scrim" data-act="closesheet"></div>
+      <div class="sheet" role="dialog" aria-label="Desk">
+        <div class="sh"><b>${name}</b><button data-act="closesheet">Close</button></div>
+        <div class="sub num">${nf(s.n)} sources · ${ITEMS_PER_PAGE[fmt]} today</div>
+        <div class="bigart">${fmtArt(fmt,3.2)}</div>
+        <div class="grp"><span class="lb">Name</span><input class="txt" id="dname" data-act="dname" value="${name}" aria-label="Desk name"></div>
+        <div class="grp"><span class="lb">Format · choose by picture</span>
+          <div class="fmts">${Object.keys(FORMATS).map(f=>`<button class="fmt" data-act="dfmt" data-d="${d}" data-v="${f}" aria-pressed="${fmt===f}">${fmtArt(f,.8)}<b>${FORMATS[f]}</b></button>`).join('')}</div></div>
+        <div class="grp"><span class="lb">Place in the paper</span><div class="acts" style="border:0;padding:0">
+          <button class="btn" data-act="dorder" data-d="${d}" data-v="-1">Move up</button>
+          <button class="btn" data-act="dorder" data-d="${d}" data-v="1">Move down</button>
+          <button class="btn" data-act="dhide" data-d="${d}" style="margin-left:auto">${hid?'Show in the paper':'Hide from the paper'}</button></div></div>
+        <div class="acts"><button class="btn sp" data-act="closesheet">Done</button></div>
+      </div></div>`;
+  } else if(k==='newdesk'){
+    const nd=sheet.draft;
+    ov.innerHTML=`<div class="ov"><div class="scrim" data-act="closesheet"></div>
+      <div class="sheet" role="dialog" aria-label="Add a desk">
+        <div class="sh"><b>Add a desk</b><button data-act="closesheet">Close</button></div>
+        <div class="sub">A desk appears in the paper when it has items.</div>
+        <div class="grp"><span class="lb">Name</span><input class="txt" id="ndname" data-act="ndname" value="${nd.name}" aria-label="Desk name" placeholder="Desk name"></div>
+        <div class="grp"><span class="lb">Which items</span>
+          <div class="chips">${KINDS.map((kn,ki)=>`<button class="tg" data-act="ndkind" data-v="${ki}" aria-pressed="${nd.kinds.includes(ki)}">${kn}</button>`).join('')}</div>
+          <select class="sel" data-act="ndbundle" aria-label="Or a bundle"><option value="">Or a bundle</option>${BUNDLES.map((b,i)=>b&&`<option value="${i}" ${nd.bundle===String(i)?'selected':''}>${b.n}</option>`).filter(Boolean).join('')}</select>
+          <div class="row"><button class="btn" data-act="ndpick" aria-pressed="${nd.pick}">${nd.sources.length?`${nd.sources.length} sources chosen`:'Or choose sources'}</button>${nd.sources.length?`<button class="link" data-act="ndclear">Clear</button>`:''}</div>
+          ${nd.pick?`<div class="picklist"><input class="srch" id="ndq" value="${nd.q}" placeholder="Search ${nf(N)} sources" aria-label="Search sources">
+            <div class="rows" id="ndrows">${ndRows()}</div></div>`:''}</div>
+        <div class="grp"><span class="lb">Format · choose by picture</span>
+          <div class="fmts">${Object.keys(FORMATS).map(f=>`<button class="fmt" data-act="ndfmt" data-v="${f}" aria-pressed="${nd.fmt===f}">${fmtArt(f,.8)}<b>${FORMATS[f]}</b></button>`).join('')}</div></div>
+        <div class="acts"><button class="btn go" data-act="ndadd">Add desk</button><button class="btn sp" data-act="closesheet">Cancel</button></div>
+      </div></div>`;
+  } else if(k==='when'){
+    const e=P.eds[sheet.k], custom=!MINUTES.includes(e.min);
+    ov.innerHTML=`<div class="ov"><div class="scrim" data-act="closesheet"></div>
+      <div class="sheet" role="dialog" aria-label="When your paper arrives">
+        <div class="sh"><b>${P.eds.length&&sheet.k<P.eds.length?'When your paper arrives':'New time'}</b><button data-act="closesheet">Close</button></div>
+        <div class="grp"><span class="lb">Days</span><div class="chips">${['Weekdays','Saturday','Sunday','Daily'].map(d=>`<button class="tg" data-act="eday" data-k="${sheet.k}" data-v="${d}" aria-pressed="${e.days===d}">${d}</button>`).join('')}</div></div>
+        <div class="grp"><span class="lb">Time</span><div class="row"><input class="sel" type="time" value="${e.time}" data-act="etime" data-k="${sheet.k}" aria-label="Time"></div></div>
+        <div class="grp"><span class="lb">Length</span>
+          <div class="chips">${MINUTES.map(m=>`<button class="tg" data-act="emin" data-k="${sheet.k}" data-v="${m}" aria-pressed="${e.min===m}">${m} min</button>`).join('')}
+            <input class="sel" type="number" min="1" max="240" step="5" value="${custom?e.min:''}" placeholder="Custom" data-act="eminc" data-k="${sheet.k}" aria-label="Custom minutes" style="width:96px"></div></div>
+        <div class="grp"><span class="lb">Name · optional</span><input class="txt" data-act="ename" data-k="${sheet.k}" value="${e.name||''}" placeholder="Morning tea" aria-label="Name"></div>
+        <div class="acts">${P.eds.length>1?`<button class="btn bad" data-act="edel" data-k="${sheet.k}">Remove this time</button>`:''}
+          <button class="btn go sp" data-act="closesheet">Done</button></div>
+      </div></div>`;
+  } else if(k==='move'){
+    const i=sheet.id;
+    ov.innerHTML=`<div class="ov"><div class="scrim" data-act="closesheet"></div>
+      <div class="sheet" role="dialog" aria-label="Move to desk">
+        <div class="sh"><b>Move to desk</b><button data-act="closesheet">Close</button></div>
+        <div class="sub">${S.name[i]} · now Auto (${deskName(P,autoDesk(P,i))})</div>
+        <div class="grp">${P.order.filter(d=>d!==MORED).map(d=>`<button class="btn" data-act="moveto" data-id="${i}" data-d="${d}" style="text-align:left;padding:12px 13px;font-size:15px;margin-bottom:8px">${deskName(P,d)}${deskOf(P,i)===d?' · now':''}</button>`).join('')}
+          <button class="btn" data-act="moveauto" data-id="${i}" style="text-align:left;padding:12px 13px;font-size:15px">Auto (${deskName(P,autoDesk(P,i))})</button></div>
+      </div></div>`;
+  }
+}
+
+/* the few sources that match what is typed in "Add a desk" */
+function ndRows(){
+  const nd=sheet.draft, toks=(nd.q||'').toLowerCase().split(/\s+/).filter(Boolean), out=[];
+  for(let i=0;i<N&&out.length<14;i++){
+    let ok=true; for(const x of toks)if(!S.hay[i].includes(x)){ok=false;break}
+    if(ok)out.push(i);
+  }
+  if(!out.length)return `<div class="more">No source matches.</div>`;
+  return out.map(i=>`<label><input type="checkbox" class="ck" data-act="ndsrc" data-v="${i}" ${nd.sources.includes(i)?'checked':''} aria-label="${S.name[i]}"><span>${S.name[i]} · ${S.writer[i]}</span></label>`).join('')
+    + `<div class="more">${nd.sources.length?nd.sources.length+' chosen · ':''}showing ${out.length} of ${nf(N)}</div>`;
+}
+/* ============================================================== try these */
+const TRY=[['feature','Find a source and set it to Always feature'],['bundle','Remove a bundle from the paper'],['move','Move a source to another desk'],['when','Change when the paper arrives'],['look','Pick a look'],['list','From the reader, set a source to List only']];
+function paintTry(){$('#try').innerHTML=TRY.map(([k,t])=>`<li class="${done[k]?'ok':''}" data-act="try" data-k="${k}">${t}</li>`).join('')}
+
+/* ============================================================== paint */
+function paintToast(){
+  $('#toast').innerHTML=last&&last.undo?`<div class="toast"><span>${last.label}</span><button data-act="undo">Undo</button></div>`:'';
+}
+function paint(){
+  const app=$('#app'); app.scrollTop=0; document.body.dataset.w=app.dataset.w; app.style.setProperty('--rh',ROWH()+'px');
+  if(screen==='paper')app.innerHTML=paintPaper();
+  else if(screen==='library'){
+    if(lib.mode==='list')filterLib();
+    app.innerHTML=paintLibrary();
+    if(lib.mode==='list'){const vl=$('#vl');vl.addEventListener('scroll',drawVL,{passive:true});drawVL()}
+  }
+  else app.innerHTML=paintReader();
+  paintSheet(); paintTry(); paintToast();
+  $('#scale').textContent=`${nf(N)} sources · ${P.name}`;
+}
+function repaintList(){filterLib();const b=$('#bulk');if(b)b.innerHTML=bulkBar();drawVL()}
+
+/* ============================================================== actions */
+const setLibMode=()=>{lib.mode=(lib.q||lib.chip||lib.desk||lib.kind||lib.bundle||lib.group)?'list':'browse'};
+const ACT={
+  screen:e=>{screen=e.dataset.v;sheet=null;if(screen==='library')lib={mode:'browse',q:'',chip:'',desk:'',kind:'',bundle:'',group:'',key:''};
+    $$('[data-act=screen]').forEach(b=>{if(b.closest('.bar'))b.setAttribute('aria-pressed',b.dataset.v===screen)});paint()},
+  width:e=>{$$('[data-act=width]').forEach(b=>b.setAttribute('aria-pressed',b===e));$('#app').dataset.w=e.dataset.v;document.body.dataset.w=e.dataset.v;paint()},
+  preview:e=>{last={label:'Opening today\u2019s paper',undo:null};paintToast()},
+  undo:()=>{if(last&&last.undo)last.undo()},
+
+  /* --- when your paper arrives --- */
+  wopen:e=>{sheet={kind:'when',k:+e.dataset.k};paintSheet()},
+  addtime:()=>{P.eds.push({days:'Weekdays',time:'18:00',min:20,name:''});sheet={kind:'when',k:P.eds.length-1};done.when=1;paintTry();paint()},
+  eday:e=>{const e2=P.eds[+e.dataset.k],o=e2.days,v=e.dataset.v;commit(`${v}`,()=>e2.days=v,()=>e2.days=o);done.when=1;paintTry();paintSheet()},
+  emin:e=>{const e2=P.eds[+e.dataset.k],o=e2.min,v=+e.dataset.v;commit(`${v} min`,()=>e2.min=v,()=>e2.min=o);done.when=1;paintTry();paintSheet()},
+  eminc:e=>{const e2=P.eds[+e.dataset.k],o=e2.min,v=Math.max(1,Math.min(240,+e.value||0));if(!v||v===o)return;commit(`${v} min`,()=>e2.min=v,()=>e2.min=o);paintSheet()},
+  ename:e=>{const e2=P.eds[+e.dataset.k],o=e2.name,v=e.value.trim();commit(v||'no name',()=>e2.name=v,()=>e2.name=o);paintSheet()},
+  edel:e=>{const k=+e.dataset.k,rem=P.eds.splice(k,1)[0];commit(`${rem.days} ${rem.time} removed`,()=>{},()=>P.eds.splice(k,0,rem));sheet=null;paint()},
+
+  /* --- desks --- */
+  dopen:e=>{sheet={kind:'desk',id:+e.dataset.d};paintSheet()},
+  dfmt:e=>{const d=+e.dataset.d,key=deskKey(d),n=deskName(P,d),o=fmtOf(P,d),v=e.dataset.v;
+    commit(`${n}: ${FORMATS[v]}`,()=>{P.desk[key]=P.desk[key]||{};P.desk[key].fmt=v},()=>{P.desk[key].fmt=o});paintSheet();paint()},
+  dorder:e=>{const d=+e.dataset.d,v=+e.dataset.v,o=P.order.slice(),j=o.indexOf(d),nj=j+v;
+    if(j<0||nj<0||nj>=o.length)return;
+    commit(`${deskName(P,d)}: moved`,()=>{P.order.splice(j,1);P.order.splice(nj,0,d)},()=>{P.order.length=0;P.order.push(...o)});paintSheet();paint()},
+  dhide:e=>{const d=+e.dataset.d,key=deskKey(d),n=deskName(P,d),o=!!(P.desk[key]&&P.desk[key].hidden);
+    commit(`${n}: ${o?'shown':'hidden'}`,()=>{P.desk[key]=P.desk[key]||{};P.desk[key].hidden=!o},()=>{P.desk[key].hidden=o});paintSheet();paint()},
+  dnew:()=>{sheet={kind:'newdesk',draft:{name:'',kinds:[0],bundle:'',sources:[],q:'',pick:false,fmt:'briefing'}};paintSheet()},
+  ndname:e=>{sheet.draft.name=e.value},
+  ndkind:e=>{const v=+e.dataset.v,d=sheet.draft;d.kinds.includes(v)?d.kinds=d.kinds.filter(x=>x!==v):d.kinds.push(v);paintSheet()},
+  ndbundle:e=>{sheet.draft.bundle=e.value;paintSheet()},
+  ndpick:()=>{const d=sheet.draft;d.pick=!d.pick;paintSheet();const q=$('#ndq');if(q)q.focus()},
+  ndsrc:e=>{const d=sheet.draft,i=+e.dataset.v;e.checked?d.sources.push(i):d.sources=d.sources.filter(x=>x!==i);paintSheet()},
+  ndclear:()=>{sheet.draft.sources=[];paintSheet()},
+  ndfmt:e=>{sheet.draft.fmt=e.dataset.v;paintSheet()},
+  ndadd:()=>{const d=sheet.draft,mine={name:d.name||'New desk',fmt:d.fmt,kinds:d.sources.length?[]:d.kinds.slice(),bundle:d.sources.length?'':d.bundle,sources:d.sources.slice()};
+    commit(`${mine.name} added`,()=>{P.extra.push(mine);P.order.unshift(100+P.extra.length-1);AC.p=null},
+      ()=>{P.extra.pop();P.order.shift();AC.p=null});sheet=null;paint()},
+
+  /* --- sources --- */
+  openlib:e=>{screen='library';lib={mode:'browse',q:'',chip:'',desk:'',kind:'',bundle:'',group:'',key:''};paint()},
+  grp:e=>{lib.group=e.dataset.g;lib.key=e.dataset.k;lib.chip='';lib.desk='';lib.kind='';lib.bundle='';sel.clear();setLibMode();paint()},
+  lchip:e=>{const k=e.dataset.k;lib.chip=lib.chip===k?'':k;lib.desks='';sel.clear();setLibMode();paint()},
+  libback:()=>{lib={mode:'browse',q:'',chip:'',desk:'',kind:'',bundle:'',group:'',key:''};sel.clear();paint()},
+  sheet:e=>{sheet={kind:'source',id:+e.dataset.id};paintSheet()},
+  closesheet:()=>{sheet=null;$('#ov').innerHTML='';paint()},
+  ck:e=>{const i=+e.dataset.id;e.checked?sel.add(i):sel.delete(i);const b=$('#bulk');if(b)b.innerHTML=bulkBar();drawVL()},
+  ckall:e=>{e.checked?F.forEach(i=>sel.add(i)):sel.clear();const b=$('#bulk');if(b)b.innerHTML=bulkBar();drawVL()},
+  bulkclear:()=>{sel.clear();const b=$('#bulk');if(b)b.innerHTML=bulkBar();drawVL()},
+  bulkremove:()=>{const ids=sel.size?[...sel]:F.slice();if(!ids.length)return;const before=ids.map(i=>P.inp[i]);
+    commit(`${nf(ids.length)} removed from the paper`,()=>ids.forEach(i=>P.inp[i]=0),()=>ids.forEach((i,j)=>P.inp[i]=before[j]));
+    sel.clear();done.bundle=1;paintTry();repaintList()},
+  bulkmove:e=>{if(e.value==='')return;const ids=sel.size?[...sel]:F.slice();if(!ids.length)return;const v=+e.value,before=ids.map(i=>P.own[i]);
+    commit(`${nf(ids.length)} → ${deskName(P,v)}`,()=>{ids.forEach(i=>{P.own[i]=v;P.inp[i]=1})},()=>ids.forEach((i,j)=>P.own[i]=before[j]));
+    sel.clear();done.move=1;paintTry();repaintList()},
+  bulklist:()=>{const ids=sel.size?[...sel]:F.slice();if(!ids.length)return;const before=ids.map(i=>P.treat[i]);
+    commit(`List only for ${nf(ids.length)}`,()=>ids.forEach(i=>P.treat[i]=-1),()=>ids.forEach((i,j)=>P.treat[i]=before[j]));
+    sel.clear();done.list=1;paintTry();repaintList()},
+  feeds:e=>{const i=+e.dataset.id,pi=+e.dataset.p,p=PAPERS[pi],o=p.inp[i];
+    commit(`${p.name}: ${e.checked?'added':'removed'}`,()=>p.inp[i]=e.checked?1:0,()=>p.inp[i]=o);paintSheet();paint()},
+  odesk:e=>{const i=+e.dataset.id,pi=+e.dataset.p,p=PAPERS[pi],v=+e.value,o=p.own[i];
+    commit(`${p.short}: ${v<0?'Auto ('+deskName(p,autoDesk(p,i))+')':deskName(p,v)}`,()=>{p.own[i]=v;if(v>=0)p.inp[i]=1},()=>{p.own[i]=o});
+    done.move=1;paintTry();paintSheet();paint()},
+  otreat:e=>{const i=+e.dataset.id,pi=+e.dataset.p,p=PAPERS[pi],v=+e.value,o=p.treat[i];
+    commit(`${p.short}: ${TREAT[v]}`,()=>p.treat[i]=v,()=>p.treat[i]=o);
+    if(v===1)done.feature=1;if(v===-1)done.list=1;paintTry();paintSheet();paint()},
+  unfollow:e=>{const i=+e.dataset.id,o=S.gone[i];commit(`${S.name[i]}: unfollowed`,()=>S.gone[i]=1,()=>S.gone[i]=o);sheet=null;paint()},
+  style:e=>{const o=P.style,v=e.dataset.v;commit(`Look: ${styleOf(v).n}`,()=>P.style=v,()=>P.style=o);done.look=1;paintTry()},
+
+  /* --- reader tap sheet --- */
+  rtap:()=>{readerSheet=true;paint()},
+  ropen:()=>{readerSheet=true;paint()},
+  rclose:()=>{readerSheet=false;paint()},
+  rtreat:e=>{const v=+e.dataset.v,o=P.treat[READER_SRC];
+    commit(`${S.name[READER_SRC]}: ${TREAT[v]}`,()=>P.treat[READER_SRC]=v,()=>P.treat[READER_SRC]=o);
+    if(v===-1)done.list=1;if(v===1)done.feature=1;paintTry();paint()},
+  rmove:e=>{sheet={kind:'move',id:+e.dataset.id};paintSheet()},
+  runfollow:e=>{const i=+e.dataset.id,o=S.gone[i];commit(`${S.name[i]}: unfollowed`,()=>S.gone[i]=1,()=>S.gone[i]=o);readerSheet=false;paint()},
+  moveto:e=>{const i=+e.dataset.id,d=+e.dataset.d,o=P.own[i];commit(`${S.name[i]} → ${deskName(P,d)}`,()=>{P.own[i]=d;P.inp[i]=1},()=>P.own[i]=o);
+    done.move=1;paintTry();sheet=null;paint()},
+  moveauto:e=>{const i=+e.dataset.id,o=P.own[i];commit(`${S.name[i]}: Auto (${deskName(P,autoDesk(P,i))})`,()=>P.own[i]=-1,()=>P.own[i]=o);sheet=null;paint()},
+  try:e=>{const k=e.dataset.k;
+    if(k==='feature'||k==='list'){screen='reader';readerSheet=true;lib={mode:'browse',q:'',chip:'',desk:'',kind:'',bundle:'',group:'',key:''}}
+    if(k==='bundle'){screen='library';lib={mode:'list',q:'',chip:'',desk:'',kind:'',bundle:'1',group:'',key:''}}
+    if(k==='move'){screen='library';lib={mode:'list',q:'',chip:'changed',desk:'',kind:'',bundle:'',group:'',key:''}}
+    if(k==='when'){screen='paper';sheet={kind:'when',k:0}}
+    if(k==='look'){screen='paper'}
+    paint()}
+};
+document.addEventListener('click',ev=>{
+  const e=ev.target.closest('[data-act]'); if(!e)return;
+  if(e.tagName==='A')ev.preventDefault();
+  const a=e.dataset.act;
+  if(['ck','ckall','odesk','otreat','feeds','etime','dname','ndname','ndbundle','ndsrc','lf','eminc','ename','bulkmove'].includes(a))return;
+  ACT[a]&&ACT[a](e);
+});
+document.addEventListener('change',ev=>{
+  const e=ev.target.closest('[data-act]'); if(!e)return; const a=e.dataset.act;
+  if(['ck','ckall','feeds','odesk','otreat','bulkmove','ndbundle','ndsrc','eminc','ename'].includes(a)){ACT[a]&&ACT[a](e);return}
+  if(a==='etime'){const e2=P.eds[+e.dataset.k],o=e2.time;if(e.value&&e.value!==o)commit(`${e.value}`,()=>e2.time=e.value,()=>e2.time=o);return}
+  if(a==='dname'&&sheet&&sheet.kind==='desk'){const d=sheet.id,key=deskKey(d),o=deskName(P,d),v=e.value.trim()||o;
+    const rec=Object.assign({},P.desk[key]||{});
+    commit(`${o} renamed`,()=>{P.desk[key]=Object.assign({},rec,{name:v})},()=>{P.desk[key]=rec});paintSheet();paint();return}
+  if(a==='lf'){lib[e.dataset.k]=e.value;sel.clear();setLibMode();paint()}
+});
+document.addEventListener('input',ev=>{
+  if(ev.target.id==='ndq'){sheet.draft.q=ev.target.value;const r=$('#ndrows');if(r)r.innerHTML=ndRows();return}
+  if(ev.target.id!=='lq')return;
+  const wasList=lib.mode==='list';
+  lib.q=ev.target.value;sel.clear();
+  if(lib.q){ /* typing replaces a chip or a group heading with the search results */
+    lib.chip='';lib.desk='';lib.kind='';lib.bundle='';lib.group='';lib.key='';
+  }
+  lib.mode=(lib.q||lib.chip||lib.desk||lib.kind||lib.bundle||lib.group)?'list':'browse';
+  if(!wasList&&lib.mode==='list'){paint();focusSearch();return}
+  if(wasList&&lib.mode==='browse'){paint();focusSearch();return}
+  filterLib();const b=$('#bulk');if(b)b.innerHTML=bulkBar();drawVL();
+});
+function focusSearch(){const el=$('#lq');if(!el)return;const n=el.value.length;el.focus();try{el.setSelectionRange(n,n)}catch(e){}}
+paint();
+</script>
+</body>
+</html>
