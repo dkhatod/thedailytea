@@ -715,6 +715,13 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
   **Empty sections** print one quiet contents line when the contents page has room; when
   it would cost paper, they are hidden. **A briefing holds about 8 to 12 briefs**; the rest
   go to the section's "N more" line.
+- **One Library, opened in the paper's scope** *(owner, 16 November)*: the Library is global
+  (sources are the user's, fetched once, shared by papers); opened from a paper it shows that
+  paper's sources, with a switch `In <paper> (n) · All sources (N)`. In All sources each row
+  shows the papers it feeds (`Not in a paper` when none); a selection, a bundle or one source
+  can be **added to the current paper** (undo). A new source joins the Library and the current
+  paper by default. Removing a source from a paper never deletes it; deleting is separate and
+  names the papers that lose it. No per-paper libraries.
 - **Parity rule:** no line over 1 px on a frozen fixture; at most one line in 200 over 1 px
   on real corpus text.
 
