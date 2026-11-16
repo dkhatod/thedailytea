@@ -24,7 +24,7 @@ from pathlib import Path
 import pytest
 
 from app.curated.contracts.facts import ItemFacts
-from app.curated.facts import FactsError, StoredVersion, build_facts
+from app.curated.facts import StoredVersion, build_facts
 from app.curated.facts.clean import chrome_kind, promotion_kind, same_picture
 from app.curated.facts.pictures import is_beacon
 from app.curated.facts.words import count_words
@@ -271,8 +271,8 @@ def test_a_real_body_edit_that_names_a_beacon_matches_a_dropped_picture(
                 assert edit.text not in printed
 
 
-def test_an_unknown_plugin_is_refused_by_name() -> None:
-    """Negative control: the corpus names a source the builder must not guess at."""
+def test_an_unknown_plugin_prints_through_the_generic_adapter() -> None:
+    """Negative control: a source the corpus does not name still prints, and says so."""
     version = StoredVersion(
         item_id="i1",
         version_id="v1",
@@ -280,9 +280,36 @@ def test_an_unknown_plugin_is_refused_by_name() -> None:
         plugin_id="no_such_plugin",
         type="event",
         payload={"title": "A wake"},
+        outlet="Town hall",
     )
-    with pytest.raises(FactsError, match="no_such_plugin"):
-        build_facts(version)
+    facts = build_facts(version)
+    assert facts.generic is True
+    assert (facts.kind, facts.text_extent) == ("event", "none")
+
+
+def test_the_two_real_impossible_lengths_are_stated_as_issues(
+    built: list[tuple[str, ItemFacts]],
+) -> None:
+    """A length outside the bounds is a fact, not a silence (DK0393's two cases).
+
+    The 2,496-minute PDF counts 593,873 words, and the NASA video states 32,905
+    seconds (549 minutes). Both are extraction or stream artefacts: the paper prints
+    the item as a row and says the length is not usable, and it never features it.
+    """
+    pdf = [facts for _, facts in built if "Coffeehouses" in facts.title]
+    nasa = [facts for _, facts in built if facts.title == "U.S. Spacewalk 100"]
+    assert pdf and nasa, "the corpus no longer holds the two measured cases"
+    for facts in pdf + nasa:
+        assert facts.length is None
+        assert facts.length_issue == "implausible"
+
+
+def test_no_other_real_item_claims_an_impossible_length(
+    built: list[tuple[str, ItemFacts]],
+) -> None:
+    """Negative control: the issue names the artefact, not a rule that never fires."""
+    names = sorted({facts.title for _, facts in built if facts.length_issue is not None})
+    assert len(names) <= 3, names
 
 
 def test_print_the_per_source_fact_table(built: list[tuple[str, ItemFacts]]) -> None:

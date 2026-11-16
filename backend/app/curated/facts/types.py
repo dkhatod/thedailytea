@@ -73,6 +73,7 @@ class Draft:
     episode: int | None = None
     of: int | None = None
     stated_seconds: int | None = None
+    stated_words: int | None = None
     stated_unit: LengthUnit = "watch"
     picture: Picture | None = None
     when: When | None = None

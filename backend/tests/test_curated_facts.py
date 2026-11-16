@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 import pytest
 
 from app.curated.contracts.facts import ItemFacts, Picture
-from app.curated.facts import ADAPTERS, FactsError, StoredVersion, build_facts
+from app.curated.facts import ADAPTERS, StoredVersion, build_facts
 from app.curated.facts.titles import creator_id, trim_title
 from app.curated.facts.words import READING_WORDS_PER_MINUTE, count_words
 
@@ -134,10 +134,16 @@ def test_every_source_the_paper_reads_has_an_adapter() -> None:
     assert set(ADAPTERS) == {"substack", "rss", "youtube", "anilist", "all_events"}
 
 
-def test_an_unknown_plugin_is_an_error_not_an_empty_item() -> None:
-    """Negative control: a source nobody wrote an adapter for must refuse."""
-    with pytest.raises(FactsError, match="unknown_plugin"):
-        build_facts(version("unknown_plugin", {"title": "A wake"}))
+def test_an_unknown_plugin_prints_through_the_generic_adapter() -> None:
+    """Any plugin prints: the envelope states enough for a row (plan §8.0).
+
+    The builder used to refuse a plugin with no adapter by name. The owner's rule is
+    that a new kind prints as a row or a notice at worst, so the refusal is gone and
+    the facts say where they came from (`test_curated_facts_generic.py`).
+    """
+    facts = build_facts(version("unknown_plugin", {"title": "A wake"}))
+    assert facts.generic is True
+    assert facts.title == "A wake"
 
 
 # --- Creator and outlet (rule 1) ----------------------------------------------

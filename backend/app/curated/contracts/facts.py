@@ -127,6 +127,12 @@ class When(CuratedModel):
     kind: Literal["published", "airs", "starts"]
 
 
+#: Why an item states no length although its source gave one (DK0395, DK0393).
+#: `implausible` is a value outside `facts.words`' bounds: a count a reader cannot
+#: sit down with, or a stated duration the paper has no use for.
+type LengthIssue = Literal["implausible"]
+
+
 class Length(CuratedModel):
     """How many minutes the item takes, and how the engine knows.
 
@@ -256,6 +262,20 @@ class ItemFacts(CuratedModel):
     episode: Annotated[int, Field(ge=1)] | None = None
     of: Annotated[int, Field(ge=1)] | None = None
     length: Length | None = None
+    length_issue: LengthIssue | None = Field(
+        default=None,
+        description=(
+            "Why no `length` is stated although the source or the body gave one. The "
+            "editor never features such an item; it prints as a rundown row that says so."
+        ),
+    )
+    generic: bool = Field(
+        default=False,
+        description=(
+            "Whether the generic adapter built these facts from the item envelope, because "
+            "the item's plugin has no adapter of its own (plan §8.0)."
+        ),
+    )
     body: list[BodyBlock] = Field(default_factory=list)
     story: StoryFetch | None = Field(
         default=None, description="What the feed's story fetch came to, when it tried (ADR-0091)."

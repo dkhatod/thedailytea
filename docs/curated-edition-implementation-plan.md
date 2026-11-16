@@ -680,8 +680,8 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
   (podcasts, albums, tracks).
 - **Many kinds of data** *(owner, 16 November)*: expect marketplace finds (eBay, Facebook
   Marketplace), today's package deliveries (Amazon), local events near the reader (Partiful:
-  what is on in the area, as `event` items for the Local desk's agenda; no RSVP), Hacker
-  News, and more. The engine must not need a change for each. Direction (ADR to draft): **an item is a
+  what is on in the area, as `event` items for the Local desk's agenda; no RSVP), and more
+  (Hacker News: not wanted for now, owner). The engine must not need a change for each. Direction (ADR to draft): **an item is a
   kind over facets.** The engine understands a small closed set of facets (text and length,
   media, when and where, price, status and its time, people and RSVP, score and discussion);
   a plugin's kind is open and maps to facets. Desk rules and formats select on facets, never

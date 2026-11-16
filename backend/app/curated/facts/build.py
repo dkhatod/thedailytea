@@ -28,12 +28,13 @@ from app.curated.contracts.facts import (
     Creator,
     ItemFacts,
     Length,
+    LengthIssue,
     Picture,
     StoryFetch,
     When,
 )
 
-from .adapters import ADAPTERS
+from .adapters import ADAPTERS, generic
 from .body import deck
 from .clean import prose
 from .pictures import is_beacon
@@ -44,12 +45,15 @@ from .words import reading_minutes, stated_minutes
 
 
 def build_facts(version: StoredVersion) -> ItemFacts:
-    """The facts of one stored item version, or `FactsError` if they cannot be stated."""
+    """The facts of one stored item version, or `FactsError` if they cannot be stated.
+
+    A plugin with no adapter of its own is read from the item envelope
+    (`facts.adapters.generic`): plan §8.0 says any plugin prints, as a row or a notice
+    at worst, so the builder never refuses a source for being new. What it built is a
+    fact (`ItemFacts.generic`), so the record says why the item is thin.
+    """
     adapter = ADAPTERS.get(version.plugin_id)
-    if adapter is None:
-        known = ", ".join(sorted(ADAPTERS))
-        raise FactsError(f"no adapter for plugin `{version.plugin_id}`; known: {known}")
-    draft = adapter(version)
+    draft = generic.draft(version) if adapter is None else adapter(version)
     title = text(version.title) or text(version.payload.get("title"))
     if title is None:
         raise FactsError(f"item {version.item_id} states no title")
@@ -61,6 +65,7 @@ def build_facts(version: StoredVersion) -> ItemFacts:
     trimmed, edits = trim_title(
         title, outlet=version.outlet, creator=draft.creator, series=draft.series
     )
+    length, length_issue = _length(draft)
     return ItemFacts(
         schema_version=SCHEMA_VERSION,
         item_id=version.item_id,
@@ -83,7 +88,9 @@ def build_facts(version: StoredVersion) -> ItemFacts:
         series_id=draft.series_id,
         episode=draft.episode,
         of=draft.of,
-        length=_length(draft),
+        length=length,
+        length_issue=length_issue,
+        generic=adapter is None,
         body=draft.body,
         story=_story(version.payload),
         picture=picture,
@@ -128,20 +135,33 @@ def _when(version: StoredVersion) -> When | None:
     return When(at=version.published_at, kind="published")
 
 
-def _length(draft: Draft) -> Length | None:
-    """A stated length, or minutes counted from the body, or none at all.
+def _length(draft: Draft) -> tuple[Length | None, LengthIssue | None]:
+    """A stated length, or minutes counted from the body, or neither — and why not.
 
     Only an article is measured in reading minutes. A video's description is not
     something a reader sits down to read, and an episode notice states no runtime
     at all (AniList's own `duration` is not in the payload), so neither invents
     one.
+
+    A bound that suppresses a length is stated, never silent (DK0393): a source's own
+    figure or a body's word count outside `facts.words`' bounds is an extraction or a
+    stream artefact, and the record says so (`LengthIssue`) so the editor can print the
+    item as a row that explains itself instead of a length nobody can use.
     """
-    stated = stated_minutes(draft.stated_seconds)
-    if stated is not None:
-        return Length(value=stated, unit=draft.stated_unit, source="stated")
+    if draft.stated_seconds is not None:
+        stated = stated_minutes(draft.stated_seconds)
+        if stated is None:
+            return None, "implausible"
+        return Length(value=stated, unit=draft.stated_unit, source="stated"), None
+    if draft.stated_words is not None:
+        hinted = reading_minutes(draft.stated_words)
+        if hinted is None:
+            return None, "implausible"
+        return Length(value=hinted, unit="read", source="stated"), None
     if draft.kind != "article":
-        return None
-    counted = reading_minutes(sum(block.words or 0 for block in draft.body))
+        return None, None
+    words = sum(block.words or 0 for block in draft.body)
+    counted = reading_minutes(words)
     if counted is None:
-        return None
-    return Length(value=counted, unit="read", source="counted")
+        return None, ("implausible" if words > 0 else None)
+    return Length(value=counted, unit="read", source="counted"), None
