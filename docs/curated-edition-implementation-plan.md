@@ -391,6 +391,10 @@ Tasks in order, each with its proof:
 - **Proof:** the same day cut at two presets gives two different, valid editions.
 
 ### Steps 7 and 8. The phone, as the second style *(owner, 15 November 2026)*
+- **The reader on a phone is its own design** *(owner, 16 November)*: the reader today is
+  built for a laptop. On a phone it should be easy to use: the phone frame's pages scroll
+  (vertically, each page still a page of the plan), with a smaller bar. To be designed with
+  the owner before it is built; the desktop spread stays as it is.
 - **Deliver:** the phone as a designed style of its own, grown from the one-column proof of
   step 2, and a second page plan for each edition.
 - **Proof, and the test of the whole design:** it ships with no change to the editor, the
