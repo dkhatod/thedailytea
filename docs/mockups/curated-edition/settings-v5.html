@@ -156,6 +156,9 @@
   .libhead .in{font:400 14px var(--text);color:var(--muted);margin-top:7px}
   .lsearch{width:100%;margin:16px 0 0}
   .lsearch input{width:100%;background:#fff;border:1px solid var(--ink);border-radius:2px;padding:13px 15px;font:400 19px var(--text)}
+  .lscope{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 0;border-bottom:1px solid var(--rule)}
+  .lscope .lb{font:600 11.5px/1 var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .lscope .note{font:400 12.5px var(--text);color:var(--muted);margin-left:auto}
   .fl{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:10px 0 0}
   .fl .tg{background:none;border:1px solid var(--rule);border-radius:99px;padding:6px 12px;font:600 12.5px/1 var(--display);white-space:nowrap}
   .fl .tg:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}
@@ -387,14 +390,16 @@ const starred=i=>STARRED_W.has(S.writer[i]);
 
 /* ---- desks: generated to cover the basics, so every source lands somewhere ---- */
 const DESKS=[
-  {k:'news',   n:'News',       f:'briefing', how:'Other articles',              hint:'news sources', test:i=>S.kind[i]===0&&S.tag[i]!==3},
-  {k:'local',  n:'Local',      f:'agenda',   how:'Events',                      hint:'events',       test:i=>S.kind[i]===3},
-  {k:'watch',  n:'Watching',   f:'watch',    how:'Videos and episodes',         hint:'videos',       test:i=>S.kind[i]===1},
-  {k:'listen', n:'Listening',  f:'watch',    how:'Podcasts, albums and tracks', hint:'podcasts',     test:i=>S.kind[i]===2},
-  {k:'long',   n:'Long reads', f:'feature',  how:'Articles over 15 min',        hint:'long articles',test:i=>S.kind[i]===0&&S.tag[i]===3}];
+  {k:'news',   n:'News',       f:'briefing', cap:8,  how:'Other articles',              hint:'news sources', test:i=>S.kind[i]===0&&S.tag[i]!==3},
+  {k:'local',  n:'Local',      f:'agenda',   cap:8,  how:'Events',                      hint:'events',       test:i=>S.kind[i]===3},
+  {k:'watch',  n:'Watching',   f:'watch',    cap:6,  how:'Videos and episodes',         hint:'videos',       test:i=>S.kind[i]===1},
+  {k:'listen', n:'Listening',  f:'digest',   cap:6,  how:'Podcasts, albums and tracks', hint:'podcasts',     test:i=>S.kind[i]===2},
+  {k:'long',   n:'Long reads', f:'feature',  cap:2,  how:'Articles over 15 min',        hint:'long articles',test:i=>S.kind[i]===0&&S.tag[i]===3}];
 const MORED=DESKS.length; /* index of More, the digest that takes the rest */
 const FORMATS={briefing:'Briefing',agenda:'Agenda',watch:'Watch grid',feature:'Feature',digest:'Digest'};
 const ITEMS_PER_PAGE={briefing:12,agenda:8,watch:6,feature:3,digest:20};
+/* how many items a desk prints today: the desk's own room, not its format's ceiling */
+const capOf=(p,d)=>d>=100?(ITEMS_PER_PAGE[fmtOf(p,d)]||6):d===MORED?16:(DESKS[d].cap||ITEMS_PER_PAGE[fmtOf(p,d)]||6);
 const MINUTES=[10,20,45,60];
 const deskKey=d=>d===MORED?'more':(d>=100?'x'+d:(DESKS[d]?DESKS[d].k:'-'));
 function deskName(p,d){
@@ -503,7 +508,7 @@ function fmtArt(f,scale=1){
 /* ============================================================== state */
 const done={feature:0,bundle:0,move:0,when:0,look:0,list:0};
 let screen='paper', last=null, sel=new Set(), rec=null;
-let lib={mode:'browse',q:'',chip:'',desk:'',kind:'',bundle:'',group:'',key:''}, F=[], libMs=0;
+let lib={mode:'browse',q:'',chip:'',desk:'',kind:'',bundle:'',group:'',key:'',paper:''}, F=[], libMs=0;
 function commit(label,doIt,undoIt){
   doIt(); AC.p=null; last={label,undo:()=>{undoIt();AC.p=null;last=null;paint()}}; paint();
 }
@@ -520,8 +525,8 @@ const STYLES=[
   {id:'grid',g:'Magazine',n:'Split',s:'Title left, picture right',bg:'#efe9db',ink:'#1b221f',ac:'#3c5680',pc2:'#b9c8e0',l:'split'}];
 const styleOf=id=>STYLES.find(s=>s.id===id);
 const leadWith=s=>`<div class="lead l-${s.l}" style="--bg:${s.bg};--ink:${s.ink};--ac:${s.ac};--pc2:${s.pc2};--hw:${s.hw||600};color:${s.ink}"><span class="ms">The Daily Tea</span><div class="pc"></div><h4>The last hand-set newspaper in the valley</h4><p>Ines Varga · 12 min</p></div>`;
-function srow(i,{ck=false,style=''}={}){
-  const t=P.treat[i];
+function srow(i,{ck=false,style='',p=null}={}){
+  const t=p?p.treat[i]:0;
   return `<div class="srow" data-id="${i}" style="${style}">${ck?`<input type="checkbox" class="ck" data-act="ck" data-id="${i}" ${sel.has(i)?'checked':''} aria-label="Select ${S.name[i]}">`:''}
     <button class="nm" data-act="sheet" data-id="${i}"><b>${starred(i)?'<span class="st">★</span>':''}${S.name[i]}</b><small>${S.writer[i]}</small></button>
     <span class="mt num">${KINDS[S.kind[i]]} · ${S.fail[i]?`<em>failing: ${S.why[i]}</em>`:rate(i)}</span>
@@ -567,7 +572,7 @@ function deskColumn(){
 function deskRow(d){
   const s=deskStats(P,d), name=deskName(P,d), fmt=fmtOf(P,d);
   const top=s.src.slice().sort((a,b)=>S.today[b]-S.today[a]||S.wk[b]-S.wk[a]).slice(0,2).map(i=>S.name[i]);
-  const printed=ITEMS_PER_PAGE[fmt]||6;
+  const printed=capOf(P,d);
   const more=Math.max(0,printed-top.length);
   const line=top.length?`<b>${printed} today</b><span class="who"> · ${top.join(', ')}${more?' +'+nf(more):''}</span>`:`<b>0 today</b>`;
   const hid=P.desk[deskKey(d)]&&P.desk[deskKey(d)].hidden;
@@ -582,34 +587,57 @@ function lookGallery(){
 
 /* ============================================================== screen: Library */
 function paintLibrary(){return lib.mode==='list'?libList():libBrowse()}
+/* the Library is the account's. The paper selector scopes every count and chip below it. */
+const scopePaper=()=>lib.paper===''?null:PAPERS[+lib.paper];
+const inScope=i=>{const p=scopePaper();return p?inPaper(p,i):PAPERS.some(q=>inPaper(q,i))};
+const scopeSome=f=>{let n=0;for(let i=0;i<N;i++)if(inScope(i)&&f(i))n++;return n};
+const scopeTotal=()=>scopeSome(()=>true);
+const scopeChanged=()=>{const p=scopePaper();return scopeSome(i=>p?(p.treat[i]!==0||p.own[i]>=0):PAPERS.some(q=>inPaper(q,i)&&(q.treat[i]!==0||q.own[i]>=0)))};
+const scopeFailing=()=>scopeSome(i=>S.fail[i]);
+const scopeQuiet=()=>scopeSome(i=>S.quiet[i]);
+const scopeStarred=()=>scopeSome(i=>starred(i));
+const scopeName=()=>{const p=scopePaper();return p?inName(p):'All papers'};
+const scopeShort=()=>{const p=scopePaper();return p?p.short:'all papers'};
+function paperPicker(){
+  return `<div class="lscope"><label class="lb" for="lpaper">Paper</label>
+    <select id="lpaper" class="sel" data-act="lf" data-k="paper" aria-label="Paper">
+      <option value="" ${lib.paper===''?'selected':''}>All papers · ${nf(N)} sources</option>
+      ${PAPERS.map((p,pi)=>`<option value="${pi}" ${String(lib.paper)===String(pi)?'selected':''}>${p.name} · ${nf(sourcesIn(p))} sources</option>`).join('')}
+    </select><span class="note">Every count follows this paper</span></div>`;
+}
 function chipRow(){
+  const p=scopePaper();
   const tg=(k,label,extra='',cls='')=>`<button class="tg ${cls}" data-act="lchip" data-k="${k}" aria-pressed="${lib.chip===k}">${label}${extra?`<small>${extra}</small>`:''}</button>`;
   const opts=(arr,cur,all)=>`<option value="">${all}</option>`+arr.map(([v,l])=>`<option value="${v}"${String(cur)===String(v)?' selected':''}>${l}</option>`).join('');
   return `<div class="fl">
-    ${tg('changed','Changed by you',nf(changedByYou()))}
-    ${tg('attention','Needs attention',`${failing(P)} failing, ${quietCount(P)} quiet`,'att')}
-    ${tg('starred','Starred',nf(starredIn(P)))}
-    ${tg('failing','Failing',nf(failing(P)))}
-    <select class="sel" data-act="lf" data-k="desk" aria-label="Desk">${opts(deskRowsOf(P).map(d=>[d,deskName(P,d)]),lib.desk,'Desk')}</select>
+    ${tg('changed','Changed by you',nf(scopeChanged()))}
+    ${tg('attention','Needs attention',`${nf(scopeFailing())} failing, ${nf(scopeQuiet())} quiet`,'att')}
+    ${tg('starred','Starred',nf(scopeStarred()))}
+    ${tg('failing','Failing',nf(scopeFailing()))}
+    ${p?`<select class="sel" data-act="lf" data-k="desk" aria-label="Desk">${opts(deskRowsOf(p).map(d=>[d,deskName(p,d)]),lib.desk,'Desk')}</select>`:''}
     <select class="sel" data-act="lf" data-k="kind" aria-label="Kind">${opts(KINDS.map((k,i)=>[i,k]),lib.kind,'Kind')}</select>
     <select class="sel" data-act="lf" data-k="bundle" aria-label="Bundle">${opts(BUNDLES.map((b,i)=>b&&[i,b.n]).filter(Boolean),lib.bundle,'Bundle')}</select>
   </div>`;
 }
 function libBrowse(){
-  const byDesk=deskRowsOf(P).map(d=>({d,n:deskStats(P,d).n}));
-  const byKind=KINDS.map((k,ki)=>{let n=0;for(let i=0;i<N;i++)if(inPaper(P,i)&&S.kind[i]===ki)n++;return n});
-  const byBundle=BUNDLES.map((b,bi)=>b?{b,bi,n:BUNDLE_OF[bi].filter(i=>inPaper(P,i)).length}:null).filter(Boolean).sort((a,b)=>b.n-a.n);
+  const p=scopePaper();
   const grow=(g,k,name,sub,count)=>`<button class="grow" data-act="grp" data-g="${g}" data-k="${k}"><span class="gn">${name}</span><span class="gs">${sub}</span><span class="gc num">${nf(count)}</span></button>`;
+  const byDesk=p?deskRowsOf(p).map(d=>({d,n:deskStats(p,d).n})):null;
+  const byKind=KINDS.map((k,ki)=>scopeSome(i=>S.kind[i]===ki));
+  const byBundle=BUNDLES.map((b,bi)=>b?{b,bi,n:BUNDLE_OF[bi].filter(i=>inScope(i)).length}:null).filter(Boolean).sort((a,b)=>b.n-a.n);
   return `<div class="pad">${nav('library')}
-    <header class="libhead"><div><h1>Library</h1><div class="in">${inName(P)} · ${nf(sourcesIn(P))} sources</div></div></header>
-    <div class="lsearch"><input type="search" id="lq" placeholder="Search ${nf(sourcesIn(P))} sources, writers, bundles" value="${lib.q.replace(/"/g,'&quot;')}" autocomplete="off" aria-label="Search sources"></div>
+    <header class="libhead"><div><h1>Library</h1><div class="in">${nf(N)} sources · ${nf(scopeTotal())} in ${p?'this paper':'a paper'}</div></div></header>
+    <div class="lsearch"><input type="search" id="lq" placeholder="Search ${nf(scopeTotal())} sources, writers, bundles" value="${lib.q.replace(/"/g,'&quot;')}" autocomplete="off" aria-label="Search sources"></div>
+    ${paperPicker()}
     ${chipRow()}
-    ${lib.q||lib.chip||lib.desk||lib.kind||lib.bundle?'':`
-    <div class="grp"><div class="hd"><h2>By desk</h2><span class="num">${nf(sourcesIn(P))} in ${P.name}</span></div>
-      ${byDesk.map(({d,n})=>grow('desk',d,deskName(P,d),deskHow(P,d),n)).join('')}</div>
+    ${lib.q||lib.chip||lib.desk||lib.kind||lib.bundle||lib.group?'':`
+    ${p?`<div class="grp"><div class="hd"><h2>By desk</h2><span class="num">${nf(sourcesIn(p))} in ${p.name}</span></div>
+      ${byDesk.map(({d,n})=>grow('desk',d,deskName(p,d),deskHow(p,d),n)).join('')}</div>`
+    :`<div class="grp"><div class="hd"><h2>By paper</h2><span class="num">${nf(scopeTotal())} in a paper</span></div>
+      ${PAPERS.map((q,qi)=>grow('paper',qi,q.name,q.eds.map(e=>e.days+' '+e.time).join(' · '),sourcesIn(q))).join('')}</div>`}
     <div class="grp"><div class="hd"><h2>By kind</h2><span>Every source</span></div>
       ${KINDS.map((k,ki)=>grow('kind',ki,k,'',byKind[ki])).join('')}</div>
-    <div class="grp"><div class="hd"><h2>By bundle</h2><span>in ${P.short}</span></div>
+    <div class="grp"><div class="hd"><h2>By bundle</h2><span>in ${scopeShort()}</span></div>
       ${byBundle.map(({b,bi,n})=>grow('bundle',bi,b.n,nf(bundleIds[bi])+' sources',n)).join('')}</div>`}
   </div>`;
 }
@@ -619,10 +647,11 @@ function libTitle(){
   if(lib.chip==='attention')return{name:'Needs attention'};
   if(lib.chip==='starred')return{name:'Starred'};
   if(lib.chip==='failing')return{name:'Failing'};
-  if(lib.desk!=='')return{name:deskName(P,+lib.desk)};
+  if(lib.desk!=='')return{name:deskName(PAPERS[+lib.paper],+lib.desk)};
   if(lib.kind!=='')return{name:KINDS[+lib.kind]};
   if(lib.bundle!=='')return{name:BUNDLES[+lib.bundle].n,unit:bundleUnit(+lib.bundle)};
-  if(lib.group==='desk')return{name:deskName(P,+lib.key)};
+  if(lib.group==='desk')return{name:deskName(PAPERS[+lib.paper],+lib.key)};
+  if(lib.group==='paper')return{name:PAPERS[+lib.key].name};
   if(lib.group==='kind')return{name:KINDS[+lib.key]};
   if(lib.group==='bundle')return{name:BUNDLES[+lib.key].n,unit:bundleUnit(+lib.key)};
   return{name:'Every source'};
@@ -631,8 +660,9 @@ function libList(){
   const t=libTitle();
   return `<div class="pad">${nav('library')}
     <header class="libhead"><div><h1 style="font-size:34px">${t.name}</h1>
-      <div class="in"><button class="link" data-act="libback">← Library</button> · ${inName(P)} · <span class="num">${nf(F.length)} sources</span></div></div></header>
-    <div class="lsearch"><input type="search" id="lq" placeholder="Search ${nf(sourcesIn(P))} sources, writers, bundles" value="${lib.q.replace(/"/g,'&quot;')}" autocomplete="off" aria-label="Search sources"></div>
+      <div class="in"><button class="link" data-act="libback">← Library</button> · ${scopeName()} · <span class="num">${nf(F.length)} sources</span></div></div></header>
+    <div class="lsearch"><input type="search" id="lq" placeholder="Search ${nf(scopeTotal())} sources, writers, bundles" value="${lib.q.replace(/"/g,'&quot;')}" autocomplete="off" aria-label="Search sources"></div>
+    ${paperPicker()}
     ${chipRow()}
     ${t.unit||''}
     <div class="bulk" id="bulk">${bulkBar()}</div>
@@ -640,18 +670,20 @@ function libList(){
     <div class="stat" id="lstat"></div></div>`;
 }
 function bundleUnit(bi){
-  const b=BUNDLES[bi], n=BUNDLE_OF[bi].filter(i=>inPaper(P,i)).length;
+  const b=BUNDLES[bi], n=BUNDLE_OF[bi].filter(i=>inScope(i)).length;
   return `<div class="unit"><div><div class="un">${b.n}</div>
-      <div class="us num">${nf(bundleIds[bi])} sources · ${nf(n)} in ${P.short} · one unit</div></div></div>`;
+      <div class="us num">${nf(bundleIds[bi])} sources · ${nf(n)} in ${scopeShort()} · one unit</div></div></div>`;
 }
 function treatSelect(cur,attrs){
   return `<select class="sel" ${attrs} aria-label="Treatment">${[1,0,-1].map(v=>`<option value="${v}"${cur===v?' selected':''}>${TREAT[v]}</option>`).join('')}</select>`;
 }
 function bulkBar(){
+  const p=scopePaper();
+  if(!p)return `<span class="scope">Pick a paper to change sources</span>`;
   const scope=sel.size?`${nf(sel.size)} selected`:`All ${nf(F.length)} shown`;
   return `<label style="display:flex;gap:7px;align-items:center"><input type="checkbox" class="ck" data-act="ckall" ${F.length&&F.every(i=>sel.has(i))?'checked':''} aria-label="Select all"> <span class="scope num">${scope}</span></label>
     <button class="btn bad" data-act="bulkremove">Remove from paper</button>
-    <select class="sel" data-act="bulkmove" aria-label="Move to desk"><option value="">Move to desk</option>${P.order.filter(d=>d!==MORED).map(d=>`<option value="${d}">${deskName(P,d)}</option>`).join('')}</select>
+    <select class="sel" data-act="bulkmove" aria-label="Move to desk"><option value="">Move to desk</option>${p.order.filter(d=>d!==MORED).map(d=>`<option value="${d}">${deskName(p,d)}</option>`).join('')}</select>
     <button class="btn" data-act="bulklist">List only</button>
     ${sel.size?`<button class="btn" data-act="bulkclear">Clear</button>`:''}`;
 }
@@ -659,21 +691,22 @@ const ROWH=()=>$('#app').dataset.w==='phone'?76:58;
 function drawVL(){
   const el=$('#vl'); if(!el)return; const rh=ROWH(), a=Math.max(0,(el.scrollTop/rh|0)-3), z=Math.min(F.length,a+Math.ceil(el.clientHeight/rh)+6);
   el.style.setProperty('--rh',rh+'px'); $('#vin').style.height=F.length*rh+'px';
-  let h=''; for(let k=a;k<z;k++)h+=srow(F[k],{ck:true,style:`top:${k*rh}px;height:${rh}px`});
-  $('#vin').innerHTML=F.length?h:`<div class="none">Nothing in this paper matches.</div>`;
-  $('#lstat').innerHTML=`<span class="num">${nf(F.length)} of ${nf(sourcesIn(P))} · ${z-a} rows drawn · filtered in ${libMs.toFixed(1)} ms</span>`;
+  let h=''; for(let k=a;k<z;k++)h+=srow(F[k],{ck:true,p:scopePaper(),style:`top:${k*rh}px;height:${rh}px`});
+  $('#vin').innerHTML=F.length?h:`<div class="none">Nothing matches.</div>`;
+  $('#lstat').innerHTML=`<span class="num">${nf(F.length)} of ${nf(scopeTotal())} · ${z-a} rows drawn · filtered in ${libMs.toFixed(1)} ms</span>`;
 }
 function filterLib(){
-  const t0=performance.now(), toks=lib.q.toLowerCase().split(/\s+/).filter(Boolean), out=[];
+  const t0=performance.now(), toks=lib.q.toLowerCase().split(/\s+/).filter(Boolean), out=[], p=scopePaper();
   for(let i=0;i<N;i++){
-    if(!inPaper(P,i))continue;
-    if(lib.desk!==''&&deskOf(P,i)!==+lib.desk)continue;
+    if(!inScope(i))continue;
+    if(lib.desk!==''&&(!p||deskOf(p,i)!==+lib.desk))continue;
     if(lib.kind!==''&&S.kind[i]!==+lib.kind)continue;
     if(lib.bundle!==''&&S.bundle[i]!==+lib.bundle)continue;
-    if(lib.group==='desk'&&deskOf(P,i)!==+lib.key)continue;
+    if(lib.group==='desk'&&(!p||deskOf(p,i)!==+lib.key))continue;
+    if(lib.group==='paper'&&!inPaper(PAPERS[+lib.key],i))continue;
     if(lib.group==='kind'&&S.kind[i]!==+lib.key)continue;
     if(lib.group==='bundle'&&S.bundle[i]!==+lib.key)continue;
-    if(lib.chip==='changed'&&!(P.treat[i]!==0||P.own[i]>=0))continue;
+    if(lib.chip==='changed'&&!(p?(p.treat[i]!==0||p.own[i]>=0):PAPERS.some(q=>inPaper(q,i)&&(q.treat[i]!==0||q.own[i]>=0))))continue;
     if(lib.chip==='attention'&&!(S.fail[i]||S.quiet[i]))continue;
     if(lib.chip==='starred'&&!starred(i))continue;
     if(lib.chip==='failing'&&!S.fail[i])continue;
@@ -736,7 +769,7 @@ function paintSheet(){
     ov.innerHTML=`<div class="ov"><div class="scrim" data-act="closesheet"></div>
       <div class="sheet" role="dialog" aria-label="Desk">
         <div class="sh"><b>${name}</b><button data-act="closesheet">Close</button></div>
-        <div class="sub num">${nf(s.n)} sources · ${ITEMS_PER_PAGE[fmt]} today</div>
+        <div class="sub num">${nf(s.n)} sources · ${capOf(P,d)} in today\u2019s paper</div>
         <div class="bigart">${fmtArt(fmt,3.2)}</div>
         <div class="grp"><span class="lb">Name</span><input class="txt" id="dname" data-act="dname" value="${name}" aria-label="Desk name"></div>
         <div class="grp"><span class="lb">Format · choose by picture</span>
@@ -826,7 +859,7 @@ function repaintList(){filterLib();const b=$('#bulk');if(b)b.innerHTML=bulkBar()
 /* ============================================================== actions */
 const setLibMode=()=>{lib.mode=(lib.q||lib.chip||lib.desk||lib.kind||lib.bundle||lib.group)?'list':'browse'};
 const ACT={
-  screen:e=>{screen=e.dataset.v;sheet=null;if(screen==='library')lib={mode:'browse',q:'',chip:'',desk:'',kind:'',bundle:'',group:'',key:''};
+  screen:e=>{screen=e.dataset.v;sheet=null;if(screen==='library')lib={mode:'browse',q:'',chip:'',desk:'',kind:'',bundle:'',group:'',key:'',paper:''};
     $$('[data-act=screen]').forEach(b=>{if(b.closest('.bar'))b.setAttribute('aria-pressed',b.dataset.v===screen)});paint()},
   width:e=>{$$('[data-act=width]').forEach(b=>b.setAttribute('aria-pressed',b===e));$('#app').dataset.w=e.dataset.v;document.body.dataset.w=e.dataset.v;paint()},
   preview:e=>{last={label:'Opening today\u2019s paper',undo:null};paintToast()},
@@ -863,23 +896,23 @@ const ACT={
       ()=>{P.extra.pop();P.order.shift();AC.p=null});sheet=null;paint()},
 
   /* --- sources --- */
-  openlib:e=>{screen='library';lib={mode:'browse',q:'',chip:'',desk:'',kind:'',bundle:'',group:'',key:''};paint()},
+  openlib:e=>{screen='library';lib={mode:'browse',q:'',chip:'',desk:'',kind:'',bundle:'',group:'',key:'',paper:''};paint()},
   grp:e=>{lib.group=e.dataset.g;lib.key=e.dataset.k;lib.chip='';lib.desk='';lib.kind='';lib.bundle='';sel.clear();setLibMode();paint()},
   lchip:e=>{const k=e.dataset.k;lib.chip=lib.chip===k?'':k;lib.desks='';sel.clear();setLibMode();paint()},
-  libback:()=>{lib={mode:'browse',q:'',chip:'',desk:'',kind:'',bundle:'',group:'',key:''};sel.clear();paint()},
+  libback:()=>{lib={mode:'browse',q:'',chip:'',desk:'',kind:'',bundle:'',group:'',key:'',paper:''};sel.clear();paint()},
   sheet:e=>{sheet={kind:'source',id:+e.dataset.id};paintSheet()},
   closesheet:()=>{sheet=null;$('#ov').innerHTML='';paint()},
   ck:e=>{const i=+e.dataset.id;e.checked?sel.add(i):sel.delete(i);const b=$('#bulk');if(b)b.innerHTML=bulkBar();drawVL()},
   ckall:e=>{e.checked?F.forEach(i=>sel.add(i)):sel.clear();const b=$('#bulk');if(b)b.innerHTML=bulkBar();drawVL()},
   bulkclear:()=>{sel.clear();const b=$('#bulk');if(b)b.innerHTML=bulkBar();drawVL()},
-  bulkremove:()=>{const ids=sel.size?[...sel]:F.slice();if(!ids.length)return;const before=ids.map(i=>P.inp[i]);
-    commit(`${nf(ids.length)} removed from the paper`,()=>ids.forEach(i=>P.inp[i]=0),()=>ids.forEach((i,j)=>P.inp[i]=before[j]));
+  bulkremove:()=>{const bp=scopePaper(),ids=sel.size?[...sel]:F.slice();if(!bp||!ids.length)return;const before=ids.map(i=>bp.inp[i]);
+    commit(`${nf(ids.length)} removed from the paper`,()=>ids.forEach(i=>bp.inp[i]=0),()=>ids.forEach((i,j)=>bp.inp[i]=before[j]));
     sel.clear();done.bundle=1;paintTry();repaintList()},
-  bulkmove:e=>{if(e.value==='')return;const ids=sel.size?[...sel]:F.slice();if(!ids.length)return;const v=+e.value,before=ids.map(i=>P.own[i]);
-    commit(`${nf(ids.length)} → ${deskName(P,v)}`,()=>{ids.forEach(i=>{P.own[i]=v;P.inp[i]=1})},()=>ids.forEach((i,j)=>P.own[i]=before[j]));
+  bulkmove:e=>{const bp=scopePaper();if(!bp||e.value==='')return;const ids=sel.size?[...sel]:F.slice();if(!ids.length)return;const v=+e.value,before=ids.map(i=>bp.own[i]);
+    commit(`${nf(ids.length)} → ${deskName(bp,v)}`,()=>{ids.forEach(i=>{bp.own[i]=v;bp.inp[i]=1})},()=>ids.forEach((i,j)=>bp.own[i]=before[j]));
     sel.clear();done.move=1;paintTry();repaintList()},
-  bulklist:()=>{const ids=sel.size?[...sel]:F.slice();if(!ids.length)return;const before=ids.map(i=>P.treat[i]);
-    commit(`List only for ${nf(ids.length)}`,()=>ids.forEach(i=>P.treat[i]=-1),()=>ids.forEach((i,j)=>P.treat[i]=before[j]));
+  bulklist:()=>{const bp=scopePaper(),ids=sel.size?[...sel]:F.slice();if(!bp||!ids.length)return;const before=ids.map(i=>bp.treat[i]);
+    commit(`List only for ${nf(ids.length)}`,()=>ids.forEach(i=>bp.treat[i]=-1),()=>ids.forEach((i,j)=>bp.treat[i]=before[j]));
     sel.clear();done.list=1;paintTry();repaintList()},
   feeds:e=>{const i=+e.dataset.id,pi=+e.dataset.p,p=PAPERS[pi],o=p.inp[i];
     commit(`${p.name}: ${e.checked?'added':'removed'}`,()=>p.inp[i]=e.checked?1:0,()=>p.inp[i]=o);paintSheet();paint()},
@@ -905,9 +938,9 @@ const ACT={
     done.move=1;paintTry();sheet=null;paint()},
   moveauto:e=>{const i=+e.dataset.id,o=P.own[i];commit(`${S.name[i]}: Auto (${deskName(P,autoDesk(P,i))})`,()=>P.own[i]=-1,()=>P.own[i]=o);sheet=null;paint()},
   try:e=>{const k=e.dataset.k;
-    if(k==='feature'||k==='list'){screen='reader';readerSheet=true;lib={mode:'browse',q:'',chip:'',desk:'',kind:'',bundle:'',group:'',key:''}}
-    if(k==='bundle'){screen='library';lib={mode:'list',q:'',chip:'',desk:'',kind:'',bundle:'1',group:'',key:''}}
-    if(k==='move'){screen='library';lib={mode:'list',q:'',chip:'changed',desk:'',kind:'',bundle:'',group:'',key:''}}
+    if(k==='feature'||k==='list'){screen='reader';readerSheet=true;lib={mode:'browse',q:'',chip:'',desk:'',kind:'',bundle:'',group:'',key:'',paper:''}}
+    if(k==='bundle'){screen='library';lib={mode:'list',q:'',chip:'',desk:'',kind:'',bundle:'1',group:'',key:'',paper:''}}
+    if(k==='move'){screen='library';lib={mode:'list',q:'',chip:'changed',desk:'',kind:'',bundle:'',group:'',key:'',paper:'0'}}
     if(k==='when'){screen='paper';sheet={kind:'when',k:0}}
     if(k==='look'){screen='paper'}
     paint()}
@@ -926,7 +959,9 @@ document.addEventListener('change',ev=>{
   if(a==='dname'&&sheet&&sheet.kind==='desk'){const d=sheet.id,key=deskKey(d),o=deskName(P,d),v=e.value.trim()||o;
     const rec=Object.assign({},P.desk[key]||{});
     commit(`${o} renamed`,()=>{P.desk[key]=Object.assign({},rec,{name:v})},()=>{P.desk[key]=rec});paintSheet();paint();return}
-  if(a==='lf'){lib[e.dataset.k]=e.value;sel.clear();setLibMode();paint()}
+  if(a==='lf'){const k=e.dataset.k;lib[k]=e.value;
+    if(k==='paper'){lib.desk='';lib.group='';lib.key=''}
+    sel.clear();setLibMode();paint()}
 });
 document.addEventListener('input',ev=>{
   if(ev.target.id==='ndq'){sheet.draft.q=ev.target.value;const r=$('#ndrows');if(r)r.innerHTML=ndRows();return}
