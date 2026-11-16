@@ -579,6 +579,12 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
   never two dense notice pages in a row); one grid, matched to the mockup exactly; the
   source's words cleaned, never rewritten; decisions shown quietly. Covers that vary with the
   day (one picture, a typographic cover, a grid) come after step 6.
+- **The rundown's block costs a page, accepted** *(owner, 16 November)*: one 520 px block as in
+  the mockup; heavy, morning and weekend run one page over the reference's count. Do not
+  restore two columns to reach parity.
+- **A video's credit carries no length** *(owner, 16 November)*: the still's badge prints it.
+- **The edition read drops the legacy placement fields now** *(owner, 16 November)*: an OpenAPI
+  change for curated editions, ahead of the step 9 removal.
 - **Parity rule:** no line over 1 px on a frozen fixture; at most one line in 200 over 1 px
   on real corpus text.
 
