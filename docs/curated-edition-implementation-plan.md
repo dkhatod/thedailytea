@@ -598,6 +598,16 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
     09:00, Print`). No separate screen or print setting.
   - **Suggestions**: a small static list in the repo, grouped (News, Tech, Video, Podcasts,
     Writing); tap to follow; nothing followed automatically. Ars Technica is under Tech.
+- **Desks** *(owner, 16 November)*: the paper is organized into desks (News, Local, Watching,
+  Long reads, or one the reader makes). Three separate axes: **kinds** (what an item is;
+  plugins supply them), **desks** (how the paper is organized: a data rule naming which items
+  belong, the desk's room and its place), **formats** (how a desk is presented: feature,
+  briefing, agenda, watch grid, digest; section templates in the style). Default desks are
+  derived from the reader's source groups and are editable (rename, reorder, hide, make one).
+  The order is stable from edition to edition; the room adapts to the day, and the lead may
+  come from any desk. A desk with nothing new prints one line on the contents page. Today's
+  edition becomes one desk in the feature format, so nothing breaks. Design and ADR now; build
+  desks and the agenda format (events) before step 6's build.
 - **Parity rule:** no line over 1 px on a frozen fixture; at most one line in 200 over 1 px
   on real corpus text.
 
