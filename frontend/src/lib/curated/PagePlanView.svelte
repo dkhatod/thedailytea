@@ -6,6 +6,10 @@
 	 */
 	import Page from './Page.svelte';
 	import { frameOf, type PagePlan } from './page-plan';
+	import { useRawPictures } from './picture-mode';
+
+	// No reader session here: every picture below draws the url the plan states.
+	useRawPictures();
 
 	interface Props {
 		plan: PagePlan;

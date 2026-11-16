@@ -7,6 +7,7 @@
 	 * pre`). The reader measures and decides nothing.
 	 */
 	import { headingLevel, type Palette, type Primitive } from './page-plan';
+	import { pictureMode } from './picture-mode';
 	import { pictureSrc } from './picture-src';
 
 	interface Props {
@@ -15,6 +16,9 @@
 	}
 
 	let { primitive, palette }: Props = $props();
+
+	// The reader proxies; a station with no session states `raw` above the pages (picture-mode.ts).
+	const pictures = pictureMode();
 
 	// A picture draws its real image when the plan names one. The plan's box is law: the
 	// picture covers it and is never allowed to resize it (object-fit), and the alt box is
@@ -85,7 +89,7 @@
 		{#if showImage}
 			<img
 				class="curated-image"
-				src={pictureSrc(primitive) ?? ''}
+				src={pictureSrc(primitive, pictures) ?? ''}
 				alt={primitive.alt ?? ''}
 				loading="lazy"
 				decoding="async"

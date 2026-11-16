@@ -5,6 +5,7 @@
 	 * (slack, columns) and the findings. The page itself stays print — the overlays are
 	 * the station's, drawn in the same page pixels and switched off by default.
 	 */
+	import { useRawPictures } from '../picture-mode';
 	import Page from '../Page.svelte';
 	import {
 		orderedPrimitives,
@@ -20,6 +21,9 @@
 		page_n: number;
 		index: number;
 	}
+
+	// No reader session here: every picture below draws the url the plan states.
+	useRawPictures();
 
 	interface Props {
 		page: PagePlanPage;

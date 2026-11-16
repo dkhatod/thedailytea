@@ -456,6 +456,11 @@ test('a real day composes, and its pictures draw the image the plan names', asyn
 	await open(page, `${BASE}/dev/curated/review/heavy-2026-11-14?page=3`);
 	const image = page.locator('.curated-picture img.curated-image').first();
 	await expect(image).toHaveAttribute('src', /^https?:\/\//);
+	// A picture that only *names* a url is not a drawn picture: the station has no reader
+	// session, so a proxied url would be a 401 and an empty box (the regression this pins).
+	await expect
+		.poll(() => image.evaluate((node: HTMLImageElement) => node.naturalWidth), { timeout: 15_000 })
+		.toBeGreaterThan(0);
 	const fit = await image.evaluate((node) => getComputedStyle(node).objectFit);
 	expect(fit, 'the plan box is law: the picture covers it').toBe('cover');
 	const sizes = await image.evaluate((node: HTMLImageElement) => ({
