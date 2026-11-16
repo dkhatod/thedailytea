@@ -174,6 +174,48 @@ def test_a_row_without_shares_still_divides_its_width_equally() -> None:
     assert [(part.x_px, part.w_px) for part in parts] == [(0, 323), (323, 323)]
 
 
+def test_a_fit_share_gives_a_child_its_natural_width() -> None:
+    """A row's `fit` share is the child's own width: a marks row is the marks and their gaps.
+
+    The reference puts the marks and `Episode 8 of 12` on one line: the marks are as wide as
+    their squares and the spaces between them, and the words take what the row has left.
+    """
+    from app.curated.contracts.style import Primitive as StylePrimitive
+    from app.curated.flow.blocks import marks_width
+    from tests.curated_fixture import load_facts
+
+    episode = next(
+        item
+        for item in load_facts().values()
+        if item.episode is not None and item.of is not None
+    )
+    row = StylePrimitive(
+        type="row",
+        shares=["fit", 0],
+        gap_px=10,
+        children=[StylePrimitive(type="marks"), _text("meta", "Episode 8 of 12")],
+    )
+    parts = _parts(row, w=646, item=episode)
+    marks, words = parts[0], parts[-1]
+    assert marks.w_px == marks_width(episode.of)
+    assert words.x_px == marks.w_px + 10
+    assert words.w_px == 646 - marks.w_px - 10
+
+
+def test_a_fit_share_gives_a_picture_its_slot_width() -> None:
+    """`fit` on a picture is the same rule the no-shares row uses: its own drawn width."""
+    item = picture_item()
+    row = Primitive(
+        type="row",
+        shares=["fit", 0],
+        gap_px=34,
+        children=[_picture(min_px=172, ideal_px=230, max_px=400), _text("body", "Words.")],
+    )
+    parts = _parts(row, w=646, item=item)
+    assert parts[0].w_px == 230
+    assert parts[-1].x_px == 230 + 34
+
+
 def test_a_row_is_as_tall_as_its_tallest_part() -> None:
     """height_of is the deepest bottom, so a row's parts never add up."""
     row = Primitive(

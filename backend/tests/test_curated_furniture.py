@@ -32,7 +32,7 @@ from app.curated.flow.furniture import (
     end_panel,
     foot,
 )
-from app.curated.flow.furniture.head import head, inset
+from app.curated.flow.furniture.head import FOLIO_BOTTOM_PX, head, inset
 from app.curated.flow.furniture.words import number_words
 from app.curated.styles import load_style
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
@@ -93,6 +93,23 @@ def test_the_cover_names_the_lead_once_and_lists_the_other_features() -> None:
         assert page.finding.params["listed"] == len(listed)
     else:
         assert page.finding is None
+
+
+def test_the_cover_s_content_stands_above_the_folio_s_line() -> None:
+    """The folio is the page's, not the cover's: 34 px above the foot, and its own line.
+
+    A body page pours to the flow's foot, which is well above the folio. The cover spreads its
+    spare height instead, so without this reserve it runs into the folio's line: weekend,
+    reading and heavy printed text over text at the foot of page 1 (the owner saw it). The
+    cover's inset stays the mockup's 56..1093; only what it may print into stops at the folio.
+    """
+    style = load_style()
+    folio_top = FRAME.height_px - FOLIO_BOTTOM_PX - style.types["folio"].line_px
+    assert folio_top == 1078, folio_top
+    for key in EDITIONS:
+        page = _cover(key)
+        deepest = max(p.y_px + p.h_px for p in page.primitives)
+        assert deepest <= folio_top, (key, deepest)
 
 
 def test_the_cover_fills_its_page_without_leaving_one_gap() -> None:

@@ -93,6 +93,19 @@ Slots = Mapping[str, str]
 #: A width no line reaches, so a flow child is measured at the width of its own words.
 _NATURAL_PX = 10_000
 
+#: A marks part's drawing: a square for each episode and the space between two of them. The
+#: reader draws the same numbers (`Primitive.svelte`, `.curated-mark`), and the plan states
+#: the row's natural width so a row can give it exactly that much.
+MARKS_PX = 12
+MARKS_GAP_PX = 6
+
+
+def marks_width(of: int | None) -> int:
+    """The width a row of `of` marks draws: the squares and the spaces between them."""
+    if not of or of < 1:
+        return 0
+    return MARKS_PX * of + MARKS_GAP_PX * (of - 1)
+
 
 @dataclass(frozen=True)
 class Part:
@@ -121,6 +134,9 @@ class Part:
     marks_of: int | None = None
     """A marks part's counts: which episode of its series this is, and how long the series is
     (§5, "previously"). The reader draws that many filled marks and the rest open."""
+    line_ids: tuple[str, ...] = ()
+    """The item each row this part prints belongs to: a pairing's row names the paired item,
+    so a reader can open it (a page plan primitive carries one id, the row's)."""
     item_id: str | None = None
     group_id: str | None = None
     note_n: int | None = None
@@ -229,7 +245,7 @@ def _row(
     tallest = 0
     cursor = x_px
     for child, width in zip(
-        primitive.children, _widths(style, primitive, ctx, w_px), strict=True
+        primitive.children, _widths(style, primitive, ctx, w_px, cuts), strict=True
     ):
         parts, height = _place(style, [child], ctx, width, cuts, cursor, y_px)
         out.extend(parts)
@@ -274,7 +290,11 @@ def _flow(
 
 
 def _widths(
-    style: Style, primitive: StylePrimitive, ctx: BlockContext, w_px: int
+    style: Style,
+    primitive: StylePrimitive,
+    ctx: BlockContext,
+    w_px: int,
+    cuts: Mapping[str, Cut],
 ) -> list[int]:
     """Each child's width: its share, its own drawn width, or an equal part of the rest.
 
@@ -302,9 +322,45 @@ def _widths(
         fixed = [min(width, cap) for width in fixed]
         rest = max(room - sum(fixed), 0) // max(sharing, 1)
         return [width or rest for width in fixed]
-    flexible = [share for share in primitive.shares if share == 0]
-    rest = max(room - sum(primitive.shares), 0) // max(len(flexible), 1)
-    return [rest if share == 0 else share for share in primitive.shares]
+    fitted = [
+        _natural_width(style, child, ctx, cuts, room) if share == "fit" else 0
+        for child, share in zip(primitive.children, primitive.shares, strict=True)
+    ]
+    fixed = sum(share for share in primitive.shares if share != "fit" and share != 0)
+    flexible = sum(1 for share in primitive.shares if share == 0)
+    rest = max(room - fixed - sum(fitted), 0) // max(flexible, 1)
+    widths: list[int] = []
+    for child, share in zip(primitive.children, primitive.shares, strict=True):
+        if share == "fit":
+            widths.append(_natural_width(style, child, ctx, cuts, room))
+        elif share == 0:
+            widths.append(rest)
+        else:
+            widths.append(share)
+    return widths
+
+
+def _natural_width(
+    style: Style,
+    primitive: StylePrimitive,
+    ctx: BlockContext,
+    cuts: Mapping[str, Cut],
+    room_px: int,
+) -> int:
+    """A child's own width, for a row's `fit` share: a picture's slot, a marks row's marks.
+
+    A text child is measured at its own words (the width its longest line takes), which is
+    what a row's `fit` asks for. Nothing is wider than the room the row has.
+    """
+    if primitive.type == "picture":
+        return min(_picture_width(style, primitive, ctx, room_px), room_px)
+    if primitive.type == "marks":
+        _filled, of = _marks(ctx)
+        return min(marks_width(of), room_px)
+    part = _natural(style, primitive, ctx, cuts) if primitive.type == "text" else None
+    if part is None:
+        return 0
+    return min(part.w_px, room_px)
 
 
 def _natural(
@@ -354,8 +410,19 @@ def _leaf(
         return Part("rule", "rule", "ink", "", 0, 0, w_px, 1, glue)
     if primitive.type == "marks":
         filled, of = _marks(ctx)
+        drawn = marks_width(of)
         return Part(
-            "marks", "marks", "accent", "", 0, 0, w_px, 12, glue, marks_filled=filled, marks_of=of
+            "marks",
+            "marks",
+            "accent",
+            "",
+            0,
+            0,
+            min(w_px, drawn) if drawn else w_px,
+            12,
+            glue,
+            marks_filled=filled,
+            marks_of=of,
         )
     if primitive.type == "rows":
         return _rows(style, primitive, ctx, w_px, glue)

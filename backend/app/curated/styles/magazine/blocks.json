@@ -454,7 +454,7 @@
               "min_px": 170,
               "ideal_px": 200,
               "max_px": 400,
-              "scale_step": 0
+              "scale_step": 0.15
             },
             {
               "type": "stack",
@@ -528,7 +528,7 @@
               "min_px": 260,
               "ideal_px": 306,
               "max_px": 400,
-              "scale_step": 0
+              "scale_step": 0.15
             },
             {
               "type": "stack",
@@ -570,7 +570,7 @@
               "min_px": 196,
               "ideal_px": 230,
               "max_px": 400,
-              "scale_step": 0
+              "scale_step": 0.15
             },
             {
               "type": "stack",

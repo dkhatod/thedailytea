@@ -128,6 +128,38 @@ def lead_block(style: Style, item: ItemFacts, block_name: str | None) -> str:
     return block_name or "lead-head"
 
 
+def rail_beside(
+    style: Style,
+    cuts: Mapping[str, Cut],
+    head: Sequence[Part],
+    notes: Sequence[Note],
+    *,
+    width_px: int,
+    gutter_px: int,
+) -> tuple[list[Part], bool]:
+    """A wide head's notes, in its right column under its words (`flow.js`'s `wideHead`).
+
+    A feature notice is `picture | words, tracks, notes`: the picture is the left column and
+    everything a reader reads is the right one, the notes stacked from the bottom of the words
+    one gutter from the picture. The head is then as tall as the taller column. Returns the
+    head and whether the notes went into it; a notice with no picture keeps them as items.
+    """
+    picture = next((part for part in head if part.type == "picture"), None)
+    if picture is None or not notes:
+        return list(head), False
+    x_px = picture.x_px + picture.w_px + gutter_px
+    width = width_px - x_px
+    if width < RAIL_MIN_PX:
+        return list(head), False
+    right = [part for part in head if part.x_px >= x_px]
+    top = max((part.y_px + part.height_px for part in right), default=picture.y_px)
+    placed = [
+        replace(part, x_px=x_px + part.x_px, y_px=top + part.y_px)
+        for part in rail(style, cuts, notes, width)
+    ]
+    return [*head, *placed], True
+
+
 def rail(style: Style, cuts: Mapping[str, Cut], notes: Sequence[Note], width_px: int) -> list[Part]:
     """The notes as one rail: each note's own rule and 12 px, the first with neither.
 

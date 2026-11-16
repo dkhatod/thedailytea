@@ -33,14 +33,17 @@ def _plan(edition: str) -> EditorialPlan:
 
 
 def build(edition: str = "reading") -> list[sections.Section]:
+    """The edition's sections in the a4 frame: 646 px of content, two 306 px columns."""
     style = load_style()
+    frame = next(one for one in style.frames if one.frame_id == "a4")
     return sections.build(
         style,
         _plan(edition),
         load_facts(),
         cuts(),
-        frame_width=646,
-        column_width=306,
+        frame_width=frame.content_px,
+        column_width=frame.columns_px[0],
+        gutter_px=frame.gutter_px,
     )
 
 
@@ -123,6 +126,105 @@ def test_a_notice_s_head_states_the_marks_of_its_series(edition: str) -> None:
         p.marks_filled is not None and p.marks_of is not None and p.marks_filled <= p.marks_of
         for p in drawn
     ), [(p.marks_filled, p.marks_of) for p in drawn]
+
+
+@pytest.mark.parametrize("edition", KEYS)
+def test_a_wide_notice_prints_its_notes_in_its_right_column(edition: str) -> None:
+    """§5, `flow.js`'s `wideHead`: a notice's notes stand under its words, beside the picture.
+
+    The picture is the left column and the words, the tracks and the notes are the right one;
+    the notes stack from the bottom of the words, one gutter from the picture, so the head is
+    as tall as the taller column. A note printed as a column item after the head put it under
+    the whole block instead - the 57 to 168 px shortfall on the notice pages.
+    """
+    style = load_style()
+    frame = next(one for one in style.frames if one.frame_id == "a4")
+    checked = 0
+    for section in build(edition):
+        if section.name not in ("notices", "album"):
+            continue
+        picture = next((part for part in section.head if part.type == "picture"), None)
+        notes = [part for part in section.head if part.note_n is not None]
+        if picture is None or not notes:
+            continue
+        checked += 1
+        left = picture.x_px + picture.w_px + frame.gutter_px
+        assert min(part.x_px for part in notes) == left, (edition, section.name)
+        words = [
+            part
+            for part in section.head
+            if part.x_px >= left and not (part.group_id or "").startswith("note:")
+        ]
+        bottom = max(part.y_px + part.height_px for part in words)
+        assert notes[0].y_px == bottom, "the notes stack from the bottom of the words"
+        assert all(part.y_px + part.height_px <= max(one.y_px + one.height_px for one in section.head)
+                   for part in notes), "the head is as tall as its tallest column"
+        assert not [item for item in section.items if item.note_n is not None], (
+            "a railed note is not a column item too"
+        )
+    if checked == 0:
+        pytest.skip(f"{edition}: no wide notice head carries a note")
+
+
+@pytest.mark.parametrize("edition", KEYS)
+def test_a_pairing_names_each_paired_item_on_its_own_row(edition: str) -> None:
+    """§5, `flow.js`'s `data-pairing-id`: every row a pairing prints names the item it is.
+
+    A pairing line is not one thing: it is a heading and one row per paired item, and the
+    reference stamps each row with the item's id so a reader can open the article. Our block
+    prints the rows, so each row's parts carry that item's id (`Part.line_ids`).
+    """
+    facts = load_facts()
+    pairings = [pairing for pairing in _plan(edition).pairings]
+    checked = 0
+    for section in build(edition):
+        for item in section.items:
+            if not (item.group_id or "").startswith("pairing:"):
+                continue
+            pairing = next(
+                one
+                for one in pairings
+                if f"pairing:{one.feature_id}" == item.group_id
+            )
+            titles = {facts[item_id].title: item_id for item_id in pairing.item_ids}
+            named = {
+                title: part.line_ids[0]
+                for part in item.parts
+                if part.line_ids and (title := part.lines[0].text) in titles
+            }
+            assert named == titles, (edition, pairing.feature_id, named, titles)
+            checked += 1
+    assert checked or not pairings, f"{edition}: {len(pairings)} pairings, none printed"
+
+
+def test_a_pair_cell_prints_the_kind_s_cell_block_when_the_style_has_one() -> None:
+    """§7.4, `flow.js`'s `card`: a pair cell is half a wide head, so it has its own block.
+
+    The wide head draws the picture beside the words; in a 306 px cell that row leaves the
+    words too narrow (C's typesetter cut a word at 34 px). The style names the cell
+    `<head>-cell` - wide art above the title, tall art beside it - and the pair uses it; a
+    style with no cell block keeps the head block, so an older style still composes.
+    """
+    from app.curated.contracts.style import Block
+    from app.curated.flow import sections
+
+    style = load_style()
+    plan = _plan("watching")
+    feature = next(
+        one
+        for one in plan.features
+        if load_facts()[one.item_id].body == []
+        and load_facts()[one.item_id].picture is not None
+    )
+    item = load_facts()[feature.item_id]
+    head = sections._notice_block(style, item)
+    cell = Block(needs=[], primitives=list(style.blocks[head].primitives))
+    stacked = style.blocks[head].model_copy(update={"primitives": cell.primitives})
+    with_cell = style.model_copy(update={"blocks": {**style.blocks, f"{head}-cell": stacked}})
+    assert sections._notice_cell_block(with_cell, item) == f"{head}-cell"
+    assert sections._notice_cell_block(style, item) == head
+    with pytest.raises(KeyError):
+        style.blocks[f"{head}-cell"]
 
 
 @pytest.mark.parametrize("edition", KEYS)

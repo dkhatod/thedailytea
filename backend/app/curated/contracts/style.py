@@ -178,11 +178,12 @@ class Primitive(CuratedModel):
     tone: Tone | None = Field(
         default=None, description="The palette slot this part draws in; a role's default otherwise."
     )
-    shares: list[Px] | None = Field(
+    shares: list[Px | Literal["fit"]] | None = Field(
         default=None,
         description=(
             "A row's or flow's width for each child, in px. A zero takes a share of what is "
-            "left after the others and the gaps, which is how a `1fr` column is written."
+            "left after the others and the gaps, which is how a `1fr` column is written; "
+            "`fit` is the child's own natural width (a picture's slot, a marks row's marks)."
         ),
     )
     gap_px: Px | None = Field(

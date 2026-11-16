@@ -71,6 +71,24 @@ def inset(style: Style, frame: Frame, role: str) -> PageBox:
     return PageBox(top_px=stated.top_px, bottom_px=frame.height_px - stated.bottom_px)
 
 
+def folio_band(style: Style) -> int:
+    """The room the folio takes at the page's foot: its 34 px and its own line (page kit §2).
+
+    A body page pours to the flow's foot and never reaches this, but a page that spreads its
+    spare height to fill its box would print over the folio.
+    """
+    return FOLIO_BOTTOM_PX + style.types["folio"].line_px
+
+
+def print_box(style: Style, frame: Frame, role: str) -> PageBox:
+    """The box a page may print into: its inset, less the folio's band at the foot."""
+    box = inset(style, frame, role)
+    return PageBox(
+        top_px=box.top_px,
+        bottom_px=min(box.bottom_px, frame.height_px - folio_band(style)),
+    )
+
+
 def head(
     style: Style,
     plan: EditorialPlan,

@@ -25,7 +25,7 @@ from .blocks import BlockContext, Part, render
 from .columns import Item
 from .errors import FlowError
 from .furniture.words import previously_words
-from .leadhead import Note, head_parts, lead_head, note_item
+from .leadhead import Note, head_parts, lead_head, note_item, rail_beside
 from .pieces import block_item, body_items, box_of, column_rule, gap, item_words, length_label
 
 #: What a feature prints as. The style's section rules decide; these are the cases.
@@ -429,10 +429,16 @@ def _one_notice(
     if not parts:
         raise FlowError(f"the notice for `{item.item_id}` rendered nothing")
     group_id = f"notice:{item.item_id}"
-    head = tuple(
-        replace(part, item_id=item.item_id, group_id=group_id) for part in parts
+    head = [replace(part, item_id=item.item_id, group_id=group_id) for part in parts]
+    head, railed = rail_beside(
+        state.style,
+        state.cuts,
+        head,
+        notes,
+        width_px=state.frame_width,
+        gutter_px=state.gutter_px,
     )
-    items = (*_note_items(state, notes), *_pairing_items(state, feature))
+    items = (*([] if railed else _note_items(state, notes)), *_pairing_items(state, feature))
     state.sections.append(
         Section(
             name="album" if album else "notices",
@@ -451,7 +457,7 @@ def _notice_pair(state: _Built, pair: Sequence[tuple[Feature, ItemFacts, list[No
     for feature, item, notes in pair:
         head = block_item(
             state.style,
-            _notice_block(state.style, item),
+            _notice_cell_block(state.style, item),
             {
                 **_values(state, item),
                 **previously_words(state.style, item, feature.reasons),
@@ -605,17 +611,34 @@ def _pairing_items(state: _Built, feature: Feature) -> list[Item]:
     block = PAIRING_BLOCKS.get(len(rows))
     if block is None:
         raise FlowError(f"a pairing carries {len(rows)} lines: the style prints up to three")
-    return [
-        block_item(
-            state.style,
-            block,
-            _pairing_values(state, feature, pairing, rows),
-            state.column_width,
-            state.cuts,
-            item_id=pairing.item_ids[0],
-            group_id=f"pairing:{feature.item_id}",
-        )
-    ]
+    item = block_item(
+        state.style,
+        block,
+        _pairing_values(state, feature, pairing, rows),
+        state.column_width,
+        state.cuts,
+        item_id=pairing.item_ids[0],
+        group_id=f"pairing:{feature.item_id}",
+    )
+    return [replace(item, parts=_row_ids(item.parts, rows))]
+
+
+def _row_ids(parts: Sequence[Part], rows: Sequence[ItemFacts]) -> tuple[Part, ...]:
+    """Name each row a pairing prints with the paired item it is.
+
+    `flow.js` stamps every pairing row with its own `data-pairing-id`, so a reader can open
+    the paired item; our block prints one row per paired item, whose words are that item's
+    title. A part that prints no row keeps no id (the heading names none).
+    """
+    remaining = {facts.title: facts.item_id for facts in rows}
+    out: list[Part] = []
+    for part in parts:
+        title = part.lines[0].text if part.lines else ""
+        if title in remaining:
+            out.append(replace(part, line_ids=(remaining.pop(title),)))
+        else:
+            out.append(part)
+    return tuple(out)
 
 
 def _pairing_values(
@@ -666,6 +689,20 @@ def _notice_block(style: Style, item: ItemFacts) -> str:
     # one"). The style's notice blocks per kind are the furniture lane's data.
     name = section.head_blocks.get(item.kind) or section.head_block
     return name or "notice-video"
+
+
+def _notice_cell_block(style: Style, item: ItemFacts) -> str:
+    """The block a pair cell prints: the kind's own cell when the style has one.
+
+    A feature notice spans the content width and draws its picture beside its words
+    (`flow.js`'s `wideHead`); a pair cell is half that width, where the same row would leave
+    the words too narrow and the picture too wide. `flow.js`'s `card` draws a cell: wide art
+    above the title, tall art beside it. The style names the cell block `<head>-cell`; a
+    style written before cells existed falls back to the head block.
+    """
+    head = _notice_block(style, item)
+    cell = f"{head}-cell"
+    return cell if cell in style.blocks else head
 
 
 def _separator(style: Style) -> Item:

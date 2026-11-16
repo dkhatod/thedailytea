@@ -22,7 +22,7 @@ from app.curated.typeset import Cut
 
 from ..blocks import Part, height_of
 from ..pieces import item_words
-from .head import inset
+from .head import print_box
 from .page import blank, other_features, own, render, stack, written
 from .words import edition_words, fact
 
@@ -40,7 +40,7 @@ def cover_page(
     """The cover: the lead once, every other feature with its page, and the minutes (§5)."""
     lead = fact(facts, plan.lead)
     pages = dict(refs or {})
-    box = inset(style, frame, "cover")
+    box = print_box(style, frame, "cover")
     room = box.height_px
     head = render(style, "cover-head", edition_words(style, plan), frame.content_px, cuts)
     body = render(style, "cover-lead", item_words(style, lead), frame.content_px, cuts, item=lead)
