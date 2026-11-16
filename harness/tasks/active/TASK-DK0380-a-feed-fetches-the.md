@@ -42,20 +42,17 @@ No headless browser. No paywall bypass. No change to the curated engine beyond t
 - on_seam_warning: recall_rules_then_continue
 
 ## Evidence plan
-<!-- For non-trivial work, use evidence-discipline before implementation.
-     Keep this proportional; for a mechanical task, say why it does not apply. -->
-
-- **Consumer and outcome:** What must receive or use the result?
-- **Plausible failure:** What could look correct here but fail at the boundary?
-- **Falsifier:** What independent check would catch it, and what valid case must pass?
+- **Consumer and outcome:** ingest stores whole stories; facts and the editor read them; the owner reads a paper of full articles.
+- **Plausible failure:** a fetch that floods hosts, ignores robots, prints a paywall stub, or breaks a run on real characters.
+- **Falsifier:** recorded pages for each refusal kind; a live capped smoke run; a real corpus day before and after the fetch.
 
 ## Plan
-1.
-2.
-3.
+1. ADR-0091 (+ amendment 01), accepted by the owner.
+2. SDK module fullstory.py + the rss plugin switch; facts state the outcome.
+3. A real day before/after; the character sanitiser.
 
 ## Progress
-- <date>: <what happened, what was decided>
+- 2026-11-16: built by DK0374; owner accepted ADR-0091 and amendment 01; suggestions for news sources go to step 6.
 
 ## Recall
 ### 2026-11-16T15:40:43+00:00 plugins: INBOX, INBOX, INBOX
@@ -63,7 +60,7 @@ No headless browser. No paywall bypass. No change to the curated engine beyond t
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- <PR URL, migration files, ADR links>
+- see commits 32eb39a3, c68a4bea, c1f1c0b7; ADR-0091 and amendment 01
 
 ## Claims
 <!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even
@@ -73,7 +70,18 @@ No headless browser. No paywall bypass. No change to the curated engine beyond t
 
 | claim | probe | result | not proved |
 |---|---|---|---|
-| <one sentence a reader would recognise> | `<exact command>` or `path/to/artifact.json` -> `<field>` | <the number or the pass count> | <what this does not cover> |
+| A feed entry that is only a summary is completed from the story it links to. | `uv run pytest -q backend/tests/test_plugin_fullstory.py` | 22 passed; live BBC feed: 33 items (was 0), 23 excerpts, 10 fetched, 23 capped | Two publishers measured live (BBC, HN); the extractor's quality elsewhere is unmeasured. |
+| The fetch obeys robots.txt; a wall or a failure keeps the excerpt and says so. | `-k "robots or paywall or failed"` on the same file | passed: disallow, longer-path allow, one robots read per host, 404 is not a ban, a wall keeps the excerpt | No live robots refusal or paywall was seen; both are proven on recorded pages only. |
+| One fetch per item version, and the fetched story survives later runs. | three consecutive live ingests of dk0368's sources | `rss feeds` stored `new 20`, then `new 0`, then `new 0`, the story re-applied from `ctx.state` | Not proved over time: state holds 200 stories per source and nothing has aged out yet. |
+| On a real day the paper prints stories, not summaries. | `harness-local/corpus/real/fullstory-2026-11-16.json` → facts; `pytest -q test_curated_editor_corpus.py` | excerpts **3 → 0** on the 25 items both captures hold; 27 of 39 items carry a fetched story; the day features four 5–6 minute articles for 52 of 60 minutes | The *page* effect is unproven: both new days are refused over one glyph (U+21A9), so no page count exists for them. |
+| An outcome the contract does not carry is never guessed at. | `pytest -q backend/tests/test_curated_facts.py -k story` | 3 passed (fetched, paywall, unknown → none) | Nothing printed on a page reads the fact yet; it is a record. |
+| No text a fact states carries a character nobody can print. | `pytest -q backend/tests/test_curated_facts_corpus.py -k "nobody_can_print or html_entity"` | passed over every corpus day, incl. both 24 MB days; 8 raw payloads carried one and none survives | NFC and the ligature table are the only text changes made; a character the *face* lacks is out of scope by decision. |
+
+### Artifacts (delta this round)
+
+- `backend/app/curated/facts/clean.py` (`readable`, `prose`, `_UNREADABLE`, `_LOOK_ALIKE`, `_joins_emoji`).
+- `backend/app/curated/facts/{body,build,pictures}.py` — every text field through `prose`, picture labels through `readable`.
+- `backend/tests/test_curated_facts.py` (+5: controls, tab/newline control, NFC, emoji joiner, U+21A9 kept), `backend/tests/test_curated_facts_corpus.py` (+1 property).
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran
@@ -92,8 +100,8 @@ No headless browser. No paywall bypass. No change to the curated engine beyond t
 - none
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
+- **Current state:** committed (32eb39a3, c68a4bea, c1f1c0b7); the page effect waits on the typeset glyph fallback.
+- **Next action:** gate READY_FOR_REVIEW at a quiet tree; PR at cut-over.
 - **PR:**
 - **Merge commit:**
 
