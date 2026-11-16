@@ -629,6 +629,18 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
   (`News: 2,104 more from 290 sources`, the largest sources named); each desk's pool is
   narrowed by recency and weight before full facts; a synthetic 10,000-source pool is a
   standing test (compose time, pages, memory; the settings index's search time and rows drawn).
+- **Settings at scale, decided** *(owner, 16 November)*: **a source's desk is per paper**, held
+  on the paper's link to the source (`profile_sources`), not on the account-wide tag; tags stay
+  as bundles and suggestions (ADR-0092 needs an amendment). **A Library** at account level
+  holds every source (search-first index, filter chips, bundles, health, bulk actions);
+  **each paper's settings stay lean**: a live flatplan of today's paper, its desks, its
+  editions, its look. Starred, More, Less and failing are filters, never repeated lists. One
+  place per concept: an edition row is "when -> which cut", and the cut is edited from the row
+  (no separate Reading card). Show, not tell: a changed choice redraws the flatplan with its
+  cost (`+2 pages, +8 min`); the Look card shows today's lead page in each style. No blurb
+  that states the obvious. A title is read first: a picture never sits left of its title in
+  the same row. Design: two contrasting concepts over a synthetic 10,000-source set, then the
+  owner picks (step 6 mockup v3).
 - **Parity rule:** no line over 1 px on a frozen fixture; at most one line in 200 over 1 px
   on real corpus text.
 
