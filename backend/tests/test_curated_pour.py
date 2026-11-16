@@ -324,6 +324,55 @@ def test_a_picture_that_may_not_grow_is_left_at_its_width() -> None:
     assert not [record for record in poured.pages[0].fit if record.step == 2]
 
 
+def test_a_rundown_group_name_keeps_two_rows() -> None:
+    """§7.3: a group name may not end a column: it keeps the two rows under it.
+
+    The style's `group_name` row says `keep_with: 2`, so a column that can hold the name and
+    one row still moves the name on: a page never prints a group's name with nothing (or one
+    line) under it, and the counts it states stay true of the rows a reader can see.
+    """
+    from app.curated.flow.columns import need
+
+    poured = at(section(), Section(
+        name="rundown",
+        section_id="rundown",
+        items=(),
+        groups=(
+            SectionGroup(
+                label="To read",
+                rows=tuple(box(60, item_id=f"a{i}", group_id="rundown:read") for i in range(6)),
+                head=lambda n: box(36, group_id="rundown:read"),
+            ),
+        ),
+        head_of=lambda n: (),
+    ))
+    assert poured.pages, "the rundown pours"
+    run = next(one for one in _sections_of("heavy") if one.name == "rundown")
+    head = run.groups[0].head(3)
+    assert head.keep_with == 2, "the style's group_name row"
+    rows = [box(60) for _ in range(3)]
+    assert need([head, *rows], 0) == head.height_px + 60 + 60, (
+        "the name needs two rows to follow it"
+    )
+
+
+def _sections_of(edition: str) -> list[Section]:
+    """The sections a fixture edition builds: the run's group heads carry the style's keep."""
+    from app.curated.flow import sections as built
+    from app.curated.flow.pieces import item_words  # noqa: F401
+
+    style = load_style()
+    return built.build(
+        style,
+        next(e for e in load_editions() if e.edition_id == EDITIONS[edition]),
+        load_facts(),
+        cuts(),
+        frame_width=646,
+        column_width=306,
+        gutter_px=34,
+    )
+
+
 def test_a_page_that_falls_short_starts_the_rundown_rows_of_its_own_group() -> None:
     """§7.4 step 6 (`flow.js`'s `filler()`): the last line of a short page is not white space.
 

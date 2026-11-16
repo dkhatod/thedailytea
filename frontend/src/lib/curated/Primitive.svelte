@@ -15,6 +15,17 @@
 
 	let { primitive, palette }: Props = $props();
 
+	// A picture draws its real image when the plan names one. The plan's box is law: the
+	// picture covers it and is never allowed to resize it (object-fit), and the alt box is
+	// what stands there when there is no url or the image fails to load.
+	let broken = $state(false);
+	$effect(() => {
+		// A different url is a different image: give it its own chance to load.
+		void primitive.src;
+		broken = false;
+	});
+	const showImage = $derived(!!primitive.src && !broken);
+
 	const level = $derived(headingLevel(primitive.role));
 	const tag = $derived(level ? `h${level}` : 'p');
 	const cut = $derived(primitive.cut ?? '');
@@ -62,6 +73,7 @@
 		class="curated-picture"
 		data-primitive="picture"
 		data-role={primitive.role}
+		data-src={primitive.src ? 'yes' : 'no'}
 		style:left={box.left}
 		style:top={box.top}
 		style:width={box.width}
@@ -69,7 +81,18 @@
 		style:border-color={palette.soft}
 		style:color={palette.chalk}
 	>
-		{#if primitive.alt}<span class="curated-picture-label">{primitive.alt}</span>{/if}
+		{#if showImage}
+			<img
+				class="curated-image"
+				src={primitive.src ?? ''}
+				alt={primitive.alt ?? ''}
+				loading="lazy"
+				decoding="async"
+				onerror={() => (broken = true)}
+			/>
+		{:else if primitive.alt}
+			<span class="curated-picture-label">{primitive.alt}</span>
+		{/if}
 	</div>
 {:else if primitive.type === 'line' || primitive.type === 'rule'}
 	<div
@@ -162,6 +185,15 @@
 		font-family: 'curated-newsreader-400-opsz16';
 		font-size: 10px;
 		line-height: 12px;
+	}
+	/* The plan states the box; the picture covers it and never moves it (§5a). */
+	.curated-image {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		display: block;
 	}
 	.curated-picture-label {
 		max-width: 90%;

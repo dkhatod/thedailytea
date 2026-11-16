@@ -15,6 +15,7 @@ import pytest
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.flow import sections
 from app.curated.flow.errors import FlowError
+from app.curated.flow.pieces import body_items
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
@@ -207,7 +208,7 @@ def test_a_pair_cell_prints_the_kind_s_cell_block_when_the_style_has_one() -> No
     `<head>-cell` - wide art above the title, tall art beside it - and the pair uses it; a
     style with no cell block keeps the head block, so an older style still composes.
     """
-    from app.curated.flow import sections
+    from app.curated.flow import notices
 
     style = load_style()
     plan = _plan("watching")
@@ -218,9 +219,9 @@ def test_a_pair_cell_prints_the_kind_s_cell_block_when_the_style_has_one() -> No
         and load_facts()[one.item_id].picture is not None
     )
     item = load_facts()[feature.item_id]
-    head = sections._notice_block(style, item)
+    head = notices._block(style, item)
     assert f"{head}-cell" in style.blocks, f"the style prints no {head}-cell"
-    assert sections._notice_cell_block(style, item) == f"{head}-cell"
+    assert notices._cell_block(style, item) == f"{head}-cell"
     without = style.model_copy(
         update={
             "blocks": {
@@ -228,7 +229,7 @@ def test_a_pair_cell_prints_the_kind_s_cell_block_when_the_style_has_one() -> No
             }
         }
     )
-    assert sections._notice_cell_block(without, item) == head, "an older style still composes"
+    assert notices._cell_block(without, item) == head, "an older style still composes"
 
 
 @pytest.mark.parametrize("edition", KEYS)
@@ -469,6 +470,45 @@ def test_a_body_picture_carries_its_source() -> None:
     primitives, _ = item_primitives(picture, 74, 107, 306)
     drawn = next(one for one in primitives if one.type == "picture")
     assert drawn.src == "https://example.test/a.jpg"
+
+
+def _at(items: Any, prefix: str) -> int:
+    """The index of the first item whose line starts with `prefix`."""
+    return next(
+        index
+        for index, one in enumerate(items)
+        if one.lines and one.lines[0].text.startswith(prefix)
+    )
+
+
+def test_a_body_list_prints_its_items_as_lines() -> None:
+    """§5, `list`: a real day's body holds lists, and the paper prints what a source wrote.
+
+    The reference drops a list (its `bodyItems` reads paragraphs, headings and quotes only);
+    the engine may not, because the owner then reads a day with a hole in it. A list prints
+    its items one under another at the body size, 6 px apart, under a 12 px gap, and its
+    lines can break between columns like a paragraph's.
+    """
+    from app.curated.contracts.facts import BodyBlock
+
+    style = load_style()
+    facts = next(iter(load_facts().values()))
+    item = facts.model_copy(
+        update={
+            "body": [
+                BodyBlock(kind="paragraph", text="Before the list."),
+                BodyBlock(kind="list", items=["The first thing.", "The second thing."]),
+                BodyBlock(kind="paragraph", text="After the list."),
+            ]
+        }
+    )
+    poured = body_items(style, item, cuts(), 306)
+    first = _at(poured, "The first")
+    assert poured[first].group_id == "body:1"
+    assert poured[first].kind == "line" and poured[first].height_px == 24
+    second = _at(poured, "The second")
+    assert poured[second].group_id == "body:1"
+    assert poured[second - 1].kind == "gap" and poured[second - 1].height_px == 6
 
 
 def _card_index(section: Any, feature: str) -> int:

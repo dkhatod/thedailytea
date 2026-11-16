@@ -36,7 +36,7 @@ COLUMN_ITEM = {
 }
 
 #: The kinds this flow prints. The rest are refused, never silently dropped.
-POURED: frozenset[BlockKind] = frozenset({"paragraph", "heading", "quote", "image"})
+POURED: frozenset[BlockKind] = frozenset({"paragraph", "heading", "quote", "image", "list"})
 
 
 def body_items(
@@ -49,12 +49,24 @@ def body_items(
         if block.kind == "paragraph":
             if items:
                 items.append(gap(twelve))
-            items.extend(_lines(style, block, index, facts, cuts, measure_px))
+            items.extend(_lines(style, index, facts, cuts, measure_px, block.text))
         elif block.kind in ("heading", "quote"):
             if items:
                 items.append(gap(twenty_four if block.kind == "heading" else twelve))
             items.append(_block_item(style, block, index, facts, cuts, measure_px))
             items.append(gap(six if block.kind == "heading" else twelve))
+        elif block.kind == "list":
+            # A source's list prints its items one under another at the body size, 6 px apart
+            # and under a 12 px gap: the engine may not drop what a source wrote (flow.js
+            # reads paragraphs, headings and quotes only, and a real day's body holds lists).
+            if not block.items:
+                continue
+            if items:
+                items.append(gap(twelve))
+            for number, entry in enumerate(block.items):
+                if number:
+                    items.append(gap(six))
+                items.extend(_lines(style, index, facts, cuts, measure_px, entry, "list"))
         elif block.kind == "image":
             # §5a, "In a column": the picture is the column's width and keeps its aspect. A
             # real day's body carries them, often with no size stated, and a paper that
@@ -173,40 +185,41 @@ def block_item(
 
 def _lines(
     style: Style,
-    block: BodyBlock,
     index: int,
     facts: ItemFacts,
     cuts: Mapping[str, Cut],
     measure_px: int,
+    text: str,
+    kind: BlockKind = "paragraph",
 ) -> list[Item]:
-    """A paragraph as one item per line, so a column can break between any two lines."""
+    """A block's words as one item per line, so a column can break between any two lines."""
     parts = render(
         style,
-        style.body_blocks["paragraph"],
-        BlockContext(values={"block.text": block.text, "block.by": block.by or ""}, item=facts),
+        style.body_blocks[kind],
+        BlockContext(values={"block.text": text, "block.by": ""}, item=facts),
         measure_px,
         cuts,
     )
-    text = next((part for part in parts if part.type == "text"), None)
-    if text is None:
+    printed = next((part for part in parts if part.type == "text"), None)
+    if printed is None:
         raise FlowError("the paragraph block printed no text")
     return [
         Item(
             kind="line",
-            height_px=text.line_px,
+            height_px=printed.line_px,
             role="body",
             lines=(line,),
             block_index=index,
             first_line=number,
-            whole_block_lines=len(text.lines),
-            cut=text.cut,
-            size_px=text.size_px,
-            line_px=text.line_px,
-            tone=text.tone,
+            whole_block_lines=len(printed.lines),
+            cut=printed.cut,
+            size_px=printed.size_px,
+            line_px=printed.line_px,
+            tone=printed.tone,
             item_id=facts.item_id,
             group_id=f"body:{index}",
         )
-        for number, line in enumerate(text.lines)
+        for number, line in enumerate(printed.lines)
     ]
 
 
@@ -230,7 +243,9 @@ def _image_item(
         render(
             style,
             name,
-            BlockContext(values={"block.text": block.text, "block.by": ""}, item=facts, picture=picture),
+            BlockContext(
+                values={"block.text": block.text, "block.by": ""}, item=facts, picture=picture
+            ),
             measure_px,
             cuts,
         )

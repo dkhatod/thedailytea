@@ -420,6 +420,33 @@ test('the owner writes a note on a page, and it is kept in notes.json', async ({
 	expect(errors).toEqual([]);
 });
 
+test('a real day composes, and its pictures draw the image the plan names', async ({ page }) => {
+	const errors = watch(page);
+	const bundle = bundles.get('heavy-2026-11-14');
+	test.skip(!bundle, 'the private corpus is not here');
+	await open(page, `${BASE}/dev/curated/review/heavy-2026-11-14`);
+
+	// The day is composed, not refused: a real body's pictures and lists print.
+	await expect(page.locator('[data-refusal]')).toHaveCount(0);
+	await expect(page.locator('figure[data-page]').first()).toBeVisible();
+
+	// A picture primitive whose plan states a url draws it, covering its box.
+	await open(page, `${BASE}/dev/curated/review/heavy-2026-11-14?page=3`);
+	const image = page.locator('.curated-picture img.curated-image').first();
+	await expect(image).toHaveAttribute('src', /^https?:\/\//);
+	const fit = await image.evaluate((node) => getComputedStyle(node).objectFit);
+	expect(fit, 'the plan box is law: the picture covers it').toBe('cover');
+	const sizes = await image.evaluate((node: HTMLImageElement) => ({
+		image: node.getBoundingClientRect(),
+		box: (node.parentElement as HTMLElement).getBoundingClientRect(),
+		parent: node.parentElement as HTMLElement
+	}));
+	// The image fills the box the plan stated; the box does not move for it (1 px border).
+	expect(Math.abs(sizes.image.width - sizes.box.width)).toBeLessThan(3);
+	expect(Math.abs(sizes.image.height - sizes.box.height)).toBeLessThan(3);
+	expect(errors).toEqual([]);
+});
+
 test('the owner answers each feature with one tap, and the answer survives a reload', async ({
 	page
 }) => {

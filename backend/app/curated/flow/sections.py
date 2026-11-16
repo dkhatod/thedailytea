@@ -24,8 +24,8 @@ from app.curated.typeset import Cut
 from .blocks import BlockContext, Part, render
 from .columns import Item
 from .errors import FlowError
-from .furniture.words import previously_words
-from .leadhead import Note, head_parts, lead_head, note_item, rail_beside
+from .leadhead import Note, head_parts, lead_head, note_item
+from .notices import Notices, NoticeSection
 from .pieces import block_item, body_items, box_of, column_rule, gap, item_words, length_label
 
 #: What a feature prints as. The style's section rules decide; these are the cases.
@@ -95,7 +95,7 @@ class _Built:
     notes: int = 0
     paired: set[str] = field(default_factory=set)
     sections: list[Section] = field(default_factory=list)
-    run: list[tuple[Feature, ItemFacts, list[Note]]] = field(default_factory=list)
+    notices: Notices | None = None
 
 
 def build(
@@ -120,6 +120,15 @@ def build(
         gutter_px=gutter_px,
         scale=scale,
     )
+    state.notices = Notices(
+        style=style,
+        cuts=cuts,
+        frame_width=frame_width,
+        column_width=column_width,
+        gutter_px=gutter_px,
+        scale=scale,
+        pairing=lambda feature: _pairing_items(state, feature),
+    )
     ordered = _ordered(plan)
     for index, feature in enumerate(ordered):
         item = facts.get(feature.item_id)
@@ -129,14 +138,14 @@ def build(
         if index == 0:
             _lead(state, feature, item, notes)
         elif _section_id(style, feature, item) == SECTION_ARTICLE:
-            _flush_run(state)
+            _flush_notices(state)
             _article(state, feature, item, notes)
         elif not item.body:
-            _notices(state, feature, item, notes)
+            _place(state, state.notices.add(feature, item, notes))
         else:
-            _flush_run(state)
+            _flush_notices(state)
             _mixed(state, feature, item, notes)
-    _flush_run(state)
+    _flush_notices(state)
     _rundown(state)
     return state.sections
 
@@ -377,108 +386,27 @@ def _mixed(state: _Built, feature: Feature, item: ItemFacts, notes: Sequence[Not
     )
 
 
-def _notices(state: _Built, feature: Feature, item: ItemFacts, notes: Sequence[Note]) -> None:
-    """A notice or an album: arranged into runs and pairs before it is placed (§7.4)."""
-    if _is_album(item):
-        _flush_run(state)
-        _one_notice(state, (feature, item, list(notes)), album=True)
-        return
-    if state.run and _shape(state.run[-1][1]) != _shape(item):
-        _flush_run(state)
-    state.run.append((feature, item, list(notes)))
+def _flush_notices(state: _Built) -> None:
+    """Place the run of notices the edition has collected so far (§7.4)."""
+    run = state.notices
+    if run is None:
+        raise FlowError("the notices run is missing: build() sets it before the first feature")
+    _place(state, run.flush())
 
 
-def _flush_run(state: _Built) -> None:
-    """Odd run: the first notice is the feature notice; the rest go in pairs (§7.4)."""
-    run, state.run = state.run, []
-    index = 0
-    if len(run) % 2:
-        _one_notice(state, run[0], album=False)
-        index = 1
-    while index < len(run):
-        pair = run[index : index + 2]
-        _notice_pair(state, pair)
-        index += 2
-
-
-def _one_notice(
-    state: _Built, entry: tuple[Feature, ItemFacts, list[Note]], *, album: bool
-) -> None:
-    """One notice across both columns: its picture large in the left, its words in the right.
-
-    `flow.js`'s `wideHead`: this is the section's **head**, not a column item, so the page
-    prints it across the content width and the pour may grow its picture into the room the
-    page leaves (§7.5 step 2). Its notes and pairing line follow as column items.
-    """
-    feature, item, notes = entry
-    parts = render(
-        state.style,
-        _notice_block(state.style, item),
-        BlockContext(
-            values={
-                **_values(state, item),
-                **previously_words(state.style, item, feature.reasons),
-            },
-            item=item,
-            rows=_tracks(item),
-            scale=state.scale,
-        ),
-        state.frame_width,
-        state.cuts,
-    )
-    if not parts:
-        raise FlowError(f"the notice for `{item.item_id}` rendered nothing")
-    group_id = f"notice:{item.item_id}"
-    named = tuple(replace(part, item_id=item.item_id, group_id=group_id) for part in parts)
-    placed, railed = rail_beside(
-        state.style,
-        state.cuts,
-        named,
-        notes,
-        width_px=state.frame_width,
-        gutter_px=state.gutter_px,
-    )
-    items = (*([] if railed else _note_items(state, notes)), *_pairing_items(state, feature))
-    state.sections.append(
-        Section(
-            name="album" if album else "notices",
-            section_id="album" if album else "notices",
-            items=tuple(items),
-            head=tuple(placed),
-            features=(item.item_id,),
-            label=length_label(state.style, item),
+def _place(state: _Built, drawn: Sequence[NoticeSection]) -> None:
+    """Turn what a notice run drew into the builder's sections."""
+    for one in drawn:
+        state.sections.append(
+            Section(
+                name=one.name,
+                section_id=one.section_id,
+                items=one.items,
+                head=one.head,
+                features=one.features,
+                label=one.label,
+            )
         )
-    )
-
-
-def _notice_pair(state: _Built, pair: Sequence[tuple[Feature, ItemFacts, list[Note]]]) -> None:
-    """Two notices of one shape side by side, tops level (§7.2, §7.4)."""
-    items: list[Item] = []
-    for feature, item, notes in pair:
-        head = block_item(
-            state.style,
-            _notice_cell_block(state.style, item),
-            {
-                **_values(state, item),
-                **previously_words(state.style, item, feature.reasons),
-            },
-            state.column_width,
-            state.cuts,
-            item=item,
-            item_id=item.item_id,
-            group_id=f"notice:{item.item_id}",
-            rows=_tracks(item),
-            scale=state.scale,
-        )
-        items.extend([head, *_note_items(state, notes), *_pairing_items(state, feature)])
-    state.sections.append(
-        Section(
-            name="notices",
-            section_id="notices",
-            items=tuple(items),
-            features=tuple(entry[1].item_id for entry in pair),
-        )
-    )
 
 
 def _rundown(state: _Built) -> None:
@@ -544,6 +472,8 @@ def _rundown_row(state: _Built, item_id: str, group_id: str) -> Item:
 def _group_head(state: _Built, group_id: str, label: str) -> Callable[[int], Item]:
     """The group's name and the number of its rows still to print, for that many rows."""
 
+    keep = column_rule(state.style, "group_name").keep_with
+
     def head(count: int) -> Item:
         return block_item(
             state.style,
@@ -557,6 +487,7 @@ def _group_head(state: _Built, group_id: str, label: str) -> Callable[[int], Ite
             state.column_width,
             state.cuts,
             group_id=f"rundown:{group_id}",
+            keep_with=keep,
         )
 
     return head
@@ -659,50 +590,6 @@ def _pairing_creator(state: _Built, feature: Feature) -> str:
     """The creator a pairing heading names: the feature's own (§5, "Also from ...")."""
     facts = state.facts.get(feature.item_id)
     return facts.creator.name if facts is not None else ""
-
-
-def _shape(item: ItemFacts) -> str:
-    """A notice's picture shape, which is how a run of notices is arranged (§7.4)."""
-    aspect = item.picture.aspect if item.picture is not None else None
-    if aspect is None:
-        return "none"
-    across, down = (int(side) for side in aspect.split(":"))
-    return "wide" if down / across < 0.8 else "tall"
-
-
-def _is_album(item: ItemFacts) -> bool:
-    return bool(item.tracks)
-
-
-def _tracks(item: ItemFacts) -> list[str]:
-    """An album's tracks as the paper prints them: numbered, one to a row (§5)."""
-    return [f"{number:02d} {track}" for number, track in enumerate(item.tracks, start=1)]
-
-
-def _notice_block(style: Style, item: ItemFacts) -> str:
-    """The style block that prints a notice of this kind (a section's head_blocks, §7.2)."""
-    section = style.sections.get("album" if _is_album(item) else "notices")
-    if section is None:
-        raise FlowError("the style has no section that prints notices")
-    # A kind the style names no notice for prints the plain notice: a title, a credit line
-    # and its notes (page kit §5, "a notice with no picture prints the same parts without
-    # one"). The style's notice blocks per kind are the furniture lane's data.
-    name = section.head_blocks.get(item.kind) or section.head_block
-    return name or "notice-video"
-
-
-def _notice_cell_block(style: Style, item: ItemFacts) -> str:
-    """The block a pair cell prints: the kind's own cell when the style has one.
-
-    A feature notice spans the content width and draws its picture beside its words
-    (`flow.js`'s `wideHead`); a pair cell is half that width, where the same row would leave
-    the words too narrow and the picture too wide. `flow.js`'s `card` draws a cell: wide art
-    above the title, tall art beside it. The style names the cell block `<head>-cell`; a
-    style written before cells existed falls back to the head block.
-    """
-    head = _notice_block(style, item)
-    cell = f"{head}-cell"
-    return cell if cell in style.blocks else head
 
 
 def _separator(style: Style) -> Item:
