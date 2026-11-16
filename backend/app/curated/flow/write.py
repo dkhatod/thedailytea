@@ -114,7 +114,7 @@ def _part_primitive(part: Part, item: Item | _NoItem, x_px: int, y_px: int, w_px
         "note_n": part.note_n if part.note_n is not None else item.note_n,
     }
     if part.type == "picture":
-        return Primitive(type="picture", role="picture", alt=part.alt, **common)
+        return Primitive(type="picture", role="picture", alt=part.alt, src=part.src, **common)
     if part.type == "rule":
         return Primitive(type="rule", role="rule", **common)
     if part.type == "marks":

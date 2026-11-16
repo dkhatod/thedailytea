@@ -36,7 +36,7 @@ COLUMN_ITEM = {
 }
 
 #: The kinds this flow prints. The rest are refused, never silently dropped.
-POURED: frozenset[BlockKind] = frozenset({"paragraph", "heading", "quote"})
+POURED: frozenset[BlockKind] = frozenset({"paragraph", "heading", "quote", "image"})
 
 
 def body_items(
@@ -55,6 +55,13 @@ def body_items(
                 items.append(gap(twenty_four if block.kind == "heading" else twelve))
             items.append(_block_item(style, block, index, facts, cuts, measure_px))
             items.append(gap(six if block.kind == "heading" else twelve))
+        elif block.kind == "image":
+            # §5a, "In a column": the picture is the column's width and keeps its aspect. A
+            # real day's body carries them, often with no size stated, and a paper that
+            # refuses the day over one is a paper nobody can read.
+            if block.picture is not None:
+                items.append(_image_item(style, block, index, facts, cuts, measure_px))
+                items.append(gap(twelve))
         else:
             raise FlowError(f"the body holds a `{block.kind}` block: step 2 pours {sorted(POURED)}")
     return items
@@ -201,6 +208,58 @@ def _lines(
         )
         for number, line in enumerate(text.lines)
     ]
+
+
+def _image_item(
+    style: Style,
+    block: BodyBlock,
+    index: int,
+    facts: ItemFacts,
+    cuts: Mapping[str, Cut],
+    measure_px: int,
+) -> Item:
+    """One picture from the body, at the column's width (§5a, §7.3).
+
+    The style's own block for an image prints it when the style has one; a style that maps
+    images to a block with no picture (a paragraph block) still composes: the picture is
+    drawn by the block the article's stream opens with, which is the style's column picture.
+    """
+    name = style.body_blocks.get("image")
+    picture = block.picture
+    parts = (
+        render(
+            style,
+            name,
+            BlockContext(values={"block.text": block.text, "block.by": ""}, item=facts, picture=picture),
+            measure_px,
+            cuts,
+        )
+        if name is not None
+        else []
+    )
+    if not any(part.type == "picture" for part in parts):
+        name = _column_picture_block(style)
+        parts = render(
+            style,
+            name,
+            BlockContext(values=item_words(style, facts), item=facts, picture=picture),
+            measure_px,
+            cuts,
+        )
+    return box_of(
+        parts,
+        item_id=facts.item_id,
+        group_id=f"body:{index}",
+        block_index=index,
+    )
+
+
+def _column_picture_block(style: Style) -> str:
+    """The block the paper draws a picture in a column with: the article's opening card."""
+    section = style.sections.get("article")
+    if section is not None and section.card_block is not None:
+        return section.card_block
+    raise FlowError("the style has no column picture: it maps no `image` body block")
 
 
 def _block_item(

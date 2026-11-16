@@ -112,6 +112,10 @@ class Primitive(CuratedModel):
     tone: Tone = Field(default="ink", description="Which palette slot this draws in.")
     group_id: str | None = Field(default=None, description="The block group this run belongs to.")
     alt: str | None = Field(default=None, description="The words a picture or placeholder prints.")
+    src: str | None = Field(
+        default=None,
+        description="A picture's image url: the reader fits it inside the box the plan states.",
+    )
     marks_filled: Annotated[int, Field(ge=1)] | None = Field(
         default=None,
         description="A marks part's filled marks: which episode of its series this is (§5).",

@@ -17,7 +17,7 @@ from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from app.curated.contracts.common import Reason, Tone
-from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.page_plan import PrimitiveRole, TextLine
 from app.curated.contracts.style import Primitive as StylePrimitive
 from app.curated.contracts.style import Style
@@ -124,6 +124,7 @@ class Part:
     y_px: int = 0
     lines: tuple[TextLine, ...] = ()
     alt: str | None = None
+    src: str | None = None
     finding: Reason | None = None
     """A limit this part met while it was measured (a word cut at the measure): the page
     that prints the part records it, so a broken word is explained and never refused."""
@@ -153,6 +154,8 @@ class BlockContext:
     rows: Sequence[str] = ()
     open: bool = False
     """The block opens its column: its top rule and the space above it are dropped (§7.3)."""
+    picture: Picture | None = None
+    """The picture this block prints, when it is not the item's own: a body's inline image."""
     scale: float = 0.0
     """The edition-wide scale this render is drawn at (§7.5 step 3); 0 is as drawn."""
 
@@ -500,11 +503,11 @@ def _picture(
     inside the slot's own limits. A picture the size of its column states `scale_step: 0`; a
     column picture that grew would be wider than the column it stands in.
     """
-    picture = ctx.item.picture if ctx.item is not None else None
+    picture = ctx.picture or (ctx.item.picture if ctx.item is not None else None)
     if picture is None:
         return None
     width = _picture_width(style, primitive, ctx, w_px)
-    shrink = _shrink(picture.aspect)
+    shrink = _shrink(picture.aspect, picture)
     if primitive.crop is not None:
         shrink *= 1 - primitive.crop
     return Part(
@@ -518,6 +521,7 @@ def _picture(
         height_px=round(width * shrink),
         glue_px=glue,
         alt=picture.label,
+        src=picture.url,
         grow_to_px=_grow_to(style, primitive, picture.kind, width),
     )
 
@@ -551,7 +555,7 @@ def _picture_width(
     edition's scale, and clamped to the slot again: a picture that the scale enlarges still
     stands inside the box the block gave it (page kit §5a, §7.1). Zero when nothing fills it.
     """
-    picture = ctx.item.picture if ctx.item is not None else None
+    picture = ctx.picture or (ctx.item.picture if ctx.item is not None else None)
     if picture is None:
         return 0
     width = min(w_px, primitive.max_px if primitive.max_px is not None else w_px)
@@ -590,9 +594,16 @@ def _marks(ctx: BlockContext) -> tuple[int | None, int | None]:
     return item.episode, item.of
 
 
-def _shrink(aspect: str | None) -> float:
-    """A shape's height over its width, from `"3:2"`. A picture without one is square."""
+def _shrink(aspect: str | None, picture: Picture | None = None) -> float:
+    """A shape's height over its width: its aspect, its pixels, or square (§5a).
+
+    The facts state an aspect when the source did; ingest measures `px_w`/`px_h` for the
+    images that state none; a picture that states neither draws square. The engine refuses
+    neither, because a real day's body holds pictures nobody measured.
+    """
     if aspect is None:
+        if picture is not None and picture.px_w and picture.px_h:
+            return picture.px_h / picture.px_w
         return 1.0
     across, down = (int(side) for side in aspect.split(":"))
     return down / across

@@ -207,7 +207,6 @@ def test_a_pair_cell_prints_the_kind_s_cell_block_when_the_style_has_one() -> No
     `<head>-cell` - wide art above the title, tall art beside it - and the pair uses it; a
     style with no cell block keeps the head block, so an older style still composes.
     """
-    from app.curated.contracts.style import Block
     from app.curated.flow import sections
 
     style = load_style()
@@ -220,13 +219,16 @@ def test_a_pair_cell_prints_the_kind_s_cell_block_when_the_style_has_one() -> No
     )
     item = load_facts()[feature.item_id]
     head = sections._notice_block(style, item)
-    cell = Block(needs=[], primitives=list(style.blocks[head].primitives))
-    stacked = style.blocks[head].model_copy(update={"primitives": cell.primitives})
-    with_cell = style.model_copy(update={"blocks": {**style.blocks, f"{head}-cell": stacked}})
-    assert sections._notice_cell_block(with_cell, item) == f"{head}-cell"
-    assert sections._notice_cell_block(style, item) == head
-    with pytest.raises(KeyError):
-        style.blocks[f"{head}-cell"]
+    assert f"{head}-cell" in style.blocks, f"the style prints no {head}-cell"
+    assert sections._notice_cell_block(style, item) == f"{head}-cell"
+    without = style.model_copy(
+        update={
+            "blocks": {
+                name: block for name, block in style.blocks.items() if name != f"{head}-cell"
+            }
+        }
+    )
+    assert sections._notice_cell_block(without, item) == head, "an older style still composes"
 
 
 @pytest.mark.parametrize("edition", KEYS)
@@ -383,6 +385,90 @@ def test_a_full_article_opens_with_its_picture_at_the_column_width(edition: str)
         assert any(part.type == "picture" for part in card.parts), feature
         assert card.height_px == _column_picture_height(feature), feature
         assert items[1].kind == "gap" and items[1].height_px == 12, feature
+
+
+def test_a_body_picture_is_poured_at_the_column_width() -> None:
+    """§5a, "In a column": an article's own picture is the column's width, at its aspect.
+
+    A real day's body carries images (28 of 120 stated no size at all), and the pour refused
+    the block: the owner cannot judge a design on a refused day. The picture is one column
+    item, its height the aspect the facts state (or the pixels, when they state those).
+    """
+    from app.curated.contracts.facts import BodyBlock, Picture
+
+    style = load_style()
+    facts = next(iter(load_facts().values()))
+    body = [
+        BodyBlock(kind="paragraph", text="One line of body before the picture." * 3),
+        BodyBlock(
+            kind="image",
+            picture=Picture(url="https://example.test/a.jpg", aspect="3:2", label="a bench"),
+        ),
+        BodyBlock(kind="paragraph", text="And a line after it."),
+    ]
+    item = facts.model_copy(update={"body": body})
+    poured = body_items(style, item, cuts(), 306)
+    picture = next(one for one in poured if any(part.type == "picture" for part in one.parts))
+    assert picture.height_px == round(306 * 2 / 3), picture.height_px
+    assert picture.item_id == item.item_id
+    assert picture.group_id == "body:1", "the block's own place in the body"
+
+
+def test_a_body_picture_with_no_aspect_uses_its_pixels_or_is_square() -> None:
+    """§5a: a picture keeps its aspect; with no aspect and no pixels it is square.
+
+    The facts keep `px_w`/`px_h` when ingest measured the image and no aspect string; a
+    picture that states neither draws square (`blocks._shrink`'s rule), never refused.
+    """
+    from app.curated.contracts.facts import BodyBlock, Picture
+
+    style = load_style()
+    facts = next(iter(load_facts().values()))
+    pixels = facts.model_copy(
+        update={
+            "body": [
+                BodyBlock(
+                    kind="image",
+                    picture=Picture(url="https://example.test/b.jpg", px_w=800, px_h=600),
+                )
+            ]
+        }
+    )
+    unsized = facts.model_copy(
+        update={
+            "body": [BodyBlock(kind="image", picture=Picture(url="https://example.test/c.jpg"))]
+        }
+    )
+    measured = next(one for one in body_items(style, pixels, cuts(), 306) if one.parts)
+    square = next(one for one in body_items(style, unsized, cuts(), 306) if one.parts)
+    assert measured.height_px == round(306 * 600 / 800)
+    assert square.height_px == 306
+
+
+def test_a_body_picture_carries_its_source() -> None:
+    """The reader draws the real image, so the plan names where it comes from.
+
+    A picture primitive's `src` is the image's url: the page's box is law and the reader
+    fits the picture inside it (`object-fit: cover`), so the plan states the box and the url.
+    """
+    from app.curated.contracts.facts import BodyBlock, Picture
+    from app.curated.flow.write import item_primitives
+
+    style = load_style()
+    facts = next(iter(load_facts().values()))
+    item = facts.model_copy(
+        update={
+            "body": [
+                BodyBlock(
+                    kind="image", picture=Picture(url="https://example.test/a.jpg", aspect="3:2")
+                )
+            ]
+        }
+    )
+    picture = next(one for one in body_items(style, item, cuts(), 306) if one.parts)
+    primitives, _ = item_primitives(picture, 74, 107, 306)
+    drawn = next(one for one in primitives if one.type == "picture")
+    assert drawn.src == "https://example.test/a.jpg"
 
 
 def _card_index(section: Any, feature: str) -> int:

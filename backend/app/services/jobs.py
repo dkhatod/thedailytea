@@ -148,7 +148,7 @@ async def recent_failed_paper_jobs(
             status=row["status"],
             error=row["error"]
             if row["error"]
-            in {"compose_failed", "bad_payload", "stale_running", "edition_page_limit"}
+            in {"compose_failed", "bad_payload", "stale_running", "edition_page_limit", "curated-failed"}
             else None,
             updated_at=row["updated_at"],
         )
