@@ -220,7 +220,11 @@ class _Pour:
                     code="fit.item_taller_than_page",
                     params={"item_px": items[index].height_px, "page_px": self.bottom - self.top},
                 )
-                taken = _Taken([[items[index]]], index + 1, 1)
+                # One item, printed in the first column alone: every column is stated, so the
+                # writer's zip and the page's widths agree.
+                taken = _Taken(
+                    [[items[index]], *([] for _ in self.column_widths[1:])], index + 1, 1
+                )
             self._write(taken, room_px=available)
             fresh = False
             index = taken.end

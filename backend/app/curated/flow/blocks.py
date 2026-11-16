@@ -507,7 +507,7 @@ def _picture(
     if picture is None:
         return None
     width = _picture_width(style, primitive, ctx, w_px)
-    shrink = _shrink(picture.aspect, picture)
+    shrink = _shrink(_shape(style, picture))
     if primitive.crop is not None:
         shrink *= 1 - primitive.crop
     return Part(
@@ -594,16 +594,23 @@ def _marks(ctx: BlockContext) -> tuple[int | None, int | None]:
     return item.episode, item.of
 
 
-def _shrink(aspect: str | None, picture: Picture | None = None) -> float:
-    """A shape's height over its width: its aspect, its pixels, or square (§5a).
+def _shape(style: Style, picture: Picture) -> str:
+    """A picture's shape: what its facts state, else its kind's style row (§5a).
 
-    The facts state an aspect when the source did; ingest measures `px_w`/`px_h` for the
-    images that state none; a picture that states neither draws square. The engine refuses
-    neither, because a real day's body holds pictures nobody measured.
+    The facts state an aspect when the source did, and `px_w`/`px_h` when ingest measured the
+    image; a picture that states neither takes the shape the style gives its kind, and a kind
+    the style does not describe takes the row for an unstated picture. The engine never
+    refuses a real day for an unsized picture (28 of 120 in the corpus have no size).
     """
+    stated = picture.aspect
+    if stated is None and picture.px_w and picture.px_h:
+        stated = f"{picture.px_w}:{picture.px_h}"
+    return style.aspect_for(picture.kind, stated)
+
+
+def _shrink(aspect: str | None) -> float:
+    """A shape's height over its width, from `"3:2"`. A picture without one is square."""
     if aspect is None:
-        if picture is not None and picture.px_w and picture.px_h:
-            return picture.px_h / picture.px_w
         return 1.0
     across, down = (int(side) for side in aspect.split(":"))
     return down / across

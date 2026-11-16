@@ -82,6 +82,16 @@ SITS_WELL_MINUTES = 15
 #: full items, 8 of them under three minutes, for 22 of its 60 minutes).
 FEATURE_MINIMUM_MINUTES = 3
 
+#: The least a preview must hold back for its own sentence to be true: it prints the
+#: opening and says how much remains, so an item with less than this much left is a
+#: rundown line (`modes.more_to_read`). Two guards stand here, and the numbers are
+#: read together: below the feature floor an item is a preview or a row, and below
+#: this it is a row. With the values set as they are the second guard can never
+#: fire, which is the point — a crumb earns no head whichever number moves. It is
+#: named because a later model must see it, and because lowering the feature floor
+#: must not bring a one-minute preview back. Provisional (owner, 16 November 2026).
+PREVIEW_MINIMUM_MINUTES = 2
+
 #: The least reading time that may take the cover. A cover is a promise that there
 #: is something to sit down with, so the lead below this is the longest thing the
 #: day has instead (`order.choose_lead`). Provisional, like the feature floor:

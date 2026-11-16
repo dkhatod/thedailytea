@@ -309,12 +309,21 @@ class PictureStretch(CuratedModel):
     """How far a picture may move from its ideal size (page kit §5a)."""
 
     picture_kind: str = Field(min_length=1)
+    aspect: str | None = Field(
+        default=None,
+        description="The shape a picture of this kind gets when its facts state none (§5a).",
+    )
     shrink: float = Field(gt=0, le=1, description="The smallest share of its ideal size.")
     grow: float = Field(ge=1, description="The largest share of its ideal size.")
     max_width_px: Px | None = None
     column_fixed: bool = Field(
         default=False, description="A picture in a column is the column's width and does not move."
     )
+
+
+#: The picture kind a style uses for a picture whose facts state no kind: the last word on a
+#: picture nobody sized (page kit §5a).
+UNSPECIFIED_PICTURE = "unspecified"
 
 
 class FitMove(CuratedModel):
@@ -369,7 +378,13 @@ class Pages(CuratedModel):
     """The page order, and the rules for the pages that are not sections."""
 
     order: list[str] = Field(min_length=1)
-    cover_block: str = Field(min_length=1)
+    cover_block: str = Field(
+        min_length=1,
+        description=(
+            "The step-0 cover block, kept until its data goes: nothing renders it "
+            "(furniture/cover.py draws cover-head, cover-lead, cover-line, cover-end)."
+        ),
+    )
     contents: Contents
     end: EndPanel
 
@@ -418,6 +433,21 @@ class Style(CuratedModel):
                 value = move.params.get("picture_step")
                 return float(value) if value is not None else DEFAULT_PICTURE_STEP
         return DEFAULT_PICTURE_STEP
+
+    def aspect_for(self, kind: str | None, stated: str | None) -> str:
+        """A picture's shape: what its facts state, else its kind's row, else square (§5a).
+
+        A real day's body pictures often state no size at all (28 of 120 in the corpus), so
+        the style names the shape an unstated picture of a kind gets — and the row for an
+        unstated *kind* is the last word before the engine's own square.
+        """
+        if stated:
+            return stated
+        stretch = self.stretch_for(kind) if kind else None
+        if stretch is not None and stretch.aspect:
+            return stretch.aspect
+        fallback = self.stretch_for(UNSPECIFIED_PICTURE)
+        return fallback.aspect if fallback is not None and fallback.aspect else "1:1"
 
     def stretch_for(self, picture_kind: str) -> PictureStretch | None:
         """The §5a row for a picture of this kind, or None when the style describes none."""

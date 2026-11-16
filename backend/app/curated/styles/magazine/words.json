@@ -34,6 +34,7 @@
     "setby.articles": "Set by: preview or full",
     "end.line": "The end of the edition",
     "end.statement": "{features} features, {rundown} in the rundown.",
+    "end.statement.rundown": "A rundown edition. {items} items.",
     "numbers.head": "The numbers",
     "numbers.longest": "Longest",
     "numbers.shortest": "Shortest",

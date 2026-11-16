@@ -36,6 +36,10 @@ def edition_words(style: Style, plan: EditorialPlan) -> dict[str, str]:
     statement = labels.get("end.statement", "").format(
         features=plan.counts.features, rundown=count(style, plan.counts.rundown)
     )
+    if plan.lead is None:
+        # A rundown edition (the owner's decision, 16 November): no lead, no features, every
+        # item in the rundown. Its cover is the masthead, this statement and the minutes.
+        statement = labels.get("end.statement.rundown", statement).format(items=len(pool(plan)))
     return {
         "paper.name": labels.get("paper.name", style.name),
         "edition.date": plan.date.isoformat(),

@@ -33,6 +33,8 @@ def compose_lead(
     """Compose the editorial plan's lead as a page plan in `frame_id`'s frame."""
     section = _section(style)
     frame = _frame(style, frame_id)
+    if plan.lead is None:
+        raise FlowError("a rundown edition has no lead for this composer (§8.0)")
     item = facts.get(plan.lead)
     if item is None:
         raise FlowError(f"the editorial plan's lead `{plan.lead}` is not in the facts")

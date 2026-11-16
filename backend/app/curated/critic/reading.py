@@ -84,11 +84,24 @@ def _remember(found: dict[str, Printed], item: str, group: str, page: int) -> No
 
 def edition_items(editorial: EditorialPlan) -> set[str]:
     """Every item the editorial plan says the edition prints."""
-    items = {feature.item_id for feature in editorial.features}
-    items.update(item for pairing in editorial.pairings for item in pairing.item_ids)
-    items.update(item for group in editorial.rundown for item in group.item_ids)
-    items.update(editorial.coming_up)
-    return items
+    return set(edition_pool(editorial))
+
+
+def edition_pool(editorial: EditorialPlan) -> list[str]:
+    """Every item the edition prints, once, in the order the edition states (page kit §5).
+
+    The order is the flow's, and it is not decoration: the counted facts name the edition's
+    longest and shortest item, and two items of the same length are a tie the order breaks.
+    A set would break that tie by hash, so the critic would name a different item than the
+    page prints and report a true fact as wrong.
+    """
+    order = [
+        *editorial.order,
+        *(item for pairing in editorial.pairings for item in pairing.item_ids),
+        *(item for group in editorial.rundown for item in group.item_ids),
+        *editorial.coming_up,
+    ]
+    return list(dict.fromkeys(order))
 
 
 def sentences(style: Style, feature: Feature) -> list[str]:
@@ -108,7 +121,7 @@ def sentences(style: Style, feature: Feature) -> list[str]:
 def computed_numbers(editorial: EditorialPlan, facts: Mapping[str, ItemFacts]) -> dict[str, str]:
     """The three counted facts of page kit §5, from the whole pool and never a page."""
     timed: list[tuple[int, str]] = []
-    for item in edition_items(editorial):
+    for item in edition_pool(editorial):
         length = facts[item].length if item in facts else None
         if length is not None:
             timed.append((length.value, facts[item].title))

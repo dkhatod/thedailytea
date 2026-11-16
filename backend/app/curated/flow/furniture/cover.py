@@ -180,6 +180,25 @@ def _fit_lines(
             Reason(kind="limit", code="fit.cover_end_cut", params={"features": len(lines) + 1}),
         )
     kept = _fitted_lines([*fixed, picture], lines, room)
+    # A cover that still does not fit is a page whose *words* are too tall, not a list that was
+    # cut: the phone frame sets the a4 type in a 342 px column, so its masthead alone can take
+    # three lines. The page says that instead of pretending the list is why it is short.
+    over = height_of(stack([*fixed, picture, *kept])) - room
+    if over > 0:
+        return (
+            picture,
+            kept,
+            False,
+            Reason(
+                kind="limit",
+                code="fit.cover_overfull",
+                params={
+                    "overflow_px": over,
+                    "listed": len(kept),
+                    "features": len(lines),
+                },
+            ),
+        )
     return (
         picture,
         kept,

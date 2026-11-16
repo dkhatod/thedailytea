@@ -27,6 +27,7 @@ from app.curated.contracts.facts import ItemFacts
 from .constants import (
     COMING_UP_KINDS,
     FEATURE_MINIMUM_MINUTES,
+    PREVIEW_MINIMUM_MINUTES,
     PREVIEW_MINUTES,
     SITS_WELL_MINUTES,
     WAYS_IN_WORDS,
@@ -75,10 +76,13 @@ def enough_to_read(item: ItemFacts) -> bool:
 def more_to_read(item: ItemFacts) -> bool:
     """Whether the source sent more than the preview prints (design §6.2).
 
-    A preview prints the opening up to a paragraph break and then names the time
-    that remains, so an item whose whole body is one paragraph has nothing to
-    point at: it prints as a rundown line instead.
+    Two facts, and both must hold: the item holds back at least
+    `constants.PREVIEW_MINIMUM_MINUTES` of reading, so the preview's own sentence
+    ("N minutes more") is true, and its body is more than one paragraph, so there
+    is an opening to break at. An item that fails either is a rundown line.
     """
+    if minutes(item) <= PREVIEW_MINIMUM_MINUTES:
+        return False
     return sum(1 for block in item.body if (block.words or 0) > 0) > 1
 
 

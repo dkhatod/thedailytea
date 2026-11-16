@@ -144,12 +144,14 @@ def choose_lead(placements: Sequence[Placement]) -> str:
       whose largest block is one paragraph is not an edition a reader can sit
       down with (DK0378, 16 November 2026).
     - **A notice leads only when the reader gave it a reason to** — a favourite or
-      a series they follow (owner, plan §8.0). Such a notice then competes on its
-      own weight with the reading features, because a favourite is what the reader
-      reaches for first.
-    - **A short day still has a cover.** When nothing is long enough, the cover
-      opens the longest reading feature the day has, because a day of briefs still
-      needs its front page.
+      a series they follow (owner, plan §8.0). While a reading feature clears the
+      floor, such a notice competes with it on weight, because a favourite is what
+      the reader reaches for first.
+    - **A short day still has a cover, and a picture beats a crumb.** When nothing
+      clears the floor, a notice the reader gave a reason to opens the paper: a
+      cover needs something to look at more than it needs a two-minute read
+      (design §6.2, §7.2). Otherwise the longest reading feature opens it, and a
+      day of notices with no reason given opens on the heaviest notice.
     """
     if not placements:
         raise ValueError("an edition with no feature has no lead")
@@ -162,14 +164,17 @@ def choose_lead(placements: Sequence[Placement]) -> str:
         and any(reason.code in marked for reason in placement.reasons)
     ]
     worthy = [placement for placement in reading if minutes(placement.item) >= LEAD_MINIMUM_MINUTES]
-    if worthy or noticed:
+    if worthy:
         return by_weight(worthy + noticed)[0].item.item_id
+    pictured = [placement for placement in noticed if placement.item.picture is not None]
+    if pictured:
+        return by_weight(pictured)[0].item.item_id
     if reading:
         longest = max(minutes(placement.item) for placement in reading)
         return by_weight(
             [placement for placement in reading if minutes(placement.item) == longest]
         )[0].item.item_id
-    return by_weight(placements)[0].item.item_id
+    return by_weight(noticed or placements)[0].item.item_id
 
 
 def by_weight(placements: Sequence[Placement]) -> list[Placement]:

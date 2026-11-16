@@ -129,8 +129,11 @@ def build(
         scale=scale,
         pairing=lambda feature: _pairing_items(state, feature),
     )
-    ordered = _ordered(plan)
-    for index, feature in enumerate(ordered):
+    if plan.kind == "rundown":
+        # A rundown edition prints no lead and no feature: cover, then the day's rows (§8.0).
+        _rundown(state)
+        return state.sections
+    for index, feature in enumerate(_ordered(plan)):
         item = facts.get(feature.item_id)
         if item is None:
             raise FlowError(f"the plan features `{feature.item_id}`, which the facts lack")
@@ -151,7 +154,12 @@ def build(
 
 
 def _ordered(plan: EditorialPlan) -> list[Feature]:
-    """The lead first, then the features in the plan's order."""
+    """The lead first, then the features in the plan's order.
+
+    Only an edition reaches this: a rundown edition names no lead (§8.0).
+    """
+    if plan.lead is None:
+        raise FlowError("the plan names no lead, so it is not an edition the builder orders")
     features = {feature.item_id: feature for feature in plan.features}
     lead = features[plan.lead]
     return [lead, *(f for f in plan.features if f.item_id != lead.item_id)]

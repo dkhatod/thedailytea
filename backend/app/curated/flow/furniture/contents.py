@@ -87,11 +87,22 @@ def contents_pages(
         move = _move(COLUMNS, rows=len(narrow), column_px=column)
         return [_two_columns(style, plan, frame, cuts, n, left, right, index, pages, [move])]
 
-    first, rest = _first_page(style, plan, facts, cuts, frame, pages, room)
-    move = _move(CONTINUED, rows_on_first_page=len(first), rows=len(tight))
+    groups = _continued(tight, room, height_of(index) + INDEX_GAP_PX)
+    move = _move(CONTINUED, pages=len(groups), rows=len(tight))
     return [
-        _page(style, plan, frame, cuts, n, first, [], pages, fit=[move]),
-        _page(style, plan, frame, cuts, n + 1, rest, index, pages, fit=[move], continued=True),
+        _page(
+            style,
+            plan,
+            frame,
+            cuts,
+            n + offset,
+            group,
+            index if offset == len(groups) - 1 else [],
+            pages,
+            fit=[move],
+            continued=offset > 0,
+        )
+        for offset, group in enumerate(groups)
     ]
 
 
@@ -220,24 +231,51 @@ def _split(rows: Sequence[Row], room: int) -> tuple[list[Row], list[Row]]:
     return left, right
 
 
-def _first_page(
-    style: Style,
-    plan: EditorialPlan,
-    facts: Mapping[str, ItemFacts],
-    cuts: Mapping[str, Cut],
-    frame: Frame,
-    pages: Mapping[str, int],
-    room: int,
-) -> tuple[list[Row], list[Row]]:
-    """The rows page one holds in the tight form, and the rows the continued page prints."""
-    rows = _rows(style, plan, facts, cuts, frame.content_px, pages, "contents-row-tight")
-    first: list[Row] = []
-    for row in rows:
-        if _height(first) + height_of(row[1]) <= room:
-            first.append(row)
-        else:
-            break
-    return first, rows[len(first) :]
+def _continued(rows: Sequence[Row], room: int, tail_px: int) -> list[list[Row]]:
+    """The rows split over as many pages as they need, the index closing the last one (§5).
+
+    The page count comes first, from what fits; then the rows are shared fairly between those
+    pages, so eleven rows over two pages print six and five rather than eleven and none. A
+    frame narrow enough to need four pages gets four, and the index rides on the last.
+    """
+    if not rows:
+        return [[]]
+    heights = [height_of(row[1]) for row in rows]
+    pages = _pages_needed(heights, room, tail_px)
+    caps = [room] * (pages - 1) + [max(room - tail_px, 1)]
+    groups: list[list[Row]] = []
+    left = list(rows)
+    for number, cap in enumerate(caps):
+        share = sum(height_of(row[1]) for row in left) / max(len(caps) - number, 1)
+        take: list[Row] = []
+        used = 0
+        while left:
+            height = height_of(left[0][1])
+            if used + height > cap or (take and used >= share):
+                break
+            take.append(left.pop(0))
+            used += height
+        if not take:
+            take.append(left.pop(0))
+        groups.append(take)
+    if left:
+        groups[-1].extend(left)
+    return groups
+
+
+def _pages_needed(heights: Sequence[int], room: int, tail_px: int) -> int:
+    """How many pages the rows need: each fills `room`, and the last one also holds the index."""
+    pages = 1
+    used = 0
+    for height in heights:
+        if used + height > room and used:
+            pages += 1
+            used = 0
+        used += height
+    # The last page carries the index: ask for one more page when it cannot.
+    if used + tail_px > room and pages < len(heights):
+        pages += 1
+    return pages
 
 
 def _page(

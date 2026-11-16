@@ -248,9 +248,15 @@ def test_a_real_day_is_a_bundle_of_its_own_kind() -> None:
         assert bundle["kind"] == "real"
         assert bundle["inputs"]["reader_name"] == "Dhruv"
         assert bundle["inputs"]["preset"]["time"] in {"short", "medium", "long"}
-        assert bundle["editorial"]["lead"] in {
-            f["item_id"] for f in bundle["editorial"]["features"]
-        }
+        editorial = bundle["editorial"]
+        if editorial["kind"] == "rundown":
+            # A day with nothing to feature states that it is a rundown edition (§8.0): no
+            # lead, no features, every item a rundown row.
+            assert editorial["lead"] is None
+            assert editorial["features"] == []
+            assert editorial["counts"]["rundown"] >= 1
+        else:
+            assert editorial["lead"] in {f["item_id"] for f in editorial["features"]}
         refused = [frame for frame in bundle["frames"] if frame["refusal"] is not None]
         assert len(refused) in {0, 2}, "one frame refusing alone would be surprising"
 

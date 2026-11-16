@@ -15,7 +15,7 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
-from app.curated.contracts.editorial import EditorialPlan, Preset
+from app.curated.contracts.editorial import Counts, EditorialPlan, Preset
 from app.curated.contracts.facts import BodyBlock, Creator, ItemFacts, Length, LengthUnit, When
 from app.curated.editor import (
     DEFAULT_PRESET,
@@ -29,10 +29,12 @@ from app.curated.editor import (
 from app.curated.editor.constants import (
     FEATURE_MINIMUM_MINUTES,
     LEAD_MINIMUM_MINUTES,
+    PREVIEW_MINIMUM_MINUTES,
     SITTING_MINUTES,
 )
-from app.curated.editor.modes import mode_of, read_cost, sits_well, ways_in
+from app.curated.editor.modes import mode_of, more_to_read, read_cost, sits_well, ways_in
 from app.curated.editor.order import rundown
+from app.curated.editor.score import score_verdicts
 from app.curated.editor.signals import score
 
 DAY = date(2026, 11, 15)
@@ -285,11 +287,12 @@ def test_carry_over_refuses_an_item_the_paper_already_showed() -> None:
     )
 
 
-def test_a_day_with_nothing_the_paper_can_say_is_refused() -> None:
-    """Negative control: a reason nobody can state is not invented, the cut refuses."""
+def test_a_day_with_nothing_the_paper_can_say_prints_no_feature() -> None:
+    """Negative control: a reason nobody can state is not invented, so the item stays a row."""
     stale = facts("stale", minutes=None, published=WHEN - timedelta(days=10))
-    with pytest.raises(EditError, match="no item"):
-        edit(edition(stale))
+    plan = edit(edition(stale))
+    assert plan.kind == "rundown"
+    assert [i for group in plan.rundown for i in group.item_ids] == ["stale"]
 
 
 # --- Modes (design §6.2) -------------------------------------------------------
@@ -401,6 +404,29 @@ def test_the_cover_offers_at_least_the_lead_minimum() -> None:
     assert chosen.length.value >= LEAD_MINIMUM_MINUTES
 
 
+def test_a_pictured_notice_opens_a_thin_day_before_a_short_read() -> None:
+    """Design §6.2: a cover needs something to look at more than a two-minute read."""
+    brief = facts("brief", minutes=3, ways=3, picture=True)
+    video = facts("video", kind="video", minutes=9, source="src2", creator="Bea", picture=True)
+    plan = edit(
+        edition(
+            brief,
+            video,
+            preset=PRESETS["Weekend"],
+            favourites=(["src2:bea"], []),
+        )
+    )
+    assert plan.lead == "video"
+
+
+def test_a_thin_day_with_no_reason_given_opens_on_its_longest_read() -> None:
+    """Negative control: a notice the reader did not mark never takes the cover."""
+    brief = facts("brief", minutes=3, ways=3, picture=True)
+    video = facts("video", kind="video", minutes=9, source="src2", creator="Bea", picture=True)
+    plan = edit(edition(brief, video, preset=PRESETS["Weekend"]))
+    assert plan.lead == "brief"
+
+
 def test_a_day_of_briefs_still_has_a_cover() -> None:
     """Nothing clears the floor: the longest reading feature opens the paper anyway."""
     items = [facts(f"a{i}", minutes=1, ways=2, source=f"s{i}") for i in range(3)]
@@ -409,12 +435,23 @@ def test_a_day_of_briefs_still_has_a_cover() -> None:
     assert plan.order[0] == plan.lead
 
 
-def test_an_item_under_the_feature_floor_prints_small() -> None:
-    """Under the floor an article is a preview when it has more to read than that."""
-    brief = facts("brief", minutes=1, ways=3)
-    assert brief.length is not None and brief.length.value < FEATURE_MINIMUM_MINUTES
-    plan = edit(edition(brief, preset=PRESETS["Weekend"]))
-    assert [feature.mode for feature in plan.features] == ["preview"]
+def test_a_crumb_is_a_rundown_line_beside_a_feature_that_can_carry_the_day() -> None:
+    """Under the floor, and holding back less than a preview promises, it is a row."""
+    crumb = facts("crumb", minutes=1, ways=3)
+    piece = facts("piece", minutes=6, words=400, ways=1, source="src2", creator="Bea")
+    assert crumb.length is not None and crumb.length.value < FEATURE_MINIMUM_MINUTES
+    plan = edit(edition(crumb, piece, preset=PRESETS["Weekend"]))
+    others = [item for group in plan.rundown for item in group.item_ids]
+    others += [item for pairing in plan.pairings for item in pairing.item_ids]
+    assert "crumb" not in featured(plan)
+    assert "crumb" in others
+
+
+def test_a_preview_holds_back_at_least_the_preview_minimum() -> None:
+    """A preview says "N minutes more", so an item with less left never previews."""
+    short = facts("short", minutes=PREVIEW_MINIMUM_MINUTES, ways=3)
+    assert not more_to_read(short)
+    assert more_to_read(facts("longer", minutes=PREVIEW_MINIMUM_MINUTES + 1, ways=3))
 
 
 def test_an_item_with_nothing_more_to_read_is_a_rundown_line() -> None:
@@ -438,11 +475,21 @@ def test_the_feature_floor_measures_reading_not_watching() -> None:
     assert [feature.mode for feature in plan.features] == ["notice"]
 
 
-def test_a_day_of_excerpts_with_no_picture_refuses_by_name() -> None:
-    """Every item withheld its text: the engine says what it cannot print (DK0378)."""
+def test_a_day_of_excerpts_with_no_picture_is_a_rundown_edition() -> None:
+    """Owner (16 Nov, plan §8.0): nothing to feature is a cover and a rundown, not a refusal."""
     items = [facts(f"a{i}", extent="excerpt", minutes=1, source=f"s{i}") for i in range(3)]
-    with pytest.raises(EditError, match="excerpt with no picture"):
-        edit(edition(*items, preset=PRESETS["Weekend"]))
+    plan = edit(edition(*items, preset=PRESETS["Weekend"]))
+    assert plan.kind == "rundown"
+    assert (plan.lead, plan.features, plan.order) == (None, [], [])
+    assert sorted(i for group in plan.rundown for i in group.item_ids) == ["a0", "a1", "a2"]
+    assert plan.counts == Counts(features=0, rundown=3)
+
+
+def test_a_pool_with_nothing_printable_at_all_refuses_by_name() -> None:
+    """Negative control: a rundown edition of no rows is not an edition."""
+    item = facts("soon", kind="upcoming", minutes=None)
+    with pytest.raises(EditError, match="rundown is empty"):
+        edit(edition(item, preset=PRESETS["Weekend"]))
 
 
 def test_a_notice_leads_only_with_a_favourite_or_a_continuity_reason() -> None:
@@ -639,6 +686,31 @@ def test_the_weights_order_the_features() -> None:
     plan = edit(edition(facts("a", minutes=2), facts("b", minutes=2, source="s2", creator="Bea")))
     weights = [feature.weight for feature in plan.features]
     assert weights == sorted(weights, reverse=True)
+
+
+# --- The owner's verdicts (design §7.3, plan §8.0) ----------------------------
+
+
+def test_a_verdict_scores_the_cut_and_names_the_signal_the_owner_overruled() -> None:
+    """The measure that exists: what he would not print, and the reason we gave it."""
+    plan = edit(
+        edition(
+            facts("a", minutes=4),
+            facts("b", minutes=4, source="src2", creator="Bea"),
+        )
+    )
+    score = score_verdicts(plan, {"a": "right", "b": "would_not"})
+    assert (score.agreed, score.judged, score.share) == (1, 2, 0.5)
+    assert score.disagreements == ("b (freshness,fit)",)
+    assert "would not print: b (freshness,fit)" in score.line()
+
+
+def test_a_verdict_for_an_item_the_cut_did_not_feature_is_not_agreement() -> None:
+    """Negative control: a tap on an item this cut left out says nothing about it."""
+    plan = edit(edition(facts("a", minutes=4)))
+    score = score_verdicts(plan, {"a": "right", "gone": "would_not"})
+    assert (score.agreed, score.judged) == (1, 2)
+    assert score.disagreements == ("gone (no reason)",)
 
 
 # --- The seam for a later model (design §7.3) ---------------------------------

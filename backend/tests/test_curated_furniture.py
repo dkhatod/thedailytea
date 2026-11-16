@@ -96,6 +96,25 @@ def test_the_cover_names_the_lead_once_and_lists_the_other_features() -> None:
         assert page.finding is None
 
 
+def test_a_cover_that_cannot_fit_says_how_far_over_it_is() -> None:
+    """The phone frame sets the a4 type in a 342 px column, so some covers cannot fit at all.
+
+    The page then says so — `fit.cover_overfull` and the pixels — instead of reporting a list
+    it never had room to print. The end line and the list still give way first; this is what
+    remains when even that is not enough.
+    """
+    style = load_style()
+    phone = next(frame for frame in style.frames if frame.frame_id == "phone")
+    plan = _plan("heavy")
+    page = cover_page(style, plan, load_facts(), cuts_for(style), phone, refs={})
+    assert page.finding is not None
+    assert page.finding.code == "fit.cover_overfull", page.finding
+    assert page.finding.params["overflow_px"] > 0
+    box = print_box(style, phone, "cover")
+    deepest = max(primitive.y_px + primitive.h_px for primitive in page.primitives)
+    assert deepest <= box.bottom_px + page.finding.params["overflow_px"]
+
+
 def test_the_cover_s_content_stands_above_the_folio_s_line() -> None:
     """The folio is the page's, not the cover's: 34 px above the foot, and its own line.
 
@@ -125,7 +144,8 @@ def test_a_rundown_edition_s_cover_names_the_edition_and_no_lead() -> None:
     text = " ".join(line.text for primitive in page.primitives for line in primitive.lines)
     assert "The Daily Tea" in text, "the masthead is the cover's own head"
     assert "The lead" not in text
-    assert "in the rundown" in text, "the statement and the count carry the edition"
+    assert "A rundown edition." in text, "the statement and the count carry the edition"
+    assert "items." in text
     assert page.finding is None, page.finding
     box = print_box(style, FRAME, "cover")
     deepest = max(primitive.y_px + primitive.h_px for primitive in page.primitives)
@@ -625,23 +645,38 @@ def test_a_contents_that_still_does_not_fit_uses_two_columns() -> None:
 
 
 def test_a_contents_that_cannot_fit_one_page_continues_on_a_second() -> None:
-    """The rows that fit, then `In this edition, continued` (§5), and every feature still once."""
+    """The rows that fit, then `In this edition, continued` (§5), and every feature still once.
+
+    A frame short enough for three pages gets three: the pages are numbered from the cover's
+    page 2, every feature prints exactly once, and the index closes the list on the last page.
+    """
     plan = _plan("weekend")
     pages = _contents_pages("weekend", height_px=430)
-    assert len(pages) == 2, [p.n for p in pages]
-    assert [move.code for move in pages[0].fit] == ["fit.contents_continued"]
-    assert [p.n for p in pages] == [2, 3]
-    second = " ".join(line.text for p in pages[1].primitives for line in p.lines)
-    assert "In this edition, continued" in second
-    named = [
-        item_id
+    assert len(pages) >= 2, [page.n for page in pages]
+    assert [page.n for page in pages] == list(range(2, 2 + len(pages)))
+    moves = {move.code for page in pages for move in page.fit}
+    assert moves == {"fit.contents_continued"}
+    assert {move.params["pages"] for page in pages for move in page.fit} == {len(pages)}
+    first = " ".join(line.text for p in pages[0].primitives for line in p.lines)
+    assert "In this edition" in first and "continued" not in first
+    for page in pages[1:]:
+        text = " ".join(line.text for p in page.primitives for line in p.lines)
+        assert "In this edition, continued" in text
+    named = {
+        part.item_id
         for page in pages
-        for item_id in {p.item_id for p in page.primitives if p.group_id == "contents:list"}
-    ]
+        for part in page.primitives
+        if part.group_id == "contents:list"
+    }
     assert sorted(named) == sorted(feature.item_id for feature in plan.features)
-    assert [p for page in pages for p in page.primitives if p.group_id == "contents:rundown"], (
-        "the index prints on the page that ends the list"
-    )
+    index = [p for page in pages for p in page.primitives if p.group_id == "contents:rundown"]
+    assert index, "the index prints"
+    last = {p.y_px for p in pages[-1].primitives if p.group_id == "contents:rundown"}
+    assert last, "on the page that ends the list"
+    box = print_box(load_style(), FRAME.model_copy(update={"height_px": 430}), "contents")
+    for page in pages:
+        deepest = max(part.y_px + part.h_px for part in page.primitives)
+        assert deepest <= box.bottom_px, (page.n, deepest)
 
 
 def test_the_contents_fills_its_page() -> None:

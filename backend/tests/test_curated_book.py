@@ -54,6 +54,43 @@ def page_of(plan_: PagePlan, n: int) -> Any:
     return next(page for page in plan_.pages if page.n == n)
 
 
+def test_a_rundown_edition_composes_a_cover_and_its_rundown_pages() -> None:
+    """§8.0: a cover and every item as a rundown row - no lead, no contents, no feature.
+
+    The owner's decision of 16 November: a day with nothing to feature still prints. The
+    book draws the cover at page 1, skips the contents (there are no features), and pours
+    the rundown from page 2; every row names its item and every item prints once.
+    """
+    from app.curated.contracts.editorial import Counts, RundownGroup
+
+    edition = next(e for e in load_editions() if e.edition_id == EDITIONS["quiet"])
+    groups = [
+        RundownGroup(group_id=group.group_id, item_ids=[*group.item_ids, *group.features])
+        for group in edition.rundown
+    ]
+    groups = [group for group in groups if group.item_ids]
+    rows = sum(len(group.item_ids) for group in groups)
+    plan_ed = edition.model_copy(
+        update={
+            "kind": "rundown",
+            "lead": None,
+            "features": [],
+            "order": [],
+            "pairings": [],
+            "rundown": groups,
+            "counts": Counts(features=0, rundown=rows),
+        }
+    )
+    composed = compose(style=style(), plan=plan_ed, facts=load_facts(), frame_id="a4")
+    roles = [(page.n, page.role) for page in composed.pages]
+    assert roles[0] == (1, "cover"), "the cover is the first page"
+    assert all(role != "contents" for _n, role in roles), "no features, so no contents page"
+    printed = {item for page in composed.pages for item in (*page.feats, *page.rids)}
+    expected = {item for group in groups for item in group.item_ids}
+    assert printed == expected, "every item prints once as a rundown row"
+    assert [page for page in composed.pages if page.role == "body"], "the rundown has pages"
+
+
 def test_the_cover_lists_the_other_features_with_the_page_they_print_on() -> None:
     """§5: the cover names the other features with the page each one starts on.
 

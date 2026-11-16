@@ -48,6 +48,56 @@ def build(edition: str = "reading") -> list[sections.Section]:
     )
 
 
+def rundown_plan_from(edition: str) -> EditorialPlan:
+    """One fixture edition's items as a rundown edition: every item a row, no lead."""
+    from app.curated.contracts.editorial import Counts, RundownGroup
+
+    plan = _plan(edition)
+    groups = [
+        RundownGroup(
+            group_id=group.group_id,
+            item_ids=[*group.item_ids, *group.features],
+        )
+        for group in plan.rundown
+    ]
+    groups = [group for group in groups if group.item_ids]
+    rows = sum(len(group.item_ids) for group in groups)
+    return plan.model_copy(
+        update={
+            "kind": "rundown",
+            "lead": None,
+            "features": [],
+            "order": [],
+            "pairings": [],
+            "rundown": groups,
+            "counts": Counts(features=0, rundown=rows),
+        }
+    )
+
+
+def test_a_rundown_edition_builds_only_its_rundown() -> None:
+    """§8.0: a rundown edition has no lead, so its sections are the rundown and nothing else.
+
+    The builder must not reach for a lead it does not have, and every item prints once as a
+    rundown row whose head names its group.
+    """
+    plan = rundown_plan_from("heavy")
+    style = load_style()
+    frame = next(one for one in style.frames if one.frame_id == "a4")
+    built = sections.build(
+        style,
+        plan,
+        load_facts(),
+        cuts(),
+        frame_width=frame.content_px,
+        column_width=frame.columns_px[0],
+        gutter_px=frame.gutter_px,
+    )
+    assert [section.name for section in built] == ["rundown"], [s.name for s in built]
+    assert built[0].groups, "the rundown holds the day's groups"
+    assert sum(len(group.rows) for group in built[0].groups) == plan.counts.rundown
+
+
 @pytest.mark.parametrize("edition", KEYS)
 def test_every_edition_builds_with_the_lead_first(edition: str) -> None:
     """§7.2: the lead's section opens the edition and takes the stock page."""
@@ -415,11 +465,13 @@ def test_a_body_picture_is_poured_at_the_column_width() -> None:
     assert picture.group_id == "body:1", "the block's own place in the body"
 
 
-def test_a_body_picture_with_no_aspect_uses_its_pixels_or_is_square() -> None:
-    """§5a: a picture keeps its aspect; with no aspect and no pixels it is square.
+def test_a_body_picture_with_no_aspect_takes_its_kind_s_style_shape() -> None:
+    """§5a, the owner's decision of 16 November: an unsized picture prints at its style shape.
 
     The facts keep `px_w`/`px_h` when ingest measured the image and no aspect string; a
-    picture that states neither draws square (`blocks._shrink`'s rule), never refused.
+    picture that states neither takes the shape the style gives its kind, and the row for an
+    unstated kind is the last word before the engine's own square. A real day's body holds
+    pictures nobody sized, and refusing them is refusing the day.
     """
     from app.curated.contracts.facts import BodyBlock, Picture
 
@@ -441,9 +493,31 @@ def test_a_body_picture_with_no_aspect_uses_its_pixels_or_is_square() -> None:
         }
     )
     measured = next(one for one in body_items(style, pixels, cuts(), 306) if one.parts)
-    square = next(one for one in body_items(style, unsized, cuts(), 306) if one.parts)
     assert measured.height_px == round(306 * 600 / 800)
-    assert square.height_px == 306
+
+    # The style states the shape an unstated picture of a kind gets; a row for an unstated
+    # kind covers the rest, and a style with no such row prints square.
+    from app.curated.contracts.style import PictureStretch
+
+    stated = style.model_copy(
+        update={
+            "picture_stretch": [
+                *style.picture_stretch,
+                PictureStretch(picture_kind="unspecified", shrink=0.6, grow=1.6, aspect="3:2"),
+            ]
+        }
+    )
+    shaped = next(one for one in body_items(stated, unsized, cuts(), 306) if one.parts)
+    bare = style.model_copy(
+        update={
+            "picture_stretch": [
+                one for one in style.picture_stretch if one.picture_kind != "unspecified"
+            ]
+        }
+    )
+    square = next(one for one in body_items(bare, unsized, cuts(), 306) if one.parts)
+    assert shaped.height_px == round(306 * 2 / 3), "the style's row for an unstated picture"
+    assert square.height_px == 306, "a style with no row prints square"
 
 
 def test_a_body_picture_carries_its_source() -> None:

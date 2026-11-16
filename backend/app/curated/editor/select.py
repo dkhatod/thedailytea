@@ -31,7 +31,7 @@ from .constants import (
 )
 from .modes import can_feature, may_print, mode_of, read_cost
 from .signals import age_days, score
-from .types import EditError, Edition, Placement
+from .types import Edition, Placement
 
 
 def feature_cap(edition: Edition) -> int:
@@ -75,6 +75,10 @@ def select(edition: Edition) -> list[Placement]:
     minutes up to `FEATURES_PER_SITTING`, and notices take up to
     `NOTICES_PER_SITTING` without spending a minute. One quota filling never stops
     the other, so a watching day still gives the reader something to read.
+
+    An empty list is a real answer: it says the day has nothing the paper may
+    feature, and the plan then states a **rundown edition** — a cover and every
+    item as a row (owner, 16 November 2026, plan §8.0).
     """
     sitting = SITTING_MINUTES[edition.preset.time]
     candidates = [item for item in edition.pool if eligible(item, edition) and can_feature(item)]
@@ -105,12 +109,6 @@ def select(edition: Edition) -> list[Placement]:
         _lower_scores(candidates, item, penalties)
     if not chosen:
         chosen = _one_brief(edition, sitting)
-    if not chosen:
-        raise EditError(
-            "no item in this pool can be featured: every item that could be given room is "
-            "an excerpt with no picture, an upcoming item, or an item with no reason the "
-            "paper can print (design §6.2, page kit §5)"
-        )
     return chosen
 
 

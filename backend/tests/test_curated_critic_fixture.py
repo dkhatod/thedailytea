@@ -259,12 +259,51 @@ def editorial_of(
     )
 
 
+def rundown_of(
+    *,
+    rundown: list[tuple[str, list[str]]] | None = None,
+    coming_up: list[str] | None = None,
+    read: int = 0,
+    watch: int = 0,
+    listen: int = 0,
+) -> EditorialPlan:
+    """A rundown edition: a day with nothing to feature (owner's decision, 16 November).
+
+    No lead, no features, no pairings; the edition is a cover and rundown rows, and every
+    item it prints is a row. `leadrepeat` has nothing to repeat and the feature count is 0.
+    """
+    rows = rundown if rundown is not None else [("read", ["r1"]), ("listen", ["s1"])]
+    ahead = coming_up if coming_up is not None else []
+    return EditorialPlan(
+        schema_version="1",
+        edition_id="rundown-probe",
+        date=datetime(2026, 11, 15, tzinfo=UTC).date(),
+        label="Morning",
+        kind="rundown",
+        inputs=Inputs(
+            preset=Preset(time="medium", lean="catch up", articles="auto", medium="screen"),
+            favourites=Favourites(),
+            reader_name="Reader",
+            facts_version="1",
+        ),
+        lead=None,
+        features=[],
+        order=[],
+        pairings=[],
+        rundown=[RundownGroup(group_id=group_id, item_ids=ids) for group_id, ids in rows],
+        coming_up=ahead,
+        extent=Extent(read=read, watch=watch, listen=listen),
+        counts=Counts(features=0, rundown=sum(len(ids) for _, ids in rows)),
+    )
+
+
 def facts_document(
     editorial: EditorialPlan, **non_defaults: dict[str, Any]
 ) -> dict[str, ItemFacts]:
     """Every item the editorial plan names, with sensible facts."""
     pool: dict[str, ItemFacts] = {}
-    named = [editorial.lead, *(feature.item_id for feature in editorial.features)]
+    named = [editorial.lead] if editorial.lead is not None else []
+    named += [feature.item_id for feature in editorial.features]
     named += [item for pairing in editorial.pairings for item in pairing.item_ids]
     named += [item for group in editorial.rundown for item in group.item_ids]
     named += list(editorial.coming_up)
@@ -311,9 +350,6 @@ def world_of(
     return World(
         plan_of(pages, **kwargs), edition, facts or facts_document(edition), style or STYLE
     )
-
-
-# --- the fill, so a page can be honestly full ----------------------------------------
 
 
 # --- the fill, so a page can be honestly full ----------------------------------------

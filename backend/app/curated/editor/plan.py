@@ -8,6 +8,8 @@ disagree with what is printed.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from app.curated.contracts.common import SCHEMA_VERSION
 from app.curated.contracts.editorial import (
     Counts,
@@ -29,13 +31,15 @@ from .order import (
 )
 from .select import select
 from .signals import preview_reason
-from .types import Edition, Placement
+from .types import EditError, Edition, Placement
 
 
 def make_plan(edition: Edition) -> EditorialPlan:
     """One cut of one day: the features, the order, the pairings and the rundown."""
     features = select(edition)
     grouped = coming_up_items(edition.pool, features)
+    if not features:
+        return _rundown_edition(edition, grouped)
     lead = choose_lead(features)
     order = reading_order(features, lead)
     pairs = pairings(features, order, edition.pool, grouped)
@@ -47,12 +51,7 @@ def make_plan(edition: Edition) -> EditorialPlan:
         edition_id=edition.edition_id,
         date=edition.date,
         label=edition.label,
-        inputs=Inputs(
-            preset=edition.preset,
-            favourites=edition.favourites,
-            reader_name=edition.reader_name,
-            facts_version=edition.facts_version,
-        ),
+        inputs=_inputs(edition),
         lead=lead,
         features=[_feature(placement) for placement in by_weight(features)],
         order=order,
@@ -61,6 +60,16 @@ def make_plan(edition: Edition) -> EditorialPlan:
         coming_up=grouped,
         extent=Extent(read=sums["read"], watch=sums["watch"], listen=sums["listen"]),
         counts=Counts(features=len(features), rundown=rows),
+    )
+
+
+def _inputs(edition: Edition) -> Inputs:
+    """The reader's choices the plan records, the same for either kind of plan."""
+    return Inputs(
+        preset=edition.preset,
+        favourites=edition.favourites,
+        reader_name=edition.reader_name,
+        facts_version=edition.facts_version,
     )
 
 
@@ -76,6 +85,41 @@ def _feature(placement: Placement) -> Feature:
         mode=placement.mode,
         weight=placement.weight,
         reasons=reasons,
+    )
+
+
+def _rundown_edition(edition: Edition, coming_up: Sequence[str]) -> EditorialPlan:
+    """A day with nothing to feature: a cover, and every item as a rundown row.
+
+    The owner's decision (16 November 2026, plan §8.0): when every source withheld
+    its text, or nothing states a reason the paper can print, the edition still
+    prints — it states that it is a **rundown edition**, names no lead and gives no
+    item room. The cover carries the masthead and the edition statement; the groups
+    carry every item. The contract ties the two shapes together
+    (`contracts.editorial.EditorialPlan.kind`).
+    """
+    groups = rundown(edition.pool, [], [], coming_up)
+    rows = sum(len(group.item_ids) for group in groups)
+    if rows < 1:
+        raise EditError(
+            "no item in this pool can be printed: the rundown is empty, so there is no "
+            "edition to make"
+        )
+    return EditorialPlan(
+        schema_version=SCHEMA_VERSION,
+        edition_id=edition.edition_id,
+        date=edition.date,
+        label=edition.label,
+        inputs=_inputs(edition),
+        kind="rundown",
+        lead=None,
+        features=[],
+        order=[],
+        pairings=[],
+        rundown=groups,
+        coming_up=list(coming_up),
+        extent=Extent(read=0, watch=0, listen=0),
+        counts=Counts(features=0, rundown=rows),
     )
 
 

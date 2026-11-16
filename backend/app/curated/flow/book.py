@@ -21,7 +21,8 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut, load_cut
 
 from .errors import FlowError
-from .furniture import contents_page, cover_page, end_panel
+from .furniture import contents_pages, cover_page, end_panel
+from .furniture.contents import contents_page_count
 from .furniture.end import Panel
 from .furniture.head import folio, head, inset
 from .pieces import length_label
@@ -76,8 +77,16 @@ def _compose_at(
     frame: Frame,
     step: float,
 ) -> PagePlan:
-    """One edition at one scale: every section poured, the front matter, the end panel."""
-    offset = 1 + (1 if len(plan.features) > style.pages.contents.min_features else 0)
+    """One edition at one scale: every section poured, the front matter, the end panel.
+
+    The contents may need more than one page (a day with fourteen features), and every page
+    number depends on how many pages stand in front of the first body page: the count comes
+    first, from a form that needs no page numbers, and sets the offset the pour starts at.
+    """
+    has_contents = len(plan.features) > style.pages.contents.min_features
+    offset = 1 + (
+        contents_page_count(style, plan, facts, tables, frame) if has_contents else 0
+    )
     built = build(
         style,
         plan,
@@ -100,9 +109,9 @@ def _compose_at(
     body = list(poured.pages)
     pages = _page_of(body)
     front = [cover_page(style, plan, facts, tables, frame, n=1, refs=pages)]
-    if offset == 2:
-        front.append(
-            contents_page(
+    if has_contents:
+        front.extend(
+            contents_pages(
                 style,
                 plan,
                 facts,
@@ -184,8 +193,15 @@ BACK_COVER = "back-cover"
 
 
 def _edition(plan: EditorialPlan, style: Style) -> Edition:
-    """What the plan needs to name itself: the edition, its section and its item."""
-    return Edition(edition_id=plan.edition_id, section="lead", item_id=plan.lead)
+    """What the plan needs to name itself: the edition, its section and its item.
+
+    A rundown edition names no lead (§8.0), so it names its first row instead: the plan's
+    `Edition` carries one item id, and every page's block group reads it.
+    """
+    if plan.lead is not None:
+        return Edition(edition_id=plan.edition_id, section="lead", item_id=plan.lead)
+    rows = [item_id for group in plan.rundown for item_id in group.item_ids]
+    return Edition(edition_id=plan.edition_id, section="rundown", item_id=rows[0] if rows else "")
 
 
 def _page_of(body: Sequence[Page]) -> dict[str, int]:

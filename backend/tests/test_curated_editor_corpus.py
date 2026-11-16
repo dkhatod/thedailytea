@@ -27,9 +27,14 @@ from app.curated.contracts.rules import (
     check_editorial_references,
 )
 from app.curated.editor import DEFAULT_PRESET, PRESETS, EditError, Edition, edit
-from app.curated.editor.constants import FEATURE_MINIMUM_MINUTES, LEAD_MINIMUM_MINUTES, SITTING_MINUTES
+from app.curated.editor.constants import (
+    FEATURE_MINIMUM_MINUTES,
+    LEAD_MINIMUM_MINUTES,
+    PREVIEW_MINIMUM_MINUTES,
+    SITTING_MINUTES,
+)
 from app.curated.editor.modes import minutes
-from app.curated.editor.score import score_day
+from app.curated.editor.score import Verdict, score_day, score_verdicts
 from app.curated.facts import StoredVersion, build_facts
 from app.curated.styles import load_style
 from tests.curated_fixture import load_editions, load_facts
@@ -37,6 +42,7 @@ from tests.curated_fixture import load_editions, load_facts
 ROOT = Path(__file__).resolve().parents[2]
 CORPUS = ROOT / "harness-local" / "corpus" / "real"
 ANSWERS = ROOT / "harness-local" / "answer-key" / "answers.json"
+VERDICTS = ROOT / "harness-local" / "review" / "verdicts.json"
 
 PRESET = PRESETS[DEFAULT_PRESET]
 
@@ -144,6 +150,7 @@ def test_the_lead_obeys_the_owner_lead_rule(
     plan = cut(name, when, pool, preset)
     features = {feature.item_id: feature for feature in plan.features}
     by_id = {item.item_id: item for item in pool}
+    assert plan.lead is not None
     lead = features[plan.lead]
     marked = {"favourite", "continuity"}
     reading = [feature for feature in plan.features if feature.mode != "notice"]
@@ -155,7 +162,10 @@ def test_the_lead_obeys_the_owner_lead_rule(
             feature
             for feature in plan.features
             if (feature.mode != "notice" or {r.code for r in feature.reasons} & marked)
-            and (feature.mode == "notice" or minutes(by_id[feature.item_id]) >= LEAD_MINIMUM_MINUTES)
+            and (
+                feature.mode == "notice"
+                or minutes(by_id[feature.item_id]) >= LEAD_MINIMUM_MINUTES
+            )
         ]
         assert lead.weight == max(feature.weight for feature in worthy), name
     else:
@@ -260,10 +270,10 @@ def cut_or_refuse(
 ) -> tuple[EditorialPlan | None, str]:
     """One real day's cut, or the reason this pool cannot make an edition at all.
 
-    A day whose every item withheld its text and carries no picture has nothing the
-    paper may print as a feature, and the plan names one (`contracts.editorial`).
-    The refusal is recorded here rather than skipped, so the day is still counted
-    (`DK0378`; the manager's ruling on a rundown edition is pending).
+    A day whose every item withheld its text and carries no picture still cuts: it
+    is a **rundown edition** (owner, 16 November 2026, plan §8.0). Only a pool with
+    nothing to list at all is refused, and that refusal is recorded here rather
+    than skipped so the day is still counted (`DK0378`).
     """
     try:
         return cut(name, when, pool, PRESET), ""
@@ -274,12 +284,10 @@ def cut_or_refuse(
 @requires_corpus
 def test_every_real_day_cuts_a_plan_that_obeys_the_rules() -> None:
     printable = load_style("magazine").reason_text
-    composed = 0
-    for name, when, pool in corpus_days():
-        plan, _ = cut_or_refuse(name, when, pool)
-        if plan is None:
-            continue
-        composed += 1
+    days = corpus_days()
+    for name, when, pool in days:
+        plan, refusal = cut_or_refuse(name, when, pool)
+        assert plan is not None, f"{name} refuses: {refusal}"
         placed = _placed(plan)
         assert sorted(placed) == sorted(item.item_id for item in pool), name
         for feature in plan.features:
@@ -295,10 +303,12 @@ def test_every_real_day_cuts_a_plan_that_obeys_the_rules() -> None:
 def test_every_real_lead_earns_the_cover() -> None:
     """DK0378 rule 1: a lead has the floor's text, or it is the day's longest piece."""
     for name, when, pool in corpus_days():
-        plan, _ = cut_or_refuse(name, when, pool)
-        if plan is None:
+        plan, refusal = cut_or_refuse(name, when, pool)
+        assert plan is not None, f"{name} refuses: {refusal}"
+        if plan.kind == "rundown":
             continue
         by_id = {item.item_id: item for item in pool}
+        assert plan.lead is not None
         lead = next(feature for feature in plan.features if feature.item_id == plan.lead)
         reading = [
             minutes(by_id[feature.item_id])
@@ -318,12 +328,51 @@ def test_every_real_lead_earns_the_cover() -> None:
 
 
 @requires_corpus
+def test_a_real_thin_day_opens_on_a_picture_before_a_short_read() -> None:
+    """Design §6.2: when nothing clears the lead floor, a pictured cover beats a crumb."""
+    for name, when, pool in corpus_days():
+        plan, refusal = cut_or_refuse(name, when, pool)
+        assert plan is not None, f"{name} refuses: {refusal}"
+        if plan.kind == "rundown" or plan.lead is None:
+            continue
+        by_id = {item.item_id: item for item in pool}
+        features = {feature.item_id: feature for feature in plan.features}
+        lead = features[plan.lead]
+        reading = [
+            feature
+            for feature in plan.features
+            if feature.mode != "notice" and minutes(by_id[feature.item_id]) >= LEAD_MINIMUM_MINUTES
+        ]
+        if reading or lead.mode == "notice":
+            continue
+        pictured = [
+            feature
+            for feature in plan.features
+            if feature.mode == "notice"
+            and by_id[feature.item_id].picture is not None
+            and any(reason.code in {"favourite", "continuity"} for reason in feature.reasons)
+        ]
+        assert not pictured, f"{name}: a pictured notice should have opened this day"
+
+
+@requires_corpus
+def test_no_real_preview_holds_back_less_than_a_preview_promises() -> None:
+    """A preview says "N minutes more"; an item with less left is a rundown line."""
+    for name, when, pool in corpus_days():
+        plan, refusal = cut_or_refuse(name, when, pool)
+        assert plan is not None, f"{name} refuses: {refusal}"
+        by_id = {item.item_id: item for item in pool}
+        for feature in plan.features:
+            if feature.mode == "preview":
+                assert minutes(by_id[feature.item_id]) > PREVIEW_MINIMUM_MINUTES, name
+
+
+@requires_corpus
 def test_no_real_feature_prints_full_below_the_feature_floor() -> None:
     """DK0378 rule 2: the features are what the sitting's minutes buy, not crumbs."""
     for name, when, pool in corpus_days():
-        plan, _ = cut_or_refuse(name, when, pool)
-        if plan is None:
-            continue
+        plan, refusal = cut_or_refuse(name, when, pool)
+        assert plan is not None, f"{name} refuses: {refusal}"
         by_id = {item.item_id: item for item in pool}
         for feature in plan.features:
             item = by_id[feature.item_id]
@@ -333,13 +382,20 @@ def test_no_real_feature_prints_full_below_the_feature_floor() -> None:
 
 
 @requires_corpus
-def test_a_real_day_with_nothing_printable_refuses_by_name() -> None:
-    """The one refusal a real day may produce, and the fact that produces it."""
-    refusals = [
-        (name, reason) for name, when, pool in corpus_days() if (reason := cut_or_refuse(name, when, pool)[1])
-    ]
-    for name, reason in refusals:
-        assert "excerpt with no picture" in reason, f"{name}: {reason}"
+def test_a_real_day_with_nothing_to_feature_is_a_rundown_edition() -> None:
+    """Owner (16 Nov, plan §8.0): a cover and every item as a row, and no lead."""
+    rundowns = 0
+    for name, when, pool in corpus_days():
+        plan, reason = cut_or_refuse(name, when, pool)
+        assert plan is not None, f"{name} refuses: {reason}"
+        if plan.kind != "rundown":
+            continue
+        rundowns += 1
+        assert plan.lead is None and plan.features == [] and plan.order == []
+        rows = [item for group in plan.rundown for item in group.item_ids]
+        assert sorted(rows) == sorted(item.item_id for item in pool), f"{name} loses an item"
+        assert plan.counts.features == 0
+    assert rundowns >= 1, "no corpus day is a rundown edition, so this rule is untested"
 
 
 @requires_corpus
@@ -350,7 +406,14 @@ def test_a_day_of_summaries(capsys: pytest.CaptureFixture[str]) -> None:
         if plan is None:
             rows.append(f"{name:<22} items {len(pool):>2} | REFUSED: {refusal}")
             continue
+        if plan.kind == "rundown":
+            rows.append(
+                f"{name:<22} items {len(pool):>2} | RUNDOWN EDITION: rows {plan.counts.rundown}"
+            )
+            continue
         by_id = {item.item_id: item for item in pool}
+        assert plan.lead is not None
+        lead_id = plan.lead
         modes = Counter(
             f"{feature.mode}:{minutes(by_id[feature.item_id])}" for feature in plan.features
         )
@@ -359,10 +422,51 @@ def test_a_day_of_summaries(capsys: pytest.CaptureFixture[str]) -> None:
             f"rundown {plan.counts.rundown:>2} | modes {dict(sorted(modes.items()))} | "
             f"minutes read {plan.extent.read:>3} / {SITTING_MINUTES[PRESET.time]:>2} "
             f"watch {plan.extent.watch:>3} listen {plan.extent.listen:>3} | "
-            f"lead {plan.lead} ({minutes(by_id[plan.lead])} min)"
+            f"lead {plan.lead} ({minutes(by_id[lead_id])} min)"
         )
     print("\n" + "\n".join(rows) + "\n")
     assert rows
+
+
+# --- The owner's verdicts (design §7.3, plan §8.0) ----------------------------
+
+
+def verdicts_by_edition(path: Path) -> dict[str, dict[str, Verdict]]:
+    """The owner's one-tap verdicts, grouped by the edition he judged.
+
+    The station writes one row per feature he tapped. The rows are grouped here, so
+    a cut is scored against the verdicts for its own edition and nothing else.
+    """
+    document = json.loads(path.read_text())
+    rows = document["verdicts"] if isinstance(document, Mapping) else document
+    found: dict[str, dict[str, Verdict]] = {}
+    for row in rows:
+        found.setdefault(str(row["edition"]), {})[str(row["item"])] = row["verdict"]
+    return found
+
+
+@requires_corpus
+@pytest.mark.skipif(
+    not VERDICTS.is_file(), reason=f"the owner has not tapped a verdict yet ({VERDICTS.name})"
+)
+def test_the_selector_is_scored_against_the_owners_verdicts(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The measure that exists (owner, 15 Nov): what he would not print, and why we did."""
+    tapped = verdicts_by_edition(VERDICTS)
+    facts = {name: (when, pool) for name, when, pool in corpus_days()}
+    rows = []
+    for edition, verdicts in sorted(tapped.items()):
+        found = facts.get(edition)
+        if found is None:
+            continue
+        when, pool = found
+        plan = cut(edition, when, pool, PRESET)
+        rows.append(score_verdicts(plan, verdicts))
+    print("\n" + "\n".join(row.line() for row in rows) + "\n")
+    for row in rows:
+        assert 0.0 <= row.share <= 1.0
+    assert rows, "the verdicts name no edition this corpus holds"
 
 
 # --- The answer key (design §7.3) ---------------------------------------------

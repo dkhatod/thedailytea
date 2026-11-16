@@ -103,8 +103,13 @@ def _check_section(style: Style, section_id: str, section: SectionDef) -> None:
 def check_editorial_references(
     plan: EditorialPlan, facts: Mapping[str, ItemFacts]
 ) -> None:
-    """Every item the editorial plan prints must be in the facts (§2.10)."""
-    named = {plan.lead, *plan.order, *plan.coming_up}
+    """Every item the editorial plan prints must be in the facts (§2.10).
+
+    A rundown edition names no lead (§8.0), so the lead joins the set only when it is there.
+    """
+    named = {*plan.order, *plan.coming_up}
+    if plan.lead is not None:
+        named.add(plan.lead)
     for feature in plan.features:
         named.add(feature.item_id)
     for pairing in plan.pairings:

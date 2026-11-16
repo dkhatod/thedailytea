@@ -472,6 +472,21 @@ def test_every_page_records_the_slack_it_really_has(edition: str) -> None:
     assert not wrong, f"{edition}: (page, recorded, measured) {wrong}"
 
 
+def test_an_item_taller_than_the_page_prints_in_the_first_column() -> None:
+    """§7.3: an item taller than the page prints anyway, in one column, and the page says so.
+
+    The pour states one column per frame column when it writes a page; an item that fits no
+    column used to be handed over as ONE column against a two-column frame, and the writer's
+    strict zip raised instead of the page printing. A pour may never crash on a valid plan.
+    """
+    poured = at(section(box(1000), box(24)))
+    page = poured.pages[0]
+    assert page.finding is not None and page.finding.code == "fit.item_taller_than_page"
+    tall = next(p for p in page.primitives if p.type == "text")
+    assert tall.x_px == frame().margin_left_px, "the tall item stands in the first column"
+    assert len(poured.pages) >= 1
+
+
 def test_the_watching_day_composes_at_the_phone_frame() -> None:
     """Regression: on the phone frame a section's head and first item exceed a page, and the
     pour moved the section to a new page, re-printed its head, and moved again, forever; the
