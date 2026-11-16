@@ -39,13 +39,94 @@ def _block(*primitives: Primitive):
     return list(primitives)
 
 
-def _parts(*primitives: Primitive, w: int = 646, open_: bool = False) -> list[Part]:
+def _parts(
+    *primitives: Primitive,
+    w: int = 646,
+    open_: bool = False,
+    item=None,
+    scale: float = 0.0,
+) -> list[Part]:
     """Render a primitive tree by putting it in a block the style carries for the test."""
     from app.curated.contracts.style import Block
 
     block = Block(needs=[], primitives=list(primitives))
     style = STYLE.model_copy(update={"blocks": {**STYLE.blocks, "test-block": block}})
-    return render(style, "test-block", BlockContext(values={}, open=open_), w, CUTS)
+    return render(
+        style,
+        "test-block",
+        BlockContext(values={}, item=item, open=open_, scale=scale),
+        w,
+        CUTS,
+    )
+
+
+def picture_item():
+    """A fixture item with a 3:2 picture: the shape a notice head draws (§5a)."""
+    from tests.curated_fixture import load_facts
+
+    return next(
+        item
+        for item in load_facts().values()
+        if item.picture is not None and item.picture.aspect == "3:2"
+    )
+
+
+def _picture(**slots) -> Primitive:
+    """A picture part at the widths a block states, and the scale step it follows."""
+    return Primitive(type="picture", **slots)
+
+
+def test_a_row_gives_a_picture_its_own_width_and_its_words_the_rest() -> None:
+    """A picture states its width in the block, so a row gives it that and shares the rest.
+
+    `flow.js`'s wide notice is `grid-template-columns: <w>px minmax(0, 1fr)` where `w` is the
+    picture's base times the edition's scale: a static share is wrong at every setting but 0.
+    The picture's own slot (its `ideal_px`, the edition's scale, its ceiling) is the width.
+    """
+    item = picture_item()
+    row = Primitive(
+        type="row",
+        gap_px=34,
+        children=[
+            _picture(min_px=264, ideal_px=352, max_px=430),
+            _text("body", "The words stand beside the picture, in what it leaves."),
+        ],
+    )
+    parts = _parts(row, w=646, item=item)
+    picture, words = parts[0], parts[-1]
+    assert (picture.x_px, picture.w_px) == (0, 352)
+    assert words.x_px == 352 + 34, "the words stand one gutter to the right of the picture"
+    assert words.w_px == 646 - 352 - 34
+
+
+def test_a_row_s_picture_moves_with_the_edition_scale_and_the_words_take_the_room() -> None:
+    """The row is as wide as the page: a smaller picture hands its room to the words."""
+    item = picture_item()
+    row = Primitive(
+        type="row",
+        gap_px=34,
+        children=[
+            _picture(min_px=264, ideal_px=352, max_px=430),
+            _text("body", "Smaller art, more words."),
+        ],
+    )
+    parts = _parts(row, w=646, item=item, scale=-1.0)
+    picture, words = parts[0], parts[-1]
+    assert picture.w_px == 264, "a quarter narrower"
+    assert words.x_px == 264 + 34
+    assert words.w_px == 646 - 264 - 34
+
+
+def test_a_picture_never_draws_past_the_slot_it_stands_in() -> None:
+    """§7.1, §5a: a picture is drawn inside its slot, whatever the scale asks for.
+
+    A slot of 260 px with a 352 px ideal and a quarter-step scale to 440 px must draw 260:
+    `flow.js` clamps the drawn width to its box after the scale, and a picture wider than its
+    column prints over the next one (the x=397 overlap lane C measured).
+    """
+    item = picture_item()
+    parts = _parts(_picture(min_px=172, ideal_px=352, max_px=430), w=260, item=item, scale=1.0)
+    assert parts[0].w_px == 260
 
 
 def test_a_row_gives_each_child_its_share_and_the_gap_between_them() -> None:

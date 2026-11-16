@@ -430,7 +430,7 @@ test('the owner answers each feature with one tap, and the answer survives a rel
 	await open(page, `${BASE}/dev/curated/review/${bundle.edition_id}?page=2`);
 
 	// One line per feature the editor chose, with the feature's own title on it.
-	const panel = page.locator('.side .verdicts');
+	const panel = page.locator('.side > .verdicts');
 	await expect(panel).toContainText('Would you have featured these?');
 	const row = panel.locator(`li[data-feature="${feature}"]`);
 	await expect(row).toContainText(title);
@@ -457,16 +457,16 @@ test('the owner answers each feature with one tap, and the answer survives a rel
 
 	// It is still there after a reload.
 	await open(page, `${BASE}/dev/curated/review/${bundle.edition_id}?page=2`);
-	await expect(page.locator(`.side .verdicts li[data-feature="${feature}"]`)).toHaveAttribute(
+	await expect(page.locator(`.side > .verdicts li[data-feature="${feature}"]`)).toHaveAttribute(
 		'data-verdict',
 		'right-to-feature'
 	);
 
 	// Keyboard: the second answer is a native button, so Enter chooses it.
-	const other = page.locator(`.side .verdicts li[data-feature="${feature}"] button[data-answer="would-not-have"]`);
+	const other = page.locator(`.side > .verdicts li[data-feature="${feature}"] button[data-answer="would-not-have"]`);
 	await other.focus();
 	await page.keyboard.press('Enter');
-	await expect(page.locator(`.side .verdicts li[data-feature="${feature}"]`)).toHaveAttribute(
+	await expect(page.locator(`.side > .verdicts li[data-feature="${feature}"]`)).toHaveAttribute(
 		'data-verdict',
 		'would-not-have'
 	);
@@ -476,9 +476,9 @@ test('the owner answers each feature with one tap, and the answer survives a rel
 	await expect(page.locator('.inspector .verdicts')).toContainText('The editor featured these');
 
 	// Tapping the answer he gave takes it back: no line is left behind.
-	const again = page.locator(`.side .verdicts li[data-feature="${feature}"] button[data-answer="would-not-have"]`);
+	const again = page.locator(`.side > .verdicts li[data-feature="${feature}"] button[data-answer="would-not-have"]`);
 	await again.click();
-	await expect(page.locator(`.side .verdicts li[data-feature="${feature}"]`)).toHaveAttribute(
+	await expect(page.locator(`.side > .verdicts li[data-feature="${feature}"]`)).toHaveAttribute(
 		'data-verdict',
 		'none'
 	);

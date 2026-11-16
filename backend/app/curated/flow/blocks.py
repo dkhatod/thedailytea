@@ -228,7 +228,9 @@ def _row(
     out: list[Part] = []
     tallest = 0
     cursor = x_px
-    for child, width in zip(primitive.children, _widths(primitive, w_px), strict=True):
+    for child, width in zip(
+        primitive.children, _widths(style, primitive, ctx, w_px), strict=True
+    ):
         parts, height = _place(style, [child], ctx, width, cuts, cursor, y_px)
         out.extend(parts)
         tallest = max(tallest, height)
@@ -271,18 +273,30 @@ def _flow(
     return out, y - y_px
 
 
-def _widths(primitive: StylePrimitive, w_px: int) -> list[int]:
-    """Each child's width: its share, or an equal part of the width the row has left.
+def _widths(
+    style: Style, primitive: StylePrimitive, ctx: BlockContext, w_px: int
+) -> list[int]:
+    """Each child's width: its share, its own drawn width, or an equal part of the rest.
 
-    A share of zero takes a part of what the fixed shares and the gaps leave, which is
-    how a `1fr` column is written: `"shares": [20, 0]` is the note's number column and
-    its words (page kit §5, the margin note).
+    A share of zero takes a part of what the fixed shares and the gaps leave, which is how a
+    `1fr` column is written: `"shares": [20, 0]` is the note's number column and its words
+    (page kit §5, the margin note). A child that is a picture states its width in the block -
+    `flow.js`'s wide notice is `<w>px minmax(0, 1fr)` where `w` moves with the edition's
+    scale - so a picture is drawn at its own slot's width and the words take what is left.
     """
     count = len(primitive.children)
     gap = primitive.gap_px or 0
     room = max(w_px - gap * (count - 1), 0)
     if primitive.shares is None:
-        return [room // count] * count
+        fixed = [
+            _picture_width(style, child, ctx, room) if child.type == "picture" else 0
+            for child in primitive.children
+        ]
+        if not any(fixed):
+            return [room // count] * count
+        flexible = max(sum(1 for width in fixed if not width), 1)
+        rest = max(room - sum(fixed), 0) // flexible
+        return [width or rest for width in fixed]
     flexible = [share for share in primitive.shares if share == 0]
     rest = max(room - sum(primitive.shares), 0) // max(len(flexible), 1)
     return [rest if share == 0 else share for share in primitive.shares]
@@ -417,11 +431,7 @@ def _picture(
     picture = ctx.item.picture if ctx.item is not None else None
     if picture is None:
         return None
-    width = min(w_px, primitive.max_px if primitive.max_px is not None else w_px)
-    width = max(width, primitive.min_px or 0)
-    if primitive.ideal_px is not None:
-        width = min(width, primitive.ideal_px)
-    width = _scaled(style, primitive, width, ctx.scale)
+    width = _picture_width(style, primitive, ctx, w_px)
     shrink = _shrink(picture.aspect)
     if primitive.crop is not None:
         shrink *= 1 - primitive.crop
@@ -458,6 +468,26 @@ def _grow_to(
     base = primitive.ideal_px if primitive.ideal_px is not None else width
     ceiling = primitive.max_px if primitive.max_px is not None else base
     return max(min(ceiling, round(base * stretch.grow)), width)
+
+
+def _picture_width(
+    style: Style, primitive: StylePrimitive, ctx: BlockContext, w_px: int
+) -> int:
+    """A picture's drawn width: its slot's, its ideal's, the style's limits and the scale.
+
+    The width is the slot's, clamped by the block's `min_px`/`ideal_px`/`max_px`, moved by the
+    edition's scale, and clamped to the slot again: a picture that the scale enlarges still
+    stands inside the box the block gave it (page kit §5a, §7.1). Zero when nothing fills it.
+    """
+    picture = ctx.item.picture if ctx.item is not None else None
+    if picture is None:
+        return 0
+    width = min(w_px, primitive.max_px if primitive.max_px is not None else w_px)
+    width = max(width, primitive.min_px or 0)
+    if primitive.ideal_px is not None:
+        width = min(width, primitive.ideal_px)
+    width = _scaled(style, primitive, width, ctx.scale)
+    return min(width, w_px)
 
 
 def _scaled(style: Style, primitive: StylePrimitive, width: int, scale: float) -> int:

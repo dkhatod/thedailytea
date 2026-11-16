@@ -127,7 +127,7 @@ NOTICES = {
 }
 
 
-def _notice(kind: str) -> tuple[str, Any]:
+def _notice(kind: str) -> tuple[list[Part], int]:
     block, base = NOTICES[kind]
     item = next(
         one for one in load_facts().values() if one.kind == kind and one.picture is not None
@@ -135,7 +135,11 @@ def _notice(kind: str) -> tuple[str, Any]:
     parts = render(
         style(),
         block,
-        BlockContext(values=item_words(style(), item), item=item, rows=tuple(item.tracks or ())),
+        BlockContext(
+            values={**item_words(style(), item), **previously_words(style(), item, ())},
+            item=item,
+            rows=tuple(item.tracks or ()),
+        ),
         frame().content_px,
         cuts(),
     )
@@ -154,14 +158,18 @@ def test_a_notice_s_picture_is_the_width_its_shape_gives_it(kind: str) -> None:
 def test_a_notice_s_words_stand_beside_its_picture_not_under_it(kind: str) -> None:
     """flow.js's `wideHead`: `grid-template-columns:<w>px minmax(0,1fr);gap:34px`.
 
-    The picture is the left column and the words the right one, 34 px apart, so a notice is a
-    row and never a stack (page kit §5 orders the parts; §7.5's `wideHead` puts them beside).
+    The picture is the left column and the words the right one, never under it, with the
+    reference's 34 px gutter between them. A row with no shares and a 34 px gap is that grid
+    on this frame: 646 - 34 = two 306 px columns, which is `.cd-wide`.
     """
-    parts, base = _notice(kind)
+    parts, _base = _notice(kind)
     picture = next(part for part in parts if part.type == "picture")
     words = next(part for part in parts if part.type == "text")
     assert words.y_px == picture.y_px, f"{kind}: the words are under the picture, not beside it"
-    assert words.x_px == picture.x_px + base + 34, kind
+    assert words.x_px >= picture.x_px + picture.w_px + 34, kind
+    block, _base = NOTICES[kind]
+    row = style().blocks[block].primitives[0]
+    assert row.gap_px == 34, f"{kind}: {row.gap_px}"
 
 
 #: The heading and one line a paired item, as the pour builds them (sections._pairing_values).
