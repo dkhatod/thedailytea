@@ -88,15 +88,37 @@ def test_a_row_gives_a_picture_its_own_width_and_its_words_the_rest() -> None:
         type="row",
         gap_px=34,
         children=[
-            _picture(min_px=264, ideal_px=352, max_px=430),
+            _picture(min_px=172, ideal_px=230, max_px=400),
             _text("body", "The words stand beside the picture, in what it leaves."),
         ],
     )
     parts = _parts(row, w=646, item=item)
     picture, words = parts[0], parts[-1]
-    assert (picture.x_px, picture.w_px) == (0, 352)
-    assert words.x_px == 352 + 34, "the words stand one gutter to the right of the picture"
-    assert words.w_px == 646 - 352 - 34
+    assert (picture.x_px, picture.w_px) == (0, 230)
+    assert words.x_px == 230 + 34, "the words stand one gutter to the right of the picture"
+    assert words.w_px == 646 - 230 - 34
+
+
+def test_a_row_never_gives_a_picture_more_than_its_half() -> None:
+    """A row is a pair: art wider than its half stands above the words, not beside them.
+
+    `flow.js`'s wide notice is `306px minmax(0, 1fr)` with a 34 px gutter in 646 px of
+    content: the picture's 306 is exactly half of the 612 the gutter leaves, and the words
+    keep the other half. A block that asks for more than half is asking for a stack.
+    """
+    item = picture_item()
+    row = Primitive(
+        type="row",
+        gap_px=34,
+        children=[
+            _picture(min_px=264, ideal_px=430, max_px=430),
+            _text("body", "The words keep their half of the row."),
+        ],
+    )
+    parts = _parts(row, w=646, item=item)
+    picture, words = parts[0], parts[-1]
+    assert picture.w_px == 306
+    assert words.w_px == 646 - 306 - 34
 
 
 def test_a_row_s_picture_moves_with_the_edition_scale_and_the_words_take_the_room() -> None:
@@ -106,15 +128,15 @@ def test_a_row_s_picture_moves_with_the_edition_scale_and_the_words_take_the_roo
         type="row",
         gap_px=34,
         children=[
-            _picture(min_px=264, ideal_px=352, max_px=430),
+            _picture(min_px=172, ideal_px=230, max_px=400),
             _text("body", "Smaller art, more words."),
         ],
     )
     parts = _parts(row, w=646, item=item, scale=-1.0)
     picture, words = parts[0], parts[-1]
-    assert picture.w_px == 264, "a quarter narrower"
-    assert words.x_px == 264 + 34
-    assert words.w_px == 646 - 264 - 34
+    assert picture.w_px == 172, "a quarter narrower (230 x 0.75, rounded)"
+    assert words.x_px == 172 + 34
+    assert words.w_px == 646 - 172 - 34
 
 
 def test_a_picture_never_draws_past_the_slot_it_stands_in() -> None:

@@ -192,9 +192,11 @@
 	<!-- An edition composed before schema 3 has no pages to lay out: the
 	     reading-order edition is the only honest presentation. -->
 	<EditionPage {...data} />
-{:else if !reader.mounted || reader.grid === null}
+{:else if !reader.mounted || (reader.grid === null && reader.plan === null)}
 	<!-- No JavaScript, or the first frame: the whole edition, readable, in
-	     reading order. A browser with scripting on hides it before the first
+	     reading order. A curated edition mounts without a legacy grid: its plan
+	     states every position, so the camera does not need one.
+	     A browser with scripting on hides it before the first
 	     paint (`html[data-js]`), so a reload shows the desk for a frame instead
 	     of flashing the whole paper. -->
 	<div class="edition-fallback">

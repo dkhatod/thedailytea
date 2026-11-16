@@ -411,16 +411,20 @@ function onStageClick(r: ReaderState, event: PointerEvent) {
 		return;
 	}
 	if (r.mode === 'magazine' && r.cover) return;
-	if (key && !r.activeKeys.includes(key)) {
-		jumpTo(r, key);
-		return;
-	}
+	// A headline opens its story. This is read before the sheet's own jump, as the
+	// docstring above says: a page that is not yet in the active set must not swallow the
+	// tap a reader makes on a title it can see (a curated sheet is one page per key, so
+	// every plan page a reader taps is one that is not active yet).
 	const cell = hit.closest('[data-item]');
 	const headline = hit.closest('h1, h2, h3');
 	if (cell && headline) {
 		const found = articleOf(r, cell.getAttribute('data-item') ?? '');
-		if (found) void r.openArticle(found);
+		if (found) {
+			void r.openArticle(found);
+			return;
+		}
 	}
+	if (key && !r.activeKeys.includes(key)) jumpTo(r, key);
 }
 
 /**

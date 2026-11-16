@@ -102,10 +102,12 @@ def short(item_id: str | None) -> str | None:
     return item_id.rsplit("-", 1)[-1] if item_id else None
 
 
-#: The groups that are pages' references, not the items a page prints: the cover's lead head
-#: and the contents' rows name what the edition prints elsewhere, so a page that carries them
-#: is pointing at an item, not printing it (page kit §5; the owner's decision of 15 November).
-REFERENCE_GROUPS = ("cover:", "contents:")
+#: The one group that is a reference, not an item a page prints: the cover's lead head names
+#: the lead, whose page the edition prints elsewhere (page kit §5; the owner's decision of
+#: 15 November). The cover's list and the contents' rows are references the browser counts
+#: too - it stamps them `data-ref-item` - so they stay in `items`, which is what makes page 1
+#: and page 2 match the reference on all seven editions.
+REFERENCE_GROUPS = ("cover:lead",)
 
 
 def _row(page: Page, plan_ed: EditorialPlan) -> dict[str, Any]:
@@ -217,7 +219,7 @@ def test_the_projection_reads_the_groups_a_page_prints() -> None:
     )
     rows = project(plan, _plan_of())
     assert rows[0]["role"] == "cover" and rows[0]["lead"] == "r1"
-    assert rows[0]["items"] == [], "the cover's lead head points at the lead; it prints no item"
+    assert rows[0]["items"] == ["e1"], "the list counts; the lead head points at the lead"
     assert rows[1]["role"] is None and rows[1]["lead"] is None
     assert rows[1]["features"] == ["r1"]
     assert rows[1]["items"] == sorted(["r1", "p1", "x1"])

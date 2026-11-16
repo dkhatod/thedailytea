@@ -127,7 +127,7 @@ NOTICES = {
 }
 
 
-def _notice(kind: str) -> tuple[list[Part], int]:
+def _notice(kind: str, scale: float = 0.0) -> tuple[list[Part], int]:
     block, base = NOTICES[kind]
     item = next(
         one for one in load_facts().values() if one.kind == kind and one.picture is not None
@@ -139,6 +139,7 @@ def _notice(kind: str) -> tuple[list[Part], int]:
             values={**item_words(style(), item), **previously_words(style(), item, ())},
             item=item,
             rows=tuple(item.tracks or ()),
+            scale=scale,
         ),
         frame().content_px,
         cuts(),
@@ -170,6 +171,21 @@ def test_a_notice_s_words_stand_beside_its_picture_not_under_it(kind: str) -> No
     block, _base = NOTICES[kind]
     row = style().blocks[block].primitives[0]
     assert row.gap_px == 34, f"{kind}: {row.gap_px}"
+
+
+@pytest.mark.parametrize("kind", NOTICES)
+def test_a_notice_s_picture_grows_a_step_with_the_edition(kind: str) -> None:
+    """flow.js's `wideHead`: the base carries `(1 + 0.15 g)`, inside its own column.
+
+    The row's columns are fixed (646 - 34 = two of 306), so a picture can follow the scale
+    only as far as its column allows; a wider one would print over the words.
+    """
+    column = 306
+    _, base = _notice(kind)
+    for scale, share in ((1.0, 1.15), (-1.0, 0.85)):
+        parts, _base = _notice(kind, scale)
+        picture = next(part for part in parts if part.type == "picture")
+        assert picture.w_px == min(round(base * share), column), (kind, scale)
 
 
 #: The heading and one line a paired item, as the pour builds them (sections._pairing_values).

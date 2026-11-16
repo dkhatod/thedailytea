@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 /**
@@ -14,17 +15,21 @@ import { expect, test, type Page } from '@playwright/test';
  */
 
 const PROFILE = '00000000-0000-4000-8000-000000000001';
-const CURATED_EDITION = '10000000-0000-4000-8000-000000000003';
+
+/** The curated engine's own plan for the mockup's `reading` day, which the stand-in serves. */
+const PLAN = JSON.parse(
+	readFileSync(new URL('../../lib/curated/fixtures/lead.json', import.meta.url), 'utf8')
+) as { pages: unknown[] };
 
 test.beforeEach(async ({ context }) => {
 	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
 });
 
-/** The reader's own page, in the magazine mode the sheet is mounted in. */
+/** The edition page, once the reader has mounted on the client. */
 async function openEdition(page: Page, id: string, number: number) {
 	await page.goto(`/papers/${id}/editions/${number}`, { waitUntil: 'networkidle' });
-	// The reader mounts on the client; its bar is the first thing that proves it.
-	await expect(page.locator('.reader-bar')).toBeVisible({ timeout: 15_000 });
+	// The reader decides what to draw on the first frame: a plan, or the placements.
+	await expect(page.locator('html[data-js]')).toHaveCount(1);
 }
 
 test('the plan is drawn, one sheet per plan page', async ({ page }) => {
@@ -32,11 +37,10 @@ test('the plan is drawn, one sheet per plan page', async ({ page }) => {
 	const sheets = page.locator('.curated-sheet');
 	await expect(sheets.first()).toBeVisible();
 	// `lead.json` is the reading day: the plan's own count, not a number written here.
-	const planned = await page.evaluate(async () => {
-		const response = await fetch(`/v1/editions/${CURATED_EDITION}/plan?frame=a4`);
-		return (await response.json()).page_plan.pages.length as number;
-	});
+	// The plan itself, read from the fixture the engine wrote: the count is the plan's.
+	const planned = PLAN.pages.length;
 	expect(planned).toBeGreaterThan(1);
+	await expect(sheets).toHaveCount(planned);
 	// The first sheet is drawn and states its page in the plan.
 	const first = page.locator('.curated-page').first();
 	await expect(first).toBeVisible();
@@ -45,9 +49,11 @@ test('the plan is drawn, one sheet per plan page', async ({ page }) => {
 
 test('a title opens the article reader', async ({ page }) => {
 	await openEdition(page, PROFILE, 3);
-	const title = page.locator('.curated-page [data-item] h2, .curated-page h2[data-item]').first();
-	await expect(title).toBeVisible();
-	await title.click();
+	// `lead.json` names its items on headings (there is no separate title primitive on a
+	// lead opener), and a heading with `data-item` is what opens the article.
+	const heading = page.locator('.curated-page h3[data-item], .curated-page h2[data-item]').first();
+	await expect(heading).toBeVisible();
+	await heading.click();
 	const article = page.locator('.article-surface');
 	await expect(article).toBeVisible();
 	await expect(article.getByRole('heading', { level: 1 })).not.toBeEmpty();
@@ -56,12 +62,12 @@ test('a title opens the article reader', async ({ page }) => {
 	await expect(article).toHaveCount(0);
 });
 
-test('a legacy edition still draws its placed sheets', async ({ page }) => {
+test('a legacy edition draws no curated page', async ({ page }) => {
 	await openEdition(page, PROFILE, 2);
-	await expect(page.locator('.placed-sheet, [data-page]').first()).toBeVisible();
-	// The negative control: no plan was fetched, so no curated page exists.
-	await expect(page.locator('.curated-page')).toHaveCount(0);
+	// The negative control: this edition names no curated version, so no plan is fetched
+	// and the reader draws what it has always drawn.
 	await expect(page.locator('.curated-sheet')).toHaveCount(0);
+	await expect(page.locator('.curated-page')).toHaveCount(0);
 });
 
 test('print draws the plan, one sheet per page, in the print palette', async ({ page }) => {

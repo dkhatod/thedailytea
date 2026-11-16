@@ -661,16 +661,16 @@ const CURATED_PLAN = JSON.parse(
 	readFileSync(new URL('../src/lib/curated/fixtures/lead.json', import.meta.url), 'utf8')
 );
 
-/** One item per title the plan prints, in document order, named by the plan's item id. */
+/** One item per item the plan prints, in document order, named by the plan's item id. */
 function curatedItems(plan) {
-	const titles = plan.pages.flatMap((page) =>
-		page.primitives.filter((primitive) => primitive.role === 'title' && primitive.item_id)
+	const named = plan.pages.flatMap((page) =>
+		page.primitives.filter((primitive) => primitive.item_id && primitive.lines?.length)
 	);
 	const seen = new Set();
-	return titles
-		.filter((title) => {
-			if (seen.has(title.item_id)) return false;
-			seen.add(title.item_id);
+	return named
+		.filter((primitive) => {
+			if (seen.has(primitive.item_id)) return false;
+			seen.add(primitive.item_id);
 			return true;
 		})
 		.map((title, index) => ({

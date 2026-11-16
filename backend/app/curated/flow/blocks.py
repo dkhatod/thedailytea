@@ -294,8 +294,13 @@ def _widths(
         ]
         if not any(fixed):
             return [room // count] * count
-        flexible = max(sum(1 for width in fixed if not width), 1)
-        rest = max(room - sum(fixed), 0) // flexible
+        # A row is a pair: two things beside each other share it, so a picture never takes
+        # more than its half of the room the gap leaves. Art that wants more than its words
+        # stands above them instead (a stack, as `flow.js`'s card draws wide art).
+        sharing = sum(1 for width in fixed if not width)
+        cap = room // (sharing + 1)
+        fixed = [min(width, cap) for width in fixed]
+        rest = max(room - sum(fixed), 0) // max(sharing, 1)
         return [width or rest for width in fixed]
     flexible = [share for share in primitive.shares if share == 0]
     rest = max(room - sum(primitive.shares), 0) // max(len(flexible), 1)
