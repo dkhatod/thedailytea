@@ -16,6 +16,7 @@
 	import '../../../../../lib/curated/curated-fonts.css';
 	import ReviewPlate, { type Selection } from '../../../../../lib/curated/review/ReviewPlate.svelte';
 	import ReviewInspector from '../../../../../lib/curated/review/ReviewInspector.svelte';
+	import FeatureVerdicts from '../../../../../lib/curated/review/FeatureVerdicts.svelte';
 	import NotesBox from '../../../../../lib/curated/review/NotesBox.svelte';
 	import ReferencePanel from '../../../../../lib/curated/review/ReferencePanel.svelte';
 	import {
@@ -27,6 +28,7 @@
 	} from '../../../../../lib/curated/review/bundle';
 	import type { Page } from '../../../../../lib/curated/page-plan';
 	import type { PageNote } from '../../../../../lib/curated/review/notes';
+	import type { FeatureVerdict, Verdict } from '../../../../../lib/curated/review/verdicts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -36,6 +38,69 @@
 	/** The notes he saved this session, over the ones the server read for this edition. */
 	let saved = $state<Record<number, PageNote | null>>({});
 	const notes = $derived({ ...(data.notes ?? {}), ...saved });
+
+	/**
+	 * The owner's verdicts on the editor's features: the ones the server read, over the ones
+	 * he gave this session (a `null` is a tap he took back, like an emptied page note).
+	 */
+	let answered = $state<Record<string, FeatureVerdict | null>>({});
+	const verdicts = $derived.by(() => {
+		const all: Record<string, FeatureVerdict> = { ...(data.verdicts ?? {}) };
+		for (const [itemId, verdict] of Object.entries(answered)) {
+			if (verdict) all[itemId] = verdict;
+			else delete all[itemId];
+		}
+		return all;
+	});
+	let verdictBusy = $state<Record<string, boolean>>({});
+	let verdictStatus = $state<'idle' | 'saved' | 'failed'>('idle');
+	let verdictFailure = $state('');
+
+	/** The features the editor chose, lead first, as the side panel asks about them. */
+	const features = $derived(
+		[...bundle.editorial.features]
+			.sort((a, b) => (a.item_id === bundle.editorial.lead ? -1 : b.item_id === bundle.editorial.lead ? 1 : 0))
+			.map((feature) => ({
+				item_id: feature.item_id,
+				title: bundle.items[feature.item_id]?.title ?? feature.item_id,
+				lead: feature.item_id === bundle.editorial.lead,
+				mode: feature.mode
+			}))
+	);
+	/** The features the page on the stage prints, which the inspector asks about. */
+	function featuresOn(pageN: number) {
+		const page = pages.find((entry) => entry.n === pageN);
+		const on = new Set(page?.feats ?? []);
+		return features.filter((feature) => on.has(feature.item_id));
+	}
+
+	/** One owner for the save: both the panel and the inspector call this. */
+	async function saveVerdict(itemId: string, verdict: Verdict | null) {
+		verdictBusy = { ...verdictBusy, [itemId]: true };
+		verdictStatus = 'idle';
+		try {
+			const response = await fetch('/dev/curated/review/verdicts', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ edition: bundle.edition_id, item_id: itemId, verdict })
+			});
+			if (!response.ok) {
+				verdictFailure = await response.text();
+				verdictStatus = 'failed';
+				return;
+			}
+			const saved = (await response.json()) as { verdict: FeatureVerdict | null };
+			answered = { ...answered, [itemId]: saved.verdict };
+			verdictStatus = 'saved';
+		} catch (error) {
+			verdictFailure = error instanceof Error ? error.message : 'The verdict did not save.';
+			verdictStatus = 'failed';
+		} finally {
+			const busy = { ...verdictBusy };
+			delete busy[itemId];
+			verdictBusy = busy;
+		}
+	}
 
 	/** The frame the station draws: the URL's, or the first the style declares. */
 	let frameId = $state(current.url.searchParams.get('frame') ?? '');
@@ -300,7 +365,24 @@
 					page={inspected}
 					selected={primitive}
 					onselectitem={selectItem}
+					{verdicts}
+					pageFeatures={inspected ? featuresOn(inspected.n) : []}
+					onsaveverdict={saveVerdict}
+					busy={verdictBusy}
 				/>
+				<FeatureVerdicts
+					features={features}
+					{verdicts}
+					onsave={saveVerdict}
+					busy={verdictBusy}
+					heading="Would you have featured these?"
+					empty="This edition has no features."
+				/>
+				{#if verdictStatus === 'saved'}
+					<p class="verdict-state" data-verdict-state="saved">verdict saved</p>
+				{:else if verdictStatus === 'failed'}
+					<p class="verdict-state fail" data-verdict-state="failed">{verdictFailure}</p>
+				{/if}
 				<NotesBox
 					editionId={bundle.edition_id}
 					pageN={focused?.n ?? 1}

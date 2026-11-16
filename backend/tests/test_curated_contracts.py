@@ -295,11 +295,26 @@ def test_a_marks_primitive_states_the_marks_it_fills_and_draws() -> None:
         marks_of=12,
     )
     assert (marks.marks_filled, marks.marks_of) == (7, 12)
-    for counts in ({"marks_filled": 7}, {"marks_of": 12}):
-        with pytest.raises(ValidationError):
-            Primitive(
-                type="marks", x_px=74, y_px=136, w_px=306, h_px=12, role="marks", **counts
-            )
+    with pytest.raises(ValidationError):
+        Primitive(
+            type="marks",
+            x_px=74,
+            y_px=136,
+            w_px=306,
+            h_px=12,
+            role="marks",
+            marks_filled=7,
+        )
+    with pytest.raises(ValidationError):
+        Primitive(
+            type="marks",
+            x_px=74,
+            y_px=136,
+            w_px=306,
+            h_px=12,
+            role="marks",
+            marks_of=12,
+        )
     with pytest.raises(ValidationError):
         Primitive(
             type="rule",

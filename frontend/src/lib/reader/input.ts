@@ -5,6 +5,7 @@
  * navigation commands. They own no reader state of their own except the run
  * bookkeeping a gesture needs, so nothing here is reachable from the model.
  */
+import type { EditionItem } from '../layout/types';
 import {
 	axisOfDelta,
 	dragCommits,
@@ -399,8 +400,7 @@ function onStageClick(r: ReaderState, event: PointerEvent) {
 	// A placed sheet names itself by `data-page`; a curated sheet states the camera key
 	// beside a page whose own `data-page` is its number in the plan (Sheet.svelte).
 	const sheet = hit.closest('[data-sheet], [data-page]');
-	const key =
-		sheet?.getAttribute('data-sheet') ?? sheet?.getAttribute('data-page') ?? '';
+	const key = sheetKeyOf(sheet);
 	if (r.gallery) {
 		// A tap on a sheet in the contact sheet opens it. The cover is the
 		// magazine's gallery, and a tap on a contents thumbnail opens its
@@ -418,16 +418,31 @@ function onStageClick(r: ReaderState, event: PointerEvent) {
 	const cell = hit.closest('[data-item]');
 	const headline = hit.closest('h1, h2, h3');
 	if (cell && headline) {
-		const itemKey = cell.getAttribute('data-item') ?? '';
-		// Two engines, two keys: a placed sheet names a row by its section and place, and a
-		// curated page names the item itself (ADR-0089 §7). One lookup reads both, so a
-		// title opens the article whichever engine drew the page.
-		const found =
-			r.edition.items.find(
-				(candidate) => `${candidate.sectionKey}:${candidate.position}` === itemKey
-			) ?? r.edition.items.find((candidate) => candidate.itemId === itemKey);
+		const found = articleOf(r, cell.getAttribute('data-item') ?? '');
 		if (found) void r.openArticle(found);
 	}
+}
+
+/**
+ * The camera key a sheet states. A placed sheet names itself by `data-page`; a curated
+ * sheet states the key beside a page whose own `data-page` is its number in the plan.
+ */
+function sheetKeyOf(sheet: Element | null): string {
+	return sheet?.getAttribute('data-sheet') ?? sheet?.getAttribute('data-page') ?? '';
+}
+
+/**
+ * The article a page names, from the `data-item` a title carries.
+ *
+ * Two engines, two keys: a placed sheet names a row by its section and place, and a
+ * curated page names the item itself (ADR-0089 §7). Both paths that open an article — a
+ * click and a keypress — read this one function, so they cannot disagree.
+ */
+function articleOf(r: ReaderState, itemKey: string): EditionItem | undefined {
+	const byPlace = r.edition.items.find(
+		(candidate) => `${candidate.sectionKey}:${candidate.position}` === itemKey
+	);
+	return byPlace ?? r.edition.items.find((candidate) => candidate.itemId === itemKey);
 }
 
 // ---- keyboard -------------------------------------------------------------
@@ -445,16 +460,13 @@ export function onKey(r: ReaderState, event: KeyboardEvent) {
 	const headline = target?.closest('h1, h2, h3');
 	if (headline && (event.key === 'Enter' || event.key === ' ')) {
 		event.preventDefault();
-		const sheet = headline.closest('[data-page]');
+		const sheet = headline.closest('[data-sheet], [data-page]');
 		if (r.stop === 'shelf') {
-			if (sheet) jumpTo(r, sheet.getAttribute('data-page') ?? '');
+			if (sheet) jumpTo(r, sheetKeyOf(sheet));
 			return;
 		}
 		const cell = headline.closest('[data-item]');
-		const itemKey = cell?.getAttribute('data-item') ?? '';
-		const found = r.edition.items.find(
-			(candidate) => `${candidate.sectionKey}:${candidate.position}` === itemKey
-		);
+		const found = articleOf(r, cell?.getAttribute('data-item') ?? '');
 		if (found) void r.openArticle(found);
 		return;
 	}

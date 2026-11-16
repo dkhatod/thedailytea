@@ -8,6 +8,8 @@
 	 * measures it, and it writes no sentence the edition does not own.
 	 */
 	import type { Page, Primitive } from '../page-plan';
+	import FeatureVerdicts, { type VerdictFeature } from './FeatureVerdicts.svelte';
+	import type { FeatureVerdict, Verdict } from './verdicts';
 	import {
 		answerMark,
 		blockOf,
@@ -26,9 +28,24 @@
 		page: Page | null;
 		selected: Primitive | null;
 		onselectitem: (itemId: string) => void;
+		/** The owner's verdicts on this edition's features, and the one save that owns them. */
+		verdicts: Record<string, FeatureVerdict>;
+		pageFeatures: VerdictFeature[];
+		onsaveverdict: (itemId: string, verdict: Verdict | null) => void;
+		busy?: Record<string, boolean>;
 	}
 
-	let { bundle, frame, page, selected, onselectitem }: Props = $props();
+	let {
+		bundle,
+		frame,
+		page,
+		selected,
+		onselectitem,
+		verdicts,
+		pageFeatures,
+		onsaveverdict,
+		busy = {}
+	}: Props = $props();
 
 	const items = $derived(page ? itemsOnPage(page) : []);
 	const pins = $derived(page ? findingsOnPage(bundle, frame.frame.frame_id, page.n) : []);
@@ -172,6 +189,17 @@
 						</li>
 					{/each}
 				</ul>
+			{/if}
+
+			{#if pageFeatures.length > 0}
+				<FeatureVerdicts
+					features={pageFeatures}
+					{verdicts}
+					onsave={onsaveverdict}
+					{busy}
+					heading="The editor featured these"
+					empty="No feature on this page."
+				/>
 			{/if}
 
 			<h3>Items on this page <span class="count">{items.length}</span></h3>

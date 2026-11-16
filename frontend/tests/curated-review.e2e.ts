@@ -420,6 +420,78 @@ test('the owner writes a note on a page, and it is kept in notes.json', async ({
 	expect(errors).toEqual([]);
 });
 
+test('the owner answers each feature with one tap, and the answer survives a reload', async ({
+	page
+}) => {
+	const errors = watch(page);
+	const bundle = bundles.get('days-quiet')!;
+	const feature = bundle.editorial.features[0].item_id;
+	const title = bundle.items[feature].title;
+	await open(page, `${BASE}/dev/curated/review/${bundle.edition_id}?page=2`);
+
+	// One line per feature the editor chose, with the feature's own title on it.
+	const panel = page.locator('.side .verdicts');
+	await expect(panel).toContainText('Would you have featured these?');
+	const row = panel.locator(`li[data-feature="${feature}"]`);
+	await expect(row).toContainText(title);
+	await expect(row).toHaveAttribute('data-verdict', 'none');
+
+	// One tap: the answer is pressed, written down, and stated in words.
+	await row.locator('button[data-answer="right-to-feature"]').click();
+	await expect(row).toHaveAttribute('data-verdict', 'right-to-feature');
+	await expect(row.locator('button[data-answer="right-to-feature"]')).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	await expect(row.locator('.said')).toContainText('right to feature');
+	await expect(page.locator('[data-verdict-state="saved"]')).toBeVisible();
+
+	const book = JSON.parse(readFileSync(path.join(DIR, 'verdicts.json'), 'utf8'));
+	expect(book.schema_version).toBe('review-verdicts/1');
+	const mine = book.verdicts.find(
+		(entry: { edition: string; item_id: string }) =>
+			entry.edition === bundle.edition_id && entry.item_id === feature
+	);
+	expect(mine.verdict, 'the lanes read exactly the answer he gave').toBe('right-to-feature');
+	expect(Number.isNaN(Date.parse(mine.at))).toBe(false);
+
+	// It is still there after a reload.
+	await open(page, `${BASE}/dev/curated/review/${bundle.edition_id}?page=2`);
+	await expect(page.locator(`.side .verdicts li[data-feature="${feature}"]`)).toHaveAttribute(
+		'data-verdict',
+		'right-to-feature'
+	);
+
+	// Keyboard: the second answer is a native button, so Enter chooses it.
+	const other = page.locator(`.side .verdicts li[data-feature="${feature}"] button[data-answer="would-not-have"]`);
+	await other.focus();
+	await page.keyboard.press('Enter');
+	await expect(page.locator(`.side .verdicts li[data-feature="${feature}"]`)).toHaveAttribute(
+		'data-verdict',
+		'would-not-have'
+	);
+
+	// The inspector asks about the features of the page it explains.
+	await open(page, `${BASE}/dev/curated/review/${bundle.edition_id}?page=2`);
+	await expect(page.locator('.inspector .verdicts')).toContainText('The editor featured these');
+
+	// Tapping the answer he gave takes it back: no line is left behind.
+	const again = page.locator(`.side .verdicts li[data-feature="${feature}"] button[data-answer="would-not-have"]`);
+	await again.click();
+	await expect(page.locator(`.side .verdicts li[data-feature="${feature}"]`)).toHaveAttribute(
+		'data-verdict',
+		'none'
+	);
+	const after = JSON.parse(readFileSync(path.join(DIR, 'verdicts.json'), 'utf8'));
+	expect(
+		after.verdicts.some(
+			(entry: { edition: string; item_id: string }) =>
+				entry.edition === bundle.edition_id && entry.item_id === feature
+		)
+	).toBe(false);
+	expect(errors).toEqual([]);
+});
+
 test('a refused compose is shown as its reason, never as a blank page', async ({ page }) => {
 	const errors = watch(page);
 	await open(page, `${BASE}/dev/curated/review/${REFUSE}`);

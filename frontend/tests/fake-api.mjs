@@ -647,8 +647,64 @@ const summary = (d) => ({
 	cut_count: 0
 });
 
+/**
+ * The curated edition (`edition.curated.e2e.ts`, ADR-0089 §6, §7).
+ *
+ * `src/lib/curated/fixtures/lead.json` is the curated engine's own page plan for the
+ * mockup's `reading` day (written by `flow.book.compose`, not by hand). This stand-in
+ * serves it unchanged, and derives the edition's items from the plan's own title
+ * primitives, so a title on the drawn page names an item the reader can open. Nothing
+ * here edits the plan.
+ */
+const CURATED_ID = '10000000-0000-4000-8000-000000000003';
+const CURATED_PLAN = JSON.parse(
+	readFileSync(new URL('../src/lib/curated/fixtures/lead.json', import.meta.url), 'utf8')
+);
+
+/** One item per title the plan prints, in document order, named by the plan's item id. */
+function curatedItems(plan) {
+	const titles = plan.pages.flatMap((page) =>
+		page.primitives.filter((primitive) => primitive.role === 'title' && primitive.item_id)
+	);
+	const seen = new Set();
+	return titles
+		.filter((title) => {
+			if (seen.has(title.item_id)) return false;
+			seen.add(title.item_id);
+			return true;
+		})
+		.map((title, index) => ({
+			section_key: '',
+			position: index,
+			type: 'article',
+			item_id: title.item_id,
+			item_version_id: `curated-${index}`,
+			title: (title.lines ?? []).map((line) => line.text).join(' '),
+			url: `https://example.com/curated/${index}`,
+			published_at: '2026-11-13T07:00:00+00:00',
+			source: 'New River Dispatch',
+			author: 'Ana Ruiz',
+			body: [{ kind: 'paragraph', text: 'The harbour board met on Tuesday and voted.' }],
+			reasons: [{ kind: 'limit', code: 'printed', params: { section: 'read' } }]
+		}));
+}
+
+DETAILS[CURATED_ID] = {
+	...DETAILS['10000000-0000-4000-8000-000000000002'],
+	id: CURATED_ID,
+	number: 3,
+	// The claim the loader reads: `curated/<schema>` is written only with a stored plan.
+	composer_version: 'curated/1',
+	items: curatedItems(CURATED_PLAN),
+	page_count: CURATED_PLAN.pages.length,
+	plan_index_rows: null
+};
+
 const PAGES = {
-	'': { items: [summary(DETAILS['10000000-0000-4000-8000-000000000002'])], next_cursor: 'page2' },
+	'': {
+		items: [summary(DETAILS[CURATED_ID]), summary(DETAILS['10000000-0000-4000-8000-000000000002'])],
+		next_cursor: 'page2'
+	},
 	page2: { items: [summary(DETAILS['10000000-0000-4000-8000-000000000001'])], next_cursor: null }
 };
 
@@ -1417,6 +1473,24 @@ const server = http.createServer(async (req, res) => {
 			return send(res, 422, { code: 'invalid_preview_mode' });
 		}
 		return send(res, 200, previewEdition(draft, mode));
+	}
+	const plan = url.pathname.match(/^\/v1\/editions\/([^/]+)\/plan$/);
+	if (plan && req.method === 'GET') {
+		// Only the curated edition has a plan, and only one frame was composed: the API
+		// answers 404 for the other reader and for a frame that never existed.
+		const found = DETAILS[plan[1]];
+		if (!found || !String(found.composer_version ?? '').startsWith('curated/')) {
+			return send(res, 404, { code: 'not_found' });
+		}
+		if ((url.searchParams.get('frame') ?? 'a4') !== 'a4') {
+			return send(res, 404, { code: 'not_found' });
+		}
+		return send(res, 200, {
+			edition_id: plan[1],
+			frame_id: 'a4',
+			schema_version: CURATED_PLAN.schema_version,
+			page_plan: { ...CURATED_PLAN, edition_id: plan[1] }
+		});
 	}
 	const detail = url.pathname.match(/^\/v1\/editions\/([^/]+)$/);
 	if (detail && req.method === 'GET') {

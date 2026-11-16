@@ -447,12 +447,14 @@
       "primitives": [
         {
           "type": "row",
+          "gap_px": 34,
           "children": [
             {
               "type": "picture",
-              "min_px": 180,
-              "ideal_px": 300,
-              "max_px": 400
+              "min_px": 170,
+              "ideal_px": 200,
+              "max_px": 400,
+              "scale_step": 0
             },
             {
               "type": "stack",
@@ -465,7 +467,12 @@
                 {
                   "type": "text",
                   "style": "band-title",
-                  "text": "{item.title}"
+                  "text": "{item.title}",
+                  "glue": {
+                    "min_px": 6,
+                    "ideal_px": 6,
+                    "max_px": 6
+                  }
                 },
                 {
                   "type": "stack",
@@ -483,12 +490,22 @@
                       "style": "meta",
                       "text": "{episode.part}"
                     }
-                  ]
+                  ],
+                  "glue": {
+                    "min_px": 6,
+                    "ideal_px": 6,
+                    "max_px": 6
+                  }
                 },
                 {
                   "type": "text",
                   "style": "meta",
-                  "text": "{item.creator}  {item.when}  {item.length}"
+                  "text": "{item.creator}  {item.when}  {item.length}",
+                  "glue": {
+                    "min_px": 6,
+                    "ideal_px": 6,
+                    "max_px": 6
+                  }
                 }
               ]
             }
@@ -503,23 +520,35 @@
       ],
       "primitives": [
         {
-          "type": "stack",
+          "type": "row",
+          "gap_px": 34,
           "children": [
             {
               "type": "picture",
-              "min_px": 180,
+              "min_px": 260,
               "ideal_px": 306,
-              "max_px": 400
+              "max_px": 400,
+              "scale_step": 0
             },
             {
-              "type": "text",
-              "style": "band-title",
-              "text": "{item.title}"
-            },
-            {
-              "type": "text",
-              "style": "meta",
-              "text": "{item.creator}  {item.when}  {item.length}"
+              "type": "stack",
+              "children": [
+                {
+                  "type": "text",
+                  "style": "band-title",
+                  "text": "{item.title}"
+                },
+                {
+                  "type": "text",
+                  "style": "meta",
+                  "text": "{item.creator}  {item.when}  {item.length}",
+                  "glue": {
+                    "min_px": 6,
+                    "ideal_px": 6,
+                    "max_px": 6
+                  }
+                }
+              ]
             }
           ]
         }
@@ -534,12 +563,14 @@
       "primitives": [
         {
           "type": "row",
+          "gap_px": 34,
           "children": [
             {
               "type": "picture",
-              "min_px": 200,
-              "ideal_px": 306,
-              "max_px": 400
+              "min_px": 196,
+              "ideal_px": 230,
+              "max_px": 400,
+              "scale_step": 0
             },
             {
               "type": "stack",
@@ -552,11 +583,21 @@
                 {
                   "type": "text",
                   "style": "meta",
-                  "text": "{item.creator}  {item.length}"
+                  "text": "{item.creator}  {item.length}",
+                  "glue": {
+                    "min_px": 6,
+                    "ideal_px": 6,
+                    "max_px": 6
+                  }
                 },
                 {
                   "type": "rows",
-                  "style": "row"
+                  "style": "row",
+                  "glue": {
+                    "min_px": 12,
+                    "ideal_px": 12,
+                    "max_px": 12
+                  }
                 }
               ]
             }

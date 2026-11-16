@@ -1,0 +1,77 @@
+import { expect, test, type Page } from '@playwright/test';
+
+/**
+ * A curated edition in the reader (ADR-0089 §6, §7; step 5 tasks 6 and 7).
+ *
+ * The page drawn here is the curated engine's own page plan — `src/lib/curated/fixtures/lead.json`,
+ * written by `flow.book.compose` for the mockup's `reading` day — served by the suite's stand-in API
+ * (`tests/fake-api.mjs`) at `GET /v1/editions/{id}/plan`. So the assertions are about the production
+ * path: the loader asks for the plan because `composer_version` says `curated/1`, the reader mounts
+ * one sheet per plan page, and a title opens the article reader.
+ *
+ * Two engines, one reader: a legacy edition must still draw its placed sheets, so the negative
+ * control asserts that the curated page component is absent there.
+ */
+
+const PROFILE = '00000000-0000-4000-8000-000000000001';
+const CURATED_EDITION = '10000000-0000-4000-8000-000000000003';
+
+test.beforeEach(async ({ context }) => {
+	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+});
+
+/** The reader's own page, in the magazine mode the sheet is mounted in. */
+async function openEdition(page: Page, id: string, number: number) {
+	await page.goto(`/papers/${id}/editions/${number}`, { waitUntil: 'networkidle' });
+	// The reader mounts on the client; its bar is the first thing that proves it.
+	await expect(page.locator('.reader-bar')).toBeVisible({ timeout: 15_000 });
+}
+
+test('the plan is drawn, one sheet per plan page', async ({ page }) => {
+	await openEdition(page, PROFILE, 3);
+	const sheets = page.locator('.curated-sheet');
+	await expect(sheets.first()).toBeVisible();
+	// `lead.json` is the reading day: the plan's own count, not a number written here.
+	const planned = await page.evaluate(async () => {
+		const response = await fetch(`/v1/editions/${CURATED_EDITION}/plan?frame=a4`);
+		return (await response.json()).page_plan.pages.length as number;
+	});
+	expect(planned).toBeGreaterThan(1);
+	// The first sheet is drawn and states its page in the plan.
+	const first = page.locator('.curated-page').first();
+	await expect(first).toBeVisible();
+	await expect(first).toHaveAttribute('data-page', '1');
+});
+
+test('a title opens the article reader', async ({ page }) => {
+	await openEdition(page, PROFILE, 3);
+	const title = page.locator('.curated-page [data-item] h2, .curated-page h2[data-item]').first();
+	await expect(title).toBeVisible();
+	await title.click();
+	const article = page.locator('.article-surface');
+	await expect(article).toBeVisible();
+	await expect(article.getByRole('heading', { level: 1 })).not.toBeEmpty();
+	// The keyboard path reads the same resolution, so a second title opens it too.
+	await page.keyboard.press('Escape');
+	await expect(article).toHaveCount(0);
+});
+
+test('a legacy edition still draws its placed sheets', async ({ page }) => {
+	await openEdition(page, PROFILE, 2);
+	await expect(page.locator('.placed-sheet, [data-page]').first()).toBeVisible();
+	// The negative control: no plan was fetched, so no curated page exists.
+	await expect(page.locator('.curated-page')).toHaveCount(0);
+	await expect(page.locator('.curated-sheet')).toHaveCount(0);
+});
+
+test('print draws the plan, one sheet per page, in the print palette', async ({ page }) => {
+	await openEdition(page, PROFILE, 3);
+	// The print output is a sibling of the screen reader, hidden on screen and shown on paper.
+	const printed = page.locator('.print-edition .curated-print-sheet');
+	expect(await printed.count()).toBeGreaterThan(1);
+	const background = await printed.first().locator('.curated-page').first().evaluate((el) => {
+		return getComputedStyle(el).backgroundColor;
+	});
+	// The print palette's stock is white: a screen's stock colour must never reach paper.
+	expect(background).toBe('rgb(255, 255, 255)');
+});

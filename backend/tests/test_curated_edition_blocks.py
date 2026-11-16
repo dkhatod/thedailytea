@@ -21,7 +21,7 @@ import pytest
 
 from app.curated.flow.blocks import BlockContext, Part, render
 from app.curated.flow.furniture.words import previously_words
-from app.curated.flow.pieces import length_label
+from app.curated.flow.pieces import item_words, length_label
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
 from tests.curated_fixture import load_editions, load_facts
@@ -114,6 +114,54 @@ def test_a_marks_row_with_no_episode_says_nothing() -> None:
     article = next(one for one in load_facts().values() if one.of is None)
     marks = _previously(feature, article)[0]
     assert (marks.marks_filled, marks.marks_of) == (None, None)
+
+
+#: The style block a notice of each kind prints in, and the picture width flow.js's `wideHead`
+#: gives it: 306 px for a wide picture, 230 for a square one, 200 for a tall one (§5a). The
+#: kinds' pictures have one shape each (an episode's key art 2:3, a sleeve 1:1, a still 16:9),
+#: so the kind is the shape.
+NOTICES = {
+    "episode": ("notice-episode", 200),
+    "video": ("notice-video", 306),
+    "album": ("notice-album", 230),
+}
+
+
+def _notice(kind: str) -> tuple[str, Any]:
+    block, base = NOTICES[kind]
+    item = next(
+        one for one in load_facts().values() if one.kind == kind and one.picture is not None
+    )
+    parts = render(
+        style(),
+        block,
+        BlockContext(values=item_words(style(), item), item=item, rows=tuple(item.tracks or ())),
+        frame().content_px,
+        cuts(),
+    )
+    return parts, base
+
+
+@pytest.mark.parametrize("kind", NOTICES)
+def test_a_notice_s_picture_is_the_width_its_shape_gives_it(kind: str) -> None:
+    """§5a, `wideHead`: 306 wide, 230 square, 200 tall — not one number for every kind."""
+    parts, base = _notice(kind)
+    picture = next(part for part in parts if part.type == "picture")
+    assert picture.w_px == base, kind
+
+
+@pytest.mark.parametrize("kind", NOTICES)
+def test_a_notice_s_words_stand_beside_its_picture_not_under_it(kind: str) -> None:
+    """flow.js's `wideHead`: `grid-template-columns:<w>px minmax(0,1fr);gap:34px`.
+
+    The picture is the left column and the words the right one, 34 px apart, so a notice is a
+    row and never a stack (page kit §5 orders the parts; §7.5's `wideHead` puts them beside).
+    """
+    parts, base = _notice(kind)
+    picture = next(part for part in parts if part.type == "picture")
+    words = next(part for part in parts if part.type == "text")
+    assert words.y_px == picture.y_px, f"{kind}: the words are under the picture, not beside it"
+    assert words.x_px == picture.x_px + base + 34, kind
 
 
 #: The heading and one line a paired item, as the pour builds them (sections._pairing_values).

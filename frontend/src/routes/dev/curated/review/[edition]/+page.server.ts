@@ -13,6 +13,7 @@ import {
 	readIndex
 } from '../../../../../lib/curated/review/store';
 import { notesFor, readNotes } from '../../../../../lib/curated/review/notes';
+import { readVerdicts, verdictsFor } from '../../../../../lib/curated/review/verdicts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params }) => {
@@ -29,11 +30,13 @@ export const load: PageServerLoad = async ({ params }) => {
 		error(404, `The index names ${params.edition} and its bundle is missing`);
 	}
 	const notebook = await readNotes(bundleDir());
+	const book = await readVerdicts(bundleDir());
 	return {
 		bundle,
 		index,
 		source: bundleSource(),
 		hint: EMPTY_HINT,
-		notes: notesFor(notebook, params.edition)
+		notes: notesFor(notebook, params.edition),
+		verdicts: verdictsFor(book, params.edition)
 	};
 };
