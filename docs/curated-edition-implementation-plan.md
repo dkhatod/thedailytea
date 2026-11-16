@@ -536,6 +536,12 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
 - **The phone masthead** *(owner, 16 November)*: a frame narrower than 400 px sets the
   masthead smaller (48 px), so the cover fits its page. This is the first rule of the phone
   style (steps 7 and 8).
+- **No jump lines** *(owner, 16 November)*: a magazine reads straight on, so a body that
+  runs onto the next page prints no `Continued on page N` or `Continued from page N`.
+- **A video looks like a video** *(owner, 16 November)*: an item that is only a video (no
+  text of its own) never prints as an article. It prints as a watch page: the still with a
+  play mark and its length, the title, the source, one line of the description at most, and
+  `Watch on <platform>`. The same holds for a video lead.
 - **Parity rule:** no line over 1 px on a frozen fixture; at most one line in 200 over 1 px
   on real corpus text.
 

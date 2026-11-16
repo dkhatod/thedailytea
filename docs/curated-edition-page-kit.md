@@ -86,7 +86,6 @@ text, unchanged.
 | `Episode N of M` | an episode |
 | `Part N printed <date>` | an episode's place in the series (§5 "previously") |
 | `Out today`, `Yesterday`, a weekday, a date | the fixture's `when`, as given. Never a countdown. |
-| `Continued on page N`, `Continued from page N` | a body that runs across pages |
 | `The rundown, continued` | a rundown that runs onto another page |
 | `N min read. Continues in the reader view.` | the end of a preview |
 | `Also from <creator>`, `Also out today` | a pairing |
@@ -129,11 +128,11 @@ A block states what it **needs**. Use a block only for an item that has those th
 - **Needs:** a title and a body. For the lead and for any full article.
 - **Order:** title; credit line; deck when it has one; picture when it has one; body in two columns, starting at least one line below the picture.
 - **Beside the picture:** when the picture is narrower than the content, the margin notes sit in the space to its right.
-- **Rules:** the lead's opener prints on the stock colour. The body runs to the foot of the page in both columns. If it continues, the last line is `Continued on page N`.
+- **Rules:** the lead's opener prints on the stock colour. The body runs to the foot of the page in both columns. If it continues, it continues on the next page with no jump line *(owner, 16 November: a magazine reads straight on; jump lines are a newspaper's)*.
 
 ### continuation
 - **Needs:** the rest of a body.
-- **Order:** `Continued from page N`; the body in two columns at the long-read size; the source's quotes set as pull quotes inside the column, in their place in the text; at the end, nothing more than the last line of the text.
+- **Order:** the body in two columns (no `Continued from` line: the page before it is the start) at the long-read size; the source's quotes set as pull quotes inside the column, in their place in the text; at the end, nothing more than the last line of the text.
 - **Rules:** every block of the body prints once, in order. A paragraph may break across a column or a page.
 
 ### short
@@ -468,8 +467,7 @@ page shorter than the reference. Do not restore the repeat to reach page parity.
    texts touching (`touch`, a false alarm in the checker).
 7. **The fit record is off by 4 to 9 px** on three pages (`fit`).
 8. **A group that continues on the next page** does not repeat its name.
-9. **`Continued on page N`** is not printed at the foot of a page; only `Continued from
-   page N` at the top of the next.
+9. *(Closed 16 November: the owner removed jump lines; neither line prints.)*
 10. **The count on the contents page** is every item outside the features; the count in the
    rundown's head is the rows still to print. They differ when rows start early.
 
