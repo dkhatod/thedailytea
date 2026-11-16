@@ -447,6 +447,53 @@ test('a real day composes, and its pictures draw the image the plan names', asyn
 	expect(errors).toEqual([]);
 });
 
+test('no drawn picture stands outside the box the plan gave it', async ({ page }) => {
+	// The plan's box is law (manager's review of the real day, item 3): the image is clipped
+	// to the primitive's box, so it can never cover the words of the item under it. Every
+	// page of the real day that draws a picture is opened and measured.
+	const errors = watch(page);
+	const bundle = bundles.get('heavy-2026-11-14');
+	test.skip(!bundle, 'the private corpus is not here');
+	const frame = bundle.frames[0];
+	const withPictures = (frame.plan?.pages ?? [])
+		.filter((entry) => entry.primitives.some((one) => one.type === 'picture'))
+		.map((entry) => entry.n);
+	expect(withPictures.length, 'the day draws pictures').toBeGreaterThan(0);
+
+	const outside: Array<{ page: number; box: string; image: string }> = [];
+	for (const n of withPictures) {
+		await open(page, `${BASE}/dev/curated/review/heavy-2026-11-14?page=${n}`);
+		const bad = await page.evaluate((pageN) => {
+			const pageEl = document.querySelector(`figure[data-page="${pageN}"]`) as HTMLElement | null;
+			const boxes = [...(pageEl?.querySelectorAll('.curated-picture') ?? [])] as HTMLElement[];
+			const found: Array<{ page: number; box: string; image: string }> = [];
+			for (const one of boxes) {
+				const image = one.querySelector('img');
+				if (!image) continue;
+				const rect = image.getBoundingClientRect();
+				const box = one.getBoundingClientRect();
+				const slack = 1.5; // a border is a drawn line, not content
+				if (
+					rect.top < box.top - slack ||
+					rect.left < box.left - slack ||
+					rect.bottom > box.bottom + slack ||
+					rect.right > box.right + slack
+				) {
+					found.push({
+						page: pageN,
+						box: `${Math.round(box.width)}x${Math.round(box.height)}`,
+						image: `${Math.round(rect.width)}x${Math.round(rect.height)}`
+					});
+				}
+			}
+			return found;
+		}, n);
+		outside.push(...bad);
+	}
+	expect(outside, 'a picture drawn past its primitive box').toEqual([]);
+	expect(errors).toEqual([]);
+});
+
 test('the owner answers each feature with one tap, and the answer survives a reload', async ({
 	page
 }) => {

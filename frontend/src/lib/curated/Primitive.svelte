@@ -178,6 +178,9 @@
 	.curated-picture {
 		position: absolute;
 		box-sizing: border-box;
+		/* The plan's box is law: whatever the picture's own size, it draws inside this box
+		   and is clipped to it, so it can never cover the words of the item under it. */
+		overflow: hidden;
 		border: 1px solid;
 		display: flex;
 		align-items: center;
