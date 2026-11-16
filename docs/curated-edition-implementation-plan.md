@@ -702,6 +702,12 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
   reader**: name the idea in the reader's words (sections of your paper), with a one-line
   subtitle and each desk showing what goes in it; consider calling them **Sections** in the
   interface (the engine keeps `desk`).
+- **Each device its own gestures** *(owner, 16 November)*: the phone reader mockup is
+  approved. Do not force one gesture set on both devices. On a **laptop**, a section opens
+  **in place** (the row expands inline, or a side panel), never a sheet rising from the
+  bottom; sections **reorder by drag** (with a handle, and keyboard move up/down for access).
+  On a **phone**, bottom sheets and a long-press drag stay. Hover, right-click and keyboard
+  shortcuts are laptop affordances; swipe and sheets are phone ones.
 - **Parity rule:** no line over 1 px on a frozen fixture; at most one line in 200 over 1 px
   on real corpus text.
 
