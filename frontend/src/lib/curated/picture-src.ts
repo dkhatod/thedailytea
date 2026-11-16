@@ -6,13 +6,17 @@
  * three widths). Furniture art names no item, so it keeps its raw url: only a reader's own
  * pictures are proxied.
  */
+import type { PictureMode } from './picture-mode';
 import type { Primitive } from './page-plan';
 
 const RETINA = 2;
 
-export function pictureSrc(primitive: Primitive): string | null {
+export function pictureSrc(primitive: Primitive, mode: PictureMode = 'proxy'): string | null {
 	const raw = primitive.src ?? null;
 	if (!raw) return null;
+	// A surface with no reader session (the review station) draws the url as it stands: a proxy
+	// url there is a 401 and an empty box.
+	if (mode === 'raw') return raw;
 	// A furniture picture (cover list, notice still, pairing still) names the item whose picture
 	// it prints; a story's own picture names itself (ADR-0090 §5).
 	const owner = primitive.picture_item_id ?? primitive.item_id;
