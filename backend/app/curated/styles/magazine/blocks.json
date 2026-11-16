@@ -392,24 +392,17 @@
           "gap_px": 34,
           "children": [
             {
-              "type": "picture",
-              "min_px": 170,
-              "ideal_px": 200,
-              "max_px": 400,
-              "scale_step": 0.15
-            },
-            {
               "type": "stack",
               "children": [
                 {
                   "type": "text",
-                  "style": "label",
-                  "text": "{item.series}"
+                  "style": "band-title",
+                  "text": "{item.title}"
                 },
                 {
                   "type": "text",
-                  "style": "band-title",
-                  "text": "{item.title}",
+                  "style": "label",
+                  "text": "{item.series}",
                   "glue": {
                     "min_px": 6,
                     "ideal_px": 6,
@@ -450,6 +443,13 @@
                   }
                 }
               ]
+            },
+            {
+              "type": "picture",
+              "min_px": 170,
+              "ideal_px": 200,
+              "max_px": 400,
+              "scale_step": 0.15
             }
           ]
         }
@@ -465,13 +465,6 @@
           "type": "row",
           "gap_px": 34,
           "children": [
-            {
-              "type": "picture",
-              "min_px": 260,
-              "ideal_px": 306,
-              "max_px": 400,
-              "scale_step": 0.15
-            },
             {
               "type": "stack",
               "children": [
@@ -491,6 +484,13 @@
                   }
                 }
               ]
+            },
+            {
+              "type": "picture",
+              "min_px": 260,
+              "ideal_px": 306,
+              "max_px": 400,
+              "scale_step": 0.15
             }
           ]
         }
@@ -507,13 +507,6 @@
           "type": "row",
           "gap_px": 34,
           "children": [
-            {
-              "type": "picture",
-              "min_px": 196,
-              "ideal_px": 230,
-              "max_px": 400,
-              "scale_step": 0.15
-            },
             {
               "type": "stack",
               "children": [
@@ -542,6 +535,13 @@
                   }
                 }
               ]
+            },
+            {
+              "type": "picture",
+              "min_px": 196,
+              "ideal_px": 230,
+              "max_px": 400,
+              "scale_step": 0.15
             }
           ]
         }
@@ -558,29 +558,22 @@
           "type": "row",
           "gap_px": 16,
           "shares": [
-            104,
-            0
+            0,
+            104
           ],
           "children": [
-            {
-              "type": "picture",
-              "min_px": 78,
-              "ideal_px": 104,
-              "max_px": 130,
-              "scale_step": 0.25
-            },
             {
               "type": "stack",
               "children": [
                 {
                   "type": "text",
-                  "style": "label",
-                  "text": "{item.series}"
+                  "style": "band-title",
+                  "text": "{item.title}"
                 },
                 {
                   "type": "text",
-                  "style": "band-title",
-                  "text": "{item.title}",
+                  "style": "label",
+                  "text": "{item.series}",
                   "glue": {
                     "min_px": 6,
                     "ideal_px": 6,
@@ -621,6 +614,13 @@
                   }
                 }
               ]
+            },
+            {
+              "type": "picture",
+              "min_px": 78,
+              "ideal_px": 104,
+              "max_px": 130,
+              "scale_step": 0.25
             }
           ]
         }
@@ -677,17 +677,10 @@
           "type": "row",
           "gap_px": 16,
           "shares": [
-            104,
-            0
+            0,
+            104
           ],
           "children": [
-            {
-              "type": "picture",
-              "min_px": 78,
-              "ideal_px": 104,
-              "max_px": 130,
-              "scale_step": 0.25
-            },
             {
               "type": "stack",
               "children": [
@@ -716,6 +709,13 @@
                   }
                 }
               ]
+            },
+            {
+              "type": "picture",
+              "min_px": 78,
+              "ideal_px": 104,
+              "max_px": 130,
+              "scale_step": 0.25
             }
           ]
         }
