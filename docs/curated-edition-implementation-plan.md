@@ -542,6 +542,13 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
   text of its own) never prints as an article. It prints as a watch page: the still with a
   play mark and its length, the title, the source, one line of the description at most, and
   `Watch on <platform>`. The same holds for a video lead.
+- **The phone's type scale** *(owner, 16 November)*: on the phone, reading text is set at
+  93% and display type at 75% of the A4 sizes (measured: 127 to 111 phone pages over eleven
+  editions; titles wrap to three lines at most; body about 43 characters a line).
+- **A feed fetches the full story** *(owner, 16 November)*: when a feed item is an excerpt,
+  the source fetches the linked page and extracts the story, on by default for every feed
+  source, with a per-source switch off. It respects robots.txt, stops at a paywall and keeps
+  the excerpt then. ADR to follow (plugin boundary, gated).
 - **Parity rule:** no line over 1 px on a frozen fixture; at most one line in 200 over 1 px
   on real corpus text.
 
