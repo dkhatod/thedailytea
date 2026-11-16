@@ -1,0 +1,481 @@
+"""The curated engine in the product path: a paper's pool in, one edition's plans out.
+
+Step 5 of `docs/curated-edition-implementation-plan.md`, and the chain the step-5 scout
+mapped: the paper's pool -> `facts.build_facts` -> `editor.edit` -> `flow.book.compose`
+for every frame the style declares -> `critic.critique`.
+
+Two jobs live here and nowhere else:
+
+- **the run** (`compose_plans`): pure. The same editorial plan and facts give the same
+  bytes, so an edition can be re-cut and compared. No clock is read, no uuid is made, and
+  every value in a plan comes from a fact or a measurement.
+- **the paper's inputs** (`CuratedComposeService`): one pool, one history, one editorial
+  plan, from reads that are all scoped by `user_id`.
+
+The row values belong to `edition_writer`, the statements to the repositories: this module
+hands the writer what the engine decided, and refuses in one shape (`CuratedFailure`) so a
+caller never has to know the engine's internal error list.
+
+A curated failure is never a legacy edition. The engines store different page models, so a
+legacy row under a `curated` flag would be a label outranking evidence (ADR-0082,
+ADR-0089 §2). There is no fallback here.
+"""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from typing import Any
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.curated.contracts.common import SCHEMA_VERSION
+from app.curated.contracts.editorial import EditorialPlan
+from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.page_plan import PagePlan
+from app.curated.contracts.style import Style
+from app.curated.critic import as_dict, critique
+from app.curated.editor import (
+    GROUP_ORDER,
+    RUNDOWN_GROUPS,
+    EditError,
+    Edition,
+    History,
+    edit,
+)
+from app.curated.errors import Refusal
+from app.curated.facts import ADAPTERS, FactsError, StoredVersion, build_facts
+from app.curated.flow import FlowError
+from app.curated.flow import compose as compose_book
+from app.curated.styles import load_style
+from app.repositories.curated_history import CuratedHistoryRepo
+from app.repositories.editions import EditionReadRepo, PoolCandidate, Profile, Source
+from app.repositories.source_plugins import SourcePluginRepo
+from app.services.edition_header import edition_header
+
+#: The value `profiles.composer` carries when this engine composes the paper (ADR-0089 §1).
+CURATED = "curated"
+
+#: The prefix `composer_version` carries when a curated plan is stored (ADR-0089 §4).
+ENGINE_PREFIX = f"{CURATED}/"
+
+#: The style a paper composes with. One style ships today; choosing one is step 6's.
+STYLE_NAME = "magazine"
+
+#: How far back the editor remembers (plan §8.0): the last week's paper and reads.
+HISTORY_DAYS = 7
+
+#: Every reason about which engine decided uses this kind (`composer_record.REASON_KIND`).
+REASON_KIND = "composer"
+
+#: The group a notice prints in: the plan's "still to come" section (`RundownGroup`).
+AHEAD = "ahead"
+
+
+class CuratedFailure(ValueError):
+    """The curated engine will not print this paper, and the job must say why.
+
+    The engine's refusals name what they refused in a sentence written for a
+    developer (`errors.Refusal` and its friends). A stored reason is `{kind, code,
+    params}` and never prose (AGENTS.md), so this failure carries the stage it failed
+    at and a short code for the error, and the caller records those.
+    """
+
+    code = "curated-failed"
+
+    def __init__(self, stage: str, error: Exception) -> None:
+        self.stage = stage
+        self.error = error
+        super().__init__(f"the curated engine refused at `{stage}`: {error}")
+
+    @property
+    def reason(self) -> dict[str, object]:
+        """The failure in the shape every reason takes."""
+        return {
+            "kind": REASON_KIND,
+            "code": self.code,
+            "params": {"stage": self.stage, "error": _error_code(self.error)},
+        }
+
+
+@contextmanager
+def _refused_at(stage: str) -> Iterator[None]:
+    """Name the stage a refusal came from, so the job's reason says where."""
+    try:
+        yield
+    except (Refusal, FactsError, EditError) as error:
+        raise CuratedFailure(stage, error) from error
+
+
+def _error_code(error: Exception) -> str:
+    """A short, stable code for the engine's error, so a reason holds no prose."""
+    if isinstance(error, FlowError):
+        return "flow"
+    if isinstance(error, FactsError):
+        return "facts"
+    if isinstance(error, EditError):
+        return "edit"
+    return "refused"
+
+
+@dataclass(frozen=True)
+class CuratedPlans:
+    """One edition's curated plans: the editorial plan, one page plan per frame, the judge.
+
+    `facts` is what the row values are read from; it never reaches a stored plan.
+    """
+
+    editorial: EditorialPlan
+    page_plans: Mapping[str, PagePlan]
+    critic: Mapping[str, Mapping[str, object]]
+    facts: Mapping[str, ItemFacts]
+
+    @property
+    def lead_frame(self) -> PagePlan:
+        """The frame the edition counts its own pages on: the style's first (a4)."""
+        return next(iter(self.page_plans.values()))
+
+    @property
+    def version(self) -> str:
+        """`curated/<schema>`: the claim `composer_version` makes (ADR-0089 §4)."""
+        return f"{ENGINE_PREFIX}{self.lead_frame.schema_version}"
+
+
+@dataclass(frozen=True)
+class CuratedRun:
+    """A decided curated edition, before one row is written.
+
+    The header (number, day, source snapshot) is the same read the legacy composer makes
+    (`edition_header`): an edition is numbered and dated by the paper, not by the engine
+    that printed it.
+    """
+
+    edition_id: uuid.UUID
+    number: int
+    local_date: date
+    frozen_sources: Mapping[str, dict[str, object]]
+    frozen_layout: Mapping[str, object]
+    plans: CuratedPlans
+    #: Every pool item the engine could not read, and why. Never silent: an edition that
+    #: hides an item with no way to find it is the design's anti-goal, so the record says
+    #: which items it left out and the critic's summary counts them.
+    left_out: tuple[Mapping[str, object], ...] = ()
+
+    @property
+    def version(self) -> str:
+        return self.plans.version
+
+    @property
+    def page_count(self) -> int:
+        """The pages on the edition's own frame. A paper prints at least one."""
+        return max(1, len(self.plans.lead_frame.pages))
+
+
+def compose_plans(
+    *,
+    style: Style,
+    editorial: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    frames: Sequence[str] = (),
+) -> CuratedPlans:
+    """Compose and judge every frame the style declares, or the frames named here.
+
+    A frame is composed on its own: the phone is not a scale of the sheet, it is a second
+    plan, and ADR-0089 §3 stores one row per frame. The style's order is kept, because its
+    first frame is the one the edition counts its pages on.
+    """
+    frame_ids = tuple(frames) or tuple(frame.frame_id for frame in style.frames)
+    page_plans: dict[str, PagePlan] = {}
+    critic: dict[str, Mapping[str, object]] = {}
+    for frame_id in frame_ids:
+        with _refused_at("compose"):
+            page_plan = compose_book(
+                style=style, plan=editorial, facts=facts, frame_id=frame_id
+            )
+            critic[frame_id] = as_dict(critique(page_plan, editorial, facts, style))
+        page_plans[frame_id] = page_plan
+    return CuratedPlans(editorial=editorial, page_plans=page_plans, critic=critic, facts=facts)
+
+
+def stored_plans(plans: CuratedPlans) -> dict[str, dict[str, object]]:
+    """One stored document per frame: the contract's own JSON, nothing added."""
+    return {frame_id: plan.model_dump(mode="json") for frame_id, plan in plans.page_plans.items()}
+
+
+def composer_plan(
+    plans: CuratedPlans, left_out: Sequence[Mapping[str, object]] = ()
+) -> dict[str, object]:
+    """What `editions.composer_plan` holds: the editorial plan, the judge, what it refused.
+
+    The summary is per frame — pages, badness, finding counts by rule, and how many items
+    the engine could not read — and never the finding list: the record says what the paper
+    costs, and the findings stay the dev tool's (step 3).
+
+    `left_out` is the one thing a curated edition must never swallow: an item the engine
+    could not read is named with the reason it was refused, so the omission can be found
+    (design, anti-goals: "the edition hides an item with no way to find it").
+    """
+    refused = len(left_out)
+    return {
+        "editorial": plans.editorial.model_dump(mode="json"),
+        "critic": {
+            frame_id: {**summary, "left_out": refused}
+            for frame_id, summary in plans.critic.items()
+        },
+        "left_out": [dict(entry) for entry in left_out],
+    }
+
+
+def frozen_style(style: Style) -> dict[str, object]:
+    """What `editions.frozen_layout` holds for a curated edition: the style it was cut on.
+
+    A legacy edition freezes its layout; a curated edition has no layout to freeze, so it
+    freezes the style and the frames that drew it. The record carries no `schema` key, so
+    the generated `layout_schema` column stays NULL: a curated edition has no legacy
+    layout, and a number there would claim one.
+    """
+    return {
+        "engine": CURATED,
+        "style": {"name": style.name, "version": style.version},
+        "frames": [
+            {"frame_id": frame.frame_id, "width_px": frame.width_px, "height_px": frame.height_px}
+            for frame in style.frames
+        ],
+    }
+
+
+def item_rows(
+    *, edition_id: uuid.UUID, user_id: uuid.UUID, plans: CuratedPlans
+) -> list[dict[str, object]]:
+    """One placement-less row per printed item, so reads and the article reader work.
+
+    The plan draws the page; the row is what `item_reads.mark` and the article reader join
+    (`edition_items` + `item_versions`). It carries no page and no placement column at all,
+    because a row without a page is not a placement (ADR-0089 §5).
+
+    `section_key` is the plan's own section — the rundown group the item belongs to
+    (`read`, `watch`, `listen`, `ahead`) — and `position` its order within that section on
+    the edition's own frame. The reasons are the editor's, so a row still says why the
+    paper gave the item room.
+    """
+    sections = _sections(plans.facts)
+    versions = {item_id: facts.version_id for item_id, facts in plans.facts.items()}
+    reasons = {
+        feature.item_id: [_stored_reason(reason) for reason in feature.reasons]
+        for feature in plans.editorial.features
+    }
+    positions: dict[str, int] = {}
+    rows: list[dict[str, object]] = []
+    for item_id in _printed_items(plans.lead_frame):
+        section = sections[item_id]
+        position = positions.get(section, 0)
+        positions[section] = position + 1
+        rows.append(
+            {
+                "edition_id": edition_id,
+                "user_id": user_id,
+                "section_key": section,
+                "position": position,
+                "item_version_id": uuid.UUID(versions[item_id]),
+                "display": {},
+                "reasons": reasons.get(item_id) or [printed_reason(section)],
+            }
+        )
+    return rows
+
+
+def printed_reason(section: str) -> dict[str, object]:
+    """The reason a listed item carries: the plan printed it in `section`.
+
+    The editor states a *signal* for every feature, and none for the rows it lists
+    beside one — a rundown line, a pairing, a notice. `edition_items.reasons` is
+    non-empty by CHECK (AGENTS.md: a composer that returns an item without a reason is
+    rejected), so such a row states the fact it can prove instead of borrowing a signal
+    that did not fire: this section printed it, and no signal decided it.
+    """
+    return {"kind": "limit", "code": "printed", "params": {"section": section}}
+
+
+def _sections(facts: Mapping[str, ItemFacts]) -> dict[str, str]:
+    """Every item, and the section the paper prints it in.
+
+    The plan's sections are the editor's groups — `read`, `watch`, `listen`, and `ahead`
+    for what is still to come — and an item's group is its kind's (`RUNDOWN_GROUPS`, the
+    editor's own table). It is not read from `EditorialPlan.rundown`: that list holds the
+    items left *over*, so a paper with no rundown row has no groups at all while its
+    features still print in one.
+    """
+    sections: dict[str, str] = {}
+    for item_id, item in facts.items():
+        sections[item_id] = next(
+            (group for group in GROUP_ORDER if item.kind in RUNDOWN_GROUPS[group]), AHEAD
+        )
+    return sections
+
+
+def _printed_items(plan: PagePlan) -> list[str]:
+    """The items a page plan prints, in document order, once each."""
+    printed: dict[str, None] = {}
+    for page in plan.pages:
+        for primitive in page.primitives:
+            if primitive.item_id is not None:
+                printed.setdefault(primitive.item_id, None)
+    return list(printed)
+
+
+def _stored_reason(reason: Any) -> dict[str, object]:
+    """One contract reason as the stored shape (`{kind, code, params}`)."""
+    return reason.model_dump(mode="json")
+
+
+def _left_out(
+    candidate: PoolCandidate, code: str, **params: object
+) -> dict[str, object]:
+    """One item the engine could not read, in the shape every reason takes.
+
+    Two codes: `no_adapter` (its source's plugin states nothing this engine can read, with
+    the plugin named) and `facts` (its stored version states too little to make facts, with
+    the exception's class name and nothing it said). The sentence `build_facts` raises is
+    written for a developer and can name item text, so it stays in the log: a stored reason
+    is `{kind, code, params}` and no prose.
+    """
+    return {
+        "item_id": str(candidate.ref.item_id),
+        "reason": {"kind": "refusal", "code": code, "params": params},
+    }
+
+
+def _stored(
+    candidate: PoolCandidate, *, outlet: str | None, plugin_id: str
+) -> StoredVersion:
+    """One pool candidate as the facts builder reads it: one immutable version."""
+    return StoredVersion(
+        item_id=str(candidate.ref.item_id),
+        version_id=str(candidate.ref.item_version_id),
+        source_id=str(candidate.source_id),
+        plugin_id=plugin_id,
+        type=candidate.item_type,
+        payload=candidate.payload,
+        title=candidate.title,
+        url=candidate.url,
+        published_at=candidate.ref.published_at,
+        outlet=outlet,
+    )
+
+
+class CuratedComposeService:
+    """The curated run for one paper. Reads only: no row is written here.
+
+    The reader is named at construction, as every scoped repository is
+    (`repositories/base.py`), so no read here can reach another reader's rows.
+    """
+
+    def __init__(
+        self, session: AsyncSession, *, user_id: uuid.UUID, style_name: str = STYLE_NAME
+    ) -> None:
+        self._reads = EditionReadRepo(session)
+        self._history = CuratedHistoryRepo(session, user_id=user_id)
+        self._plugins = SourcePluginRepo(session, user_id=user_id)
+        self._style_name = style_name
+
+    async def run(self, profile: Profile, *, now: datetime) -> CuratedRun:
+        """Decide one curated edition: its header, its facts, its plan, its pages."""
+        sources = await self._reads.load_sources(
+            profile_id=profile.id, user_id=profile.user_id
+        )
+        loaded = await self._reads.load_pool(
+            profile_id=profile.id,
+            user_id=profile.user_id,
+            source_ids=[source.source_id for source in sources],
+            now=now,
+        )
+        number, day, frozen_sources = await edition_header(
+            self._reads,
+            profile=profile,
+            sources=sources,
+            pool=loaded.candidates,
+            refused=loaded.refused_counts,
+            now=now,
+        )
+        style = load_style(self._style_name)
+        facts, left_out = await self.facts(loaded.candidates, sources)
+        edition_id = uuid.uuid4()
+        editorial = await self.editorial(
+            profile=profile, now=now, day=day, edition_id=edition_id, facts=facts
+        )
+        return CuratedRun(
+            edition_id=edition_id,
+            number=number,
+            local_date=day,
+            frozen_sources=frozen_sources,
+            frozen_layout=frozen_style(style),
+            plans=compose_plans(style=style, editorial=editorial, facts=facts),
+            left_out=tuple(left_out),
+        )
+
+    async def facts(
+        self, candidates: Sequence[PoolCandidate], sources: Sequence[Source]
+    ) -> tuple[dict[str, ItemFacts], list[dict[str, object]]]:
+        """The pool as facts, by item id, in the pool's own order.
+
+        An item whose stored version states nothing printable — a source with no facts
+        adapter, a body the builder cannot measure — is not material: it is left out of
+        the pool the editor reads, the way the paywall gate already leaves out a body the
+        paper cannot prove is whole (`app.composition.paywall`). An engine that refused
+        the whole paper for one unprintable item would let one source stop the paper.
+        """
+        outlets = {source.source_id: source.name for source in sources}
+        plugins = await self._plugins.plugins([source.source_id for source in sources])
+        built: dict[str, ItemFacts] = {}
+        left_out: list[dict[str, object]] = []
+        for candidate in candidates:
+            plugin = plugins[candidate.source_id]
+            if plugin not in ADAPTERS:
+                left_out.append(_left_out(candidate, "no_adapter", plugin=plugin))
+                continue
+            try:
+                facts = build_facts(
+                    _stored(
+                        candidate,
+                        outlet=outlets.get(candidate.source_id),
+                        plugin_id=plugin,
+                    )
+                )
+            except FactsError as error:
+                left_out.append(_left_out(candidate, "facts", error_type=type(error).__name__))
+                continue
+            built[facts.item_id] = facts
+        return built, left_out
+
+    async def editorial(
+        self,
+        *,
+        profile: Profile,
+        now: datetime,
+        day: date,
+        edition_id: uuid.UUID,
+        facts: Mapping[str, ItemFacts],
+    ) -> EditorialPlan:
+        """This cut's editorial plan: the default preset, no favourites, a week's history.
+
+        The preset is the editor's default (Weekend) and favourites are none until step 6
+        gives the reader the controls; the history is ids and dates only, so no text
+        crosses the boundary (design §7.3).
+        """
+        memory = await self._history.read(
+            profile_id=profile.id, since=now - timedelta(days=HISTORY_DAYS)
+        )
+        with _refused_at("edit"):
+            return edit(
+                Edition(
+                    edition_id=str(edition_id),
+                    date=day,
+                    pool=list(facts.values()),
+                    reader_name=profile.name,
+                    facts_version=SCHEMA_VERSION,
+                    history=History(featured=memory.featured, opened=memory.opened),
+                )
+            )

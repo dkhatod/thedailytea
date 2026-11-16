@@ -24,23 +24,15 @@ from app.curated.typeset import Cut
 from .blocks import BlockContext, Part, render
 from .columns import Item
 from .errors import FlowError
-from .pieces import block_item, body_items, box_of, column_rule, gap, item_words
+from .furniture.words import previously_words
+from .leadhead import Note, head_parts, lead_head, note_item
+from .pieces import block_item, body_items, box_of, column_rule, gap, item_words, length_label
 
 #: What a feature prints as. The style's section rules decide; these are the cases.
 SECTION_LEAD = "lead"
 SECTION_ARTICLE = "article"
 SECTION_MIXED = "mixed"
 SECTION_RUNDOWN = "rundown"
-
-
-@dataclass(frozen=True)
-class Note:
-    """One reason, as the paper prints it: its number, its sentence, and its control."""
-
-    n: int
-    item_id: str
-    sentence: str
-    control: str
 
 
 @dataclass(frozen=True)
@@ -98,6 +90,7 @@ class _Built:
     cuts: Mapping[str, Cut]
     frame_width: int
     column_width: int
+    gutter_px: int
     scale: float
     notes: int = 0
     paired: set[str] = field(default_factory=set)
@@ -113,6 +106,7 @@ def build(
     *,
     frame_width: int,
     column_width: int,
+    gutter_px: int = 0,
     scale: float = 0.0,
 ) -> list[Section]:
     """The edition's sections, in the reading order the editorial plan gives."""
@@ -123,6 +117,7 @@ def build(
         cuts=cuts,
         frame_width=frame_width,
         column_width=column_width,
+        gutter_px=gutter_px,
         scale=scale,
     )
     ordered = _ordered(plan)
@@ -172,15 +167,35 @@ def _lede(style: Style, section_id: str) -> SectionDef:
 
 
 def _lead(state: _Built, feature: Feature, item: ItemFacts, notes: Sequence[Note]) -> None:
-    """The lead: its head across the columns, then its body poured after it."""
+    """The lead: its head across the columns, then its body poured after it.
+
+    The head prints the lead's picture with its notes beside it (page kit §5, "beside the
+    picture"): `flow.js`'s `.lead-row` puts the rail in what the picture leaves, 34 px away.
+    A lead whose picture leaves no room for a rail (the phone frame) keeps its notes in the
+    stream, under the picture, which is where they printed before the rail existed.
+    """
     style = state.style
     section = _lede(style, SECTION_LEAD)
-    head = _head(state, section.head_block, item, width=state.frame_width)
+    head, railed = lead_head(
+        style,
+        state.cuts,
+        item,
+        notes,
+        block_name=section.head_block,
+        values=_values(state, item),
+        width_px=state.frame_width,
+        gutter_px=state.gutter_px,
+        scale=state.scale,
+    )
     # The lead's head already prints its picture and its words, so its stream has no card.
-    # Its notes stand at the head, beside the picture in `flow.js` and above the body here:
-    # the block grammar cannot yet print a rail of notes inside a head (page kit §11).
     items = _stream_of(
-        state, feature, item, notes, card=None, tail="preview-tail", notes_first=True
+        state,
+        feature,
+        item,
+        () if railed else notes,
+        card=None,
+        tail="preview-tail",
+        notes_first=not railed,
     )
     state.sections.append(
         Section(
@@ -189,7 +204,7 @@ def _lead(state: _Built, feature: Feature, item: ItemFacts, notes: Sequence[Note
             items=tuple(items),
             head=tuple(head),
             features=(item.item_id,),
-            label=_length(style, item),
+            label=length_label(style, item),
             starts_page=section.starts_page,
             stock=section.starts_page,
             stream=section.stream,
@@ -201,7 +216,16 @@ def _article(state: _Built, feature: Feature, item: ItemFacts, notes: Sequence[N
     """A full article long enough to take a spanning head (page kit §7.2)."""
     style = state.style
     section = _lede(style, SECTION_ARTICLE)
-    head = _head(state, section.head_block, item, width=state.frame_width)
+    head = head_parts(
+        state.style,
+        state.cuts,
+        section.head_block,
+        item,
+        width_px=state.frame_width,
+        feature=feature,
+        scale=state.scale,
+        values=_values(state, item),
+    )
     items = _stream_of(state, feature, item, notes, card=section.card_block)
     state.sections.append(
         Section(
@@ -210,7 +234,7 @@ def _article(state: _Built, feature: Feature, item: ItemFacts, notes: Sequence[N
             items=tuple(items),
             head=tuple(head),
             features=(item.item_id,),
-            label=_length(style, item),
+            label=length_label(style, item),
             stream=section.stream,
         )
     )
@@ -270,7 +294,7 @@ def _card_of(state: _Built, item: ItemFacts, block_name: str) -> list[Item]:
     parts = render(
         style,
         block_name,
-        BlockContext(values=_values(state, item), item=item),
+        BlockContext(values=_values(state, item), item=item, scale=state.scale),
         state.column_width,
         state.cuts,
     )
@@ -380,26 +404,43 @@ def _flush_run(state: _Built) -> None:
 def _one_notice(
     state: _Built, entry: tuple[Feature, ItemFacts, list[Note]], *, album: bool
 ) -> None:
+    """One notice across both columns: its picture large in the left, its words in the right.
+
+    `flow.js`'s `wideHead`: this is the section's **head**, not a column item, so the page
+    prints it across the content width and the pour may grow its picture into the room the
+    page leaves (§7.5 step 2). Its notes and pairing line follow as column items.
+    """
     feature, item, notes = entry
-    head = block_item(
+    parts = render(
         state.style,
         _notice_block(state.style, item),
-        _values(state, item),
+        BlockContext(
+            values={
+                **_values(state, item),
+                **previously_words(state.style, item, feature.reasons),
+            },
+            item=item,
+            rows=_tracks(item),
+            scale=state.scale,
+        ),
         state.frame_width,
         state.cuts,
-        item=item,
-        item_id=item.item_id,
-        group_id=f"notice:{item.item_id}",
-        rows=_tracks(item),
     )
-    items = [head, *_note_items(state, notes), *_pairing_items(state, feature)]
+    if not parts:
+        raise FlowError(f"the notice for `{item.item_id}` rendered nothing")
+    group_id = f"notice:{item.item_id}"
+    head = tuple(
+        replace(part, item_id=item.item_id, group_id=group_id) for part in parts
+    )
+    items = (*_note_items(state, notes), *_pairing_items(state, feature))
     state.sections.append(
         Section(
             name="album" if album else "notices",
             section_id="album" if album else "notices",
             items=tuple(items),
+            head=head,
             features=(item.item_id,),
-            label=_length(state.style, item),
+            label=length_label(state.style, item),
         )
     )
 
@@ -411,13 +452,17 @@ def _notice_pair(state: _Built, pair: Sequence[tuple[Feature, ItemFacts, list[No
         head = block_item(
             state.style,
             _notice_block(state.style, item),
-            _values(state, item),
+            {
+                **_values(state, item),
+                **previously_words(state.style, item, feature.reasons),
+            },
             state.column_width,
             state.cuts,
             item=item,
             item_id=item.item_id,
             group_id=f"notice:{item.item_id}",
             rows=_tracks(item),
+            scale=state.scale,
         )
         items.extend([head, *_note_items(state, notes), *_pairing_items(state, feature)])
     state.sections.append(
@@ -529,25 +574,6 @@ def _rundown_head(state: _Built) -> Callable[[int], tuple[Part, ...]]:
     return head
 
 
-def _head(state: _Built, block_name: str | None, item: ItemFacts, *, width: int) -> list[Part]:
-    """A section's head block, rendered at the width it spans."""
-    if block_name is None:
-        raise FlowError("the section has no head block")
-    return render(
-        state.style,
-        block_name,
-        _context(state, item),
-        width,
-        state.cuts,
-    )
-
-
-def _context(state: _Built, item: ItemFacts):
-    from .blocks import BlockContext
-
-    return BlockContext(values=_values(state, item), item=item)
-
-
 def _values(state: _Built, item: ItemFacts) -> dict[str, str]:
     """The slots a block may name about this item (page kit §5, "Needs")."""
     return item_words(state.style, item)
@@ -555,25 +581,7 @@ def _values(state: _Built, item: ItemFacts) -> dict[str, str]:
 
 def _note_items(state: _Built, notes: Sequence[Note]) -> list[Item]:
     """The margin notes that follow a feature, one item each (§5 margin note)."""
-    out: list[Item] = []
-    for note in notes:
-        out.append(
-            block_item(
-                state.style,
-                "margin-note",
-                {
-                    "note.n": str(note.n),
-                    "note.sentence": note.sentence,
-                    "note.control": note.control,
-                },
-                state.column_width,
-                state.cuts,
-                item_id=note.item_id,
-                group_id=f"note:{note.n}",
-                note_n=note.n,
-            )
-        )
-    return out
+    return [note_item(state.style, state.cuts, state.column_width, note) for note in notes]
 
 
 #: The style block that prints a pairing, by how many lines it carries (flow.js caps at three).
@@ -620,7 +628,7 @@ def _pairing_values(
     for index, facts in enumerate(rows):
         values[f"pairing.{index}.title"] = facts.title
         values[f"pairing.{index}.kind"] = facts.kind
-        values[f"pairing.{index}.length"] = _length(style, facts)
+        values[f"pairing.{index}.length"] = length_label(style, facts)
     return values
 
 
@@ -686,11 +694,3 @@ def _notes(state: _Built, feature: Feature) -> list[Note]:
 def _label(style: Style, key: str, default: str) -> str:
     """A word from the style's label table, or the default when the style has none."""
     return style.labels.get(key, default)
-
-
-def _length(style: Style, item: ItemFacts) -> str:
-    """`16 min read`, in the paper's own words for the unit (page kit §4)."""
-    if item.length is None:
-        return ""
-    words = style.labels.get(f"length.{item.length.unit}", "{n}")
-    return words.replace("{n}", str(item.length.value))

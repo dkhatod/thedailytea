@@ -1,0 +1,179 @@
+"""The two blocks that print a signal the mockup does not show yet: previously and pairing.
+
+Page kit §12.7: the reference is good enough to build from and not finished. §5 fixes the
+order of both blocks, and the words are the style's own (`words.json`: `episode.of`,
+`episode.part`, `pairing.creator`, `pairing.kind_day`) — never English in a block.
+
+`previously` is the episode's place in its series: a row of marks filled to this episode,
+`Episode 8 of 12`, and `Part 7 printed Friday 6 November` from the continuity reason the
+editor made. `pairing` is what a feature is followed by: `Also from <creator>`, then one line
+a paired item (title, kind, length), printed after the whole feature and never inside it.
+
+Where they sit is the pour's (page kit §7.2, lane A). This file pins the data and the words.
+"""
+
+from __future__ import annotations
+
+from functools import cache
+from typing import Any
+
+import pytest
+
+from app.curated.flow.blocks import BlockContext, Part, render
+from app.curated.flow.furniture.words import previously_words
+from app.curated.flow.pieces import length_label
+from app.curated.styles import load_style
+from app.curated.typeset import Cut, load_cut
+from tests.curated_fixture import load_editions, load_facts
+
+
+@cache
+def style() -> Any:
+    return load_style()
+
+
+@cache
+def frame() -> Any:
+    return next(a_frame for a_frame in style().frames if a_frame.frame_id == "a4")
+
+
+@cache
+def cuts() -> dict[str, Cut]:
+    return {font.metrics_id: load_cut(font.metrics_id) for font in style().fonts.values()}
+
+
+def _followed_episodes() -> list[tuple[Any, Any]]:
+    """Every episode the fixture follows: its feature (with its reasons) and its facts."""
+    facts = load_facts()
+    out = []
+    for plan in load_editions():
+        for feature in plan.features:
+            if any(reason.code == "continuity" for reason in feature.reasons):
+                out.append((feature, facts[feature.item_id]))
+    return out
+
+
+def test_a_followed_episode_says_which_part_came_before() -> None:
+    """§5: `Episode N of M`, and `Part N printed <date>` from the continuity reason."""
+    followed = _followed_episodes()
+    assert followed, "the fixture follows at least one series, or this proves nothing"
+    for feature, item in followed:
+        words = previously_words(style(), item, feature.reasons)
+        assert words["episode.of"] == f"Episode {item.episode} of {item.of}", feature.item_id
+        reason = next(one for one in feature.reasons if one.code == "continuity")
+        assert words["episode.part"] == (
+            f"Part {reason.params['prev']} printed {reason.params['prev_date']}"
+        ), feature.item_id
+
+
+def test_an_episode_with_no_printed_part_says_only_where_it_stands() -> None:
+    """No continuity reason, no second line: the paper never invents the date it printed."""
+    _feature, item = _followed_episodes()[0]
+    words = previously_words(style(), item, [])
+    assert words["episode.of"].startswith("Episode ")
+    assert words["episode.part"] == ""
+
+
+def _previously(feature: Any, item: Any) -> list[Part]:
+    return render(
+        style(),
+        "previously",
+        BlockContext(values=previously_words(style(), item, feature.reasons), item=item),
+        frame().columns_px[0],
+        cuts(),
+    )
+
+
+def test_the_previously_block_prints_the_marks_then_the_two_lines() -> None:
+    """§5's order, and 6 px between the parts: marks, `Episode N of M`, `Part N printed`."""
+    feature, item = _followed_episodes()[0]
+    parts = _previously(feature, item)
+    assert [part.type for part in parts] == ["marks", "text", "text"]
+    marks, episode, printed = parts
+    assert episode.y_px - (marks.y_px + marks.height_px) == 6
+    assert printed.y_px - (episode.y_px + episode.height_px) == 6
+    assert "Episode " in episode.lines[0].text
+    assert printed.lines[0].text.startswith("Part ")
+
+
+def test_the_marks_are_the_series_length_and_this_episode_is_the_filled_count() -> None:
+    """§5: one mark an episode of the series, filled up to this one.
+
+    The counts are the plan's (`Primitive.marks_filled`/`marks_of`), filled from the item's
+    own facts, so the reader draws this many filled marks and the rest open and knows
+    nothing about series.
+    """
+    feature, item = _followed_episodes()[0]
+    marks = _previously(feature, item)[0]
+    assert (marks.marks_filled, marks.marks_of) == (item.episode, item.of)
+
+
+def test_a_marks_row_with_no_episode_says_nothing() -> None:
+    """An item that is not an episode prints no counts: a row of open marks says nothing."""
+    feature, _episode = _followed_episodes()[0]
+    article = next(one for one in load_facts().values() if one.of is None)
+    marks = _previously(feature, article)[0]
+    assert (marks.marks_filled, marks.marks_of) == (None, None)
+
+
+#: The heading and one line a paired item, as the pour builds them (sections._pairing_values).
+def _pairing_values(feature: Any, paired: list[Any]) -> dict[str, str]:
+    creator = load_facts()[feature.item_id].creator.name
+    values = {
+        "pairing.heading": style().labels["pairing.creator"].replace("{creator}", creator),
+    }
+    for index, item in enumerate(paired):
+        values[f"pairing.{index}.title"] = item.title
+        values[f"pairing.{index}.kind"] = item.kind
+        values[f"pairing.{index}.length"] = length_label(style(), item)
+    return values
+
+
+def _pairings() -> list[tuple[Any, list[Any], Any]]:
+    """Every pairing in the fixture: its feature, the paired items' facts, and the plan."""
+    facts = load_facts()
+    out = []
+    for plan in load_editions():
+        features = {feature.item_id: feature for feature in plan.features}
+        for pairing in plan.pairings:
+            feature = features.get(pairing.feature_id)
+            if feature is None:
+                continue
+            out.append((feature, [facts[item_id] for item_id in pairing.item_ids], pairing))
+    return out
+
+
+#: The counts the fixture's pairings carry: `flow.js` caps a pairing at three lines.
+PAIRING_COUNTS = sorted({len(paired) for _feature, paired, _pairing in _pairings()})
+
+
+@pytest.mark.parametrize("count", PAIRING_COUNTS)
+def test_a_pairing_prints_its_heading_and_one_line_a_paired_item(count: int) -> None:
+    """§5: the heading, then one line a paired item: title, kind, length — and nothing else."""
+    block = {1: "pairing", 2: "pairing-two", 3: "pairing-three"}[count]
+    found = next(
+        (feature, paired, pairing)
+        for feature, paired, pairing in _pairings()
+        if len(paired) == count
+    )
+    feature, paired, _pairing = found
+    parts = render(
+        style(),
+        block,
+        BlockContext(values=_pairing_values(feature, paired)),
+        frame().columns_px[0],
+        cuts(),
+    )
+    text = [part for part in parts if part.type == "text"]
+    assert text[0].lines[0].text.startswith("Also ")
+    assert len(text) == 1 + count * 3, "a heading and three words a line"
+    lines = " ".join(line.text for part in text[1:] for line in part.lines)
+    for item in paired:
+        assert item.title in lines
+        assert item.kind in lines
+
+
+def test_a_pairing_of_one_kind_says_also_out_today() -> None:
+    """§5: `Also out today` when the pair is the same kind on the same day, not a creator."""
+    assert style().labels["pairing.kind_day"] == "Also out today"
+    assert style().labels["pairing.creator"] == "Also from {creator}"

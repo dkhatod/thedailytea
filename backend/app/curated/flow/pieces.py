@@ -142,9 +142,16 @@ def block_item(
     note_n: int | None = None,
     block_index: int | None = None,
     rows: Sequence[str] = (),
+    scale: float = 0.0,
 ) -> Item:
     """Render a style block and wrap it as one item the flow may place."""
-    parts = render(style, block_name, BlockContext(values=values, item=item), w_px, cuts)
+    parts = render(
+        style,
+        block_name,
+        BlockContext(values=values, item=item, scale=scale),
+        w_px,
+        cuts,
+    )
     if not parts:
         raise FlowError(f"the block `{block_name}` rendered nothing at {w_px} px")
     return box_of(

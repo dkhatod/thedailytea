@@ -21,9 +21,10 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
 from ..blocks import Part, height_of
+from ..pieces import item_words
 from .head import inset
 from .page import blank, other_features, own, render, stack, written
-from .words import edition_words, fact, item_words
+from .words import edition_words, fact
 
 
 def cover_page(
@@ -75,7 +76,10 @@ def cover_page(
             frame.content_px,
             cuts,
         )
-        if len(plan.features) - 1 > len(listed)
+        # The owner's decision (15 November): an edition with a contents page says where the
+        # rest of the features are, whether or not the cover had to drop a row for the room
+        # (`edition.html`'s rule; page kit §5). A short edition has no page 2 to point at.
+        if plan.features and len(plan.features) > style.pages.contents.min_features
         else []
     )
     picture, kept, finding = _fitted(

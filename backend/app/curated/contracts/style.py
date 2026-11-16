@@ -418,6 +418,12 @@ class Style(CuratedModel):
                 return float(value) if value is not None else DEFAULT_PICTURE_STEP
         return DEFAULT_PICTURE_STEP
 
+    def stretch_for(self, picture_kind: str) -> PictureStretch | None:
+        """The §5a row for a picture of this kind, or None when the style describes none."""
+        return next(
+            (one for one in self.picture_stretch if one.picture_kind == picture_kind), None
+        )
+
     def head_block_for(self, section: SectionDef, item_kind: ItemKind) -> Block | None:
         """The block that prints an item of `item_kind` as this section's head."""
         name = section.head_blocks.get(item_kind, section.head_block)

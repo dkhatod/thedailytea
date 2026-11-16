@@ -286,7 +286,7 @@ CREATE TABLE profiles (
     updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     composer TEXT DEFAULT 'legacy' NOT NULL,
     PRIMARY KEY (id),
-    CHECK ((composer = ANY (ARRAY['legacy'::text, 'intent'::text]))),
+    CHECK ((composer = ANY (ARRAY['legacy'::text, 'intent'::text, 'curated'::text]))),
     UNIQUE (id, user_id),
     CHECK ((jsonb_typeof(layout) = 'object'::text)),
     CHECK ((jsonb_typeof(schedule) = 'object'::text))
@@ -594,6 +594,29 @@ CREATE INDEX edition_cuts_item_version_idx ON edition_cuts USING btree (item_ver
 CREATE INDEX edition_cuts_source_id_idx ON edition_cuts USING btree (source_id) WHERE (source_id IS NOT NULL);
 CREATE INDEX edition_cuts_user_id_idx ON edition_cuts USING btree (user_id);
 ```
+
+``` sql
+CREATE TABLE edition_page_plans (
+    edition_id UUID NOT NULL,
+    user_id UUID NOT NULL,
+    frame_id TEXT NOT NULL,
+    schema_version SMALLINT NOT NULL,
+    page_plan JSONB NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    PRIMARY KEY (edition_id, frame_id),
+    CHECK ((jsonb_typeof(page_plan) = 'object'::text)),
+    CHECK ((schema_version >= 1))
+);
+ALTER TABLE edition_page_plans ADD CONSTRAINT edition_page_plans_edition_id_fkey
+  FOREIGN KEY (edition_id) REFERENCES editions(id) ON DELETE CASCADE;
+ALTER TABLE edition_page_plans ADD CONSTRAINT edition_page_plans_user_id_fkey
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+CREATE INDEX idx_edition_page_plans_user ON edition_page_plans USING btree (user_id, edition_id);
+```
+
+One row per frame of one curated edition (ADR-0089 §3). The primary key makes the plans
+append-only — a second plan for one frame cannot replace the first — and the row dies with
+its edition. Every read is scoped by `user_id`; another reader's edition has no plan.
 
 ### 3.5 Instance-level
 

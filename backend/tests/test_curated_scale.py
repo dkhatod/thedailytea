@@ -67,6 +67,28 @@ def test_a_picture_grows_a_step_with_the_edition_scale() -> None:
     assert lead_picture_width(-1) == 264
 
 
+def test_the_composed_lead_head_prints_its_picture_at_the_edition_scale() -> None:
+    """The scale a block is rendered at is the one the edition kept, on every head.
+
+    A picture scales only when the scale reaches the block that draws it. The book chose a
+    setting and the preview honoured it while the lead's head did not: `_context` rendered
+    every head at 0, so the picture stayed 352 px at +1 where the browser drew it 430. At +1
+    the picture is already past what its kind may grow to, so no other move can hide the
+    difference: what the plan prints is what the scale drew, or the scale never arrived.
+    """
+    from app.curated.flow import book
+
+    plan_ed = next(e for e in load_editions() if e.edition_id == EDITIONS["morning"])
+    plan = book._compose_at(style(), plan_ed, facts(), book.cuts_for(style()), frame(), 1.0)
+    page = next(page for page in plan.pages if page.role == "body")
+    picture = next(
+        p
+        for p in page.primitives
+        if p.type == "picture" and p.x_px == frame().margin_left_px and p.y_px < 300
+    )
+    assert picture.w_px == lead_picture_width(1.0) == 430
+
+
 def test_a_column_picture_does_not_move_with_the_scale() -> None:
     """A picture the size of its column is the column's width, whatever the scale.
 
@@ -131,14 +153,19 @@ def test_the_book_keeps_the_cheapest_scale(edition: str) -> None:
 def test_a_cheaper_setting_is_kept_even_when_it_prints_the_same_pages() -> None:
     """§7.5 step 3: the setting is the least empty edition, not the page count.
 
-    A step does not have to remove a page to be the one kept: heavy prints ten pages at every
-    setting, and the edition that leaves the least white space is the one with a larger
-    picture. The search is what turns "the pages are empty at the drawn size" into a setting,
+    A step does not have to remove a page to be the one kept: an edition that prints the same
+    pages at every setting is still composed at the setting that leaves the least white
+    space. The search is what turns "the pages are empty at the drawn size" into a setting,
     so a book that always kept 0 would be ignoring the move it exists for.
     """
-    cheap = costs("heavy")
-    pages = {count for _cost, count in cheap.values()}
-    assert pages == {10}, cheap
-    plan = composed("heavy")
-    assert plan.scale_step != 0.0, "the drawn size is not the least empty edition"
-    assert plan.scale_step == min(cheap, key=lambda step: cheap[step][0]), cheap
+    same: dict[str, dict[float, tuple[float, int]]] = {}
+    for edition in sorted(EDITIONS):
+        cheap = costs(edition)
+        if len({count for _cost, count in cheap.values()}) == 1:
+            same[edition] = cheap
+    assert same, "at least one edition keeps its page count at every setting"
+    for edition, cheap in same.items():
+        assert composed(edition).scale_step == min(cheap, key=lambda step: cheap[step][0]), cheap
+    assert any(composed(edition).scale_step != 0.0 for edition in same), (
+        "the drawn size is not the least empty edition everywhere"
+    )

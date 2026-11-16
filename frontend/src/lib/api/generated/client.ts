@@ -520,6 +520,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/editions/{edition_id}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Edition Plan
+         * @description One frame of a curated edition's page plan, for the reader to draw (ADR-0089 §6).
+         *
+         *     The plan row is the artifact, so the read is the scope: another reader's edition has no
+         *     plan and answers 404, exactly as an unknown frame does. Nothing is composed here; the
+         *     plan was frozen with its edition.
+         */
+        get: operations["get_edition_plan_v1_editions__edition_id__plan_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/editions/{edition_id}/cuts": {
         parameters: {
             query?: never;
@@ -1249,6 +1273,20 @@ export interface components {
             [key: string]: unknown;
         };
         /**
+         * BlockRef
+         * @description A block group kept visible in the plan, so the checker can name it (§2.2).
+         */
+        BlockRef: {
+            /** Group Id */
+            group_id: string;
+            /** Item Id */
+            item_id: string;
+            /** Part */
+            part: number;
+            /** Of Parts */
+            of_parts: number;
+        };
+        /**
          * ChosenBlock
          * @description What a person set, and `None` for each key they left to the paper (Q70).
          *
@@ -1477,6 +1515,8 @@ export interface components {
             } | null;
             /** Composer Version */
             composer_version?: string | null;
+            /** Plan Index Rows */
+            plan_index_rows?: number | null;
         };
         /** EditionItemEntry */
         EditionItemEntry: {
@@ -1574,6 +1614,19 @@ export interface components {
             row: number;
         };
         /**
+         * EditionPagePlanResponse
+         * @description One frame's page plan, in the envelope that names what it is.
+         */
+        EditionPagePlanResponse: {
+            /** Edition Id */
+            edition_id: string;
+            /** Frame Id */
+            frame_id: string;
+            /** Schema Version */
+            schema_version: string;
+            page_plan: components["schemas"]["PagePlan"];
+        };
+        /**
          * EditionPreviewResponse
          * @description An edition the composer has drawn but not written.
          *
@@ -1625,6 +1678,8 @@ export interface components {
             } | null;
             /** Composer Version */
             composer_version?: string | null;
+            /** Plan Index Rows */
+            plan_index_rows?: number | null;
             /** Ms */
             ms: number;
             /**
@@ -1744,11 +1799,29 @@ export interface components {
             /** Total */
             total: number;
         };
+        /**
+         * FitCode
+         * @description One move the composer made to close a short page.
+         *
+         *     Step numbers are the page kit's §7.5 table, not `flow.js`'s
+         *     (`docs/curated-edition-implementation-plan.md` §2.10).
+         */
+        FitCode: {
+            /** Step */
+            step: number;
+            /** Code */
+            code: string;
+            /** Params */
+            params?: {
+                [key: string]: components["schemas"]["JsonScalar"];
+            };
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        HexColour: string;
         /** HighlightCreate */
         HighlightCreate: {
             /**
@@ -1815,6 +1888,7 @@ export interface components {
             /** Note */
             note?: string | null;
         };
+        Index: number;
         /**
          * ItemCandidateOut
          * @description A block on the page that repeats, with the reason it is offered.
@@ -1918,13 +1992,33 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /**
+         * JobFailureReason
+         * @description Why a job failed, in the shape every reason takes: `{kind, code, params}`.
+         *
+         *     `error` on the status is the code a caller can branch on (`curated_failed`,
+         *     `edition_page_limit`). This is the record behind it: the stage a curated paper failed
+         *     at and a short code for the error, never a sentence (AGENTS.md, structured reasons).
+         */
+        JobFailureReason: {
+            /** Kind */
+            kind: string;
+            /** Code */
+            code: string;
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
+        };
         /** JobStatusResponse */
         JobStatusResponse: {
             /** Status */
             status: string;
             /** Error */
             error?: string | null;
+            reason?: components["schemas"]["JobFailureReason"] | null;
         };
+        JsonScalar: string | number | boolean;
         /**
          * KeptMarkOut
          * @description A kept mark, with what the notebook draws it from.
@@ -2181,6 +2275,110 @@ export interface components {
             /** Job Id */
             job_id: number;
         };
+        /**
+         * Page
+         * @description One page: its primitives, what it proves, and the moves that shaped it.
+         */
+        Page: {
+            /** N */
+            n: number;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "cover" | "contents" | "body" | "back-cover";
+            /**
+             * Section
+             * @description The section's id, or empty.
+             * @default
+             */
+            section: string;
+            /**
+             * Stock
+             * @default false
+             */
+            stock: boolean;
+            slack_px: components["schemas"]["Px"];
+            /** Primitives */
+            primitives?: components["schemas"]["Primitive"][];
+            /** Fit */
+            fit?: components["schemas"]["FitCode"][];
+            /** Blocks */
+            blocks?: components["schemas"]["BlockRef"][];
+            /**
+             * Feats
+             * @description Feature ids this page prints.
+             */
+            feats?: string[];
+            /**
+             * Rids
+             * @description Rundown row ids this page prints.
+             */
+            rids?: string[];
+            /**
+             * Refs
+             * @description Item id to the page number the edition prints for it.
+             */
+            refs?: {
+                [key: string]: number;
+            };
+            /** Continued From */
+            continued_from?: number | null;
+            /** Continued On */
+            continued_on?: number | null;
+            /**
+             * Air
+             * @description A page that may breathe: the cover and the lead opener.
+             * @default false
+             */
+            air: boolean;
+            /** @description A page that shows a rule's limit, named as a structured reason. */
+            finding?: components["schemas"]["Reason"] | null;
+        };
+        /**
+         * PagePlan
+         * @description The top-level model of the page plan contract.
+         */
+        PagePlan: {
+            schema_version: components["schemas"]["SchemaVersion"];
+            /** Edition Id */
+            edition_id: string;
+            /** Frame Id */
+            frame_id: string;
+            provenance: components["schemas"]["Provenance"];
+            palette: components["schemas"]["Palette"];
+            print_palette?: components["schemas"]["Palette"];
+            /** Pages */
+            pages: components["schemas"]["Page"][];
+            /**
+             * Reading Order
+             * @description Document order for a screen reader (§2.9).
+             */
+            reading_order?: components["schemas"]["PrimitiveRef"][];
+            /**
+             * Badness
+             * @description The fit search's cost for the plan it kept (§2.3).
+             */
+            badness?: number | null;
+            /**
+             * Scale Step
+             * @description The edition-wide scale the fit search kept (§7.5 step 3).
+             * @default 0
+             */
+            scale_step: number;
+        };
+        /**
+         * Palette
+         * @description The resolved colours of the edition. A name here would need the style.
+         */
+        Palette: {
+            stock: components["schemas"]["HexColour"];
+            accent: components["schemas"]["HexColour"];
+            paper: components["schemas"]["HexColour"];
+            ink: components["schemas"]["HexColour"];
+            chalk: components["schemas"]["HexColour"];
+            soft: components["schemas"]["HexColour"];
+        };
         /** PaperOut */
         PaperOut: {
             /**
@@ -2230,6 +2428,79 @@ export interface components {
             /** Timeout S */
             timeout_s?: number | null;
         };
+        /**
+         * Primitive
+         * @description One positioned thing on a page. The reader draws it and measures nothing.
+         */
+        Primitive: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "text" | "line" | "picture" | "rule" | "marks" | "rows";
+            x_px: components["schemas"]["Px"];
+            y_px: components["schemas"]["Px"];
+            w_px: components["schemas"]["Px"];
+            h_px: components["schemas"]["Px"];
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "masthead" | "title" | "credit" | "deck" | "heading" | "body" | "label" | "note" | "folio" | "picture" | "rule" | "marks" | "row";
+            /**
+             * Cut
+             * @description The font cut for text.
+             */
+            cut?: string | null;
+            size_px?: components["schemas"]["Px"] | null;
+            line_px?: components["schemas"]["Px"] | null;
+            /** Lines */
+            lines?: components["schemas"]["TextLine"][];
+            /** Item Id */
+            item_id?: string | null;
+            /** @description Which body block of the item this run prints. */
+            block_index?: components["schemas"]["Index"] | null;
+            line_index?: components["schemas"]["Index"] | null;
+            /**
+             * Note N
+             * @description The note's number, 1..N in page order.
+             */
+            note_n?: number | null;
+            /**
+             * @description Which palette slot this draws in.
+             * @default ink
+             */
+            tone: components["schemas"]["Tone"];
+            /**
+             * Group Id
+             * @description The block group this run belongs to.
+             */
+            group_id?: string | null;
+            /**
+             * Alt
+             * @description The words a picture or placeholder prints.
+             */
+            alt?: string | null;
+            /**
+             * Marks Filled
+             * @description A marks part's filled marks: which episode of its series this is (§5).
+             */
+            marks_filled?: number | null;
+            /**
+             * Marks Of
+             * @description How many marks a marks part draws: the series' length (§5).
+             */
+            marks_of?: number | null;
+        };
+        /**
+         * PrimitiveRef
+         * @description A primitive's address in the plan, used to state the document order.
+         */
+        PrimitiveRef: {
+            /** Page N */
+            page_n: number;
+            index: components["schemas"]["Index"];
+        };
         /** ProfileTagReportOut */
         ProfileTagReportOut: {
             /**
@@ -2242,6 +2513,28 @@ export interface components {
             /** Impacts */
             impacts: components["schemas"]["SelectionImpactOut"][];
         };
+        /**
+         * Provenance
+         * @description Which engine drew this plan, from which facts, style and contracts (§2.10).
+         */
+        Provenance: {
+            /** Engine */
+            engine: string;
+            /** Engine Version */
+            engine_version: string;
+            /** Style Name */
+            style_name: string;
+            /** Style Version */
+            style_version: string;
+            /**
+             * Contract Versions
+             * @description One entry per contract: facts, editorial, style, page_plan.
+             */
+            contract_versions: {
+                [key: string]: string;
+            };
+        };
+        Px: number;
         /**
          * QuietSection
          * @description A section that printed nothing, and the sentence that says so.
@@ -2291,6 +2584,27 @@ export interface components {
              * @enum {string}
              */
             motion: "auto" | "reduce";
+        };
+        /**
+         * Reason
+         * @description Why an item is in the edition: `{kind, code, params}`, never prose.
+         *
+         *     `params` carries the values the style's sentence interpolates. The sentence
+         *     itself lives in the style, so the same reason reads in any language and any
+         *     style (`AGENTS.md`, structured reasons).
+         */
+        Reason: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "signal" | "limit";
+            /** Code */
+            code: string;
+            /** Params */
+            params?: {
+                [key: string]: components["schemas"]["JsonScalar"];
+            };
         };
         /** RecipeIn */
         RecipeIn: {
@@ -2532,6 +2846,8 @@ export interface components {
             /** Next Compose At */
             next_compose_at: string | null;
         };
+        /** @constant */
+        SchemaVersion: "1";
         /** SecretStatus */
         SecretStatus: {
             /** Set */
@@ -2844,6 +3160,17 @@ export interface components {
             /** Tags */
             tags: string[];
         };
+        /**
+         * TextLine
+         * @description One line, already broken by the composer, with its measured width.
+         */
+        TextLine: {
+            /** Text */
+            text: string;
+            width_px: components["schemas"]["Px"];
+        };
+        /** @enum {string} */
+        Tone: "ink" | "chalk" | "accent" | "stock" | "soft" | "paper";
         /**
          * UpdateSettingsRequest
          * @description `config` replaces the whole non-secret config. In `secrets`, a string
@@ -3950,6 +4277,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EditionDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_edition_plan_v1_editions__edition_id__plan_get: {
+        parameters: {
+            query?: {
+                frame?: string;
+            };
+            header?: never;
+            path: {
+                edition_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditionPagePlanResponse"];
                 };
             };
             /** @description Validation Error */

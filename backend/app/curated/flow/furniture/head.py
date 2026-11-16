@@ -7,8 +7,9 @@ preset's name, at 11 px on its own line, 34 px above the page's foot (`.folio`).
 
 Both are furniture: they name the page and print no item. A page that may breathe — the
 cover — prints no head, and the cover and the back cover keep their own inset, which is
-where `inset()` comes from: a page with no running head starts 80 px higher and ends below
-the folio's band, because nothing else reserves that room.
+where `inset()` comes from: a page with no running head starts a band higher and ends below
+the folio's band, because nothing else reserves that room. Both numbers are the style's
+(`paper.json`), never this module's arithmetic.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
 from ..blocks import Part
+from ..errors import FlowError
 from ..write import parts_primitives
 from .page import render
 from .words import edition_words
@@ -29,16 +31,6 @@ from .words import edition_words
 #: The head's band: its line of type, 11 px under it, the rule, and 15 px before the flow.
 #: edition.html's own arithmetic: "24 + 11 + 1 + 15 = 51, which leaves a flow area of 912".
 HEAD_BAND_PX = 51
-
-#: A page that prints no running head may run its content down to the checker's inset for
-#: it: magazine.html's `data-inset="56 74 30 74"` (page kit §9 reads the inset, not the DOM).
-#: This is the default a role gets when its frame states no box; the magazine's a4 frame
-#: states its own in `paper.json` and those numbers win.
-NO_HEAD_INSTET_BOTTOM_PX = 30
-
-#: The page roles that print no running head, so their box reaches past the folio's band.
-#: The contents prints a head at the top of a body page, so it is not one of them.
-NO_HEAD_ROLES = ("cover", "back-cover")
 
 #: Where the folio's line sits above the page's foot (magazine.html `.folio{bottom:34px}`).
 FOLIO_BOTTOM_PX = 34
@@ -65,21 +57,18 @@ def inset(style: Style, frame: Frame, role: str) -> PageBox:
     """The page's content box for its role: a body page, or a page that prints no head.
 
     magazine.html's page body is `56 74 104 74` for a headed page and `56 74 30 74` for the
-    cover (the checker reads `data-inset`, page kit §9). The style states a box for `body`,
-    `contents`, `cover` and `back-cover` in `paper.json`, and a stated box wins. A role the
-    style does not state falls back to the margins, so a style written before the inset
-    existed still composes.
+    cover (the checker reads `data-inset`, page kit §9). Every frame states its own four
+    boxes — `body`, `contents`, `cover` and `back-cover` — in `paper.json`, and a page with
+    no box is a style fault: the composer invents no number, because an invented box printed
+    the cover 80 px too high for a whole round and no test saw it.
     """
     stated = frame.insets.get(role)
-    if stated is not None:
-        return PageBox(top_px=stated.top_px, bottom_px=frame.height_px - stated.bottom_px)
-    # A page that prints no running head takes back the band the head would have used, and it
-    # may run to the checker's inset for a page with no head.
-    bottom = NO_HEAD_INSTET_BOTTOM_PX if role in NO_HEAD_ROLES else frame.margin_bottom_px
-    return PageBox(
-        top_px=frame.margin_top_px - HEAD_BAND_PX,
-        bottom_px=frame.height_px - bottom,
-    )
+    if stated is None:
+        raise FlowError(
+            f"the frame `{frame.frame_id}` states no inset for a `{role}` page: "
+            f"it has {sorted(frame.insets)}"
+        )
+    return PageBox(top_px=stated.top_px, bottom_px=frame.height_px - stated.bottom_px)
 
 
 def head(

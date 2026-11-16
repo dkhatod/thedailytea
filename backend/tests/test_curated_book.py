@@ -156,14 +156,103 @@ def _panel(page: Any) -> list[Any]:
 
 
 #: The content box a page stands in, by what kind of page it is (page kit §2, §7.7).
-ROLE = {"cover": "cover", "contents": "contents", "back cover": "back-cover"}
+ROLE = {"cover": "cover", "contents": "contents", "back-cover": "back-cover"}
 
 
 def role_of(page: Any) -> str:
     """Which content box this page stands in: a body page's flow, or a page with no head."""
-    if page.section == "end":
-        return ROLE["back cover"]
     return ROLE.get(page.role, "body")
+
+
+def test_the_lead_s_notes_sit_beside_its_picture_in_a_rail() -> None:
+    """§7.2, §5 opener, "beside the picture": the lead's notes stand to the right of its art.
+
+    `flow.js`'s `leadHead`: `.lead-row{display:flex;gap:34px}`, the picture at its aspect's
+    width and the notes in what is left, stacked 12 apart. Above us the notes opened the
+    lead's stream, which put them under the picture and made the head shorter than the
+    browser's, so the rundown started a page early (morning's extra page).
+    """
+    composed = plan()
+    page = next(p for p in composed.pages if p.role == "body" and p.feats)
+    picture = next(
+        p for p in page.primitives if p.type == "picture" and p.alt is not None and p.y_px < 400
+    )
+    notes = [p for p in page.primitives if p.note_n is not None]
+    assert notes, "the lead's page prints its notes"
+    assert min(p.x_px for p in notes) == picture.x_px + picture.w_px + frame().gutter_px
+    assert min(p.y_px for p in notes) < picture.y_px + picture.h_px, "beside it, not under it"
+    # The head, and with it the body, ends below the taller of the picture and the rail.
+    body = next(
+        p
+        for p in page.primitives
+        if p.item_id is not None and p.group_id and p.group_id.startswith("body:")
+    )
+    assert body.y_px >= max(p.y_px + p.h_px for p in notes)
+
+
+def test_a_body_page_prints_its_running_head_and_every_page_its_folio() -> None:
+    """§2: the head names the page's section over a rule; the folio names the paper and page.
+
+    Both stand in the frame's margins - the head in the 51 px band above the flow, the folio
+    34 px above the foot - so they print no item, name no block and move no page's flow. The
+    cover prints the folio and no head, because the masthead is its head (page kit §5).
+    """
+    composed = plan()
+    for page in composed.pages:
+        foot = [p for p in page.primitives if p.role == "folio"]
+        assert foot, f"page {page.n} prints no folio"
+        assert str(page.n) in " ".join(line.text for p in foot for line in p.lines)
+        assert all(p.item_id is None for p in foot), "the folio prints no item"
+        band = [p for p in page.primitives if p.role == "label" and p.y_px < frame().margin_top_px]
+        if page.role == "cover":
+            assert not band, "the cover's masthead is its head"
+            continue
+        assert band, f"page {page.n} prints no running head"
+        assert all(p.item_id is None for p in band), "the head prints no item"
+        rule = next(
+            p
+            for p in page.primitives
+            if p.type == "rule" and p.y_px < frame().margin_top_px
+        )
+        assert rule.y_px + rule.h_px + 15 == frame().margin_top_px, "the flow starts under it"
+
+
+def test_the_running_head_names_the_pages_section() -> None:
+    """§2, `edition.html`'s `pageHead(sect, label)`: the reading section and its length.
+
+    A page names the section of the first thing it prints: the reading group a feature
+    belongs to (`sectionOf`) and that feature's length; a page that starts the rundown
+    names `The rundown` and prints no length (flow.js tags its rows with that section).
+    """
+    composed = plan()
+    page = next(p for p in composed.pages if p.role == "body" and p.feats)
+    words = [
+        line.text
+        for p in page.primitives
+        if p.role == "label" and p.y_px < frame().margin_top_px
+        for line in p.lines
+    ]
+    assert len(words) == 2, words
+    assert words[0], "the head names a section"
+    assert words[1].endswith("min read") or "min to" in words[1], words
+
+
+def test_the_back_cover_is_a_page_with_no_running_head_of_its_own() -> None:
+    """§7.6-7.7: the panel on a page of its own is the cover's twin: role `back-cover`.
+
+    Its content box is the cover's (56..1093), not the flow's, so the critic judges it by
+    the box the page really uses (page kit §9 reads `data-inset`, not the margins).
+    """
+    edition = next(e for e in load_editions() if e.edition_id == EDITIONS["quiet"])
+    composed = compose(style=style(), plan=edition, facts=load_facts(), frame_id="a4")
+    back = next(p for p in composed.pages if p.section == "end")
+    assert back.role == "back-cover"
+    assert back.stock
+    assert inset(style(), frame(), back.role).bottom_px > bottom()
+    band = [
+        p for p in back.primitives if p.role == "label" and p.y_px < frame().margin_top_px
+    ]
+    assert not band, "the back cover prints no running head"
 
 
 @pytest.mark.parametrize("edition", sorted(EDITIONS))
@@ -180,7 +269,16 @@ def test_every_edition_ends_inside_its_page(edition: str) -> None:
         if page.finding is not None:
             continue
         box = inset(style(), frame(), role_of(page))
-        deepest = max((p.y_px + p.h_px for p in page.primitives), default=0)
+        # The running head and the folio stand in the frame's margins, not in the content
+        # box: a body page's head sits in the band above the flow and its folio 34 px above
+        # the foot, which is why the body's own inset leaves 104 px there. What this test
+        # judges is the content: what the page prints inside its box.
+        content = [
+            p
+            for p in page.primitives
+            if p.role != "folio" and (page.role != "body" or p.y_px >= frame().margin_top_px)
+        ]
+        deepest = max((p.y_px + p.h_px for p in content), default=0)
         if deepest > box.bottom_px:
             past.append((page.n, role_of(page), deepest))
     assert not past, f"{edition}: (page, role, deepest) past its box: {past}"

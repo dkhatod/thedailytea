@@ -9,12 +9,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
+from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style
 
 from ..errors import FlowError
-from ..pieces import length_label
 
 #: The three computed facts the end panel prints, and the label the style gives each.
 NUMBER_KEYS = ("longest", "shortest", "in_all")
@@ -52,17 +52,32 @@ def edition_words(style: Style, plan: EditorialPlan) -> dict[str, str]:
     }
 
 
-def item_words(style: Style, facts: ItemFacts) -> dict[str, str]:
-    """The words a block prints about one item (page kit §5, `needs`)."""
-    return {
-        "item.title": facts.title,
-        "item.creator": facts.creator.name,
-        "item.outlet": facts.outlet or "",
-        "item.deck": facts.deck or "",
-        "item.series": facts.series or "",
-        "item.length": length_label(style, facts),
-        "item.when": "",
-    }
+def previously_words(style: Style, item: ItemFacts, reasons: Sequence[Reason]) -> dict[str, str]:
+    """What an episode says about its place in its series (§5, "previously").
+
+    Two lines, both the style's words: `Episode 8 of 12` (`episode.of`) and `Part 7 printed
+    Friday 6 November` (`episode.part`), the second from the continuity reason the editor
+    made — the number and the date of the part this reader last printed. An item with no
+    such reason prints no second line, and a block that prints an empty slot prints nothing
+    at all, so the caller does not have to choose.
+    """
+    labels = style.labels
+    part = next((reason for reason in reasons if reason.code == "continuity"), None)
+    of = ""
+    if item.episode is not None and item.of is not None:
+        of = (
+            labels.get("episode.of", "Episode {n} of {m}")
+            .replace("{n}", str(item.episode))
+            .replace("{m}", str(item.of))
+        )
+    printed = ""
+    if part is not None:
+        printed = (
+            labels.get("episode.part", "Part {n} printed {date}")
+            .replace("{n}", str(part.params.get("prev", "")))
+            .replace("{date}", str(part.params.get("prev_date", "")))
+        )
+    return {"episode.of": of, "episode.part": printed}
 
 
 def number_words(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> dict[str, str]:
@@ -76,13 +91,19 @@ def number_words(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> dict[st
     # "In all" is the edition's own extent in minutes, the same numbers the cover prints
     # with their labels (page kit §5: `31 to read, 71 to watch, ...`), never a count of items.
     extent = plan.extent
+    # The owner's rule of 15 November: a zero cell is not printed, exactly as the cover
+    # omits a zero from its minutes line. The critic reads the same rule, so a new cell here
+    # is a change in `critic/reading.py::computed_numbers` too.
+    cells = [
+        (extent.read, "to read"),
+        (extent.watch, "to watch"),
+        (extent.listen, "to listen"),
+        (len(plan.coming_up), "coming up"),
+    ]
     return {
         "numbers.longest": f"{longest.title}, {_minutes(longest)}",
         "numbers.shortest": f"{shortest.title}, {_minutes(shortest)}",
-        "numbers.in_all": (
-            f"{extent.read} to read, {extent.watch} to watch, "
-            f"{extent.listen} to listen, {len(plan.coming_up)} coming up"
-        ),
+        "numbers.in_all": ", ".join(f"{value} {what}" for value, what in cells if value > 0),
     }
 
 

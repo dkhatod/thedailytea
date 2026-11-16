@@ -50,7 +50,25 @@
         342
       ],
       "gutter_px": 0,
-      "line_px": 24
+      "line_px": 24,
+      "insets": {
+        "body": {
+          "top_px": 45,
+          "bottom_px": 64
+        },
+        "contents": {
+          "top_px": 45,
+          "bottom_px": 64
+        },
+        "cover": {
+          "top_px": 45,
+          "bottom_px": 30
+        },
+        "back-cover": {
+          "top_px": 45,
+          "bottom_px": 30
+        }
+      }
     }
   ],
   "fonts": {

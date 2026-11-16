@@ -398,8 +398,8 @@ async def _run_compose(
     attempt: int,
     render: RenderService | None = None,
 ) -> None:
-    from app.composition.errors import EditionPageLimitError
     from app.services.compose import ComposeService
+    from app.services.job_failures import failure_code, failure_result
     from app.services.jobs import finish_job
     from app.services.scheduler import effective_trigger
 
@@ -470,9 +470,8 @@ async def _run_compose(
             user_id=user_id,
             attempt=attempt,
             now=datetime.now(UTC),
-            error=EditionPageLimitError.code
-            if isinstance(exc, EditionPageLimitError)
-            else "compose_failed",
+            error=failure_code(exc),
+            result=failure_result(exc),
         )
         if not finished:
             logger.warning("job claim lost", extra={"job_id": job.id, "attempt": attempt})

@@ -23,9 +23,10 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
 from ..blocks import Part, height_of
+from ..pieces import item_words
 from .head import head, inset
 from .page import own, render, written
-from .words import count, edition_words, fact, group_label, item_words
+from .words import count, edition_words, fact, group_label
 
 
 def contents_page(

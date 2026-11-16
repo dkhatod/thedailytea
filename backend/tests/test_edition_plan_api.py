@@ -1,0 +1,244 @@
+"""The page-plan route and the job's structured reason (ADR-0089 §6, step 5 task 5).
+
+Two doors the reader needs: the plan it draws, and the reason a curated paper failed. Both
+are user-scoped reads — another reader's edition answers 404, never 403 — and both carry a
+typed shape, so `openapi.json` describes them (`make docs-openapi`, `make docs-drift`).
+"""
+
+from __future__ import annotations
+
+import json
+import uuid
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime, timedelta
+
+import httpx
+import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.auth import tokens
+from app.db import Database
+from app.main import create_app
+from app.services.compose import ComposeService
+from tests.compose_fixtures import link_source, seed_item, seed_profile, seed_source
+from tests.support import app_settings, make_user
+
+pytestmark = pytest.mark.slow
+
+NOW = datetime(2026, 11, 13, 12, 0, tzinfo=UTC)
+COOKIE = "tdt_session"
+
+
+@pytest.fixture()
+async def database() -> AsyncIterator[Database]:
+    db = Database(app_settings())
+    try:
+        yield db
+    finally:
+        await db.dispose()
+
+
+@pytest.fixture()
+async def client(database: Database, session: AsyncSession) -> AsyncIterator[httpx.AsyncClient]:
+    app = create_app(app_settings())
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+        yield c
+    await app.state.engine.dispose()
+    await session.execute(
+        text("DELETE FROM users WHERE username LIKE 't%' AND username ~ '^t[0-9a-f]{12}$'")
+    )
+    await session.commit()
+
+
+async def auth(client: httpx.AsyncClient, session: AsyncSession, user_id: uuid.UUID) -> None:
+    """Mint a session the way login does: token digest in `sessions`, raw token on the jar."""
+    raw, digest = tokens.new_session_token()
+    await session.execute(
+        text(
+            "INSERT INTO sessions (user_id, token_hash, expires_at)"
+            " VALUES (:u, CAST(:h AS bytea), :e)"
+        ),
+        {"u": user_id, "h": digest, "e": datetime.now(UTC) + timedelta(days=1)},
+    )
+    await session.commit()
+    client.cookies.set(COOKIE, raw)
+
+
+def payload(title: str) -> dict[str, object]:
+    return {
+        "title": title,
+        "summary": f"{title}: the harbour board met.",
+        "author": "Ana Ruiz",
+        "published_at": "2026-11-13T07:00:00+00:00",
+        "body": [
+            {"kind": "paragraph", "text": f"{title}: the harbour board met on Tuesday."},
+            {"kind": "paragraph", "text": "Tickets stay the same. " * 40},
+        ],
+    }
+
+
+async def composed_edition(
+    session: AsyncSession, *, user_id: uuid.UUID, composer: str = "curated"
+) -> tuple[uuid.UUID, uuid.UUID]:
+    """A paper with three feed entries, composed and committed. Returns (edition, profile)."""
+    profile_id = await seed_profile(session, user_id=user_id)
+    source_id = await seed_source(session, user_id=user_id, alias="alpha")
+    await session.execute(
+        text("UPDATE sources SET plugin_id = 'rss' WHERE id = :s"), {"s": source_id}
+    )
+    await session.execute(
+        text("UPDATE profiles SET composer = :c WHERE id = :p"),
+        {"c": composer, "p": profile_id},
+    )
+    await link_source(
+        session, user_id=user_id, profile_id=profile_id, source_id=source_id, alias="alpha"
+    )
+    for index in range(3):
+        title = f"Harbour note {index + 1}"
+        await seed_item(
+            session,
+            user_id=user_id,
+            source_id=source_id,
+            external_id=f"entry-{index + 1}",
+            title=title,
+            url=f"https://example.test/entry-{index + 1}",
+            published_at=NOW - timedelta(hours=index),
+            payload=payload(title),
+        )
+    await session.flush()
+    edition_id = await ComposeService(session).compose(profile_id, now=NOW, trigger="manual")
+    await session.commit()
+    return edition_id, profile_id
+
+
+async def test_the_plan_route_returns_one_frame_of_a_curated_edition(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """The reader's sheet: the envelope names the frame, and the plan is the contract's own."""
+    user = await make_user(session)
+    edition_id, _ = await composed_edition(session, user_id=user)
+    await auth(client, session, user)
+
+    response = await client.get(f"/v1/editions/{edition_id}/plan", params={"frame": "a4"})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["edition_id"] == str(edition_id)
+    assert body["frame_id"] == "a4"
+    assert body["schema_version"] == "1"
+    plan = body["page_plan"]
+    assert plan["schema_version"] == "1"
+    assert plan["provenance"]["engine"] == "curated"
+    assert plan["pages"], "a plan with no page is not a plan"
+    assert response.headers["ETag"], "an immutable read answers with an ETag"
+    assert "private" in response.headers["cache-control"]
+
+    phone = await client.get(f"/v1/editions/{edition_id}/plan", params={"frame": "phone"})
+    assert phone.status_code == 200
+    assert phone.json()["page_plan"]["frame_id"] == "phone"
+
+
+async def test_the_plan_route_defaults_to_the_edition_frame(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """A caller that names no frame gets the edition's own sheet (a4), not a 422."""
+    user = await make_user(session)
+    edition_id, _ = await composed_edition(session, user_id=user)
+    await auth(client, session, user)
+    response = await client.get(f"/v1/editions/{edition_id}/plan")
+    assert response.status_code == 200
+    assert response.json()["frame_id"] == "a4"
+
+
+async def test_another_readers_edition_has_no_plan(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """Scoping: the owner's plan is invisible to another reader, and the answer is 404."""
+    owner = await make_user(session)
+    stranger = await make_user(session)
+    edition_id, _ = await composed_edition(session, user_id=owner)
+    await auth(client, session, stranger)
+    response = await client.get(f"/v1/editions/{edition_id}/plan")
+    assert response.status_code == 404
+
+
+async def test_a_frame_that_was_never_composed_is_a_404(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user = await make_user(session)
+    edition_id, _ = await composed_edition(session, user_id=user)
+    await auth(client, session, user)
+    response = await client.get(f"/v1/editions/{edition_id}/plan", params={"frame": "no-frame"})
+    assert response.status_code == 404
+
+
+async def test_a_legacy_edition_has_no_page_plan(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """The dispatch is not a promise: a legacy paper's edition has no plan to serve."""
+    user = await make_user(session)
+    edition_id, _ = await composed_edition(session, user_id=user, composer="legacy")
+    await auth(client, session, user)
+    response = await client.get(f"/v1/editions/{edition_id}/plan")
+    assert response.status_code == 404
+
+
+async def test_the_plan_route_needs_a_session(client: httpx.AsyncClient) -> None:
+    response = await client.get(f"/v1/editions/{uuid.uuid4()}/plan")
+    assert response.status_code == 401
+
+
+async def test_a_failed_job_reports_its_structured_reason(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """The reader learns why a curated paper failed, not only that it did."""
+    user = await make_user(session)
+    await auth(client, session, user)
+    profile_id = await seed_profile(session, user_id=user)
+    reason = {
+        "kind": "composer",
+        "code": "curated-failed",
+        "params": {"stage": "compose", "error": "flow"},
+    }
+    job_id = await session.scalar(
+        text(
+            "INSERT INTO jobs (user_id, kind, state, payload, last_error, result)"
+            " VALUES (:u, 'compose', 'failed', CAST(:payload AS jsonb), 'curated-failed',"
+            " CAST(:result AS jsonb)) RETURNING id"
+        ),
+        {
+            "u": user,
+            "payload": json.dumps({"profile_id": str(profile_id)}),
+            "result": json.dumps({"reason": reason}),
+        },
+    )
+    await session.commit()
+
+    response = await client.get(f"/v1/jobs/{job_id}")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["status"] == "failed"
+    assert body["error"] == "curated-failed"
+    assert body["reason"] == reason
+
+
+async def test_a_job_that_states_no_reason_reports_none(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """Negative control: a legacy failure has a code and no structured reason."""
+    user = await make_user(session)
+    await auth(client, session, user)
+    profile_id = await seed_profile(session, user_id=user)
+    job_id = await session.scalar(
+        text(
+            "INSERT INTO jobs (user_id, kind, state, payload, last_error)"
+            " VALUES (:u, 'compose', 'failed', CAST(:payload AS jsonb), 'compose_failed')"
+            " RETURNING id"
+        ),
+        {"u": user, "payload": json.dumps({"profile_id": str(profile_id)})},
+    )
+    await session.commit()
+    body = (await client.get(f"/v1/jobs/{job_id}")).json()
+    assert body["error"] == "compose_failed"
+    assert body["reason"] is None

@@ -8,9 +8,13 @@ old one is the same defect wearing a version string.
 
 So the rule lives here, once, and `write_edition` enforces it at the boundary:
 
-- a version that names the intent engine (`intent/<plan schema>`) is written only
-  when that engine's plan is stored on the same row;
+- a version that names an engine which stores a plan (`intent/<schema>`,
+  `curated/<schema>`) is written only when that engine's plan is stored on the same row;
 - a legacy version is written only when no plan is stored.
+
+Which engine stores a plan is one table (`PLAN_PREFIXES`), not a chain of `startswith`
+calls: a third engine adds a line here, and a version naming an engine this code has
+never heard of cannot borrow another engine's rule.
 
 Nothing here composes. One function makes the version from the artifact, one
 checks the pair, and one builds a reason the edition can be read back with.
@@ -22,6 +26,12 @@ from collections.abc import Mapping
 
 INTENT_PREFIX = "intent/"
 """The prefix a version carries when the intent engine composed the edition."""
+
+CURATED_PREFIX = "curated/"
+"""The prefix a version carries when the curated engine composed the edition (ADR-0089)."""
+
+PLAN_PREFIXES = (INTENT_PREFIX, CURATED_PREFIX)
+"""The engines that store a plan on the edition row, and so earn a version naming them."""
 
 REASON_KIND = "composer"
 """`{kind, code, params}`: every reason about *which engine decided* uses this."""
@@ -68,13 +78,13 @@ def plan_index_rows(plan: object) -> int | None:
 
 def check_binding(version: str, plan: Mapping[str, object] | None) -> None:
     """Refuse a version that does not name the engine whose work is stored."""
-    claims_intent = version.startswith(INTENT_PREFIX)
+    engine = next((prefix for prefix in PLAN_PREFIXES if version.startswith(prefix)), None)
     has_plan = plan is not None
-    if claims_intent and not has_plan:
+    if engine is not None and not has_plan:
         raise ComposerBindingError(
-            f"composer_version {version!r} names the intent engine, but no plan is stored"
+            f"composer_version {version!r} names the {engine} engine, but no plan is stored"
         )
-    if has_plan and not claims_intent:
+    if has_plan and engine is None:
         raise ComposerBindingError(
             f"composer_version {version!r} names another engine, but a plan is stored"
         )

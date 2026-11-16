@@ -39,6 +39,7 @@ from app.curated.contracts.page_plan import (
 )
 from app.curated.contracts.style import Style
 from app.curated.critic import rules as critic
+from app.curated.critic.geometry import inset_of
 from app.curated.styles import load_style
 
 #: The style under test. The magazine's, because the frame, the floor and the colour
@@ -210,6 +211,8 @@ def editorial_of(
     rundown: list[tuple[str, list[str]]] | None = None,
     coming_up: list[str] | None = None,
     read: int = 46,
+    watch: int = 0,
+    listen: int = 0,
 ) -> EditorialPlan:
     """A four-item edition: the lead, a row, a pairing and one item still to come."""
     modes = features or {lead: "full"}
@@ -248,7 +251,7 @@ def editorial_of(
         ],
         rundown=[RundownGroup(group_id=group_id, item_ids=ids) for group_id, ids in rows],
         coming_up=ahead,
-        extent=Extent(read=read, watch=0, listen=0),
+        extent=Extent(read=read, watch=watch, listen=listen),
         counts=Counts(
             features=len(modes),
             rundown=sum(len(ids) for _, ids in rows),
@@ -313,8 +316,22 @@ def world_of(
 # --- the fill, so a page can be honestly full ----------------------------------------
 
 
-def filled(n: int, *, left: int = BOTTOM, right: int = BOTTOM, **kwargs: Any) -> Page:
-    """A page whose columns both reach the depth given, in whole lines."""
+# --- the fill, so a page can be honestly full ----------------------------------------
+def content(role: str = "body", section: str = "") -> tuple[int, int]:
+    """The page's content box as (top, foot), by role: a cover and a back cover are taller."""
+    return inset_of(FRAME, role, section)
+
+
+def filled(n: int, *, left: int | None = None, right: int | None = None, **kwargs: Any) -> Page:
+    """A page whose columns both reach the depth given, in whole lines.
+
+    The foot defaults to the page's own content foot: a cover and a back cover print no
+    running head, so their box reaches lower than a body page's (page kit §2, §7.6). The
+    first line still starts at `TOP`, the flow's top, because that is where words print.
+    """
+    _, foot = content(kwargs.get("role", "body"), kwargs.get("section", ""))
+    left = foot if left is None else left
+    right = foot if right is None else right
     primitives: list[Primitive] = []
     for column, bottom in enumerate((left, right)):
         y = TOP
@@ -322,7 +339,7 @@ def filled(n: int, *, left: int = BOTTOM, right: int = BOTTOM, **kwargs: Any) ->
             primitives.append(text(COLS[column], y, w=FRAME.columns_px[column]))
             y += FRAME.line_px
     deepest = max([primitive.y_px + primitive.h_px for primitive in primitives] or [TOP])
-    return page(n, primitives, slack_px=BOTTOM - deepest, **kwargs)
+    return page(n, primitives, slack_px=foot - deepest, **kwargs)
 
 
 def plenty(n: int, **kwargs: Any) -> Page:

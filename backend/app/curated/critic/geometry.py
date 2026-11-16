@@ -76,9 +76,24 @@ def content_area(frame: Frame) -> Box:
     )
 
 
-#: The page roles a frame may print without a running head, so their content is larger:
-#: the cover and the back cover (page kit §7.6). A style states the inset it gives each.
-INSET_KEY = "insets_by_role"
+#: The name the style states each page role's content box under (page kit §2).
+INSET_KEY = "insets"
+#: The page the style calls the back cover while the plan still calls it a body page.
+BACK_ROLE = "back-cover"
+
+
+def inset_of(frame: Frame, role: str, section: str = "") -> tuple[int, int]:
+    """The page's content box as (top, foot), from the style's inset for its role.
+
+    The plan names a back cover as `role="back-cover"`. A plan written before the role
+    existed calls it a body page and names its section `end`, so that reads the back cover's
+    box too. A role with no inset takes the frame's margins, which is a body page.
+    """
+    insets = getattr(frame, INSET_KEY, None) or {}
+    inset = insets.get(BACK_ROLE if section == "end" else role) or insets.get("body")
+    top = inset.top_px if inset is not None else frame.margin_top_px
+    bottom = inset.bottom_px if inset is not None else frame.margin_bottom_px
+    return int(top), int(frame.height_px - bottom)
 
 
 def page_content(frame: Frame, page: Page) -> Box:
@@ -90,11 +105,17 @@ def page_content(frame: Frame, page: Page) -> Box:
     frame does — the same data the pour reads, which keeps the judge and the composer
     looking at one number.
     """
-    insets = getattr(frame, INSET_KEY, None) or {}
-    inset = insets.get(page.role) or {}
-    top = int(inset.get("top_px", frame.margin_top_px))
-    bottom = int(inset.get("bottom_px", frame.margin_bottom_px))
-    return Box(frame.margin_left_px, top, frame.content_px, frame.height_px - top - bottom)
+    top, bottom = inset_of(frame, page.role, page.section)
+    return Box(frame.margin_left_px, top, frame.content_px, bottom - top)
+
+
+def furniture_area(frame: Frame) -> Box:
+    """Where a page's own furniture may print: the content's width on the page's own height.
+    Page kit §2 gives the page foot its own band ("nothing else may enter this band"), so the
+    folio is not inside the content area, which is the flow's box. It still may not leave the
+    page or the left and right margins, and this box is what says so.
+    """
+    return Box(frame.margin_left_px, 0, frame.content_px, frame.height_px)
 
 
 def boxes_of(page: Page) -> list[Box]:

@@ -23,7 +23,8 @@ from app.curated.typeset import Cut, load_cut
 from .errors import FlowError
 from .furniture import contents_page, cover_page, end_panel
 from .furniture.end import Panel
-from .furniture.head import inset
+from .furniture.head import folio, head, inset
+from .pieces import length_label
 from .plan import Edition, page_plan
 from .pour import pour
 from .sections import build
@@ -84,6 +85,7 @@ def _compose_at(
         tables,
         frame_width=frame.content_px,
         column_width=frame.columns_px[0],
+        gutter_px=frame.gutter_px,
         scale=step,
     )
     poured = pour(
@@ -93,7 +95,7 @@ def _compose_at(
         cuts=tables,
         edition=_edition(plan, style),
         offset=offset,
-        reserve_px=_least_room(style) + style.tokens.spacing_px[2],
+        reserve_px=_panel_reserve(style, plan, facts, tables, frame),
     )
     body = list(poured.pages)
     pages = _page_of(body)
@@ -112,6 +114,8 @@ def _compose_at(
             )
         )
     body = _close(style, plan, facts, tables, frame, body)
+    body = [_furnished(style, plan, facts, tables, frame, page) for page in body]
+    front = [_furnished(style, plan, facts, tables, frame, page) for page in front]
     edition = _edition(plan, style)
     composed = page_plan(style, frame, [*front, *body], edition)
     return composed.model_copy(update={"scale_step": step})
@@ -277,7 +281,7 @@ def _back_cover(
         *body,
         Page(
             n=body[-1].n + 1,
-            role="body",
+            role="back-cover",
             section="end",
             stock=True,
             air=True,
@@ -296,6 +300,85 @@ def _back_cover(
             primitives=_shift(panel.primitives, box.top_px - _top(frame)),
         ),
     ]
+
+
+def _furnished(
+    style: Style,
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    cuts: Mapping[str, Cut],
+    frame: Frame,
+    page: Page,
+) -> Page:
+    """The running head and the folio a page prints about itself (page kit §2).
+
+    They stand in the frame's margins - the head in the 51 px band above the flow, the folio
+    34 px above the foot - so they name no item and move no page's flow. A body page's head
+    names the reading section of the first thing it prints and that feature's length; the
+    cover prints the folio alone, because the masthead is its head.
+    """
+    above: list[Primitive] = []
+    if page.role == "body":
+        above = head(
+            style,
+            plan,
+            frame,
+            section=_section_name(style, plan, page),
+            label=_section_label(style, plan, facts, page),
+            cuts=cuts,
+        )
+    below = folio(style, plan, frame, page.n, cuts=cuts)
+    return page.model_copy(update={"primitives": [*above, *page.primitives, *below]})
+
+
+def _section_name(style: Style, plan: EditorialPlan, page: Page) -> str:
+    """The reading section a page's first feature belongs to, or `The rundown` for its rows.
+
+    `flow.js` takes the section from the first item the page prints: a feature's section is
+    the rundown group that names it (`sectionOf`), and every rundown row is tagged
+    `The rundown`. A page whose first content is a row therefore names the rundown.
+    """
+    if not page.feats:
+        return style.labels.get("rundown.title", "The rundown") if page.rids else ""
+    feature = page.feats[0]
+    for group in plan.rundown:
+        if feature in group.features or feature in group.item_ids:
+            return style.labels.get(f"sections.{group.group_id}", group.group_id)
+    return ""
+
+
+def _section_label(
+    style: Style, plan: EditorialPlan, facts: Mapping[str, ItemFacts], page: Page
+) -> str:
+    """The length of the feature the page's head names, in the paper's words (§5)."""
+    if not page.feats:
+        return ""
+    item = facts.get(page.feats[0])
+    return length_label(style, item) if item is not None else ""
+
+
+def _panel_reserve(
+    style: Style,
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    cuts: Mapping[str, Cut],
+    frame: Frame,
+) -> int:
+    """The room the last section's pages hold back for the end panel (§7.6).
+
+    `flow.js` measures the panel in its two page-closing forms and keeps the room of the
+    smaller, plus the 24 px the panel stands under: `reserve = endH + 24`. A style that
+    states the band's least room but no forms' heights still gets that room held back, so a
+    book written before the panel had forms composes.
+    """
+    end = style.pages.end
+    heights = [
+        end_panel(style, plan, facts, cuts, frame, room_px=room).height_px
+        for form, room in (("band", end.min_band_px), ("stack", end.min_stack_px))
+        if form in end.forms and room is not None
+    ]
+    least = min(heights) if heights else _least_room(style)
+    return least + style.tokens.spacing_px[2]
 
 
 def _least_room(style: Style) -> int:

@@ -16,6 +16,7 @@ from ..geometry import (
     OUTSIDE_PX,
     TOLERANCE_PX,
     column_bottoms,
+    furniture_area,
     largest_hole,
     measured_slack,
     page_content,
@@ -47,16 +48,24 @@ SLACK_RECORD_TOLERANCE_PX = 24
 
 
 def frame(ctx: Context) -> list[RuleRow]:
-    """`check.mjs` `frame`: nothing may leave the page's content area (page kit §2)."""
+    """`check.mjs` `frame`: nothing may leave the page's content area (page kit §2).
+
+    One exception, and it is the page kit's own: the page foot has its own band (§2, "nothing
+    else may enter this band"), so the folio prints outside the content area on purpose. It
+    is judged against the page's width instead, where a folio off the page or out of the
+    margins is still a defect.
+    """
     rows: list[RuleRow] = []
     for page in ctx.plan.pages:
         content = page_content(ctx.frame, page)
         for box in ctx.boxes(page):
+            role = box.primitive.role if box.primitive is not None else None
+            area = furniture_area(ctx.frame) if role == "folio" else content
             escaped = (
-                box.x < content.x - OUTSIDE_PX
-                or box.y < content.y - OUTSIDE_PX
-                or box.right > content.right + OUTSIDE_PX
-                or box.bottom > content.bottom + OUTSIDE_PX
+                box.x < area.x - OUTSIDE_PX
+                or box.y < area.y - OUTSIDE_PX
+                or box.right > area.right + OUTSIDE_PX
+                or box.bottom > area.bottom + OUTSIDE_PX
             )
             if escaped:
                 rows.append(_row("frame.outside", page.n, x=box.x, y=box.y, w=box.w, h=box.h))

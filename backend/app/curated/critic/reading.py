@@ -119,11 +119,25 @@ def computed_numbers(editorial: EditorialPlan, facts: Mapping[str, ItemFacts]) -
     return {
         "longest": f"{longest[1]}, {longest[0]} min" if longest else "",
         "shortest": f"{shortest[1]}, {shortest[0]} min" if shortest else "",
-        "in_all": (
-            f"{extent.read} to read, {extent.watch} to watch, "
-            f"{extent.listen} to listen, {ahead} coming up"
-        ),
+        "in_all": in_all_line(extent.read, extent.watch, extent.listen, ahead),
     }
+
+
+def in_all_line(read: int, watch: int, listen: int, coming_up: int) -> str:
+    """The end panel's `In all` line, with every zero cell left out (the owner's D1).
+
+    The cover omits a zero in its own extent line, and the owner decided on 15 November that
+    `In all` follows it: `0 to listen` is not printed. The order is the page kit's — read,
+    watch, listen, coming up — and an edition that counted nothing prints no line at all.
+    `furniture/words.py` prints the other copy of this line; the two must say the same words.
+    """
+    cells = (
+        (read, "to read"),
+        (watch, "to watch"),
+        (listen, "to listen"),
+        (coming_up, "coming up"),
+    )
+    return ", ".join(f"{count} {label}" for count, label in cells if count > 0)
 
 
 def colour_choice(style: Style) -> str:

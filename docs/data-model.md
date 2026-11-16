@@ -43,7 +43,10 @@ users ─┬─ sessions
 
 - `profiles`: user, name, `schedule` (days of week plus local time) and its
 generated `schedule_schema`, `next_compose_at` (indexed; the worker polls it),
-`layout` (current layout JSON) and its generated `layout_schema`, `archived_at`.
+`layout` (current layout JSON) and its generated `layout_schema`, `archived_at`,
+`composer` — which engine composes this paper: `legacy` (the layout engine) or
+`curated` (the magazine engine, ADR-0088/ADR-0089). The default stays `legacy` until
+the cut-over.
 - `profile_sources`: profile, source, **alias**, priority (1 to 5), muted flag.
   Layouts reference *aliases*, never source IDs, which makes shared JSON
   portable.
@@ -83,6 +86,16 @@ generated `schedule_schema`, `next_compose_at` (indexed; the worker polls it),
   composer version, the cut counters, and — since schema 3 — the page the
   edition was composed onto: `page_count`, `geometry` (page size and margins),
   `type_spec`, and `layout_schema` (2 or 3).
+
+  A curated edition fills them differently, and says so rather than pretending: its
+  `frozen_layout` is the **style** it was cut on (name, version, frames) with no
+  `schema` key, so `layout_schema` is NULL — it has no layout. `composer_version` is
+  `curated/<schema>` (today `curated/1`), `composer_plan` holds the edition's editorial
+  plan and the critic's per-frame summary, and the pages themselves are in
+  `edition_page_plans`. `geometry` and `type_spec` stay empty objects.
+  `edition_items` still gets one row per printed item, with **no placement columns**:
+  `item_reads` and the article reader join it, and a row without a page is not a
+  placement (ADR-0089 §5).
 - `edition_items`: placements in this edition, **one row per placement**. Schema
   3 made the row the page: `page` (`A1`, `B2`), `row` and `col` in the page
   grid, `col_span` and `row_span`, `block_key`, `role` (`main`, `filler`,
@@ -112,6 +125,13 @@ generated `schedule_schema`, `next_compose_at` (indexed; the worker polls it),
 
   The item-version FK is **`ON DELETE RESTRICT`**, so retention cannot purge
   anything an edition shows. `user_id` is carried for scoped deletion.
+- `edition_page_plans`: a curated edition's frozen page plan, **one row per frame**
+  (`a4`, `phone`). `page_plan` is the plan contract's own JSON, `schema_version` the
+  number beside it, and `(edition_id, frame_id)` the primary key — so a plan is written
+  once with the edition and never replaced. It lives in its own table because a plan is
+  16 to 139 kB measured on the seven mockup editions, and a second frame is then a row,
+  not a migration. The row dies with its edition and every read is scoped by `user_id`
+  (ADR-0089 §3).
 - `edition_cuts`: *cut* decisions: edition, section, item version, source,
   **title and URL snapshots**, structured reasons. The item-version FK is
   `ON DELETE SET NULL`, so a "why was this cut?" record survives pruning

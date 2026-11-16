@@ -98,23 +98,33 @@ def item_primitives(item: Item, x_px: int, top_px: int, w_px: int) -> tuple[list
 
 
 def _part_primitive(part: Part, item: Item | _NoItem, x_px: int, y_px: int, w_px: int) -> Primitive:
-    """One measured part as the primitive the reader draws."""
+    """One measured part as the primitive the reader draws.
+
+    A part that stands in a head names itself when the block stamped it (a spanning notice
+    head names the item it prints); a part of a column item is named by the item.
+    """
     common = {
         "x_px": x_px,
         "y_px": y_px,
         "w_px": part.w_px or w_px,
         "h_px": part.height_px,
         "tone": part.tone,
-        "item_id": item.item_id,
-        "group_id": item.group_id,
-        "note_n": item.note_n,
+        "item_id": part.item_id or item.item_id,
+        "group_id": part.group_id or item.group_id,
+        "note_n": part.note_n if part.note_n is not None else item.note_n,
     }
     if part.type == "picture":
         return Primitive(type="picture", role="picture", alt=part.alt, **common)
     if part.type == "rule":
         return Primitive(type="rule", role="rule", **common)
     if part.type == "marks":
-        return Primitive(type="marks", role="marks", **common)
+        return Primitive(
+            type="marks",
+            role="marks",
+            marks_filled=part.marks_filled,
+            marks_of=part.marks_of,
+            **common,
+        )
     if part.type == "rows":
         return Primitive(
             type="rows",

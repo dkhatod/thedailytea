@@ -81,8 +81,31 @@
 		style:height={box.height}
 		style:background={palette.ink}
 	></div>
+{:else if primitive.type === 'marks'}
+	<!-- A row of marks, one an episode of the series: those up to this one filled, the rest
+	     open (page kit §5, "previously"). The counts come from the plan; this draws them. -->
+	<div
+		class="curated-marks"
+		data-primitive="marks"
+		data-role={primitive.role}
+		data-filled={primitive.marks_filled}
+		data-of={primitive.marks_of}
+		style:left={box.left}
+		style:top={box.top}
+		style:width={box.width}
+		style:height={box.height}
+		style:color={palette.accent}
+		aria-label={`${primitive.marks_filled} of ${primitive.marks_of}`}
+	>
+		{#each Array.from({ length: primitive.marks_of ?? 0 }, (_, index) => index + 1) as mark (mark)}
+			<span
+				class="curated-mark"
+				class:curated-mark-filled={mark <= (primitive.marks_filled ?? 0)}
+			></span>
+		{/each}
+	</div>
 {:else}
-	<!-- `marks` and `rows` are step 2's primitives; step 1 draws what it needs. -->
+	<!-- `rows` is step 2's primitive; the reader draws what it needs. -->
 	<div
 		class="curated-placeholder"
 		data-primitive={primitive.type}
@@ -146,6 +169,24 @@
 	}
 	.curated-rule {
 		position: absolute;
+	}
+	/* The series' marks: a row of small squares, filled up to this episode and open after
+	   it, in the edition's accent (page kit §5, §6). */
+	.curated-marks {
+		position: absolute;
+		box-sizing: border-box;
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+	.curated-mark {
+		width: 12px;
+		height: 12px;
+		box-sizing: border-box;
+		border: 1px solid currentColor;
+	}
+	.curated-mark-filled {
+		background: currentColor;
 	}
 	.curated-placeholder {
 		position: absolute;

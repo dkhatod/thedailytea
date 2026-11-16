@@ -61,6 +61,18 @@ function whenAt(word) {
   if (word === "Yesterday") return { at: "2026-11-12T07:00:00+00:00", kind: "published" };
   const day = table[word];
   if (day) return { at: `${day}T07:00:00+00:00`, kind: "published" };
+  // A date the fixture prints in full (`Friday 20 November`): the Coming up rows read it,
+  // and §5 says the row carries the date, so it is not dropped for want of a table entry.
+  const dated = /^(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day (\d{1,2}) (\w+)$/.exec(word);
+  const months = {
+    January: 1, February: 2, March: 3, April: 4, May: 5, June: 6,
+    July: 7, August: 8, September: 9, October: 10, November: 11, December: 12,
+  };
+  if (dated && months[dated[2]]) {
+    const month = String(months[dated[2]]).padStart(2, "0");
+    const date = String(Number(dated[1])).padStart(2, "0");
+    return { at: `2026-${month}-${date}T07:00:00+00:00`, kind: "published" };
+  }
   return null;
 }
 

@@ -48,7 +48,7 @@ import logging
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta, tzinfo
+from datetime import date, datetime, tzinfo
 from typing import cast
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -63,7 +63,6 @@ from app.composition.layout import (
 )
 from app.composition.pipeline import (
     CutReason,
-    ItemRef,
 )
 from app.composition.recovery import Revised, recover
 from app.composition.release import release_duplicates
@@ -74,10 +73,13 @@ from app.repositories.editions import (
     EditionWriteRepo,
     PoolCandidate,
     Profile,
-    Source,
 )
+from app.repositories.page_plans import EditionPagePlanRepo
+from app.services import curated_compose
 from app.services.compose_sections import quiet_notes, section_fill
-from app.services.edition_writer import cut_row, item_row, write_edition
+from app.services.edition_header import edition_header
+from app.services.edition_rows import cut_row, item_row
+from app.services.edition_writer import write_edition
 from app.services.selection import Selected, select_sections
 
 logger = logging.getLogger("app.services.compose")
@@ -87,9 +89,6 @@ COMPOSER_VERSION = "8"
 # Global per-edition ceiling (docs/composition.md §2 step 7): editions stay
 # finite. Sections without a cap show everything eligible, up to this.
 MAX_ITEMS_PER_EDITION = 200
-
-# "Fresh" for the source snapshot: the source produced something within a day.
-_FRESH_WINDOW = timedelta(hours=24)
 
 
 @dataclass(frozen=True)
@@ -131,10 +130,14 @@ class Composed:
     # stored edition prints them, so a reader of a past paper also learns that
     # Books had nothing, instead of wondering where it went.
     notes: tuple[Mapping[str, object], ...] = ()
-    # The intent engine's plan, stored beside the layout the reader draws
-    # (ADR-0082). The legacy engine keeps none, and that absence is what makes
+    # The engine's plan, stored beside the layout the reader draws (ADR-0082,
+    # ADR-0089 §4). The legacy engine keeps none, and that absence is what makes
     # `composer_version` a checkable claim instead of a label.
     composer_plan: Mapping[str, object] | None = None
+    # A curated edition's page plans, one per frame (ADR-0089 §3). They are written
+    # with the edition and never updated; the legacy engine keeps none, because its
+    # page is `frozen_layout`.
+    page_plans: Mapping[str, Mapping[str, object]] | None = None
     #: The pin this edition honoured, with the `at` the composer bound to the attempt. Non-null
     #: means the write must spend it in the same transaction (`TASK-DK0334`).
     pin: Mapping[str, object] | None = None
@@ -207,24 +210,12 @@ def _owner_timezone(profile: object) -> tzinfo | None:
         return None
 
 
-def _local_date(now: datetime, schedule: dict) -> date:
-    """The edition's `local_date`: the owner's calendar day, UTC on failure.
-
-    The schedule contract (parsing, DST rules, slot math) is
-    `app.core.schedule` (rule L); here only the calendar day is needed.
-    """
-    try:
-        tz = parse_timezone(schedule["timezone"])
-    except (KeyError, ValueError):
-        return now.astimezone(UTC).date()
-    return now.astimezone(tz).date()
-
-
 class ComposeService:
     """Composes one edition for one paper. The session's transaction is the
     caller's; `compose()` writes everything and returns the edition id."""
 
     def __init__(self, session: AsyncSession) -> None:
+        self._session = session
         self._reads = EditionReadRepo(session)
         self._writes = EditionWriteRepo(session)
 
@@ -280,6 +271,12 @@ class ComposeService:
             else await self._reads.read_profile(profile_id)
         )
         user_id = profile.user_id
+        # The paper selects the engine (ADR-0089 §1). A curated paper's draft layout is
+        # a legacy document the engine does not read, so a preview that carries one
+        # keeps composing the layout it is editing until step 6 replaces that surface;
+        # a compose, and a preview of the paper as it stands, go to the curated engine.
+        if profile.composer == curated_compose.CURATED and layout is None:
+            return await self._curated(profile, now=now, trigger=trigger)
         layout = profile.layout if layout is None else layout
         if fullest or sketch:
             # Both questions are about one section, and a section with no length
@@ -325,7 +322,8 @@ class ComposeService:
         cand_by_version = {cand.ref.item_version_id: cand for cand in (*pool, *copies)}
 
         edition_id = uuid.uuid4()
-        number, local_date, frozen_sources = await self.header(
+        number, local_date, frozen_sources = await edition_header(
+            self._reads,
             profile=profile,
             sources=sources,
             pool=pool,
@@ -611,6 +609,47 @@ class ComposeService:
             type_spec=type_spec.to_json(),
         )
 
+    async def _curated(self, profile: Profile, *, now: datetime, trigger: str) -> Composed:
+        """Decide a curated edition, and hand it to the same writer a legacy one uses.
+
+        The engine's refusal is not caught: a curated paper that cannot be printed fails
+        the job with its reason (ADR-0089 §2). A legacy edition under a `curated` flag
+        would claim an engine that did not draw it, which is worse than no edition.
+        """
+        run = await curated_compose.CuratedComposeService(
+            self._session, user_id=profile.user_id
+        ).run(profile, now=now)
+        plans = run.plans
+        return Composed(
+            edition_id=run.edition_id,
+            profile_id=profile.id,
+            user_id=profile.user_id,
+            number=run.number,
+            local_date=run.local_date,
+            composed_at=now,
+            trigger=trigger,
+            # A curated edition has no legacy layout to freeze, so it freezes the style
+            # it was cut on; `layout_schema` stays NULL because no `schema` key is there.
+            frozen_layout=run.frozen_layout,
+            frozen_sources=run.frozen_sources,
+            composer_version=run.version,
+            item_rows=curated_compose.item_rows(
+                edition_id=run.edition_id, user_id=profile.user_id, plans=plans
+            ),
+            # A curated edition cuts nothing and claims no seen item: the editor's own
+            # history is its memory (last week's paper and reads), not a watermark.
+            cut_rows=[],
+            seen_rows=[],
+            window_cuts=0,
+            seen_cuts=0,
+            page_count=run.page_count,
+            ceiling_cuts=0,
+            geometry={},
+            type_spec={},
+            composer_plan=curated_compose.composer_plan(plans, run.left_out),
+            page_plans=curated_compose.stored_plans(plans),
+        )
+
     async def persist(self, composed: Composed) -> uuid.UUID:
         """Write a decided edition and spend its pin. One transaction, as before.
 
@@ -632,38 +671,8 @@ class ComposeService:
             ).spend(composed.profile_id)
             if not spent:
                 raise PinSpent(attempt=str(composed.pin.get("at") or ""))
-        return await write_edition(self._writes, composed)
-
-    async def header(
-        self,
-        *,
-        profile: Profile,
-        sources: list[Source],
-        pool: list[PoolCandidate],
-        refused: Mapping[str, dict[str, int]],
-        now: datetime,
-    ) -> tuple[int, date, dict[str, dict[str, object]]]:
-        """The edition's number, date and source snapshot. Reads only.
-
-        `refused` is what the pool's paywall gate turned away, per source alias
-        (`app.composition.paywall`): the count is frozen here because the items
-        behind it are, by design, not in the edition. A source with no claim at
-        all is absent from it, so an ordinary feed's snapshot is unchanged.
-        """
-        number = await self._reads.next_edition_number(profile.id)
-        pool_by_source: dict[str, list[ItemRef]] = {}
-        for cand in pool:
-            pool_by_source.setdefault(cand.ref.source_alias, []).append(cand.ref)
-        frozen_sources: dict[str, dict[str, object]] = {
-            s.alias: {
-                "source_id": str(s.source_id),
-                "name": s.name,
-                "priority": s.priority,
-                "fresh": any(
-                    r.clock >= now - _FRESH_WINDOW for r in pool_by_source.get(s.alias, [])
-                ),
-                **({"paywall": refused[s.alias]} if s.alias in refused else {}),
-            }
-            for s in sources
-        }
-        return number, _local_date(now, profile.schedule), frozen_sources
+        return await write_edition(
+            self._writes,
+            composed,
+            page_plans=EditionPagePlanRepo(self._session, user_id=composed.user_id),
+        )

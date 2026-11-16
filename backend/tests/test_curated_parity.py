@@ -53,11 +53,12 @@ EXCEPTIONS = Path(__file__).parent / "curated_fixture" / "parity-exceptions.json
 #: A page-plan role as the baseline states it: only the cover and the contents name one.
 BODY_ROLE = None
 
-#: The pour is the stub one (TASK-DK0373 phase 2): the lead's section and placeholder cover
-#: and contents pages. These tests run and report their diff until lane A lands the sections;
-#: a non-strict mark keeps the report honest instead of skipping them.
+#: The engine's pages still differ from the browser's on what each page holds: round 4 gave
+#: three editions the right page count (nopix, quiet, and watching is one short), and the
+#: membership rows are the next lane-A milestone. A non-strict mark keeps the report honest
+#: instead of skipping the comparison: an edition that reaches parity shows as XPASS.
 needs_engine = pytest.mark.xfail(
-    reason="stub pour: the cover, contents and further sections are lane A's (TASK-DK0373)",
+    reason="membership still differs from the browser (DK0373 round 4: 3 of 7 page counts)",
     strict=False,
 )
 
@@ -101,10 +102,24 @@ def short(item_id: str | None) -> str | None:
     return item_id.rsplit("-", 1)[-1] if item_id else None
 
 
+#: The groups that are pages' references, not the items a page prints: the cover's lead head
+#: and the contents' rows name what the edition prints elsewhere, so a page that carries them
+#: is pointing at an item, not printing it (page kit §5; the owner's decision of 15 November).
+REFERENCE_GROUPS = ("cover:", "contents:")
+
+
 def _row(page: Page, plan_ed: EditorialPlan) -> dict[str, Any]:
     text = [primitive for primitive in page.primitives if primitive.item_id is not None]
-    prints = {owner for p in text if (owner := p.item_id) and p.note_n is None}
-    prints |= {owner for p in page.primitives if (owner := p.item_id) and p.block_index is not None}
+    prints = {
+        owner
+        for p in text
+        if (owner := p.item_id) and p.note_n is None and not _reference(p)
+    }
+    prints |= {
+        owner
+        for p in page.primitives
+        if (owner := p.item_id) and p.block_index is not None and not _reference(p)
+    }
     return {
         "page": page.n,
         "role": page.role if page.role in ("cover", "contents") else BODY_ROLE,
@@ -120,6 +135,11 @@ def _row(page: Page, plan_ed: EditorialPlan) -> dict[str, Any]:
 def _group(primitive: Any) -> str:
     """A primitive's group, without its key: `rundown:read` is a rundown row."""
     return (primitive.group_id or "").split(":", 1)[0]
+
+
+def _reference(primitive: Any) -> bool:
+    """A primitive that points at an item instead of printing it: the cover's and contents'."""
+    return (primitive.group_id or "").startswith(REFERENCE_GROUPS)
 
 
 def test_the_baseline_holds_seven_editions_of_pages() -> None:
@@ -182,7 +202,10 @@ def test_the_projection_reads_the_groups_a_page_prints() -> None:
         n=1,
         role="cover",
         slack_px=0,
-        primitives=[_text("title", item_id=lead, group_id="cover:lead")],
+        primitives=[
+            _text("title", item_id=lead, group_id="cover:lead"),
+            _text("label", item_id="e1", group_id="cover:list"),
+        ],
     )
     plan = PagePlan(
         schema_version="1",
@@ -194,6 +217,7 @@ def test_the_projection_reads_the_groups_a_page_prints() -> None:
     )
     rows = project(plan, _plan_of())
     assert rows[0]["role"] == "cover" and rows[0]["lead"] == "r1"
+    assert rows[0]["items"] == [], "the cover's lead head points at the lead; it prints no item"
     assert rows[1]["role"] is None and rows[1]["lead"] is None
     assert rows[1]["features"] == ["r1"]
     assert rows[1]["items"] == sorted(["r1", "p1", "x1"])

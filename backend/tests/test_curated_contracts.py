@@ -278,6 +278,52 @@ def test_a_primitive_with_a_fractional_pixel_is_refused() -> None:
         )
 
 
+def test_a_marks_primitive_states_the_marks_it_fills_and_draws() -> None:
+    """Page kit §5, "previously": the reader draws the filled marks and the open ones.
+
+    One number without the other is a row of marks that says nothing, and a rule that is
+    not a marks part cannot carry them: the counts are the series' position, not a style.
+    """
+    marks = Primitive(
+        type="marks",
+        x_px=74,
+        y_px=136,
+        w_px=306,
+        h_px=12,
+        role="marks",
+        marks_filled=7,
+        marks_of=12,
+    )
+    assert (marks.marks_filled, marks.marks_of) == (7, 12)
+    for counts in ({"marks_filled": 7}, {"marks_of": 12}):
+        with pytest.raises(ValidationError):
+            Primitive(
+                type="marks", x_px=74, y_px=136, w_px=306, h_px=12, role="marks", **counts
+            )
+    with pytest.raises(ValidationError):
+        Primitive(
+            type="rule",
+            x_px=74,
+            y_px=136,
+            w_px=306,
+            h_px=1,
+            role="rule",
+            marks_filled=7,
+            marks_of=12,
+        )
+    with pytest.raises(ValidationError):
+        Primitive(
+            type="marks",
+            x_px=74,
+            y_px=136,
+            w_px=306,
+            h_px=12,
+            role="marks",
+            marks_filled=13,
+            marks_of=12,
+        )
+
+
 def test_a_style_that_names_an_unmeasured_cut_is_refused() -> None:
     """A cut with no metrics table would break the line count (§2.6)."""
     from app.curated.contracts.rules import ContractError, check_style_fonts

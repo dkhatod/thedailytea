@@ -46,6 +46,7 @@ ROLE_BY_TYPE: dict[str, PrimitiveRole] = {
     "section": "label",
     "group": "label",
     "picture-label": "label",
+    "folio": "folio",
     # The furniture's roles (page kit §5). A display line is a title, a small label is a
     # label, and the words a reader reads are body: the reader picks its face from this.
     "statement": "title",
@@ -113,6 +114,18 @@ class Part:
     finding: Reason | None = None
     """A limit this part met while it was measured (a word cut at the measure): the page
     that prints the part records it, so a broken word is explained and never refused."""
+    grow_to_px: int | None = None
+    """The widest this picture may be drawn (§7.5 step 2, §5a): a head's picture grows into
+    the room its page leaves, up to the kind's `grow` and the slot's own ceiling."""
+    marks_filled: int | None = None
+    marks_of: int | None = None
+    """A marks part's counts: which episode of its series this is, and how long the series is
+    (§5, "previously"). The reader draws that many filled marks and the rest open."""
+    item_id: str | None = None
+    group_id: str | None = None
+    note_n: int | None = None
+    """What this part prints, when it prints something a page must name and it stands in a
+    head: a block that is a spanning head names its item once, as a column item does."""
 
 
 @dataclass(frozen=True)
@@ -321,7 +334,10 @@ def _leaf(
     if primitive.type == "rule":
         return Part("rule", "rule", "ink", "", 0, 0, w_px, 1, glue)
     if primitive.type == "marks":
-        return Part("marks", "marks", "accent", "", 0, 0, w_px, 12, glue)
+        filled, of = _marks(ctx)
+        return Part(
+            "marks", "marks", "accent", "", 0, 0, w_px, 12, glue, marks_filled=filled, marks_of=of
+        )
     if primitive.type == "rows":
         return _rows(style, primitive, ctx, w_px, glue)
     if primitive.type != "text":
@@ -420,7 +436,28 @@ def _picture(
         height_px=round(width * shrink),
         glue_px=glue,
         alt=picture.label,
+        grow_to_px=_grow_to(style, primitive, picture.kind, width),
     )
+
+
+def _grow_to(
+    style: Style, primitive: StylePrimitive, kind: str | None, width: int
+) -> int | None:
+    """The widest a head's picture may become (§7.5 step 2, §5a): its kind's `grow`.
+
+    `flow.js`'s `most = Math.min(ceiling, Math.round(base * GROW[kind]))`: the base is the
+    slot's ideal width, the GROW row is the picture kind's (a photograph 1.15, key art 1.6),
+    and the ceiling is the slot's own `max_px` (the lead 430, a feature notice 400). A
+    picture the size of its column states `scale_step: 0` and never grows.
+    """
+    if primitive.scale_step == 0 or kind is None:
+        return None
+    stretch = style.stretch_for(kind)
+    if stretch is None or stretch.column_fixed:
+        return None
+    base = primitive.ideal_px if primitive.ideal_px is not None else width
+    ceiling = primitive.max_px if primitive.max_px is not None else base
+    return max(min(ceiling, round(base * stretch.grow)), width)
 
 
 def _scaled(style: Style, primitive: StylePrimitive, width: int, scale: float) -> int:
@@ -434,6 +471,21 @@ def _scaled(style: Style, primitive: StylePrimitive, width: int, scale: float) -
     low = primitive.min_px or 0
     high = primitive.max_px if primitive.max_px is not None else width
     return max(low, min(scaled, high))
+
+
+def _marks(ctx: BlockContext) -> tuple[int | None, int | None]:
+    """A marks part's counts, from the item it prints: the episode, and how many there are.
+
+    The row says where the episode stands in its series (§5, "previously"), so it is drawn
+    only for an item that has both numbers and a position inside them; a row of marks with
+    no episode to fill would say nothing.
+    """
+    item = ctx.item
+    if item is None or item.episode is None or item.of is None:
+        return None, None
+    if not 1 <= item.episode <= item.of:
+        return None, None
+    return item.episode, item.of
 
 
 def _shrink(aspect: str | None) -> float:

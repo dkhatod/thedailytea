@@ -15,11 +15,16 @@ the design notes, not hidden here.
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import pytest
+
+from app.curated.contracts.facts import When
 from app.curated.flow.blocks import height_of, render
 from app.curated.flow.book import cuts_for
+from app.curated.flow.errors import FlowError
 from app.curated.flow.furniture import (
     Panel,
     contents_page,
@@ -28,6 +33,7 @@ from app.curated.flow.furniture import (
     foot,
 )
 from app.curated.flow.furniture.head import head, inset
+from app.curated.flow.furniture.words import number_words
 from app.curated.styles import load_style
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
 
@@ -132,6 +138,30 @@ def test_the_end_panel_takes_the_form_the_room_allows() -> None:
     assert _end(style, 600).form == "back"
     assert _end(style, (end.min_stack_px or 0) + 1).form == "stack"
     assert _end(style, (end.min_band_px or 0) + 1).form == "band"
+
+
+def test_in_all_omits_a_zero_cell() -> None:
+    """§5 with the owner's rule of 15 November: `In all` prints no zero cell.
+
+    The cover's own minutes line omits a zero ("omit one that is zero"), and the reference
+    filters its cells the same way. `In all` follows it: an edition with nothing to listen
+    to says `5 to read, 24 to watch, 2 coming up`, never `0 to listen`. The critic's oracle
+    reads the same rule (`critic/reading.py::computed_numbers`).
+    """
+    facts = load_facts()
+    for key, edition in EDITIONS.items():
+        plan = next(p for p in load_editions() if p.edition_id == edition)
+        cells = number_words(plan, facts)["numbers.in_all"].split(", ")
+        extent = plan.extent
+        printed = [
+            value
+            for value in (extent.read, extent.watch, extent.listen, len(plan.coming_up))
+            if value > 0
+        ]
+        assert len(cells) == len(printed), (key, cells)
+        assert not [cell for cell in cells if cell.startswith("0 ")], (key, cells)
+    morning = next(p for p in load_editions() if p.edition_id == EDITIONS["morning"])
+    assert number_words(morning, facts)["numbers.in_all"] == "5 to read, 24 to watch, 2 coming up"
 
 
 def test_the_end_panel_names_the_three_computed_facts() -> None:
@@ -258,6 +288,48 @@ def test_the_coming_up_rows_are_named_rundown_rows() -> None:
         assert body == set(), (key, body)
 
 
+#: The one panel whose words now differ from the browser's, and by how much. The owner's
+#: rule of 15 November drops a zero cell from `In all`, so an edition with nothing to listen
+#: to prints one line fewer than the browser drew — the box is right, the sentence is shorter
+#: (page kit §5; the browser prints group counts there instead).
+SHORTER_BY_PX = {
+    "morning": (
+        15,
+        "`In all` prints no zero cell, so the panel holds one line fewer than the browser",
+    ),
+}
+
+
+def test_a_coming_up_row_prints_its_date() -> None:
+    """§5, "end": a Coming up row is its title, its creator and its date.
+
+    The date is a fact (`When`), and the block names it as `{item.when}`, so the words have to
+    carry it: the row printed an empty column while the furniture kept its own copy of
+    `item_words` that left `when` empty.
+    """
+    style = load_style()
+    plan = _plan("morning")
+    facts = dict(load_facts())
+    item_id = plan.coming_up[0]
+    facts[item_id] = facts[item_id].model_copy(
+        update={"when": When(at=datetime(2026, 11, 20, tzinfo=UTC), kind="starts")}
+    )
+    panel = end_panel(style, plan, facts, cuts_for(style), FRAME, room_px=600)
+    text = " ".join(line.text for part in panel.primitives for line in part.lines)
+    assert "2026-11-20" in text, text
+
+
+def test_the_pages_and_the_pour_read_one_item_s_words() -> None:
+    """One home for an item's slots: `pieces.item_words`, not a partial second copy beside it."""
+    from app.curated.flow import pieces
+    from app.curated.flow.furniture import contents, cover, end, words
+
+    assert cover.item_words is pieces.item_words
+    assert contents.item_words is pieces.item_words
+    assert end.item_words is pieces.item_words
+    assert not hasattr(words, "item_words"), "the furniture's own copy is gone"
+
+
 def test_the_end_panel_is_the_height_the_browser_drew() -> None:
     """Every form, against the panel the browser measured with no height at all.
 
@@ -291,6 +363,10 @@ def test_the_end_panel_is_the_height_the_browser_drew() -> None:
                 style, plan, facts, cuts, FRAME, room_px=rooms[record["form"]], w_px=record["w"]
             )
             assert panel.form == record["form"], f"{key}: {panel.form} != {record['form']}"
+            shorter = SHORTER_BY_PX.get(key)
+            if shorter is not None:
+                assert panel.height_px - record["h"] == -shorter[0], f"{key}: {shorter[1]}"
+                continue
             if abs(panel.height_px - record["h"]) > 3:
                 wrong.append(f"{key} {record['form']} {panel.height_px} != {record['h']}")
     assert seen == len(EDITIONS), "every edition prints one end panel"
@@ -348,15 +424,34 @@ def test_a_box_stated_as_data_wins_over_the_frame_s_margins() -> None:
     assert inset(STYLE, moved, "contents") == body, "the contents is a headed page"
 
 
-def test_a_frame_that_states_no_box_gets_the_mockup_s_from_its_margins() -> None:
-    """A style written before the inset existed still composes: the margins give the box.
+def test_the_phone_frame_states_its_boxes_as_data() -> None:
+    """Both frames state all four boxes, so `inset()` has no arithmetic left in it.
 
-    The phone frame states none, so this is the path it takes (paper.json frames[1]).
+    The phone's numbers are the ones its margins used to give: the head's band is 51 px, so
+    a headed page starts at 96 - 51 = 45 and keeps its 64 px foot; a page with no head runs
+    to the checker's 30 (page kit §2). They are data now (paper.json frames[1]).
+    """
+    phone = next(frame for frame in STYLE.frames if frame.frame_id == "phone")
+    assert set(phone.insets) == {"body", "contents", "cover", "back-cover"}
+    assert (phone.insets["body"].top_px, phone.insets["body"].bottom_px) == (45, 64)
+    assert phone.insets["contents"] == phone.insets["body"], "the contents is a headed page"
+    assert (phone.insets["cover"].top_px, phone.insets["cover"].bottom_px) == (45, 30)
+    assert phone.insets["back-cover"] == phone.insets["cover"], "a back cover is the cover's twin"
+    body = inset(STYLE, phone, "body")
+    assert (body.top_px, body.bottom_px) == (45, 780)
+    assert inset(STYLE, phone, "cover").bottom_px == 814
+
+
+def test_a_frame_that_states_no_box_is_refused() -> None:
+    """A page with no box is a style fault, not a number the composer invents.
+
+    The four numbers are data, so a style that omits one is refused with a named failure
+    rather than composed from the frame's margins: an unstated box used to print a page
+    80 px too high on the cover and nobody saw it.
     """
     bare = FRAME.model_copy(update={"insets": {}})
-    body = inset(STYLE, bare, "body")
-    assert (body.top_px, body.bottom_px) == (56, 1019)
-    assert (inset(STYLE, bare, "cover").bottom_px) == 1093
+    with pytest.raises(FlowError, match="inset"):
+        inset(STYLE, bare, "body")
 
 
 def test_the_running_head_is_the_section_and_a_label_over_a_rule() -> None:
@@ -392,11 +487,18 @@ def test_the_folio_names_the_paper_the_page_and_the_preset() -> None:
         assert primitive.y_px + primitive.h_px <= bottom
 
 
+def _has_contents_page(style, plan) -> bool:
+    """An edition with a contents page says where the rest of the features are."""
+    return len(plan.features) > style.pages.contents.min_features
+
+
 def test_every_edition_s_cover_lists_every_other_feature() -> None:
     """The owner's rule: the cover lists them; the picture gives way, the list does not.
 
-    magazine.html lists four and then says `All 8 features with their pages, page 2`; a short
-    edition lists every other feature and prints no such line.
+    The cover then says `All N features with their pages, page 2` whenever the edition has a
+    contents page, whether or not it dropped a row (the owner's decision, 15 November): the
+    reader finds the rest the same way on every edition that has them. A short edition lists
+    every other feature and prints no such line, because there is no page 2 to point at.
     """
     for key in EDITIONS:
         style = load_style()
@@ -410,8 +512,10 @@ def test_every_edition_s_cover_lists_every_other_feature() -> None:
         listed = [item_id for item_id in others if item_id in printed]
         assert listed == others[: len(listed)], (key, "the list skips a feature")
         text = " ".join(line.text for primitive in page.primitives for line in primitive.lines)
-        if len(others) > len(listed):
-            assert f"All {len(plan.features)} features with their pages" in text, key
+        if _has_contents_page(style, plan):
+            assert f"All {len(plan.features)} features with their pages, page 2" in text, key
+        else:
+            assert "features with their pages" not in text, (key, "a short edition says no line")
         assert page.finding is None, key
 
 

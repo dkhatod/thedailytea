@@ -11,6 +11,7 @@ from __future__ import annotations
 from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import BodyBlock
 from app.curated.contracts.style import Style
+from app.curated.critic.reading import computed_numbers
 from tests.test_curated_critic_fixture import (
     COLS,
     FRAME,
@@ -245,7 +246,7 @@ def test_numbers_reports_a_counted_fact_that_disagrees_with_the_pool() -> None:
     correct = {
         "numbers:longest": "Longest: The a2 title, 30 min",
         "numbers:shortest": "Shortest: The r1 title, 4 min",
-        "numbers:in_all": "In all: 46 to read, 0 to watch, 0 to listen, 0 coming up",
+        "numbers:in_all": "In all: 46 to read",
     }
     wrong = dict(correct)
     wrong["numbers:longest"] = "Longest: The a1 title, 12 min"
@@ -263,6 +264,32 @@ def test_numbers_reports_a_counted_fact_that_disagrees_with_the_pool() -> None:
         "numbers.wrong"
     ]
     assert world_of(pages_for(correct), editorial=edition, facts=facts).codes("numbers") == []
+
+
+def test_in_all_leaves_a_zero_cell_out() -> None:
+    """The owner's D1, 15 November: `0 to listen` is not printed, as the cover leaves it out.
+    The oracle is the critic's copy of the line the end panel prints; `words.py` is the
+    other copy, and the two must agree word for word or the rule reports a real mismatch.
+    """
+    edition = editorial_of(read=31, watch=71, listen=0, coming_up=["c1"])
+    facts = facts_document(edition, a2={"minutes": 30}, r1={"minutes": 4})
+    assert computed_numbers(edition, facts)["in_all"] == ("31 to read, 71 to watch, 1 coming up")
+
+
+def test_in_all_keeps_every_cell_that_is_not_zero() -> None:
+    """Nothing is dropped but a zero: the three kinds and the items still to come all print."""
+    edition = editorial_of(read=46, watch=8, listen=180, coming_up=["c1"])
+    facts = facts_document(edition, a2={"minutes": 30}, r1={"minutes": 4})
+    assert computed_numbers(edition, facts)["in_all"] == (
+        "46 to read, 8 to watch, 180 to listen, 1 coming up"
+    )
+
+
+def test_in_all_is_empty_when_every_cell_is_zero() -> None:
+    """An edition with nothing counted prints no line, and the rule stays quiet about it."""
+    edition = editorial_of(read=0)
+    facts = facts_document(edition, a2={"minutes": 30}, r1={"minutes": 4})
+    assert computed_numbers(edition, facts)["in_all"] == ""
 
 
 def test_numbers_reports_an_end_panel_that_prints_no_numbers() -> None:

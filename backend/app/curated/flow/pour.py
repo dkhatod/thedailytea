@@ -21,9 +21,10 @@ from app.curated.contracts.page_plan import BlockRef, Page, Primitive
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from .blocks import Part
+from .blocks import Part, height_of
 from .columns import Item, fill_column
 from .errors import FlowError
+from .fits import Growable, grow, share_gaps, share_px
 from .pieces import gap
 from .plan import Edition
 from .sections import Section
@@ -49,6 +50,7 @@ class _PageState:
     slack: int = 0
     fit: list = field(default_factory=list)
     finding: Reason | None = None
+    grow: Growable | None = None
     closed: bool = False
 
 
@@ -131,6 +133,7 @@ class _Pour:
         self.page.closed = True
         if not self.page.primitives:
             return
+        self._grow()
         self._filler()
         if len(self.pages) >= self.max_pages:
             raise FlowError(f"the pour passed its bound of {self.max_pages} pages; a rule loops")
@@ -160,7 +163,7 @@ class _Pour:
         if not items and not head:
             return
         starts_fresh = section.starts_page
-        head_height = _stack(head)
+        head_height = height_of(head)
         reserve = self.reserve if last else 0
         mark = self._mark()
         if starts_fresh:
@@ -218,7 +221,7 @@ class _Pour:
                     params={"item_px": items[index].height_px, "page_px": self.bottom - self.top},
                 )
                 taken = _Taken([[items[index]]], index + 1, 1)
-            self._write(taken)
+            self._write(taken, room_px=available)
             fresh = False
             index = taken.end
             while index < len(items) and items[index].kind == "gap":
@@ -278,6 +281,39 @@ class _Pour:
                 return group.head
         raise FlowError(f"the rundown has no group `{label}`")
 
+    def _record_grow(self, head: Sequence[Part], start: int, top_px: int) -> None:
+        """Remember a head's picture that may take the room the page leaves (§7.5 step 2)."""
+        for index, part in enumerate(head):
+            if part.type != "picture" or not part.grow_to_px or not part.height_px:
+                continue
+            if part.grow_to_px <= part.w_px:
+                continue
+            self.page.grow = Growable(
+                picture=start + index,
+                head_from=start,
+                head_to=start + len(head),
+                top_px=top_px + part.y_px,
+                width_px=part.w_px,
+                height_px=part.height_px,
+                grow_to_px=part.grow_to_px,
+            )
+            return
+
+    def _grow(self) -> None:
+        """§7.5 step 2: the picture in the page's head takes the room the page leaves."""
+        if self.page.grow is None:
+            return
+        primitives, moved, record = grow(
+            self.page.primitives,
+            self.page.grow,
+            bottom_px=self.bottom,
+            line_px=self.frame.line_px,
+        )
+        self.page.primitives = primitives
+        self.page.y += moved
+        if record is not None:
+            self.page.fit.append(record)
+
     def _filler(self) -> None:
         """A page that falls short starts the rundown rows of its own group (§7.4 step 6).
 
@@ -327,6 +363,8 @@ class _Pour:
             return False
         if len(self.page.primitives) <= mark.primitives:
             return False
+        if self.page.grow is not None and self.page.grow.head_from >= mark.primitives:
+            self.page.grow = None
         del self.page.primitives[mark.primitives :]
         # What the head claimed about its page goes with it: a feature, row or note the page
         # no longer prints must not be named on it. A page that kept the claim printed the
@@ -349,13 +387,21 @@ class _Pour:
             )
             self.page.y += self.style.tokens.spacing_px[2]
         if section.head:
+            start = len(self.page.primitives)
             self.page.primitives.extend(head_primitives(section.head, self.frame, self.page.y))
+            self._record_grow(section.head, start, self.page.y)
             self._limit(section.head)
-            self.page.y += _stack(section.head)
+            self.page.y += height_of(section.head)
         self.page.section = self.page.section or section.section_id
-        for item_id in section.features:
-            if item_id not in self.page.feats:
-                self.page.feats.append(item_id)
+        # A feature a section's *head* prints is counted here, because a head is not a column
+        # item and the collector never sees it. A section with no head stamps nothing: its
+        # items carry their own feature, and a mixed stream's later features belong on the
+        # page they print on, not on the page their section began (`flow.js`'s `feat(x.f)`
+        # runs per item placed, and `_collect` is that).
+        if section.head:
+            for item_id in section.features:
+                if item_id not in self.page.feats:
+                    self.page.feats.append(item_id)
         # The rids are not stamped here: a rundown row counts on the page it prints on, which
         # `_collect` records. Stamping the section's rows at its head put every row of a
         # rundown that runs onto a further page on its first page, and the contents printed
@@ -414,11 +460,21 @@ class _Pour:
                 self.page.finding = part.finding
                 return
 
-    def _write(self, taken: _Taken) -> None:
-        """Write what a fill took as one column of primitives per column."""
+    def _write(self, taken: _Taken, *, room_px: int = 0) -> None:
+        """Write what a fill took as one column of primitives per column.
+
+        `room_px` is the room the page had when it took the items: a column shorter than
+        that spreads what is left between its gaps (§7.5 step 1, `_share_gaps`). A fill
+        that makes the two columns level passes none, because `flow.js` passes 0 there.
+        """
         x = self.frame.margin_left_px
         deepest = self.page.y
-        for column, width in zip(taken.placed, self.column_widths, strict=True):
+        for number, (column, width) in enumerate(
+            zip(taken.placed, self.column_widths, strict=True), start=1
+        ):
+            column, shared = share_gaps(column, room_px, share_px(self.style), number)
+            if shared is not None:
+                self.page.fit.append(shared)
             primitives, bottom = column_primitives(list(column), x, self.page.y, width)
             self.page.primitives.extend(primitives)
             deepest = max(deepest, bottom)
@@ -497,11 +553,6 @@ class _Taken:
     placed: list[list[Item]]
     end: int
     items_placed: int
-
-
-def _stack(parts: Sequence[Part]) -> int:
-    """A stacked run of parts' height, with the glue the style puts between them."""
-    return sum(part.glue_px + part.height_px for part in parts)
 
 
 def _rule_primitive(frame: Frame, y_px: int) -> Primitive:

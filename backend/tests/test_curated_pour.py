@@ -85,8 +85,19 @@ def bottom() -> int:
 
 
 def slack_of(page) -> int:
-    """What a page leaves at its foot, measured off the primitives it prints."""
-    deepest = max((p.y_px + p.h_px for p in page.primitives), default=frame().margin_top_px)
+    """What a page leaves at its foot, measured off the primitives it prints.
+
+    The running head and the folio stand in the frame's margins, not in the flow: the head
+    is above the flow's top and the folio below its foot, so neither is content to measure.
+    """
+    deepest = max(
+        (
+            p.y_px + p.h_px
+            for p in page.primitives
+            if p.role != "folio" and p.y_px >= frame().margin_top_px
+        ),
+        default=frame().margin_top_px,
+    )
     return max(bottom() - deepest, 0)
 
 
@@ -197,6 +208,122 @@ def test_a_page_that_starts_a_pairing_counts_the_feature_not_the_paired_item() -
     assert [page.feats for page in poured.pages] == [["f1"]]
 
 
+def test_a_full_column_shares_its_leftover_room_between_its_gaps() -> None:
+    """§7.5 step 1 (`flow.js`'s `pushCols` limit): a column shorter than the page spreads the rest.
+
+    The browser's page must be as full as it can be: a column that ends above the foot gives
+    its leftover room to the gaps in it, six pixels a gap and no more, and a rule 24. Our
+    columns ended where their items ended, so every page read emptier than the browser's and
+    the edition-wide search read the wrong slack (nopix, reading and morning's page counts).
+    """
+    poured = at(
+        section(box(350), gap(12), box(350), gap(12), box(350), gap(12), box(350),
+                gap(12), box(350), gap(12), box(350)),
+        section(box(24)),
+    )
+    page = poured.pages[0]
+    top = frame().margin_top_px
+    # Both columns hold two boxes and one gap: 712 px of items, 200 px to spare, one gap.
+    # Six pixels of the room go into each gap, which is what the page reads as full.
+    second_box = 350 + 12 + 6
+    for column in range(2):
+        x = column_x(page, column)
+        boxes = sorted(
+            p.y_px for p in page.primitives if p.type == "text" and p.x_px == x and p.w_px == 306
+        )
+        assert boxes == [top, top + second_box], (column, boxes)
+    shared = [record for record in page.fit if record.step == 1]
+    assert [record.params["shared_px"] for record in shared] == [6, 6], shared
+
+
+def test_a_gap_grows_by_six_pixels_and_no_more() -> None:
+    """§7.5 step 1's limit: six pixels a gap, even when the column leaves much more.
+
+    The move spends spare room on the gaps, but it may not stretch a page's spacing to fill
+    it: the four spacing values of §7.1 stay recognisable, so a column with 200 px to spare
+    and one gap gains 6 px, not 200. Falsifier: a gap taller than its own height plus six.
+    """
+    poured = at(
+        section(box(350), gap(12), box(350), box(350), box(350), box(350)),
+        section(box(24)),
+    )
+    page = poured.pages[0]
+    top = frame().margin_top_px
+    x = column_x(page, 0)
+    boxes = sorted(p.y_px for p in page.primitives if p.type == "text" and p.x_px == x)
+    assert boxes[:2] == [top, top + 350 + 12 + 6], boxes
+    shared = [record for record in page.fit if record.step == 1]
+    assert [record.params["shared_px"] for record in shared] == [6], shared
+
+
+def test_a_page_never_prints_past_its_foot_when_a_gap_grows() -> None:
+    """§7.5 step 1 shares only the room the page has: the share never passes the foot.
+
+    A page with three pixels to spare shares three, not six: `flow.js` takes the slack over
+    what the gaps could hold, so the last box ends exactly on the foot. A wrong share prints
+    a box two or three pixels over the foot, which is what the browser never draws.
+    """
+    poured = at(
+        section(
+            box(300),
+            gap(12),
+            box(297),
+            box(300),
+            box(300),
+            box(300),
+            box(300),
+            box(300),
+        ),
+        section(box(24)),
+    )
+    page = poured.pages[0]
+    assert page.slack_px == 0, page.slack_px
+    assert all(p.y_px + p.h_px <= bottom() for p in page.primitives)
+    deepest = max(p.y_px + p.h_px for p in page.primitives if p.x_px == column_x(page, 0))
+    assert deepest == bottom(), deepest
+
+
+def test_a_picture_in_a_head_grows_into_the_room_a_page_leaves() -> None:
+    """§7.5 step 2 (`flow.js`'s `close`): a head's picture takes the room a page leaves.
+
+    "Fluff up an album cover ... make artistic statements with the space we have" (owner). A
+    page that ends short spends the room on the picture in its head first: the picture keeps
+    its aspect, grows until the page is nearly full or its ceiling stops it, and everything
+    under it moves down by what it took. Without it every page kept its whole slack, so the
+    edition-wide search read a page emptier than the browser's and quiet printed two pages
+    where the browser printed three.
+    """
+    head = (picture_part(352, 235, grow_to=405),)
+    poured = at(
+        section(box(300), gap(12), box(300), box(300), gap(12), box(300), head=head),
+        section(box(24)),
+    )
+    page = poured.pages[0]
+    grown = next(p for p in page.primitives if p.type == "picture")
+    assert (grown.w_px, grown.h_px) == (405, 270), (grown.w_px, grown.h_px)
+    assert page.slack_px == slack_of(page)
+    assert page.slack_px < 40, page.slack_px
+    moves = [record for record in page.fit if record.step == 2]
+    assert [record.params["grown_px"] for record in moves] == [35], moves
+
+
+def test_a_picture_that_may_not_grow_is_left_at_its_width() -> None:
+    """§7.5 step 2's limit: a picture a style gives no growth keeps the room as slack.
+
+    The move is the style's, not a rule of the pour: a picture at its ceiling, or one no
+    `picture_stretch` row describes, stays where the block drew it and the page records the
+    room it left (§7.5 step 5), so a page that may not fill itself says so.
+    """
+    head = (picture_part(352, 235, grow_to=352),)
+    poured = at(
+        section(box(300), gap(12), box(300), box(300), gap(12), box(300), head=head),
+        section(box(24)),
+    )
+    grown = next(p for p in poured.pages[0].primitives if p.type == "picture")
+    assert (grown.w_px, grown.h_px) == (352, 235)
+    assert not [record for record in poured.pages[0].fit if record.step == 2]
+
+
 def test_a_page_that_falls_short_starts_the_rundown_rows_of_its_own_group() -> None:
     """§7.4 step 6 (`flow.js`'s `filler()`): the last line of a short page is not white space.
 
@@ -254,6 +381,21 @@ def _part(height_px: int, lines: tuple[TextLine, ...] = ()) -> Part:
         w_px=frame().columns_px[0],
         height_px=height_px,
         lines=lines,
+    )
+
+
+def picture_part(width_px: int, height_px: int, *, grow_to: int) -> Part:
+    """A picture in a head: its drawn box, and the widest the style lets it become."""
+    return Part(
+        type="picture",
+        role="picture",
+        tone="ink",
+        cut="",
+        size_px=0,
+        line_px=0,
+        w_px=width_px,
+        height_px=height_px,
+        grow_to_px=grow_to,
     )
 
 

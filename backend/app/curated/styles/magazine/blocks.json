@@ -142,14 +142,165 @@
             },
             {
               "type": "picture",
-              "min_px": 230,
+              "min_px": 264,
               "ideal_px": 352,
               "max_px": 430,
               "glue": {
-                "min_px": 14,
-                "ideal_px": 14,
-                "max_px": 14
+                "min_px": 24,
+                "ideal_px": 24,
+                "max_px": 24
               }
+            }
+          ]
+        }
+      ]
+    },
+    "lead-head-square": {
+      "needs": [
+        "title",
+        "creator"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "lead-title",
+              "text": "{item.title}"
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{item.creator}  {item.length}",
+              "glue": {
+                "min_px": 10,
+                "ideal_px": 10,
+                "max_px": 10
+              }
+            },
+            {
+              "type": "text",
+              "style": "deck",
+              "text": "{item.deck}",
+              "glue": {
+                "min_px": 10,
+                "ideal_px": 10,
+                "max_px": 10
+              }
+            },
+            {
+              "type": "picture",
+              "min_px": 218,
+              "ideal_px": 290,
+              "max_px": 430,
+              "glue": {
+                "min_px": 24,
+                "ideal_px": 24,
+                "max_px": 24
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "lead-head-tall": {
+      "needs": [
+        "title",
+        "creator"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "lead-title",
+              "text": "{item.title}"
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{item.creator}  {item.length}",
+              "glue": {
+                "min_px": 10,
+                "ideal_px": 10,
+                "max_px": 10
+              }
+            },
+            {
+              "type": "text",
+              "style": "deck",
+              "text": "{item.deck}",
+              "glue": {
+                "min_px": 10,
+                "ideal_px": 10,
+                "max_px": 10
+              }
+            },
+            {
+              "type": "picture",
+              "min_px": 172,
+              "ideal_px": 230,
+              "max_px": 430,
+              "glue": {
+                "min_px": 24,
+                "ideal_px": 24,
+                "max_px": 24
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "lead-rail": {
+      "needs": [],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "rule",
+              "glue": {
+                "min_px": 12,
+                "ideal_px": 12,
+                "max_px": 12
+              }
+            },
+            {
+              "type": "row",
+              "shares": [
+                20,
+                0
+              ],
+              "gap_px": 8,
+              "children": [
+                {
+                  "type": "text",
+                  "style": "note-number",
+                  "text": "{note.n}"
+                },
+                {
+                  "type": "stack",
+                  "children": [
+                    {
+                      "type": "text",
+                      "style": "note",
+                      "text": "{note.sentence}"
+                    },
+                    {
+                      "type": "text",
+                      "style": "setby",
+                      "text": "{note.control}",
+                      "glue": {
+                        "min_px": 2,
+                        "ideal_px": 2,
+                        "max_px": 2
+                      }
+                    }
+                  ]
+                }
+              ]
             }
           ]
         }
@@ -325,7 +476,12 @@
                     {
                       "type": "text",
                       "style": "meta",
-                      "text": "Episode {item.episode} of {item.of}"
+                      "text": "{episode.of}"
+                    },
+                    {
+                      "type": "text",
+                      "style": "meta",
+                      "text": "{episode.part}"
                     }
                   ]
                 },
@@ -500,12 +656,22 @@
             {
               "type": "text",
               "style": "meta",
-              "text": "Episode {item.episode} of {item.of}"
+              "text": "{episode.of}",
+              "glue": {
+                "min_px": 6,
+                "ideal_px": 6,
+                "max_px": 6
+              }
             },
             {
               "type": "text",
               "style": "meta",
-              "text": "Part {reason.prev} printed {reason.prev_date}"
+              "text": "{episode.part}",
+              "glue": {
+                "min_px": 6,
+                "ideal_px": 6,
+                "max_px": 6
+              }
             }
           ]
         }

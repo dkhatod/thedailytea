@@ -24,7 +24,7 @@ export type PrimitiveRole =
 	| 'marks'
 	| 'row';
 
-export type PageRole = 'cover' | 'contents' | 'body';
+export type PageRole = 'cover' | 'contents' | 'body' | 'back-cover';
 
 /** One line, already broken by the composer, with its measured width. */
 export interface TextLine {
@@ -50,6 +50,9 @@ export interface Primitive {
 	note_n?: number | null;
 	group_id?: string | null;
 	alt?: string | null;
+	/** A marks part's counts: the filled marks, and how many it draws (page kit §5). */
+	marks_filled?: number | null;
+	marks_of?: number | null;
 	/** Which palette slot this draws in (step 2, DK0373): a slot, never a hex. */
 	tone?: Tone;
 }

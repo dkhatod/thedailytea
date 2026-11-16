@@ -605,7 +605,11 @@
         "name": "Studio Kiln"
       },
       "language": "en",
-      "text_extent": "full"
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-20T07:00:00+00:00",
+        "kind": "airs"
+      }
     },
     "m-u2": {
       "schema_version": "1",
@@ -619,7 +623,11 @@
         "name": "Pier Nine"
       },
       "language": "en",
-      "text_extent": "full"
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-15T07:00:00+00:00",
+        "kind": "airs"
+      }
     },
     "d-reading-r1": {
       "schema_version": "1",
@@ -2813,7 +2821,11 @@
         "name": "Tamarind Studio"
       },
       "language": "en",
-      "text_extent": "full"
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-20T07:00:00+00:00",
+        "kind": "airs"
+      }
     },
     "d-heavy-hu2": {
       "schema_version": "1",
@@ -2827,7 +2839,11 @@
         "name": "Pier & Pine"
       },
       "language": "en",
-      "text_extent": "full"
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-15T07:00:00+00:00",
+        "kind": "airs"
+      }
     },
     "d-heavy-hu3": {
       "schema_version": "1",
@@ -2841,7 +2857,11 @@
         "name": "Fen & Field"
       },
       "language": "en",
-      "text_extent": "full"
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-18T07:00:00+00:00",
+        "kind": "airs"
+      }
     },
     "d-heavy-hu4": {
       "schema_version": "1",
@@ -2855,7 +2875,11 @@
         "name": "Tamarind Studio"
       },
       "language": "en",
-      "text_extent": "full"
+      "text_extent": "full",
+      "when": {
+        "at": "2026-11-27T07:00:00+00:00",
+        "kind": "airs"
+      }
     },
     "d-heavy-hu5": {
       "schema_version": "1",
@@ -2869,7 +2893,11 @@
         "name": "The Long Shore"
       },
       "language": "en",
-      "text_extent": "full"
+      "text_extent": "full",
+      "when": {
+        "at": "2026-12-05T07:00:00+00:00",
+        "kind": "airs"
+      }
     },
     "d-nopix-n1": {
       "schema_version": "1",

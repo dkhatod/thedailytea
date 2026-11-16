@@ -41,7 +41,8 @@ PrimitiveRole = Literal[
 ]
 
 #: The parts of an edition that are whole pages rather than sections (page kit §5).
-PageRole = Literal["cover", "contents", "body"]
+#: `back-cover` is the end panel's own page when it cannot close the last body page (§7.6).
+PageRole = Literal["cover", "contents", "body", "back-cover"]
 
 
 
@@ -111,6 +112,30 @@ class Primitive(CuratedModel):
     tone: Tone = Field(default="ink", description="Which palette slot this draws in.")
     group_id: str | None = Field(default=None, description="The block group this run belongs to.")
     alt: str | None = Field(default=None, description="The words a picture or placeholder prints.")
+    marks_filled: Annotated[int, Field(ge=1)] | None = Field(
+        default=None,
+        description="A marks part's filled marks: which episode of its series this is (§5).",
+    )
+    marks_of: Annotated[int, Field(ge=1)] | None = Field(
+        default=None, description="How many marks a marks part draws: the series' length (§5)."
+    )
+
+    @model_validator(mode="after")
+    def _marks_state_their_counts(self) -> Self:
+        """One rule: a marks part states both numbers or neither, and nothing else does.
+
+        A reader draws the filled marks and the open ones, so one number without the other
+        is a drawing nobody can make: the page would print a row of marks that says nothing
+        about where in the series the item stands (§5, "previously").
+        """
+        stated = self.marks_filled is not None or self.marks_of is not None
+        if stated and self.type != "marks":
+            raise ValueError(f"a {self.type} primitive cannot state marks")
+        if stated and (self.marks_filled is None or self.marks_of is None):
+            raise ValueError("a marks primitive states both its filled and its total marks")
+        if stated and self.marks_filled > self.marks_of:  # type: ignore[operator]
+            raise ValueError("a marks part cannot fill more marks than it draws")
+        return self
 
     @model_validator(mode="after")
     def _text_holds_lines(self) -> Self:

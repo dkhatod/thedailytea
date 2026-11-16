@@ -65,13 +65,64 @@ def test_every_feature_prints_in_exactly_one_section(edition: str) -> None:
 
 @pytest.mark.parametrize("edition", KEYS)
 def test_notes_are_numbered_once_through_the_edition(edition: str) -> None:
-    """§5: one note for each reason, numbered 1..N in the order the pages print them."""
+    """§5: one note for each reason, numbered 1..N in the order the pages print them.
+
+    A note stands either in its section's stream or beside the lead's picture in the head's
+    rail, so both are read here; the number is what names it, and it is written once.
+    """
     built = build(edition)
     reasons = sum(len(feature.reasons) for feature in _plan(edition).features)
-    numbers = [
-        item.note_n for section in built for item in section.items if item.note_n is not None
-    ]
+    numbers: list[int] = []
+    for section in built:
+        numbers += [part.note_n for part in section.head if part.note_n is not None]
+        numbers += [item.note_n for item in section.items if item.note_n is not None]
     assert numbers == list(range(1, reasons + 1))
+
+
+@pytest.mark.parametrize("edition", ["heavy", "watching"])
+def test_a_notice_s_head_states_the_marks_of_its_series(edition: str) -> None:
+    """§5, "previously": a row of marks, one an episode, filled up to this one.
+
+    The row is a `marks` part, which drew a blank rule until the plan could state its
+    counts: the reader needs both the filled marks and the total, and they come from the
+    episode's facts, never from a style (the owner's decision of 15 November).
+    """
+    from app.curated.flow.blocks import BlockContext, render
+    from app.curated.flow.furniture.words import previously_words
+    from app.curated.flow.pieces import item_words
+
+    facts = load_facts()
+    episode = next(
+        it for it in facts.values() if it.episode is not None and it.of is not None
+    )
+    style = load_style()
+    block = style.sections["notices"].head_blocks.get(episode.kind, "notice-episode")
+    parts = render(
+        style,
+        block,
+        BlockContext(
+            values={**item_words(style, episode), **previously_words(style, episode, [])},
+            item=episode,
+        ),
+        646,
+        cuts(),
+    )
+    marks = next(part for part in parts if part.type == "marks")
+    assert (marks.marks_filled, marks.marks_of) == (episode.episode, episode.of)
+
+    # And the plan a composed edition prints carries the same two numbers.
+    from app.curated.flow import compose
+
+    plan_ed = next(e for e in load_editions() if e.edition_id == EDITIONS[edition])
+    plan = compose(style=style, plan=plan_ed, facts=facts, frame_id="a4")
+    drawn = [
+        p for page in plan.pages for p in page.primitives if p.type == "marks"
+    ]
+    assert drawn, f"{edition}: no page draws a marks row"
+    assert all(
+        p.marks_filled is not None and p.marks_of is not None and p.marks_filled <= p.marks_of
+        for p in drawn
+    ), [(p.marks_filled, p.marks_of) for p in drawn]
 
 
 @pytest.mark.parametrize("edition", KEYS)

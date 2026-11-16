@@ -21,8 +21,9 @@ from app.curated.contracts.page_plan import Primitive
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
+from ..pieces import item_words
 from .page import render, side_by_side, stack, written
-from .words import NUMBER_KEYS, edition_words, fact, item_words, number_words
+from .words import NUMBER_KEYS, edition_words, fact, number_words
 
 
 @dataclass(frozen=True)

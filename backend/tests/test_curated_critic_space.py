@@ -15,6 +15,7 @@ from tests.test_curated_critic_fixture import (
     PLENTY,
     STYLE,
     TOP,
+    content,
     filled,
     page,
     plenty,
@@ -105,7 +106,8 @@ def test_slack_reports_a_record_that_disagrees_with_the_page() -> None:
 
 def test_slack_leaves_a_breathing_page_to_the_air_rule() -> None:
     """A breathing page's foot is `air`'s business, so the one-sixth limit is not its."""
-    cover = page(1, [text(LEFT, TOP)], role="cover", air=True, slack_px=BOTTOM - TOP - 24)
+    top, foot = content("cover")
+    cover = page(1, [text(LEFT, top)], role="cover", air=True, slack_px=foot - top - 24)
     assert world_of([cover, plenty(2)]).codes("slack") == []
 
 
@@ -165,6 +167,27 @@ def test_slack_treats_a_record_within_a_line_as_the_same_foot() -> None:
     assert world_of([far, plenty(2)]).codes("slack") == ["slack.record"]
 
 
+def test_the_folio_prints_in_the_page_foots_own_band() -> None:
+    """Page kit §2 gives the page foot its own band, and the folio is allowed in it.
+    The critic charges the flow's box for everything else, so a folio under the flow is not
+    an escape; a folio off the page or past the margins still is.
+    """
+    _, foot = content("body")
+    folio = text(LEFT, foot + 40, role="folio", words="The Daily Tea")
+    assert world_of([page(1, [folio, text(LEFT, TOP)]), plenty(2)]).codes("frame") == []
+    off_page = text(LEFT, FRAME.height_px - 4, role="folio", words="The Daily Tea")
+    assert world_of([page(1, [off_page]), plenty(2)]).codes("frame") == ["frame.outside"]
+    in_the_margin = text(4, foot + 40, role="folio", words="The Daily Tea")
+    assert world_of([page(1, [in_the_margin]), plenty(2)]).codes("frame") == ["frame.outside"]
+
+
+def test_a_body_text_in_the_foot_band_is_still_outside_the_content() -> None:
+    """The band is the folio's, not anyone's: prose under the flow is the defect it was."""
+    _, foot = content("body")
+    prose = text(LEFT, foot + 40, words="a line under the flow")
+    assert world_of([page(1, [prose]), plenty(2)]).codes("frame") == ["frame.outside"]
+
+
 def test_air_lets_a_back_cover_breathe() -> None:
     """Page kit §7.6: the end panel may take a page of its own, and that page may breathe."""
     pages = [
@@ -178,17 +201,45 @@ def test_air_lets_a_back_cover_breathe() -> None:
 
 
 def test_frame_judges_a_cover_against_its_own_inset() -> None:
-    """Page kit §7.6: the cover prints no running head, so its content starts higher."""
-    inset = {"top_px": 56, "bottom_px": 30}
-    frames = [
-        frame.model_copy(update={"insets_by_role": {"cover": inset}})
-        if frame.frame_id == FRAME.frame_id
-        else frame
-        for frame in STYLE.frames
-    ]
-    style = STYLE.model_copy(update={"frames": frames})
+    """Page kit §7.6: the cover prints no running head, so its content starts higher.
+    The inset is the style's data (`Frame.insets`, keys = page roles), so the critic reads
+    the same number the pour does and no cover primitive is charged to the margins.
+    """
     cover = page(1, [text(LEFT, 56)], role="cover", air=True)
-    assert world_of([cover, plenty(2)], style=style).codes("frame") == []
+    assert world_of([cover, plenty(2)]).codes("frame") == []
     higher = page(1, [text(LEFT, 50)], role="cover", air=True)
-    assert world_of([higher, plenty(2)], style=style).codes("frame") == ["frame.outside"]
-    assert world_of([cover, plenty(2)]).codes("frame") == ["frame.outside"]
+    assert world_of([higher, plenty(2)]).codes("frame") == ["frame.outside"]
+    bare = STYLE.model_copy(
+        update={
+            "frames": [
+                frame.model_copy(update={"insets": {}})
+                if frame.frame_id == FRAME.frame_id
+                else frame
+                for frame in STYLE.frames
+            ]
+        }
+    )
+    assert world_of([cover, plenty(2)], style=bare).codes("frame") == ["frame.outside"]
+
+
+def test_the_end_panel_is_judged_inside_the_back_covers_box() -> None:
+    """The plan calls the back cover a body page and names its section `end`.
+    The style's back-cover inset is the box it prints in (page kit §7.6), so the end
+    panel's deeper foot is not charged to the body's margins.
+    """
+    _, foot = content("body", "end")
+    deep = foot - 30  # below the body's foot, inside the back cover's
+    back = page(2, [text(LEFT, deep)], role="body", section="end")
+    assert world_of([plenty(1), back]).codes("frame") == []
+    body = page(2, [text(LEFT, deep)], role="body", section="lead")
+    assert world_of([plenty(1), body]).codes("frame") == ["frame.outside"]
+
+
+def test_the_plan_names_the_back_cover_as_a_role_too() -> None:
+    """`PageRole` has `back-cover`, so the newer plan needs no section heuristic."""
+    _, foot = content("body")
+    deep = foot + 20  # below the body's foot, inside the back cover's
+    back = page(2, [text(LEFT, deep)], role="back-cover")
+    assert world_of([plenty(1), back]).codes("frame") == []
+    body = page(2, [text(LEFT, deep)], role="body")
+    assert world_of([plenty(1), body]).codes("frame") == ["frame.outside"]

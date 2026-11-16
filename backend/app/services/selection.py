@@ -45,7 +45,7 @@ from app.core.papers import DEFAULT_WINDOW
 from app.rankers import RankContext, get_ranker
 from app.repositories.editions import PoolCandidate, Source
 from app.services.archive import fill as fill_archive
-from app.services.edition_writer import cut_row
+from app.services.edition_rows import cut_row
 
 # Global per-edition ceiling (docs/composition.md §2 step 7): editions stay
 # finite. Sections without a cap show everything eligible, up to this.

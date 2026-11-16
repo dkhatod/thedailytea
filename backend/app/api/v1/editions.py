@@ -42,10 +42,13 @@ from app.schemas.editions import (
 from app.schemas.jobs import (
     FailedPaperJobResponse,
     FailedPaperJobsResponse,
+    JobFailureReason,
     JobStatusResponse,
 )
+from app.schemas.page_plans import EditionPagePlanResponse
 from app.services.compose import Composed, ComposeService
 from app.services.composer_record import plan_index_rows
+from app.services.edition_plans import page_plan as stored_page_plan
 from app.services.editions import list_editions as query_editions
 from app.services.editions import quiet_sections
 from app.services.job_lifecycle import active_state_literals
@@ -303,13 +306,19 @@ async def get_job(
     user: auth_service.AuthenticatedUser = Depends(require_user),
 ) -> JobStatusResponse:
     row = await session.execute(
-        text("SELECT state, last_error FROM jobs WHERE id = :id AND user_id = :u"),
+        text("SELECT state, last_error, result FROM jobs WHERE id = :id AND user_id = :u"),
         {"id": job_id, "u": user.id},
     )
     record = row.mappings().first()
     if record is None:
         raise NotFoundError("job")
-    return JobStatusResponse(status=record["state"], error=record["last_error"])
+    result = record["result"] if isinstance(record["result"], dict) else {}
+    reason = result.get("reason")
+    return JobStatusResponse(
+        status=record["state"],
+        error=record["last_error"],
+        reason=JobFailureReason(**reason) if isinstance(reason, dict) else None,
+    )
 
 
 @router.get("/profiles/{profile_id}/editions")
@@ -408,6 +417,36 @@ async def get_edition(
         notes=cast("list[EditionNote]", edition["notes"] or []),
     )
     return await _etag_body(body.model_dump(mode="json"), _IMMUTABLE_CACHE)
+
+
+@router.get(
+    "/editions/{edition_id}/plan",
+    response_model=EditionPagePlanResponse,
+)
+async def get_edition_plan(
+    edition_id: uuid.UUID,
+    frame: str = Query(default="a4"),
+    session: AsyncSession = Depends(get_session),
+    user: auth_service.AuthenticatedUser = Depends(require_user),
+) -> JSONResponse:
+    """One frame of a curated edition's page plan, for the reader to draw (ADR-0089 §6).
+
+    The plan row is the artifact, so the read is the scope: another reader's edition has no
+    plan and answers 404, exactly as an unknown frame does. Nothing is composed here; the
+    plan was frozen with its edition.
+    """
+    plan = await stored_page_plan(
+        session, user_id=user.id, edition_id=edition_id, frame_id=frame
+    )
+    if plan is None:
+        raise NotFoundError("page plan")
+    body = EditionPagePlanResponse(
+        edition_id=str(edition_id),
+        frame_id=frame,
+        schema_version=str(plan.get("schema_version", "")),
+        page_plan=plan,
+    ).model_dump(mode="json")
+    return await _etag_body(body, _IMMUTABLE_CACHE)
 
 
 @router.get("/editions/{edition_id}/cuts")
