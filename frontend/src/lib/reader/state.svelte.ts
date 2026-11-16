@@ -9,6 +9,8 @@
  */
 import type { EditionItem, EditionPageData, PageBox } from '../layout/types';
 import { pageBox, placedPages, type DrawnPage } from '../layout/page';
+	import { planFrame, planPages } from '../curated/reader';
+	import type { PagePlan } from '../curated/page-plan';
 import type { Mark } from './marks';
 import { deskLayout, type Desk } from './desk';
 import { isMagnified, nearestTop, type Box, type Camera, type Viewport } from './camera';
@@ -78,12 +80,25 @@ export class ReaderState {
 		return this.source.edition;
 	}
 
-	readonly pages = $derived(placedPages(this.edition));
+	/**
+	 * The curated plan, when this edition has one: the one field that decides which page
+	 * source the reader draws (ADR-0089 §7). `null` on a legacy edition, which draws its
+	 * placements exactly as before. A getter, like `edition`: both read the payload the
+	 * constructor assigns, before any derived value is taken.
+	 */
+	get plan(): PagePlan | null {
+		return this.source.pagePlan ?? null;
+	}
+	readonly pages = $derived(this.plan ? planPages(this.plan) : placedPages(this.edition));
 	readonly grid = $derived(pageBox(this.edition));
-	readonly pageSize = $derived({
-		w: this.edition.geometry?.widthPx ?? 794,
-		h: this.edition.geometry?.heightPx ?? 1123
-	});
+	readonly pageSize = $derived(
+		this.plan
+			? { w: planFrame(this.plan).width_px, h: planFrame(this.plan).height_px }
+			: {
+					w: this.edition.geometry?.widthPx ?? 794,
+					h: this.edition.geometry?.heightPx ?? 1123
+				}
+	);
 	readonly gridBox = $derived<PageBox>(
 		this.grid ?? {
 			columns: 12,

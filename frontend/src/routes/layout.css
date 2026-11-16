@@ -397,3 +397,14 @@ html[data-js] .edition-fallback > * {
 		break-after: page;
 	}
 }
+
+/* A curated edition prints one plan page per A4 sheet at 96 dpi, with no margin of the
+   browser's own: the plan measured a full-bleed sheet, so a 794 x 1123 px sheet is A4
+   (ADR-0089 §7). Only the curated print output is affected; the legacy output keeps the
+   browser's default page box. */
+@media print {
+	@page {
+		size: A4;
+		margin: 0;
+	}
+}

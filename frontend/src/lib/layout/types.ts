@@ -1,3 +1,5 @@
+import type { PagePlan } from "../curated/page-plan";
+
 /**
  * The shape the edition page renders (docs/schema.md §3.4,
  * docs/layout-and-rendering.md).
@@ -469,6 +471,12 @@ export interface EditionLink {
 export interface EditionPageData {
   slug: string;
   edition: Edition;
+  /**
+   * The curated page plan, when the curated engine composed this edition and the API
+   * served it (ADR-0089 §6). `null`/absent: the edition draws from its placements, as it
+   * always has. One field decides which page source the reader uses, and it is read once.
+   */
+  pagePlan?: PagePlan | null;
   previous: EditionLink | null;
   next: EditionLink | null;
   /** Every past edition, newest first, for the reader's sidebar. */

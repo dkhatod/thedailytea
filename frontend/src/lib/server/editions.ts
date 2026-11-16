@@ -13,6 +13,7 @@ import { error, redirect } from '@sveltejs/kit';
 import type { EditionDetailDto, EditionListDto, EditionSummaryDto } from '../api/editions';
 import { editionLink, neighbours, toEdition } from '../layout/adapt';
 import type { EditionPageData, NextEdition } from '../layout/types';
+import type { PagePlan } from '../curated/page-plan';
 import type { PaperSchedule } from '../paper/schedule';
 import { readerPath } from '../paper/routes';
 import { FIXTURES } from './fixtures';
@@ -132,14 +133,46 @@ export async function loadEdition(
 		getJson<EditionDetailDto>(reader, token, `/v1/editions/${found.match.id}`),
 		readNextEdition(reader, token, slug)
 	]);
+	const edition = toEdition(detail);
 	return {
 		slug,
-		edition: toEdition(detail),
+		edition,
+		// The plan is one page source among two, and it is fetched only when the engine
+		// that wrote it says so: a legacy edition never pays for a request it cannot use.
+		pagePlan: await readPagePlan(reader, token, found.match.id, edition.composerVersion),
 		editions: found.newest.map((s) => editionLink(s)),
 		hasMore: found.hasMore,
 		nextEdition,
 		...neighbours(found.seen, number)
 	};
+}
+
+/**
+ * The curated page plan, when the curated engine composed this edition (ADR-0089 §6).
+ *
+ * The version string is the claim: `curated/<schema>` is written only when the plan was
+ * stored with the edition (`composer_record.check_binding`), so this asks for the plan
+ * exactly when one exists. A failed read leaves the plan out rather than failing the
+ * edition page: an edition that cannot load its sheet is a worse defect than a sheet drawn
+ * from its placements, which is the reader's behaviour before step 5.
+ */
+async function readPagePlan(
+	reader: Reader,
+	token: string,
+	editionId: string,
+	composerVersion: string | undefined
+): Promise<PagePlan | null> {
+	if (!composerVersion?.startsWith('curated/')) return null;
+	try {
+		const plan = await getJson<{ page_plan: PagePlan }>(
+			reader,
+			token,
+			`/v1/editions/${editionId}/plan?frame=a4`
+		);
+		return plan.page_plan;
+	} catch {
+		return null;
+	}
 }
 
 /**

@@ -113,6 +113,12 @@ export interface PagePlan {
 	edition_id: string;
 	frame_id: string;
 	palette: Palette;
+	/**
+	 * The colours print uses: white paper and black ink (page kit §6). The plan states
+	 * them, so a printed sheet resolves no style and a screen reader's colours never
+	 * reach the page.
+	 */
+	print_palette?: Palette;
 	pages: Page[];
 	reading_order?: PrimitiveRef[];
 	/** The fit search's cost for the plan it kept, and the scale step (§2.3, §7.5 step 3). */
@@ -132,7 +138,10 @@ export interface Frame {
  * unknown id falls back to the extents the composer actually used.
  */
 const FRAMES: Record<string, Frame> = {
-	a4: { width_px: 794, height_px: 1123 }
+	a4: { width_px: 794, height_px: 1123 },
+	// The phone frame the style declares (paper.json). A plan that names a frame this
+	// table does not know is measured from its own primitives, below.
+	phone: { width_px: 390, height_px: 844 }
 };
 
 export function frameOf(plan: PagePlan): Frame {

@@ -9,6 +9,7 @@
 	 */
 	import type { EditionPageData } from '../layout/types';
 	import EditionPage from '../layout/EditionPage.svelte';
+	import CuratedPrint from '../curated/Print.svelte';
 
 	interface Props {
 		edgeHint: string | null;
@@ -31,9 +32,15 @@
 
 <p class="help" aria-hidden="true">{help}</p>
 
-<!-- Print is a separate output: white stock, black ink, semantic order. -->
+<!-- Print is a separate output: white stock, black ink, semantic order. The two engines
+     print from the page source each one froze: a curated edition from its plan, a legacy
+     edition from its placements. -->
 <div class="print-edition" aria-hidden="true">
-	<EditionPage {...data} />
+	{#if data.pagePlan}
+		<CuratedPrint plan={data.pagePlan} />
+	{:else}
+		<EditionPage {...data} />
+	{/if}
 </div>
 
 <style>

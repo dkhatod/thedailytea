@@ -396,8 +396,11 @@ export function onPointerUp(r: ReaderState, event: PointerEvent) {
 function onStageClick(r: ReaderState, event: PointerEvent) {
 	const hit = document.elementFromPoint(event.clientX, event.clientY);
 	if (!hit || r.interactive(hit)) return;
-	const sheet = hit.closest('[data-page]');
-	const key = sheet?.getAttribute('data-page') ?? '';
+	// A placed sheet names itself by `data-page`; a curated sheet states the camera key
+	// beside a page whose own `data-page` is its number in the plan (Sheet.svelte).
+	const sheet = hit.closest('[data-sheet], [data-page]');
+	const key =
+		sheet?.getAttribute('data-sheet') ?? sheet?.getAttribute('data-page') ?? '';
 	if (r.gallery) {
 		// A tap on a sheet in the contact sheet opens it. The cover is the
 		// magazine's gallery, and a tap on a contents thumbnail opens its
@@ -416,9 +419,13 @@ function onStageClick(r: ReaderState, event: PointerEvent) {
 	const headline = hit.closest('h1, h2, h3');
 	if (cell && headline) {
 		const itemKey = cell.getAttribute('data-item') ?? '';
-		const found = r.edition.items.find(
-			(candidate) => `${candidate.sectionKey}:${candidate.position}` === itemKey
-		);
+		// Two engines, two keys: a placed sheet names a row by its section and place, and a
+		// curated page names the item itself (ADR-0089 §7). One lookup reads both, so a
+		// title opens the article whichever engine drew the page.
+		const found =
+			r.edition.items.find(
+				(candidate) => `${candidate.sectionKey}:${candidate.position}` === itemKey
+			) ?? r.edition.items.find((candidate) => candidate.itemId === itemKey);
 		if (found) void r.openArticle(found);
 	}
 }

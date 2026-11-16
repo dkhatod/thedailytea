@@ -36,6 +36,7 @@
 		class:curated-heading={level !== null}
 		data-primitive="text"
 		data-role={primitive.role}
+		data-item={primitive.item_id ?? undefined}
 		data-cut={cut}
 		style:left={box.left}
 		style:top={box.top}

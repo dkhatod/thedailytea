@@ -302,6 +302,7 @@
 						targetKey={reader.targetKey}
 						onOpen={(index, el) => openFromCover(reader, index, el)}
 						onFollow={(key) => followPage(reader, key)}
+						plan={reader.plan}
 					/>
 				{:else}
 					<SheetGallery
@@ -320,6 +321,7 @@
 						targetKey={reader.targetKey}
 						sectionTitles={reader.sectionTitles}
 						onFollow={(key) => followPage(reader, key)}
+						plan={reader.plan}
 					/>
 				{/if}
 			</div>
@@ -347,6 +349,7 @@
 					narrow={reader.narrow}
 					sectionOf={(page) => reader.sectionOf(page)}
 					onFollow={(key) => followPage(reader, key)}
+					plan={reader.plan}
 				/>
 			{/if}
 		</div>
