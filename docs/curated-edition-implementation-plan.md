@@ -691,6 +691,11 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
   that refusal goes. **State is not reading**: a delivery or a reservation is a
   status with a time, printed at a glance (an "At a glance" desk in a briefing-like
   format), never a feature.
+- **Covers, approved** *(owner, 16 November)*: the six covers of
+  `docs/mockups/curated-edition/covers.html` (picture lead, video lead, type-only, briefing
+  for a news-heavy day, quiet day, desks contents-led), each chosen by a one-line rule from
+  the day's shape, are the direction. Build them after desks print; the variety measure
+  (`critic/variety.py`) must show the cover part's distance rise.
 - **Parity rule:** no line over 1 px on a frozen fixture; at most one line in 200 over 1 px
   on real corpus text.
 
