@@ -12,6 +12,7 @@ module only says which block a format reads and what the desk's own front states
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from datetime import UTC, date, datetime
 
 from app.curated.contracts.editorial import DeskPlan, EditorialPlan
@@ -60,13 +61,36 @@ def format_name(style: Style, desk: DeskPlan) -> str:
     return _label(style, f"desk.format.{desk.format}", desk.format.replace("_", " ").title())
 
 
-def detail(style: Style, desk: DeskPlan, count: int) -> str:
+def reading_minutes(facts: Mapping[str, ItemFacts], ids: Sequence[str]) -> int | None:
+    """The minutes the section's own items state, in the read unit: what the reader is given.
+
+    A section's line must agree with the lengths printed under its titles (the owner's rule,
+    16 November): the editor's `given_minutes` counts the sitting, and a preview spends less
+    than the article it opens, so the two numbers part company. The line states the items'.
+    """
+    minutes = [
+        item.length.value
+        for item in (facts[one] for one in ids if one in facts)
+        if item.length is not None and item.length.unit == "read" and item.length.value
+    ]
+    return sum(minutes) if minutes else None
+
+
+def detail(
+    style: Style,
+    desk: DeskPlan,
+    count: int,
+    *,
+    facts: Mapping[str, ItemFacts] | None = None,
+    ids: Sequence[str] = (),
+) -> str:
     """The desk's line about itself: how many items, and what the sitting gave it.
 
     Watching, Listening and the agenda format spend page room, not reading minutes (DK0391's
     handoff), so only a reading desk states minutes here.
     """
-    minutes = str(desk.given_minutes)
+    stated = reading_minutes(facts, ids) if facts is not None else None
+    minutes = str(stated if stated is not None else desk.given_minutes)
     key = {
         "briefing": "desk.detail.briefs",
         "agenda": "desk.detail.events",
@@ -90,38 +114,49 @@ def empty_line(style: Style, desk: DeskPlan) -> str:
     return _label(style, f"desk.empty.{reason}", "Nothing new today")
 
 
-def front(
+#: The section opener replaced the divider page (the owner's decision, 16 November 2026,
+#: plan §8.0): a section opens small, at the top of the page where it starts.
+
+
+def opener(
     style: Style,
     desk: DeskPlan,
+    facts: Mapping[str, ItemFacts],
+    ids: Sequence[str],
     *,
-    number: int,
     count: int,
     width: int,
     cuts: Mapping[str, Cut],
     type_scale: TypeScale | None = None,
 ) -> tuple[Part, ...]:
-    """A desk's front: its number and format once, its name once, and its line about itself.
+    """A section's opener: its name, today's count and the minutes it spends.
 
-    The name prints once and no eyebrow stands over it (the brief's rule): the desk front is
-    the page's first words, and the reader's order is what the number and the heading say.
+    The name prints once, then the count line and a rule, and the section's own content
+    follows on the same page. The running head names the section too, so a reader who turns
+    a page knows where he is.
     """
-    values = {
-        "desk.line": _label(style, "desk.line", "Desk {n} · {format}")
-        .replace("{n}", str(number))
-        .replace("{format}", format_name(style, desk)),
-        "desk.name": desk.name,
-        "desk.detail": detail(style, desk, count),
-    }
     item = block_item(
         style,
-        "desk-head",
-        values,
+        "desk-opener",
+        {
+            "desk.name": desk.name,
+            "desk.detail": detail(style, desk, count, facts=facts, ids=ids),
+        },
         width,
         cuts,
         type_scale=type_scale,
         group_id=f"desk:{desk.desk_id}",
     )
-    return tuple(item.parts)
+    return tuple(_stamped(part, desk, 0) for part in item.parts)
+
+
+def _stamped(part: Part, desk: DeskPlan, y: int) -> Part:
+    """One part of a section opener, moved down the page and named by its desk.
+
+    An opener is a head, not a column item, so the writer reads the group from the part
+    itself (a head names no item): the group is what the running head and the checker read.
+    """
+    return replace(part, y_px=part.y_px + y, group_id=f"desk:{desk.desk_id}")
 
 
 def rows(
@@ -160,8 +195,56 @@ def rows(
                 _group_head(style, head_block, label, len(present), width, cuts, type_scale)
             )
         for item_id in present:
-            items.append(_row(style, block, facts[item_id], width, cuts, type_scale))
+            items.append(_row(style, block, facts[item_id], width, cuts, type_scale, desk.desk_id))
     return items
+
+
+def format_items(
+    style: Style,
+    desk: DeskPlan,
+    facts: Mapping[str, ItemFacts],
+    groups: Sequence[tuple[str, Sequence[str]]],
+    ids: Sequence[str],
+    *,
+    width: int,
+    cuts: Mapping[str, Cut],
+    type_scale: TypeScale | None = None,
+) -> list[Item]:
+    """Every item a desk owns, printed in the desk's format, in the plan's own order.
+
+    A desk that is a briefing, a watch grid or a digest prints its features as rows too: they
+    are the day's items, and a row is how that format says an item. `groups` gives the order
+    (the rundown's groups, narrowed to this desk); `ids` names the items the groups do not
+    (a feature whose group the rundown did not list) and they follow, in plan order.
+    """
+    block = FORMAT_ROW.get(desk.format)
+    if block is None:
+        raise FlowError(f"the desk `{desk.desk_id}` has no format `{desk.format}`")
+    if block not in style.blocks:
+        raise FlowError(f"the style has no `{block}` block for the {desk.format} format")
+    if desk.format == "agenda":
+        return _agenda(style, facts, groups, width=width, cuts=cuts, type_scale=type_scale)
+    out: list[Item] = []
+    head_block = FORMAT_GROUP[desk.format]
+    seen: set[str] = set()
+    for group_label, group_ids in groups:
+        present = [one for one in group_ids if one in facts and one not in seen]
+        if not present:
+            continue
+        if out:
+            out.append(gap(GROUP_GAP_PX))
+        if head_block is not None:
+            out.append(
+                _group_head(style, head_block, group_label, len(present), width, cuts, type_scale)
+            )
+        out.extend(
+            _row(style, block, facts[one], width, cuts, type_scale, desk.desk_id) for one in present
+        )
+        seen.update(present)
+    rest = [one for one in ids if one not in seen and one in facts]
+    for item_id in rest:
+        out.append(_row(style, block, facts[item_id], width, cuts, type_scale, desk.desk_id))
+    return out
 
 
 def returned_rows(
@@ -257,6 +340,11 @@ def _group_head(
     return block_item(style, block, values, width, cuts, type_scale=type_scale)
 
 
+#: How many lines a tile's title may take: a grid cell is a picture and a line or two, and a
+#: longer title runs into its neighbour and past the page (the owner's decision, 16 November).
+TILE_TITLE_LINES = 2
+
+
 def _row(
     style: Style,
     block: str,
@@ -264,21 +352,81 @@ def _row(
     width: int,
     cuts: Mapping[str, Cut],
     type_scale: TypeScale | None,
+    desk_id: str = "",
 ) -> Item:
-    """One item of a desk's rows, in its format's block.
+    """One item of a desk's rows, in its format's block, wrapped to the column it prints in.
 
     A desk's rows are the rundown's rows, split per desk (DK0391's handoff), so they carry the
     `rundown` group: a page, the critic and `once` count them the same way as the rundown's.
     """
-    return block_item(
+    values = item_words(style, facts)
+    item = block_item(
         style,
         block,
-        item_words(style, facts),
+        values,
         width,
         cuts,
         item=facts,
         item_id=facts.item_id,
-        group_id=f"rundown:desk:{facts.item_id}",
+        group_id=f"rundown:desk:{desk_id}:{facts.item_id}",
+        type_scale=type_scale,
+    )
+    if block != "watch-grid-cell" or _lines(item) <= TILE_TITLE_LINES:
+        return item
+    return _cut_title(style, block, values, facts, width, cuts, type_scale, desk_id)
+
+
+def _lines(item: Item) -> int:
+    """The most lines any one text of an item takes: a title that wraps past its ceiling."""
+    return max((len(part.lines) for part in item.parts if part.type == "text"), default=0)
+
+
+def _cut_title(
+    style: Style,
+    block: str,
+    values: Mapping[str, str],
+    facts: ItemFacts,
+    width: int,
+    cuts: Mapping[str, Cut],
+    type_scale: TypeScale | None,
+    desk_id: str,
+) -> Item:
+    """A tile whose title is cut to its line ceiling and closed with an ellipsis.
+
+    The paper never drops a word it could print, but a grid cell is a fixed shape: the title
+    keeps as many words as the cell holds on `TILE_TITLE_LINES` lines and states the cut, so
+    the reader sees one tile, not two overlapping ones.
+    """
+    words = values["item.title"].split()
+    best: Item | None = None
+    while words:
+        cut = {**values, "item.title": " ".join([*words, "…"])}
+        item = block_item(
+            style,
+            block,
+            cut,
+            width,
+            cuts,
+            item=facts,
+            item_id=facts.item_id,
+            group_id=f"rundown:desk:{desk_id}:{facts.item_id}",
+            type_scale=type_scale,
+        )
+        if _lines(item) <= TILE_TITLE_LINES:
+            best = item
+            break
+        words.pop()
+    if best is not None:
+        return best
+    return block_item(
+        style,
+        block,
+        {**values, "item.title": " ".join(values["item.title"].split()[:2]) + "…"},
+        width,
+        cuts,
+        item=facts,
+        item_id=facts.item_id,
+        group_id=f"rundown:desk:{desk_id}:{facts.item_id}",
         type_scale=type_scale,
     )
 

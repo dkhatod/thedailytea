@@ -72,7 +72,11 @@ def end_panel(
         head = render(style, "end-panel-head-band", words, half, cuts, type_scale=frame.type_scale)
         narrow = render(style, "end-panel-numbers", words, half, cuts, type_scale=frame.type_scale)
         right = coming or narrow
+        # The remainder lines stand in the band too: they are every item's way back into the
+        # reader, and a form that dropped them lost a whole source's count (DK0401, round 6).
         left = stack([head, _glue(narrow, 18)]) if coming else head
+        if more:
+            left = stack([left, _glue(more, 12)])
         parts = side_by_side(left, right, half, frame.gutter_px)
     elif form == "back":
         parts = stack(

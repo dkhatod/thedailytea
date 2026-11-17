@@ -81,7 +81,36 @@ def contents_pages(
         style, plan, facts, cuts, frame.content_px, pages, "contents-row", frame.type_scale
     )
     if _fits(full, index, room):
-        return [_page(style, plan, frame, cuts, n, full, index, pages, fit=[])]
+        return [
+            _page(style, plan, frame, cuts, n, full, index, pages, fit=[], spread=not plan.desks)
+        ]
+    if plan.desks:
+        listed = _rows(
+            style,
+            plan,
+            facts,
+            cuts,
+            frame.content_px,
+            pages,
+            "contents-row",
+            frame.type_scale,
+            empties=False,
+        )
+        if _fits(listed, index, room):
+            return [
+                _page(
+                    style,
+                    plan,
+                    frame,
+                    cuts,
+                    n,
+                    listed,
+                    index,
+                    pages,
+                    fit=[],
+                    spread=False,
+                )
+            ]
     tight = _rows(
         style, plan, facts, cuts, frame.content_px, pages, "contents-row-tight", frame.type_scale
     )
@@ -177,6 +206,8 @@ def _rows(
     pages: Mapping[str, int],
     block: str,
     type_scale: TypeScale,
+    *,
+    empties: bool = True,
 ) -> list[Row]:
     """One rendered row a feature, in the block the form names, at the width it prints.
 
@@ -185,7 +216,7 @@ def _rows(
     its line and states its structured reason, and no page.
     """
     if plan.desks:
-        return _desk_rows(style, plan, cuts, width, pages, type_scale)
+        return _desk_rows(style, plan, facts, cuts, width, pages, type_scale, empties=empties)
     read = {feature.item_id for feature in plan.features}
     out: list[Row] = []
     for number, item_id in enumerate((one for one in plan.order if one in read), start=1):
@@ -219,22 +250,33 @@ def _item(key: str) -> str | None:
 def _desk_rows(
     style: Style,
     plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
     cuts: Mapping[str, Cut],
     width: int,
     pages: Mapping[str, int],
     type_scale: TypeScale,
+    *,
+    empties: bool = True,
 ) -> list[Row]:
-    """One row a desk: its number, name, line about itself and page, or its empty reason."""
+    """One row a desk: its number, name, line about itself and page, or its empty reason.
+
+    A section with nothing new is one quiet line, and it prints only when the page has room for
+    it: an empty section must never cost the paper a page (the owner's decision, 16 November).
+    """
     from .. import desks
 
     out: list[Row] = []
     for number, desk in enumerate(plan.desks, start=1):
+        if desk.empty is not None and not empties:
+            continue
         page = pages.get(f"_desk:{desk.desk_id}", 0)
         values = {
             "desk.number": str(number),
             "desk.name": desk.name,
             "desk.page": str(page),
-            "desk.detail": desks.detail(style, desk, len(desk.item_ids)),
+            "desk.detail": desks.detail(
+                style, desk, len(desk.item_ids), facts=facts, ids=desk.item_ids
+            ),
             "desk.empty": desks.empty_line(style, desk),
         }
         block = "contents-desk-empty" if desk.empty is not None else "contents-desk"
@@ -364,8 +406,13 @@ def _page(
     *,
     fit: Sequence[FitCode],
     continued: bool = False,
+    spread: bool = True,
 ) -> Page:
-    """One contents page: the rows spread down the page, then the index at the foot."""
+    """One contents page: the rows down the page, then the index at the foot.
+
+    A feature list spreads its rows over the sheet (§5); a desk list stands at its own natural
+    rhythm, because a reader reads six sections, not a page of air.
+    """
     flow_top = frame.margin_top_px
     room = inset(style, frame, "contents").bottom_px - flow_top
     blocks = [parts for _item_id, parts in rows] + ([list(index)] if index else [])
@@ -374,7 +421,7 @@ def _page(
         owners.extend(own(parts, _item(item_id), "contents:list"))
     if index:
         owners.extend(own(index, None, "contents:rundown"))
-    parts = _filled(blocks, room)
+    parts = _filled(blocks, room) if spread else _stacked_blocks(blocks)
     primitives, deepest = written(parts, frame, owners=owners, top_px=flow_top)
     return Page(
         n=n,
@@ -463,6 +510,16 @@ def _stacked(rows: Sequence[Row]) -> list[Part]:
 def _moved(parts: Sequence[Part], top_px: int) -> list[Part]:
     """A block moved down the page, keeping its own shape."""
     return [replace(part, y_px=part.y_px + top_px) for part in parts]
+
+
+def _stacked_blocks(blocks: Sequence[Sequence[Part]]) -> list[Part]:
+    """The rows one under another at their natural height: no air is added to the page."""
+    out: list[Part] = []
+    y = 0
+    for block in blocks:
+        out.extend(replace(part, y_px=part.y_px + y) for part in block)
+        y += height_of(block)
+    return out
 
 
 def _filled(blocks: Sequence[Sequence[Part]], room_px: int) -> list[Part]:

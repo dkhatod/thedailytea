@@ -439,7 +439,13 @@ def _section_name(style: Style, plan: EditorialPlan, page: Page) -> str:
     `flow.js` takes the section from the first item the page prints: a feature's section is
     the rundown group that names it (`sectionOf`), and every rundown row is tagged
     `The rundown`. A page whose first content is a row therefore names the rundown.
+
+    A paper that prints desks names the desk instead (plan §8.0): a page prints rows of the
+    desk it belongs to, and its running head says the section's own name, never "The rundown".
     """
+    desk = _desk_of(plan, page)
+    if desk is not None:
+        return desk
     if not page.feats:
         return style.labels.get("rundown.title", "The rundown") if page.rids else ""
     feature = page.feats[0]
@@ -447,6 +453,27 @@ def _section_name(style: Style, plan: EditorialPlan, page: Page) -> str:
         if feature in group.features or feature in group.item_ids:
             return style.labels.get(f"sections.{group.group_id}", group.group_id)
     return ""
+
+
+def _desk_of(plan: EditorialPlan, page: Page) -> str | None:
+    """The name of the desk a page prints for, or None on the legacy path (plan §8.0).
+
+    A desk's rows carry the desk's id in their group (`rundown:desk:<id>:<item>`) and its
+    front carries it in its own (`desk:<id>`), so the running head reads the page and names
+    the section a reader is in.
+    """
+    for primitive in page.primitives:
+        group = primitive.group_id or ""
+        desk_id = ""
+        if group.startswith("rundown:desk:"):
+            desk_id = group.split(":", 3)[2]
+        elif group.startswith("desk:"):
+            desk_id = group.split(":", 1)[1]
+        if desk_id:
+            for desk in plan.desks:
+                if desk.desk_id == desk_id:
+                    return desk.name
+    return None
 
 
 def _section_label(

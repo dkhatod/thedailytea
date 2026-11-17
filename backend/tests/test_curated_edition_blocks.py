@@ -293,7 +293,11 @@ def test_a_video_lead_prints_on_the_cover_alone() -> None:
         line.text for page in body for part in page.primitives for line in part.lines
     )
     assert "Watch on YouTube" not in body_text, "no body page prints a watch page for the lead"
-    assert "Set by" in body_text, "the lead's notes still print, under the next section"
+    # A reason is not printed on a page any more (the owner's decision, 16 November): the
+    # editorial plan still states the lead's reasons, which is what the reader shows on a tap.
+    lead_feature = next(one for one in plan.features if one.item_id == plan.lead)
+    assert [reason.code for reason in lead_feature.reasons], "the lead states its reasons"
+    assert "Set by" not in body_text, "no page prints a reason note"
     assert _head_name(style, style.sections[SECTION_LEAD], lead) == "watch", (
         "the style still names the watch head for the lead"
     )

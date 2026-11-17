@@ -337,9 +337,16 @@ def test_the_back_cover_is_a_page_with_no_running_head_of_its_own() -> None:
     Its content box is the cover's (56..1093), not the flow's, so the critic judges it by
     the box the page really uses (page kit §9 reads `data-inset`, not the margins).
     """
-    edition = next(e for e in load_editions() if e.edition_id == EDITIONS["quiet"])
-    composed = compose(style=style(), plan=edition, facts=load_facts(), frame_id="a4")
-    back = next(p for p in composed.pages if p.section == "end")
+    # Which day needs a back cover depends on how full the last page is, and that moves with
+    # the paper (notes leaving the pages moved it): take the first day that states one.
+    back = None
+    for key in sorted(EDITIONS):
+        edition = next(e for e in load_editions() if e.edition_id == EDITIONS[key])
+        composed = compose(style=style(), plan=edition, facts=load_facts(), frame_id="a4")
+        back = next((p for p in composed.pages if p.section == "end"), None)
+        if back is not None:
+            break
+    assert back is not None, "a day ends with the panel on a page of its own"
     assert back.role == "back-cover"
     assert back.stock
     assert inset(style(), frame(), back.role).bottom_px > bottom()

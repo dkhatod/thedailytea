@@ -18,6 +18,7 @@ from app.curated.critic.rules.membership import once
 from app.curated.editor import edit
 from app.curated.flow import compose
 from app.curated.flow.book import cuts_for
+from app.curated.flow.desks import detail
 from app.curated.flow.sections import build
 from app.curated.styles import load_style
 from tests.test_curated_editor import edition, facts
@@ -31,39 +32,57 @@ def _desk_plan(*pool):
     return edit(replace(edition(*pool), source_desks={}))
 
 
-def _texts(composed) -> list[str]:
-    """Every text a page prints, one string a text primitive."""
+def texts_of(page) -> list[str]:
+    """Every text one page prints, one string a text primitive."""
     return [
         " ".join(line.text for line in primitive.lines)
-        for page in composed.pages
         for primitive in page.primitives
         if primitive.type == "text" and primitive.lines
     ]
+
+
+def _texts(composed) -> list[str]:
+    """Every text a page of the edition prints, one string a text primitive."""
+    return [text for page in composed.pages for text in texts_of(page)]
 
 
 def _pool():
     return [facts("short", minutes=4), facts("long", minutes=15), facts("video", kind="video")]
 
 
-def test_a_desk_plan_prints_every_desk_front_once_in_the_plan_order() -> None:
+def test_a_desk_plan_opens_each_section_once_at_the_top_of_its_first_page() -> None:
     pool = _pool()
     plan = _desk_plan(*pool)
     by_id = {item.item_id: item for item in pool}
     composed = compose(style=STYLE, plan=plan, facts=by_id)
-    fronts = [text for text in _texts(composed) if text.startswith("Desk ")]
-    expected = [
-        f"Desk {number} · {STYLE.labels[f'desk.format.{desk.format}']}"
-        for number, desk in enumerate(plan.desks, start=1)
-        if desk.item_ids
-    ]
-    assert fronts == expected
-    names = [desk.name for desk in plan.desks if desk.item_ids]
-    assert all(
-        sum(desk.name in text for text in _texts(composed)) >= 1
-        for desk in plan.desks
-        if desk.item_ids
-    )
-    assert names
+    texts = _texts(composed)
+    assert not [text for text in texts if text.startswith("Desk ")]
+    openers = {
+        primitive.group_id.split(":", 1)[1]
+        for page in composed.pages
+        for primitive in page.primitives
+        if (primitive.group_id or "").startswith("desk:")
+    }
+    assert openers == {desk.desk_id for desk in plan.desks if desk.item_ids}
+    for desk in plan.desks:
+        if not desk.item_ids:
+            continue
+        page = next(
+            page
+            for page in composed.pages
+            if any(
+                (primitive.group_id or "").startswith(f"desk:{desk.desk_id}")
+                for primitive in page.primitives
+            )
+        )
+        printed = texts_of(page)
+        # The running head names the section in the margin and the opener names it in the
+        # flow: the name prints, and the count line stands with it on the page it opens.
+        assert printed.count(desk.name) >= 1, printed[:3]
+        line = detail(STYLE, desk, len(desk.item_ids), facts=by_id, ids=desk.item_ids)
+        assert f"{desk.name} · {line}" in printed, printed[:3]
+        # No divider page: the section's own items stand on the page its opener opens.
+        assert page.rids or page.feats, desk.name
 
 
 def test_every_item_prints_once_and_no_item_is_foreign() -> None:
@@ -108,7 +127,8 @@ def test_an_empty_desk_takes_one_contents_line_and_no_page() -> None:
         number = [one.desk_id for one in plan.desks].index(desk.desk_id) + 1
         assert not [text for text in texts if text.startswith(f"Desk {number} · ")], desk.name
         assert any(desk.name in text for text in texts), f"{desk.name} keeps its line"
-    assert texts.count(STYLE.labels["desk.empty.no_new_items"]) == len(empty)
+    quiet = [text for text in texts if "nothing new today" in text.lower()]
+    assert len(quiet) <= len(empty), "an empty section prints one quiet line, or none when full"
 
 
 def test_a_plan_without_desks_builds_the_legacy_sections() -> None:

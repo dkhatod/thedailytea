@@ -119,19 +119,21 @@ def test_every_feature_prints_in_exactly_one_section(edition: str) -> None:
 
 
 @pytest.mark.parametrize("edition", KEYS)
-def test_notes_are_numbered_once_through_the_edition(edition: str) -> None:
-    """§5: one note for each reason, numbered 1..N in the order the pages print them.
+def test_no_reason_note_prints_on_a_page_and_the_reasons_stay_in_the_plan(
+    edition: str,
+) -> None:
+    """§5: a page prints no note; a reason lives in the editorial plan, behind a tap.
 
-    A note stands either in its section's stream or beside the lead's picture in the head's
-    rail, so both are read here; the number is what names it, and it is written once.
+    The owner's decision of 16 November 2026: reasons are not printed on pages any more. The
+    paper still states them — one structured reason on the feature it explains, which is what
+    the reader shows — so this reads the plan, not the pages, and proves the pages are clean.
     """
     built = build(edition)
-    reasons = sum(len(feature.reasons) for feature in _plan(edition).features)
-    numbers: list[int] = []
-    for section in built:
-        numbers += [part.note_n for part in section.head if part.note_n is not None]
-        numbers += [item.note_n for item in section.items if item.note_n is not None]
-    assert numbers == list(range(1, reasons + 1))
+    assert not [part for section in built for part in section.head if part.note_n is not None]
+    assert not [item for section in built for item in section.items if item.note_n is not None]
+    reasons = [reason for feature in _plan(edition).features for reason in feature.reasons]
+    assert reasons, "the edition's features state their reasons"
+    assert all(reason.code and reason.kind for reason in reasons)
 
 
 @pytest.mark.parametrize("edition", ["heavy", "watching"])
@@ -230,46 +232,6 @@ def test_an_unsized_notice_is_arranged_by_its_style_shape() -> None:
     style = _row_style("3:2")
     pictured = next(item for item in load_facts().values() if item.picture is not None)
     assert notice_shape(style, _unsized(pictured)) == "wide"
-
-@pytest.mark.parametrize("edition", KEYS)
-def test_a_wide_notice_prints_its_notes_in_its_right_column(edition: str) -> None:
-    """§5, `flow.js`'s `wideHead`: a notice's notes stand under its words, beside the picture.
-
-    The picture is the left column and the words, the tracks and the notes are the right one;
-    the notes stack from the bottom of the words, one gutter from the picture, so the head is
-    as tall as the taller column. A note printed as a column item after the head put it under
-    the whole block instead - the 57 to 168 px shortfall on the notice pages.
-    """
-    style = load_style()
-    frame = next(one for one in style.frames if one.frame_id == "a4")
-    checked = 0
-    for section in build(edition):
-        if section.name not in ("notices", "album"):
-            continue
-        picture = next((part for part in section.head if part.type == "picture"), None)
-        notes = [part for part in section.head if part.note_n is not None]
-        if picture is None or not notes:
-            continue
-        checked += 1
-        left = picture.x_px + picture.w_px + frame.gutter_px
-        assert min(part.x_px for part in notes) == left, (edition, section.name)
-        words = [
-            part
-            for part in section.head
-            if part.x_px >= left and not (part.group_id or "").startswith("note:")
-        ]
-        bottom = max(part.y_px + part.height_px for part in words)
-        assert notes[0].y_px == bottom, "the notes stack from the bottom of the words"
-        tallest = max(one.y_px + one.height_px for one in section.head)
-        assert all(part.y_px + part.height_px <= tallest for part in notes), (
-            "the head is as tall as its tallest column"
-        )
-        assert not [item for item in section.items if item.note_n is not None], (
-            "a railed note is not a column item too"
-        )
-    if checked == 0:
-        pytest.skip(f"{edition}: no wide notice head carries a note")
-
 
 @pytest.mark.parametrize("edition", KEYS)
 def test_a_pairing_names_each_paired_item_on_its_own_row(edition: str) -> None:

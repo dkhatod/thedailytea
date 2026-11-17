@@ -106,16 +106,16 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
             "contents:contents",
             "body:lead",
             "body:article",
-            "body",
             "body:notices",
-            "body:album",
+            "body:notices",
             "body",
             "body:rundown",
+            "body",
             "body",
         ),
     ),
     "days-nopix": (
-        6,
+        5,
         "title",
         False,
         ("cover:lead", "cover:list"),
@@ -125,15 +125,14 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
             "body:lead",
             "body:article",
             "body:notices",
-            "body:rundown",
         ),
     ),
     "days-quiet": (
-        3,
+        2,
         "title",
         False,
         ("cover:lead", "cover:list"),
-        ("cover:cover", "body:lead", "back-cover:end"),
+        ("cover:cover", "body:lead"),
     ),
     "days-quiet-rundown": (
         2,
@@ -159,7 +158,7 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
         ),
     ),
     "days-watching": (
-        6,
+        5,
         "title",
         True,
         ("cover:lead", "cover:list"),
@@ -167,7 +166,6 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
             "cover:cover",
             "contents:contents",
             "body:lead",
-            "body:notices",
             "body:notices",
             "body:rundown",
         ),
@@ -177,10 +175,10 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
         "title",
         True,
         ("cover:lead", "cover:list"),
-        ("cover:cover", "body:lead", "body:rundown", "body"),
+        ("cover:cover", "body:lead", "body", "back-cover:end"),
     ),
     "material-weekend": (
-        9,
+        8,
         "title",
         True,
         ("cover:lead", "cover:list"),
@@ -188,10 +186,9 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
             "cover:cover",
             "contents:contents",
             "body:lead",
-            "body",
             "body:notices",
             "body:notices",
-            "body:album",
+            "body:mixed",
             "body:notices",
             "body:notices",
         ),
@@ -205,29 +202,29 @@ REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
     "nopictures-2026-11-13": (3, "heading", False, ("cover:rundown",), 0.0),
     "heavy-2026-11-14": (16, "title", True, ("cover:lead", "cover:list"), 0.875),
     "watching-2026-11-15": (3, "title", True, ("cover:lead", "pairing", "cover:list"), 0.667),
-    "fullstory-2026-11-16": (72, "title", True, ("cover:lead", "cover:list"), 0.611),
-    "live-2026-11-16": (58, "title", True, ("cover:lead", "cover:list"), 0.621),
+    "fullstory-2026-11-16": (48, "title", True, ("cover:lead", "cover:list"), 0.542),
+    "live-2026-11-16": (31, "title", True, ("cover:lead", "cover:list"), 0.484),
 }
 
 #: The mean distance of every fixture pair: one number for "how alike are our fixtures".
-FIXTURE_MEAN_PAIR = 0.461
+FIXTURE_MEAN_PAIR = 0.486
 
 #: Each private day against the next one captured, in day order, and the mean of them.
 CONSECUTIVE = {
     ("quiet-2026-11-10", "nopictures-2026-11-13"): 0.782,
-    ("nopictures-2026-11-13", "heavy-2026-11-14"): 0.902,
-    ("heavy-2026-11-14", "watching-2026-11-15"): 0.557,
-    ("watching-2026-11-15", "fullstory-2026-11-16"): 0.622,
-    ("fullstory-2026-11-16", "live-2026-11-16"): 0.102,
+    ("nopictures-2026-11-13", "heavy-2026-11-14"): 0.901,
+    ("heavy-2026-11-14", "watching-2026-11-15"): 0.556,
+    ("watching-2026-11-15", "fullstory-2026-11-16"): 0.619,
+    ("fullstory-2026-11-16", "live-2026-11-16"): 0.21,
 }
-CONSECUTIVE_MEAN = 0.593
+CONSECUTIVE_MEAN = 0.614
 
 #: Named pairs from the matrix, so a shift in one part of the corpus is named.
 PAIRS = {
-    ("days-heavy", "days-reading"): 0.221,
-    ("material-morning", "material-weekend"): 0.422,
-    ("quiet-2026-11-10", "watching-2026-11-15"): 0.349,
-    ("fullstory-2026-11-16", "live-2026-11-16"): 0.102,
+    ("days-heavy", "days-reading"): 0.271,
+    ("material-morning", "material-weekend"): 0.434,
+    ("quiet-2026-11-10", "watching-2026-11-15"): 0.363,
+    ("fullstory-2026-11-16", "live-2026-11-16"): 0.21,
 }
 
 
@@ -278,8 +275,8 @@ def test_the_sameness_baseline_holds_for_the_fixtures(measured: tuple[Composed, 
     assert covers.most_common(1)[0][1] == 5, covers
     assert len(covers) == 3, covers
     pages = [label for reading in readings.values() for label in reading.page_labels]
-    assert pages.count("body") == 6, pages
-    assert len(pages) == 48
+    assert pages.count("body") == 5, pages
+    assert len(pages) == 44
 
 
 def test_the_fixture_pairs_are_as_different_as_they_are_today(

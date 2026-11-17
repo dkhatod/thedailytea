@@ -29,9 +29,11 @@ def _compose(key: str):
 def test_a_notice_run_yields_to_the_section_that_waits_and_says_so() -> None:
     plan = next(p for p in load_editions() if p.edition_id == EDITIONS["watching"])
     facts = load_facts()
-    # A short sheet makes this real notice run cross a page after title-first sizing.
+    # A short sheet makes this real notice run cross a page after title-first sizing and after
+    # the notes left the pages (the owner's decision, 16 November): 560 px is the tallest sheet
+    # that still makes the day's notice run wait, so the fixture keeps exercising the rule.
     style = STYLE.model_copy(
-        update={"frames": [frame.model_copy(update={"height_px": 600}) for frame in STYLE.frames]}
+        update={"frames": [frame.model_copy(update={"height_px": 560}) for frame in STYLE.frames]}
     )
     composed = compose(style=style, plan=plan, facts=facts)
     yielded = [p for p in composed.pages if any(r.code == TEMPO_YIELD for r in p.fit)]

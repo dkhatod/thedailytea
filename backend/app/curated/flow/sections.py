@@ -214,6 +214,11 @@ def _section_id(style: Style, feature: Feature, item: ItemFacts) -> str:
     try:
         return style.section_for(item.kind, feature.mode, minutes).section_id
     except KeyError as error:
+        if feature.mode == "notice" and SECTION_MIXED in style.sections:
+            # A notice the style states no head for prints in the mixed stream: a notice is a
+            # short item, and the stream is where a short item goes (§7.2). The paper prints
+            # every item the editor chose, so a missing head is never a stopped paper.
+            return SECTION_MIXED
         raise FlowError(
             f"the style has no section rule for a {feature.mode} {item.kind}"
         ) from error
@@ -377,6 +382,13 @@ def _stream_of(
     if body and item.body:
         items.extend(_body(state, feature, item))
         if feature.mode != "full" and tail is not None and not is_video(item):
+            # The tail closes this item and never opens a column on its own: the item before it
+            # takes the gap and the tail into its keep (§7.3, page kit's keep_with).
+            last = len(items) - 1
+            while last >= 0 and items[last].kind == "gap":
+                last -= 1
+            if last >= 0:
+                items[last] = replace(items[last], keep_with=(last - last) + 2)
             items.append(gap(12))
             items.append(
                 block_item(
