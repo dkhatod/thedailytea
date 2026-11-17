@@ -635,3 +635,8 @@ def _occupied(span: tuple[int, int], top: int, bottom: int, blocks: Sequence[Blo
 def _fail(code: str, page_n: int, **params: str | int | float | bool) -> RuleRow:
     """One failure, as the critic's own finding shape: a structured reason and its page."""
     return RuleRow(Reason(kind="limit", code=code, params=dict(params)), page_n)
+
+
+def score(plan: PagePlan, frame: Frame) -> float:
+    """The share of spreads that pass every check: the judge `flow.compose` is handed."""
+    return rhythm(plan, frame=frame).score

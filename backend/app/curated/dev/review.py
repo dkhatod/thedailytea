@@ -44,6 +44,7 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Page
 from app.curated.contracts.style import Frame, Style
 from app.curated.critic import as_dict, build, check, weights_for, with_badness
+from app.curated.critic.rhythm import score as rhythm_score
 from app.curated.editor import DEFAULT_PRESET, PRESETS, Edition, edit
 from app.curated.errors import Refusal
 from app.curated.facts import StoredVersion, build_facts
@@ -309,7 +310,9 @@ def _frame_bundle(
     frame = next(entry for entry in style.frames if entry.frame_id == frame_id)
     box = _box(frame)
     try:
-        composed = compose(style=style, plan=plan, facts=facts, cuts=cuts, frame_id=frame_id)
+        composed = compose(
+            style=style, plan=plan, facts=facts, cuts=cuts, frame_id=frame_id, judge=rhythm_score
+        )
     except (Refusal, FlowError) as refusal:
         # One type for every way the engine declines an input (`app.curated.errors.Refusal`):
         # an unbreakable word, an unmeasurable character, a block the pour cannot print.

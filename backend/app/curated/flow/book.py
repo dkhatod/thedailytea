@@ -12,7 +12,7 @@ decides only where each one stands and what page it names.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 
 from app.curated.contracts.common import FitCode, Reason
 from app.curated.contracts.editorial import EditorialPlan
@@ -44,8 +44,12 @@ def compose(
     facts: Mapping[str, ItemFacts],
     cuts: Mapping[str, Cut] | None = None,
     frame_id: str = "a4",
+    judge: Callable[[PagePlan, Frame], float] | None = None,
 ) -> PagePlan:
     """Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best.
+
+    `judge` scores a desk paper's candidate arrangements (the caller passes
+    `critic.rhythm.score`); without one, the cheapest arrangement wins.
 
     `flow.js`'s `layout()`: every setting of `style.fit.scale_steps` is composed, the one with
     the least empty space is kept, and the plan says which it was (§7.5 step 3). "Least empty
@@ -71,6 +75,7 @@ def compose(
             steps=steps,
             compose_at=_compose_at,
             cost=_cost,
+            judge=judge,
         )
     best: tuple[float, float, PagePlan] | None = None
     for step in steps:

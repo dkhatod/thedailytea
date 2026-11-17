@@ -38,6 +38,7 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
 from app.curated.critic import as_dict, critique
+from app.curated.critic.rhythm import score as rhythm_score
 from app.curated.editor import (
     GROUP_ORDER,
     RUNDOWN_GROUPS,
@@ -235,7 +236,9 @@ def compose_plans(
     critic: dict[str, Mapping[str, object]] = {}
     for frame_id in frame_ids:
         with _refused_at("compose"):
-            page_plan = compose_book(style=style, plan=editorial, facts=facts, frame_id=frame_id)
+            page_plan = compose_book(
+                style=style, plan=editorial, facts=facts, frame_id=frame_id, judge=rhythm_score
+            )
             critic[frame_id] = as_dict(critique(page_plan, editorial, facts, style))
         page_plans[frame_id] = page_plan
     return CuratedPlans(editorial=editorial, page_plans=page_plans, critic=critic, facts=facts)

@@ -31,6 +31,7 @@ from typing import Literal
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import PagePlan
+from app.curated.critic.rhythm import score as rhythm_score
 from app.curated.critic.variety import Signature, distance, matrix, parts, signature
 from app.curated.dev.review import _fixture_editions, _fixture_facts, _placed, _real_days
 from app.curated.errors import Refusal
@@ -74,7 +75,14 @@ def corpus(frame_id: str = "a4") -> Corpus:
     def compose_one(kind: Kind, plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> None:
         """Compose one editorial plan into `composed`, or its refusal into `refusals`."""
         try:
-            page_plan = compose(style=style, plan=plan, facts=facts, cuts=cuts, frame_id=frame_id)
+            page_plan = compose(
+                style=style,
+                plan=plan,
+                facts=facts,
+                cuts=cuts,
+                frame_id=frame_id,
+                judge=rhythm_score,
+            )
         except (Refusal, FlowError) as refusal:
             refusals.append((plan.edition_id, str(refusal)))
             return

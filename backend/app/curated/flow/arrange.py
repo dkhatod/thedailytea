@@ -25,7 +25,6 @@ from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Frame, Style
-from app.curated.critic.rhythm import rhythm
 from app.curated.typeset import Cut
 
 from .desks import NEWS_BAND, NEWS_COLUMNS, WATCH_GRID, WATCH_HERO
@@ -53,6 +52,10 @@ ORDER = ("news", "watching", "more")
 CHOSEN = "arrangement.chosen"
 
 #: What `_compose_at` looks like here: one composition at one scale, with an arrangement map.
+#: The rhythm judge's score for a composed plan, handed in from above `flow`: flow never
+#: imports the critic (import-linter), so the caller passes `critic.rhythm.score`.
+Judge = Callable[[PagePlan, Frame], float]
+
 ComposeAt = Callable[
     [
         Style,
@@ -94,6 +97,7 @@ def choose(
     steps: Sequence[float],
     compose_at: ComposeAt,
     cost: Callable[[PagePlan, float, Style, Frame], float],
+    judge: Judge | None = None,
 ) -> PagePlan:
     """Compose every arrangement that fits, and keep the one the rhythm judge scores best.
 
@@ -109,7 +113,7 @@ def choose(
         composed, at = _best_at(
             style, plan, facts, cuts, frame, steps, arrangements, compose_at, cost
         )
-        score = rhythm(composed, frame=frame).score
+        score = judge(composed, frame) if judge is not None else 0.0
         rank = (score, -cost(composed, at, style, frame))
         if best is None or rank > best[0]:
             best = (rank, name, composed)
