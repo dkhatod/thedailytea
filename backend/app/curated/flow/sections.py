@@ -118,6 +118,8 @@ class _Built:
     pairing_on_cover: bool = False
     #: Paired items the cover did not hold: the rundown prints them as ordinary rows.
     returned: list[str] = field(default_factory=list)
+    #: The frame's column widths, in order: a row spans them (DK0404).
+    column_widths: tuple[int, ...] = ()
     #: The arrangement each department prints in, by desk id (`arrange.py` chooses it).
     arrangements: Mapping[str, str] = field(default_factory=dict)
     #: The desk being printed, or None on the legacy path: every section it makes carries it,
@@ -143,6 +145,7 @@ def build(
     frame_width: int,
     column_width: int,
     gutter_px: int = 0,
+    column_widths: Sequence[int] = (),
     scale: float = 0.0,
     lead_picture: Picture | None = None,
     lead_picture_stated: bool = False,
@@ -159,6 +162,7 @@ def build(
         frame_width=frame_width,
         column_width=column_width,
         gutter_px=gutter_px,
+        column_widths=tuple(column_widths),
         scale=scale,
         lead_picture=lead_picture,
         lead_picture_stated=lead_picture_stated,

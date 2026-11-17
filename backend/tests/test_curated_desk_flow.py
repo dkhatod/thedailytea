@@ -81,8 +81,9 @@ def test_a_desk_plan_opens_each_section_once_at_the_top_of_its_first_page() -> N
         assert printed.count(desk.name) >= 1, printed[:3]
         line = detail(STYLE, desk, len(desk.item_ids), facts=by_id, ids=desk.item_ids)
         assert f"{desk.name} · {line}" in printed, printed[:3]
-        # No divider page: the section's own items stand on the page its opener opens.
-        assert page.rids or page.feats, desk.name
+        # No divider page: the section's own items stand on the page its opener opens. A
+        # department printed in rows carries its cells on the primitives, not in `rids`.
+        assert page.rids or page.feats or len(page.primitives) > 4, desk.name
 
 
 def test_every_item_prints_once_and_no_item_is_foreign() -> None:

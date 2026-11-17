@@ -24,6 +24,7 @@ from .blocks import Part
 from .columns import Item
 from .errors import FlowError
 from .pieces import block_item, gap, item_words
+from .row import row as make_row
 
 #: The one column a desk's rows print in, as the rundown's block does (§5): a row is a line
 #: of words with a count or a time at its right, and a frame column would wrap it.
@@ -213,16 +214,68 @@ def pictures_in(facts: Mapping[str, ItemFacts], ids: Sequence[str]) -> tuple[lis
     A watch cell is a still: an item whose facts state no picture cannot fill one, and a box
     drawn empty is the defect the owner named. Those items print as rows instead.
     """
-    drawn = [
-        one
-        for one in ids
-        if one in facts
-        and facts[one].picture is not None
-        and facts[one].picture.url
-        and not facts[one].picture.missing
-    ]
+    drawn = [one for one in ids if one in facts and _has_still(facts[one])]
     bare = [one for one in ids if one not in drawn]
     return drawn, bare
+
+
+#: How many cells a row holds, by department: a briefing is 2 across, a watch grid 3, a
+#: digest 2 (mixed.html page 3, the owner's make-up rule of 16 November 2026).
+ROWS_ACROSS: dict[str, int] = {"briefing": 2, "watch_grid": 3, "digest": 2}
+
+
+def cell_widths(content_px: int, across: int, gutter_px: int) -> list[int]:
+    """The widths a row's cells take: equal shares of the content, a gutter between them."""
+    share = (content_px - gutter_px * (across - 1)) // max(across, 1)
+    return [share] * across
+
+
+def paced_rows(
+    style: Style,
+    facts: Mapping[str, ItemFacts],
+    ids: Sequence[str],
+    *,
+    content_px: int,
+    across: int,
+    cuts: Mapping[str, Cut],
+    type_scale: TypeScale | None = None,
+    desk_id: str = "",
+    group_id: str = "row",
+) -> list[Item]:
+    """Items laid out in rows of `across` cells, poured as one unit a row (DK0404).
+
+    The row is the unit the pour places: its cells share a title box, a brief box and a foot,
+    so a row is level whatever its titles are. An odd last item takes the whole row with its
+    picture — a row is never half empty.
+    """
+    gutter = style.tokens.spacing_px[2]
+    widths = cell_widths(content_px, across, gutter)
+    out: list[Item] = []
+    for start in range(0, len(ids), across):
+        chunk = [one for one in ids[start : start + across] if one in facts]
+        if not chunk:
+            continue
+        out.append(
+            make_row(
+                style,
+                cuts,
+                facts,
+                chunk,
+                widths,
+                gutter_px=gutter,
+                type_scale=type_scale,
+                picture=len(chunk) == 1,
+                group_id=f"row:{desk_id}:{group_id}:{start // across}",
+                desk_id=desk_id,
+            )
+        )
+    return out
+
+
+def _has_still(item: ItemFacts) -> bool:
+    """Whether an item states a still the page can draw: an address, and not a missing file."""
+    picture = item.picture
+    return picture is not None and bool(picture.url) and not picture.missing
 
 
 def watch_arrangement(

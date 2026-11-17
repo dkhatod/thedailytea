@@ -2802,6 +2802,50 @@
           ]
         }
       ]
+    },
+    "row-cell-title": {
+      "needs": [
+        "title"
+      ],
+      "primitives": [
+        {
+          "type": "text",
+          "style": "row-title",
+          "text": "{item.title}"
+        }
+      ]
+    },
+    "row-cell-brief": {
+      "needs": [],
+      "primitives": [
+        {
+          "type": "text",
+          "style": "row-meta",
+          "text": "{item.brief}"
+        }
+      ]
+    },
+    "row-cell-meta": {
+      "needs": [],
+      "primitives": [
+        {
+          "type": "text",
+          "style": "row-meta",
+          "text": "{item.meta}"
+        }
+      ]
+    },
+    "row-cell-picture": {
+      "needs": [],
+      "primitives": [
+        {
+          "type": "picture",
+          "min_px": 260,
+          "ideal_px": 646,
+          "max_px": 646,
+          "scale_step": 0
+        }
+      ]
     }
   },
   "body_blocks": {

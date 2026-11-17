@@ -21,11 +21,10 @@ from app.curated.contracts.editorial import Feature
 
 from .desks import (
     DESK_BLOCK_PX,
-    NEWS_COLUMNS,
+    ROWS_ACROSS,
     DeskPlan,
-    format_items,
+    paced_rows,
     returned_rows,
-    watch_arrangement,
 )
 from .desks import more as desk_more
 from .desks import opener as desk_opener
@@ -87,33 +86,19 @@ def build_desks(state: _Built) -> None:
                 for one in _desk_item_ids(state, desk)
                 if (lead is None or one != lead.item_id) and one not in state.paired
             ]
-            arrangement = state.arrangements.get(desk.desk_id, "")
-            if desk.format == "watch_grid":
-                items = watch_arrangement(
-                    state.style,
-                    state.facts,
-                    ids,
-                    arrangement=arrangement,
-                    width=state.column_width,
-                    cuts=state.cuts,
-                    type_scale=state.type_scale,
-                    desk_id=desk.desk_id,
-                )
-                _append_rows(state, desk, items, None)
-            else:
-                columned = arrangement in (NEWS_COLUMNS, "digest_columns")
-                band = None if columned else width
-                items = format_items(
-                    state.style,
-                    desk,
-                    state.facts,
-                    desk_groups(state, desk),
-                    ids,
-                    width=state.column_width if band is None else width,
-                    cuts=state.cuts,
-                    type_scale=state.type_scale,
-                )
-                _append_rows(state, desk, items, band)
+            # A department prints in rows across the content width: the row is the unit the
+            # pour places, so its cells are level and the page cannot leave a hole (DK0404).
+            words = paced_rows(
+                state.style,
+                state.facts,
+                ids,
+                content_px=state.frame_width,
+                across=ROWS_ACROSS.get(desk.format, 2),
+                cuts=state.cuts,
+                type_scale=state.type_scale,
+                desk_id=desk.desk_id,
+            )
+            _append_rows(state, desk, words, state.frame_width)
         tail = desk_more(
             state.style,
             plan,
