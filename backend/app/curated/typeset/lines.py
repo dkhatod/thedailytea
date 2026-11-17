@@ -91,12 +91,19 @@ def _pieces(text: str) -> list[tuple[str, bool]]:
     return pieces
 
 
-def _longest_prefix(piece: str, cut: Cut, size_px: int, room_px: float) -> int:
-    """How many leading characters of `piece` fit in `room_px`, counting from zero."""
+def _longest_prefix(
+    piece: str, cut: Cut, size_px: int, room_px: float, tracking_px: float = 0.0
+) -> int:
+    """How many leading characters of `piece` fit in `room_px`, counting from zero.
+
+    Each character is its advance plus the tracking the line is set with, because a tracked
+    line is drawn wider than its bare glyphs (`TypeSpec.tracking_px`).
+    """
     units = 0.0
     for index, char in enumerate(piece):
         units += cut.advance(char)
-        if units * size_px / cut.upem > room_px:
+        drawn = units * size_px / cut.upem + tracking_px * (index + 1)
+        if drawn > room_px:
             return index
     return len(piece)
 
@@ -173,6 +180,7 @@ def break_lines(
     size_px: int,
     measure_px: float,
     *,
+    tracking_px: float = 0.0,
     findings: MutableSequence[Reason] | None = None,
 ) -> list[Line]:
     """Cut `text` into lines no wider than `measure_px`, first fit, never hyphenating.
@@ -184,16 +192,24 @@ def break_lines(
     A character the face has no glyph for is never a refusal: `drawable()` substitutes one it
     can set, the lines carry that substitution (so the reader draws what was measured), and
     `findings` receives one `typeset.glyph_missing` reason with the codepoints and counts.
+
+    `tracking_px` is the gap the line is drawn with after each character: it is added to every
+    width this cuts with, so a tracked label is measured as the reader will draw it.
     """
     text, missing = drawable(text, cut)
     if missing and findings is not None:
         findings.append(glyph_reason(missing))
+
+    def drawn(text: str) -> float:
+        """The width the reader draws `text` at: its glyphs, and the tracking after each one."""
+        return width_px(text, cut, size_px) + tracking_px * len(text)
+
     lines: list[Line] = []
     current, width = "", 0.0
-    space = width_px(" ", cut, size_px)
+    space = width_px(" ", cut, size_px) + tracking_px
     for piece, spaced in _pieces(text):
         gap = space if current and spaced else 0.0
-        piece_width = width_px(piece, cut, size_px)
+        piece_width = drawn(piece)
         if width + gap + piece_width <= measure_px:
             current += (" " if gap else "") + piece
             width += gap + piece_width
@@ -207,7 +223,7 @@ def break_lines(
         characters = len(piece)
         while piece:
             gap = space if current and spaced else 0.0
-            taken = _longest_prefix(piece, cut, size_px, measure_px - width - gap)
+            taken = _longest_prefix(piece, cut, size_px, measure_px - width - gap, tracking_px)
             if taken == 0 and current:
                 # No room left on this line for even one character of it.
                 lines.append(Line(current, width))
@@ -219,7 +235,7 @@ def break_lines(
                     f"`{piece[0]}` is {piece_width:.2f} px, wider than the {measure_px} px measure"
                 )
             current += (" " if gap else "") + piece[:taken]
-            width += gap + width_px(piece[:taken], cut, size_px)
+            width += gap + drawn(piece[:taken])
             piece = piece[taken:]
             lines.append(Line(current, width))
             current, width = "", 0.0

@@ -126,9 +126,14 @@ function facts(id, item) {
   }
   if (Array.isArray(item.tracks)) out.tracks = item.tracks;
   if (item.art) {
+    // A picture states a file as well as its shape: the renderer refuses a box with no file
+    // (a frame that never fills is a defect). The mockup's art is a label and a colour from a
+    // static page, so the converter states a stable url that nothing fetches. The plan records
+    // it; the refusal keeps doing its job for a picture that truly has no file.
     out.picture = {
       kind: item.art.kind,
       aspect: item.art.aspect,
+      url: `https://example.test/${id}.jpg`,
       colour: item.art.palette?.[0],
       label: item.art.label,
     };

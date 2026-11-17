@@ -161,7 +161,9 @@
     "cover-date": {
       "cut": "fraunces-600-opsz44",
       "size_px": 12,
-      "line_px": 16
+      "line_px": 16,
+      "caps": true,
+      "tracking_px": 1.0
     },
     "label": {
       "cut": "newsreader-400-opsz16",
@@ -296,7 +298,9 @@
     "folio": {
       "cut": "fraunces-600-opsz44",
       "size_px": 11,
-      "line_px": 11
+      "line_px": 11,
+      "caps": true,
+      "tracking_px": 1.0
     },
     "contents-number": {
       "cut": "fraunces-600-opsz44",

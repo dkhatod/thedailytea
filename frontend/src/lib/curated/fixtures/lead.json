@@ -48,6 +48,8 @@
           "cut": "fraunces-600-opsz44",
           "size_px": 52,
           "line_px": 52,
+          "caps": false,
+          "tracking_px": null,
           "lines": [
             {
               "text": "The tide mill that grinds",
@@ -83,6 +85,8 @@
           "cut": "newsreader-400-opsz16",
           "size_px": 13,
           "line_px": 20,
+          "caps": false,
+          "tracking_px": null,
           "lines": [
             {
               "text": "Iris Okafor 16 min read",
@@ -114,6 +118,8 @@
           "cut": "newsreader-400i-opsz16",
           "size_px": 17,
           "line_px": 23,
+          "caps": false,
+          "tracking_px": null,
           "lines": [
             {
               "text": "It has no engine, no dam and no staff. It still turns out flour for four bakeries, for two hours a",
@@ -149,6 +155,8 @@
           "cut": null,
           "size_px": null,
           "line_px": null,
+          "caps": false,
+          "tracking_px": null,
           "lines": [],
           "item_id": null,
           "block_index": null,
@@ -175,6 +183,8 @@
           "cut": "newsreader-400-opsz16",
           "size_px": 15,
           "line_px": 24,
+          "caps": false,
+          "tracking_px": null,
           "lines": [
             {
               "text": "At the top of the tide the wheel turns backward",
@@ -222,6 +232,8 @@
           "cut": "newsreader-400-opsz16",
           "size_px": 15,
           "line_px": 24,
+          "caps": false,
+          "tracking_px": null,
           "lines": [
             {
               "text": "The building is four hundred years old and has",
@@ -277,6 +289,8 @@
           "cut": "newsreader-400-opsz16",
           "size_px": 15,
           "line_px": 24,
+          "caps": false,
+          "tracking_px": null,
           "lines": [
             {
               "text": "It works two hours in twenty-four, and those",
@@ -312,6 +326,8 @@
           "cut": "newsreader-400-opsz16",
           "size_px": 15,
           "line_px": 24,
+          "caps": false,
+          "tracking_px": null,
           "lines": [
             {
               "text": "flour. That is enough for four bakeries and a",
@@ -347,6 +363,8 @@
           "cut": null,
           "size_px": null,
           "line_px": null,
+          "caps": false,
+          "tracking_px": null,
           "lines": [],
           "item_id": "d-reading-r1",
           "block_index": 3,
@@ -373,6 +391,8 @@
           "cut": "fraunces-400-opsz44",
           "size_px": 21,
           "line_px": 26,
+          "caps": false,
+          "tracking_px": null,
           "lines": [
             {
               "text": "People ask how I make it pay. It",
@@ -436,6 +456,8 @@
           "cut": "newsreader-400-opsz16",
           "size_px": 13,
           "line_px": 18,
+          "caps": false,
+          "tracking_px": null,
           "lines": [
             {
               "text": "Alice Fenwick, the miller",
@@ -467,6 +489,8 @@
           "cut": null,
           "size_px": null,
           "line_px": null,
+          "caps": false,
+          "tracking_px": null,
           "lines": [],
           "item_id": "d-reading-r1",
           "block_index": null,
@@ -536,6 +560,8 @@
           "cut": "fraunces-600-opsz44",
           "size_px": 19,
           "line_px": 24,
+          "caps": false,
+          "tracking_px": null,
           "lines": [
             {
               "text": "Why the ebb and not the flood",
@@ -567,6 +593,8 @@
           "cut": "newsreader-400-opsz16",
           "size_px": 15,
           "line_px": 24,
+          "caps": false,
+          "tracking_px": null,
           "lines": [
             {
               "text": "A tide mill can be built to work on either flow.",
@@ -614,6 +642,8 @@
           "cut": "newsreader-400-opsz16",
           "size_px": 15,
           "line_px": 24,
+          "caps": false,
+          "tracking_px": null,
           "lines": [
             {
               "text": "The gear is oak, with apple for the teeth,",
@@ -665,6 +695,8 @@
           "cut": "newsreader-400-opsz16",
           "size_px": 15,
           "line_px": 24,
+          "caps": false,
+          "tracking_px": null,
           "lines": [
             {
               "text": "The wall itself is the expensive part. It is a",
@@ -712,6 +744,8 @@
           "cut": "fraunces-600-opsz44",
           "size_px": 19,
           "line_px": 24,
+          "caps": false,
+          "tracking_px": null,
           "lines": [
             {
               "text": "The two hours",
@@ -743,6 +777,8 @@
           "cut": "newsreader-400-opsz16",
           "size_px": 15,
           "line_px": 24,
+          "caps": false,
+          "tracking_px": null,
           "lines": [
             {
               "text": "Work starts when the water has fallen far",
@@ -790,6 +826,8 @@
           "cut": "newsreader-400-opsz16",
           "size_px": 15,
           "line_px": 24,
+          "caps": false,
+          "tracking_px": null,
           "lines": [
             {
               "text": "Then it is filling, watching, knocking the",
@@ -845,6 +883,8 @@
           "cut": null,
           "size_px": null,
           "line_px": null,
+          "caps": false,
+          "tracking_px": null,
           "lines": [],
           "item_id": "d-reading-r1",
           "block_index": 11,
@@ -871,6 +911,8 @@
           "cut": "fraunces-400-opsz44",
           "size_px": 21,
           "line_px": 26,
+          "caps": false,
+          "tracking_px": null,
           "lines": [
             {
               "text": "The grain comes from two",
@@ -922,6 +964,8 @@
           "cut": "newsreader-400-opsz16",
           "size_px": 13,
           "line_px": 18,
+          "caps": false,
+          "tracking_px": null,
           "lines": [
             {
               "text": "Alice Fenwick",
@@ -953,6 +997,8 @@
           "cut": null,
           "size_px": null,
           "line_px": null,
+          "caps": false,
+          "tracking_px": null,
           "lines": [],
           "item_id": "d-reading-r1",
           "block_index": null,
@@ -979,6 +1025,8 @@
           "cut": "newsreader-400-opsz16",
           "size_px": 15,
           "line_px": 24,
+          "caps": false,
+          "tracking_px": null,
           "lines": [
             {
               "text": "The flour is stoneground and wholemeal and",
@@ -1034,6 +1082,8 @@
           "cut": "newsreader-400-opsz16",
           "size_px": 15,
           "line_px": 24,
+          "caps": false,
+          "tracking_px": null,
           "lines": [
             {
               "text": "Fenwick took the mill over from her uncle in",
@@ -1085,6 +1135,8 @@
           "cut": "newsreader-400-opsz16",
           "size_px": 15,
           "line_px": 24,
+          "caps": false,
+          "tracking_px": null,
           "lines": [
             {
               "text": "The wheel was rebuilt in 2018 by a firm from",

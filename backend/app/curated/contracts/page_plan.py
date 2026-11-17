@@ -100,6 +100,20 @@ class Primitive(CuratedModel):
     cut: str | None = Field(default=None, description="The font cut for text.")
     size_px: Px | None = None
     line_px: Px | None = None
+    caps: bool = Field(
+        default=False,
+        description=(
+            "A text primitive set as capitals: the style's role said so and the composer set "
+            "its lines, so the reader draws what the plan states (plan §8.0)."
+        ),
+    )
+    tracking_px: float | None = Field(
+        default=None,
+        description=(
+            "The gap the reader adds after each character, in px, already counted in every "
+            "line's `width_px`: the plan is measured, so a tracked label never outgrows its box."
+        ),
+    )
     lines: list[TextLine] = Field(default_factory=list)
     item_id: str | None = None
     block_index: Index | None = Field(

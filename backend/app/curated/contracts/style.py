@@ -159,11 +159,42 @@ class Font(CuratedModel):
 
 
 class TypeSpec(CuratedModel):
-    """One type role: which cut, at which size, on which line."""
+    """One type role: which cut, at which size, on which line, and how it is spaced.
+
+    `caps` and `tracking_px` are the style's to state (plan §8.0, owner's decision of 17
+    November): the cover's date labels and the folio print as tracked small caps because the
+    block says so, not because the reader guesses from the role. Small caps here are capitals
+    at the stated size — the face ships no small-cap variant — and `tracking_px` is the gap the
+    renderer adds after each character. The schema stays minimal: another text property needs
+    the owner's decision first.
+    """
 
     cut: str = Field(min_length=1)
     size_px: Px
     line_px: Px
+    caps: bool = Field(default=False, description="Set the words as capitals at `size_px`.")
+    tracking_px: float | None = Field(
+        default=None,
+        description=(
+            "The gap added after each character, in px. `None` is the face's own spacing; "
+            "the composer measures every line with it, so a tracked label fits its column."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _tracking_is_tracking(self) -> Self:
+        """Negative tracking closes the type up; wider than the type is a gap, not spacing."""
+        if self.tracking_px is None:
+            return self
+        if self.tracking_px < 0:
+            raise ValueError(
+                f"tracking_px {self.tracking_px} is negative: tracking opens, never closes"
+            )
+        if self.tracking_px > self.size_px:
+            raise ValueError(
+                f"tracking_px {self.tracking_px} is wider than the {self.size_px} px type it tracks"
+            )
+        return self
 
 
 class Tokens(CuratedModel):
@@ -476,9 +507,7 @@ class Style(CuratedModel):
 
     def stretch_for(self, picture_kind: str) -> PictureStretch | None:
         """The §5a row for a picture of this kind, or None when the style describes none."""
-        return next(
-            (one for one in self.picture_stretch if one.picture_kind == picture_kind), None
-        )
+        return next((one for one in self.picture_stretch if one.picture_kind == picture_kind), None)
 
     def head_block_for(self, section: SectionDef, item_kind: ItemKind) -> Block | None:
         """The block that prints an item of `item_kind` as this section's head."""

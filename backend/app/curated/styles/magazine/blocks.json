@@ -1116,258 +1116,6 @@
         }
       ]
     },
-    "cover-head": {
-      "needs": [
-        "title"
-      ],
-      "primitives": [
-        {
-          "type": "stack",
-          "children": [
-            {
-              "type": "text",
-              "style": "masthead",
-              "text": "{paper.name}"
-            },
-            {
-              "type": "text",
-              "style": "cover-date",
-              "text": "{edition.date}   {edition.label}   For {reader.name}",
-              "tone": "chalk",
-              "glue": {
-                "min_px": 16,
-                "ideal_px": 16,
-                "max_px": 16
-              }
-            },
-            {
-              "type": "rule",
-              "glue": {
-                "min_px": 12,
-                "ideal_px": 12,
-                "max_px": 12
-              }
-            }
-          ]
-        }
-      ]
-    },
-    "cover-lead-video": {
-      "needs": [
-        "title",
-        "creator"
-      ],
-      "primitives": [
-        {
-          "type": "stack",
-          "children": [
-            {
-              "type": "text",
-              "style": "label",
-              "text": "The lead",
-              "glue": {
-                "min_px": 24,
-                "ideal_px": 24,
-                "max_px": 24
-              }
-            },
-            {
-              "type": "text",
-              "style": "cover-title",
-              "text": "{item.title}",
-              "glue": {
-                "min_px": 9,
-                "ideal_px": 9,
-                "max_px": 9
-              }
-            },
-            {
-              "type": "text",
-              "style": "meta",
-              "text": "{item.creator}",
-              "glue": {
-                "min_px": 9,
-                "ideal_px": 9,
-                "max_px": 9
-              }
-            }
-          ]
-        }
-      ]
-    },
-    "cover-lead": {
-      "needs": [
-        "title",
-        "creator"
-      ],
-      "primitives": [
-        {
-          "type": "stack",
-          "children": [
-            {
-              "type": "text",
-              "style": "label",
-              "text": "The lead",
-              "glue": {
-                "min_px": 24,
-                "ideal_px": 24,
-                "max_px": 24
-              }
-            },
-            {
-              "type": "text",
-              "style": "cover-title",
-              "text": "{item.title}",
-              "glue": {
-                "min_px": 9,
-                "ideal_px": 9,
-                "max_px": 9
-              }
-            },
-            {
-              "type": "text",
-              "style": "meta",
-              "text": "{item.creator}, {item.length}",
-              "glue": {
-                "min_px": 9,
-                "ideal_px": 9,
-                "max_px": 9
-              }
-            }
-          ]
-        }
-      ]
-    },
-    "cover-line": {
-      "needs": [
-        "title"
-      ],
-      "primitives": [
-        {
-          "type": "stack",
-          "children": [
-            {
-              "type": "text",
-              "style": "cover-line-title",
-              "text": "{item.title}",
-              "glue": {
-                "min_px": 8,
-                "ideal_px": 8,
-                "max_px": 8
-              }
-            },
-            {
-              "type": "text",
-              "style": "meta",
-              "text": "{item.length}   page {item.page}",
-              "glue": {
-                "min_px": 4,
-                "ideal_px": 4,
-                "max_px": 4
-              }
-            }
-          ]
-        }
-      ]
-    },
-    "cover-end": {
-      "needs": [],
-      "primitives": [
-        {
-          "type": "stack",
-          "children": [
-            {
-              "type": "text",
-              "style": "statement",
-              "text": "{edition.statement}",
-              "glue": {
-                "min_px": 24,
-                "ideal_px": 24,
-                "max_px": 24
-              }
-            },
-            {
-              "type": "text",
-              "style": "meta",
-              "text": "{edition.minutes}",
-              "glue": {
-                "min_px": 16,
-                "ideal_px": 16,
-                "max_px": 16
-              }
-            }
-          ]
-        }
-      ]
-    },
-    "cover-rundown-row": {
-      "needs": [
-        "title",
-        "creator"
-      ],
-      "primitives": [
-        {
-          "type": "text",
-          "style": "cover-line-title",
-          "text": "{item.title}",
-          "glue": {
-            "min_px": 8,
-            "ideal_px": 8,
-            "max_px": 8
-          }
-        },
-        {
-          "type": "text",
-          "style": "meta",
-          "text": "{item.creator}   {item.length}",
-          "glue": {
-            "min_px": 4,
-            "ideal_px": 4,
-            "max_px": 4
-          }
-        }
-      ]
-    },
-    "cover-rundown-open": {
-      "needs": [],
-      "primitives": [
-        {
-          "type": "text",
-          "style": "statement",
-          "text": "{edition.statement}"
-        }
-      ]
-    },
-    "cover-rundown-more": {
-      "needs": [],
-      "primitives": [
-        {
-          "type": "text",
-          "style": "meta",
-          "text": "All {edition.items} items, page {contents.page}",
-          "glue": {
-            "min_px": 6,
-            "ideal_px": 6,
-            "max_px": 6
-          }
-        }
-      ]
-    },
-    "cover-minutes": {
-      "needs": [],
-      "primitives": [
-        {
-          "type": "text",
-          "style": "meta",
-          "text": "{edition.minutes}",
-          "glue": {
-            "min_px": 16,
-            "ideal_px": 16,
-            "max_px": 16
-          }
-        }
-      ]
-    },
     "contents-head": {
       "needs": [],
       "primitives": [
@@ -1575,111 +1323,6 @@
                 "ideal_px": 6,
                 "max_px": 6
               }
-            }
-          ]
-        }
-      ]
-    },
-    "end-panel-numbers": {
-      "needs": [],
-      "primitives": [
-        {
-          "type": "stack",
-          "children": [
-            {
-              "type": "text",
-              "style": "plabel",
-              "text": "The numbers"
-            },
-            {
-              "type": "row",
-              "shares": [
-                74,
-                0
-              ],
-              "gap_px": 10,
-              "children": [
-                {
-                  "type": "text",
-                  "style": "numbers-label",
-                  "text": "Longest"
-                },
-                {
-                  "type": "text",
-                  "style": "numbers-value",
-                  "text": "{numbers.longest}"
-                }
-              ],
-              "glue": {
-                "min_px": 11,
-                "ideal_px": 11,
-                "max_px": 11
-              }
-            },
-            {
-              "type": "row",
-              "shares": [
-                74,
-                0
-              ],
-              "gap_px": 10,
-              "children": [
-                {
-                  "type": "text",
-                  "style": "numbers-label",
-                  "text": "Shortest"
-                },
-                {
-                  "type": "text",
-                  "style": "numbers-value",
-                  "text": "{numbers.shortest}"
-                }
-              ],
-              "glue": {
-                "min_px": 5,
-                "ideal_px": 5,
-                "max_px": 5
-              }
-            },
-            {
-              "type": "row",
-              "shares": [
-                74,
-                0
-              ],
-              "gap_px": 10,
-              "children": [
-                {
-                  "type": "text",
-                  "style": "numbers-label",
-                  "text": "In all"
-                },
-                {
-                  "type": "text",
-                  "style": "numbers-value",
-                  "text": "{numbers.in_all}"
-                }
-              ],
-              "glue": {
-                "min_px": 5,
-                "ideal_px": 5,
-                "max_px": 5
-              }
-            }
-          ]
-        }
-      ]
-    },
-    "end-panel-coming": {
-      "needs": [],
-      "primitives": [
-        {
-          "type": "stack",
-          "children": [
-            {
-              "type": "text",
-              "style": "up-label",
-              "text": "Coming up"
             }
           ]
         }
@@ -1926,332 +1569,6 @@
                   "text": "{pairing.2.length}"
                 }
               ]
-            }
-          ]
-        }
-      ]
-    },
-    "end-panel-head": {
-      "needs": [],
-      "primitives": [
-        {
-          "type": "stack",
-          "children": [
-            {
-              "type": "text",
-              "style": "end-line",
-              "text": "The end of the edition"
-            },
-            {
-              "type": "text",
-              "style": "end-count",
-              "text": "{edition.statement}",
-              "glue": {
-                "min_px": 6,
-                "ideal_px": 6,
-                "max_px": 6
-              }
-            }
-          ]
-        }
-      ]
-    },
-    "end-panel-head-band": {
-      "needs": [],
-      "primitives": [
-        {
-          "type": "stack",
-          "children": [
-            {
-              "type": "text",
-              "style": "end-line-band",
-              "text": "The end of the edition"
-            },
-            {
-              "type": "text",
-              "style": "end-count",
-              "text": "{edition.statement}",
-              "glue": {
-                "min_px": 6,
-                "ideal_px": 6,
-                "max_px": 6
-              }
-            }
-          ]
-        }
-      ]
-    },
-    "end-panel-name": {
-      "needs": [],
-      "primitives": [
-        {
-          "type": "stack",
-          "children": [
-            {
-              "type": "text",
-              "style": "end-name",
-              "text": "{paper.name}"
-            },
-            {
-              "type": "text",
-              "style": "end-count",
-              "text": "{edition.date}, {edition.label}",
-              "glue": {
-                "min_px": 12,
-                "ideal_px": 12,
-                "max_px": 12
-              }
-            }
-          ]
-        }
-      ]
-    },
-    "end-panel": {
-      "needs": [],
-      "primitives": [
-        {
-          "type": "stack",
-          "children": [
-            {
-              "type": "text",
-              "style": "end-line",
-              "text": "The end of the edition"
-            },
-            {
-              "type": "text",
-              "style": "end-count",
-              "text": "{edition.statement}",
-              "glue": {
-                "min_px": 6,
-                "ideal_px": 6,
-                "max_px": 6
-              }
-            },
-            {
-              "type": "text",
-              "style": "plabel",
-              "text": "The numbers"
-            },
-            {
-              "type": "row",
-              "shares": [
-                74,
-                0
-              ],
-              "gap_px": 10,
-              "children": [
-                {
-                  "type": "text",
-                  "style": "numbers-label",
-                  "text": "Longest"
-                },
-                {
-                  "type": "text",
-                  "style": "numbers-value",
-                  "text": "{numbers.longest}"
-                }
-              ],
-              "glue": {
-                "min_px": 11,
-                "ideal_px": 11,
-                "max_px": 11
-              }
-            },
-            {
-              "type": "row",
-              "shares": [
-                74,
-                0
-              ],
-              "gap_px": 10,
-              "children": [
-                {
-                  "type": "text",
-                  "style": "numbers-label",
-                  "text": "Shortest"
-                },
-                {
-                  "type": "text",
-                  "style": "numbers-value",
-                  "text": "{numbers.shortest}"
-                }
-              ],
-              "glue": {
-                "min_px": 5,
-                "ideal_px": 5,
-                "max_px": 5
-              }
-            },
-            {
-              "type": "row",
-              "shares": [
-                74,
-                0
-              ],
-              "gap_px": 10,
-              "children": [
-                {
-                  "type": "text",
-                  "style": "numbers-label",
-                  "text": "In all"
-                },
-                {
-                  "type": "text",
-                  "style": "numbers-value",
-                  "text": "{numbers.in_all}"
-                }
-              ],
-              "glue": {
-                "min_px": 5,
-                "ideal_px": 5,
-                "max_px": 5
-              }
-            }
-          ]
-        }
-      ]
-    },
-    "running-head": {
-      "needs": [],
-      "primitives": [
-        {
-          "type": "stack",
-          "children": [
-            {
-              "type": "text",
-              "style": "head-section",
-              "text": "{section.name}"
-            },
-            {
-              "type": "rule",
-              "glue": {
-                "min_px": 11,
-                "ideal_px": 11,
-                "max_px": 11
-              }
-            }
-          ]
-        }
-      ]
-    },
-    "folio": {
-      "needs": [],
-      "primitives": [
-        {
-          "type": "row",
-          "shares": [
-            0,
-            0,
-            0
-          ],
-          "children": [
-            {
-              "type": "text",
-              "style": "folio",
-              "text": "{paper.name}"
-            },
-            {
-              "type": "text",
-              "style": "folio",
-              "text": "{page.n}"
-            },
-            {
-              "type": "text",
-              "style": "folio",
-              "text": "{edition.label}"
-            }
-          ]
-        }
-      ]
-    },
-    "cover-picture": {
-      "needs": [
-        "picture"
-      ],
-      "primitives": [
-        {
-          "type": "picture",
-          "min_px": 180,
-          "ideal_px": 549,
-          "max_px": 549,
-          "glue": {
-            "min_px": 14,
-            "ideal_px": 14,
-            "max_px": 14
-          }
-        }
-      ]
-    },
-    "cover-more": {
-      "needs": [],
-      "primitives": [
-        {
-          "type": "stack",
-          "children": [
-            {
-              "type": "text",
-              "style": "meta",
-              "text": "All {edition.features} features with their pages, page {contents.page}",
-              "glue": {
-                "min_px": 6,
-                "ideal_px": 6,
-                "max_px": 6
-              }
-            }
-          ]
-        }
-      ]
-    },
-    "cover-picture-portrait": {
-      "needs": [
-        "picture"
-      ],
-      "primitives": [
-        {
-          "type": "picture",
-          "min_px": 144,
-          "ideal_px": 240,
-          "max_px": 240,
-          "glue": {
-            "min_px": 14,
-            "ideal_px": 14,
-            "max_px": 14
-          }
-        }
-      ]
-    },
-    "cover-head-phone": {
-      "needs": [
-        "title"
-      ],
-      "primitives": [
-        {
-          "type": "stack",
-          "children": [
-            {
-              "type": "text",
-              "style": "masthead-phone",
-              "text": "{paper.name}",
-              "tone": "ink"
-            },
-            {
-              "type": "text",
-              "style": "cover-date",
-              "text": "{edition.date}   {edition.label}   For {reader.name}",
-              "tone": "chalk",
-              "glue": {
-                "min_px": 16,
-                "ideal_px": 16,
-                "max_px": 16
-              }
-            },
-            {
-              "type": "rule",
-              "glue": {
-                "min_px": 12,
-                "ideal_px": 12,
-                "max_px": 12
-              }
             }
           ]
         }
@@ -2844,6 +2161,119 @@
           "ideal_px": 646,
           "max_px": 646,
           "scale_step": 0
+        }
+      ]
+    },
+    "second-module": {
+      "needs": [
+        "title"
+      ],
+      "primitives": [
+        {
+          "type": "row",
+          "shares": [
+            0,
+            300
+          ],
+          "gap_px": 24,
+          "children": [
+            {
+              "type": "stack",
+              "children": [
+                {
+                  "type": "text",
+                  "style": "label",
+                  "text": "{item.brief}"
+                },
+                {
+                  "type": "text",
+                  "style": "feature-title",
+                  "text": "{item.title}",
+                  "glue": {
+                    "min_px": 6,
+                    "ideal_px": 6,
+                    "max_px": 6
+                  }
+                },
+                {
+                  "type": "text",
+                  "style": "deck",
+                  "text": "{item.deck}",
+                  "glue": {
+                    "min_px": 6,
+                    "ideal_px": 6,
+                    "max_px": 6
+                  }
+                },
+                {
+                  "type": "text",
+                  "style": "meta",
+                  "text": "{item.meta}",
+                  "glue": {
+                    "min_px": 6,
+                    "ideal_px": 6,
+                    "max_px": 6
+                  }
+                }
+              ]
+            },
+            {
+              "type": "picture",
+              "min_px": 260,
+              "ideal_px": 300,
+              "max_px": 300,
+              "scale_step": 0
+            }
+          ]
+        }
+      ]
+    },
+    "second-module-narrow": {
+      "needs": [
+        "title"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "feature-title",
+              "text": "{item.title}"
+            },
+            {
+              "type": "text",
+              "style": "deck",
+              "text": "{item.deck}",
+              "glue": {
+                "min_px": 6,
+                "ideal_px": 6,
+                "max_px": 6
+              }
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{item.meta}",
+              "glue": {
+                "min_px": 6,
+                "ideal_px": 6,
+                "max_px": 6
+              }
+            },
+            {
+              "type": "picture",
+              "min_px": 200,
+              "ideal_px": 306,
+              "max_px": 306,
+              "scale_step": 0,
+              "glue": {
+                "min_px": 8,
+                "ideal_px": 8,
+                "max_px": 8
+              }
+            }
+          ]
         }
       ]
     }

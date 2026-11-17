@@ -65,6 +65,8 @@
 		style:color={colour}
 		style:font-family="'curated-{cut}', var(--curated-fallback, sans-serif)"
 		style:font-size="{primitive.size_px ?? 0}px"
+		style:text-transform={primitive.caps ? 'uppercase' : undefined}
+		style:letter-spacing={primitive.tracking_px ? `${primitive.tracking_px}px` : undefined}
 		style:text-align={primitive.align ?? 'left'}
 	>
 		{#each primitive.lines ?? [] as line, index (index)}

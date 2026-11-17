@@ -149,6 +149,8 @@ def _part_primitive(part: Part, item: Item | _NoItem, x_px: int, y_px: int, w_px
         cut=part.cut,
         size_px=part.size_px,
         line_px=part.line_px,
+        caps=part.caps,
+        tracking_px=part.tracking_px,
         lines=list(part.lines),
         align=part.align,
         **common,

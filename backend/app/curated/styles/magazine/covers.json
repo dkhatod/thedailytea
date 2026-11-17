@@ -1,8 +1,766 @@
 {
-  "schema_version": "1",
-  "name": "magazine · covers",
-  "version": "1",
   "blocks": [
+    {
+      "id": "cover-head",
+      "needs": [
+        "title"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "masthead",
+              "text": "{paper.name}"
+            },
+            {
+              "type": "row",
+              "shares": [
+                0,
+                0
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "style": "cover-date",
+                  "text": "{edition.date}",
+                  "tone": "chalk"
+                },
+                {
+                  "type": "text",
+                  "style": "cover-date",
+                  "text": "{edition.sitting}",
+                  "tone": "chalk",
+                  "align": "right"
+                }
+              ]
+            },
+            {
+              "type": "rule",
+              "glue": {
+                "min_px": 12,
+                "ideal_px": 12,
+                "max_px": 12
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cover-lead-video",
+      "needs": [
+        "title",
+        "creator"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "row",
+              "shares": [
+                0,
+                0
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "style": "cover-date",
+                  "text": "Lead",
+                  "tone": "soft"
+                },
+                {
+                  "type": "text",
+                  "style": "cover-date",
+                  "text": "{item.section}   {item.page}",
+                  "tone": "soft"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "style": "cover-title",
+              "text": "{item.title}",
+              "glue": {
+                "min_px": 9,
+                "ideal_px": 9,
+                "max_px": 9
+              }
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{item.creator}",
+              "glue": {
+                "min_px": 9,
+                "ideal_px": 9,
+                "max_px": 9
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cover-lead",
+      "needs": [
+        "title",
+        "creator"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "row",
+              "shares": [
+                0,
+                0
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "style": "cover-date",
+                  "text": "Lead",
+                  "tone": "soft"
+                },
+                {
+                  "type": "text",
+                  "style": "cover-date",
+                  "text": "{item.section}   {item.page}",
+                  "tone": "soft"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "style": "cover-title",
+              "text": "{item.title}",
+              "glue": {
+                "min_px": 9,
+                "ideal_px": 9,
+                "max_px": 9
+              }
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{item.creator}, {item.length}",
+              "glue": {
+                "min_px": 9,
+                "ideal_px": 9,
+                "max_px": 9
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cover-line",
+      "needs": [
+        "title"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "cover-line-title",
+              "text": "{item.title}",
+              "glue": {
+                "min_px": 6,
+                "ideal_px": 6,
+                "max_px": 6
+              }
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{item.length}   {item.page}",
+              "glue": {
+                "min_px": 3,
+                "ideal_px": 3,
+                "max_px": 3
+              }
+            }
+          ]
+        },
+        {
+          "type": "rule",
+          "tone": "chalk",
+          "glue": {
+            "min_px": 8,
+            "ideal_px": 8,
+            "max_px": 8
+          }
+        }
+      ]
+    },
+    {
+      "id": "cover-end",
+      "needs": [],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "statement",
+              "text": "{edition.statement}",
+              "glue": {
+                "min_px": 16,
+                "ideal_px": 16,
+                "max_px": 16
+              }
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{edition.minutes}",
+              "glue": {
+                "min_px": 12,
+                "ideal_px": 12,
+                "max_px": 12
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cover-rundown-row",
+      "needs": [
+        "title",
+        "creator"
+      ],
+      "primitives": [
+        {
+          "type": "text",
+          "style": "cover-line-title",
+          "text": "{item.title}",
+          "glue": {
+            "min_px": 6,
+            "ideal_px": 6,
+            "max_px": 6
+          }
+        },
+        {
+          "type": "text",
+          "style": "meta",
+          "text": "{item.creator}   {item.length}",
+          "glue": {
+            "min_px": 3,
+            "ideal_px": 3,
+            "max_px": 3
+          }
+        },
+        {
+          "type": "rule",
+          "tone": "chalk",
+          "glue": {
+            "min_px": 0,
+            "ideal_px": 0,
+            "max_px": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "cover-rundown-open",
+      "needs": [],
+      "primitives": [
+        {
+          "type": "text",
+          "style": "statement",
+          "text": "{edition.statement}"
+        }
+      ]
+    },
+    {
+      "id": "cover-rundown-more",
+      "needs": [],
+      "primitives": [
+        {
+          "type": "text",
+          "style": "meta",
+          "text": "All {edition.items} items, page {contents.page}",
+          "glue": {
+            "min_px": 6,
+            "ideal_px": 6,
+            "max_px": 6
+          }
+        }
+      ]
+    },
+    {
+      "id": "cover-minutes",
+      "needs": [],
+      "primitives": [
+        {
+          "type": "text",
+          "style": "meta",
+          "text": "{edition.minutes}",
+          "glue": {
+            "min_px": 16,
+            "ideal_px": 16,
+            "max_px": 16
+          }
+        }
+      ]
+    },
+    {
+      "id": "end-panel-numbers",
+      "needs": [],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "plabel",
+              "text": "The numbers"
+            },
+            {
+              "type": "row",
+              "shares": [
+                74,
+                0
+              ],
+              "gap_px": 10,
+              "children": [
+                {
+                  "type": "text",
+                  "style": "numbers-label",
+                  "text": "Longest"
+                },
+                {
+                  "type": "text",
+                  "style": "numbers-value",
+                  "text": "{numbers.longest}"
+                }
+              ],
+              "glue": {
+                "min_px": 11,
+                "ideal_px": 11,
+                "max_px": 11
+              }
+            },
+            {
+              "type": "row",
+              "shares": [
+                74,
+                0
+              ],
+              "gap_px": 10,
+              "children": [
+                {
+                  "type": "text",
+                  "style": "numbers-label",
+                  "text": "Shortest"
+                },
+                {
+                  "type": "text",
+                  "style": "numbers-value",
+                  "text": "{numbers.shortest}"
+                }
+              ],
+              "glue": {
+                "min_px": 5,
+                "ideal_px": 5,
+                "max_px": 5
+              }
+            },
+            {
+              "type": "row",
+              "shares": [
+                74,
+                0
+              ],
+              "gap_px": 10,
+              "children": [
+                {
+                  "type": "text",
+                  "style": "numbers-label",
+                  "text": "In all"
+                },
+                {
+                  "type": "text",
+                  "style": "numbers-value",
+                  "text": "{numbers.in_all}"
+                }
+              ],
+              "glue": {
+                "min_px": 5,
+                "ideal_px": 5,
+                "max_px": 5
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "end-panel-coming",
+      "needs": [],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "up-label",
+              "text": "Coming up"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "end-panel-head",
+      "needs": [],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "end-line",
+              "text": "The end of the edition"
+            },
+            {
+              "type": "text",
+              "style": "end-count",
+              "text": "{edition.statement}",
+              "glue": {
+                "min_px": 6,
+                "ideal_px": 6,
+                "max_px": 6
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "end-panel-head-band",
+      "needs": [],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "end-line-band",
+              "text": "The end of the edition"
+            },
+            {
+              "type": "text",
+              "style": "end-count",
+              "text": "{edition.statement}",
+              "glue": {
+                "min_px": 6,
+                "ideal_px": 6,
+                "max_px": 6
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "end-panel-name",
+      "needs": [],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "end-name",
+              "text": "{paper.name}"
+            },
+            {
+              "type": "text",
+              "style": "end-count",
+              "text": "{edition.date}, {edition.label}",
+              "glue": {
+                "min_px": 12,
+                "ideal_px": 12,
+                "max_px": 12
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "end-panel",
+      "needs": [],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "end-line",
+              "text": "The end of the edition"
+            },
+            {
+              "type": "text",
+              "style": "end-count",
+              "text": "{edition.statement}",
+              "glue": {
+                "min_px": 6,
+                "ideal_px": 6,
+                "max_px": 6
+              }
+            },
+            {
+              "type": "text",
+              "style": "plabel",
+              "text": "The numbers"
+            },
+            {
+              "type": "row",
+              "shares": [
+                74,
+                0
+              ],
+              "gap_px": 10,
+              "children": [
+                {
+                  "type": "text",
+                  "style": "numbers-label",
+                  "text": "Longest"
+                },
+                {
+                  "type": "text",
+                  "style": "numbers-value",
+                  "text": "{numbers.longest}"
+                }
+              ],
+              "glue": {
+                "min_px": 11,
+                "ideal_px": 11,
+                "max_px": 11
+              }
+            },
+            {
+              "type": "row",
+              "shares": [
+                74,
+                0
+              ],
+              "gap_px": 10,
+              "children": [
+                {
+                  "type": "text",
+                  "style": "numbers-label",
+                  "text": "Shortest"
+                },
+                {
+                  "type": "text",
+                  "style": "numbers-value",
+                  "text": "{numbers.shortest}"
+                }
+              ],
+              "glue": {
+                "min_px": 5,
+                "ideal_px": 5,
+                "max_px": 5
+              }
+            },
+            {
+              "type": "row",
+              "shares": [
+                74,
+                0
+              ],
+              "gap_px": 10,
+              "children": [
+                {
+                  "type": "text",
+                  "style": "numbers-label",
+                  "text": "In all"
+                },
+                {
+                  "type": "text",
+                  "style": "numbers-value",
+                  "text": "{numbers.in_all}"
+                }
+              ],
+              "glue": {
+                "min_px": 5,
+                "ideal_px": 5,
+                "max_px": 5
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "running-head",
+      "needs": [],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "head-section",
+              "text": "{section.name}"
+            },
+            {
+              "type": "rule",
+              "glue": {
+                "min_px": 11,
+                "ideal_px": 11,
+                "max_px": 11
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "folio",
+      "needs": [],
+      "primitives": [
+        {
+          "type": "row",
+          "shares": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "children": [
+            {
+              "type": "text",
+              "style": "folio",
+              "text": "{paper.name}"
+            },
+            {
+              "type": "text",
+              "style": "folio",
+              "text": "{page.n}"
+            },
+            {
+              "type": "text",
+              "style": "folio",
+              "text": "{edition.label}"
+            },
+            {
+              "type": "text",
+              "style": "folio",
+              "text": "{cover.shape}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cover-picture",
+      "needs": [
+        "picture"
+      ],
+      "primitives": [
+        {
+          "type": "picture",
+          "min_px": 180,
+          "ideal_px": 549,
+          "max_px": 549,
+          "glue": {
+            "min_px": 14,
+            "ideal_px": 14,
+            "max_px": 14
+          }
+        }
+      ]
+    },
+    {
+      "id": "cover-more",
+      "needs": [],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "All {edition.features} features with their pages, page {contents.page}",
+              "glue": {
+                "min_px": 6,
+                "ideal_px": 6,
+                "max_px": 6
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cover-picture-portrait",
+      "needs": [
+        "picture"
+      ],
+      "primitives": [
+        {
+          "type": "picture",
+          "min_px": 144,
+          "ideal_px": 240,
+          "max_px": 240,
+          "glue": {
+            "min_px": 14,
+            "ideal_px": 14,
+            "max_px": 14
+          }
+        }
+      ]
+    },
+    {
+      "id": "cover-head-phone",
+      "needs": [
+        "title"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "masthead-phone",
+              "text": "{paper.name}",
+              "tone": "ink"
+            },
+            {
+              "type": "text",
+              "style": "cover-date",
+              "text": "{edition.date}   {edition.label}   For {reader.name}",
+              "tone": "chalk",
+              "glue": {
+                "min_px": 16,
+                "ideal_px": 16,
+                "max_px": 16
+              }
+            },
+            {
+              "type": "rule",
+              "glue": {
+                "min_px": 12,
+                "ideal_px": 12,
+                "max_px": 12
+              }
+            }
+          ]
+        }
+      ]
+    },
     {
       "id": "cover:briefing",
       "needs": [],
@@ -12,27 +770,39 @@
           "children": [
             {
               "type": "text",
-              "style": "label",
+              "style": "cover-date",
               "text": "Briefing",
-              "tone": "chalk"
+              "tone": "soft"
             },
             {
               "type": "text",
               "style": "meta",
               "text": "{edition.items} items   {edition.minutes}",
               "tone": "chalk",
-              "glue": { "min_px": 12, "ideal_px": 12, "max_px": 12 }
+              "glue": {
+                "min_px": 12,
+                "ideal_px": 12,
+                "max_px": 12
+              }
             },
             {
               "type": "rule",
               "tone": "chalk",
-              "glue": { "min_px": 16, "ideal_px": 16, "max_px": 16 }
+              "glue": {
+                "min_px": 16,
+                "ideal_px": 16,
+                "max_px": 16
+              }
             },
             {
               "type": "rows",
               "style": "cover-line-title",
               "tone": "chalk",
-              "glue": { "min_px": 12, "ideal_px": 12, "max_px": 12 }
+              "glue": {
+                "min_px": 12,
+                "ideal_px": 12,
+                "max_px": 12
+              }
             }
           ]
         }
@@ -47,27 +817,39 @@
           "children": [
             {
               "type": "text",
-              "style": "label",
+              "style": "cover-date",
               "text": "In this edition",
-              "tone": "chalk"
+              "tone": "soft"
             },
             {
               "type": "text",
               "style": "statement",
               "text": "{edition.statement}",
               "tone": "chalk",
-              "glue": { "min_px": 12, "ideal_px": 12, "max_px": 12 }
+              "glue": {
+                "min_px": 12,
+                "ideal_px": 12,
+                "max_px": 12
+              }
             },
             {
               "type": "rule",
               "tone": "chalk",
-              "glue": { "min_px": 16, "ideal_px": 16, "max_px": 16 }
+              "glue": {
+                "min_px": 16,
+                "ideal_px": 16,
+                "max_px": 16
+              }
             },
             {
               "type": "rows",
               "style": "contents-title",
               "tone": "chalk",
-              "glue": { "min_px": 16, "ideal_px": 16, "max_px": 16 }
+              "glue": {
+                "min_px": 16,
+                "ideal_px": 16,
+                "max_px": 16
+              }
             }
           ]
         }
@@ -82,27 +864,39 @@
           "children": [
             {
               "type": "text",
-              "style": "label",
+              "style": "cover-date",
               "text": "One item today",
-              "tone": "chalk"
+              "tone": "soft"
             },
             {
               "type": "rule",
               "tone": "chalk",
-              "glue": { "min_px": 16, "ideal_px": 16, "max_px": 16 }
+              "glue": {
+                "min_px": 16,
+                "ideal_px": 16,
+                "max_px": 16
+              }
             },
             {
               "type": "rows",
               "style": "cover-line-title",
               "tone": "chalk",
-              "glue": { "min_px": 12, "ideal_px": 12, "max_px": 12 }
+              "glue": {
+                "min_px": 12,
+                "ideal_px": 12,
+                "max_px": 12
+              }
             },
             {
               "type": "text",
               "style": "meta",
               "text": "{rundown.more}",
               "tone": "chalk",
-              "glue": { "min_px": 12, "ideal_px": 12, "max_px": 12 }
+              "glue": {
+                "min_px": 12,
+                "ideal_px": 12,
+                "max_px": 12
+              }
             }
           ]
         }

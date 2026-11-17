@@ -42,26 +42,30 @@ WATCH_ON = "Watch on YouTube"
 READER_TAIL = "Continues in the reader view"
 
 
-def _source() -> tuple[EditorialPlan, dict[str, ItemFacts]]:
-    plan = next(p for p in load_editions() if p.edition_id == EDITIONS[SOURCE])
+def _source(source: str = SOURCE) -> tuple[EditorialPlan, dict[str, ItemFacts]]:
+    plan = next(p for p in load_editions() if p.edition_id == EDITIONS[source])
     return plan, load_facts()
 
 
 @cache
-def video_lead() -> tuple[EditorialPlan, dict[str, ItemFacts]]:
+def video_lead(
+    source: str = SOURCE, video_id: str | None = None
+) -> tuple[EditorialPlan, dict[str, ItemFacts]]:
     """A fixture edition whose lead is a video, and the facts it prints.
 
-    No fixture edition leads with a video, so this takes the watching day's plan and makes the
-    day's first video that stands in its rundown the lead: the video leaves its rundown group,
-    and the edition's own lead stands in the body as an ordinary feature. The plan keeps its
-    other rules — each item printed once, a reason for each feature — so the composer reads it
-    the way it reads any other day.
+    No fixture edition leads with a video, so this takes the day's plan (the watching day by
+    default) and makes a video that stands in its rundown the lead: the video leaves its
+    rundown group, and the edition's own lead stands in the body as an ordinary feature. The
+    plan keeps its other rules — each item printed once, a reason for each feature — so the
+    composer reads it the way it reads any other day.
+
+    `video_id` names the item when the caller wants a stated one: the cover's own tests need
+    the still whose shape the day states, not the first video the pool holds.
     """
-    plan, facts = _source()
+    plan, facts = _source(source)
     listed = {item_id for group in plan.rundown for item_id in group.item_ids}
-    video = next(
-        item for item in facts.values() if item.kind == "video" and item.item_id in listed
-    )
+    videos = [item for item in facts.values() if item.kind == "video" and item.item_id in listed]
+    video = next(one for one in videos if video_id in (None, one.item_id))
     reason = Reason(kind="signal", code="favourite", params={"who": video.creator.name})
     lead = Feature(item_id=video.item_id, mode="notice", weight=0, reasons=[reason])
     made = plan.model_copy(

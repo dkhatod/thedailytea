@@ -8,11 +8,13 @@ one hand-written example fails here.
 The last test is deliberately red until step 1: the font width tables do not exist
 yet, and naming the gap here is better than a silent pass.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from app.curated.contracts.editorial import Feature, RundownGroup
 from app.curated.contracts.rules import (
@@ -211,9 +213,10 @@ def test_the_covers_fragment_extends_the_block_map() -> None:
         entry["id"] for entry in covers if entry["id"] in style.blocks
     ]
     assert covers, "the covers fragment states at least one block"
-    assert load_style().blocks["cover-lead"] == Style.model_validate(style_document()).blocks[
-        "cover-lead"
-    ]
+    assert (
+        load_style().blocks["cover-lead"]
+        == Style.model_validate(style_document()).blocks["cover-lead"]
+    )
 
 
 def test_a_block_id_stated_twice_is_refused_by_name() -> None:
@@ -222,7 +225,9 @@ def test_a_block_id_stated_twice_is_refused_by_name() -> None:
 
     from app.curated.styles import STYLES, merge_fragment
 
-    block = json.loads((STYLES / "magazine" / "blocks.json").read_text())["blocks"]["cover-lead"]
+    covers = json.loads((STYLES / "magazine" / "covers.json").read_text())["blocks"]
+    stated = next(one for one in covers if one["id"] == "cover-lead")
+    block = {key: value for key, value in stated.items() if key != "id"}
     document: dict[str, object] = {"blocks": {"cover-lead": block}}
     with pytest.raises(ValueError, match="cover-lead"):
         merge_fragment(document, "covers", {"blocks": [{"id": "cover-lead", **block}]})
@@ -235,3 +240,69 @@ def test_a_list_in_a_later_fragment_extends_the_earlier_list() -> None:
     document: dict[str, object] = {"moves": [1]}
     merge_fragment(document, "covers", {"moves": [2, 3]})
     assert document["moves"] == [1, 2, 3]
+
+
+def test_the_covers_lane_owns_its_blocks() -> None:
+    """The cover, the running head, the folio and the end panel live in `covers.json`, not
+    `blocks.json`, so one designer owns them in one file. The loader joins them, so the
+    style still holds every block and the same count.
+    """
+    import json
+
+    from app.curated.styles import STYLES
+
+    base = json.loads((STYLES / "magazine" / "blocks.json").read_text())["blocks"]
+    covers = json.loads((STYLES / "magazine" / "covers.json").read_text())["blocks"]
+    lane = {one["id"] for one in covers}
+    moved = ("cover", "end-panel", "folio", "running-head")
+    assert not [name for name in base if name.startswith(moved)]
+    assert {
+        "cover-head",
+        "cover-lead",
+        "cover-line",
+        "cover-end",
+        "folio",
+        "running-head",
+        "end-panel",
+    } <= lane
+    assert len(load_style().blocks) == len(base) + len(lane)
+
+
+# --- a type role may state small caps and tracking (DK0392, plan §8.0) -------------------
+
+
+def test_a_type_role_states_small_caps_and_tracking_and_the_style_round_trips_them() -> None:
+    """`caps` and `tracking_px` are the style's to state, so they survive a document.
+
+    The owner's decision (17 November): the cover's date labels and the folio print as tracked
+    small caps because the block says so, not because the reader guesses by role.
+    """
+    style = load_style()
+    date = style.types["cover-date"]
+    assert date.caps is True
+    assert date.tracking_px == pytest.approx(1.0)
+    document = style_document()
+    document["types"]["cover-date"] = {
+        **document["types"]["cover-date"],
+        "caps": False,
+        "tracking_px": None,
+    }
+    again = Style.model_validate(document)
+    assert again.types["cover-date"].caps is False
+    assert again.types["cover-date"].tracking_px is None
+    # A role that states neither keeps the contract's defaults: no caps, no tracking.
+    assert style.types["body"].caps is False
+    assert style.types["body"].tracking_px is None
+
+
+@pytest.mark.parametrize("tracking_px", [-0.5, 40.0])
+def test_absurd_tracking_is_refused_by_the_role_that_states_it(tracking_px: float) -> None:
+    """Negative tracking closes the type up; wider than the type is not tracking but a gap."""
+    document = style_document()
+    document["types"]["cover-date"] = {
+        **document["types"]["cover-date"],
+        "caps": True,
+        "tracking_px": tracking_px,
+    }
+    with pytest.raises(ValidationError, match="cover-date"):
+        Style.model_validate(document)

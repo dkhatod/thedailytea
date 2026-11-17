@@ -124,6 +124,12 @@ class Part:
     line_px: int
     w_px: int
     height_px: int
+    caps: bool = False
+    """Whether this part is set as capitals. The words are already capitals: the reader
+    draws what the plan states and re-cases nothing (page plan §2.1, `TypeSpec.caps`)."""
+    tracking_px: float | None = None
+    """The gap this part is drawn with after each character; its lines are measured with it,
+    so a tracked label fits its column (`TypeSpec.tracking_px`)."""
     glue_px: int = 0
     x_px: int = 0
     y_px: int = 0
@@ -474,7 +480,7 @@ def _leaf(
     if primitive.type == "picture":
         return _picture(style, primitive, ctx, w_px, glue)
     if primitive.type == "rule":
-        return Part("rule", "rule", "ink", "", 0, 0, w_px, 1, glue)
+        return Part("rule", "rule", "ink", "", 0, 0, w_px, 1, glue_px=glue)
     if primitive.type == "marks":
         filled, of = _marks(ctx)
         drawn = marks_width(of)
@@ -487,7 +493,7 @@ def _leaf(
             0,
             min(w_px, drawn) if drawn else w_px,
             12,
-            glue,
+            glue_px=glue,
             marks_filled=filled,
             marks_of=of,
         )
@@ -521,7 +527,18 @@ def _text(
     factor = ctx.type_scale.of(font.family)
     size_px = max(1, round(spec.size_px * factor))
     line_px = max(1, round(spec.line_px * factor))
-    lines = break_lines(words, cuts[cut_id], size_px, w_px, findings=limits)
+    # Small caps are capitals at the stated size: the face ships no small-cap cut, and the
+    # reader draws the plan's words as it gets them (plan §8.0, the owner's decision).
+    if spec.caps:
+        words = words.upper()
+    lines = break_lines(
+        words,
+        cuts[cut_id],
+        size_px,
+        w_px,
+        tracking_px=spec.tracking_px or 0.0,
+        findings=limits,
+    )
     role = ROLE_BY_TYPE.get(role_name, "label")
     return Part(
         type="text",
@@ -530,6 +547,8 @@ def _text(
         cut=cut_id,
         size_px=size_px,
         line_px=line_px,
+        caps=spec.caps,
+        tracking_px=spec.tracking_px,
         w_px=w_px,
         height_px=len(lines) * line_px,
         glue_px=glue,
@@ -589,9 +608,11 @@ def _picture(
     column picture that grew would be wider than the column it stands in.
     """
     picture = _context_picture(ctx)
-    if picture is None or picture.missing:
+    if picture is None or picture.missing or not (picture.url or "").strip():
         # Ingest stated that the file could not be fetched or was refused (DK0402's
-        # `Picture.missing`): a frame that never fills is worse than the space (plan §8.0).
+        # `Picture.missing`), or the picture is a label and a colour with no file at all (a
+        # fixture cover's placeholder). A frame that never fills is worse than the space: a
+        # box drawn empty is a defect (plan §8.0, the owner's rule).
         return None
     width = _picture_width(style, primitive, ctx, w_px)
     shrink = _shrink(aspect_of(style, picture))

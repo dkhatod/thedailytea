@@ -43,6 +43,10 @@ export interface Primitive {
 	cut?: string | null;
 	size_px?: number | null;
 	line_px?: number | null;
+	/** Set as capitals: the plan's words are already capitals, so the reader draws them as they are. */
+	caps?: boolean;
+	/** The gap drawn after each character, in px, already counted in every line's `width_px`. */
+	tracking_px?: number | null;
 	lines?: TextLine[];
 	item_id?: string | null;
 	/** The item whose picture this is: a furniture still names the feature it stands beside. */
