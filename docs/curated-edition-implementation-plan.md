@@ -734,6 +734,12 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
   Watching prints one large video and a list, not a grid of many tiles. **Proof first**: a
   mockup of 4 to 6 spreads built from the real live day (16 November), approved by the owner,
   before the engine changes.
+- **The mixed spreads, reviewed** *(owner, 16 November, night)*: the mixed mockup looks better
+  and is the direction, but **it wastes too much white space**. Air is a deliberate choice, not
+  what is left over: a page ends full (each column filled to its foot, within a line or two),
+  and an empty band is a defect the judge flags. At the real volume (about 35 News items on the
+  live day), the space fills with the day's own material: more briefs, longer excerpts, a deck
+  under a second, a "more in News" band; never with invented copy or blown-up pictures.
 - **Parity rule:** no line over 1 px on a frozen fixture; at most one line in 200 over 1 px
   on real corpus text.
 
