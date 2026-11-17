@@ -9,9 +9,14 @@ person would call mixed, and the twelve-tile page the owner called monotonous.
 
 from __future__ import annotations
 
+import pytest
+
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive
+from app.curated.critic.geometry import column_spans, page_content
 from app.curated.critic.rhythm import (
+    BAND_LINES,
     DOMINANCE,
+    FILL_SHARE,
     Block,
     Kind,
     Spread,
@@ -22,7 +27,13 @@ from app.curated.critic.rhythm import (
     rhythm,
     spreads_of,
 )
+from app.curated.styles import load_style
 from tests.test_curated_critic_fixture import page, picture, plan_of, text
+
+#: The style and the A4 frame, for the fill check: the body box and the body line height are
+#: the style's data, and a page plan carries neither.
+STYLE = load_style("magazine")
+FRAME = next(one for one in STYLE.frames if one.frame_id == "a4")
 
 # --- hand-built pages ------------------------------------------------------------------
 
@@ -187,6 +198,68 @@ def test_a_flat_pacing_series_scores_flatter_than_a_varied_one() -> None:
     varied = rhythm(plan_of([*mixed.pages, _grid_page(3, 6), _grid_page(4, 6)]))
     assert flatness(flat) == 0.0
     assert flatness(varied) > flatness(flat)
+
+
+def _two_columns(*, second_share: float) -> PagePlan:
+    """One page whose first column fills its body box and whose second stops at `second_share`."""
+    content = page_content(FRAME, page(1, [], role="body", section="lead"))
+    (left, width), (second_left, second_width) = column_spans(FRAME)[:2]
+    height = content.bottom - content.y
+    filled = text(left, content.y, w=width, h=height, words="one", item_id="a1", block_index=0)
+    short = text(
+        second_left,
+        content.y,
+        w=second_width,
+        h=round(height * second_share),
+        words="two",
+        item_id="a1",
+        block_index=1,
+    )
+    return plan_of([page(1, [filled, short], role="body", section="lead")])
+
+
+def test_a_page_with_a_forty_percent_empty_column_fails() -> None:
+    """The owner's rule: a column stops 40% short of its foot, and the judge says so."""
+    spread = spreads_of(_two_columns(second_share=0.6), frame=FRAME)[0]
+    underfill = [row for row in checks_of(spread) if row.code == "rhythm.underfill"]
+    assert len(underfill) == 1
+    assert underfill[0].params["fill"] == pytest.approx(0.6, abs=0.01)
+    assert underfill[0].params["allowed_px"] == BAND_LINES * FRAME.line_px
+    assert spread.fill < FILL_SHARE
+    assert not spread.passes
+
+
+def test_a_full_two_column_page_passes_the_fill_check() -> None:
+    """Both columns reach the foot: no underfill, and no band to report."""
+    spread = spreads_of(_two_columns(second_share=1.0), frame=FRAME)[0]
+    assert "rhythm.underfill" not in spread.codes
+    assert spread.fill == pytest.approx(1.0, abs=0.01)
+    assert spread.band_px == 0
+
+
+def test_the_fill_series_reports_every_measured_spread() -> None:
+    """The report's fill series: one number per spread, the lowest column on its pages."""
+    second = _two_columns(second_share=1.0).pages[0].model_copy(update={"n": 2})
+    measured = rhythm(plan_of([_two_columns(second_share=0.6).pages[0], second]), frame=FRAME)
+    assert len(measured.fills) == len(measured.spreads) == 1
+    assert measured.fills[0] == pytest.approx(0.6, abs=0.01)
+
+
+def test_the_front_matter_reports_fill_and_is_never_failed() -> None:
+    """A cover's air is drawn, not wasted: it reports its fill and no finding."""
+    cover = page(
+        1,
+        [text(74, 56, w=646, h=400, role="masthead", words="The Daily Tea")],
+        role="cover",
+        section="cover",
+    )
+    contents = page(2, [], role="contents", section="contents")
+    measured = rhythm(plan_of([cover, contents]), frame=FRAME)
+    assert measured.spreads == ()
+    assert measured.exempt == ((1, 2),)
+    assert len(measured.front) == 1
+    assert measured.front[0].fill == 0.0, "the contents page prints nothing, so the spread fills 0"
+    assert measured.front[0].failures == (), "a front-matter spread is reported, never failed"
 
 
 def test_a_block_knows_where_it_is_so_a_squint_can_be_compared() -> None:

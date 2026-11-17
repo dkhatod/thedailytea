@@ -28,6 +28,14 @@ anything else, such as an end panel. The kinds are the owner's, not the composer
 4. `rhythm.single_kind`: no page whose blocks are all one kind and number ``MIN_KIND_PAGE``
    or more. That is the twelve-tile grid and the ten-row briefing.
 5. `rhythm.divider`: no measured page that names no item and prints no front matter.
+6. `rhythm.underfill`: every column fills ``FILL_SHARE`` of the page's body box down to its
+   foot, and no empty band inside the body box is taller than ``BAND_LINES`` body lines
+   (the style frame's `line_px`). The plan has no frame, so this check needs the style's
+   frame; a caller that passes none gets checks 1 to 5 and no fill numbers.
+
+**Fill** is how much of the body box each column reaches, and the deepest band that prints
+nothing: the owner's "a page ends full" (plan §8.0, 16 November night). The cover, contents
+and end panel print fill in the report and are never failed by it: their air is drawn.
 
 **Spreads** pair as the reader's do: pages 1-2, 3-4, ... (`docs/reader-rebuild-design.md`,
 "A five-page edition is A1 A2 / B1 C1 / D1"). A spread of cover, contents or end panel is
@@ -49,7 +57,9 @@ from typing import Literal
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive
+from app.curated.contracts.style import Frame
 
+from .geometry import boxes_of, column_bottoms, page_content
 from .rules.base import RuleRow
 
 #: The kinds of piece a spread can carry. The measure's own vocabulary, not a contract's.
@@ -67,6 +77,12 @@ MAX_RUN = 3
 
 #: How many blocks of one kind make a page monotonous even when nothing else prints on it.
 MIN_KIND_PAGE = 3
+
+#: The share of a page's body box a column must fill to count as full (`FILL_SHARE`), and
+#: how many body lines the deepest empty band may be. The owner's numbers, 16 November: "a
+#: page ends full (each column filled to its foot, within a line or two)".
+FILL_SHARE = 0.92
+BAND_LINES = 3
 
 #: Page roles that are designed rather than paced: the cover, the contents and the end panel.
 FRONT_MATTER = ("cover", "contents", "back-cover")
@@ -96,6 +112,8 @@ class Spread:
     pages: tuple[int, ...]
     blocks: tuple[Block, ...]
     failures: tuple[RuleRow, ...]
+    fill: float = 1.0
+    band_px: int = 0
 
     @property
     def passes(self) -> bool:
@@ -122,6 +140,11 @@ class Spread:
         return dominant.area_px / total if dominant is not None and total else 0.0
 
     @property
+    def filled(self) -> bool:
+        """Whether every column of the spread reaches the foot, within the rule's share."""
+        return self.fill >= FILL_SHARE
+
+    @property
     def codes(self) -> tuple[str, ...]:
         """The failed checks' codes, in check order."""
         return tuple(one.code for one in self.failures)
@@ -138,7 +161,12 @@ class Rhythm:
 
     edition_id: str
     spreads: tuple[Spread, ...]
-    exempt: tuple[tuple[int, ...], ...]
+    front: tuple[Spread, ...] = ()
+
+    @property
+    def exempt(self) -> tuple[tuple[int, ...], ...]:
+        """The front-matter spreads' pages: they report fill and are never scored."""
+        return tuple(one.pages for one in self.front)
 
     @property
     def passing(self) -> tuple[Spread, ...]:
@@ -156,6 +184,11 @@ class Rhythm:
         return tuple(one for one in self.spreads if not one.passes)
 
     @property
+    def fills(self) -> tuple[float, ...]:
+        """The lowest column fill of each measured spread, in page order."""
+        return tuple(one.fill for one in self.spreads)
+
+    @property
     def pacing(self) -> tuple[float, ...]:
         """One weight per measured spread, in page order."""
         return tuple(round(one.weight, 4) for one in self.spreads)
@@ -166,19 +199,24 @@ class Rhythm:
         return round(pstdev(self.pacing), 4) if len(self.spreads) > 1 else 0.0
 
 
-def rhythm(plan: PagePlan) -> Rhythm:
-    """Measure every spread of one edition."""
-    measured, exempt = _split(plan)
+def rhythm(plan: PagePlan, *, frame: Frame | None = None) -> Rhythm:
+    """Measure every spread of one edition.
+
+    `frame` is the style's page the plan was composed in. Without it checks 1 to 5 still
+    run; the fill check (6) needs the body box and the body line height, which a page plan
+    does not carry.
+    """
+    measured, front = _split(plan)
     return Rhythm(
         edition_id=plan.edition_id,
-        spreads=tuple(_spread(pages) for pages in measured),
-        exempt=tuple(exempt),
+        spreads=tuple(_spread(pages, frame) for pages in measured),
+        front=tuple(_spread(pages, frame, score=False) for pages in front),
     )
 
 
-def spreads_of(plan: PagePlan) -> tuple[Spread, ...]:
+def spreads_of(plan: PagePlan, *, frame: Frame | None = None) -> tuple[Spread, ...]:
     """The measured spreads, in page order."""
-    return rhythm(plan).spreads
+    return rhythm(plan, frame=frame).spreads
 
 
 def checks_of(spread: Spread) -> tuple[RuleRow, ...]:
@@ -276,10 +314,10 @@ def _kind(key: tuple[str, str], primitives: Sequence[Primitive]) -> Kind:
 # --- one spread at a time --------------------------------------------------------------
 
 
-def _split(plan: PagePlan) -> tuple[list[tuple[Page, ...]], list[tuple[int, ...]]]:
+def _split(plan: PagePlan) -> tuple[list[tuple[Page, ...]], list[tuple[Page, ...]]]:
     """The measured spreads, and the front-matter spreads left out of the score."""
     measured: list[tuple[Page, ...]] = []
-    exempt: list[tuple[int, ...]] = []
+    front: list[tuple[Page, ...]] = []
     ordered = sorted(plan.pages, key=lambda page: page.n)
     for index in range(0, len(ordered), 2):
         pair = tuple(ordered[index : index + 2])
@@ -287,11 +325,11 @@ def _split(plan: PagePlan) -> tuple[list[tuple[Page, ...]], list[tuple[int, ...]
         if content:
             measured.append(content)
         else:
-            exempt.append(tuple(one.n for one in pair))
-    return measured, exempt
+            front.append(pair)
+    return measured, front
 
 
-def _spread(pages: tuple[Page, ...]) -> Spread:
+def _spread(pages: tuple[Page, ...], frame: Frame | None, *, score: bool = True) -> Spread:
     """One spread: its pieces, merged across the fold, and the checks they fail."""
     merged: dict[tuple[str, str], list[Block]] = {}
     for page in pages:
@@ -299,10 +337,13 @@ def _spread(pages: tuple[Page, ...]) -> Spread:
             key = _block_key(page, block)
             merged.setdefault(key, []).append(block)
     blocks = tuple(_merge(ones) for ones in merged.values())
+    fill, band = _fill(pages, frame)
     return Spread(
         pages=tuple(page.n for page in pages),
         blocks=blocks,
-        failures=_checks(pages, blocks),
+        failures=_checks(pages, blocks, frame) if score else (),
+        fill=fill,
+        band_px=band,
     )
 
 
@@ -332,8 +373,10 @@ def _merge(blocks: Sequence[Block]) -> Block:
     )
 
 
-def _checks(pages: Sequence[Page], blocks: Sequence[Block]) -> tuple[RuleRow, ...]:
-    """The five checks of plan §8.0, as the failures they produced."""
+def _checks(
+    pages: Sequence[Page], blocks: Sequence[Block], frame: Frame | None
+) -> tuple[RuleRow, ...]:
+    """The six checks of plan §8.0, as the failures they produced."""
     first_n = pages[0].n
     failures: list[RuleRow] = []
     ranked = sorted(blocks, key=lambda one: one.area_px, reverse=True)
@@ -364,6 +407,8 @@ def _checks(pages: Sequence[Page], blocks: Sequence[Block]) -> tuple[RuleRow, ..
     for page in pages:
         if not _names_an_item(page):
             failures.append(_fail("rhythm.divider", page.n))
+    if frame is not None:
+        failures += _underfill(pages, frame)
     return tuple(failures)
 
 
@@ -391,6 +436,67 @@ def _names_an_item(page: Page) -> bool:
     return any(
         one.item_id is not None or one.picture_item_id is not None for one in page.primitives
     )
+
+
+def _fill(pages: Sequence[Page], frame: Frame | None) -> tuple[float, int]:
+    """The spread's lowest column fill and its tallest empty band, in page pixels."""
+    if frame is None or not pages:
+        return 1.0, 0
+    fills = [_column_fills(page, frame)[0] for page in pages]
+    bands = [_tallest_band(page, frame) for page in pages]
+    return round(min(fills), 4), max(bands)
+
+
+def _column_fills(page: Page, frame: Frame) -> tuple[float, list[float]]:
+    """Each column's reach down its body box, as a share of the box's height."""
+    content = page_content(frame, page)
+    height = content.bottom - content.y
+    if height <= 0:
+        return 1.0, []
+    fills = [
+        min(1.0, max(0.0, (bottom - content.y) / height)) for bottom in column_bottoms(frame, page)
+    ]
+    return (min(fills) if fills else 1.0), fills
+
+
+def _tallest_band(page: Page, frame: Frame) -> int:
+    """The tallest stretch of the body box that prints nothing, in page pixels."""
+    content = page_content(frame, page)
+    spans: list[tuple[int, int]] = []
+    for box in boxes_of(page):
+        if box.primitive is not None and box.primitive.role == "folio":
+            continue
+        top, bottom = max(box.y, content.y), min(box.bottom, content.bottom)
+        if bottom > top:
+            spans.append((top, bottom))
+    spans.sort()
+    tallest = 0
+    at = content.y
+    for top, bottom in spans:
+        tallest = max(tallest, top - at)
+        at = max(at, bottom)
+    return max(tallest, content.bottom - at)
+
+
+def _underfill(pages: Sequence[Page], frame: Frame) -> list[RuleRow]:
+    """The sixth check: a page ends full, and an empty band is a defect (plan §8.0)."""
+    allowed = BAND_LINES * frame.line_px
+    failures: list[RuleRow] = []
+    for page in pages:
+        lowest, fills = _column_fills(page, frame)
+        band = _tallest_band(page, frame)
+        if lowest < FILL_SHARE or band > allowed:
+            failures.append(
+                _fail(
+                    "rhythm.underfill",
+                    page.n,
+                    fill=round(lowest, 3),
+                    columns=len(fills),
+                    band_px=band,
+                    allowed_px=allowed,
+                )
+            )
+    return failures
 
 
 def _fail(code: str, page_n: int, **params: str | int | float | bool) -> RuleRow:

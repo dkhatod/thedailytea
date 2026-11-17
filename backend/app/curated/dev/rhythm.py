@@ -21,7 +21,9 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from app.curated.contracts.page_plan import PagePlan
+from app.curated.contracts.style import Frame
 from app.curated.critic.rhythm import Rhythm, rhythm
+from app.curated.styles import load_style
 
 #: Where the review station writes its bundles (untracked).
 REVIEW = Path(__file__).resolve().parents[4] / "harness-local" / "review"
@@ -67,15 +69,23 @@ def stamp(root: Path = REVIEW) -> dict[str, str]:
     return {key: str(document.get(key, "")) for key in ("built_at", "git_sha")}
 
 
+def frame_for(plan: PagePlan) -> Frame | None:
+    """The style's frame the plan was composed in, or None when the style lacks it."""
+    return next((one for one in load_style().frames if one.frame_id == plan.frame_id), None)
+
+
 def report(measured: Rhythm) -> list[str]:
-    """One edition's table: the score, the pacing series, and every failing spread."""
+    """One edition's table: the score, the pacing and fill series, and every failing spread."""
     total = len(measured.spreads)
     score = f"{len(measured.passing)}/{total}"
     pacing = " ".join(f"{weight:.2f}" for weight in measured.pacing)
+    fills = " ".join(f"{fill:.2f}" for fill in measured.fills)
+    front = " ".join(f"{one.pages[0]}:{one.fill:.2f}" for one in measured.front)
     lines = [
         f"{measured.edition_id:30s} score {score:>6s}  flatness {measured.flatness:.3f}"
         f"  exempt {len(measured.exempt)}",
         f"  pacing: {pacing}",
+        f"  fill:   {fills}" + (f"   (front matter, not scored: {front})" if front else ""),
     ]
     for spread in measured.failing:
         codes = ", ".join(f"{row.code}({_params(row)})" for row in spread.failures)
@@ -119,7 +129,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     if built:
         sys.stdout.write(f"bundles: {built.get('built_at', '?')} at {built.get('git_sha', '?')}\n")
     for name in names:
-        sys.stdout.write("\n".join(report(rhythm(load(name, arguments.root)))) + "\n")
+        plan = load(name, arguments.root)
+        sys.stdout.write("\n".join(report(rhythm(plan, frame=frame_for(plan)))) + "\n")
 
 
 if __name__ == "__main__":
