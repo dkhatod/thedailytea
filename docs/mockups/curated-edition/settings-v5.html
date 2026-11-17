@@ -144,7 +144,9 @@
   .pedit .lb,.iedit .lb,.sidep .lb{font:600 11.5px/1 var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
   .pedit .acts,.iedit .acts,.sidep .acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
   .pedit-top{display:flex;align-items:center;gap:18px}
-  .pedit-facts{display:flex;flex-direction:column;gap:7px}
+  .pedit-facts{display:flex;flex-direction:column;gap:6px}
+  .pedit-facts .pf{font:400 13.5px/1.4 var(--text);color:var(--muted)}
+  .pedit-facts .pf:first-child{color:color-mix(in srgb,var(--ink) 82%,transparent)}
   .pedit .bigart{flex:none;color:var(--ink)}
   .pedit .row,.iedit .row{display:flex;gap:8px;align-items:center}
   .pedit .btn.sp,.iedit .btn.sp{margin-left:auto}
@@ -209,6 +211,21 @@
   .lscope{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 0;border-bottom:1px solid var(--rule)}
   .lscope .lb{font:600 11.5px/1 var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
   .lscope .note{font:400 12.5px var(--text);color:var(--muted);margin-left:auto}
+  .lscope .seg button{font-size:12.5px;padding:8px 12px}
+  .pt{display:inline-block;font:600 10px/1 var(--display);letter-spacing:.07em;text-transform:uppercase;color:var(--muted);
+    border:1px solid var(--rule);border-radius:1px;padding:2px 5px;margin-right:4px;vertical-align:1px}
+  .ptnone{font:italic 400 12px var(--text);color:var(--muted)}
+  .sheet .picks,.sidep .picks{display:flex;flex-wrap:wrap;gap:8px 16px}
+  .suggs{display:flex;flex-direction:column;border-top:1px solid var(--rule)}
+  .sg{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 12px;align-items:baseline;width:100%;background:none;
+    border:0;border-bottom:1px solid var(--rule);padding:9px 2px;text-align:left}
+  .sg .sn{font:600 15px/1.2 var(--display)}
+  .sg .ss{grid-column:1;font:400 12.5px/1.3 var(--text);color:var(--muted)}
+  .sg .sa{grid-row:1 / span 2;grid-column:2;align-self:center;font:600 12px/1 var(--display);color:var(--accent)}
+  .sg:hover .sn{color:var(--accent)}
+  .sheet .pk,.sidep .pk{display:flex;align-items:center;gap:7px;font:400 13.5px var(--text)}
+  .sidep .danger{margin-top:2px;border-top:1px solid var(--rule-strong);padding-top:13px}
+  .sidep .pnote{font:400 13px/1.45 var(--text);color:var(--muted);margin:0}
   .fl{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:10px 0 0}
   .fl .tg{background:none;border:1px solid var(--rule);border-radius:99px;padding:6px 12px;font:600 12.5px/1 var(--display);white-space:nowrap}
   .fl .tg:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}
@@ -470,12 +487,12 @@ const deskHow=(p,d)=>{
 };
 const TREAT={'-1':'List only',0:'Paper decides',1:'Always feature'};
 
-function makePaper(name,short,eds){
-  return {name,short,eds,style:'paper',inp:new Uint8Array(N),own:new Int8Array(N).fill(-1),
+function makePaper(name,short,eds,tag){
+  return {name,short,eds,tag,style:'paper',inp:new Uint8Array(N),own:new Int8Array(N).fill(-1),
     treat:new Int8Array(N),desk:{},extra:[],order:[0,1,2,3,4,DESKS.length]};
 }
-const P1=makePaper('The Daily Tea · Dhruv','Dhruv',[{days:'Weekdays',time:'07:00',min:20,name:'Morning tea'},{days:'Saturday',time:'08:00',min:45,name:''}]);
-const P2=makePaper('Work reading','Work reading',[{days:'Weekdays',time:'12:00',min:10,name:''}]);
+const P1=makePaper('The Daily Tea · Dhruv','Dhruv',[{days:'Weekdays',time:'07:00',min:20,name:'Morning tea'},{days:'Saturday',time:'08:00',min:45,name:''}],'Daily Tea');
+const P2=makePaper('Work reading','Work reading',[{days:'Weekdays',time:'12:00',min:10,name:''}],'Work');
 const PAPERS=[P1,P2]; let P=P1;
 (function link(){
   // paper 1 takes 4,000 articles, 1,000 videos and 527 podcasts — no events, so Local is absent
@@ -518,6 +535,14 @@ function assignment(p){
 const autoDesk=(p,i)=>assignment(p)[i];
 const deskOf=(p,i)=>p.own[i]>=0?p.own[i]:assignment(p)[i];
 const inPaper=(p,i)=>p.inp[i]&&!S.gone[i];
+/* ten sources the account knows and no paper prints yet, for "Add a source" */
+const SUGG=[['The Sunday Long Read','News','Harbour Notes, weekly'],['The Harbour Ledger','News','Pier Nine, daily'],
+  ['Aperture Notes','Tech','Cartograph, weekly'],['Bench Notes','Tech','Small Presses, fortnightly'],
+  ['Tide Films','Video','Slow Workshop, weekly'],['Night Shift Reels','Video','Edge Case, weekly'],
+  ['The Quiet Hour','Podcasts','Lantern Season, weekly'],['Low Tide Radio','Podcasts','Harbour Detectives, weekly'],
+  ['Marginalia','Writing','Field & Ledger, weekly'],['Field Notes Weekly','Writing','Long Way Round, weekly']];
+const FREE=[...Array(N).keys()].filter(i=>!PAPERS.some(p=>inPaper(p,i)));
+SUGG.forEach(([nm],k)=>{const i=FREE[k];if(i===undefined)return;S.name[i]=nm;S.hay[i]=(nm+' '+S.writer[i]).toLowerCase()});
 function deskStats(p,d){
   const o={n:0,src:[],af:0,lo:0};
   for(let i=0;i<N;i++)if(inPaper(p,i)&&deskOf(p,i)===d){o.n++;if(S.today[i])o.src.push(i);if(p.treat[i]===1)o.af++;if(p.treat[i]===-1)o.lo++}
@@ -558,9 +583,9 @@ function fmtArt(f,scale=1){
 /* ============================================================== state */
 const done={feature:0,bundle:0,move:0,when:0,look:0,list:0};
 let screen='paper', last=null, sel=new Set(), rec=null;
-let openSec=null, openWhen=null, sideId=null, moveMode=null, dragFrom=null, dropAt=null;
+let openSec=null, openWhen=null, sideId=null, sideConfirm=false, moveMode=null, dragFrom=null, dropAt=null;
 const isDesk=()=>$('#app').dataset.w!=='phone';
-let lib={mode:'browse',q:'',chip:'',desk:'',kind:'',bundle:'',group:'',key:'',paper:''}, F=[], libMs=0;
+let lib={mode:'browse',q:'',chip:'',desk:'',kind:'',bundle:'',group:'',key:'',paper:String(PAPERS.indexOf(P))}, F=[], libMs=0;
 function commit(label,doIt,undoIt){
   doIt(); AC.p=null; last={label,undo:()=>{undoIt();AC.p=null;last=null;paint()},at:Date.now()}; paint();
   clearTimeout(commit.t); commit.t=setTimeout(()=>{last=null;paintToast()},3600);
@@ -582,11 +607,16 @@ function srow(i,{ck=false,style='',p=null}={}){
   const t=p?p.treat[i]:0;
   return `<div class="srow" data-id="${i}" style="${style}">${ck?`<input type="checkbox" class="ck" data-act="ck" data-id="${i}" ${sel.has(i)?'checked':''} aria-label="Select ${S.name[i]}">`:''}
     <button class="nm" data-act="opensrc" data-id="${i}"><b>${starred(i)?'<span class="st">★</span>':''}${S.name[i]}</b><small>${S.writer[i]}</small></button>
-    <span class="mt num">${KINDS[S.kind[i]]} · ${S.fail[i]?`<em>failing: ${S.why[i]}</em>`:rate(i)}</span>
+    <span class="mt num">${lib.paper===''?paperTags(i)+' · ':''}${KINDS[S.kind[i]]} · ${S.fail[i]?`<em>failing: ${S.why[i]}</em>`:rate(i)}</span>
     <span class="tr">${t?TREAT[t]:''}</span></div>`;
 }
 const nav=here=>`<nav class="nav"><a href="#" data-act="screen" data-v="paper" ${here==='paper'?'aria-current="page"':''}>${P.name}</a><a href="#" data-act="screen" data-v="library" ${here==='library'?'aria-current="page"':''}>Library</a></nav>`;
 const inName=p=>`In\u00a0${p.name.replace(/ /g,'\u00a0')}`;
+/* which papers hold a source, as the tags the All-sources rows show */
+function paperTags(i){
+  const t=PAPERS.filter(p=>inPaper(p,i)).map(p=>`<span class="pt">${p.tag}</span>`).join('');
+  return t||'<span class="ptnone">Not in a paper</span>';
+}
 
 /* ============================================================== screen: paper settings */
 function paintPaper(){
@@ -660,8 +690,8 @@ function sectionEdit(d){
   return `<div class="pedit" role="region" aria-label="${name}">
     <div class="pedit-top">
       <span class="bigart">${fmtArt(fmt,2.2)}</span>
-      <div class="pedit-facts"><span class="lb num">${nf(s.n)} sources · ${capOf(P,d)} in today&rsquo;s paper</span>
-        <span class="lb">${deskHow(P,d)}</span></div>
+      <div class="pedit-facts"><span class="pf num">${nf(s.n)} sources · ${capOf(P,d)} in today&rsquo;s paper</span>
+        <span class="pf">${deskHow(P,d)}</span></div>
     </div>
     <div class="grp"><span class="lb">Name</span><input class="txt" id="dname" data-act="dname" data-d="${d}" value="${name}" aria-label="Section name"></div>
     <div class="grp"><span class="lb">Format · choose by picture</span>
@@ -690,14 +720,14 @@ const scopeChanged=()=>{const p=scopePaper();return scopeSome(i=>p?(p.treat[i]!=
 const scopeFailing=()=>scopeSome(i=>S.fail[i]);
 const scopeQuiet=()=>scopeSome(i=>S.quiet[i]);
 const scopeStarred=()=>scopeSome(i=>starred(i));
-const scopeName=()=>{const p=scopePaper();return p?inName(p):'All papers'};
+const scopeName=()=>{const p=scopePaper();return p?inName(p):'All sources'};
 const scopeShort=()=>{const p=scopePaper();return p?p.short:'all papers'};
-function paperPicker(){
-  return `<div class="lscope"><label class="lb" for="lpaper">Paper</label>
-    <select id="lpaper" class="sel" data-act="lf" data-k="paper" aria-label="Paper">
-      <option value="" ${lib.paper===''?'selected':''}>All papers · ${nf(N)} sources</option>
-      ${PAPERS.map((p,pi)=>`<option value="${pi}" ${String(lib.paper)===String(pi)?'selected':''}>${p.name} · ${nf(sourcesIn(p))} sources</option>`).join('')}
-    </select><span class="note">Every count follows this paper</span></div>`;
+function scopeSwitch(){
+  const here=String(PAPERS.indexOf(P)), cur=lib.paper;
+  return `<div class="lscope"><div class="seg" role="group" aria-label="Scope">
+      <button data-act="lscope" data-v="${here}" aria-pressed="${cur===here}">In ${P.name} (${nf(sourcesIn(P))})</button>
+      <button data-act="lscope" data-v="" aria-pressed="${cur===''}">All sources (${nf(N)})</button>
+    </div><span class="note">Every count follows this switch</span></div>`;
 }
 function chipRow(){
   const p=scopePaper();
@@ -708,6 +738,7 @@ function chipRow(){
     ${tg('attention','Needs attention',`${nf(scopeFailing())} failing, ${nf(scopeQuiet())} quiet`,'att')}
     ${tg('starred','Starred',nf(scopeStarred()))}
     ${tg('failing','Failing',nf(scopeFailing()))}
+    ${lib.paper===''?tg('notin','Not in this paper',nf(scopeSome(i=>!inPaper(P,i)))):''}
     ${p?`<select class="sel" data-act="lf" data-k="desk" aria-label="Section">${opts(deskRowsOf(p).map(d=>[d,deskName(p,d)]),lib.desk,'Section')}</select>`:''}
     <select class="sel" data-act="lf" data-k="kind" aria-label="Kind">${opts(KINDS.map((k,i)=>[i,k]),lib.kind,'Kind')}</select>
     <select class="sel" data-act="lf" data-k="bundle" aria-label="Bundle">${opts(BUNDLES.map((b,i)=>b&&[i,b.n]).filter(Boolean),lib.bundle,'Bundle')}</select>
@@ -720,9 +751,10 @@ function libBrowse(){
   const byKind=KINDS.map((k,ki)=>scopeSome(i=>S.kind[i]===ki));
   const byBundle=BUNDLES.map((b,bi)=>b?{b,bi,n:BUNDLE_OF[bi].filter(i=>inScope(i)).length}:null).filter(Boolean).sort((a,b)=>b.n-a.n);
   return `<div class="pad">${nav('library')}
-    <header class="libhead"><div><h1>Library</h1><div class="in">${nf(N)} sources · ${nf(scopeTotal())} in ${p?'this paper':'a paper'}</div></div></header>
+    <header class="libhead"><div><h1>Library</h1><div class="in">${nf(N)} sources · ${PAPERS.length} papers</div></div>
+      <div class="m"><button class="btn" data-act="addsrc">Add a source</button></div></header>
     <div class="lsearch"><input type="search" id="lq" placeholder="Search ${nf(scopeTotal())} sources, writers, bundles" value="${lib.q.replace(/"/g,'&quot;')}" autocomplete="off" aria-label="Search sources"></div>
-    ${paperPicker()}
+    ${scopeSwitch()}
     ${chipRow()}
     ${lib.q||lib.chip||lib.desk||lib.kind||lib.bundle||lib.group?'':`
     ${p?`<div class="grp"><div class="hd"><h2>By section</h2><span class="num">${nf(sourcesIn(p))} in ${p.name}</span></div>
@@ -741,6 +773,7 @@ function libTitle(){
   if(lib.chip==='attention')return{name:'Needs attention'};
   if(lib.chip==='starred')return{name:'Starred'};
   if(lib.chip==='failing')return{name:'Failing'};
+  if(lib.chip==='notin')return{name:'Not in this paper'};
   if(lib.desk!=='')return{name:deskName(PAPERS[+lib.paper],+lib.desk)};
   if(lib.kind!=='')return{name:KINDS[+lib.kind]};
   if(lib.bundle!=='')return{name:BUNDLES[+lib.bundle].n,unit:bundleUnit(+lib.bundle)};
@@ -754,9 +787,10 @@ function libList(){
   const t=libTitle();
   return `<div class="pad">${nav('library')}
     <header class="libhead"><div><h1 style="font-size:34px">${t.name}</h1>
-      <div class="in"><button class="link" data-act="libback">← Library</button> · ${scopeName()} · <span class="num">${nf(F.length)} sources</span></div></div></header>
+      <div class="in"><button class="link" data-act="libback">← Library</button> · ${scopeName()} · <span class="num">${nf(F.length)} sources</span></div></div>
+      <div class="m"><button class="btn" data-act="addsrc">Add a source</button></div></header>
     <div class="lsearch"><input type="search" id="lq" placeholder="Search ${nf(scopeTotal())} sources, writers, bundles" value="${lib.q.replace(/"/g,'&quot;')}" autocomplete="off" aria-label="Search sources"></div>
-    ${paperPicker()}
+    ${scopeSwitch()}
     ${chipRow()}
     ${t.unit||''}
     <div class="bulk" id="bulk">${bulkBar()}</div>
@@ -773,10 +807,13 @@ function treatSelect(cur,attrs){
 }
 function bulkBar(){
   const p=scopePaper();
-  if(!p)return `<span class="scope">Pick a paper to change sources</span>`;
   const scope=sel.size?`${nf(sel.size)} selected`:`All ${nf(F.length)} shown`;
-  return `<label style="display:flex;gap:7px;align-items:center"><input type="checkbox" class="ck" data-act="ckall" ${F.length&&F.every(i=>sel.has(i))?'checked':''} aria-label="Select all"> <span class="scope num">${scope}</span></label>
-    <button class="btn bad" data-act="bulkremove">Remove from paper</button>
+  const head=`<label style="display:flex;gap:7px;align-items:center"><input type="checkbox" class="ck" data-act="ckall" ${F.length&&F.every(i=>sel.has(i))?'checked':''} aria-label="Select all"> <span class="scope num">${scope}</span></label>`;
+  /* outside a paper the only bulk act is to put a source in the one you are reading */
+  if(!p)return `${head}<button class="btn go" data-act="bulkadd">Add to ${P.name}</button>
+    ${sel.size?`<button class="btn" data-act="bulkclear">Clear</button>`:''}`;
+  return `${head}
+    <button class="btn bad" data-act="bulkremove">Remove from this paper</button>
     <select class="sel" data-act="bulkmove" aria-label="Move to section"><option value="">Move to section</option>${p.order.filter(d=>d!==MORED).map(d=>`<option value="${d}">${deskName(p,d)}</option>`).join('')}</select>
     <button class="btn" data-act="bulklist">List only</button>
     ${sel.size?`<button class="btn" data-act="bulkclear">Clear</button>`:''}`;
@@ -804,6 +841,7 @@ function filterLib(){
     if(lib.chip==='attention'&&!(S.fail[i]||S.quiet[i]))continue;
     if(lib.chip==='starred'&&!starred(i))continue;
     if(lib.chip==='failing'&&!S.fail[i])continue;
+    if(lib.chip==='notin'&&inPaper(P,i))continue;
     let ok=true; for(const x of toks)if(!S.hay[i].includes(x)){ok=false;break} if(ok)out.push(i);
   }
   F=out; libMs=performance.now()-t0;
@@ -846,6 +884,11 @@ function paperRows(i){
     </div>`;
   }).join('');
 }
+/* the confirm names the papers that lose the source */
+function loses(i){
+  const names=PAPERS.filter(p=>inPaper(p,i)).map(p=>p.name);
+  return names.length?`It leaves ${names.join(' and ')}.`:'It is in no paper.';
+}
 function paintSide(){
   const i=sideId; if(i==null||!isDesk())return '';
   return `<aside class="sidep" aria-label="${S.name[i]}">
@@ -853,7 +896,15 @@ function paintSide(){
     <div class="sub">${S.writer[i]} · ${KINDS[S.kind[i]]} · ${S.fail[i]?'failing: '+S.why[i]:rate(i)}</div>
     <div class="grp"><span class="lb">Papers · section · treatment</span>${paperRows(i)}</div>
     <div class="grp"><span class="lb">This source</span>
-      <div class="acts"><button class="btn bad" data-act="unfollow" data-id="${i}">Unfollow</button></div></div>
+      <div class="acts"><button class="btn" data-act="unfollow" data-id="${i}">Unfollow</button></div></div>
+    <div class="grp danger">
+      ${sideConfirm?`<span class="lb">Delete source</span>
+        <p class="pnote">Delete ${S.name[i]}? ${loses(i)}</p>
+        <div class="acts"><button class="btn bad" data-act="delsrc" data-id="${i}">Delete source</button>
+          <button class="btn" data-act="delcancel">Keep it</button></div>`
+      :`<span class="lb">Delete</span>
+        <div class="acts"><button class="btn bad" data-act="delask" data-id="${i}">Delete source</button></div>`}
+    </div>
   </aside>`;
 }
 
@@ -904,6 +955,23 @@ function paintSheet(){
         <div class="grp"><span class="lb">Format · choose by picture</span>
           <div class="fmts">${Object.keys(FORMATS).map(f=>`<button class="fmt" data-act="ndfmt" data-v="${f}" aria-pressed="${nd.fmt===f}">${fmtArt(f,.8)}<b>${FORMATS[f]}</b></button>`).join('')}</div></div>
         <div class="acts"><button class="btn go" data-act="ndadd">Add section</button><button class="btn sp" data-act="closesheet">Cancel</button></div>
+      </div></div>`;
+  } else if(k==='addsrc'){
+    const d=sheet.draft;
+    const groups=[...new Set(SUGG.map(x=>x[1]))];
+    ov.innerHTML=`<div class="ov"><div class="scrim" data-act="closesheet"></div>
+      <div class="sheet" role="dialog" aria-label="Add a source">
+        <div class="sh"><b>Add a source</b><button data-act="closesheet">Close</button></div>
+        <p class="sub">Paste a feed or pick one. Tick the papers that should print it.</p>
+        <div class="grp"><span class="lb">Papers</span>
+          <div class="picks">${PAPERS.map((p,pi)=>`<label class="pk"><input type="checkbox" class="ck" data-act="aspick" data-p="${pi}" ${d.picks[pi]?'checked':''}> ${p.name}</label>`).join('')}</div></div>
+        <div class="grp"><span class="lb">Paste a feed or a URL</span>
+          <div class="row"><input class="txt" id="asurl" data-act="asurl" value="${d.url}" placeholder="https://example.com/feed" aria-label="Feed or URL">
+            <button class="btn go" data-act="asaddurl">Add</button></div></div>
+        ${groups.map(g=>`<div class="grp"><span class="lb">${g}</span>
+          <div class="suggs">${SUGG.map(([nm,gg,sub],k)=>gg===g?`<button class="sg" data-act="asadd" data-k="${k}">
+            <span class="sn">${nm}</span><span class="ss">${sub}</span><span class="sa">Add</span></button>`:'').join('')}</div></div>`).join('')}
+        <div class="acts"><button class="link" data-act="closesheet">Close</button></div>
       </div></div>`;
   } else if(k==='when'){
     const e=P.eds[sheet.k], custom=!MINUTES.includes(e.min);
@@ -966,6 +1034,19 @@ function clearDrag(){
   $$('.drow').forEach(x=>{x.classList.remove('dl-before','dl-after','dragging')});
 }
 
+function addSource(i,label){
+  const picks=Object.keys(sheet.draft.picks).filter(k=>sheet.draft.picks[k]).map(Number);
+  if(!picks.length)return;
+  const before=picks.map(pi=>PAPERS[pi].inp[i]);
+  const where=picks.map(pi=>PAPERS[pi].short).join(', ');
+  sheet=null;
+  commit(`${label} added to ${where}`,()=>picks.forEach(pi=>PAPERS[pi].inp[i]=1),()=>picks.forEach((pi,j)=>PAPERS[pi].inp[i]=before[j]));
+}
+function urlName(u){
+  let host=''; try{host=new URL(u).hostname.replace(/^www\./,'')}catch(_){return ''}
+  const nm=host.split(/[.-]/).filter(Boolean).map(w=>w[0].toUpperCase()+w.slice(1)).join(' ');
+  return nm||'';
+}
 /* ============================================================== try these */
 const TRY=[['feature','Find a source and set it to Always feature'],['bundle','Remove a bundle from the paper'],['move','Move a source to another section'],['when','Change when the paper arrives'],['look','Pick a look'],['list','From the reader, set a source to List only']];
 function paintTry(){$('#try').innerHTML=TRY.map(([k,t])=>`<li class="${done[k]?'ok':''}" data-act="try" data-k="${k}">${t}</li>`).join('')}
@@ -992,7 +1073,7 @@ function repaintList(){filterLib();const b=$('#bulk');if(b)b.innerHTML=bulkBar()
 /* ============================================================== actions */
 const setLibMode=()=>{lib.mode=(lib.q||lib.chip||lib.desk||lib.kind||lib.bundle||lib.group)?'list':'browse'};
 const ACT={
-  screen:e=>{screen=e.dataset.v;sheet=null;openSec=null;openWhen=null;sideId=null;moveMode=null;if(screen==='library')lib={mode:'browse',q:'',chip:'',desk:'',kind:'',bundle:'',group:'',key:'',paper:''};
+  screen:e=>{screen=e.dataset.v;sheet=null;openSec=null;openWhen=null;sideId=null;moveMode=null;if(screen==='library')lib={mode:'browse',q:'',chip:'',desk:'',kind:'',bundle:'',group:'',key:'',paper:String(PAPERS.indexOf(P))};
     $$('[data-act=screen]').forEach(b=>{if(b.closest('.bar'))b.setAttribute('aria-pressed',b.dataset.v===screen)});paint()},
   width:e=>{$$('[data-act=width]').forEach(b=>b.setAttribute('aria-pressed',b===e));$('#app').dataset.w=e.dataset.v;document.body.dataset.w=e.dataset.v;
     openSec=null;openWhen=null;sideId=null;moveMode=null;sheet=null;paint()},
@@ -1005,7 +1086,11 @@ const ACT={
     else{sheet={kind:'when',k};paintSheet()}},
   closewhen:()=>{openWhen=null;paint()},
   closesec:()=>{openSec=null;paint()},
-  closeside:()=>{sideId=null;paint()},
+  closeside:()=>{sideId=null;sideConfirm=false;paint()},
+  delask:()=>{sideConfirm=true;paint()},
+  delcancel:()=>{sideConfirm=false;paint()},
+  delsrc:e=>{const i=+e.dataset.id,o=S.gone[i];sideId=null;sideConfirm=false;
+    commit(`${S.name[i]} deleted`,()=>S.gone[i]=1,()=>S.gone[i]=o);paint()},
   addtime:()=>{P.eds.push({days:'Weekdays',time:'18:00',min:20,name:''});sheet={kind:'when',k:P.eds.length-1};done.when=1;paintTry();paint()},
   eday:e=>{const e2=P.eds[+e.dataset.k],o=e2.days,v=e.dataset.v;commit(`${v}`,()=>e2.days=v,()=>e2.days=o);done.when=1;paintTry();paintSheet()},
   emin:e=>{const e2=P.eds[+e.dataset.k],o=e2.min,v=+e.dataset.v;commit(`${v} min`,()=>e2.min=v,()=>e2.min=o);done.when=1;paintTry();paintSheet()},
@@ -1024,6 +1109,14 @@ const ACT={
   movdone:()=>{moveMode=null;paint()},
   dhide:e=>{const d=+e.dataset.d,key=deskKey(d),n=deskName(P,d),o=!!(P.desk[key]&&P.desk[key].hidden);
     commit(`${n}: ${o?'shown':'hidden'}`,()=>{P.desk[key]=P.desk[key]||{};P.desk[key].hidden=!o},()=>{P.desk[key].hidden=o});paintSheet();paint()},
+  addsrc:()=>{sheet={kind:'addsrc',draft:{url:'',picks:{[PAPERS.indexOf(P)]:true}}};paintSheet()},
+  asurl:e=>{sheet.draft.url=e.value},
+  aspick:e=>{sheet.draft.picks[+e.dataset.p]=e.checked},
+  asadd:e=>addSource(FREE[+e.dataset.k],SUGG[+e.dataset.k][0]),
+  asaddurl:()=>{const u=(sheet.draft.url||'').trim();if(!u)return;
+    const nm=urlName(u); if(!nm)return;
+    const i=FREE.find(x=>!PAPERS.some(p=>inPaper(p,x))&&!S.gone[x]); if(i===undefined)return;
+    S.name[i]=nm;S.hay[i]=(nm+' '+S.writer[i]).toLowerCase(); addSource(i,nm)},
   dnew:()=>{sheet={kind:'newdesk',draft:{name:'',kinds:[0],bundle:'',sources:[],q:'',pick:false,fmt:'briefing'}};paintSheet()},
   ndname:e=>{sheet.draft.name=e.value},
   ndkind:e=>{const v=+e.dataset.v,d=sheet.draft;d.kinds.includes(v)?d.kinds=d.kinds.filter(x=>x!==v):d.kinds.push(v);paintSheet()},
@@ -1037,17 +1130,22 @@ const ACT={
       ()=>{P.extra.pop();P.order.shift();AC.p=null});sheet=null;paint()},
 
   /* --- sources --- */
-  openlib:e=>{screen='library';lib={mode:'browse',q:'',chip:'',desk:'',kind:'',bundle:'',group:'',key:'',paper:''};paint()},
+  openlib:e=>{screen='library';lib={mode:'browse',q:'',chip:'',desk:'',kind:'',bundle:'',group:'',key:'',paper:String(PAPERS.indexOf(P))};paint()},
+  lscope:e=>{lib.paper=e.dataset.v;lib.desk='';lib.group='';lib.key='';if(lib.paper!=='')lib.chip=lib.chip==='notin'?'':lib.chip;sel.clear();setLibMode();paint()},
   grp:e=>{lib.group=e.dataset.g;lib.key=e.dataset.k;lib.chip='';lib.desk='';lib.kind='';lib.bundle='';sel.clear();setLibMode();paint()},
   lchip:e=>{const k=e.dataset.k;lib.chip=lib.chip===k?'':k;lib.desks='';sel.clear();setLibMode();paint()},
-  libback:()=>{lib={mode:'browse',q:'',chip:'',desk:'',kind:'',bundle:'',group:'',key:'',paper:''};sel.clear();paint()},
+  libback:()=>{lib={mode:'browse',q:'',chip:'',desk:'',kind:'',bundle:'',group:'',key:'',paper:String(PAPERS.indexOf(P))};sel.clear();paint()},
   opensrc:e=>{const id=+e.dataset.id;
-    if(isDesk()){sideId=sideId===id?null:id;paint()}
+    if(isDesk()){sideId=sideId===id?null:id;sideConfirm=false;paint()}
     else{sheet={kind:'source',id};paintSheet()}},
   closesheet:()=>{sheet=null;$('#ov').innerHTML='';paint()},
   ck:e=>{const i=+e.dataset.id;e.checked?sel.add(i):sel.delete(i);const b=$('#bulk');if(b)b.innerHTML=bulkBar();drawVL()},
   ckall:e=>{e.checked?F.forEach(i=>sel.add(i)):sel.clear();const b=$('#bulk');if(b)b.innerHTML=bulkBar();drawVL()},
   bulkclear:()=>{sel.clear();const b=$('#bulk');if(b)b.innerHTML=bulkBar();drawVL()},
+  bulkadd:()=>{const ids=sel.size?[...sel]:F.slice(),add=ids.filter(i=>!inPaper(P,i));
+    if(!add.length)return;
+    commit(`${nf(add.length)} added to ${P.short}`,()=>add.forEach(i=>P.inp[i]=1),()=>add.forEach(i=>P.inp[i]=0));
+    sel.clear();repaintList()},
   bulkremove:()=>{const bp=scopePaper(),ids=sel.size?[...sel]:F.slice();if(!bp||!ids.length)return;const before=ids.map(i=>bp.inp[i]);
     commit(`${nf(ids.length)} removed from the paper`,()=>ids.forEach(i=>bp.inp[i]=0),()=>ids.forEach((i,j)=>bp.inp[i]=before[j]));
     sel.clear();done.bundle=1;paintTry();repaintList()},
@@ -1081,9 +1179,9 @@ const ACT={
     done.move=1;paintTry();sheet=null;paint()},
   moveauto:e=>{const i=+e.dataset.id,o=P.own[i];commit(`${S.name[i]}: Auto (${deskName(P,autoDesk(P,i))})`,()=>P.own[i]=-1,()=>P.own[i]=o);sheet=null;paint()},
   try:e=>{const k=e.dataset.k;
-    if(k==='feature'||k==='list'){screen='reader';readerSheet=true;lib={mode:'browse',q:'',chip:'',desk:'',kind:'',bundle:'',group:'',key:'',paper:''}}
-    if(k==='bundle'){screen='library';lib={mode:'list',q:'',chip:'',desk:'',kind:'',bundle:'1',group:'',key:'',paper:''}}
-    if(k==='move'){screen='library';lib={mode:'list',q:'',chip:'changed',desk:'',kind:'',bundle:'',group:'',key:'',paper:'0'}}
+    if(k==='feature'||k==='list'){screen='reader';readerSheet=true;lib={mode:'browse',q:'',chip:'',desk:'',kind:'',bundle:'',group:'',key:'',paper:String(PAPERS.indexOf(P))}}
+    if(k==='bundle'){screen='library';lib={mode:'list',q:'',chip:'',desk:'',kind:'',bundle:'1',group:'',key:'',paper:String(PAPERS.indexOf(P))}}
+    if(k==='move'){screen='library';lib={mode:'list',q:'',chip:'changed',desk:'',kind:'',bundle:'',group:'',key:'',paper:String(PAPERS.indexOf(P))}}
     if(k==='when'){screen='paper';sheet={kind:'when',k:0}}
     if(k==='look'){screen='paper'}
     paint()}
