@@ -750,6 +750,19 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
   alignment, not only overflow.
 - **Parity rule:** no line over 1 px on a frozen fixture; at most one line in 200 over 1 px
   on real corpus text.
+- **Caps and tracking are the style's to state** *(owner, 17 November)*: `TypeSpec` gains
+  optional `caps` and `tracking_px` fields, validated by the style fixture. The cover date
+  labels and the folio print as tracked small caps because the block says so, not because the
+  reader guesses by role. Keep the schema minimal: no other text properties follow without an
+  owner decision.
+- **The pairing contract stands** *(owner, 17 November)*: a cover that cannot fit the pairing
+  still sends its items to the rundown. The tighter row glue changed which fixture overflows;
+  the test finds a case that truly overflows rather than re-pinning the contract away.
+- **Fill like an artist, not a filler** *(owner, 17 November)*: when a page has room, the
+  engine may give it to a piece that earns it — an album with its tracklist printed large as an
+  art piece, a notice scaled up to be the spread's dominant. Space is spent on the day's own
+  material at full voice, never padded or invented. Bold scale-up is preferred to timid even
+  fill; the owner checks the result.
 
 ### 8.1 The questions as first asked
 
