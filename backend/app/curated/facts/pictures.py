@@ -30,7 +30,15 @@ from fractions import Fraction
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
-from app.curated.contracts.facts import Picture
+from app.curated.contracts.facts import (  # noqa: F401 - re-exported for the facts' callers
+    DOMINANT_MAX_ASPECT,
+    DOMINANT_MIN_ASPECT,
+    DOMINANT_MIN_CONTRAST,
+    DOMINANT_MIN_SHARPNESS,
+    DOMINANT_MIN_WIDTH_PX,
+    Picture,
+    can_dominate,
+)
 
 from .clean import readable
 
@@ -134,48 +142,6 @@ FURNITURE_ALT = re.compile(
     r"^\s*(?:listing\s+image|image\s+for|logo|icon|avatar|badge)\b",
     re.IGNORECASE,
 )
-
-
-#: What a picture needs to hold half a page as a spread's dominant photograph: wide enough to
-#: be drawn across two columns without upscaling, landscape or square, and no softer than this
-#: when the file has actually been measured. Measured against the corpus, where a story
-#: photograph is 640 to 2048 px wide and a card picture states no size at all (DK0402).
-DOMINANT_MIN_WIDTH_PX = 900
-DOMINANT_MIN_ASPECT = 0.95
-DOMINANT_MAX_ASPECT = 2.4
-DOMINANT_MIN_SHARPNESS = 0.35
-
-#: A half page of flat grey is worse than no photograph: a file whose tones barely move is a
-#: placeholder, however sharp its compression noise reads (a uniform JPEG measures a
-#: Laplacian variance all of its own).
-DOMINANT_MIN_CONTRAST = 0.15
-
-
-def can_dominate(picture: Picture) -> bool:
-    """Whether this picture can hold half a page as a spread's dominant photograph.
-
-    Three facts, and the first two are always stated where the source states a size:
-
-    - **width**: `DOMINANT_MIN_WIDTH_PX` or more, so a half page draws it without upscaling;
-    - **shape**: landscape or square, within `DOMINANT_MIN_ASPECT` to `DOMINANT_MAX_ASPECT` —
-      a portrait cannot fill a half page without a crop that throws the photograph away;
-    - **sharpness and contrast**, when the file has been measured: a soft file is not a
-      plate, and a flat one is a placeholder. A picture that states neither is not refused
-      for it: nothing here guesses a measurement.
-
-    Furniture never reaches this test: `is_beacon` and `is_furniture_alt` refuse a beacon, an
-    icon, a logotype, a rail's listing image and a writer's portrait before a picture is kept.
-    """
-    if picture.px_w is None or picture.px_w < DOMINANT_MIN_WIDTH_PX:
-        return False
-    if picture.px_h is None:
-        return False
-    ratio = picture.px_w / picture.px_h if picture.px_h else 0.0
-    if not DOMINANT_MIN_ASPECT <= ratio <= DOMINANT_MAX_ASPECT:
-        return False
-    if picture.contrast is not None and picture.contrast < DOMINANT_MIN_CONTRAST:
-        return False
-    return picture.sharpness is None or picture.sharpness >= DOMINANT_MIN_SHARPNESS
 
 
 def is_author_portrait(label: str | None) -> bool:
@@ -370,8 +336,10 @@ def safe_crop(picture: Picture, aspect: float) -> tuple[float, float, float, flo
     picture that states no focus is cropped about its centre: nothing here invents a
     subject, and a centred crop is the honest default.
     """
-    focus = (picture.focus_x if picture.focus_x is not None else 0.5,
-             picture.focus_y if picture.focus_y is not None else 0.5)
+    focus = (
+        picture.focus_x if picture.focus_x is not None else 0.5,
+        picture.focus_y if picture.focus_y is not None else 0.5,
+    )
     wide = picture.px_w if picture.px_w else 1
     tall = picture.px_h if picture.px_h else 1
     frame_aspect = wide / tall if tall else 1.0

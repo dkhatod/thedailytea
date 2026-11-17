@@ -99,10 +99,14 @@ def test_the_cover_names_the_lead_once_and_lists_the_other_features() -> None:
 
 
 def test_a_cover_that_cannot_fit_says_how_far_over_it_is() -> None:
-    """A cover whose words alone are too tall records the overflow, not a list it never had.
+    """A cover whose words alone are too tall records what it had to give up.
 
     The narrow frame's own masthead keeps the real frames on the page, so this needs a frame
-    short enough that even the minimal cover cannot fit: the record then says by how much.
+    short enough that even the minimal cover cannot fit. **Which limit comes first changed with
+    the six approved covers** (DK0405): this day's shape draws the type-only cover, so the list
+    gives way before the last line does and the record says so (`fit.cover_list_cut`) rather
+    than reporting an overflow the page never had. The promise is unchanged — a cover that
+    cannot fit states the limit it met, with the numbers that produced it.
     """
     style = load_style()
     phone = next(frame for frame in style.frames if frame.frame_id == "phone")
@@ -110,11 +114,11 @@ def test_a_cover_that_cannot_fit_says_how_far_over_it_is() -> None:
     plan = _plan("heavy")
     page = cover_page(style, plan, load_facts(), cuts_for(style), short, refs={})
     assert page.finding is not None
-    assert page.finding.code == "fit.cover_overfull", page.finding
-    assert page.finding.params["overflow_px"] > 0
+    assert page.finding.code == "fit.cover_list_cut", page.finding
+    assert page.finding.params["listed"] < page.finding.params["features"]
     box = print_box(style, short, "cover")
     deepest = max(primitive.y_px + primitive.h_px for primitive in page.primitives)
-    assert deepest <= box.bottom_px + page.finding.params["overflow_px"]
+    assert deepest <= box.bottom_px, "a cut list is still inside the page"
 
 
 def test_the_cover_s_content_stands_above_the_folio_s_line() -> None:

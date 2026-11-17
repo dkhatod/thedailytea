@@ -1,0 +1,112 @@
+{
+  "schema_version": "1",
+  "name": "magazine · covers",
+  "version": "1",
+  "blocks": [
+    {
+      "id": "cover:briefing",
+      "needs": [],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "label",
+              "text": "Briefing",
+              "tone": "chalk"
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{edition.items} items   {edition.minutes}",
+              "tone": "chalk",
+              "glue": { "min_px": 12, "ideal_px": 12, "max_px": 12 }
+            },
+            {
+              "type": "rule",
+              "tone": "chalk",
+              "glue": { "min_px": 16, "ideal_px": 16, "max_px": 16 }
+            },
+            {
+              "type": "rows",
+              "style": "cover-line-title",
+              "tone": "chalk",
+              "glue": { "min_px": 12, "ideal_px": 12, "max_px": 12 }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cover:contents",
+      "needs": [],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "label",
+              "text": "In this edition",
+              "tone": "chalk"
+            },
+            {
+              "type": "text",
+              "style": "statement",
+              "text": "{edition.statement}",
+              "tone": "chalk",
+              "glue": { "min_px": 12, "ideal_px": 12, "max_px": 12 }
+            },
+            {
+              "type": "rule",
+              "tone": "chalk",
+              "glue": { "min_px": 16, "ideal_px": 16, "max_px": 16 }
+            },
+            {
+              "type": "rows",
+              "style": "contents-title",
+              "tone": "chalk",
+              "glue": { "min_px": 16, "ideal_px": 16, "max_px": 16 }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cover:quiet",
+      "needs": [],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "label",
+              "text": "One item today",
+              "tone": "chalk"
+            },
+            {
+              "type": "rule",
+              "tone": "chalk",
+              "glue": { "min_px": 16, "ideal_px": 16, "max_px": 16 }
+            },
+            {
+              "type": "rows",
+              "style": "cover-line-title",
+              "tone": "chalk",
+              "glue": { "min_px": 12, "ideal_px": 12, "max_px": 12 }
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{rundown.more}",
+              "tone": "chalk",
+              "glue": { "min_px": 12, "ideal_px": 12, "max_px": 12 }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

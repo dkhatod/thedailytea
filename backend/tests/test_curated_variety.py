@@ -98,8 +98,8 @@ def test_a_matrix_is_symmetric_and_diagonal() -> None:
 FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
     "days-heavy": (
         10,
-        "title",
-        True,
+        "none",
+        False,
         ("cover:lead", "cover:list"),
         (
             "cover:cover",
@@ -119,13 +119,7 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
         "title",
         False,
         ("cover:lead", "cover:list"),
-        (
-            "cover:cover",
-            "contents:contents",
-            "body:lead",
-            "body:article",
-            "body:notices",
-        ),
+        ("cover:cover", "contents:contents", "body:lead", "body:article", "body:notices"),
     ),
     "days-quiet": (
         2,
@@ -162,18 +156,12 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
         "title",
         True,
         ("cover:lead", "cover:list"),
-        (
-            "cover:cover",
-            "contents:contents",
-            "body:lead",
-            "body:notices",
-            "body:rundown",
-        ),
+        ("cover:cover", "contents:contents", "body:lead", "body:notices", "body:rundown"),
     ),
     "material-morning": (
         4,
-        "title",
-        True,
+        "none",
+        False,
         ("cover:lead", "cover:list"),
         ("cover:cover", "body:lead", "body", "back-cover:end"),
     ),
@@ -198,33 +186,33 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
 #: The private days on 16 November, as this tree composes them: page count, cover facts,
 #: and the share of pages that carry a picture.
 REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
-    "quiet-2026-11-10": (2, "title", True, ("cover:lead", "cover:list"), 1.0),
-    "nopictures-2026-11-13": (3, "heading", False, ("cover:rundown",), 0.0),
-    "heavy-2026-11-14": (16, "title", True, ("cover:lead", "cover:list"), 0.875),
-    "watching-2026-11-15": (3, "title", True, ("cover:lead", "pairing", "cover:list"), 0.667),
     "fullstory-2026-11-16": (49, "title", True, ("cover:lead", "cover:list"), 0.51),
-    "live-2026-11-16": (30, "title", True, ("cover:lead", "cover:list"), 0.567),
+    "heavy-2026-11-14": (16, "none", False, ("cover:lead", "cover:list"), 0.812),
+    "live-2026-11-16": (30, "none", False, ("cover:lead", "cover:list"), 0.533),
+    "nopictures-2026-11-13": (3, "heading", False, ("cover:rundown",), 0.0),
+    "quiet-2026-11-10": (2, "title", True, ("cover:lead", "cover:list"), 1.0),
+    "watching-2026-11-15": (3, "title", True, ("cover:lead", "pairing", "cover:list"), 0.667),
 }
 
 #: The mean distance of every fixture pair: one number for "how alike are our fixtures".
-FIXTURE_MEAN_PAIR = 0.486
+FIXTURE_MEAN_PAIR = 0.513
 
 #: Each private day against the next one captured, in day order, and the mean of them.
 CONSECUTIVE = {
     ("quiet-2026-11-10", "nopictures-2026-11-13"): 0.782,
-    ("nopictures-2026-11-13", "heavy-2026-11-14"): 0.901,
-    ("heavy-2026-11-14", "watching-2026-11-15"): 0.569,
+    ("nopictures-2026-11-13", "heavy-2026-11-14"): 0.822,
+    ("heavy-2026-11-14", "watching-2026-11-15"): 0.69,
     ("watching-2026-11-15", "fullstory-2026-11-16"): 0.637,
-    ("fullstory-2026-11-16", "live-2026-11-16"): 0.22,
+    ("fullstory-2026-11-16", "live-2026-11-16"): 0.347,
 }
-CONSECUTIVE_MEAN = 0.622
+CONSECUTIVE_MEAN = 0.655
 
 #: Named pairs from the matrix, so a shift in one part of the corpus is named.
 PAIRS = {
-    ("days-heavy", "days-reading"): 0.271,
-    ("material-morning", "material-weekend"): 0.434,
+    ("days-heavy", "days-reading"): 0.384,
+    ("material-morning", "material-weekend"): 0.618,
     ("quiet-2026-11-10", "watching-2026-11-15"): 0.367,
-    ("fullstory-2026-11-16", "live-2026-11-16"): 0.22,
+    ("fullstory-2026-11-16", "live-2026-11-16"): 0.347,
 }
 
 
@@ -269,11 +257,15 @@ def test_the_fixture_editions_are_the_shape_they_are_today(measured: tuple[Compo
 
 
 def test_the_sameness_baseline_holds_for_the_fixtures(measured: tuple[Composed, ...]) -> None:
-    """The sameness the fixtures show today: one cover shape, and how often pages are unnamed."""
+    """The sameness the fixtures show today: the commonest cover shape, and unnamed pages.
+
+    The six covers (owner, 16 November) chose by the day's shape: the commonest cover fell from
+    five fixtures to three, and the fixtures now print four cover shapes, not three.
+    """
     readings = _signatures(measured, "fixture")
     covers = Counter(reading.cover for reading in readings.values())
-    assert covers.most_common(1)[0][1] == 5, covers
-    assert len(covers) == 3, covers
+    assert covers.most_common(1)[0][1] == 3, covers
+    assert len(covers) == 4, covers
     pages = [label for reading in readings.values() for label in reading.page_labels]
     assert pages.count("body") == 5, pages
     assert len(pages) == 44

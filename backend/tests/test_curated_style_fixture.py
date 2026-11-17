@@ -187,3 +187,51 @@ def test_every_cut_has_a_committed_width_table() -> None:
     """
     for cut, font in load_style().fonts.items():
         assert (TABLES / f"{font.metrics_id}.json").is_file(), f"no committed table for {cut}"
+
+
+# --- the cover blocks are their own fragment (DK0392) -----------------------------------
+
+
+def test_the_covers_fragment_extends_the_block_map() -> None:
+    """`covers.json` adds the covers' blocks to `blocks.json`'s, in both directions.
+
+    The earlier fragment's blocks survive the merge, and every block the covers fragment
+    states is in the loaded style. Both halves matter: a plain dict update would drop the
+    seventy-four blocks of `blocks.json` the moment a later fragment speaks about `blocks`.
+    """
+    import json
+
+    from app.curated.styles import STYLES
+
+    base = json.loads((STYLES / "magazine" / "blocks.json").read_text())["blocks"]
+    covers = json.loads((STYLES / "magazine" / "covers.json").read_text())["blocks"]
+    style = load_style()
+    assert set(base) <= set(style.blocks)
+    assert [entry["id"] for entry in covers] == [
+        entry["id"] for entry in covers if entry["id"] in style.blocks
+    ]
+    assert covers, "the covers fragment states at least one block"
+    assert load_style().blocks["cover-lead"] == Style.model_validate(style_document()).blocks[
+        "cover-lead"
+    ]
+
+
+def test_a_block_id_stated_twice_is_refused_by_name() -> None:
+    """A fragment that restates a block id is a silent overwrite, so the loader names it."""
+    import json
+
+    from app.curated.styles import STYLES, merge_fragment
+
+    block = json.loads((STYLES / "magazine" / "blocks.json").read_text())["blocks"]["cover-lead"]
+    document: dict[str, object] = {"blocks": {"cover-lead": block}}
+    with pytest.raises(ValueError, match="cover-lead"):
+        merge_fragment(document, "covers", {"blocks": [{"id": "cover-lead", **block}]})
+
+
+def test_a_list_in_a_later_fragment_extends_the_earlier_list() -> None:
+    """The loader's other extending rule: two lists of the same key join, in fragment order."""
+    from app.curated.styles import merge_fragment
+
+    document: dict[str, object] = {"moves": [1]}
+    merge_fragment(document, "covers", {"moves": [2, 3]})
+    assert document["moves"] == [1, 2, 3]

@@ -363,3 +363,35 @@ class ItemFacts(CuratedModel):
         if self.kind == "album" and not self.tracks:
             raise ValueError("an album needs its tracks")
         return self
+
+
+#: What a picture needs to hold half a page as a spread's dominant photograph: wide enough to
+#: be drawn across two columns without upscaling, landscape or square, and no softer or flatter
+#: than this when the file has actually been measured (measured against the corpus, DK0402).
+#: These are thresholds, not a shape, so they live with the contract that states the picture.
+DOMINANT_MIN_WIDTH_PX = 900
+DOMINANT_MIN_ASPECT = 0.95
+DOMINANT_MAX_ASPECT = 2.4
+DOMINANT_MIN_SHARPNESS = 0.35
+DOMINANT_MIN_CONTRAST = 0.15
+
+
+def can_dominate(picture: Picture) -> bool:
+    """Whether this picture can hold half a page as a spread's dominant photograph.
+
+    A stated width and shape decide it. **An unstated size is not a small picture**: the
+    corpus's stored items predate ingest's measurement, and demoting a real story photograph
+    to "no cover" for a missing measurement is worse than a picture that has to be cropped. So
+    a photograph with no stated size is accepted as dominant, and the caller can say so in its
+    reason (`measured: false`).
+    """
+    if picture.px_w is None or picture.px_h is None:
+        return picture.kind == "photograph" and not picture.missing
+    if picture.px_w < DOMINANT_MIN_WIDTH_PX:
+        return False
+    ratio = picture.px_w / picture.px_h if picture.px_h else 0.0
+    if not DOMINANT_MIN_ASPECT <= ratio <= DOMINANT_MAX_ASPECT:
+        return False
+    if picture.contrast is not None and picture.contrast < DOMINANT_MIN_CONTRAST:
+        return False
+    return picture.sharpness is None or picture.sharpness >= DOMINANT_MIN_SHARPNESS

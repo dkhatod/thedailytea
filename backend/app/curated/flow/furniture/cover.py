@@ -23,6 +23,7 @@ from app.curated.typeset import Cut
 from ..blocks import Part, aspect_of, height_of
 from ..pairing import pairing_items
 from ..pieces import item_words
+from .covers import CoverLayout, choose_cover
 from .head import PageBox, print_box
 from .page import blank, other_features, own, render, stack, written
 from .words import edition_words, fact
@@ -61,18 +62,24 @@ def cover_page(
     """
     pages = dict(refs or {})
     box = print_box(style, frame, "cover")
+    layout = choose_cover(plan, facts)
     if plan.lead is None:
         return _rundown(style, plan, facts, cuts, frame, box, pages, n=n)
     lead = fact(facts, plan.lead)
+    if not layout.picture:
+        # A cover whose layout prints no picture: the fitter reads the facts, so the copy
+        # without a picture is how a layout says "type only" without a second code path.
+        lead = lead.model_copy(update={"picture": None})
     room = box.height_px
     head = _head(style, plan, facts, frame, cuts)
     body = render(
         style,
-        _for_kind(style, "cover-lead", lead),
+        _lead_block(style, layout, lead),
         item_words(style, lead),
         frame.content_px,
         cuts,
         item=lead,
+        rows=_layout_rows(style, layout, plan, facts),
         type_scale=frame.type_scale,
     )
     tail = render(
@@ -86,7 +93,8 @@ def cover_page(
     pairing = _pairing(style, plan, facts, cuts, frame) if pairing_on_cover else []
     lines: list[list[Part]] = []
     listed: list[str] = []
-    for item_id in other_features(style, plan):
+    others = other_features(style, plan)
+    for item_id in others[: layout.list_rows] if layout.list_rows else others:
         item = fact(facts, item_id)
         lines.append(
             render(
@@ -167,6 +175,33 @@ def cover_page(
         refs={item_id: pages.get(item_id, 0) for item_id in listed[: len(kept)]},
         finding=finding,
     )
+
+
+def _layout_rows(
+    style: Style, layout: CoverLayout, plan: EditorialPlan, facts: Mapping[str, ItemFacts]
+) -> list[str]:
+    """The rows a layout block prints: numbered briefs, the sections band, or the first rows."""
+    if layout.name == "briefing":
+        rows = []
+        for index, item_id in enumerate(other_features(style, plan)[:6], 1):
+            item = facts.get(item_id)
+            if item is not None:
+                rows.append(f"{index:02d}  {item.title}")
+        return rows
+    if layout.name == "sections":
+        return [f"{desk.name}  {len(desk.item_ids)} items" for desk in plan.desks]
+    return [
+        facts[item_id].title
+        for item_id in _first_rows(plan, COVER_RUNDOWN_ROWS)
+        if item_id in facts
+    ]
+
+
+def _lead_block(style: Style, layout: CoverLayout, lead: ItemFacts) -> str:
+    """The style block that prints the lead, from the layout and, else, from the item's kind."""
+    if layout.lead_block in style.blocks:
+        return layout.lead_block
+    return _for_kind(style, "cover-lead", lead)
 
 
 def _pairing(
