@@ -79,16 +79,15 @@ def _lead(item_id: str, x: int = 74, y: int = 107) -> list[Primitive]:
 
 
 def _mixed_spread() -> PagePlan:
-    """One spread a person would call mixed: a big article, a tile and a short row."""
-    first = page(
-        1,
-        [*_lead("lead-1"), *_tile("tile-1", 74, 700), *_row("row-1", 414, 700)],
-        role="body",
-        section="lead",
-    )
+    """One spread a person would call mixed: a big article, a tile and a short row.
+
+    Nothing stands beside anything else on these pages, so the alignment and grid checks
+    stay out of this spread: it is the case that proves the *mixing* checks pass.
+    """
+    first = page(1, [*_lead("lead-1"), *_tile("tile-1", 74, 700)], role="body", section="lead")
     second = page(
         2,
-        [*_prose("lead-1", 74, 107, 24), *_tile("tile-2", 414, 107)],
+        [*_prose("lead-1", 74, 107, 24), *_row("row-1", 414, 700)],
         role="body",
     )
     return plan_of([first, second])
@@ -200,6 +199,36 @@ def test_a_flat_pacing_series_scores_flatter_than_a_varied_one() -> None:
     assert flatness(varied) > flatness(flat)
 
 
+def _briefs(left_lines: int, right_lines: int) -> PagePlan:
+    """Two briefs side by side, one row, `left_lines` and `right_lines` title lines tall."""
+    (left, width), (right, right_width) = column_spans(FRAME)[:2]
+    briefs = [
+        text(left, 107, w=width, h=24 * left_lines, words="one", item_id="a1"),
+        text(right, 107, w=right_width, h=24 * right_lines, words="two", item_id="b1"),
+    ]
+    bylines = [
+        text(x, 107 + 24 * lines, w=w, h=18, role="credit", words="a byline", item_id=item)
+        for x, w, lines, item in (
+            (left, width, left_lines, "a1"),
+            (right, right_width, right_lines, "b1"),
+        )
+    ]
+    return plan_of([page(1, [*briefs, *bylines], role="body", section="briefing")])
+
+
+def _grid(item_count: int) -> PagePlan:
+    """A two-column grid of quarter-page cells, filled in reading order, `item_count` cells."""
+    spans = column_spans(FRAME)[:2]
+    cells: list[Primitive] = []
+    for index in range(item_count):
+        row, column = divmod(index, 2)
+        left, width = spans[column]
+        cells.append(
+            text(left, 107 + row * 300, w=width, h=240, words="a cell", item_id=f"c{index}")
+        )
+    return plan_of([page(1, cells, role="body", section="briefing")])
+
+
 def _two_columns(*, second_share: float) -> PagePlan:
     """One page whose first column fills its body box and whose second stops at `second_share`."""
     content = page_content(FRAME, page(1, [], role="body", section="lead"))
@@ -260,6 +289,37 @@ def test_the_front_matter_reports_fill_and_is_never_failed() -> None:
     assert len(measured.front) == 1
     assert measured.front[0].fill == 0.0, "the contents page prints nothing, so the spread fills 0"
     assert measured.front[0].failures == (), "a front-matter spread is reported, never failed"
+
+
+def test_two_briefs_of_three_and_four_title_lines_fail_misaligned() -> None:
+    """The owner's grid: unequal title lengths left the cells' rules at different heights."""
+    spread = spreads_of(_briefs(left_lines=3, right_lines=4))[0]
+    misaligned = [row for row in spread.failures if row.code == "rhythm.misaligned"]
+    assert len(misaligned) == 1
+    assert misaligned[0].params["bottom_px"] == 24
+    assert misaligned[0].params["top_px"] == 0
+    assert misaligned[0].params["byline_px"] == 24
+
+
+def test_equal_height_cells_pass_the_alignment_check() -> None:
+    """Two briefs of one length: one top, one foot, one byline height."""
+    spread = spreads_of(_briefs(left_lines=3, right_lines=3))[0]
+    assert "rhythm.misaligned" not in spread.codes
+
+
+def test_three_items_in_a_two_by_two_grid_fail_empty_cell() -> None:
+    """A 2x2 grid with three items leaves the fourth cell empty while the page has room."""
+    spread = spreads_of(_grid(item_count=3), frame=FRAME)[0]
+    empty = [row for row in spread.failures if row.code == "rhythm.empty_cell"]
+    assert len(empty) == 1
+    assert empty[0].params["cells"] == 1
+    assert empty[0].params["columns"] == 2
+
+
+def test_a_complete_grid_has_no_empty_cell() -> None:
+    """Four cells in a 2x2 grid: the row is full, and nothing is reported."""
+    spread = spreads_of(_grid(item_count=4), frame=FRAME)[0]
+    assert "rhythm.empty_cell" not in spread.codes
 
 
 def test_a_block_knows_where_it_is_so_a_squint_can_be_compared() -> None:

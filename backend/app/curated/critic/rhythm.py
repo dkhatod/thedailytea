@@ -32,6 +32,19 @@ anything else, such as an end panel. The kinds are the owner's, not the composer
    foot, and no empty band inside the body box is taller than ``BAND_LINES`` body lines
    (the style frame's `line_px`). The plan has no frame, so this check needs the style's
    frame; a caller that passes none gets checks 1 to 5 and no fill numbers.
+7. `rhythm.misaligned`: blocks side by side in one row (their tops within
+   ``ROW_TOLERANCE_PX``) agree on their tops, their bottoms (a cell's foot rule is its
+   bottom) and their bylines' y, each within ``ALIGN_PX``. No frame is needed: a row is
+   read from the boxes the plan lays beside each other.
+8. `rhythm.empty_cell`: a grid row that prints fewer cells than the page's columns, where
+   the missing column's band prints nothing. A grid is a page with ``GRID_MIN_CELLS`` or
+   more cell-width blocks; the column count is the style frame's, so this check needs a
+   frame, like the fill check.
+
+**The grid** is the owner's other demand (plan §8.0, same night): a quarter-page cell
+must look like a quarter. Blocks laid side by side in one row share one top, one bottom and
+one byline height, within ``ALIGN_PX``; a grid row that prints fewer cells than the page's
+columns, while the missing column's band prints nothing, leaves an empty cell.
 
 **Fill** is how much of the body box each column reaches, and the deepest band that prints
 nothing: the owner's "a page ends full" (plan §8.0, 16 November night). The cover, contents
@@ -59,7 +72,7 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive
 from app.curated.contracts.style import Frame
 
-from .geometry import boxes_of, column_bottoms, page_content
+from .geometry import boxes_of, column_bottoms, column_spans, page_content
 from .rules.base import RuleRow
 
 #: The kinds of piece a spread can carry. The measure's own vocabulary, not a contract's.
@@ -84,6 +97,13 @@ MIN_KIND_PAGE = 3
 FILL_SHARE = 0.92
 BAND_LINES = 3
 
+#: The grid's numbers (owner, 16 November, "a quarter-page cell must look like a quarter"):
+#: cells in one row agree within a pixel, a row is read at a four-pixel tolerance, and a page
+#: needs this many cell-width blocks before its rows are a grid at all.
+ALIGN_PX = 1
+ROW_TOLERANCE_PX = 4
+GRID_MIN_CELLS = 3
+
 #: Page roles that are designed rather than paced: the cover, the contents and the end panel.
 FRONT_MATTER = ("cover", "contents", "back-cover")
 
@@ -103,6 +123,7 @@ class Block:
     w_px: int
     h_px: int
     item_id: str | None = None
+    credit_y: int | None = None
 
 
 @dataclass(frozen=True)
@@ -295,6 +316,7 @@ def _block(page_n: int, key: tuple[str, str], primitives: Sequence[Primitive]) -
         w_px=right - left,
         h_px=bottom - top,
         item_id=key[1] if key[0] == "item" else None,
+        credit_y=next((one.y_px for one in primitives if one.role == "credit"), None),
     )
 
 
@@ -370,6 +392,7 @@ def _merge(blocks: Sequence[Block]) -> Block:
         w_px=first.w_px,
         h_px=first.h_px,
         item_id=first.item_id,
+        credit_y=first.credit_y,
     )
 
 
@@ -409,6 +432,9 @@ def _checks(
             failures.append(_fail("rhythm.divider", page.n))
     if frame is not None:
         failures += _underfill(pages, frame)
+    failures += _misaligned(pages)
+    if frame is not None:
+        failures += _empty_cells(pages, frame)
     return tuple(failures)
 
 
@@ -497,6 +523,113 @@ def _underfill(pages: Sequence[Page], frame: Frame) -> list[RuleRow]:
                 )
             )
     return failures
+
+
+def _rows(blocks: Sequence[Block], *, minimum: int = 2) -> list[list[Block]]:
+    """Blocks grouped into rows: same top within the tolerance, and side by side."""
+    rows: list[list[Block]] = []
+    for block in sorted(blocks, key=lambda one: (one.y_px, one.x_px)):
+        for row in rows:
+            if abs(row[0].y_px - block.y_px) <= ROW_TOLERANCE_PX and all(
+                _apart(one, block) for one in row
+            ):
+                row.append(block)
+                break
+        else:
+            rows.append([block])
+    return [row for row in rows if len(row) >= minimum]
+
+
+def _apart(first: Block, second: Block) -> bool:
+    """Whether two blocks stand beside each other rather than over each other."""
+    return (
+        min(first.x_px + first.w_px, second.x_px + second.w_px) - max(first.x_px, second.x_px) <= 0
+    )
+
+
+def _misaligned(pages: Sequence[Page]) -> list[RuleRow]:
+    """The seventh check: cells in one row share a top, a foot and a byline height."""
+    failures: list[RuleRow] = []
+    for page in pages:
+        for row in _rows(blocks_of(page)):
+            tops = [one.y_px for one in row]
+            bottoms = [one.y_px + one.h_px for one in row]
+            credits = [one.credit_y for one in row if one.credit_y is not None]
+            top = max(tops) - min(tops)
+            bottom = max(bottoms) - min(bottoms)
+            byline = max(credits) - min(credits) if len(credits) > 1 else 0
+            if max(top, bottom, byline) > ALIGN_PX:
+                failures.append(
+                    _fail(
+                        "rhythm.misaligned",
+                        page.n,
+                        blocks=len(row),
+                        top_px=top,
+                        bottom_px=bottom,
+                        byline_px=byline,
+                        allowed_px=ALIGN_PX,
+                    )
+                )
+    return failures
+
+
+def _empty_cells(pages: Sequence[Page], frame: Frame) -> list[RuleRow]:
+    """The eighth check: a grid row prints as many cells as the page has columns."""
+    columns = len(frame.columns_px)
+    spans = column_spans(frame)
+    failures: list[RuleRow] = []
+    for page in pages:
+        blocks = blocks_of(page)
+        cells = [one for one in blocks if _is_cell(one, frame)]
+        if len(cells) < GRID_MIN_CELLS:
+            continue
+        for row in _rows(cells, minimum=1):
+            filled = {_column_of(one, spans) for one in row}
+            missing = [index for index in range(columns) if index not in filled]
+            band_top = min(one.y_px for one in row)
+            band_bottom = max(one.y_px + one.h_px for one in row)
+            empty = [
+                index
+                for index in missing
+                if not _occupied(spans[index], band_top, band_bottom, blocks)
+            ]
+            if empty:
+                failures.append(
+                    _fail(
+                        "rhythm.empty_cell",
+                        page.n,
+                        cells=len(row),
+                        columns=columns,
+                        row_top_px=band_top,
+                    )
+                )
+    return failures
+
+
+def _is_cell(block: Block, frame: Frame) -> bool:
+    """Whether a block is the width of one of the frame's columns, within a pixel."""
+    return any(abs(block.w_px - width) <= ALIGN_PX for width in frame.columns_px)
+
+
+def _column_of(block: Block, spans: Sequence[tuple[int, int]]) -> int:
+    """Which column a block stands in: the one it overlaps most."""
+    return max(
+        range(len(spans)),
+        key=lambda index: (
+            min(block.x_px + block.w_px, spans[index][0] + spans[index][1])
+            - max(block.x_px, spans[index][0])
+        ),
+    )
+
+
+def _occupied(span: tuple[int, int], top: int, bottom: int, blocks: Sequence[Block]) -> bool:
+    """Whether anything prints in a column's band, so the cell is not empty."""
+    left, width = span
+    return any(
+        min(one.x_px + one.w_px, left + width) - max(one.x_px, left) > 0
+        and min(one.y_px + one.h_px, bottom) - max(one.y_px, top) > 0
+        for one in blocks
+    )
 
 
 def _fail(code: str, page_n: int, **params: str | int | float | bool) -> RuleRow:
