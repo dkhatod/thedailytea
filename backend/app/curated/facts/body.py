@@ -33,6 +33,7 @@ An unknown block kind or a block that cannot satisfy the contract raises
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Any, cast
 
@@ -75,6 +76,8 @@ _PROSE = frozenset({"paragraph", "heading", "quote", "code"})
 #: the paragraph: a sentence that quotes one of these is furniture with words around it.
 UI_PHRASES: tuple[str, ...] = (
     "skip to content",
+    "skip to main content",
+    "the homepage",
     "this is the title for the native ad",
     "will be added to your daily email digest",
     "advertiser content from",
@@ -278,6 +281,7 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
     blocks: list[BodyBlock] = []
     edits: list[tuple[BodyEditKind, str]] = []
     lists_seen: list[tuple[str, ...]] = []
+    pictures: list[str] = []
     withholds = False
     for entry in raw:
         block = _one_block(entry)
@@ -293,6 +297,11 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
             ):
                 edits.append(("beacon", address or ""))
                 continue
+            if address and any(same_picture(address, kept) for kept in pictures):
+                edits.append(("duplicate_picture", address))
+                continue
+            if address:
+                pictures.append(address)
             blocks.append(block)
             continue
         kind = _removal(block)
@@ -368,6 +377,144 @@ def deck(summary: str, blocks: list[BodyBlock]) -> str | None:
     if opening and (opening.startswith(text) or text.startswith(opening)):
         return None
     return text
+
+
+#: The longest a briefing row's line may be, in characters: one line of a desk page.
+BRIEF_MAX_CHARS = 160
+
+#: The fewest words a line can hold and still say something: "Qwen", "Application" and
+#: "Where to Download" are labels, not a line.
+BRIEF_MIN_WORDS = 5
+
+#: How many of the body's first paragraphs a line may be taken from.
+BRIEF_PARAGRAPHS = 3
+
+#: The labels a briefing line never ends with: they are the wrapper's, not the article's.
+BRIEF_LABELS: tuple[str, ...] = (
+    "continue reading",
+    "read more",
+    "read the full story",
+    "read the full article",
+    "read full article",
+    "the full story",
+)
+
+
+def brief(summary: str, title: str, blocks: list[BodyBlock]) -> str | None:
+    """The one line a briefing row prints, or `None` when the source offers nothing honest.
+
+    A desk page prints a row as title, one line, source (the sections paper). The line is
+    the source's own summary when it states one, and the body's first real paragraph
+    otherwise — never the page's furniture, never the title again, and never a wrapper's
+    "Continue reading". It is **cut, not written**: the longest whole sentence within
+    `BRIEF_MAX_CHARS`, or a word boundary and an ellipsis.
+    """
+    for candidate in (summary, *_paragraphs(blocks)):
+        line = _brief_line(candidate, title)
+        if line is not None:
+            return line
+    return None
+
+
+def _brief_line(candidate: str, title: str) -> str | None:
+    """One candidate as a printable line, or `None` when it is empty, chrome, or the title."""
+    flat = " ".join(prose(candidate).split())
+    flat = _without_labels(flat)
+    flat = _without_title(flat, title)
+    if not flat or _polluted(flat):
+        return None
+    if chrome_kind(flat) is not None or promotion_kind(flat) is not None or page_chrome(flat):
+        return None
+    if len(flat.split()) < BRIEF_MIN_WORDS:
+        return None
+    return _cut(flat)
+
+
+def _without_title(text: str, title: str) -> str:
+    """The text with the title taken off its front: a row prints the title once, above it.
+
+    Sources repeat their own headline in the summary (a Substack description, a Hacker News
+    entry), and the row would then print it twice.
+    """
+    key = _comparable(title)
+    if not key:
+        return text
+    comparable = _comparable(text)
+    if not comparable.startswith(key):
+        return text
+    # Walk the original text until as many words as the title holds have gone by. Words are
+    # counted the way `_comparable` counts them, so an apostrophe does not add one.
+    wanted = len(key.split())
+    seen = 0
+    for index, word in enumerate(text.split()):
+        seen += len(_comparable(word).split())
+        if seen >= wanted:
+            return _TRIM_START.sub("", " ".join(text.split()[index + 1 :])).strip()
+    return ""
+
+
+def _polluted(text: str) -> bool:
+    """Whether a summary opens in the page's own furniture ("Search Sign In Sign in dialog…").
+
+    A source that hands its widget labels in front of the description hands nothing a row
+    can print, so the builder falls through to the body's first paragraph instead.
+    """
+    head = _label_words(" ".join(text.split()[:6]))
+    if sum(1 for word in head if word in UI_WORDS) >= 3:
+        return True
+    opening = " ".join(text.split()[:14]).casefold()
+    return any(phrase in opening for phrase in UI_PHRASES)
+
+
+#: The characters a cut leaves at an edge: separators a page prints between fields.
+_TRIM_START = re.compile(r"^[\s|:\u2013\u2014\-,.;!?]+")
+_TRIM_END = re.compile(r"[\s|:\u2013\u2014\-,;]+$")
+
+
+def _without_labels(text: str) -> str:
+    """The text without a wrapper's label at its end ("… Continue reading")."""
+    low = text.casefold().rstrip(" .!?\u2026")
+    for label in BRIEF_LABELS:
+        if low.endswith(label):
+            return _TRIM_END.sub("", text[: len(text) - len(label)])
+    return text
+
+
+def _comparable(text: str) -> str:
+    """A text reduced to comparable words: folded, without punctuation or spacing noise."""
+    letters = "".join(char if char.isalnum() else " " for char in text.casefold())
+    return " ".join(letters.split())
+
+
+def _cut(text: str) -> str | None:
+    """The text at its last sentence end within the limit, else at a word end with `…`."""
+    if len(text) <= BRIEF_MAX_CHARS:
+        return text
+    window = text[: BRIEF_MAX_CHARS + 1]
+    ends = [window.rfind(stop) for stop in (". ", "! ", "? ", "\u2026 ")]
+    best = max(ends)
+    if best > 0:
+        line = text[: best + 1].strip()
+        return line or None
+    space = text.rfind(" ", 0, BRIEF_MAX_CHARS)
+    if space <= 0:
+        return None
+    return _TRIM_END.sub("", text[:space]) + "\u2026"
+
+
+def _paragraphs(blocks: list[BodyBlock]) -> list[str]:
+    """The body's first real paragraphs, in order: copy, not headings or lists.
+
+    More than one because a page prints its own masthead as the body's first paragraph
+    ("The VergeThe Verge logo."): the line a row can print is usually two or three
+    paragraphs in, and a source with nothing honest there still gets no line.
+    """
+    found = [
+        block.text
+        for block in blocks
+        if block.kind == "paragraph" and block.text.strip()
+    ]
+    return found[:BRIEF_PARAGRAPHS]
 
 
 def summary_of(payload: Any) -> str:

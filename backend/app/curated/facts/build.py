@@ -35,7 +35,7 @@ from app.curated.contracts.facts import (
 )
 
 from .adapters import ADAPTERS, generic
-from .body import deck
+from .body import brief, deck
 from .clean import prose
 from .pictures import is_beacon
 from .titles import creator_id, trim_title
@@ -79,6 +79,7 @@ def build_facts(version: StoredVersion) -> ItemFacts:
         creator=Creator(creator_id=creator_id(version.source_id, maker), name=maker),
         outlet=version.outlet,
         deck=deck(draft.summary, draft.body),
+        brief=brief(draft.summary, trimmed, draft.body),
         when=draft.when if draft.kind == "event" else _when(version),
         place=draft.place,
         language=draft.language,

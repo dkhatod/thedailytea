@@ -44,11 +44,19 @@ _STILL_PX = (320, 180)
 #: The ratio a still is drawn at, and the one the API's own default states.
 SIXTEEN_BY_NINE = Fraction(16, 9)
 
-#: The smallest picture the paper draws. Below this on either side it is not a picture:
-#: it is a beacon, or an icon that stands for nothing once it is placed on a sheet of
-#: newsprint. Provisional, and measured against the corpus rather than chosen: no real
-#: picture in the private days states fewer than this (`facts/pictures.is_beacon`).
-MIN_PICTURE_PX = 32
+#: How much longer than wide a picture may be and still be a picture. Every address on the
+#: six private days beyond eight times is a section rule or a divider (a 750x10 stripe, a
+#: 1503x65 band under a heading, a 1150x36 rule); no photograph on any day reaches 6:1. A
+#: band cannot be drawn as a plate, so it is not a picture (DK0402).
+BAND_RATIO = 8
+
+#: The smallest picture the paper draws. At or below this on either side it is not a
+#: picture: a beacon, an avatar, an icon, a widget's frame, or a divider banner that stands
+#: for nothing on a sheet of newsprint. Measured against the corpus: every stated size in
+#: the 32 to 64 band on the six private days is one of those (19 cases: 40x40 comment and
+#: identicon frames, 50x50 face thumbs, 60x60 GitHub avatars, 1456x63 or 1503x65 dividers),
+#: and no real photograph states one (`facts/pictures.is_beacon`, DK0402).
+MIN_PICTURE_PX = 64
 
 #: The addresses a web page carries to count a reader, not to show them anything. One
 #: closed list, matched on the whole address: a path label (`/pixel`, `noscript.gif`,
@@ -75,6 +83,35 @@ BEACON_LABELS = (
 )
 BEACON_QUERIES = ("?tr=", "&tr=", "utm_")
 
+#: What a page draws as a mark for something else: an avatar, a logo, an icon, a badge, a
+#: placeholder frame for a widget that never loaded (DK0402 measured all of these on the
+#: stored bodies: gravatar and GitHub avatars, a site's `.svg` logotype, app-store badges,
+#: the comment form's 40x40 "firework-loading" frame with red dots).
+FURNITURE_LABELS = (
+    "avatar/",
+    "/avatar",
+    "avatars.",
+    "identicon",
+    "gravatar",
+    "favicon",
+    "s2/favicons",
+    "logo",
+    "logotype",
+    "wordmark",
+    "badge.svg",
+    "/badges/",
+    "icons/",
+    "/icon-",
+    "loading",
+    "loader",
+    "placeholder",
+    "spinner",
+    "1x1",
+    "blank.gif",
+    "b.gif",
+    "spacer",
+)
+
 
 def aspect_of(width: int, height: int) -> str:
     """A shape as the contract states it: `width:height`, reduced to whole numbers."""
@@ -83,23 +120,31 @@ def aspect_of(width: int, height: int) -> str:
 
 
 def is_beacon(
-    url: str | None, *, width: int | None = None, height: int | None = None
+    url: str | None,
+    *,
+    width: int | None = None,
+    height: int | None = None,
+    min_px: int = MIN_PICTURE_PX,
 ) -> bool:
-    """Whether this picture is a beacon: a counter the page carries, not a picture.
+    """Whether this picture is not a picture: a counter, an icon, an avatar, a placeholder.
 
-    Three facts, and any one of them is enough (DK0377 measured the first on a real day:
+    Four facts, and any one of them is enough (DK0377 measured the first on a real day:
     a 1x1 analytics GIF inside a story body, which the proxy refused and the plan still
-    drew as an empty box):
+    drew as an empty box; DK0402 measured the rest on the stored bodies):
 
-    - **A stated size under the minimum.** `MIN_PICTURE_PX` on either side is not a
-      picture on a sheet of newsprint. A picture that states no size is *not* a beacon:
-      the builder never guesses a measurement it does not have (`ingest` states one).
+    - **A stated size under the minimum.** `min_px` (32 for a card picture, 64 for one
+      inside a stored body) on either side is not a picture on a sheet of newsprint. A
+      picture that states no size is *not* furniture: the builder never guesses a
+      measurement it does not have (`ingest` states one).
     - **An address on the list.** One closed list in this module, matched against the
-      whole address, so a path label, an analytics host or a tracking query all count.
+      whole address, so a path label, an analytics host or a tracking query all count,
+      and so does a favicon service, an avatar endpoint, a logotype or a badge.
     - **A 1x1 data URI.** An inline address is never a story's picture, and a 1x1 one is
       the oldest beacon there is.
     """
-    if width is not None and height is not None and min(width, height) < MIN_PICTURE_PX:
+    if width and height and min(width, height) <= min_px:
+        return True
+    if width and height and max(width, height) >= min(width, height) * BAND_RATIO:
         return True
     if not isinstance(url, str) or not url.strip():
         return False
@@ -108,10 +153,12 @@ def is_beacon(
         # An inline address is measured from its own header: a header we cannot read is a
         # picture the paper cannot cache, resize or route, so it is not a picture here.
         pixels = data_uri_px(address)
-        return pixels is None or min(pixels) < MIN_PICTURE_PX
+        return pixels is None or min(pixels) <= min_px
     if any(host in address for host in BEACON_HOSTS):
         return True
     if any(label in address for label in BEACON_LABELS):
+        return True
+    if any(label in address for label in FURNITURE_LABELS):
         return True
     return any(query in address for query in BEACON_QUERIES)
 

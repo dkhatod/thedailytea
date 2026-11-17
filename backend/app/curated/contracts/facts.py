@@ -238,6 +238,15 @@ class ItemFacts(CuratedModel):
         description="The publication, apart from the person or channel that made it.",
     )
     deck: str | None = None
+    brief: str | None = Field(
+        default=None,
+        description=(
+            "The one line a briefing row prints: the source's own summary, else the body's "
+            "first real paragraph, cut at a sentence end within 160 characters. Never the "
+            "title again, never the page's chrome. Absent when the source states nothing "
+            "honest to print."
+        ),
+    )
     when: When | None = Field(
         default=None, description="A source may state no date; the paper then prints none."
     )

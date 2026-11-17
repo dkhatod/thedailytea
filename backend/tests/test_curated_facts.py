@@ -539,10 +539,18 @@ def test_a_one_by_one_data_uri_is_not_a_picture() -> None:
     assert facts.body_edits[0].kind == "beacon"
 
 
-def test_a_small_icon_above_the_minimum_stays() -> None:
-    """Negative control: 48 px is a favicon, not a beacon, and a reader would miss it."""
-    facts = build_facts(version("rss", beacon_body("https://example.test/icon-48.png")))
-    assert [block.kind for block in facts.body] == ["paragraph", "image"]
+def test_a_small_icon_under_the_minimum_goes_and_a_picture_above_it_stays() -> None:
+    """The minimum is 64 px (DK0402): a 48 px favicon is furniture, a 80 px picture is not.
+
+    Measured on the six private days: every stated size in the 32 to 64 band is an avatar,
+    an identicon, a widget frame or a divider, and no photograph states one.
+    """
+    icon = build_facts(version("rss", beacon_body("https://example.test/icon-48.png")))
+    assert [block.kind for block in icon.body] == ["paragraph"]
+    assert icon.body_edits[0].kind == "beacon"
+    picture = beacon_body("https://example.test/photo.png", width=80, height=80)
+    kept = build_facts(version("rss", picture))
+    assert [block.kind for block in kept.body] == ["paragraph", "image"]
 
 
 def test_a_picture_with_no_stated_size_stays() -> None:
