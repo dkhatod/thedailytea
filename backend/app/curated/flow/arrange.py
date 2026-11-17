@@ -33,13 +33,15 @@ from .desks import NEWS_BAND, NEWS_COLUMNS, WATCH_GRID, WATCH_HERO
 #: try. A department with one arrangement is one name; the judge never sees a difference.
 #: A briefing prints in the frame's two columns by default: a band is one 520 px column, and on
 #: a full page that leaves half the sheet white (the owner's "no wasted white space", §8.0).
+#: The rows-only arrangements are the default until a module proves itself on the day: the
+#: judge keeps a module only when the spreads it makes score better (§15 rules 3-4, DK0404).
 DEFAULTS: dict[str, str] = {
-    "news": NEWS_COLUMNS,
+    "news": NEWS_BAND,
     "watching": WATCH_GRID,
     "more": "digest_band",
 }
 OPTIONS: dict[str, tuple[str, ...]] = {
-    "news": (NEWS_COLUMNS, NEWS_BAND),
+    "news": (NEWS_BAND, NEWS_COLUMNS),
     "watching": (WATCH_GRID, WATCH_HERO),
     "more": ("digest_band", "digest_columns"),
 }

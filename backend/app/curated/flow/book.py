@@ -24,6 +24,7 @@ from app.curated.typeset import GLYPH_MISSING, Cut, load_cut
 from .errors import FlowError
 from .furniture import contents_pages, cover_holds_pairing, cover_page, end_panel
 from .furniture.contents import contents_page_count
+from .furniture.covers import cover_shape
 from .furniture.end import Panel
 from .furniture.head import folio, head, inset
 from .pieces import length_label, pictures_of
@@ -166,7 +167,15 @@ def _compose_at(
     front = [_furnished(style, plan, facts, tables, frame, page) for page in front]
     edition = _edition(plan, style)
     composed = page_plan(style, frame, [*front, *body], edition)
-    return composed.model_copy(update={"scale_step": step, "findings": _glyph_findings(built)})
+    # DK0397's hook: the day's cover choice is a decision, not a limit, so it is an edition
+    # finding beside the glyph and arrangement reasons.
+    chosen = (
+        cover.finding
+        if cover.finding is not None and cover.finding.code == "cover.chosen"
+        else None
+    )
+    findings = [*_glyph_findings(built), *([chosen] if chosen is not None else [])]
+    return composed.model_copy(update={"scale_step": step, "findings": findings})
 
 
 def _glyph_findings(sections: Sequence[object]) -> list[Reason]:
@@ -424,6 +433,13 @@ def _back_cover(
     ]
 
 
+#: The group the running head prints under. A page's head is furniture of the page, not the
+#: head of the first piece that stands under it: named, so the judge reads it as its own small
+#: piece instead of widening the first cell of the page to the whole measure (that widening
+#: flattened every spread's dominance: 646 x 323 px against 646 x 303 px, wanted 1.8x).
+RUNNING_HEAD_GROUP = "head:page"
+
+
 def _furnished(
     style: Style,
     plan: EditorialPlan,
@@ -441,15 +457,21 @@ def _furnished(
     """
     above: list[Primitive] = []
     if page.role == "body":
-        above = head(
-            style,
-            plan,
-            frame,
-            section=_section_name(style, plan, page),
-            label=_section_label(style, plan, facts, page),
-            cuts=cuts,
-        )
-    below = folio(style, plan, frame, page.n, cuts=cuts)
+        above = [
+            one.model_copy(update={"group_id": RUNNING_HEAD_GROUP})
+            for one in head(
+                style,
+                plan,
+                frame,
+                section=_section_name(style, plan, page),
+                label=_section_label(style, plan, facts, page),
+                cuts=cuts,
+            )
+        ]
+    # The cover is the only page that knows which shape it drew, so it is the only page whose
+    # folio names it (`Cover · picture lead`). A body page passes nothing (DK0397's folio).
+    shape = cover_shape(plan, facts) if page.role == "cover" else ""
+    below = folio(style, plan, frame, page.n, cuts=cuts, shape=shape)
     return page.model_copy(update={"primitives": [*above, *page.primitives, *below]})
 
 

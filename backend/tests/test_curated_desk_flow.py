@@ -12,13 +12,14 @@ from dataclasses import replace
 
 import pytest
 
+from app.curated.contracts.editorial import RundownMore
 from app.curated.critic import check
 from app.curated.critic.rules.base import Context
 from app.curated.critic.rules.membership import once
 from app.curated.editor import edit
 from app.curated.flow import compose
 from app.curated.flow.book import cuts_for
-from app.curated.flow.desks import detail
+from app.curated.flow.desks import detail, more
 from app.curated.flow.sections import build
 from app.curated.styles import load_style
 from tests.test_curated_editor import edition, facts
@@ -76,11 +77,10 @@ def test_a_desk_plan_opens_each_section_once_at_the_top_of_its_first_page() -> N
             )
         )
         printed = texts_of(page)
-        # The running head names the section in the margin and the opener names it in the
-        # flow: the name prints, and the count line stands with it on the page it opens.
-        assert printed.count(desk.name) >= 1, printed[:3]
+        # The opener line carries the name, the count and the minutes; a page a short
+        # department shares keeps the running head of the section that started it (§15 rule 2).
         line = detail(STYLE, desk, len(desk.item_ids), facts=by_id, ids=desk.item_ids)
-        assert f"{desk.name} · {line}" in printed, printed[:3]
+        assert f"{desk.name} · {line}" in printed, printed[:4]
         # No divider page: the section's own items stand on the page its opener opens. A
         # department printed in rows carries its cells on the primitives, not in `rids`.
         assert page.rids or page.feats or len(page.primitives) > 4, desk.name
@@ -220,3 +220,27 @@ def test_a_desk_paper_does_not_print_more_than_its_sitting(frame_id: str) -> Non
         if now > was:
             failures.append(f"{name}/{frame_id}: {now} editions over the sitting, was {was}")
     assert not failures, failures
+
+
+def test_a_desk_prints_one_tail_line_and_the_end_panel_names_the_rest() -> None:
+    """The owner's 17 November look (`shots3/r3-7.png`): six `YouTube X …, 15 more` rows led a
+    page and six `source …, N more` rows filled 330 px of a spread. A desk's tail is one line:
+    its largest. The end panel still prints every source, so nothing is lost from the paper."""
+    pool = _pool()
+    plan = _desk_plan(*pool)
+    desk = next(one for one in plan.desks if one.item_ids)
+    entries = [
+        RundownMore(
+            source_id=f"src{index}",
+            source_name=f"Source {index}",
+            desk_id=desk.desk_id,
+            count=count,
+        )
+        for index, count in enumerate((15, 2, 12, 3))
+    ]
+    plan = plan.model_copy(update={"rundown_more": entries})
+    by_id = {item.item_id: item for item in pool}
+    tail = more(STYLE, plan, desk, by_id, width=520, cuts=CUTS)
+    assert len(tail) == 1, f"a desk prints one tail line, not {len(tail)}"
+    printed = " ".join(line.text for part in tail[0].parts for line in part.lines)
+    assert "15 more" in printed and "Source 0" in printed, printed

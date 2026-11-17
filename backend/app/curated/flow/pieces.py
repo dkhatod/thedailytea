@@ -48,8 +48,16 @@ def body_items(
     cuts: Mapping[str, Cut],
     measure_px: int,
     type_scale: TypeScale | None = None,
+    drawn: set[str] | None = None,
 ) -> list[Item]:
-    """The item's body as column items: lines, headings and quotes, measured (§7.3)."""
+    """The item's body as column items: lines, headings and quotes, measured (§7.3).
+
+    `drawn` is the picture addresses the paper has already printed: a body image whose file
+    is already on a page prints its words without it (the owner's rule, 17 November: a
+    picture appears once, and a continuation uses the item's second picture or none). It is
+    carried by the caller and grows as this body takes its pictures, so one body never draws
+    one file twice either.
+    """
     six, twelve, twenty_four = style.tokens.spacing_px[:3]
     items: list[Item] = []
     for index, block in enumerate(facts.body):
@@ -100,9 +108,16 @@ def body_items(
             # §5a, "In a column": the picture is the column's width and keeps its aspect. A
             # real day's body carries them, often with no size stated, and a paper that
             # refuses the day over one is a paper nobody can read.
-            if block.picture is not None:
+            if block.picture is not None and _first_use(drawn, block.picture):
                 items.append(_image_item(style, block, index, facts, cuts, measure_px, type_scale))
                 items.append(gap(twelve))
+            elif block.text:
+                # The file is already on a page: its words print, the picture does not.
+                if items:
+                    items.append(gap(twelve))
+                items.extend(
+                    _described_lines(style, block, index, facts, cuts, measure_px, type_scale)
+                )
         elif block.text:
             # A kind nobody planned for: print what the source wrote, in the body face, and
             # record why. Losing the words or refusing the paper are both worse.
@@ -134,6 +149,17 @@ def _described_lines(
     return [replace(lines[0], finding=reason), *lines[1:]]
 
 
+def _first_use(drawn: set[str] | None, picture: Picture) -> bool:
+    """Whether this is the first time the paper draws this file, and note that it is."""
+    if drawn is None:
+        return True
+    key = src_key(picture.url)
+    if key in drawn:
+        return False
+    drawn.add(key)
+    return True
+
+
 def pictures_of(item: ItemFacts) -> tuple[Picture, ...]:
     """An item's pictures in the order a reader meets them: its own, then its body's.
 
@@ -158,10 +184,23 @@ def pictures_of(item: ItemFacts) -> tuple[Picture, ...]:
 
 def _picture_key(picture: Picture) -> str:
     """The address that decides "the same picture": the host and the path, no query."""
-    url = picture.url or ""
+    return src_key(picture.url)
+
+
+def src_key(src: str | None) -> str:
+    """The address that decides "the same picture": the host and the path, no query.
+
+    Two addresses of one file differ only in the query (`?w=640`), and a paper that printed
+    both printed one picture twice. A page's picture primitive carries only the address, so
+    the key is worked out from the address alone.
+    """
+    url = src or ""
     _scheme, _, rest = url.partition("://")
     host, _, path = rest.partition("/")
-    return f"{host}/{path}" if host else url
+    if not host:
+        return url.partition("?")[0]
+    # The query asks the server for a size; it is not part of the file's identity.
+    return f"{host}/{path.partition('?')[0].partition('#')[0]}"
 
 
 def gap(height_px: int) -> Item:

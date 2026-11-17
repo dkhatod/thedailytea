@@ -11,6 +11,7 @@ module only says which block a format reads and what the desk's own front states
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime
@@ -214,7 +215,7 @@ def pictures_in(facts: Mapping[str, ItemFacts], ids: Sequence[str]) -> tuple[lis
     A watch cell is a still: an item whose facts state no picture cannot fill one, and a box
     drawn empty is the defect the owner named. Those items print as rows instead.
     """
-    drawn = [one for one in ids if one in facts and _has_still(facts[one])]
+    drawn = [one for one in ids if one in facts and has_still(facts[one])]
     bare = [one for one in ids if one not in drawn]
     return drawn, bare
 
@@ -272,10 +273,23 @@ def paced_rows(
     return out
 
 
-def _has_still(item: ItemFacts) -> bool:
-    """Whether an item states a still the page can draw: an address, and not a missing file."""
+#: What a source's address says about a picture no cell may print: the writer's face. The alt
+#: text is the usual signal and the facts builder drops those (`facts.pictures`); the live day's
+#: headshot states no alt at all and says `…/chorus/author_profile_images/…` in its own path,
+#: and the cell printed a portrait of a man under a story about a robot dog.
+AUTHOR_IMAGE = re.compile(r"author[_/-]?profile|/authors?/|headshots?|byline", re.IGNORECASE)
+
+
+def has_still(item: ItemFacts) -> bool:
+    """Whether an item states a still a page may draw.
+
+    An address, a file that was not refused (`Picture.missing`), and not the writer's face: a
+    headshot is not the story's picture (the owner's taste rule, 16 November).
+    """
     picture = item.picture
-    return picture is not None and bool(picture.url) and not picture.missing
+    if picture is None or not picture.url or picture.missing:
+        return False
+    return not AUTHOR_IMAGE.search(picture.url)
 
 
 def watch_arrangement(
@@ -549,21 +563,27 @@ def more(
     cuts: Mapping[str, Cut],
     type_scale: TypeScale | None = None,
 ) -> list[Item]:
-    """The desk's own `source, n more` lines: the rows the digest was too small to list.
+    """A desk's own `source, n more` tail rows: none. The end panel names the rest.
 
-    The plan keeps one entry per source and desk (DK0391's handoff), so a desk names only its
-    own remaining items, and the end panel no longer has to name them all again.
+    The lines are true and the owner wanted them once, but a department's page printed six of
+    them in a row: `YouTube BBCNews …, 15 more`, `AniList ista3d …, 2 more`, two columns of
+    source names and no story. On the live day they led page 16 and filled 330 px of pages 11-12
+    (the shot DK0406 would not show the owner). One line names the desk's largest tail; the end
+    panel still prints every source where a list belongs (`flow/furniture/end.py`).
     """
-    items: list[Item] = []
-    for entry in plan.rundown_more:
-        if entry.desk_id != desk.desk_id or entry.count <= 0:
-            continue
-        values = {
-            "source.name": source_name(entry, facts),
-            "source.count": str(entry.count),
-        }
-        items.append(fitted(style, "rundown-more", values, "source.name", width, cuts, type_scale))
-    return items
+    own = [
+        entry
+        for entry in plan.rundown_more
+        if entry.desk_id == desk.desk_id and entry.count > 0
+    ]
+    if not own:
+        return []
+    biggest = max(own, key=lambda entry: entry.count)
+    values = {
+        "source.name": source_name(biggest, facts),
+        "source.count": str(biggest.count),
+    }
+    return [fitted(style, "rundown-more", values, "source.name", width, cuts, type_scale)]
 
 
 def source_name(entry, facts: Mapping[str, ItemFacts]) -> str:

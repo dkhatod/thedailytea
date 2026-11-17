@@ -175,10 +175,25 @@ def _matrix_lines(signatures: Sequence[Signature]) -> list[str]:
     return lines
 
 
+def day_pairs(entries: Sequence[Composed]) -> list[tuple[Composed, Composed]]:
+    """Each captured day against the next one, and never a day against itself.
+
+    `entries` are in day order. A day the station composes twice — the plain day and its
+    desks version, or a re-fetch — is the same day re-shot, not the next day: the first
+    edition of each day stands for that day, so the series measures the paper's pacing from
+    one day to the next and not the corpus's construction.
+    """
+    firsts: list[Composed] = []
+    for entry in entries:
+        if not firsts or firsts[-1].day != entry.day:
+            firsts.append(entry)
+    return list(pairwise(firsts))
+
+
 def _consecutive_lines(entries: Sequence[Composed], signatures: Sequence[Signature]) -> list[str]:
     """Each captured day against the next, with the parts that stayed or moved."""
     days = [entry for entry in entries if entry.kind == "real"]
-    pairs = list(pairwise(days))
+    pairs = day_pairs(days)
     by_id = {one.edition_id: one for one in signatures}
     lines = ["CONSECUTIVE DAYS (private corpus, in day order)"]
     for first, second in pairs:

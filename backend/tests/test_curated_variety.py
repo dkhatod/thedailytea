@@ -9,14 +9,13 @@ makes the papers samier moves a number here, and the diff says which part moved.
 from __future__ import annotations
 
 from collections import Counter
-from itertools import pairwise
 
 import pytest
 
 from app.curated.contracts.page_plan import Page, PagePlan
 from app.curated.critic.variety import Signature, distance, matrix, parts, signature
 from app.curated.dev.review import CORPUS
-from app.curated.dev.variety import Composed, corpus
+from app.curated.dev.variety import Composed, corpus, day_pairs
 from tests.test_curated_critic_fixture import page, picture, plan_of, text
 
 # --- a small world, so the distance is proved by two plans and not by a composition ---
@@ -100,7 +99,7 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
         10,
         "none",
         False,
-        ("cover:lead", "cover:list"),
+        ("cover:briefing", "cover:list"),
         (
             "cover:cover",
             "contents:contents",
@@ -116,12 +115,12 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
     ),
     "days-nopix": (
         5,
-        "title",
+        "heading",
         False,
-        ("cover:lead", "cover:list"),
+        ("cover-lead", "cover:list"),
         ("cover:cover", "contents:contents", "body:lead", "body:article", "body:notices"),
     ),
-    "days-quiet": (2, "none", False, ("cover:lead", "cover:list"), ("cover:cover", "body:lead")),
+    "days-quiet": (2, "none", False, ("cover:quiet", "cover:list"), ("cover:cover", "body:lead")),
     "days-quiet-rundown": (
         2,
         "heading",
@@ -131,9 +130,9 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
     ),
     "days-reading": (
         8,
-        "title",
+        "heading",
         True,
-        ("cover:lead", "cover:list"),
+        ("cover-lead", "cover:list"),
         (
             "cover:cover",
             "contents:contents",
@@ -147,23 +146,34 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
     ),
     "days-watching": (
         5,
-        "title",
+        "heading",
         True,
-        ("cover:lead", "cover:list"),
-        ("cover:cover", "contents:contents", "body:lead", "body:notices", "body:rundown"),
+        ("cover-lead-video", "cover:list"),
+        (
+            "cover:cover",
+            "contents:contents",
+            "body:lead",
+            "body:notices",
+            "body:rundown",
+        ),
     ),
     "material-morning": (
         4,
         "none",
         False,
-        ("cover:lead", "cover:list"),
-        ("cover:cover", "body:lead", "body", "back-cover:end"),
+        ("cover:briefing", "cover:list"),
+        (
+            "cover:cover",
+            "body:lead",
+            "body",
+            "back-cover:end",
+        ),
     ),
     "material-weekend": (
         8,
-        "title",
+        "heading",
         True,
-        ("cover:lead", "cover:list"),
+        ("cover-lead", "cover:list"),
         (
             "cover:cover",
             "contents:contents",
@@ -180,33 +190,38 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
 #: The private days on 16 November, as this tree composes them: page count, cover facts,
 #: and the share of pages that carry a picture.
 REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
-    "quiet-2026-11-10": (2, "none", False, ("cover:lead", "cover:list"), 0.5),
+    "quiet-2026-11-10": (2, "none", False, ("cover:quiet", "cover:list"), 0.5),
     "nopictures-2026-11-13": (3, "heading", False, ("cover:rundown",), 0.0),
-    "heavy-2026-11-14": (16, "none", False, ("cover:lead", "cover:list"), 0.812),
-    "watching-2026-11-15": (3, "title", True, ("cover:lead", "pairing", "cover:list"), 0.667),
-    "fullstory-2026-11-16": (49, "title", True, ("cover:lead", "cover:list"), 0.51),
-    "live-2026-11-16": (30, "none", False, ("cover:lead", "cover:list"), 0.533),
+    "heavy-2026-11-14": (16, "none", False, ("cover:briefing", "cover:list"), 0.812),
+    "watching-2026-11-15": (
+        3,
+        "heading",
+        True,
+        ("cover-lead-video", "pairing", "cover:list"),
+        0.667,
+    ),
+    "fullstory-2026-11-16": (47, "heading", True, ("cover-lead", "cover:list"), 0.447),
+    "live-2026-11-16": (30, "none", False, ("cover:briefing", "cover:list"), 0.533),
 }
 
 #: The mean distance of every fixture pair: one number for "how alike are our fixtures".
-FIXTURE_MEAN_PAIR = 0.517
+FIXTURE_MEAN_PAIR = 0.544
 
 #: Each private day against the next one captured, in day order, and the mean of them.
 CONSECUTIVE = {
-    ("quiet-2026-11-10", "nopictures-2026-11-13"): 0.615,
-    ("nopictures-2026-11-13", "heavy-2026-11-14"): 0.822,
-    ("heavy-2026-11-14", "watching-2026-11-15"): 0.69,
-    ("watching-2026-11-15", "fullstory-2026-11-16"): 0.637,
-    ("fullstory-2026-11-16", "live-2026-11-16"): 0.347,
+    ("quiet-2026-11-10", "nopictures-2026-11-13"): 0.611,
+    ("nopictures-2026-11-13", "heavy-2026-11-14"): 0.817,
+    ("heavy-2026-11-14", "watching-2026-11-15"): 0.686,
+    ("watching-2026-11-15", "fullstory-2026-11-16"): 0.648,
 }
-CONSECUTIVE_MEAN = 0.622
+CONSECUTIVE_MEAN = 0.691
 
 #: Named pairs from the matrix, so a shift in one part of the corpus is named.
 PAIRS = {
-    ("days-heavy", "days-reading"): 0.384,
-    ("material-morning", "material-weekend"): 0.618,
-    ("quiet-2026-11-10", "watching-2026-11-15"): 0.467,
-    ("fullstory-2026-11-16", "live-2026-11-16"): 0.347,
+    ("days-heavy", "days-reading"): 0.45,
+    ("material-morning", "material-weekend"): 0.682,
+    ("quiet-2026-11-10", "watching-2026-11-15"): 0.468,
+    ("fullstory-2026-11-16", "live-2026-11-16"): 0.417,
 }
 
 
@@ -253,13 +268,25 @@ def test_the_fixture_editions_are_the_shape_they_are_today(measured: tuple[Compo
 def test_the_sameness_baseline_holds_for_the_fixtures(measured: tuple[Composed, ...]) -> None:
     """The sameness the fixtures show today: the commonest cover shape, and unnamed pages.
 
-    The six covers (owner, 16 November) chose by the day's shape: the commonest cover fell from
-    five fixtures to three, and the fixtures now print four cover shapes, not three.
+    The six covers (owner, 16 November) chose by the day's shape. Round 3 of the compositor
+    stopped drawing a picture with no file as a plate (DK0402's request), so two covers that
+    differed only by an empty frame read alike and the covers lane owed the variety back.
+
+    It is back (DK0397): the cover's shape is the day's material, not its picture. The commonest
+    cover is now three fixtures over five shapes — briefing (twice), quiet, rundown, video lead,
+    and the type-only/picture lead. When these numbers were pinned the corpus was 40 pages and
+    4 unnamed body pages; the re-pin below moved both.
+
+    Re-pinned 17 November (DK0408): the fixture corpus's pictures now state a file, so the
+    picture-led covers draw one and the three picture-led days say `picture=True`. That is the
+    fix showing up, not a compositor move: the commonest cover is now two fixtures over six
+    shapes, 44 pages and 5 unnamed body pages, and every distance in the corpus grew (mean pair
+    0.432 -> 0.544). More variety is §2's direction, so the pins follow the paper.
     """
     readings = _signatures(measured, "fixture")
     covers = Counter(reading.cover for reading in readings.values())
-    assert covers.most_common(1)[0][1] == 3, covers
-    assert len(covers) == 4, covers
+    assert covers.most_common(1)[0][1] == 2, covers
+    assert len(covers) == 6, covers
     pages = [label for reading in readings.values() for label in reading.page_labels]
     assert pages.count("body") == 5, pages
     assert len(pages) == 44
@@ -294,13 +321,18 @@ def test_the_private_days_are_the_shape_they_are_today(measured: tuple[Composed,
 def test_consecutive_days_are_as_far_apart_as_they_are_today(
     measured: tuple[Composed, ...],
 ) -> None:
-    """Yesterday against today, for every pair of consecutive captured days."""
+    """Yesterday against today: one edition a day, a day's other editions left out.
+
+    A day the station composes twice (the plain day and another reading of it) is the same
+    day re-shot, not the next day, so it is not a consecutive pair: the measure is the
+    paper's pacing from one day to the next.
+    """
     order = [entry for entry in measured if entry.kind == "real"]
     got = {
         (first.edition_id, second.edition_id): distance(
             signature(first.page_plan), signature(second.page_plan)
         )
-        for first, second in pairwise(order)
+        for first, second in day_pairs(order)
     }
     assert set(got) == set(CONSECUTIVE)
     assert {pair: round(value, 3) for pair, value in got.items()} == CONSECUTIVE

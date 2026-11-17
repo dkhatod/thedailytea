@@ -21,6 +21,7 @@ from app.curated.contracts.page_plan import BlockRef, Page, Primitive
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
+from . import compose_page
 from .blocks import Part, height_of
 from .columns import Item, fill_column
 from .driver import drive
@@ -175,6 +176,12 @@ class _Pour:
         return [section.width_px] if section.width_px is not None else self.column_widths
 
     def _place(self, section: Section, *, last: bool, yields: bool = False) -> Section | None:
+        if section.pages is not None:
+            # A page-format department is composed, not poured: the filler fills one page at a
+            # time to the foot, and the pour gives it the page, its number and its head
+            # (`flow/compose_page.py`, the owner's mixed-spread grammar §15).
+            compose_page.place(self, section, last=last)
+            return None
         items, head = self._material(section)
         if section.groups:
             self.rundown_started = True
@@ -532,6 +539,14 @@ class _Pour:
             if item.finding is not None and self.page.finding is None:
                 self.page.finding = item.finding
             self._limit(item.parts)
+            if (item.group_id or "").startswith(compose_page.PAGE_GROUP):
+                # One composed page is one item that prints many items: its rows are the
+                # page's rids, so the contents prints the desk's page and the every-item-once
+                # guard sees each row once (`_rundown_row_id` reads a single-item row).
+                for part in item.parts:
+                    if part.item_id and part.item_id not in self.page.rids:
+                        self.page.rids.append(part.item_id)
+                continue
             owner = _feature_printed(item)
             if owner is not None:
                 if owner not in self.page.feats:

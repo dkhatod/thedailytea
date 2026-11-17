@@ -19,17 +19,22 @@ from dataclasses import replace
 
 from app.curated.contracts.editorial import Feature
 
+from . import templates
+from .columns import Item
+from .compose_page import PageFiller
 from .desks import (
     DESK_BLOCK_PX,
     ROWS_ACROSS,
     DeskPlan,
-    paced_rows,
+    has_still,
     returned_rows,
 )
 from .desks import more as desk_more
 from .desks import opener as desk_opener
 from .desks import rows as desk_rows
 from .errors import FlowError
+from .pieces import block_item, item_words
+from .row import meta_words
 from .sections import (
     SECTION_ARTICLE,
     _article,
@@ -88,17 +93,11 @@ def build_desks(state: _Built) -> None:
             ]
             # A department prints in rows across the content width: the row is the unit the
             # pour places, so its cells are level and the page cannot leave a hole (DK0404).
-            words = paced_rows(
-                state.style,
-                state.facts,
-                ids,
-                content_px=state.frame_width,
-                across=ROWS_ACROSS.get(desk.format, 2),
-                cuts=state.cuts,
-                type_scale=state.type_scale,
-                desk_id=desk.desk_id,
-            )
-            _append_rows(state, desk, words, state.frame_width)
+            # §15 rules 3-4: a department page needs one dominant piece and a cast, so the
+            # page is composed band by band (`flow/compose_page.py`), not poured: a pour ends
+            # its last column short, and a 400 px band of air under one row was the measured
+            # cause of 23 failing spreads on the live day (DK0406).
+            _append_pages(state, desk, _composer(state, desk, ids), state.frame_width)
         tail = desk_more(
             state.style,
             plan,
@@ -135,6 +134,54 @@ def build_desks(state: _Built) -> None:
     state.desk_id = None
 
 
+def _across(state: _Built, desk: DeskPlan) -> int:
+    """How many cells a row holds in this frame: never more than the page can keep legible.
+
+    A phone is one 342 px column: three cells would be 103 px wide and a word would not fit.
+    A row of one takes the page, so the phone prints every cell at its own width.
+    """
+    wanted = ROWS_ACROSS.get(desk.format, 2)
+    if state.frame_width < 520:
+        return 1
+    return min(wanted, max(len(state.column_widths), 1))
+
+
+#: The arrangements that open a department with a dominant module.
+MODULE_ARRANGEMENTS = ("brief_columns", "hero_rows", "digest_columns")
+
+
+def _module(state: _Built, desk: DeskPlan, ids: list[str]) -> tuple[Item | None, list[str]]:
+    """The one dominant piece a department opens with, and the items left for its rows.
+
+    Watching opens on a hero still (`watch-hero`), and any other department opens on its first
+    pictureless-cast piece with a picture (`second-module`): a picture and a headline at the
+    page's own measure. The module is what gives a spread its dominant (§15 rule 3); a
+    department with no picture keeps its rows and no module.
+    """
+    for item_id in ids:
+        item = state.facts.get(item_id)
+        if item is None or not has_still(item):
+            continue
+        if desk.format == "watch_grid":
+            block = "watch-hero"
+        else:
+            block = "second-module" if state.frame_width >= 520 else "second-module-narrow"
+        values = {**item_words(state.style, item), "item.meta": meta_words(item)}
+        module = block_item(
+            state.style,
+            block,
+            values,
+            state.frame_width,
+            state.cuts,
+            item=item,
+            item_id=item_id,
+            group_id=f"rundown:desk:{desk.desk_id}:{item_id}",
+            type_scale=state.type_scale,
+        )
+        return module, [one for one in ids if one != item_id]
+    return None, ids
+
+
 def _desk_item_ids(state: _Built, desk: DeskPlan) -> list[str]:
     """Every item the desk owns, in the plan's reading order, once each."""
     order = [*state.plan.order, *desk.item_ids]
@@ -162,6 +209,67 @@ def _append_rows(state: _Built, desk: DeskPlan, items: list, width_px: int | Non
     )
 
 
+#: The templates a format tries, in the order the judge sees them: a page that opens on a
+#: still across the measure reads as a newspaper spread, so it is tried first wherever the
+#: day has stills (the owner's mixed spreads, plan §8.0).
+TEMPLATE_ORDER: dict[str, tuple[str, ...]] = {
+    "watch_grid": ("still_hero", "grid_of_stills", "second_still"),
+    "briefing": ("still_hero", "briefing_lead", "second_still"),
+    "digest": ("second_still", "briefing_lead", "grid_of_stills"),
+    "feature": ("second_still", "briefing_lead"),
+    "agenda": ("briefing_lead",),
+}
+
+
+def _composer(state: _Built, desk: DeskPlan, ids: list[str]) -> PageFiller:
+    """The page compositor for one department, at the template its material can fill.
+
+    Today one template a format, because the department has one shape; the judge that keeps
+    the best of several is `arrange.py`'s, and the template a page took is written on the
+    plan as a `layout` reason so a reader of the record sees the choice.
+    """
+    frame = next((one for one in state.style.frames if one.content_px == state.frame_width), None)
+    template = next(
+        (
+            one
+            for name in TEMPLATE_ORDER.get(desk.format, ("briefing_lead",))
+            if (one := templates.by_name(name)) is not None
+        ),
+        templates.TEMPLATES[0],
+    )
+    return PageFiller(
+        style=state.style,
+        cuts=state.cuts,
+        facts=state.facts,
+        ids=tuple(ids),
+        template=template,
+        content_px=state.frame_width,
+        column_px=state.column_width,
+        gutter_px=state.gutter_px,
+        desk_id=desk.desk_id,
+        line_px=frame.line_px if frame is not None else 24,
+        band_gap_px=state.style.tokens.spacing_px[1],
+        type_scale=state.type_scale,
+        drawn=state.drawn,
+    )
+
+
+def _append_pages(state: _Built, desk: DeskPlan, filler: PageFiller, width_px: int) -> None:
+    """One section a department, composed page by page (the page kit's make-up, §15)."""
+    if filler.done:
+        return
+    state.sections.append(
+        _section(
+            state,
+            name=desk.format,
+            section_id=desk.format,
+            items=(),
+            width_px=width_px,
+            pages=filler,
+        )
+    )
+
+
 def _open_section(state: _Built, start: int, desk: DeskPlan) -> None:
     """A section's opener stands at the top of the page where the section starts (§8.0).
 
@@ -184,10 +292,12 @@ def _open_section(state: _Built, start: int, desk: DeskPlan) -> None:
     # The section's own head moves down by the opener: two blocks each start at y 0, and a
     # head that is not moved prints on top of the opener (the lead's title over "News").
     moved = sum(part.height_px + part.glue_px for part in parts)
+    # §15 rule 2: a section that starts takes a page *only when the page has no room for it*.
+    # The pour already moves a head that does not fit, so a short department shares its page
+    # with the next one (`rhythm.underfill` was the cost of forcing every department to a page).
     state.sections[start] = replace(
         first,
         head=tuple(parts) + tuple(replace(part, y_px=part.y_px + moved) for part in first.head),
-        starts_page=True,
     )
 
 

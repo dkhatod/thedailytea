@@ -1,0 +1,291 @@
+"""The page compositor: a page ends full, and every item prints on exactly one page (§15).
+
+The owner's rules the compositor answers: a page is full to its foot within three body lines
+(rule 13), the cells of one band share one foot (rule 14a), a title is never cut and a
+standfirst never ends in an ellipsis (rules 9 and 10), and every item prints once.
+
+The test reads the page the way the pour does: one `Item` per page, its parts at page-relative
+offsets. `room_px` is the body box a page is composed in, so "full" is a number the test
+states from the style, not from the compositor's own constant.
+"""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+from app.curated.flow.blocks import BlockContext, render
+from app.curated.flow.book import cuts_for
+from app.curated.flow.compose_page import (
+    BAND_LINES,
+    PageFiller,
+    carries_a_dominant,
+    sheet_carries_a_dominant,
+)
+from app.curated.flow.desks import has_still
+from app.curated.flow.pieces import item_words, src_key
+from app.curated.flow.templates import TEMPLATES, by_name
+from app.curated.flow.write import item_primitives
+from app.curated.styles import load_style
+from tests.curated_editor_fixtures import facts
+
+STYLE = load_style()
+CUTS = cuts_for(STYLE)
+FRAME = next(one for one in STYLE.frames if one.frame_id == "a4")
+
+#: The body box a page is composed in: the frame's content height, which is what the fill
+#: judge calls the page's own height (`critic.geometry.page_content`).
+ROOM_PX = FRAME.height_px - FRAME.margin_top_px - FRAME.margin_bottom_px
+
+
+def _pool(count: int) -> dict[str, object]:
+    """`count` items, every third with a landscape still, so a picture band can be filled.
+
+    Each still is its own file: the paper draws one picture once (the owner's rule, 17
+    November), so a pool of one repeated address is a pool of one picture.
+    """
+    out = {}
+    for index in range(count):
+        item = facts(f"i{index}", minutes=4, words=120, picture=index % 3 == 0)
+        if item.picture is not None:
+            item = item.model_copy(
+                update={
+                    "picture": item.picture.model_copy(
+                        update={"url": f"https://example.test/p{index}.jpg"}
+                    )
+                }
+            )
+        out[item.item_id] = item
+    return out
+
+
+def _filler(ids: list[str], template: str = "still_hero", pool=None) -> PageFiller:
+    return PageFiller(
+        style=STYLE,
+        cuts=CUTS,
+        facts=pool if pool is not None else _pool(len(ids)),
+        ids=tuple(ids),
+        template=by_name(template) or TEMPLATES[0],
+        content_px=FRAME.content_px,
+        column_px=FRAME.columns_px[0],
+        gutter_px=FRAME.gutter_px,
+        desk_id="watching",
+        line_px=FRAME.line_px,
+        band_gap_px=STYLE.tokens.spacing_px[1],
+    )
+
+
+def _printed(item) -> list:
+    """The primitives a page item prints, which is what the pour keeps of a closed page."""
+    primitives, _ = item_primitives(
+        item, FRAME.margin_left_px, FRAME.margin_top_px, FRAME.content_px
+    )
+    return primitives
+
+
+def _depth(item) -> int:
+    """How deep a page item's parts reach: the foot the fill judge reads."""
+    return max((part.y_px + part.height_px for part in item.parts), default=0)
+
+
+def _top_items(item) -> list[str]:
+    """The items standing at the top of a page, in the order they print.
+
+    One item across the top is an *opening* band (the template's dominant); two items beside
+    each other are a *row* of the stride. This is what tells the two apart from geometry.
+    """
+    tops: dict[str, int] = {}
+    for part in item.parts:
+        if part.item_id:
+            tops[part.item_id] = min(tops.get(part.item_id, part.y_px), part.y_px)
+    if not tops:
+        return []
+    first = min(tops.values())
+    return [item_id for item_id, top in tops.items() if top == first]
+
+
+
+
+def test_a_composed_page_fills_the_body_box_and_prints_each_item_once() -> None:
+    ids = [f"i{index}" for index in range(12)]
+    filler = _filler(ids)
+    pages = []
+    while not filler.done:
+        page = filler.next(ROOM_PX)
+        assert page is not None, "a filler with items left must compose a page"
+        pages.append(page)
+    # Every item printed on exactly one page, and none dropped: a cell's parts print one item,
+    # so the page a part names is what counts, not how many parts the cell took.
+    printed: dict[str, set[int]] = {}
+    for number, page in enumerate(pages):
+        for part in page.parts:
+            if part.item_id:
+                printed.setdefault(part.item_id, set()).add(number)
+    assert sorted(printed) == sorted(ids), "every item prints"
+    assert all(len(where) == 1 for where in printed.values()), "no item prints twice"
+    # Every page but the last is full: the foot is within the band's own air of the box.
+    allowed = BAND_LINES * FRAME.line_px
+    for page in pages[:-1]:
+        assert ROOM_PX - _depth(page) <= allowed, (
+            f"a page fell {ROOM_PX - _depth(page)} px short of the foot"
+        )
+        assert _depth(page) <= ROOM_PX, "a page prints past its body box"
+
+
+def test_a_department_opens_light_when_its_sheet_already_carries_the_dominant() -> None:
+    heavy = _printed(_filler([f"i{index}" for index in range(6)]).next(ROOM_PX))
+    light = _filler([f"i{index}" for index in range(6)])
+    light.light = True
+    rowed = _printed(light.next(ROOM_PX))
+    body_px = FRAME.height_px - FRAME.margin_top_px - FRAME.margin_bottom_px
+    at_top = FRAME.margin_top_px
+
+    def sheet(facing: list, *, y: int = at_top) -> object:
+        return SimpleNamespace(
+            page=SimpleNamespace(primitives=[], y=y),
+            pages=[SimpleNamespace(primitives=facing)],
+            frame=FRAME,
+            top=at_top,
+        )
+
+    # §15 rule 3: the page a still-across-the-measure faces opens light, so the spread keeps
+    # one dominant. A page that faces a page of rows keeps its opening band.
+    assert sheet_carries_a_dominant(sheet(heavy), body_px)
+    assert not sheet_carries_a_dominant(sheet(rowed), body_px)
+    # The first page of the paper faces nothing at all.
+    first = SimpleNamespace(
+        page=SimpleNamespace(primitives=[], y=at_top), pages=[], frame=FRAME, top=at_top
+    )
+    assert not sheet_carries_a_dominant(first, body_px)
+
+
+def test_a_page_that_faces_a_dominant_opens_light() -> None:
+    ids = [f"i{index}" for index in range(6)]
+    filler = _filler(ids)
+    # The facing page carries the spread's dominant, so this page opens on a row, not on a
+    # second still across the measure (two masses of one weight is no dominant at all).
+    filler.light = True
+    page = filler.next(ROOM_PX)
+    assert page is not None
+    top = _top_items(page)
+    assert len(top) == 2, f"a light page opens on a row of cells, not on one band: {top}"
+    widest = max(part.w_px for part in page.parts if part.item_id)
+    assert widest < FRAME.content_px, "a light page prints no cell across the measure"
+
+
+def test_a_still_across_the_measure_is_the_spread_s_dominant() -> None:
+    page = _filler([f"i{index}" for index in range(6)]).next(ROOM_PX)
+    assert page is not None
+    body_px = FRAME.height_px - FRAME.margin_top_px - FRAME.margin_bottom_px
+    assert carries_a_dominant(_printed(page), FRAME.content_px, body_px), (
+        "the opening band is a still across the measure and is the spread's dominant"
+    )
+    # A page of rows and one-column tiles carries no such mass, however full it is.
+    light = _filler([f"i{index}" for index in range(6)])
+    light.light = True
+    rowed = light.next(ROOM_PX)
+    assert rowed is not None
+    assert not carries_a_dominant(_printed(rowed), FRAME.content_px, body_px)
+
+
+def test_no_page_draws_one_picture_file_twice() -> None:
+    # The owner's finding of 17 November: the lead's opener printed its still, and the page
+    # after it printed the same file again in the column. A picture appears once an edition.
+    pool = _pool(9)
+    twice = pool["i0"].picture
+    assert twice is not None
+    pool["i1"] = pool["i1"].model_copy(
+        update={"picture": twice.model_copy(update={"url": twice.url + "?w=640"})}
+    )
+    filler = _filler(list(pool), pool=pool)
+    drawn: list[str] = []
+    while not filler.done:
+        page = filler.next(ROOM_PX)
+        assert page is not None
+        drawn.extend(part.src or "" for part in page.parts if part.type == "picture")
+    keys = [src_key(one) for one in drawn if one]
+    assert len(keys) == len(set(keys)), f"one picture file drawn twice: {keys}"
+
+
+def test_a_picture_with_no_file_draws_no_plate() -> None:
+    # DK0402's consumer request (17 November): the fixture covers carry a picture that states
+    # a label and a colour and no file. A plate drawn for it is a frame the browser never
+    # fills, and a box drawn empty is a defect (the owner's rule).
+    item = facts("i0", picture=True)
+    assert item.picture is not None
+    for url in (None, "", "   "):
+        blank = item.picture.model_copy(update={"url": url, "missing": False})
+        parts = render(
+            STYLE,
+            "watch-thumb",
+            BlockContext(values=item_words(STYLE, item), item=item, picture=blank),
+            FRAME.columns_px[0],
+            CUTS,
+        )
+        drawn = [one for one in parts if one.type == "picture"]
+        assert not drawn, f"a picture with url {url!r} drew a plate: {drawn}"
+
+
+def test_a_writers_headshot_is_not_a_cell_s_still() -> None:
+    # The live day's page 11 (shot r3-5): a portrait of the writer above a story about a robot
+    # dog, because the item's picture is an `author_profile_images` file with no alt to say so.
+    # A headshot is not the story's picture (the owner's taste rule, 16 November).
+    pool = _pool(6)
+    pool["i0"] = pool["i0"].model_copy(
+        update={
+            "picture": pool["i0"].picture.model_copy(
+                update={
+                    "url": "https://cdn.test/chorus/author_profile_images/195810/X.0.jpg",
+                    "label": None,
+                }
+            )
+        }
+    )
+    assert not has_still(pool["i0"]), "a writer's headshot is not a still a page may draw"
+    filler = _filler(list(pool), pool=pool)
+    while not filler.done:
+        page = filler.next(ROOM_PX)
+        assert page is not None
+        drawn = [part.src for part in page.parts if part.type == "picture" and part.item_id == "i0"]
+        assert not drawn, f"a headshot drew a plate: {drawn}"
+
+
+def test_the_cells_of_a_band_share_one_foot() -> None:
+    item = _filler([f"i{index}" for index in range(6)]).next(ROOM_PX)
+    assert item is not None
+    boxes: dict[str, tuple[int, int]] = {}
+    for part in item.parts:
+        if not part.item_id:
+            continue
+        top, bottom = boxes.get(part.item_id, (part.y_px, part.y_px + part.height_px))
+        boxes[part.item_id] = (
+            min(top, part.y_px),
+            max(bottom, part.y_px + part.height_px),
+        )
+    # Two items that start on the same line are one band's cells: their foot rules stand on
+    # that band's foot, so the boxes end on one line (§15 rule 14a).
+    bands: dict[int, set[int]] = {}
+    for top, bottom in boxes.values():
+        bands.setdefault(top, set()).add(bottom)
+    shared = [tops for tops, feet in bands.items() if len(feet) > 1]
+    assert not shared, f"cells of one band end apart at {shared}"
+    assert any(len(one) == 1 for one in bands.values()), "a page prints a band"
+
+
+def test_no_title_is_cut_and_no_standfirst_ends_in_an_ellipsis() -> None:
+    pool = _pool(9)
+    long_title = "A headline with enough words that no column of the frame holds it on four lines"
+    pool["i1"] = pool["i1"].model_copy(update={"title": long_title})
+    filler = _filler(list(pool), pool=pool)
+    printed: list[str] = []
+    while not filler.done:
+        page = filler.next(ROOM_PX)
+        assert page is not None
+        for part in page.parts:
+            if part.type not in ("text", "rows"):
+                continue
+            text = " ".join(line.text for line in part.lines)
+            printed.append(text)
+    words = " ".join(printed)
+    assert long_title in words, "a long title prints whole, never cut to its box"
+    for part_text in printed:
+        assert not part_text.rstrip().endswith("…"), part_text

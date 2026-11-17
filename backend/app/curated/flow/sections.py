@@ -27,7 +27,16 @@ from .errors import FlowError
 from .leadhead import Note, head_parts, lead_head, note_item
 from .notices import Notices, NoticeSection
 from .pairing import pairing_items
-from .pieces import block_item, body_items, box_of, column_rule, gap, item_words, length_label
+from .pieces import (
+    block_item,
+    body_items,
+    box_of,
+    column_rule,
+    gap,
+    item_words,
+    length_label,
+    src_key,
+)
 from .returned import with_returned
 
 #: The width of the rundown's one block: `magazine.html`'s `.groups{max-width:520px}`, which is
@@ -90,6 +99,14 @@ class Section:
     frame's columns: the rundown's 520 px `groups` block (§5). None pours the frame's columns."""
     desk_id: str | None = None
     """The owning desk, or None for legacy sections; tempo never crosses its boundary."""
+    pages: object | None = None
+    """The page compositor filling this section (`flow/compose_page.py`), or None.
+
+    A department that prints in a page format is composed, not poured: the filler hands the
+    pour one item a page, already filled to the foot (`flow/compose_page.place`). The type is
+    `PageFiller`, which is written here as `object` because `sections` builds sections and
+    does not compose pages; `pour` is the one caller and it imports the compositor.
+    """
 
     def item_count(self) -> int:
         """Every item this section can print, whether it holds them or builds them later."""
@@ -125,6 +142,11 @@ class _Built:
     #: The desk being printed, or None on the legacy path: every section it makes carries it,
     #: so tempo never yields across a desk boundary (the owner's decision, 16 November).
     desk_id: str | None = None
+    #: The picture addresses the paper has already drawn, by host and path (`pieces.src_key`):
+    #: a picture appears once in an edition, and a continuation draws the item's second
+    #: picture or none (the owner's rule, 17 November). Everything that prints a picture
+    #: records it here, so the lead's head and its body cannot draw one file twice.
+    drawn: set[str] = field(default_factory=set)
 
 
 def lead_on_cover(style: Style, plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> bool:
@@ -305,6 +327,10 @@ def _lead(state: _Built, feature: Feature, item: ItemFacts, notes: Sequence[Note
         opener_picture=state.lead_picture,
         picture_stated=state.lead_picture_stated,
     )
+    # The lead's head prints its picture: note it before the body is built, so the body does
+    # not print the same file again (the owner's finding, 17 November: the opener's still was
+    # repeated on the page after it).
+    _record_drawn(state, head)
     # The lead's head already prints its picture and its words, so its stream has no card.
     items = _stream_of(
         state,
@@ -347,6 +373,7 @@ def _article(state: _Built, feature: Feature, item: ItemFacts, notes: Sequence[N
         scale=state.scale,
         values=_values(state, item),
     )
+    _record_drawn(state, head)
     items = _stream_of(state, feature, item, notes, card=section.card_block)
     state.sections.append(
         _section(
@@ -441,6 +468,14 @@ def _card_of(state: _Built, item: ItemFacts, block_name: str) -> list[Item]:
     )
     if not parts:
         return []
+    # A card whose picture is already on a page prints its words alone (the owner's rule, 17
+    # November): the card of the second item to carry one file is not a second picture.
+    parts = [
+        part
+        for part in parts
+        if part.type != "picture" or src_key(part.src) not in state.drawn
+    ]
+    _record_drawn(state, parts)
     keep = column_rule(style, "title_block").keep_with
     # No item id on the card: the browser's card is the feature's words, not a block or a
     # row, and the page names the feature it prints in `feats` (contract, `Page.feats`).
@@ -450,7 +485,14 @@ def _card_of(state: _Built, item: ItemFacts, block_name: str) -> list[Item]:
 def _body(state: _Built, feature: Feature, item: ItemFacts) -> list[Item]:
     """The item's body as column items: all of it, or the opening paragraphs of a preview."""
     if feature.mode == "full":
-        return body_items(state.style, item, state.cuts, state.column_width, state.type_scale)
+        return body_items(
+            state.style,
+            item,
+            state.cuts,
+            state.column_width,
+            state.type_scale,
+            drawn=state.drawn,
+        )
     count = _preview_paragraphs(state.style, item, state.scale)
     return body_items(
         state.style,
@@ -458,7 +500,15 @@ def _body(state: _Built, feature: Feature, item: ItemFacts) -> list[Item]:
         state.cuts,
         state.column_width,
         state.type_scale,
+        drawn=state.drawn,
     )
+
+
+def _record_drawn(state: _Built, parts: Sequence[Part]) -> None:
+    """Note the pictures a rendered block prints, so no page draws one file twice."""
+    for part in parts:
+        if part.type == "picture" and part.src:
+            state.drawn.add(src_key(part.src))
 
 
 def _with_notes(items: list[Item], notes: Sequence[Item]) -> list[Item]:
