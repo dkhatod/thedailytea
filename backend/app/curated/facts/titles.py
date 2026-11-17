@@ -110,6 +110,102 @@ def _remove_series(text: str, series: str | None) -> tuple[str, TitleEdit | None
     return shortened, TitleEdit(kind="series", text=match.group(0).strip())
 
 
+#: The last words that end a title with a full stop of their own: an abbreviation, not a
+#: sentence. A headline is not a sentence, so its own stop goes ("... return to Earth." ->
+#: "... return to Earth"); these keep theirs ("U.S.", "Inc.", "vs.").
+ABBREVIATIONS = frozenset(
+    {
+        "inc.",
+        "ltd.",
+        "co.",
+        "corp.",
+        "jr.",
+        "sr.",
+        "st.",
+        "dr.",
+        "mr.",
+        "mrs.",
+        "ms.",
+        "vs.",
+        "etc.",
+        "no.",
+        "fig.",
+        "vol.",
+        "approx.",
+        "dept.",
+        "est.",
+        "u.s.",
+        "u.k.",
+        "u.n.",
+        "e.u.",
+        "a.m.",
+        "p.m.",
+    }
+)
+
+#: A dotted abbreviation, in any spelling: "U.S.", "U.S.A.", "Ph.D.".
+_DOTTED = re.compile(r"^(?:[A-Za-z]\.)+[A-Za-z]?\.?$")
+
+
+def _is_abbreviation(word: str) -> bool:
+    """Whether a title's last word ends in a full stop that belongs to the abbreviation."""
+    lowered = word.casefold()
+    if lowered in ABBREVIATIONS:
+        return True
+    if _DOTTED.match(word) is not None:
+        return True
+    # A single capital and its stop is an initial ("John F."), never a sentence's end.
+    return len(word) == 2 and word[0].isupper() and word[1] == "."
+
+
+def _remove_stop(text: str) -> tuple[str, TitleEdit | None]:
+    """A headline keeps no sentence full stop; "?", "!" and an ellipsis are not one."""
+    trimmed = text.rstrip()
+    if not trimmed.endswith(".") or trimmed.endswith(("..", "...")):
+        return text, None
+    last = trimmed.split()[-1]
+    if _is_abbreviation(last):
+        return text, None
+    shortened = trimmed[:-1].rstrip()
+    if not shortened:
+        return text, None
+    return shortened, TitleEdit(kind="stop", text=".")
+
+
+def _brand_words(name: str) -> list[str]:
+    """A source name's words after its platform word: "YouTube BBCNews" -> ["BBCNews"]."""
+    words = name.split()
+    return words[1:] if len(words) > 1 else []
+
+
+def _remove_platform(
+    text: str, source: str | None, siblings: tuple[str, ...]
+) -> tuple[str, TitleEdit | None]:
+    """A trailing " | <programme>" of the same organisation is the outlet, not the title.
+
+    A channel states one display name ("BBC News") and prints a programme's own beside it
+    ("… | BBC Radical"). The paper's other sources on that platform state the organisation's
+    name, so a segment whose first word begins one of those names is the outlet's
+    ("BBC" begins "BBCNews"), and it goes. A programme with no such word stays ("The Gray
+    Area", "America, Actually").
+    """
+    match = re.search(_SEPARATOR + r"(.+?)\s*$", text)
+    if match is None:
+        return text, None
+    segment = match.group(1).strip()
+    first = _letters(segment.split()[0]) if segment.split() else ""
+    if len(first) < 3:
+        return text, None
+    names = (source or "", *siblings)
+    for name in names:
+        for word in _brand_words(name):
+            if _letters(word).startswith(first):
+                shortened = text[: match.start()].rstrip()
+                if shortened:
+                    return shortened, TitleEdit(kind="outlet", text=match.group(0).strip())
+    return text, None
+
+
 def trim_title(
     title: str,
     *,
@@ -117,6 +213,7 @@ def trim_title(
     creator: str | None = None,
     series: str | None = None,
     source: str | None = None,
+    siblings: tuple[str, ...] = (),
 ) -> tuple[str, tuple[TitleEdit, ...]]:
     """The title with a series prefix, trailing hashtags and repeated names removed.
 
@@ -143,4 +240,10 @@ def trim_title(
         text, edit = _remove_name(text, kind, names)
         if edit is not None:
             edits.append(edit)
+    text, platform_edit = _remove_platform(text, source or outlet, siblings)
+    if platform_edit is not None:
+        edits.append(platform_edit)
+    text, stop_edit = _remove_stop(text)
+    if stop_edit is not None:
+        edits.append(stop_edit)
     return text, tuple(edits)

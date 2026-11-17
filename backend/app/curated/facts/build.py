@@ -46,7 +46,7 @@ from .values import text
 from .words import reading_minutes, stated_minutes
 
 
-def build_facts(version: StoredVersion) -> ItemFacts:
+def build_facts(version: StoredVersion, *, siblings: tuple[str, ...] = ()) -> ItemFacts:
     """The facts of one stored item version, or `FactsError` if they cannot be stated.
 
     A plugin with no adapter of its own is read from the item envelope
@@ -71,6 +71,7 @@ def build_facts(version: StoredVersion) -> ItemFacts:
         creator=draft.creator,
         series=draft.series,
         source=source_name,
+        siblings=(*siblings, *_platform_siblings(version, siblings)),
     )
     body, furniture_edits = without_furniture(
         draft.body, title=trimmed, url=version.url or text(version.payload.get("url")) or ""
@@ -124,6 +125,16 @@ def build_facts(version: StoredVersion) -> ItemFacts:
 
 #: The outcomes a feed may state about its story fetch (ADR-0091 rule 7).
 _STORY_STATES = frozenset({"fetched", "robots", "paywall", "failed", "capped", "skipped"})
+
+
+def _platform_siblings(version: StoredVersion, siblings: tuple[str, ...]) -> tuple[str, ...]:
+    """The paper's other sources on this item's platform: "YouTube BBCNews" -> "YouTube Vox"."""
+    platform = version.source_id.split()[0].casefold() if version.source_id else ""
+    if not platform:
+        return ()
+    return tuple(
+        name for name in siblings if name.split() and name.split()[0].casefold() == platform
+    )
 
 
 def _source_name(version: StoredVersion) -> str | None:

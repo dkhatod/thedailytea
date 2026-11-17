@@ -58,7 +58,7 @@ class Creator(CuratedModel):
 
 
 #: Why the builder removed a segment from a title (owner, 15 November 2026).
-type TitleEditKind = Literal["outlet", "creator", "series", "hashtags"]
+type TitleEditKind = Literal["outlet", "creator", "series", "hashtags", "stop"]
 
 
 class TitleEdit(CuratedModel):

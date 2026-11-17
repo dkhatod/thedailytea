@@ -94,3 +94,16 @@ shape changes, recorded here rather than in a second ADR:
 The deck rule also changed inside `facts.body`: a deck now prints even when the body opens
 with it, and `dedeck` starts the excerpt after it, so the same sentence is not printed twice.
 No contract field changed for that one.
+
+## Amendment 02 (2026-11-16, accepted by the owner): a title's own full stop, and a programme's name
+
+- **`TitleEditKind` gains `"stop"`** — a headline keeps no sentence full stop ("… return to
+  Earth." → "… return to Earth"); "?", "!" and "…" stay, and so does a stop that belongs to
+  an abbreviation ("U.S.", "Inc.", "… a.m."). The removal is recorded like every other title
+  edit, so the enum change is the shape change this ADR carries.
+- **A trailing " | <programme>" of the same organisation is the outlet.** A channel states one
+  display name ("BBC News") and prints a programme's beside it ("… | BBC Radical"). The rule
+  matches the segment's first word against the organisation words of the item's source *and of
+  the paper's other sources on the same platform* (`build_facts(version, siblings=…)`), which
+  the compose service fills from its source list. No site is named in code; a programme of
+  another organisation ("The Gray Area") keeps its name.

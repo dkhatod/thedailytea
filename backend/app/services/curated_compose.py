@@ -493,7 +493,8 @@ class CuratedComposeService:
                         candidate,
                         outlet=outlets.get(candidate.source_id),
                         plugin_id=plugin,
-                    )
+                    ),
+                    siblings=tuple(name for name in outlets.values() if name),
                 )
             except FactsError as error:
                 left_out.append(_left_out(candidate, "facts", error_type=type(error).__name__))

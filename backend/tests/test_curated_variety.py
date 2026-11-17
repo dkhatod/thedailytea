@@ -121,13 +121,7 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
         ("cover:lead", "cover:list"),
         ("cover:cover", "contents:contents", "body:lead", "body:article", "body:notices"),
     ),
-    "days-quiet": (
-        2,
-        "title",
-        False,
-        ("cover:lead", "cover:list"),
-        ("cover:cover", "body:lead"),
-    ),
+    "days-quiet": (2, "none", False, ("cover:lead", "cover:list"), ("cover:cover", "body:lead")),
     "days-quiet-rundown": (
         2,
         "heading",
@@ -186,32 +180,32 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
 #: The private days on 16 November, as this tree composes them: page count, cover facts,
 #: and the share of pages that carry a picture.
 REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
-    "fullstory-2026-11-16": (49, "title", True, ("cover:lead", "cover:list"), 0.51),
-    "heavy-2026-11-14": (16, "none", False, ("cover:lead", "cover:list"), 0.812),
-    "live-2026-11-16": (30, "none", False, ("cover:lead", "cover:list"), 0.533),
+    "quiet-2026-11-10": (2, "none", False, ("cover:lead", "cover:list"), 0.5),
     "nopictures-2026-11-13": (3, "heading", False, ("cover:rundown",), 0.0),
-    "quiet-2026-11-10": (2, "title", True, ("cover:lead", "cover:list"), 1.0),
+    "heavy-2026-11-14": (16, "none", False, ("cover:lead", "cover:list"), 0.812),
     "watching-2026-11-15": (3, "title", True, ("cover:lead", "pairing", "cover:list"), 0.667),
+    "fullstory-2026-11-16": (49, "title", True, ("cover:lead", "cover:list"), 0.51),
+    "live-2026-11-16": (30, "none", False, ("cover:lead", "cover:list"), 0.533),
 }
 
 #: The mean distance of every fixture pair: one number for "how alike are our fixtures".
-FIXTURE_MEAN_PAIR = 0.513
+FIXTURE_MEAN_PAIR = 0.517
 
 #: Each private day against the next one captured, in day order, and the mean of them.
 CONSECUTIVE = {
-    ("quiet-2026-11-10", "nopictures-2026-11-13"): 0.782,
+    ("quiet-2026-11-10", "nopictures-2026-11-13"): 0.615,
     ("nopictures-2026-11-13", "heavy-2026-11-14"): 0.822,
     ("heavy-2026-11-14", "watching-2026-11-15"): 0.69,
     ("watching-2026-11-15", "fullstory-2026-11-16"): 0.637,
     ("fullstory-2026-11-16", "live-2026-11-16"): 0.347,
 }
-CONSECUTIVE_MEAN = 0.655
+CONSECUTIVE_MEAN = 0.622
 
 #: Named pairs from the matrix, so a shift in one part of the corpus is named.
 PAIRS = {
     ("days-heavy", "days-reading"): 0.384,
     ("material-morning", "material-weekend"): 0.618,
-    ("quiet-2026-11-10", "watching-2026-11-15"): 0.367,
+    ("quiet-2026-11-10", "watching-2026-11-15"): 0.467,
     ("fullstory-2026-11-16", "live-2026-11-16"): 0.347,
 }
 

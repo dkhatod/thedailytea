@@ -152,3 +152,49 @@ def test_no_site_name_is_written_in_the_rules(name: str) -> None:
     rules = Path(__file__).resolve().parents[1] / "app" / "curated" / "facts" / "titles.py"
     source = rules.read_text().casefold()
     assert name not in source
+
+
+# --- (a) a headline keeps no sentence full stop -----------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("title", "kept"),
+    [
+        (
+            "SpaceX catches part of Starship rocket on return to Earth.",
+            "SpaceX catches part of Starship rocket on return to Earth",
+        ),
+        ("Is the AI party over?", "Is the AI party over?"),
+        ("Wait!", "Wait!"),
+        ("And then\u2026", "And then\u2026"),
+        ("He lives in the U.S.", "He lives in the U.S."),
+        ("Huang joins Nvidia Inc.", "Huang joins Nvidia Inc."),
+    ],
+)
+def test_a_headline_keeps_no_sentence_full_stop(title: str, kept: str) -> None:
+    trimmed, edits = trim_title(title)
+    assert trimmed == kept
+    assert [edit.kind for edit in edits] == (["stop"] if trimmed != title else [])
+
+
+# --- (b) a programme of the same organisation is the outlet -----------------------------
+
+
+def test_a_programme_of_the_same_organisation_is_the_outlet() -> None:
+    """The channel states "BBC News" and prints "BBC Radical": both name one organisation."""
+    title, edits = trim_title(
+        "Does climate activism need violence? | BBC Radical",
+        source="BBC News",
+        siblings=("YouTube Vox", "YouTube BBC News"),
+    )
+    assert title == "Does climate activism need violence?"
+    assert [edit.kind for edit in edits] == ["outlet"]
+
+
+def test_a_programme_of_another_organisation_stays() -> None:
+    title, edits = trim_title(
+        "How to fight dictators and tech CEOs | The Gray Area",
+        source="BBC News",
+        siblings=("YouTube Vox",),
+    )
+    assert title.endswith("| The Gray Area") and edits == ()

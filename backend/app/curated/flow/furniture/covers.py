@@ -25,6 +25,10 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts, can_dominate
 
+#: A day with this many features or fewer is a quiet day: the cover prints its first rows and
+#: stops, because there is nothing more to promise (the owner's quiet cover, plan §8.0).
+QUIET_AT_MOST = 2
+
 #: A day with this many briefs is a briefing day: the cover prints the briefs themselves.
 NEWS_HEAVY = 8
 
@@ -98,7 +102,7 @@ _VIDEO = ("video", "episode")
 
 def choose_cover(plan: EditorialPlan, facts: dict[str, ItemFacts]) -> CoverLayout:
     """The day's cover: the first of the six rules that the day's material matches."""
-    if plan.lead is None or not plan.features:
+    if plan.lead is None or len(plan.features) <= QUIET_AT_MOST:
         return LAYOUTS["quiet"]
     lead = facts.get(plan.lead)
     if _briefs(plan) >= NEWS_HEAVY:

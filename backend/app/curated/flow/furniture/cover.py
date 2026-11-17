@@ -21,6 +21,7 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
 from ..blocks import Part, aspect_of, height_of
+from ..desks import reading_minutes
 from ..pairing import pairing_items
 from ..pieces import item_words
 from .covers import CoverLayout, choose_cover
@@ -79,13 +80,13 @@ def cover_page(
         frame.content_px,
         cuts,
         item=lead,
-        rows=_layout_rows(style, layout, plan, facts),
+        rows=_layout_rows(style, layout, plan, facts, pages),
         type_scale=frame.type_scale,
     )
     tail = render(
         style,
         "cover-end",
-        edition_words(style, plan),
+        _edition_words(style, plan),
         frame.content_px,
         cuts,
         type_scale=frame.type_scale,
@@ -94,16 +95,16 @@ def cover_page(
     lines: list[list[Part]] = []
     listed: list[str] = []
     others = other_features(style, plan)
-    for item_id in others[: layout.list_rows] if layout.list_rows else others:
+    for number, item_id in enumerate(others[: layout.list_rows] if layout.list_rows else others, 2):
         item = fact(facts, item_id)
         lines.append(
             render(
                 style,
                 "cover-line",
                 {
-                    "item.title": item.title,
+                    "item.title": f"{number}  {item.title}",
                     "item.length": item_words(style, item)["item.length"],
-                    "item.page": str(pages.get(item_id, 0)),
+                    "item.page": f"page {pages[item_id]}" if item_id in pages else "",
                 },
                 frame.content_px,
                 cuts,
@@ -117,7 +118,7 @@ def cover_page(
             style,
             "cover-more",
             {
-                **edition_words(style, plan),
+                **_edition_words(style, plan),
                 "edition.features": str(len(plan.features)),
                 "contents.page": str(pages.get("_contents", 2)),
             },
@@ -142,7 +143,7 @@ def cover_page(
         kept, keep_end, finding, tail, more, head, body, picture, pairing, room
     )
     parts = stack([head, body, picture, pairing, *kept, more, *([tail] if keep_end else [])])
-    spread(parts, room)
+    parts = _to_the_foot(parts, room)
     owners = [
         *blank(head),
         *own(body, plan.lead, "cover:lead"),
@@ -172,13 +173,50 @@ def cover_page(
         feats=[],
         # The cover's `refs` are the page numbers it *prints*, one a listed feature: the lead's
         # own head names no page, so it is not a reference (page kit §5; the critic's leadrepeat).
-        refs={item_id: pages.get(item_id, 0) for item_id in listed[: len(kept)]},
+        refs={item_id: pages[item_id] for item_id in listed[: len(kept)] if item_id in pages},
         finding=finding,
     )
 
 
+def _edition_words(style: Style, plan: EditorialPlan) -> dict[str, str]:
+    """The edition's own words, with the item count filled when the plan states no count.
+
+    A desk paper's `edition.items` is empty (the desks hold the items), and an empty slot
+    prints nothing: the briefing's count line then read ` · 25 min`. The count is the
+    edition's own material, so it is computed here and never left blank.
+    """
+    words = dict(edition_words(style, plan))
+    items = len(plan.features) + sum(len(group.item_ids) for group in plan.rundown)
+    if not words.get("edition.items"):
+        words["edition.items"] = str(items)
+    return words
+
+
+def _to_the_foot(parts: list[Part], room: int) -> list[Part]:
+    """The end block on the foot: the row that closes the page is the lowest thing it prints.
+
+    A cover whose last row stops mid-page leaves a band of white under it (the audit's 150 to
+    350 px voids). Spreading the stack already shares the spare height; this pins the closing
+    block to the foot as well, so what is left over reads as air between the rows rather than
+    a hole under the page's last line.
+    """
+    spread(parts, room)
+    if len(parts) < 2:
+        return parts
+    tail = parts[-1]
+    foot = room - height_of([tail])
+    if foot <= tail.y_px:
+        return parts
+    above = max((part.y_px + part.height_px for part in parts[:-1]), default=0)
+    return [*parts[:-1], replace(tail, y_px=max(above, foot))]
+
+
 def _layout_rows(
-    style: Style, layout: CoverLayout, plan: EditorialPlan, facts: Mapping[str, ItemFacts]
+    style: Style,
+    layout: CoverLayout,
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    pages: Mapping[str, int],
 ) -> list[str]:
     """The rows a layout block prints: numbered briefs, the sections band, or the first rows."""
     if layout.name == "briefing":
@@ -189,7 +227,17 @@ def _layout_rows(
                 rows.append(f"{index:02d}  {item.title}")
         return rows
     if layout.name == "sections":
-        return [f"{desk.name}  {len(desk.item_ids)} items" for desk in plan.desks]
+        rows = []
+        for desk in plan.desks:
+            page = pages.get(desk.item_ids[0]) if desk.item_ids else None
+            minutes = reading_minutes(facts, desk.item_ids)
+            said = f"{minutes} min" if minutes else ""
+            rows.append(
+                f"{desk.name}  {len(desk.item_ids)} items"
+                + (f" · {said}" if said else "")
+                + (f"  page {page}" if page else "")
+            )
+        return rows
     return [
         facts[item_id].title
         for item_id in _first_rows(plan, COVER_RUNDOWN_ROWS)
@@ -275,7 +323,7 @@ def _rundown(
     opening = render(
         style,
         "cover-rundown-open",
-        edition_words(style, plan),
+        _edition_words(style, plan),
         frame.content_px,
         cuts,
         type_scale=frame.type_scale,
@@ -299,12 +347,15 @@ def _rundown(
     more = render(
         style,
         "cover-rundown-more",
-        {**edition_words(style, plan), "contents.page": str(pages.get(RUNDOWN_KEY, 2))},
+        {
+            **_edition_words(style, plan),
+            "contents.page": str(pages[RUNDOWN_KEY]) if RUNDOWN_KEY in pages else "2",
+        },
         frame.content_px,
         cuts,
         type_scale=frame.type_scale,
     )
-    minutes = render(style, "cover-minutes", edition_words(style, plan), frame.content_px, cuts)
+    minutes = render(style, "cover-minutes", _edition_words(style, plan), frame.content_px, cuts)
     parts = stack([head, opening, *rows, more, minutes])
     # The rows are the only part of this cover that may give way: the masthead, the date line
     # and the statement are the edition's name. A narrow frame prints fewer teasers and says so.
@@ -364,7 +415,7 @@ def _head(
     style's `cover-head-phone` — the same head with the smaller masthead — is used. Both the
     sizes and the block are data; a style that names no narrow head keeps the one head it has.
     """
-    words = edition_words(style, plan)
+    words = _edition_words(style, plan)
     head = render(style, "cover-head", words, frame.content_px, cuts, type_scale=frame.type_scale)
     narrow = style.blocks.get(NARROW_COVER_HEAD)
     if narrow is None or not head or len(head[0].lines) <= 1:

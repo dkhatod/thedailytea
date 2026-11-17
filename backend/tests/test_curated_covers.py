@@ -42,8 +42,13 @@ def _lead(kind: str = "article", *, picture: bool = False) -> dict[str, ItemFact
 
 
 def _with_lead(**updates: object) -> EditorialPlan:
-    """An edition whose lead is `lead-1`, with the rest of the shape as given."""
-    return _plan(lead="lead-1", **updates)
+    """An edition whose lead is `lead-1` and that has enough features not to be a quiet day."""
+    plan = _plan(lead="lead-1", **updates)
+    if len(plan.features) >= 3:
+        return plan
+    first = plan.features[0]
+    extra = [first.model_copy(update={"item_id": f"extra-{index}"}) for index in (1, 2)]
+    return plan.model_copy(update={"features": [*plan.features, *extra]})
 
 
 def test_a_picture_lead_gets_the_picture_cover() -> None:
