@@ -857,3 +857,112 @@ desk front is a page start there too. The mockup shows the agenda (the hardest c
    a seventh needs its written reason (plan §9).
 5. **Contracts have no real corpus proof yet.** The mockup is hand-placed. The first
    build step pours a real day into desks before the contract is frozen, as step 0 did.
+
+## 15. The spread grammar
+
+*(owner approved the direction, 16 November; mixed spreads, no wasted white space, the grid
+holds)*
+
+A spread is two facing pages. One piece leads it. A cast supports the lead. These rules turn
+a day of items into spreads. They must hold on every day: a quiet day, a heavy day, a day
+with no pictures. Each rule states its number. Each check names the judge that proves it, or
+says that a reader proves it.
+
+### Order and departments
+
+1. **The reader's order.** Sections print in the order the reader set. A section opens on a
+   line: its name, today's count, and its minutes. The line sits at the top of the page where
+   the section starts, beside the running head. No section gets a divider page.
+   *Check:* `rhythm.divider` fails a page that names no item and prints no front matter.
+2. **A section that starts takes a page.** A short section shares its spread with the next
+   section. Listening may share with Long reads. A desk with nothing new prints one line.
+   *Check:* the spread passes only if one page carries the dominant (rule 3).
+
+### One dominant, two sizes
+
+3. **Every spread has one dominant piece.** Dominance is scale, not count. The dominant is the
+   largest landscape picture at 800 px or more, else the largest type block at 42 to 52 px.
+   *Check:* `rhythm.dominance` needs the largest block to be 1.8 times the next. The squint
+   test reads the same ratio from the drawn page.
+4. **The cast prints at two sizes or more.** One second piece runs at 24 to 30 px. Three to
+   five rows run at 15 to 20 px.
+   *Check:* `rhythm.cast_sizes`, with size bands at 0.5, 0.25 and 0.1 of the dominant's area.
+5. **No three blocks of one size in a row.** No page prints only one kind of block.
+   *Check:* `rhythm.run` (limit 3). `rhythm.single_kind` fails a page of three or more tiles,
+   or three or more rows, and nothing else.
+
+### The day's own material
+
+6. **A picture prints at its native width.** It is never upscaled. A still below 600 px is
+   inset on the page, not full-bleed.
+   *Check:* the box check proves the frame; `facts.picture_px` proves the size.
+7. **A video lead carries the play mark and the length on the still.** No other line repeats
+   the length. Its title steps back to 30 to 34 px, because the still is key art.
+   *Check:* the picture primitive states `play` and `badge`. A second length on the page is a
+   defect at review.
+8. **A picture on the cover is not repeated inside.** The inside page continues the lead as
+   type: title, byline, and the source's own paragraphs.
+   *Check:* the cover's picture id against the body pages, at review.
+9. **A headline is never cut.** The title box takes the row's longest title: four lines for a
+   brief, three for a video row, two for a rundown line. An item whose title cannot fit is
+   replaced by one that fits. A sub-editor rewrites a headline. This grammar cannot rewrite,
+   so it chooses.
+   *Check:* the grid check counts `titles_cut` from the drawn scroll size. The target is zero.
+10. **A brief prints a whole standfirst.** It ends on a full stop. It is the item's own
+    `facts.brief`, else its deck, else its first clean sentence. A standfirst that reads as
+    site furniture, or that opens on a pointing pronoun, disqualifies the item.
+    *Check:* no brief ends in an ellipsis, and every brief prints at least two full lines.
+11. **A meta line is never cut.** Drop the author first. Then drop the outlet. Keep the
+    minutes. Print the outlet's own name from `ItemFacts.source_name`, never the stored label.
+    *Check:* the grid check counts `meta_cut`. The target is zero.
+12. **A type-led lead needs 18 px body at the full measure.** Below that size the page reads
+    as texture, and the lead no longer leads.
+    *Check:* the size of the article block against the squint ratio of rule 3.
+
+### Filling and the grid
+
+13. **A page is full.** Each column of the body box prints to 92 percent of its height or
+    more. No empty band is taller than three body lines, 72 px. The cover and the end page may
+    keep air. The caption names that air. Fill comes from the day's material: briefs with their
+    own line, decks, further episodes, more rundown rows. A picture is never stretched, a box
+    is never padded, and body type is never enlarged to fill.
+    *Check:* the fill judge states each column's fill and the widest empty band, in body lines.
+14. **The grid holds.** (a) The cells of a row share one height. Their top rules, first title
+    baselines and foot rules agree within 1 px. (b) The byline sits at the cell's foot. (c) A
+    cell never grows: its title box and its brief take the set line count. (d) A grid is always
+    full. The count fills every cell, or the last item spans the row and takes its picture, or
+    the block changes arrangement to one large and two stacked. An empty cell is a defect.
+    (e) Every repeated structure obeys this rule: briefs, video rows, rundown lines, the
+    cover's also-today, the contents list. A head sits directly over its cells, within one body
+    line.
+    *Check:* the grid judge measures, for each row, the spread of top rules, first title
+    baselines, foot content and foot rules, plus the count of empty cells. The targets are
+    1 px, 0 empty, and a head gap of 24 px or less.
+
+### The judges
+
+- **`critic/rhythm.py`** reads the page plans. It applies rules 1, 3, 4 and 5 through the five
+  codes above. It is the outside judge of the composer.
+- **The box check** reads the drawn page. It fails any element past the body box or the page
+  box, on paper and on the phone pages.
+- **The squint test** blurs each page and measures dark masses against the page's own field. A
+  green stock page is not a page of ink. It proves rule 3 on a drawing.
+- **The fill judge** (rule 13) states each column's fill and the widest empty band.
+- **The grid judge** (rules 9, 11 and 14) states row alignment, empty cells, head gaps, cut
+  titles and cut metas.
+- **Pacing** plots ink for each page in page order. A paper that never changes pace has a flat
+  plot. Spread averages hide the alternation, so the plot uses pages.
+
+### Known limits
+
+- **The squint cannot see type as a mass.** A type-led page scores low on the squint even when
+  its lead is twice the size of its cast. Rule 3's size test passes the page. Rule 12 exists
+  because of this limit.
+- **`rhythm.py` reads plans, not drawings.** It cannot judge a mockup that is drawn as HTML.
+  A run needs the engine's page plans.
+- **The fill and grid judges read a browser.** They measure the drawn page at one width and
+  one font scale. A print proof must repeat them.
+- **Two page halves can stay below 92 percent.** The grammar allows this only when the caption
+  names the air, and the reviewer must record it.
+- **The pacing plot is a signal, not a target.** A flat plot starts a review. It never sets a
+  number to tune.
