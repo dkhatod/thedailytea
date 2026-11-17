@@ -17,6 +17,7 @@ from app.curated.contracts.editorial import (
 from app.curated.contracts.facts import ItemFacts
 
 from .constants import BRIEFS_PER_DESK, RUNDOWN_ROWS, SITTING_MINUTES
+from .dedup import without_repeats
 from .desks import DESK_IDS, desk_for
 from .modes import read_cost
 from .order import (
@@ -176,20 +177,25 @@ def make_desk_plan(edition: Edition) -> EditorialPlan:
     if not edition.pool:
         # The same refusal as the legacy path's empty rundown: nothing to print, no edition.
         raise EditError("no item in this pool can be printed: there is no edition to make")
+    # One story prints once: the pool is cut before any desk decides, so a repeat cannot
+    # split across a feature and a row, or across two desks (`editor.dedup`). The plan
+    # still accounts for the merged item, on its desk's "N more" line.
+    cut, merged = without_repeats(edition.pool)
+    selection = replace(edition, pool=cut)
     matches = {item.item_id: desk_for(item, edition.source_desks) for item in edition.pool}
     membership = {item_id: match[0] for item_id, match in matches.items()}
-    features, spent, shares, lead = _select_desks(edition, membership)
-    coming = coming_up_items(edition.pool, features, edition)
+    features, spent, shares, lead = _select_desks(selection, membership)
+    coming = coming_up_items(cut, features, selection)
     order = reading_order(features, lead) if lead else []
     pairs = []
     for desk in DESK_IDS:
-        desk_pool = [item for item in edition.pool if membership[item.item_id] == desk]
+        desk_pool = [item for item in cut if membership[item.item_id] == desk]
         desk_features = [p for p in features if membership[p.item.item_id] == desk]
         desk_order = [item_id for item_id in order if membership[item_id] == desk]
-        pairs.extend(pairings(desk_features, desk_order, desk_pool, coming, edition))
-    full = rundown(edition.pool, features, pairs, coming)
-    groups, raw_more = capped_rows(full, edition.pool, edition, cap=RUNDOWN_ROWS)
-    groups, dropped_briefs, brief_caps = capped_briefs(groups, edition.pool, membership, shares)
+        pairs.extend(pairings(desk_features, desk_order, desk_pool, coming, selection))
+    full = rundown(cut, features, pairs, coming)
+    groups, raw_more = capped_rows(full, cut, selection, cap=RUNDOWN_ROWS)
+    groups, dropped_briefs, brief_caps = capped_briefs(groups, cut, membership, shares)
     by_id = {item.item_id: item for item in edition.pool}
     remainder: dict[tuple[str, str], list[str]] = defaultdict(list)
     for entry in raw_more:
@@ -199,6 +205,10 @@ def make_desk_plan(edition: Edition) -> EditorialPlan:
     for desk, ids in dropped_briefs.items():
         for item_id in ids:
             remainder[(desk, by_id[item_id].source_id)].append(item_id)
+    # So does a story the source sent twice: the paper prints it once, and the second print
+    # is counted where every item the page had no room for is counted.
+    for item_id in merged:
+        remainder[(membership[item_id], by_id[item_id].source_id)].append(item_id)
     more = [
         RundownMore(
             desk_id=desk,
@@ -244,6 +254,9 @@ def make_desk_plan(edition: Edition) -> EditorialPlan:
             reasons.append(Reason(kind="desk", code=empty))
         if dropped_briefs.get(desk):
             reasons.append(Reason(kind="desk", code="brief_cap", params={"cap": brief_caps[desk]}))
+        merged_here = sum(1 for item_id in merged if membership[item_id] == desk)
+        if merged_here:
+            reasons.append(Reason(kind="desk", code="duplicate", params={"count": merged_here}))
         name, fmt = DESK_META[desk]
         desks.append(
             DeskPlan(
