@@ -28,6 +28,7 @@ import binascii
 import re
 from fractions import Fraction
 from typing import Any
+from urllib.parse import unquote, urlsplit
 
 from app.curated.contracts.facts import Picture
 
@@ -111,6 +112,66 @@ FURNITURE_LABELS = (
     "b.gif",
     "spacer",
 )
+
+
+#: What an alt says when the picture is the person who wrote the piece: a headshot, not a
+#: photograph of the story. Measured on live 2026-11-16: an Ars lead printed "Photo of Beth
+#: Mole", a 400x400 studio portrait, as the story's own picture (DK0402).
+AUTHOR_PORTRAIT = re.compile(
+    r"^\s*(?:photo|portrait|headshot|picture|avatar|byline\s+photo)\s+(?:of|by)\b",
+    re.IGNORECASE,
+)
+
+#: The size tokens a CDN writes into one file's name, so one photograph has many addresses.
+_SIZE_TOKEN = re.compile(r"[-_]\d{2,4}x\d{2,4}$|[-_](?:w|h)\d{2,4}$")
+
+
+#: What an alt says when the picture belongs to the page rather than the story: a rail's
+#: listing image, a site logo, an icon, a badge. Measured on live 2026-11-16: the "Most
+#: read" rail's picture ("Listing image for first story in Most Read: Vulcan…") survived
+#: after its list was dropped, and printed as an unexplained photograph (DK0402).
+FURNITURE_ALT = re.compile(
+    r"^\s*(?:listing\s+image|image\s+for|logo|icon|avatar|badge)\b",
+    re.IGNORECASE,
+)
+
+
+def is_author_portrait(label: str | None) -> bool:
+    """Whether a picture's own alt says it is the writer's face."""
+    return bool(label and AUTHOR_PORTRAIT.match(label))
+
+
+def is_furniture_alt(label: str | None) -> bool:
+    """Whether a picture's own alt says it is the page's furniture, not the story's picture.
+
+    A writer's headshot is the case the live day measured; a rail's listing image is the
+    second, and both say what they are in the alt text the source wrote.
+    """
+    if not isinstance(label, str) or not label.strip():
+        return False
+    return is_author_portrait(label) or FURNITURE_ALT.match(label) is not None
+
+
+def same_photograph(one: str | None, other: str | None) -> bool:
+    """Whether two addresses name one photograph, whatever size each copy states.
+
+    A CDN hands out one file at many sizes by rewriting the name (`…-640x427.jpg` beside
+    `…-1152x648.jpg`) or the query (`?w=2400`, `crop=16.6…`). Comparing the path alone is
+    not enough: the live lead printed the same Getty frame twice, six hundred pixels apart.
+    The size token goes before the comparison; nothing else about the name is touched.
+    """
+    return _photograph_key(one) == _photograph_key(other) != ""
+
+
+def _photograph_key(address: str | None) -> str:
+    if not isinstance(address, str) or not address.strip():
+        return ""
+    parts = urlsplit(address.strip())
+    path = unquote(parts.path)
+    stem, dot, suffix = path.rpartition(".")
+    if dot:
+        path = f"{_SIZE_TOKEN.sub('', stem)}.{suffix}"
+    return f"{parts.netloc.casefold()}/{path.strip('/')}"
 
 
 def aspect_of(width: int, height: int) -> str:

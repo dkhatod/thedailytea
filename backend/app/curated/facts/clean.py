@@ -66,7 +66,6 @@ import html
 import re
 import unicodedata
 from typing import Literal
-from urllib.parse import urlsplit
 
 #: The families a label or a plug belongs to; `facts.body` maps them to a `BodyEdit`.
 type ChromeKind = Literal["link", "continue"]
@@ -214,14 +213,3 @@ def promotion_kind(text: str) -> PromotionKind | None:
     if labels <= LINK_LABEL_WORDS and _URL.search(flat) is not None:
         return "links"
     return None
-
-
-def same_picture(one: str, other: str) -> bool:
-    """Whether two addresses name the same file, which is what makes a picture a repeat.
-
-    A source resizes one photograph by rewriting its query string, so `?width=240`
-    and `?width=800` are one picture twice (`urllib.parse`, design §5.2).
-    """
-    return urlsplit(one).path == urlsplit(other).path and urlsplit(one).netloc == urlsplit(
-        other
-    ).netloc

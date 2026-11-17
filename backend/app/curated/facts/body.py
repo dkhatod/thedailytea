@@ -25,7 +25,7 @@ not a rename and live here:
   print (`facts.clean.promotion_kind`).
 - **a repeated picture** — a body picture that is the item's own picture resized
   is the same photograph twice on two pages, so the body copy goes and the record
-  says so (`clean.same_picture`).
+  says so (`facts.pictures.same_photograph`).
 
 An unknown block kind or a block that cannot satisfy the contract raises
 `FactsError`: a closed set that drifted must not lose a block's words quietly.
@@ -36,11 +36,12 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from typing import Any, cast
+from urllib.parse import urlsplit
 
 from app.curated.contracts.facts import BlockKind, BodyBlock, BodyEditKind, Picture, TextExtent
 
-from .clean import chrome_kind, promotion_kind, prose, same_picture
-from .pictures import is_beacon, sized
+from .clean import chrome_kind, promotion_kind, prose
+from .pictures import is_beacon, is_furniture_alt, same_photograph, sized
 from .types import FactsError
 from .words import block_words
 
@@ -97,12 +98,22 @@ story size small standard large wide links orange only theme dark light system d
 pin learn more to width minimize nav navigation drawer hamburger menu button close logo forum
 comments comment loading prev previous next most read popular contact about us staff directory
 newsletters newsletter faq posting guidelines policy rss feeds feed dashboard edit post profile
-account howdy connecting changelog customize
+account howdy connecting changelog customize advertise reprints with and for of terms privacy
 """
 UI_WORDS = frozenset(_UI_VOCABULARY.split())
 
 #: The longest a label run can be: a control bar, not a paragraph.
 UI_LINE_WORDS = 24
+
+#: What a site's blurb says about itself: a span of years, which a name at the head of a
+#: question never carries.
+_AGE_OF_SITE = re.compile(
+    r"\b(?:for|since|over)\s+(?:\d+|over\s+\d+|a|two|three)\s+(?:years?|decades?)\b",
+    re.IGNORECASE,
+)
+
+#: The longest a site's own blurb can be: a footer's paragraph, not a feature.
+ABOUT_SITE_WORDS = 70
 
 #: What a sentence ends with; a label run never has one (a menu is not a sentence).
 _SENTENCE_END = (".", "!", "?", "\u2026", ":")
@@ -117,6 +128,9 @@ RIGHTS_MAX_WORDS = 60
 #: A duplicated sentence belongs to a caption the page printed twice, never to prose.
 REPEAT_MIN_WORDS = 8
 REPEAT_MAX_WORDS = 90
+
+#: A rail item's rank, as a site numbers its most-read list: "1. ", "2) ".
+_RAIL_ITEM = re.compile(r"^\d{1,2}\s*[.)]\s+\S")
 
 #: A menu is a list of short section names, and a majority of them name sections.
 NAV_MIN_ITEMS = 4
@@ -181,15 +195,66 @@ def page_chrome(text: str) -> bool:
     if not flat:
         return True
     low = flat.casefold()
+    if low.startswith(SITE_OPENERS):
+        return True
     if any(phrase in low for phrase in UI_PHRASES):
         return True
     if any(phrase in low for phrase in RIGHTS_PHRASES):
         return True
     if RIGHTS_SIGN in low and len(flat.split()) <= RIGHTS_MAX_WORDS:
         return True
-    if _label_run(flat):
+    if _label_run(flat) or _byline(flat) or _repeated_phrase(flat) or _polluted(flat):
         return True
     return _repeated_sentence(flat)
+
+
+#: A date and a clock time, as a page prints beside a writer's name: "Nov 13, 2026 4:59 pm".
+_BYLINE_DATE = re.compile(
+    r"\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2},\s+\d{4}"
+    r"\s+\d{1,2}:\d{2}\s*(?:am|pm)\b",
+    re.IGNORECASE,
+)
+
+#: The longest a byline line can be: a name, a date, and a count of comments.
+BYLINE_MAX_WORDS = 25
+
+#: How many words in a row a page may print twice before it is a template, not prose.
+REPEAT_PHRASE_WORDS = 5
+
+#: A promotion of the site's own other work, which opens a line: "More from Ars".
+SITE_OPENERS: tuple[str, ...] = ("more from ", "see all by ", "read more from ")
+
+
+def _byline(text: str) -> bool:
+    """Whether a short paragraph is a writer's name, a date and a comment count.
+
+    "Name - Nov 13, 2026 4:59 pm | 100 ... ... ..." is the page's stamp; a date and a
+    clock time inside a line that has no sentence in it are a stamp, not the article.
+    """
+    if len(text.split()) > BYLINE_MAX_WORDS or _BYLINE_DATE.search(text) is None:
+        return False
+    return not text.rstrip().endswith((".", "\u2026")) or text.count("...") > 0
+
+
+def _repeated_phrase(text: str) -> bool:
+    """Whether the same run of words stands twice in a row: a template, not a sentence.
+
+    A page glues its author module to itself ("Beth Mole Senior Health Reporter Beth Mole
+    Senior Health Reporter …"), and no writer writes five words twice in a row.
+    """
+    words = text.split()
+    if len(words) > REPEAT_MAX_WORDS:
+        return False  # a long paragraph is prose; a template module is short
+    run = REPEAT_PHRASE_WORDS
+    for start in range(len(words) - 2 * run + 1):
+        left = [word.casefold().strip(".,;:!?\u2013\u2014-") for word in words[start : start + run]]
+        right = [
+            word.casefold().strip(".,;:!?\u2013\u2014-")
+            for word in words[start + run : start + 2 * run]
+        ]
+        if left == right:
+            return True
+    return False
 
 
 def _label_run(text: str) -> bool:
@@ -198,6 +263,9 @@ def _label_run(text: str) -> bool:
     if words > UI_LINE_WORDS or text.endswith(_SENTENCE_END):
         return False
     labels = [word for word in _label_words(text) if word]
+    # A count is furniture beside a label ("100 Comments Comments Forum view"): a bare
+    # number explains nothing on its own, so it neither convicts nor absolves the line.
+    labels = [word for word in labels if not word.isdigit()]
     return bool(labels) and all(word in UI_WORDS for word in labels)
 
 
@@ -289,15 +357,18 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
             continue
         if block.kind == "image":
             address = block.picture.url if block.picture is not None else None
-            if lead and address and same_picture(address, lead):
+            if lead and address and same_photograph(address, lead):
                 edits.append(("duplicate_picture", address))
+                continue
+            if is_furniture_alt(_alt(entry)):
+                edits.append(("beacon", address or ""))
                 continue
             if block.picture is not None and is_beacon(
                 block.picture.url, width=block.picture.px_w, height=block.picture.px_h
             ):
                 edits.append(("beacon", address or ""))
                 continue
-            if address and any(same_picture(address, kept) for kept in pictures):
+            if address and any(same_photograph(address, kept) for kept in pictures):
                 edits.append(("duplicate_picture", address))
                 continue
             if address:
@@ -315,13 +386,71 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
     return Body(blocks=blocks, edits=tuple(edits), withholds=withholds)
 
 
+def without_furniture(
+    blocks: list[BodyBlock], *, title: str, url: str | None
+) -> tuple[list[BodyBlock], list[tuple[BodyEditKind, str]]]:
+    """The blocks without the two the page's own frame needs the item to judge.
+
+    Both rules need a fact that the body alone does not carry:
+
+    - **the title again.** A fetched page prints the headline as its `<h1>` and again in a
+      section heading; a column that prints the heading under the title is reading the page,
+      not the article (live 2026-11-16: the Ars lead opened with its own title as a heading).
+      Only a heading counts: a paragraph that repeats the title is the writer opening with
+      it, which is the article.
+    - **the site talking about itself.** A blurb that opens with the site's own domain
+      label ("Ars Technica has been separating the signal from the noise for over 25
+      years") is the footer's, whatever the site is called: the label comes from the
+      item's own address, so no site is named in this module.
+    """
+    host = _domain_label(url)
+    kept: list[BodyBlock] = []
+    edits: list[tuple[BodyEditKind, str]] = []
+    headline = _comparable(title)
+    for block in blocks:
+        text = block.text or " ".join(block.items)
+        if headline and block.kind == "heading" and _comparable(text) == headline:
+            edits.append(("chrome", text))
+            continue
+        if host and block.kind == "paragraph" and _about_the_site(text, host):
+            edits.append(("chrome", text))
+            continue
+        kept.append(block)
+    return kept, edits
+
+
+def _domain_label(url: str | None) -> str:
+    """The site's own name as one folded word: `arstechnica` from its address."""
+    if not isinstance(url, str) or "//" not in url:
+        return ""
+    host = urlsplit(url).netloc.casefold().removeprefix("www.")
+    label = host.split(".")[0]
+    return "".join(char for char in label if char.isalnum())
+
+
+def _about_the_site(text: str, label: str) -> bool:
+    """Whether a paragraph opens with the site's own name and describes it, with a history.
+
+    Two facts together, because the name alone is not one: an interview prints the site's
+    name at the head of every question ("Blackbird Spyplane: I've had the new album…"), and
+    fifteen real paragraphs went with the blurb before the duration was required (measured
+    on live 2026-11-16, DK0402). A blurb says how long the site has been doing this.
+    """
+    if not label or len(text.split()) > ABOUT_SITE_WORDS:
+        return False
+    opening = "".join(char.casefold() for char in " ".join(text.split()[:3]) if char.isalnum())
+    if not opening.startswith(label):
+        return False
+    return _AGE_OF_SITE.search(text) is not None
+
+
 def _removal(block: BodyBlock) -> BodyEditKind | None:
     """Why this paragraph does not print, or `None` when it is the publisher's prose."""
     if block.kind != "paragraph":
         return None
     if chrome_kind(block.text) is not None:
         return "chrome"
-    if page_chrome(block.text):
+    if page_chrome(block.text) or _polluted(block.text):
         return "chrome"
     return promotion_kind(block.text)
 
@@ -342,10 +471,46 @@ def _list_removal(block: BodyBlock, seen: list[tuple[str, ...]]) -> BodyEditKind
     seen.append(items)
     if repeated:
         return "chrome"
+    if len(items) >= 2 and all(item in NAV_SECTIONS for item in items):
+        return "chrome"
+    if _label_list(block.items):
+        return "chrome"
+    if _numbered_rail(block.items):
+        return "chrome"
     if len(items) < NAV_MIN_ITEMS or any(len(item.split()) > NAV_ITEM_WORDS for item in items):
         return None
     sections = sum(1 for item in items if item in NAV_SECTIONS)
     return "chrome" if sections * 3 >= len(items) * 2 else None
+
+
+def _label_list(items: list[str]) -> bool:
+    """Whether every item is a control's label: "Contact us / Advertise with us / Reprints".
+
+    Two items are enough: a menu of two links is still a menu, and no article writes a list
+    of nothing but the words a page puts in its own buttons.
+    """
+    if len(items) < 2 or len(items) > 12:
+        return False
+    for item in items:
+        words = [word for word in _label_words(item) if word and not word.isdigit()]
+        if not words or len(words) > 4 or not all(word in UI_WORDS for word in words):
+            return False
+    return True
+
+
+def _numbered_rail(items: list[str]) -> bool:
+    """Whether a list is a site's ranked rail: "1. Vulcan rocket fails…" to five.
+
+    The shape is general: every item opens with a rank, and no item ends a sentence, which
+    is how a rail of headlines reads and how a recipe's numbered steps do not.
+    """
+    if len(items) < NAV_MIN_ITEMS:
+        return False
+    for item in items:
+        match = _RAIL_ITEM.match(" ".join(item.split()))
+        if match is None or str(item).rstrip().endswith((".", "!", "?")):
+            return False
+    return True
 
 
 def _flatten(text: str) -> str:
@@ -369,9 +534,14 @@ def extent(body: Body, summary: str, *, whole: bool | None) -> TextExtent:
 
 
 def deck(summary: str, blocks: list[BodyBlock]) -> str | None:
-    """The source's summary, when the body does not already open with it."""
+    """The source's summary, when the body does not already open with it.
+
+    A summary that is the page's frame is no summary: on live 2026-11-16 a feed handed
+    "<title> - Ars Technica Skip to content Ars Technica home Sections Forum Subscribe
+    Search" as its description, and the paper printed it as the italic deck.
+    """
     text = " ".join(prose(summary).split())
-    if not text:
+    if not text or page_chrome(text) or _polluted(text):
         return None
     opening = _opening(blocks)
     if opening and (opening.startswith(text) or text.startswith(opening)):
@@ -459,11 +629,12 @@ def _polluted(text: str) -> bool:
     A source that hands its widget labels in front of the description hands nothing a row
     can print, so the builder falls through to the body's first paragraph instead.
     """
-    head = _label_words(" ".join(text.split()[:6]))
-    if sum(1 for word in head if word in UI_WORDS) >= 3:
-        return True
-    opening = " ".join(text.split()[:14]).casefold()
-    return any(phrase in opening for phrase in UI_PHRASES)
+    opening = " ".join(text.split()[:10])
+    labels = [word for word in _label_words(opening) if word in UI_WORDS]
+    if len(labels) >= 3 and len(set(labels)) < len(labels):
+        return True  # "Search Sign In Sign in dialog…": the same control, twice
+    window = " ".join(text.split()[:14]).casefold()
+    return any(phrase in window for phrase in UI_PHRASES)
 
 
 #: The characters a cut leaves at an edge: separators a page prints between fields.
@@ -570,3 +741,11 @@ def _picture(entry: dict[str, Any]) -> Picture | None:
         width=entry.get("width"),
         height=entry.get("height"),
     )
+
+
+def _alt(entry: object) -> str | None:
+    """A picture block's own alt text, which is where an author portrait says what it is."""
+    if not isinstance(entry, dict):
+        return None
+    value = entry.get("alt")
+    return value if isinstance(value, str) else None

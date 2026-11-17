@@ -22,6 +22,8 @@ An adapter answers everything a payload alone can answer (`facts.adapters`).
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from app.curated.contracts.common import SCHEMA_VERSION
 from app.curated.contracts.facts import (
     BodyEdit,
@@ -35,9 +37,9 @@ from app.curated.contracts.facts import (
 )
 
 from .adapters import ADAPTERS, generic
-from .body import brief, deck
+from .body import brief, deck, without_furniture
 from .clean import prose
-from .pictures import is_beacon
+from .pictures import is_beacon, is_furniture_alt
 from .titles import creator_id, trim_title
 from .types import Draft, FactsError, StoredVersion
 from .values import text
@@ -61,11 +63,14 @@ def build_facts(version: StoredVersion) -> ItemFacts:
     maker = draft.creator or version.outlet
     if maker is None:
         raise FactsError(f"item {version.item_id} states no maker and its source no name")
-    picture, picture_edit = _kept_picture(draft.picture)
+    picture, picture_edit = _kept_picture(draft.picture, _image_alt(version.payload))
     trimmed, edits = trim_title(
         title, outlet=version.outlet, creator=draft.creator, series=draft.series
     )
-    length, length_issue = _length(draft)
+    body, furniture_edits = without_furniture(
+        draft.body, title=trimmed, url=version.url or text(version.payload.get("url")) or ""
+    )
+    length, length_issue = _length(replace(draft, body=body))
     return ItemFacts(
         schema_version=SCHEMA_VERSION,
         item_id=version.item_id,
@@ -74,12 +79,15 @@ def build_facts(version: StoredVersion) -> ItemFacts:
         kind=draft.kind,
         title=trimmed,
         title_edits=list(edits),
-        body_edits=[BodyEdit(kind=kind, text=text) for kind, text in draft.body_edits]
+        body_edits=[
+            BodyEdit(kind=kind, text=text)
+            for kind, text in (*draft.body_edits, *furniture_edits)
+        ]
         + ([picture_edit] if picture_edit is not None else []),
         creator=Creator(creator_id=creator_id(version.source_id, maker), name=maker),
         outlet=version.outlet,
-        deck=deck(draft.summary, draft.body),
-        brief=brief(draft.summary, trimmed, draft.body),
+        deck=deck(draft.summary, body),
+        brief=brief(draft.summary, trimmed, body),
         when=draft.when if draft.kind == "event" else _when(version),
         place=draft.place,
         language=draft.language,
@@ -92,7 +100,7 @@ def build_facts(version: StoredVersion) -> ItemFacts:
         length=length,
         length_issue=length_issue,
         generic=adapter is None,
-        body=draft.body,
+        body=body,
         story=_story(version.payload),
         picture=picture,
     )
@@ -102,11 +110,34 @@ def build_facts(version: StoredVersion) -> ItemFacts:
 _STORY_STATES = frozenset({"fetched", "robots", "paywall", "failed", "capped", "skipped"})
 
 
-def _kept_picture(picture: Picture | None) -> tuple[Picture | None, BodyEdit | None]:
-    """The item's own picture, unless it is a beacon — which is recorded like a body drop."""
-    if picture is None or not is_beacon(picture.url, width=picture.px_w, height=picture.px_h):
-        return picture, None
-    return None, BodyEdit(kind="beacon", text=picture.url or "")
+def _image_alt(payload: object) -> str | None:
+    """The item's own picture alt, where a page says "Photo of <the writer>"."""
+    if not isinstance(payload, dict):
+        return None
+    image = payload.get("image")
+    if not isinstance(image, dict):
+        return None
+    alt = image.get("alt")
+    return alt if isinstance(alt, str) else None
+
+
+def _kept_picture(
+    picture: Picture | None, alt: str | None = None
+) -> tuple[Picture | None, BodyEdit | None]:
+    """The item's own picture, unless it is furniture — recorded like a body drop.
+
+    Furniture: a beacon (a counter), an icon (a stated size at or under the minimum), and
+    the writer's own face. A page offers its author's headshot as the story's image — the
+    live day printed a 400x400 portrait of the reporter across a section front (DK0402) —
+    and its alt says what it is ("Photo of Beth Mole").
+    """
+    if picture is None:
+        return None, None
+    if is_furniture_alt(alt):
+        return None, BodyEdit(kind="beacon", text=picture.url or "")
+    if is_beacon(picture.url, width=picture.px_w, height=picture.px_h):
+        return None, BodyEdit(kind="beacon", text=picture.url or "")
+    return picture, None
 
 
 def _story(payload: object) -> StoryFetch | None:

@@ -16,7 +16,14 @@ from pathlib import Path
 
 import pytest
 
-from app.curated.facts.body import Body, _list_removal, _one_block, cleaned, page_chrome
+from app.curated.facts.body import (
+    Body,
+    _list_removal,
+    _one_block,
+    cleaned,
+    page_chrome,
+    without_furniture,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 CORPUS = ROOT / "harness-local" / "corpus" / "real"
@@ -199,7 +206,11 @@ def test_a_clean_source_loses_under_five_percent(path: Path) -> None:
             for block in raw
             if isinstance(block, dict)
         )
-        after += _words(cleaned(raw))
+        body = cleaned(raw)
+        kept, _edits = without_furniture(
+            body.blocks, title=item.get("title") or "", url=item.get("url")
+        )
+        after += sum(block.words or 0 for block in kept)
     if not before:
         pytest.skip("no clean source on this day")
     assert (before - after) / before < 0.05

@@ -77,7 +77,7 @@ def test_the_line_ends_at_a_sentence_within_the_limit() -> None:
 
 
 def test_a_long_sentence_is_cut_at_a_word_end_with_an_ellipsis() -> None:
-    long = "word " * 60
+    long = " ".join(f"word{index}" for index in range(60))
     line = brief(long.strip(), "A title", [])
     assert line is not None
     assert len(line) <= BRIEF_MAX_CHARS

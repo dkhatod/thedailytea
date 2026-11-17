@@ -25,8 +25,8 @@ import pytest
 
 from app.curated.contracts.facts import ItemFacts
 from app.curated.facts import StoredVersion, build_facts
-from app.curated.facts.clean import chrome_kind, promotion_kind, same_picture
-from app.curated.facts.pictures import is_beacon
+from app.curated.facts.clean import chrome_kind, promotion_kind
+from app.curated.facts.pictures import is_beacon, same_photograph
 from app.curated.facts.words import count_words
 
 #: An HTML entity a feed escaped: `&#8217;`, `&nbsp;`, `&amp;`.
@@ -182,7 +182,7 @@ def test_no_real_body_repeats_the_item_s_picture(built: list[tuple[str, ItemFact
         for block in facts.body:
             if block.picture is None or block.picture.url is None:
                 continue
-            assert not same_picture(block.picture.url, facts.picture.url), facts.item_id
+            assert not same_photograph(block.picture.url, facts.picture.url), facts.item_id
 
 
 def test_no_real_body_prints_a_promotion(built: list[tuple[str, ItemFacts]]) -> None:
