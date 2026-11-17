@@ -45,6 +45,16 @@ SHARPNESS_REF = 600.0
 #: The grey standard deviation that counts as full contrast.
 CONTRAST_FULL_AT = 64.0
 
+#: The grey spread below which a frame reads as a void: one tone, no range, nothing to see.
+#: Calibrated on the private corpus (live and fullstory 2026-11-16, plain and `-refetched`,
+#: 256 unique pictures measured with this desk): three read below the floor — a pale terminal
+#: screenshot at 0.120, a flat map capture at 0.217 and a dark rocket still at 0.240 — and
+#: every one of the other 253 reads 0.304 or more. The floor sits in that gap. A void is not
+#: a missing picture: the file is there and decodes, so the fact is its contrast, and the
+#: consumer decides whether it may lead. (The owner's rule, 17 November: a box drawn empty is
+#: a defect; the survey is `harness-local/agent-workflow/evidence/dk0402/void-survey.txt`.)
+VOID_CONTRAST_AT = 0.28
+
 #: The side of the colour thumbnail; the dominant colour is a fact about the whole frame.
 COLOUR_PX = 32
 
@@ -102,6 +112,16 @@ def measure(body: bytes) -> Quality | None:
         focus_x=focus[0],
         focus_y=focus[1],
     )
+
+
+def is_void(quality: Quality) -> bool:
+    """Whether a measured frame is a void: a plate that reads as paper or as shadow.
+
+    One fact, and a calibrated one: a frame with no range carries no photograph, so it cannot
+    hold a page. It is not `missing` — the bytes are there and decode — so the picture keeps
+    its place in the facts and the page decides whether it may lead.
+    """
+    return quality.contrast < VOID_CONTRAST_AT
 
 
 def _grey(image: object) -> object:

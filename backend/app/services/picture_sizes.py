@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable, Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 import httpx
@@ -52,6 +53,30 @@ MAX_QUALITY_PER_RUN = 24
 
 #: The largest file a decode will spend bytes on. Past this the picture keeps its header size.
 MAX_DECODE_BYTES = 3 * 1024 * 1024
+
+
+@dataclass(frozen=True)
+class Decoded:
+    """What one whole-file read came to: its bytes, or why there are none.
+
+    There are three ways to hold no bytes, and the payload must tell them apart, because only
+    one of them is a fact about the file:
+
+    - **`refused`** — the run would not read it: past the byte ceiling (six real leads on live
+      2026-11-16 are 3.7-12 MB), past the run's allowance, or an address already read. A
+      budget is not a fact, so nothing is stated.
+    - **`empty`** — the address answered and holds no picture (an error status). The frame
+      will never fill, so the facts state `missing`.
+    - **neither** — a transport failure, which says nothing about the file at all.
+    """
+
+    body: bytes | None = None
+    refused: bool = False
+    empty: bool = False
+
+
+#: A fetch that reads a whole file for its measurements, or says why it did not.
+type DecodeFetch = Callable[[str], Awaitable[Decoded]]
 
 
 class HeaderBudget:
@@ -117,7 +142,7 @@ class QualityBudget:
 
     def __init__(
         self,
-        fetch: HeaderFetch,
+        fetch: DecodeFetch,
         *,
         max_reads: int = MAX_QUALITY_PER_RUN,
         max_bytes: int = MAX_DECODE_BYTES,
@@ -132,19 +157,19 @@ class QualityBudget:
     async def fill(self, payload: Mapping[str, Any]) -> tuple[dict[str, Any], int]:
         return await record_quality(payload, self._read)
 
-    async def _read(self, url: str) -> bytes | None:
+    async def _read(self, url: str) -> Decoded:
         if url in self._seen:
             self.skipped += 1
-            return None
+            return Decoded(refused=True)
         if self.reads >= self._max_reads:
             self.skipped += 1
-            return None
+            return Decoded(refused=True)
         self._seen.add(url)
         self.reads += 1
-        body = await self._fetch(url)
-        if body is None or len(body) > self._max_bytes:
-            return None
-        return body
+        read = await self._fetch(url)
+        if read.body is not None and len(read.body) > self._max_bytes:
+            return Decoded(refused=True)
+        return read
 
     def stats(self) -> dict[str, int]:
         return {"decodes": self.reads, "skipped": self.skipped}
@@ -155,9 +180,7 @@ def budget_for(http: httpx.AsyncClient) -> HeaderBudget:
     return HeaderBudget(_headers_from(http))
 
 
-async def fill_changed(
-    rows: list[dict[str, Any]], budget: HeaderBudget
-) -> dict[str, int]:
+async def fill_changed(rows: list[dict[str, Any]], budget: HeaderBudget) -> dict[str, int]:
     """Record picture sizes on the rows a run is about to insert, and only those.
 
     A version that is not being inserted is a version whose payload already states what its
@@ -172,7 +195,7 @@ async def fill_changed(
 
 
 async def record_quality(
-    payload: Mapping[str, Any], fetch: HeaderFetch, *, limit: int = MAX_PICTURES
+    payload: Mapping[str, Any], fetch: DecodeFetch, *, limit: int = MAX_PICTURES
 ) -> tuple[dict[str, Any], int]:
     """The payload with each picture measured from its own pixels, and how many it filled.
 
@@ -185,8 +208,10 @@ async def record_quality(
     image = updated.get("image")
     if isinstance(image, Mapping):
         measured, done = await _measured(dict(image), fetch, allowed=limit)
+        # The dict goes back even when nothing was measured: a picture the address cannot
+        # paint states `missing`, and this is the only path that carries that fact.
+        updated["image"] = measured
         if done:
-            updated["image"] = measured
             filled += 1
 
     body = updated.get("body")
@@ -205,7 +230,7 @@ async def record_quality(
 
 
 async def _measured(
-    picture: dict[str, Any], fetch: HeaderFetch, *, allowed: int
+    picture: dict[str, Any], fetch: DecodeFetch, *, allowed: int
 ) -> tuple[dict[str, Any], bool]:
     """One picture's dict, with what its pixels state, if it is not measured already."""
     if allowed <= 0 or picture.get("sharpness") is not None:
@@ -213,11 +238,20 @@ async def _measured(
     url = picture.get("url")
     if not isinstance(url, str) or not url.strip():
         return picture, False
-    body = await fetch(url)
-    quality = measure(body) if body else None
+    read = await fetch(url)
+    if read.refused:
+        # The run would not spend the read (the byte ceiling, the allowance, an address it
+        # already read): a budget is not a fact about the file, so the picture keeps its place.
+        return picture, False
+    if read.body is None and not read.empty:
+        # A transport failure says nothing about the picture: a transient timeout must not
+        # drop a photograph from the paper.
+        return picture, False
+    quality = measure(read.body) if read.body else None
     if quality is None:
-        # Ingest went to the address and could not read a picture there. That is a fact the
-        # page must have: a frame that will never fill is worse than the space it takes.
+        # The address answered and holds no readable picture: no bytes, a page where an image
+        # should be, or a file Pillow refuses. That is a fact the page must have: a frame that
+        # will never fill is worse than the space it takes.
         picture["missing"] = True
         return picture, False
     picture["sharpness"] = round(quality.sharpness, 3)
@@ -242,15 +276,30 @@ async def sized_item(raw: Mapping[str, Any], http: httpx.AsyncClient) -> dict[st
     return {**raw, "payload": payload}
 
 
-def _whole_from(http: httpx.AsyncClient) -> HeaderFetch:
-    """A whole-file fetch over the run's client, for a decode. Failure is `None`, never a raise."""
+def _whole_from(http: httpx.AsyncClient) -> DecodeFetch:
+    """A whole-file fetch over the run's client, for a decode. Failure is empty, never a raise.
 
-    async def fetch(url: str) -> bytes | None:
+    The body is read in chunks and abandoned past `MAX_DECODE_BYTES`, so a 12 MB original
+    costs the first 3 MB and then answers `too_large` instead of filling the run's memory —
+    or, worse, growing a `missing` fact out of a cost decision.
+    """
+
+    async def fetch(url: str) -> Decoded:
         try:
-            response = await http.get(url, headers={"Accept": "image/*"})
+            async with http.stream("GET", url, headers={"Accept": "image/*"}) as response:
+                if response.status_code >= 400:
+                    return Decoded(empty=True)
+                stated = response.headers.get("content-length", "")
+                if stated.isdigit() and int(stated) > MAX_DECODE_BYTES:
+                    return Decoded(refused=True)
+                chunks = bytearray()
+                async for chunk in response.aiter_bytes():
+                    chunks += chunk
+                    if len(chunks) > MAX_DECODE_BYTES:
+                        return Decoded(refused=True)
+                return Decoded(body=bytes(chunks))
         except (httpx.HTTPError, TimeoutError):
-            return None
-        return response.content if response.status_code < 400 else None
+            return Decoded()
 
     return fetch
 
@@ -288,11 +337,7 @@ async def record_sizes(
     if isinstance(body, Sequence) and not isinstance(body, str):
         blocks: list[Any] = []
         for block in body:
-            if (
-                isinstance(block, Mapping)
-                and block.get("kind") == "image"
-                and filled < limit
-            ):
+            if isinstance(block, Mapping) and block.get("kind") == "image" and filled < limit:
                 sized, done = await _sized(dict(block), fetch, allowed=1)
                 if done:
                     filled += 1

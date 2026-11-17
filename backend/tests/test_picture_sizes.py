@@ -9,7 +9,14 @@ from __future__ import annotations
 
 import pytest
 
-from app.services.picture_sizes import MAX_PICTURES, record_sizes
+from app.services.picture_sizes import (
+    MAX_DECODE_BYTES,
+    MAX_PICTURES,
+    Decoded,
+    QualityBudget,
+    record_quality,
+    record_sizes,
+)
 
 
 def png(width: int, height: int) -> bytes:
@@ -218,3 +225,107 @@ async def test_an_item_that_states_its_size_costs_nothing() -> None:
     await budget.fill({"image": {"url": "https://example.test/a.png", "width": 800, "height": 600}})
     assert fetch.asked == []
     assert budget.stats()["reads"] == 0
+
+
+def tiny_png() -> bytes:
+    """A real, decodable picture: measure() must read it, so the fake fetch answers with one."""
+    from io import BytesIO
+
+    from PIL import Image
+
+    out = BytesIO()
+    Image.new("RGB", (160, 120), (90, 130, 170)).save(out, format="PNG")
+    return out.getvalue()
+
+
+class Decoding:
+    """A whole-file fetch that answers with the `Decoded` a test means."""
+
+    def __init__(self, answers: dict[str, object]) -> None:
+        self.answers = answers
+        self.asked: list[str] = []
+
+    async def __call__(self, url: str) -> object:
+        self.asked.append(url)
+        return self.answers[url]
+
+
+@pytest.mark.asyncio()
+async def test_a_picture_is_measured_from_its_own_pixels() -> None:
+    fetch = Decoding({"https://example.test/a.png": Decoded(tiny_png())})
+    updated, _filled = await record_quality({"image": {"url": "https://example.test/a.png"}}, fetch)
+    image = updated["image"]
+    assert image["sharpness"] is not None and image["contrast"] is not None
+    assert (image["width"], image["height"]) == (160, 120), "the file's own size, unstated before"
+    assert not image.get("missing")
+
+
+@pytest.mark.asyncio()
+async def test_an_address_that_gives_no_picture_is_stated_missing() -> None:
+    """A frame that will never fill is a fact the page must have (DK0402)."""
+    fetch = Decoding({"https://example.test/gone.png": Decoded(empty=True)})
+    updated, _filled = await record_quality(
+        {"image": {"url": "https://example.test/gone.png"}}, fetch
+    )
+    assert updated["image"]["missing"] is True
+
+
+@pytest.mark.asyncio()
+async def test_a_transient_read_failure_states_nothing() -> None:
+    """A timeout is not evidence the picture is absent: a dropped lead would be a loss."""
+    fetch = Decoding({"https://example.test/a.png": Decoded()})
+    updated, _filled = await record_quality({"image": {"url": "https://example.test/a.png"}}, fetch)
+    assert updated["image"] == {"url": "https://example.test/a.png"}
+
+
+@pytest.mark.asyncio()
+async def test_bytes_that_are_not_a_picture_are_stated_missing() -> None:
+    fetch = Decoding(
+        {"https://example.test/page.png": Decoded(b"<!doctype html><title>no</title>")}
+    )
+    updated, _filled = await record_quality(
+        {"image": {"url": "https://example.test/page.png"}}, fetch
+    )
+    assert updated["image"]["missing"] is True
+
+
+@pytest.mark.asyncio()
+async def test_a_file_too_large_to_decode_is_not_a_missing_picture() -> None:
+    """A 12 MB photograph paints; only the desk's byte ceiling refused to measure it.
+
+    Six real lead pictures on live 2026-11-16 are 3.7-12 MB (`void-survey.txt`). A cost
+    decision is not a fact about the file: the payload keeps no `missing` and no number.
+    """
+    fetch = Decoding({"https://example.test/big.jpg": Decoded(refused=True)})
+    updated, filled = await record_quality(
+        {"image": {"url": "https://example.test/big.jpg"}}, fetch
+    )
+    assert updated["image"] == {"url": "https://example.test/big.jpg"}
+    assert filled == 0
+    assert MAX_DECODE_BYTES >= 3 * 1024 * 1024
+
+
+@pytest.mark.asyncio()
+async def test_a_picture_a_run_reads_twice_is_not_stated_missing() -> None:
+    """One address, two items: the second read is refused, not absent.
+
+    A feed repeats a stock picture, so the budget reads an address once. The second item's
+    picture must not gain `missing` from the budget's own refusal (measured on live
+    2026-11-16: 19 pictures would have said so before the rule was stated).
+    """
+
+    class Answers:
+        def __init__(self) -> None:
+            self.asked = 0
+
+        async def __call__(self, url: str) -> Decoded:
+            self.asked += 1
+            return Decoded(tiny_png())
+
+    answers = Answers()
+    budget = QualityBudget(answers, max_reads=64)
+    first, _ = await budget.fill({"image": {"url": "https://example.test/one.png"}})
+    second, _ = await budget.fill({"image": {"url": "https://example.test/one.png"}})
+    assert "missing" not in first["image"]
+    assert second["image"] == {"url": "https://example.test/one.png"}
+    assert answers.asked == 1, "one address costs one decode in a run"

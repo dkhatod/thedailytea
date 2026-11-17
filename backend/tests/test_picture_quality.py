@@ -15,7 +15,12 @@ from io import BytesIO
 import pytest
 from PIL import Image, ImageDraw, ImageFilter
 
-from app.core.picture_quality import SHARPNESS_REF, measure
+from app.core.picture_quality import (
+    SHARPNESS_REF,
+    VOID_CONTRAST_AT,
+    is_void,
+    measure,
+)
 from app.curated.facts.pictures import can_dominate, safe_crop, sized
 
 
@@ -171,3 +176,33 @@ def test_a_measured_payload_becomes_the_pictures_facts() -> None:
     assert (picture.focus_x, picture.focus_y) == (0.42, 0.58)
     assert picture.colour == "#8090a0"
     assert picture.aspect == "3:2"
+
+
+def test_a_void_is_a_frame_with_no_range() -> None:
+    """A plate that reads as paper: a flat field has no range, whatever its tone.
+
+    The floor is calibrated on the private corpus (four 2026-11-16 files, 256 unique
+    pictures): three read below it — a pale terminal screenshot (0.120), a flat map capture
+    (0.217) and a dark rocket still (0.240) — and all 253 others read 0.304 or more. A void
+    is not a missing picture: the file is there, so the fact is its contrast.
+    """
+    flat = Image.new("RGB", (2040, 1360), (16, 64, 140))
+    flat_measured = measure(encoded(flat))
+    assert flat_measured is not None
+    assert is_void(flat_measured) is True
+
+    pale = Image.new("RGB", (1771, 726), (255, 255, 255))
+    draw = ImageDraw.Draw(pale)
+    for y in range(20, 700, 18):
+        draw.line(((40, y), (900, y)), fill=(60, 60, 60), width=2)
+    pale_measured = measure(encoded(pale))
+    assert pale_measured is not None
+    assert is_void(pale_measured) is True
+
+
+def test_a_photograph_is_never_a_void() -> None:
+    """The floor must keep every real frame, including a soft or a pale one."""
+    measured = measure(encoded(frame()))
+    assert measured is not None
+    assert is_void(measured) is False
+    assert measured.contrast > VOID_CONTRAST_AT
