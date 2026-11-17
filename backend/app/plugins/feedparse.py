@@ -94,7 +94,12 @@ def parse_feed(
     except ET.ParseError:
         return TypedFailure("parse_error", "not well-formed XML")
 
+    # The feed's own title is the outlet's name as the publisher writes it, which is not
+    # the owner's label for the source (`_state_source_name`). Read before the branch: the
+    # channel and the feed are two documents' spellings of one thing.
+    source_name = _text(root.find("channel/title")) if root.tag != f"{ATOM}feed" else ""
     if root.tag == f"{ATOM}feed":
+        source_name = _text(root.find(f"{ATOM}title"))
         entries = [
             _atom_entry(e, full_text=full_text, include_images=include_images, stories=stories)
             for e in root.findall(f"{ATOM}entry")
@@ -111,7 +116,13 @@ def parse_feed(
     else:
         return TypedFailure("parse_error", "not an RSS or Atom document")
 
-    return [entry for entry in entries if entry is not None]
+    kept = [entry for entry in entries if entry is not None]
+    if source_name:
+        for entry in kept:
+            payload = entry.get("payload")
+            if isinstance(payload, dict):
+                payload["source_name"] = source_name
+    return kept
 
 
 def _text(node: ET.Element | None) -> str:

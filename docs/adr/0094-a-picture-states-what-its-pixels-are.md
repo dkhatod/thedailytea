@@ -71,3 +71,26 @@ facts on the picture; the facts builder reads them and never decodes anything.
   photograph, and it leaves 21 of 35 items on one day unranked.
 - **A third-party smartcrop library:** rejected; Pillow is already here, and the centroid rule
   is twenty lines that a test can pin.
+
+## Amendment 01 (2026-11-16, accepted by the owner): two more facts on a picture and one on an item
+
+The mixed mockup needed four facts a sub-editor would otherwise supply by hand. Three are
+shape changes, recorded here rather than in a second ADR:
+
+- **`Picture.missing`** (bool, default false) — ingest states that it went to the picture's
+  address and could not read a picture there (`services/picture_sizes.record_quality`). The
+  page prints **no box** for such a picture: a frame that will never fill is worse than the
+  space a photograph would have taken. Flow reads this field; it is stated in facts, not
+  guessed in layout.
+- **`ItemFacts.source_name`** (str | None) — the outlet's own name as the feed or channel
+  states it. A plugin states it in `payload["source_name"]` (`plugins/feedparse` reads the
+  RSS/Atom feed title); facts falls back to the stored source name the owner gave. No site
+  is named in code: the field is a fact the plugin carries.
+- **the title's trailing outlet segment** now matches a *display name*, not a spelling:
+  `facts.titles.same_display_name` compares letters and digits, so a stored label
+  ("YouTube BBCNews") and a masthead ("BBC News") agree. This is a rule inside the curated
+  engine, so it is named here; it changes no contract field.
+
+The deck rule also changed inside `facts.body`: a deck now prints even when the body opens
+with it, and `dedeck` starts the excerpt after it, so the same sentence is not printed twice.
+No contract field changed for that one.

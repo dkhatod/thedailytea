@@ -216,6 +216,9 @@ async def _measured(
     body = await fetch(url)
     quality = measure(body) if body else None
     if quality is None:
+        # Ingest went to the address and could not read a picture there. That is a fact the
+        # page must have: a frame that will never fill is worse than the space it takes.
+        picture["missing"] = True
         return picture, False
     picture["sharpness"] = round(quality.sharpness, 3)
     picture["contrast"] = round(quality.contrast, 3)

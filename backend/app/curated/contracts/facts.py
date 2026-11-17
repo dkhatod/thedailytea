@@ -164,6 +164,14 @@ class Picture(CuratedModel):
         default=None, description="Computed from the picture at ingest, when a library exists."
     )
     label: str | None = Field(default=None, description="The placeholder's own words.")
+    missing: bool = Field(
+        default=False,
+        description=(
+            "Whether ingest stated that the file could not be fetched or was refused. The "
+            "page then prints no box at all: a frame that will never fill is worse than the "
+            "space a photograph would have taken."
+        ),
+    )
     sharpness: float | None = Field(
         default=None,
         ge=0.0,
@@ -271,6 +279,15 @@ class ItemFacts(CuratedModel):
         default=None,
         min_length=1,
         description="The publication, apart from the person or channel that made it.",
+    )
+    source_name: str | None = Field(
+        default=None,
+        min_length=1,
+        description=(
+            "The outlet's own name as its feed or channel states it, for a page that prints "
+            "the source. The stored name is the owner's label for the source ('hnrss', "
+            "'feeds'), so a plugin that states the publisher's name fills this."
+        ),
     )
     deck: str | None = None
     brief: str | None = Field(

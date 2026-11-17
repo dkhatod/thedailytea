@@ -54,13 +54,41 @@ def creator_id(source_id: str, name: str) -> str:
     return f"{source_id}:{slug}"
 
 
-def _remove_name(text: str, kind: str, name: str | None) -> tuple[str, TitleEdit | None]:
-    """Remove `name` from the end of `text`, and say what was removed."""
-    if not name or not name.strip():
+def same_display_name(segment: str, name: str) -> bool:
+    """Whether a title's trailing segment is a name the record states, in any spelling.
+
+    A source is stored under the owner's label ("YouTube BBCNews") while the page writes the
+    publisher's name ("BBC News"); a source's slug and its masthead are the same outlet when
+    their letters and digits agree. Two spellings are one name when those agree, or when one
+    is the other's tail — a label carries the channel in front of the brand, never behind.
+    """
+    left, right = _letters(segment), _letters(name)
+    if not left or not right:
+        return False
+    if left == right:
+        return True
+    shorter, longer = sorted((left, right), key=len)
+    return len(shorter) >= 4 and longer.endswith(shorter)
+
+
+def _letters(text: str) -> str:
+    """A name's letters and digits only: "BBC News" and "BBCNews" are one string."""
+    folded = unicodedata.normalize("NFKC", text).casefold()
+    return "".join(char for char in folded if char.isalnum())
+
+
+def _remove_name(
+    text: str, kind: str, names: tuple[str | None, ...]
+) -> tuple[str, TitleEdit | None]:
+    """Remove a trailing segment equal to any of `names`, and say what was removed."""
+    stated = [name for name in names if name and name.strip()]
+    if not stated:
         return text, None
-    spelled = r"\s+".join(re.escape(part) for part in name.split())
-    match = re.search(_SEPARATOR + spelled + r"\s*$", text, re.IGNORECASE)
+    match = re.search(_SEPARATOR + r"(.+?)\s*$", text)
     if match is None:
+        return text, None
+    segment = match.group(1).strip()
+    if not any(same_display_name(segment, name) for name in stated):
         return text, None
     shortened = text[: match.start()].rstrip()
     if not shortened:
@@ -88,6 +116,7 @@ def trim_title(
     outlet: str | None = None,
     creator: str | None = None,
     series: str | None = None,
+    source: str | None = None,
 ) -> tuple[str, tuple[TitleEdit, ...]]:
     """The title with a series prefix, trailing hashtags and repeated names removed.
 
@@ -106,8 +135,12 @@ def trim_title(
         if shortened:
             text = shortened
             edits.append(TitleEdit(kind="hashtags", text=match.group(0).strip()))
-    for kind, name in (("outlet", outlet), ("creator", creator), ("series", series)):
-        text, edit = _remove_name(text, kind, name)
+    for kind, names in (
+        ("outlet", (outlet, source)),
+        ("creator", (creator,)),
+        ("series", (series,)),
+    ):
+        text, edit = _remove_name(text, kind, names)
         if edit is not None:
             edits.append(edit)
     return text, tuple(edits)

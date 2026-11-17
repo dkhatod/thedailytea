@@ -1,0 +1,154 @@
+"""Four rules the mixed mockup proved a sub-editor needs (DK0402, round 7).
+
+Every case below is real material from `harness-local/corpus/real/live-2026-11-16.json`:
+
+1. a title that repeats its outlet ("Is the AI party over… | BBC News", source
+   "YouTube BBCNews") or ends in hashtags;
+2. a body whose first paragraph says the deck again ("Audrey Hobert: The Art of
+   Observation", "Against Against Handover");
+3. a source that prints as "hnrss" or "theverge" instead of the publisher's own name;
+4. a picture ingest could not fetch, which the page must not draw a box for.
+
+At HEAD none of the four facts exists (`grep -c "source_name\\|dedeck\\|missing"
+backend/app/curated/contracts/facts.py` at fe6d6755 is 0).
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from app.curated.facts import build_facts
+from app.curated.facts.body import cleaned, deck, dedeck
+from app.curated.facts.pictures import sized
+from app.curated.facts.titles import same_display_name, trim_title
+from app.curated.facts.types import StoredVersion
+
+
+def version(
+    payload: dict, *, title: str, outlet: str | None = None, source_id: str = "src"
+) -> StoredVersion:
+    return StoredVersion(
+        item_id="i1",
+        version_id="v1",
+        source_id=source_id,
+        plugin_id="rss",
+        type="article",
+        payload={"author": "A Writer", **payload},
+        title=title,
+        url="https://example.test/a",
+        outlet=outlet,
+    )
+
+
+# --- 1. the title's trailing outlet segment ---------------------------------------------
+
+
+def test_a_trailing_outlet_segment_goes() -> None:
+    title, edits = trim_title(
+        "Is the AI party over after a week from hell? | BBC News", source="YouTube BBCNews"
+    )
+    assert title == "Is the AI party over after a week from hell?"
+    assert [edit.kind for edit in edits] == ["outlet"]
+
+
+def test_a_slug_and_a_masthead_are_one_outlet() -> None:
+    title, _ = trim_title(
+        "Tesla is inviting people to buy a Cybercab | The Verge", outlet="theverge"
+    )
+    assert title == "Tesla is inviting people to buy a Cybercab"
+    assert same_display_name("The Verge", "theverge") is True
+
+
+def test_a_segment_that_is_not_the_outlet_stays() -> None:
+    title, edits = trim_title("Part 2 | Lantern Season", outlet="theverge")
+    assert title == "Part 2 | Lantern Season" and edits == ()
+
+
+def test_trailing_hashtags_go() -> None:
+    title, edits = trim_title(
+        "How do computer servers work? #Microsoft #BBCNews", source="YouTube BBCNews"
+    )
+    assert title == "How do computer servers work?"
+    assert [edit.kind for edit in edits] == ["hashtags"]
+
+
+def test_a_real_title_with_a_dash_is_not_trimmed() -> None:
+    title = "Winudf \u2013 DVD / BluRay driver for DOS, Windows 1.x \u2013 3x / 95 / 98 / ME"
+    assert trim_title(title, source="hnrss")[0] == title
+
+
+# --- 2. the excerpt starts after the deck ------------------------------------------------
+
+
+def test_the_body_starts_after_a_deck_it_repeats() -> None:
+    first = "Against Against Handover is a phrase I keep hearing. It means something."
+    raw = [{"kind": "paragraph", "text": first}, {"kind": "paragraph", "text": "Copy."}]
+    blocks = cleaned(raw).blocks
+    printed = deck("Against Against Handover", blocks)
+    rest = dedeck(blocks, printed)
+    assert printed == "Against Against Handover"
+    assert rest[0].text == "is a phrase I keep hearing. It means something."
+
+
+def test_a_paragraph_that_is_only_the_deck_goes() -> None:
+    said = "The harbour board met on Tuesday."
+    raw = [{"kind": "paragraph", "text": said}, {"kind": "paragraph", "text": "Copy."}]
+    blocks = cleaned(raw).blocks
+    assert [block.text for block in dedeck(blocks, said)] == ["Copy."]
+
+
+def test_a_deck_the_body_never_repeats_is_kept() -> None:
+    blocks = cleaned([{"kind": "paragraph", "text": "Other words entirely."}]).blocks
+    assert [block.text for block in dedeck(blocks, "A standfirst")] == ["Other words entirely."]
+
+
+# --- 3. the source's own name -----------------------------------------------------------
+
+
+def test_a_source_name_the_plugin_states_is_the_fact() -> None:
+    body = [{"kind": "paragraph", "text": "Copy."}]
+    facts = build_facts(version({"source_name": "BBC News", "body": body}, title="T"))
+    assert facts.source_name == "BBC News"
+
+
+def test_without_a_stated_name_the_stored_name_is_used() -> None:
+    facts = build_facts(
+        version({"body": [{"kind": "paragraph", "text": "Copy."}]}, title="T", outlet="hnrss")
+    )
+    assert facts.source_name == "hnrss"
+
+
+# --- 4. a picture that could not be fetched carries a mark ------------------------------
+
+
+def test_a_missing_picture_says_so() -> None:
+    picture = sized(url="https://cdn.test/a.jpg", missing=True)
+    assert picture is not None and picture.missing is True
+    assert sized(url="https://cdn.test/b.jpg").missing is False  # type: ignore[union-attr]
+
+
+def test_a_missing_picture_reaches_the_facts() -> None:
+    facts = build_facts(
+        version(
+            {
+                "body": [
+                    {"kind": "paragraph", "text": "Copy."},
+                    {"kind": "image", "url": "https://cdn.test/gone.jpg", "missing": True},
+                ]
+            },
+            title="T",
+        )
+    )
+    pictures = [block.picture for block in facts.body if block.kind == "image"]
+    assert pictures and pictures[0] is not None and pictures[0].missing is True
+    assert facts.body[1].kind == "image", "the mark is stated; flow decides whether to draw"
+
+
+@pytest.mark.parametrize("name", ["theverge", "pewdiepie", "astralcodexten", "hnrss", "feeds"])
+def test_no_site_name_is_written_in_the_rules(name: str) -> None:
+    """The rules read a name from the record; none of these labels appears in the module."""
+    from pathlib import Path
+
+    rules = Path(__file__).resolve().parents[1] / "app" / "curated" / "facts" / "titles.py"
+    source = rules.read_text().casefold()
+    assert name not in source

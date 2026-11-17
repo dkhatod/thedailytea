@@ -311,6 +311,7 @@ def sized(
     focus_x: Any = None,
     focus_y: Any = None,
     colour: Any = None,
+    missing: Any = False,
 ) -> Picture | None:
     """A picture from a URL, sized by its stated pixels or else by its own filename.
 
@@ -331,6 +332,8 @@ def sized(
         "focus_y": _unit(focus_y),
     }
     kept: dict[str, Any] = {name: value for name, value in measured.items() if value is not None}
+    if missing is True:
+        kept["missing"] = True
     tint = colour if isinstance(colour, str) and HEX_COLOUR.match(colour) else None
     if tint is not None:
         kept["colour"] = tint
@@ -405,6 +408,7 @@ def lead_picture(payload: Any) -> Picture | None:
         focus_x=image.get("focus_x"),
         focus_y=image.get("focus_y"),
         colour=image.get("colour"),
+        missing=image.get("missing"),
     )
 
 

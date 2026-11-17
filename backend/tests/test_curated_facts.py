@@ -294,8 +294,9 @@ def test_a_body_of_no_words_has_no_length() -> None:
 
 def test_words_are_counted_per_block_so_a_preview_can_be_priced() -> None:
     facts = build_facts(version("rss", rss()))
+    # The summary paragraph is the deck now, so the body starts after it (round 7).
+    assert facts.deck == "A second boat joins the morning run."
     assert [block.words for block in facts.body] == [
-        count_words("A second boat joins the morning run."),
         count_words("Tickets stay the same."),
         0,
     ]
@@ -780,7 +781,7 @@ def test_a_picture_with_no_stated_size_has_none() -> None:
 
 def test_a_body_picture_is_a_picture_of_its_own() -> None:
     facts = build_facts(version("rss", rss()))
-    block = facts.body[2]
+    block = facts.body[1]
     assert block.picture is not None
     assert block.picture.url == "https://ichef.bbci.co.uk/news/800/cpsprodpb/abc.jpg"
 
@@ -856,11 +857,16 @@ def test_every_fact_names_the_version_it_came_from() -> None:
     assert facts.schema_version == "1"
 
 
-def test_a_deck_is_the_source_copy_the_body_does_not_already_print() -> None:
-    """The first paragraph is the summary 23 of 27 times; printing both repeats it."""
-    assert build_facts(version("rss", rss())).deck is None
+def test_a_deck_prints_and_the_body_starts_after_it() -> None:
+    """The first paragraph is the summary 23 of 27 times, so the deck prints and the copy
+    does not say it again (the mixed mockup's rule; DK0402 round 7)."""
+    printed = build_facts(version("rss", rss()))
+    assert printed.deck == "A second boat joins the morning run."
+    assert printed.body[0].text != printed.deck
     payload = substack(summary="A one-line standfirst the body never repeats.")
-    assert build_facts(version("substack", payload)).deck == payload["summary"]
+    kept = build_facts(version("substack", payload))
+    assert kept.deck == payload["summary"]
+    assert kept.body[0].text.startswith("The harbour")
 
 
 def test_the_built_facts_are_a_contract_model() -> None:

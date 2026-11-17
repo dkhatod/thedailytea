@@ -713,7 +713,7 @@ def extent(body: Body, summary: str, *, whole: bool | None) -> TextExtent:
 
 
 def deck(summary: str, blocks: list[BodyBlock]) -> str | None:
-    """The source's summary, when the body does not already open with it.
+    """The source's summary, as the deck the paper prints above the body.
 
     A summary that is the page's frame is no summary: on live 2026-11-16 a feed handed
     "<title> - Ars Technica Skip to content Ars Technica home Sections Forum Subscribe
@@ -722,10 +722,48 @@ def deck(summary: str, blocks: list[BodyBlock]) -> str | None:
     text = " ".join(prose(summary).split())
     if not text or page_chrome(text) or _polluted(text):
         return None
-    opening = _opening(blocks)
-    if opening and (opening.startswith(text) or text.startswith(opening)):
-        return None
     return text
+
+
+def dedeck(blocks: list[BodyBlock], deck_text: str | None) -> list[BodyBlock]:
+    """The body with the deck's own words taken off its first paragraph.
+
+    A source hands its summary as the deck and opens the copy with the same sentence, so
+    printing both says it twice (the mixed mockup: "Audrey Hobert: The Art of Observation",
+    "Against Against Handover"). The deck prints and the excerpt starts after it. No word is
+    lost, so nothing is recorded: every word still prints, once.
+
+    The comparison is on words as a reader sees them, so a hyphen on one side of a line
+    break is not a difference ("co-writing" and "co writing" are two words both ways).
+    """
+    if not deck_text or not blocks:
+        return blocks
+    wanted = _comparable(deck_text).split()
+    first = blocks[0]
+    if not wanted or first.kind != "paragraph":
+        return blocks
+    said = _comparable(first.text).split()
+    if len(said) < len(wanted):
+        return blocks[1:] if said == wanted[: len(said)] else blocks
+    if said[: len(wanted)] != wanted:
+        return blocks
+    rest = _after_words(first.text, len(wanted))
+    if not rest or page_chrome(rest) or promotion_kind(rest) is not None:
+        # What is left after the deck is the page's own line ("… share it in our newsletter"):
+        # the deck prints the words, and the plug does not.
+        return blocks[1:]
+    remainder = BodyBlock(kind="paragraph", text=rest, words=block_words("paragraph", rest, []))
+    return [remainder, *blocks[1:]]
+
+
+def _after_words(text: str, count: int) -> str:
+    """The text after its first `count` words as a reader counts them, or "" when none left."""
+    seen = 0
+    for index, word in enumerate(text.split()):
+        seen += len(_comparable(word).split())
+        if seen >= count:
+            return " ".join(text.split()[index + 1 :]).lstrip(" \t,;:-\u2013\u2014|")
+    return ""
 
 
 #: The longest a briefing row's line may be, in characters: one line of a desk page.
@@ -921,6 +959,7 @@ def _picture(entry: dict[str, Any]) -> Picture | None:
         contrast=entry.get("contrast"),
         focus_x=entry.get("focus_x"),
         focus_y=entry.get("focus_y"),
+        missing=entry.get("missing"),
     )
 
 
