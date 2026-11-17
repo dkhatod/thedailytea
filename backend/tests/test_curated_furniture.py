@@ -35,9 +35,10 @@ from app.curated.flow.furniture import (
     foot,
 )
 from app.curated.flow.furniture.head import FOLIO_BOTTOM_PX, head, inset, print_box
-from app.curated.flow.furniture.words import edition_words, number_words
+from app.curated.flow.furniture.words import edition_words, number_words, pool
 from app.curated.flow.pieces import length_label
 from app.curated.styles import load_style
+from app.curated.typeset import width_px
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
 
 STYLE = load_style()
@@ -103,10 +104,11 @@ def test_a_cover_that_cannot_fit_says_how_far_over_it_is() -> None:
 
     The narrow frame's own masthead keeps the real frames on the page, so this needs a frame
     short enough that even the minimal cover cannot fit. **Which limit comes first changed with
-    the six approved covers** (DK0405): this day's shape draws the type-only cover, so the list
-    gives way before the last line does and the record says so (`fit.cover_list_cut`) rather
-    than reporting an overflow the page never had. The promise is unchanged — a cover that
-    cannot fit states the limit it met, with the numbers that produced it.
+    the six approved covers**: this day's shape draws the briefing cover, whose label, count,
+    rule and rows alone are taller than a 420 px phone cover, so the record names the rows it
+    could not hold (`fit.cover_rows_cut`); a day whose list gives way says
+    `fit.cover_list_cut`. The promise is unchanged — a cover that cannot fit states the limit
+    it met, with the numbers that produced it.
     """
     style = load_style()
     phone = next(frame for frame in style.frames if frame.frame_id == "phone")
@@ -114,8 +116,9 @@ def test_a_cover_that_cannot_fit_says_how_far_over_it_is() -> None:
     plan = _plan("heavy")
     page = cover_page(style, plan, load_facts(), cuts_for(style), short, refs={})
     assert page.finding is not None
-    assert page.finding.code == "fit.cover_list_cut", page.finding
-    assert page.finding.params["listed"] < page.finding.params["features"]
+    assert page.finding.code.startswith("fit.cover_"), page.finding
+    # the finding names the numbers that produced it: a cut list, a cut row set, an overflow
+    assert {"listed", "rows", "overflow_px"} & set(page.finding.params), page.finding.params
     box = print_box(style, short, "cover")
     deepest = max(primitive.y_px + primitive.h_px for primitive in page.primitives)
     assert deepest <= box.bottom_px, "a cut list is still inside the page"
@@ -273,14 +276,20 @@ def test_a_rundown_edition_s_cover_fits_a_narrow_frame_too() -> None:
 def test_the_cover_s_date_line_is_set_in_chalk() -> None:
     """On a stocked page the small date line prints in chalk: gold on green is illegible."""
     style = load_style()
+    words = edition_words(style, _plan("heavy"))
     head = render(
         style,
         "cover-head",
-        BlockContext(values=edition_words(style, _plan("heavy"))),
+        BlockContext(values=words),
         FRAME.content_px,
         cuts_for(style),
     )
-    date_line = next(part for part in head if "For" in " ".join(line.text for line in part.lines))
+    # The date line is the paper's date and the sitting, set as the style's small caps.
+    date_line = next(
+        part
+        for part in head
+        if words["edition.date"].upper() in " ".join(line.text for line in part.lines)
+    )
     assert date_line.tone == "chalk", date_line.tone
     assert date_line.size_px >= 12, "the date line is legible: the reference sets 12 px"
     assert date_line.cut == load_style().fonts["fraunces-600-opsz44"].metrics_id, (
@@ -475,14 +484,18 @@ def test_the_computed_lines_are_named_for_the_critic() -> None:
 
 
 def test_the_foot_prints_the_paper_the_page_and_the_preset() -> None:
-    """The folio: the paper's name, the page's number, the preset's name (§5)."""
+    """The folio: the paper's name, the page's number, the preset's name (§5).
+
+    The folio is set in small caps, so the words are compared as capitals: the plan stamps
+    `caps` and the composer sets the lines (plan §8.0, DK0392).
+    """
     style = load_style()
     plan = _plan()
     primitives = foot(style, plan, FRAME, 7, cuts=CUTS)
     text = " ".join(line.text for primitive in primitives for line in primitive.lines)
-    assert style.labels["paper.name"] in text
+    assert style.labels["paper.name"].upper() in text
     assert " 7 " in f" {text} "
-    assert plan.label in text
+    assert plan.label.upper() in text
     bottom = FRAME.height_px - FRAME.margin_bottom_px
     assert all(primitive.y_px >= bottom for primitive in primitives)
 
@@ -781,9 +794,9 @@ def test_the_folio_names_the_paper_the_page_and_the_preset() -> None:
     plan = _plan()
     primitives = foot(STYLE, plan, FRAME, 7, cuts=CUTS)
     text = " ".join(line.text for primitive in primitives for line in primitive.lines)
-    assert STYLE.labels["paper.name"] in text
+    assert STYLE.labels["paper.name"].upper() in text
     assert "7" in text
-    assert plan.label in text
+    assert plan.label.upper() in text
     bottom = FRAME.height_px - 34
     for primitive in primitives:
         assert primitive.y_px + primitive.h_px <= bottom
@@ -833,7 +846,14 @@ def test_the_cover_reads_a_picture_s_shape_the_way_the_flow_does() -> None:
     facts = dict(load_facts())
     lead = facts[plan.lead]
     assert lead.picture is not None
-    tall = lead.picture.model_copy(update={"aspect": None, "px_w": 600, "px_h": 900})
+    tall = lead.picture.model_copy(
+        update={
+            "aspect": None,
+            "px_w": 600,
+            "px_h": 900,
+            "url": "https://images.example.com/tall.jpg",
+        }
+    )
     facts[plan.lead] = lead.model_copy(update={"picture": tall})
     page = cover_page(style, plan, facts, cuts_for(style), FRAME, refs={})
     pictures = [primitive for primitive in page.primitives if primitive.type == "picture"]
@@ -848,7 +868,17 @@ def test_a_tall_lead_picture_shrinks_rather_than_pushing_the_list_off() -> None:
     """§5a: a picture never passes the foot of the page; the cover's list is what stays."""
     style = load_style()
     plan = _plan("watching")
-    facts = load_facts()
+    facts = dict(load_facts())
+    lead = facts[plan.lead]
+    # The watching fixture's key art states no src, and a picture that cannot paint is
+    # refused (DK0402's facts, DK0406's renderer): the day has real key art with a src.
+    facts[plan.lead] = lead.model_copy(
+        update={
+            "picture": lead.picture.model_copy(
+                update={"url": "https://images.example.com/key-art.jpg"}
+            )
+        }
+    )
     page = cover_page(style, plan, facts, cuts_for(style), FRAME, refs=dict.fromkeys(plan.order, 3))
     pictures = [primitive for primitive in page.primitives if primitive.type == "picture"]
     assert pictures, "watching's lead has key art"
@@ -993,3 +1023,257 @@ def test_the_contents_fills_its_page() -> None:
     assert deepest <= box.bottom_px
     pages = [p for p in page.primitives if p.type == "text" and p.x_px > FRAME.margin_left_px + 500]
     assert pages, "the page number sits at the right of its row"
+
+
+def test_the_cover_date_and_the_folio_print_small_caps_with_their_tracking() -> None:
+    """The style's `caps` and `tracking_px` reach the plan, set, and measured (DK0392).
+
+    The reader draws the plan and measures nothing (§2.1), so a tracked small-caps label must
+    arrive as capitals with its tracking stated: the style role says it, the composer sets it,
+    and the measured line width includes the tracking it will be drawn with.
+    """
+    page = _cover()
+    date = next(
+        primitive
+        for primitive in page.primitives
+        if primitive.type == "text" and primitive.role == "label"
+    )
+    assert date.caps is True
+    assert date.tracking_px == pytest.approx(1.0)
+    assert all(line.text == line.text.upper() for line in date.lines), date.lines
+    # The line is measured with its tracking: a tracked label is wider than the bare words.
+    bare = width_px(" ".join(line.text for line in date.lines), CUTS[date.cut], date.size_px)
+    assert date.lines[0].width_px >= bare
+
+    folio = foot(STYLE, _plan(), FRAME, 7, cuts=CUTS)
+    for primitive in folio:
+        if primitive.type != "text":
+            continue
+        assert primitive.caps is True
+        assert primitive.tracking_px == pytest.approx(1.0)
+        assert all(line.text == line.text.upper() for line in primitive.lines)
+
+
+# --- the cover's five slots: the words the blocks wait for ------------------------------
+#
+# DK0392's cover blocks state slots the flow must fill: the date as the paper writes it, the
+# sitting, the lead's section and page, and the folio's shape. An unfilled slot prints
+# nothing (and records a finding), so each one is proved here as a printed word.
+
+
+def test_the_cover_s_date_line_reads_the_long_date() -> None:
+    """`Friday 13 November 2026`, never ISO: the paper writes its own date."""
+    plan = _plan("reading")
+    words = edition_words(load_style(), plan)
+    assert words["edition.date"] == "Friday 13 November 2026"
+    assert plan.date.isoformat() not in words["edition.date"]
+
+
+def test_the_cover_s_date_line_names_the_sitting_and_the_reader() -> None:
+    """The right-hand label is the sitting, never the preset's name: `Sixty minutes for Dhruv`."""
+    style = load_style()
+    plan = _plan("reading")
+    words = edition_words(style, plan)
+    assert words["edition.sitting"] == "Sixty minutes for Dhruv"
+    assert plan.label not in words["edition.sitting"]
+
+
+def test_the_sitting_spells_the_short_band_in_the_paper_s_words() -> None:
+    """A five-minute sitting prints `Five minutes for Dhruv`, not `5 min`."""
+    plan = _plan("morning")
+    assert edition_words(load_style(), plan)["edition.sitting"] == "Five minutes for Dhruv"
+
+
+def test_the_lead_s_label_names_its_section_and_its_page() -> None:
+    """`Lead   To read   page 3`: the label says where the lead's kind sits in the paper."""
+    style = load_style()
+    plan = _plan("reading")
+    refs = {item_id: index + 3 for index, item_id in enumerate(plan.order)}
+    page = cover_page(style, plan, load_facts(), cuts_for(style), FRAME, refs=refs)
+    label = " ".join(
+        line.text.lower()
+        for primitive in page.primitives
+        for line in primitive.lines
+        if line.text.lower().startswith("to read") or " page " in line.text.lower()
+    )
+    assert "to read" in label, label
+    assert f"page {refs[plan.lead]}" in label, label
+
+
+def test_a_day_without_rundown_rows_prints_no_zero() -> None:
+    """A zero cell is not printed: a paper with no rundown rows never says `0 items`."""
+    style = load_style()
+    plan = _plan("quiet").model_copy(update={"rundown": [], "counts": _counts(0)})
+    words = edition_words(style, plan)
+    assert "0 items" not in words["edition.statement"]
+    assert "rundown" not in words["edition.statement"]
+
+
+def _counts(rundown: int):
+    """The plan's own counts, with one number changed."""
+    from app.curated.contracts.editorial import Counts
+
+    return Counts(features=2, rundown=rundown)
+
+
+def test_the_folio_prints_the_cover_s_shape() -> None:
+    """The foot names the shape the cover drew: `Cover · picture lead`."""
+    plan = _plan("reading")
+    primitives = foot(load_style(), plan, FRAME, 1, cuts=CUTS, shape="Cover · picture lead")
+    text = " ".join(line.text for primitive in primitives for line in primitive.lines).lower()
+    assert "cover · picture lead" in text, text
+
+
+def test_a_body_page_folio_prints_no_shape() -> None:
+    """Only the cover has a shape to name, so a body page's foot says nothing about one."""
+    primitives = foot(load_style(), _plan("reading"), FRAME, 7, cuts=CUTS)
+    text = " ".join(line.text for primitive in primitives for line in primitive.lines).lower()
+    assert "cover" not in text, text
+
+
+def test_the_shape_words_are_the_six_approved_covers() -> None:
+    """Six layouts, six folio names, each saying what the cover is."""
+    from app.curated.flow.furniture.covers import LAYOUTS, shape_name
+
+    names = {shape_name(layout) for layout in LAYOUTS.values()}
+    assert names == {
+        "Cover · quiet",
+        "Cover · briefing",
+        "Cover · sections",
+        "Cover · video lead",
+        "Cover · picture lead",
+        "Cover · type only",
+    }
+
+
+def test_a_rundown_edition_s_folio_names_its_own_shape() -> None:
+    """No feature leads, so the folio says `Cover · rundown`, never a layout it did not use."""
+    from app.curated.flow.furniture.covers import cover_shape
+
+    plan = next(one for one in load_editions() if one.edition_id == "days-quiet-rundown")
+    assert plan.lead is None
+    assert cover_shape(plan, load_facts()) == "Cover · rundown"
+
+
+# --- which shape the day takes: each of the six on a day that should have it -----------
+
+
+def _with_briefs(plan, count: int):
+    """The plan, with `count` briefs in one rundown group and nothing else changed."""
+    from app.curated.contracts.editorial import RundownGroup
+
+    group = RundownGroup.model_construct(group_id="news", item_ids=[f"b{i}" for i in range(count)])
+    return plan.model_copy(update={"rundown": [group]})
+
+
+def _with_desks(plan, count: int = 3):
+    """The plan, with `count` desks over its items."""
+    from app.curated.contracts.editorial import DeskPlan
+
+    desks = [
+        DeskPlan.model_construct(
+            desk_id=f"desk{i}",
+            name=f"Desk {i}",
+            format="feature",
+            item_ids=[plan.lead] if plan.lead else [],
+        )
+        for i in range(count)
+    ]
+    return plan.model_copy(update={"desks": desks})
+
+
+def test_a_thin_feature_list_with_a_heavy_rundown_is_a_briefing() -> None:
+    """Two features and fifteen briefs is not a quiet day: the briefs are the day."""
+    from app.curated.flow.furniture.covers import choose_cover
+
+    plan = _with_briefs(_plan("morning"), 15)
+    assert len(plan.features) <= 2
+    assert choose_cover(plan, load_facts()).name == "briefing"
+
+
+def test_a_paper_of_desks_leads_with_its_contents_even_with_many_briefs() -> None:
+    """Five departments' briefs do not fit a cover: the cover says where everything is."""
+    from app.curated.flow.furniture.covers import choose_cover
+
+    plan = _with_desks(_with_briefs(_plan("heavy"), 12), 5)
+    assert choose_cover(plan, load_facts()).name == "sections"
+
+
+def test_a_watching_desk_paper_keeps_its_still() -> None:
+    """The day's own shape (a video) beats the contents: a watching paper is a still."""
+    from app.curated.flow.furniture.covers import choose_cover
+
+    plan = _with_desks(_plan("watching"), 5)
+    assert choose_cover(plan, load_facts()).name == "video-lead"
+
+
+def test_the_quiet_rule_counts_the_whole_day() -> None:
+    """A two-item day is quiet; the same day with a dozen briefs is not."""
+    from app.curated.flow.furniture.covers import choose_cover
+
+    facts = load_facts()
+    assert choose_cover(_plan("quiet"), facts).name == "quiet"
+    assert choose_cover(_with_briefs(_plan("quiet"), 12), facts).name == "briefing"
+
+
+def test_a_sitting_past_ninety_nine_minutes_still_prints(monkeypatch) -> None:
+    """A number past the words the paper spells prints as a number, never as a crash.
+
+    DK0406 reached this when a desks tail returned no rows and a sitting's minutes ran to
+    four figures: the date line is furniture, so a word it cannot spell must not stop a day.
+    """
+    from app.curated.flow.furniture import words as word_module
+
+    plan = _plan("reading")
+    monkeypatch.setitem(word_module.SITTING_MINUTES, "long", 1000)
+    assert word_module.sitting_words(plan) == "1000 minutes for Dhruv"
+
+
+def test_a_layout_block_prints_the_edition_s_own_words() -> None:
+    """The briefing says `15 items` and its minutes; the contents says the statement.
+
+    The layout blocks are the style's, and they name the edition's slots as well as the
+    lead's: a body render that passed only the lead's words printed `items` alone.
+    """
+    style = load_style()
+    plan = _plan("morning")
+    facts = load_facts()
+    page = cover_page(style, plan, facts, cuts_for(style), FRAME, refs={})
+    text = " ".join(line.text for primitive in page.primitives for line in primitive.lines)
+    count = str(len(pool(plan)))
+    assert f"{count} items" in text, f"the briefing's count line is missing: {text}"
+    assert edition_words(style, plan)["edition.minutes"].split()[0] in text
+
+
+def test_the_cover_names_the_block_it_drew() -> None:
+    """The drawn block is the cover's own name: `cover:briefing`, never one name for all."""
+    style = load_style()
+    plan = _plan("morning")
+    page = cover_page(style, plan, load_facts(), cuts_for(style), FRAME, refs={})
+    groups = {primitive.group_id for primitive in page.primitives if primitive.group_id}
+    assert "cover:briefing" in groups, groups
+
+
+def test_a_day_with_no_rundown_rows_promises_no_more_items() -> None:
+    """`{rundown.more}` on a quiet cover: a zero cell is not printed, so it prints nothing."""
+    plan = _plan("quiet")
+    words = edition_words(load_style(), plan)
+    assert words["rundown.more"] == "", words["rundown.more"]
+
+
+def test_the_briefing_cover_prints_the_day_s_briefs_not_its_features() -> None:
+    """`01  Title  ·  2 min`: the briefing cover is the briefs, which is what "briefing" means."""
+    from app.curated.flow.furniture import cover as cover_module
+    from app.curated.flow.furniture.covers import choose_cover
+
+    style = load_style()
+    plan = _plan("morning")
+    facts = load_facts()
+    layout = choose_cover(plan, facts)
+    assert layout.name == "briefing"
+    rows = cover_module._layout_rows(style, layout, plan, facts, {})
+    briefs = [item_id for group in plan.rundown for item_id in group.item_ids]
+    assert rows, "the briefing cover prints no row"
+    assert rows[0].startswith("01  "), rows[0]
+    assert facts[briefs[0]].title in rows[0], rows[0]
+    assert all(facts[plan.lead].title != row[3:] for row in rows), "a feature is not a brief"

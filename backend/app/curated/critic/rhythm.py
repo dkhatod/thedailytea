@@ -20,7 +20,10 @@ anything else, such as an end panel. The kinds are the owner's, not the composer
 **The five checks**, one `RuleRow` per failure (`kind = limit`), against the spread's pages:
 
 1. `rhythm.dominance`: the largest block's area is at least ``DOMINANCE`` times the next
-   largest. A spread of one block passes: there is nothing to mix with.
+   largest. A spread of one block passes: there is nothing to mix with. A block that alone
+   fills a page's body box is dominant by construction — the squint sees a pageful against
+   a hero as one mass whatever their ratio — so the check passes it too, and a block that
+   stops short of its page's body box reports its ``body_fill`` share in the finding.
 2. `rhythm.cast_sizes`: with two or more supporting blocks, they fall into at least two
    size bands relative to the dominant block (``SIZE_BANDS``). One supporting block passes:
    a thin cast is not a monotone cast.
@@ -72,7 +75,7 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive
 from app.curated.contracts.style import Frame
 
-from .geometry import boxes_of, column_bottoms, column_spans, page_content
+from .geometry import Box, boxes_of, column_bottoms, column_spans, head_band, page_content
 from .rules.base import RuleRow
 
 #: The kinds of piece a spread can carry. The measure's own vocabulary, not a contract's.
@@ -109,6 +112,12 @@ FRONT_MATTER = ("cover", "contents", "back-cover")
 
 #: Roles that are furniture: they carry no piece and are not measured.
 FURNITURE = ("masthead", "folio", "rule")
+
+#: Group stems that name furniture. The running head is furniture by name rather than by
+#: role, because a primitive's roles have none for it: the compositor stamps the head with a
+#: group (`flow.book.RUNNING_HEAD_GROUP` is `head:page`) and this judge reads the stamp, so a
+#: head never becomes a piece the measure can call dominant.
+FURNITURE_GROUPS = ("head", "running-head")
 
 
 @dataclass(frozen=True)
@@ -282,13 +291,22 @@ def blocks_of(page: Page) -> tuple[Block, ...]:
 
 
 def _furniture(primitive: Primitive) -> bool:
-    """A masthead, a folio or a rule carries no piece of the edition."""
+    """A masthead, a folio, a rule or the running head carries no piece of the edition.
+
+    The running head comes from the compositor stamped with a group (`running-head:<n>`),
+    because a primitive's role has none for it; this judge reads the stamp, so a name that
+    has furniture in it never becomes a piece the measure can call dominant.
+    """
     return (
         primitive.item_id is None
         and primitive.picture_item_id is None
-        and primitive.group_id is None
-        and primitive.role in FURNITURE
+        and (primitive.role in FURNITURE or _stem(primitive.group_id) in FURNITURE_GROUPS)
     )
+
+
+def _stem(group_id: str | None) -> str:
+    """A group id's stem: `head:2` is a running head, `desk:news` a desk."""
+    return group_id.split(":", 1)[0] if group_id else ""
 
 
 def _key(primitive: Primitive) -> tuple[str, str] | None:
@@ -403,16 +421,19 @@ def _checks(
     first_n = pages[0].n
     failures: list[RuleRow] = []
     ranked = sorted(blocks, key=lambda one: one.area_px, reverse=True)
-    if len(ranked) >= 2 and ranked[0].area_px < DOMINANCE * ranked[1].area_px:
-        failures.append(
-            _fail(
-                "rhythm.dominance",
-                first_n,
-                largest=ranked[0].area_px,
-                next_largest=ranked[1].area_px,
-                wanted=DOMINANCE,
-            )
-        )
+    if (
+        len(ranked) >= 2
+        and ranked[0].area_px < DOMINANCE * ranked[1].area_px
+        and not _pageful(ranked, pages, frame)
+    ):
+        finding: dict[str, int | float] = {
+            "largest": ranked[0].area_px,
+            "next_largest": ranked[1].area_px,
+            "wanted": DOMINANCE,
+        }
+        if frame is not None:
+            finding["body_fill"] = round(_body_fill(ranked[0], pages, frame), 2)
+        failures.append(_fail("rhythm.dominance", first_n, **finding))
     cast = ranked[1:]
     if len(cast) >= 2 and len({_band(one.area_px / ranked[0].area_px) for one in cast}) < 2:
         failures.append(_fail("rhythm.cast_sizes", first_n, cast=len(cast), sizes=1, wanted=2))
@@ -436,6 +457,46 @@ def _checks(
     if frame is not None:
         failures += _empty_cells(pages, frame)
     return tuple(failures)
+
+
+def _pageful(ranked: Sequence[Block], pages: Sequence[Page], frame: Frame | None) -> bool:
+    """Whether the largest block alone fills a page's body box: the squint's own dominant.
+
+    `alone` is the second clause: a spread that prints two pagefuls is a tie, and a tie is
+    not a dominant, so the area rule decides that spread. Without the frame the body box is
+    unknown, and the check falls back to the ratio.
+    """
+    if frame is None or len(ranked) < 2:
+        return False
+    shares = [_body_fill(one, pages, frame) for one in ranked]
+    return shares[0] >= FILL_SHARE and all(share < FILL_SHARE for share in shares[1:])
+
+
+def _body_fill(block: Block, pages: Sequence[Page], frame: Frame) -> float:
+    """How much of its page's body box one block covers, in `[0, 1]`."""
+    page = next((one for one in pages if one.n == block.page_n), None)
+    if page is None:
+        return 0.0
+    body = _body_box(frame, page)
+    width = min(block.x_px + block.w_px, body.right) - max(block.x_px, body.x)
+    height = min(block.y_px + block.h_px, body.bottom) - max(block.y_px, body.y)
+    if width <= 0 or height <= 0:
+        return 0.0
+    return (width * height) / (body.w * body.h)
+
+
+def _body_box(frame: Frame, page: Page) -> Box:
+    """The box the flow pours into: the page's content below its running head.
+
+    `geometry.page_content` starts at the page's inset, which a page that prints a running
+    head spends on the head: a block that fills its page reaches the foot below the head, so
+    the body box ends where the head does.
+    """
+    content = page_content(frame, page)
+    head = head_band(frame, page)
+    if head is None:
+        return content
+    return Box(content.x, head.bottom, content.w, content.bottom - head.bottom)
 
 
 def _band(share: float) -> int:

@@ -12,7 +12,7 @@ from __future__ import annotations
 import pytest
 
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive
-from app.curated.critic.geometry import column_spans, page_content
+from app.curated.critic.geometry import Box, column_spans, head_band, page_content
 from app.curated.critic.rhythm import (
     BAND_LINES,
     DOMINANCE,
@@ -344,3 +344,83 @@ def test_a_spread_with_one_block_is_reported_not_failed() -> None:
     spread: Spread = spreads_of(plan)[0]
     assert checks_of(spread) == ()
     assert spread.single
+
+
+#: The `[full-article page][department page]` spread DK0406's diagnosis named: the biggest
+#: piece a full page can hold (the body box, 646 x 810 on a4) against the biggest a hero can
+#: be (646 x 514). Their ratio is 1.57, so the area rule alone can never pass this spread.
+def _pageful_article(share: float) -> PagePlan:
+    """A spread whose first page is one article filling `share` of the page's body box."""
+    head = head_band(FRAME, page(1, [], role="body", section="lead"))
+    content = page_content(FRAME, page(1, [], role="body", section="lead"))
+    flow = Box(content.x, head.bottom, content.w, content.bottom - head.bottom)
+    lead = text(
+        flow.x,
+        flow.y,
+        w=flow.w,
+        h=round(flow.h * share),
+        words="the day's article",
+        item_id="lead-1",
+        block_index=0,
+    )
+    hero = text(74, 107, w=646, h=514, words="a hero", item_id="hero-1", block_index=0)
+    brief = text(74, 640, w=646, h=60, words="a brief", item_id="row-1")
+    return plan_of(
+        [
+            page(1, [lead], role="body", section="lead"),
+            page(2, [hero, brief], role="body", section="briefing"),
+        ]
+    )
+
+
+def test_a_block_that_alone_fills_a_page_is_dominant_by_construction() -> None:
+    """The squint's own reading: one pageful against a hero is one dominant, not a tie."""
+    spread = spreads_of(_pageful_article(1.0), frame=FRAME)[0]
+    ranked = sorted(spread.blocks, key=lambda one: one.area_px, reverse=True)
+    assert ranked[0].area_px < DOMINANCE * ranked[1].area_px, "the ratio alone would fail"
+    assert "rhythm.dominance" not in spread.codes
+
+
+def test_a_block_that_stops_short_of_its_body_box_still_needs_the_ratio() -> None:
+    """Two thirds of a page is not a pageful: the check fails and names the shortfall."""
+    spread = spreads_of(_pageful_article(0.6), frame=FRAME)[0]
+    dominance = [row for row in spread.failures if row.code == "rhythm.dominance"]
+    assert len(dominance) == 1
+    assert dominance[0].params["wanted"] == DOMINANCE
+    assert dominance[0].params["body_fill"] == pytest.approx(0.6, abs=0.02)
+
+
+def test_two_pagefuls_are_a_tie_and_the_ratio_still_decides() -> None:
+    """Both pages full of one piece each: nobody is dominant, so the area rule speaks."""
+    head = head_band(FRAME, page(1, [], role="body", section="lead"))
+    content = page_content(FRAME, page(1, [], role="body", section="lead"))
+    height = content.bottom - head.bottom
+    pages = [
+        page(
+            n,
+            [text(content.x, head.bottom, w=content.w, h=height, words="a page", item_id=f"i{n}",
+                  block_index=0)],
+            role="body",
+            section="lead",
+        )
+        for n in (1, 2)
+    ]
+    spread = spreads_of(plan_of(pages), frame=FRAME)[0]
+    assert "rhythm.dominance" in spread.codes
+
+
+def test_a_group_stamped_running_head_is_named_furniture() -> None:
+    """The compositor stamps the running head (`head:page`); it is still not a piece."""
+    head = text(
+        74,
+        32,
+        w=646,
+        h=24,
+        role="heading",
+        words="News",
+        group_id="head:page",
+    )
+    body = text(74, 107, w=646, h=200, words="the body", item_id="lead-1", block_index=0)
+    pieces = blocks_of(page(1, [head, body], role="body", section="lead"))
+    assert [piece.item_id for piece in pieces] == ["lead-1"]
+    assert all(piece.kind == "article" for piece in pieces)

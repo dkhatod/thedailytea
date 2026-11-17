@@ -27,7 +27,7 @@ from ..pieces import item_words
 from .covers import CoverLayout, choose_cover
 from .head import PageBox, print_box
 from .page import blank, other_features, own, render, stack, written
-from .words import edition_words, fact
+from .words import edition_words, fact, section_of
 
 
 def _for_kind(style: Style, block: str, item: ItemFacts) -> str:
@@ -73,16 +73,25 @@ def cover_page(
         lead = lead.model_copy(update={"picture": None})
     room = box.height_px
     head = _head(style, plan, facts, frame, cuts)
-    body = render(
-        style,
-        _lead_block(style, layout, lead),
-        item_words(style, lead),
-        frame.content_px,
-        cuts,
-        item=lead,
-        rows=_layout_rows(style, layout, plan, facts, pages),
-        type_scale=frame.type_scale,
-    )
+    # A layout block prints the edition's own words (`{edition.items}   {edition.minutes}`
+    # for the briefing, `{edition.statement}` for the contents) as well as the lead's, and
+    # an unfilled slot prints nothing at all.
+    rows = _layout_rows(style, layout, plan, facts, pages)
+
+    def body_of(rows: list[str]) -> list[Part]:
+        """The layout block, with the edition's words and the day's rows."""
+        return render(
+            style,
+            _lead_block(style, layout, lead),
+            {**_edition_words(style, plan), **_lead_words(style, plan, lead, pages)},
+            frame.content_px,
+            cuts,
+            item=lead,
+            rows=rows,
+            type_scale=frame.type_scale,
+        )
+
+    body = body_of(rows)
     tail = render(
         style,
         "cover-end",
@@ -142,11 +151,29 @@ def cover_page(
     kept, keep_end, finding = _guard(
         kept, keep_end, finding, tail, more, head, body, picture, pairing, room
     )
+    # The layout's own rows give way last, one a time: a cover that cannot hold the day's
+    # briefs still prints as many as it holds, and says so, rather than printing past its box.
+    while (
+        rows
+        and height_of(
+            stack([head, body, picture, pairing, *kept, more, *([tail] if keep_end else [])])
+        )
+        > room
+    ):
+        rows.pop()
+        body = body_of(rows)
+        finding = Reason(
+            kind="limit",
+            code="fit.cover_rows_cut",
+            params={"rows": len(rows), "overflow_px": height_of(stack([head, body]))},
+        )
     parts = stack([head, body, picture, pairing, *kept, more, *([tail] if keep_end else [])])
     parts = _to_the_foot(parts, room)
     owners = [
         *blank(head),
-        *own(body, plan.lead, "cover:lead"),
+        # the block the cover actually drew, so the variety measure and the report read the
+        # shape rather than one name for every layout
+        *own(body, plan.lead, _lead_block(style, layout, lead)),
         *blank(picture),
         # a pairing row names the paired item it prints, so a reader can open it
         *(
@@ -205,7 +232,9 @@ def _to_the_foot(parts: list[Part], room: int) -> list[Part]:
         return parts
     tail = parts[-1]
     foot = room - height_of([tail])
-    if foot <= tail.y_px:
+    # A page whose words alone are taller than its box records that limit and keeps its own
+    # order: pinning the last block to a foot it already passed would print past the box.
+    if foot <= tail.y_px or height_of(parts) > room:
         return parts
     above = max((part.y_px + part.height_px for part in parts[:-1]), default=0)
     return [*parts[:-1], replace(tail, y_px=max(above, foot))]
@@ -220,11 +249,14 @@ def _layout_rows(
 ) -> list[str]:
     """The rows a layout block prints: numbered briefs, the sections band, or the first rows."""
     if layout.name == "briefing":
+        # The briefing cover is the briefs, numbered (`01  Title  ·  2 min`): a brief is what
+        # the day is made of, so the cover prints the day's news and not its features.
         rows = []
-        for index, item_id in enumerate(other_features(style, plan)[:6], 1):
+        for index, item_id in enumerate(_brief_items(plan)[:BRIEFING_ROWS], 1):
             item = facts.get(item_id)
             if item is not None:
-                rows.append(f"{index:02d}  {item.title}")
+                minutes = f"  ·  {item.length.value} min" if item.length else ""
+                rows.append(f"{index:02d}  {item.title}{minutes}")
         return rows
     if layout.name == "sections":
         rows = []
@@ -243,6 +275,25 @@ def _layout_rows(
         for item_id in _first_rows(plan, COVER_RUNDOWN_ROWS)
         if item_id in facts
     ]
+
+
+def _lead_words(
+    style: Style,
+    plan: EditorialPlan,
+    lead: ItemFacts,
+    pages: Mapping[str, int],
+) -> dict[str, str]:
+    """The lead's words, with the label's section and page (§4, the cover lead's label).
+
+    `item.page` carries the word (`page 6`), so a page the plan did not resolve prints no
+    dangling `page`, and an unfilled slot prints nothing at all.
+    """
+    page = pages.get(lead.item_id)
+    return {
+        **item_words(style, lead),
+        "item.section": section_of(style, plan, lead.item_id),
+        "item.page": f"page {page}" if page is not None else "",
+    }
 
 
 def _lead_block(style: Style, layout: CoverLayout, lead: ItemFacts) -> str:
@@ -299,6 +350,22 @@ RUNDOWN_KEY = "_rundown"
 
 #: How many of the rundown's first rows a rundown edition's cover shows (§5).
 COVER_RUNDOWN_ROWS = 5
+
+#: How many briefs a briefing cover prints: the day's news, as many as the cover holds.
+BRIEFING_ROWS = 6
+
+
+def _brief_items(plan: EditorialPlan) -> list[str]:
+    """The day's briefs, once each, in the plan's own order: rundown rows, then desk rows."""
+    order = [
+        *(item_id for group in plan.rundown for item_id in group.item_ids),
+        *(item_id for desk in plan.desks for item_id in (*desk.briefs, *desk.rows)),
+    ]
+    seen: list[str] = []
+    for item_id in order:
+        if item_id not in seen:
+            seen.append(item_id)
+    return seen
 
 
 def _rundown(

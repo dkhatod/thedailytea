@@ -120,9 +120,15 @@ def folio(
     n: int,
     *,
     cuts: Mapping[str, Cut],
+    shape: str = "",
 ) -> list[Primitive]:
-    """The foot: the paper's name at the left, the page's number, the preset at the right."""
-    words = {**edition_words(style, plan), "page.n": str(n)}
+    """The foot: the paper's name at the left, the page's number, the preset at the right.
+
+    `shape` is the cover's name for itself (`Cover · picture lead`). Only the cover page knows
+    which shape it drew, so `cover_page` answers with `covers.cover_shape`; a body page passes
+    nothing and the folio prints none of it.
+    """
+    words = {**edition_words(style, plan), "page.n": str(n), "cover.shape": shape}
     parts = render(style, "folio", words, frame.content_px, cuts, type_scale=frame.type_scale)
     top = frame.height_px - FOLIO_BOTTOM_PX - max((part.height_px for part in parts), default=0)
     primitives, _ = parts_primitives(parts, frame.margin_left_px, top, frame.content_px)

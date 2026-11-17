@@ -8,6 +8,7 @@ that, and these words only say how it reads.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from datetime import date
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
@@ -18,6 +19,99 @@ from ..errors import FlowError
 
 #: The three computed facts the end panel prints, and the label the style gives each.
 NUMBER_KEYS = ("longest", "shortest", "in_all")
+
+#: The statement a day with no rundown rows prints. A zero cell is not printed (the owner's
+#: rule of 15 November), and the style's own `end.statement` names the rundown it does not
+#: have, so a day without rows says what it does print. The style may state
+#: `end.statement.norundown` and say it in the paper's words.
+NO_RUNDOWN_STATEMENT = "{features} features."
+
+#: How long a sitting is, in minutes, by the preset's band: the editor's own numbers (the
+#: owner's 5, 20 and 60, `editor.constants.SITTING_MINUTES`). The flow may not import the
+#: editor (import-linter: the flow pours with the typesetter only) and the plan carries the
+#: band, not the minutes, so the words read the band here; when `EditorialPlan` carries the
+#: sitting's minutes this table goes.
+SITTING_MINUTES: Mapping[str, int] = {"short": 5, "medium": 20, "long": 60}
+
+#: The words the paper spells a number with, for the sitting's minutes (`Twenty minutes`).
+_ONES = (
+    "no",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+    "eleven",
+    "twelve",
+    "thirteen",
+    "fourteen",
+    "fifteen",
+    "sixteen",
+    "seventeen",
+    "eighteen",
+    "nineteen",
+)
+_TENS = ("", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety")
+
+
+def long_date(day: date) -> str:
+    """The cover's date line as the paper writes it: `Friday 13 November 2026`, never ISO.
+
+    The editor prints the same form without the year (`editor.signals.printed_date`); the
+    cover names the year because it is the day's own front page.
+    """
+    return f"{day.strftime('%A')} {day.day} {day.strftime('%B')} {day.year}"
+
+
+def sitting_words(plan: EditorialPlan) -> str:
+    """The cover's right-hand date label: the sitting, never the preset's name (§4).
+
+    `Twenty minutes for Dhruv`: the minutes the reader's preset asks of them — the owner's
+    5, 20 and 60, which the editor states once (`SITTING_MINUTES`) — spelled as a word, and
+    the reader's name. The plan carries the band, not the minutes; when it carries the
+    minutes this reads them instead. A band the editor does not know prints nothing, so the
+    cover prints its date alone.
+    """
+    minutes = SITTING_MINUTES.get(plan.inputs.preset.time)
+    if minutes is None:
+        return ""
+    return f"{_spelled(minutes).capitalize()} minutes for {plan.inputs.reader_name}"
+
+
+def section_of(style: Style, plan: EditorialPlan, item_id: str) -> str:
+    """The reading section an item belongs to: its desk, else its rundown group, else none.
+
+    The same mapping a body page's running head uses (`flow.book._section_name` reads it for
+    a page's first feature): a paper that prints desks names the desk, and a paper without
+    them names the group the item was read for. The cover's lead label prints it beside the
+    lead's page.
+    """
+    for desk in plan.desks:
+        if item_id in desk.item_ids:
+            return desk.name
+    for group in plan.rundown:
+        if item_id in group.features or item_id in group.item_ids:
+            return style.labels.get(f"sections.{group.group_id}", group.group_id)
+    return ""
+
+
+def _spelled(n: int) -> str:
+    """A number in the paper's words: `twenty`, `forty-five`, and `1000` as itself.
+
+    The paper spells the numbers a sitting uses. Past ninety-nine there is no word to spell
+    it with, so it prints as the number: the date line is furniture and must never raise.
+    """
+    if 0 <= n < len(_ONES):
+        return _ONES[n]
+    tens, unit = divmod(n, 10)
+    if tens >= len(_TENS):
+        return str(n)
+    return _TENS[tens] + (f"-{_ONES[unit]}" if unit else "")
 
 
 def edition_words(style: Style, plan: EditorialPlan) -> dict[str, str]:
@@ -33,24 +127,35 @@ def edition_words(style: Style, plan: EditorialPlan) -> dict[str, str]:
         )
         if value > 0
     ]
-    statement = labels.get("end.statement", "").format(
-        features=plan.counts.features, rundown=count(style, plan.counts.rundown)
-    )
+    statement = ""
+    if plan.counts.rundown:
+        statement = labels.get("end.statement", "").format(
+            features=plan.counts.features, rundown=count(style, plan.counts.rundown)
+        )
+    else:
+        statement = labels.get("end.statement.norundown", NO_RUNDOWN_STATEMENT).format(
+            features=plan.counts.features
+        )
     if plan.lead is None:
         # A rundown edition (the owner's decision, 16 November): no lead, no features, every
         # item in the rundown. Its cover is the masthead, this statement and the minutes.
         statement = labels.get("end.statement.rundown", statement).format(items=len(pool(plan)))
     return {
         "paper.name": labels.get("paper.name", style.name),
-        "edition.date": plan.date.isoformat(),
+        "edition.date": long_date(plan.date),
+        "edition.sitting": sitting_words(plan),
         "edition.label": plan.label,
         "reader.name": plan.inputs.reader_name,
         "edition.statement": statement,
         "edition.items": str(len(pool(plan))),
         "edition.minutes": "   ".join(minutes),
         "rundown.count": count(style, plan.counts.rundown),
-        "rundown.more": labels.get("rundown.more", "{n} more items").replace(
-            "{n}", str(plan.counts.rundown)
+        # A zero cell is not printed (the owner's rule, 15 November): a day with no rundown
+        # rows promises no more of them, so the cover's quiet tail prints no count at all.
+        "rundown.more": (
+            labels.get("rundown.more", "{n} more items").replace("{n}", str(plan.counts.rundown))
+            if plan.counts.rundown
+            else ""
         ),
         "rundown.page": "",
         "rundown.groups": "",

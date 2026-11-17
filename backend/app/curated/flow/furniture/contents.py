@@ -29,7 +29,7 @@ from dataclasses import replace
 from app.curated.contracts.common import FitCode
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
-from app.curated.contracts.page_plan import Page
+from app.curated.contracts.page_plan import Page, Primitive
 from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.typeset import Cut
 
@@ -299,12 +299,15 @@ def _index(
         # The desks' rows carry the rundown: the digest desk is the last desk (§8.0).
         return []
     del pages
+    # A page the plan did not resolve is not a page: `page 0` is never printed. The block's
+    # own words are `The rundown, {rundown.more}, page {rundown.page}` (the style's), so the
+    # slot states the number and never a zero; the style decides how it reads without one.
     return render(
         style,
         "contents-index",
         {
             **edition_words(style, plan),
-            "rundown.page": str(rundown_page),
+            "rundown.page": str(rundown_page) if rundown_page else "",
             "rundown.groups": "   ".join(
                 f"{group_label(style, group.group_id)} {count(style, len(group.item_ids))}"
                 for group in plan.rundown
@@ -490,7 +493,7 @@ def _slack(style: Style, frame: Frame, deepest_px: int) -> int:
 
 def _head(
     style: Style, plan: EditorialPlan, frame: Frame, cuts: Mapping[str, Cut], continued: bool
-) -> list[Part]:
+) -> list[Primitive]:
     """The running head: `In this edition`, or its continuation on the second page (§5)."""
     key = "contents.continued" if continued else "contents.head"
     words = style.labels.get(key, "In this edition, continued" if continued else "In this edition")
