@@ -37,7 +37,7 @@ from app.curated.contracts.facts import (
 )
 
 from .adapters import ADAPTERS, generic
-from .body import brief, deck, without_furniture
+from .body import alts_of, brief, card_picture, deck, without_furniture
 from .clean import prose
 from .pictures import is_beacon, is_furniture_alt
 from .titles import creator_id, trim_title
@@ -70,6 +70,15 @@ def build_facts(version: StoredVersion) -> ItemFacts:
     body, furniture_edits = without_furniture(
         draft.body, title=trimmed, url=version.url or text(version.payload.get("url")) or ""
     )
+    if picture is None:
+        # The card was furniture (a writer's portrait, a rail's listing image) and the story's
+        # own photograph is in the body: it is promoted, and the body copy goes with a stated
+        # edit, because one photograph prints once (`facts.body.card_picture`).
+        index, promoted = card_picture(body, alts_of(version.payload.get("body")))
+        if promoted is not None and promoted.url:
+            picture = promoted
+            furniture_edits = (*furniture_edits, ("duplicate_picture", promoted.url))
+            body = [block for position, block in enumerate(body) if position != index]
     length, length_issue = _length(replace(draft, body=body))
     return ItemFacts(
         schema_version=SCHEMA_VERSION,

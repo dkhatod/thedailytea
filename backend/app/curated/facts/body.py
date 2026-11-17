@@ -34,6 +34,7 @@ An unknown block kind or a block that cannot satisfy the contract raises
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, cast
 from urllib.parse import urlsplit
@@ -417,6 +418,61 @@ def without_furniture(
             continue
         kept.append(block)
     return kept, edits
+
+
+#: The narrowest a picture can be and still stand as an item's own card: a card is drawn a
+#: column wide, and a photograph smaller than this is a thumbnail the page made for a list.
+CARD_MIN_WIDTH_PX = 300
+
+
+def card_picture(
+    blocks: list[BodyBlock], alt_of: Callable[[str], str | None]
+) -> tuple[int, Picture | None]:
+    """The body's first photograph that can stand as the item's card, with its index.
+
+    A card picture that is furniture (the writer's face, a rail's listing image) is refused
+    (`facts.pictures.is_furniture_alt`), and the story usually still has its own photograph
+    inside the body. That one is promoted — it is the same photograph the writer put in the
+    article, and the paper prints it once, above the copy. It has to be a picture the junk
+    rules accept, landscape or square (a card is a column wide, not a portrait), and at
+    least `CARD_MIN_WIDTH_PX` wide as the page states it; nobody guesses a measurement, so a
+    picture that states no size cannot be promoted. `(-1, None)` when nothing qualifies.
+    """
+    for index, block in enumerate(blocks):
+        picture = block.picture if block.kind == "image" else None
+        if picture is None or not picture.url:
+            continue
+        if is_beacon(picture.url, width=picture.px_w, height=picture.px_h):
+            continue
+        if is_furniture_alt(alt_of(picture.url)):
+            continue
+        if picture.px_w is None or picture.px_w < CARD_MIN_WIDTH_PX:
+            continue
+        if picture.px_h is not None and picture.px_h > picture.px_w:
+            continue
+        return index, picture
+    return -1, None
+
+
+def alts_of(raw: object) -> Callable[[str], str | None]:
+    """A lookup from a picture's address to the alt the source wrote beside it.
+
+    The block set keeps an alt nowhere (`facts.body._one_block` maps a picture to a
+    `Picture`, and a `Picture.label` is the placeholder's words), so the promotion reads the
+    alt from the raw payload entry that carried it.
+    """
+    by_address: dict[str, str | None] = {}
+    if isinstance(raw, list):
+        for entry in raw:
+            if isinstance(entry, dict) and entry.get("kind") == "image":
+                url = entry.get("url")
+                if isinstance(url, str):
+                    by_address[url] = _alt(entry)
+
+    def lookup(url: str) -> str | None:
+        return by_address.get(url)
+
+    return lookup
 
 
 def _domain_label(url: str | None) -> str:

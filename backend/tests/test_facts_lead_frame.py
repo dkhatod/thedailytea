@@ -13,6 +13,9 @@ backend/app/curated/facts/body.py` at 2a68571d is 0).
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pytest
 
 from app.curated.facts.body import (
@@ -26,6 +29,14 @@ from app.curated.facts.body import (
 )
 from app.curated.facts.pictures import is_author_portrait, same_photograph
 
+ROOT_EVIDENCE = (
+    Path(__file__).resolve().parents[2]
+    / "harness-local"
+    / "agent-workflow"
+    / "evidence"
+    / "dk0402"
+    / "corpus-refetched"
+)
 URL = "https://arstechnica.com/health/2026/11/millions-of-americans-are-not-taking-their-glp-1-drugs-as-prescribed/"
 TITLE = "Millions of Americans are not taking their GLP-1 drugs as prescribed"
 
@@ -191,3 +202,139 @@ def test_the_whole_lead_prints_only_its_story() -> None:
     assert len(body.edits) + len(more) >= 12
     assert all(isinstance(kind, str) for kind, _ in (*body.edits, *more))
     assert isinstance(body, Body)
+
+# --- promoting the story's own photograph to the card ----------------------------------
+
+CORPUS = Path(__file__).resolve().parents[2] / "harness-local" / "corpus" / "real"
+
+
+def stored(day: str) -> list[dict]:
+    """The corpus items of one day, from the re-captured copy when this lane has it."""
+    for path in (ROOT_EVIDENCE / f"{day}-refetched.json", CORPUS / f"{day}.json"):
+        if path.is_file():
+            return json.loads(path.read_text())["items"]
+    return []
+
+
+def facts_of(item: dict):
+    from app.curated.facts import build_facts
+    from app.curated.facts.types import StoredVersion
+
+    return build_facts(
+        StoredVersion(
+            item_id=item["item_id"],
+            version_id=item.get("version_id") or item["item_id"],
+            source_id=item.get("source") or "corpus",
+            plugin_id=item.get("plugin") or "rss",
+            type=item.get("kind") or "article",
+            payload=dict(item.get("payload") or {}),
+            title=item.get("title"),
+            url=item.get("url"),
+        )
+    )
+
+
+def test_a_refused_card_promotes_the_storys_own_photograph() -> None:
+    """The Ars lead's card was the writer's portrait; the story's 640x427 photograph takes it."""
+    items = stored("live-2026-11-16")
+    item = next(
+        (one for one in items if "not taking their GLP-1" in (one.get("title") or "")), None
+    )
+    if item is None:
+        pytest.skip("this lane's re-captured corpus is not in this checkout")
+    facts = facts_of(item)
+    assert facts.picture is not None
+    assert (facts.picture.px_w, facts.picture.px_h) == (640, 427)
+    assert "GettyImages-2291507729-640x427" in (facts.picture.url or "")
+    assert [block.kind for block in facts.body if block.kind == "image"] == [], (
+        "one photograph prints once: the body copy goes with the card"
+    )
+    assert ("duplicate_picture", facts.picture.url) in [
+        (edit.kind, edit.text) for edit in facts.body_edits
+    ]
+
+
+def test_no_qualifying_photograph_leaves_the_card_empty() -> None:
+    """No picture is better than a bad one: small, tall and furniture pictures never qualify."""
+    from app.curated.facts import build_facts
+    from app.curated.facts.types import StoredVersion
+
+    def card(body: list[dict]) -> object:
+        found = build_facts(
+            StoredVersion(
+                item_id="i1",
+                version_id="v1",
+                source_id="s1",
+                plugin_id="rss",
+                type="article",
+                payload={
+                    "title": "A story",
+                    "author": "A Writer",
+                    "image": {"url": "https://cdn.test/writer.jpg", "alt": "Photo of A Writer"},
+                    "body": body,
+                },
+                title="A story",
+                url="https://cdn.test/story",
+            )
+        )
+        return found.picture
+
+    small = {"kind": "image", "url": "https://cdn.test/small.jpg", "width": 200, "height": 150}
+    tall = {"kind": "image", "url": "https://cdn.test/tall.jpg", "width": 600, "height": 900}
+    logo = {
+        "kind": "image",
+        "url": "https://cdn.test/x.jpg",
+        "width": 800,
+        "height": 400,
+        "alt": "Logo",
+    }
+    unsized = {"kind": "image", "url": "https://cdn.test/unsized.jpg"}
+    assert card([small]) is None
+    assert card([tall]) is None
+    assert card([logo]) is None
+    assert card([unsized]) is None
+
+    good = {"kind": "image", "url": "https://cdn.test/good.jpg", "width": 800, "height": 450}
+    promoted = card([small, good])
+    assert promoted is not None and (promoted.px_w, promoted.px_h) == (800, 450)
+
+
+# --- picture quality: a spread needs one photograph that can hold half a page -----------
+
+def test_a_wide_landscape_photograph_can_dominate_a_page() -> None:
+    from app.curated.facts.pictures import can_dominate, sized
+
+    wide = sized(url="https://cdn.test/a.jpg", width=1600, height=1000)
+    assert wide is not None and can_dominate(wide) is True
+
+
+@pytest.mark.parametrize(
+    ("width", "height"),
+    [
+        (640, 427),  # a column picture: too narrow for half a page
+        (1200, 1800),  # a portrait: it cannot fill a half page without a crop
+        (1600, 400),  # a band, not a photograph
+    ],
+)
+def test_only_a_wide_landscape_photograph_dominates(width: int, height: int) -> None:
+    from app.curated.facts.pictures import can_dominate, sized
+
+    picture = sized(url="https://cdn.test/a.jpg", width=width, height=height)
+    assert picture is not None and can_dominate(picture) is False
+
+
+def test_an_unmeasured_picture_dominates_nothing() -> None:
+    """The builder never guesses a measurement: no stated width, no claim."""
+    from app.curated.facts.pictures import can_dominate, sized
+
+    picture = sized(url="https://cdn.test/a.jpg")
+    assert picture is not None and can_dominate(picture) is False
+
+
+def test_a_soft_file_does_not_dominate_and_an_unmeasured_one_is_not_refused() -> None:
+    from app.curated.facts.pictures import can_dominate, sized
+
+    sharp = sized(url="https://cdn.test/a.jpg", width=1600, height=1000)
+    assert sharp is not None
+    assert can_dominate(sharp.model_copy(update={"sharpness": 0.9})) is True
+    assert can_dominate(sharp.model_copy(update={"sharpness": 0.1})) is False

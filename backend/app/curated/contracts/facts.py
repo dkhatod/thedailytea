@@ -164,6 +164,25 @@ class Picture(CuratedModel):
         default=None, description="Computed from the picture at ingest, when a library exists."
     )
     label: str | None = Field(default=None, description="The placeholder's own words.")
+    sharpness: float | None = Field(
+        default=None,
+        ge=0.0,
+        le=1.0,
+        description=(
+            "How much fine detail the file holds, from 0 to 1, measured from its pixels at "
+            "ingest. Absent until something decodes the file: the facts builder reads blocks, "
+            "never bytes, and it never guesses a measurement."
+        ),
+    )
+    contrast: float | None = Field(
+        default=None,
+        ge=0.0,
+        le=1.0,
+        description=(
+            "How far the picture's tones spread, from 0 to 1, measured from its pixels at "
+            "ingest. Absent on the same rule as `sharpness`."
+        ),
+    )
 
 
 class BodyBlock(CuratedModel):
