@@ -740,6 +740,14 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
   and an empty band is a defect the judge flags. At the real volume (about 35 News items on the
   live day), the space fills with the day's own material: more briefs, longer excerpts, a deck
   under a second, a "more in News" band; never with invented copy or blown-up pictures.
+- **The grid holds, whatever the lengths** *(owner, 16 November, night; the mixed spreads
+  approved as the direction)*: a quarter-page cell must look like a quarter. Unequal titles and
+  decks warped the "Also in News" grid: rules at different heights, a byline floating, three
+  items in a 2x2 grid leaving an empty cell. Rules: cells in one row share one height and their
+  rules align; the byline sits at the cell's foot; a grid is filled completely (the item count
+  fits the cells, or one item spans the row, or the editor picks another arrangement); text is
+  fitted to the cell (title and brief cut by lines, never the cell stretched). The judge checks
+  alignment, not only overflow.
 - **Parity rule:** no line over 1 px on a frozen fixture; at most one line in 200 over 1 px
   on real corpus text.
 
