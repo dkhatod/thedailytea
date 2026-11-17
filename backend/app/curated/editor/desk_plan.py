@@ -1,13 +1,22 @@
 """Desk-aware selection and assembly, separate from the legacy editor path."""
 
-from collections import defaultdict
+from collections import Counter, defaultdict
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import Literal
 
 from app.curated.contracts.common import SCHEMA_VERSION, Reason
-from app.curated.contracts.editorial import Counts, DeskPlan, EditorialPlan, Extent, RundownMore
+from app.curated.contracts.editorial import (
+    Counts,
+    DeskPlan,
+    EditorialPlan,
+    Extent,
+    RundownGroup,
+    RundownMore,
+)
+from app.curated.contracts.facts import ItemFacts
 
-from .constants import RUNDOWN_ROWS, SITTING_MINUTES
+from .constants import BRIEFS_PER_DESK, RUNDOWN_ROWS, SITTING_MINUTES
 from .desks import DESK_IDS, desk_for
 from .modes import read_cost
 from .order import (
@@ -17,6 +26,7 @@ from .order import (
     coming_up_items,
     pairings,
     reading_order,
+    row_minutes,
     row_reasons,
     rundown,
     totals,
@@ -39,22 +49,26 @@ READING_DESKS = ("news", "long_reads")
 
 def _select_desks(
     edition: Edition, membership: dict[str, str]
-) -> tuple[list[Placement], dict[str, int], str | None]:
-    """Lead first, then each desk's share, then return unused minutes to the pool."""
+) -> tuple[list[Placement], dict[str, int], dict[str, int], str | None]:
+    """Lead first, then each desk's share, then return unused minutes to the pool.
+
+    `shares` is each reading desk's share of the sitting (§14.4 steps 3-4), which a
+    briefing also reads as how many one-minute briefs it may list.
+    """
     sitting = SITTING_MINUTES[edition.preset.time]
     desk_cap = sitting * 3 // 5
+    shares = dict.fromkeys(READING_DESKS, sitting // 2)
+    shares[READING_DESKS[0]] += sitting % 2
     # Select the lead against the whole sitting: the desk cap must not evict it.
     all_features = select(edition)
     if not all_features:
-        return [], dict.fromkeys(DESK_IDS, 0), None
+        return [], dict.fromkeys(DESK_IDS, 0), dict(shares), None
     lead_id = choose_lead(all_features)
     lead = next(p for p in all_features if p.item.item_id == lead_id)
     lead_desk = membership[lead_id]
     chosen = [lead]
     spent = dict.fromkeys(DESK_IDS, 0)
     spent[lead_desk] = read_cost(lead.item, lead.mode)
-    shares = dict.fromkeys(READING_DESKS, sitting // 2)
-    shares[READING_DESKS[0]] += sitting % 2
     for desk in DESK_IDS:
         budget = min(
             max(0, sitting - sum(spent.values())),
@@ -63,7 +77,7 @@ def _select_desks(
         candidates = [
             i for i in edition.pool if membership[i.item_id] == desk and i.item_id != lead_id
         ]
-        selected = select(replace(edition, pool=candidates), budget=budget)
+        selected = select(replace(edition, pool=candidates), budget=budget, fallback=False)
         chosen.extend(selected)
         spent[desk] += sum(read_cost(p.item, p.mode) for p in selected)
     remaining = sitting - sum(spent.values())
@@ -78,7 +92,7 @@ def _select_desks(
             pool = [
                 i for i in edition.pool if membership[i.item_id] == desk and i.item_id not in used
             ]
-            options = select(replace(edition, pool=pool), budget=budget)
+            options = select(replace(edition, pool=pool), budget=budget, fallback=False)
             if options and (
                 options[0].mode != "notice"
                 or sum(p.mode == "notice" for p in chosen) < notice_cap(edition)
@@ -91,7 +105,66 @@ def _select_desks(
         chosen.append(placement)
         spent[desk] += cost
         remaining -= cost
-    return chosen, spent, lead_id
+    return chosen, spent, dict(shares), lead_id
+
+
+def _extent(
+    features: Sequence[Placement], pool: Sequence[ItemFacts], groups: Sequence[RundownGroup]
+) -> Extent:
+    """The edition's own minutes, split by how they are spent (design §12.5).
+
+    A featured edition states its features' minutes (`order.totals`). A rundown edition
+    has no feature to price, so it states the minutes its rows hold, the way the legacy
+    path already does (`plan._rundown_edition`). DK0401 found the desk path stating zero:
+    a paper with no features then passed the sitting check by claiming to spend nothing.
+    """
+    if features:
+        return Extent(**totals(features))
+    held = row_minutes(pool, groups)
+    return Extent(
+        read=held.get("read", 0),
+        watch=held.get("watch", 0),
+        listen=held.get("listen", 0),
+    )
+
+
+def capped_briefs(
+    groups: Sequence[RundownGroup],
+    pool: Sequence[ItemFacts],
+    membership: Mapping[str, str],
+    shares: Mapping[str, int],
+) -> tuple[list[RundownGroup], dict[str, list[str]], dict[str, int]]:
+    """A briefing desk's briefs, cut to its cap; the rest keyed by the desk that dropped them.
+
+    A briefing is a quick format, so its page is sized by a count and not by the sitting
+    (`constants.BRIEFS_PER_DESK`). The cap is the smaller of that constant and the desk's
+    share of the minutes: a one-minute brief is what a share buys at the least, so a
+    five-minute sitting never lists ten. Returns the groups without the dropped rows, the
+    dropped ids by desk, and the cap each briefing desk was held to.
+    """
+    caps = {
+        desk: min(BRIEFS_PER_DESK, max(1, shares.get(desk, 0)))
+        for desk in DESK_IDS
+        if DESK_META[desk][1] == "briefing"
+    }
+    if not caps:
+        return list(groups), {}, {}
+    listed: Counter[str] = Counter()
+    dropped: dict[str, list[str]] = defaultdict(list)
+    for group in groups:
+        for item_id in group.item_ids:
+            desk = membership[item_id]
+            if desk not in caps:
+                continue
+            listed[desk] += 1
+            if listed[desk] > caps[desk]:
+                dropped[desk].append(item_id)
+    removed = {item_id for ids in dropped.values() for item_id in ids}
+    kept = [
+        group.model_copy(update={"item_ids": [i for i in group.item_ids if i not in removed]})
+        for group in groups
+    ]
+    return [group for group in kept if group.item_ids], dict(dropped), caps
 
 
 def make_desk_plan(edition: Edition) -> EditorialPlan:
@@ -105,7 +178,7 @@ def make_desk_plan(edition: Edition) -> EditorialPlan:
         raise EditError("no item in this pool can be printed: there is no edition to make")
     matches = {item.item_id: desk_for(item, edition.source_desks) for item in edition.pool}
     membership = {item_id: match[0] for item_id, match in matches.items()}
-    features, spent, lead = _select_desks(edition, membership)
+    features, spent, shares, lead = _select_desks(edition, membership)
     coming = coming_up_items(edition.pool, features, edition)
     order = reading_order(features, lead) if lead else []
     pairs = []
@@ -116,11 +189,16 @@ def make_desk_plan(edition: Edition) -> EditorialPlan:
         pairs.extend(pairings(desk_features, desk_order, desk_pool, coming, edition))
     full = rundown(edition.pool, features, pairs, coming)
     groups, raw_more = capped_rows(full, edition.pool, edition, cap=RUNDOWN_ROWS)
+    groups, dropped_briefs, brief_caps = capped_briefs(groups, edition.pool, membership, shares)
     by_id = {item.item_id: item for item in edition.pool}
     remainder: dict[tuple[str, str], list[str]] = defaultdict(list)
     for entry in raw_more:
         for item_id in entry.item_ids:
             remainder[(membership[item_id], entry.source_id)].append(item_id)
+    # A brief the cap dropped is still reachable: it counts on its own desk's "N more" line.
+    for desk, ids in dropped_briefs.items():
+        for item_id in ids:
+            remainder[(desk, by_id[item_id].source_id)].append(item_id)
     more = [
         RundownMore(
             desk_id=desk,
@@ -164,6 +242,8 @@ def make_desk_plan(edition: Edition) -> EditorialPlan:
             )
         if empty:
             reasons.append(Reason(kind="desk", code=empty))
+        if dropped_briefs.get(desk):
+            reasons.append(Reason(kind="desk", code="brief_cap", params={"cap": brief_caps[desk]}))
         name, fmt = DESK_META[desk]
         desks.append(
             DeskPlan(
@@ -181,7 +261,7 @@ def make_desk_plan(edition: Edition) -> EditorialPlan:
                 empty=empty,
             )
         )
-    sums = totals(features)
+    extent = _extent(features, edition.pool, groups)
     return EditorialPlan(
         schema_version=SCHEMA_VERSION,
         edition_id=edition.edition_id,
@@ -199,6 +279,6 @@ def make_desk_plan(edition: Edition) -> EditorialPlan:
         rundown_reasons=row_reasons(edition, groups),
         desks=desks,
         desk_reasons={i: match[1] for i, match in matches.items()},
-        extent=Extent(**sums),
+        extent=extent,
         counts=Counts(features=len(features), rundown=len(row_ids)),
     )

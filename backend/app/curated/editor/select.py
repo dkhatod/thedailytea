@@ -69,7 +69,9 @@ def eligible(item: ItemFacts, edition: Edition) -> bool:
     )
 
 
-def select(edition: Edition, *, budget: int | None = None) -> list[Placement]:
+def select(
+    edition: Edition, *, budget: int | None = None, fallback: bool = True
+) -> list[Placement]:
     """The features, in the order the selector picked them, each with its weight.
 
     Two quotas run at once (owner, plan §8.0): reading features fill the sitting's
@@ -80,6 +82,12 @@ def select(edition: Edition, *, budget: int | None = None) -> list[Placement]:
     An empty list is a real answer: it says the day has nothing the paper may
     feature, and the plan then states a **rundown edition** — a cover and every
     item as a row (owner, 16 November 2026, plan §8.0).
+
+    `fallback` says whether `_one_brief` may give a day of briefs its one feature. Only
+    the whole day's selection may: a desk, and each offer the pooled loop makes, must be
+    able to come back empty. Otherwise every one-minute item becomes a feature of its own
+    — 49 previews in News alone on `live-2026-11-16-refetched-desks`, 35 of a 48-minute
+    sitting and 37 A4 pages (DK0405).
     """
     sitting = SITTING_MINUTES[edition.preset.time] if budget is None else budget
     candidates = [
@@ -115,7 +123,7 @@ def select(edition: Edition, *, budget: int | None = None) -> list[Placement]:
             remaining -= read_cost(item, mode)
         candidates = [c for c in candidates if c.item_id != item.item_id]
         _lower_scores(candidates, item, penalties)
-    if not chosen:
+    if not chosen and fallback:
         chosen = _one_brief(edition, sitting)
     return chosen
 

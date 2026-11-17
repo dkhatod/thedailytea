@@ -116,6 +116,15 @@ RARITY_BANDS: tuple[tuple[int, str], ...] = (
 )
 RARITY_SLOWEST = "once a month"
 
+#: How many briefs one briefing desk lists, and how many a sitting's share allows.
+#: A briefing is a quick format: its briefs are a column of short lines a reader scans, so
+#: the count, not the sitting's minutes, is what makes the desk long. Measured on
+#: `live-2026-11-16-refetched-desks`: News alone planned 49 briefs and 35 of a 48-minute
+#: sitting, and the paper printed 37 A4 pages. Ten briefs is the owner's "about 8-12", and
+#: a one-minute brief is what a share of minutes buys at the least; the rest print as that
+#: desk's "N more" line, so every item stays reachable and none is printed twice.
+BRIEFS_PER_DESK = 10
+
 #: How many rows the rundown lists, in total across its groups. The rest prints as one
 #: line per source ("BBC News, 31 more"), so a paper that arrives with 300 items is not
 #: 68 pages long (measured: live-2026-11-16, DK0380). Provisional, and measured rather
