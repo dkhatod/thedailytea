@@ -722,6 +722,18 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
   can be **added to the current paper** (undo). A new source joins the Library and the current
   paper by default. Removing a source from a paper never deletes it; deleting is separate and
   names the papers that lose it. No per-paper libraries.
+- **Sections print as light departments; spreads mix** *(owner, 16 November, night; replaces
+  "a section opens with a full section front")*: the sections build printed each section as
+  one format repeated (twelve identical video tiles, ten brief rows, a divider page) and read
+  as monotonous blocks; the magazine mockup reads as curated because every spread mixes one
+  big piece with smaller ones. Sections keep their job in the data and the settings (where an
+  item goes, its minutes, a stable order). In print a section is a **small opener** (name,
+  today's count, minutes) at the top of the page where it starts, plus the running head; **no
+  divider page**. **Every spread has one dominant piece and a supporting cast in at least two
+  sizes**; no three same blocks in a row; a short section may share a spread with the next;
+  Watching prints one large video and a list, not a grid of many tiles. **Proof first**: a
+  mockup of 4 to 6 spreads built from the real live day (16 November), approved by the owner,
+  before the engine changes.
 - **Parity rule:** no line over 1 px on a frozen fixture; at most one line in 200 over 1 px
   on real corpus text.
 
