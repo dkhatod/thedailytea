@@ -1,0 +1,73 @@
+# ADR-0094: A picture states what its pixels are, and a crop keeps its subject
+
+- **Status:** accepted (owner, 16 November 2026)
+- **Date:** 2026-11-16
+- **Deciders:** the owner (accepted); drafted by DK0402
+- **Related:** ADR-0088 (the curated engine's contracts), ADR-0091 (a fetched page's story),
+  `backend/app/curated/facts/pictures.py`, `backend/app/core/picture_quality.py`,
+  `backend/app/services/picture_sizes.py`
+
+## Context
+
+The composer chooses pictures from three facts and a hope: a URL, a size where the source
+happened to state one, and a shape derived from that size. 21 of the 35 items on the
+full-story day of 2026-11-16 state no size at all, so their pictures cannot be ranked, and a
+page that wants a dominant photograph has nothing to choose on. Ingest already reads the
+first 64 kB of an unsized picture to record its size from the header
+(`services/picture_sizes.py`); it never decodes a pixel.
+
+Two consequences followed. A printed page carried a comment form's 40x40 frame as a
+photograph, and a spread cannot tell a sharp 1600 px plate from a soft 900 px one.
+
+## Decision
+
+We will measure each picture once, at ingest, where the bytes are, and state the result as
+facts on the picture; the facts builder reads them and never decodes anything.
+
+- `core/picture_quality.measure(body)` decodes a file once (Pillow, already a dependency) and
+  states: true `(width, height)`; **sharpness** (variance of the Laplacian on a grey copy at
+  256 px, normalised by `SHARPNESS_REF`); **contrast** (grey standard deviation over
+  `CONTRAST_FULL_AT`); the **dominant colour** as `#rrggbb`; and a **focus point** (`x`, `y`
+  in 0..1), the centroid of edge energy, measured inside a 2 px rim the kernel cannot reach.
+- The measurement is bounded and polite: `QualityBudget` spends at most
+  `MAX_QUALITY_PER_RUN` whole-file decodes a run, one per unique address, none above
+  `MAX_DECODE_BYTES`. It never overwrites a size a source stated; it fills what is missing.
+- `Picture` gains `sharpness`, `contrast`, `focus_x`, `focus_y` (0..1, each stated only when
+  measured). A shape change to the curated contract, hence this ADR.
+- `facts.pictures.can_dominate(picture)` is the one predicate a spread calls to choose a
+  picture that holds half a page: at least 900 px wide, landscape or square, contrast at or
+  above 0.15 and sharpness at or above 0.35 **when stated**. A picture that states neither is
+  not refused for it: nothing guesses a measurement.
+- `facts.pictures.safe_crop(picture, aspect)` returns the crop box of a target shape that
+  keeps the focus point, slid inside the frame. A picture that states no focus is cropped
+  about its centre.
+
+## Consequences
+
+### Positive
+
+- Every picture a page can draw states a real size, a sharpness and a shape, so a spread can
+  choose a dominant photograph from facts instead of a guess.
+- A crop has a stated rule that keeps the subject, checked by eye on five real photographs
+  (`evidence/dk0402/crops/`).
+- The facts builder stays pure and offline: it reads blocks, never bytes.
+
+### Negative
+
+- Ingest downloads whole files where it used to spend one 64 kB range request: up to 24
+  decodes a run, bounded at 3 MB each, and only for pictures that are not already measured.
+- Two more numbers on a stored payload, and a re-run is needed before old items state them.
+
+### Neutral
+
+- `SHARPNESS_REF = 600` is a calibration, not a law: it was set on five corpus photographs and
+  the degradation ladder (blur, downscale, JPEG crush) that must fall monotonically.
+
+## Alternatives considered
+
+- **Measure in the facts builder:** rejected. The builder is pure and offline; a fetch and a
+  decode per picture per build is a network call inside a computation.
+- **Rank on stated size alone:** the state before this ADR; it cannot tell a flat file from a
+  photograph, and it leaves 21 of 35 items on one day unranked.
+- **A third-party smartcrop library:** rejected; Pillow is already here, and the centroid rule
+  is twenty lines that a test can pin.

@@ -33,6 +33,7 @@ An unknown block kind or a block that cannot satisfy the contract raises
 
 from __future__ import annotations
 
+import itertools
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -112,6 +113,36 @@ _AGE_OF_SITE = re.compile(
     r"\b(?:for|since|over)\s+(?:\d+|over\s+\d+|a|two|three)\s+(?:years?|decades?)\b",
     re.IGNORECASE,
 )
+
+#: The longest paragraph that can be a list item the page split off: a label, not a sentence.
+JOINED_ITEM_WORDS = 4
+
+#: The words a rail or a module prints as its own title: furniture, never a sentence.
+_RAIL_WORDS = frozenset(
+    [
+        "contributing",
+        "customise",
+        "customize",
+        "most",
+        "popular",
+        "notifications",
+        "related",
+        "trending",
+        "featured",
+        "latest",
+        "editors",
+        "picks",
+        "recommended",
+        "more",
+        "from",
+        "contact",
+        "about",
+        "us",
+    ]
+)
+
+#: The longest a rail's title can be: "More from Ars" is three words, not a sentence.
+RAIL_TITLE_MAX_WORDS = 6
 
 #: The longest a site's own blurb can be: a footer's paragraph, not a feature.
 ABOUT_SITE_WORDS = 70
@@ -206,7 +237,43 @@ def page_chrome(text: str) -> bool:
         return True
     if _label_run(flat) or _byline(flat) or _repeated_phrase(flat) or _polluted(flat):
         return True
+    if _rail_title(flat):
+        return True
     return _repeated_sentence(flat)
+
+
+def _rail_title(text: str) -> bool:
+    """Whether a paragraph is a rail's or a module's title rather than a sentence.
+
+    Measured on live 2026-11-16 (`residue.txt`): the lines a page still printed as prose were
+    "Contributing", "Most Popular", "Notifications DrawerThe VergeThe Verge logo." — a short
+    line, every word capitalised or welded to the next, and no sentence in it. A real one-line
+    paragraph ends a sentence ("So I cleared it.") and is never all initials.
+    """
+    words = text.split()
+    if not words or len(words) > RAIL_TITLE_MAX_WORDS:
+        return False
+    if text.rstrip().endswith(_SENTENCE_END):
+        return False
+    capitalised = sum(1 for word in words if word[:1].isupper())
+    if capitalised * 10 < len(words) * 8:
+        return False
+    # A name in title case is not a rail: "Khalil Gibran" is a line of the article. What
+    # convicts is a weld (two labels printed without a space) or a word the page uses in its
+    # own menus — the shapes `residue.txt` measured.
+    if any(_welded(word) for word in words):
+        return True
+    return all(word.casefold().strip(".,:;!?") in _RAIL_WORDS for word in words)
+
+
+def _welded(word: str) -> bool:
+    """Whether two labels were printed as one token: "VergeThe", "DrawerThe", "4-Max"."""
+    for left, right in itertools.pairwise(word):
+        if not (left.islower() or left.isdigit()):
+            continue
+        if right.isupper():
+            return True
+    return False
 
 
 #: A date and a clock time, as a page prints beside a writer's name: "Nov 13, 2026 4:59 pm".
@@ -347,7 +414,7 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
     """
     if not isinstance(raw, list):
         return Body(blocks=[])
-    blocks: list[BodyBlock] = []
+    blocks_out: list[BodyBlock] = []
     edits: list[tuple[BodyEditKind, str]] = []
     lists_seen: list[tuple[str, ...]] = []
     pictures: list[str] = []
@@ -374,17 +441,17 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
                 continue
             if address:
                 pictures.append(address)
-            blocks.append(block)
+            blocks_out.append(block)
             continue
         kind = _removal(block)
         if kind is None and block.kind == "list":
             kind = _list_removal(block, lists_seen)
         if kind is None:
-            blocks.append(block)
+            blocks_out.append(block)
             continue
         edits.append((kind, block.text or " ".join(block.items)))
         withholds = withholds or (kind == "chrome" and chrome_kind(block.text) == "continue")
-    return Body(blocks=blocks, edits=tuple(edits), withholds=withholds)
+    return Body(blocks=_joined_list(blocks_out), edits=tuple(edits), withholds=withholds)
 
 
 def without_furniture(
@@ -498,6 +565,62 @@ def _about_the_site(text: str, label: str) -> bool:
     if not opening.startswith(label):
         return False
     return _AGE_OF_SITE.search(text) is not None
+
+
+#: The words that carry no meaning on their own: a preposition is not evidence of a control,
+#: and counting them once made every ordinary sentence with two "of"s look like furniture.
+_CONNECTORS = frozenset(
+    {"in", "of", "and", "for", "to", "with", "the", "a", "an", "on", "at", "by", "is", "it"}
+)
+
+#: A list item's marker, as a page writes one when the list was split into paragraphs.
+_LIST_MARKER = re.compile(r"^\s*(?:[-*\u2022\u00b7]|\(?\d{1,2}[.)])\s+")
+
+
+def _joined_list(blocks: list[BodyBlock]) -> list[BodyBlock]:
+    """A run of list items the page split into paragraphs, back as one list.
+
+    A fetched page that loses its `<ul>` prints each item as its own paragraph ("1", "2",
+    "18", "#hermitcraft #etho #minecraft"), and a column of one-word paragraphs is not the
+    article: it is a list the block set can print properly (`residue.txt`, DK0402). Two or
+    more consecutive marked or very short paragraphs become one list block; the words are
+    kept, their order is kept, and the marker is dropped because the list states it.
+    """
+    out: list[BodyBlock] = []
+    run: list[str] = []
+    for block in [*blocks, None]:
+        item = _list_item(block) if block is not None else None
+        if item is not None:
+            run.append(item)
+            continue
+        if len(run) >= 2:
+            out.append(
+                BodyBlock(
+                    kind="list",
+                    items=run,
+                    words=sum(block_words("paragraph", text, []) for text in run),
+                )
+            )
+        elif run:
+            words = block_words("paragraph", run[0], [])
+            out.append(BodyBlock(kind="paragraph", text=run[0], words=words))
+        run = []
+        if block is not None:
+            out.append(block)
+    return out
+
+
+def _list_item(block: BodyBlock) -> str | None:
+    """The item a paragraph carries, when that paragraph is a list item on its own."""
+    if block.kind != "paragraph" or not block.text.strip():
+        return None
+    marked = _LIST_MARKER.match(block.text)
+    if marked is not None:
+        return block.text[marked.end() :].strip() or None
+    words = block.text.split()
+    if len(words) <= JOINED_ITEM_WORDS and not block.text.rstrip().endswith(_SENTENCE_END):
+        return block.text.strip()
+    return None
 
 
 def _removal(block: BodyBlock) -> BodyEditKind | None:
@@ -686,7 +809,9 @@ def _polluted(text: str) -> bool:
     can print, so the builder falls through to the body's first paragraph instead.
     """
     opening = " ".join(text.split()[:10])
-    labels = [word for word in _label_words(opening) if word in UI_WORDS]
+    labels = [
+        word for word in _label_words(opening) if word in UI_WORDS and word not in _CONNECTORS
+    ]
     if len(labels) >= 3 and len(set(labels)) < len(labels):
         return True  # "Search Sign In Sign in dialog…": the same control, twice
     window = " ".join(text.split()[:14]).casefold()
@@ -736,11 +861,7 @@ def _paragraphs(blocks: list[BodyBlock]) -> list[str]:
     ("The VergeThe Verge logo."): the line a row can print is usually two or three
     paragraphs in, and a source with nothing honest there still gets no line.
     """
-    found = [
-        block.text
-        for block in blocks
-        if block.kind == "paragraph" and block.text.strip()
-    ]
+    found = [block.text for block in blocks if block.kind == "paragraph" and block.text.strip()]
     return found[:BRIEF_PARAGRAPHS]
 
 
@@ -796,6 +917,10 @@ def _picture(entry: dict[str, Any]) -> Picture | None:
         url=entry.get("url"),
         width=entry.get("width"),
         height=entry.get("height"),
+        sharpness=entry.get("sharpness"),
+        contrast=entry.get("contrast"),
+        focus_x=entry.get("focus_x"),
+        focus_y=entry.get("focus_y"),
     )
 
 

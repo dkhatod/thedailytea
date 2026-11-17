@@ -69,10 +69,16 @@ PROSE = (
 #: Real one-line paragraphs from other days that the filter must keep.
 REAL_LINES = [
     "This interview has been lightly edited for length and clarity.",
-    "Qwen4-Max",
+    "Khalil Gibran",
     "Jensen Huang\u2019s absence has left the AI industry in limbo.",
     "Work to replace old copper wire led to the FAA\u2019s ground stop",
 ]
+
+#: A title the page printed as a paragraph, which is furniture however short it is.
+TITLE_LINES = ["Contributing", "Most Popular"]
+
+#: A product name is not a rail: "Qwen4-Max" is a model, and the line stays.
+KEPT_MODEL_LINES = ["Qwen4-Max"]
 
 
 @pytest.mark.parametrize("name", sorted(CHROME))
@@ -82,6 +88,16 @@ def test_the_pages_furniture_is_not_prose(name: str) -> None:
 
 def test_a_sentence_the_page_printed_twice_is_a_caption() -> None:
     assert page_chrome(CAPTION_TWICE) is True
+
+
+@pytest.mark.parametrize("line", TITLE_LINES)
+def test_a_titles_remnant_is_not_a_paragraph(line: str) -> None:
+    assert page_chrome(line) is True
+
+
+@pytest.mark.parametrize("line", KEPT_MODEL_LINES)
+def test_a_product_name_is_kept(line: str) -> None:
+    assert page_chrome(line) is False
 
 
 def test_the_article_itself_is_kept() -> None:

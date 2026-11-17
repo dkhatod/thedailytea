@@ -145,6 +145,11 @@ DOMINANT_MIN_ASPECT = 0.95
 DOMINANT_MAX_ASPECT = 2.4
 DOMINANT_MIN_SHARPNESS = 0.35
 
+#: A half page of flat grey is worse than no photograph: a file whose tones barely move is a
+#: placeholder, however sharp its compression noise reads (a uniform JPEG measures a
+#: Laplacian variance all of its own).
+DOMINANT_MIN_CONTRAST = 0.15
+
 
 def can_dominate(picture: Picture) -> bool:
     """Whether this picture can hold half a page as a spread's dominant photograph.
@@ -154,8 +159,9 @@ def can_dominate(picture: Picture) -> bool:
     - **width**: `DOMINANT_MIN_WIDTH_PX` or more, so a half page draws it without upscaling;
     - **shape**: landscape or square, within `DOMINANT_MIN_ASPECT` to `DOMINANT_MAX_ASPECT` —
       a portrait cannot fill a half page without a crop that throws the photograph away;
-    - **sharpness**, when the file has been measured: a soft file is not a plate. A picture
-      that states no sharpness is not refused for it: nothing here guesses a measurement.
+    - **sharpness and contrast**, when the file has been measured: a soft file is not a
+      plate, and a flat one is a placeholder. A picture that states neither is not refused
+      for it: nothing here guesses a measurement.
 
     Furniture never reaches this test: `is_beacon` and `is_furniture_alt` refuse a beacon, an
     icon, a logotype, a rail's listing image and a writer's portrait before a picture is kept.
@@ -166,6 +172,8 @@ def can_dominate(picture: Picture) -> bool:
         return False
     ratio = picture.px_w / picture.px_h if picture.px_h else 0.0
     if not DOMINANT_MIN_ASPECT <= ratio <= DOMINANT_MAX_ASPECT:
+        return False
+    if picture.contrast is not None and picture.contrast < DOMINANT_MIN_CONTRAST:
         return False
     return picture.sharpness is None or picture.sharpness >= DOMINANT_MIN_SHARPNESS
 
@@ -298,6 +306,11 @@ def sized(
     width: Any = None,
     height: Any = None,
     label: str | None = None,
+    sharpness: Any = None,
+    contrast: Any = None,
+    focus_x: Any = None,
+    focus_y: Any = None,
+    colour: Any = None,
 ) -> Picture | None:
     """A picture from a URL, sized by its stated pixels or else by its own filename.
 
@@ -311,8 +324,18 @@ def sized(
         stated = (width, height)
     pixels = stated or size_in_url(url)
     words = readable(label) if label else None
+    measured: dict[str, Any] = {
+        "sharpness": _unit(sharpness),
+        "contrast": _unit(contrast),
+        "focus_x": _unit(focus_x),
+        "focus_y": _unit(focus_y),
+    }
+    kept: dict[str, Any] = {name: value for name, value in measured.items() if value is not None}
+    tint = colour if isinstance(colour, str) and HEX_COLOUR.match(colour) else None
+    if tint is not None:
+        kept["colour"] = tint
     if pixels is None:
-        return Picture(kind=kind, url=url, label=words)
+        return Picture(kind=kind, url=url, label=words, **kept)
     return Picture(
         kind=kind,
         url=url,
@@ -320,7 +343,50 @@ def sized(
         px_h=pixels[1],
         aspect=aspect_of(*pixels),
         label=words,
+        **kept,
     )
+
+
+#: An edition colour as the contract states it: six hex digits behind a hash.
+HEX_COLOUR = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def _unit(value: Any) -> float | None:
+    """A measurement stated from 0 to 1, or `None` when the source states nothing usable."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return min(1.0, max(0.0, float(value)))
+
+
+def safe_crop(picture: Picture, aspect: float) -> tuple[float, float, float, float]:
+    """The crop box of a target aspect that keeps a picture's subject: `(x0, y0, x1, y1)`.
+
+    Fractions of the frame, so the answer is the same whatever the file's size. The box is
+    the largest of the target shape that fits, slid as far towards the subject as the frame
+    allows without leaving it — and never placed where it would cut the subject out. A
+    picture that states no focus is cropped about its centre: nothing here invents a
+    subject, and a centred crop is the honest default.
+    """
+    focus = (picture.focus_x if picture.focus_x is not None else 0.5,
+             picture.focus_y if picture.focus_y is not None else 0.5)
+    wide = picture.px_w if picture.px_w else 1
+    tall = picture.px_h if picture.px_h else 1
+    frame_aspect = wide / tall if tall else 1.0
+    if aspect <= 0 or frame_aspect <= 0:
+        return (0.0, 0.0, 1.0, 1.0)
+    if aspect >= frame_aspect:
+        # A wider box: full width, a band of the height.
+        height = frame_aspect / aspect
+        y0 = _edge(focus[1] - height / 2, height)
+        return (0.0, y0, 1.0, y0 + height)
+    width = aspect / frame_aspect
+    x0 = _edge(focus[0] - width / 2, width)
+    return (x0, 0.0, x0 + width, 1.0)
+
+
+def _edge(start: float, size: float) -> float:
+    """A box's start, slid inside the frame rather than through its edge."""
+    return min(max(0.0, start), max(0.0, 1.0 - size))
 
 
 def lead_picture(payload: Any) -> Picture | None:
@@ -330,7 +396,16 @@ def lead_picture(payload: Any) -> Picture | None:
     image = payload.get("image")
     if not isinstance(image, dict):
         return None
-    return sized(url=_text(image.get("url")), width=image.get("width"), height=image.get("height"))
+    return sized(
+        url=_text(image.get("url")),
+        width=image.get("width"),
+        height=image.get("height"),
+        sharpness=image.get("sharpness"),
+        contrast=image.get("contrast"),
+        focus_x=image.get("focus_x"),
+        focus_y=image.get("focus_y"),
+        colour=image.get("colour"),
+    )
 
 
 def video_still(payload: Any, video: Any) -> Picture | None:

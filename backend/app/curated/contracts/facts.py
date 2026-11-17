@@ -174,6 +174,22 @@ class Picture(CuratedModel):
             "never bytes, and it never guesses a measurement."
         ),
     )
+    focus_x: float | None = Field(
+        default=None,
+        ge=0.0,
+        le=1.0,
+        description=(
+            "Where the picture's subject is across the frame, 0 to 1 from the left: the "
+            "centroid of edge energy, measured at ingest. A crop that keeps this point keeps "
+            "the subject."
+        ),
+    )
+    focus_y: float | None = Field(
+        default=None,
+        ge=0.0,
+        le=1.0,
+        description="Where the subject is down the frame, 0 to 1 from the top.",
+    )
     contrast: float | None = Field(
         default=None,
         ge=0.0,

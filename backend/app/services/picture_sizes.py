@@ -26,6 +26,7 @@ from typing import Any
 import httpx
 
 from app.core.image_size import HEADER_BYTES, size_of
+from app.core.picture_quality import measure
 
 #: How many pictures one item may cost a header read each.
 MAX_PICTURES = 4
@@ -42,6 +43,15 @@ MAX_READS_PER_RUN = 64
 
 #: How many of those may be in flight at once: a picture host is not a job queue.
 MAX_CONCURRENT = 4
+
+#: How many pictures one run may **decode** (a whole file, not a header). A decode is how a
+#: picture states its true size, its sharpness, its contrast, its colour and where its
+#: subject is (`core.picture_quality`), and it costs a download instead of a range request:
+#: bounded harder than the header reads, and never repeated for one address.
+MAX_QUALITY_PER_RUN = 24
+
+#: The largest file a decode will spend bytes on. Past this the picture keeps its header size.
+MAX_DECODE_BYTES = 3 * 1024 * 1024
 
 
 class HeaderBudget:
@@ -96,6 +106,50 @@ class HeaderBudget:
         return {"reads": self.reads, "deduped": self.deduped, "skipped": self.skipped}
 
 
+class QualityBudget:
+    """One run's allowance of whole-file decodes, with a byte ceiling and no repeats.
+
+    The header reads answer "how big is it"; this answers "what is it" — sharp, flat, which
+    colour, and where the subject sits. It is a different cost (a download, not a range
+    request) so it gets its own, smaller allowance: `MAX_QUALITY_PER_RUN` pictures a run, one
+    read per address, and nothing above `MAX_DECODE_BYTES`.
+    """
+
+    def __init__(
+        self,
+        fetch: HeaderFetch,
+        *,
+        max_reads: int = MAX_QUALITY_PER_RUN,
+        max_bytes: int = MAX_DECODE_BYTES,
+    ) -> None:
+        self._fetch = fetch
+        self._max_reads = max(0, max_reads)
+        self._max_bytes = max(0, max_bytes)
+        self._seen: set[str] = set()
+        self.reads = 0
+        self.skipped = 0
+
+    async def fill(self, payload: Mapping[str, Any]) -> tuple[dict[str, Any], int]:
+        return await record_quality(payload, self._read)
+
+    async def _read(self, url: str) -> bytes | None:
+        if url in self._seen:
+            self.skipped += 1
+            return None
+        if self.reads >= self._max_reads:
+            self.skipped += 1
+            return None
+        self._seen.add(url)
+        self.reads += 1
+        body = await self._fetch(url)
+        if body is None or len(body) > self._max_bytes:
+            return None
+        return body
+
+    def stats(self) -> dict[str, int]:
+        return {"decodes": self.reads, "skipped": self.skipped}
+
+
 def budget_for(http: httpx.AsyncClient) -> HeaderBudget:
     """One run's budget over the run's client: the header fetch is this module's business."""
     return HeaderBudget(_headers_from(http))
@@ -117,6 +171,63 @@ async def fill_changed(
     return budget.stats()
 
 
+async def record_quality(
+    payload: Mapping[str, Any], fetch: HeaderFetch, *, limit: int = MAX_PICTURES
+) -> tuple[dict[str, Any], int]:
+    """The payload with each picture measured from its own pixels, and how many it filled.
+
+    A picture the payload already measured is left alone: a derivation never overwrites a
+    fact. `width`/`height` are filled only where the payload states none — the file's real
+    size outranks a CDN filename, and never a size the source itself stated.
+    """
+    filled = 0
+    updated = dict(payload)
+    image = updated.get("image")
+    if isinstance(image, Mapping):
+        measured, done = await _measured(dict(image), fetch, allowed=limit)
+        if done:
+            updated["image"] = measured
+            filled += 1
+
+    body = updated.get("body")
+    if isinstance(body, Sequence) and not isinstance(body, str):
+        blocks: list[Any] = []
+        for block in body:
+            if isinstance(block, Mapping) and block.get("kind") == "image" and filled < limit:
+                measured, done = await _measured(dict(block), fetch, allowed=1)
+                if done:
+                    filled += 1
+                blocks.append(measured)
+                continue
+            blocks.append(block)
+        updated["body"] = blocks
+    return updated, filled
+
+
+async def _measured(
+    picture: dict[str, Any], fetch: HeaderFetch, *, allowed: int
+) -> tuple[dict[str, Any], bool]:
+    """One picture's dict, with what its pixels state, if it is not measured already."""
+    if allowed <= 0 or picture.get("sharpness") is not None:
+        return picture, False
+    url = picture.get("url")
+    if not isinstance(url, str) or not url.strip():
+        return picture, False
+    body = await fetch(url)
+    quality = measure(body) if body else None
+    if quality is None:
+        return picture, False
+    picture["sharpness"] = round(quality.sharpness, 3)
+    picture["contrast"] = round(quality.contrast, 3)
+    picture["focus_x"] = round(quality.focus_x, 3)
+    picture["focus_y"] = round(quality.focus_y, 3)
+    if quality.colour is not None:
+        picture["colour"] = quality.colour
+    if not _stated(picture.get("width"), picture.get("height")):
+        picture["width"], picture["height"] = quality.px_w, quality.px_h
+    return picture, True
+
+
 async def sized_item(raw: Mapping[str, Any], http: httpx.AsyncClient) -> dict[str, Any]:
     """One fetched item as the pool stores it, with its pictures' real sizes recorded.
 
@@ -124,7 +235,21 @@ async def sized_item(raw: Mapping[str, Any], http: httpx.AsyncClient) -> dict[st
     are this module's business, and a failed read leaves the item exactly as it arrived.
     """
     payload, _filled = await record_sizes(raw["payload"], _headers_from(http))
+    payload, _measured_count = await record_quality(payload, _whole_from(http))
     return {**raw, "payload": payload}
+
+
+def _whole_from(http: httpx.AsyncClient) -> HeaderFetch:
+    """A whole-file fetch over the run's client, for a decode. Failure is `None`, never a raise."""
+
+    async def fetch(url: str) -> bytes | None:
+        try:
+            response = await http.get(url, headers={"Accept": "image/*"})
+        except (httpx.HTTPError, TimeoutError):
+            return None
+        return response.content if response.status_code < 400 else None
+
+    return fetch
 
 
 def _headers_from(http: httpx.AsyncClient) -> HeaderFetch:
