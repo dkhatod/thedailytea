@@ -15,7 +15,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
-from app.curated.contracts.editorial import EditorialPlan
+from app.curated.contracts.editorial import EditorialPlan, RundownMore
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Primitive
 from app.curated.contracts.style import Frame, Style, TypeScale
@@ -62,10 +62,11 @@ def end_panel(
         type_scale=frame.type_scale,
     )
     numbers = render(style, "end-panel-numbers", words, width, cuts, type_scale=frame.type_scale)
-    more = _rundown_more(style, plan, width, cuts, frame)
     # The band's right column is half the content width: render it at the width it stands in,
-    # or its parts are laid out 646 px wide and placed at x=414 (lane C's 340 px out).
+    # or its parts are laid out 646 px wide and placed at x=414 (lane C's 340 px out). The
+    # remainder lines stand in the left column, so they are rendered at that width too.
     column = (width - frame.gutter_px) // 2 if form == "band" else width
+    more = _rundown_more(style, plan, column, cuts, frame, facts)
     coming = _coming(style, plan, facts, cuts, column, type_scale=frame.type_scale)
     if form == "band":
         half = (width - frame.gutter_px) // 2
@@ -130,6 +131,7 @@ def _rundown_more(
     width: int,
     cuts: Mapping[str, Cut],
     frame: Frame,
+    facts: Mapping[str, ItemFacts],
 ) -> list:
     """The items the rundown was too small to list, one line a source (plan §8.0).
 
@@ -143,17 +145,18 @@ def _rundown_more(
         return []
     out: list = []
     for entry in plan.rundown_more:
-        out.extend(
-            render(
-                style,
-                "rundown-more",
-                {"source.name": entry.source_name, "source.count": str(entry.count)},
-                width,
-                cuts,
-                type_scale=frame.type_scale,
-            )
-        )
+        values = {"source.name": fact_name(entry, facts), "source.count": str(entry.count)}
+        out.extend(render(style, "rundown-more", values, width, cuts, type_scale=frame.type_scale))
     return out
+
+
+def fact_name(entry: RundownMore, facts: Mapping[str, ItemFacts]) -> str:
+    """The outlet's own name when its facts state one, else the plan's label (plan §8.0)."""
+    for item_id in entry.item_ids:
+        item = facts.get(item_id)
+        if item is not None and item.source_name:
+            return item.source_name
+    return entry.source_name
 
 
 def _coming(

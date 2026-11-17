@@ -29,6 +29,14 @@ from .pieces import block_item, gap, item_words
 #: of words with a count or a time at its right, and a frame column would wrap it.
 DESK_BLOCK_PX = 520
 
+#: The named arrangements a department may print in (DK0404). A department composes the
+#: arrangement that fits today's material and the judge scores best; the name is data, the
+#: blocks are the style's, and `arrange.py` does the choosing.
+WATCH_HERO = "hero_rows"
+WATCH_GRID = "grid_rows"
+NEWS_BAND = "brief_band"
+NEWS_COLUMNS = "brief_columns"
+
 #: The block that prints a format's row. A format is a template in the style.
 FORMAT_ROW: dict[str, str] = {
     "briefing": "brief-row",
@@ -197,6 +205,53 @@ def rows(
         for item_id in present:
             items.append(_row(style, block, facts[item_id], width, cuts, type_scale, desk.desk_id))
     return items
+
+
+def pictures_in(facts: Mapping[str, ItemFacts], ids: Sequence[str]) -> tuple[list[str], list[str]]:
+    """The items with a picture to draw, and those without: a row for the ones without.
+
+    A watch cell is a still: an item whose facts state no picture cannot fill one, and a box
+    drawn empty is the defect the owner named. Those items print as rows instead.
+    """
+    drawn = [
+        one
+        for one in ids
+        if one in facts
+        and facts[one].picture is not None
+        and facts[one].picture.url
+        and not facts[one].picture.missing
+    ]
+    bare = [one for one in ids if one not in drawn]
+    return drawn, bare
+
+
+def watch_arrangement(
+    style: Style,
+    facts: Mapping[str, ItemFacts],
+    ids: Sequence[str],
+    *,
+    arrangement: str,
+    width: int,
+    cuts: Mapping[str, Cut],
+    type_scale: TypeScale | None = None,
+    desk_id: str = "",
+) -> list[Item]:
+    """A watching department in one of its two arrangements (DK0404, from mixed.html).
+
+    `hero_rows`: one hero still across the page, its thumbs in the columns under it, and a
+    line for every item that states no picture. `grid_rows`: the thumbs alone, then the lines.
+    Both end in rows, so a department with nothing to show still prints its day.
+    """
+    drawn, bare = pictures_in(facts, ids)
+    out: list[Item] = []
+    if arrangement == WATCH_HERO and drawn:
+        out.append(_row(style, "watch-hero", facts[drawn[0]], width, cuts, type_scale, desk_id))
+        drawn = drawn[1:]
+    for item_id in drawn:
+        out.append(_row(style, "watch-thumb", facts[item_id], width, cuts, type_scale, desk_id))
+    for item_id in bare:
+        out.append(_row(style, "rundown-row", facts[item_id], width, cuts, type_scale, desk_id))
+    return out
 
 
 def format_items(
@@ -371,7 +426,7 @@ def _row(
         group_id=f"rundown:desk:{desk_id}:{facts.item_id}",
         type_scale=type_scale,
     )
-    if block != "watch-grid-cell" or _lines(item) <= TILE_TITLE_LINES:
+    if block not in ("watch-grid-cell", "watch-thumb") or _lines(item) <= TILE_TITLE_LINES:
         return item
     return _cut_title(style, block, values, facts, width, cuts, type_scale, desk_id)
 
@@ -435,6 +490,7 @@ def more(
     style: Style,
     plan: EditorialPlan,
     desk: DeskPlan,
+    facts: Mapping[str, ItemFacts],
     *,
     width: int,
     cuts: Mapping[str, Cut],
@@ -449,17 +505,68 @@ def more(
     for entry in plan.rundown_more:
         if entry.desk_id != desk.desk_id or entry.count <= 0:
             continue
-        items.append(
-            block_item(
-                style,
-                "rundown-more",
-                {"source.name": entry.source_name, "source.count": str(entry.count)},
-                width,
-                cuts,
-                type_scale=type_scale,
-            )
-        )
+        values = {
+            "source.name": source_name(entry, facts),
+            "source.count": str(entry.count),
+        }
+        items.append(fitted(style, "rundown-more", values, "source.name", width, cuts, type_scale))
     return items
+
+
+def source_name(entry, facts: Mapping[str, ItemFacts]) -> str:
+    """The outlet's own name when its facts state one, else the plan's label (plan §8.0).
+
+    The stored name is the owner's label for the source (`hnrss`, `feeds`); a plugin that
+    states the publisher names it, and a reader should read "BBC News, 24 more".
+    """
+    for item_id in entry.item_ids:
+        item = facts.get(item_id)
+        if item is not None and item.source_name:
+            return item.source_name
+    return entry.source_name
+
+
+def fitted(
+    style: Style,
+    block: str,
+    values: Mapping[str, str],
+    key: str,
+    width: int,
+    cuts: Mapping[str, Cut],
+    type_scale: TypeScale | None,
+) -> Item:
+    """A block whose value is shortened until no line draws past the box it stands in.
+
+    A remainder line names a source and a count in one line: a long name draws past the
+    paper's edge (177 px of ink in a 171 px box, the phone frame). The name keeps its words
+    until the line fits, and states the cut with an ellipsis.
+    """
+    words = str(values[key]).split()
+    best: Item | None = None
+    while words:
+        item = block_item(
+            style,
+            block,
+            {**values, key: " ".join([*words, "…"])},
+            width,
+            cuts,
+            type_scale=type_scale,
+        )
+        # The ink, not the box: a word that is wider than the column draws past it even
+        # though the part's box is the column's width (DK0401 round 8, the phone's 177 px).
+        ink = max(
+            (line.width_px for part in item.parts for line in part.lines),
+            default=0,
+        )
+        if ink <= width:
+            best = item
+            break
+        words.pop()
+    return (
+        best
+        if best is not None
+        else block_item(style, block, {**values, key: "…"}, width, cuts, type_scale=type_scale)
+    )
 
 
 #: The sort key an event with no date takes: after every event that states one.

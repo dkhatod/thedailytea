@@ -202,8 +202,8 @@ REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
     "nopictures-2026-11-13": (3, "heading", False, ("cover:rundown",), 0.0),
     "heavy-2026-11-14": (16, "title", True, ("cover:lead", "cover:list"), 0.875),
     "watching-2026-11-15": (3, "title", True, ("cover:lead", "pairing", "cover:list"), 0.667),
-    "fullstory-2026-11-16": (48, "title", True, ("cover:lead", "cover:list"), 0.542),
-    "live-2026-11-16": (31, "title", True, ("cover:lead", "cover:list"), 0.484),
+    "fullstory-2026-11-16": (49, "title", True, ("cover:lead", "cover:list"), 0.51),
+    "live-2026-11-16": (30, "title", True, ("cover:lead", "cover:list"), 0.567),
 }
 
 #: The mean distance of every fixture pair: one number for "how alike are our fixtures".
@@ -213,18 +213,18 @@ FIXTURE_MEAN_PAIR = 0.486
 CONSECUTIVE = {
     ("quiet-2026-11-10", "nopictures-2026-11-13"): 0.782,
     ("nopictures-2026-11-13", "heavy-2026-11-14"): 0.901,
-    ("heavy-2026-11-14", "watching-2026-11-15"): 0.556,
-    ("watching-2026-11-15", "fullstory-2026-11-16"): 0.619,
-    ("fullstory-2026-11-16", "live-2026-11-16"): 0.21,
+    ("heavy-2026-11-14", "watching-2026-11-15"): 0.569,
+    ("watching-2026-11-15", "fullstory-2026-11-16"): 0.637,
+    ("fullstory-2026-11-16", "live-2026-11-16"): 0.22,
 }
-CONSECUTIVE_MEAN = 0.614
+CONSECUTIVE_MEAN = 0.622
 
 #: Named pairs from the matrix, so a shift in one part of the corpus is named.
 PAIRS = {
     ("days-heavy", "days-reading"): 0.271,
     ("material-morning", "material-weekend"): 0.434,
-    ("quiet-2026-11-10", "watching-2026-11-15"): 0.363,
-    ("fullstory-2026-11-16", "live-2026-11-16"): 0.21,
+    ("quiet-2026-11-10", "watching-2026-11-15"): 0.367,
+    ("fullstory-2026-11-16", "live-2026-11-16"): 0.22,
 }
 
 

@@ -59,6 +59,19 @@ def compose(
         raise FlowError(f"the style has no frame `{frame_id}`")
     tables = dict(cuts) if cuts is not None else cuts_for(style)
     steps = list(style.fit.scale_steps) or [0.0]
+    if plan.desks:
+        from . import arrange
+
+        return arrange.choose(
+            style=style,
+            plan=plan,
+            facts=facts,
+            cuts=tables,
+            frame=frame,
+            steps=steps,
+            compose_at=_compose_at,
+            cost=_cost,
+        )
     best: tuple[float, float, PagePlan] | None = None
     for step in steps:
         composed = _compose_at(style, plan, facts, tables, frame, step)
@@ -77,6 +90,7 @@ def _compose_at(
     tables: Mapping[str, Cut],
     frame: Frame,
     step: float,
+    arrangements: Mapping[str, str] | None = None,
 ) -> PagePlan:
     """One edition at one scale: every section poured, the front matter, the end panel.
 
@@ -105,6 +119,7 @@ def _compose_at(
         lead_picture_stated=stated,
         type_scale=frame.type_scale,
         pairing_on_cover=on_cover,
+        arrangements=arrangements,
     )
     poured = pour(
         built,

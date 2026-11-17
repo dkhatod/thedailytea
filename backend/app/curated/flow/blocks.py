@@ -589,7 +589,9 @@ def _picture(
     column picture that grew would be wider than the column it stands in.
     """
     picture = _context_picture(ctx)
-    if picture is None:
+    if picture is None or picture.missing:
+        # Ingest stated that the file could not be fetched or was refused (DK0402's
+        # `Picture.missing`): a frame that never fills is worse than the space (plan §8.0).
         return None
     width = _picture_width(style, primitive, ctx, w_px)
     shrink = _shrink(aspect_of(style, picture))

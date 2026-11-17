@@ -19,7 +19,14 @@ from dataclasses import replace
 
 from app.curated.contracts.editorial import Feature
 
-from .desks import DESK_BLOCK_PX, DeskPlan, format_items, returned_rows
+from .desks import (
+    DESK_BLOCK_PX,
+    NEWS_COLUMNS,
+    DeskPlan,
+    format_items,
+    returned_rows,
+    watch_arrangement,
+)
 from .desks import more as desk_more
 from .desks import opener as desk_opener
 from .desks import rows as desk_rows
@@ -75,30 +82,43 @@ def build_desks(state: _Built) -> None:
             # other feature prints as a row of that format, because that is the format's shape.
             if lead is not None:
                 print_features(state, [lead])
-            items = format_items(
-                state.style,
-                desk,
-                state.facts,
-                desk_groups(state, desk),
-                [
-                    one
-                    for one in _desk_item_ids(state, desk)
-                    if (lead is None or one != lead.item_id) and one not in state.paired
-                ],
-                width=state.column_width if desk.format == "watch_grid" else width,
-                cuts=state.cuts,
-                type_scale=state.type_scale,
-            )
-            _append_rows(
-                state,
-                desk,
-                items,
-                None if desk.format == "watch_grid" else width,
-            )
+            ids = [
+                one
+                for one in _desk_item_ids(state, desk)
+                if (lead is None or one != lead.item_id) and one not in state.paired
+            ]
+            arrangement = state.arrangements.get(desk.desk_id, "")
+            if desk.format == "watch_grid":
+                items = watch_arrangement(
+                    state.style,
+                    state.facts,
+                    ids,
+                    arrangement=arrangement,
+                    width=state.column_width,
+                    cuts=state.cuts,
+                    type_scale=state.type_scale,
+                    desk_id=desk.desk_id,
+                )
+                _append_rows(state, desk, items, None)
+            else:
+                columned = arrangement in (NEWS_COLUMNS, "digest_columns")
+                band = None if columned else width
+                items = format_items(
+                    state.style,
+                    desk,
+                    state.facts,
+                    desk_groups(state, desk),
+                    ids,
+                    width=state.column_width if band is None else width,
+                    cuts=state.cuts,
+                    type_scale=state.type_scale,
+                )
+                _append_rows(state, desk, items, band)
         tail = desk_more(
             state.style,
             plan,
             desk,
+            state.facts,
             width=width,
             cuts=state.cuts,
             type_scale=state.type_scale,

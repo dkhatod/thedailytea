@@ -170,3 +170,25 @@ The paper test of `paged-front.html` shows the front needs a **band**: items sid
 side in stated column spans. The schema does not hold that yet. The newspaper is not
 built (plan §8.0); a style that needs a band adds it first. The gaps are recorded in
 `harness-local/agent-workflow/evidence/dk0367/newspaper-front.json`.
+
+## Amendment 01 — a reason may state a layout choice (accepted, owner, 16 November 2026)
+
+**Context.** The engine now composes a department in more than one named arrangement
+(DK0404) and keeps the one the rhythm judge scores best. That choice is an automated
+decision a reader must be able to see, and the contract's reasons are the one place the
+paper explains itself.
+
+**Decision.**
+1. `Reason.kind` gains the value `"layout"`. It names a reason about how the paper is
+   arranged, never about what it holds.
+2. The arrangement choice is
+   `{kind: "layout", code: "arrangement.chosen", params: {name, score, tried}}`:
+   `name` is the arrangement that printed (`news:brief_columns+watching:hero_rows`),
+   `score` is the share of spreads that passed every rhythm check, and `tried` is the
+   comma-joined list of the candidates the engine composed and rejected.
+3. The reason is written on `PagePlan.findings`, beside the glyph and fit reasons, so
+   every automated layout choice is explainable from the page plan alone.
+
+**Consequences.** A contract reader may now see `layout` in a reason's `kind`; no other
+contract changes. A layout reason states only names and numbers the engine measured — it
+never states prose, and it never states a choice it did not try.

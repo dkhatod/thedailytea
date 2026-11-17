@@ -65,7 +65,7 @@ class Reason(CuratedModel):
     style (`AGENTS.md`, structured reasons).
     """
 
-    kind: Literal["signal", "limit", "desk", "room"]
+    kind: Literal["signal", "limit", "desk", "room", "layout"]
     code: str = Field(min_length=1, pattern=CODE)
     params: dict[str, JsonScalar] = Field(default_factory=dict)
 
