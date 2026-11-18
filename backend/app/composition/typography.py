@@ -34,9 +34,8 @@ FACE_FILES: dict[tuple[str, int, bool], str] = {
 }
 
 # Width used for a character the face does not cover. Average lowercase width
-# is closer than a nominal 500, but a wrong guess must not silently win: an
-# uncovered character is reported by `uncovered()` so a test can catch a face
-# that cannot render the pool.
+# is closer than a nominal 500, and the committed metric tables keep the news
+# pool's faces complete, so the fallback only stands in at the margin.
 FALLBACK_MILLI_EM = 500
 
 # An em is 1000 thousandths by construction (see scripts/gen_font_metrics.py).
@@ -114,12 +113,6 @@ def _width_of(text: str, family: str, weight: int, italic: bool = False) -> int:
     return sum(table.get(ord(ch), FALLBACK_MILLI_EM) for ch in text)
 
 
-def uncovered(text: str, spec: TypeSpec) -> set[str]:
-    """Characters the face cannot draw, which the fallback width stands in for."""
-    table = _widths(spec.family, spec.weight, spec.italic)
-    return {ch for ch in text if ord(ch) not in table}
-
-
 # The letters whose average advance defines "a character" when a page's measure
 # is stated in characters (docs/page-contract.md, minimum measure).
 _LOWER = "abcdefghijklmnopqrstuvwxyz"
@@ -142,17 +135,6 @@ def measure_chars(spec: TypeSpec, column_px: int | None = None) -> int:
     width = column_px if column_px is not None else spec.column_px
     mean_milli = sum(table.get(ord(ch), FALLBACK_MILLI_EM) for ch in _LOWER) / len(_LOWER)
     return int(width * _MILLI // (mean_milli * spec.size_px))
-
-
-def _px(milli_px: int) -> int:
-    """Round milli-px up to whole px: a line never under-reports its height."""
-    return -(-milli_px // _MILLI)
-
-
-def text_width_px(text: str, spec: TypeSpec) -> int:
-    """Width of a string in whole px, rounded up. Used by tests and by the
-    layout solve when it has to compare two candidates."""
-    return _px(_width_of(text, spec.family, spec.weight, spec.italic) * spec.size_px)
 
 
 def _wrap_paragraph(paragraph: str, spec: TypeSpec) -> list[str]:

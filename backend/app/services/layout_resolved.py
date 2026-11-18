@@ -239,7 +239,7 @@ def resolved_for(
     no role of its own and no single kind its selection pins (`DEPENDS_ON_ITEMS`),
     or one capped at no items at all (`NOTHING_TO_PRINT`).
 
-    `fields` is what the block's items can carry (`looks.block_fields`), when the
+    `fields` is what the block's items can carry (`looks.look_fields`), when the
     caller has seen them. The settings read has not (Q74: it is asked before the
     day's material exists), so it passes nothing and no look is refused — but the
     same rule answers both, so a promise made without the material cannot become

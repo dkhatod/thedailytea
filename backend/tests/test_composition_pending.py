@@ -91,36 +91,15 @@ def test_compose_retries_once_when_retention_races_it() -> None:
 
 
 # --- (E) edition-number allocation under FOR UPDATE -------------------------
-
-
+#
 # (E) is covered for real in tests/test_compose_service.py:
 # test_concurrent_composes_of_one_profile_do_not_reuse_an_edition_number.
 
-
-@pytest.mark.skip(reason="covered in test_compose_service.py (finding E)")
-def test_concurrent_composes_of_one_profile_do_not_reuse_an_edition_number() -> None:
-    """`FOR UPDATE` on the profile row serialises composes per paper.
-
-    Two sessions compose the same profile concurrently; both must get distinct
-    numbers, and the unique `(profile_id, number)` must never be violated.
-    """
-
-
 # --- (L) one owner for next_compose_at -------------------------------------
-
-
-@pytest.mark.skip(reason="covered: app.core.schedule is the one owner (finding L)")
-def test_next_compose_at_has_a_single_writer() -> None:
-    """The composer and the API must call one function, not each compute it."""
-
-
-@pytest.mark.skip(reason="covered in test_scheduler_db.py (finding L)")
-def test_invalid_timezone_is_skipped_and_recorded_not_raised() -> None:
-    """An invalid stored timezone must not crash the scheduler.
-
-    The worker skips that profile for the slot and records why, so one bad
-    paper cannot stop every other paper's editions (principle 4: fail small).
-    """
+#
+# (L) is covered for real in tests/test_scheduler_db.py:
+# test_a_malformed_schedule_is_skipped_not_fatal pins the invalid-timezone skip
+# and record, and app.core.schedule is the one writer of `next_compose_at`.
 
 
 # --- The registry the (D) tests will exercise -------------------------------

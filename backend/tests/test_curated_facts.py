@@ -134,18 +134,6 @@ def test_every_source_the_paper_reads_has_an_adapter() -> None:
     assert set(ADAPTERS) == {"substack", "rss", "youtube", "anilist", "all_events"}
 
 
-def test_an_unknown_plugin_prints_through_the_generic_adapter() -> None:
-    """Any plugin prints: the envelope states enough for a row (plan §8.0).
-
-    The builder used to refuse a plugin with no adapter by name. The owner's rule is
-    that a new kind prints as a row or a notice at worst, so the refusal is gone and
-    the facts say where they came from (`test_curated_facts_generic.py`).
-    """
-    facts = build_facts(version("unknown_plugin", {"title": "A wake"}))
-    assert facts.generic is True
-    assert facts.title == "A wake"
-
-
 # --- Creator and outlet (rule 1) ----------------------------------------------
 
 

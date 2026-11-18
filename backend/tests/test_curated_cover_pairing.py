@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from app.curated.contracts.editorial import EditorialPlan, Pairing
 from app.curated.contracts.facts import ItemFacts
-from app.curated.contracts.page_plan import Page, PagePlan
+from app.curated.contracts.page_plan import Page
 from app.curated.flow import compose
 from app.curated.flow.book import cuts_for
 from app.curated.flow.furniture.cover import cover_holds_pairing, cover_page
@@ -53,15 +53,6 @@ def _crowded() -> tuple[EditorialPlan, dict[str, ItemFacts], list[str]]:
 
 def _words(page: Page) -> list[str]:
     return [line.text for p in page.primitives for line in p.lines]
-
-
-def _printed_on(composed: PagePlan, item_id: str, role: str) -> list[int]:
-    """The pages of one role whose primitives name the item."""
-    return [
-        page.n
-        for page in composed.pages
-        if page.role == role and any(p.item_id == item_id for p in page.primitives)
-    ]
 
 
 def test_the_cover_prints_the_pairing_under_the_still() -> None:

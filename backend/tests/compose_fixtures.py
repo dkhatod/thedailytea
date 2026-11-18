@@ -179,6 +179,3 @@ async def seed_item(
 def _json(value: object) -> str:
     return json.dumps(value)
 
-
-def section_keys(layout: dict | None = None) -> Sequence[str]:
-    return [s["key"] for s in (layout or LAYOUT)["sections"]]

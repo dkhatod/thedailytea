@@ -13,7 +13,8 @@ from typing import Any
 
 import pytest
 
-from app.curated.contracts.page_plan import PagePlan
+from app.curated.contracts.editorial import EditorialPlan
+from app.curated.contracts.page_plan import PagePlan, PrimitiveRole
 from app.curated.flow import compose
 from app.curated.flow.furniture.head import inset
 from app.curated.styles import load_style
@@ -48,10 +49,6 @@ def plan() -> PagePlan:
 def bottom() -> int:
     """The foot of the flow, where a page's content may end."""
     return frame().height_px - frame().margin_bottom_px
-
-
-def page_of(plan_: PagePlan, n: int) -> Any:
-    return next(page for page in plan_.pages if page.n == n)
 
 
 def test_a_rundown_edition_composes_a_cover_and_its_rundown_pages() -> None:
@@ -91,7 +88,7 @@ def test_a_frame_scales_the_text_faces_and_the_display_faces() -> None:
     from app.curated.flow.pieces import body_items, item_words
 
     edition = next(e for e in load_editions() if e.edition_id == EDITIONS["reading"])
-    item = load_facts()[edition.lead]
+    item = load_facts()[_lead_id(edition)]
     base = style()
     phone = next(frame for frame in base.frames if frame.frame_id == "phone")
     families = {
@@ -259,7 +256,7 @@ def test_the_lead_s_notes_sit_beside_its_picture_in_a_rail() -> None:
     from app.curated.flow.sections import Note
 
     edition = next(e for e in load_editions() if e.edition_id == EDITIONS[EDITION])
-    item = load_facts()[edition.lead]
+    item = load_facts()[_lead_id(edition)]
     notes = [
         Note(n=1, item_id=item.item_id, sentence="because you like it", control="your favourites"),
         Note(n=2, item_id=item.item_id, sentence="and it is new", control="catch up or read"),
@@ -385,7 +382,14 @@ def test_every_edition_ends_inside_its_page(edition: str) -> None:
     assert not past, f"{edition}: (page, role, deepest) past its box: {past}"
 
 
-def _numbers(composed: PagePlan) -> dict[tuple[str, str], tuple[int, int]]:
+def _lead_id(edition: EditorialPlan) -> str:
+    """The fixture edition's lead: a rundown edition is the one kind that has none (§8.0)."""
+    lead = edition.lead
+    assert lead is not None, "a fixture edition that prints a cover names its lead"
+    return lead
+
+
+def _numbers(composed: PagePlan) -> dict[tuple[str, PrimitiveRole], tuple[int | None, int | None]]:
     """The end panel's computed lines: group and role, and the size and line they draw at."""
     return {
         (primitive.group_id or "", primitive.role): (primitive.size_px, primitive.line_px)

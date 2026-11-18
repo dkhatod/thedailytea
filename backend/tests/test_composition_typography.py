@@ -15,15 +15,36 @@ import pytest
 
 from app.composition.typography import (
     FACE_FILES,
+    FALLBACK_MILLI_EM,
     TypeSpec,
     UnknownFaceError,
+    _widths,
     measure,
-    text_width_px,
-    uncovered,
     wrap,
 )
 
 SPEC = TypeSpec()
+
+
+def _width_px(text: str, spec: TypeSpec) -> int:
+    """The string's width in whole px, read off the committed metric table.
+
+    The test's own oracle, derived from the table rather than from the code
+    under test: `wrap`'s greedy fit and this sum can then disagree, and the
+    test says so. (The table lookup is the module's private `_widths` because
+    the committed JSON files are its data, not a public surface.)
+    """
+    milli = sum(
+        _widths(spec.family, spec.weight, spec.italic).get(ord(ch), FALLBACK_MILLI_EM)
+        for ch in text
+    )
+    return -(-milli * spec.size_px // 1000)
+
+
+def _uncov(text: str, spec: TypeSpec) -> set[str]:
+    """Characters whose entry the committed table lacks (the fallback's stand-ins)."""
+    table = _widths(spec.family, spec.weight, spec.italic)
+    return {ch for ch in text if ord(ch) not in table}
 
 NEWS = (
     "The council approved the plan on Tuesday, after four hours of argument "
@@ -41,7 +62,7 @@ def test_every_bundled_face_loads() -> None:
 def test_metrics_are_thousandths_of_an_em() -> None:
     # A space is between a fifth and a third of an em in any Latin text face.
     # A value outside that range means the table was scaled wrong.
-    space = text_width_px(" ", TypeSpec(size_px=1000))
+    space = _width_px(" ", TypeSpec(size_px=1000))
     assert 200 <= space <= 340
 
 
@@ -83,7 +104,7 @@ def test_every_line_fits_the_column() -> None:
     lines = wrap(NEWS, SPEC)
     assert len(lines) > 1
     for line in lines:
-        assert text_width_px(line, SPEC) <= SPEC.column_px
+        assert _width_px(line, SPEC) <= SPEC.column_px
 
 
 def test_no_text_is_lost_in_wrapping() -> None:
@@ -97,7 +118,7 @@ def test_a_word_longer_than_the_column_breaks_inside_the_word() -> None:
     assert len(lines) > 1
     assert "".join(lines) == word
     for line in lines:
-        assert text_width_px(line, SPEC) <= SPEC.column_px
+        assert _width_px(line, SPEC) <= SPEC.column_px
 
 
 def test_narrower_column_never_uses_fewer_lines() -> None:
@@ -131,8 +152,8 @@ def test_the_body_face_covers_the_latin_news_alphabet() -> None:
         "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 "
         ".,;:'\"\u2013\u2014()?!\u00a3$%&"
     )
-    assert uncovered(sample, SPEC) == set()
+    assert _uncov(sample, SPEC) == set()
 
 
 def test_italic_and_quote_characters_are_covered() -> None:
-    assert uncovered("\u201cquoted\u201d \u2018single\u2019 na\u00efve caf\u00e9", SPEC) == set()
+    assert _uncov("\u201cquoted\u201d \u2018single\u2019 na\u00efve caf\u00e9", SPEC) == set()

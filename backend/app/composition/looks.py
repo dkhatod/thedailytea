@@ -39,8 +39,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-from app.composition.capability import eligible, unmet
 from app.composition.capability import subject as name_subject
+from app.composition.capability import unmet
 from app.composition.look_catalogue import (
     DEFAULT_LOOKS,
     FALLBACK_LOOK,
@@ -175,8 +175,9 @@ def resolve_look(
 
     `named` is `(block key, items, one_unit)`: who the decision is about, so a refusal names
     the block and the item that took the look from it (TASK-DK0266). `fields` is what the block's
-    items can carry (`block_fields`), consulted **before** the span: a look the material cannot
-    fill is refused whatever room the page gives it, and the walk then narrows to the next look
+    items can carry (`look_fields`, one unit), consulted **before** the span: a look
+    the material cannot fill is refused whatever room the page gives it, and the walk then
+    narrows to the next look
     that can carry the item rather than jumping to the fallback. `None` means
     the caller has not seen the material, and then nothing is refused: an
     unknown is not an accusation.
@@ -265,8 +266,8 @@ def resolve_look(
         resolved = entry.narrower
 
 
-# `eligible` and `unmet` are re-exported rather than restated: a caller that has
-# a look and an item's fields asks this module both questions at once.
+# `unmet` is re-exported rather than restated: a caller that has a look and an
+# item's fields asks this module the question at once.
 __all__ = [
     "DEFAULT_LOOKS",
     "FALLBACK_LOOK",
@@ -277,7 +278,6 @@ __all__ = [
     "Resolution",
     "default_by_role",
     "default_look",
-    "eligible",
     "resolve_look",
     "unmet",
 ]

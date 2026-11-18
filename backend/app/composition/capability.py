@@ -143,16 +143,6 @@ def look_fields(items: Sequence[BlockItem], *, one_unit: bool) -> frozenset[str]
     return frozenset.intersection(*fields) if one_unit else frozenset.union(*fields)
 
 
-def block_fields(items: Sequence[BlockItem]) -> frozenset[str] | None:
-    """What every item in a block can carry, when the look is not known yet.
-
-    The conservative half of `look_fields`: a caller that has not resolved a look
-    (the settings answer, a default) cannot know whether the block will print one
-    unit or one item per row, so it claims nothing the weakest item cannot carry.
-    """
-    return look_fields(items, one_unit=True)
-
-
 def unmet(needs: frozenset[str], fields: frozenset[str] | None) -> tuple[str, ...]:
     """The fields a look needs and the item does not carry, in name order.
 
@@ -190,20 +180,8 @@ def subject(
     }
 
 
-def eligible(fields: frozenset[str] | None, look: str) -> bool:
-    """Whether an item carrying `fields` can print in `look` (derived, once)."""
-    # The catalogue imports this module, so the lookup is local: the arrow
-    # material → looks stays one-way, and there is no import cycle to arrange.
-    from app.composition.looks import LOOKS
-
-    entry = LOOKS.get(look)
-    return entry is not None and not unmet(entry.needs, fields)
-
-
 __all__ = [
-    "block_fields",
     "culprit",
-    "eligible",
     "fields_of",
     "look_fields",
     "subject",

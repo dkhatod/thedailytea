@@ -25,7 +25,7 @@ from typing import Any, cast
 import pytest
 
 from app.composition.arrange import look_at, resolve_block
-from app.composition.capability import block_fields, eligible, fields_of, unmet
+from app.composition.capability import fields_of, look_fields, unmet
 from app.composition.facets import facets_of
 from app.composition.items import block_item
 from app.composition.layout import Block, BlockItem, PageGeometry, Section, solve
@@ -87,7 +87,7 @@ def test_each_known_kind_is_judged_by_the_fields_it_can_fill(
     kind: str, expected: frozenset[str]
 ) -> None:
     fields = _KIND_FIELDS[kind]
-    assert {name for name in LOOKS if eligible(fields, name)} == expected
+    assert {name for name in LOOKS if not unmet(LOOKS[name].needs, fields)} == expected
     # The refusal names the field, so the gradient has somewhere to say why.
     if "body" not in fields:
         assert unmet(LOOKS["story"].needs, fields) == ("body",)
@@ -98,7 +98,8 @@ def test_every_default_look_exists() -> None:
     # Every default can be carried by every field a kind fills, or the default
     # would be refused on the day the kind prints.
     for kind, default in DEFAULT_LOOKS.items():
-        assert eligible(_KIND_FIELDS.get(kind, _KIND_FIELDS["some_plugin_type"]), default)
+        fields = _KIND_FIELDS.get(kind, _KIND_FIELDS["some_plugin_type"])
+        assert not unmet(LOOKS[default].needs, fields)
 
 
 # --- What an item can carry ------------------------------------------------
@@ -145,7 +146,7 @@ def test_a_track_cannot_be_a_story_and_the_refusal_names_the_body() -> None:
     track = _track(art=True)
     fields = fields_of(track)
     assert "body" not in fields
-    assert not eligible(fields, "story")
+    assert unmet(LOOKS["story"].needs, fields) == ("body",)
 
     resolved = resolve_look(12, ["track"], look="story", fields=fields)
     assert resolved.look == "line"
@@ -186,8 +187,8 @@ def test_a_video_with_art_and_no_body_may_be_a_tile_but_never_a_story() -> None:
             },
         )
     )
-    assert eligible(fields, "tile")
-    assert not eligible(fields, "story")
+    assert not unmet(LOOKS["tile"].needs, fields)
+    assert unmet(LOOKS["story"].needs, fields) == ("body",)
     assert resolve_look(12, ["video"], look="tile", fields=fields).look == "tile"
     assert resolve_look(12, ["video"], look="story", fields=fields).look != "story"
 
@@ -259,7 +260,7 @@ def test_blank_text_is_no_body() -> None:
             item_version_id=uuid.uuid4(), text=text, title="A headline", item_type="article"
         )
         assert "body" not in fields_of(headline_only), text
-        assert not eligible(fields_of(headline_only), "story"), text
+        assert unmet(LOOKS["story"].needs, fields_of(headline_only)) == ("body",), text
         refused = resolve_look(12, ["article"], look="story", fields=fields_of(headline_only))
         assert (refused.look, refused.because, refused.missing) == ("line", "unmet", ("body",))
 
@@ -275,8 +276,8 @@ def test_a_headline_only_item_with_a_picture_has_art_and_no_body() -> None:
     )
     fields = fields_of(headline_only)
     assert fields == frozenset({"title", "art"})
-    assert eligible(fields, "tile")
-    assert not eligible(fields, "story")
+    assert not unmet(LOOKS["tile"].needs, fields)
+    assert unmet(LOOKS["story"].needs, fields) == ("body",)
 
 
 def test_a_paragraph_block_with_text_is_a_body() -> None:
@@ -289,7 +290,7 @@ def test_a_paragraph_block_with_text_is_a_body() -> None:
         item_type="article",
     )
     assert "body" in fields_of(item)
-    assert eligible(fields_of(item), "story")
+    assert not unmet(LOOKS["story"].needs, fields_of(item))
 
 
 def test_a_blocks_only_picture_item_is_art_and_not_a_body() -> None:
@@ -312,12 +313,12 @@ def test_a_block_carries_only_what_every_item_carries() -> None:
     """A block draws one look for all its items (design §8.1)."""
     with_art = _track(art=True)
     without_art = _track()
-    both = block_fields([with_art, with_art])
-    mixed = block_fields([with_art, without_art])
+    both = look_fields([with_art, with_art], one_unit=True)
+    mixed = look_fields([with_art, without_art], one_unit=True)
     assert both is not None and "art" in both
     assert mixed is not None and "art" not in mixed
     # No items is not the empty set: a caller with no material has said nothing.
-    assert block_fields([]) is None
+    assert look_fields([], one_unit=True) is None
 
 
 def test_an_unknown_block_is_not_refused_for_lack_of_evidence() -> None:

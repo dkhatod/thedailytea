@@ -58,7 +58,7 @@ def block_defaults(
     kinds are. An empty `item_types` means "not known yet", which the catalogue
     answers with a brief.
 
-    `fields` is what the block's items can carry (`looks.block_fields`), when
+    `fields` is what the block's items can carry (`looks.look_fields`), when
     the caller has seen them: a settings answer that promised a story for an
     item with no body would be the same defect one layer up. `None` is "not
     known", which is every settings read, and then no look is refused.

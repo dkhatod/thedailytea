@@ -30,16 +30,6 @@ def compose(edition: str = EDITION) -> PagePlan:
     return compose_lead(style=style, plan=plan, facts=load_facts(), cuts=cuts)
 
 
-def _text_lines(plan: PagePlan) -> list[tuple[int, str, list[Any]]]:
-    """(page n, role, lines) for every text primitive, in reading order."""
-    return [
-        (page.n, primitive.role, primitive.lines)
-        for page in plan.pages
-        for primitive in page.primitives
-        if primitive.type == "text"
-    ]
-
-
 def test_the_lead_prints_across_more_than_one_page() -> None:
     """Plan step 1: the long article prints across two pages, not one and not ten."""
     plan = compose()
@@ -118,15 +108,6 @@ def test_a_page_never_prints_a_jump_line() -> None:
     jumps = [text for text in printed if text.startswith("Continued from page")]
     assert not jumps, jumps
     assert not any(text.startswith("Continued on page") for text in printed)
-
-
-def _labels(page: Any) -> list[str]:
-    return [
-        line.text
-        for primitive in page.primitives
-        if primitive.role == "label"
-        for line in primitive.lines
-    ]
 
 
 def test_no_stored_line_is_wider_than_its_box() -> None:

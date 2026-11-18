@@ -53,11 +53,6 @@ def _pictures(bundle: dict) -> list[dict]:
     ]
 
 
-def _ratio(shape: str) -> float:
-    across, down = (int(side) for side in shape.split(":"))
-    return down / across
-
-
 def _src_on(bundle: dict, page_n: int, frame_id: str = "a4") -> list[str]:
     """Every picture's address on one page of one frame of a bundle."""
     frame = next(f for f in bundle["frames"] if f["frame"]["frame_id"] == frame_id)

@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 
+from app.curated.contracts.common import BlockKind
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.flow import sections
 from app.curated.flow.errors import FlowError
@@ -45,33 +46,6 @@ def build(edition: str = "reading") -> list[sections.Section]:
         frame_width=frame.content_px,
         column_width=frame.columns_px[0],
         gutter_px=frame.gutter_px,
-    )
-
-
-def rundown_plan_from(edition: str) -> EditorialPlan:
-    """One fixture edition's items as a rundown edition: every item a row, no lead."""
-    from app.curated.contracts.editorial import Counts, RundownGroup
-
-    plan = _plan(edition)
-    groups = [
-        RundownGroup(
-            group_id=group.group_id,
-            item_ids=[*group.item_ids, *group.features],
-        )
-        for group in plan.rundown
-    ]
-    groups = [group for group in groups if group.item_ids]
-    rows = sum(len(group.item_ids) for group in groups)
-    return plan.model_copy(
-        update={
-            "kind": "rundown",
-            "lead": None,
-            "features": [],
-            "order": [],
-            "pairings": [],
-            "rundown": groups,
-            "counts": Counts(features=0, rundown=rows),
-        }
     )
 
 
@@ -486,7 +460,7 @@ def test_a_body_code_block_prints_as_body_text() -> None:
 
 
 @pytest.mark.parametrize("kind", ["paragraph", "heading", "quote", "list", "image", "code"])
-def test_every_body_kind_the_facts_can_build_is_poured(kind: str) -> None:
+def test_every_body_kind_the_facts_can_build_is_poured(kind: BlockKind) -> None:
     """Every kind the facts contract states pours: a new kind can never refuse a real paper.
 
     The facts' `BlockKind` is the list the adapters can produce; the flow must print each one
