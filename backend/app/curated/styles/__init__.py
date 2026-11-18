@@ -36,8 +36,9 @@ STYLES = Path(__file__).parent
 
 #: A style ships as these fragments, merged in this order. `covers` comes after
 #: `blocks` because it extends the block map with the cover shapes and the shared
-#: blocks must be in place before it is read.
-STYLE_PARTS = ("paper", "blocks", "covers", "rules", "words")
+#: blocks must be in place before it is read. `looks` follows `paper` because a Look's
+#: palette names the same colours the tokens hold.
+STYLE_PARTS = ("paper", "looks", "blocks", "covers", "rules", "words")
 
 
 def merge_fragment(document: dict[str, Any], part: str, fragment: dict[str, Any]) -> dict[str, Any]:

@@ -25,6 +25,7 @@ import pytest
 
 from app.curated.contracts.facts import ItemFacts
 from app.curated.facts import StoredVersion, build_facts
+from app.curated.facts.body import site_menu
 from app.curated.facts.clean import chrome_kind, promotion_kind
 from app.curated.facts.pictures import is_beacon, same_photograph
 from app.curated.facts.words import count_words
@@ -162,6 +163,29 @@ def test_no_real_body_prints_a_feed_s_link_label(built: list[tuple[str, ItemFact
             assert chrome_kind(block.text) is None, facts.item_id
         dropped = sum(1 for edit in facts.body_edits if edit.kind == "chrome")
         assert dropped == 0 or facts.text_extent != "none"
+
+
+def test_no_real_body_prints_a_site_menu(built: list[tuple[str, ItemFacts]]) -> None:
+    """No printed list is a page's own menu, on any day in the corpus (DK0411).
+
+    The live day printed `Blog / About / Search / Techdirt` under a story on page 16: three
+    of the page's labels and the site's own name. The rule is a property of every item, not
+    of the one day that showed it, so a newly captured day tests it without editing this
+    file.
+    """
+    refused = [
+        (facts.item_id, block.items)
+        for _, facts in built
+        for block in facts.body
+        if block.kind == "list" and site_menu(block.items)
+    ]
+    assert refused == []
+
+
+def test_the_corpus_keeps_real_lists(built: list[tuple[str, ItemFacts]]) -> None:
+    """A rule that refused every list would pass the test above by taking good copy out."""
+    kept = sum(1 for _, facts in built for block in facts.body if block.kind == "list")
+    assert kept >= 100, kept
 
 
 def test_a_real_body_that_says_it_withheld_text_is_an_excerpt(

@@ -57,7 +57,7 @@ def test_the_same_file_under_two_queries_is_one_address() -> None:
 
 def test_when_the_extract_names_no_picture_every_picture_stays() -> None:
     """Negative control: silence is not a no (a five-picture Substack body extracts none)."""
-    block = {"kind": "image", "url": "https://cdn.test/a/photo.jpg"}
+    block: dict[str, object] = {"kind": "image", "url": "https://cdn.test/a/photo.jpg"}
     assert _picture_belongs(block, set()) is True
 
 

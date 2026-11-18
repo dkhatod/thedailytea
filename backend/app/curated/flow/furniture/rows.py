@@ -24,7 +24,7 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.typeset import Cut, break_lines, width_px
 
 from ..blocks import Part
-from ..desks import reading_minutes
+from ..desks import desk_page, reading_minutes
 from .covers import CoverLayout
 
 #: How many of the rundown's first rows a rundown edition's cover shows (§5).
@@ -199,7 +199,7 @@ def _contents_rows(
     """The contents cover's rows: the desks' digests, else the rundown, else the features."""
     desks: list[Row] = []
     for desk in plan.desks:
-        page = pages.get(desk.item_ids[0]) if desk.item_ids else None
+        page = desk_page(desk, pages)
         minutes = reading_minutes(facts, desk.item_ids)
         said = f"{minutes} min" if minutes else ""
         desks.append(

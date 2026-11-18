@@ -1,0 +1,226 @@
+"""The Look contract: six named Looks, the palette resolved once, and the lead family.
+
+The v5 gallery (`docs/mockups/curated-edition/settings-v5.html`, `STYLES`) is the owner's
+spec. These tests hold three promises: the six Looks are the gallery's rows exactly; the
+whole paper's palette resolves once from the reader's Look, so House and Daylight differ on
+a composed plan; and the Look's lead family shapes the cover chooser with a structured
+reason. The Phone cover's list also stops above the folio the folio actually prints.
+"""
+
+from __future__ import annotations
+
+from app.curated.critic import critique
+from app.curated.flow.book import compose, cuts_for
+from app.curated.flow.furniture.cover import cover_page
+from app.curated.flow.furniture.covers import (
+    LEAD_FAMILIES,
+    RUNDOWN_SHAPE,
+    choose_cover,
+    cover_shape,
+    family_reason,
+    lead_family,
+)
+from app.curated.flow.furniture.head import folio
+from app.curated.flow.plan import palette
+from app.curated.styles import load_style
+from tests.curated_fixture import EDITIONS, load_editions, load_facts
+from tests.test_curated_covers import _lead, _with_lead
+
+STYLE = load_style()
+
+#: The gallery's six rows, field for field (`settings-v5.html`, `STYLES`): id, group, name,
+#: sentence, stock (`bg`), ink, accent (`ac`), second (`pc2`), lead family and weight.
+GALLERY = [
+    (
+        "paper", "Page", "Paper", "House style",
+        "#31423a", "#efe9db", "#d8b276", "#5b6e57", "cover", 600,
+    ),
+    (
+        "daylight", "Page", "Daylight", "Light stock",
+        "#f2eee4", "#1b221f", "#9c7538", "#c9b27a", "cover", 600,
+    ),
+    (
+        "quiet", "Page", "Quiet", "Type only",
+        "#f7f4ec", "#222222", "#777777", "#cccccc", "type", 400,
+    ),
+    (
+        "vivid", "Page", "Vivid", "Colour and big pictures",
+        "#1c2a2a", "#ffffff", "#e0b26a", "#37605b", "full", 600,
+    ),
+    (
+        "cover", "Magazine", "Cover story", "Full-bleed cover",
+        "#2b2430", "#ffffff", "#e0b8a0", "#6b4a63", "full", 600,
+    ),
+    (
+        "grid", "Magazine", "Split", "Title left, picture right",
+        "#efe9db", "#1b221f", "#3c5680", "#b9c8e0", "split", 600,
+    ),
+]
+
+
+def _plan(edition: str = "reading"):
+    return next(p for p in load_editions() if p.edition_id == EDITIONS[edition])
+
+
+def _with_look(look_id: str):
+    """The magazine style with the reader's `look` option set to another Look."""
+    options = [
+        option.model_copy(update={"default": look_id}) if option.option_id == "look" else option
+        for option in STYLE.options
+    ]
+    return STYLE.model_copy(update={"options": options})
+
+
+def test_the_six_looks_are_the_gallery_rows() -> None:
+    """The owner's spec, exactly: six Looks, their colours, their family and their weight."""
+    rows = [
+        (
+            look.look_id,
+            look.group,
+            look.name,
+            look.sentence,
+            look.stock,
+            look.ink,
+            look.accent,
+            look.second,
+            look.lead,
+            look.weight,
+        )
+        for look in STYLE.looks
+    ]
+    assert rows == GALLERY
+
+
+def test_the_style_states_its_version_and_the_reader_chooses_the_look() -> None:
+    """A Look is data, so the style's own version moves; the choice is a StyleOption."""
+    assert STYLE.version == "2"
+    option = next(one for one in STYLE.options if one.option_id == "look")
+    assert option.default == "paper"
+    assert option.values == [look.look_id for look in STYLE.looks]
+
+
+def test_a_style_without_looks_keeps_its_token_palette() -> None:
+    """The field is additive: an older style still loads and resolves its old colours."""
+    legacy = STYLE.model_copy(update={"looks": []})
+    assert legacy.chosen_look() is None
+    resolved = palette(legacy)
+    assert resolved.stock == "#ffffff"
+    assert resolved.accent == "#000000"
+    assert resolved.paper == STYLE.tokens.colours["paper"]
+    assert resolved.chalk == STYLE.tokens.colours["chalk"]
+
+
+def test_house_is_today_s_palette() -> None:
+    """The Paper Look is the House the paper prints today: stock, chalk and body colours."""
+    resolved = palette(STYLE)
+    assert resolved.stock == "#31423a"
+    assert resolved.chalk == "#efe9db"
+    assert resolved.paper == "#f2eee4"
+    assert resolved.ink == "#1b221f"
+    assert resolved.accent == "#d8b276"
+
+
+def test_daylight_changes_the_resolved_palette_on_a_composed_edition() -> None:
+    """One corpus day under House and Daylight: the plans differ, the pages do not."""
+    plan = _plan("reading")
+    facts = load_facts()
+    cuts = cuts_for(STYLE)
+    house = compose(style=_with_look("paper"), plan=plan, facts=facts, cuts=cuts)
+    daylight = compose(style=_with_look("daylight"), plan=plan, facts=facts, cuts=cuts)
+    assert house.palette != daylight.palette
+    assert house.palette.paper == daylight.palette.paper
+    assert house.palette.stock != daylight.palette.stock
+    assert house.palette.chalk != daylight.palette.chalk
+    assert len(house.pages) == len(daylight.pages)
+
+
+def test_the_plan_carries_the_resolved_look_and_no_style() -> None:
+    """The palette is resolved once at compose, so a reader loads no Look to draw it."""
+    plan = _plan("reading")
+    composed = compose(style=_with_look("daylight"), plan=plan, facts=load_facts())
+    assert composed.palette == palette(_with_look("daylight"))
+
+
+def test_the_critic_judges_house_and_daylight_alike() -> None:
+    """The Look changes the ink, not the page: the same day earns the same findings."""
+    plan = _plan("reading")
+    facts = load_facts()
+    cuts = cuts_for(STYLE)
+    reports = {
+        look: critique(
+            compose(style=_with_look(look), plan=plan, facts=facts, cuts=cuts),
+            plan,
+            facts,
+            _with_look(look),
+        )
+        for look in ("paper", "daylight")
+    }
+    assert reports["paper"].total == reports["daylight"].total
+    assert reports["paper"].rules_failed == reports["daylight"].rules_failed
+
+
+def test_the_type_family_keeps_a_picture_day_on_a_type_cover() -> None:
+    """A type Look narrows the chooser: the day still chooses, inside the type covers."""
+    plan = _with_lead()
+    facts = _lead(picture=True)
+    assert choose_cover(plan, facts).name == "picture-lead", "the day's own cover is a picture"
+    chosen = choose_cover(plan, facts, "type")
+    assert chosen.name in LEAD_FAMILIES["type"]
+    assert chosen.name == "type-only"
+    assert cover_shape(plan, facts, "type") == "Cover · type only"
+
+
+def test_a_family_the_day_cannot_draw_falls_back_with_a_reason() -> None:
+    """A full Look on a day with no dominating picture cannot draw its family: it says so."""
+    style = _with_look("vivid")
+    plan = _with_lead()
+    facts = _lead(picture=False)
+    assert lead_family(style) == "full"
+    reason = family_reason(style, plan, facts)
+    assert reason is not None
+    assert reason.code == "cover.family_fallback"
+    assert reason.params["family"] == "full"
+
+
+def test_house_s_cover_family_states_no_reason() -> None:
+    """The House family is the whole paper: it constrains nothing, so it says nothing."""
+    assert lead_family(STYLE) == "cover"
+    assert family_reason(STYLE, _with_lead(), _lead(picture=True)) is None
+
+
+def test_the_phone_cover_ends_above_the_folio_it_actually_prints() -> None:
+    """The phone's folio wraps to two lines; the cover's list must stop above them.
+
+    Luna's r6 shots caught the list and the extent line running into the folio band. The
+    reserved band was one line, so the cover's room must be measured from the folio's real
+    height, not its nominal one.
+    """
+    facts = load_facts()
+    phone = next(frame for frame in STYLE.frames if frame.frame_id == "phone")
+    cuts = cuts_for(STYLE)
+    for edition in EDITIONS:
+        plan = _plan(edition)
+        page = cover_page(STYLE, plan, facts, cuts, phone, refs={})
+        shape = cover_shape(plan, facts, lead_family(STYLE))
+        foot = folio(STYLE, plan, phone, 1, cuts=cuts, shape=shape)
+        folio_top = min(p.y_px for p in foot) if foot else phone.height_px
+        body = [p for p in page.primitives if p.role != "folio"]
+        deepest = max((p.y_px + p.h_px for p in body), default=0)
+        assert deepest <= folio_top, (edition, deepest, folio_top, shape)
+
+
+def test_the_rundown_cover_also_stops_above_the_wrapped_folio() -> None:
+    """The no-lead cover is the phone's densest page, and it keeps the same promise."""
+    from app.curated.contracts.editorial import Extent
+
+    facts = load_facts()
+    phone = next(frame for frame in STYLE.frames if frame.frame_id == "phone")
+    cuts = cuts_for(STYLE)
+    plan = _plan("heavy").model_copy(
+        update={"lead": None, "features": [], "extent": Extent(read=11, watch=0, listen=34)}
+    )
+    page = cover_page(STYLE, plan, facts, cuts, phone, refs={})
+    foot = folio(STYLE, plan, phone, 1, cuts=cuts, shape=RUNDOWN_SHAPE)
+    folio_top = min(p.y_px for p in foot) if foot else phone.height_px
+    deepest = max(p.y_px + p.h_px for p in page.primitives)
+    assert deepest <= folio_top, (deepest, folio_top)

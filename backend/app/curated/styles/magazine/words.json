@@ -1,7 +1,7 @@
 {
   "schema_version": "1",
   "name": "magazine",
-  "version": "1",
+  "version": "2",
   "labels": {
     "sections.read": "To read",
     "sections.watch": "To watch",
@@ -103,15 +103,17 @@
   },
   "options": [
     {
-      "option_id": "colour",
+      "option_id": "look",
       "values": [
-        "House",
-        "Oxblood",
-        "Harbour",
-        "None"
+        "paper",
+        "daylight",
+        "quiet",
+        "vivid",
+        "cover",
+        "grid"
       ],
-      "default": "House",
-      "sentence": "The colour the paper is printed in; it changes nothing but the ink."
+      "default": "paper",
+      "sentence": "The look the paper is printed in; it changes the whole palette and the cover it opens on."
     }
   ]
 }

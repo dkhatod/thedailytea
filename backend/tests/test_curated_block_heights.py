@@ -496,4 +496,5 @@ def test_a_slot_nothing_filled_prints_and_is_named() -> None:
     assert "A story" in text
     findings = [part.finding for part in parts if part.finding is not None]
     assert findings and findings[0].code == "fit.block_slot_unfilled", findings
-    assert findings[0].params["slot"].startswith("item.")
+    slot = findings[0].params["slot"]
+    assert isinstance(slot, str) and slot.startswith("item."), slot

@@ -352,6 +352,7 @@ def test_a_spread_with_one_block_is_reported_not_failed() -> None:
 def _pageful_article(share: float) -> PagePlan:
     """A spread whose first page is one article filling `share` of the page's body box."""
     head = head_band(FRAME, page(1, [], role="body", section="lead"))
+    assert head is not None, "a body page prints a running head"
     content = page_content(FRAME, page(1, [], role="body", section="lead"))
     flow = Box(content.x, head.bottom, content.w, content.bottom - head.bottom)
     lead = text(
@@ -393,6 +394,7 @@ def test_a_block_that_stops_short_of_its_body_box_still_needs_the_ratio() -> Non
 def test_two_pagefuls_are_a_tie_and_the_ratio_still_decides() -> None:
     """Both pages full of one piece each: nobody is dominant, so the area rule speaks."""
     head = head_band(FRAME, page(1, [], role="body", section="lead"))
+    assert head is not None, "a body page prints a running head"
     content = page_content(FRAME, page(1, [], role="body", section="lead"))
     height = content.bottom - head.bottom
     pages = [

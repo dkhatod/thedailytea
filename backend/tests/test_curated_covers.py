@@ -9,10 +9,13 @@ from __future__ import annotations
 
 import pytest
 
+from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import DeskPlan, EditorialPlan, RundownGroup
 from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.dev.review import CORPUS
-from app.curated.flow.furniture.covers import LAYOUTS, choose_cover, cover_reason
+from app.curated.flow.book import desk_pages
+from app.curated.flow.furniture.covers import LAYOUTS, choose_cover
+from app.curated.flow.furniture.rows import layout_rows
 from tests.test_curated_critic_fixture import editorial_of, facts_of
 
 
@@ -99,13 +102,28 @@ def test_a_paper_with_sections_gets_the_contents_cover() -> None:
     assert choose_cover(plan, _lead(picture=True)).name == "sections"
 
 
-def test_the_choice_is_a_structured_reason() -> None:
-    """`{kind: layout, code: cover.chosen, params: {name, rule}}`, never prose."""
-    reason = cover_reason(LAYOUTS["picture-lead"])
-    assert reason.kind == "layout"
-    assert reason.code == "cover.chosen"
-    assert reason.params["name"] == "picture-lead"
-    assert reason.params["rule"] == LAYOUTS["picture-lead"].rule
+def test_a_desk_digest_and_the_contents_print_the_same_page() -> None:
+    """The cover's desk digest and the contents agree: a desk starts where its material starts.
+
+    The live day's News desk holds the lead (page 3) but not first in its `item_ids`, so the
+    digest's first-item read printed page 7 while the contents printed the minimum, page 3.
+    One helper answers both.
+    """
+    desk = DeskPlan(
+        desk_id="news",
+        name="News",
+        format="briefing",
+        item_ids=["late", "lead", "early"],
+        usual_minutes=10,
+        given_minutes=10,
+        reasons=[Reason(kind="desk", code="desk.room", params={})],
+    )
+    plan = _plan().model_copy(update={"lead": "late", "desks": [desk]})
+    pages = {"late": 7, "lead": 3, "early": 9}
+    cover = " ".join(str(row) for row in layout_rows(LAYOUTS["sections"], plan, {}, pages))
+    assert "page 3" in cover, cover
+    assert "page 7" not in cover, cover
+    assert desk_pages(plan, pages) == {"news": 3}
 
 
 def test_the_six_covers_draw_six_different_shapes() -> None:

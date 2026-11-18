@@ -10,11 +10,10 @@ This module only *chooses*. What each cover draws is the style's blocks
 (`cover-lead`, `cover-lead-video`, `cover-line`, ...), so a designer changes a cover without
 touching the rule, and the rule is one sentence per layout that a test can read.
 
-Each choice is a structured reason (`{kind: "layout", code: "cover.chosen", params: {name,
-rule}}`, ADR-0088 amendment 01): the page carries it, so the station can say why today's
-cover looks like this. The order below is the order the rules are tried; the first that
-matches wins, which is why a thin day never prints a briefing grid and a watching paper
-keeps its still.
+Each choice is a rule the day's material matches; the folio states the chosen shape, so the
+paper names it without a second finding. The order below is the order the rules are tried;
+the first that matches wins, which is why a thin day never prints a briefing grid and a
+watching paper keeps its still.
 """
 
 from __future__ import annotations
@@ -26,6 +25,7 @@ from typing import Literal
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts, can_dominate
+from app.curated.contracts.style import Style
 from app.curated.flow.desks import has_still
 
 #: A day that prints this many items or fewer is a quiet day: there is little to promise,
@@ -119,27 +119,86 @@ LAYOUTS: dict[CoverName, CoverLayout] = {
 #: The kinds whose lead is a video: the cover prints its still and a play mark.
 _VIDEO = ("video", "episode")
 
+#: The covers a Look's lead family lets the day choose within, in the order the rules try.
+#: `cover` is the whole paper (today's House choice): every shape is possible, so the day's
+#: own material decides. `type` keeps the type-led covers, `full` the picture leads and
+#: `split` the contents cover. The lists are data a designer can read, not new code per Look.
+LEAD_FAMILIES: dict[str, tuple[CoverName, ...]] = {
+    "cover": ("quiet", "video-lead", "sections", "briefing", "picture-lead", "type-only"),
+    "type": ("quiet", "briefing", "type-only"),
+    "full": ("video-lead", "picture-lead"),
+    "split": ("sections",),
+}
 
-def choose_cover(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> CoverLayout:
-    """The day's cover: the first of the six rules that the day's material matches.
 
-    The order is the shape of the day, widest first: a thin paper is quiet whatever leads
-    it; a video is the day's own shape, so a watching paper keeps its still even when it
-    prints desks; a paper of desks leads with its contents (the cover cannot list five
-    departments' briefs); a day of briefs is a briefing; then the lead's picture decides.
+def lead_family(style: Style) -> str | None:
+    """The chosen Look's cover family, or None when the style names no Looks."""
+    look = style.chosen_look()
+    return look.lead if look is not None else None
+
+
+def choose_cover(
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    family: str | None = None,
+) -> CoverLayout:
+    """The day's cover: the first rule inside the Look's lead family that matches.
+
+    Without a family (or with `cover`) the order is the shape of the day, widest first: a
+    thin paper is quiet whatever leads it; a video is the day's own shape, so a watching
+    paper keeps its still even when it prints desks; a paper of desks leads with its
+    contents (the cover cannot list five departments' briefs); a day of briefs is a
+    briefing; then the lead's picture decides.
+
+    A narrower family only reorders the rules: the type covers are tried for a type Look,
+    the picture covers for a full one. When the day cannot draw a cover inside the family
+    (a `full` Look on a day with no dominating picture), the day's own cover wins and the
+    plan states the fallback as a reason (`family_reason`).
     """
-    if plan.lead is None or _printed(plan) <= QUIET_AT_MOST:
-        return LAYOUTS["quiet"]
-    lead = facts.get(plan.lead)
-    if lead is not None and lead.kind in _VIDEO:
-        return LAYOUTS["video-lead"]
-    if len(plan.desks) > 1:
-        return LAYOUTS["sections"]
-    if _briefs(plan) >= NEWS_HEAVY:
-        return LAYOUTS["briefing"]
-    if lead is not None and _can_dominate(lead):
-        return LAYOUTS["picture-lead"]
+    order = LEAD_FAMILIES.get(family or "cover", LEAD_FAMILIES["cover"])
+    for name in order:
+        if name == "type-only" or _matches(name, plan, facts):
+            return LAYOUTS[name]
+    if family not in (None, "cover"):
+        return choose_cover(plan, facts)
     return LAYOUTS["type-only"]
+
+
+def _matches(name: CoverName, plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> bool:
+    """Whether the day's material can draw this cover."""
+    if name == "quiet":
+        return plan.lead is None or _printed(plan) <= QUIET_AT_MOST
+    lead = facts.get(plan.lead) if plan.lead is not None else None
+    if name == "video-lead":
+        return lead is not None and lead.kind in _VIDEO
+    if name == "sections":
+        return len(plan.desks) > 1
+    if name == "briefing":
+        return _briefs(plan) >= NEWS_HEAVY
+    if name == "picture-lead":
+        return lead is not None and _can_dominate(lead)
+    return True
+
+
+def family_reason(
+    style: Style, plan: EditorialPlan, facts: Mapping[str, ItemFacts]
+) -> Reason | None:
+    """Why the Look's lead family shaped the cover, or None when it did not constrain it.
+
+    The `cover` family is the whole paper, so it states nothing. A narrower family that the
+    day can honour states the family and the shape it chose (`cover.family`); one the day
+    cannot draw states the fallback and the family it missed (`cover.family_fallback`).
+    """
+    family = lead_family(style)
+    if family is None or family == "cover":
+        return None
+    chosen = choose_cover(plan, facts, family)
+    honoured = chosen.name in LEAD_FAMILIES.get(family, ())
+    return Reason(
+        kind="layout",
+        code="cover.family" if honoured else "cover.family_fallback",
+        params={"family": family, "name": chosen.name},
+    )
 
 
 def shape_name(layout: CoverLayout) -> str:
@@ -147,7 +206,11 @@ def shape_name(layout: CoverLayout) -> str:
     return SHAPE_NAMES[layout.name]
 
 
-def cover_shape(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> str:
+def cover_shape(
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    family: str | None = None,
+) -> str:
     """The cover's name for the folio, from the day's own material.
 
     A folio is drawn by the page's furniture, which knows the plan and the facts and not
@@ -156,14 +219,7 @@ def cover_shape(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> str:
     """
     if plan.lead is None:
         return RUNDOWN_SHAPE
-    return shape_name(choose_cover(plan, facts))
-
-
-def cover_reason(layout: CoverLayout) -> Reason:
-    """The choice as the structured reason the plan carries (`layout`, `cover.chosen`)."""
-    return Reason(
-        kind="layout", code="cover.chosen", params={"name": layout.name, "rule": layout.rule}
-    )
+    return shape_name(choose_cover(plan, facts, family))
 
 
 def _printed(plan: EditorialPlan) -> int:

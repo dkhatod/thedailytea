@@ -18,6 +18,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 from app.curated.contracts.editorial import DeskPlan, EditorialPlan
+from app.curated.contracts.facts import ItemFacts
 from app.curated.editor import edit
 from tests.curated_editor_fixtures import WHEN, edition, facts
 
@@ -35,7 +36,7 @@ def _story(
     source: str = "src1",
     title: str = TITLE,
     summary: str | None = SUMMARY,
-) -> object:
+) -> ItemFacts:
     """One one-minute news item: a briefing row, as the source states it."""
     item = facts(
         item_id,
@@ -46,7 +47,7 @@ def _story(
     return item.model_copy(update={"title": title, "brief": summary, "deck": summary})
 
 
-def _paper(*pool: object) -> EditorialPlan:
+def _paper(*pool: ItemFacts) -> EditorialPlan:
     """The day as a desk paper: two news sources, so the pool becomes one briefing."""
     return edit(edition(*pool, source_desks={"src1": "news", "src2": "news"}))
 

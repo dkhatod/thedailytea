@@ -59,10 +59,10 @@ def test_a_desk_plan_opens_each_section_once_at_the_top_of_its_first_page() -> N
     texts = _texts(composed)
     assert not [text for text in texts if text.startswith("Desk ")]
     openers = {
-        primitive.group_id.split(":", 1)[1]
+        group.split(":", 1)[1]
         for page in composed.pages
         for primitive in page.primitives
-        if (primitive.group_id or "").startswith("desk:")
+        if (group := primitive.group_id or "").startswith("desk:")
     }
     assert openers == {desk.desk_id for desk in plan.desks if desk.item_ids}
     for desk in plan.desks:
@@ -77,10 +77,13 @@ def test_a_desk_plan_opens_each_section_once_at_the_top_of_its_first_page() -> N
             )
         )
         printed = texts_of(page)
-        # The opener line carries the name, the count and the minutes; a page a short
+        # §15 rule 1: the section opens on a line at the top of its page, beside the running
+        # head. The name prints once, in the head; the line carries today's count and the
+        # minutes (DK0411: the page printed "Long reads" twice, 137 px apart). A page a short
         # department shares keeps the running head of the section that started it (§15 rule 2).
         line = detail(STYLE, desk, len(desk.item_ids), facts=by_id, ids=desk.item_ids)
-        assert f"{desk.name} · {line}" in printed, printed[:4]
+        assert line in printed, printed[:4]
+        assert sum(text.count(desk.name) for text in printed) <= 1, printed[:4]
         # No divider page: the section's own items stand on the page its opener opens. A
         # department printed in rows carries its cells on the primitives, not in `rids`.
         assert page.rids or page.feats or len(page.primitives) > 4, desk.name

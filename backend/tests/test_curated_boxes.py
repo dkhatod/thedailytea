@@ -27,7 +27,7 @@ FRAMES = [frame.frame_id for frame in STYLE.frames]
 KEYS = sorted(EDITIONS)
 
 
-def _outside(plan, frame_id: str) -> list[tuple[int, str, int, int]]:
+def _outside(plan, frame_id: str) -> list[tuple[int, str, int, int, str]]:
     """Every primitive whose box leaves the frame's content box: page, type, x, right edge."""
     frame = next(one for one in STYLE.frames if one.frame_id == frame_id)
     left = frame.margin_left_px

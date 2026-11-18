@@ -228,6 +228,13 @@ class _Pour:
                 break
             if taken.items_placed == 0:
                 if self._roll_back(mark):
+                    # A head that printed nothing under it went to the next page with its
+                    # section, and `_roll_back` took it back with the page it stood on: the
+                    # fresh page prints it again, so a section never loses its line (§15
+                    # rule 1). `_roll_back` refuses when the head already stood at the top,
+                    # so this cannot re-print the same head twice.
+                    self._begin(section)
+                    mark = self._mark()
                     continue
                 if self.page.y > self.top and not fresh:
                     # Move once. A section that already stands on a fresh page does not

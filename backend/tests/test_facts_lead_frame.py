@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from app.curated.contracts.facts import Picture
 from app.curated.facts.body import (
     Body,
     _list_removal,
@@ -259,7 +260,7 @@ def test_no_qualifying_photograph_leaves_the_card_empty() -> None:
     from app.curated.facts import build_facts
     from app.curated.facts.types import StoredVersion
 
-    def card(body: list[dict]) -> object:
+    def card(body: list[dict]) -> Picture | None:
         found = build_facts(
             StoredVersion(
                 item_id="i1",

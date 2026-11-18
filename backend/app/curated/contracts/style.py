@@ -454,6 +454,35 @@ class StyleOption(CuratedModel):
     values: list[JsonScalar] = Field(default_factory=list)
 
 
+class Look(CuratedModel):
+    """One named Look: a palette and the family of cover it opens on (settings-v5).
+
+    A Look is data, never engine code. Its four colours are the mockup's `bg`, `ink`, `ac`
+    and `pc2`: the ground, the type that reads on it, the accent, and the second picture
+    colour. `lead` is the family the cover chooser stays inside (`cover`, `type`, `full`,
+    `split`); `weight` is the headline weight the Look prints. The whole paper takes the
+    Look, so a new Look is one row in the style JSON.
+    """
+
+    look_id: str = Field(min_length=1, description="The id the `look` option's values name.")
+    group: str = Field(min_length=1, description="The gallery group: `Page` or `Magazine`.")
+    name: str = Field(min_length=1, description="The Look's name, as the reader sees it.")
+    sentence: str = Field(min_length=1, description="One line saying what the Look is.")
+    stock: HexColour = Field(description="The ground the cover and stocked pages print on.")
+    ink: HexColour = Field(description="The type that reads on the stock.")
+    accent: HexColour = Field(description="The labels' and rules' colour.")
+    second: HexColour = Field(description="The second picture colour, for a lead's own tint.")
+    lead: Literal["cover", "type", "full", "split"] = Field(
+        description=(
+            "The cover family the day chooses within: `cover` any, `type` type-led, "
+            "`full` a full-bleed picture, `split` a title-and-contents page."
+        )
+    )
+    weight: Annotated[int, Field(ge=100, le=900)] = Field(
+        default=600, description="The headline weight the Look prints."
+    )
+
+
 class Style(CuratedModel):
     """The top-level model of the style contract."""
 
@@ -481,6 +510,27 @@ class Style(CuratedModel):
     reason_text: dict[str, ReasonText] = Field(default_factory=dict)
     pages: Pages
     options: list[StyleOption] = Field(default_factory=list)
+    looks: list[Look] = Field(
+        default_factory=list,
+        description=(
+            "The named Looks the reader may choose. A style without looks keeps its tokens' "
+            "palette, so the field is additive and the contract's version stays at 1."
+        ),
+    )
+
+    def look(self, look_id: str) -> Look | None:
+        """The Look with this id, or None when the style names none."""
+        key = look_id.strip().lower()
+        return next((one for one in self.looks if one.look_id == key), None)
+
+    def chosen_look(self) -> Look | None:
+        """The Look the reader's `look` option selects, defaulting to the first Look."""
+        option = next((one for one in self.options if one.option_id == "look"), None)
+        if option is not None:
+            chosen = self.look(str(option.default))
+            if chosen is not None:
+                return chosen
+        return self.looks[0] if self.looks else None
 
     def picture_step(self) -> float:
         """How far one edition scale step moves a picture (§7.5 step 3, flow.js's 0.25)."""

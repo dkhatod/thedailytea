@@ -1,6 +1,6 @@
 # ADR-0088 amendment 03: a type role states small caps and tracking
 
-- **Status:** proposed (owner's decision of 17 November 2026, plan §8.0; a human merges it with the code)
+- **Status:** accepted (the owner approved it 18 November 2026; the code it covers is in the tree)
 - **Deciders:** the owner
 - **Related:** ADR-0088 (the curated engine), `docs/curated-edition-implementation-plan.md` §8.0,
   `docs/curated-covers.md`, `backend/app/curated/contracts/style.py`, `docs/mockups/curated-edition/covers.html`

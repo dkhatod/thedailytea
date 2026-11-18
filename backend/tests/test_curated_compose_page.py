@@ -12,9 +12,11 @@ states from the style, not from the compositor's own constant.
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import cast
 
 from app.curated.contracts.common import Reason
-from app.curated.contracts.editorial import Feature
+from app.curated.contracts.editorial import EditorialPlan, Feature
+from app.curated.contracts.facts import ItemFacts
 from app.curated.flow.blocks import BlockContext, render
 from app.curated.flow.book import cuts_for
 from app.curated.flow.compose_page import (
@@ -26,10 +28,10 @@ from app.curated.flow.compose_page import (
 from app.curated.flow.desks import has_still
 from app.curated.flow.notices import Notices
 from app.curated.flow.pieces import item_words, src_key
-from app.curated.flow.templates import TEMPLATES, by_name
+from app.curated.flow.templates import TEMPLATES, Template, by_name
 from app.curated.flow.write import item_primitives
 from app.curated.styles import load_style
-from tests.curated_editor_fixtures import facts
+from tests.curated_editor_fixtures import facts, picture_of
 
 STYLE = load_style()
 CUTS = cuts_for(STYLE)
@@ -40,13 +42,13 @@ FRAME = next(one for one in STYLE.frames if one.frame_id == "a4")
 ROOM_PX = FRAME.height_px - FRAME.margin_top_px - FRAME.margin_bottom_px
 
 
-def _pool(count: int) -> dict[str, object]:
+def _pool(count: int) -> dict[str, ItemFacts]:
     """`count` items, every third with a landscape still, so a picture band can be filled.
 
     Each still is its own file: the paper draws one picture once (the owner's rule, 17
     November), so a pool of one repeated address is a pool of one picture.
     """
-    out = {}
+    out: dict[str, ItemFacts] = {}
     for index in range(count):
         item = facts(f"i{index}", minutes=4, words=120, picture=index % 3 == 0)
         if item.picture is not None:
@@ -61,7 +63,9 @@ def _pool(count: int) -> dict[str, object]:
     return out
 
 
-def _filler(ids: list[str], template: str = "still_hero", pool=None) -> PageFiller:
+def _filler(
+    ids: list[str], template: str = "still_hero", pool: dict[str, ItemFacts] | None = None
+) -> PageFiller:
     return PageFiller(
         style=STYLE,
         cuts=CUTS,
@@ -75,6 +79,13 @@ def _filler(ids: list[str], template: str = "still_hero", pool=None) -> PageFill
         line_px=FRAME.line_px,
         band_gap_px=STYLE.tokens.spacing_px[1],
     )
+
+
+def _template(name: str) -> Template:
+    """The template a test names; the style states every name a test asks for."""
+    found = by_name(name)
+    assert found is not None, f"the style states no template named {name}"
+    return found
 
 
 def _printed(item) -> list:
@@ -195,7 +206,7 @@ def test_no_page_draws_one_picture_file_twice() -> None:
     # after it printed the same file again in the column. A picture appears once an edition.
     pool = _pool(9)
     twice = pool["i0"].picture
-    assert twice is not None
+    assert twice is not None and twice.url is not None
     pool["i1"] = pool["i1"].model_copy(
         update={"picture": twice.model_copy(update={"url": twice.url + "?w=640"})}
     )
@@ -235,7 +246,7 @@ def test_a_writers_headshot_is_not_a_cell_s_still() -> None:
     pool = _pool(6)
     pool["i0"] = pool["i0"].model_copy(
         update={
-            "picture": pool["i0"].picture.model_copy(
+            "picture": picture_of(pool["i0"]).model_copy(
                 update={
                     "url": "https://cdn.test/chorus/author_profile_images/195810/X.0.jpg",
                     "label": None,
@@ -291,8 +302,8 @@ def test_a_day_of_text_opens_on_a_display_band() -> None:
     ids = list(pool)
     filler = _filler(ids, template="still_hero", pool=pool)
     # A still-less day cannot open on a still, and a day with prose can open on a display piece.
-    assert filler.opening_px(by_name("still_hero")) == 0, "no still to open on"
-    assert filler.opening_px(by_name("display_page")) > 0, "the deck is a piece"
+    assert filler.opening_px(_template("still_hero")) == 0, "no still to open on"
+    assert filler.opening_px(_template("display_page")) > 0, "the deck is a piece"
     display = _filler(ids, template="display_page", pool=pool)
     page = display.next(ROOM_PX)
     assert page is not None
@@ -309,24 +320,24 @@ def test_a_display_band_asks_for_the_prose_it_prints() -> None:
     """
     bare = {one.item_id: one for one in (facts(f"t{index}", words=120) for index in range(4))}
     ids = list(bare)
-    assert _filler(ids, pool=bare).opening_px(by_name("display_page")) == 0, (
+    assert _filler(ids, pool=bare).opening_px(_template("display_page")) == 0, (
         "an item with no deck states no piece"
     )
     clause = {
         "t0": bare["t0"].model_copy(update={"deck": "One clause only"}),
         **{one: bare[one] for one in ids[1:]},
     }
-    assert _filler(ids, pool=clause).opening_px(by_name("display_page")) == 0, (
+    assert _filler(ids, pool=clause).opening_px(_template("display_page")) == 0, (
         "a one-clause deck is a brief"
     )
     album = {
         "t0": facts("t0", kind="album").model_copy(update={"tracks": ["One", "Two"]}),
         **{one: bare[one] for one in ids[1:]},
     }
-    assert _filler(ids, pool=album).opening_px(by_name("tracklist_page")) > 0, (
+    assert _filler(ids, pool=album).opening_px(_template("tracklist_page")) > 0, (
         "an album's own tracks are the band's art"
     )
-    assert _filler(ids, pool=bare).opening_px(by_name("tracklist_page")) == 0, (
+    assert _filler(ids, pool=bare).opening_px(_template("tracklist_page")) == 0, (
         "an item with no tracks fills nothing"
     )
 
@@ -474,8 +485,9 @@ def test_the_opener_never_draws_a_second_picture_that_paints_nothing() -> None:
     first = item.picture.model_copy(update={"url": "https://t.test/first.jpg"})
     dead = item.picture.model_copy(update={"url": "https://t.test/1x1.gif"})
     real = item.picture.model_copy(update={"url": "https://t.test/body.jpg"})
-    # `_opener_picture` reads one field of the plan, so the test states the field it reads.
-    plan = SimpleNamespace(lead=item.item_id)
+    # `_opener_picture` reads one field of the plan, so the test states the field it reads:
+    # the cast says the fake stands in for the rest of the plan it never touches.
+    plan = cast(EditorialPlan, SimpleNamespace(lead=item.item_id))
     def _with_body(picture):
         """The item, its own still first, and one body image after it (`pieces.pictures_of`)."""
         block = BodyBlock(kind="image", picture=picture)

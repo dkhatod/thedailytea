@@ -35,7 +35,7 @@ from __future__ import annotations
 
 import itertools
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, cast
 from urllib.parse import urlsplit
@@ -99,7 +99,8 @@ follow notifications notification search share print customize preferences setti
 story size small standard large wide links orange only theme dark light system day night
 pin learn more to width minimize nav navigation drawer hamburger menu button close logo forum
 comments comment loading prev previous next most read popular contact about us staff directory
-newsletters newsletter faq posting guidelines policy rss feeds feed dashboard edit post profile
+newsletters newsletter faq posting guidelines policy rss feeds feed blog blogs archive archives
+dashboard edit post profile
 account howdy connecting changelog customize advertise reprints with and for of terms privacy
 """
 UI_WORDS = frozenset(_UI_VOCABULARY.split())
@@ -654,6 +655,8 @@ def _list_removal(block: BodyBlock, seen: list[tuple[str, ...]]) -> BodyEditKind
         return "chrome"
     if _label_list(block.items):
         return "chrome"
+    if site_menu(block.items):
+        return "chrome"
     if _numbered_rail(block.items):
         return "chrome"
     if len(items) < NAV_MIN_ITEMS or any(len(item.split()) > NAV_ITEM_WORDS for item in items):
@@ -675,6 +678,32 @@ def _label_list(items: list[str]) -> bool:
         if not words or len(words) > 4 or not all(word in UI_WORDS for word in words):
             return False
     return True
+
+
+def site_menu(items: Sequence[str]) -> bool:
+    """Whether a list is the page's own menu, though one item is not a control.
+
+    A page prints its own name in its own menu: the live day stored
+    `Blog / About / Search / Techdirt` and printed all four under a story on page 16
+    (DK0411). Three of them are labels and the fourth is the site — so a menu is not
+    *only* labels (`_label_list`); it is **at least half** the page's own words, with
+    every item a short label that ends no sentence (a menu prints no prose).
+
+    Measured over the whole corpus (1,321 list blocks, six days): the rule refuses 7
+    lists, all of them an hnrss site menu, and keeps every article's own list — the
+    "places" and "contents" lists below, and The Ankler's three long named lines.
+    """
+    if len(items) < 2 or len(items) > 12:
+        return False
+    labels = 0
+    for item in items:
+        flat = " ".join(str(item).split())
+        if not flat or len(flat.split()) > NAV_ITEM_WORDS or flat.endswith(_SENTENCE_END):
+            return False
+        words = [word for word in _label_words(flat) if word and not word.isdigit()]
+        if words and all(word in UI_WORDS for word in words):
+            labels += 1
+    return labels >= 2 and labels * 2 >= len(items)
 
 
 def _numbered_rail(items: list[str]) -> bool:

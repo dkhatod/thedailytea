@@ -62,8 +62,25 @@ def page_plan(style: Style, frame: Frame, pages: list[Page], edition: Edition) -
 
 
 def palette(style: Style) -> Palette:
-    """The colours the edition prints in: the colour option's default, resolved (§2.10)."""
+    """The colours the edition prints in, resolved ONCE from the reader's Look (§2.10).
+
+    The Look is data: its ground, its type, its accent and its second picture colour fill
+    the stock, chalk, accent and soft slots. The paper and its ink stay the style's tokens,
+    because both the dark House Look and the light Daylight Look print their body pages on
+    the same paper. A style that names no Looks keeps the old colour-option resolution, so
+    the field is additive and no stored plan changes shape.
+    """
     tokens = style.tokens.colours
+    look = style.chosen_look()
+    if look is not None:
+        return Palette(
+            stock=look.stock,
+            accent=look.accent,
+            paper=tokens.get("paper", "#ffffff"),
+            ink=tokens.get("ink", "#000000"),
+            chalk=look.ink,
+            soft=look.second,
+        )
     option = next((o for o in style.options if o.option_id == "colour"), None)
     chosen = str(option.default).lower() if option else "none"
     return Palette(

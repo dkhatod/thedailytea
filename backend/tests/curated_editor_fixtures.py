@@ -16,6 +16,7 @@ from app.curated.contracts.facts import (
     ItemFacts,
     Length,
     LengthUnit,
+    Picture,
     When,
 )
 from app.curated.editor import DEFAULT_PRESET, PRESETS, Edition, History
@@ -119,3 +120,10 @@ def edition(
 def featured(plan: EditorialPlan) -> list[str]:
     """The ids the plan features, in the plan's own order."""
     return [feature.item_id for feature in plan.features]
+
+
+def picture_of(item: ItemFacts) -> Picture:
+    """The picture a fixture states, named so a test can update it without a None check."""
+    picture = item.picture
+    assert picture is not None, f"{item.item_id} was built to state a picture"
+    return picture

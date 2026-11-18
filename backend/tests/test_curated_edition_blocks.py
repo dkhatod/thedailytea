@@ -280,7 +280,9 @@ def test_a_video_lead_prints_on_the_cover_alone() -> None:
     watching = next(day for day in _real_days() if day[0].startswith("watching"))
     _name, plan, pool = watching
     facts = {item.item_id: item for item in pool}
-    lead = facts[plan.lead]
+    lead_id = plan.lead
+    assert lead_id is not None, "the watching day has a lead"
+    lead = facts[lead_id]
     assert lead.kind == "video", "watching's lead is the video"
     composed = book.compose(
         style=style, plan=plan, facts=facts, cuts=cuts_for(style), frame_id="a4"
@@ -313,6 +315,8 @@ def test_a_rundown_row_with_an_excerpt_prints_the_source_s_words_under_the_title
     wrote. An item whose source stated no deck prints the row without the line.
     """
     item = next(one for one in load_facts().values() if one.deck)
+    deck_text = item.deck
+    assert deck_text is not None, "the item was chosen for its deck"
     plain = render(
         style(),
         "rundown-row",
@@ -329,10 +333,10 @@ def test_a_rundown_row_with_an_excerpt_prints_the_source_s_words_under_the_title
     )
     plain_text = " ".join(line.text for part in plain for line in part.lines)
     excerpt_text = " ".join(line.text for part in excerpt for line in part.lines)
-    assert item.deck[:40] in excerpt_text
-    assert item.deck[:40] not in plain_text
+    assert deck_text[:40] in excerpt_text
+    assert deck_text[:40] not in plain_text
     title = next(part for part in excerpt if part.type == "text")
-    deck = next(part for part in excerpt if any(item.deck[:20] in line.text for line in part.lines))
+    deck = next(part for part in excerpt if any(deck_text[:20] in line.text for line in part.lines))
     assert deck.y_px - (title.y_px + title.height_px) == 6, "6 px under the title"
     bare = next(one for one in load_facts().values() if not one.deck)
     bare_parts = render(

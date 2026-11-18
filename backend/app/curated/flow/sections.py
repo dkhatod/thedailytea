@@ -430,11 +430,16 @@ def _stream_of(
     """
     style = state.style
     items: list[Item] = []
+    # A preview closes on a tail that states the minutes (`preview-tail`): the card above it
+    # does not print them a second time (§15 rule 7, no line repeats a length; rule 11 keeps
+    # the minutes, once). Two meta lines saying "52 min read" is the loose metadata the
+    # p. 16 shot showed (DK0411).
+    tailed = tail is not None and feature.mode != "full" and not is_video(item)
     if card is not None:
-        items.extend(_card_of(state, item, card))
+        items.extend(_card_of(state, item, card, length=not tailed))
     if body and item.body:
         items.extend(_body(state, feature, item))
-        if feature.mode != "full" and tail is not None and not is_video(item):
+        if tailed:
             # The tail closes this item and never opens a column on its own: the item before it
             # takes the gap and the tail into its keep (§7.3, page kit's keep_with).
             last = len(items) - 1
@@ -465,18 +470,24 @@ def _stream_of(
     return items
 
 
-def _card_of(state: _Built, item: ItemFacts, block_name: str) -> list[Item]:
+def _card_of(
+    state: _Built, item: ItemFacts, block_name: str, *, length: bool = True
+) -> list[Item]:
     """The block that opens a feature's stream, and the 12 px under it (flow.js `card`).
 
     A block whose parts all print nothing (an article with no picture names a card that is
-    only a picture) opens nothing: the stream starts at its body.
+    only a picture) opens nothing: the stream starts at its body. `length=False` leaves the
+    minutes to the preview's own closing line, so one item states its length once.
     """
     style = state.style
+    values = _values(state, item)
+    if not length:
+        values = {**values, "item.length": ""}
     parts = render(
         style,
         block_name,
         BlockContext(
-            values=_values(state, item),
+            values=values,
             item=item,
             scale=state.scale,
             type_scale=state.type_scale,

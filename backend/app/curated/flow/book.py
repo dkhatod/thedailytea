@@ -21,11 +21,11 @@ from app.curated.contracts.page_plan import Page, PagePlan, Primitive
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import GLYPH_MISSING, Cut, load_cut
 
-from .desks import has_still
+from .desks import desk_page, has_still
 from .errors import FlowError
 from .furniture import contents_pages, cover_holds_pairing, cover_page, end_panel
 from .furniture.contents import contents_page_count
-from .furniture.covers import choose_cover, cover_shape
+from .furniture.covers import choose_cover, cover_shape, family_reason, lead_family
 from .furniture.end import Panel
 from .furniture.head import folio, head, inset
 from .pieces import length_label, pictures_of, src_key
@@ -118,7 +118,7 @@ def _compose_at(
     # therefore reserved here, before the body is built: the registry the builder shares with
     # the compositor and the notices starts with it, so no page after the cover prints that
     # file again and the cover does not have to give up its own picture (§15 rule 8).
-    claimed = _cover_claim(plan, facts)
+    claimed = _cover_claim(style, plan, facts)
     built = build(
         style,
         plan,
@@ -184,18 +184,15 @@ def _compose_at(
     front = [_furnished(style, plan, facts, tables, frame, page) for page in front]
     edition = _edition(plan, style)
     composed = page_plan(style, frame, [*front, *body], edition)
-    # DK0397's hook: the day's cover choice is a decision, not a limit, so it is an edition
-    # finding beside the glyph and arrangement reasons.
-    chosen = (
-        cover.finding
-        if cover.finding is not None and cover.finding.code == "cover.chosen"
-        else None
-    )
     findings = [
         *_glyph_findings(built),
         *_layout_findings(built),
-        *([chosen] if chosen is not None else []),
     ]
+    # The Look's lead family shapes the cover chooser; when it did, the plan says so
+    # (`cover.family` or `cover.family_fallback`), never in prose (§2.10).
+    family = family_reason(style, plan, facts)
+    if family is not None:
+        findings.append(family)
     return composed.model_copy(update={"scale_step": step, "findings": findings})
 
 
@@ -214,7 +211,7 @@ def _layout_findings(sections: Sequence[object]) -> list[Reason]:
     ]
 
 
-def _cover_claim(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> set[str]:
+def _cover_claim(style: Style, plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> set[str]:
     """The still the cover will print, reserved before the body is built.
 
     A cover that prints no picture (a "type only" layout, a lead with no file, a missing file)
@@ -223,7 +220,7 @@ def _cover_claim(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> set[str
     """
     if plan.lead is None:
         return set()
-    layout = choose_cover(plan, facts)
+    layout = choose_cover(plan, facts, lead_family(style))
     item = facts.get(plan.lead)
     picture = item.picture if item is not None else None
     if not layout.picture or picture is None:
@@ -371,16 +368,16 @@ def desk_pages(plan: EditorialPlan, pages: Mapping[str, int]) -> dict[str, int] 
     """The page each desk starts on: the first page any of its items prints on, or none.
 
     A desk whose items print nowhere has no page, and the contents gives it its one line
-    instead (DK0382's brief). It reads the same map the contents prints page numbers from, so
-    the desk's number and its items' numbers cannot disagree.
+    instead (DK0382's brief). Both this page and the cover's desk digest read
+    `desks.desk_page`, so the two cannot disagree.
     """
     if not plan.desks:
         return None
     out: dict[str, int] = {}
     for desk in plan.desks:
-        found = [pages[item_id] for item_id in desk.item_ids if item_id in pages]
-        if found:
-            out[desk.desk_id] = min(found)
+        page = desk_page(desk, pages)
+        if page is not None:
+            out[desk.desk_id] = page
     return out
 
 
@@ -535,7 +532,7 @@ def _furnished(
         ]
     # The cover is the only page that knows which shape it drew, so it is the only page whose
     # folio names it (`Cover · picture lead`). A body page passes nothing (DK0397's folio).
-    shape = cover_shape(plan, facts) if page.role == "cover" else ""
+    shape = cover_shape(plan, facts, lead_family(style)) if page.role == "cover" else ""
     below = folio(style, plan, frame, page.n, cuts=cuts, shape=shape)
     return page.model_copy(update={"primitives": [*above, *page.primitives, *below]})
 

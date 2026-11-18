@@ -1,0 +1,76 @@
+{
+  "looks": [
+    {
+      "look_id": "paper",
+      "group": "Page",
+      "name": "Paper",
+      "sentence": "House style",
+      "stock": "#31423a",
+      "ink": "#efe9db",
+      "accent": "#d8b276",
+      "second": "#5b6e57",
+      "lead": "cover",
+      "weight": 600
+    },
+    {
+      "look_id": "daylight",
+      "group": "Page",
+      "name": "Daylight",
+      "sentence": "Light stock",
+      "stock": "#f2eee4",
+      "ink": "#1b221f",
+      "accent": "#9c7538",
+      "second": "#c9b27a",
+      "lead": "cover",
+      "weight": 600
+    },
+    {
+      "look_id": "quiet",
+      "group": "Page",
+      "name": "Quiet",
+      "sentence": "Type only",
+      "stock": "#f7f4ec",
+      "ink": "#222222",
+      "accent": "#777777",
+      "second": "#cccccc",
+      "lead": "type",
+      "weight": 400
+    },
+    {
+      "look_id": "vivid",
+      "group": "Page",
+      "name": "Vivid",
+      "sentence": "Colour and big pictures",
+      "stock": "#1c2a2a",
+      "ink": "#ffffff",
+      "accent": "#e0b26a",
+      "second": "#37605b",
+      "lead": "full",
+      "weight": 600
+    },
+    {
+      "look_id": "cover",
+      "group": "Magazine",
+      "name": "Cover story",
+      "sentence": "Full-bleed cover",
+      "stock": "#2b2430",
+      "ink": "#ffffff",
+      "accent": "#e0b8a0",
+      "second": "#6b4a63",
+      "lead": "full",
+      "weight": 600
+    },
+    {
+      "look_id": "grid",
+      "group": "Magazine",
+      "name": "Split",
+      "sentence": "Title left, picture right",
+      "stock": "#efe9db",
+      "ink": "#1b221f",
+      "accent": "#3c5680",
+      "second": "#b9c8e0",
+      "lead": "split",
+      "weight": 600
+    }
+  ]
+}

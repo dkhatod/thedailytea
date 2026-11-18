@@ -19,7 +19,7 @@ from app.curated.flow.desks import has_still
 from app.curated.flow.furniture.covers import choose_cover
 from app.curated.flow.templates import TEMPLATES, by_name
 from app.curated.styles import load_style
-from tests.curated_editor_fixtures import facts
+from tests.curated_editor_fixtures import facts, picture_of
 from tests.test_curated_critic_fixture import editorial_of
 
 STYLE = load_style()
@@ -32,7 +32,7 @@ def _photo(item_id: str = "i0", **measured: object):
     """An item whose picture states a real photograph's size and measurements."""
     item = facts(item_id, minutes=4, words=120, picture=True)
     stated = {"px_w": 1600, "px_h": 1067, "sharpness": 0.7, "contrast": 0.55, **measured}
-    return item.model_copy(update={"picture": item.picture.model_copy(update=stated)})
+    return item.model_copy(update={"picture": picture_of(item).model_copy(update=stated)})
 
 
 def test_a_measured_photograph_is_a_still() -> None:
@@ -62,7 +62,7 @@ def test_a_chrome_address_is_not_a_still() -> None:
     assert not has_still(
         item.model_copy(
             update={
-                "picture": item.picture.model_copy(
+                "picture": picture_of(item).model_copy(
                     update={"url": "https://stats.example.test/pixel.gif?track=1"}
                 )
             }
@@ -92,7 +92,7 @@ def test_a_page_zone_does_not_print_a_refused_picture() -> None:
             )
         pool[item_id] = item
     void = pool["i0"].model_copy(
-        update={"picture": pool["i0"].picture.model_copy(update={"contrast": 0.12})}
+        update={"picture": picture_of(pool["i0"]).model_copy(update={"contrast": 0.12})}
     )
     pool["i0"] = void
     filler = PageFiller(
@@ -150,8 +150,8 @@ def _bar(height: int, y_px: int = 0):
     from app.curated.flow.blocks import Part
 
     part = Part(
-        type="line",
-        role="text",
+        type="rule",
+        role="rule",
         tone="ink",
         cut="body",
         size_px=10,

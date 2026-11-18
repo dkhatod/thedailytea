@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from app.curated.contracts.editorial import Extent
+from app.curated.contracts.editorial import EditorialPlan, Extent
 from app.curated.contracts.facts import When
 from app.curated.flow.blocks import BlockContext, height_of, render
 from app.curated.flow.book import cuts_for
@@ -35,6 +35,7 @@ from app.curated.flow.furniture import (
     foot,
 )
 from app.curated.flow.furniture.cover import RUNDOWN_FILL_ROWS
+from app.curated.flow.furniture.end import END_MARK, END_MARK_GAP_PX
 from app.curated.flow.furniture.head import FOLIO_BOTTOM_PX, head, inset, print_box
 from app.curated.flow.furniture.words import edition_words, number_words, pool
 from app.curated.flow.pieces import length_label
@@ -54,6 +55,13 @@ CUTS = cuts_for(STYLE)
 
 def _plan(edition: str = "reading"):
     return next(p for p in load_editions() if p.edition_id == EDITIONS[edition])
+
+
+def _lead(plan: EditorialPlan) -> str:
+    """The lead a fixture plan names: only a rundown edition has none (§8.0)."""
+    lead = plan.lead
+    assert lead is not None, "a fixture edition that prints a cover names its lead"
+    return lead
 
 
 def _cover(edition: str = "reading"):
@@ -88,7 +96,7 @@ def test_the_cover_names_the_lead_once_and_lists_the_other_features() -> None:
     page = _cover()
     text = " ".join(line.text for primitive in page.primitives for line in primitive.lines)
     plan = _plan()
-    lead = load_facts()[plan.lead]
+    lead = load_facts()[_lead(plan)]
     assert text.count(lead.title) == 1, "the lead is listed twice on the cover (§5)"
     others = [f.item_id for f in plan.features if f.item_id != plan.lead]
     listed = [item_id for item_id in others if load_facts()[item_id].title in text]
@@ -165,7 +173,9 @@ def test_a_rundown_edition_s_cover_shows_the_rundown_s_first_rows() -> None:
     assert "A rundown edition." in text
     assert "The lead" not in text, "a rundown edition has no lead"
     rows = [primitive for primitive in page.primitives if primitive.group_id == "cover:rundown"]
-    listed = list(dict.fromkeys(primitive.item_id for primitive in rows))
+    listed = list(
+        dict.fromkeys(primitive.item_id for primitive in rows if primitive.item_id is not None)
+    )
     pool = [item_id for group in plan.rundown for item_id in group.item_ids]
     assert 5 <= len(listed) <= 12, listed
     expected = pool[: len(listed)]
@@ -383,6 +393,35 @@ def test_the_contents_lists_every_feature_in_reading_order() -> None:
             assert load_facts()[item_id].title in text
 
 
+def test_the_edition_closes_on_the_end_mark() -> None:
+    """Every form closes on the printer's mark, centred and clear of the last row (DK0411).
+
+    The mark is furniture: it names no item, it stands on every edition in every style, and
+    the reader may read the panel's last row to its full stop before it arrives. The test
+    walks the three forms the room allows, so a form that forgot the mark fails.
+    """
+    end = STYLE.pages.end
+    for frame in STYLE.frames:
+        for room in (600, (end.min_stack_px or 0) + 1, 10):
+            panel = end_panel(STYLE, _plan(), load_facts(), CUTS, frame, room_px=room)
+            marks = [
+                part
+                for part in panel.primitives
+                if part.lines and " ".join(line.text for line in part.lines) == END_MARK
+            ]
+            assert len(marks) == 1, f"{frame.frame_id} {panel.form}: {len(marks)} marks"
+            mark = marks[0]
+            rows = [part for part in panel.primitives if part.lines and part is not mark]
+            floor = max(part.y_px + part.h_px for part in rows)
+            assert mark.y_px >= floor + END_MARK_GAP_PX, f"{frame.frame_id} {panel.form}"
+            ink = max(line.width_px for line in mark.lines)
+            centre = mark.x_px + ink / 2
+            assert abs(centre - (frame.margin_left_px + frame.content_px / 2)) <= 1, panel.form
+            assert mark.y_px + mark.h_px <= frame.height_px, f"{frame.frame_id} {panel.form}"
+            assert mark.x_px >= frame.margin_left_px, f"{frame.frame_id} {panel.form}"
+            assert mark.x_px + ink <= frame.margin_left_px + frame.content_px, panel.form
+
+
 def test_the_end_panel_takes_the_form_the_room_allows() -> None:
     """Room for the name is `back`, room for the stack is `stack`, less is `band` (§7.6)."""
     style = load_style()
@@ -525,7 +564,7 @@ def test_each_furniture_block_heights_are_the_style_s_own() -> None:
     cuts = cuts_for(style)
     plan = _plan()
     facts = load_facts()
-    lead = facts[plan.lead]
+    lead = facts[_lead(plan)]
     ctx_values = {
         "paper.name": "The Daily Tea",
         "edition.date": plan.date.isoformat(),
@@ -674,13 +713,24 @@ def test_the_end_panel_is_the_height_the_browser_drew() -> None:
             )
             assert panel.form == record["form"], f"{key}: {panel.form} != {record['form']}"
             shorter = SHORTER_BY_PX.get(key)
+            # The mockup predates the end mark (DK0411): its table measures the panel without
+            # the close every edition now prints, so the mark's own room comes off first.
+            measured = panel.height_px - _mark_height(panel)
             if shorter is not None:
-                assert panel.height_px - record["h"] == -shorter[0], f"{key}: {shorter[1]}"
+                assert measured - record["h"] == -shorter[0], f"{key}: {shorter[1]}"
                 continue
-            if abs(panel.height_px - record["h"]) > 3:
-                wrong.append(f"{key} {record['form']} {panel.height_px} != {record['h']}")
+            if abs(measured - record["h"]) > 3:
+                wrong.append(f"{key} {record['form']} {measured} != {record['h']}")
     assert seen == len(EDITIONS), "every edition prints one end panel"
     assert not wrong, f"{len(wrong)} end panels differ: {wrong[:4]}"
+
+
+def _mark_height(panel: Panel) -> int:
+    """The room the closing mark takes: its gap and its own line (DK0411)."""
+    for part in panel.primitives:
+        if part.lines and " ".join(line.text for line in part.lines) == END_MARK:
+            return part.h_px + END_MARK_GAP_PX
+    return 0
 
 
 def _end_panel_rows(edition: str) -> list[dict[str, Any]]:
@@ -881,7 +931,7 @@ def test_the_cover_reads_a_picture_s_shape_the_way_the_flow_does() -> None:
     style = load_style()
     plan = _plan("watching")
     facts = dict(load_facts())
-    lead = facts[plan.lead]
+    lead = facts[_lead(plan)]
     assert lead.picture is not None
     tall = lead.picture.model_copy(
         update={
@@ -891,7 +941,7 @@ def test_the_cover_reads_a_picture_s_shape_the_way_the_flow_does() -> None:
             "url": "https://images.example.com/tall.jpg",
         }
     )
-    facts[plan.lead] = lead.model_copy(update={"picture": tall})
+    facts[_lead(plan)] = lead.model_copy(update={"picture": tall})
     page = cover_page(style, plan, facts, cuts_for(style), FRAME, refs={})
     pictures = [primitive for primitive in page.primitives if primitive.type == "picture"]
     assert pictures, "the cover draws the lead's picture"
@@ -906,14 +956,14 @@ def test_a_tall_lead_picture_shrinks_rather_than_pushing_the_list_off() -> None:
     style = load_style()
     plan = _plan("watching")
     facts = dict(load_facts())
-    lead = facts[plan.lead]
+    lead = facts[_lead(plan)]
     # The watching fixture's key art states no src, and a picture that cannot paint is
     # refused (DK0402's facts, DK0406's renderer): the day has real key art with a src.
-    facts[plan.lead] = lead.model_copy(
+    picture = lead.picture
+    assert picture is not None, "watching's lead states key art"
+    facts[_lead(plan)] = lead.model_copy(
         update={
-            "picture": lead.picture.model_copy(
-                update={"url": "https://images.example.com/key-art.jpg"}
-            )
+            "picture": picture.model_copy(update={"url": "https://images.example.com/key-art.jpg"})
         }
     )
     page = cover_page(style, plan, facts, cuts_for(style), FRAME, refs=dict.fromkeys(plan.order, 3))
@@ -938,7 +988,7 @@ def test_a_contents_that_does_not_fit_drops_its_decks_first() -> None:
     """The tight row, no deck, one column, and the page says which move it used (§7.5)."""
     plan = _plan("weekend")
     facts = load_facts()
-    decks = [facts[f.item_id].deck for f in plan.features if facts[f.item_id].deck]
+    decks = [deck for f in plan.features if (deck := facts[f.item_id].deck) is not None]
     assert decks, "the fixture's weekend has decks to drop"
     roomy = _contents_pages("weekend")[0]
     tight = _contents_pages("weekend", height_px=820)[0]
@@ -948,7 +998,8 @@ def test_a_contents_that_does_not_fit_drops_its_decks_first() -> None:
     assert all(deck[:40] not in tight_text for deck in decks), "the tight row drops it"
     assert [move.code for move in tight.fit] == ["fit.contents_tight"]
     assert tight.fit[0].step == 1
-    assert tight.fit[0].params["saved_px"] > 0
+    saved = tight.fit[0].params["saved_px"]
+    assert isinstance(saved, int) and saved > 0, saved
 
 
 def test_a_contents_that_still_does_not_fit_uses_two_columns() -> None:
@@ -998,7 +1049,7 @@ def test_a_contents_that_cannot_fit_one_page_continues_on_a_second() -> None:
         part.item_id
         for page in pages
         for part in page.primitives
-        if part.group_id == "contents:list"
+        if part.group_id == "contents:list" and part.item_id is not None
     }
     assert sorted(named) == sorted(feature.item_id for feature in plan.features)
     index = [p for page in pages for p in page.primitives if p.group_id == "contents:rundown"]
@@ -1085,7 +1136,9 @@ def test_the_cover_date_and_the_folio_print_small_caps_with_their_tracking() -> 
     assert date.tracking_px == pytest.approx(1.0)
     assert all(line.text == line.text.upper() for line in date.lines), date.lines
     # The line is measured with its tracking: a tracked label is wider than the bare words.
-    bare = width_px(" ".join(line.text for line in date.lines), CUTS[date.cut], date.size_px)
+    cut, size_px = date.cut, date.size_px
+    assert cut is not None and size_px is not None, "a text part states its cut and its size"
+    bare = width_px(" ".join(line.text for line in date.lines), CUTS[cut], size_px)
     assert date.lines[0].width_px >= bare
 
     folio = foot(STYLE, _plan(), FRAME, 7, cuts=CUTS)
@@ -1140,7 +1193,7 @@ def test_the_lead_s_label_names_its_section_and_its_page() -> None:
         if line.text.lower().startswith("to read") or " page " in line.text.lower()
     )
     assert "to read" in label, label
-    assert f"page {refs[plan.lead]}" in label, label
+    assert f"page {refs[_lead(plan)]}" in label, label
 
 
 def test_a_day_without_rundown_rows_prints_no_zero() -> None:
@@ -1318,7 +1371,7 @@ def test_the_briefing_cover_prints_the_day_s_briefs_not_its_features() -> None:
     assert rows, "the briefing cover prints no row"
     assert rows[0].text.startswith("01  "), rows[0]
     assert facts[briefs[0]].title in rows[0].text, rows[0]
-    assert all(facts[plan.lead].title != row.text[3:] for row in rows), "a feature is not a brief"
+    assert all(facts[_lead(plan)].title != row.text[3:] for row in rows), "a feature is not a brief"
 
 
 # --- the covers' own material: rows that fit, a contents cover that prints ---------------

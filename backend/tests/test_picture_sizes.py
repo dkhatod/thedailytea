@@ -7,8 +7,11 @@ a broken source.
 
 from __future__ import annotations
 
+from typing import cast
+
 import pytest
 
+from app.repositories.pool import PoolRepository
 from app.services.picture_sizes import (
     MAX_DECODE_BYTES,
     MAX_PICTURES,
@@ -241,11 +244,11 @@ def tiny_png() -> bytes:
 class Decoding:
     """A whole-file fetch that answers with the `Decoded` a test means."""
 
-    def __init__(self, answers: dict[str, object]) -> None:
+    def __init__(self, answers: dict[str, Decoded]) -> None:
         self.answers = answers
         self.asked: list[str] = []
 
-    async def __call__(self, url: str) -> object:
+    async def __call__(self, url: str) -> Decoded:
         self.asked.append(url)
         return self.answers[url]
 
@@ -382,8 +385,10 @@ async def test_an_ingest_run_measures_the_versions_it_inserts() -> None:
         "content_hash": "hash-1",
         "content_hash_version": 3,
     }
+    # The fake answers the three calls `store_batch` makes, not the whole repository: a cast
+    # states that contract, where a real `PoolRepository` would need a database.
     await store_batch(
-        pool,
+        cast(PoolRepository, pool),
         uuid.uuid4(),
         [row],
         dt.datetime.now(dt.UTC),
@@ -420,6 +425,7 @@ async def test_a_row_that_is_not_inserted_costs_no_decode() -> None:
 
     from app.services.ingest_store import store_batch
 
+    # A fake pool, narrowed to the contract `store_batch` uses: see the cast above.
     pool = Pool()
     row = {
         "external_id": "one",
@@ -434,5 +440,11 @@ async def test_a_row_that_is_not_inserted_costs_no_decode() -> None:
         "content_hash": "hash-1",
         "content_hash_version": 3,
     }
-    await store_batch(pool, uuid.uuid4(), [row], dt.datetime.now(dt.UTC), desk=QualityBudget(fetch))
+    await store_batch(
+        cast(PoolRepository, pool),
+        uuid.uuid4(),
+        [row],
+        dt.datetime.now(dt.UTC),
+        desk=QualityBudget(fetch),
+    )
     assert pool.written == []

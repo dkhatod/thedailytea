@@ -35,6 +35,42 @@ class Panel:
     height_px: int
 
 
+#: The mark a finished edition prints under its last row: the printer's "- 30 -".
+#:
+#: It is furniture, not content: no item owns it, and every edition in every style closes on
+#: it (DK0411). The dash is the ASCII hyphen: the mark is a printer's sign, not prose.
+END_MARK = "- 30 -"
+
+#: The room the mark keeps above itself, so it never touches the panel's last row: three
+#: body lines of air, the least the page kit gives two blocks that must read apart (§9).
+END_MARK_GAP_PX = 36
+
+
+def _mark(style: Style, frame: Frame, width: int, cuts: Mapping[str, Cut]) -> list:
+    """The end mark, centred on the panel's measure (page kit §7.6).
+
+    The line takes the paper's folio type (`foot`), which is the style's furniture line: a
+    small, quiet label that names no item. Its two other slots are empty, so the block draws
+    the mark alone, and its ink is centred in the measure the panel stands in: the primitive
+    states no `center`, so the x is the middle less half the drawn line.
+    """
+    parts = render(
+        style,
+        "foot",
+        {"paper.name": END_MARK, "page.n": "", "edition.label": ""},
+        width,
+        cuts,
+        type_scale=frame.type_scale,
+    )
+    out: list = []
+    for part in parts:
+        if not part.lines:
+            continue
+        ink = max(line.width_px for line in part.lines)
+        out.append(replace(part, x_px=max((width - ink) // 2, 0), w_px=ink))
+    return out
+
+
 def end_panel(
     style: Style,
     plan: EditorialPlan,
@@ -108,6 +144,9 @@ def end_panel(
                 _glue(coming, 24) if coming else [],
             ]
         )
+    # The mark closes the edition, whatever the form: every paper ends the way a finished
+    # paper does, and the reader may read the last row to its full stop first (§7.6).
+    parts = stack([parts, _glue(_mark(style, frame, width, cuts), END_MARK_GAP_PX)])
     owners = _owners(style, parts, plan, facts)
     for index, part in enumerate(parts):
         if part.lines and any(

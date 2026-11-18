@@ -87,6 +87,18 @@ def reading_minutes(facts: Mapping[str, ItemFacts], ids: Sequence[str]) -> int |
     return sum(minutes) if minutes else None
 
 
+def desk_page(desk: DeskPlan, pages: Mapping[str, int]) -> int | None:
+    """The page a desk starts on: the first page any of its items prints on.
+
+    One answer for both readers: the contents page's desk row and the cover's desk digest
+    (`furniture/rows.py`) print this number. It is the minimum over the desk's items, not
+    its first item's page — the live day's News desk holds the lead at page 3 but not first
+    in `item_ids`, and reading `item_ids[0]` printed page 7 beside the contents' page 3.
+    """
+    found = [pages[item_id] for item_id in desk.item_ids if item_id in pages]
+    return min(found) if found else None
+
+
 def detail(
     style: Style,
     desk: DeskPlan,
@@ -140,17 +152,19 @@ def opener(
     cuts: Mapping[str, Cut],
     type_scale: TypeScale | None = None,
 ) -> tuple[Part, ...]:
-    """A section's opener: its name, today's count and the minutes it spends.
+    """A section's opener: today's count and the minutes it spends, under the running head.
 
-    The name prints once, then the count line and a rule, and the section's own content
-    follows on the same page. The running head names the section too, so a reader who turns
-    a page knows where he is.
+    The name prints once, in the running head (`flow.book._section_name` reads the desk from
+    this part's group): §15 rule 1 puts the section's line at the top of the page *beside*
+    the running head, so the line states the count and the minutes and does not name the
+    section a second time. The style's `desk-head` block is the same head without a body
+    under it; the desk name is left empty on purpose.
     """
     item = block_item(
         style,
-        "desk-opener",
+        "desk-head",
         {
-            "desk.name": desk.name,
+            "desk.name": "",
             "desk.detail": detail(style, desk, count, facts=facts, ids=ids),
         },
         width,

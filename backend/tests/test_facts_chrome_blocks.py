@@ -137,6 +137,46 @@ def test_a_contents_list_with_numbers_is_kept() -> None:
     assert _list_removal(block, []) is None
 
 
+#: The site menu the live day printed under a story on p. 16 (DK0411): three of the page's
+#: own labels and the site's own name, stored as one list by the hnrss feed.
+SITE_MENU = {"kind": "list", "items": ["Blog", "About", "Search", "Techdirt"], "ordered": False}
+
+#: The same page's menu after a reader signs in, from the full-story capture.
+ACCOUNT_MENU = {
+    "kind": "list",
+    "items": ["Settings", "Newsletters", "Topics you follow", "Sign out"],
+    "ordered": False,
+}
+
+
+@pytest.mark.parametrize("raw", [SITE_MENU, ACCOUNT_MENU], ids=["site menu", "account menu"])
+def test_a_page_menu_prints_none_of_its_lines(raw: dict) -> None:
+    """Three of a menu's four items are the page's own labels: the list is furniture (DK0411).
+
+    A menu is not made only of controls (the older rule): a page prints its own name in its
+    own menu (`Blog About Search Techdirt`), and that one name does not make it prose.
+    """
+    block = _one_block(raw)
+    assert block is not None
+    assert _list_removal(block, []) == "chrome"
+
+
+@pytest.mark.parametrize(
+    "items",
+    [
+        ["Blogging is not journalism", "Reporting is not blogging"],
+        ["Search", "and you will find the answer in the third paragraph"],
+        ["Atlanta", "Austin", "NC Research Triangle", "San Francisco"],
+    ],
+    ids=["sentences", "one label then prose", "places"],
+)
+def test_a_real_list_of_words_is_kept(items: list[str]) -> None:
+    """A false positive takes good copy out of the paper: only a menu of labels is refused."""
+    block = _one_block({"kind": "list", "items": items, "ordered": False})
+    assert block is not None
+    assert _list_removal(block, []) is None
+
+
 def test_the_section_bar_is_a_menu_the_first_time_it_prints() -> None:
     block = _one_block(
         {

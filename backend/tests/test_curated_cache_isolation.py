@@ -28,7 +28,9 @@ def test_a_style_a_caller_tries_to_edit_refuses_the_edit() -> None:
     """The style is frozen: shared or not, no test can change a frame's margin for another."""
     first = load_style()
     with pytest.raises(ValidationError, match="frozen"):
-        first.frames[0].margin_top_px = 0
+        # The test's subject is the refusal: the honest type must forbid this write, so no
+        # annotation can state it and the checker cannot be told why.
+        first.frames[0].margin_top_px = 0  # type: ignore[read-only]
     assert load_style().frames[0].margin_top_px == first.frames[0].margin_top_px
 
 
@@ -45,7 +47,8 @@ def test_a_cut_a_caller_breaks_does_not_reach_the_next_caller() -> None:
     cut_id = "newsreader-400-opsz16"
     first = load_cut(cut_id)
     stated = first.advances[ord("a")]
-    first.advances[ord("a")] = 0
+    # Stated to read only so the cache can share it; breaking it is the test's subject.
+    first.advances[ord("a")] = 0  # type: ignore[unsupported-operation]
     assert load_cut(cut_id).advances[ord("a")] == stated
 
 
@@ -54,10 +57,10 @@ def test_the_fixtures_a_caller_tries_to_edit_refuse_the_edit() -> None:
     facts = load_facts()
     item_id = next(iter(facts))
     with pytest.raises(ValidationError, match="frozen"):
-        facts[item_id].title = "a test wrote this"
+        facts[item_id].title = "a test wrote this"  # type: ignore[read-only]
     editions = load_editions()
     with pytest.raises(ValidationError, match="frozen"):
-        editions[0].label = "a test wrote this"
+        editions[0].label = "a test wrote this"  # type: ignore[read-only]
 
 
 def test_the_fixture_containers_a_caller_edits_do_not_reach_the_next_caller() -> None:

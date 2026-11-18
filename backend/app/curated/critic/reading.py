@@ -154,8 +154,10 @@ def in_all_line(read: int, watch: int, listen: int, coming_up: int) -> str:
 
 
 def colour_choice(style: Style) -> str:
-    """Which colour the style's edition is printed in, as the reader's option states it."""
-    option = next((o for o in style.options if o.option_id == "colour"), None)
+    """Which Look the style's edition is printed in, as the reader's option states it."""
+    option = next((o for o in style.options if o.option_id == "look"), None) or next(
+        (o for o in style.options if o.option_id == "colour"), None
+    )
     return str(option.default).lower() if option is not None else "none"
 
 

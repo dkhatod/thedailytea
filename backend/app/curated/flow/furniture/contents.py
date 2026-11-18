@@ -19,6 +19,14 @@ this order, and records on the page which move it used (§7.5):
 Every page number comes from `refs` and every count from the plan: the contents prints what
 the edition did, never a number a hand typed. Each row carries the item it names and the
 plan's `contents:list` group, so the parity rig can read the page without guessing.
+
+**A paper that prints desks lists the desks instead** (§14.7). One row a desk: its number,
+name, format, one line of what it holds and its page. A desk with nothing new prints one
+line and no page, with its structured reason (`no_new_items` with the date the plan states,
+or `no_room`). Below the list the page prints each desk's minutes of the sitting and the
+room reason it got them by (§14.4), then one note on why the order is the reader's. The
+same fit moves carry the desks list and the minutes below it, so a long desks edition still
+fits and says which move it used.
 """
 
 from __future__ import annotations
@@ -35,6 +43,7 @@ from app.curated.typeset import Cut
 
 from ..blocks import Part, height_of
 from ..pieces import item_words
+from .desk_contents import Row, Tail, desk_rows, desk_tail, item_of
 from .head import head, inset
 from .page import Owner, own, render, side_by_side, written
 from .words import count, edition_words, fact, group_label
@@ -48,10 +57,6 @@ FIT_STEP = 1
 
 #: The space above the index, in px (§7.1).
 INDEX_GAP_PX = 24
-
-#: One row: the item it names, and its measured parts. The id travels with the parts so a
-#: caller never has to work out again which feature a row prints.
-Row = tuple[str, list[Part]]
 
 
 def contents_pages(
@@ -76,13 +81,25 @@ def contents_pages(
         pages.update({f"_desk:{desk}": page for desk, page in desk_pages.items()})
     room = inset(style, frame, "contents").bottom_px - frame.margin_top_px
     index = _index(style, plan, cuts, frame.content_px, pages, rundown_page, frame.type_scale)
+    tail = desk_tail(style, plan, frame, cuts)
 
     full = _rows(
         style, plan, facts, cuts, frame.content_px, pages, "contents-row", frame.type_scale
     )
-    if _fits(full, index, room):
+    if _fits(full, index, room, tail):
         return [
-            _page(style, plan, frame, cuts, n, full, index, pages, fit=[], spread=not plan.desks)
+            _page(
+                style,
+                plan,
+                frame,
+                cuts,
+                n,
+                full,
+                index,
+                pages,
+                fit=[],
+                tail=tail,
+            )
         ]
     if plan.desks:
         listed = _rows(
@@ -96,7 +113,7 @@ def contents_pages(
             frame.type_scale,
             empties=False,
         )
-        if _fits(listed, index, room):
+        if _fits(listed, index, room, tail):
             return [
                 _page(
                     style,
@@ -108,16 +125,16 @@ def contents_pages(
                     index,
                     pages,
                     fit=[],
-                    spread=False,
+                    tail=tail,
                 )
             ]
     tight = _rows(
         style, plan, facts, cuts, frame.content_px, pages, "contents-row-tight", frame.type_scale
     )
-    if _fits(tight, index, room):
+    if _fits(tight, index, room, tail):
         save = _saved(full, tight)
         move = _move(TIGHT, rows=len(tight), saved_px=save)
-        return [_page(style, plan, frame, cuts, n, tight, index, pages, fit=[move])]
+        return [_page(style, plan, frame, cuts, n, tight, index, pages, fit=[move], tail=tail)]
 
     if len(frame.columns_px) >= 2:
         # A second column is the frame's own: a one-column frame (the phone) has none, so there
@@ -126,12 +143,23 @@ def contents_pages(
         narrow = _rows(
             style, plan, facts, cuts, column, pages, "contents-row-tight", frame.type_scale
         )
-        left, right = _split(narrow, max(room - height_of(index) - INDEX_GAP_PX, 0))
-        if right and max(_height(left), _height(right)) + height_of(index) + INDEX_GAP_PX <= room:
+        lower = _tail_height(tail) + height_of(index) + INDEX_GAP_PX
+        left, right = _split(narrow, max(room - lower, 0))
+        if (
+            right
+            and max(_height(left), _height(right))
+            + _tail_height(tail)
+            + height_of(index)
+            + INDEX_GAP_PX
+            <= room
+        ):
             move = _move(COLUMNS, rows=len(narrow), column_px=column)
-            return [_two_columns(style, plan, frame, cuts, n, left, right, index, pages, [move])]
+            return [
+                _two_columns(style, plan, frame, cuts, n, left, right, index, pages, [move], tail)
+            ]
 
-    groups = _continued(tight, room, height_of(index) + INDEX_GAP_PX)
+    tail_px = _tail_height(tail) + height_of(index) + (INDEX_GAP_PX if tail or index else 0)
+    groups = _continued(tight, room, tail_px)
     move = _move(CONTINUED, pages=len(groups), rows=len(tight))
     return [
         _page(
@@ -145,6 +173,7 @@ def contents_pages(
             pages,
             fit=[move],
             continued=offset > 0,
+            tail=tail if offset == len(groups) - 1 else (),
         )
         for offset, group in enumerate(groups)
     ]
@@ -216,7 +245,7 @@ def _rows(
     its line and states its structured reason, and no page.
     """
     if plan.desks:
-        return _desk_rows(style, plan, facts, cuts, width, pages, type_scale, empties=empties)
+        return desk_rows(style, plan, facts, cuts, width, pages, type_scale, empties=empties)
     read = {feature.item_id for feature in plan.features}
     out: list[Row] = []
     for number, item_id in enumerate((one for one in plan.order if one in read), start=1):
@@ -235,53 +264,6 @@ def _rows(
             type_scale=type_scale,
         )
         out.append((item_id, parts))
-    return out
-
-
-#: A desk row's key: it finds the desk's page, and it is not an item.
-DESK_KEY = "_desk:"
-
-
-def _item(key: str) -> str | None:
-    """The item a contents row prints, or None for a desk's row (a desk is not an item)."""
-    return None if key.startswith(DESK_KEY) else key
-
-
-def _desk_rows(
-    style: Style,
-    plan: EditorialPlan,
-    facts: Mapping[str, ItemFacts],
-    cuts: Mapping[str, Cut],
-    width: int,
-    pages: Mapping[str, int],
-    type_scale: TypeScale,
-    *,
-    empties: bool = True,
-) -> list[Row]:
-    """One row a desk: its number, name, line about itself and page, or its empty reason.
-
-    A section with nothing new is one quiet line, and it prints only when the page has room for
-    it: an empty section must never cost the paper a page (the owner's decision, 16 November).
-    """
-    from .. import desks
-
-    out: list[Row] = []
-    for number, desk in enumerate(plan.desks, start=1):
-        if desk.empty is not None and not empties:
-            continue
-        page = pages.get(f"_desk:{desk.desk_id}", 0)
-        values = {
-            "desk.number": str(number),
-            "desk.name": desk.name,
-            "desk.page": str(page),
-            "desk.detail": desks.detail(
-                style, desk, len(desk.item_ids), facts=facts, ids=desk.item_ids
-            ),
-            "desk.empty": desks.empty_line(style, desk),
-        }
-        block = "contents-desk-empty" if desk.empty is not None else "contents-desk"
-        parts = render(style, block, values, width, cuts, type_scale=type_scale)
-        out.append((f"_desk:{desk.desk_id}", parts))
     return out
 
 
@@ -319,13 +301,17 @@ def _index(
     )
 
 
-def _fits(rows: Sequence[Row], index: Sequence[Part], room: int) -> bool:
-    """Do the rows and the index stand inside the page's room, with room to breathe?"""
-    return _height(rows) + height_of(index) + INDEX_GAP_PX <= room
+def _fits(rows: Sequence[Row], index: Sequence[Part], room: int, tail: Sequence[Tail] = ()) -> bool:
+    """Do the rows, the blocks below them and the index stand inside the page's room?"""
+    return _height(rows) + _tail_height(tail) + height_of(index) + INDEX_GAP_PX <= room
 
 
 def _height(rows: Sequence[Row]) -> int:
     return sum(height_of(parts) for _item_id, parts in rows)
+
+
+def _tail_height(tail: Sequence[Tail]) -> int:
+    return sum(height_of(parts) for _group_id, parts in tail)
 
 
 def _saved(full: Sequence[Row], tight: Sequence[Row]) -> int:
@@ -408,23 +394,29 @@ def _page(
     pages: Mapping[str, int],
     *,
     fit: Sequence[FitCode],
+    tail: Sequence[Tail] = (),
     continued: bool = False,
-    spread: bool = True,
 ) -> Page:
-    """One contents page: the rows down the page, then the index at the foot.
+    """One contents page: the rows down the page, what follows them, then the index at the foot.
 
-    A feature list spreads its rows over the sheet (§5); a desk list stands at its own natural
-    rhythm, because a reader reads six sections, not a page of air.
+    A feature list spreads its rows over the sheet (§5); a desk list spreads its rows and the
+    minutes that follow them, so the page ends full and no empty lower half apologises (§14.7).
     """
     flow_top = frame.margin_top_px
     room = inset(style, frame, "contents").bottom_px - flow_top
-    blocks = [parts for _item_id, parts in rows] + ([list(index)] if index else [])
+    blocks = (
+        [parts for _item_id, parts in rows]
+        + [parts for _group_id, parts in tail]
+        + ([list(index)] if index else [])
+    )
     owners: list[Owner] = []
     for item_id, parts in rows:
-        owners.extend(own(parts, _item(item_id), "contents:list"))
+        owners.extend(own(parts, item_of(item_id), "contents:list"))
+    for group_id, parts in tail:
+        owners.extend(own(parts, None, group_id))
     if index:
         owners.extend(own(index, None, "contents:rundown"))
-    parts = _filled(blocks, room) if spread else _stacked_blocks(blocks)
+    parts = _filled(blocks, room)
     primitives, deepest = written(parts, frame, owners=owners, top_px=flow_top)
     return Page(
         n=n,
@@ -451,8 +443,9 @@ def _two_columns(
     index: Sequence[Part],
     pages: Mapping[str, int],
     fit: Sequence[FitCode],
+    tail: Sequence[Tail] = (),
 ) -> Page:
-    """Two columns of rows, level at the top, and the index across the foot under them."""
+    """Two columns of rows, level at the top, then the minutes and the index across the foot."""
     flow_top = frame.margin_top_px
     column = frame.columns_px[0]
     rows_left = _stacked(left)
@@ -461,11 +454,17 @@ def _two_columns(
     top = max(height_of(rows_left), height_of(rows_right))
     owners: list[Owner] = []
     for item_id, parts in left:
-        owners.extend(own(parts, _item(item_id), "contents:list"))
+        owners.extend(own(parts, item_of(item_id), "contents:list"))
     for item_id, parts in right:
-        owners.extend(own(parts, _item(item_id), "contents:list"))
+        owners.extend(own(parts, item_of(item_id), "contents:list"))
+    parts = [*both]
+    for group_id, block in tail:
+        parts.extend(_moved(block, top + INDEX_GAP_PX))
+        owners.extend(own(block, None, group_id))
+    if tail:
+        top += _tail_height(tail) + INDEX_GAP_PX
+    parts.extend(_moved(index, top + INDEX_GAP_PX))
     owners.extend(own(index, None, "contents:rundown"))
-    parts = [*both, *_moved(index, top + INDEX_GAP_PX)]
     primitives, deepest = written(parts, frame, owners=owners, top_px=flow_top)
     return Page(
         n=n,
@@ -513,16 +512,6 @@ def _stacked(rows: Sequence[Row]) -> list[Part]:
 def _moved(parts: Sequence[Part], top_px: int) -> list[Part]:
     """A block moved down the page, keeping its own shape."""
     return [replace(part, y_px=part.y_px + top_px) for part in parts]
-
-
-def _stacked_blocks(blocks: Sequence[Sequence[Part]]) -> list[Part]:
-    """The rows one under another at their natural height: no air is added to the page."""
-    out: list[Part] = []
-    y = 0
-    for block in blocks:
-        out.extend(replace(part, y_px=part.y_px + y) for part in block)
-        y += height_of(block)
-    return out
 
 
 def _filled(blocks: Sequence[Sequence[Part]], room_px: int) -> list[Part]:

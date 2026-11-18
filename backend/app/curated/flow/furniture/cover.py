@@ -24,8 +24,14 @@ from ..blocks import Part, aspect_of, height_of
 from ..desks import has_still
 from ..pairing import pairing_items
 from ..pieces import item_words, src_key
-from .covers import CoverLayout, choose_cover
-from .head import PageBox, print_box
+from .covers import (
+    RUNDOWN_SHAPE,
+    CoverLayout,
+    choose_cover,
+    lead_family,
+    shape_name,
+)
+from .head import PageBox, cover_box
 from .page import blank, other_features, own, render, stack, written
 from .rows import (
     feature_row_items,
@@ -74,10 +80,11 @@ def cover_page(
     owner's decision of 16 November); `cover_holds_pairing` is how the book decides.
     """
     pages = dict(refs or {})
-    box = print_box(style, frame, "cover")
-    layout = choose_cover(plan, facts)
+    layout = choose_cover(plan, facts, lead_family(style))
     if plan.lead is None:
+        box = cover_box(style, plan, frame, cuts, shape=RUNDOWN_SHAPE)
         return _rundown(style, plan, facts, cuts, frame, box, pages, n=n)
+    box = cover_box(style, plan, frame, cuts, shape=shape_name(layout))
     lead = fact(facts, plan.lead)
     if not layout.picture or not has_still(lead):
         # A cover whose layout prints no picture, or whose lead's picture the facts refuse (a

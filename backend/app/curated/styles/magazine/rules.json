@@ -1,7 +1,7 @@
 {
   "schema_version": "1",
   "name": "magazine",
-  "version": "1",
+  "version": "2",
   "sections": {
     "lead": {
       "section_id": "lead",

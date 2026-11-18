@@ -6,7 +6,7 @@
     "engine": "curated",
     "engine_version": "1",
     "style_name": "magazine",
-    "style_version": "1",
+    "style_version": "2",
     "contract_versions": {
       "facts": "1",
       "editorial": "1",
@@ -16,11 +16,11 @@
   },
   "palette": {
     "stock": "#31423a",
-    "accent": "#9c7538",
+    "accent": "#d8b276",
     "paper": "#f2eee4",
     "ink": "#1b221f",
     "chalk": "#efe9db",
-    "soft": "#1b221f"
+    "soft": "#5b6e57"
   },
   "print_palette": {
     "stock": "#ffffff",
