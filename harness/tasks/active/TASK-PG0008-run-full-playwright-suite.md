@@ -4,14 +4,20 @@ title: "Run full Playwright suite on pull requests"
 owner: "Prajakta Gadhamsetty"
 branch: ""
 base: "176f6ea36c229b5c0c23f0ac93ef70396de26e57"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: ABANDONED
 subproject: "frontend"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-10-28"
-updated: "2026-10-28"
+updated: "2026-11-18"
 ---
 
 ## Goal
+
+**Abandoned 18 November (owner):** the nightly already runs the CI-eligible
+full suite and the smoke subset guards each PR; the full suite on every PR
+added ~7 billed minutes per PR for signal the nightly gives anyway. The e2e
+speed pass (18 November) measured the local suite at 2:47 and found no lever
+the nightly does not already hold.
 
 Trigger the CI-eligible full Playwright suite on pull requests, in addition to nightly and pushes to main. Preserve Chromium/WebKit coverage and the documented CI exclusions.
 
