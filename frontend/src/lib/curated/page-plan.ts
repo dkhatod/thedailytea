@@ -221,6 +221,29 @@ export function textLines(plan: PagePlan): Array<{
 }
 
 /**
+ * The colour a text primitive draws in: the palette slot the plan states, else the
+ * one its role takes. `chalk` reads as ink because the page has already resolved
+ * which ink reads on its ground (`textColourOn`); `soft` is the muted ink.
+ */
+export function textTone(primitive: Primitive): Tone {
+	if (primitive.tone === 'soft') return 'soft';
+	if (primitive.tone === 'accent') return 'accent';
+	if (primitive.role === 'label' || primitive.role === 'note') return 'accent';
+	return 'ink';
+}
+
+/**
+ * A muted ink: the page's own readable colour at reduced strength, so it mutes on
+ * paper and on the stock alike (the browser composites it over the page). A colour
+ * this cannot read — a `color-mix`, a named colour — is left as it stands.
+ */
+export function mutedColour(hex: string, strength = 0.62): string {
+	if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex;
+	const alpha = Math.round(Math.min(Math.max(strength, 0), 1) * 255);
+	return `${hex}${alpha.toString(16).padStart(2, '0')}`;
+}
+
+/**
  * The colour text takes on a background. The page plan stores no colour per
  * primitive, so the reader picks: the paper's ink on a light ground, its chalk
  * on a dark one (page kit §6 — text on the stock must still read). A plan that

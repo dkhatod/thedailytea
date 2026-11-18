@@ -7,7 +7,7 @@
 	 * against the edge the plan names (`align`: left, or right for a rundown's
 	 * length and a group's count). The reader measures and decides nothing.
 	 */
-	import { headingLevel, type Palette, type Primitive } from './page-plan';
+	import { headingLevel, textTone, type Palette, type Primitive } from './page-plan';
 	import { pictureMode } from './picture-mode';
 	import { pictureSrc } from './picture-src';
 
@@ -37,9 +37,9 @@
 	const level = $derived(headingLevel(primitive.role));
 	const tag = $derived(level ? `h${level}` : 'p');
 	const cut = $derived(primitive.cut ?? '');
-	// A note number and a label are the edition's accent (page kit §6); the
-	// rest of the type is ink. The plan stores no colour per primitive.
-	const colour = $derived(primitive.role === 'label' || primitive.role === 'note' ? palette.accent : palette.ink);
+	// A note number and a furniture label are the edition's accent (page kit §6); the rest of
+	// the type is ink, and a part the style mutes is the muted ink. The plan states the tone.
+	const colour = $derived(palette[textTone(primitive)]);
 	const box = $derived({
 		left: `${primitive.x_px}px`,
 		top: `${primitive.y_px}px`,
@@ -147,8 +147,36 @@
 			></span>
 		{/each}
 	</div>
+{:else if primitive.type === 'rows'}
+	<!-- A list part: one whole line a row, each on its own baseline, in the block's type and
+	     colour (§5). The composer did not break a row, so neither does the reader. -->
+	<div
+		class="curated-text curated-rows"
+		data-primitive="rows"
+		data-role={primitive.role}
+		data-align={primitive.align ?? 'left'}
+		data-item={primitive.item_id ?? undefined}
+		data-cut={cut}
+		style:left={box.left}
+		style:top={box.top}
+		style:width={box.width}
+		style:height={box.height}
+		style:color={colour}
+		style:font-family="'curated-{cut}', var(--curated-fallback, sans-serif)"
+		style:font-size="{primitive.size_px ?? 0}px"
+		style:text-align={primitive.align ?? 'left'}
+	>
+		{#each primitive.lines ?? [] as line, index (index)}
+			<span
+				class="curated-line"
+				data-row={index}
+				style:height="{primitive.line_px ?? 0}px"
+				style:line-height="{primitive.line_px ?? 0}px"
+			>{line.text}</span
+			>
+		{/each}
+	</div>
 {:else}
-	<!-- `rows` is step 2's primitive; the reader draws what it needs. -->
 	<div
 		class="curated-placeholder"
 		data-primitive={primitive.type}
@@ -188,6 +216,10 @@
 	.curated-line {
 		display: block;
 		white-space: pre;
+	}
+	/* A row part is the same reset type as a text part: whole lines, one per row. */
+	.curated-rows {
+		overflow: hidden;
 	}
 	/* A heading element carries the lines; its type comes from the plan. */
 	.curated-heading {

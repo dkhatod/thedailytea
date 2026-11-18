@@ -1305,9 +1305,25 @@
           "type": "stack",
           "children": [
             {
-              "type": "text",
-              "style": "label",
-              "text": "The rundown, {rundown.more}, page {rundown.page}",
+              "type": "row",
+              "shares": [
+                0,
+                "fit"
+              ],
+              "gap_px": 12,
+              "children": [
+                {
+                  "type": "text",
+                  "style": "label",
+                  "text": "The rundown, {rundown.more}"
+                },
+                {
+                  "type": "text",
+                  "style": "label",
+                  "text": "{rundown.page}",
+                  "align": "right"
+                }
+              ],
               "glue": {
                 "min_px": 24,
                 "ideal_px": 24,
@@ -1728,8 +1744,9 @@
             },
             {
               "type": "text",
-              "style": "row-meta",
+              "style": "row-summary",
               "text": "{item.brief}",
+              "tone": "soft",
               "glue": {
                 "min_px": 4,
                 "ideal_px": 4,
@@ -1740,10 +1757,11 @@
               "type": "text",
               "style": "row-meta",
               "text": "{item.outlet}  {item.length}",
+              "tone": "soft",
               "glue": {
-                "min_px": 3,
-                "ideal_px": 3,
-                "max_px": 3
+                "min_px": 4,
+                "ideal_px": 4,
+                "max_px": 4
               }
             },
             {
@@ -2127,7 +2145,7 @@
       "primitives": [
         {
           "type": "text",
-          "style": "row-title",
+          "style": "cell-title",
           "text": "{item.title}"
         }
       ]
@@ -2137,8 +2155,9 @@
       "primitives": [
         {
           "type": "text",
-          "style": "row-meta",
-          "text": "{item.brief}"
+          "style": "row-summary",
+          "text": "{item.brief}",
+          "tone": "soft"
         }
       ]
     },
@@ -2148,7 +2167,8 @@
         {
           "type": "text",
           "style": "row-meta",
-          "text": "{item.meta}"
+          "text": "{item.meta}",
+          "tone": "soft"
         }
       ]
     },
@@ -2161,6 +2181,99 @@
           "ideal_px": 646,
           "max_px": 646,
           "scale_step": 0
+        }
+      ]
+    },
+    "display-piece": {
+      "needs": [
+        "title"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "lead-title",
+              "text": "{item.title}"
+            },
+            {
+              "type": "text",
+              "style": "statement",
+              "text": "{item.deck}",
+              "glue": {
+                "min_px": 12,
+                "ideal_px": 12,
+                "max_px": 12
+              }
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{item.creator}   {item.length}",
+              "tone": "soft",
+              "glue": {
+                "min_px": 12,
+                "ideal_px": 12,
+                "max_px": 12
+              }
+            },
+            {
+              "type": "rule",
+              "glue": {
+                "min_px": 16,
+                "ideal_px": 16,
+                "max_px": 16
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "display-tracklist": {
+      "needs": [
+        "title",
+        "creator",
+        "tracks"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "group",
+              "text": "{item.title}"
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{item.creator}   {item.length}",
+              "tone": "soft",
+              "glue": {
+                "min_px": 6,
+                "ideal_px": 6,
+                "max_px": 6
+              }
+            },
+            {
+              "type": "rule",
+              "glue": {
+                "min_px": 12,
+                "ideal_px": 12,
+                "max_px": 12
+              }
+            },
+            {
+              "type": "rows",
+              "style": "feature-title",
+              "glue": {
+                "min_px": 12,
+                "ideal_px": 12,
+                "max_px": 12
+              }
+            }
+          ]
         }
       ]
     },

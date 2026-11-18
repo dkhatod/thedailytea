@@ -34,6 +34,7 @@
     "setby.articles": "Set by: preview or full",
     "end.line": "The end of the edition",
     "end.statement": "{features} features, {rundown} in the rundown.",
+    "end.statement.norundown": "{features} features.",
     "end.statement.rundown": "A rundown edition. {items} items.",
     "numbers.head": "The numbers",
     "numbers.longest": "Longest",
@@ -44,9 +45,9 @@
     "picture.label": "{label}",
     "picture.kind": "{kind}",
     "paper.name": "The Daily Tea",
-    "extent.read": "minutes to read now",
-    "extent.watch": "minutes to watch later",
-    "extent.listen": "minutes to listen later",
+    "extent.read": "min to read now",
+    "extent.watch": "min to watch later",
+    "extent.listen": "min to listen later",
     "rundown.one": "{n} item",
     "rundown.group.read": "To read",
     "rundown.group.watch": "To watch",
@@ -71,6 +72,10 @@
     "agenda.no_date": "No date"
   },
   "reason_text": {
+    "duplicate": {
+      "says": "{count} of these stories suited another desk too. The paper prints each once.",
+      "control": "Desks"
+    },
     "favourite": {
       "says": "You marked {who} as a favourite.",
       "control": "Favourites"

@@ -23,7 +23,7 @@ from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.page_plan import PrimitiveRole, TextLine
 from app.curated.contracts.style import Primitive as StylePrimitive
 from app.curated.contracts.style import Style, TypeScale
-from app.curated.typeset import GLYPH_MISSING, Cut, break_lines, drawable, glyph_reason
+from app.curated.typeset import GLYPH_MISSING, Cut, break_lines, drawable, glyph_reason, width_px
 
 from .errors import FlowError
 
@@ -67,6 +67,13 @@ ROLE_BY_TYPE: dict[str, PrimitiveRole] = {
     "up-label": "label",
     "row-title": "body",
     "row-meta": "label",
+    # The news cell's own three roles (round 4): a display headline, a muted summary, and the
+    # foot. A role this table does not know prints as `label`, and a label draws the accent —
+    # which is how a headline became gold once. Every new type role needs its row here.
+    "cell-title": "title",
+    "row-summary": "body",
+    "cover-big-title": "title",
+    "cover-quiet-title": "title",
     "note": "body",
     "note-number": "credit",
     "setby": "credit",
@@ -580,7 +587,12 @@ def _rows(
     for row in ctx.rows:
         drawn, gone = drawable(row, cuts[cut_id])
         missing.update(gone)
-        lines.append(TextLine(text=drawn, width_px=0))
+        # A row keeps its own line, so it is not broken here; its width is still stated, so
+        # the plan tells the truth when a composed row runs past the measure (the reader
+        # would clip it otherwise, and the composer could not know: DK0392's r4 finding).
+        lines.append(
+            TextLine(text=drawn, width_px=_up(width_px(drawn, cuts[cut_id], spec.size_px)))
+        )
     if not lines:
         return None
     return Part(

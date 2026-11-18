@@ -5,7 +5,14 @@
 	 * here is interactive (page kit §2).
 	 */
 	import Primitive from './Primitive.svelte';
-	import { orderedPrimitives, textColourOn, type Frame, type Page, type PagePlan } from './page-plan';
+	import {
+		mutedColour,
+		orderedPrimitives,
+		textColourOn,
+		type Frame,
+		type Page,
+		type PagePlan
+	} from './page-plan';
 
 	interface Props {
 		page: Page;
@@ -20,8 +27,12 @@
 	const primitives = $derived(orderedPrimitives(plan, page));
 	const background = $derived(page.stock ? plan.palette.stock : plan.palette.paper);
 	// The stock may be light or dark, so the page asks the palette which ink
-	// reads on it (page kit §6); everywhere else it is the paper's ink.
-	const palette = $derived({ ...plan.palette, ink: textColourOn(plan.palette, background) });
+	// reads on it (page kit §6); everywhere else it is the paper's ink. The muted
+	// ink is that same ink at lower strength, so a summary mutes on paper or stock.
+	const palette = $derived.by(() => {
+		const ink = textColourOn(plan.palette, background);
+		return { ...plan.palette, ink, soft: mutedColour(ink) };
+	});
 </script>
 
 <section

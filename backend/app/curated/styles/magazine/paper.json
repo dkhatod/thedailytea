@@ -207,17 +207,47 @@
     },
     "contents-title": {
       "cut": "fraunces-600-opsz44",
-      "size_px": 22,
-      "line_px": 25
+      "size_px": 26,
+      "line_px": 28
+    },
+    "cover-big-title": {
+      "cut": "fraunces-400-opsz44",
+      "size_px": 78,
+      "line_px": 76
+    },
+    "cover-quiet-title": {
+      "cut": "fraunces-600-opsz44",
+      "size_px": 38,
+      "line_px": 40
+    },
+    "cover-briefing-row": {
+      "cut": "fraunces-600-opsz44",
+      "size_px": 28,
+      "line_px": 44
+    },
+    "cover-contents-row": {
+      "cut": "fraunces-600-opsz44",
+      "size_px": 26,
+      "line_px": 44
     },
     "row-title": {
       "cut": "newsreader-400-opsz16",
       "size_px": 15,
       "line_px": 20
     },
+    "cell-title": {
+      "cut": "fraunces-600-opsz44",
+      "size_px": 16,
+      "line_px": 18
+    },
+    "row-summary": {
+      "cut": "newsreader-400-opsz16",
+      "size_px": 12,
+      "line_px": 16
+    },
     "row-meta": {
       "cut": "newsreader-400-opsz16",
-      "size_px": 13,
+      "size_px": 12,
       "line_px": 18
     },
     "note": {

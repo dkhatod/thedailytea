@@ -306,3 +306,18 @@ def test_absurd_tracking_is_refused_by_the_role_that_states_it(tracking_px: floa
     }
     with pytest.raises(ValidationError, match="cover-date"):
         Style.model_validate(document)
+
+
+def test_a_type_role_that_takes_the_page_states_its_reader_role() -> None:
+    """A role the reader's table does not know prints as a label, and a label draws gold.
+
+    That is how the type-only cover's 78 px headline printed in the accent (round 4, the
+    shoot): `cover-big-title` had no row in `ROLE_BY_TYPE`, so the reader drew a title as a
+    furniture label. The style's small furniture roles are labels on purpose (`cover-date`,
+    `head-label`, `contents-number`, ...); a role that is a headline or a body line is not,
+    and must say so here.
+    """
+    from app.curated.flow.blocks import ROLE_BY_TYPE
+
+    for role in ("cell-title", "row-summary", "cover-big-title", "cover-title", "cover-line-title"):
+        assert ROLE_BY_TYPE.get(role) in ("title", "heading", "body"), role
