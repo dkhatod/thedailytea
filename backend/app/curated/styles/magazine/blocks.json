@@ -910,6 +910,7 @@
               "type": "text",
               "style": "contents-deck",
               "text": "{item.deck}",
+              "tone": "soft",
               "glue": {
                 "min_px": 6,
                 "ideal_px": 6,
@@ -1177,6 +1178,7 @@
                   "type": "text",
                   "style": "contents-deck",
                   "text": "{item.deck}",
+                  "tone": "soft",
                   "glue": {
                     "min_px": 3,
                     "ideal_px": 3,
@@ -1630,6 +1632,7 @@
               "type": "text",
               "style": "contents-deck",
               "text": "{item.description}",
+              "tone": "soft",
               "glue": {
                 "min_px": 6,
                 "ideal_px": 6,
@@ -1662,7 +1665,8 @@
             {
               "type": "text",
               "style": "code",
-              "text": "{block.text}"
+              "text": "{block.text}",
+              "tone": "ink"
             }
           ]
         }

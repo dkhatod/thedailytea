@@ -202,8 +202,8 @@
     },
     "cover-line-title": {
       "cut": "fraunces-600-opsz44",
-      "size_px": 19,
-      "line_px": 22
+      "size_px": 24,
+      "line_px": 28
     },
     "contents-title": {
       "cut": "fraunces-600-opsz44",
@@ -223,12 +223,12 @@
     "cover-briefing-row": {
       "cut": "fraunces-600-opsz44",
       "size_px": 28,
-      "line_px": 44
+      "line_px": 36
     },
     "cover-contents-row": {
       "cut": "fraunces-600-opsz44",
       "size_px": 26,
-      "line_px": 44
+      "line_px": 36
     },
     "row-title": {
       "cut": "newsreader-400-opsz16",

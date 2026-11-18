@@ -235,14 +235,14 @@
               "style": "cover-line-title",
               "text": "{item.title}",
               "glue": {
-                "min_px": 4,
-                "ideal_px": 4,
-                "max_px": 4
+                "min_px": 0,
+                "ideal_px": 0,
+                "max_px": 0
               }
             },
             {
               "type": "text",
-              "style": "meta",
+              "style": "row-title",
               "text": "{item.length}   {item.page}",
               "glue": {
                 "min_px": 2,
@@ -256,9 +256,9 @@
           "type": "rule",
           "tone": "ink",
           "glue": {
-            "min_px": 4,
-            "ideal_px": 4,
-            "max_px": 4
+            "min_px": 2,
+            "ideal_px": 2,
+            "max_px": 2
           }
         }
       ]
@@ -313,7 +313,7 @@
         },
         {
           "type": "text",
-          "style": "meta",
+          "style": "row-title",
           "text": "{item.creator}   {item.length}",
           "glue": {
             "min_px": 3,

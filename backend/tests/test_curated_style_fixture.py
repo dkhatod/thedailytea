@@ -321,3 +321,78 @@ def test_a_type_role_that_takes_the_page_states_its_reader_role() -> None:
 
     for role in ("cell-title", "row-summary", "cover-big-title", "cover-title", "cover-line-title"):
         assert ROLE_BY_TYPE.get(role) in ("title", "heading", "body"), role
+
+
+#: The slots that print the paper's own prose, on a body block or a cover. A deck, a summary
+#: and a code snippet are editorial copy: the page's ink, never the furniture's accent.
+EDITORIAL_SLOTS = (
+    "{item.deck}",
+    "{item.description}",
+    "{item.summary}",
+    "{block.text}",
+    "{feature.deck}",
+)
+
+
+def _text_parts(node: object):
+    if isinstance(node, dict):
+        if node.get("type") == "text":
+            yield node
+        for value in node.values():
+            yield from _text_parts(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _text_parts(value)
+
+
+def test_no_editorial_copy_prints_in_the_furniture_colour() -> None:
+    """Gold is furniture. A deck, a summary and a body line print in the page's ink.
+
+    The colour is resolved the way the flow resolves it (`blocks._text`): the part's own
+    `tone` when it states one, else the tone of its reader role, and a type role the
+    reader's table does not know falls back to `label` — which draws the accent. That
+    fallback is how the live day's code blocks and contents decks printed gold (Terra r5,
+    live A4 pp. 5-6 and 12): neither `code` nor `contents-deck` had a row in the table, so
+    the two editorial slots took the furniture's colour. This is the class, not the
+    instance: any editorial slot that resolves to the accent fails here.
+    """
+    from app.curated.flow.blocks import ROLE_BY_TYPE, TONE_BY_ROLE
+
+    document = style_document()
+    blocks = {**document["blocks"], **document["body_blocks"]}
+    offenders: list[tuple[str, str, str]] = []
+    for block_id, block in blocks.items():
+        for part in _text_parts(block):
+            if part.get("text") not in EDITORIAL_SLOTS:
+                continue
+            tone = part.get("tone")
+            if tone is None:
+                role = ROLE_BY_TYPE.get(part.get("style") or "body", "label")
+                tone = TONE_BY_ROLE[role]
+            if tone == "accent":
+                offenders.append((block_id, part.get("style") or "body", part["text"]))
+    assert offenders == []
+
+
+def test_the_cover_rows_carry_their_mass_against_the_masthead() -> None:
+    """A cover row is the edition's material, not a caption under the paper's name.
+
+    Every cover shape that lists the day prints its rows in `cover-line-title`. At 19 px it
+    was a fifth of the 96 px masthead, and Terra's r5 shoot read the briefing, rundown and
+    sections covers as a masthead over isolated small lines. A row that names the material
+    is a display line: it takes a quarter of the masthead at the least (the size the style
+    already gives a band title), and it sets on a line no shorter than its type.
+    """
+    style = load_style()
+    masthead = style.types["masthead"].size_px
+    row = style.types["cover-line-title"]
+    assert row.size_px >= masthead * 0.25, (row.size_px, masthead)
+    assert row.line_px >= row.size_px, (row.line_px, row.size_px)
+    # The credit under a row is a line of the row, not a caption under it: at `meta`'s 13 px
+    # it floated as an isolated small line (Terra r5, the quiet rundown). A cover is not a
+    # caption surface: no line of a cover row sets below the body's own size.
+    document = style_document()
+    for block_id in ("cover-line", "cover-rundown-row"):
+        for part in _text_parts(document["blocks"][block_id]):
+            size = style.types[part["style"]].size_px
+            assert size >= style.types["body"].size_px, (block_id, part["style"], size)

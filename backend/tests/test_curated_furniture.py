@@ -34,6 +34,7 @@ from app.curated.flow.furniture import (
     end_panel,
     foot,
 )
+from app.curated.flow.furniture.cover import RUNDOWN_FILL_ROWS
 from app.curated.flow.furniture.head import FOLIO_BOTTOM_PX, head, inset, print_box
 from app.curated.flow.furniture.words import edition_words, number_words, pool
 from app.curated.flow.pieces import length_label
@@ -148,8 +149,10 @@ def test_a_rundown_edition_s_cover_shows_the_rundown_s_first_rows() -> None:
     """The owner's decision (§8.0) and the manager's review of 16 Nov: a cover, not a void.
 
     With no lead the page prints the masthead and its date line, the edition's own statement,
-    the rundown's first five rows in the cover's list style (title, source, minutes), the line
-    that says where the rest are, and the minutes — and it fills its page.
+    the rundown's rows in the cover's list style (title, source, minutes), the line that says
+    where the rest are, and the minutes — and it fills its page. The count is the measure's,
+    not a fixed five (§13: fill comes from the day's own material, and a tall cover prints
+    more rundown rows); a day with more rows than fit cuts with a stated reason.
     """
     style = load_style()
     facts = load_facts()
@@ -163,8 +166,9 @@ def test_a_rundown_edition_s_cover_shows_the_rundown_s_first_rows() -> None:
     assert "The lead" not in text, "a rundown edition has no lead"
     rows = [primitive for primitive in page.primitives if primitive.group_id == "cover:rundown"]
     listed = list(dict.fromkeys(primitive.item_id for primitive in rows))
-    assert len(listed) == 5, listed
-    expected = [item_id for group in plan.rundown for item_id in group.item_ids][:5]
+    pool = [item_id for group in plan.rundown for item_id in group.item_ids]
+    assert 5 <= len(listed) <= 12, listed
+    expected = pool[: len(listed)]
     assert listed == expected, (listed, expected)
     for item_id in listed:
         assert facts[item_id].creator.name in text
@@ -176,7 +180,15 @@ def test_a_rundown_edition_s_cover_shows_the_rundown_s_first_rows() -> None:
     deepest = max(primitive.y_px + primitive.h_px for primitive in page.primitives)
     assert deepest <= box.bottom_px, deepest
     assert deepest > box.bottom_px - 120, f"the cover fills its page: {deepest} of {box.bottom_px}"
-    assert page.finding is None, page.finding
+    # A day with more rows than the cover asked for cuts with a stated reason, never silent.
+    asked = min(len(pool), RUNDOWN_FILL_ROWS)
+    if asked > len(listed):
+        assert page.finding is not None, page.finding
+        assert page.finding.code == "fit.cover_rundown_cut", page.finding
+        assert page.finding.params["rows"] == len(listed)
+        assert page.finding.params["asked"] == asked
+    else:
+        assert page.finding is None, page.finding
 
 
 def test_a_narrow_frame_sets_the_masthead_smaller() -> None:
@@ -275,7 +287,9 @@ def test_a_rundown_edition_s_cover_fits_a_narrow_frame_too() -> None:
     rows = {
         primitive.item_id for primitive in page.primitives if primitive.group_id == "cover:rundown"
     }
-    assert 0 < len(rows) <= 5, rows
+    # The narrow frame fits fewer of the day's rows than the a4 cover did: the count is the
+    # measure's (§13), and the cut is stated.
+    assert 0 < len(rows) < RUNDOWN_FILL_ROWS, rows
 
 
 def test_the_cover_s_date_line_is_set_in_chalk() -> None:
@@ -837,6 +851,24 @@ def test_every_edition_s_cover_lists_every_other_feature() -> None:
         else:
             assert "features with their pages" not in text, (key, "a short edition says no line")
         assert page.finding is None, key
+
+
+def test_a_cover_never_loses_its_closing_line_to_its_list() -> None:
+    """The list gives way, never the edition's own closing line.
+
+    A cover that runs out of room stops listing at the foot and says how many it listed
+    (`fit.cover_list_cut`, page kit §5, §8). The other order is the wrong one: `reading` and
+    `weekend` gave up the closing statement ("N features, M items in the rundown") while
+    keeping every row, so the page ended on a truncated list and the finding named the end
+    line (`fit.cover_end_cut`) rather than the list. Round 5's taller list rows found it; the
+    rule is the order, not the size, so this walks every edition.
+    """
+    for key in EDITIONS:
+        page = _cover(key)
+        assert page.finding is None or page.finding.code == "fit.cover_list_cut", (
+            key,
+            page.finding,
+        )
 
 
 def test_the_cover_reads_a_picture_s_shape_the_way_the_flow_does() -> None:
