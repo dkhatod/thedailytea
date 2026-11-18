@@ -8,7 +8,7 @@ import { expect, test } from '@playwright/test';
  * `succeeded`), job 2 (`succeeded` at once) and job 3 (`failed`).
  */
 const PROFILE = '00000000-0000-4000-8000-000000000001';
-const READER = new RegExp(`/papers/${PROFILE}/editions/2`);
+const READER = new RegExp(`/papers/${PROFILE}/editions/3`);
 
 test.describe('first paper reveal', () => {
 	test.beforeEach(async ({ context, request }, testInfo) => {

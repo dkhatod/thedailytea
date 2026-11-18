@@ -7,6 +7,9 @@ import { expect, type Page } from '@playwright/test';
 // Keep the obsolete forecast deliverable even after AbortController.abort().
 // This exercises the generation guard, not just the browser's transport cancellation.
       // Let fetch/json and Svelte's DOM update consume the released response.
+// The fixture list's newest-first order: the curated edition (No. 3) is the
+// latest, edition 2 the one before it (see `tests/fake-api.mjs`).
+export const LATEST = "/papers/00000000-0000-4000-8000-000000000001/editions/3";
 export const EDITION = "/papers/00000000-0000-4000-8000-000000000001/editions/2";
 
 export const LOCATION_KEY = "dailytea.weather.location.v1";
@@ -28,10 +31,15 @@ export async function expectCoverStatus(page: Page, status: string) {
 }
 
 export async function returnFromReader(page: Page) {
-  await page
+  // The legacy reader keeps its masthead links in one "Edition tools" nav; the
+  // curated reader draws the same "The Daily Tea" link without a nav around it.
+  const inNav = page
     .getByRole("navigation", { name: "Edition tools", exact: true })
-    .getByRole("link", { name: "The Daily Tea", exact: true })
-    .click();
+    .getByRole("link", { name: "The Daily Tea", exact: true });
+  const masthead = (await inNav.count())
+    ? inNav
+    : page.getByRole("link", { name: "The Daily Tea", exact: true });
+  await masthead.click();
   await expect(page).toHaveURL("/home");
 }
 

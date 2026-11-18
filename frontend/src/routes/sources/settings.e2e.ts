@@ -337,12 +337,12 @@ test('leaving home aborts a pending popup load instead of navigating back', asyn
 		await expect(page.getByRole('dialog')).toHaveCount(0);
 		await page.getByRole('link', { name: 'Read it', exact: true }).click();
 		await aborted;
-		await expect(page).toHaveURL(/\/editions\/2/);
+		await expect(page).toHaveURL(/\/editions\/3/);
 	} finally {
 		release();
 	}
 	await page.unrouteAll({ behavior: 'wait' });
-	await expect(page).toHaveURL(/\/editions\/2/);
+	await expect(page).toHaveURL(/\/editions\/3/);
 	await expect(page.getByRole('dialog', { name: 'Source settings' })).toHaveCount(0);
 });
 

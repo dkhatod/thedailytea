@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { EDITION, PAPER_ID, delivery, expectCoverStatus, returnFromReader, skipEntrance, viewKey } from './homepage-support';
+import { EDITION, LATEST, PAPER_ID, delivery, expectCoverStatus, returnFromReader, skipEntrance, viewKey } from './homepage-support';
 
 test.beforeEach(async ({ context }) => {
   await context.addCookies([
@@ -20,20 +20,21 @@ test("covers and list link to the real latest canonical edition @smoke", async (
   await expect(list).toHaveAttribute("aria-pressed", "false");
   await expect(
     page.getByRole("link", {
-      name: "Read Popup test paper, edition 2",
+      name: "Read Popup test paper, edition 3",
       exact: true,
     }),
-  ).toHaveAttribute("href", EDITION);
+  ).toHaveAttribute("href", LATEST);
   await expect(
     page.getByRole("link", { name: /Settle in and read/ }),
-  ).toHaveAttribute("href", EDITION);
+  ).toHaveAttribute("href", LATEST);
   await list.click();
   await expect(list).toHaveAttribute("aria-pressed", "true");
   await expect(covers).toHaveAttribute("aria-pressed", "false");
+  // The list holds the paper's newest edition; the covers view the same one.
   const row = page.getByRole("link", {
-    name: /Popup test paper.*Edition No\. 2/,
+    name: /Popup test paper.*Edition No\. 3/,
   });
-  await expect(row).toHaveAttribute("href", EDITION);
+  await expect(row).toHaveAttribute("href", LATEST);
   await expect(
     page.getByRole("link", {
       name: "Read Popup test paper, edition 2",
@@ -43,15 +44,15 @@ test("covers and list link to the real latest canonical edition @smoke", async (
   await covers.click();
   await expect(
     page.getByRole("link", {
-      name: "Read Popup test paper, edition 2",
+      name: "Read Popup test paper, edition 3",
       exact: true,
     }),
   ).toBeVisible();
   await list.click();
   await row.click();
-  await expect(page).toHaveURL(EDITION);
+  await expect(page).toHaveURL(LATEST);
   await expect(
-    page.getByText("Second edition lead story", { exact: true }).first(),
+    page.getByText("At the top of the tide").first(),
   ).toBeVisible();
 });
 
@@ -67,7 +68,7 @@ test("greeting and summary share the reader local day across midnight", async ({
     // Edition 1 is on the second API page and was composed on local October 12.
     await expect(page.locator(".section-head")).toHaveText("Today’s editions · 1 new, 0 quiet");
     await page.clock.runFor(60_000);
-    await expect(page.locator(".section-head")).toHaveText("Today’s editions · 1 new, 0 quiet");
+    await expect(page.locator(".section-head")).toHaveText("Today’s editions · 2 new, 0 quiet");
     await page.clock.setSystemTime(new Date("2026-10-14T12:00:00Z"));
     await page.clock.runFor(60_000);
     await expect(page.locator("h1#papers")).toHaveText("Good morning, reader");
@@ -88,18 +89,18 @@ test("New today starts New today in covers, list and mobile; hovering and prefet
   await expectCoverStatus(page, "New today");
   const prefetched = page.waitForResponse(
     (response) =>
-      response.url().includes(`${EDITION}/__data.json`) && response.ok(),
+      response.url().includes(`${LATEST}/__data.json`) && response.ok(),
   );
   await page
     .getByRole("link", {
-      name: "Read Popup test paper, edition 2",
+      name: "Read Popup test paper, edition 3",
       exact: true,
     })
     .hover();
   await prefetched;
   await expect(page).toHaveURL("/home");
   expect(
-    await page.evaluate((key) => localStorage.getItem(key), viewKey(2)),
+    await page.evaluate((key) => localStorage.getItem(key), viewKey(3)),
   ).toBeNull();
   await expectCoverStatus(page, "New today");
   await page.getByRole("button", { name: "List", exact: true }).click();
@@ -111,7 +112,7 @@ test("New today starts New today in covers, list and mobile; hovering and prefet
   await expectCoverStatus(page, "New today");
   await expect(page.locator(".cover .stamp")).toBeVisible();
   expect(
-    await page.evaluate((key) => localStorage.getItem(key), viewKey(2)),
+    await page.evaluate((key) => localStorage.getItem(key), viewKey(3)),
   ).toBeNull();
 });
 
@@ -122,16 +123,16 @@ test("actually opening latest edition marks Read without finishing and persists 
   await expectCoverStatus(page, "New today");
   await page
     .getByRole("link", {
-      name: "Read Popup test paper, edition 2",
+      name: "Read Popup test paper, edition 3",
       exact: true,
     })
     .click();
-  await expect(page).toHaveURL(EDITION);
+  await expect(page).toHaveURL(LATEST);
   await expect(
-    page.getByText("Second edition lead story", { exact: true }).first(),
+    page.getByText("At the top of the tide").first(),
   ).toBeVisible();
   await expect
-    .poll(() => page.evaluate((key) => localStorage.getItem(key), viewKey(2)))
+    .poll(() => page.evaluate((key) => localStorage.getItem(key), viewKey(3)))
     .toBe("1");
   // Return immediately, with no completion gesture or scroll to the edition's end.
   await returnFromReader(page);
@@ -198,9 +199,9 @@ test("blocked browser storage shows Status unavailable without blocking navigati
   await page.getByRole("button", { name: "List", exact: true }).click();
   await expect(page.locator(".list .chip")).toHaveText("Status unavailable");
   await page.locator(".list .row").click();
-  await expect(page).toHaveURL(EDITION);
+  await expect(page).toHaveURL(LATEST);
   await expect(
-    page.getByText("Second edition lead story", { exact: true }).first(),
+    page.getByText("At the top of the tide").first(),
   ).toBeVisible();
   await returnFromReader(page);
   await expectCoverStatus(page, "Status unavailable");
@@ -210,9 +211,10 @@ test("blocked browser storage shows Status unavailable without blocking navigati
 test("malformed edition marker reports Status unavailable rather than Read", async ({
   page,
 }) => {
+  // The marker the homepage reads is the latest edition's (No. 3).
   await page.addInitScript(
     (key) => localStorage.setItem(key, "not-a-view-marker"),
-    viewKey(2),
+    viewKey(3),
   );
   await page.goto("/home");
   await expectCoverStatus(page, "Status unavailable");
@@ -228,13 +230,14 @@ test("opening edition in another tab updates the existing homepage through stora
   await expectCoverStatus(page, "New today");
   const reader = await context.newPage();
   try {
-    await reader.goto(EDITION);
+    // The tab opens the latest edition; the homepage reflects the latest's marker.
+    await reader.goto(LATEST);
     await expect(
-      reader.getByText("Second edition lead story", { exact: true }).first(),
+      reader.getByText("At the top of the tide").first(),
     ).toBeVisible();
     await expect
       .poll(() =>
-        reader.evaluate((key) => localStorage.getItem(key), viewKey(2)),
+        reader.evaluate((key) => localStorage.getItem(key), viewKey(3)),
       )
       .toBe("1");
     // Do not reload or bring home to front: the storage event must refresh it.
