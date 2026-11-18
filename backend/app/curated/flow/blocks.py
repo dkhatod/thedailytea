@@ -31,7 +31,9 @@ from .errors import FlowError
 PartType = Literal["text", "picture", "rule", "marks", "rows"]
 
 #: The reader's role for a type role the style names. A role this table does not know
-#: prints as `label`, which draws nothing smaller; a new role needs a new row here.
+#: prints as `body` — ink, the role a reader reads — and never as `label`, whose tone is the
+#: accent: a headline became gold furniture the day a style named a role this table had not
+#: learned. A label that should be gold states its row here (DK0392's finding, class 12).
 ROLE_BY_TYPE: dict[str, PrimitiveRole] = {
     "masthead": "masthead",
     # The phone's masthead is the same piece of furniture at the narrow frame's type scale:
@@ -68,8 +70,8 @@ ROLE_BY_TYPE: dict[str, PrimitiveRole] = {
     "row-title": "body",
     "row-meta": "label",
     # The news cell's own three roles (round 4): a display headline, a muted summary, and the
-    # foot. A role this table does not know prints as `label`, and a label draws the accent —
-    # which is how a headline became gold once. Every new type role needs its row here.
+    # foot. A new role named here keeps its part in ink only because the row says so: an
+    # unknown role is body (`UNKNOWN_ROLE`), so a headline can never become gold furniture.
     "cell-title": "title",
     "row-summary": "body",
     "cover-big-title": "title",
@@ -80,7 +82,25 @@ ROLE_BY_TYPE: dict[str, PrimitiveRole] = {
     "numbers-label": "label",
     "numbers-value": "body",
     "pairing-meta": "label",
+    # The furniture's remaining roles (round 5). Each of these read the fallback until the
+    # fallback stopped being gold: a role this table does not state is body now, so every role
+    # the style prints states its own row. These nine print as the accent because that is what
+    # they drew before this table read them (a stated gold, not a silent one); a role that
+    # should read as ink moves here, one line at a time.
+    "cover-date": "label",
+    "cover-briefing-row": "label",
+    "cover-contents-row": "label",
+    "head-section": "label",
+    "head-label": "label",
+    "contents-number": "label",
+    "contents-deck": "label",
+    "contents-page": "label",
+    "code": "label",
 }
+
+#: What a type role this table does not know prints as: the words a block sets are read, so
+#: they draw ink. Never `label` — a label draws the accent, and furniture is not editorial.
+UNKNOWN_ROLE: PrimitiveRole = "body"
 
 #: The palette slot a part draws in when the style names none (page kit §6).
 TONE_BY_ROLE: dict[PrimitiveRole, Tone] = {
@@ -546,7 +566,7 @@ def _text(
         tracking_px=spec.tracking_px or 0.0,
         findings=limits,
     )
-    role = ROLE_BY_TYPE.get(role_name, "label")
+    role = ROLE_BY_TYPE.get(role_name, UNKNOWN_ROLE)
     return Part(
         type="text",
         role=role,

@@ -230,9 +230,10 @@ def _composer(state: _Built, desk: DeskPlan, ids: list[str]) -> tuple[PageFiller
 
     The order is the one the judge would try (`TEMPLATE_ORDER`), and the material decides: a
     department with no landscape still cannot open on a hero, a day of text with no deck to set
-    has no display piece, and the first name that answers is the page's shape. The choice leaves
-    `page.template` on the section, so a reader of the record sees which template printed and
-    what the mass it opened on fills (ADR-0088 amendment 01's layout reason).
+    has no display piece, and the first name that answers is the page's shape — unless the
+    search chose one (`state.templates`), which is tried first and kept when it still fits.
+    The choice leaves `page.template` on the section, so a reader of the record sees which
+    template printed and what the search scored it (ADR-0088 amendment 01's layout reason).
     """
     frame = next((one for one in state.style.frames if one.content_px == state.frame_width), None)
     filler = PageFiller(
@@ -250,11 +251,7 @@ def _composer(state: _Built, desk: DeskPlan, ids: list[str]) -> tuple[PageFiller
         type_scale=state.type_scale,
         drawn=state.drawn,
     )
-    options = [
-        one
-        for name in TEMPLATE_ORDER.get(desk.format, ("briefing_lead",))
-        if (one := templates.by_name(name)) is not None
-    ]
+    options = _options(state, desk)
     # A band that fills more than nine tenths of the page cannot share it with its cast, so a
     # template that opens on one is not a page this department can print (§15 rule 3).
     body_px = _body_px(state)
@@ -269,6 +266,20 @@ def _composer(state: _Built, desk: DeskPlan, ids: list[str]) -> tuple[PageFiller
     if chosen[0] is filler.template:
         return filler, chosen[1]
     return replace(filler, template=chosen[0]), chosen[1]
+
+
+def _options(state: _Built, desk: DeskPlan) -> list[templates.Template]:
+    """The templates this department's format offers, the searched one first.
+
+    The search (`arrange.choose`) hands its winner in by desk id; it leads, so a template that
+    beat the first fit on the whole paper is the one that prints. It is not tried alone: the
+    winner was composed against the same material, but a template the material cannot open on
+    is not a page (the fit test below), and the format's order is the fallback.
+    """
+    named = state.templates.get(desk.desk_id)
+    order = [named] if named else []
+    order += [one for one in TEMPLATE_ORDER.get(desk.format, ("briefing_lead",)) if one != named]
+    return [one for name in order if (one := templates.by_name(name)) is not None]
 
 
 def _append_pages(

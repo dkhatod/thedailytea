@@ -58,6 +58,7 @@ dev = [
   # scripts/instance_curated_fonts.py cuts the static faces and their tables.
   "fonttools>=4.55,<5",
   "brotli>=1.1,<2",
+  "pytest-xdist>=3.6,<4",
 ]
 
 [build-system]

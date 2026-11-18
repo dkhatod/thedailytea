@@ -21,6 +21,7 @@ from app.curated.contracts.page_plan import Page, PagePlan, Primitive
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import GLYPH_MISSING, Cut, load_cut
 
+from .desks import has_still
 from .errors import FlowError
 from .furniture import contents_pages, cover_holds_pairing, cover_page, end_panel
 from .furniture.contents import contents_page_count
@@ -97,6 +98,7 @@ def _compose_at(
     frame: Frame,
     step: float,
     arrangements: Mapping[str, str] | None = None,
+    templates: Mapping[str, str] | None = None,
 ) -> PagePlan:
     """One edition at one scale: every section poured, the front matter, the end panel.
 
@@ -131,6 +133,7 @@ def _compose_at(
         type_scale=frame.type_scale,
         pairing_on_cover=on_cover,
         arrangements=arrangements,
+        templates=templates,
         drawn=claimed,
     )
     poured = pour(
@@ -339,7 +342,17 @@ def _opener_picture(
     pictures = pictures_of(item)
     if not pictures:
         return None, False
-    return (pictures[1] if len(pictures) > 1 else None), True
+    # The second picture is asked whether it paints before it is drawn: the picture desk's rule
+    # (`desks.has_still`) reads only the item's own still, so the body image is asked as a
+    # one-picture view of the item. A body image that is a beacon or one flat tone draws no art
+    # and the opener states that plainly (§15 rule 8, DK0402's refusal).
+    body = [one for one in pictures[1:] if _paints(item, one)]
+    return (body[0] if body else None), True
+
+
+def _paints(item: ItemFacts, picture: Picture) -> bool:
+    """Whether one of the item's pictures is a still a page may draw (`desks.has_still`)."""
+    return has_still(item.model_copy(update={"picture": picture}))
 
 
 def _edition(plan: EditorialPlan, style: Style) -> Edition:

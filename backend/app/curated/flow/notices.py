@@ -24,6 +24,7 @@ from app.curated.typeset import Cut
 
 from .blocks import BlockContext, Part, aspect_of, render
 from .columns import Item
+from .desks import has_still
 from .errors import FlowError
 from .furniture.rows import Row, wrap_row
 from .furniture.words import previously_words
@@ -242,14 +243,24 @@ class Notices:
     def _picture(self, item: ItemFacts) -> tuple[Picture | None, bool]:
         """The picture this notice may draw, and whether that answer is the whole truth.
 
-        A still the edition already draws is not drawn again: the block is told there is none,
-        so it lays its words out as a notice without a picture instead of leaving a hole where
-        the frame would be (§15 rule 8, the owner's rule of 17 November).
+        Two questions, and the first is the picture desk's, not this module's: `desks.has_still`
+        says whether the item states a still that will paint something (an address, not
+        missing, not a beacon, not a flat file, not a headshot), so a notice never leaves a
+        frame the file cannot fill. The second is the edition's: a still it already draws is not
+        drawn again, and the block is told there is none, so it lays its words out as a notice
+        without a picture instead of leaving a hole where the frame would be (§15 rule 8, the
+        owner's rule of 17 November).
+
+        `stated` is true in both refusals: the answer must be authoritative, or the block's
+        `_context_picture` falls back to the item's own picture and draws the very frame this
+        refused.
         """
         picture = item.picture
-        if picture is None:
-            return None, False
-        if picture.url and src_key(picture.url) in self.drawn:
+        if not has_still(item):
+            # A stated still that may not print is an authoritative "none"; an item with no
+            # picture at all says so the way it always did.
+            return None, picture is not None
+        if picture is not None and picture.url and src_key(picture.url) in self.drawn:
             return None, True
         return picture, True
 

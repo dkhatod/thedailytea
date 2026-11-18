@@ -104,8 +104,8 @@ REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {'quiet-2026-11
 FIXTURE_MEAN_PAIR = 0.554
 
 #: Each private day against the next one captured, in day order, and the mean of them.
-CONSECUTIVE = {('quiet-2026-11-10', 'nopictures-2026-11-13'): 0.611, ('nopictures-2026-11-13', 'heavy-2026-11-14'): 0.817, ('heavy-2026-11-14', 'watching-2026-11-15'): 0.687, ('watching-2026-11-15', 'fullstory-2026-11-16'): 0.648}
-CONSECUTIVE_MEAN = 0.691
+CONSECUTIVE = {('quiet-2026-11-10', 'nopictures-2026-11-13'): 0.615, ('nopictures-2026-11-13', 'heavy-2026-11-14'): 0.818, ('heavy-2026-11-14', 'watching-2026-11-15'): 0.687, ('watching-2026-11-15', 'fullstory-2026-11-16'): 0.648}
+CONSECUTIVE_MEAN = 0.692
 
 #: Named pairs from the matrix, so a shift in one part of the corpus is named.
 PAIRS = {('days-heavy', 'days-reading'): 0.45, ('material-morning', 'material-weekend'): 0.682, ('quiet-2026-11-10', 'watching-2026-11-15'): 0.468, ('fullstory-2026-11-16', 'live-2026-11-16'): 0.417}

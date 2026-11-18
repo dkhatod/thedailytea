@@ -145,6 +145,9 @@ class _Built:
     column_widths: tuple[int, ...] = ()
     #: The arrangement each department prints in, by desk id (`arrange.py` chooses it).
     arrangements: Mapping[str, str] = field(default_factory=dict)
+    #: The page template each department prints in, by desk id (`arrange.py` searches them).
+    #: A desk the map does not name keeps `deskflow.TEMPLATE_ORDER`'s first that fits.
+    templates: Mapping[str, str] = field(default_factory=dict)
     #: The desk being printed, or None on the legacy path: every section it makes carries it,
     #: so tempo never yields across a desk boundary (the owner's decision, 16 November).
     desk_id: str | None = None
@@ -180,6 +183,7 @@ def build(
     type_scale: TypeScale | None = None,
     pairing_on_cover: bool = False,
     arrangements: Mapping[str, str] | None = None,
+    templates: Mapping[str, str] | None = None,
     drawn: set[str] | None = None,
 ) -> list[Section]:
     """The edition's sections, in the reading order the editorial plan gives.
@@ -202,6 +206,7 @@ def build(
         type_scale=type_scale or TypeScale(),
         pairing_on_cover=pairing_on_cover,
         arrangements=dict(arrangements or {}),
+        templates=dict(templates or {}),
         drawn=set(drawn or ()),
     )
     state.notices = Notices(

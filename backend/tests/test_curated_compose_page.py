@@ -395,3 +395,95 @@ def test_no_title_is_cut_and_no_standfirst_ends_in_an_ellipsis() -> None:
     assert long_title in words, "a long title prints whole, never cut to its box"
     for part_text in printed:
         assert not part_text.rstrip().endswith("…"), part_text
+
+
+def test_a_type_role_the_reader_has_no_row_for_prints_in_ink_not_gold() -> None:
+    """A new type role must never print as gold furniture (DK0392's finding, class 12).
+
+    `blocks.ROLE_BY_TYPE` maps a style's type role to the reader's role, and a role it does not
+    know used to print as `label`, whose tone is the accent: a headline became gold furniture
+    the day a style named a role the table had not learned. The fallback is ink, because the
+    words a block sets are read. A label that *should* be gold states its role in the table.
+    """
+    from app.curated.contracts.style import Block, Glue, Primitive
+
+    words = Primitive(
+        type="text",
+        style="a-role-the-table-does-not-know",
+        text="The council approved the budget",
+        glue=Glue(min_px=0, ideal_px=0, max_px=0),
+    )
+    style = STYLE.model_copy(
+        update={
+            "types": {
+                **STYLE.types,
+                "a-role-the-table-does-not-know": STYLE.types["body"],
+            },
+            "blocks": {**STYLE.blocks, "test-unknown-role": Block(needs=[], primitives=[words])},
+        }
+    )
+    parts = render(
+        style,
+        "test-unknown-role",
+        BlockContext(values={}, item=None, open=False, scale=0.0),
+        FRAME.content_px,
+        CUTS,
+    )
+    assert parts, "the block printed nothing"
+    assert [part.role for part in parts] == ["body"], "an unknown role is read, not furniture"
+    assert [part.tone for part in parts] == ["ink"], "an unknown role must never draw the accent"
+
+
+def test_a_notice_never_draws_a_picture_that_will_paint_nothing() -> None:
+    """The picture-desk refusal reaches a notice (DK0402's consumer request, class 1).
+
+    `desks.has_still` is the one rule a page asks before it draws a still: an address, not
+    missing, not a beacon, not a flat file, not a headshot. A notice that reads only
+    `item.picture is not None` draws a frame the file never fills — Terra's r5 shoot found
+    those frames empty beside Apple TV and the Tesla lead. The answer must be authoritative
+    (`stated`), or `blocks._context_picture` falls back to the item's own picture.
+    """
+    live = facts("n1", kind="video", picture=True)
+    assert live.picture is not None
+    # A stated address that is a 1x1 counter: the file loads and paints nothing.
+    beacon = live.model_copy(
+        update={"picture": live.picture.model_copy(update={"url": "https://t.test/1x1.gif"})}
+    )
+    assert not _notice_pictures(set(), beacon), "a notice drew a beacon as a still"
+    # A file measured as one tone: it paints, but not as a picture a reader sees.
+    void = live.model_copy(
+        update={"picture": live.picture.model_copy(update={"contrast": 0.05, "url": ""})}
+    )
+    assert not _notice_pictures(set(), void), "a notice drew a void still"
+    # The control: the same notice with a real still still prints one.
+    assert _notice_pictures(set(), live), "the refusal took a real still with it"
+
+
+def test_the_opener_never_draws_a_second_picture_that_paints_nothing() -> None:
+    """The same rule on the lead's opener: the body's image is asked, not just counted.
+
+    `book._opener_picture` takes the lead's *second* picture, because the cover shows the
+    first. It asked only whether a second picture existed, so a beacon or a void body image
+    printed an empty frame beside the lead's text.
+    """
+    from app.curated.contracts.facts import BodyBlock
+    from app.curated.flow.book import _opener_picture
+
+    item = facts("l0", picture=True)
+    assert item.picture is not None
+    first = item.picture.model_copy(update={"url": "https://t.test/first.jpg"})
+    dead = item.picture.model_copy(update={"url": "https://t.test/1x1.gif"})
+    real = item.picture.model_copy(update={"url": "https://t.test/body.jpg"})
+    # `_opener_picture` reads one field of the plan, so the test states the field it reads.
+    plan = SimpleNamespace(lead=item.item_id)
+    def _with_body(picture):
+        """The item, its own still first, and one body image after it (`pieces.pictures_of`)."""
+        block = BodyBlock(kind="image", picture=picture)
+        return item.model_copy(update={"picture": first, "body": [block]})
+
+    assert _opener_picture(plan, {item.item_id: _with_body(dead)})[0] is None, (
+        "the opener drew a body picture that paints nothing"
+    )
+    assert _opener_picture(plan, {item.item_id: _with_body(real)})[0] == real, (
+        "the opener refused a body picture that paints"
+    )

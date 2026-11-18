@@ -607,6 +607,13 @@ def place(pour, section, *, last: bool = False) -> None:
     # next. A page is opened only when less than half the body box is left *and* the department's
     # opening band does not fit what is left: asking the half-box question alone left 79-454 px
     # of air on the last page of seven departments (`rhythm.underfill`).
+    #
+    # Round 5 measured the *continuation* here: a department that starts on another section's
+    # half-filled page prints its opener line and one small stride band there instead of opening
+    # a fresh page. It moved underfill only 41 -> 40, and cost heavy-desks 0.571 -> 0.429,
+    # live-desks 0.250 -> 0.222, dominance rows 20 -> 22 and run rows 18 -> 20: the shared page
+    # breaks the heavy/light alternation the spreads were measured for. Measured, not wired;
+    # the numbers are in `harness-local/agent-workflow/evidence/dk0406/handoff.md`.
     if pour.page.y > pour.top and pour.bottom - pour.page.y - reserve < body_px * 0.5:
         pour.open_page()
     pour._begin(section)
