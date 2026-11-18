@@ -109,7 +109,7 @@ LAYOUTS: dict[CoverName, CoverLayout] = {
     "type-only": CoverLayout(
         name="type-only",
         rule="the lead has no picture that can carry the cover",
-        lead_block="cover-lead",
+        lead_block="cover-lead-type",
         picture=False,
         list_rows=None,
     ),

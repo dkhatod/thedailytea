@@ -17,7 +17,7 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -40,6 +40,9 @@ from app.curated.flow.pieces import length_label
 from app.curated.styles import load_style
 from app.curated.typeset import width_px
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
+
+if TYPE_CHECKING:
+    from app.curated.flow.furniture.covers import CoverName
 
 STYLE = load_style()
 FRAME = STYLE.frames[0]
@@ -166,7 +169,9 @@ def test_a_rundown_edition_s_cover_shows_the_rundown_s_first_rows() -> None:
     for item_id in listed:
         assert facts[item_id].creator.name in text
     assert "items, page 2" in text, "it says where every other item is"
-    assert "minutes to read now" in text
+    # `min`, not `minutes`: the three extents print on one line, and the long word ran the
+    # briefing cover's count line to the measure's edge (round 4's shoot, 17 November).
+    assert "min to read now" in text
     box = print_box(style, FRAME, "cover")
     deepest = max(primitive.y_px + primitive.h_px for primitive in page.primitives)
     assert deepest <= box.bottom_px, deepest
@@ -915,8 +920,14 @@ def test_a_contents_that_does_not_fit_drops_its_decks_first() -> None:
 
 
 def test_a_contents_that_still_does_not_fit_uses_two_columns() -> None:
-    """Rows in two level columns at the frame's own column width, the index across the foot."""
-    pages = _contents_pages("weekend", height_px=770)
+    """Rows in two level columns at the frame's own column width, the index across the foot.
+
+    The page is 780 px tall, not 770: the contents' entry is the mockup's 26 px display line
+    (`contents-title`, crouch 17 November), three px taller a row than the 22 px it replaced,
+    so a 770 px page now sends a row over to a continuation page before the two-column move.
+    The move itself is unchanged.
+    """
+    pages = _contents_pages("weekend", height_px=780)
     assert len(pages) == 1
     assert [move.code for move in pages[0].fit] == ["fit.contents_columns"]
     rows = [p for p in pages[0].primitives if p.group_id == "contents:list"]
@@ -1263,17 +1274,112 @@ def test_a_day_with_no_rundown_rows_promises_no_more_items() -> None:
 
 def test_the_briefing_cover_prints_the_day_s_briefs_not_its_features() -> None:
     """`01  Title  ·  2 min`: the briefing cover is the briefs, which is what "briefing" means."""
-    from app.curated.flow.furniture import cover as cover_module
     from app.curated.flow.furniture.covers import choose_cover
+    from app.curated.flow.furniture.rows import layout_rows
 
-    style = load_style()
     plan = _plan("morning")
     facts = load_facts()
     layout = choose_cover(plan, facts)
     assert layout.name == "briefing"
-    rows = cover_module._layout_rows(style, layout, plan, facts, {})
+    rows = layout_rows(layout, plan, facts, {})
     briefs = [item_id for group in plan.rundown for item_id in group.item_ids]
     assert rows, "the briefing cover prints no row"
-    assert rows[0].startswith("01  "), rows[0]
-    assert facts[briefs[0]].title in rows[0], rows[0]
-    assert all(facts[plan.lead].title != row[3:] for row in rows), "a feature is not a brief"
+    assert rows[0].text.startswith("01  "), rows[0]
+    assert facts[briefs[0]].title in rows[0].text, rows[0]
+    assert all(facts[plan.lead].title != row.text[3:] for row in rows), "a feature is not a brief"
+
+
+# --- the covers' own material: rows that fit, a contents cover that prints ---------------
+
+
+def _forced(monkeypatch, shape: CoverName) -> None:
+    """Draw the cover as `shape` on the day's own material.
+
+    No fixture or corpus day takes every shape (DK0392's shoot forced them the same way), so
+    a rule about one layout is proved on a day whose material the shape can print.
+    """
+    from app.curated.flow.furniture import cover as cover_module
+    from app.curated.flow.furniture.covers import LAYOUTS
+
+    monkeypatch.setattr(cover_module, "choose_cover", lambda *_, **__: LAYOUTS[shape])
+
+
+def test_a_briefing_row_wider_than_the_measure_wraps_instead_of_clipping() -> None:
+    """§15 rule 9: a headline is never cut.
+
+    `morning`'s longest brief is 747 px set in a 646 px measure (`blocks._rows` states the
+    drawn width), so the row prints as two lines and no line runs past the measure.
+    """
+    style = load_style()
+    plan = _plan("morning")
+    page = cover_page(style, plan, load_facts(), cuts_for(style), FRAME, refs={})
+    rows = [one for one in page.primitives if one.type == "rows"]
+    assert rows, "the briefing cover prints its rows"
+    over = [line for one in rows for line in one.lines if line.width_px > FRAME.content_px]
+    assert over == [], [line.text for line in over]
+    assert len(rows[0].lines) > 6, "the two long rows take a second line each"
+
+
+def test_a_row_that_cannot_wrap_in_two_lines_gives_way_and_says_so() -> None:
+    """A title longer than two lines is not printed, and the page states `fit.cover_row`."""
+    style = load_style()
+    plan = _plan("morning")
+    facts = dict(load_facts())
+    first = next(item_id for group in plan.rundown for item_id in group.item_ids)
+    long_title = "The " + "absurdly " * 40 + "long headline"
+    facts[first] = facts[first].model_copy(update={"title": long_title})
+    page = cover_page(style, plan, facts, cuts_for(style), FRAME, refs={})
+    assert page.finding is not None, "the cover gives a row no two lines and says nothing"
+    assert page.finding.code == "fit.cover_row", page.finding
+    text = " ".join(line.text for primitive in page.primitives for line in primitive.lines)
+    assert "absurdly" not in text, "a row that cannot print in two lines is not printed at all"
+
+
+def test_a_sections_cover_prints_the_day_s_own_rundown_rows(monkeypatch) -> None:
+    """No desks: the contents cover prints the rundown's own rows, at the cover's sizes.
+
+    The forced sections day painted no row band at all and fell back to the cover's small
+    "also today" lines under a 96 px masthead. The cover's own rows carry the material now.
+    """
+    _forced(monkeypatch, "sections")
+    style = load_style()
+    plan = _plan("weekend")
+    facts = load_facts()
+    page = cover_page(style, plan, facts, cuts_for(style), FRAME, refs={})
+    rows = [one for one in page.primitives if one.type == "rows"]
+    assert rows, "the sections cover prints no rows"
+    assert len(rows[0].lines) >= 5, len(rows[0].lines)
+    first = next(item_id for group in plan.rundown for item_id in group.item_ids)
+    joined = " ".join(" ".join(line.text for line in rows[0].lines).split())
+    assert facts[first].title in joined, joined
+    over = [line for line in rows[0].lines if line.width_px > FRAME.content_px]
+    assert over == [], [line.text for line in over]
+
+
+def test_a_sections_cover_with_no_rundown_prints_its_features_once(monkeypatch) -> None:
+    """Only features: they are the contents rows, at the cover's sizes, and print once."""
+    _forced(monkeypatch, "sections")
+    style = load_style()
+    plan = _plan("weekend").model_copy(update={"rundown": []})
+    facts = load_facts()
+    page = cover_page(style, plan, facts, cuts_for(style), FRAME, refs={})
+    rows = [one for one in page.primitives if one.type == "rows"]
+    assert rows, "the sections cover prints no rows"
+    from app.curated.flow.furniture.rows import feature_row_items
+
+    other = feature_row_items(plan)[0]
+    text = [line.text for primitive in page.primitives for line in primitive.lines]
+    assert any(facts[other].title in line.text for line in rows[0].lines), rows[0].lines
+    assert sum(facts[other].title in line for line in text) == 1, "the feature list prints once"
+
+
+def test_a_sections_cover_says_its_statement_once(monkeypatch) -> None:
+    """The layout block prints the edition's statement; the end line does not say it again."""
+    _forced(monkeypatch, "sections")
+    style = load_style()
+    plan = _plan("weekend")
+    page = cover_page(style, plan, load_facts(), cuts_for(style), FRAME, refs={})
+    statement = edition_words(style, plan)["edition.statement"]
+    text = " ".join(line.text for primitive in page.primitives for line in primitive.lines)
+    assert statement, "the day states a statement"
+    assert text.count(statement) == 1, text

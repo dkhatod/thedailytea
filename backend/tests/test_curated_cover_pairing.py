@@ -80,23 +80,24 @@ def test_the_cover_prints_the_pairing_under_the_still() -> None:
 def test_a_cover_that_cannot_fit_the_pairing_sends_its_items_to_the_rundown() -> None:
     plan, facts, ids = _crowded()
     phone = next(frame for frame in STYLE.frames if frame.frame_id == "phone")
-    # The still's plate takes the room it always deserved (the fixture states its src), so the
-    # paper's own phone frame is the case: the day's cover is full without a pairing and
-    # cannot hold one as well.
+    # The row wrapper and the full-measure still (DK0397 r2, DK0392 r4) made the paper's own
+    # phone frame roomy enough to hold this day's three rows, so the boundary lives just
+    # below it: the unpaired cover fits from 750 px and the paired one only from ~843 px.
+    # The tight frame is that band's middle, where the contract is still a real case.
+    tight = phone.model_copy(update={"height_px": 790})
     unpair = plan.model_copy(update={"pairings": []})
-    assert cover_page(STYLE, unpair, facts, cuts_for(STYLE), phone).finding is None
-    assert cover_page(STYLE, plan, facts, cuts_for(STYLE), phone, pairing_on_cover=True).finding
+    assert cover_page(STYLE, unpair, facts, cuts_for(STYLE), tight).finding is None
+    assert cover_page(STYLE, plan, facts, cuts_for(STYLE), tight, pairing_on_cover=True).finding
     # The book's own answer, on the same room: no, the pairing does not go on this cover.
-    assert cover_holds_pairing(STYLE, plan, facts, cuts_for(STYLE), phone) is False
-    # The paired items become rundown rows behind the cover, once, and never open page 2.
+    assert cover_holds_pairing(STYLE, plan, facts, cuts_for(STYLE), tight) is False
+    # On the phone frame the paper prints, the crowded day now holds its three rows: the
+    # book keeps the pairing on the cover, once, and never on the pages behind it (the
+    # invariant both sides of the boundary share).
+    assert cover_holds_pairing(STYLE, plan, facts, cuts_for(STYLE), phone) is True
     composed = compose(style=STYLE, plan=plan, facts=facts, frame_id="phone")
     cover = composed.pages[0]
-    assert not [p for p in cover.primitives if p.item_id in ids]
-    places = [page.n for page in composed.pages[1:]
-              for p in page.primitives if p.item_id in ids]
-    assert places and min(places) > 1
-    # With room (the a4 frame), the book keeps the pairing on the cover, once, and never on
-    # the pages behind it (the invariant both cases share).
+    assert {p.item_id for p in cover.primitives} >= set(ids)
+    assert not [p for p in composed.pages[1:] if any(i.item_id in ids for i in p.primitives)]
     a4 = next(frame for frame in STYLE.frames if frame.frame_id == "a4")
     assert cover_holds_pairing(STYLE, plan, facts, cuts_for(STYLE), a4) is True
     composed = compose(style=STYLE, plan=plan, facts=facts)
