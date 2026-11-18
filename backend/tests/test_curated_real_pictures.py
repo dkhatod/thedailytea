@@ -109,9 +109,12 @@ def test_every_picture_names_the_item_whose_picture_it_is() -> None:
     """
     from app.curated.dev.review import _real_days
 
+    # One compose for the whole corpus, not one per day: the loop reads every day's
+    # bundle once, so the bundles are built before the loop and read by name.
+    bundles = build_real_bundles()
     for name, _plan, pool in _real_days():
         buckets = _addresses(pool)
-        bundle = build_real_bundles().get(name)
+        bundle = bundles.get(name)
         assert bundle is not None, f"no bundle for {name}"
         for frame in bundle["frames"]:
             if frame["plan"] is None:

@@ -33,6 +33,7 @@ import shutil
 import subprocess
 import sys
 from collections.abc import Mapping, Sequence
+from copy import deepcopy
 from datetime import UTC, date, datetime
 from functools import cache
 from pathlib import Path
@@ -116,17 +117,16 @@ def build_fixture_bundles(
     }
 
 
-def build_real_bundles(*, style: Style | None = None) -> dict[str, dict[str, Any]]:
-    """Every captured day's bundle, by version name. Empty when the corpus is not here.
+@cache
+def _house_bundles() -> dict[str, dict[str, Any]]:
+    """Every captured day's bundle at the house style, as the cache keeps them.
 
-    Each day composes twice: as the legacy plan, and as desks (`<day>-desks`). A desk paper
-    needs an explicit source mapping, and the station states an empty one, so the editor's own
-    guess decides every desk: the station shows what a reader would get before he arranges his
-    desks (plan §8.0). The re-fetched days compose as desks too, named `<day>-refetched-desks`.
+    One full corpus compose per process: the tests and the station read the same
+    bundles many times, and the copies leave through `build_real_bundles`, so a
+    caller that mutates its read cannot corrupt another's (the fixture loaders
+    hand out copies for the same reason).
     """
-    if not CORPUS.is_dir() and not REFETCHED.is_dir():
-        return {}
-    house = style if style is not None else load_style()
+    house = load_style()
     tables = cuts_for(house)
     answers = answer_key()
     return {
@@ -140,6 +140,36 @@ def build_real_bundles(*, style: Style | None = None) -> dict[str, dict[str, Any
         )
         for name, plan, pool in real_day_plans()
     }
+
+
+def build_real_bundles(*, style: Style | None = None) -> dict[str, dict[str, Any]]:
+    """Every captured day's bundle, by version name. Empty when the corpus is not here.
+
+    The house-style bundles are composed once and handed out as copies (`_house_bundles`);
+    a caller that states its own style composes fresh, since its answer differs.
+
+    Each day composes twice: as the legacy plan, and as desks (`<day>-desks`). A desk paper
+    needs an explicit source mapping, and the station states an empty one, so the editor's own
+    guess decides every desk: the station shows what a reader would get before he arranges his
+    desks (plan §8.0). The re-fetched days compose as desks too, named `<day>-refetched-desks`.
+    """
+    if not CORPUS.is_dir() and not REFETCHED.is_dir():
+        return {}
+    if style is not None:
+        tables = cuts_for(style)
+        answers = answer_key()
+        return {
+            name: bundle_of(
+                kind="real",
+                style=style,
+                plan=plan,
+                facts={item.item_id: item for item in pool},
+                cuts=tables,
+                answer=answers.get(name),
+            )
+            for name, plan, pool in real_day_plans()
+        }
+    return deepcopy(_house_bundles())
 
 
 def bundle_of(

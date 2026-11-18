@@ -48,7 +48,7 @@ verify-fast:
 	uv run pyrefly check . --project-excludes 'harness-local/**' --project-excludes 'frontend/scripts/**'
 	uv run lint-imports
 	uv run python scripts/check_sizes.py
-	uv run pytest backend/tests harness/tests -x -q -m "not slow" -n 8 --dist loadfile -p no:randomly
+	uv run pytest backend/tests harness/tests -x -q -m "not slow" -n auto --dist loadfile -p no:randomly
 	cd frontend && npm run check
 
 verify-full: verify-fast
