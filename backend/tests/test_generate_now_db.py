@@ -69,7 +69,7 @@ async def test_generate_now_fetches_the_substack_and_shows_its_posts(
     web.bodies["demo.substack.com"] = feed(("two", "Second post"), ("one", "First post"))
 
     status = await _generate(api, database, web, paper, plugins=plugins)
-    assert status == {"status": "succeeded", "error": None}
+    assert status == {"status": "succeeded", "error": None, "reason": None}
 
     summary, titles = await _latest(api, paper)
     assert summary["number"] == 1
@@ -128,7 +128,7 @@ async def test_a_failing_substack_still_yields_an_edition(
     web.bodies["demo.substack.com"] = None  # 500
 
     status = await _generate(api, database, web, paper, plugins=plugins)
-    assert status == {"status": "succeeded", "error": None}
+    assert status == {"status": "succeeded", "error": None, "reason": None}
 
     summary, titles = await _latest(api, paper)
     assert summary["number"] == 1
@@ -155,7 +155,7 @@ async def test_without_plugins_the_worker_composes_from_the_pool(
     web.bodies["demo.substack.com"] = feed(("one", "First post"))
 
     status = await _generate(api, database, web, paper, plugins=None)
-    assert status == {"status": "succeeded", "error": None}
+    assert status == {"status": "succeeded", "error": None, "reason": None}
 
     summary, _ = await _latest(api, paper)
     assert summary["item_count"] == 0  # nothing was fetched
