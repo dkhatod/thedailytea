@@ -13,6 +13,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+from app.curated.contracts.common import Reason
+from app.curated.contracts.editorial import Feature
 from app.curated.flow.blocks import BlockContext, render
 from app.curated.flow.book import cuts_for
 from app.curated.flow.compose_page import (
@@ -22,6 +24,7 @@ from app.curated.flow.compose_page import (
     sheet_carries_a_dominant,
 )
 from app.curated.flow.desks import has_still
+from app.curated.flow.notices import Notices
 from app.curated.flow.pieces import item_words, src_key
 from app.curated.flow.templates import TEMPLATES, by_name
 from app.curated.flow.write import item_primitives
@@ -269,6 +272,109 @@ def test_the_cells_of_a_band_share_one_foot() -> None:
     shared = [tops for tops, feet in bands.items() if len(feet) > 1]
     assert not shared, f"cells of one band end apart at {shared}"
     assert any(len(one) == 1 for one in bands.values()), "a page prints a band"
+
+
+def test_a_day_of_text_opens_on_a_display_band() -> None:
+    """§15 rule 3: a department with no still opens on one piece of text across the measure.
+
+    Two brief rows beside each other are two masses of one weight, so a text-only page has no
+    dominant at all (`rhythm.dominance` measured it on days-heavy p3). The DISPLAY band family
+    gives the artist's fill somewhere to happen: `display-piece` sets a lead title and the
+    item's own deck as a display statement, and a department asks for it only when its material
+    states that prose.
+    """
+    prose = "One whole sentence. And a second one."
+    pool = {
+        one.item_id: one.model_copy(update={"deck": prose})
+        for one in (facts(f"t{index}", minutes=4, words=120) for index in range(6))
+    }
+    ids = list(pool)
+    filler = _filler(ids, template="still_hero", pool=pool)
+    # A still-less day cannot open on a still, and a day with prose can open on a display piece.
+    assert filler.opening_px(by_name("still_hero")) == 0, "no still to open on"
+    assert filler.opening_px(by_name("display_page")) > 0, "the deck is a piece"
+    display = _filler(ids, template="display_page", pool=pool)
+    page = display.next(ROOM_PX)
+    assert page is not None
+    assert len(_top_items(page)) == 1, "a display page opens on one band, not a row of two"
+    assert _depth(page) > ROOM_PX // 4, "a display band is a mass, not a brief row"
+
+
+def test_a_display_band_asks_for_the_prose_it_prints() -> None:
+    """The pick rule: a display band never invents the standfirst it sets (§15 rule 10).
+
+    `display-piece` prints the item's own deck as a statement, and `display-tracklist` prints
+    the album's own tracks: a one-clause summary is a brief, and an item with no tracks fills
+    nothing, so neither opens the band.
+    """
+    bare = {one.item_id: one for one in (facts(f"t{index}", words=120) for index in range(4))}
+    ids = list(bare)
+    assert _filler(ids, pool=bare).opening_px(by_name("display_page")) == 0, (
+        "an item with no deck states no piece"
+    )
+    clause = {
+        "t0": bare["t0"].model_copy(update={"deck": "One clause only"}),
+        **{one: bare[one] for one in ids[1:]},
+    }
+    assert _filler(ids, pool=clause).opening_px(by_name("display_page")) == 0, (
+        "a one-clause deck is a brief"
+    )
+    album = {
+        "t0": facts("t0", kind="album").model_copy(update={"tracks": ["One", "Two"]}),
+        **{one: bare[one] for one in ids[1:]},
+    }
+    assert _filler(ids, pool=album).opening_px(by_name("tracklist_page")) > 0, (
+        "an album's own tracks are the band's art"
+    )
+    assert _filler(ids, pool=bare).opening_px(by_name("tracklist_page")) == 0, (
+        "an item with no tracks fills nothing"
+    )
+
+
+def _notice_pictures(drawn: set[str], item) -> list[str]:
+    """The stills a notice head prints, with `drawn` as the edition's picture registry."""
+    feature = Feature(
+        item_id=item.item_id,
+        mode="notice",
+        weight=1,
+        reasons=[Reason(kind="signal", code="signal.selected", params={})],
+    )
+    notices = Notices(
+        style=STYLE,
+        cuts=CUTS,
+        frame_width=FRAME.content_px,
+        column_width=FRAME.columns_px[0],
+        gutter_px=FRAME.gutter_px,
+        scale=0.0,
+        pairing=lambda one: [],
+        drawn=drawn,
+    )
+    sections = [*notices.add(feature, item, []), *notices.flush()]
+    return [
+        part.src
+        for one in sections
+        for part in one.head
+        if part.type == "picture" and part.src
+    ]
+
+
+def test_a_notice_never_draws_a_still_the_edition_already_printed() -> None:
+    """§15 rule 8 (the owner's rule, 17 November): one picture file an edition, notices too.
+
+    A notice head prints its still beside its words. When a page already draws that file, the
+    notice prints its words alone: the block is told there is no picture, so it lays out as the
+    notice without one (`blocks._context_picture`) rather than leaving a frame nothing fills.
+    """
+    item = facts("n0", kind="video", picture=True)
+    picture = item.picture
+    assert picture is not None and picture.url
+    key = src_key(picture.url)
+    assert _notice_pictures(set(), item), "a notice prints its own still when nothing has it"
+    assert not _notice_pictures({key}, item), "a notice printed a file the paper already draws"
+    # The still a notice does print joins the registry, so the next notice cannot repeat it.
+    drawn: set[str] = set()
+    _notice_pictures(drawn, item)
+    assert key in drawn, "the notice did not note the still it drew"
 
 
 def test_no_title_is_cut_and_no_standfirst_ends_in_an_ellipsis() -> None:

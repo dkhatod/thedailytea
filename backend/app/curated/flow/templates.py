@@ -49,6 +49,13 @@ class Zone:
     not offered the band. `second-module` states a 300 px picture and a 24 px gap; with the
     frame's 306 px column beside it that is 630 px, and a one-column page (the phone) is not
     a page that can hold it."""
+    sentences: int = 0
+    """The least whole sentences the item's own deck must state for this zone's block to print
+    a piece. `display-piece` prints the deck as a display statement, so a one-clause summary is
+    a brief, not a piece: the band never pads a standfirst it was not given (§15 rule 10)."""
+    tracks: bool = False
+    """Whether the item must state its own track list: `display-tracklist` sets the album's
+    tracks large as the band's art, so an item with no tracks fills nothing."""
 
 
 @dataclass(frozen=True)
@@ -96,6 +103,15 @@ RUNDOWN = Zone("rundown-row", span=1, needs="text")
 CLOSE = Band((Zone("brief-row", span=2, needs="text", fit="brief"),))
 CLOSE_TIGHT = Band((Zone("digest-row", span=2, needs="text"),))
 
+#: The DISPLAY bands: one piece of text at the page measure, tall enough to be the spread's
+#: dominant (§15 rule 3). A department whose material has no still opens on two brief rows
+#: beside each other, which are two masses of one weight, and the spread has no dominant at all
+#: (`rhythm.dominance` measured it on days-heavy p3). The widths are stated here because the
+#: style's `Block` states none: `display-piece` sets a lead title and a display statement, so
+#: it needs 560 px; `display-tracklist` sets an album's tracks as the band's art and needs 520.
+DISPLAY = Band((Zone("display-piece", span=2, needs="text", min_px=560, sentences=2),))
+TRACKLIST = Band((Zone("display-tracklist", span=2, needs="text", min_px=520, tracks=True),))
+
 #: The templates. A department tries the ones its material can fill and keeps the page the
 #: rhythm judge scores best; the name and the score are the reason it leaves on the plan.
 TEMPLATES: tuple[Template, ...] = (
@@ -128,6 +144,20 @@ TEMPLATES: tuple[Template, ...] = (
         name="briefing_lead",
         opening=(Band((BRIEF, BRIEF)),),
         stride=(Band((BRIEF, DIGEST)),),
+    ),
+    Template(
+        name="display_page",
+        # A day of text opens on one display piece across the measure, which is a mass the
+        # rows under it cannot match, and fills on the same alternating rows a briefing does.
+        opening=(DISPLAY,),
+        stride=(Band((BRIEF, DIGEST)), Band((DIGEST, BRIEF))),
+    ),
+    Template(
+        name="tracklist_page",
+        # An album's own tracks, set large, are the page's art: the band is a picture in the
+        # reader's eye without a file, and the walk under it keeps the page's cast.
+        opening=(TRACKLIST,),
+        stride=(Band((CELL, BRIEF)), Band((BRIEF, CELL))),
     ),
 )
 

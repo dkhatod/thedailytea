@@ -34,6 +34,7 @@ from .blocks import Part, height_of, render
 from .columns import Item
 from .desks import has_still
 from .pieces import box_of, item_words, src_key
+from .row import _sentences as sentences_of
 from .row import fit_brief, meta_words
 from .templates import CLOSE, CLOSE_TIGHT, Band, Template, Zone
 from .write import item_primitives
@@ -208,14 +209,38 @@ class PageFiller:
             return None
         return stride[(index - len(opening)) % len(stride)]
 
+    def opening_px(self, template: Template) -> int:
+        """How tall the band this template opens on measures with the day's material, or 0.
+
+        A department asks this of the templates its format offers, in the order the judge would
+        try them (`deskflow.TEMPLATE_ORDER`), and keeps the first that answers above zero: a day
+        with no landscape still cannot open on a hero, and a day of text with no deck to set has
+        no display piece. The question is the material's, so a picture band is asked for a
+        picture and never for the brief row it falls back to: a still-less day would otherwise
+        "open" on every still template there is. It renders on a copy of the filler, so the
+        pictures it *would* draw are not marked drawn on the edition's registry.
+        """
+        probe = replace(self, template=template, drawn=set(self.drawn))
+        for band in template.opening:
+            measured = probe._measure(band, (), falls_back=False)
+            if measured is not None:
+                return measured.height_px
+        return 0
+
     # --- one band ---------------------------------------------------------------------------
 
-    def _measure(self, band: Band, seen: Sequence[str]) -> _Measured | None:
+    def _measure(
+        self, band: Band, seen: Sequence[str], *, falls_back: bool = True
+    ) -> _Measured | None:
         """One band's parts and the items it would take, or None when nothing can fill it.
 
         `seen` is what the page already prints: the same item twice on a page is the defect
         the shot found (three identical briefs down a column), and it also flattened the
         spread's dominance, because two copies of one item are two equal blocks.
+
+        `falls_back` is off when the caller asks whether the day has the material a band asks
+        for (a still, a deck), not whether the page can be printed anyway: the page's own
+        reading of a missing still is a brief row, and that would answer yes to every question.
         """
         parts: list[Part] = []
         taken: list[str] = []
@@ -233,7 +258,7 @@ class PageFiller:
                 # the zone that fits and the page carries the other on the next band.
                 continue
             item_id = self._pick(zone, (*seen, *taken))
-            if item_id is None and zone.needs == "picture":
+            if item_id is None and zone.needs == "picture" and falls_back:
                 # The day has no still left for this zone: the zone prints the same item as a
                 # brief row instead, so the band keeps its two columns and the page its grid
                 # (a pictureless day prints a paper of briefs, not a page of air, rule 6).
@@ -276,7 +301,16 @@ class PageFiller:
             values["item.brief"] = fit_brief(
                 self.style, self.cuts, item, width, self.type_scale, MAX_BRIEF_LINES
             )
-        parts = _render(self.style, self.cuts, zone.block, values, item, width, self.type_scale)
+        parts = _render(
+            self.style,
+            self.cuts,
+            zone.block,
+            values,
+            item,
+            width,
+            self.type_scale,
+            rows=item.tracks if zone.tracks else (),
+        )
         if parts:
             self._note_drawn(parts)
         return parts
@@ -358,6 +392,12 @@ class PageFiller:
             # The edition already draws this still: the owner's rule is that a picture appears
             # once, so the cell prints the item as a row instead (§15 rule 8).
             return False
+        if zone.sentences and len(sentences_of(item.deck or "")) < zone.sentences:
+            # The block sets the item's own deck as a display statement: a deck of one clause
+            # is a brief, and a display band with no prose is a box the page pretends to fill.
+            return False
+        if zone.tracks and not item.tracks:
+            return False
         if zone.aspect > 0.0 and _aspect(item) < zone.aspect:
             # A still across the measure draws at the content width: a portrait still is
             # 860 px tall and takes the whole page (rule 6: it is inset, not full-bleed).
@@ -408,6 +448,7 @@ def _render(
     item: ItemFacts,
     width: int,
     type_scale: TypeScale | None,
+    rows: Sequence[str] = (),
 ) -> list[Part] | None:
     """One block's parts at `width`, or None when the style has no such block."""
     if block not in style.blocks:
@@ -415,18 +456,25 @@ def _render(
     parts = render(
         style,
         block,
-        _context(values, item, type_scale),
+        _context(values, item, type_scale, rows),
         width,
         cuts,
     )
     return parts or None
 
 
-def _context(values: Mapping[str, str], item: ItemFacts, type_scale: TypeScale | None):
-    """A block's render context: the words, the item, and the frame's type factors."""
+def _context(
+    values: Mapping[str, str],
+    item: ItemFacts,
+    type_scale: TypeScale | None,
+    rows: Sequence[str] = (),
+):
+    """A block's render context: the words, the item, the list it prints, the type factors."""
     from .blocks import BlockContext
 
-    return BlockContext(values=dict(values), item=item, type_scale=type_scale or TypeScale())
+    return BlockContext(
+        values=dict(values), item=item, type_scale=type_scale or TypeScale(), rows=tuple(rows)
+    )
 
 
 def _moved(parts: Sequence[Part], x: int, y: int, item_id: str, group_id: str) -> list[Part]:

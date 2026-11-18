@@ -16,6 +16,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
+from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan, Feature
 from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.style import SectionDef, Style, TypeScale
@@ -107,6 +108,11 @@ class Section:
     `PageFiller`, which is written here as `object` because `sections` builds sections and
     does not compose pages; `pour` is the one caller and it imports the compositor.
     """
+    finding: Reason | None = None
+    """What this section had to choose rather than refuse, as a structured reason. A composed
+    department states the page template it printed in here (`layout`/`page.template`), and the
+    edition collects it beside its glyph and arrangement reasons (`book._layout_findings`).
+    """
 
     def item_count(self) -> int:
         """Every item this section can print, whether it holds them or builds them later."""
@@ -174,8 +180,13 @@ def build(
     type_scale: TypeScale | None = None,
     pairing_on_cover: bool = False,
     arrangements: Mapping[str, str] | None = None,
+    drawn: set[str] | None = None,
 ) -> list[Section]:
-    """The edition's sections, in the reading order the editorial plan gives."""
+    """The edition's sections, in the reading order the editorial plan gives.
+
+    `drawn` is the registry of picture addresses the edition claims before it builds: the cover
+    is page one, so the still it prints is claimed first and the body defers to it (§15 rule 8).
+    """
     state = _Built(
         style=style,
         plan=plan,
@@ -191,6 +202,7 @@ def build(
         type_scale=type_scale or TypeScale(),
         pairing_on_cover=pairing_on_cover,
         arrangements=dict(arrangements or {}),
+        drawn=set(drawn or ()),
     )
     state.notices = Notices(
         style=style,
@@ -200,6 +212,7 @@ def build(
         gutter_px=gutter_px,
         scale=scale,
         pairing=lambda feature: _pairing_items(state, feature),
+        drawn=state.drawn,
     )
     from .deskflow import build_desks, print_features
 

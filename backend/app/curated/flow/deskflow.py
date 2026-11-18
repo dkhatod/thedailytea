@@ -17,6 +17,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import replace
 
+from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import Feature
 
 from . import templates
@@ -97,7 +98,8 @@ def build_desks(state: _Built) -> None:
             # page is composed band by band (`flow/compose_page.py`), not poured: a pour ends
             # its last column short, and a 400 px band of air under one row was the measured
             # cause of 23 failing spreads on the live day (DK0406).
-            _append_pages(state, desk, _composer(state, desk, ids), state.frame_width)
+            filler, opening_px = _composer(state, desk, ids)
+            _append_pages(state, desk, filler, state.frame_width, opening_px)
         tail = desk_more(
             state.style,
             plan,
@@ -211,38 +213,34 @@ def _append_rows(state: _Built, desk: DeskPlan, items: list, width_px: int | Non
 
 #: The templates a format tries, in the order the judge sees them: a page that opens on a
 #: still across the measure reads as a newspaper spread, so it is tried first wherever the
-#: day has stills (the owner's mixed spreads, plan §8.0).
+#: day has stills (the owner's mixed spreads, plan §8.0). A format's DISPLAY names follow the
+#: still bands: a day with no still to open on opens on one piece of text at the page measure
+#: instead of on two brief rows of one weight, which is the mass `rhythm.dominance` wants.
 TEMPLATE_ORDER: dict[str, tuple[str, ...]] = {
-    "watch_grid": ("still_hero", "grid_of_stills", "second_still"),
-    "briefing": ("still_hero", "briefing_lead", "second_still"),
-    "digest": ("second_still", "briefing_lead", "grid_of_stills"),
-    "feature": ("second_still", "briefing_lead"),
-    "agenda": ("briefing_lead",),
+    "watch_grid": ("still_hero", "grid_of_stills", "tracklist_page", "second_still"),
+    "briefing": ("still_hero", "second_still", "display_page", "briefing_lead"),
+    "digest": ("second_still", "display_page", "briefing_lead", "grid_of_stills"),
+    "feature": ("second_still", "display_page", "briefing_lead"),
+    "agenda": ("briefing_lead", "display_page"),
 }
 
 
-def _composer(state: _Built, desk: DeskPlan, ids: list[str]) -> PageFiller:
-    """The page compositor for one department, at the template its material can fill.
+def _composer(state: _Built, desk: DeskPlan, ids: list[str]) -> tuple[PageFiller, int]:
+    """The page compositor for one department, and the band it opens on's measured height.
 
-    Today one template a format, because the department has one shape; the judge that keeps
-    the best of several is `arrange.py`'s, and the template a page took is written on the
-    plan as a `layout` reason so a reader of the record sees the choice.
+    The order is the one the judge would try (`TEMPLATE_ORDER`), and the material decides: a
+    department with no landscape still cannot open on a hero, a day of text with no deck to set
+    has no display piece, and the first name that answers is the page's shape. The choice leaves
+    `page.template` on the section, so a reader of the record sees which template printed and
+    what the mass it opened on fills (ADR-0088 amendment 01's layout reason).
     """
     frame = next((one for one in state.style.frames if one.content_px == state.frame_width), None)
-    template = next(
-        (
-            one
-            for name in TEMPLATE_ORDER.get(desk.format, ("briefing_lead",))
-            if (one := templates.by_name(name)) is not None
-        ),
-        templates.TEMPLATES[0],
-    )
-    return PageFiller(
+    filler = PageFiller(
         style=state.style,
         cuts=state.cuts,
         facts=state.facts,
         ids=tuple(ids),
-        template=template,
+        template=templates.TEMPLATES[0],
         content_px=state.frame_width,
         column_px=state.column_width,
         gutter_px=state.gutter_px,
@@ -252,9 +250,34 @@ def _composer(state: _Built, desk: DeskPlan, ids: list[str]) -> PageFiller:
         type_scale=state.type_scale,
         drawn=state.drawn,
     )
+    options = [
+        one
+        for name in TEMPLATE_ORDER.get(desk.format, ("briefing_lead",))
+        if (one := templates.by_name(name)) is not None
+    ]
+    # A band that fills more than nine tenths of the page cannot share it with its cast, so a
+    # template that opens on one is not a page this department can print (§15 rule 3).
+    body_px = _body_px(state)
+    chosen = next(
+        (
+            (one, height)
+            for one in options
+            if 0 < (height := filler.opening_px(one)) <= body_px * 0.9
+        ),
+        (options[0] if options else filler.template, 0),
+    )
+    if chosen[0] is filler.template:
+        return filler, chosen[1]
+    return replace(filler, template=chosen[0]), chosen[1]
 
 
-def _append_pages(state: _Built, desk: DeskPlan, filler: PageFiller, width_px: int) -> None:
+def _append_pages(
+    state: _Built,
+    desk: DeskPlan,
+    filler: PageFiller,
+    width_px: int,
+    opening_px: int = 0,
+) -> None:
     """One section a department, composed page by page (the page kit's make-up, §15)."""
     if filler.done:
         return
@@ -266,7 +289,32 @@ def _append_pages(state: _Built, desk: DeskPlan, filler: PageFiller, width_px: i
             items=(),
             width_px=width_px,
             pages=filler,
+            finding=template_reason(filler.template, opening_px, _body_px(state)),
         )
+    )
+
+
+def _body_px(state: _Built) -> int:
+    """The page's body box: the height a template's opening band fills a share of."""
+    frame = next((one for one in state.style.frames if one.content_px == state.frame_width), None)
+    if frame is None:
+        return 0
+    return frame.height_px - frame.margin_top_px - frame.margin_bottom_px
+
+
+def template_reason(template: templates.Template, height_px: int, body_px: int) -> Reason | None:
+    """The layout reason a department's template leaves: its name and the band's own measure.
+
+    `score` is the share of the page's body box the opening band fills — what the engine measured
+    about the choice. It is not a rhythm verdict: the judge is `critic.rhythm`'s, and
+    `arrange.py` states that score where the whole paper is scored.
+    """
+    if body_px <= 0:
+        return None
+    return Reason(
+        kind="layout",
+        code="page.template",
+        params={"name": template.name, "score": round(height_px / body_px, 3)},
     )
 
 

@@ -18,16 +18,17 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 from app.curated.contracts.editorial import Feature
-from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.style import Style
 from app.curated.typeset import Cut
 
 from .blocks import BlockContext, Part, aspect_of, render
 from .columns import Item
 from .errors import FlowError
+from .furniture.rows import Row, wrap_row
 from .furniture.words import previously_words
 from .leadhead import Note, note_item, rail_beside
-from .pieces import block_item, item_words, length_label
+from .pieces import block_item, item_words, length_label, src_key
 
 #: The section a wide notice opens, and the one an album opens (page kit §7.2).
 SECTION_NOTICES = "notices"
@@ -69,6 +70,10 @@ class Notices:
     scale: float
     pairing: Callable[[Feature], list[Item]]
     run: list[Entry] = field(default_factory=list)
+    drawn: set[str] = field(default_factory=set)
+    """The picture addresses the edition has already drawn (`pieces.src_key`), shared with the
+    builder: a notice never prints a still a page already carries, and the still it prints is
+    noted here so no later page draws one file twice (the owner's rule, 17 November)."""
 
     # --- the arrangement (§7.4) ------------------------------------------------------
     def add(self, feature: Feature, item: ItemFacts, notes: Sequence[Note]) -> list[NoticeSection]:
@@ -106,20 +111,28 @@ class Notices:
         line follows as a column item.
         """
         feature, item, notes = entry
+        tracks = _tracks(item)
         parts = render(
             self.style,
             _block(self.style, item),
-            BlockContext(
-                values=self._values(item, feature),
-                item=item,
-                rows=_tracks(item),
-                scale=self.scale,
-            ),
+            self._context(item, feature, tracks),
             self.frame_width,
             self.cuts,
         )
+        # A track wider than the words column the block left wraps where the words allow
+        # (§15 rule 9); the box the rows part states is the truth, not a guessed column.
+        fitted = self._fitted_rows(tracks, parts)
+        if fitted != tracks:
+            parts = render(
+                self.style,
+                _block(self.style, item),
+                self._context(item, feature, fitted),
+                self.frame_width,
+                self.cuts,
+            )
         if not parts:
             raise FlowError(f"the notice for `{item.item_id}` rendered nothing")
+        self._record_drawn(parts)
         group_id = f"notice:{item.item_id}"
         named = tuple(replace(part, item_id=item.item_id, group_id=group_id) for part in parts)
         placed, railed = rail_beside(
@@ -147,6 +160,7 @@ class Notices:
         """Two notices of one shape side by side, tops level (§7.2, §7.4)."""
         items: list[Item] = []
         for feature, item, notes in pair:
+            tracks = _tracks(item)
             head = block_item(
                 self.style,
                 _cell_block(self.style, item),
@@ -156,9 +170,26 @@ class Notices:
                 item=item,
                 item_id=item.item_id,
                 group_id=f"notice:{item.item_id}",
-                rows=_tracks(item),
+                rows=tracks,
                 scale=self.scale,
             )
+            # A track wider than the cell's column wraps where the words allow (§15 rule 9:
+            # a headline is never cut; the cover's row wrap does the same at the measure).
+            fitted = self._fitted_rows(tracks, head.parts)
+            if fitted != tracks:
+                head = block_item(
+                    self.style,
+                    _cell_block(self.style, item),
+                    self._values(item, feature),
+                    self.column_width,
+                    self.cuts,
+                    item=item,
+                    item_id=item.item_id,
+                    group_id=f"notice:{item.item_id}",
+                    rows=fitted,
+                    scale=self.scale,
+                )
+            self._record_drawn(head.parts)
             columns = [
                 note_item(self.style, self.cuts, self.column_width, one) for one in notes
             ]
@@ -170,12 +201,63 @@ class Notices:
             features=tuple(entry[1].item_id for entry in pair),
         )
 
+    def _fitted_rows(self, rows: Sequence[str], parts: Sequence[Part]) -> list[str]:
+        """Rows wider than the box the block gave them as the lines they print.
+
+        The rendered rows part states its own box and every line's drawn width, so the wrap
+        measures at the cut and size the block actually set (the cover's `row_groups` reads
+        the same truth). Every row stays: a tracklist is the item's own material, and no row
+        is cut (§15 rule 9).
+        """
+        part = next((one for one in parts if one.type == "rows" and one.lines), None)
+        cut = self.cuts.get(part.cut or "") if part is not None else None
+        if part is None or cut is None:
+            return list(rows)
+        out: list[str] = []
+        for row in rows:
+            out.extend(wrap_row(Row(row, ""), cut, part.size_px, part.w_px))
+        return out
+
     def _values(self, item: ItemFacts, feature: Feature) -> dict[str, str]:
         """The slots a notice names: its own words and its place in its series."""
         return {
             **item_words(self.style, item),
             **previously_words(self.style, item, feature.reasons),
         }
+
+    def _context(
+        self, item: ItemFacts, feature: Feature, rows: Sequence[str]
+    ) -> BlockContext:
+        """What a notice's block may print: its words, its notes' rows, and its picture."""
+        picture, stated = self._picture(item)
+        return BlockContext(
+            values=self._values(item, feature),
+            item=item,
+            rows=tuple(rows),
+            scale=self.scale,
+            picture=picture,
+            picture_stated=stated,
+        )
+
+    def _picture(self, item: ItemFacts) -> tuple[Picture | None, bool]:
+        """The picture this notice may draw, and whether that answer is the whole truth.
+
+        A still the edition already draws is not drawn again: the block is told there is none,
+        so it lays its words out as a notice without a picture instead of leaving a hole where
+        the frame would be (§15 rule 8, the owner's rule of 17 November).
+        """
+        picture = item.picture
+        if picture is None:
+            return None, False
+        if picture.url and src_key(picture.url) in self.drawn:
+            return None, True
+        return picture, True
+
+    def _record_drawn(self, parts: Sequence[Part]) -> None:
+        """Note the pictures a notice prints, so no page draws one file twice."""
+        for part in parts:
+            if part.type == "picture" and part.src:
+                self.drawn.add(src_key(part.src))
 
 
 def _shape(style: Style, item: ItemFacts) -> str:

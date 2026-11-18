@@ -24,10 +24,10 @@ from app.curated.typeset import GLYPH_MISSING, Cut, load_cut
 from .errors import FlowError
 from .furniture import contents_pages, cover_holds_pairing, cover_page, end_panel
 from .furniture.contents import contents_page_count
-from .furniture.covers import cover_shape
+from .furniture.covers import choose_cover, cover_shape
 from .furniture.end import Panel
 from .furniture.head import folio, head, inset
-from .pieces import length_label, pictures_of
+from .pieces import length_label, pictures_of, src_key
 from .plan import Edition, page_plan
 from .pour import pour
 from .sections import build, lead_on_cover
@@ -112,6 +112,11 @@ def _compose_at(
     on_cover = lead_on_cover(style, plan, facts) and cover_holds_pairing(
         style, plan, facts, tables, frame
     )
+    # The cover is page one, and it is composed last (it needs every page number). Its still is
+    # therefore reserved here, before the body is built: the registry the builder shares with
+    # the compositor and the notices starts with it, so no page after the cover prints that
+    # file again and the cover does not have to give up its own picture (§15 rule 8).
+    claimed = _cover_claim(plan, facts)
     built = build(
         style,
         plan,
@@ -126,6 +131,7 @@ def _compose_at(
         type_scale=frame.type_scale,
         pairing_on_cover=on_cover,
         arrangements=arrangements,
+        drawn=claimed,
     )
     poured = pour(
         built,
@@ -145,7 +151,15 @@ def _compose_at(
     if on_the_cover:
         pages[str(plan.lead)] = 1
     cover = cover_page(
-        style, plan, facts, tables, frame, n=1, refs=pages, pairing_on_cover=on_cover
+        style,
+        plan,
+        facts,
+        tables,
+        frame,
+        n=1,
+        refs=pages,
+        pairing_on_cover=on_cover,
+        drawn=claimed,
     )
     front = [cover.model_copy(update={"feats": [str(plan.lead)]}) if on_the_cover else cover]
     if has_contents:
@@ -174,8 +188,46 @@ def _compose_at(
         if cover.finding is not None and cover.finding.code == "cover.chosen"
         else None
     )
-    findings = [*_glyph_findings(built), *([chosen] if chosen is not None else [])]
+    findings = [
+        *_glyph_findings(built),
+        *_layout_findings(built),
+        *([chosen] if chosen is not None else []),
+    ]
     return composed.model_copy(update={"scale_step": step, "findings": findings})
+
+
+def _layout_findings(sections: Sequence[object]) -> list[Reason]:
+    """Every layout choice a section states, as reasons: the template a department printed in.
+
+    A composed department picks its page template from the ones its material can open on
+    (`deskflow.TEMPLATE_ORDER`), and the choice is a decision a reader may want to see: the
+    reason names the template and the share of the body box its opening band filled. It rides
+    the section, so the edition states it beside its glyph, cover and arrangement reasons.
+    """
+    return [
+        reason
+        for section in sections
+        if (reason := getattr(section, "finding", None)) is not None
+    ]
+
+
+def _cover_claim(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> set[str]:
+    """The still the cover will print, reserved before the body is built.
+
+    A cover that prints no picture (a "type only" layout, a lead with no file, a missing file)
+    claims nothing. Otherwise it claims the lead's still, which is what `cover_page` draws: the
+    body is built against this set, so the one file appears once and it appears on page one.
+    """
+    if plan.lead is None:
+        return set()
+    layout = choose_cover(plan, facts)
+    item = facts.get(plan.lead)
+    picture = item.picture if item is not None else None
+    if not layout.picture or picture is None:
+        return set()
+    if picture.missing or not (picture.url or "").strip():
+        return set()
+    return {src_key(picture.url)}
 
 
 def _glyph_findings(sections: Sequence[object]) -> list[Reason]:
