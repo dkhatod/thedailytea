@@ -3,11 +3,13 @@
 The contents page's fit plumbing lives in `contents.py`; this module owns the desk-specific
 content, because a desk row is a different piece from a feature row:
 
-- one row a desk — its number, name, format, one line of what it holds and its page;
-- one line and no page for a desk with nothing new, with its structured reason
-  (`desk/empty/no_new_items` with the date the plan states, or `desk/empty/no_room`);
-- below the list, each desk's minutes of the sitting and the room reason it got them by
-  (§14.4), then one note on why the order is the reader's (§14.5).
+- one row a desk that has material — its number, name, format, one line of what it holds and
+  its page; a desk that is empty prints **no row** (owner, 18 November 2026);
+- one discreet line naming the quiet desks together, built from their
+  `desk/empty/no_new_items` reasons, and one row for a desk with items but no room
+  (`no_new_items` and `no_room` are the plan's two empty reasons);
+- below the list, each active desk's minutes of the sitting and the room reason it got them
+  by (§14.4), then one note on why the order is the reader's (§14.5).
 
 Every number comes from the plan: `given_minutes` for the sitting, the room reasons' params
 for the share, the desk's items for what it holds. Nothing here types a number or a day.
@@ -33,7 +35,8 @@ Row = tuple[str, list[Part]]
 #: One block below the desk list: the group the plan knows it by, and its measured parts.
 Tail = tuple[str, list[Part]]
 
-#: The two groups the minutes below the list print under: a desk's minutes, the order note.
+#: The groups below the list: the quiet desks' one line, a desk's minutes, the order note.
+QUIET = "contents:quiet"
 MINUTES = "contents:minutes"
 ORDER_NOTE = "contents:order"
 
@@ -54,8 +57,35 @@ ROOM_WHY: dict[str, str] = {
     "empty": "no room in the sitting today",
 }
 
+#: The quiet line's default sentences: one desk, or several (§14.7).
+DEFAULT_QUIET_ONE = "{name} is quiet today."
+DEFAULT_QUIET_MANY = "{names} are quiet today."
+
+#: The day's shape, stated in the page's own terms: how many desks are alive and how much
+#: there is to read. `{desks}` is the count of desks with material, `{minutes}` the sitting's
+#: reading minutes; a day with nothing to read states its desks alone (DK0414, rung 2).
+DEFAULT_SHAPE = "{desks} · {minutes}"
+
 #: A desk row's key: it finds the desk's page, and it is not an item.
 DESK_KEY = "_desk:"
+
+
+def quiet(desk: DeskPlan) -> bool:
+    """Whether the page notes this desk once instead of indexing it (§14.7, owner 18 Nov).
+
+    `empty` states two reasons: `no_new_items` is a quiet desk (no row, one shared line) and
+    `no_room` is an active desk whose items went to "More" (it keeps its row and says why).
+    """
+    return desk.empty == "no_new_items"
+
+
+def why_lines(plan: EditorialPlan) -> int:
+    """How many why lines the tail prints: one for each desk that has a minutes row.
+
+    A quiet desk prints no minutes, so a page that cuts the why lines cuts this many, and
+    `contents.py` says so in `fit.contents_condensed`'s `cuts`.
+    """
+    return sum(1 for desk in plan.desks if not quiet(desk))
 
 
 def item_of(key: str) -> str | None:
@@ -71,17 +101,16 @@ def desk_rows(
     width: int,
     pages: Mapping[str, int],
     type_scale: TypeScale,
-    *,
-    empties: bool = True,
 ) -> list[Row]:
-    """One row a desk: its number, name, line about itself and page, or its empty reason.
+    """One row a desk that has material: its number, name, line about itself and page.
 
-    A section with nothing new is one quiet line, and it prints only when the page has room for
-    it: an empty section must never cost the paper a page (the owner's decision, 16 November).
+    A desk with nothing new prints no row (§14.7, owner 18 November 2026): its name joins the
+    one quiet line below the list. A desk with items but no room keeps its row and says
+    `no_room`, with no page.
     """
     out: list[Row] = []
     for number, desk in enumerate(plan.desks, start=1):
-        if desk.empty is not None and not empties:
+        if quiet(desk):
             continue
         page = pages.get(f"_desk:{desk.desk_id}", 0)
         values = {
@@ -111,26 +140,34 @@ def desk_tail(
     plan: EditorialPlan,
     frame: Frame,
     cuts: Mapping[str, Cut],
+    *,
+    condensed: bool = False,
 ) -> list[Tail]:
-    """Below the desk list: each desk's minutes and why, then one note on the reader's order.
+    """Below the desk list: the quiet line, each active desk's minutes and why, the order note.
 
     §14.7 with §14.4: the minutes are the plan's `given_minutes` for the sitting, and the why
-    is the desk's room reasons word for word, so no number is ever typed by hand. A format
-    that costs page room and not sitting minutes says so instead.
+    is the desk's room reasons word for word, so no number is ever typed by hand. `condensed`
+    cuts the why lines — the page's lowest-priority rows — to keep the foot margin; the
+    minutes and the note stay. A quiet desk has no minutes row: the one line names it.
     """
     if not plan.desks:
         return []
     width = frame.content_px
     scale = frame.type_scale
     out: list[Tail] = []
+    folded = quiet_line(style, plan, width, cuts, scale)
+    if folded is not None:
+        out.append((QUIET, folded))
     for desk in plan.desks:
+        if quiet(desk):
+            continue
         parts = render(
             style,
             "contents-desk-minutes",
             {
                 "desk.name": desk.name,
                 "desk.minutes": minutes(desk),
-                "desk.why": why(style, desk),
+                "desk.why": "" if condensed else why(style, desk),
             },
             width,
             cuts,
@@ -147,6 +184,68 @@ def desk_tail(
     )
     out.append((ORDER_NOTE, note))
     return out
+
+
+def shape(style: Style, plan: EditorialPlan) -> str:
+    """The day's shape in the index's own terms: the desks alive, and the reading minutes.
+
+    A contents page that only lists rows says what happened; a shape line says what kind of
+    day it was, so a thin day reads as a quiet day rather than a shortfall. Both numbers come
+    from the plan — desks with items, and `extent.read` — never from a hand.
+    """
+    if not plan.desks:
+        return plan.label
+    alive = sum(1 for desk in plan.desks if desk.item_ids)
+    desks = f"{alive} desk" if alive == 1 else f"{alive} desks"
+    minutes = f"{plan.extent.read} min to read" if plan.extent.read else ""
+    said = (
+        style.labels.get("contents.shape", DEFAULT_SHAPE)
+        .replace("{desks}", desks)
+        .replace("{minutes}", minutes)
+    )
+    return " · ".join(part.strip() for part in said.split("·") if part.strip(" ·"))
+
+
+def quiet_sentence(style: Style, plan: EditorialPlan) -> str:
+    """The quiet desks as one sentence, or nothing when every desk has material (§14.7).
+
+    One desk reads `Listening is quiet today`; several read `Local, Listening and More are
+    quiet today`, in the reader's order. The style's words win when it states them; the default
+    sentence lives here, as every other default does. The contents prints it as its own line
+    and the cover folds it into its one desk line, so both pages word it the same way.
+    """
+    names = [desk.name for desk in plan.desks if quiet(desk)]
+    if not names:
+        return ""
+    if len(names) == 1:
+        return style.labels.get("contents.quiet.one", DEFAULT_QUIET_ONE).replace(
+            "{name}", names[0]
+        )
+    joined = f"{', '.join(names[:-1])} and {names[-1]}"
+    return style.labels.get("contents.quiet.many", DEFAULT_QUIET_MANY).replace(
+        "{names}", joined
+    )
+
+
+def quiet_line(
+    style: Style,
+    plan: EditorialPlan,
+    width: int,
+    cuts: Mapping[str, Cut],
+    type_scale: TypeScale,
+) -> list[Part] | None:
+    """The quiet desks' one discreet line, rendered from their `no_new_items` reasons (§14.7)."""
+    sentence = quiet_sentence(style, plan)
+    if not sentence:
+        return None
+    return render(
+        style,
+        "contents-order-note",
+        {"contents.order": sentence},
+        width,
+        cuts,
+        type_scale=type_scale,
+    )
 
 
 def minutes(desk: DeskPlan) -> str:

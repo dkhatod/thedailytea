@@ -119,16 +119,16 @@ TEMPLATES: tuple[Template, ...] = (
         name="still_hero",
         # The hero wants a still across the measure; a day of square stills gives the page
         # the medium band instead, which is 646 px wide and still twice a cell's area.
-        opening=(HERO, SECOND),
+        # The opening is the hero and **a cast**, never a second still at the page measure:
+        # a full-width `second-module` under a hero titled 24 px sets a 30 px headline and a
+        # 300 px still on the same page, which is a second claim on the reader's eye (the
+        # owner, 18 November: "my eyes are darting everywhere"). One mass and its cast give
+        # the page one place to start, and the page keeps its two sizes (§15 rules 3-4).
+        opening=(HERO, Band((TILE, BRIEF))),
         # The stride alternates which column carries the still: a page of the same cell in the
         # same order reads as a grid, and a band whose brief ran out prints three tiles in a row
         # (`rhythm.run` measured it on the live day).
         stride=(Band((TILE, BRIEF)), Band((BRIEF, TILE))),
-    ),
-    Template(
-        name="still_hero_rows",
-        opening=(HERO, SECOND, Band((TILE, RUNDOWN))),
-        stride=(Band((RUNDOWN, RUNDOWN)),),
     ),
     Template(
         name="second_still",
@@ -137,7 +137,10 @@ TEMPLATES: tuple[Template, ...] = (
     ),
     Template(
         name="grid_of_stills",
-        opening=(Band((CELL, CELL)),),
+        # Two cells of one size at the top of the page are two masses at one scale: the eye
+        # enters nowhere. A grid day opens on one cell and its brief, and the stride repeats
+        # the pair (`evidence/dk0416/handoff.md`).
+        opening=(Band((CELL, BRIEF)),),
         stride=(Band((CELL, BRIEF)),),
     ),
     Template(

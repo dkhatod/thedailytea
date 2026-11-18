@@ -22,10 +22,11 @@ and `arrange.py`'s judge keeps the best paper. Nothing here scores or draws type
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
-from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.facts import ItemFacts, refusal_of
 from app.curated.contracts.page_plan import Primitive
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
@@ -94,6 +95,14 @@ class PageFiller:
     composes, so a long department alternates heavy and light pages and every spread of it
     keeps one dominant.
     """
+    still_refused: list[str] = field(default_factory=list)
+    """The stills this page asked for and `has_still` refused, so the plan can say why.
+
+    A picture the pipeline cannot vouch for (`contracts.facts.has_still`) prints type instead
+    (DK0415), and a page that swapped a photograph for a brief row states that in its `fit`
+    list: a reader of the record sees a treatment and the refusal it took
+    (`contracts.facts.refusal_of`), not a hole.
+    """
     drawn: set[str] = field(default_factory=set)
     """The picture addresses the edition has already drawn (`pieces.src_key`), shared with
     the sections the builder prints: a page never draws one file twice, and a still the
@@ -124,6 +133,7 @@ class PageFiller:
         """
         if self.done:
             return None
+        self.still_refused = []
         parts, taken = self._page(room_px)
         if not taken:
             return None
@@ -220,7 +230,7 @@ class PageFiller:
         "open" on every still template there is. It renders on a copy of the filler, so the
         pictures it *would* draw are not marked drawn on the edition's registry.
         """
-        probe = replace(self, template=template, drawn=set(self.drawn))
+        probe = replace(self, template=template, drawn=set(self.drawn), still_refused=[])
         for band in template.opening:
             measured = probe._measure(band, (), falls_back=False)
             if measured is not None:
@@ -259,6 +269,11 @@ class PageFiller:
                 continue
             item_id = self._pick(zone, (*seen, *taken))
             if item_id is None and zone.needs == "picture" and falls_back:
+                # The refusal is a treatment the page states: the cell prints a brief row
+                # because no still it could take will paint (DK0415).
+                for one in self._refused_stills((*seen, *taken)):
+                    if one not in self.still_refused:
+                        self.still_refused.append(one)
                 # The day has no still left for this zone: the zone prints the same item as a
                 # brief row instead, so the band keeps its two columns and the page its grid
                 # (a pictureless day prints a paper of briefs, not a page of air, rule 6).
@@ -403,6 +418,19 @@ class PageFiller:
             # 860 px tall and takes the whole page (rule 6: it is inset, not full-bleed).
             return False
         return zone.needs != "text" or bool((item.title or "").strip())
+
+    def _refused_stills(self, seen: Sequence[str]) -> list[str]:
+        """The items a page could have opened on a still, and `has_still` refuses.
+
+        A refused still is not a hole: the cell prints the item's own words instead (the
+        brief row a pictureless day prints). This names them, so the page can state the
+        treatment in its `fit` list rather than leaving a reader to wonder.
+        """
+        return [
+            one
+            for one in self.remaining
+            if one not in seen and one in self.facts and not has_still(self.facts[one])
+        ]
 
     def _reserved(self, item: ItemFacts) -> bool:
         """Whether the sheet's opening band would take this item as its dominant still.
@@ -639,6 +667,23 @@ def place(pour, section, *, last: bool = False) -> None:
         pour.page.primitives.extend(primitives)
         pour._collect((item,))
         pour.page.y = bottom
+        if filler.still_refused:
+            # One record per refusal, so the page says *why* it printed type: a headshot, a
+            # void, a beacon and a file past the decode ceiling are four different treatments.
+            refused = Counter(
+                one
+                for one in (refusal_of(filler.facts[key]) for key in filler.still_refused)
+                if one is not None
+            )
+            for why, count in sorted(refused.items()):
+                pour.page.fit.append(
+                    {
+                        "step": 3,
+                        "code": "fit.still_refused",
+                        "params": {"items": count, "why": why},
+                    }
+                )
+            filler.still_refused = []
         if filler.done:
             return
         pour.open_page()

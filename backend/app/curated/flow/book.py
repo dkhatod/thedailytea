@@ -46,12 +46,13 @@ def compose(
     facts: Mapping[str, ItemFacts],
     cuts: Mapping[str, Cut] | None = None,
     frame_id: str = "a4",
-    judge: Callable[[PagePlan, Frame], float] | None = None,
+    judge: Callable[[PagePlan, Frame], float | tuple[float, ...]] | None = None,
 ) -> PagePlan:
     """Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best.
 
     `judge` scores a desk paper's candidate arrangements (the caller passes
-    `critic.rhythm.score`); without one, the cheapest arrangement wins.
+    `critic.rhythm.score`, which states the pass share, the entry share, then the clarity
+    share); without one, the cheapest arrangement wins.
 
     `flow.js`'s `layout()`: every setting of `style.fit.scale_steps` is composed, the one with
     the least empty space is kept, and the plan says which it was (§7.5 step 3). "Least empty

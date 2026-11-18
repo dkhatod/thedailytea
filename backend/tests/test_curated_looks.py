@@ -33,7 +33,7 @@ STYLE = load_style()
 GALLERY = [
     (
         "paper", "Page", "Paper", "House style",
-        "#31423a", "#efe9db", "#d8b276", "#5b6e57", "cover", 600,
+        "#31423a", "#efe9db", "#e0b26a", "#5b6e57", "cover", 600,
     ),
     (
         "daylight", "Page", "Daylight", "Light stock",
@@ -99,6 +99,15 @@ def test_the_style_states_its_version_and_the_reader_chooses_the_look() -> None:
     assert option.values == [look.look_id for look in STYLE.looks]
 
 
+def test_gold_furniture_reads_on_both_stocks() -> None:
+    """The labels' size and weight rose one step, and the House accent is tuned to its stock."""
+    assert STYLE.types["cover-date"].size_px >= 13
+    assert STYLE.types["label"].size_px >= 12
+    assert STYLE.types["label"].cut == "newsreader-600-opsz16", "the label's weight rose to 600"
+    assert STYLE.look("paper").accent == "#e0b26a"
+    assert STYLE.look("daylight").accent == "#9c7538"
+
+
 def test_a_style_without_looks_keeps_its_token_palette() -> None:
     """The field is additive: an older style still loads and resolves its old colours."""
     legacy = STYLE.model_copy(update={"looks": []})
@@ -117,7 +126,7 @@ def test_house_is_today_s_palette() -> None:
     assert resolved.chalk == "#efe9db"
     assert resolved.paper == "#f2eee4"
     assert resolved.ink == "#1b221f"
-    assert resolved.accent == "#d8b276"
+    assert resolved.accent == "#e0b26a"
 
 
 def test_daylight_changes_the_resolved_palette_on_a_composed_edition() -> None:

@@ -1,9 +1,11 @@
-"""§14.7: the contents page lists desks, not items (DK0410).
+"""§14.7: the contents indexes the active day and ends with air (DK0410, DK0414).
 
-One row a desk: number, name, format, one line of what it holds, its page. A desk with
-nothing new prints one line and no page, with its structured reason. Below the list the page
-prints each desk's minutes and why, and one note on why the order is the reader's. These
-tests read the composed contents page, and the live desks editions' fill, not the code.
+One row a desk that has material: number, name, format, one line of what it holds, its page.
+A desk that is empty prints no row; the quiet desks share one discreet furniture line built
+from their `desk/empty/no_new_items` reasons. Below the list the page prints each active
+desk's minutes and why, and one note on why the order is the reader's. The page ends with an
+intentional foot margin, so the last line never sits inside it. These tests read the composed
+page, not the code.
 """
 
 from __future__ import annotations
@@ -12,11 +14,11 @@ from dataclasses import replace
 
 import pytest
 
-from app.curated.critic.rhythm import _column_fills, _tallest_band
 from app.curated.editor import edit
 from app.curated.flow.book import cuts_for
 from app.curated.flow.desks import format_name
-from app.curated.flow.furniture.contents import contents_pages
+from app.curated.flow.furniture.contents import FOOT_AIR_PX, contents_pages
+from app.curated.flow.furniture.head import inset
 from app.curated.styles import load_style
 from tests.test_curated_editor import edition, facts
 
@@ -97,7 +99,9 @@ def test_the_parity_reads_the_same_desks_the_plan_holds() -> None:
             if words.startswith(desk.name):
                 placed.append((row.y_px, desk.name))
                 break
-    assert [name for _y, name in sorted(placed)] == [desk.name for desk in plan.desks]
+    assert [name for _y, name in sorted(placed)] == [
+        desk.name for desk in plan.desks if desk.empty is None
+    ]
     pages_named = [
         " ".join(line.text for line in p.lines)
         for p in rows
@@ -108,39 +112,47 @@ def test_the_parity_reads_the_same_desks_the_plan_holds() -> None:
     ]
 
 
-def test_an_empty_desk_prints_one_line_and_no_page() -> None:
-    """§14.7: `Listening — nothing new today.`, its structured reason, and no page."""
+def test_an_empty_desk_prints_no_row_and_the_quiet_desks_share_one_line() -> None:
+    """§14.7 (owner, 18 Nov): index the active day; note the quiet once, not once a desk."""
     plan = _plan()
-    empty = next(desk for desk in plan.desks if desk.empty is not None)
+    quiet = [desk.name for desk in plan.desks if desk.empty is not None]
+    assert len(quiet) >= 2, "the fixture day has quiet desks to note"
     pages = _pages(plan, desk_pages=_desk_pages())
-    line = next(text for text in _texts(pages) if text.startswith(empty.name))
-    assert "Nothing new today" in line, line
-    assert not any(char.isdigit() for char in line), "the line carries no page number"
+    rows = [p for page in pages for p in page.primitives if p.group_id == "contents:list"]
+    for desk in plan.desks:
+        if desk.empty is not None:
+            assert not [p for p in rows if desk.name in " ".join(line.text for line in p.lines)]
+    text = " ".join(_texts(pages))
+    assert "Nothing new today" not in text, "a hollow row is not indexed"
+    sentences = [one for one in _texts(pages) if "quiet today" in one]
+    assert len(sentences) == 1, sentences
+    assert all(name in sentences[0] for name in quiet), sentences[0]
 
 
-def test_an_empty_desk_prints_the_date_its_reason_states() -> None:
-    """The reason carries the date of the last item; the line prints it, and no invented date."""
+def test_the_running_head_states_the_day_s_shape_in_its_own_terms() -> None:
+    """§14.7 rung 2: the page says what kind of day it was — desks alive, minutes to read."""
     plan = _plan()
-    empty = next(desk for desk in plan.desks if desk.empty is not None)
-    stated = empty.model_copy(
-        update={
-            "reasons": [
-                *(
-                    reason.model_copy(update={"params": {"date": "Tuesday 10 November"}})
-                    if reason.kind == "desk"
-                    else reason
-                    for reason in empty.reasons
-                )
-            ]
-        },
-    )
-    plan = plan.model_copy(
-        update={"desks": [stated if desk is empty else desk for desk in plan.desks]}
-    )
+    alive = sum(1 for desk in plan.desks if desk.item_ids)
+    read = plan.extent.read
     text = " ".join(_texts(_pages(plan, desk_pages=_desk_pages())))
-    assert "Nothing new since Tuesday 10 November" in text, text
-    bare = " ".join(_texts(_pages(desk_pages=_desk_pages())))
-    assert "since" not in bare, "a reason with no date prints no date"
+    assert f"{alive} desks" in text, text
+    if read:
+        assert f"{read} min to read" in text, text
+    legacy = _plan().model_copy(update={"desks": []})
+    legacy_text = " ".join(_texts(_pages(legacy, desk_pages={})))
+    assert "desk" not in legacy_text.split("In this edition")[1][:40], "no shape without desks"
+
+
+def test_the_quiet_line_names_the_quiet_desks_from_their_reasons() -> None:
+    """The line is built from each desk's `no_new_items` reason, in the reader's order."""
+    plan = _plan()
+    quiet = [desk.name for desk in plan.desks if desk.empty is not None]
+    sentence = next(
+        one for one in _texts(_pages(plan, desk_pages=_desk_pages())) if "quiet today" in one
+    )
+    listed = [word.strip(" .") for name in quiet for word in [name] if name in sentence]
+    assert listed == quiet, sentence
+    assert sentence.index(quiet[0]) < sentence.index(quiet[-1]), "the reader's order"
 
 
 def test_a_desk_with_no_room_says_so_and_prints_no_page() -> None:
@@ -199,10 +211,36 @@ def test_a_long_desks_page_still_states_its_fit_move_and_keeps_every_desk() -> N
     short = _frame("a4").model_copy(update={"height_px": 430})
     pages = contents_pages(STYLE, plan, {i.item_id: i for i in _pool()}, CUTS, short, refs={})
     assert len(pages) >= 2
-    assert {move.code for page in pages for move in page.fit} == {"fit.contents_continued"}
+    codes = {move.code for page in pages for move in page.fit}
+    assert "fit.contents_continued" in codes, codes
+    assert codes <= {"fit.contents_continued", "fit.contents_condensed"}, codes
     text = " ".join(_texts(pages))
     for desk in plan.desks:
         assert desk.name in text
+
+
+def test_a_full_desks_page_with_no_room_condenses_its_lowest_rows_first() -> None:
+    """§14.7: keep the foot margin by cutting the why lines before the desk rows or a page.
+
+    A frame 184 px short of the phone's own: the full rows and the minutes still fit, but
+    not the why lines. The page states `fit.contents_condensed`, prints every desk's minutes
+    and the order note, and ends on its margin rather than spilling to a second page.
+    """
+    plan = _plan()
+    phone = _frame("phone").model_copy(update={"height_px": 660})
+    pages = contents_pages(STYLE, plan, {i.item_id: i for i in _pool()}, CUTS, phone, refs={})
+    assert len(pages) == 1
+    assert [move.code for move in pages[0].fit] == ["fit.contents_condensed"]
+    text = " ".join(_texts(pages))
+    assert "usual share" not in text and "holds the lead" not in text, "the why lines are cut"
+    assert "min of the sitting" in text, "the minutes stay"
+    assert "order you set" in text, "the order note stays"
+    for desk in plan.desks:
+        if desk.empty is None:
+            assert desk.name in text, desk.desk_id
+    box = inset(STYLE, phone, "contents")
+    deepest = max(p.y_px + p.h_px for p in pages[0].primitives if p.role != "folio")
+    assert box.bottom_px - deepest >= FOOT_AIR_PX
 
 
 def _live_days():
@@ -218,17 +256,24 @@ def _live_days():
 
 
 @pytest.mark.parametrize("frame_id", ["a4", "phone"])
-def test_a_live_desks_contents_fills_its_page(frame_id: str) -> None:
-    """The defect: the page stopped ~700 px short on every desks edition, both frames."""
+def test_a_live_desks_contents_ends_with_its_foot_margin(frame_id: str) -> None:
+    """§14.7 (owner, 18 Nov): the last line never sits inside the page's foot margin.
+
+    The page uses its room — it must not go back to the 700 px void — and it stops
+    `FOOT_AIR_PX` short of the foot, so no line is crammed against the edge.
+    """
     frame = _frame(frame_id)
+    box = inset(STYLE, frame, "contents")
     failures: list[str] = []
     for name, plan, by_id in _live_days():
         pages = contents_pages(STYLE, plan, by_id, CUTS, frame, refs={})
-        for page in pages:
-            fill, _ = _column_fills(page, frame)
-            band = _tallest_band(page, frame)
-            if fill < 0.92 or band > 3 * frame.line_px:
-                failures.append(f"{name}/{frame_id}/p{page.n}: fill={fill:.3f} band={band}")
+        if len(pages) > 1:
+            failures.append(f"{name}/{frame_id}: {len(pages)} contents pages")
+            continue
+        deepest = max(p.y_px + p.h_px for p in pages[0].primitives if p.role != "folio")
+        air = box.bottom_px - deepest
+        if not FOOT_AIR_PX <= air <= FOOT_AIR_PX + 40:
+            failures.append(f"{name}/{frame_id}: foot air {air}px, want {FOOT_AIR_PX}")
     assert not failures, failures
 
 

@@ -16,6 +16,10 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style
 
 from ..errors import FlowError
+from .desk_contents import quiet, quiet_sentence
+
+#: The word before the cover's desk counts when the style states none (`cover.desks`).
+DEFAULT_DESK_LABEL = "Desks"
 
 #: The three computed facts the end panel prints, and the label the style gives each.
 NUMBER_KEYS = ("longest", "shortest", "in_all")
@@ -112,6 +116,34 @@ def _spelled(n: int) -> str:
     if tens >= len(_TENS):
         return str(n)
     return _TENS[tens] + (f"-{_ONES[unit]}" if unit else "")
+
+
+def cover_words(style: Style, plan: EditorialPlan) -> dict[str, str]:
+    """The cover's edition words, plus the paper's own counts and its one furniture line.
+
+    A desk paper's `edition.items` is empty (the desks hold the items), so the count is the
+    edition's own material and never left blank. The sections cover prints its desks as ONE
+    furniture line: each *active* desk once with its count, and the quiet desks folded into the
+    contents' one quiet sentence (`desk_contents.quiet_sentence`), because a count of nothing
+    is an inventory row and the owner's law is to index the active day (18 November).
+    """
+    words = dict(edition_words(style, plan))
+    items = len(plan.features) + sum(len(group.item_ids) for group in plan.rundown)
+    if not words.get("edition.items"):
+        words["edition.items"] = str(items)
+    if plan.desks:
+        head = style.labels.get("cover.desks", DEFAULT_DESK_LABEL)
+        active = [
+            f"{desk.name} {len(desk.item_ids)}" for desk in plan.desks if not quiet(desk)
+        ]
+        folding = quiet_sentence(style, plan)
+        if active and folding:
+            words["edition.desks"] = f"{head}  {' · '.join(active)} · {folding}"
+        elif active:
+            words["edition.desks"] = f"{head}  {' · '.join(active)}"
+        else:
+            words["edition.desks"] = folding
+    return words
 
 
 def edition_words(style: Style, plan: EditorialPlan) -> dict[str, str]:

@@ -17,6 +17,16 @@ is not a piece.
 no prose; `row` is a title and its labels; `opener` is a desk's small opener; `other` is
 anything else, such as an end panel. The kinds are the owner's, not the composer's.
 
+**The hierarchy the eye reads.** A spread's *entry* is the piece the reader's eye enters by:
+the piece carrying the spread's largest still, else its largest block. The eye reads a still as
+one mass and prose as texture (`docs/curated-edition-design.md` §15, "Known limits"), so a
+picture outranks a paragraph of twice its area — and the entry must own the spread's type
+hierarchy. A second title within ``SAME_SCALE`` of the entry's is a second claim on the reader's
+attention, and a second still at ``COMPETITOR`` of the entry's frame is a second mass at one
+scale: either way the spread has two entry points and the eye darts (the owner, 18 November,
+reading the live day: "my eyes are darting everywhere with no clear idea what I should see
+first").
+
 **The five checks**, one `RuleRow` per failure (`kind = limit`), against the spread's pages:
 
 1. `rhythm.dominance`: the largest block's area is at least ``DOMINANCE`` times the next
@@ -35,14 +45,20 @@ anything else, such as an end panel. The kinds are the owner's, not the composer
    foot, and no empty band inside the body box is taller than ``BAND_LINES`` body lines
    (the style frame's `line_px`). The plan has no frame, so this check needs the style's
    frame; a caller that passes none gets checks 1 to 5 and no fill numbers.
-7. `rhythm.misaligned`: blocks side by side in one row (their tops within
+9. `rhythm.misaligned`: blocks side by side in one row (their tops within
    ``ROW_TOLERANCE_PX``) agree on their tops, their bottoms (a cell's foot rule is its
    bottom) and their bylines' y, each within ``ALIGN_PX``. No frame is needed: a row is
    read from the boxes the plan lays beside each other.
-8. `rhythm.empty_cell`: a grid row that prints fewer cells than the page's columns, where
+10. `rhythm.empty_cell`: a grid row that prints fewer cells than the page's columns, where
    the missing column's band prints nothing. A grid is a page with ``GRID_MIN_CELLS`` or
    more cell-width blocks; the column count is the style frame's, so this check needs a
    frame, like the fill check.
+**The spread's entry** is stated per spread, not failed: `Spread.entry` names the piece the
+eye enters by (the largest still, else the largest block) and `Spread.contested` says whether a
+rival claims it — a lesser piece set larger than the entry's title, or a second still at
+``COMPETITOR`` of the entry's frame. The entries are the ranking the arrangement search uses
+(`critic.rhythm.score`'s second and third numbers), because no template makes every day clean
+yet: see the measured rejections in `harness-local/agent-workflow/evidence/dk0416/handoff.md`.
 
 **The grid** is the owner's other demand (plan §8.0, same night): a quarter-page cell
 must look like a quarter. Blocks laid side by side in one row share one top, one bottom and
@@ -69,17 +85,14 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from statistics import pstdev
-from typing import Literal
 
 from app.curated.contracts.common import Reason
-from app.curated.contracts.page_plan import Page, PagePlan, Primitive
+from app.curated.contracts.page_plan import Page, PagePlan
 from app.curated.contracts.style import Frame
 
 from .geometry import Box, boxes_of, column_bottoms, column_spans, head_band, page_content
+from .piece import Block, Kind, blocks_of, contested, entry_of  # noqa: F401 -- re-exported
 from .rules.base import RuleRow
-
-#: The kinds of piece a spread can carry. The measure's own vocabulary, not a contract's.
-Kind = Literal["article", "tile", "row", "opener", "other"]
 
 #: How many times larger the dominant block must be than the next one.
 DOMINANCE = 1.8
@@ -110,29 +123,21 @@ GRID_MIN_CELLS = 3
 #: Page roles that are designed rather than paced: the cover, the contents and the end panel.
 FRONT_MATTER = ("cover", "contents", "back-cover")
 
-#: Roles that are furniture: they carry no piece and are not measured.
-FURNITURE = ("masthead", "folio", "rule")
-
-#: Group stems that name furniture. The running head is furniture by name rather than by
-#: role, because a primitive's roles have none for it: the compositor stamps the head with a
-#: group (`flow.book.RUNNING_HEAD_GROUP` is `head:page`) and this judge reads the stamp, so a
-#: head never becomes a piece the measure can call dominant.
-FURNITURE_GROUPS = ("head", "running-head")
-
-
-@dataclass(frozen=True)
-class Block:
-    """One piece printed on a spread, with the page and the box a screenshot can compare."""
-
-    kind: Kind
-    page_n: int
-    area_px: int
-    x_px: int
-    y_px: int
-    w_px: int
-    h_px: int
-    item_id: str | None = None
-    credit_y: int | None = None
+#: The codes that say a spread's reader cannot get in: no dominant, no cast at two sizes, a run
+#: of one kind, a page of one kind, and a spread with no printed piece at all (`rhythm.entry`).
+#: A spread without one of these has its entry, whatever its fill; the search ranks a clear
+#: entry above a full page (`flow.arrange`).
+#:
+#: `Spread.contested` is the finer reading and is **stated, never failed**: a rival piece on the
+#: spread reaches the record as `arrangement.chosen`'s `clarity` (`flow.arrange`), because no
+#: template makes every day uncontested yet and a failing code would trade a full page for it.
+HIERARCHY_CODES = (
+    "rhythm.dominance",
+    "rhythm.cast_sizes",
+    "rhythm.run",
+    "rhythm.single_kind",
+    "rhythm.entry",
+)
 
 
 @dataclass(frozen=True)
@@ -144,6 +149,11 @@ class Spread:
     failures: tuple[RuleRow, ...]
     fill: float = 1.0
     band_px: int = 0
+    contested: bool = False
+    """Whether a rival piece claims the spread's entry: a second still at `COMPETITOR` of the
+    entry's frame, or a lesser piece set larger than the entry's title. A spread the eye cannot
+    enter is the owner's defect (18 November); it is stated here and ranked (`flow.arrange`),
+    not failed, because the composer cannot yet make every day satisfy it."""
 
     @property
     def passes(self) -> bool:
@@ -161,6 +171,20 @@ class Spread:
     def single(self) -> bool:
         """A spread of one piece: nothing to mix, so the dominance checks pass by default."""
         return len(self.blocks) == 1
+
+    @property
+    def entry(self) -> Block | None:
+        """The piece the eye enters the spread by: the largest still, else the largest block.
+
+        The squint reads a still as one mass and prose as texture, so the biggest picture
+        decides where a reader starts even when a paragraph's box is larger.
+        """
+        return entry_of(self.blocks)
+
+    @property
+    def entered(self) -> bool:
+        """Whether the spread gives the reader one place to start (`HIERARCHY_CODES`)."""
+        return not any(one.code in HIERARCHY_CODES for one in self.failures)
 
     @property
     def weight(self) -> float:
@@ -207,6 +231,26 @@ class Rhythm:
     def score(self) -> float:
         """The share of measured spreads that pass; `1.0` when there is nothing to measure."""
         return len(self.passing) / len(self.spreads) if self.spreads else 1.0
+
+    @property
+    def entered(self) -> tuple[Spread, ...]:
+        """The spreads that give the reader one place to start, in page order."""
+        return tuple(one for one in self.spreads if one.entered)
+
+    @property
+    def entry_score(self) -> float:
+        """The share of measured spreads with one entry; `1.0` when nothing is measured."""
+        return len(self.entered) / len(self.spreads) if self.spreads else 1.0
+
+    @property
+    def contested(self) -> tuple[Spread, ...]:
+        """The spreads a rival piece also claims, in page order."""
+        return tuple(one for one in self.spreads if one.contested)
+
+    @property
+    def clarity(self) -> float:
+        """The share of measured spreads whose entry no rival claims; `1.0` when none are."""
+        return 1.0 - len(self.contested) / len(self.spreads) if self.spreads else 1.0
 
     @property
     def failing(self) -> tuple[Spread, ...]:
@@ -264,93 +308,6 @@ def flatness(measured: Rhythm) -> float:
     return measured.flatness
 
 
-def blocks_of(page: Page) -> tuple[Block, ...]:
-    """The pieces one page prints, in reading order."""
-    buckets: dict[tuple[str, str], list[Primitive]] = {}
-    pending: list[Primitive] = []
-    for primitive in page.primitives:
-        if _furniture(primitive):
-            continue
-        key = _key(primitive)
-        if key is None:
-            pending.append(primitive)
-            continue
-        bucket = buckets.setdefault(key, [])
-        bucket.extend(pending)
-        pending = []
-        bucket.append(primitive)
-    if pending:
-        if buckets:
-            next(iter(reversed(list(buckets.values())))).extend(pending)
-        else:
-            buckets[("loose", page.section or "page")] = pending
-    return tuple(_block(page.n, key, primitives) for key, primitives in buckets.items())
-
-
-# --- one page at a time ----------------------------------------------------------------
-
-
-def _furniture(primitive: Primitive) -> bool:
-    """A masthead, a folio, a rule or the running head carries no piece of the edition.
-
-    The running head comes from the compositor stamped with a group (`running-head:<n>`),
-    because a primitive's role has none for it; this judge reads the stamp, so a name that
-    has furniture in it never becomes a piece the measure can call dominant.
-    """
-    return (
-        primitive.item_id is None
-        and primitive.picture_item_id is None
-        and (primitive.role in FURNITURE or _stem(primitive.group_id) in FURNITURE_GROUPS)
-    )
-
-
-def _stem(group_id: str | None) -> str:
-    """A group id's stem: `head:2` is a running head, `desk:news` a desk."""
-    return group_id.split(":", 1)[0] if group_id else ""
-
-
-def _key(primitive: Primitive) -> tuple[str, str] | None:
-    """What a primitive belongs to: an item first, then a named group, else nothing yet."""
-    item = primitive.item_id or primitive.picture_item_id
-    if item is not None:
-        return ("item", item)
-    if primitive.group_id is not None:
-        return ("group", primitive.group_id.split(":", 1)[0])
-    return None
-
-
-def _block(page_n: int, key: tuple[str, str], primitives: Sequence[Primitive]) -> Block:
-    """One piece: its kind, its box and its area."""
-    left = min(one.x_px for one in primitives)
-    top = min(one.y_px for one in primitives)
-    right = max(one.x_px + one.w_px for one in primitives)
-    bottom = max(one.y_px + one.h_px for one in primitives)
-    return Block(
-        kind=_kind(key, primitives),
-        page_n=page_n,
-        area_px=(right - left) * (bottom - top),
-        x_px=left,
-        y_px=top,
-        w_px=right - left,
-        h_px=bottom - top,
-        item_id=key[1] if key[0] == "item" else None,
-        credit_y=next((one.y_px for one in primitives if one.role == "credit"), None),
-    )
-
-
-def _kind(key: tuple[str, str], primitives: Sequence[Primitive]) -> Kind:
-    """Which of the measure's five kinds this piece is."""
-    if any(one.block_index is not None for one in primitives):
-        return "article"
-    if key[0] == "group":
-        if key[1] == "desk":
-            return "opener"
-        return "row" if key[1] == "rundown" else "other"
-    if any(one.type == "picture" for one in primitives):
-        return "tile"
-    return "row"
-
-
 # --- one spread at a time --------------------------------------------------------------
 
 
@@ -384,6 +341,7 @@ def _spread(pages: tuple[Page, ...], frame: Frame | None, *, score: bool = True)
         failures=_checks(pages, blocks, frame) if score else (),
         fill=fill,
         band_px=band,
+        contested=contested(blocks) if score else False,
     )
 
 
@@ -399,7 +357,11 @@ def _block_key(page: Page, block: Block) -> tuple[str, str]:
 
 
 def _merge(blocks: Sequence[Block]) -> Block:
-    """One piece printed on one or both pages of the spread: the first one's box, the area sum."""
+    """One piece printed on one or both pages of the spread: the first one's box, the area sum.
+
+    The title and the still are each the piece's largest, because a piece that prints its
+    title on one page and its picture on the other is one entry point either way.
+    """
     first = blocks[0]
     return Block(
         kind=first.kind,
@@ -411,6 +373,8 @@ def _merge(blocks: Sequence[Block]) -> Block:
         h_px=first.h_px,
         item_id=first.item_id,
         credit_y=first.credit_y,
+        title_px=max(one.title_px for one in blocks),
+        picture_px=max(one.picture_px for one in blocks),
     )
 
 
@@ -451,6 +415,10 @@ def _checks(
     for page in pages:
         if not _names_an_item(page):
             failures.append(_fail("rhythm.divider", page.n))
+    if entry_of(blocks) is None:
+        # A spread that prints no piece at all has nothing the eye can enter by, and it passed
+        # every other check (dominance needs two blocks, the cast needs two, a run needs one).
+        failures.append(_fail("rhythm.entry", first_n, pieces=len(blocks)))
     if frame is not None:
         failures += _underfill(pages, frame)
     failures += _misaligned(pages)
@@ -698,6 +666,15 @@ def _fail(code: str, page_n: int, **params: str | int | float | bool) -> RuleRow
     return RuleRow(Reason(kind="limit", code=code, params=dict(params)), page_n)
 
 
-def score(plan: PagePlan, frame: Frame) -> float:
-    """The share of spreads that pass every check: the judge `flow.compose` is handed."""
-    return rhythm(plan, frame=frame).score
+def score(plan: PagePlan, frame: Frame) -> tuple[float, float, float]:
+    """The judge `flow.compose` is handed, widened to two numbers about the whole edition.
+
+    The numbers, most important first: the share of spreads that pass every check; the share
+    that give the reader one place to start (`Spread.entered`, which a spread that fails only
+    the fill check still has); and the share whose entry no rival claims (`Spread.contested`).
+    The last two are finer readings of the same pages, so they never contradict the first —
+    they decide between two papers the first cannot separate, which is the tie-break the
+    arrangement search needed (`flow.arrange`, and the parked equal-grid note).
+    """
+    measured = rhythm(plan, frame=frame)
+    return measured.score, measured.entry_score, measured.clarity

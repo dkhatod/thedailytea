@@ -87,8 +87,8 @@ LAYOUTS: dict[CoverName, CoverLayout] = {
     ),
     "sections": CoverLayout(
         name="sections",
-        rule="a paper of desks leads with its contents",
-        lead_block="cover:contents",
+        rule="a paper of desks leads with its ranked picks",
+        lead_block="cover-sections",
         picture=False,
         list_rows=None,
         contents=True,

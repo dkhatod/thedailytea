@@ -23,7 +23,7 @@ from pathlib import Path
 
 import pytest
 
-from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.facts import UNMEASURABLE_MAX_PX, ItemFacts, has_still
 from app.curated.facts import StoredVersion, build_facts
 from app.curated.facts.body import site_menu
 from app.curated.facts.clean import chrome_kind, promotion_kind
@@ -163,6 +163,35 @@ def test_no_real_body_prints_a_feed_s_link_label(built: list[tuple[str, ItemFact
             assert chrome_kind(block.text) is None, facts.item_id
         dropped = sum(1 for edit in facts.body_edits if edit.kind == "chrome")
         assert dropped == 0 or facts.text_extent != "none"
+
+
+def test_no_real_body_draws_a_picture_the_pipeline_cannot_vouch_for(
+    built: list[tuple[str, ItemFacts]],
+) -> None:
+    """Every picture the paper may draw is one the pipeline can vouch for (DK0415).
+
+    The live day drew a 7300 px, 12 MB Getty file on page 6 and the owner saw an empty
+    photo: the file is past ingest's 3 MB decode ceiling, so nothing ever measured it. The
+    rule refuses an unmeasured picture **when its stated size is past any plate** — the class
+    that ceiling leaves unmeasured — and keeps the ordinary unmeasured picture, because a
+    run's budget is not a fact about the file. The second assertion keeps the first honest.
+    """
+    drawn = 0
+    refused = []
+    for _, facts in built:
+        for picture in [facts.picture, *(block.picture for block in facts.body)]:
+            if picture is None or not picture.url:
+                continue
+            item = facts.model_copy(update={"picture": picture})
+            if not has_still(item):
+                continue
+            drawn += 1
+            measured = picture.sharpness is not None or picture.contrast is not None
+            wide = max(picture.px_w or 0, picture.px_h or 0)
+            if not measured and wide > UNMEASURABLE_MAX_PX:
+                refused.append((facts.item_id, picture.url))
+    assert refused == []
+    assert drawn > 100, f"a rule that refused every picture would pass by printing no art: {drawn}"
 
 
 def test_no_real_body_prints_a_site_menu(built: list[tuple[str, ItemFacts]]) -> None:

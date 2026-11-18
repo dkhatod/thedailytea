@@ -35,6 +35,22 @@ from app.curated.typeset import Cut
 from .deskflow import TEMPLATE_ORDER
 from .desks import NEWS_BAND, NEWS_COLUMNS, WATCH_GRID, WATCH_HERO
 
+#: What the judge says about one composed paper: one number, or several, most important
+#: first. `critic.rhythm.score` states two (the shares of passing and of entered spreads), so
+#: a paper whose spreads give the reader one place to start can outrank a fuller one.
+Score = float | tuple[float, ...]
+
+#: The rank candidates are compared by: the judge's first number (the passing share), then the
+#: edition's cost, then the judge's finer readings (`critic.rhythm.score` states the entry and
+#: clarity shares). The cost sits second, so a finer reading never buys a passing spread.
+Rank = tuple[float, ...]
+
+
+def _numbers(one: Score) -> Rank:
+    """A judge's answer as a rank prefix, whichever shape the judge states it in."""
+    return tuple(one) if isinstance(one, tuple) else (one,)
+
+
 #: The arrangement a department prints in when nothing else is chosen, and the others it may
 #: try. A department with one arrangement is one name; the judge never sees a difference.
 #: A briefing prints in the frame's two columns by default: a band is one 520 px column, and on
@@ -62,7 +78,7 @@ CHOSEN = "arrangement.chosen"
 #: What `_compose_at` looks like here: one composition at one scale, with an arrangement map.
 #: The rhythm judge's score for a composed plan, handed in from above `flow`: flow never
 #: imports the critic (import-linter), so the caller passes `critic.rhythm.score`.
-Judge = Callable[[PagePlan, Frame], float]
+Judge = Callable[[PagePlan, Frame], Score]
 
 ComposeAt = Callable[
     [
@@ -130,7 +146,9 @@ def choose(
 
     A candidate's score is the share of spreads that pass every rhythm check; the edition's own
     cost (`book._cost`) breaks a tie, because two passing papers still differ in how much white
-    they leave. Two dimensions are searched greedily, one department at a time: the
+    they leave. The judge's first number ranks, then the edition's cost, then the judge's finer
+    readings (`critic.rhythm.score`'s entry and clarity shares), so a finer reading never buys
+    a passing spread. Two dimensions are searched greedily, one department at a time: the
     arrangements (DK0404), then the page template each department prints in (round 5). The
     incumbent of the second search is "the first template the material can open on", so a
     template prints only when the whole paper's score strictly improves.
@@ -158,13 +176,14 @@ def choose(
         params={
             "name": _name(arrangements, templates),
             "score": round(best_rank[0], 4),
+            # `best_rank` is `(passing, -cost, *finer)`: the entry share is the fourth number,
+            # never the second, which is what the edition's white space cost it.
+            "entries": round(best_rank[2], 4) if len(best_rank) > 2 else round(best_rank[0], 4),
+            "clarity": round(best_rank[3], 4) if len(best_rank) > 3 else round(best_rank[0], 4),
             "tried": ",".join(tried),
         },
     )
     return composed.model_copy(update={"findings": [*composed.findings, reason]})
-
-
-Rank = tuple[float, float]
 
 
 def _search_arrangements(
@@ -255,13 +274,19 @@ def _rank(
     """One candidate: the paper, and the rank the judge gave the edition it filled best at.
 
     The step is part of the candidate, not of the rank: `book._cost` picks the scale the style
-    fills best, and the edition it charges is the one the judge sees.
+    fills best, and the edition it charges is the one the judge sees. The judge's first number
+    ranks, then the edition's cost, then the judge's finer readings (`critic.rhythm.score`
+    states the entry and clarity shares): the finer numbers break a tie the cost cannot, and
+    never buy a passing spread with a clearer page (measured: ranking them ahead of the cost
+    lost the live day's third passing spread, `evidence/dk0416/handoff.md`).
     """
     composed, at = _best_at(
         style, plan, facts, cuts, frame, steps, arrangements, templates, compose_at, cost
     )
-    score = judge(composed, frame) if judge is not None else 0.0
-    return composed, (score, -cost(composed, at, style, frame))
+    numbers = _numbers(judge(composed, frame)) if judge is not None else (0.0,)
+    charged = -cost(composed, at, style, frame)
+    passing, finer = numbers[0], numbers[1:]
+    return composed, (passing, charged, *finer)
 
 
 def _name(arrangements: Mapping[str, str], templates: Mapping[str, str]) -> str:

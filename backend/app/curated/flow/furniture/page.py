@@ -124,3 +124,18 @@ def other_features(style: Style, plan: EditorialPlan) -> list[str]:
 
 #: The feature lines a cover lists when the edition also prints a contents page (§5).
 COVER_LINES = 4
+
+
+def unsaid(body: Sequence[Part], words: dict[str, str]) -> dict[str, str]:
+    """The end line's words, with the statement left out when the layout block said it.
+
+    A cover's layout block may print the edition's statement, and the end line printed it
+    again under it (DK0392's round-4 shot). One fact, one place: the check reads the words
+    the body actually printed, so a layout that says the statement keeps it and a layout
+    that does not still gets it from the end line.
+    """
+    said = " ".join(line.text for part in body for line in part.lines)
+    statement = words.get("edition.statement", "")
+    if statement and statement in said:
+        return {**words, "edition.statement": ""}
+    return words

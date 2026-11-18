@@ -32,15 +32,13 @@ from .covers import (
     shape_name,
 )
 from .head import PageBox, cover_box
-from .page import blank, other_features, own, render, stack, written
+from .page import blank, other_features, own, render, stack, unsaid, written
 from .rows import (
-    feature_row_items,
     first_rows,
     layout_rows,
     row_groups,
-    rows_are_features,
 )
-from .words import edition_words, fact, section_of
+from .words import cover_words, fact, section_of
 
 
 def _for_kind(style: Style, block: str, item: ItemFacts) -> str:
@@ -97,14 +95,16 @@ def cover_page(
     # A layout block prints the edition's own words (`{edition.items}   {edition.minutes}`
     # for the briefing, `{edition.statement}` for the contents) as well as the lead's, and
     # an unfilled slot prints nothing at all.
-    day_rows = layout_rows(layout, plan, facts, pages)
+    # The sections cover's lead and picks are its own primitives, not a rows band; the
+    # briefing and the rundown still print the rows their layout blocks ask for.
+    day_rows = [] if layout.name == "sections" else layout_rows(layout, plan, facts)
 
-    def body_of(rows: list[str]) -> list[Part]:
+    def body_of(rows: list[str], block: str | None = None) -> list[Part]:
         """The layout block, with the edition's words and the day's rows."""
         return render(
             style,
-            _lead_block(style, layout, lead),
-            {**_edition_words(style, plan), **_lead_words(style, plan, lead, pages)},
+            block or _lead_block(style, layout, lead),
+            {**cover_words(style, plan), **_lead_words(style, plan, lead, pages)},
             frame.content_px,
             cuts,
             item=lead,
@@ -123,7 +123,7 @@ def cover_page(
     tail = render(
         style,
         "cover-end",
-        _unsaid(body, _edition_words(style, plan)),
+        unsaid(body, cover_words(style, plan)),
         frame.content_px,
         cuts,
         type_scale=frame.type_scale,
@@ -131,10 +131,9 @@ def cover_page(
     pairing = _pairing(style, plan, facts, cuts, frame) if pairing_on_cover else []
     lines: list[list[Part]] = []
     listed: list[str] = []
-    # A contents cover whose rows are the feature list prints them once: the cover's small
-    # "also today" lines would say the same features a second time.
-    rowed = feature_row_items(plan) if rows_are_features(layout, plan) else []
-    others = [] if rowed else other_features(style, plan)
+    # The sections cover's ranked picks: the lead leads at display weight, these follow at
+    # row weight (the lead is never in the list).
+    others = other_features(style, plan)
     for number, item_id in enumerate(others[: layout.list_rows] if layout.list_rows else others, 2):
         item = fact(facts, item_id)
         lines.append(
@@ -158,7 +157,7 @@ def cover_page(
             style,
             "cover-more",
             {
-                **_edition_words(style, plan),
+                **cover_words(style, plan),
                 "edition.features": str(len(plan.features)),
                 "contents.page": str(pages.get("_contents", 2)),
             },
@@ -172,6 +171,34 @@ def cover_page(
         if plan.features and len(plan.features) > style.pages.contents.min_features
         else []
     )
+    desk_line: list[Part] = []
+    if layout.name == "sections":
+        if plan.desks:
+            desk_line = render(
+                style,
+                "cover-desks",
+                cover_words(style, plan),
+                frame.content_px,
+                cuts,
+                type_scale=frame.type_scale,
+            )
+        # The desk counts and the contents pointer are furniture, so they are the first
+        # things to give way before a ranked pick: `tail`, not `more`.
+        tail = [*desk_line, *more, *tail]
+        more = []
+    # A narrow frame may not hold the display lead *and* the paper's own furniture. The display
+    # headline is the largest thing on a sections cover, so it is what the page spends to set
+    # one: when the display block and the desk line cannot both stand, the cover keeps the same
+    # hierarchy at row weight (the style's compact block) and states the demotion, rather than
+    # buying display type with the end line (§15 rule 9).
+    lead_cut: Reason | None = None
+    if layout.name == "sections" and height_of(stack([head, body])) > room - height_of(tail):
+        body = body_of([], "cover-sections-compact")
+        lead_cut = Reason(
+            kind="limit",
+            code="fit.cover_lead_cut",
+            params={"frame": frame.frame_id, "display": "row"},
+        )
     picture, kept, keep_end, finding = _fitted(
         style, lead, cuts, frame, room, [head, body, pairing, more], lines, tail
     )
@@ -182,7 +209,7 @@ def cover_page(
     kept, keep_end, finding = _guard(
         kept, keep_end, finding, tail, more, head, body, picture, pairing, room
     )
-    finding = finding or row_finding
+    finding = finding or row_finding or lead_cut
     # The layout's own rows give way last, one row (with its wrapped line) at a time: a cover
     # that cannot hold the day's briefs still prints as many as it holds, and says so, rather
     # than printing past its box.
@@ -240,24 +267,9 @@ def cover_page(
         # own head names no page, so it is not a reference (page kit §5; the critic's leadrepeat).
         refs={
             **{item_id: pages[item_id] for item_id in listed[: len(kept)] if item_id in pages},
-            **{item_id: pages[item_id] for item_id in rowed if item_id in pages},
         },
         finding=finding,
     )
-
-
-def _edition_words(style: Style, plan: EditorialPlan) -> dict[str, str]:
-    """The edition's own words, with the item count filled when the plan states no count.
-
-    A desk paper's `edition.items` is empty (the desks hold the items), and an empty slot
-    prints nothing: the briefing's count line then read ` · 25 min`. The count is the
-    edition's own material, so it is computed here and never left blank.
-    """
-    words = dict(edition_words(style, plan))
-    items = len(plan.features) + sum(len(group.item_ids) for group in plan.rundown)
-    if not words.get("edition.items"):
-        words["edition.items"] = str(items)
-    return words
 
 
 def _to_the_foot(parts: list[Part], room: int) -> list[Part]:
@@ -279,21 +291,6 @@ def _to_the_foot(parts: list[Part], room: int) -> list[Part]:
         return parts
     above = max((part.y_px + part.height_px for part in parts[:-1]), default=0)
     return [*parts[:-1], replace(tail, y_px=max(above, foot))]
-
-
-def _unsaid(body: list[Part], words: dict[str, str]) -> dict[str, str]:
-    """The end line's words, with the statement left out when the layout block said it.
-
-    A contents cover's layout block prints the edition's statement, and the end line printed
-    it again under it (DK0392's round-4 shot). One fact, one place: the check reads the words
-    the body actually printed, so a layout that says the statement keeps it and a layout that
-    does not still gets it from the end line.
-    """
-    said = " ".join(line.text for part in body for line in part.lines)
-    statement = words.get("edition.statement", "")
-    if statement and statement in said:
-        return {**words, "edition.statement": ""}
-    return words
 
 
 def _lead_words(
@@ -396,7 +393,7 @@ def _rundown(
     opening = render(
         style,
         "cover-rundown-open",
-        _edition_words(style, plan),
+        cover_words(style, plan),
         frame.content_px,
         cuts,
         type_scale=frame.type_scale,
@@ -424,14 +421,14 @@ def _rundown(
         style,
         "cover-rundown-more",
         {
-            **_edition_words(style, plan),
+            **cover_words(style, plan),
             "contents.page": str(pages[RUNDOWN_KEY]) if RUNDOWN_KEY in pages else "2",
         },
         frame.content_px,
         cuts,
         type_scale=frame.type_scale,
     )
-    minutes = render(style, "cover-minutes", _edition_words(style, plan), frame.content_px, cuts)
+    minutes = render(style, "cover-minutes", cover_words(style, plan), frame.content_px, cuts)
     parts = stack([head, opening, *rows, more, minutes])
     # The rows are the only part of this cover that may give way: the masthead, the date line
     # and the statement are the edition's name. A narrow frame prints fewer teasers and says so.
@@ -494,7 +491,7 @@ def _head(
     style's `cover-head-phone` — the same head with the smaller masthead — is used. Both the
     sizes and the block are data; a style that names no narrow head keeps the one head it has.
     """
-    words = _edition_words(style, plan)
+    words = cover_words(style, plan)
     head = render(style, "cover-head", words, frame.content_px, cuts, type_scale=frame.type_scale)
     narrow = style.blocks.get(NARROW_COVER_HEAD)
     if narrow is None or not head or len(head[0].lines) <= 1:

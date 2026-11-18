@@ -34,6 +34,7 @@ from app.curated.flow.furniture import (
     end_panel,
     foot,
 )
+from app.curated.flow.furniture.contents import FOOT_AIR_PX
 from app.curated.flow.furniture.cover import RUNDOWN_FILL_ROWS
 from app.curated.flow.furniture.end import END_MARK, END_MARK_GAP_PX
 from app.curated.flow.furniture.head import FOLIO_BOTTOM_PX, head, inset, print_box
@@ -990,8 +991,10 @@ def test_a_contents_that_does_not_fit_drops_its_decks_first() -> None:
     facts = load_facts()
     decks = [deck for f in plan.features if (deck := facts[f.item_id].deck) is not None]
     assert decks, "the fixture's weekend has decks to drop"
+    # The 48 px foot margin (§14.7, DK0414) shortens the room, so the tight form is reached
+    # a frame 60 px shorter than before: 820 became 880.
     roomy = _contents_pages("weekend")[0]
-    tight = _contents_pages("weekend", height_px=820)[0]
+    tight = _contents_pages("weekend", height_px=880)[0]
     roomy_text = " ".join(line.text for p in roomy.primitives for line in p.lines)
     tight_text = " ".join(line.text for p in tight.primitives for line in p.lines)
     assert decks[0][:40] in roomy_text, "the full row prints the deck"
@@ -1010,7 +1013,8 @@ def test_a_contents_that_still_does_not_fit_uses_two_columns() -> None:
     so a 770 px page now sends a row over to a continuation page before the two-column move.
     The move itself is unchanged.
     """
-    pages = _contents_pages("weekend", height_px=780)
+    # 780 became 840: the 48 px foot margin (§14.7, DK0414) shortens the room first.
+    pages = _contents_pages("weekend", height_px=840)
     assert len(pages) == 1
     assert [move.code for move in pages[0].fit] == ["fit.contents_columns"]
     rows = [p for p in pages[0].primitives if p.group_id == "contents:list"]
@@ -1109,12 +1113,12 @@ def test_a_contents_page_records_the_slack_it_leaves() -> None:
 
 
 def test_the_contents_fills_its_page() -> None:
-    """The rows take the page's height: no empty lower half (§8, the cover's rule)."""
+    """The rows take the page's height but stop at its foot margin (§8, §14.7 DK0414)."""
     page = _contents()
     box = inset(STYLE, FRAME, "contents")
     deepest = max(primitive.y_px + primitive.h_px for primitive in page.primitives)
-    assert deepest > box.bottom_px - 40, f"{deepest} of {box.bottom_px}"
-    assert deepest <= box.bottom_px
+    assert deepest > box.bottom_px - FOOT_AIR_PX - 40, f"{deepest} of {box.bottom_px}"
+    assert deepest <= box.bottom_px - FOOT_AIR_PX, "the last line stays out of the foot margin"
     pages = [p for p in page.primitives if p.type == "text" and p.x_px > FRAME.margin_left_px + 500]
     assert pages, "the page number sits at the right of its row"
 
@@ -1366,7 +1370,7 @@ def test_the_briefing_cover_prints_the_day_s_briefs_not_its_features() -> None:
     facts = load_facts()
     layout = choose_cover(plan, facts)
     assert layout.name == "briefing"
-    rows = layout_rows(layout, plan, facts, {})
+    rows = layout_rows(layout, plan, facts)
     briefs = [item_id for group in plan.rundown for item_id in group.item_ids]
     assert rows, "the briefing cover prints no row"
     assert rows[0].text.startswith("01  "), rows[0]
@@ -1420,42 +1424,44 @@ def test_a_row_that_cannot_wrap_in_two_lines_gives_way_and_says_so() -> None:
     assert "absurdly" not in text, "a row that cannot print in two lines is not printed at all"
 
 
-def test_a_sections_cover_prints_the_day_s_own_rundown_rows(monkeypatch) -> None:
-    """No desks: the contents cover prints the rundown's own rows, at the cover's sizes.
-
-    The forced sections day painted no row band at all and fell back to the cover's small
-    "also today" lines under a 96 px masthead. The cover's own rows carry the material now.
-    """
+def test_a_sections_cover_leads_with_a_display_story(monkeypatch) -> None:
+    """The sections cover's entry point is the lead story at display weight, not rows of desks."""
     _forced(monkeypatch, "sections")
     style = load_style()
     plan = _plan("weekend")
     facts = load_facts()
     page = cover_page(style, plan, facts, cuts_for(style), FRAME, refs={})
-    rows = [one for one in page.primitives if one.type == "rows"]
-    assert rows, "the sections cover prints no rows"
-    assert len(rows[0].lines) >= 5, len(rows[0].lines)
-    first = next(item_id for group in plan.rundown for item_id in group.item_ids)
-    joined = " ".join(" ".join(line.text for line in rows[0].lines).split())
-    assert facts[first].title in joined, joined
-    over = [line for line in rows[0].lines if line.width_px > FRAME.content_px]
-    assert over == [], [line.text for line in over]
+    lead = facts[_lead(plan)]
+    display = [
+        one
+        for one in page.primitives
+        if one.type == "text"
+        and one.group_id == "cover-sections"
+        and (one.size_px or 0) >= 38
+    ]
+    assert display, "the sections cover prints no display-weight story"
+    words = " ".join(line.text for line in display[0].lines)
+    assert lead.title in words, words
 
 
-def test_a_sections_cover_with_no_rundown_prints_its_features_once(monkeypatch) -> None:
-    """Only features: they are the contents rows, at the cover's sizes, and print once."""
+def test_a_sections_cover_prints_each_pick_once(monkeypatch) -> None:
+    """The ranked picks after the lead print once, at row weight, and name the day's stories."""
     _forced(monkeypatch, "sections")
     style = load_style()
     plan = _plan("weekend").model_copy(update={"rundown": []})
     facts = load_facts()
     page = cover_page(style, plan, facts, cuts_for(style), FRAME, refs={})
-    rows = [one for one in page.primitives if one.type == "rows"]
-    assert rows, "the sections cover prints no rows"
-    from app.curated.flow.furniture.rows import feature_row_items
-
-    other = feature_row_items(plan)[0]
-    text = [line.text for primitive in page.primitives for line in primitive.lines]
-    assert any(facts[other].title in line.text for line in rows[0].lines), rows[0].lines
-    assert sum(facts[other].title in line for line in text) == 1, "the feature list prints once"
+    text = [line.text for one in page.primitives for line in one.lines]
+    picks = [
+        one
+        for one in page.primitives
+        if one.type == "text" and one.group_id == "cover:list" and (one.size_px or 0) == 24
+    ]
+    assert picks, "the sections cover prints no ranked picks"
+    other = next(
+        feature.item_id for feature in plan.features if feature.item_id != plan.lead
+    )
+    assert sum(facts[other].title in line for line in text) == 1, "the pick prints once"
 
 
 def test_a_sections_cover_says_its_statement_once(monkeypatch) -> None:

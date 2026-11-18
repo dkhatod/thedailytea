@@ -13,9 +13,10 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import DeskPlan, EditorialPlan, RundownGroup
 from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.dev.review import CORPUS
-from app.curated.flow.book import desk_pages
+from app.curated.flow.book import cuts_for, desk_pages
+from app.curated.flow.furniture.cover import cover_page
 from app.curated.flow.furniture.covers import LAYOUTS, choose_cover
-from app.curated.flow.furniture.rows import layout_rows
+from app.curated.styles import load_style
 from tests.test_curated_critic_fixture import editorial_of, facts_of
 
 
@@ -102,28 +103,97 @@ def test_a_paper_with_sections_gets_the_contents_cover() -> None:
     assert choose_cover(plan, _lead(picture=True)).name == "sections"
 
 
-def test_a_desk_digest_and_the_contents_print_the_same_page() -> None:
-    """The cover's desk digest and the contents agree: a desk starts where its material starts.
+def _sections_plan():
+    """A desk paper: one lead and three picks, the lead not first in its desk's ids."""
+    plan = editorial_of(features=dict.fromkeys(("a1", "a2", "a3", "a4"), "full"))
+    desks = [
+        DeskPlan(
+            desk_id=desk_id,
+            name=name,
+            format="briefing",
+            item_ids=ids,
+            usual_minutes=10,
+            given_minutes=10,
+            reasons=[Reason(kind="desk", code="desk.room", params={})],
+        )
+        for desk_id, name, ids in (
+            ("news", "News", ["a2", "a1"]),
+            ("local", "Local", ["a3", "a4"]),
+        )
+    ]
+    return plan.model_copy(update={"desks": desks})
 
-    The live day's News desk holds the lead (page 3) but not first in its `item_ids`, so the
-    digest's first-item read printed page 7 while the contents printed the minimum, page 3.
-    One helper answers both.
+
+def test_the_sections_cover_leads_with_one_display_story_then_ranked_picks() -> None:
+    """The owner's hierarchy: a display lead, numbered row picks, then one quiet desk line.
+
+    The live cover read as an inventory: masthead, summary, six same-weight desk-count lines,
+    then numbered stories. This fails while the desk digests print as six same-weight rows.
     """
-    desk = DeskPlan(
-        desk_id="news",
-        name="News",
-        format="briefing",
-        item_ids=["late", "lead", "early"],
-        usual_minutes=10,
-        given_minutes=10,
-        reasons=[Reason(kind="desk", code="desk.room", params={})],
+    plan = _sections_plan()
+    facts = {key: facts_of(key) for key in ("a1", "a2", "a3", "a4")}
+    style = load_style()
+    frame = next(one for one in style.frames if one.frame_id == "a4")
+    refs = {"a1": 3, "a2": 7, "a3": 9, "a4": 11, "_contents": 2}
+    page = cover_page(style, plan, facts, cuts_for(style), frame, refs=refs)
+    texts = [
+        (primitive, " ".join(line.text for line in primitive.lines))
+        for primitive in page.primitives
+        if primitive.type == "text"
+    ]
+    # A display lead: the plan's lead story, set at display weight, not a row.
+    display = [
+        (primitive, words)
+        for primitive, words in texts
+        if (primitive.size_px or 0) >= 38 and facts["a1"].title in words
+    ]
+    assert display, "the sections cover prints no display-weight lead"
+    # Ranked picks at row weight, numbered from 2.
+    picks = [
+        words
+        for primitive, words in texts
+        if primitive.group_id == "cover:list" and (primitive.size_px or 0) == 24
+    ]
+    assert picks and all(words.split()[0].isdigit() for words in picks), picks
+    # One quiet furniture line for the desks, and no same-weight desk row.
+    desk_lines = [words for _primitive, words in texts if words.startswith("Desks ")]
+    assert len(desk_lines) == 1, desk_lines
+    assert "News 2" in desk_lines[0], desk_lines[0]
+    tall_desk = [
+        words
+        for primitive, words in texts
+        if (primitive.size_px or 0) >= 24 and "News" in words
+    ]
+    assert tall_desk == [], tall_desk
+
+
+def test_a_phone_sections_cover_demotes_the_lead_when_its_title_cannot_fit() -> None:
+    """A narrow frame: the display lead gives way to the compact block, with a reason."""
+    plan = _sections_plan()
+    long_title = "A universal cross-site scripting hole " * 12
+    facts = {key: facts_of(key) for key in ("a1", "a2", "a3", "a4")}
+    facts["a1"] = facts["a1"].model_copy(update={"title": long_title})
+    style = load_style()
+    phone = next(one for one in style.frames if one.frame_id == "phone")
+    page = cover_page(
+        style,
+        plan,
+        facts,
+        cuts_for(style),
+        phone,
+        refs={"a1": 3, "a2": 7, "a3": 9, "a4": 11, "_contents": 2},
     )
-    plan = _plan().model_copy(update={"lead": "late", "desks": [desk]})
-    pages = {"late": 7, "lead": 3, "early": 9}
-    cover = " ".join(str(row) for row in layout_rows(LAYOUTS["sections"], plan, {}, pages))
-    assert "page 3" in cover, cover
-    assert "page 7" not in cover, cover
-    assert desk_pages(plan, pages) == {"news": 3}
+    assert page.finding is not None
+    assert page.finding.code == "fit.cover_lead_cut", page.finding
+    deepest = max(p.y_px + p.h_px for p in page.primitives if p.role != "folio")
+    assert deepest <= phone.height_px - 30, deepest
+
+
+def test_a_desk_starts_where_its_material_starts() -> None:
+    """The contents' desk page is the min over its items, not its first item's page."""
+    plan = _sections_plan()
+    pages = {"a2": 7, "a1": 3, "a3": 9, "a4": 11}
+    assert desk_pages(plan, pages) == {"news": 3, "local": 9}
 
 
 def test_the_six_covers_draw_six_different_shapes() -> None:

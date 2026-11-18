@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import re
 from typing import Annotated, Literal, Self
 
 from pydantic import AwareDatetime, Field, model_validator
@@ -376,6 +377,101 @@ DOMINANT_MIN_ASPECT = 0.95
 DOMINANT_MAX_ASPECT = 2.4
 DOMINANT_MIN_SHARPNESS = 0.35
 DOMINANT_MIN_CONTRAST = 0.15
+
+#: A contrast under this is a plate with no range: the frame loads and paints nothing.
+#: The contract states it because the refusal is the contract's law, and `contracts` may not
+#: reach into `app.core` ("The curated contracts stand alone"). It is the same number ingest
+#: measures against (`core.picture_quality.VOID_CONTRAST_AT`); a change there changes this.
+VOID_CONTRAST_AT = 0.28
+
+
+def _too_flat(contrast: float | None) -> bool:
+    """Whether a measured contrast says the picture is a void: the frame would paint nothing."""
+    return contrast is not None and contrast < VOID_CONTRAST_AT
+
+
+#: The widest source a page can ever take, in pixels: a picture past this states a size no
+#: plate draws (6.3x the a4 content measure of 646 px, 5.2x its 794 px page at 96 dpi), and it
+#: is the class ingest's 3 MB decode ceiling leaves unmeasured, because a file that big is
+#: always over the ceiling (DK0415).
+UNMEASURABLE_MAX_PX = 4096
+
+#: What a source's address says about a picture no cell may print: the writer's face. The alt
+#: text is the usual signal and the facts builder drops those (`facts.pictures`); the live day's
+#: headshot states no alt at all and says `…/chorus/author_profile_images/…` in its own path,
+#: and the cell printed a portrait of a man under a story about a robot dog.
+AUTHOR_IMAGE = re.compile(r"author[_/-]?profile|/authors?/|headshots?|byline", re.IGNORECASE)
+
+
+#: Why an item is not a still: the one fact that failed, as the code the page's `fit` record
+#: states (`fit.still_refused`'s `why`). A page that swapped a photograph for type says which
+#: refusal it took, because "the cell printed briefs" has five different causes.
+Refusal = Literal[
+    "no_picture",
+    "no_address",
+    "missing_file",
+    "author_image",
+    "void",
+    "beacon",
+    "unmeasured_past_ceiling",
+]
+
+
+def has_still(item: ItemFacts) -> bool:
+    """Whether an item states a still a page may draw: one that will paint something.
+
+    Five facts, and the rule is one sentence: an address that a page can print, a file the
+    run did not refuse (`Picture.missing`), a picture the desk measured as having range
+    (`picture_quality.too_flat`), one big enough to earn a frame (`is_beacon`, which also
+    refuses a letterbox band and a chrome address), and one the pipeline can vouch for
+    (`_drawable`). A headshot is not the story's picture (the owner's taste rule, 16 November).
+
+    Every selection path asks this one question, so the cover, a page zone and a desk cell
+    cannot disagree about whether a picture paints: Terra's r5 shoot found the frames empty
+    on the committed tree because three of these facts were never read, and the owner's
+    review found the last one on page 6 (a 12 MB, 7300 px file that painted blank).
+
+    `refusal_of` answers the record's question and this one is its `None`, so the two cannot
+    disagree about which fact refused a picture.
+    """
+    return refusal_of(item) is None
+
+
+def refusal_of(item: ItemFacts) -> Refusal | None:
+    """Why this item's picture is not a still, or None when it is one.
+
+    The same five facts `has_still` reads, in the same order, each answered by name: the first
+    that fails is the refusal, so a headshot is never reported as a file the pipeline could not
+    measure. Nothing here decides whether to draw; it only names the decision `has_still` took.
+    """
+    picture = item.picture
+    if picture is None:
+        return "no_picture"
+    if not picture.url:
+        return "no_address"
+    if picture.missing:
+        return "missing_file"
+    if AUTHOR_IMAGE.search(picture.url):
+        return "author_image"
+    if _too_flat(picture.contrast):
+        return "void"
+    if is_beacon(picture.url, width=picture.px_w, height=picture.px_h):
+        return "beacon"
+    return None if _drawable(picture) else "unmeasured_past_ceiling"
+
+
+def _drawable(picture: Picture) -> bool:
+    """Whether the pipeline can vouch for the picture, or its size is one a plate takes.
+
+    A measured picture is one ingest decoded: it stated a sharpness or a contrast, so the
+    paper knows it paints. A picture with no stored measurement states only the size its
+    page carried, and the paper draws it **unless** that size is past what any page takes:
+    those are the files the 3 MB decode ceiling leaves unmeasured, and they paint blank
+    (the live day's `GettyImages-2298538124.jpg`, 7300x4867, 12 MB, page 6).
+    """
+    if picture.sharpness is not None or picture.contrast is not None:
+        return True
+    return max(picture.px_w or 0, picture.px_h or 0) <= UNMEASURABLE_MAX_PX
 
 
 def can_dominate(picture: Picture) -> bool:

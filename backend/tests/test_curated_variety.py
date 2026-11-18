@@ -108,7 +108,7 @@ CONSECUTIVE = {('quiet-2026-11-10', 'nopictures-2026-11-13'): 0.615, ('nopicture
 CONSECUTIVE_MEAN = 0.698
 
 #: Named pairs from the matrix, so a shift in one part of the corpus is named.
-PAIRS = {('days-heavy', 'days-reading'): 0.43, ('material-morning', 'material-weekend'): 0.682, ('quiet-2026-11-10', 'watching-2026-11-15'): 0.468, ('fullstory-2026-11-16', 'live-2026-11-16'): 0.396}
+PAIRS = {('days-heavy', 'days-reading'): 0.429, ('material-morning', 'material-weekend'): 0.682, ('quiet-2026-11-10', 'watching-2026-11-15'): 0.468, ('fullstory-2026-11-16', 'live-2026-11-16'): 0.396}
 
 
 @pytest.fixture(scope="module")

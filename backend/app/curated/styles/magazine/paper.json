@@ -160,15 +160,15 @@
     },
     "cover-date": {
       "cut": "fraunces-600-opsz44",
-      "size_px": 12,
-      "line_px": 16,
+      "size_px": 13,
+      "line_px": 17,
       "caps": true,
       "tracking_px": 1.0
     },
     "label": {
-      "cut": "newsreader-400-opsz16",
-      "size_px": 11,
-      "line_px": 18
+      "cut": "newsreader-600-opsz16",
+      "size_px": 12,
+      "line_px": 19
     },
     "picture-label": {
       "cut": "newsreader-400-opsz16",

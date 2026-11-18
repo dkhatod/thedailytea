@@ -25,6 +25,7 @@ from app.curated.critic.rhythm import (
     flatness,
     pacing_of,
     rhythm,
+    score,
     spreads_of,
 )
 from app.curated.styles import load_style
@@ -400,8 +401,17 @@ def test_two_pagefuls_are_a_tie_and_the_ratio_still_decides() -> None:
     pages = [
         page(
             n,
-            [text(content.x, head.bottom, w=content.w, h=height, words="a page", item_id=f"i{n}",
-                  block_index=0)],
+            [
+                text(
+                    content.x,
+                    head.bottom,
+                    w=content.w,
+                    h=height,
+                    words="a page",
+                    item_id=f"i{n}",
+                    block_index=0,
+                )
+            ],
             role="body",
             section="lead",
         )
@@ -426,3 +436,158 @@ def test_a_group_stamped_running_head_is_named_furniture() -> None:
     pieces = blocks_of(page(1, [head, body], role="body", section="lead"))
     assert [piece.item_id for piece in pieces] == ["lead-1"]
     assert all(piece.kind == "article" for piece in pieces)
+
+
+# --- the spread's entry (the owner's eye, 18 November) ---------------------------------
+
+
+def _hero(item_id: str, title_px: int, y: int = 107) -> list[Primitive]:
+    """A still across the measure with its title: the piece a reader's eye enters by."""
+    group = f"rundown:desk:news:{item_id}"
+    return [
+        picture(74, y, 646, 431).model_copy(
+            update={"item_id": item_id, "picture_item_id": item_id, "group_id": group}
+        ),
+        text(
+            74,
+            y + 435,
+            w=646,
+            h=title_px * 2,
+            role="title",
+            size=title_px,
+            words="The entry's title",
+            item_id=item_id,
+            group_id=group,
+        ),
+    ]
+
+
+def _lesser(item_id: str, title_px: int, *, still: int = 0) -> list[Primitive]:
+    """A second piece under the entry: its own title, and a still only if it states one."""
+    group = f"rundown:desk:news:{item_id}"
+    primitives = [
+        text(
+            74,
+            560,
+            w=322,
+            h=title_px * 4,
+            role="title",
+            size=title_px,
+            words="A lesser story",
+            item_id=item_id,
+            group_id=group,
+        )
+    ]
+    if still:
+        primitives.append(
+            picture(420, 560, 300, still).model_copy(
+                update={"item_id": item_id, "picture_item_id": item_id, "group_id": group}
+            )
+        )
+    return primitives
+
+
+def _spread_of(first: list[Primitive], second: list[Primitive]) -> Spread:
+    return spreads_of(
+        plan_of(
+            [
+                page(1, first, role="body", section="briefing"),
+                page(2, second, role="body", section="briefing"),
+            ]
+        )
+    )[0]
+
+
+def test_the_entry_is_the_largest_still_not_the_largest_box() -> None:
+    """The squint reads a still as one mass and prose as texture: the still is the entry."""
+    spread = _spread_of(
+        [*_hero("entry-1", 30), *_prose("lead-1", 74, 600, 12, w=646)],
+        [*_lesser("lesser-1", 18)],
+    )
+    entry = spread.entry
+    assert entry is not None
+    assert entry.item_id == "entry-1"
+    assert entry.picture_px == 646 * 431
+    assert entry.title_px == 30
+
+
+def test_a_lesser_piece_set_larger_than_the_entries_title_contests_it() -> None:
+    """The live day's pp. 5-6: a 646 px still titled 24 px under a 30 px rival headline."""
+    spread = _spread_of([*_hero("entry-1", 24)], [*_lesser("lesser-1", 30)])
+    assert spread.contested
+    assert rhythm(plan_of([page(1, _hero("entry-1", 24), role="body")])).clarity == 1.0
+
+
+def test_a_lesser_piece_that_steps_back_leaves_the_entry_uncontested() -> None:
+    """The same spread with the cast set under the entry's title: one place to start."""
+    spread = _spread_of([*_hero("entry-1", 30)], [*_lesser("lesser-1", 24)])
+    assert not spread.contested
+
+
+def test_a_second_still_at_the_entry_scale_contests_it() -> None:
+    """Two stills at one scale are two masses in the squint: the eye enters nowhere."""
+    spread = _spread_of([*_hero("entry-1", 30)], [*_lesser("lesser-1", 20, still=530)])
+    assert spread.contested
+
+
+def test_a_small_still_beside_the_entry_is_the_cast() -> None:
+    """A still far under the entry's frame is a cast piece, which is what a spread wants."""
+    spread = _spread_of([*_hero("entry-1", 30)], [*_lesser("lesser-1", 20, still=120)])
+    assert not spread.contested
+
+
+def test_the_judge_ranks_a_clear_entry_beside_the_pass_share() -> None:
+    """`score` is the judge `flow.compose` is handed: the pass share, then the finer readings."""
+    pageful = score(plan_of([page(1, [*_hero("entry-1", 30)], role="body")]), FRAME)
+    assert pageful[0] == 0.0, "one page that stops short of the foot fails the fill check"
+    assert pageful[1] == 1.0, "but the reader still knows where to start"
+    assert pageful[2] == 1.0
+    muddled = score(
+        plan_of(
+            [
+                page(1, [*_hero("entry-1", 24)], role="body", section="briefing"),
+                page(2, [*_lesser("lesser-1", 30)], role="body", section="briefing"),
+            ]
+        ),
+        FRAME,
+    )
+    assert muddled[0] == 0.0, "the fill check still fails the spread"
+    assert muddled[2] == 0.0, "and a lesser piece claims its entry"
+
+
+def test_the_live_days_fifth_spread_gives_the_reader_one_entry() -> None:
+    """The owner read pp. 5-6 of the live day and could not tell what to see first.
+
+    A probe of the real day, not a fixture: it walks the paper the engine composes today and
+    asks the judge the owner's question. The judge must name the entry (the still the eye goes
+    to) and say whether a rival claims it — before this change it could not see either number.
+    It skips when the private corpus is absent.
+    """
+    from app.curated.dev.review import CORPUS, real_day_plans
+    from app.curated.flow import compose, cuts_for
+
+    if not CORPUS.is_dir():
+        pytest.skip("the private corpus is absent")
+    style = load_style()
+    frame = next(one for one in style.frames if one.frame_id == "a4")
+    day = "live-2026-11-16-refetched-desks"
+    plans = {name: (plan, pool) for name, plan, pool in real_day_plans()}
+    assert day in plans, "the station composes the live day"
+    plan, pool = plans[day]
+    facts = {item.item_id: item for item in pool}
+    composed = compose(
+        style=style,
+        plan=plan,
+        facts=facts,
+        cuts=cuts_for(style),
+        frame_id="a4",
+        judge=score,
+    )
+    spread = next((one for one in spreads_of(composed, frame=frame) if one.pages == (5, 6)), None)
+    assert spread is not None, "the live day's fifth spread is measured"
+    entry = spread.entry
+    assert entry is not None and entry.picture_px > 0, "the entry is the still the eye goes to"
+    assert not spread.contested, (
+        "a 30 px headline on the facing page claimed the 24 px hero's entry (the owner's "
+        "'eyes darting everywhere'); the page now opens on one mass and its cast"
+    )

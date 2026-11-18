@@ -13,6 +13,7 @@ import pytest
 
 from app.core.picture_quality import VOID_CONTRAST_AT
 from app.curated.contracts.editorial import Feature
+from app.curated.contracts.facts import VOID_CONTRAST_AT as CONTRACT_VOID_CONTRAST_AT
 from app.curated.flow.book import cuts_for
 from app.curated.flow.compose_page import PageFiller
 from app.curated.flow.desks import has_still
@@ -38,6 +39,27 @@ def _photo(item_id: str = "i0", **measured: object):
 def test_a_measured_photograph_is_a_still() -> None:
     """The rule refuses what cannot paint; a measured photograph is not refused."""
     assert has_still(_photo())
+
+
+def test_a_picture_the_pipeline_never_measured_is_not_a_still() -> None:
+    """A 7300 px file the decode ceiling left unmeasured has no still (DK0415).
+
+    The live day's page 6 drew `GettyImages-2298538124.jpg` — 12 MB, 7300x4867, one of the
+    files past the 3 MB decode ceiling — and the owner saw an empty photo. The pipeline
+    never decoded it, so the paper has no evidence it paints, and the story prints type.
+    """
+    giant = _photo(px_w=7300, px_h=4867, aspect="7300:4867", sharpness=None, contrast=None)
+    assert not has_still(giant), "an unmeasured 7300 px file was drawn as a still"
+
+
+def test_the_contract_states_the_pipeline_s_void_threshold() -> None:
+    """The contract may not import `app.core`, so the threshold is stated twice: pinned here.
+
+    `contracts.facts` copies ingest's number because the curated contracts stand alone
+    (import-linter). A copy nothing reads together drifts: this assertion is what makes the
+    copy's promise ("a change there changes this") true.
+    """
+    assert CONTRACT_VOID_CONTRAST_AT == VOID_CONTRAST_AT
 
 
 def test_a_void_picture_is_not_a_still() -> None:

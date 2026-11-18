@@ -486,6 +486,15 @@ The selector names one lead. The lead takes the cover and the largest opener. Th
 features follow in a reading order that the editor sets for tempo. Importance and order
 are two separate outputs.
 
+**A sections cover prints that hierarchy, not an inventory.** The lead prints once at display
+size; the other ranked picks follow as numbered rows at row size; the desks print as one
+furniture line, naming the active desks with their counts and folding the quiet desks into the
+contents' own quiet sentence. A quiet desk gets no row and no count, because a count of nothing
+is inventory a reader does not need. *Check:* one primitive at display size carries the lead,
+every pick is a numbered row, and exactly one desk line prints. A frame that cannot hold the
+display block and the desk line together demotes the lead to row weight and states
+`fit.cover_lead_cut`, rather than buying display type with the end line.
+
 ### 12.3 Type
 
 One text face and one display face. The display face is of normal width and has numerals
@@ -793,13 +802,16 @@ reader may make any desk a digest.
 
 ### 14.7 The contents page
 
-The contents page lists desks, not items. One row for each desk: number, name, format, one
-line of what it holds, and its page. A desk that is empty prints **one line and no page**:
-`Listening — nothing new since Tuesday 10 November.` The line carries a structured reason
-(`desk/empty/no_new_items`, with the date of the last item) and the desk's room goes to the
-others. A desk with items but no room says `no_room` and its items go to "More". Below the
-list, the page prints the minutes for each desk and why (§14.4), and one note on why the
-order is the reader's.
+The contents page lists desks, not items. One row for each desk that has material: number,
+name, format, one line of what it holds, and its page. A desk that is empty prints **no row**;
+the quiet desks share one discreet furniture line (`Listening and Reading are quiet today`),
+built from each desk's structured reason (`desk/empty/no_new_items`, with the date of the
+last item), and the desk's room goes to the others. *(Owner, 18 November 2026: repeated
+empty rows read as placeholders and cost the reader attention they do not repay — index
+the active day, note the quiet once.)* A desk with items but no room says `no_room` and its
+items go to "More". Below the list, the page prints the minutes for each desk and why
+(§14.4), and one note on why the order is the reader's. A page ends with an intentional foot
+margin, preserved by cutting lower-priority rows, never by filling to the last pixel.
 
 ### 14.8 The editorial plan and the style
 
@@ -894,8 +906,12 @@ says that a reader proves it.
 ### The day's own material
 
 6. **A picture prints at its native width.** It is never upscaled. A still below 600 px is
-   inset on the page, not full-bleed.
-   *Check:* the box check proves the frame; `facts.picture_px` proves the size.
+   inset on the page, not full-bleed. A picture the pipeline cannot vouch for prints type
+   instead, and the page states which refusal it took: no address, a file the run refused, a
+   writer's headshot, a void, a beacon, or a source past 4096 px that the 3 MB decode ceiling
+   left unmeasured. The last is a size no plate draws, not a judgement about the file.
+   *Check:* the box check proves the frame; `facts.picture_px` proves the size; a page that
+   printed type where a still was asked for states `fit.still_refused` with the refusal's code.
 7. **A video lead carries the play mark and the length on the still.** No other line repeats
    the length. Its title steps back to 30 to 34 px, because the still is key art.
    *Check:* the picture primitive states `play` and `badge`. A second length on the page is a
@@ -942,7 +958,13 @@ says that a reader proves it.
 ### The judges
 
 - **`critic/rhythm.py`** reads the page plans. It applies rules 1, 3, 4 and 5 through the five
-  codes above. It is the outside judge of the composer.
+  codes above. It is the outside judge of the composer. It states three numbers, most important
+  first: the share of spreads that pass every check, the share whose reader can get in, and the
+  share whose entry no rival claims (clarity). The arrangement search ranks the first, then the
+  edition's cost, then the other two, so a clearer page never buys a looser one. The entry and
+  the clarity are stated and never failed: `Spread.entry` names the piece the eye enters by
+  (the largest still, else the largest block), and `Spread.contested` says whether a rival
+  still or a larger title claims it.
 - **The box check** reads the drawn page. It fails any element past the body box or the page
   box, on paper and on the phone pages.
 - **The squint test** blurs each page and measures dark masses against the page's own field. A

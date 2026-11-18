@@ -20,13 +20,23 @@ Every page number comes from `refs` and every count from the plan: the contents 
 the edition did, never a number a hand typed. Each row carries the item it names and the
 plan's `contents:list` group, so the parity rig can read the page without guessing.
 
-**A paper that prints desks lists the desks instead** (§14.7). One row a desk: its number,
-name, format, one line of what it holds and its page. A desk with nothing new prints one
-line and no page, with its structured reason (`no_new_items` with the date the plan states,
-or `no_room`). Below the list the page prints each desk's minutes of the sitting and the
-room reason it got them by (§14.4), then one note on why the order is the reader's. The
-same fit moves carry the desks list and the minutes below it, so a long desks edition still
-fits and says which move it used.
+**A paper that prints desks indexes the active day** (§14.7, owner 18 November 2026). One
+row a desk that has material: its number, name, format, one line of what it holds and its
+page. A desk with nothing new prints no row; the quiet desks share one discreet line, built
+from their `desk/empty/no_new_items` reasons. A desk with items but no room keeps its row
+and says `no_room`. Below the list the page prints each active desk's minutes of the
+sitting and the room reason it got them by (§14.4), then one note on why the order is the
+reader's. The same fit moves carry the desks list and the minutes below it; a page that
+would otherwise overflow condenses the why lines (`fit.contents_condensed`) before it
+drops a desk's detail or spills to a second page.
+
+**The page states the day's shape.** A desk paper's running head names how many desks are
+alive and how much there is to read (`3 desks · 43 min to read`), so a thin day reads as a
+quiet day and not as a shortfall (DK0414's rung 2).
+
+**The page ends with air.** `FOOT_AIR_PX` is the intentional foot margin: the flow's room
+ends 48 px above the foot, the rows spread to that edge, and the fit moves above keep the
+margin instead of filling to the last pixel (owner, 18 November 2026).
 """
 
 from __future__ import annotations
@@ -43,7 +53,7 @@ from app.curated.typeset import Cut
 
 from ..blocks import Part, height_of
 from ..pieces import item_words
-from .desk_contents import Row, Tail, desk_rows, desk_tail, item_of
+from .desk_contents import Row, Tail, desk_rows, desk_tail, item_of, shape, why_lines
 from .head import head, inset
 from .page import Owner, own, render, side_by_side, written
 from .words import count, edition_words, fact, group_label
@@ -53,10 +63,19 @@ from .words import count, edition_words, fact, group_label
 TIGHT = "fit.contents_tight"
 COLUMNS = "fit.contents_columns"
 CONTINUED = "fit.contents_continued"
+#: The move that cuts the minutes' why lines — the page's lowest-priority rows — before it
+#: drops a desk's detail or spills to a second page (§14.7's foot margin).
+CONDENSED = "fit.contents_condensed"
 FIT_STEP = 1
 
 #: The space above the index, in px (§7.1).
 INDEX_GAP_PX = 24
+
+#: The page's intentional foot margin, in px (§14.7, owner 18 November 2026): "a page ends
+#: with an intentional foot margin, preserved by cutting lower-priority rows, never by
+#: filling to the last pixel." Two body lines of a4 (19 px) and a little more on the phone;
+#: the fit moves below keep this air instead of spreading the last line onto the foot.
+FOOT_AIR_PX = 48
 
 
 def contents_pages(
@@ -79,14 +98,17 @@ def contents_pages(
     pages = dict(refs or {})
     if desk_pages is not None:
         pages.update({f"_desk:{desk}": page for desk, page in desk_pages.items()})
-    room = inset(style, frame, "contents").bottom_px - frame.margin_top_px
+    room = _room(style, frame)
     index = _index(style, plan, cuts, frame.content_px, pages, rundown_page, frame.type_scale)
     tail = desk_tail(style, plan, frame, cuts)
+    condensed = desk_tail(style, plan, frame, cuts, condensed=True) if plan.desks else tail
 
     full = _rows(
         style, plan, facts, cuts, frame.content_px, pages, "contents-row", frame.type_scale
     )
     if _fits(full, index, room, tail):
+        return [_page(style, plan, frame, cuts, n, full, index, pages, fit=[], tail=tail)]
+    if plan.desks and _fits(full, index, room, condensed):
         return [
             _page(
                 style,
@@ -97,44 +119,23 @@ def contents_pages(
                 full,
                 index,
                 pages,
-                fit=[],
-                tail=tail,
+                fit=[_move(CONDENSED, cuts=why_lines(plan))],
+                tail=condensed,
             )
         ]
-    if plan.desks:
-        listed = _rows(
-            style,
-            plan,
-            facts,
-            cuts,
-            frame.content_px,
-            pages,
-            "contents-row",
-            frame.type_scale,
-            empties=False,
-        )
-        if _fits(listed, index, room, tail):
-            return [
-                _page(
-                    style,
-                    plan,
-                    frame,
-                    cuts,
-                    n,
-                    listed,
-                    index,
-                    pages,
-                    fit=[],
-                    tail=tail,
-                )
-            ]
     tight = _rows(
         style, plan, facts, cuts, frame.content_px, pages, "contents-row-tight", frame.type_scale
     )
-    if _fits(tight, index, room, tail):
+    if not plan.desks and _fits(tight, index, room, tail):
         save = _saved(full, tight)
         move = _move(TIGHT, rows=len(tight), saved_px=save)
         return [_page(style, plan, frame, cuts, n, tight, index, pages, fit=[move], tail=tail)]
+    if plan.desks and _fits(tight, index, room, condensed):
+        save = _saved(full, tight)
+        moves = [_move(TIGHT, rows=len(tight), saved_px=save)]
+        if not _fits(tight, index, room, tail):
+            moves.append(_move(CONDENSED, cuts=why_lines(plan)))
+        return [_page(style, plan, frame, cuts, n, tight, index, pages, fit=moves, tail=condensed)]
 
     if len(frame.columns_px) >= 2:
         # A second column is the frame's own: a one-column frame (the phone) has none, so there
@@ -143,22 +144,27 @@ def contents_pages(
         narrow = _rows(
             style, plan, facts, cuts, column, pages, "contents-row-tight", frame.type_scale
         )
-        lower = _tail_height(tail) + height_of(index) + INDEX_GAP_PX
+        lower = _tail_height(condensed) + height_of(index) + INDEX_GAP_PX
         left, right = _split(narrow, max(room - lower, 0))
-        if (
-            right
-            and max(_height(left), _height(right))
-            + _tail_height(tail)
-            + height_of(index)
-            + INDEX_GAP_PX
-            <= room
-        ):
+        if right and max(_height(left), _height(right)) + lower <= room:
             move = _move(COLUMNS, rows=len(narrow), column_px=column)
             return [
-                _two_columns(style, plan, frame, cuts, n, left, right, index, pages, [move], tail)
+                _two_columns(
+                    style, plan, frame, cuts, n, left, right, index, pages, [move], condensed
+                )
             ]
 
-    tail_px = _tail_height(tail) + height_of(index) + (INDEX_GAP_PX if tail or index else 0)
+    # A continuation page still keeps the foot margin: the tail rides the last page only. The
+    # last page's tail is decided here, once: the room the split gives back and the tail it
+    # prints must be the same tail, or the last page prints why lines into the margin.
+    keeps_full_tail = not plan.desks or _fits([], index, room, tail)
+    chosen = tail if keeps_full_tail else condensed
+    extra = (
+        [_move(CONDENSED, cuts=why_lines(plan))]
+        if plan.desks and not keeps_full_tail
+        else []
+    )
+    tail_px = _tail_height(chosen) + height_of(index) + (INDEX_GAP_PX if chosen or index else 0)
     groups = _continued(tight, room, tail_px)
     move = _move(CONTINUED, pages=len(groups), rows=len(tight))
     return [
@@ -171,9 +177,9 @@ def contents_pages(
             group,
             index if offset == len(groups) - 1 else [],
             pages,
-            fit=[move],
+            fit=[move, *extra],
             continued=offset > 0,
-            tail=tail if offset == len(groups) - 1 else (),
+            tail=chosen if offset == len(groups) - 1 else (),
         )
         for offset, group in enumerate(groups)
     ]
@@ -235,8 +241,6 @@ def _rows(
     pages: Mapping[str, int],
     block: str,
     type_scale: TypeScale,
-    *,
-    empties: bool = True,
 ) -> list[Row]:
     """One rendered row a feature, in the block the form names, at the width it prints.
 
@@ -245,7 +249,7 @@ def _rows(
     its line and states its structured reason, and no page.
     """
     if plan.desks:
-        return desk_rows(style, plan, facts, cuts, width, pages, type_scale, empties=empties)
+        return desk_rows(style, plan, facts, cuts, width, pages, type_scale)
     read = {feature.item_id for feature in plan.features}
     out: list[Row] = []
     for number, item_id in enumerate((one for one in plan.order if one in read), start=1):
@@ -299,6 +303,11 @@ def _index(
         cuts,
         type_scale=type_scale,
     )
+
+
+def _room(style: Style, frame: Frame) -> int:
+    """The height the page may fill: its flow's room less the intentional foot margin (§14.7)."""
+    return inset(style, frame, "contents").bottom_px - frame.margin_top_px - FOOT_AIR_PX
 
 
 def _fits(rows: Sequence[Row], index: Sequence[Part], room: int, tail: Sequence[Tail] = ()) -> bool:
@@ -400,10 +409,11 @@ def _page(
     """One contents page: the rows down the page, what follows them, then the index at the foot.
 
     A feature list spreads its rows over the sheet (§5); a desk list spreads its rows and the
-    minutes that follow them, so the page ends full and no empty lower half apologises (§14.7).
+    minutes that follow them up to the flow's foot, which stops `FOOT_AIR_PX` above the page's
+    foot, so the page ends on an intentional margin and no lower half apologises (§14.7).
     """
     flow_top = frame.margin_top_px
-    room = inset(style, frame, "contents").bottom_px - flow_top
+    room = _room(style, frame)
     blocks = (
         [parts for _item_id, parts in rows]
         + [parts for _group_id, parts in tail]
@@ -496,6 +506,11 @@ def _head(
     """The running head: `In this edition`, or its continuation on the second page (§5)."""
     key = "contents.continued" if continued else "contents.head"
     words = style.labels.get(key, "In this edition, continued" if continued else "In this edition")
+    # A desk paper states the day's shape in its running head: how many desks are alive and
+    # how much there is to read, so a thin day reads as a quiet day, not a shortfall
+    # (DK0414's rung 2). The head has one slot, so the shape rides beside the page's name.
+    if plan.desks and not continued:
+        words = f"{words} · {shape(style, plan)}"
     return head(style, plan, frame, section=words, label=plan.label, cuts=cuts)
 
 

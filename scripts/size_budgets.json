@@ -210,7 +210,7 @@
   "backend/tests/test_contents_reservation.py": 133,
   "backend/tests/test_curated_editor.py": 719,
   "backend/tests/test_curated_facts.py": 875,
-  "backend/tests/test_curated_furniture.py": 1470,
+  "backend/tests/test_curated_furniture.py": 1476,
   "backend/tests/test_curated_sections.py": 720,
   "backend/tests/test_db.py": 193,
   "backend/tests/test_default_paper.py": 46,

@@ -11,14 +11,12 @@ module only says which block a format reads and what the desk's own front states
 
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime
 
-from app.core.picture_quality import too_flat
 from app.curated.contracts.editorial import DeskPlan, EditorialPlan
-from app.curated.contracts.facts import ItemFacts, is_beacon
+from app.curated.contracts.facts import ItemFacts, has_still
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
@@ -288,34 +286,9 @@ def paced_rows(
     return out
 
 
-#: What a source's address says about a picture no cell may print: the writer's face. The alt
-#: text is the usual signal and the facts builder drops those (`facts.pictures`); the live day's
-#: headshot states no alt at all and says `…/chorus/author_profile_images/…` in its own path,
-#: and the cell printed a portrait of a man under a story about a robot dog.
-AUTHOR_IMAGE = re.compile(r"author[_/-]?profile|/authors?/|headshots?|byline", re.IGNORECASE)
-
-
-def has_still(item: ItemFacts) -> bool:
-    """Whether an item states a still a page may draw: one that will paint something.
-
-    Four facts, and the rule is one sentence: an address that a page can print, a file the
-    run did not refuse (`Picture.missing`), a picture the desk measured as having range
-    (`picture_quality.too_flat`), and one big enough to earn a frame (`pictures.is_beacon`,
-    which also refuses a letterbox band and a chrome address). A headshot is not the story's
-    picture (the owner's taste rule, 16 November).
-
-    Every selection path asks this one question, so the cover, a page zone and a desk cell
-    cannot disagree about whether a picture paints: Terra's r5 shoot found the frames empty
-    on the committed tree because three of these four facts were never read.
-    """
-    picture = item.picture
-    if picture is None or not picture.url or picture.missing:
-        return False
-    if AUTHOR_IMAGE.search(picture.url):
-        return False
-    if too_flat(picture.contrast):
-        return False
-    return not is_beacon(picture.url, width=picture.px_w, height=picture.px_h)
+#: `has_still` lives in the contract layer beside `can_dominate` (`contracts.facts`), so every
+#: consumer asks one rule and none states its own; it is imported above with the other facts,
+#: and the name stays here for the flow's own callers.
 
 
 def watch_arrangement(
