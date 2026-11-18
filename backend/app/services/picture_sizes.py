@@ -180,6 +180,31 @@ def budget_for(http: httpx.AsyncClient) -> HeaderBudget:
     return HeaderBudget(_headers_from(http))
 
 
+def desk_for(http: httpx.AsyncClient) -> QualityBudget:
+    """One run's picture desk over the run's client: the decode is this module's business.
+
+    The measurements the page reads (`contrast`, `sharpness`, the file's own size) are stated
+    by a decode, and the ingest run is where a payload can get one: a stored version that was
+    never measured leaves the paper guessing whether its plate paints at all.
+    """
+    return QualityBudget(_whole_from(http))
+
+
+async def measure_changed(rows: list[dict[str, Any]], desk: QualityBudget) -> dict[str, int]:
+    """Measure the pictures on the rows a run is about to insert, and only those.
+
+    The same rule as `fill_changed`, for the same reason: an unchanged version's payload
+    already states what its pictures are, so a repeat costs nothing. Called after the header
+    pass, because a header that already stated a size keeps it (`_measured` never overwrites
+    a stated measurement, and a decode is the only thing that states quality).
+    """
+    for row in rows:
+        payload = row.get("payload")
+        if isinstance(payload, dict):
+            row["payload"], _filled = await desk.fill(payload)
+    return desk.stats()
+
+
 async def fill_changed(rows: list[dict[str, Any]], budget: HeaderBudget) -> dict[str, int]:
     """Record picture sizes on the rows a run is about to insert, and only those.
 

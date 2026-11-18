@@ -26,6 +26,7 @@ from typing import Literal
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts, can_dominate
+from app.curated.flow.desks import has_still
 
 #: A day that prints this many items or fewer is a quiet day: there is little to promise,
 #: so the cover prints its first rows and stops (the owner's quiet cover, plan §8.0). The
@@ -178,5 +179,11 @@ def _briefs(plan: EditorialPlan) -> int:
 
 
 def _can_dominate(lead: ItemFacts) -> bool:
-    """Whether the lead's picture can carry the cover, measured or not (contracts' answer)."""
-    return lead.picture is not None and can_dominate(lead.picture)
+    """Whether the lead's picture can carry the cover: it paints, and it is large enough.
+
+    Two questions, both from facts: `has_still` (a picture that will paint nothing never earns
+    a frame, whatever its size) and the contract's own `can_dominate` (a shape and a
+    measurement that hold half a page). A cover whose plate is a void or a spacer gets the
+    type cover instead (the owner's rule, 17 November).
+    """
+    return lead.picture is not None and has_still(lead) and can_dominate(lead.picture)

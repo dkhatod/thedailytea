@@ -21,13 +21,13 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
 from ..blocks import Part, aspect_of, height_of
+from ..desks import has_still
 from ..pairing import pairing_items
 from ..pieces import item_words, src_key
 from .covers import CoverLayout, choose_cover
 from .head import PageBox, print_box
 from .page import blank, other_features, own, render, stack, written
 from .rows import (
-    COVER_RUNDOWN_ROWS,
     feature_row_items,
     first_rows,
     layout_rows,
@@ -79,9 +79,11 @@ def cover_page(
     if plan.lead is None:
         return _rundown(style, plan, facts, cuts, frame, box, pages, n=n)
     lead = fact(facts, plan.lead)
-    if not layout.picture:
-        # A cover whose layout prints no picture: the fitter reads the facts, so the copy
-        # without a picture is how a layout says "type only" without a second code path.
+    if not layout.picture or not has_still(lead):
+        # A cover whose layout prints no picture, or whose lead's picture the facts refuse (a
+        # void, a spacer, a headshot): the fitter reads the facts, so the copy without a
+        # picture is how a layout says "type only" without a second code path. A frame that
+        # would paint nothing prints type instead (the owner's rule, 17 November).
         lead = lead.model_copy(update={"picture": None})
     room = box.height_px
     head = _head(style, plan, facts, frame, cuts)
@@ -359,6 +361,11 @@ def cover_holds_pairing(
 RUNDOWN_KEY = "_rundown"
 
 
+#: How many rundown rows a cover may ask for when its page has room: the fit loop cuts back
+#: to the measure, so this is a ceiling, not a count (§13: fill comes from the day's material).
+RUNDOWN_FILL_ROWS = 12
+
+
 def _rundown(
     style: Style,
     plan: EditorialPlan,
@@ -375,7 +382,8 @@ def _rundown(
     The page kit's cover order without a lead: the masthead and its date line, the edition's
     own statement, then the rundown's first rows in the cover's list style (title, source,
     minutes), the line that says where every other item is, and the minutes. The spare height
-    is spread as the other cover spreads it, so the page never ends in a void.
+    is the page's air above and below the block, so the street of rows keeps the style's own
+    glue and never floats apart (DK0392 measured the committed cover at 53/53/66 px).
     """
     head = _head(style, plan, facts, frame, cuts)
     opening = render(
@@ -388,7 +396,10 @@ def _rundown(
     )
     rows: list[list[Part]] = []
     listed: list[str] = []
-    for item_id in first_rows(plan, COVER_RUNDOWN_ROWS):
+    # The count is the measure's, not a fixed five: a tall cover fills with the day's own
+    # material (§13, "more rundown rows"), and the fit loop below cuts back to whatever the
+    # box holds, stating the cut. A day with fewer rows simply prints them all.
+    for item_id in first_rows(plan, RUNDOWN_FILL_ROWS):
         item = fact(facts, item_id)
         rows.append(
             render(
@@ -418,16 +429,19 @@ def _rundown(
     # The rows are the only part of this cover that may give way: the masthead, the date line
     # and the statement are the edition's name. A narrow frame prints fewer teasers and says so.
     finding: Reason | None = None
+    asked = len(rows)
     while rows and height_of(parts) > box.height_px:
         rows.pop()
         listed.pop()
         finding = Reason(
             kind="limit",
             code="fit.cover_rundown_cut",
-            params={"rows": len(rows), "asked": COVER_RUNDOWN_ROWS},
+            params={"rows": len(rows), "asked": asked},
         )
         parts = stack([head, opening, *rows, more, minutes])
-    spread(parts, box.height_px)
+    # Air around the block, never between its rows: the rows are one street of type and the
+    # page breathes above and below it (DK0392 measured the committed cover at 53/53/66 px).
+    breathe(parts, len(head), box.height_px)
     owners = [
         *blank(head),
         *blank(opening),
@@ -655,3 +669,20 @@ def spread(parts: list[Part], available_px: int) -> None:
     extra = spare // len(parts)
     for index, part in enumerate(parts):
         parts[index] = replace(part, y_px=part.y_px + extra * index)
+
+
+def breathe(parts: list[Part], after: int, available_px: int) -> None:
+    """Give a rundown cover its spare height as air around the block, never between rows.
+
+    `spread` is right for a picture cover, whose parts may each take a breath. A rundown's
+    rows are one block of type glued at the style's spacing, and DK0392 measured the
+    committed cover at 53/53/66 px between rows the style glues at 6: the street read as
+    floating lines. So the spare goes half above the block's first row and half at the foot,
+    the way a printed cover breathes, and every row moves by the same amount.
+    """
+    spare = available_px - height_of(parts)
+    if spare <= 0 or len(parts) <= after:
+        return
+    above = spare // 2
+    for index in range(after, len(parts)):
+        parts[index] = replace(parts[index], y_px=parts[index].y_px + above)

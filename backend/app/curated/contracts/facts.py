@@ -14,6 +14,8 @@ facts document only ever states those values.
 
 from __future__ import annotations
 
+import base64
+import binascii
 from typing import Annotated, Literal, Self
 
 from pydantic import AwareDatetime, Field, model_validator
@@ -395,3 +397,135 @@ def can_dominate(picture: Picture) -> bool:
     if picture.contrast is not None and picture.contrast < DOMINANT_MIN_CONTRAST:
         return False
     return picture.sharpness is None or picture.sharpness >= DOMINANT_MIN_SHARPNESS
+
+#: How much longer than wide a picture may be and still be a picture. Every address on the
+#: six private days beyond eight times is a section rule or a divider (a 750x10 stripe, a
+#: 1503x65 band under a heading, a 1150x36 rule); no photograph on any day reaches 6:1. A
+#: band cannot be drawn as a plate, so it is not a picture (DK0402).
+BAND_RATIO = 8
+
+#: The smallest picture the paper draws. At or below this on either side it is not a
+#: picture: a beacon, an avatar, an icon, a widget's frame, or a divider banner that stands
+#: for nothing on a sheet of newsprint. Measured against the corpus: every stated size in
+#: the 32 to 64 band on the six private days is one of those (19 cases: 40x40 comment and
+#: identicon frames, 50x50 face thumbs, 60x60 GitHub avatars, 1456x63 or 1503x65 dividers),
+#: and no real photograph states one (`facts/pictures.is_beacon`, DK0402).
+MIN_PICTURE_PX = 64
+
+#: The addresses a web page carries to count a reader, not to show them anything. One
+#: closed list, matched on the whole address: a path label (`/pixel`, `noscript.gif`,
+#: `p.gif`), a well-known analytics host, or a tracking query (`?tr=`).
+BEACON_HOSTS = (
+    "google-analytics.com",
+    "googletagmanager.com",
+    "simpleanalyticscdn.com",
+    "scorecardresearch.com",
+    "quantserve.com",
+    "chartbeat.com",
+    "doubleclick.net",
+    "facebook.com/tr",
+)
+BEACON_LABELS = (
+    "pixel",
+    "noscript.gif",
+    "transparent.gif",
+    "spacer.gif",
+    "/tr",
+    "/collect",
+    "/beacon",
+    "/hit",
+)
+BEACON_QUERIES = ("?tr=", "&tr=", "utm_")
+
+#: What a page draws as a mark for something else: an avatar, a logo, an icon, a badge, a
+#: placeholder frame for a widget that never loaded (DK0402 measured all of these on the
+#: stored bodies: gravatar and GitHub avatars, a site's `.svg` logotype, app-store badges,
+#: the comment form's 40x40 "firework-loading" frame with red dots).
+FURNITURE_LABELS = (
+    "avatar/",
+    "/avatar",
+    "avatars.",
+    "identicon",
+    "gravatar",
+    "favicon",
+    "s2/favicons",
+    "logo",
+    "logotype",
+    "wordmark",
+    "badge.svg",
+    "/badges/",
+    "icons/",
+    "/icon-",
+    "loading",
+    "loader",
+    "placeholder",
+    "spinner",
+    "1x1",
+    "blank.gif",
+    "b.gif",
+    "spacer",
+)
+
+
+def is_beacon(
+    url: str | None,
+    *,
+    width: int | None = None,
+    height: int | None = None,
+    min_px: int = MIN_PICTURE_PX,
+) -> bool:
+    """Whether this picture is not a picture: a counter, an icon, an avatar, a placeholder.
+
+    Four facts, and any one of them is enough (DK0377 measured the first on a real day:
+    a 1x1 analytics GIF inside a story body, which the proxy refused and the plan still
+    drew as an empty box; DK0402 measured the rest on the stored bodies):
+
+    - **A stated size under the minimum.** `min_px` (32 for a card picture, 64 for one
+      inside a stored body) on either side is not a picture on a sheet of newsprint. A
+      picture that states no size is *not* furniture: the builder never guesses a
+      measurement it does not have (`ingest` states one).
+    - **An address on the list.** One closed list in this module, matched against the
+      whole address, so a path label, an analytics host or a tracking query all count,
+      and so does a favicon service, an avatar endpoint, a logotype or a badge.
+    - **A 1x1 data URI.** An inline address is never a story's picture, and a 1x1 one is
+      the oldest beacon there is.
+    """
+    if width and height and min(width, height) <= min_px:
+        return True
+    if width and height and max(width, height) >= min(width, height) * BAND_RATIO:
+        return True
+    if not isinstance(url, str) or not url.strip():
+        return False
+    address = url.strip().casefold()
+    if address.startswith("data:"):
+        # An inline address is measured from its own header: a header we cannot read is a
+        # picture the paper cannot cache, resize or route, so it is not a picture here.
+        pixels = data_uri_px(address)
+        return pixels is None or min(pixels) <= min_px
+    if any(host in address for host in BEACON_HOSTS):
+        return True
+    if any(label in address for label in BEACON_LABELS):
+        return True
+    if any(label in address for label in FURNITURE_LABELS):
+        return True
+    return any(query in address for query in BEACON_QUERIES)
+
+
+def data_uri_px(uri: str) -> tuple[int, int] | None:
+    """The size a `data:` image states in its own header, for PNG and GIF.
+
+    Two formats only, and both read from the first bytes: a PNG's `IHDR` and a GIF's
+    logical screen. Anything else, an unreadable body, or a non-base64 payload is `None`.
+    """
+    header, _, payload = uri.partition(",")
+    if not payload or "base64" not in header:
+        return None
+    try:
+        raw = base64.b64decode(payload[:64] + "=" * (-len(payload[:64]) % 4), validate=False)
+    except (ValueError, binascii.Error):
+        return None
+    if raw.startswith(b"\x89PNG\r\n\x1a\n") and len(raw) >= 24:
+        return int.from_bytes(raw[16:20], "big"), int.from_bytes(raw[20:24], "big")
+    if raw[:6] in (b"GIF87a", b"GIF89a") and len(raw) >= 10:
+        return int.from_bytes(raw[6:8], "little"), int.from_bytes(raw[8:10], "little")
+    return None

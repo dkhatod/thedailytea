@@ -121,7 +121,16 @@ def is_void(quality: Quality) -> bool:
     hold a page. It is not `missing` — the bytes are there and decode — so the picture keeps
     its place in the facts and the page decides whether it may lead.
     """
-    return quality.contrast < VOID_CONTRAST_AT
+    return too_flat(quality.contrast)
+
+
+def too_flat(contrast: float | None) -> bool:
+    """`is_void` for a fact that carries the number alone, which is what the page has.
+
+    A consumer reads `Picture.contrast` from the facts, not a `Quality`: the same rule, so
+    the desk's verdict and the page's refusal cannot drift apart.
+    """
+    return contrast is not None and contrast < VOID_CONTRAST_AT
 
 
 def _grey(image: object) -> object:

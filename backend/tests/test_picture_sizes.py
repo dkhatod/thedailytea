@@ -329,3 +329,110 @@ async def test_a_picture_a_run_reads_twice_is_not_stated_missing() -> None:
     assert "missing" not in first["image"]
     assert second["image"] == {"url": "https://example.test/one.png"}
     assert answers.asked == 1, "one address costs one decode in a run"
+
+
+@pytest.mark.asyncio()
+async def test_an_ingest_run_measures_the_versions_it_inserts() -> None:
+    """The desk reaches the build path: a changed row's picture is measured before it lands.
+
+    The facts the paper composes from are the stored payloads, so a measurement that never
+    reaches a row is a fact the page does not have (DK0402 round 10: the corpus days' facts
+    carried no contrast at all, because `record_quality` had no caller on ingest).
+    """
+    import datetime as dt
+    import uuid
+
+    from app.services.ingest_store import store_batch
+
+    class Pool:
+        """Only what `store_batch` asks a pool: identity, latest hash, the insert."""
+
+        def __init__(self) -> None:
+            self.written: list[dict] = []
+
+        async def resolve_item_ids(self, source_id, external_ids):
+            return {name: f"item-{name}" for name in external_ids}
+
+        async def latest_hashes(self, item_ids):
+            return {}
+
+        async def insert_versions(self, rows):
+            self.written.extend(rows)
+
+    class Decoding:
+        def __init__(self) -> None:
+            self.asked: list[str] = []
+
+        async def __call__(self, url: str) -> Decoded:
+            self.asked.append(url)
+            return Decoded(tiny_png())
+
+    photos = Decoding()
+    pool = Pool()
+    row = {
+        "external_id": "one",
+        "type": "article",
+        "schema_version": "1",
+        "title": "One",
+        "url": "https://example.test/one",
+        "canonical_url": None,
+        "canonical_url_version": None,
+        "published_at": None,
+        "payload": {"image": {"url": "https://example.test/lead.png"}},
+        "content_hash": "hash-1",
+        "content_hash_version": 3,
+    }
+    await store_batch(
+        pool,
+        uuid.uuid4(),
+        [row],
+        dt.datetime.now(dt.UTC),
+        desk=QualityBudget(photos),
+    )
+    assert photos.asked == ["https://example.test/lead.png"], "the desk never read the picture"
+    image = pool.written[0]["payload"]["image"]
+    assert image["sharpness"] is not None and image["contrast"] is not None
+    assert (image["width"], image["height"]) == (160, 120)
+
+
+@pytest.mark.asyncio()
+async def test_a_row_that_is_not_inserted_costs_no_decode() -> None:
+    """An unchanged version already states what its pictures are: the desk reads nothing."""
+
+    class Pool:
+        def __init__(self) -> None:
+            self.written: list[dict] = []
+
+        async def resolve_item_ids(self, source_id, external_ids):
+            return {name: f"item-{name}" for name in external_ids}
+
+        async def latest_hashes(self, item_ids):
+            return {"item-one": "hash-1"}
+
+        async def insert_versions(self, rows):
+            self.written.extend(rows)
+
+    async def fetch(url: str) -> Decoded:
+        raise AssertionError("an unchanged version was decoded again")
+
+    import datetime as dt
+    import uuid
+
+    from app.services.ingest_store import store_batch
+
+    pool = Pool()
+    row = {
+        "external_id": "one",
+        "type": "article",
+        "schema_version": "1",
+        "title": "One",
+        "url": "https://example.test/one",
+        "canonical_url": None,
+        "canonical_url_version": None,
+        "published_at": None,
+        "payload": {"image": {"url": "https://example.test/lead.png"}},
+        "content_hash": "hash-1",
+        "content_hash_version": 3,
+    }
+    await store_batch(pool, uuid.uuid4(), [row], dt.datetime.now(dt.UTC), desk=QualityBudget(fetch))
+    assert pool.written == []

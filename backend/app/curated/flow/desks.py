@@ -16,8 +16,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime
 
+from app.core.picture_quality import too_flat
 from app.curated.contracts.editorial import DeskPlan, EditorialPlan
-from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.facts import ItemFacts, is_beacon
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
@@ -281,15 +282,26 @@ AUTHOR_IMAGE = re.compile(r"author[_/-]?profile|/authors?/|headshots?|byline", r
 
 
 def has_still(item: ItemFacts) -> bool:
-    """Whether an item states a still a page may draw.
+    """Whether an item states a still a page may draw: one that will paint something.
 
-    An address, a file that was not refused (`Picture.missing`), and not the writer's face: a
-    headshot is not the story's picture (the owner's taste rule, 16 November).
+    Four facts, and the rule is one sentence: an address that a page can print, a file the
+    run did not refuse (`Picture.missing`), a picture the desk measured as having range
+    (`picture_quality.too_flat`), and one big enough to earn a frame (`pictures.is_beacon`,
+    which also refuses a letterbox band and a chrome address). A headshot is not the story's
+    picture (the owner's taste rule, 16 November).
+
+    Every selection path asks this one question, so the cover, a page zone and a desk cell
+    cannot disagree about whether a picture paints: Terra's r5 shoot found the frames empty
+    on the committed tree because three of these four facts were never read.
     """
     picture = item.picture
     if picture is None or not picture.url or picture.missing:
         return False
-    return not AUTHOR_IMAGE.search(picture.url)
+    if AUTHOR_IMAGE.search(picture.url):
+        return False
+    if too_flat(picture.contrast):
+        return False
+    return not is_beacon(picture.url, width=picture.px_w, height=picture.px_h)
 
 
 def watch_arrangement(
@@ -572,9 +584,7 @@ def more(
     panel still prints every source where a list belongs (`flow/furniture/end.py`).
     """
     own = [
-        entry
-        for entry in plan.rundown_more
-        if entry.desk_id == desk.desk_id and entry.count > 0
+        entry for entry in plan.rundown_more if entry.desk_id == desk.desk_id and entry.count > 0
     ]
     if not own:
         return []

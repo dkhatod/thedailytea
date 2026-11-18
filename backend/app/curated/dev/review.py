@@ -72,6 +72,13 @@ CORPUS = ROOT / "harness-local" / "corpus" / "real"
 #: The same days re-fetched with their full stories (DK0395's live capture). Untracked.
 REFETCHED = ROOT / "harness-local" / "corpus" / "refetched"
 
+#: Measured copies of the captured days: a capture predates ingest's picture desk, so this
+#: directory holds the same days after a run measured their pictures (`contrast`, the file's
+#: own size). `TDT_MEASURED_CORPUS` points somewhere else. Untracked, and possibly absent.
+MEASURED = Path(
+    os.environ.get("TDT_MEASURED_CORPUS") or ROOT / "harness-local" / "corpus" / "measured"
+)
+
 #: The owner's answer key, when he has saved one.
 ANSWER_KEY = ROOT / "harness-local" / "answer-key" / "answers.json"
 
@@ -504,6 +511,17 @@ def real_day_plans() -> Sequence[tuple[str, EditorialPlan, list[ItemFacts]]]:
     ]
 
 
+def measured_day(path: Path, measured: Path | None = None) -> Path:
+    """The measured copy of a captured day when one exists, else the capture itself.
+
+    The pinned captures under `harness-local/corpus/real/` are not rewritten (the standing
+    trap): a run that measures a day writes the same name to `measured`, and the build
+    prefers it, so the page composes from facts that state what its pictures are.
+    """
+    copy = (measured if measured is not None else MEASURED) / path.name
+    return copy if copy.is_file() else path
+
+
 def _corpus_plans(
     directory: Path, *, tag: str, desks: bool
 ) -> Sequence[tuple[str, EditorialPlan, list[ItemFacts]]]:
@@ -512,7 +530,7 @@ def _corpus_plans(
         return []
     days = []
     for path in sorted(directory.glob("*.json")):
-        document = json.loads(path.read_text())
+        document = json.loads(measured_day(path).read_text())
         pool = _real_pool(document["items"])
         name = f"{document['name']}{tag}"
         plan = edit(

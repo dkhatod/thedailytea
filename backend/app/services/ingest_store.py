@@ -17,7 +17,7 @@ from typing import Any
 from app.composition.versions import content_hash, should_insert_version
 from app.core.sources.canonical import CANONICAL_URL_VERSION, canonical_url
 from app.repositories.pool import PoolRepository
-from app.services.picture_sizes import HeaderBudget, fill_changed
+from app.services.picture_sizes import HeaderBudget, QualityBudget, fill_changed, measure_changed
 
 # `content_hash_version` on item_versions: bump when STABLE_FIELDS changes.
 # 3: `paywall` joined the allowlist (docs/adr/0070). A claim that changes
@@ -63,13 +63,17 @@ async def store_batch(
     rows: list[dict[str, Any]],
     fetched_at: dt.datetime,
     pictures: HeaderBudget | None = None,
+    desk: QualityBudget | None = None,
 ) -> int:
     """Write the run's changed versions; returns how many were appended.
 
     Three round trips for the whole run: resolve every identity, read every
     latest hash, insert the changed versions in one executemany. The version
     diff is `should_insert_version` from `app.composition.versions`, the same
-    rule the per-item path used.
+    rule the per-item path used. `pictures` states sizes from a range read;
+    `desk` measures what a picture is from the file itself, which is the only
+    path that states its `contrast` — the fact the page needs to tell a plate
+    that paints from one that does not (DK0402).
     """
     if not rows:
         return 0
@@ -86,5 +90,9 @@ async def store_batch(
     if pictures is not None:
         # Only the rows about to be inserted: an unchanged item already states its sizes.
         await fill_changed(changed, pictures)
+    if desk is not None:
+        # And only after the sizes: a decode states the file's own size too, but never a size
+        # the header already stated, so the two passes cannot disagree about one picture.
+        await measure_changed(changed, desk)
     await pool.insert_versions(changed)
     return len(changed)

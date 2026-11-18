@@ -35,7 +35,7 @@ from app.repositories.pool import PoolRepository
 from app.repositories.sources import SourceRepository
 from app.services.clock import utcnow
 from app.services.ingest_store import store_batch, version_row
-from app.services.picture_sizes import budget_for
+from app.services.picture_sizes import budget_for, desk_for
 
 logger = logging.getLogger("app.ingest")
 
@@ -235,7 +235,7 @@ async def run_ingest(
         outcome = await _call_plugin(plugin, context, config)
         await _save_plugin_state(sources, source_id, context.state)
 
-    seen = new = invalid = 0
+    seen = new = invalid = decodes = 0
     error_code: str | None = None
     error_detail: str | None = None
     if isinstance(outcome, TypedFailure):
@@ -244,11 +244,13 @@ async def run_ingest(
     else:
         fetched_at = now()
         # Valid, run-deduped items ready for the pool: three round trips for the whole run
-        # (see `_store_batch`), plus one header read per unsized picture. The per-item
-        # semantics (validity, first-wins dedupe, version diff) are unchanged.
+        # (see `store_batch`), plus one header read per unsized picture and one whole-file
+        # decode per picture a reader will see (`MAX_QUALITY_PER_RUN` a run, one per address).
+        # The per-item semantics (validity, first-wins dedupe, version diff) are unchanged.
         rows: list[dict[str, Any]] = []
         external_ids: set[str] = set()
         pictures = budget_for(http)
+        desk = desk_for(http)
         declared = set(plugin.manifest.produces) if plugin is not None else set()
         for raw in outcome:
             seen += 1
@@ -260,7 +262,8 @@ async def run_ingest(
                 continue  # the feed listed the same entry twice
             external_ids.add(external_id)
             rows.append(version_row(raw))
-        new = await store_batch(pool, source_id, rows, fetched_at, pictures)
+        new = await store_batch(pool, source_id, rows, fetched_at, pictures, desk)
+        decodes = desk.stats()["decodes"]
         status = "partial" if invalid else "ok"
 
     await pool.finish_run(
@@ -276,14 +279,13 @@ async def run_ingest(
     )
     await sources.record_outcome(source_id, ok=status != "failed")
     logger.info(
-        "ingest source=%s status=%s error=%s seen=%d new=%d invalid=%d",
+        "ingest source=%s status=%s error=%s seen=%d new=%d invalid=%d decodes=%d",
         source_id,
         status,
         error_code,
         seen,
         new,
         invalid,
+        decodes,
     )
     return IngestResult(source_id, status, error_code, seen, new, invalid)
-
-
