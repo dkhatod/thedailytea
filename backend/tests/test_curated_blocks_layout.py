@@ -326,6 +326,29 @@ def test_the_writer_places_a_block_s_part_where_the_block_put_it() -> None:
     assert depth == 136 + height_of(parts)
 
 
+def test_a_column_picture_keeps_its_stated_gap_above_a_display_title() -> None:
+    """The 12 px under a 1-column picture survives a part that prints nothing (r9 pp14-15).
+
+    The `preview` card — the block a one-column feature prints — states picture, then the
+    series label 12 px below it, then the display title. A source that states no series
+    leaves that label with no words: `_text` returns nothing, and `_place` dropped the empty
+    part together with its glue, so the picture's bottom met the title at 0 px on the
+    owner's live day (a4 p15: picture y=107 h=204, title y=311). The glue is the space
+    between the picture and the title, not the label's own property, so the title starts
+    12 px under the picture on both frames.
+    """
+    from app.curated.flow.pieces import item_words
+
+    item = picture_item()
+    values = item_words(STYLE, item.model_copy(update={"series": None}))
+    for width in (306, 342):  # a4's one column, and the phone's
+        parts = render(STYLE, "preview", BlockContext(values=values, item=item), width, CUTS)
+        picture = next(part for part in parts if part.type == "picture")
+        title = next(part for part in parts if part.role == "title")
+        gap_px = title.y_px - (picture.y_px + picture.height_px)
+        assert gap_px >= 12, f"the title meets the picture at {gap_px} px in {width} px"
+
+
 def test_shares_must_name_one_width_a_child() -> None:
     """A row whose shares do not match its children is refused when the style loads."""
     with pytest.raises(ValueError, match="shares"):

@@ -21,9 +21,10 @@ from app.curated.contracts.page_plan import BlockRef, Page, Primitive
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from . import compose_page
+from . import compose_page, paging
 from .blocks import Part, height_of
 from .columns import Item, fill_column
+from .crown import CrownedFiller
 from .driver import drive
 from .errors import FlowError
 from .fits import Growable, grow, share_gaps, share_px
@@ -57,10 +58,12 @@ class _PageState:
 
 @dataclass(frozen=True)
 class Poured:
-    """What a pour gives back: the pages, and the room the last one leaves."""
+    """What a pour gives back: the pages, the room the last one leaves, and what it crowned."""
 
     pages: list[Page]
     end_room_px: int
+    crowns: list[Reason] = field(default_factory=list)
+    """The crowned desk casts this pour printed, as `layout.desk_crowned` reasons."""
 
 
 #: Pages a pour may make for each item, beyond a fixed allowance. No real edition comes near
@@ -114,6 +117,8 @@ class _Pour:
         self.bottom = frame.height_px - frame.margin_bottom_px
         self.column_widths = list(frame.columns_px)
         self.pages: list[_PageState] = []
+        #: The crowned desk casts this pour printed, stated as `layout.desk_crowned` reasons.
+        self.crowns: list[Reason] = []
         self.page = _PageState(n=offset + 1, y=self.top)
 
     # --- the page -----------------------------------------------------------------
@@ -171,6 +176,18 @@ class _Pour:
         finally:
             self.column_widths = widths
 
+    def _state_crowns(self, filler: object) -> None:
+        """State every crown a department printed, once, as the edition's own reason.
+
+        The params come from the filler's own record (`CrownedFiller.stated`), which names
+        both items the crowned band printed: the lead it crowned and the companion whose
+        brief was cut, because a cut the reader sees is a cut the record names.
+        """
+        if not isinstance(filler, CrownedFiller):
+            return
+        for params in filler.stated():
+            self.crowns.append(Reason(kind="layout", code="layout.desk_crowned", params=params))
+
     def _columns_of(self, section: Section) -> list[int]:
         """The columns a section pours into: its own one block, or the frame's columns."""
         return [section.width_px] if section.width_px is not None else self.column_widths
@@ -180,7 +197,11 @@ class _Pour:
             # A page-format department is composed, not poured: the filler fills one page at a
             # time to the foot, and the pour gives it the page, its number and its head
             # (`flow/compose_page.py`, the owner's mixed-spread grammar §15).
-            compose_page.place(self, section, last=last)
+            if isinstance(section.pages, CrownedFiller):
+                # A crown stands on the spread's opener page, and only the pour numbers pages.
+                section.pages.page_number = lambda: self.page.n
+            paging.place(self, section, last=last)
+            self._state_crowns(section.pages)
             return None
         items, head = self._material(section)
         if section.groups:
@@ -693,7 +714,7 @@ def pour(
             default=frame.margin_top_px,
         )
         room = max(frame.height_px - frame.margin_bottom_px - deepest, 0)
-    return Poured(pages=pages, end_room_px=room)
+    return Poured(pages=pages, end_room_px=room, crowns=state.crowns)
 
 
 def _blocks_on(primitives: Sequence[Primitive], item_id: str) -> list[BlockRef]:

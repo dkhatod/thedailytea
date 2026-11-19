@@ -146,6 +146,28 @@ def cover_words(style: Style, plan: EditorialPlan) -> dict[str, str]:
     return words
 
 
+def lead_words(
+    style: Style,
+    plan: EditorialPlan,
+    lead: ItemFacts,
+    pages: Mapping[str, int],
+) -> dict[str, str]:
+    """The lead's words, with the label's section and page (§4, the cover lead's label).
+
+    `item.page` carries the word (`page 6`), so a page the plan did not resolve prints no
+    dangling `page`, and an unfilled slot prints nothing at all. The import is local so this
+    module never exposes a second `item_words` (the furniture's one home is `pieces`).
+    """
+    from ..pieces import item_words
+
+    page = pages.get(lead.item_id)
+    return {
+        **item_words(style, lead),
+        "item.section": section_of(style, plan, lead.item_id),
+        "item.page": f"page {page}" if page is not None else "",
+    }
+
+
 def edition_words(style: Style, plan: EditorialPlan) -> dict[str, str]:
     """The words the cover, the contents and the end panel print about the edition (§4)."""
     labels = style.labels

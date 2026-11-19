@@ -17,7 +17,7 @@ from app.curated.contracts.editorial import (
 from app.curated.contracts.facts import ItemFacts
 
 from .constants import BRIEFS_PER_DESK, RUNDOWN_ROWS, SITTING_MINUTES
-from .dedup import without_repeats
+from .dedup import REPEAT_RULE, without_repeats
 from .desks import DESK_IDS, desk_for
 from .modes import read_cost
 from .order import (
@@ -254,9 +254,22 @@ def make_desk_plan(edition: Edition) -> EditorialPlan:
             reasons.append(Reason(kind="desk", code=empty))
         if dropped_briefs.get(desk):
             reasons.append(Reason(kind="desk", code="brief_cap", params={"cap": brief_caps[desk]}))
-        merged_here = sum(1 for item_id in merged if membership[item_id] == desk)
+        merged_here = sorted(item_id for item_id in merged if membership[item_id] == desk)
         if merged_here:
-            reasons.append(Reason(kind="desk", code="duplicate", params={"count": merged_here}))
+            # The merge is the editor's, not the desk's, and it says what it did: the rule that
+            # made it and the item that stands for the story (the first one the reader would
+            # have met). A reader who disagrees can undo it from the reason alone.
+            reasons.append(
+                Reason(
+                    kind="editor",
+                    code="duplicate",
+                    params={
+                        "count": len(merged_here),
+                        "rule": REPEAT_RULE,
+                        "kept": ",".join(sorted({merged[item_id] for item_id in merged_here})),
+                    },
+                )
+            )
         name, fmt = DESK_META[desk]
         desks.append(
             DeskPlan(

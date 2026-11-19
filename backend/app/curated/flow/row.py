@@ -27,6 +27,11 @@ from .pieces import box_of, item_words
 #: The least lines a brief takes: a one-line brief is a label, not a brief (owner, 16 Nov).
 BRIEF_LINES = 2
 
+#: The most lines a closing row's standfirst may take, which is how the foot is copyfitted.
+#: A brief is a brief (rule 10 wants two full lines), and a page that prints twelve lines of
+#: one closes its foot by spending the sitting (`length.over_sitting` is the judge of that).
+MAX_BRIEF_LINES = 3
+
 #: The space between a cell's title, its brief and its foot, and between two cells (§7.1).
 CELL_GAP_PX = 6
 GUTTER_PX = 16

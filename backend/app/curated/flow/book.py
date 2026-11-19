@@ -25,7 +25,7 @@ from .desks import desk_page, has_still
 from .errors import FlowError
 from .furniture import contents_pages, cover_holds_pairing, cover_page, end_panel
 from .furniture.contents import contents_page_count
-from .furniture.covers import choose_cover, cover_shape, family_reason, lead_family
+from .furniture.covers import choose_cover, cover_shape, family_reason, is_quiet_day, lead_family
 from .furniture.end import Panel
 from .furniture.head import folio, head, inset
 from .pieces import length_label, pictures_of, src_key
@@ -47,6 +47,7 @@ def compose(
     cuts: Mapping[str, Cut] | None = None,
     frame_id: str = "a4",
     judge: Callable[[PagePlan, Frame], float | tuple[float, ...]] | None = None,
+    goodbye: str = "",
 ) -> PagePlan:
     """Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best.
 
@@ -69,6 +70,30 @@ def compose(
     if plan.desks:
         from . import arrange
 
+        def composed_at(
+            style: Style,
+            plan: EditorialPlan,
+            facts: Mapping[str, ItemFacts],
+            cuts: Mapping[str, Cut],
+            frame: Frame,
+            step: float,
+            arrangements: Mapping[str, str],
+            templates: Mapping[str, str],
+            crowns: Mapping[int, str] | None = None,
+        ) -> PagePlan:
+            return _compose_at(
+                style,
+                plan,
+                facts,
+                cuts,
+                frame,
+                step,
+                arrangements,
+                templates,
+                crowns,
+                goodbye=goodbye,
+            )
+
         return arrange.choose(
             style=style,
             plan=plan,
@@ -76,13 +101,13 @@ def compose(
             cuts=tables,
             frame=frame,
             steps=steps,
-            compose_at=_compose_at,
+            compose_at=composed_at,
             cost=_cost,
             judge=judge,
         )
     best: tuple[float, float, PagePlan] | None = None
     for step in steps:
-        composed = _compose_at(style, plan, facts, tables, frame, step)
+        composed = _compose_at(style, plan, facts, tables, frame, step, goodbye=goodbye)
         cost = _cost(composed, step, style, frame)
         if best is None or cost < best[0]:
             best = (cost, step, composed)
@@ -100,6 +125,8 @@ def _compose_at(
     step: float,
     arrangements: Mapping[str, str] | None = None,
     templates: Mapping[str, str] | None = None,
+    crowns: Mapping[int, str] | None = None,
+    goodbye: str = "",
 ) -> PagePlan:
     """One edition at one scale: every section poured, the front matter, the end panel.
 
@@ -107,7 +134,11 @@ def _compose_at(
     number depends on how many pages stand in front of the first body page: the count comes
     first, from a form that needs no page numbers, and sets the offset the pour starts at.
     """
-    has_contents = bool(plan.desks) or len(plan.features) > style.pages.contents.min_features
+    # A quiet day folds its front matter into the cover: no contents page, either frame
+    # (owner, capture 3057aeec), so the body begins on page 2.
+    has_contents = not is_quiet_day(plan) and (
+        bool(plan.desks) or len(plan.features) > style.pages.contents.min_features
+    )
     offset = 1 + (contents_page_count(style, plan, facts, tables, frame) if has_contents else 0)
     opener, stated = _opener_picture(plan, facts)
     # The cover holds a video lead's pairing or hands its items to the rundown; the pour needs
@@ -135,6 +166,7 @@ def _compose_at(
         pairing_on_cover=on_cover,
         arrangements=arrangements,
         templates=templates,
+        crowns=crowns,
         drawn=claimed,
     )
     poured = pour(
@@ -180,7 +212,7 @@ def _compose_at(
                 desk_pages=desk_pages(plan, pages),
             )
         )
-    body = _close(style, plan, facts, tables, frame, body)
+    body = _close(style, plan, facts, tables, frame, body, goodbye=goodbye)
     body = [_furnished(style, plan, facts, tables, frame, page) for page in body]
     front = [_furnished(style, plan, facts, tables, frame, page) for page in front]
     edition = _edition(plan, style)
@@ -188,6 +220,7 @@ def _compose_at(
     findings = [
         *_glyph_findings(built),
         *_layout_findings(built),
+        *poured.crowns,
     ]
     # The Look's lead family shapes the cover chooser; when it did, the plan says so
     # (`cover.family` or `cover.family_fallback`), never in prose (§2.10).
@@ -206,9 +239,7 @@ def _layout_findings(sections: Sequence[object]) -> list[Reason]:
     the section, so the edition states it beside its glyph, cover and arrangement reasons.
     """
     return [
-        reason
-        for section in sections
-        if (reason := getattr(section, "finding", None)) is not None
+        reason for section in sections if (reason := getattr(section, "finding", None)) is not None
     ]
 
 
@@ -400,6 +431,8 @@ def _close(
     cuts: Mapping[str, Cut],
     frame: Frame,
     body: list[Page],
+    *,
+    goodbye: str = "",
 ) -> list[Page]:
     """The end panel: on the room the last page leaves, or on a stock page of its own (§7.6).
 
@@ -412,9 +445,9 @@ def _close(
     last = body[-1]
     space = style.tokens.spacing_px[2]
     room = max(bottom(frame) - _deepest(last) - space, 0)
-    panel = _panel_that_fits(style, plan, facts, cuts, frame, room)
+    panel = _panel_that_fits(style, plan, facts, cuts, frame, room, goodbye=goodbye)
     if panel is None:
-        return _back_cover(style, plan, facts, cuts, frame, body)
+        return _back_cover(style, plan, facts, cuts, frame, body, goodbye=goodbye)
     # The panel is written from the frame's top edge, so move it to where it stands.
     top = _deepest(last) + space - _top(frame)
     body[-1] = last.model_copy(
@@ -427,6 +460,17 @@ def _close(
                     step=5,
                     code="fit.end_panel_closes_the_page",
                     params={"room_px": room, "form": panel.form, "panel_px": panel.height_px},
+                ),
+                *(
+                    [
+                        FitCode(
+                            step=5,
+                            code="fit.end_field",
+                            params={"field_px": panel.field_px},
+                        )
+                    ]
+                    if panel.field_px
+                    else []
                 ),
             ],
         }
@@ -441,6 +485,8 @@ def _panel_that_fits(
     cuts: Mapping[str, Cut],
     frame: Frame,
     room: int,
+    *,
+    goodbye: str = "",
 ) -> Panel | None:
     """The panel that stands in the room the last page leaves, or None for the back cover.
 
@@ -450,7 +496,7 @@ def _panel_that_fits(
     over the foot is not something a reader should ever see).
     """
     for ask in (room, _least_room(style)):
-        panel = end_panel(style, plan, facts, cuts, frame, room_px=ask)
+        panel = end_panel(style, plan, facts, cuts, frame, room_px=ask, goodbye=goodbye)
         if panel.height_px <= room:
             return panel
     return None
@@ -463,6 +509,8 @@ def _back_cover(
     cuts: Mapping[str, Cut],
     frame: Frame,
     body: list[Page],
+    *,
+    goodbye: str = "",
 ) -> list[Page]:
     """The panel on a page of its own, in the box a page with no running head may use.
 
@@ -470,7 +518,7 @@ def _back_cover(
     a back cover is the cover's twin (page kit §7.6, §7.7).
     """
     box = inset(style, frame, BACK_COVER)
-    panel = end_panel(style, plan, facts, cuts, frame, room_px=box.height_px)
+    panel = end_panel(style, plan, facts, cuts, frame, room_px=box.height_px, goodbye=goodbye)
     return [
         *body,
         Page(
@@ -489,7 +537,18 @@ def _back_cover(
                         "form": panel.form,
                         "panel_px": panel.height_px,
                     },
-                )
+                ),
+                *(
+                    [
+                        FitCode(
+                            step=5,
+                            code="fit.end_field",
+                            params={"field_px": panel.field_px},
+                        )
+                    ]
+                    if panel.field_px
+                    else []
+                ),
             ],
             primitives=_shift(panel.primitives, box.top_px - _top(frame)),
         ),

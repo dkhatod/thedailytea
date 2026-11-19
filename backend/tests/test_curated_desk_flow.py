@@ -247,3 +247,33 @@ def test_a_desk_prints_one_tail_line_and_the_end_panel_names_the_rest() -> None:
     assert len(tail) == 1, f"a desk prints one tail line, not {len(tail)}"
     printed = " ".join(line.text for part in tail[0].parts for line in part.lines)
     assert "15 more" in printed and "Source 0" in printed, printed
+
+
+def test_a_desks_tail_line_does_not_open_a_page_of_its_own() -> None:
+    """One `source, N more` row is not a page: the live day's a4 p11 stood at fill 0.09.
+
+    A composed desk cannot take the line on its measured pages, so the line is not printed:
+    the end panel names every source, and the edition states the choice.
+    """
+    pool = _pool()
+    plan = _desk_plan(*pool)
+    desk = next(one for one in plan.desks if one.item_ids)
+    plan = plan.model_copy(
+        update={
+            "rundown_more": [
+                RundownMore(
+                    source_id="src",
+                    source_name="Source",
+                    desk_id=desk.desk_id,
+                    count=15,
+                )
+            ]
+        }
+    )
+    by_id = {item.item_id: item for item in pool}
+    composed = compose(style=STYLE, plan=plan, facts=by_id)
+    for page in composed.pages:
+        texts = texts_of(page)
+        tail = [text for text in texts if text.endswith("more")]
+        assert not (tail and len(texts) == 1), f"page {page.n} prints the tail alone"
+    assert "layout.rundown_more_dropped" in [finding.code for finding in composed.findings]

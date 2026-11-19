@@ -53,7 +53,7 @@ from app.curated.typeset import Cut
 
 from ..blocks import Part, height_of
 from ..pieces import item_words
-from .desk_contents import Row, Tail, desk_rows, desk_tail, item_of, shape, why_lines
+from .desk_contents import QUIET, Row, Tail, desk_rows, desk_tail, item_of, shape, why_lines
 from .head import head, inset
 from .page import Owner, own, render, side_by_side, written
 from .words import count, edition_words, fact, group_label
@@ -66,6 +66,11 @@ CONTINUED = "fit.contents_continued"
 #: The move that cuts the minutes' why lines — the page's lowest-priority rows — before it
 #: drops a desk's detail or spills to a second page (§14.7's foot margin).
 CONDENSED = "fit.contents_condensed"
+
+#: The quiet page's stated field: the measured band between the index at the head and the
+#: minutes at the foot. A thin day never scatters arbitrary gaps; it holds one field whose
+#: height the page records (§12.4, round 9).
+QUIET_FIELD = "fit.contents_quiet_field"
 FIT_STEP = 1
 
 #: The space above the index, in px (§7.1).
@@ -159,11 +164,7 @@ def contents_pages(
     # prints must be the same tail, or the last page prints why lines into the margin.
     keeps_full_tail = not plan.desks or _fits([], index, room, tail)
     chosen = tail if keeps_full_tail else condensed
-    extra = (
-        [_move(CONDENSED, cuts=why_lines(plan))]
-        if plan.desks and not keeps_full_tail
-        else []
-    )
+    extra = [_move(CONDENSED, cuts=why_lines(plan))] if plan.desks and not keeps_full_tail else []
     tail_px = _tail_height(chosen) + height_of(index) + (INDEX_GAP_PX if chosen or index else 0)
     groups = _continued(tight, room, tail_px)
     move = _move(CONTINUED, pages=len(groups), rows=len(tight))
@@ -414,19 +415,33 @@ def _page(
     """
     flow_top = frame.margin_top_px
     room = _room(style, frame)
+    quiet = [(group, block) for group, block in tail if group == QUIET]
+    foot = [(group, block) for group, block in tail if group != QUIET]
     blocks = (
         [parts for _item_id, parts in rows]
-        + [parts for _group_id, parts in tail]
+        + [block for _group, block in quiet]
+        + [block for _group, block in foot]
         + ([list(index)] if index else [])
     )
     owners: list[Owner] = []
     for item_id, parts in rows:
         owners.extend(own(parts, item_of(item_id), "contents:list"))
-    for group_id, parts in tail:
+    for group_id, parts in quiet + foot:
         owners.extend(own(parts, None, group_id))
     if index:
         owners.extend(own(index, None, "contents:rundown"))
-    parts = _filled(blocks, room)
+    moves = list(fit)
+    natural = _height(rows) + _tail_height(tail) + height_of(index)
+    natural += INDEX_GAP_PX if blocks else 0
+    step = (room - natural) // max(len(blocks) - 1, 1)
+    if tail and not continued and step > 3 * frame.line_px:
+        # A thin day has two zones: the index at the head, the minutes and the order note at
+        # the foot, and one measured field between them. A page never scatters its spare room
+        # as arbitrary gaps (§12.4); the field it leaves is stated on the page.
+        parts, field = _two_zones(rows, quiet, foot, index, room)
+        moves.append(_move(QUIET_FIELD, field_px=field))
+    else:
+        parts = _filled(blocks, room)
     primitives, deepest = written(parts, frame, owners=owners, top_px=flow_top)
     return Page(
         n=n,
@@ -437,7 +452,7 @@ def _page(
             *primitives,
         ],
         refs=dict(pages),
-        fit=list(fit),
+        fit=moves,
         slack_px=_slack(style, frame, deepest),
     )
 
@@ -488,6 +503,44 @@ def _two_columns(
         refs=dict(pages),
         fit=list(fit),
     )
+
+
+def _two_zones(
+    rows: Sequence[Row],
+    quiet: Sequence[Tail],
+    foot: Sequence[Tail],
+    index: Sequence[Part],
+    room: int,
+) -> tuple[list[Part], int]:
+    """The thin page's composition: the index at the head, the apparatus at the foot.
+
+    Both zones keep the index's fixed step between their blocks; the field between them is the
+    one deliberate band, returned in px so the page can state it. `(parts, field_px)`.
+    """
+    parts: list[Part] = []
+    y = 0
+    for block in [one for _id, one in rows] + [one for _group, one in quiet]:
+        if y:
+            y += INDEX_GAP_PX
+        parts.extend(_moved(block, y))
+        y += height_of(block)
+    top_px = y
+    foot_px = sum(height_of(block) for _group, block in foot)
+    foot_px += INDEX_GAP_PX * max(len(foot) - 1, 0)
+    if index:
+        foot_px += height_of(index) + (INDEX_GAP_PX if foot else 0)
+    foot_top = max(room - foot_px, top_px)
+    # The field is measured in ink: the foot block's first line stands below its own top glue,
+    # and the reader sees that line, not the block's nominal edge.
+    lead = min((part.y_px for part in foot[0][1]), default=0) if foot else 0
+    field = max(foot_top + lead - top_px, 0)
+    y = foot_top
+    for _group, block in foot:
+        parts.extend(_moved(block, y))
+        y += height_of(block) + INDEX_GAP_PX
+    if index:
+        parts.extend(_moved(index, y))
+    return parts, field
 
 
 def _slack(style: Style, frame: Frame, deepest_px: int) -> int:

@@ -29,7 +29,7 @@ from app.curated.critic.rhythm import (
     spreads_of,
 )
 from app.curated.styles import load_style
-from tests.test_curated_critic_fixture import page, picture, plan_of, text
+from tests.test_curated_critic_fixture import page, picture, plan_of, rule, text
 
 #: The style and the A4 frame, for the fill check: the body box and the body line height are
 #: the style's data, and a page plan carries neither.
@@ -203,18 +203,60 @@ def test_a_flat_pacing_series_scores_flatter_than_a_varied_one() -> None:
 def _briefs(left_lines: int, right_lines: int) -> PagePlan:
     """Two briefs side by side, one row, `left_lines` and `right_lines` title lines tall."""
     (left, width), (right, right_width) = column_spans(FRAME)[:2]
-    briefs = [
-        text(left, 107, w=width, h=24 * left_lines, words="one", item_id="a1"),
-        text(right, 107, w=right_width, h=24 * right_lines, words="two", item_id="b1"),
+    primitives: list[Primitive] = []
+    for x, w, lines, item in (
+        (left, width, left_lines, "a1"),
+        (right, right_width, right_lines, "b1"),
+    ):
+        group = f"rundown:desk:news:{item}"
+        primitives += [
+            text(x, 107, w=w, h=24 * lines, words="one", item_id=item, group_id=group),
+            text(
+                x,
+                107 + 24 * lines,
+                w=w,
+                h=18,
+                role="credit",
+                words="a byline",
+                item_id=item,
+                group_id=group,
+            ),
+            rule(x, 107 + 24 * lines + 18, w=w, item_id=item, group_id=group),
+        ]
+    return plan_of([page(1, primitives, role="body", section="briefing")])
+
+
+def _tile_beside_a_brief_stack() -> PagePlan:
+    """A tall pictured cell beside a column of stacked briefs whose rules end together.
+
+    The live day's a4 p6: the picture cell and the column's *last* brief share one foot, while
+    the column's first brief starts at the picture's own top. A piece-level reading paired the
+    tall cell with that first brief and failed a page whose rules actually agree.
+    """
+    (left, width), (right, right_width) = column_spans(FRAME)[:2]
+    group = "rundown:desk:news:tile"
+    primitives: list[Primitive] = [
+        picture(left, 107, width, 204).model_copy(update={"group_id": group}),
+        text(left, 311, w=width, h=40, words="a picture's words", group_id=group),
+        text(left, 360, w=width, h=18, role="credit", words="a byline", group_id=group),
+        rule(left, 400, w=width, group_id=group),
     ]
-    bylines = [
-        text(x, 107 + 24 * lines, w=w, h=18, role="credit", words="a byline", item_id=item)
-        for x, w, lines, item in (
-            (left, width, left_lines, "a1"),
-            (right, right_width, right_lines, "b1"),
-        )
-    ]
-    return plan_of([page(1, [*briefs, *bylines], role="body", section="briefing")])
+    for index, top in enumerate((107, 190, 273)):
+        house = f"rundown:desk:news:{index}"
+        primitives += [
+            text(right, top, w=right_width, h=40, words="a brief", group_id=house),
+            text(
+                right,
+                top + 45,
+                w=right_width,
+                h=18,
+                role="label",
+                words="1 min",
+                group_id=house,
+            ),
+            rule(right, 400 if index == 2 else top + 64, w=right_width, group_id=house),
+        ]
+    return plan_of([page(1, primitives, role="body", section="briefing")])
 
 
 def _grid(item_count: int) -> PagePlan:
@@ -300,6 +342,12 @@ def test_two_briefs_of_three_and_four_title_lines_fail_misaligned() -> None:
     assert misaligned[0].params["bottom_px"] == 24
     assert misaligned[0].params["top_px"] == 0
     assert misaligned[0].params["byline_px"] == 24
+
+
+def test_a_tall_cell_beside_a_brief_stack_passes_the_alignment_check() -> None:
+    """The stack's own run ends on the tall cell's rule, so the row agrees (live a4 p6)."""
+    spread = spreads_of(_tile_beside_a_brief_stack())[0]
+    assert "rhythm.misaligned" not in spread.codes
 
 
 def test_equal_height_cells_pass_the_alignment_check() -> None:
@@ -556,12 +604,15 @@ def test_the_judge_ranks_a_clear_entry_beside_the_pass_share() -> None:
 
 
 def test_the_live_days_fifth_spread_gives_the_reader_one_entry() -> None:
-    """The owner read pp. 5-6 of the live day and could not tell what to see first.
+    """The owner read the live day and could not tell what to see first.
 
     A probe of the real day, not a fixture: it walks the paper the engine composes today and
-    asks the judge the owner's question. The judge must name the entry (the still the eye goes
-    to) and say whether a rival claims it — before this change it could not see either number.
-    It skips when the private corpus is absent.
+    asks the judge the owner's question. The judge must name the entry (the still the eye
+    goes to) and say whether a rival claims it — before this change it could not see either
+    number. The r10 closing row densified the paper (15 -> 13 pages: the day's spent columns
+    now close on a lone tall cell instead of air), so the still the eye goes to opens the
+    paper's first measured spread, pp. 3-4, and pp. 5-6 is the feature's own prose run — one
+    entry each, no rival on either. It skips when the private corpus is absent.
     """
     from app.curated.dev.review import CORPUS, real_day_plans
     from app.curated.flow import compose, cuts_for
@@ -583,11 +634,15 @@ def test_the_live_days_fifth_spread_gives_the_reader_one_entry() -> None:
         frame_id="a4",
         judge=score,
     )
-    spread = next((one for one in spreads_of(composed, frame=frame) if one.pages == (5, 6)), None)
-    assert spread is not None, "the live day's fifth spread is measured"
+    spread = next((one for one in spreads_of(composed, frame=frame) if one.pages == (3, 4)), None)
+    assert spread is not None, "the live day's first measured spread is measured"
     entry = spread.entry
     assert entry is not None and entry.picture_px > 0, "the entry is the still the eye goes to"
     assert not spread.contested, (
-        "a 30 px headline on the facing page claimed the 24 px hero's entry (the owner's "
-        "'eyes darting everywhere'); the page now opens on one mass and its cast"
+        "a rival mass claimed the still's entry (the owner's 'eyes darting everywhere'); "
+        "the page now opens on one mass and its cast"
     )
+    fifth = next((one for one in spreads_of(composed, frame=frame) if one.pages == (5, 6)), None)
+    assert fifth is not None, "the live day's fifth spread is measured"
+    assert fifth.entry is not None, "the feature's prose run still gives the reader one entry"
+    assert not fifth.contested, "and no rival claims it"

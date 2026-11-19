@@ -8,12 +8,17 @@ is the Coming up row's own block.
 
 The numbers it prints are computed from the whole pool; the three computed lines are named
 `numbers:<key>` so the critic can tell them apart.
+
+The close also states the paper's own forward look: `goodbye_words` composes the closing
+sentence from the schedule the service hands in, so the words live with the page that
+prints them and neither the service nor the review station has a second copy.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
+from datetime import datetime
 
 from app.curated.contracts.editorial import EditorialPlan, RundownMore
 from app.curated.contracts.facts import ItemFacts
@@ -25,14 +30,85 @@ from ..pieces import item_words, part_words
 from .page import render, side_by_side, stack, written
 from .words import NUMBER_KEYS, edition_words, fact, number_words
 
+#: The closing sentence's default words: the next edition's day, and the opening time when
+#: the schedule states one (owner's ruling, 18 November 2026: "See you Sunday. The desks open
+#: at six."). A style may word them its own way; the day and the time are the paper's data.
+GOODBYE_DAY = "See you {day}."
+GOODBYE_TIME = "The desks open at {time}."
+
+#: The hours as a reader says them when the schedule opens on the hour: midnight to noon.
+#: A later hour has no word the paper could print without inventing one, so the sentence
+#: states its clock time instead (`_opening_words`).
+HOUR_WORDS = (
+    "midnight",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+    "eleven",
+    "noon",
+)
+
+
+def goodbye_words(schedule: object, now: datetime) -> str:
+    """The paper's forward-looking close, composed from its own schedule (round 10).
+
+    The day comes from the next slot the schedule really fires; the opening time from the
+    same schedule. A missing or malformed schedule, or a time the sentence cannot state in
+    the reader's words, is said honestly and never guessed: no schedule means no sentence, a
+    half-hour opens as `06:30`, and the sentence drops the opening clause when the schedule
+    cannot state it. The schedule is read with the paper's own calendar (`app.core.schedule`,
+    a leaf module), never re-validated here.
+    """
+    from app.core.schedule import next_slot, parse_schedule
+
+    if not isinstance(schedule, Mapping):
+        return ""
+    try:
+        parsed = parse_schedule(schedule)
+        slot = next_slot(parsed, now).astimezone(parsed.timezone)
+        said = GOODBYE_DAY.replace("{day}", slot.strftime("%A"))
+        opening = _opening_words(parsed.time)
+    except (ValueError, AssertionError):
+        # The whole composition sits inside the guard: a schedule the paper cannot read in
+        # full prints nothing, never a half-true sentence.
+        return ""
+    return f"{said} {GOODBYE_TIME.replace('{time}', opening)}" if opening else said
+
+
+def _opening_words(at: object) -> str:
+    """The schedule's opening time in the reader's words, or its own clock when it must be."""
+    from datetime import time
+
+    if not isinstance(at, time):
+        return ""
+    # The clock form is the honest fallback, not a failure: `HOUR_WORDS` names the hours a
+    # reader speaks (midnight to noon), and an afternoon or evening opening states its own
+    # clock time rather than a word the paper would have to invent. The minute is the same
+    # rule - a half-hour opens as `06:30`, never as a rounded guess.
+    if at.minute or at.hour >= len(HOUR_WORDS):
+        return at.strftime("%H:%M")
+    return HOUR_WORDS[at.hour]
+
 
 @dataclass(frozen=True)
 class Panel:
-    """The end panel as drawn: which form, its primitives, and how tall it came out."""
+    """The end panel as drawn: which form, its primitives, and how tall it came out.
+
+    `field_px` is the measured band between the panel's last row and the mark: the closing
+    page's deliberate air, stated in the page's fit record (§12.4, round 9).
+    """
 
     form: str
     primitives: tuple[Primitive, ...]
     height_px: int
+    field_px: int = 0
 
 
 #: The mark a finished edition prints under its last row: the printer's "- 30 -".
@@ -44,6 +120,11 @@ END_MARK = "- 30 -"
 #: The room the mark keeps above itself, so it never touches the panel's last row: three
 #: body lines of air, the least the page kit gives two blocks that must read apart (§9).
 END_MARK_GAP_PX = 36
+
+#: The closing page's foot margin: the printer's mark stands this far above the box's foot, so
+#: the edition closes on a deliberate sign at the page's edge, not on whatever room was left
+#: (§12.4, round 9). The field above it is the page's measured closing band.
+END_FOOT_AIR_PX = 48
 
 
 def _mark(style: Style, frame: Frame, width: int, cuts: Mapping[str, Cut]) -> list:
@@ -80,6 +161,7 @@ def end_panel(
     *,
     room_px: int,
     w_px: int | None = None,
+    goodbye: str = "",
 ) -> Panel:
     """The end panel in the form the room left allows (§7.6).
 
@@ -145,8 +227,24 @@ def end_panel(
             ]
         )
     # The mark closes the edition, whatever the form: every paper ends the way a finished
-    # paper does, and the reader may read the last row to its full stop first (§7.6).
-    parts = stack([parts, _glue(_mark(style, frame, width, cuts), END_MARK_GAP_PX)])
+    # paper does, and the reader may read the last row to its full stop first (§7.6). It
+    # stands at the box's foot margin, and the band above it is the page's measured field.
+    mark = _mark(style, frame, width, cuts)
+    goodbye_parts = _goodbye(style, frame, width, cuts, goodbye) if goodbye else []
+    body_px = _used(parts)
+    mark_px = _used(mark)
+    goodbye_px = _used(goodbye_parts)
+    close_px = mark_px + (END_MARK_GAP_PX + goodbye_px if goodbye_parts else 0)
+    # The close stands at the box's foot margin: the goodbye, its breathing room, the mark.
+    # When the page is too full for that, the group still keeps its minimum breathing room
+    # above and below, and the field the page could afford is the one it states.
+    close_top = max(body_px + END_MARK_GAP_PX, room_px - END_FOOT_AIR_PX - close_px)
+    field_px = close_top - body_px
+    if goodbye_parts:
+        parts = stack([parts, _glue(goodbye_parts, close_top - body_px)])
+        parts = stack([parts, _glue(mark, END_MARK_GAP_PX)])
+    else:
+        parts = stack([parts, _glue(mark, close_top - body_px)])
     owners = _owners(style, parts, plan, facts)
     for index, part in enumerate(parts):
         if part.lines and any(
@@ -161,7 +259,31 @@ def end_panel(
             if index + 1 < len(owners):
                 owners[index + 1] = (None, f"rundown:more:{entry.source_id}")
     primitives, _ = written(parts, frame, owners=owners)
-    return Panel(form=form, primitives=tuple(primitives), height_px=_used(parts))
+    return Panel(form=form, primitives=tuple(primitives), height_px=_used(parts), field_px=field_px)
+
+
+def _goodbye(
+    style: Style,
+    frame: Frame,
+    width: int,
+    cuts: Mapping[str, Cut],
+    sentence: str,
+) -> list:
+    """The closing sentence in the paper's furniture type, above the printer's mark.
+
+    The words are the paper's own data (the next edition's day and the schedule's opening
+    time, composed by `services.curated_compose.goodbye_words`); this module only sets them.
+    The `foot` block is the style's furniture line, so the sentence is quiet and names no item.
+    """
+    parts = render(
+        style,
+        "foot",
+        {"paper.name": sentence, "page.n": "", "edition.label": ""},
+        width,
+        cuts,
+        type_scale=frame.type_scale,
+    )
+    return [part for part in parts if part.lines]
 
 
 def _rundown_more(

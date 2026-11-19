@@ -241,6 +241,35 @@ def test_the_command_writes_both_kinds_where_it_says(tmp_path: Path) -> None:
         assert document["kind"] == entry
 
 
+def test_the_preview_pair_shoots_a_registered_bundle() -> None:
+    """The owner's preview comparison is in the list, so the shoot rig finds it by name.
+
+    The r9 preview pair drew a 404 screen: a one-off script had written
+    `live-2026-11-16-refetched-desks-preview.json` into the bundle directory, but the
+    command never composed that edition, so `review-index.json` named it nowhere and the
+    rig's URL reached no edition. The comparison itself is the owner's ruling: the Weekend
+    sitting's own shape with `articles="preview"`, so every long read prints its opening
+    paragraphs and stops.
+    """
+    bundles = build_real_bundles()
+    if not bundles:
+        pytest.skip("the private corpus is not in this clone")
+    name = "live-2026-11-16-refetched-desks-preview"
+    assert name in bundles, sorted(bundles)
+    bundle = bundles[name]
+    assert bundle["label"] == "Weekend-preview"
+    assert bundle["inputs"]["preset"] == {
+        "time": "long",
+        "lean": "read",
+        "articles": "preview",
+        "medium": "screen",
+    }
+    assert name in {entry["edition_id"] for entry in index_of(bundles)["editions"]}
+    for frame in bundle["frames"]:
+        assert frame["refusal"] is None, frame["refusal"]
+        assert frame["plan"]["pages"], "the preview pair draws real pages, never a 404"
+
+
 def test_nothing_the_station_writes_is_tracked() -> None:
     """Private sources' text is in these bundles: the directory is outside git."""
     assert BUNDLES == ROOT / "harness-local" / "review"

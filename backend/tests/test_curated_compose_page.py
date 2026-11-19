@@ -17,16 +17,14 @@ from typing import cast
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan, Feature
 from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.page_plan import Page
+from app.curated.critic.fill import cell_holes
 from app.curated.flow.blocks import BlockContext, render
 from app.curated.flow.book import cuts_for
-from app.curated.flow.compose_page import (
-    BAND_LINES,
-    PageFiller,
-    carries_a_dominant,
-    sheet_carries_a_dominant,
-)
+from app.curated.flow.compose_page import BAND_LINES, PageFiller
 from app.curated.flow.desks import has_still
 from app.curated.flow.notices import Notices
+from app.curated.flow.paging import carries_a_dominant, sheet_carries_a_dominant
 from app.curated.flow.pieces import item_words, src_key
 from app.curated.flow.templates import TEMPLATES, Template, by_name
 from app.curated.flow.write import item_primitives
@@ -115,8 +113,6 @@ def _top_items(item) -> list[str]:
         return []
     first = min(tops.values())
     return [item_id for item_id, top in tops.items() if top == first]
-
-
 
 
 def test_a_composed_page_fills_the_body_box_and_prints_each_item_once() -> None:
@@ -264,25 +260,59 @@ def test_a_writers_headshot_is_not_a_cell_s_still() -> None:
 
 
 def test_the_cells_of_a_band_share_one_foot() -> None:
-    item = _filler([f"i{index}" for index in range(6)]).next(ROOM_PX)
-    assert item is not None
-    boxes: dict[str, tuple[int, int]] = {}
-    for part in item.parts:
-        if not part.item_id:
+    """§15 rule 14a, where the plan states it: a band's foot rules stand on one line.
+
+    A spine's cell is a column and may stack rows (`flow.spine`), so two items that enter a
+    band together are not two cells and their boxes may end apart — the run of items is the
+    cell. The foot the reader checks is the band's own, so the assertion reads each band's
+    measure: every rule it stands on bottoms on the line the band returned, one per column.
+    """
+    filler = _filler([f"i{index}" for index in range(6)])
+    template = _template("still_hero")
+    measured_any = False
+    for band in (*template.opening, *template.stride):
+        measured = filler._measure(band, ())
+        if measured is None:
             continue
-        top, bottom = boxes.get(part.item_id, (part.y_px, part.y_px + part.height_px))
-        boxes[part.item_id] = (
-            min(top, part.y_px),
-            max(bottom, part.y_px + part.height_px),
-        )
-    # Two items that start on the same line are one band's cells: their foot rules stand on
-    # that band's foot, so the boxes end on one line (§15 rule 14a).
-    bands: dict[int, set[int]] = {}
-    for top, bottom in boxes.values():
-        bands.setdefault(top, set()).add(bottom)
-    shared = [tops for tops, feet in bands.items() if len(feet) > 1]
-    assert not shared, f"cells of one band end apart at {shared}"
-    assert any(len(one) == 1 for one in bands.values()), "a page prints a band"
+        measured_any = True
+        feet = [
+            (part.x_px, part.y_px)
+            for part in measured.parts
+            if part.type == "rule" and part.y_px + part.height_px == measured.height_px
+        ]
+        assert feet, "a band draws the rules it stands on"
+        assert len({y for _, y in feet}) == 1, f"the band's cells end apart: {feet}"
+        assert len({x for x, _ in feet}) == len(feet), "one foot rule per column"
+    assert measured_any, "the day's material fills at least one band of the template"
+
+
+def test_a_short_column_closes_on_a_closing_row_instead_of_air() -> None:
+    """The gap between the hole allowance (48 px) and a brief row's floor (57 px) is printed.
+
+    The r10 bar's two cell holes (live a4 p9, heavy a4 p13) stood exactly there: the spine
+    broke at its own box budget while the reader counted the air above the foot rule, and no
+    line count of the column's own block could stand in the room left. The closing row — a
+    title and a meta one size smaller, on the same rule — is the block that stands there, so
+    the short column closes on words the reader reads, not on air the critic counts.
+    """
+    filler = _filler([f"i{index}" for index in range(6)])
+    page_item = filler.next(ROOM_PX)
+    assert page_item is not None
+    # The page prints the closing row's own faces nowhere else, so the cut the plan states
+    # is the witness that a column reached for it.
+    faces = {
+        (part.cut, part.size_px, part.line_px)
+        for part in page_item.parts
+        if part.type == "text"
+    }
+    assert ("newsreader-400-opsz16", 13, 16) in faces, "no closing row on the page"
+    # And what the reader is left with is no hole: read as the critic reads a cell, every
+    # item the page printed stands within the allowance of its own foot rule.
+    primitives, _ = item_primitives(
+        page_item, FRAME.margin_left_px, FRAME.margin_top_px, FRAME.content_px
+    )
+    holes = cell_holes([Page(n=1, role="body", slack_px=0, primitives=primitives)])
+    assert not holes, f"a cell holds more than the allowed air: {holes}"
 
 
 def test_a_day_of_text_opens_on_a_display_band() -> None:
@@ -362,10 +392,7 @@ def _notice_pictures(drawn: set[str], item) -> list[str]:
     )
     sections = [*notices.add(feature, item, []), *notices.flush()]
     return [
-        part.src
-        for one in sections
-        for part in one.head
-        if part.type == "picture" and part.src
+        part.src for one in sections for part in one.head if part.type == "picture" and part.src
     ]
 
 
@@ -488,6 +515,7 @@ def test_the_opener_never_draws_a_second_picture_that_paints_nothing() -> None:
     # `_opener_picture` reads one field of the plan, so the test states the field it reads:
     # the cast says the fake stands in for the rest of the plan it never touches.
     plan = cast(EditorialPlan, SimpleNamespace(lead=item.item_id))
+
     def _with_body(picture):
         """The item, its own still first, and one body image after it (`pieces.pictures_of`)."""
         block = BodyBlock(kind="image", picture=picture)

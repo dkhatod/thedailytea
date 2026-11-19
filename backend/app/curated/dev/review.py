@@ -40,7 +40,7 @@ from pathlib import Path
 from typing import Any
 
 from app.curated.contracts.common import Reason
-from app.curated.contracts.editorial import EditorialPlan
+from app.curated.contracts.editorial import EditorialPlan, Preset
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Page
 from app.curated.contracts.style import Frame, Style
@@ -50,6 +50,7 @@ from app.curated.editor import DEFAULT_PRESET, PRESETS, Edition, edit
 from app.curated.errors import Refusal
 from app.curated.facts import StoredVersion, build_facts
 from app.curated.flow import FlowError, compose, cuts_for
+from app.curated.flow.furniture.end import goodbye_words
 from app.curated.styles import load_style
 
 #: The bundle shape the review route reads.
@@ -92,6 +93,30 @@ READER = "Dhruv"
 #: Where the station's findings come from: the critic's own entry point.
 CRITIC_ENTRY = "app.curated.critic.critique"
 
+#: The cadence the station's papers keep: weekdays at half past six, London time. A captured
+#: day carries no paper profile of its own, so the station states a schedule the way
+#: `services.curated_compose` states a real paper's, and every bundle's close composes from
+#: it - the ritual is judged where it is built, not only in tests (Luna, r9 pass).
+STATION_SCHEDULE: Mapping[str, object] = {
+    "schema": 1,
+    "days": [1, 2, 3, 4, 5],
+    "time": "06:30",
+    "timezone": "Europe/London",
+}
+
+
+def _station_goodbye(plan: EditorialPlan) -> str:
+    """The close this bundle composes: the next slot after its own day's opening.
+
+    The day's own 06:30 London opening has fired by 07:00 UTC in both GMT and BST, so the
+    sentence names the *next* weekday the schedule keeps - the forward look a real paper's
+    service states from its profile at compose time, built with the close's own words
+    (`flow.furniture.end.goodbye_words`).
+    """
+    from datetime import time as dtime
+
+    return goodbye_words(STATION_SCHEDULE, datetime.combine(plan.date, dtime(7, 0), tzinfo=UTC))
+
 
 def build_fixture_bundles(
     *,
@@ -115,6 +140,18 @@ def build_fixture_bundles(
         )
         for plan in editions
     }
+
+
+#: The preview comparison the owner ruled for the pair shoot: the Weekend sitting's own
+#: shape with `articles="preview"`, so every long read prints its opening paragraphs and
+#: stops. It is a fourth family beside the legacy day, `-desks` and `-refetched-desks`,
+#: because an edition that prints previews is a different paper, not a frame of one.
+PREVIEW: Preset = PRESETS["Weekend"].model_copy(update={"articles": "preview"})
+
+#: The name and label the comparison carries: `<day>-refetched-desks-preview`, so the shoot
+#: rig asks for it by name instead of composing its own edition.
+PREVIEW_TAG = "-refetched-desks-preview"
+PREVIEW_LABEL = "Weekend-preview"
 
 
 @cache
@@ -348,7 +385,13 @@ def _frame_bundle(
     box = _box(frame)
     try:
         composed = compose(
-            style=style, plan=plan, facts=facts, cuts=cuts, frame_id=frame_id, judge=rhythm_score
+            style=style,
+            plan=plan,
+            facts=facts,
+            cuts=cuts,
+            frame_id=frame_id,
+            judge=rhythm_score,
+            goodbye=_station_goodbye(plan),
         )
     except (Refusal, FlowError) as refusal:
         # One type for every way the engine declines an input (`app.curated.errors.Refusal`):
@@ -530,14 +573,25 @@ def _real_days() -> Sequence[tuple[str, EditorialPlan, list[ItemFacts]]]:
 def real_day_plans() -> Sequence[tuple[str, EditorialPlan, list[ItemFacts]]]:
     """Every captured day the station composes, and every version of it.
 
-    The legacy plan of each day, its desk paper (`-desks`), and the re-fetched days as desk
-    papers (`-refetched-desks`): re-fetching replaces the bodies, so the two cannot be the same
-    edition.
+    The legacy plan of each day, its desk paper (`-desks`), the re-fetched days as desk
+    papers (`-refetched-desks`), and the re-fetched days again as the preview comparison
+    (`-refetched-desks-preview`): re-fetching replaces the bodies, and a preview edition
+    prints its openings rather than its stories, so none of the four is the same edition.
     """
     return [
         *_corpus_plans(CORPUS, tag="", desks=False),
         *_corpus_plans(CORPUS, tag="-desks", desks=True),
         *_corpus_plans(REFETCHED, tag="-refetched-desks", desks=True),
+        # The preview pair's comparison, registered here so it reaches `review-index.json`:
+        # the bundle the shoot rig looks up by name. The r9 pair drew a 404 because a
+        # one-off script wrote this file and no command composed it.
+        *_corpus_plans(
+            REFETCHED,
+            tag=PREVIEW_TAG,
+            desks=True,
+            preset=PREVIEW,
+            label=PREVIEW_LABEL,
+        ),
     ]
 
 
@@ -553,9 +607,21 @@ def measured_day(path: Path, measured: Path | None = None) -> Path:
 
 
 def _corpus_plans(
-    directory: Path, *, tag: str, desks: bool
+    directory: Path,
+    *,
+    tag: str,
+    desks: bool,
+    preset: Preset | None = None,
+    label: str | None = None,
 ) -> Sequence[tuple[str, EditorialPlan, list[ItemFacts]]]:
-    """One directory of captured days, each poured and edited, named for its version."""
+    """One directory of captured days, each poured and edited, named for its version.
+
+    `tag` names the version in the edition id (and so the bundle's file), `preset` is the
+    reader's four choices it is cut for, and `label` is what the station prints for it. The
+    default is the paper's own preset and its name, so a new family states only what differs.
+    """
+    chosen = PRESETS[DEFAULT_PRESET] if preset is None else preset
+    named = DEFAULT_PRESET if label is None else label
     if not directory.is_dir():
         return []
     days = []
@@ -570,8 +636,8 @@ def _corpus_plans(
                 pool=pool,
                 reader_name=READER,
                 facts_version="corpus-1",
-                preset=PRESETS[DEFAULT_PRESET],
-                label=DEFAULT_PRESET,
+                preset=chosen,
+                label=named,
                 source_desks={} if desks else None,
             )
         )

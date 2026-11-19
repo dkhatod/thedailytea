@@ -74,7 +74,7 @@ ROLE_BY_TYPE: dict[str, PrimitiveRole] = {
     # unknown role is body (`UNKNOWN_ROLE`), so a headline can never become gold furniture.
     "cell-title": "title",
     "row-summary": "body",
-    "cover-big-title": "title",
+    "cover-big-title": "title", "cover-quiet-phone": "title",
     "cover-quiet-title": "title",
     "note": "body",
     "note-number": "credit",
@@ -304,6 +304,11 @@ def _place(
         else:
             part = _leaf(style, primitive, ctx, w_px, cuts, glue, findings)
             if part is None:
+                # A part that printed nothing still states where the next one starts: the
+                # glue is the space between its neighbours, not the part's own height. Keeping
+                # it is what holds the style's 12 px under a column picture when the source
+                # states no series (the owner's r9 pp14-15: picture bottom met the title at 0).
+                advance += glue
                 continue
             parts = [replace(part, x_px=x_px, y_px=top)]
             height = part.height_px

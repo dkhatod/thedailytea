@@ -769,6 +769,64 @@
       ]
     },
     {
+      "id": "cover-quiet-fold",
+      "needs": [],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "label",
+              "text": "Desks",
+              "tone": "accent"
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{edition.index}",
+              "glue": {
+                "min_px": 6,
+                "ideal_px": 6,
+                "max_px": 6
+              }
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{edition.quiet_sentence}",
+              "tone": "soft",
+              "glue": {
+                "min_px": 6,
+                "ideal_px": 6,
+                "max_px": 6
+              }
+            },
+            {
+              "type": "rule",
+              "tone": "chalk",
+              "glue": {
+                "min_px": 12,
+                "ideal_px": 12,
+                "max_px": 12
+              }
+            },
+            {
+              "type": "text",
+              "style": "label",
+              "text": "{edition.minutes}",
+              "tone": "accent",
+              "glue": {
+                "min_px": 8,
+                "ideal_px": 8,
+                "max_px": 8
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "cover-picture-portrait",
       "needs": [
         "picture"
@@ -1060,21 +1118,23 @@
     },
     {
       "id": "cover:quiet",
-      "needs": [],
+      "needs": [
+        "title",
+        "creator"
+      ],
       "primitives": [
         {
           "type": "stack",
           "children": [
             {
               "type": "text",
-              "style": "cover-date",
-              "text": "One item today",
-              "tone": "accent"
+              "style": "cover-big-title",
+              "text": "{item.title}"
             },
             {
               "type": "text",
-              "style": "cover-quiet-title",
-              "text": "{item.title}",
+              "style": "meta",
+              "text": "{item.creator}",
               "glue": {
                 "min_px": 14,
                 "ideal_px": 14,
@@ -1082,33 +1142,70 @@
               }
             },
             {
-              "type": "rule",
-              "tone": "chalk",
+              "type": "text",
+              "style": "meta",
+              "text": "{item.length}",
+              "tone": "soft",
               "glue": {
-                "min_px": 16,
-                "ideal_px": 16,
-                "max_px": 16
+                "min_px": 6,
+                "ideal_px": 6,
+                "max_px": 6
               }
             },
             {
-              "type": "rows",
-              "style": "cover-line-title",
-              "tone": "chalk",
+              "type": "rule",
               "glue": {
-                "min_px": 12,
-                "ideal_px": 12,
-                "max_px": 12
+                "min_px": 18,
+                "ideal_px": 18,
+                "max_px": 18
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cover-quiet-phone",
+      "needs": [
+        "title",
+        "creator"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "cover-quiet-phone",
+              "text": "{item.title}"
+            },
+            {
+              "type": "text",
+              "style": "meta",
+              "text": "{item.creator}",
+              "glue": {
+                "min_px": 10,
+                "ideal_px": 10,
+                "max_px": 10
               }
             },
             {
               "type": "text",
               "style": "meta",
-              "text": "{rundown.more}",
-              "tone": "chalk",
+              "text": "{item.length}",
+              "tone": "soft",
               "glue": {
-                "min_px": 12,
-                "ideal_px": 12,
-                "max_px": 12
+                "min_px": 4,
+                "ideal_px": 4,
+                "max_px": 4
+              }
+            },
+            {
+              "type": "rule",
+              "glue": {
+                "min_px": 14,
+                "ideal_px": 14,
+                "max_px": 14
               }
             }
           ]

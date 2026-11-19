@@ -7,15 +7,28 @@ six day shapes gets its approved cover, and the plan carries the choice as a `la
 
 from __future__ import annotations
 
+import hashlib
+import json
+from itertools import pairwise
+
 import pytest
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import DeskPlan, EditorialPlan, RundownGroup
 from app.curated.contracts.facts import ItemFacts, Picture
-from app.curated.dev.review import CORPUS
-from app.curated.flow.book import cuts_for, desk_pages
+from app.curated.dev.review import CORPUS, real_day_plans
+from app.curated.flow.book import compose, cuts_for, desk_pages
 from app.curated.flow.furniture.cover import cover_page
-from app.curated.flow.furniture.covers import LAYOUTS, choose_cover
+from app.curated.flow.furniture.cover_air import tail_gap
+from app.curated.flow.furniture.cover_quiet import quiet_block
+from app.curated.flow.furniture.covers import (
+    LAYOUTS,
+    choose_cover,
+    cover_shape,
+    is_quiet_day,
+    lead_family,
+)
+from app.curated.flow.furniture.head import cover_box
 from app.curated.styles import load_style
 from tests.test_curated_critic_fixture import editorial_of, facts_of
 
@@ -103,6 +116,250 @@ def test_a_paper_with_sections_gets_the_contents_cover() -> None:
     assert choose_cover(plan, _lead(picture=True)).name == "sections"
 
 
+_CORPUS_MARK = "the private corpus is not here"
+
+
+def _bands(page):
+    """The page's vertical bands, side-by-side parts merged, in reading order."""
+    spans = sorted(
+        (one.y_px, one.y_px + one.h_px)
+        for one in page.primitives
+        if one.type in ("text", "rule", "rows", "picture") and one.role != "folio"
+    )
+    bands: list[list[int]] = []
+    for top, bottom in spans:
+        if bands and top <= bands[-1][1]:
+            bands[-1][1] = max(bands[-1][1], bottom)
+        else:
+            bands.append([top, bottom])
+    return [(top, bottom) for top, bottom in bands]
+
+
+def _gaps(page, frame) -> list[int]:
+    bands = _bands(page)
+    return [bands[i + 1][0] - bands[i][1] for i in range(len(bands) - 1)]
+
+
+@pytest.mark.skipif(not CORPUS.is_dir(), reason=_CORPUS_MARK)
+def test_the_cover_tail_lines_never_share_pixels() -> None:
+    """The desk label, contents pointer and extent are three lines, never one band.
+
+    On live-2026-11-16-refetched-desks' phone cover they shared twenty pixels (727/721/729);
+    A4 nearly touched. Three separately rendered blocks must be stacked with stated gaps.
+    """
+    style = load_style()
+    cuts = cuts_for(style)
+    checked = 0
+    for name, plan, pool in real_day_plans():
+        if not name.endswith("-desks"):
+            continue
+        facts = {item.item_id: item for item in pool}
+        for frame in style.frames:
+            page = cover_page(style, plan, facts, cuts, frame, refs={})
+            letters = [one for one in page.primitives if one.y_px > frame.height_px // 2]
+            spans = sorted((one.y_px, one.y_px + one.h_px, one.role) for one in letters if one.h_px)
+            for (top, bottom, role), (next_top, _next_bottom, next_role) in pairwise(spans):
+                assert next_top >= bottom, (name, frame.frame_id, role, next_role, top, bottom)
+            checked += 1
+    assert checked, "no desk day's cover was checked"
+
+
+@pytest.mark.skipif(not CORPUS.is_dir(), reason=_CORPUS_MARK)
+def test_the_closing_lines_stand_one_stated_gap_above_the_folio() -> None:
+    """The tail is furniture too: it keeps its stated gap to the page's own folio band.
+
+    The quiet phone cover's pointer ended 3 px above the folio (ink at y 799, the folio's
+    band at 802): the stack's own gap rule held between the closing lines but not to the
+    page's furniture. The cover's box ends where the folio's band begins, so the lowest
+    ink on every cover, on both frames, stands one stated gap above it.
+    """
+    style = load_style()
+    cuts = cuts_for(style)
+    gap = tail_gap(style)
+    checked = 0
+    for name, plan, pool in real_day_plans():
+        facts = {item.item_id: item for item in pool}
+        for frame in style.frames:
+            page = cover_page(style, plan, facts, cuts, frame, refs={})
+            box = cover_box(
+                style, plan, frame, cuts, shape=cover_shape(plan, facts, lead_family(style))
+            )
+            deepest = max((one.y_px + one.h_px for one in page.primitives if one.h_px), default=0)
+            assert deepest <= box.bottom_px - gap, (
+                name,
+                frame.frame_id,
+                "deepest",
+                deepest,
+                "box foot",
+                box.bottom_px,
+            )
+            checked += 1
+    assert checked, "no cover was checked"
+
+
+@pytest.mark.skipif(not CORPUS.is_dir(), reason=_CORPUS_MARK)
+def test_a_quiet_cover_frames_the_lone_lead_in_two_named_fields() -> None:
+    """The quiet cover prints the lead alone, framed by two stated air fields.
+
+    The ruling: no picks and no quiet sentence on a day whose ranked cast is empty or
+    single. The lead is the page; the spare is split into exactly two measured fields
+    (above and below it), each no deeper than half the page; the foot carries the desk
+    line and the contents pointer. The missing picks block is a stated reason.
+    """
+    style = load_style()
+    cuts = cuts_for(style)
+    frame = next(one for one in style.frames if one.frame_id == "a4")
+    _name, plan, pool = next(
+        (name, plan, pool)
+        for name, plan, pool in real_day_plans()
+        if name.startswith("quiet-2026-11-10") and name.endswith("-desks")
+    )
+    facts = {item.item_id: item for item in pool}
+    assert plan.lead is not None, "a quiet cover needs its lead"
+    others = [one.item_id for one in plan.features if one.item_id != plan.lead]
+    refs = {others[0]: 2} if others else {}
+    page = cover_page(style, plan, facts, cuts, frame, refs=refs)
+    text = " ".join(line.text for one in page.primitives for line in one.lines)
+    assert facts[plan.lead].title in text
+    if others:
+        assert all(facts[one].title not in text for one in others), "a quiet cover lists a pick"
+    assert "Desks" in text, text
+    assert "Watching 2 · page 2" in text, text
+    assert "are quiet today" in text, text
+    assert "min to watch" in text, text
+    assert page.finding is not None
+    assert page.finding.code == "fit.cover_picks_absent", page.finding
+    assert page.finding.params["picks"] == len(others)
+    gaps = _gaps(page, frame)
+    assert min(gaps) >= 0, gaps
+    budget = frame.height_px // 2
+    assert max(gaps) <= budget, (gaps, budget)
+    fields = [gap for gap in gaps if gap > frame.line_px * 3]
+    assert len(fields) == 2, (gaps, fields)
+    assert abs(fields[0] - fields[1]) <= frame.line_px, fields
+
+
+def _quiet_day():
+    return next(
+        (name, plan, pool)
+        for name, plan, pool in real_day_plans()
+        if name == "quiet-2026-11-10-desks"
+    )
+
+
+@pytest.mark.skipif(not CORPUS.is_dir(), reason=_CORPUS_MARK)
+def test_a_quiet_day_spends_no_contents_page_on_either_frame() -> None:
+    """The fold: the quiet cover IS the front matter, so the body begins on page 2."""
+    style = load_style()
+    cuts = cuts_for(style)
+    _name, plan, pool = _quiet_day()
+    facts = {item.item_id: item for item in pool}
+    assert is_quiet_day(plan)
+    for frame in style.frames:
+        composed = compose(style=style, plan=plan, facts=facts, cuts=cuts, frame_id=frame.frame_id)
+        roles = [page.role for page in composed.pages]
+        assert "contents" not in roles, (frame.frame_id, roles)
+        assert composed.pages[0].role == "cover"
+        assert composed.pages[1].role == "body" and composed.pages[1].n == 2, frame.frame_id
+        text = " ".join(
+            line.text
+            for page in composed.pages[:1]
+            for prim in page.primitives
+            for line in prim.lines
+        )
+        assert "Watching 2 · page 2" in text, (frame.frame_id, text[:200])
+
+
+@pytest.mark.skipif(not CORPUS.is_dir(), reason=_CORPUS_MARK)
+def test_the_phone_quiet_lead_uses_its_own_type_step() -> None:
+    """The a4 display step never composes on the phone frame for a quiet day."""
+    style = load_style()
+    cuts = cuts_for(style)
+    _name, plan, pool = _quiet_day()
+    facts = {item.item_id: item for item in pool}
+    sizes = {}
+    for frame in style.frames:
+        page = cover_page(style, plan, facts, cuts, frame, refs={})
+        lead = [
+            prim for prim in page.primitives if prim.item_id == plan.lead and prim.role == "title"
+        ]
+        assert lead, frame.frame_id
+        sizes[frame.frame_id] = max(prim.size_px or 0 for prim in lead)
+    a4 = next(one for one in style.frames if one.frame_id == "a4")
+    phone = next(one for one in style.frames if one.frame_id == "phone")
+    assert sizes["a4"] == style.types["cover-big-title"].size_px
+    expected = round(style.types["cover-quiet-phone"].size_px * phone.type_scale.display)
+    assert sizes["phone"] == expected
+    a4_phone_step = round(style.types["cover-big-title"].size_px * phone.type_scale.display)
+    assert sizes["phone"] != a4_phone_step
+    assert a4.width_px > phone.width_px
+
+
+#: The multi-desk front matter at the fold's base, with the quiet gate disabled: cover and
+#: contents, in that role order. Captured from the working tree at the fold's branch point;
+#: the fold must never change these bytes.
+#: Re-captured once, at the r10 closing row (the short-column law): the fronts'
+#: geometry is unchanged, and the numbers the body hands the front (an item's page number
+#: in the cover's read-promise, the contents' index) moved with the denser body (live a4:
+#: 15 -> 13 pages), as the front's own rule says they must.
+UNTOUCHED_FRONT = {
+    "fullstory-2026-11-16-desks/a4": "4b86074c7a28df4f",
+    "fullstory-2026-11-16-desks/phone": "3ee75377a2564f10",
+    "heavy-2026-11-14-desks/a4": "a9c938bc3844331c",
+    "heavy-2026-11-14-desks/phone": "782b2bb52e7564f0",
+    "live-2026-11-16-desks/a4": "d7b0d7d62609bf38",
+    "live-2026-11-16-desks/phone": "4b99fa9866ae4803",
+    "watching-2026-11-15-desks/a4": "0820bc138ff694bc",
+    "watching-2026-11-15-desks/phone": "c83cc749fdfca9ab",
+}
+
+
+@pytest.mark.skipif(not CORPUS.is_dir(), reason=_CORPUS_MARK)
+def test_the_fold_leaves_every_multi_desk_front_byte_identical() -> None:
+    """live, heavy, fullstory and watching keep cover + contents, byte for byte."""
+    style = load_style()
+    cuts = cuts_for(style)
+    seen = {}
+    for name, plan, pool in real_day_plans():
+        if name not in {key.rsplit("/", 1)[0] for key in UNTOUCHED_FRONT}:
+            continue
+        assert not is_quiet_day(plan), name
+        facts = {item.item_id: item for item in pool}
+        for frame in style.frames:
+            layout = choose_cover(plan, facts, None)
+            assert quiet_block(style, layout, frame) is None, name
+            composed = compose(
+                style=style, plan=plan, facts=facts, cuts=cuts, frame_id=frame.frame_id
+            )
+            front = []
+            for page in composed.pages:
+                if page.role not in ("cover", "contents"):
+                    break
+                front.append(
+                    {
+                        "n": page.n,
+                        "role": page.role,
+                        "prims": [
+                            (
+                                prim.type,
+                                prim.role,
+                                prim.x_px,
+                                prim.y_px,
+                                prim.w_px,
+                                prim.h_px,
+                                tuple(line.text for line in prim.lines),
+                            )
+                            for prim in page.primitives
+                        ],
+                    }
+                )
+            seen[f"{name}/{frame.frame_id}"] = (
+                hashlib.sha256(json.dumps(front, sort_keys=True).encode()).hexdigest()[:16],
+                [one["role"] for one in front],
+            )
+    assert seen == {key: (value, ["cover", "contents"]) for key, value in UNTOUCHED_FRONT.items()}
+
+
 def _sections_plan():
     """A desk paper: one lead and three picks, the lead not first in its desk's ids."""
     plan = editorial_of(features=dict.fromkeys(("a1", "a2", "a3", "a4"), "full"))
@@ -160,9 +417,7 @@ def test_the_sections_cover_leads_with_one_display_story_then_ranked_picks() -> 
     assert len(desk_lines) == 1, desk_lines
     assert "News 2" in desk_lines[0], desk_lines[0]
     tall_desk = [
-        words
-        for primitive, words in texts
-        if (primitive.size_px or 0) >= 24 and "News" in words
+        words for primitive, words in texts if (primitive.size_px or 0) >= 24 and "News" in words
     ]
     assert tall_desk == [], tall_desk
 

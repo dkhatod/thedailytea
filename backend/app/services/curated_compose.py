@@ -51,6 +51,7 @@ from app.curated.errors import Refusal
 from app.curated.facts import FactsError, StoredVersion, build_facts
 from app.curated.flow import FlowError
 from app.curated.flow import compose as compose_book
+from app.curated.flow.furniture.end import goodbye_words
 from app.curated.styles import load_style
 from app.repositories.curated_history import CuratedHistoryRepo
 from app.repositories.editions import EditionReadRepo, PoolCandidate, Profile, Source
@@ -224,6 +225,7 @@ def compose_plans(
     editorial: EditorialPlan,
     facts: Mapping[str, ItemFacts],
     frames: Sequence[str] = (),
+    goodbye: str = "",
 ) -> CuratedPlans:
     """Compose and judge every frame the style declares, or the frames named here.
 
@@ -237,7 +239,12 @@ def compose_plans(
     for frame_id in frame_ids:
         with _refused_at("compose"):
             page_plan = compose_book(
-                style=style, plan=editorial, facts=facts, frame_id=frame_id, judge=rhythm_score
+                style=style,
+                plan=editorial,
+                facts=facts,
+                frame_id=frame_id,
+                judge=rhythm_score,
+                goodbye=goodbye,
             )
             critic[frame_id] = as_dict(critique(page_plan, editorial, facts, style))
         page_plans[frame_id] = page_plan
@@ -464,7 +471,12 @@ class CuratedComposeService:
             local_date=day,
             frozen_sources=frozen_sources,
             frozen_layout=frozen_style(style),
-            plans=compose_plans(style=style, editorial=editorial, facts=facts),
+            plans=compose_plans(
+                style=style,
+                editorial=editorial,
+                facts=facts,
+                goodbye=goodbye_words(getattr(profile, "schedule", None), now),
+            ),
             left_out=tuple(left_out),
         )
 

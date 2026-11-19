@@ -679,6 +679,59 @@ def _title_block_keep() -> int:
     return next(rule.keep_with for rule in load_style().column_items if rule.item == "title_block")
 
 
+def test_a_body_heading_that_repeats_the_title_is_not_printed_twice() -> None:
+    """The same story does not print its title twice on one spread (r9 p15).
+
+    The owner saw 'The Secret ThinkPad Powerbutton Code to Bring Dead Laptops Back to Life'
+    twice: once as the preview card's title, and again as the item's own opening body heading
+    — the H1 the source's article repeats, with the publication year dropped and the case
+    folded. The card already printed the title, so the heading is not set a second time. The
+    item's body still prints from its first paragraph, and nothing else is lost.
+    """
+    from app.curated.contracts.facts import BodyBlock
+
+    style = load_style()
+    base = next(iter(load_facts().values()))
+    item = base.model_copy(
+        update={
+            "title": "The Secret ThinkPad Powerbutton Code to Bring Dead Laptops (2007)",
+            "body": [
+                BodyBlock(
+                    kind="heading",
+                    text="The Secret Thinkpad Powerbutton Code To Bring Dead Laptops",
+                    level=1,
+                ),
+                BodyBlock(kind="paragraph", text="Two months ago, I got a new laptop."),
+            ],
+        }
+    )
+    poured = body_items(style, item, cuts(), 306)
+    assert not [one for one in poured if one.role == "heading"], (
+        "the body heading repeats the title the card already printed"
+    )
+    printed = [" ".join(line.text for line in one.lines) for one in poured if one.lines]
+    assert printed and printed[0].startswith("Two months ago")
+
+
+def test_a_body_heading_that_says_something_else_still_prints() -> None:
+    """Only the repeat goes: a subhead the source wrote is a word the paper prints."""
+    from app.curated.contracts.facts import BodyBlock
+
+    style = load_style()
+    base = next(iter(load_facts().values()))
+    item = base.model_copy(
+        update={
+            "title": "The Secret ThinkPad Powerbutton Code to Bring Dead Laptops (2007)",
+            "body": [
+                BodyBlock(kind="heading", text="The power button incantation", level=1),
+                BodyBlock(kind="paragraph", text="Two months ago, I got a new laptop."),
+            ],
+        }
+    )
+    poured = body_items(style, item, cuts(), 306)
+    assert [one for one in poured if one.role == "heading"], "the subhead still prints"
+
+
 def _no_picture(edition: str, feature: str) -> bool:
     """True when the item has no picture, so its card is words alone."""
     return load_facts()[feature].picture is None

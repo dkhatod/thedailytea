@@ -75,6 +75,21 @@ The round's hard lane. Proportionate to the mechanism it lands.
   Named for the next rounds: the hero title's 24 px under a 30 px module (style round);
   the pour's twin stills.
 
+- 2026-11-19 (r9): The judge gains the cast-of-equals penalty (owner's ruling, capture
+  d4f1fc4c): piece.equals(), Spread.cast, rhythm.equal_cast as a limit reason with the
+  measured params, score's last key. Red-first: 5 of 6 fail at HEAD. Corpus byte-identical
+  (33/52/25, heavy 0.571, live 0.429, variety held); 13 of 84 spreads named as casts, 4 of
+  them pass every check today. FOUND DEAD END (recorded in evidence/dk0416/cast-handoff.md):
+  the penalty is INERT on today's pour — the equal cells are flow/desks.py rows, and the one
+  lower-cast candidate loses a passing spread and 9900 px. The p5/p9 hop is the pour's own
+  shape, not an arrangement choice; live(5,6) is not a cast (its defect is the named twin
+  stills). The pour needs a crowned option before the penalty can bite — fork sent to the
+  owner. critic/fill.py extracted (rhythm.py 761 -> 663, under budget).
+- 2026-11-19 (r9 review, Luna's pass): the p7 'empty outlined image box' on the crowned
+  fullstory day is the dead-remote class — the Verge URL 404s at source, the deferred
+  image-caching seam DK0415 already owns (p15 Getty's class) — NOT a composition defect;
+  the plan correctly draws what the facts state.
+
 ## Recall
 
 ## Artifacts

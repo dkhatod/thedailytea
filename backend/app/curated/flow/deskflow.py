@@ -20,9 +20,10 @@ from dataclasses import replace
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import Feature
 
-from . import templates
+from . import program, templates
 from .columns import Item
 from .compose_page import PageFiller
+from .crown import CrownedFiller
 from .desks import (
     DESK_BLOCK_PX,
     ROWS_ACROSS,
@@ -67,19 +68,36 @@ def build_desks(state: _Built) -> None:
         features = [f for f in _ordered(plan) if f.item_id in owned] if plan.features else []
         lead = next((f for f in features if f.item_id == plan.lead), None)
         start = len(state.sections)
+        # The desk's `source, n more` tail is a rundown line of this desk (the design's fill
+        # ladder). It is read here, before the desk is built, so a poured desk can print it
+        # under its own rows; a composed desk cannot take it (its pages are measured whole),
+        # so it is not given a page of its own (the live day's a4 p11, fill 0.09).
+        tail = desk_more(
+            state.style,
+            plan,
+            desk,
+            state.facts,
+            width=width,
+            cuts=state.cuts,
+            type_scale=state.type_scale,
+        )
         if desk.format == "feature":
             # A feature desk is the old paper: the style's own sections, then its row list.
             print_features(state, features)
             _flush_notices(state)
-            items = desk_rows(
-                state.style,
-                desk,
-                state.facts,
-                desk_groups(state, desk),
-                width=width,
-                cuts=state.cuts,
-                type_scale=state.type_scale,
-            )
+            items = [
+                *desk_rows(
+                    state.style,
+                    desk,
+                    state.facts,
+                    desk_groups(state, desk),
+                    width=width,
+                    cuts=state.cuts,
+                    type_scale=state.type_scale,
+                ),
+                *tail,
+            ]
+            tail = []
             _append_rows(state, desk, items, width)
         else:
             # Every other format prints every item it owns in that format's own shape. A
@@ -92,25 +110,22 @@ def build_desks(state: _Built) -> None:
                 for one in _desk_item_ids(state, desk)
                 if (lead is None or one != lead.item_id) and one not in state.paired
             ]
-            # A department prints in rows across the content width: the row is the unit the
-            # pour places, so its cells are level and the page cannot leave a hole (DK0404).
-            # §15 rules 3-4: a department page needs one dominant piece and a cast, so the
-            # page is composed band by band (`flow/compose_page.py`), not poured: a pour ends
-            # its last column short, and a 400 px band of air under one row was the measured
-            # cause of 23 failing spreads on the live day (DK0406).
-            filler, opening_px = _composer(state, desk, ids)
-            _append_pages(state, desk, filler, state.frame_width, opening_px)
-        tail = desk_more(
-            state.style,
-            plan,
-            desk,
-            state.facts,
-            width=width,
-            cuts=state.cuts,
-            type_scale=state.type_scale,
-        )
+            if desk.format == "watch_grid":
+                # The Watching desk is the Screening Room (§14.6, the owner's r10 plan): a
+                # marquee, then the numbered program slate. It pours as one full-measure
+                # column, so no row ever stands beside a hole.
+                _watch_program(state, desk, ids, stage=_stages(state, desk))
+            else:
+                # A department prints in rows across the content width: the row is the unit
+                # the pour places, so its cells are level and the page cannot leave a hole
+                # (DK0404). §15 rules 3-4: a department page needs one dominant piece and a
+                # cast, so the page is composed band by band (`flow/compose_page.py`), not
+                # poured: a pour ends its last column short, and a 400 px band of air under one
+                # row was the measured cause of 23 failing spreads on the live day (DK0406).
+                filler, opening_px = _composer(state, desk, ids)
+                _append_pages(state, desk, filler, state.frame_width, opening_px)
         if tail:
-            _append_rows(state, desk, tail, width)
+            _drop_tail(state, desk, lines=len(tail), start=start)
         # A cover that could not hold the lead's pairing hands its items here, after the lead
         # (`_lead` fills `state.returned` while it prints): the desk that owns them prints rows.
         returned = [one for one in state.returned if one in owned]
@@ -134,6 +149,104 @@ def build_desks(state: _Built) -> None:
             continue
         _open_section(state, start, desk)
     state.desk_id = None
+
+
+def _drop_tail(state: _Built, desk: DeskPlan, *, lines: int, start: int) -> None:
+    """A composed desk's `source, n more` line is not given a page of its own.
+
+    The line is true, but one row does not make a page: on the live day it opened a4 page 11
+    at fill 0.09 (`rhythm.underfill` + `rhythm.divider`). The end panel already names every
+    source, so nothing is lost from the paper; the edition states the choice, as it states
+    every automated choice (`layout.rundown_more_dropped`).
+    """
+    if len(state.sections) == start:
+        return
+    state.sections.append(
+        _section(
+            state,
+            name=desk.format,
+            section_id=desk.format,
+            items=(),
+            width_px=state.frame_width,
+            finding=Reason(
+                kind="layout",
+                code="layout.rundown_more_dropped",
+                params={"desk": desk.desk_id, "lines": lines},
+            ),
+        )
+    )
+
+
+def _watch_program(state: _Built, desk: DeskPlan, ids: list[str], *, stage: bool) -> None:
+    """The Screening Room: the marquee section, then the numbered program slate (§14.6, r10).
+
+    Two sections, because they are two shapes: the marquee opens a page of its own on the Look's
+    ground (`stock`) and the slate continues under it and after it, back on the paper. The head
+    `_open_section` prints stands on the marquee's page, above the still, where a program's title
+    belongs. A desk with one item prints the marquee and no slate.
+    """
+    width = state.frame_width
+    lead = program.marquee(
+        state.style,
+        state.facts,
+        ids,
+        width=width,
+        cuts=state.cuts,
+        type_scale=state.type_scale,
+        desk_id=desk.desk_id,
+    )
+    shown = list(ids)
+    if lead is not None:
+        # The marquee is the item the program printed, not the head of the list: a list whose
+        # head another shape took would print its rank 1 twice or not at all.
+        shown = [one for one in ids if one != lead.item_id]
+        state.sections.append(
+            replace(
+                _section(
+                    state,
+                    name=desk.format,
+                    section_id=desk.format,
+                    items=(lead,),
+                    width_px=width,
+                ),
+                # The stage: the marquee page is drawn on the Look's own ground (House's dark
+                # green stock, Daylight's paper tint), so one law prints two temperatures. It
+                # stands on the desk's first page, which only `starts_page` can promise.
+                stock=stage,
+                starts_page=stage,
+            )
+        )
+    _append_rows(
+        state,
+        desk,
+        program.slate(
+            state.style,
+            state.facts,
+            shown,
+            width=width,
+            cuts=state.cuts,
+            type_scale=state.type_scale,
+            desk_id=desk.desk_id,
+        ),
+        width,
+    )
+    # A row the program printed is printed: the row `build_desks` prints for the lead's pairing
+    # would state the same video's title a second time, at another width.
+    printed = set(ids)
+    state.returned = [one for one in state.returned if one not in printed]
+
+
+def _stages(state: _Built, desk: DeskPlan) -> bool:
+    """Whether this desk's marquee page carries the edition's one interior stage.
+
+    A stage is a page drawn on the Look's ground, so it is never the paper's last page: beside
+    the back cover it reads as a second cover. A desk that closes the paper therefore stages
+    nothing — the paper's last desk is the one answered here, and every other desk has a section
+    of its own after it. The cover is never at risk: the contents page stands between it and
+    the body (the cover is page 1, the contents page 2).
+    """
+    printed = [one.desk_id for one in state.plan.desks if one.item_ids]
+    return bool(printed) and printed[-1] != desk.desk_id
 
 
 def _across(state: _Built, desk: DeskPlan) -> int:
@@ -217,7 +330,6 @@ def _append_rows(state: _Built, desk: DeskPlan, items: list, width_px: int | Non
 #: still bands: a day with no still to open on opens on one piece of text at the page measure
 #: instead of on two brief rows of one weight, which is the mass `rhythm.dominance` wants.
 TEMPLATE_ORDER: dict[str, tuple[str, ...]] = {
-    "watch_grid": ("still_hero", "grid_of_stills", "tracklist_page", "second_still"),
     "briefing": ("still_hero", "second_still", "display_page", "briefing_lead"),
     "digest": ("second_still", "display_page", "briefing_lead", "grid_of_stills"),
     "feature": ("second_still", "display_page", "briefing_lead"),
@@ -255,6 +367,11 @@ def _composer(state: _Built, desk: DeskPlan, ids: list[str]) -> tuple[PageFiller
     # A band that fills more than nine tenths of the page cannot share it with its cast, so a
     # template that opens on one is not a page this department can print (§15 rule 3).
     body_px = _body_px(state)
+    if state.templates.get(desk.desk_id) == templates.CROWNED_CAST:
+        # The crowned pass (arrange._search_crowned) asks this department to crown the lead of
+        # its first-fit page: the base template is chosen exactly as it would be without the
+        # sentinel, and the filler only changes the opener page's first band.
+        options = [one for one in options if one.name != templates.CROWNED_CAST]
     chosen = next(
         (
             (one, height)
@@ -263,9 +380,11 @@ def _composer(state: _Built, desk: DeskPlan, ids: list[str]) -> tuple[PageFiller
         ),
         (options[0] if options else filler.template, 0),
     )
-    if chosen[0] is filler.template:
-        return filler, chosen[1]
-    return replace(filler, template=chosen[0]), chosen[1]
+    if chosen[0] is not filler.template:
+        filler = replace(filler, template=chosen[0])
+    if state.templates.get(desk.desk_id) == templates.CROWNED_CAST:
+        return CrownedFiller.from_filler(filler, crowns=state.crowns), chosen[1]
+    return filler, chosen[1]
 
 
 def _options(state: _Built, desk: DeskPlan) -> list[templates.Template]:

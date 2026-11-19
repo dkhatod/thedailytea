@@ -104,8 +104,9 @@ def test_gold_furniture_reads_on_both_stocks() -> None:
     assert STYLE.types["cover-date"].size_px >= 13
     assert STYLE.types["label"].size_px >= 12
     assert STYLE.types["label"].cut == "newsreader-600-opsz16", "the label's weight rose to 600"
-    assert STYLE.look("paper").accent == "#e0b26a"
-    assert STYLE.look("daylight").accent == "#9c7538"
+    paper, daylight = STYLE.look("paper"), STYLE.look("daylight")
+    assert paper is not None and paper.accent == "#e0b26a"
+    assert daylight is not None and daylight.accent == "#9c7538"
 
 
 def test_a_style_without_looks_keeps_its_token_palette() -> None:

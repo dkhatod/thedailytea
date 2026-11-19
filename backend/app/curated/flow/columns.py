@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-from app.curated.contracts.common import Reason, Tone
+from app.curated.contracts.common import BlockKind, Reason, Tone
 from app.curated.contracts.page_plan import PrimitiveRole, TextLine
 
 from .blocks import Part
@@ -45,6 +45,8 @@ class Item:
     """Characters this item's words had to substitute: the book merges them into one
     `typeset.glyph_missing` reason for the edition, so a paper never refuses for a glyph."""
     block_index: int | None = None
+    block_kind: BlockKind | None = None
+    """The body block kind these lines print (`code` is read as a sample, not as prose)."""
     first_line: int = 0
     whole_block_lines: int = 1
     keep_with: int = 0

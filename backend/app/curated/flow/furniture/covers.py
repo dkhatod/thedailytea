@@ -164,10 +164,19 @@ def choose_cover(
     return LAYOUTS["type-only"]
 
 
+def is_quiet_day(plan: EditorialPlan) -> bool:
+    """A quiet day: a lead, and at most two printed items (the cover's own rule).
+
+    A day with no lead is a rundown edition, not a quiet one: its cover is the rundown's own
+    street of rows. The quiet fold applies only to the quiet cover, on both frames.
+    """
+    return plan.lead is not None and _printed(plan) <= QUIET_AT_MOST
+
+
 def _matches(name: CoverName, plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> bool:
     """Whether the day's material can draw this cover."""
     if name == "quiet":
-        return plan.lead is None or _printed(plan) <= QUIET_AT_MOST
+        return plan.lead is None or is_quiet_day(plan)
     lead = facts.get(plan.lead) if plan.lead is not None else None
     if name == "video-lead":
         return lead is not None and lead.kind in _VIDEO

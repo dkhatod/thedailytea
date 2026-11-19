@@ -53,12 +53,31 @@ first").
    the missing column's band prints nothing. A grid is a page with ``GRID_MIN_CELLS`` or
    more cell-width blocks; the column count is the style frame's, so this check needs a
    frame, like the fill check.
+11. **The r9 eyes** (the owner, 19 November) are **stated, never failed**:
+   `rhythm.cell_hole` names a cell whose last word or picture stands more than
+   ``CELL_HOLE_PX`` above its own foot rule; `rhythm.checkerboard` names a page whose
+   consecutive two-cell bands swap the stilled side; `rhythm.counterpoint` names a spread
+   whose facing pages both carry a picture set. The failing reading was measured and
+   rejected on the corpus — it collapsed fullstory 13 -> 11 pages and live 16 -> 12 — so
+   `score` charges each share as its last keys and the pass share stays the composer's floor
+   (`harness-local/agent-workflow/evidence/r10-lane4/handoff.md`).
 **The spread's entry** is stated per spread, not failed: `Spread.entry` names the piece the
 eye enters by (the largest still, else the largest block) and `Spread.contested` says whether a
 rival claims it — a lesser piece set larger than the entry's title, or a second still at
 ``COMPETITOR`` of the entry's frame. The entries are the ranking the arrangement search uses
 (`critic.rhythm.score`'s second and third numbers), because no template makes every day clean
 yet: see the measured rejections in `harness-local/agent-workflow/evidence/dk0416/handoff.md`.
+
+**A cast of equals** is the other way a spread loses its first step, and the one title and still
+cannot see: a page whose pieces all stand at one size, with no block at ``DOMINANCE`` times the
+next, gives the reader nothing to enter by (the owner, 19 November, reading the live day's News
+grid: "the eye hops among several small, uneven blocks"). The judge **states** the band
+(`rhythm.equal_cast`) and the owner's ruling makes it a floor the rank cannot trade away (capture
+c6006dd9): a page with ``MIN_EQUALS`` or more equal-weight unranked pieces never prints. The
+floor is enforced where a page is chosen — `flow.arrange`'s crowned pass refuses the incumbent
+and keeps the best trial that clears the named page — and the reading stays a reading, because
+folding it into the pass share let the greedy search trade passing spreads for it (measured:
+`harness-local/agent-workflow/evidence/dk0419/handoff.md`).
 
 **The grid** is the owner's other demand (plan §8.0, same night): a quarter-page cell
 must look like a quarter. Blocks laid side by side in one row share one top, one bottom and
@@ -90,9 +109,29 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.page_plan import Page, PagePlan
 from app.curated.contracts.style import Frame
 
-from .geometry import Box, boxes_of, column_bottoms, column_spans, head_band, page_content
-from .piece import Block, Kind, blocks_of, contested, entry_of  # noqa: F401 -- re-exported
-from .rules.base import RuleRow
+from .fill import (  # noqa: F401
+    BAND_LINES,
+    CELL_HOLE_PX,
+    COUNTER_CODE,
+    FILL_SHARE,
+    body_fill,
+    cell_holes,
+    checkerboards,
+    counterpoint,
+    fill_of,
+    underfill,
+)
+from .grid import empty_cells, misaligned
+from .piece import (  # noqa: F401 -- `contested` and `entry_of` are re-exported
+    EQUAL_SHARE,
+    Block,
+    Kind,
+    blocks_of,
+    contested,
+    entry_of,
+    equals,
+)
+from .rules.base import RuleRow, _row
 
 #: How many times larger the dominant block must be than the next one.
 DOMINANCE = 1.8
@@ -104,21 +143,12 @@ SIZE_BANDS = (0.5, 0.25, 0.1)
 #: The longest run of one block kind a spread may print in reading order.
 MAX_RUN = 3
 
+#: How many pieces at one size an opener page prints before it is a cast of equals rather than
+#: a pair of cells that happen to agree (`critic.piece.equals`).
+MIN_EQUALS = 4
+
 #: How many blocks of one kind make a page monotonous even when nothing else prints on it.
 MIN_KIND_PAGE = 3
-
-#: The share of a page's body box a column must fill to count as full (`FILL_SHARE`), and
-#: how many body lines the deepest empty band may be. The owner's numbers, 16 November: "a
-#: page ends full (each column filled to its foot, within a line or two)".
-FILL_SHARE = 0.92
-BAND_LINES = 3
-
-#: The grid's numbers (owner, 16 November, "a quarter-page cell must look like a quarter"):
-#: cells in one row agree within a pixel, a row is read at a four-pixel tolerance, and a page
-#: needs this many cell-width blocks before its rows are a grid at all.
-ALIGN_PX = 1
-ROW_TOLERANCE_PX = 4
-GRID_MIN_CELLS = 3
 
 #: Page roles that are designed rather than paced: the cover, the contents and the end panel.
 FRONT_MATTER = ("cover", "contents", "back-cover")
@@ -139,6 +169,17 @@ HIERARCHY_CODES = (
     "rhythm.entry",
 )
 
+#: The codes the judge **states** about a spread and never fails. `rhythm.equal_cast` is the
+#: owner's crowd floor (19 November, capture c6006dd9): a page with `MIN_EQUALS` equal-weight
+#: unranked pieces never prints. It is stated here rather than failed because the rank's first
+#: key is one number for every failure the composition can have, and a floor folded into it is a
+#: cost the greedy search pays with passing spreads (measured: dk0419). The floor is enforced
+#: where the page is chosen: `flow.arrange`'s crowned pass refuses the incumbent that carries it.
+STATED_CODES = ("rhythm.equal_cast",)
+
+#: The code that names the crowd floor, for the callers that read it apart from the other rows.
+CAST_CODE = STATED_CODES[0]
+
 
 @dataclass(frozen=True)
 class Spread:
@@ -149,11 +190,20 @@ class Spread:
     failures: tuple[RuleRow, ...]
     fill: float = 1.0
     band_px: int = 0
+    stated: tuple[RuleRow, ...] = ()
+    """The readings the judge states about this spread and never fails (`STATED_CODES`):
+    today the opener page's cast of equals, the crowd floor. `Spread.readings` is failures and
+    readings."""
     contested: bool = False
     """Whether a rival piece claims the spread's entry: a second still at `COMPETITOR` of the
     entry's frame, or a lesser piece set larger than the entry's title. A spread the eye cannot
     enter is the owner's defect (18 November); it is stated here and ranked (`flow.arrange`),
     not failed, because the composer cannot yet make every day satisfy it."""
+    geometry: tuple[RuleRow, ...] = ()
+    """The cells' own readings the spread states: dead air inside a cell and a checkerboard of
+    stills (`fill.cell_holes`, `fill.checkerboards`). They are stated, not failed, because the
+    greedy search pays a failing row with passing spreads (measured on the corpus, r10): the
+    search keeps its pass share and charges these shapes through `score`'s last keys."""
 
     @property
     def passes(self) -> bool:
@@ -185,6 +235,21 @@ class Spread:
     def entered(self) -> bool:
         """Whether the spread gives the reader one place to start (`HIERARCHY_CODES`)."""
         return not any(one.code in HIERARCHY_CODES for one in self.failures)
+
+    @property
+    def cast(self) -> bool:
+        """Whether the opener page is a cast of equals: pieces at one size, none crowning."""
+        return any(one.code == CAST_CODE for one in self.stated)
+
+    @property
+    def readings(self) -> tuple[RuleRow, ...]:
+        """Every structured reading of the spread: the failures, then the stated ones."""
+        return (*self.failures, *self.stated, *self.geometry)
+
+    @property
+    def counterpoint(self) -> bool:
+        """Whether both pages of the spread carry a picture set (`COUNTER_CODE`)."""
+        return any(one.code == COUNTER_CODE for one in self.stated)
 
     @property
     def weight(self) -> float:
@@ -251,6 +316,46 @@ class Rhythm:
     def clarity(self) -> float:
         """The share of measured spreads whose entry no rival claims; `1.0` when none are."""
         return 1.0 - len(self.contested) / len(self.spreads) if self.spreads else 1.0
+
+    @property
+    def casts(self) -> tuple[Spread, ...]:
+        """The spreads whose opener page is a cast of equals, in page order."""
+        return tuple(one for one in self.spreads if one.cast)
+
+    @property
+    def cast_penalty(self) -> float:
+        """The share of measured spreads that open on a cast of equals, in `[0, 1]`."""
+        return len(self.casts) / len(self.spreads) if self.spreads else 0.0
+
+    @property
+    def counterpoints(self) -> tuple[Spread, ...]:
+        """The spreads whose facing pages both carry a picture set, in page order."""
+        return tuple(one for one in self.spreads if one.counterpoint)
+
+    @property
+    def counter_penalty(self) -> float:
+        """The share of measured spreads that face a still-heavy page with another, in `[0, 1]`."""
+        return len(self.counterpoints) / len(self.spreads) if self.spreads else 0.0
+
+    @property
+    def holes(self) -> tuple[Spread, ...]:
+        """The spreads with at least one cell holding more than `CELL_HOLE_PX` of air."""
+        return tuple(one for one in self.spreads if _coded(one, "rhythm.cell_hole"))
+
+    @property
+    def hole_penalty(self) -> float:
+        """The share of measured spreads with a hole in a cell, in `[0, 1]`."""
+        return len(self.holes) / len(self.spreads) if self.spreads else 0.0
+
+    @property
+    def zigzags(self) -> tuple[Spread, ...]:
+        """The spreads with at least one checkerboard of stills, in page order."""
+        return tuple(one for one in self.spreads if _coded(one, "rhythm.checkerboard"))
+
+    @property
+    def zigzag_penalty(self) -> float:
+        """The share of measured spreads carrying a checkerboard, in `[0, 1]`."""
+        return len(self.zigzags) / len(self.spreads) if self.spreads else 0.0
 
     @property
     def failing(self) -> tuple[Spread, ...]:
@@ -334,23 +439,34 @@ def _spread(pages: tuple[Page, ...], frame: Frame | None, *, score: bool = True)
             key = _block_key(page, block)
             merged.setdefault(key, []).append(block)
     blocks = tuple(_merge(ones) for ones in merged.values())
-    fill, band = _fill(pages, frame)
+    fill, band = fill_of(pages, frame)
+    reading = _equal_cast(pages[0]) if score and pages else None
+    stated = [reading] if reading is not None else []
+    if score and len(pages) > 1:
+        counter = counterpoint(pages)
+        if counter is not None:
+            stated.append(counter)
     return Spread(
         pages=tuple(page.n for page in pages),
         blocks=blocks,
         failures=_checks(pages, blocks, frame) if score else (),
         fill=fill,
         band_px=band,
+        stated=tuple(stated),
         contested=contested(blocks) if score else False,
+        geometry=(tuple(_cells(pages)) if score else ()),
     )
 
 
 def _block_key(page: Page, block: Block) -> tuple[str, str]:
     """A key stable across the fold, so the lead is one piece on both pages.
 
-    A block built from an item is keyed by the item. A block built from a group stem is
-    keyed by the stem and the page's section, so two different desks never merge.
+    A compound container is keyed by its own name across pages, so a plate split over the fold
+    is one mass. A block built from an item is keyed by the item. A block built from a group stem
+    is keyed by the stem and the page's section, so two different desks never merge.
     """
+    if block.group_id is not None:
+        return ("compound", block.group_id)
     if block.item_id is not None:
         return ("item", block.item_id)
     return ("group", f"{block.kind}:{page.section}")
@@ -375,7 +491,18 @@ def _merge(blocks: Sequence[Block]) -> Block:
         credit_y=first.credit_y,
         title_px=max(one.title_px for one in blocks),
         picture_px=max(one.picture_px for one in blocks),
+        group_id=first.group_id,
     )
+
+
+def _coded(spread: Spread, code: str) -> bool:
+    """Whether one of the spread's stated readings carries a code."""
+    return any(one.code == code for one in spread.readings)
+
+
+def _cells(pages: Sequence[Page]) -> list[RuleRow]:
+    """The cells' own readings: dead air inside a cell, and a checkerboard of stills."""
+    return [*cell_holes(pages), *checkerboards(pages)]
 
 
 def _checks(
@@ -396,35 +523,63 @@ def _checks(
             "wanted": DOMINANCE,
         }
         if frame is not None:
-            finding["body_fill"] = round(_body_fill(ranked[0], pages, frame), 2)
-        failures.append(_fail("rhythm.dominance", first_n, **finding))
+            finding["body_fill"] = round(body_fill(ranked[0], pages, frame), 2)
+        failures.append(_row("rhythm.dominance", first_n, **finding))
     cast = ranked[1:]
     if len(cast) >= 2 and len({_band(one.area_px / ranked[0].area_px) for one in cast}) < 2:
-        failures.append(_fail("rhythm.cast_sizes", first_n, cast=len(cast), sizes=1, wanted=2))
+        failures.append(_row("rhythm.cast_sizes", first_n, cast=len(cast), sizes=1, wanted=2))
     run = _longest_run(blocks)
     if run[1] >= MAX_RUN:
-        failures.append(
-            _fail("rhythm.run", first_n, kind=run[0], count=run[1], allowed=MAX_RUN - 1)
-        )
+        failures.append(_row("rhythm.run", first_n, kind=run[0], count=run[1], allowed=MAX_RUN - 1))
     for page in pages:
         kinds = Counter(one.kind for one in blocks if one.page_n == page.n)
         if len(kinds) == 1:
             kind, count = next(iter(kinds.items()))
             if count >= MIN_KIND_PAGE:
-                failures.append(_fail("rhythm.single_kind", page.n, kind=kind, count=count))
+                failures.append(_row("rhythm.single_kind", page.n, kind=kind, count=count))
     for page in pages:
         if not _names_an_item(page):
-            failures.append(_fail("rhythm.divider", page.n))
+            failures.append(_row("rhythm.divider", page.n))
     if entry_of(blocks) is None:
         # A spread that prints no piece at all has nothing the eye can enter by, and it passed
         # every other check (dominance needs two blocks, the cast needs two, a run needs one).
-        failures.append(_fail("rhythm.entry", first_n, pieces=len(blocks)))
+        failures.append(_row("rhythm.entry", first_n, pieces=len(blocks)))
     if frame is not None:
-        failures += _underfill(pages, frame)
-    failures += _misaligned(pages)
+        failures += underfill(pages, frame)
+    failures += misaligned(pages)
     if frame is not None:
-        failures += _empty_cells(pages, frame)
+        failures += empty_cells(pages, frame)
     return tuple(failures)
+
+
+def _equal_cast(page: Page) -> RuleRow | None:
+    """The opener page's cast of equals, as the reading it states, or `None`.
+
+    A page a reader can enter by crowns one block: its largest is ``DOMINANCE`` times the next.
+    A page whose pieces all stand at one size has no such block, and the eye hops among them
+    (the owner, 19 November, on the live day's News grid). The reading is stated for the count
+    `MIN_EQUALS` and up, from the band `critic.piece.equals` names, so the numbers in the record
+    are the ones the eye saw. The owner's ruling makes it a floor, not a preference (capture
+    c6006dd9); `flow.arrange` enforces it by refusing a paper that still prints it.
+    """
+    blocks = blocks_of(page)
+    if len(blocks) < MIN_EQUALS:
+        return None
+    ranked = sorted(blocks, key=lambda one: one.area_px, reverse=True)
+    if ranked[0].area_px >= DOMINANCE * ranked[1].area_px:
+        return None
+    band = equals(blocks)
+    if len(band) < MIN_EQUALS:
+        return None
+    return _row(
+        CAST_CODE,
+        page.n,
+        pieces=len(band),
+        size_px=band[0].area_px,
+        largest=ranked[0].area_px,
+        next_largest=ranked[1].area_px,
+        share=EQUAL_SHARE,
+    )
 
 
 def _pageful(ranked: Sequence[Block], pages: Sequence[Page], frame: Frame | None) -> bool:
@@ -436,35 +591,8 @@ def _pageful(ranked: Sequence[Block], pages: Sequence[Page], frame: Frame | None
     """
     if frame is None or len(ranked) < 2:
         return False
-    shares = [_body_fill(one, pages, frame) for one in ranked]
+    shares = [body_fill(one, pages, frame) for one in ranked]
     return shares[0] >= FILL_SHARE and all(share < FILL_SHARE for share in shares[1:])
-
-
-def _body_fill(block: Block, pages: Sequence[Page], frame: Frame) -> float:
-    """How much of its page's body box one block covers, in `[0, 1]`."""
-    page = next((one for one in pages if one.n == block.page_n), None)
-    if page is None:
-        return 0.0
-    body = _body_box(frame, page)
-    width = min(block.x_px + block.w_px, body.right) - max(block.x_px, body.x)
-    height = min(block.y_px + block.h_px, body.bottom) - max(block.y_px, body.y)
-    if width <= 0 or height <= 0:
-        return 0.0
-    return (width * height) / (body.w * body.h)
-
-
-def _body_box(frame: Frame, page: Page) -> Box:
-    """The box the flow pours into: the page's content below its running head.
-
-    `geometry.page_content` starts at the page's inset, which a page that prints a running
-    head spends on the head: a block that fills its page reaches the foot below the head, so
-    the body box ends where the head does.
-    """
-    content = page_content(frame, page)
-    head = head_band(frame, page)
-    if head is None:
-        return content
-    return Box(content.x, head.bottom, content.w, content.bottom - head.bottom)
 
 
 def _band(share: float) -> int:
@@ -493,188 +621,45 @@ def _names_an_item(page: Page) -> bool:
     )
 
 
-def _fill(pages: Sequence[Page], frame: Frame | None) -> tuple[float, int]:
-    """The spread's lowest column fill and its tallest empty band, in page pixels."""
-    if frame is None or not pages:
-        return 1.0, 0
-    fills = [_column_fills(page, frame)[0] for page in pages]
-    bands = [_tallest_band(page, frame) for page in pages]
-    return round(min(fills), 4), max(bands)
-
-
-def _column_fills(page: Page, frame: Frame) -> tuple[float, list[float]]:
-    """Each column's reach down its body box, as a share of the box's height."""
-    content = page_content(frame, page)
-    height = content.bottom - content.y
-    if height <= 0:
-        return 1.0, []
-    fills = [
-        min(1.0, max(0.0, (bottom - content.y) / height)) for bottom in column_bottoms(frame, page)
-    ]
-    return (min(fills) if fills else 1.0), fills
-
-
-def _tallest_band(page: Page, frame: Frame) -> int:
-    """The tallest stretch of the body box that prints nothing, in page pixels."""
-    content = page_content(frame, page)
-    spans: list[tuple[int, int]] = []
-    for box in boxes_of(page):
-        if box.primitive is not None and box.primitive.role == "folio":
-            continue
-        top, bottom = max(box.y, content.y), min(box.bottom, content.bottom)
-        if bottom > top:
-            spans.append((top, bottom))
-    spans.sort()
-    tallest = 0
-    at = content.y
-    for top, bottom in spans:
-        tallest = max(tallest, top - at)
-        at = max(at, bottom)
-    return max(tallest, content.bottom - at)
-
-
-def _underfill(pages: Sequence[Page], frame: Frame) -> list[RuleRow]:
-    """The sixth check: a page ends full, and an empty band is a defect (plan §8.0)."""
-    allowed = BAND_LINES * frame.line_px
-    failures: list[RuleRow] = []
-    for page in pages:
-        lowest, fills = _column_fills(page, frame)
-        band = _tallest_band(page, frame)
-        if lowest < FILL_SHARE or band > allowed:
-            failures.append(
-                _fail(
-                    "rhythm.underfill",
-                    page.n,
-                    fill=round(lowest, 3),
-                    columns=len(fills),
-                    band_px=band,
-                    allowed_px=allowed,
-                )
-            )
-    return failures
-
-
-def _rows(blocks: Sequence[Block], *, minimum: int = 2) -> list[list[Block]]:
-    """Blocks grouped into rows: same top within the tolerance, and side by side."""
-    rows: list[list[Block]] = []
-    for block in sorted(blocks, key=lambda one: (one.y_px, one.x_px)):
-        for row in rows:
-            if abs(row[0].y_px - block.y_px) <= ROW_TOLERANCE_PX and all(
-                _apart(one, block) for one in row
-            ):
-                row.append(block)
-                break
-        else:
-            rows.append([block])
-    return [row for row in rows if len(row) >= minimum]
-
-
-def _apart(first: Block, second: Block) -> bool:
-    """Whether two blocks stand beside each other rather than over each other."""
-    return (
-        min(first.x_px + first.w_px, second.x_px + second.w_px) - max(first.x_px, second.x_px) <= 0
-    )
-
-
-def _misaligned(pages: Sequence[Page]) -> list[RuleRow]:
-    """The seventh check: cells in one row share a top, a foot and a byline height."""
-    failures: list[RuleRow] = []
-    for page in pages:
-        for row in _rows(blocks_of(page)):
-            tops = [one.y_px for one in row]
-            bottoms = [one.y_px + one.h_px for one in row]
-            credits = [one.credit_y for one in row if one.credit_y is not None]
-            top = max(tops) - min(tops)
-            bottom = max(bottoms) - min(bottoms)
-            byline = max(credits) - min(credits) if len(credits) > 1 else 0
-            if max(top, bottom, byline) > ALIGN_PX:
-                failures.append(
-                    _fail(
-                        "rhythm.misaligned",
-                        page.n,
-                        blocks=len(row),
-                        top_px=top,
-                        bottom_px=bottom,
-                        byline_px=byline,
-                        allowed_px=ALIGN_PX,
-                    )
-                )
-    return failures
-
-
-def _empty_cells(pages: Sequence[Page], frame: Frame) -> list[RuleRow]:
-    """The eighth check: a grid row prints as many cells as the page has columns."""
-    columns = len(frame.columns_px)
-    spans = column_spans(frame)
-    failures: list[RuleRow] = []
-    for page in pages:
-        blocks = blocks_of(page)
-        cells = [one for one in blocks if _is_cell(one, frame)]
-        if len(cells) < GRID_MIN_CELLS:
-            continue
-        for row in _rows(cells, minimum=1):
-            filled = {_column_of(one, spans) for one in row}
-            missing = [index for index in range(columns) if index not in filled]
-            band_top = min(one.y_px for one in row)
-            band_bottom = max(one.y_px + one.h_px for one in row)
-            empty = [
-                index
-                for index in missing
-                if not _occupied(spans[index], band_top, band_bottom, blocks)
-            ]
-            if empty:
-                failures.append(
-                    _fail(
-                        "rhythm.empty_cell",
-                        page.n,
-                        cells=len(row),
-                        columns=columns,
-                        row_top_px=band_top,
-                    )
-                )
-    return failures
-
-
-def _is_cell(block: Block, frame: Frame) -> bool:
-    """Whether a block is the width of one of the frame's columns, within a pixel."""
-    return any(abs(block.w_px - width) <= ALIGN_PX for width in frame.columns_px)
-
-
-def _column_of(block: Block, spans: Sequence[tuple[int, int]]) -> int:
-    """Which column a block stands in: the one it overlaps most."""
-    return max(
-        range(len(spans)),
-        key=lambda index: (
-            min(block.x_px + block.w_px, spans[index][0] + spans[index][1])
-            - max(block.x_px, spans[index][0])
-        ),
-    )
-
-
-def _occupied(span: tuple[int, int], top: int, bottom: int, blocks: Sequence[Block]) -> bool:
-    """Whether anything prints in a column's band, so the cell is not empty."""
-    left, width = span
-    return any(
-        min(one.x_px + one.w_px, left + width) - max(one.x_px, left) > 0
-        and min(one.y_px + one.h_px, bottom) - max(one.y_px, top) > 0
-        for one in blocks
-    )
-
-
-def _fail(code: str, page_n: int, **params: str | int | float | bool) -> RuleRow:
-    """One failure, as the critic's own finding shape: a structured reason and its page."""
-    return RuleRow(Reason(kind="limit", code=code, params=dict(params)), page_n)
-
-
-def score(plan: PagePlan, frame: Frame) -> tuple[float, float, float]:
-    """The judge `flow.compose` is handed, widened to two numbers about the whole edition.
+def score(plan: PagePlan, frame: Frame) -> tuple[float, ...]:
+    """The judge `flow.compose` is handed, widened to seven numbers about the whole edition.
 
     The numbers, most important first: the share of spreads that pass every check; the share
     that give the reader one place to start (`Spread.entered`, which a spread that fails only
-    the fill check still has); and the share whose entry no rival claims (`Spread.contested`).
-    The last two are finer readings of the same pages, so they never contradict the first —
-    they decide between two papers the first cannot separate, which is the tie-break the
-    arrangement search needed (`flow.arrange`, and the parked equal-grid note).
+    the fill check still has); the share whose entry no rival claims (`Spread.contested`);
+    **minus the share whose opener page is a cast of equals** (`Rhythm.cast_penalty`), the crowd
+    floor's share (c6006dd9); and then the r9 eyes (19 November) as costs — **minus the share of
+    spreads with a hole in a cell** (`Rhythm.hole_penalty`), **minus the share carrying a
+    checkerboard** (`Rhythm.zigzag_penalty`), and **minus the share whose facing pages both
+    carry a picture set** (`Rhythm.counter_penalty`). The last five are finer readings of the
+    same pages, so they never contradict the first — they decide between two papers the first
+    cannot separate. The floors are not left to this number: `flow.arrange` refuses a paper that
+    still prints the cast (c6006dd9) and ranks the geometry last, so a hole, a zig-zag or a
+    still-heavy pair costs a tie and never a passing spread (the failing reading was measured
+    and rejected: it collapsed the corpus, `evidence/r10-lane4/handoff.md`).
     """
     measured = rhythm(plan, frame=frame)
-    return measured.score, measured.entry_score, measured.clarity
+    return (
+        measured.score,
+        measured.entry_score,
+        measured.clarity,
+        -measured.cast_penalty,
+        -measured.hole_penalty,
+        -measured.zigzag_penalty,
+        -measured.counter_penalty,
+    )
+
+
+def cast_pages(plan: PagePlan, frame: Frame | None = None) -> tuple[int, ...]:
+    """The opener page of every spread this judge names a cast of equals, in page order.
+
+    The reading `score` charges for, named page by page: a caller above the flow (which may not
+    import the critic) asks this to crown exactly the spreads the penalty is about, so the
+    composer's trigger and the judge's charge can never disagree about which spread it is.
+    """
+    return tuple(spread.pages[0] for spread in rhythm(plan, frame=frame).casts)
+
+
+#: `score` carries the pages its cast penalty is about: `flow.arrange` reads this attribute off
+#: the judge it is handed (it never imports the critic), and crowns only those opener pages.
+score.cast_pages = cast_pages  # type: ignore[attr-defined]  # a judge carries its own reading

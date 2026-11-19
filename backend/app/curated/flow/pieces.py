@@ -17,6 +17,7 @@ from dataclasses import replace
 from app.curated.contracts.common import BlockKind, Reason
 from app.curated.contracts.facts import BodyBlock, ItemFacts, Picture
 from app.curated.contracts.style import ColumnItem, Style, TypeScale
+from app.curated.contracts.titles import title_key
 from app.curated.typeset import Cut
 
 from .blocks import BlockContext, Part, height_of, render
@@ -59,6 +60,13 @@ def body_items(
     one file twice either.
     """
     six, twelve, twenty_four = style.tokens.spacing_px[:3]
+    # A story prints its title once on a spread. A source's article repeats its own H1 as the
+    # body's first heading — with the publication year dropped and the case folded — so the
+    # page would set the title a second time under the card that already printed it (the
+    # owner's r9 p15: "The Secret ThinkPad Powerbutton Code..." twice). Only a heading that is
+    # the title in the comparable form `contracts.titles` states is dropped; every other
+    # subhead is a word the source wrote and the paper prints.
+    headline = title_key(facts.title)
     items: list[Item] = []
     for index, block in enumerate(facts.body):
         if block.kind == "paragraph":
@@ -68,6 +76,8 @@ def body_items(
                 _lines(style, index, facts, cuts, measure_px, block.text, type_scale=type_scale)
             )
         elif block.kind in ("heading", "quote"):
+            if block.kind == "heading" and block.text and title_key(block.text) == headline:
+                continue
             if items:
                 items.append(gap(twenty_four if block.kind == "heading" else twelve))
             items.append(_block_item(style, block, index, facts, cuts, measure_px, type_scale))
@@ -142,7 +152,17 @@ def _described_lines(
     critic and the reader can see that the block kind is not one the paper sets.
     """
     kind: BlockKind = block.kind if block.kind in style.body_blocks else "paragraph"
-    lines = _lines(style, index, facts, cuts, measure_px, block.text, kind, type_scale)
+    lines = _lines(
+        style,
+        index,
+        facts,
+        cuts,
+        measure_px,
+        block.text,
+        kind,
+        type_scale,
+        block_kind=block.kind,
+    )
     if kind == block.kind or not lines:
         return lines
     reason = Reason(kind="limit", code="fit.block_kind_not_poured", params={"kind": block.kind})
@@ -346,8 +366,15 @@ def _lines(
     text: str,
     kind: BlockKind = "paragraph",
     type_scale: TypeScale | None = None,
+    *,
+    block_kind: BlockKind | None = None,
 ) -> list[Item]:
-    """A block's words as one item per line, so a column can break between any two lines."""
+    """A block's words as one item per line, so a column can break between any two lines.
+
+    `kind` chooses the style's block; `block_kind` is the source's own kind, stamped on the
+    primitive so the critic can read a `code` sample as code rather than as prose that leaked
+    raw markup (`critic.rules.text.junk`).
+    """
     parts = render(
         style,
         style.body_blocks[kind],
@@ -369,6 +396,7 @@ def _lines(
             role="body",
             lines=(line,),
             block_index=index,
+            block_kind=block_kind,
             first_line=number,
             whole_block_lines=len(printed.lines),
             cut=printed.cut,
@@ -495,3 +523,13 @@ def part_words(part: Part) -> str:
     for line in part.lines:
         words += line.text if words.endswith("-") else f" {line.text}"
     return words.strip()
+
+
+def quote_of(item: ItemFacts):
+    """The item's first pull-quote, or None: the poster anchor's source words.
+
+    A poster sets the source's own sentence at display scale, framed by rules. It takes the
+    item's own quote block, attribution and all: the page never composes a line it was not
+    given (100% source words).
+    """
+    return next((block for block in item.body if block.kind == "quote"), None)

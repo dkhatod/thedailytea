@@ -71,6 +71,13 @@ One lane's width: cover.py/covers.py + style data. Proportionate.
   rows._contents_rows deleted. Reviewer smell 11 recorded as a follow-up: the desk line
   still lists every desk with counts (the inventory the contents lane removed).
 
+- 2026-11-19 (r9): The tail overlap fixed — cover_air.stack_tail stacks the three
+  furniture lines with a stated 12 px gap (red-first: the phone plan's y-overlap), order
+  desk line, pointer, extent. The quiet cover per the owner's ruling (capture 84a12aa7):
+  the lone lead at display weight framed by two equal named fields (spare//2 each), no
+  picks, no quiet sentence; the picks' absence stated as fit.cover_picks_absent. 133
+  targeted tests green, cover.py 681 lines (under budget).
+
 ## Recall
 
 ## Artifacts

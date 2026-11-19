@@ -220,6 +220,11 @@
       "size_px": 38,
       "line_px": 40
     },
+    "cover-quiet-phone": {
+      "cut": "fraunces-600-opsz44",
+      "size_px": 56,
+      "line_px": 54
+    },
     "cover-briefing-row": {
       "cut": "fraunces-600-opsz44",
       "size_px": 28,
@@ -234,6 +239,16 @@
       "cut": "newsreader-400-opsz16",
       "size_px": 15,
       "line_px": 20
+    },
+    "close-title": {
+      "cut": "newsreader-400-opsz16",
+      "size_px": 13,
+      "line_px": 16
+    },
+    "close-meta": {
+      "cut": "newsreader-400-opsz16",
+      "size_px": 11,
+      "line_px": 14
     },
     "cell-title": {
       "cut": "fraunces-600-opsz44",

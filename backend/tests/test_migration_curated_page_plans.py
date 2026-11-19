@@ -9,59 +9,23 @@ test starts from an empty database, so the downgrade runs.
 
 from __future__ import annotations
 
-import os
-import subprocess
-import sys
 import uuid
 from collections.abc import Iterator
-from pathlib import Path
 
 import pytest
 from sqlalchemy import create_engine, text
-from sqlalchemy.engine import URL, make_url
+from sqlalchemy.engine import URL
 from sqlalchemy.exc import IntegrityError
 
-from app.db import to_sync_url
-from tests.support import db_url
+from tests.db_server import migrate, scratch_database
 
 pytestmark = pytest.mark.slow
-ROOT = Path(__file__).resolve().parents[2]
 
 
 @pytest.fixture()
 def migration_database() -> Iterator[URL]:
-    url = make_url(to_sync_url(db_url()))
-    if url.host not in {"localhost", "127.0.0.1", "::1"}:
-        pytest.skip("migration database creation is restricted to local PostgreSQL")
-    name = f"tdt_migration_{uuid.uuid4().hex}"
-    admin = create_engine(url, isolation_level="AUTOCOMMIT")
-    with admin.connect() as connection:
-        connection.execute(text(f'CREATE DATABASE "{name}"'))  # UUID-only identifier
-    try:
-        yield url.set(database=name)
-    finally:
-        with admin.connect() as connection:
-            connection.execute(text(f'DROP DATABASE "{name}" WITH (FORCE)'))
-        admin.dispose()
-
-
-def migrate(url: URL, *arguments: str) -> subprocess.CompletedProcess[str]:
-    direct_url = url.render_as_string(hide_password=False)
-    env = {
-        **os.environ,
-        "DATABASE_URL": direct_url,
-        "DATABASE_DIRECT_URL": direct_url,
-        "SECRETS_KEY": "migration-test-only-key-32-bytes",
-    }
-    return subprocess.run(  # noqa: S603 - fixed executable and test-controlled arguments
-        [sys.executable, "-m", "alembic", *arguments],
-        cwd=ROOT,
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=60,
-        check=False,
-    )
+    with scratch_database(f"tdt_migration_{uuid.uuid4().hex}") as url:
+        yield url
 
 
 def composer_check(engine: object) -> str:

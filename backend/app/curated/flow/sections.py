@@ -17,14 +17,15 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 from app.curated.contracts.common import Reason
-from app.curated.contracts.editorial import EditorialPlan, Feature
+from app.curated.contracts.editorial import DeskPlan, EditorialPlan, Feature
 from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.style import SectionDef, Style, TypeScale
 from app.curated.typeset import Cut
 
-from .blocks import BlockContext, Part, is_video, render
+from .blocks import BlockContext, Part, height_of, is_video, render
 from .columns import Item
 from .errors import FlowError
+from .exhibit import Exhibit, story_exhibit, story_head, suite_exhibit, suite_head
 from .leadhead import Note, head_parts, lead_head, note_item
 from .notices import Notices, NoticeSection
 from .pairing import pairing_items
@@ -148,6 +149,9 @@ class _Built:
     #: The page template each department prints in, by desk id (`arrange.py` searches them).
     #: A desk the map does not name keeps `deskflow.TEMPLATE_ORDER`'s first that fits.
     templates: Mapping[str, str] = field(default_factory=dict)
+    #: The judged cast pages each crowned department crowns, by page number and item id
+    #: (`arrange.py` names them from the equal-form paper; `crown.CrownedFiller` prints them).
+    crowns: Mapping[int, str] = field(default_factory=dict)
     #: The desk being printed, or None on the legacy path: every section it makes carries it,
     #: so tempo never yields across a desk boundary (the owner's decision, 16 November).
     desk_id: str | None = None
@@ -184,6 +188,7 @@ def build(
     pairing_on_cover: bool = False,
     arrangements: Mapping[str, str] | None = None,
     templates: Mapping[str, str] | None = None,
+    crowns: Mapping[int, str] | None = None,
     drawn: set[str] | None = None,
 ) -> list[Section]:
     """The edition's sections, in the reading order the editorial plan gives.
@@ -207,6 +212,7 @@ def build(
         pairing_on_cover=pairing_on_cover,
         arrangements=dict(arrangements or {}),
         templates=dict(templates or {}),
+        crowns=dict(crowns or {}),
         drawn=set(drawn or ()),
     )
     state.notices = Notices(
@@ -224,6 +230,10 @@ def build(
     if plan.desks:
         # The paper prints desks: each one in the plan's order, in its own format (§8.0).
         build_desks(state)
+        # A desk that holds a suite of three pictured items stages them as one exhibit, then
+        # its own pages print the rest. The post-pass is here because the desk's material is
+        # only known after it is built, and the plate is a section head, not a desk rule.
+        _stage_exhibits(state)
         return state.sections
     if plan.kind == "rundown":
         # A rundown edition prints no lead and no feature: cover, then the day's rows (§8.0).
@@ -332,6 +342,50 @@ def _lead(state: _Built, feature: Feature, item: ItemFacts, notes: Sequence[Note
             )
         )
         return
+    exhibit = story_exhibit(item, _lead_drawn(state, item))
+    if exhibit is not None:
+        # A story with three undrawn pictures prints one plate under its words: the body
+        # never stacks the same files down the column (§15 rule 3, the exhibit).
+        head = story_head(
+            state.style,
+            state.cuts,
+            item,
+            exhibit,
+            block_name=name,
+            width_px=state.frame_width,
+            gutter_px=state.gutter_px,
+            scale=state.scale,
+            type_scale=state.type_scale,
+            mode="lead",
+            notes=notes,
+        )
+        _record_drawn(state, head)
+        items = _stream_of(
+            state,
+            feature,
+            item,
+            notes,
+            card=None,
+            tail="preview-tail",
+            notes_first=True,
+        )
+        state.sections.append(
+            _section(
+                state,
+                name=SECTION_LEAD,
+                section_id=SECTION_LEAD,
+                items=tuple(items),
+                head=tuple(head),
+                features=(item.item_id,),
+                label=length_label(state.style, item),
+                starts_page=section.starts_page,
+                stock=section.starts_page,
+                stream=section.stream,
+                head_below_px=state.style.tokens.spacing_px[2],
+                finding=exhibit.reason(),
+            )
+        )
+        return
     head, railed = lead_head(
         style,
         state.cuts,
@@ -377,20 +431,49 @@ def _lead(state: _Built, feature: Feature, item: ItemFacts, notes: Sequence[Note
     )
 
 
+def _lead_drawn(state: _Built, item: ItemFacts) -> set[str]:
+    """The registry the lead's plate reads: what is drawn, plus the cover's reserved still.
+
+    The lead's own picture belongs to the cover (the opener takes the item's second picture,
+    the owner's decision of 16 November), so the exhibit never takes it even when the cover
+    prints no file: the story's plate is made of the pictures a reader has not seen.
+    """
+    drawn = set(state.drawn)
+    if item.picture is not None:
+        drawn.add(src_key(item.picture.url))
+    return drawn
+
+
 def _article(state: _Built, feature: Feature, item: ItemFacts, notes: Sequence[Note]) -> None:
     """A full article long enough to take a spanning head (page kit §7.2)."""
     style = state.style
     section = _lede(style, SECTION_ARTICLE)
-    head = head_parts(
-        state.style,
-        state.cuts,
-        _head_name(state.style, section, item),
-        item,
-        width_px=state.frame_width,
-        feature=feature,
-        scale=state.scale,
-        values=_values(state, item),
-    )
+    exhibit = story_exhibit(item, state.drawn)
+    if exhibit is not None:
+        head = story_head(
+            style,
+            state.cuts,
+            item,
+            exhibit,
+            block_name=_head_name(style, section, item),
+            width_px=state.frame_width,
+            gutter_px=state.gutter_px,
+            scale=state.scale,
+            type_scale=state.type_scale,
+            mode="article",
+            feature=feature,
+        )
+    else:
+        head = head_parts(
+            state.style,
+            state.cuts,
+            _head_name(state.style, section, item),
+            item,
+            width_px=state.frame_width,
+            feature=feature,
+            scale=state.scale,
+            values=_values(state, item),
+        )
     _record_drawn(state, head)
     items = _stream_of(state, feature, item, notes, card=section.card_block)
     state.sections.append(
@@ -404,6 +487,7 @@ def _article(state: _Built, feature: Feature, item: ItemFacts, notes: Sequence[N
             label=length_label(style, item),
             stream=section.stream,
             head_below_px=style.tokens.spacing_px[2],
+            finding=exhibit.reason() if exhibit is not None else None,
         )
     )
 
@@ -470,9 +554,7 @@ def _stream_of(
     return items
 
 
-def _card_of(
-    state: _Built, item: ItemFacts, block_name: str, *, length: bool = True
-) -> list[Item]:
+def _card_of(state: _Built, item: ItemFacts, block_name: str, *, length: bool = True) -> list[Item]:
     """The block that opens a feature's stream, and the 12 px under it (flow.js `card`).
 
     A block whose parts all print nothing (an article with no picture names a card that is
@@ -500,9 +582,7 @@ def _card_of(
     # A card whose picture is already on a page prints its words alone (the owner's rule, 17
     # November): the card of the second item to carry one file is not a second picture.
     parts = [
-        part
-        for part in parts
-        if part.type != "picture" or src_key(part.src) not in state.drawn
+        part for part in parts if part.type != "picture" or src_key(part.src) not in state.drawn
     ]
     _record_drawn(state, parts)
     keep = column_rule(style, "title_block").keep_with
@@ -627,6 +707,137 @@ def _place(state: _Built, drawn: Sequence[NoticeSection]) -> None:
                 label=one.label,
             )
         )
+
+
+def _stage_exhibits(state: _Built) -> None:
+    """Stage each desk's first suite as one exhibit, and leave the rest of the desk to print.
+
+    A suite is three pictured items one desk holds that share a creator id or a series id
+    (`exhibit.suite_exhibit`). The plate is a section head, so it prints at the desk's own
+    reading order; the three items leave the desk's pages and their titles and lengths print
+    in the keyed index under the plate. A suite that names a feature is left alone: a
+    feature's own section is the desk flow's to print, and the exhibit never re-ranks the
+    editor. The desk's opener, when its first section carries one, moves onto the plate, so
+    the department still names itself above the pictures.
+    """
+    if not state.plan.desks:
+        return
+    for desk in state.plan.desks:
+        # A Screening Room desk is a program, not a plate: its rank 1 draws a marquee, and a
+        # suite staged over it would take that marquee and re-rank the slate.
+        if desk.format == "watch_grid":
+            continue
+        indices = [
+            index for index, section in enumerate(state.sections) if section.desk_id == desk.desk_id
+        ]
+        if not indices:
+            continue
+        exhibit = suite_exhibit(
+            [item_id for item_id in _desk_order(state, desk) if item_id not in state.paired],
+            state.facts,
+            state.drawn,
+        )
+        if exhibit is None:
+            continue
+        if _prints_as_feature(state.sections[indices[0] : indices[-1] + 1], exhibit):
+            # A suite that the desk printed as its own feature section is left alone: that
+            # section is the desk flow's, and the exhibit never re-ranks the editor.
+            continue
+        if _crowns_a_suite(state.sections[indices[0] : indices[-1] + 1], exhibit):
+            # A judged cast's crown is the arrangement search's choice; the exhibit does not
+            # take a crowned item out from under it.
+            continue
+        first = state.sections[indices[0]]
+        opener = tuple(
+            part for part in first.head if (part.group_id or "") == f"desk:{desk.desk_id}"
+        )
+        gap = state.style.tokens.spacing_px[2] if opener else 0
+        head = [
+            *opener,
+            *suite_head(
+                state.style,
+                state.cuts,
+                exhibit,
+                state.facts,
+                state.frame_width,
+                top_px=height_of(opener) + gap,
+                desk_id=desk.desk_id,
+            ),
+        ]
+        _record_drawn(state, head)
+        spare = set(exhibit.item_ids)
+        saved = state.desk_id
+        state.desk_id = desk.desk_id
+        built: list[Section] = []
+        for index, section in enumerate(state.sections):
+            if index == indices[0]:
+                built.append(
+                    _section(
+                        state,
+                        name="exhibit",
+                        section_id="exhibit",
+                        items=(),
+                        head=tuple(head),
+                        finding=exhibit.reason(),
+                    )
+                )
+            if section.desk_id == desk.desk_id:
+                section = _without(section, spare)
+                if index == indices[0] and opener:
+                    section = replace(
+                        section, head=tuple(part for part in section.head if part not in opener)
+                    )
+            built.append(section)
+        state.desk_id = saved
+        state.sections[:] = built
+
+
+def _desk_order(state: _Built, desk: DeskPlan) -> list[str]:
+    """Every item the desk owns, in the plan's reading order, once each."""
+    owned = set(desk.item_ids)
+    order = [*state.plan.order, *owned]
+    seen: set[str] = set()
+    out: list[str] = []
+    for item_id in order:
+        if item_id in owned and item_id not in seen and item_id in state.facts:
+            seen.add(item_id)
+            out.append(item_id)
+    return out
+
+
+def _prints_as_feature(sections: Sequence[Section], exhibit: Exhibit) -> bool:
+    """Whether the desk printed one of the suite's items as its own feature section."""
+    ids = set(exhibit.item_ids)
+    return any(ids.intersection(section.features) for section in sections)
+
+
+def _crowns_a_suite(sections: Sequence[Section], exhibit: Exhibit) -> bool:
+    """Whether the arrangement search crowned one of the suite's items on this desk."""
+    ids = set(exhibit.item_ids)
+    for section in sections:
+        crowns = getattr(section.pages, "crowns", None)
+        if crowns and ids.intersection(crowns.values()):
+            return True
+    return False
+
+
+def _without(section: Section, ids: set[str]) -> Section:
+    """The section without the suite's items: its pages, its rows and a rundown's groups."""
+    pages = section.pages
+    if pages is not None and hasattr(pages, "ids"):
+        # `Section.pages` states the compositor as `object` (this module builds sections and
+        # does not compose pages), so the one field read here is named by the guard above.
+        pages = replace(pages, ids=tuple(one for one in pages.ids if one not in ids))  # type: ignore[arg-type]
+    groups = tuple(
+        replace(group, rows=tuple(row for row in group.rows if row.item_id not in ids))
+        for group in section.groups
+    )
+    return replace(
+        section,
+        pages=pages,
+        groups=groups,
+        items=tuple(item for item in section.items if item.item_id not in ids),
+    )
 
 
 def _rundown(state: _Built) -> None:

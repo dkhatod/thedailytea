@@ -77,6 +77,22 @@ final claim can be verified against it.>
   diverge, untested; the contents.shape and cover.desks labels are code defaults, not style
   data.
 
+- 2026-11-19 (r9): LANE COMPLETE (no commit). The quiet contents is two zones — index
+  rows and the quiet note at the head, minutes and order note at the foot, one measured
+  field between them recorded as fit.contents_quiet_field (gaps the fixed 24 px step;
+  live/heavy unchanged, max gap 81/50). The end page is the owner's ritual (capture
+  64aa45a8): goodbye_words(schedule, now) composes the next slot's weekday and the
+  schedule's opening time from the paper's own data (06:30 prints as 06:30, no or malformed
+  schedule prints nothing), 36 px sentence, the mark, 48 px foot air, the field above
+  recorded as fit.end_field (a4 256, phone 36 min). 10/10 red->green in
+  test_curated_quiet_and_end.py; 138 targeted green. One parity red closed by the lane's
+  continuation: the DK0411 precedent widened — _close_height subtracts the whole closing
+  band (measured field + 36 px gap + mark) from the panel's own primitives, the
+  browser-measured baseline untouched, the 3 px bound unchanged, heavy still exact.
+  test_curated_furniture.py 70 green; contents/end/book/boxes 79 green; ruff+pyrefly
+  clean. Optional follow-up named: a static goodbye line in the mockup + browser
+  re-measure.
+
 ## Recall
 ### 2026-11-18T07:39:33+00:00 composition: RULE-006, INBOX, INBOX, INBOX, INBOX
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.

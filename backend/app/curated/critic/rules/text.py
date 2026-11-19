@@ -37,11 +37,15 @@ def type_(ctx: Context) -> list[RuleRow]:
 
 
 def junk(ctx: Context) -> list[RuleRow]:
-    """`check.mjs` `junk`: `null`, `undefined`, raw markup or an attribute printed as text."""
+    """`check.mjs` `junk`: `null`, `undefined`, raw markup or an attribute printed as text.
+
+    A `code` block is a sample the source wrote: its angle brackets are what the reader is
+    meant to see, not markup that leaked, so the rule skips it (`Primitive.kind`).
+    """
     rows: list[RuleRow] = []
     for page in ctx.plan.pages:
         for box in ctx.boxes(page):
-            if box.primitive is None:
+            if box.primitive is None or box.primitive.kind == "code":
                 continue
             found = JUNK.findall(words_of(box.primitive))
             if found:

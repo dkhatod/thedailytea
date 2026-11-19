@@ -11,7 +11,6 @@ structured finding.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import replace
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
@@ -24,6 +23,8 @@ from ..blocks import Part, aspect_of, height_of
 from ..desks import has_still
 from ..pairing import pairing_items
 from ..pieces import item_words, src_key
+from .cover_air import above_folio, breathe, quiet_air, stack_tail, tail_gap, to_the_foot
+from .cover_quiet import quiet_block, quiet_index
 from .covers import (
     RUNDOWN_SHAPE,
     CoverLayout,
@@ -31,6 +32,7 @@ from .covers import (
     lead_family,
     shape_name,
 )
+from .desk_contents import quiet_sentence
 from .head import PageBox, cover_box
 from .page import blank, other_features, own, render, stack, unsaid, written
 from .rows import (
@@ -38,7 +40,7 @@ from .rows import (
     layout_rows,
     row_groups,
 )
-from .words import cover_words, fact, section_of
+from .words import cover_words, fact, lead_words
 
 
 def _for_kind(style: Style, block: str, item: ItemFacts) -> str:
@@ -81,7 +83,7 @@ def cover_page(
     layout = choose_cover(plan, facts, lead_family(style))
     if plan.lead is None:
         box = cover_box(style, plan, frame, cuts, shape=RUNDOWN_SHAPE)
-        return _rundown(style, plan, facts, cuts, frame, box, pages, n=n)
+        return _rundown(style, plan, facts, cuts, frame, above_folio(box, style), pages, n=n)
     box = cover_box(style, plan, frame, cuts, shape=shape_name(layout))
     lead = fact(facts, plan.lead)
     if not layout.picture or not has_still(lead):
@@ -90,7 +92,7 @@ def cover_page(
         # picture is how a layout says "type only" without a second code path. A frame that
         # would paint nothing prints type instead (the owner's rule, 17 November).
         lead = lead.model_copy(update={"picture": None})
-    room = box.height_px
+    room = above_folio(box, style).height_px
     head = _head(style, plan, facts, frame, cuts)
     # A layout block prints the edition's own words (`{edition.items}   {edition.minutes}`
     # for the briefing, `{edition.statement}` for the contents) as well as the lead's, and
@@ -99,12 +101,14 @@ def cover_page(
     # briefing and the rundown still print the rows their layout blocks ask for.
     day_rows = [] if layout.name == "sections" else layout_rows(layout, plan, facts)
 
-    def body_of(rows: list[str], block: str | None = None) -> list[Part]:
+    block = quiet_block(style, layout, frame) or _lead_block(style, layout, lead)
+
+    def body_of(rows: list[str], block_name: str | None = None) -> list[Part]:
         """The layout block, with the edition's words and the day's rows."""
         return render(
             style,
-            block or _lead_block(style, layout, lead),
-            {**cover_words(style, plan), **_lead_words(style, plan, lead, pages)},
+            block_name or block,
+            {**cover_words(style, plan), **lead_words(style, plan, lead, pages)},
             frame.content_px,
             cuts,
             item=lead,
@@ -131,9 +135,20 @@ def cover_page(
     pairing = _pairing(style, plan, facts, cuts, frame) if pairing_on_cover else []
     lines: list[list[Part]] = []
     listed: list[str] = []
-    # The sections cover's ranked picks: the lead leads at display weight, these follow at
-    # row weight (the lead is never in the list).
-    others = other_features(style, plan)
+    # The quiet cover has no ranked cast to open: a day with no other story (or one) prints
+    # the lone lead and keeps its picks in the contents, which indexes them anyway. That
+    # absence is the cover's own rule, stated as a reason (`fit.cover_picks_absent`).
+    picks_absent: Reason | None = None
+    if layout.name == "quiet":
+        others = other_features(style, plan)
+        picks_absent = Reason(
+            kind="layout", code="fit.cover_picks_absent", params={"picks": len(others)}
+        )
+        others = []
+    else:
+        # The sections cover's ranked picks: the lead leads at display weight, these follow
+        # at row weight (the lead is never in the list).
+        others = other_features(style, plan)
     for number, item_id in enumerate(others[: layout.list_rows] if layout.list_rows else others, 2):
         item = fact(facts, item_id)
         lines.append(
@@ -171,6 +186,24 @@ def cover_page(
         if plan.features and len(plan.features) > style.pages.contents.min_features
         else []
     )
+    # The pointer is the quiet cover's only other foot line, so it prints there even when the
+    # edition is too short for a contents page: `→ page 2` is where the picks went.
+    if layout.name == "quiet":
+        # The fold: the day's honest tenants under the lead. One index row names its single
+        # active desk and page; the shared quiet sentence and the minutes close the foot. The
+        # quiet cover spends no contents page, so the body begins on page 2 (`book`).
+        more = render(
+            style,
+            "cover-quiet-fold",
+            {
+                **cover_words(style, plan),
+                "edition.index": quiet_index(plan, pages),
+                "edition.quiet_sentence": quiet_sentence(style, plan),
+            },
+            frame.content_px,
+            cuts,
+            type_scale=frame.type_scale,
+        )
     desk_line: list[Part] = []
     if layout.name == "sections":
         if plan.desks:
@@ -182,10 +215,14 @@ def cover_page(
                 cuts,
                 type_scale=frame.type_scale,
             )
-        # The desk counts and the contents pointer are furniture, so they are the first
-        # things to give way before a ranked pick: `tail`, not `more`.
-        tail = [*desk_line, *more, *tail]
-        more = []
+        # The desk line and the contents pointer are the foot a front must print (§12.2):
+        # they ride in `more`, which the fitter never drops, so a ranked pick gives way
+        # before them. A sections cover stacks them with the extent line, stated gaps.
+        more = stack_tail([desk_line, more], tail_gap(style))
+    elif layout.name == "quiet":
+        # The quiet fold is the whole foot: it already states the desks, the index row and
+        # the minutes, so no second desk line and no extent line are printed under the lead.
+        tail = []
     # A narrow frame may not hold the display lead *and* the paper's own furniture. The display
     # headline is the largest thing on a sections cover, so it is what the page spends to set
     # one: when the display block and the desk line cannot both stand, the cover keeps the same
@@ -209,7 +246,7 @@ def cover_page(
     kept, keep_end, finding = _guard(
         kept, keep_end, finding, tail, more, head, body, picture, pairing, room
     )
-    finding = finding or row_finding or lead_cut
+    finding = finding or picks_absent or row_finding or lead_cut
     # The layout's own rows give way last, one row (with its wrapped line) at a time: a cover
     # that cannot hold the day's briefs still prints as many as it holds, and says so, rather
     # than printing past its box.
@@ -228,12 +265,21 @@ def cover_page(
             params={"rows": len(groups), "overflow_px": height_of(stack([head, body]))},
         )
     parts = stack([head, body, picture, pairing, *kept, more, *([tail] if keep_end else [])])
-    parts = _to_the_foot(parts, room)
+    if layout.name == "quiet":
+        # A quiet cover's air is NAMED air: at most two stated fields (after the masthead
+        # and above the closing furniture), each no deeper than a quarter of the page. The
+        # spare is never spread evenly between every part, which read as loose, not quiet.
+        closing = len(more) + (len(tail) if keep_end else 0)
+        parts, short = quiet_air(parts, len(head), closing, room, frame)
+        if short > 0 and finding is None:
+            finding = Reason(kind="limit", code="fit.cover_short", params={"spare_px": short})
+    else:
+        parts = to_the_foot(parts, room)
     owners = [
         *blank(head),
         # the block the cover actually drew, so the variety measure and the report read the
         # shape rather than one name for every layout
-        *own(body, plan.lead, _lead_block(style, layout, lead)),
+        *own(body, plan.lead, block),
         *blank(picture),
         # a pairing row names the paired item it prints, so a reader can open it
         *(
@@ -270,46 +316,6 @@ def cover_page(
         },
         finding=finding,
     )
-
-
-def _to_the_foot(parts: list[Part], room: int) -> list[Part]:
-    """The end block on the foot: the row that closes the page is the lowest thing it prints.
-
-    A cover whose last row stops mid-page leaves a band of white under it (the audit's 150 to
-    350 px voids). Spreading the stack already shares the spare height; this pins the closing
-    block to the foot as well, so what is left over reads as air between the rows rather than
-    a hole under the page's last line.
-    """
-    spread(parts, room)
-    if len(parts) < 2:
-        return parts
-    tail = parts[-1]
-    foot = room - height_of([tail])
-    # A page whose words alone are taller than its box records that limit and keeps its own
-    # order: pinning the last block to a foot it already passed would print past the box.
-    if foot <= tail.y_px or height_of(parts) > room:
-        return parts
-    above = max((part.y_px + part.height_px for part in parts[:-1]), default=0)
-    return [*parts[:-1], replace(tail, y_px=max(above, foot))]
-
-
-def _lead_words(
-    style: Style,
-    plan: EditorialPlan,
-    lead: ItemFacts,
-    pages: Mapping[str, int],
-) -> dict[str, str]:
-    """The lead's words, with the label's section and page (§4, the cover lead's label).
-
-    `item.page` carries the word (`page 6`), so a page the plan did not resolve prints no
-    dangling `page`, and an unfilled slot prints nothing at all.
-    """
-    page = pages.get(lead.item_id)
-    return {
-        **item_words(style, lead),
-        "item.section": section_of(style, plan, lead.item_id),
-        "item.page": f"page {page}" if page is not None else "",
-    }
 
 
 def _lead_block(style: Style, layout: CoverLayout, lead: ItemFacts) -> str:
@@ -513,25 +519,26 @@ def _guard(
     pairing: list[Part],
     room: int,
 ) -> tuple[list[list[Part]], bool, Reason | None]:
-    """The page never prints past its box: the end line, then a list row, give way."""
+    """A list row gives way before the end line ever does (round 5's pinned order).
+
+    The closing line is the edition's own statement, so the folio's own step
+    (`above_folio`) is paid by a row first, never by it.
+    """
 
     def height() -> int:
         blocks = [head, body, picture, pairing, *kept, more, *([tail] if keep_end else [])]
         return height_of(stack(blocks))
 
     while kept and height() > room:
-        if keep_end:
-            keep_end = False
-            finding = Reason(
-                kind="limit", code="fit.cover_end_cut", params={"features": len(kept) + 1}
-            )
-            continue
         kept = kept[:-1]
         finding = Reason(
             kind="limit",
             code="fit.cover_list_cut",
             params={"listed": len(kept), "features": len(kept) + 1, "end_line": keep_end},
         )
+    if keep_end and height() > room:
+        keep_end = False
+        finding = Reason(kind="limit", code="fit.cover_end_cut", params={"features": len(kept) + 1})
     return kept, keep_end, finding
 
 
@@ -577,19 +584,36 @@ def _fit_lines(
     tail: list[Part],
     room: int,
 ) -> tuple[list[Part], list[list[Part]], bool, Reason | None]:
-    """The end line, then the list, give way until the page holds what it prints."""
+    """A list row, then the end line, give way until the page holds what it prints.
+
+    The order is round 5's pinned rule: the closing line never loses to the list, so a row
+    pays first - the folio's own step (`above_folio`) included. The end line goes only
+    when no row is left to give.
+    """
     if height_of(stack([*fixed, picture, *lines, tail])) <= room:
         return picture, lines, True, None
-    # The edition's end line (its statement and its minutes) is the first thing to go: the
-    # list is how a reader finds the rest of the paper, the end line is not.
-    if height_of(stack([*fixed, picture, *lines])) <= room:
+    # A row gives way before the closing line ever does: the rows are cut against the room
+    # the tail still stands in, so the end line survives the folio's step.
+    kept = _fitted_lines([*fixed, picture, tail], lines, room)
+    if height_of(stack([*fixed, picture, *kept, tail])) <= room:
         return (
             picture,
-            lines,
-            False,
-            Reason(kind="limit", code="fit.cover_end_cut", params={"features": len(lines) + 1}),
+            kept,
+            True,
+            Reason(
+                kind="limit",
+                code="fit.cover_list_cut",
+                params={"listed": len(kept), "features": len(lines), "end_line": True},
+            ),
         )
-    kept = _fitted_lines([*fixed, picture], lines, room)
+    # The end line (its statement and its minutes) goes only when no row is left to give.
+    if height_of(stack([*fixed, picture, *kept])) <= room:
+        return (
+            picture,
+            kept,
+            False,
+            Reason(kind="limit", code="fit.cover_end_cut", params={"features": len(kept) + 1}),
+        )
     # A cover that still does not fit is a page whose *words* are too tall, not a list that was
     # cut: the phone frame sets the a4 type in a 342 px column, so its masthead alone can take
     # three lines. The page says that instead of pretending the list is why it is short.
@@ -663,30 +687,3 @@ def _floor(style: Style, lead: ItemFacts, ideal_px: int) -> int:
         return ideal_px
     stretch = next((one for one in style.picture_stretch if one.picture_kind == picture.kind), None)
     return int(ideal_px * (stretch.shrink if stretch is not None else 0.85))
-
-
-def spread(parts: list[Part], available_px: int) -> None:
-    """Give the cover its spare height, evenly between its parts (page kit §8)."""
-    spare = available_px - height_of(parts)
-    if spare <= 0 or len(parts) < 2:
-        return
-    extra = spare // len(parts)
-    for index, part in enumerate(parts):
-        parts[index] = replace(part, y_px=part.y_px + extra * index)
-
-
-def breathe(parts: list[Part], after: int, available_px: int) -> None:
-    """Give a rundown cover its spare height as air around the block, never between rows.
-
-    `spread` is right for a picture cover, whose parts may each take a breath. A rundown's
-    rows are one block of type glued at the style's spacing, and DK0392 measured the
-    committed cover at 53/53/66 px between rows the style glues at 6: the street read as
-    floating lines. So the spare goes half above the block's first row and half at the foot,
-    the way a printed cover breathes, and every row moves by the same amount.
-    """
-    spare = available_px - height_of(parts)
-    if spare <= 0 or len(parts) <= after:
-        return
-    above = spare // 2
-    for index in range(after, len(parts)):
-        parts[index] = replace(parts[index], y_px=parts[index].y_px + above)

@@ -172,6 +172,7 @@ def _text_primitive(items: Sequence[Item], x_px: int, y_px: int, w_px: int) -> P
         size_px=first.size_px,
         line_px=first.line_px,
         lines=[line for item in items for line in item.lines],
+        kind=first.block_kind,
         block_index=first.block_index,
         line_index=first.first_line,
         item_id=first.item_id,

@@ -35,6 +35,15 @@ def test_junk_reports_a_stray_value_printed_as_text() -> None:
     assert good.codes("junk") == []
 
 
+def test_a_code_sample_s_placeholder_is_not_junk() -> None:
+    """A code block's `<extension UUID>` is the source's own sample, not leaked markup."""
+    sample = "moz-extension://<extension UUID>/web_accessible_resources/adsbygoogle.js"
+    code = text(LEFT, TOP, words=sample, kind="code")
+    assert world_of([page(1, [code]), plenty(2)]).codes("junk") == []
+    prose = text(LEFT, TOP, words=sample)
+    assert world_of([page(1, [prose]), plenty(2)]).codes("junk") == ["junk.stray_value"]
+
+
 def test_dup_reports_a_name_printed_twice() -> None:
     """Page kit §9: a name printed twice in a row reads as a fault."""
     bad = world_of([page(1, [text(LEFT, TOP, words="Paris, Paris")]), plenty(2)])

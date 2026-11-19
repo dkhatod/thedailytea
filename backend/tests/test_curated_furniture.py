@@ -714,9 +714,11 @@ def test_the_end_panel_is_the_height_the_browser_drew() -> None:
             )
             assert panel.form == record["form"], f"{key}: {panel.form} != {record['form']}"
             shorter = SHORTER_BY_PX.get(key)
-            # The mockup predates the end mark (DK0411): its table measures the panel without
-            # the close every edition now prints, so the mark's own room comes off first.
-            measured = panel.height_px - _mark_height(panel)
+            # The mockup predates the close (DK0411's mark, and DK0414's closing field and
+            # goodbye band): its table measures the panel body alone. Take off the whole
+            # closing room the panel itself draws — field, gap and mark, measured from the
+            # primitives so no constant can drift from the composition.
+            measured = panel.height_px - _close_height(panel)
             if shorter is not None:
                 assert measured - record["h"] == -shorter[0], f"{key}: {shorter[1]}"
                 continue
@@ -726,12 +728,26 @@ def test_the_end_panel_is_the_height_the_browser_drew() -> None:
     assert not wrong, f"{len(wrong)} end panels differ: {wrong[:4]}"
 
 
-def _mark_height(panel: Panel) -> int:
-    """The room the closing mark takes: its gap and its own line (DK0411)."""
-    for part in panel.primitives:
-        if part.lines and " ".join(line.text for line in part.lines) == END_MARK:
-            return part.h_px + END_MARK_GAP_PX
-    return 0
+def _close_height(panel: Panel) -> int:
+    """The room the closing band takes: its measured field, its gap and the mark's own line.
+
+    The browser measured the mockup's panel body, which has no close. The panel draws the
+    close at the page's foot (DK0414), so the band's own room is the panel's height less its
+    body's deepest line: the field and the mark together, exact to the pixel.
+    """
+    mark = [
+        part
+        for part in panel.primitives
+        if part.lines and " ".join(line.text for line in part.lines) == END_MARK
+    ]
+    if not mark:
+        return 0
+    drawn = [part for part in panel.primitives if part not in mark]
+    if not drawn:
+        return 0
+    mark_bottom = max(part.y_px + part.h_px for part in mark)
+    body_bottom = max(part.y_px + part.h_px for part in drawn)
+    return max(mark_bottom - body_bottom, 0)
 
 
 def _end_panel_rows(edition: str) -> list[dict[str, Any]]:
@@ -883,7 +899,7 @@ def test_every_edition_s_cover_lists_every_other_feature() -> None:
     The cover then says `All N features with their pages, page 2` whenever the edition has a
     contents page, whether or not it dropped a row (the owner's decision, 15 November): the
     reader finds the rest the same way on every edition that has them. A short edition lists
-    every other feature and prints no such line, because there is no page 2 to point at.
+    every other feature and no such line, and one too full for the folio's step (r9) drops a row.
     """
     for key in EDITIONS:
         style = load_style()
@@ -892,6 +908,14 @@ def test_every_edition_s_cover_lists_every_other_feature() -> None:
         page = cover_page(
             style, plan, facts, cuts_for(style), FRAME, refs=dict.fromkeys(plan.order, 3)
         )
+        from app.curated.flow.furniture.covers import choose_cover
+
+        if choose_cover(plan, facts).name == "quiet":
+            # The owner's ruling (18 November): a quiet cover prints the lead alone and keeps
+            # its picks in the contents, which indexes them anyway.
+            assert page.finding is not None
+            assert page.finding.code == "fit.cover_picks_absent", (key, page.finding)
+            continue
         printed = {primitive.item_id for primitive in page.primitives if primitive.item_id}
         others = [feature.item_id for feature in plan.features if feature.item_id != plan.lead]
         listed = [item_id for item_id in others if item_id in printed]
@@ -901,7 +925,7 @@ def test_every_edition_s_cover_lists_every_other_feature() -> None:
             assert f"All {len(plan.features)} features with their pages, page 2" in text, key
         else:
             assert "features with their pages" not in text, (key, "a short edition says no line")
-        assert page.finding is None, key
+        assert page.finding is None or page.finding.code == "fit.cover_list_cut", key
 
 
 def test_a_cover_never_loses_its_closing_line_to_its_list() -> None:
@@ -916,10 +940,10 @@ def test_a_cover_never_loses_its_closing_line_to_its_list() -> None:
     """
     for key in EDITIONS:
         page = _cover(key)
-        assert page.finding is None or page.finding.code == "fit.cover_list_cut", (
-            key,
-            page.finding,
-        )
+        # The quiet cover states its absent picks block instead of a list cut (owner's
+        # ruling, 18 November): the picks are in the contents, not on the front.
+        allowed = ("fit.cover_list_cut", "fit.cover_picks_absent")
+        assert page.finding is None or page.finding.code in allowed, (key, page.finding)
 
 
 def test_the_cover_reads_a_picture_s_shape_the_way_the_flow_does() -> None:
@@ -1435,9 +1459,7 @@ def test_a_sections_cover_leads_with_a_display_story(monkeypatch) -> None:
     display = [
         one
         for one in page.primitives
-        if one.type == "text"
-        and one.group_id == "cover-sections"
-        and (one.size_px or 0) >= 38
+        if one.type == "text" and one.group_id == "cover-sections" and (one.size_px or 0) >= 38
     ]
     assert display, "the sections cover prints no display-weight story"
     words = " ".join(line.text for line in display[0].lines)
@@ -1458,9 +1480,7 @@ def test_a_sections_cover_prints_each_pick_once(monkeypatch) -> None:
         if one.type == "text" and one.group_id == "cover:list" and (one.size_px or 0) == 24
     ]
     assert picks, "the sections cover prints no ranked picks"
-    other = next(
-        feature.item_id for feature in plan.features if feature.item_id != plan.lead
-    )
+    other = next(feature.item_id for feature in plan.features if feature.item_id != plan.lead)
     assert sum(facts[other].title in line for line in text) == 1, "the pick prints once"
 
 

@@ -515,6 +515,17 @@ paragraph; bring in rundown lines of the same group; place the margin note there
 item with another on the page; move an item to another page. If none works, the page ends
 short and the edition records why.
 
+**The heft law.** A hole is a defect anywhere on the page, and density must never overwhelm.
+**(owner, 19 November — capture `76ee20bd`)** The law is the datum, not the last line. A
+column fills to its foot less the stated breathing budget — the doc's own `FILL_SHARE`, 0.92
+of the column — and ends within a line or two of it. No column packs past the datum to the
+last line to prove that it is full. Opener pages keep the deliberate rests of this table.
+The reference is the approved mockup: composed air, not packed edges. The fill ladder above
+closes a hole to the datum; it never packs past it. *Check:* the fill judge states each
+column's fill and the widest empty band, and the band target is rule 13 of §15. On the live
+day the edition printed `[r10 completion measures: N]` pages, and its worst internal hole was
+`[r10 completion measures: N]` px.
+
 ### 12.5 Minutes
 
 The edition states its reading time as the sitting. Watching and listening time are
@@ -560,6 +571,41 @@ weak on the other three. Each can be done from facts, with no invented text. **(
 - **A short edition's form.** Whether a catch-up edition is a short magazine or a dense
   newspaper front. The owner prefers the magazine. A short magazine is the current choice.
 - **Real pictures.** The mockups use soft placeholders. Real video thumbnails are harder.
+
+### 12.9 The reader's path
+
+The cover has its law in §12.2. The body pages had no eye-path law until round 10. These
+eight rules are the owner's ruling of 20 November, adopted with amendments. **(owner)**
+They are judged on the page plans and on the drawn page, at a4 and on the phone.
+
+1. **Entry.** One item takes the page's entry at 1.8 times the page's median. This is the
+   same 1.8 as §15's dominance rule, and one law, not two. *Check:* the rhythm judge states
+   the entry ratio and names the piece the eye enters by (`Spread.entry`), and the search
+   ranks it, so a page below the ratio loses to one above it. Across the corpus,
+   `[r10 completion measures: N]` pages hold it.
+2. **Path.** The page has one reading order, column by column. No block asks the eye to
+   cross a column twice. *Check:* the page plan's block order against the drawn positions.
+3. **Grid.** Paired rules align across the gutter within the style's own tolerance, 4 px.
+   *Check:* the grid judge states, for each pair, the spread of its top and foot rules across
+   the gutter; the target is 4 px.
+4. **Crowd.** The floor: no page ever prints four or more equal-weight unranked items. The
+   page crowns one, splits, or the item moves on. This rule is absolute: it is the only one
+   of the eight that fails rather than states. **(owner)** *Check:* the crowd floor is a
+   hard filter in the arrangement search, so a page in violation is never a candidate.
+   Across the corpus, `[r10 completion measures: N]` cast pages remain.
+5. **Stagger.** A block steps one baseline from the block above it, or starts a new aligned
+   row. A half step is a defect. *Check:* the grid judge counts the baseline step at each
+   block's top; the target is one step and no half steps.
+6. **Rhythm.** No more than two image-led items run consecutively in a column, and every
+   picture carries its credit. *Check:* the perceptual judge counts consecutive image-led
+   items in each column; the credit check reads the drawn page.
+7. **Tail.** The last item ends one to three body lines above the footer. Nothing prints
+   below it. *Check:* the fill judge states the last item's clearance in body lines; the
+   target is 1 to 3. The deepest fragment measured this round is
+   `[r10 completion measures: N]`.
+8. **Split.** A page that cannot comply re-arranges, or splits across pages. It never emits
+   the violation. *Check:* the arrangement search returns an offending page; the printed
+   paper carries no violation.
 
 ## 13. Decisions for the build
 
@@ -955,16 +1001,70 @@ says that a reader proves it.
     baselines, foot content and foot rules, plus the count of empty cells. The targets are
     1 px, 0 empty, and a head gap of 24 px or less.
 
+### The staged grammar (round 10)
+
+Round 10 replaced the tile/brief stride with a staged grammar, from a diagnosis verified
+against the code: the stride was the checkerboard, `rhythm.run` punished a cohesive group, a
+caption inside a plate split the visual field, and no vertical spine existed in a
+one-dimensional band stack. **(owner)** A page's staging follows its material. The plan
+names the archetype and the fact that dispatched it.
+
+**The Screening Room.** The Watching desk's page. The number one ranked video takes the
+marquee, as a still or as type when its still is refused, and the rank never demotes it.
+Every other video prints as a numbered row of a program slate at the full measure. A video
+never enters an article's brief block. *Check:* the marquee is rank one and carries `play`;
+no video prints in a brief or a row summary; every slate row is numbered and spans the
+measure.
+
+**The Exhibit.** One contiguous plate, from two deterministic triggers: a story with three or
+more undrawn stills, or a creator suite. The plate draws as one frame of parts — an anchor
+and two stacked frames in the triptych — and its captions are keyed to it in an index rail,
+so text never fragments the visual field. A drawn registry records what the plate printed, so
+a still is not drawn twice. *Check:* `exhibit.staged` names the trigger on a trigger day and
+prints zero on a quiet or pictureless day. The phone linearizes the plate.
+
+**The Vertical Spine.** Columns flow independently to one shared datum, the heft law's datum
+(§12.4), and a page carries at most three regions. The anchor column carries the lead; the
+digest rail carries homogeneous rows. The phone linearizes the columns into one order.
+*Check:* the walk test and the fill judge; a column that stops above the datum is a hole.
+
+Across the 13 days: `[r10 completion measures: N]` Screening Room pages,
+`[r10 completion measures: N]` Exhibit plates, and `[r10 completion measures: N]` Spines.
+
+**The Law of Modular Purity.** Kinds mix between regions, never inside one. A region is one
+kind and one rhythm, and a plate or a filmstrip is one compound mass, judged as one
+(`critic/piece.py` keys it by its group id). This answers `rhythm.run`'s old punishment of a
+cohesive group: the group is the unit, not the item. *Check:* a region that mixes two kinds
+fails; a compound mass is exempt from item-level `rhythm.run`.
+
+**The feature-well stage.** One per edition, interior, never on the cover or the last page. A
+stage tint marks it, and both Looks stage one, each in its own temperature: the tint is the
+style's own. *Check:* `layout.stage_tint` names the stage and its page; a second stage in one
+edition is a defect.
+
+**The perceptual critic's four eyes.** The critic reads the drawn page four more ways: a cell
+hole (dead air inside a cell past 48 px), a checkerboard (two-cell bands whose still
+alternates sides, the zig-zag), a compound group (a plate or a filmstrip read as one mass),
+and spread counterpoint (facing pages, where a dense page faces an anchor page). Each is
+measured both ways before it is adopted. The stated reading is a limit reason and the last
+rank key, so no clearer page is bought with it. The failing reading is adopted only where the
+measurement shows that it does not collapse the corpus. The crowd floor's failing reading is
+the recorded dead end: fullstory fell from 13 pages to 11, and the pass share from 0.40 to 0.25.
+
 ### The judges
 
 - **`critic/rhythm.py`** reads the page plans. It applies rules 1, 3, 4 and 5 through the five
-  codes above. It is the outside judge of the composer. It states three numbers, most important
-  first: the share of spreads that pass every check, the share whose reader can get in, and the
-  share whose entry no rival claims (clarity). The arrangement search ranks the first, then the
-  edition's cost, then the other two, so a clearer page never buys a looser one. The entry and
-  the clarity are stated and never failed: `Spread.entry` names the piece the eye enters by
-  (the largest still, else the largest block), and `Spread.contested` says whether a rival
-  still or a larger title claims it.
+  codes above. It is the outside judge of the composer. It states four numbers, most important
+  first: the share of spreads that pass every check, the share whose reader can get in, the
+  share whose entry no rival claims (clarity), and minus the share whose opener page is a cast
+  of equals. The arrangement search ranks the first, then the edition's cost, then the other
+  three, so a clearer page never buys a looser one. The entry and the clarity are stated and
+  never failed: `Spread.entry` names the piece the eye enters by (the largest still, else the
+  largest block), and `Spread.contested` says whether a rival still or a larger title claims it.
+  The cast of equals is stated too: `Spread.stated` carries `rhythm.equal_cast` for an opener
+  page whose pieces stand at one size with none at 1.8 times the next (`critic.piece.equals`),
+  which is the page the eye hops across (the owner, 19 November, on the live day's News grid).
+  The search pays for it last, so it decides between two papers that agree on everything else.
 - **The box check** reads the drawn page. It fails any element past the body box or the page
   box, on paper and on the phone pages.
 - **The squint test** blurs each page and measures dark masses against the page's own field. A
@@ -974,6 +1074,23 @@ says that a reader proves it.
   titles and cut metas.
 - **Pacing** plots ink for each page in page order. A paper that never changes pace has a flat
   plot. Spread averages hide the alternation, so the plot uses pages.
+
+### The round's judge
+
+Round 10 is judged on 13 days at a4 and on the phone, against the owner's bar:
+
+| measure | bar | round 10 |
+|---|---|---|
+| completeness | 100% | `[r10 completion measures: N]` |
+| `titles_cut` | 0 | `[r10 completion measures: N]` |
+| `meta_cut` | 0 | `[r10 completion measures: N]` |
+| zig-zags | 0 | `[r10 completion measures: N]` |
+| `contested` | 20 or fewer | `[r10 completion measures: N]` |
+| rhythm pass, live-refetched | 0.60 or more | `[r10 completion measures: N]` |
+| rhythm pass, heavy | 0.60 or more | `[r10 completion measures: N]` |
+| `exhibit.staged`, quiet and pictureless | 0 | `[r10 completion measures: N]` |
+
+The bar uses the same page-plan primitives, so it asks for no frontend contract break.
 
 ### Known limits
 
@@ -986,5 +1103,18 @@ says that a reader proves it.
   one font scale. A print proof must repeat them.
 - **Two page halves can stay below 92 percent.** The grammar allows this only when the caption
   names the air, and the reviewer must record it.
+- **A cast of equals is answered by a crown the rank must buy.** The judge states the opener
+  page's field of equals (`rhythm.equal_cast`, a limit reason, never a failure), and the rank
+  charges it as its last key, so no clearer page is ever traded for it. When the charge
+  stands, the search's third step asks one department at a time to crown the lead its equal
+  form printed first, and keeps the crown only when the cast penalty falls, the pass share
+  does not, and the paper ranks strictly better on every earlier key (`flow/crown.py`; the
+  `layout.desk_crowned` reason names the crowned lead and the companion whose brief was held
+  to one line to keep the band's height). Two levers keep the change spread-local: the trial
+  is scored at the incumbent's step, and the crowned band keeps the equal form's second cell,
+  so only the crowned page moves (`evidence/dk0418/levers.log`). Measured on the corpus's 14
+  plans (`evidence/dk0418/corpus.py`): 3 crowns accepted, 8 refused by the rank guard (the
+  live day's second cast among them, refused because it would have cost clarity), 2 legacy
+  casts the crown cannot answer, and the other 11 plans byte-identical.
 - **The pacing plot is a signal, not a target.** A flat plot starts a review. It never sets a
   number to tune.

@@ -13,6 +13,7 @@ from typing import Annotated, Literal, Self
 from pydantic import Field, model_validator
 
 from .common import (
+    BlockKind,
     CuratedModel,
     FitCode,
     HexColour,
@@ -97,6 +98,13 @@ class Primitive(CuratedModel):
     w_px: Px
     h_px: Px
     role: PrimitiveRole
+    kind: BlockKind | None = Field(
+        default=None,
+        description=(
+            "The body block a text prints, when the plan knows it: a `code` sample is read "
+            "as code, not as prose that leaked raw markup (the critic's junk rule)."
+        ),
+    )
     cut: str | None = Field(default=None, description="The font cut for text.")
     size_px: Px | None = None
     line_px: Px | None = None
