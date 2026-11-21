@@ -297,20 +297,21 @@ def test_the_phone_quiet_lead_uses_its_own_type_step() -> None:
 
 #: The multi-desk front matter at the fold's base, with the quiet gate disabled: cover and
 #: contents, in that role order. Captured from the working tree at the fold's branch point;
+#: Re-pinned for the approved folio, source-chrome and lead-continuation changes.
 #: the fold must never change these bytes.
 #: Re-captured once, at the r10 closing row (the short-column law): the fronts'
 #: geometry is unchanged, and the numbers the body hands the front (an item's page number
 #: in the cover's read-promise, the contents' index) moved with the denser body (live a4:
 #: 15 -> 13 pages), as the front's own rule says they must.
 UNTOUCHED_FRONT = {
-    "fullstory-2026-11-16-desks/a4": "4b86074c7a28df4f",
-    "fullstory-2026-11-16-desks/phone": "3ee75377a2564f10",
-    "heavy-2026-11-14-desks/a4": "a9c938bc3844331c",
-    "heavy-2026-11-14-desks/phone": "782b2bb52e7564f0",
-    "live-2026-11-16-desks/a4": "d7b0d7d62609bf38",
-    "live-2026-11-16-desks/phone": "4b99fa9866ae4803",
-    "watching-2026-11-15-desks/a4": "0820bc138ff694bc",
-    "watching-2026-11-15-desks/phone": "c83cc749fdfca9ab",
+    "fullstory-2026-11-16-desks/a4": "e1083890bbcd00a4",
+    "fullstory-2026-11-16-desks/phone": "6e7e83f0c8ee4452",
+    "heavy-2026-11-14-desks/a4": "d867df69381737bd",
+    "heavy-2026-11-14-desks/phone": "1103c22af52a3dbd",
+    "live-2026-11-16-desks/a4": "032b9d107880f60b",
+    "live-2026-11-16-desks/phone": "297b16a9831874a8",
+    "watching-2026-11-15-desks/a4": "41d37d25775c11bf",
+    "watching-2026-11-15-desks/phone": "1fbf468f71055d44",
 }
 
 

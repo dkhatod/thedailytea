@@ -26,6 +26,8 @@ from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import GLYPH_MISSING, Cut, break_lines, drawable, glyph_reason, width_px
 
 from .errors import FlowError
+from .leadfit import LEAD_HEAD_BLOCKS, fit_lead_head
+from .marks import marks_width as marks_width
 
 #: What one measured part of a block is.
 PartType = Literal["text", "picture", "rule", "marks", "rows"]
@@ -74,7 +76,8 @@ ROLE_BY_TYPE: dict[str, PrimitiveRole] = {
     # unknown role is body (`UNKNOWN_ROLE`), so a headline can never become gold furniture.
     "cell-title": "title",
     "row-summary": "body",
-    "cover-big-title": "title", "cover-quiet-phone": "title",
+    "cover-big-title": "title",
+    "cover-quiet-phone": "title",
     "cover-quiet-title": "title",
     "note": "body",
     "note-number": "credit",
@@ -124,20 +127,6 @@ Slots = Mapping[str, str]
 
 #: A width no line reaches, so a flow child is measured at the width of its own words.
 _NATURAL_PX = 10_000
-
-#: A marks part's drawing: a square for each episode and the space between two of them. The
-#: reader draws the same numbers (`Primitive.svelte`, `.curated-mark`), and the plan states
-#: the row's natural width so a row can give it exactly that much.
-MARKS_PX = 12
-MARKS_GAP_PX = 6
-
-
-def marks_width(of: int | None) -> int:
-    """The width a row of `of` marks draws: the squares and the spaces between them."""
-    if not of or of < 1:
-        return 0
-    return MARKS_PX * of + MARKS_GAP_PX * (of - 1)
-
 
 @dataclass(frozen=True)
 class Part:
@@ -209,12 +198,17 @@ class BlockContext:
     """Whether `picture` is the whole truth: a block told to print no picture prints none."""
     scale: float = 0.0
     """The edition-wide scale this render is drawn at (§7.5 step 3); 0 is as drawn."""
+    omit_empty_deck_gap: bool = False
+    """The lead's optional deck is absent rather than an empty element."""
 
 
+@fit_lead_head
 def render(
     style: Style, block_name: str, ctx: BlockContext, w_px: int, cuts: Mapping[str, Cut]
 ) -> list[Part]:
     """The block's parts in reading order, each measured at `w_px` (or its column of a row)."""
+    if block_name in LEAD_HEAD_BLOCKS:
+        ctx = replace(ctx, omit_empty_deck_gap=True)
     block = style.blocks.get(block_name)
     if block is None:
         raise FlowError(f"the style has no block `{block_name}`")
@@ -308,7 +302,8 @@ def _place(
                 # glue is the space between its neighbours, not the part's own height. Keeping
                 # it is what holds the style's 12 px under a column picture when the source
                 # states no series (the owner's r9 pp14-15: picture bottom met the title at 0).
-                advance += glue
+                if not (ctx.omit_empty_deck_gap and primitive.text == "{item.deck}"):
+                    advance += glue
                 continue
             parts = [replace(part, x_px=x_px, y_px=top)]
             height = part.height_px
@@ -708,9 +703,7 @@ def _context_picture(ctx: BlockContext) -> Picture | None:
     return ctx.picture or (ctx.item.picture if ctx.item is not None else None)
 
 
-def _grow_to(
-    style: Style, primitive: StylePrimitive, kind: str | None, width: int
-) -> int | None:
+def _grow_to(style: Style, primitive: StylePrimitive, kind: str | None, width: int) -> int | None:
     """The widest a head's picture may become (§7.5 step 2, §5a): its kind's `grow`.
 
     `flow.js`'s `most = Math.min(ceiling, Math.round(base * GROW[kind]))`: the base is the
@@ -728,9 +721,7 @@ def _grow_to(
     return max(min(ceiling, round(base * stretch.grow)), width)
 
 
-def _picture_width(
-    style: Style, primitive: StylePrimitive, ctx: BlockContext, w_px: int
-) -> int:
+def _picture_width(style: Style, primitive: StylePrimitive, ctx: BlockContext, w_px: int) -> int:
     """A picture's drawn width: its slot's, its ideal's, the style's limits and the scale.
 
     The width is the slot's, clamped by the block's `min_px`/`ideal_px`/`max_px`, moved by the

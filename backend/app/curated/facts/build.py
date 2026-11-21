@@ -37,9 +37,9 @@ from app.curated.contracts.facts import (
 )
 
 from .adapters import ADAPTERS, generic
-from .body import alts_of, brief, card_picture, deck, dedeck, without_furniture
+from .body import alts_of, brief, deck, dedeck, without_furniture
 from .clean import prose
-from .pictures import is_beacon, is_furniture_alt
+from .pictures import card_picture, is_beacon, is_furniture_alt, is_source_chrome_picture
 from .titles import creator_id, trim_title
 from .types import Draft, FactsError, StoredVersion
 from .values import text
@@ -63,7 +63,7 @@ def build_facts(version: StoredVersion, *, siblings: tuple[str, ...] = ()) -> It
     maker = draft.creator or version.outlet
     if maker is None:
         raise FactsError(f"item {version.item_id} states no maker and its source no name")
-    picture, picture_edit = _kept_picture(draft.picture, _image_alt(version.payload))
+    picture, picture_edit = _kept_picture(draft.picture, _image_alt(version.payload), maker=maker)
     source_name = _source_name(version)
     trimmed, edits = trim_title(
         title,
@@ -80,8 +80,8 @@ def build_facts(version: StoredVersion, *, siblings: tuple[str, ...] = ()) -> It
     if picture is None:
         # The card was furniture (a writer's portrait, a rail's listing image) and the story's
         # own photograph is in the body: it is promoted, and the body copy goes with a stated
-        # edit, because one photograph prints once (`facts.body.card_picture`).
-        index, promoted = card_picture(body, alts_of(version.payload.get("body")))
+        # edit, because one photograph prints once (`facts.pictures.card_picture`).
+        index, promoted = card_picture(body, alts_of(version.payload.get("body")), maker=maker)
         if promoted is not None and promoted.url:
             picture = promoted
             furniture_edits = (*furniture_edits, ("duplicate_picture", promoted.url))
@@ -163,7 +163,7 @@ def _image_alt(payload: object) -> str | None:
 
 
 def _kept_picture(
-    picture: Picture | None, alt: str | None = None
+    picture: Picture | None, alt: str | None = None, *, maker: str | None = None
 ) -> tuple[Picture | None, BodyEdit | None]:
     """The item's own picture, unless it is furniture — recorded like a body drop.
 
@@ -176,6 +176,8 @@ def _kept_picture(
         return None, None
     if is_furniture_alt(alt):
         return None, BodyEdit(kind="beacon", text=picture.url or "")
+    if is_source_chrome_picture(picture, alt=alt, maker=maker):
+        return None, BodyEdit(kind="source_chrome", text=picture.url or "")
     if is_beacon(picture.url, width=picture.px_w, height=picture.px_h):
         return None, BodyEdit(kind="beacon", text=picture.url or "")
     return picture, None

@@ -16,7 +16,10 @@
 	import { warmRoute } from '../nav/preload';
 	import type { EditionPageData } from '../layout/types';
 	import EditionPage from '../layout/EditionPage.svelte';
-	import ArticleReader from './ArticleReader.svelte';
+	import ReaderModalArticle from './ReaderModalArticle.svelte';
+	import FrameNotice from './FrameNotice.svelte';
+	import ReaderPrint from './ReaderPrint.svelte';
+	import ReaderFallback from './ReaderFallback.svelte';
 	import { readReadingContext, writeReadingContext } from '../notes/readingContext';
 	import MagazineBook from './MagazineBook.svelte';
 	import SheetGallery from './SheetGallery.svelte';
@@ -40,7 +43,7 @@
 		toggleZoomAt,
 		zoom
 	} from './commands/navigate';
-	import { muteWheel, onKey, onPointerDown, onPointerMove, onPointerUp, onWheel } from './input';
+	import { onArticleClick, onKey, onPointerDown, onPointerMove, onPointerUp, onWheel } from './input';
 
 	interface Props {
 		data: EditionPageData;
@@ -52,6 +55,7 @@
 
 	// The payload is fixed for the life of the reader: one edition, one visit.
 	const reader = untrack(() => new ReaderState(data, prefs));
+	let measureHost: HTMLDivElement;
 	const readyKeys = $derived(
 		reader.mode === 'newspaper' && reader.stop === 'group'
 			? reader.desk.groups
@@ -71,7 +75,7 @@
 		const media = window.matchMedia('(prefers-reduced-motion: reduce)');
 		const onSystemMotion = (event: MediaQueryListEvent) => (reader.systemStill = event.matches);
 		media.addEventListener('change', onSystemMotion);
-		reader.load(media, window.innerWidth);
+		reader.load(media, measureHost.clientWidth);
 		try {
 			const context = readReadingContext(sessionStorage);
 			const url = new URL(location.href);
@@ -92,6 +96,7 @@
 		return () => {
 			media.removeEventListener('change', onSystemMotion);
 			reader.stopMotion();
+			reader.cancelFrameRequests();
 		};
 	});
 
@@ -104,10 +109,15 @@
 	});
 
 	$effect(() => {
-		const element = reader.host;
+		const element = measureHost;
 		if (!element) return;
 		const measure = () => {
+			const page = reader.currentPageIndex();
 			reader.viewport = { w: element.clientWidth, h: element.clientHeight };
+			if (reader.mounted) {
+				reader.gi = reader.groupFor(page);
+				void reader.selectFrame(element.clientWidth);
+			}
 		};
 		measure();
 		const observer = new ResizeObserver(measure);
@@ -141,6 +151,17 @@
 		});
 	});
 
+	// A replacement plan has different sheet coordinates. Recenter its current
+	// story without discarding a zoom the reader already chose.
+	$effect(() => {
+		void reader.plan;
+		const host = reader.host;
+		if (!host) return;
+		untrackReader(() => {
+			if (reader.mounted && reader.pages.length > 0) land(reader, reader.interacted, 1, true);
+		});
+	});
+
 	// Clear a queued turn and any transient input state when the mode changes.
 	$effect(() => {
 		void reader.mode;
@@ -163,43 +184,19 @@
 </script>
 
 <svelte:window onkeydown={(event) => onKey(reader, event)} />
+<div class="measure-host" bind:this={measureHost} aria-hidden="true"></div>
+<FrameNotice notice={reader.openItem ? null : (reader.frameNotice ?? reader.printNotice)} pending={!!reader.pendingFrame}
+ onSwitch={() => { reader.switchFrameFromStart(); land(reader, false); }}
+ onRetry={() => void reader.selectFrame(measureHost.clientWidth, true)} />
 
 {#if reader.openItem}
-	<ArticleReader
-		anchoredComments
-		item={reader.openItem}
-		marks={reader.marks}
-		textSize={reader.settings.textSize}
-		theme={reader.view.articleTheme}
-		font={reader.view.articleFont}
-		timezone={reader.edition.timezone}
-		onClose={() => void reader.closeArticle()}
-		onWheelBack={() => muteWheel(reader)}
-		onTextSize={(direction) => reader.setTextSize(direction)}
-		onTheme={(theme) => reader.setTheme(theme)}
-		onFont={(font) => reader.setFont(font)}
-		onCreate={(mark) => reader.createMark(mark)}
-		onNote={(id, note) => reader.noteMark(id, note)}
-		notebookHref={notebookHref}
-		onNotebook={() => {
-			const item = reader.openItem;
-			if (!item?.itemId || !item.itemVersionId) return;
-			try { writeReadingContext(sessionStorage, { path: location.pathname, itemId: item.itemId, versionId: item.itemVersionId }); } catch { /* Storage is optional. */ }
-		}}
-		onDelete={(id) => reader.deleteMark(id)}
-	/>
+ <ReaderModalArticle {reader} {notebookHref} />
 {:else if reader.mounted && reader.pages.length === 0}
 	<!-- An edition composed before schema 3 has no pages to lay out: the
 	     reading-order edition is the only honest presentation. -->
-	<EditionPage {...data} />
+	<div class="empty-edition"><EditionPage {...data} /></div>
 {:else if !reader.mounted || (reader.grid === null && reader.plan === null)}
-	<!-- No JavaScript, or the first frame: the whole edition, readable, in
-	     reading order. A browser with scripting on hides it before the first
-	     paint (`html[data-js]`), so a reload shows the desk for a frame instead
-	     of flashing the whole paper. -->
-	<div class="edition-fallback">
-		<EditionPage {...data} />
-	</div>
+	<ReaderFallback {data} />
 {:else}
 	<div
 		class="reader-surface"
@@ -252,10 +249,12 @@
 			onClose={() => (reader.settingsOpen = false)}
 		/>
 
+		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (delegated clicks come from native article buttons) -->
 		<div
 			class="stage"
 			bind:this={reader.host}
 			style="top: {reader.barHeight}px;"
+			onclick={(event) => onArticleClick(reader, event)}
 			onpointerdown={(event) => onPointerDown(reader, event)}
 			onpointermove={(event) => onPointerMove(reader, event)}
 			onpointerup={(event) => onPointerUp(reader, event)}
@@ -358,11 +357,12 @@
 		edgeSide={reader.edgeIntent?.dir === -1 ? 'left' : 'right'}
 		flash={reader.flashMessage}
 		help={reader.helpText}
-		data={reader.source}
 	/>
 {/if}
+<ReaderPrint data={reader.source} printPlan={reader.printPlan} />
 
 <style>
+ .measure-host { position: fixed; inset: 0; visibility: hidden; pointer-events: none; }
 	.reader-surface {
 		position: fixed;
 		inset: 0;
@@ -538,7 +538,7 @@
 	}
 	@media print {
 		/* The screen reader is chrome; ReaderChrome prints the edition itself. */
-		.reader-surface {
+		.reader-surface, .empty-edition {
 			display: none !important;
 		}
 	}

@@ -98,22 +98,24 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
 
 #: The private days on 16 November, as this tree composes them: page count, cover facts,
 #: and the share of pages that carry a picture.
-REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {'quiet-2026-11-10': (2, 'title', False, ('cover:quiet',), 0.5), 'nopictures-2026-11-13': (3, 'heading', False, ('cover:rundown',), 0.0), 'heavy-2026-11-14': (16, 'none', False, ('cover:briefing', 'cover:list'), 0.75), 'watching-2026-11-15': (3, 'heading', True, ('cover-lead-video', 'pairing', 'cover:list'), 0.667), 'fullstory-2026-11-16': (47, 'heading', True, ('cover-lead', 'cover:list'), 0.447), 'live-2026-11-16': (31, 'none', False, ('cover:briefing', 'cover:list'), 0.452)}
+REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {'quiet-2026-11-10': (2, 'title', False, ('cover:quiet',), 0.5), 'nopictures-2026-11-13': (3, 'heading', False, ('cover:rundown',), 0.0), 'heavy-2026-11-14': (16, 'none', False, ('cover:briefing', 'cover:list'), 0.75), 'watching-2026-11-15': (3, 'heading', True, ('cover-lead-video', 'pairing', 'cover:list'), 0.667), 'fullstory-2026-11-16': (47, 'heading', True, ('cover-lead', 'cover:list'), 0.383), 'live-2026-11-16': (31, 'none', False, ('cover:briefing', 'cover:list'), 0.419)}
 
 #: The mean distance of every fixture pair: one number for "how alike are our fixtures".
 #: Re-pinned 19 November (r9, owner's quiet-cover ruling 84a12aa7): the quiet covers lost
 #: their picks list, and the fixture pairs' mean moves 0.554 -> 0.5564 with their new shape.
 FIXTURE_MEAN_PAIR = 0.5564
 
+#: Source-chrome refusal removes proven furniture; the exhibit register adds keyed rows.
 #: Each private day against the next one captured, in day order, and the mean of them.
 #: Re-pinned 19 November (Luna's r9 pass): the heavy day's cover pays the folio's new
 #: Re-pinned 21 November (r10's grammar): the Spine/exhibit/fold changed the day shapes --
 #: material-weekend's fifth page relabels body:mixed, heavy's picture share 0.812 -> 0.75
 #: (the spine's rows carry more text per picture), and the r9 gap fix's pair settles
 #: heavy-watching 0.687, nopix-heavy 0.818, fullstory-live 0.397, morning-weekend 0.68.
-CONSECUTIVE = {('quiet-2026-11-10', 'nopictures-2026-11-13'): 0.615, ('nopictures-2026-11-13', 'heavy-2026-11-14'): 0.818, ('heavy-2026-11-14', 'watching-2026-11-15'): 0.687, ('watching-2026-11-15', 'fullstory-2026-11-16'): 0.646}
-CONSECUTIVE_MEAN = 0.6913
+CONSECUTIVE = {('quiet-2026-11-10', 'nopictures-2026-11-13'): 0.615, ('nopictures-2026-11-13', 'heavy-2026-11-14'): 0.818, ('heavy-2026-11-14', 'watching-2026-11-15'): 0.688, ('watching-2026-11-15', 'fullstory-2026-11-16'): 0.658}
+CONSECUTIVE_MEAN = 0.6945
 
+#: Source-chrome refusal changes fullstory's distances from watching and live.
 #: Named pairs from the matrix, so a shift in one part of the corpus is named.
 #: Re-pinned 19 November (r9, owner's quiet-cover ruling 84a12aa7): the quiet cover no
 #: longer prints a picks list (fit.cover_picks_absent), so 'cover:list' leaves both quiet
@@ -122,7 +124,7 @@ CONSECUTIVE_MEAN = 0.6913
 #: stated gap above the folio, and the tight fixture covers pay the step with one list row
 #: (fit.cover_list_cut), so the two fixture pairs each move a thousandth: 0.429 -> 0.428
 #: and 0.682 -> 0.681.
-PAIRS = {('days-heavy', 'days-reading'): 0.429, ('material-morning', 'material-weekend'): 0.68, ('quiet-2026-11-10', 'watching-2026-11-15'): 0.49, ('fullstory-2026-11-16', 'live-2026-11-16'): 0.397}
+PAIRS = {('days-heavy', 'days-reading'): 0.429, ('material-morning', 'material-weekend'): 0.68, ('quiet-2026-11-10', 'watching-2026-11-15'): 0.49, ('fullstory-2026-11-16', 'live-2026-11-16'): 0.403}
 
 
 @pytest.fixture(scope="module")

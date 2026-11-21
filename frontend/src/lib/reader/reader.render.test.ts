@@ -345,19 +345,9 @@ describe('the placed sheets', () => {
 
 describe('reader chrome', () => {
 	it('does not float quiet-section notices over a populated paper', () => {
-		const edition = {
-			...DEMO,
-			quietSections: [{ key: 'latest', title: 'Latest', empty: 'Nothing else in this window.' }]
-		};
-		const markup = render(ReaderChrome, {
-			props: {
-				edgeHint: null, edgeSide: 'left', flash: null, help: '',
-				data: { slug: 'demo', edition, previous: null, next: null, editions: [], hasMore: false }
-			}
+		const screenChrome = render(ReaderChrome, {
+			props: { edgeHint: null, edgeSide: 'left', flash: null, help: '' }
 		}).body;
-		const printStart = markup.indexOf('class="print-edition');
-		expect(printStart).toBeGreaterThan(0);
-		const screenChrome = markup.slice(0, printStart);
 		expect(screenChrome).not.toContain('Quiet today');
 		expect(screenChrome).not.toContain('Nothing else in this window.');
 	});

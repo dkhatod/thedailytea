@@ -420,7 +420,7 @@ function onStageClick(r: ReaderState, event: PointerEvent) {
 	if (cell && headline) {
 		const found = articleOf(r, cell.getAttribute('data-item') ?? '');
 		if (found) {
-			void r.openArticle(found);
+			void r.openArticle(found, cell);
 			return;
 		}
 	}
@@ -449,6 +449,18 @@ function articleOf(r: ReaderState, itemKey: string): EditionItem | undefined {
 	return byPlace ?? r.edition.items.find((candidate) => candidate.itemId === itemKey);
 }
 
+/** Activate the native article button, including assistive-technology clicks. */
+export function onArticleClick(r: ReaderState, event: MouseEvent) {
+	const target = event.target as Element | null;
+	const control = target?.closest('[data-article-control]');
+	if (!control || r.openItem || r.gallery) return;
+	const found = articleOf(r, control.getAttribute('data-article-control') ?? '');
+	if (found) {
+		(control as HTMLElement).focus({ preventScroll: true });
+		void r.openArticle(found, control);
+	}
+}
+
 // ---- keyboard -------------------------------------------------------------
 
 export function onKey(r: ReaderState, event: KeyboardEvent) {
@@ -460,6 +472,8 @@ export function onKey(r: ReaderState, event: KeyboardEvent) {
 	if (event.metaKey || event.ctrlKey || event.altKey) return;
 	const target = event.target as HTMLElement | null;
 	if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+
+	if ((event.key === 'Enter' || event.key === ' ') && target?.closest('[data-article-control]')) return;
 
 	const headline = target?.closest('h1, h2, h3');
 	if (headline && (event.key === 'Enter' || event.key === ' ')) {

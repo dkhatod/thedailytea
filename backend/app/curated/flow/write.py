@@ -188,3 +188,15 @@ def head_primitives(head: Sequence[Part], frame: Frame, top: int) -> list[Primit
         )
         for part in head
     ]
+
+
+def rule_primitive(frame: Frame, y_px: int) -> Primitive:
+    """The rule between two sections on one page (§7.2)."""
+    return Primitive(
+        type="rule",
+        x_px=frame.margin_left_px,
+        y_px=y_px,
+        w_px=frame.content_px,
+        h_px=1,
+        role="rule",
+    )

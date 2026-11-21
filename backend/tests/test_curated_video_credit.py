@@ -1,7 +1,8 @@
 """A video's credit carries no length where its still shows it (plan §8.0).
 
 A list row (cover, contents, rundown) has no still, so it keeps the length:
-the only place it prints.
+the only place it prints. The same holds for any credit whose page prints no still
+for that item, such as a quiet day's type-only cover lead.
 """
 
 from __future__ import annotations
@@ -23,10 +24,17 @@ def _credits_with_length(plan: EditorialPlan, facts: dict[str, ItemFacts]) -> li
     composed = compose(style=STYLE, plan=plan, facts=facts)
     found = []
     for page in composed.pages:
+        stills = {
+            p.picture_item_id or p.item_id
+            for p in page.primitives
+            if p.type == "picture" and (p.picture_item_id or p.item_id)
+        }
         for primitive in page.primitives:
             item = facts.get(primitive.item_id or "")
             listed = (primitive.group_id or "").startswith(("cover:list", "rundown:"))
             if primitive.role != "credit" or listed or item is None or item.kind != "video":
+                continue
+            if item.item_id not in stills:  # no still on this page: the length prints here only
                 continue
             words = length_label(STYLE, item)
             found += [

@@ -45,6 +45,7 @@
 				page.sectionKey}
 			onFollow={onFollow}
 			highlight={targetKey === page.key}
+			interactive={!flip && !cover}
 		/>
 	{/if}
 {/snippet}

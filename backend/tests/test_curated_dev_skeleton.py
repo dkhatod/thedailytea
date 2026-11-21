@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+from app.curated.contracts.common import SCHEMA_VERSION
+from app.curated.contracts.page_plan import PagePlan
 from app.curated.dev.skeleton import FIXTURE, build_fixture, write_fixture
 from app.curated.typeset import MetricsError
 
@@ -27,7 +29,7 @@ def test_the_fixture_command_writes_the_committed_page_plan() -> None:
 def test_the_fixture_is_a_page_plan_the_reader_can_draw() -> None:
     """Its page, its lines and its colours are resolved, so the reader loads no style."""
     fixture = build_fixture()
-    assert fixture["schema_version"] == "1"
+    assert fixture["schema_version"] == SCHEMA_VERSION
     assert fixture["frame_id"] == "a4"
     assert len(fixture["pages"]) >= 2
     first = fixture["pages"][0]
@@ -36,6 +38,12 @@ def test_the_fixture_is_a_page_plan_the_reader_can_draw() -> None:
     line = next(p for p in first["primitives"] if p["type"] == "text")["lines"][0]
     assert set(line) == {"text", "width_px"}
     assert isinstance(line["width_px"], int)
+
+
+def test_the_historical_v1_fixture_remains_readable() -> None:
+    """Generating a current fixture does not overwrite the historical page plan."""
+    historical = Path(__file__).parent / "curated_fixture" / "lead-v1.json"
+    assert PagePlan.model_validate_json(historical.read_text()).schema_version == "1"
 
 
 def test_the_committed_fixture_exists() -> None:

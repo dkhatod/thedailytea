@@ -1,0 +1,117 @@
+"""Oversized lead words reach the actual composed phone pages in order."""
+
+from __future__ import annotations
+
+import pytest
+
+from app.curated.critic import check
+from app.curated.dev.review import real_day_plans
+from app.curated.flow import compose
+from app.curated.flow.book import RUNNING_HEAD_GROUP
+from app.curated.styles import load_style
+from tests.test_curated_exhibit import STYLE, _plan, _story_facts
+
+
+@pytest.mark.parametrize(("title_count", "deck_count"), [(30, 20), (80, 45)])
+def test_a_long_phone_lead_continues_without_crossing_the_foot(
+    title_count: int, deck_count: int
+) -> None:
+    source = next((row for row in real_day_plans() if row[0] == "live-2026-11-16-desks"), None)
+    if source is None:
+        pytest.skip("the captured live corpus is not in this checkout")
+    _, plan, pool = source
+    facts = {item.item_id: item for item in pool}
+    assert plan.lead is not None
+    lead = facts[plan.lead]
+    title = " ".join(["Democracy"] * title_count)
+    deck = " ".join(["Evidence"] * deck_count)
+    facts[lead.item_id] = lead.model_copy(update={"title": title, "deck": deck})
+    style = load_style()
+    frame = next(frame for frame in style.frames if frame.frame_id == "phone")
+    result = compose(style=style, plan=plan, facts=facts, frame_id="phone")
+    pages = [page for page in result.pages if page.role == "body"]
+    primitives = [(page.n, part) for page in pages for part in page.primitives]
+    words = [
+        (n, part)
+        for n, part in primitives
+        if part.role in ("title", "deck")
+        and any(line.text.startswith(("Democracy", "Evidence")) for line in part.lines)
+    ]
+    assert (
+        " ".join(line.text for _, part in words if part.role == "title" for line in part.lines)
+        == title
+    )
+    assert (
+        " ".join(line.text for _, part in words if part.role == "deck" for line in part.lines)
+        == deck
+    )
+    assert [part.role for _, part in words] == sorted(
+        (part.role for _, part in words), key=lambda role: role != "title"
+    )
+    assert len({n for n, _ in words}) > 1
+    lead_pages = {n for n, _ in words}
+    assert not [
+        (row.page, row.code)
+        for row in check(result, plan, facts, style)
+        if row.page in lead_pages and row.code in {"frame.outside", "furniture.overprint"}
+    ]
+    body = [
+        (n, part) for n, part in primitives if part.role == "body" and part.item_id == lead.item_id
+    ]
+    assert body and body[0][0] >= words[-1][0]
+    floor = round(style.types["lead-title"].size_px * frame.type_scale.display)
+    assert all(
+        part.size_px is not None and part.size_px >= floor
+        for _, part in words
+        if part.role == "title"
+    )
+    foot = frame.height_px - frame.margin_bottom_px
+    assert not [
+        (n, part.role, part.y_px + part.h_px - foot)
+        for n, part in primitives
+        if part.role != "folio"
+        and part.group_id != RUNNING_HEAD_GROUP
+        and part.y_px + part.h_px > foot
+    ]
+
+
+def test_oversized_lead_keeps_a_three_picture_plate_usable_and_together() -> None:
+    plan = _plan("reading")
+    assert plan.lead is not None
+    facts = _story_facts()
+    facts[plan.lead] = facts[plan.lead].model_copy(
+        update={
+            "title": " ".join(["Democracy"] * 30),
+            "deck": " ".join(["Evidence"] * 20),
+        }
+    )
+    result = compose(style=STYLE, plan=plan, facts=facts, frame_id="phone")
+    pictures = [
+        (page.n, part)
+        for page in result.pages
+        for part in page.primitives
+        if part.type == "picture" and part.group_id == "exhibit:story"
+    ]
+    assert len(pictures) == 3
+    assert all(part.h_px >= 32 and part.item_id == plan.lead for _, part in pictures)
+    assert len({page for page, _ in pictures}) == 1
+    page_number = pictures[0][0]
+    page = next(page for page in result.pages if page.n == page_number)
+    plate = [part for part in page.primitives if part.group_id == "exhibit:story"]
+    badges = [line.text for part in plate if part.role == "label" for line in part.lines]
+    assert badges == ["1", "2", "3"]
+    key = " ".join(line.text for part in plate if part.role == "credit" for line in part.lines)
+    assert facts[plan.lead].title in key
+    frame = next(frame for frame in STYLE.frames if frame.frame_id == "phone")
+    foot = frame.height_px - frame.margin_bottom_px
+    assert all(part.y_px >= frame.margin_top_px and part.y_px + part.h_px <= foot for part in plate)
+    assert not [
+        (row.page, row.code)
+        for row in check(result, plan, facts, STYLE)
+        if row.page == page_number and row.code in {"frame.outside", "furniture.overprint"}
+    ]
+    title_pages = [
+        page.n for page in result.pages for part in page.primitives
+        if part.role == "title" and any("Democracy" in line.text for line in part.lines)
+    ]
+    assert title_pages and max(title_pages) < page_number

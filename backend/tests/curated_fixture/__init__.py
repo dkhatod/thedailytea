@@ -31,14 +31,19 @@ FIXTURE = Path(__file__).parent
 def _facts() -> dict[str, ItemFacts]:
     """Every fixture item, by id, as the cache keeps it."""
     raw = json.loads((FIXTURE / "facts.json").read_text())
-    return {key: ItemFacts.model_validate(value) for key, value in raw["items"].items()}
+    return {
+        key: ItemFacts.model_validate({**value, "schema_version": "2"})
+        for key, value in raw["items"].items()
+    }
 
 
 @cache
 def _editions() -> list[EditorialPlan]:
     """The fixture editions, as the cache keeps them."""
     raw = json.loads((FIXTURE / "editions.json").read_text())
-    return [EditorialPlan.model_validate(value) for value in raw["editions"]]
+    return [
+        EditorialPlan.model_validate({**value, "schema_version": "2"}) for value in raw["editions"]
+    ]
 
 
 @cache

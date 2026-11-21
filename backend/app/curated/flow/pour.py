@@ -1,7 +1,7 @@
 """The pour: every section of the edition, placed page by page as `flow.js` places them.
 
-Page kit §7.2 gives the procedure: a section's head cannot break, its stream fills the
-first column to the foot of the page, then the second, then the first column of the next
+Page kit §7.2 gives the procedure: a section's head stays whole except an oversized lead.
+Its stream fills the first column to the foot, then the second, then the first of the next
 page; where a stream ends, its two columns are made level; a rule separates two sections
 on one page. Page kit §7.5 gives the five moves that close a short page, in order.
 
@@ -28,11 +28,13 @@ from .crown import CrownedFiller
 from .driver import drive
 from .errors import FlowError
 from .fits import Growable, grow, share_gaps, share_px
+from .head_split import head_pages
 from .pieces import gap
 from .plan import Edition
+from .pour_membership import _feature_printed, _rows_left, _rundown_row_id
 from .sections import Section
 from .tempo import TEMPO_YIELD, held_over
-from .write import column_primitives, head_primitives
+from .write import column_primitives, head_primitives, rule_primitive
 
 
 @dataclass
@@ -221,6 +223,7 @@ class _Pour:
             self.close_page()
             self.page = _PageState(n=len(self.pages) + self.offset + 1, y=self.top)
         fresh = self.page.y == self.top
+        continued_head = section.name == "lead" and head_height > self.bottom - self.top
         self._begin(section)
         index = 0
         while index < len(items):
@@ -248,6 +251,13 @@ class _Pour:
                 index = len(items)
                 break
             if taken.items_placed == 0:
+                if continued_head:
+                    self.close_page()
+                    self.page = _PageState(n=len(self.pages) + self.offset + 1, y=self.top)
+                    continued_head = False
+                    fresh = True
+                    mark = self._mark()
+                    continue
                 if self._roll_back(mark):
                     # A head that printed nothing under it went to the next page with its
                     # section, and `_roll_back` took it back with the page it stood on: the
@@ -406,7 +416,7 @@ class _Pour:
             placed = self._level(tuple(rows[:count]), 0, room)
             if placed is None:
                 continue
-            self.page.primitives.append(_rule_primitive(self.frame, self.page.y + space))
+            self.page.primitives.append(rule_primitive(self.frame, self.page.y + space))
             self.page.primitives.extend(
                 head_primitives(head.parts, self.frame, self.page.y + space * 2)
             )
@@ -455,15 +465,19 @@ class _Pour:
         if self.page.y > self.top:
             self.page.y += self.style.tokens.spacing_px[2]
             self.page.primitives.append(
-                _rule_primitive(self.frame, self.page.y - self.style.tokens.spacing_px[2])
+                rule_primitive(self.frame, self.page.y - self.style.tokens.spacing_px[2])
             )
             self.page.y += self.style.tokens.spacing_px[2]
+        continued = section.name == "lead" and height_of(section.head) > self.bottom - self.top
         if section.head:
-            start = len(self.page.primitives)
-            self.page.primitives.extend(head_primitives(section.head, self.frame, self.page.y))
-            self._record_grow(section.head, start, self.page.y)
-            self._limit(section.head)
-            self.page.y += height_of(section.head)
+            if continued:
+                self._continued_head(section)
+            else:
+                start = len(self.page.primitives)
+                self.page.primitives.extend(head_primitives(section.head, self.frame, self.page.y))
+                self._record_grow(section.head, start, self.page.y)
+                self._limit(section.head)
+                self.page.y += height_of(section.head)
             if section.head_below_px and (section.items or section.groups):
                 # `flow.js`'s head `below`: the body does not start against the head.
                 self.page.y += section.head_below_px
@@ -473,7 +487,7 @@ class _Pour:
         # items carry their own feature, and a mixed stream's later features belong on the
         # page they print on, not on the page their section began (`flow.js`'s `feat(x.f)`
         # runs per item placed, and `_collect` is that).
-        if section.head:
+        if section.head and not continued:
             for item_id in section.features:
                 if item_id not in self.page.feats:
                     self.page.feats.append(item_id)
@@ -482,6 +496,28 @@ class _Pour:
         # rundown that runs onto a further page on its first page, and the contents printed
         # numbers a reader could not turn to (`check.mjs`'s refs row).
         self.page.label = self.page.label or section.label
+
+    def _continued_head(self, section: Section) -> None:
+        """Write the exceptional oversized lead, without interleaving rundown filler."""
+        for index, (parts, height) in enumerate(head_pages(
+            section.head, self.bottom - self.page.y, self.bottom - self.top
+        )):
+            if index:
+                run, self.run = self.run, None
+                try:
+                    self.close_page()
+                finally:
+                    self.run = run
+                self.page = _PageState(n=len(self.pages) + self.offset + 1, y=self.top)
+            self.page.section = section.section_id
+            self.page.label = section.label
+            if index == 0:
+                self.page.feats.extend(
+                    one for one in section.features if one not in self.page.feats
+                )
+            self.page.primitives.extend(head_primitives(parts, self.frame, self.page.y))
+            self._limit(parts)
+            self.page.y += height
 
     def _columns_at(self, top: int, height: int) -> list[tuple[int, int]]:
         x = self.frame.margin_left_px
@@ -588,40 +624,6 @@ class _Pour:
                 self.page.rids.append(row)
 
 
-#: The block groups whose items print a feature's stream (page kit §5, §7.4).
-STREAM_GROUPS = ("body", "preview", "notice")
-
-
-def _feature_printed(item: Item) -> str | None:
-    """The feature whose stream printed this item, which is what a page counts (`feat(x.f)`).
-
-    A body, preview or notice item is its own feature. A pairing line belongs to the feature
-    it follows, so it counts that feature and never the paired item: a paired item is in the
-    pairing group, and the edition's features must not outnumber the features it prints.
-    A note, a rundown row and a gap count no feature.
-    """
-    if item.item_id is None or item.note_n is not None:
-        return None
-    key, _, owner = (item.group_id or "").partition(":")
-    if key in STREAM_GROUPS:
-        return item.item_id
-    if key == "pairing":
-        return owner or None
-    return None
-
-
-def _rundown_row_id(item: Item) -> str | None:
-    """A rundown row's id, if the item is one: a group's head carries no id, its rows do."""
-    if not (item.group_id or "").startswith("rundown:"):
-        return None
-    return item.item_id
-
-
-def _rows_left(pool: Mapping[str, Sequence[Item]]) -> int:
-    """How many rundown rows are still to print, which is the number the section's head shows."""
-    return sum(len(rows) for rows in pool.values())
-
-
 @dataclass(frozen=True)
 class _Mark:
     """Where the pour stood before a section's head printed: page, foot, and what it named."""
@@ -644,18 +646,6 @@ class _Taken:
     items_placed: int
 
 
-def _rule_primitive(frame: Frame, y_px: int) -> Primitive:
-    """The rule between two sections on one page (§7.2)."""
-    return Primitive(
-        type="rule",
-        x_px=frame.margin_left_px,
-        y_px=y_px,
-        w_px=frame.content_px,
-        h_px=1,
-        role="rule",
-    )
-
-
 def pour(
     sections: Sequence[Section],
     *,
@@ -675,7 +665,10 @@ def pour(
     bound = (
         max_pages
         if max_pages is not None
-        else page_bound(items=sum(section.item_count() for section in sections))
+        else page_bound(items=sum(
+            section.item_count() + sum(len(part.lines) for part in section.head)
+            for section in sections
+        ))
     )
     run = sections[-1] if sections and sections[-1].groups else None
     state = _Pour(

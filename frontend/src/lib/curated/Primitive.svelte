@@ -16,9 +16,10 @@
 		palette: Palette;
 		/** The first sheet a reader sees: its pictures load now, not when scrolled to. */
 		eager?: boolean;
+		interactive?: boolean;
 	}
 
-	let { primitive, palette, eager = false }: Props = $props();
+	let { primitive, palette, eager = false, interactive = false }: Props = $props();
 
 	// The reader proxies; a station with no session states `raw` above the pages (picture-mode.ts).
 	const pictures = pictureMode();
@@ -69,16 +70,25 @@
 		style:letter-spacing={primitive.tracking_px ? `${primitive.tracking_px}px` : undefined}
 		style:text-align={primitive.align ?? 'left'}
 	>
-		{#each primitive.lines ?? [] as line, index (index)}
-			<span
-				class="curated-line"
-				data-line={index}
-				data-role={primitive.role}
-				data-width={line.width_px}
-				style:height="{primitive.line_px ?? 0}px"
-				style:line-height="{primitive.line_px ?? 0}px"
-			>{line.text}</span>
-		{/each}
+		{#snippet lines()}
+			{#each primitive.lines ?? [] as line, index (index)}
+				<span
+					class="curated-line"
+					data-line={index}
+					data-role={primitive.role}
+					data-width={line.width_px}
+					style:height="{primitive.line_px ?? 0}px"
+					style:line-height="{primitive.line_px ?? 0}px"
+				>{line.text}</span>
+			{/each}
+		{/snippet}
+		{#if interactive && level !== null && primitive.item_id}
+			<button type="button" class="article-control" data-article-control={primitive.item_id}>
+				{@render lines()}
+			</button>
+		{:else}
+			{@render lines()}
+		{/if}
 	</svelte:element>
 {:else if primitive.type === 'picture'}
 	<div
@@ -213,6 +223,14 @@
 		hyphens: none;
 		-webkit-font-smoothing: antialiased;
 	}
+	.article-control {
+		all: unset;
+		display: block;
+		width: 100%;
+		height: 100%;
+		cursor: pointer;
+	}
+	.article-control:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 	.curated-line {
 		display: block;
 		white-space: pre;

@@ -7,6 +7,7 @@ primitive whose geometry is not whole pixels.
 
 The cross-contract rules live in `test_curated_contracts_rules.py`.
 """
+
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
@@ -152,12 +153,28 @@ def test_a_rundown_edition_that_names_a_lead_is_refused() -> None:
         )
     with pytest.raises(ValidationError):
         rundown_plan().model_copy(
-            update={"features": [Feature(item_id="a1", mode="full", weight=1,
-                                          reasons=[Reason(kind="signal", code="favourite")])]}
+            update={
+                "features": [
+                    Feature(
+                        item_id="a1",
+                        mode="full",
+                        weight=1,
+                        reasons=[Reason(kind="signal", code="favourite")],
+                    )
+                ]
+            }
         ).model_validate(
-            {**rundown_plan().model_dump(),
-             "features": [{"item_id": "a1", "mode": "full", "weight": 1,
-                           "reasons": [{"kind": "signal", "code": "favourite"}]}]}
+            {
+                **rundown_plan().model_dump(),
+                "features": [
+                    {
+                        "item_id": "a1",
+                        "mode": "full",
+                        "weight": 1,
+                        "reasons": [{"kind": "signal", "code": "favourite"}],
+                    }
+                ],
+            }
         )
 
 
@@ -325,7 +342,7 @@ def test_every_top_level_schema_is_generated() -> None:
     for model in (ItemFacts, EditorialPlan, Style, PagePlan):
         schema = model.model_json_schema()
         assert schema["title"]
-    assert SCHEMA_VERSION == "1"  # the version is a contract, not a comment
+    assert SCHEMA_VERSION == "2"  # the version is a contract, not a comment
 
 
 def test_a_reason_without_a_code_is_refused() -> None:

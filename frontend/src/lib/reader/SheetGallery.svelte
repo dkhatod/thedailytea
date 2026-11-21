@@ -78,6 +78,7 @@
 				onFollow={onFollow}
 				highlight={targetKey === sheet.key}
 				galleryCurrent={gallery && activeKeys.includes(sheet.key)}
+				interactive={!gallery && activeKeys.includes(sheet.key)}
 			/>
 		</div>
 	{/if}

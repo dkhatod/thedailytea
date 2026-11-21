@@ -31,7 +31,7 @@ async def write_edition(
     written in this same transaction and in this same call, so an edition can never exist
     with a `curated` version and no plan to draw.
     """
-    check_binding(composed.composer_version, composed.composer_plan)
+    check_binding(composed.composer_version, composed.composer_plan, composed.page_plans)
     await writes.insert_edition(
         edition_id=composed.edition_id,
         profile_id=composed.profile_id,

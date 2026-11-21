@@ -19,7 +19,9 @@ from typing import Any
 import pytest
 
 from app.curated.contracts.facts import ItemFacts
+from app.curated.dev.review import build_real_bundles, real_day_plans
 from app.curated.flow.blocks import BlockContext, Part, render
+from app.curated.flow.book import RUNNING_HEAD_GROUP
 from app.curated.flow.pieces import item_words
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
@@ -58,8 +60,10 @@ def _item(aspect: str) -> ItemFacts:
     )
 
 
-def _head(block: str, aspect: str, scale: float = 0.0) -> list[Part]:
+def _head(block: str, aspect: str, scale: float = 0.0, *, deck: str | None = None) -> list[Part]:
     item = _item(aspect)
+    if deck is not None:
+        item = item.model_copy(update={"deck": deck})
     return render(
         style(),
         block,
@@ -82,6 +86,16 @@ def test_the_lead_s_picture_starts_at_the_width_its_shape_gives_it(
         (part for part in parts if part.type == "text"), key=lambda part: part.y_px + part.height_px
     )
     assert picture.y_px - (words.y_px + words.height_px) == 24, "`.lead-row{margin-top:24px}`"
+
+
+@pytest.mark.parametrize(("block", "shape"), SHAPES.items(), ids=SHAPES.keys())
+def test_a_present_deck_is_twenty_four_px_above_the_picture(
+    block: str, shape: tuple[int, str]
+) -> None:
+    parts = _head(block, shape[1], deck="A factual deck.")
+    deck = next(part for part in parts if part.role == "deck")
+    picture = next(part for part in parts if part.type == "picture")
+    assert picture.y_px - deck.y_px - deck.height_px == 24
 
 
 @pytest.mark.parametrize(("block", "shape"), SHAPES.items(), ids=SHAPES.keys())
@@ -130,3 +144,77 @@ def test_the_first_note_of_a_rail_prints_no_rule() -> None:
     parts = _rail(opened=True)
     assert not [part for part in parts if part.type == "rule"]
     assert min(part.y_px for part in parts) == 0, "it starts at the rail's top, not 12 down"
+
+
+def _ink_past_the_foot(frame: dict, page: dict) -> list[tuple[str, int]]:
+    """The page's ink past its content foot, with margin furniture excluded.
+
+    The folio and the running head are the frame's furniture: they stand in the margins by
+    design. A cover is a furniture page, not the flow this invariant governs.
+    """
+    if page.get("role") != "body":
+        return []
+    bottom = frame["height_px"] - frame["margin_bottom_px"]
+    return [
+        (part["role"], part["y_px"] + part["h_px"] - bottom)
+        for part in page["primitives"]
+        if part.get("role") != "folio"
+        and part.get("group_id") != RUNNING_HEAD_GROUP
+        and part["y_px"] + part["h_px"] > bottom
+    ]
+
+
+@pytest.mark.parametrize("frame_id", ["phone", "a4"])
+def test_no_desk_page_prints_ink_past_the_content_foot(frame_id: str) -> None:
+    """Every desk page's body ink ends above the folio's margin (A1's own boundary)."""
+    bundles = build_real_bundles()
+    if not bundles:
+        pytest.skip("the captured corpus is not in this checkout")
+    over: list[tuple[str, int, int]] = []
+    for name, bundle in bundles.items():
+        if not name.endswith("-desks"):
+            continue
+        for drawn in bundle["frames"]:
+            if drawn["frame"]["frame_id"] != frame_id or drawn["plan"] is None:
+                continue
+            for page in drawn["plan"]["pages"]:
+                past = _ink_past_the_foot(drawn["frame"], page)
+                if past:
+                    over.append((name, page["n"], max(deep for _, deep in past)))
+    assert over == [], f"{frame_id} desk pages print past the content foot: {over}"
+
+
+def test_the_phone_lead_body_stays_above_the_folio() -> None:
+    """Live phone p03's first preview line never prints across the running folio."""
+    bundle = build_real_bundles().get("live-2026-11-16-desks")
+    if bundle is None:
+        pytest.skip("the captured corpus is not in this checkout")
+    drawn = next(one for one in bundle["frames"] if one["frame"]["frame_id"] == "phone")
+    page = next(one for one in drawn["plan"]["pages"] if one["n"] == 3)
+    lines = [one for one in page["primitives"] if one.get("role") == "body"]
+    assert lines, "the lead's first preview line is missing"
+    bottom = drawn["frame"]["height_px"] - drawn["frame"]["margin_bottom_px"]
+    deepest = max(one["y_px"] + one["h_px"] for one in lines)
+    assert deepest <= bottom, (
+        f"the lead body line ends at {deepest}, past the content foot {bottom}"
+    )
+    printed = {
+        role: " ".join(
+            line["text"]
+            for part in page["primitives"]
+            if part.get("role") == role
+            for line in part["lines"]
+        )
+        for role in ("title", "deck")
+    }
+    source = next(
+        item
+        for name, _plan, pool in real_day_plans()
+        if name == "live-2026-11-16-desks"
+        for item in pool
+        if item.title == printed["title"].replace("- ", "-")
+    )
+    # A line break after a hyphen adds a space the source did not state.
+    drawn = {role: text.replace("- ", "-") for role, text in printed.items()}
+    assert drawn["title"] == source.title, "the head must keep its own title"
+    assert drawn["deck"] == source.deck, "the head must keep every word of its own deck"

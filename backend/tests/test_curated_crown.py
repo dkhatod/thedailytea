@@ -103,8 +103,8 @@ def test_the_floor_refuses_a_crown_that_moves_the_cast() -> None:
     The closing-row law healed the day's spent columns (the two cell holes the r10 bar failed),
     and the news desk reflowed a page earlier. Crowning p7 still clears p7: the crowned page
     pours the equal form's own lead at one column's measure beside its brief column, thirteen
-    items, the lead 1.37 times the next block. But the field of equals lands whole on p11, and
-    a trial that clears its own page by printing the field on another is not progress, so the
+    items, the lead 1.37 times the next block. But another cast lands on p11, and
+    a trial that clears its own page by moving the cast is not progress, so the
     walk refuses it and the day keeps the equal form. Before the closing row this bound had no
     corpus case; the live day is now its measured witness.
 
@@ -146,15 +146,23 @@ def test_the_floor_refuses_a_crown_that_moves_the_cast() -> None:
         style, plan, facts, cuts, FRAME, steps, composed_at, _cost, score,
         arrangements, {**templates, "news": arrange.CROWNED_CAST}, pins,
     )
-    # The trial crowns the named page and keeps its cells...
+    # The closing-row reflow packs 14 items in the equal form and 13 in the trial.
     crowned_page = next(one for one in trial.pages if one.n == 7)
     equal_page = next(one for one in incumbent.pages if one.n == 7)
-    assert _items(crowned_page) == _items(equal_page) == 13, (
-        "the crowned band keeps the equal form's cells"
-    )
+    assert (_items(crowned_page), _items(equal_page)) == (13, 14)
+
+    def printed_ids(paper):
+        return {
+            one.item_id or one.picture_item_id
+            for page in paper.pages
+            for one in page.primitives
+            if one.item_id or one.picture_item_id
+        }
+
+    assert printed_ids(trial) == printed_ids(incumbent), "the trial keeps the edition's items"
     lead, next_mass = _areas(trial, 7)[:2]
     assert 1.3 < lead / next_mass < 1.8, f"the lead {lead} stands {lead / next_mass:.2f}x"
-    # ...but the field lands whole on another page: the move the floor refuses.
+    # The cast lands on another page: the move the floor refuses.
     assert cast_pages(trial, FRAME) == (11,), "the crown moved the cast, it did not clear it"
     # And the paper the reader gets is the equal form: no crown stated, the cast still named.
     paper = _compose(day)

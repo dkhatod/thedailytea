@@ -25,7 +25,7 @@ from app.curated.contracts.rules import (
     check_style_fonts,
     check_style_sections,
 )
-from app.curated.contracts.style import Style
+from app.curated.contracts.style import Block, Primitive, Style, TypeScale, TypeSpec
 from app.curated.styles import load_style, style_document
 from tests.curated_fixture import load_editions, load_expectations, load_facts
 
@@ -396,3 +396,58 @@ def test_the_cover_rows_carry_their_mass_against_the_masthead() -> None:
         for part in _text_parts(document["blocks"][block_id]):
             size = style.types[part["style"]].size_px
             assert size >= style.types["body"].size_px, (block_id, part["style"], size)
+
+
+# --- no type role may emit below the floor, at any frame's scale (A5) -------------------
+
+
+def _render_a_role(style: Style, role: str, scale: TypeScale, cuts) -> list[int]:
+    """The sizes the renderer actually emits for one style role at one frame's scale.
+
+    A throwaway block with one word makes every role observable, including roles no shot day
+    happens to print. The renderer -- not a copy of its arithmetic -- states the size.
+    """
+    from app.curated.flow.blocks import BlockContext, render
+
+    block = Block(needs=[], primitives=[Primitive(type="text", style=role, text="Sample")])
+    styled = style.model_copy(update={"blocks": {**style.blocks, "type-floor-probe": block}})
+    parts = render(styled, "type-floor-probe", BlockContext(values={}, type_scale=scale), 342, cuts)
+    return [part.size_px for part in parts if part.type == "text"]
+
+
+def test_no_phone_type_role_emits_below_the_style_floor() -> None:
+    """A phone scales the display faces to 75 % and the text faces to 93 %, but the floor holds.
+
+    The floor is the style's own `tokens.floor_px`, the same number the critic compares with
+    the emitted primitive. A token that rounds below it is a defect even on an unshot day.
+    """
+    from app.curated.flow.book import cuts_for
+
+    style = load_style()
+    phone = next(frame for frame in style.frames if frame.frame_id == "phone")
+    cuts = cuts_for(style)
+    offenders = [
+        (role, size, style.tokens.floor_px)
+        for role in style.types
+        for size in _render_a_role(style, role, phone.type_scale, cuts)
+        if size < style.tokens.floor_px
+    ]
+    assert offenders == []
+
+
+def test_a_type_role_set_at_the_floor_is_allowed() -> None:
+    """The boundary control: a role measured exactly at the floor is legitimate, not an error."""
+    from app.curated.flow.book import cuts_for
+
+    style = load_style()
+    floor = style.tokens.floor_px
+    role = "floor-control"
+    styled = style.model_copy(
+        update={
+            "types": {
+                **style.types,
+                role: TypeSpec(cut="newsreader-400-opsz16", size_px=floor, line_px=floor + 2),
+            }
+        }
+    )
+    assert _render_a_role(styled, role, TypeScale(), cuts_for(style)) == [floor]

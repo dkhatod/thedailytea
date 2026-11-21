@@ -1,5 +1,5 @@
 {
-  "schema_version": "1",
+  "schema_version": "2",
   "name": "magazine",
   "version": "2",
   "frames": [
@@ -160,7 +160,7 @@
     },
     "cover-date": {
       "cut": "fraunces-600-opsz44",
-      "size_px": 13,
+      "size_px": 15,
       "line_px": 17,
       "caps": true,
       "tracking_px": 1.0
@@ -172,8 +172,8 @@
     },
     "picture-label": {
       "cut": "newsreader-400-opsz16",
-      "size_px": 10,
-      "line_px": 12
+      "size_px": 12,
+      "line_px": 14
     },
     "heading": {
       "cut": "fraunces-600-opsz44",
@@ -247,7 +247,7 @@
     },
     "close-meta": {
       "cut": "newsreader-400-opsz16",
-      "size_px": 11,
+      "size_px": 12,
       "line_px": 14
     },
     "cell-title": {
@@ -272,7 +272,7 @@
     },
     "note-number": {
       "cut": "fraunces-600-opsz44",
-      "size_px": 13,
+      "size_px": 15,
       "line_px": 16
     },
     "setby": {
@@ -342,14 +342,14 @@
     },
     "folio": {
       "cut": "fraunces-600-opsz44",
-      "size_px": 11,
-      "line_px": 11,
+      "size_px": 15,
+      "line_px": 15,
       "caps": true,
       "tracking_px": 1.0
     },
     "contents-number": {
       "cut": "fraunces-600-opsz44",
-      "size_px": 14,
+      "size_px": 15,
       "line_px": 18
     },
     "contents-deck": {

@@ -16,6 +16,7 @@ import pytest
 
 from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.facts import ADAPTERS, StoredVersion, build_facts
+from app.curated.facts.pictures import video_still
 from app.curated.facts.titles import creator_id, trim_title
 from app.curated.facts.words import READING_WORDS_PER_MINUTE, count_words
 
@@ -774,17 +775,23 @@ def test_a_body_picture_is_a_picture_of_its_own() -> None:
     assert block.picture.url == "https://ichef.bbci.co.uk/news/800/cpsprodpb/abc.jpg"
 
 
-def test_a_video_still_is_the_sixteen_by_nine_form() -> None:
-    """The API states hqdefault: 480x360 with black bars. mqdefault is true 16:9."""
-    facts = build_facts(version("youtube", youtube()))
-    assert facts.picture is not None
-    assert facts.picture.url == "https://i.ytimg.com/vi/abc123/mqdefault.jpg"
-    assert (facts.picture.px_w, facts.picture.px_h, facts.picture.aspect) == (320, 180, "16:9")
-    assert facts.picture.kind == "video still"
+def test_a_video_still_is_derived_in_the_sixteen_by_nine_form() -> None:
+    """The API states hqdefault: 480x360 with black bars; the derived form is 16:9.
+
+    The builder refuses this frame as story art (the play triangle and duration badge are
+    printed into it); the derivation still holds for a caller that needs the source's shape.
+    See `test_curated_facts_source_chrome.py`.
+    """
+    payload = youtube()
+    still = video_still(payload, payload["video"])
+    assert still is not None
+    assert still.url == "https://i.ytimg.com/vi/abc123/mqdefault.jpg"
+    assert (still.px_w, still.px_h, still.aspect) == (320, 180, "16:9")
+    assert still.kind == "video still"
 
 
-def test_a_stated_sixteen_by_nine_thumbnail_is_kept_as_stated() -> None:
-    """Negative control: a payload that already states a 16:9 still is not rebuilt."""
+def test_a_stated_sixteen_by_nine_thumbnail_is_not_rebuilt() -> None:
+    """Negative control: a 16:9 payload still is not rebuilt by the derivation."""
     payload = youtube(
         image={
             "url": "https://i.ytimg.com/vi/abc123/maxresdefault.jpg",
@@ -792,12 +799,9 @@ def test_a_stated_sixteen_by_nine_thumbnail_is_kept_as_stated() -> None:
             "height": 720,
         }
     )
-    facts = build_facts(version("youtube", payload))
-    assert facts.picture is not None
-    assert (facts.picture.url, facts.picture.px_w) == (
-        "https://i.ytimg.com/vi/abc123/maxresdefault.jpg",
-        1280,
-    )
+    still = video_still(payload, payload["video"])
+    assert still is not None
+    assert (still.url, still.px_w) == ("https://i.ytimg.com/vi/abc123/maxresdefault.jpg", 1280)
 
 
 def test_a_picture_states_no_kind_the_source_never_gave() -> None:
@@ -842,7 +846,7 @@ def test_language_is_stated_only_when_the_source_states_it() -> None:
 def test_every_fact_names_the_version_it_came_from() -> None:
     facts = build_facts(version("rss", rss(), item_id="i9", version_id="v9", source_id="src9"))
     assert (facts.item_id, facts.version_id, facts.source_id) == ("i9", "v9", "src9")
-    assert facts.schema_version == "1"
+    assert facts.schema_version == "2"
 
 
 def test_a_deck_prints_and_the_body_starts_after_it() -> None:

@@ -36,7 +36,7 @@ from .desks import has_still
 from .pieces import box_of, item_words, quote_of, src_key
 from .row import MAX_BRIEF_LINES, fit_brief, meta_words
 from .row import _sentences as sentences_of
-from .spine import FOOT_RULE_PX, Measured, foot_rule, moved
+from .spine import FOOT_RULE_PX, SPINE_HOLE_PX, Measured, foot_rule, moved
 from .templates import BRIEF_BLOCK, CLOSE, CLOSE_TIGHT, Frame, Spine, Template, Zone
 
 #: A page is full when both its columns reach this share of the body box, and an empty band
@@ -196,6 +196,20 @@ class PageFiller:
                 continue
             if measured.height_px > room_left:
                 break
+            if self._leaves_a_column_short(measured, out, y + lead):
+                # A spine whose day ran out prints one column alone. Under a band that
+                # already raised both, that is a page-level hole the band's own foot rule
+                # cannot see: the eye reads the two columns of the page together. Set the
+                # same rows across the measure instead of closing on long standfirsts,
+                # which would spend pages the desk did not have (the heft law).
+                spanned = self._span_short_column(measured, band, y + lead, room_left)
+                if spanned is not None:
+                    rows, row_items, row_height = spanned
+                    out.extend(rows)
+                    taken.extend(row_items)
+                    y += lead + row_height
+                    index += 1
+                    continue
             out.extend(_shift(measured.parts, y + lead))
             taken.extend(measured.taken)
             y += lead + measured.height_px
@@ -208,6 +222,71 @@ class PageFiller:
                 out.extend(forced.parts)
                 taken.extend(forced.taken)
         return out, taken
+
+    def _leaves_a_column_short(
+        self, measured: Measured, out: Sequence[Part], top: int
+    ) -> bool:
+        """Whether one spine band would leave the page's other column high and dry.
+
+        A one-column spine is a rest when the page has one column of ink: that is how a quiet
+        day ends. It is a hole when both columns have already printed and this band carries
+        one of them past the other by more than the reader's allowance. Rules are furniture;
+        the measure runs to the last word of ink, as `spine.hole_px` does.
+        """
+        if self.content_px <= self.column_px or len(measured.cells) != 1:
+            return False
+        ink = [part for part in measured.parts if part.type != "rule" and part.item_id]
+        if not ink:
+            return False
+        band_left = max(part.x_px for part in ink) < self.column_px
+        prior = [
+            part.y_px + part.height_px
+            for part in out
+            if part.type != "rule"
+            and part.item_id
+            and (part.x_px < self.column_px) != band_left
+        ]
+        if not prior:
+            return False
+        return top + max(part.y_px + part.height_px for part in ink) - max(prior) > SPINE_HOLE_PX
+
+    def _span_short_column(
+        self, measured: Measured, frame: Frame, top: int, room: int
+    ) -> tuple[list[Part], list[str], int] | None:
+        """A one-column brief band's rows, set at the page measure so both columns end.
+
+        The band's own rows are already copyfitted to a column; their words are re-set at
+        the page measure with the same line counts, so the page spends no extra words and
+        no extra pages. Only a brief column may do this: a picture or digest column never
+        changes kind to reach a datum (the Law of Modular Purity, r10).
+        """
+        if not isinstance(frame, Spine) or not measured.taken:
+            return None
+        ink = [part for part in measured.parts if part.type != "rule" and part.item_id]
+        if not ink:
+            return None
+        column = frame.left if max(part.x_px for part in ink) < self.column_px else frame.right
+        if not column:
+            return None
+        zone = column[-1]
+        if not (zone.fit == "brief" or zone.block == BRIEF_BLOCK):
+            return None
+        span = replace(zone, span=2)
+        rows: list[Part] = []
+        y = 0
+        for item_id in measured.taken:
+            rendered = self.block_parts(
+                span, item_id, self.content_px, lines=self.fill_lines.get(item_id)
+            )
+            if not rendered:
+                return None
+            height = height_of(rendered)
+            rows.extend(moved(rendered, 0, top + y, item_id, self.group_of(item_id)))
+            y += height
+        if not y or y > room:
+            return None
+        self.note_drawn(rows)
+        return rows, list(measured.taken), y
 
     def _close_foot(
         self, out: list[Part], taken: list[str], y: int, room_px: int

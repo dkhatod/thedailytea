@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 
+from app.curated.dev import review
 from app.curated.dev.review import (
     BUNDLES,
     CORPUS,
@@ -270,6 +271,31 @@ def test_the_preview_pair_shoots_a_registered_bundle() -> None:
         assert frame["plan"]["pages"], "the preview pair draws real pages, never a 404"
 
 
+def test_preview_and_full_shoot_use_the_same_refetched_sitting(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The comparison changes article depth, not the corpus or other settings."""
+    calls: dict[str, tuple[Path, bool, Any, str | None]] = {}
+
+    def capture(
+        directory: Path, *, tag: str, desks: bool, preset: Any = None, label: str | None = None
+    ) -> list:
+        calls[tag] = (directory, desks, preset, label)
+        return []
+
+    monkeypatch.setattr(review, "_corpus_plans", capture)
+    review.real_day_plans()
+    preview = calls["-refetched-desks-preview"]
+    full = calls["-refetched-desks-full"]
+    assert preview[0] == full[0] == review.REFETCHED
+    assert preview[1] is full[1] is True
+    assert preview[2].articles == "preview"
+    assert full[2].articles == "full"
+    assert preview[2].model_dump(exclude={"articles"}) == full[2].model_dump(exclude={"articles"})
+    assert preview[3] == "Weekend-preview"
+    assert full[3] == "Weekend-full"
+
+
 def test_nothing_the_station_writes_is_tracked() -> None:
     """Private sources' text is in these bundles: the directory is outside git."""
     assert BUNDLES == ROOT / "harness-local" / "review"
@@ -304,3 +330,22 @@ def _fill(bundle: dict[str, Any], code: str, params: dict[str, Any]) -> str:
     for name, value in params.items():
         says = says.replace("{" + name + "}", str(value))
     return says
+
+
+def test_exhibit_refusal_preserves_prose_and_adds_a_structured_cause(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.curated.flow.errors import ExhibitPlateTooTall
+
+    def refuse(**_kwargs: Any) -> Any:
+        raise ExhibitPlateTooTall("private prose")
+
+    monkeypatch.setattr("app.curated.dev.review.compose", refuse)
+    bundle = next(iter(build_fixture_bundles().values()))
+    for frame in bundle["frames"]:
+        assert frame["refusal"] == "private prose"
+        assert frame["refusal_cause"] == {
+            "kind": "composer",
+            "code": "curated-failed",
+            "params": {"stage": "compose", "error": "exhibit_plate_too_tall"},
+        }

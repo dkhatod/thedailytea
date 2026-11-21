@@ -168,7 +168,8 @@ def test_the_slate_numbers_its_rows_from_two_and_states_each_whole_title() -> No
         _words(part)
         for item in rows
         for part in _parts(item)
-        if part.type == "text" and part.size_px == 14
+        # The approved contents-number type grew from 14px to 15px.
+        if part.type == "text" and part.size_px == STYLE.types["contents-number"].size_px
     ]
     assert numbers == ["02", "03", "04", "05"], numbers
 

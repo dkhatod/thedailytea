@@ -29,10 +29,11 @@ from typing import Literal
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import Feature
 from app.curated.contracts.facts import ItemFacts, Picture, has_still
-from app.curated.contracts.style import Style, TypeScale
+from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.typeset import Cut
 
 from .blocks import BlockContext, Part, aspect_of, height_of, render
+from .errors import ExhibitPlateTooTall
 from .leadhead import Note, head_parts, lead_head
 from .pieces import item_words, length_label, src_key
 
@@ -162,6 +163,7 @@ def plate(
     *,
     top_px: int = 0,
     desk_id: str = "",
+    max_px: int | None = None,
 ) -> tuple[list[Part], int]:
     """The plate's frames, badges and frame rules, and the height it stands.
 
@@ -169,6 +171,8 @@ def plate(
     212 px wide, stacked right, one 12 px gutter between them. A phone frame draws the anchor
     at the column's width, then the two details as a compact pair under it. Every picture is
     cropped to its frame by the reader (`object-fit: cover`), so no source is stretched.
+    `max_px` is the height the page's head can give the plate: a tall head shrinks the frames
+    rather than pushing ink past the folio.
     """
     anchor, details = exhibit.pictures[0], exhibit.pictures[1:]
     gutter = GUTTER_PX
@@ -178,6 +182,10 @@ def plate(
         anchor_h = _frame_height(style, anchor, anchor_w)
         detail_h = max((anchor_h - gutter) // 2, 1)
         plate_h = detail_h * 2 + gutter
+        if max_px is not None and plate_h > max_px:
+            detail_h = max(1, (max_px - gutter) // 2)
+            plate_h = detail_h * 2 + gutter
+            anchor_h = plate_h
         detail_x = anchor_w + gutter
         second_y = detail_h + gutter
         frames = (
@@ -191,6 +199,14 @@ def plate(
         detail_w = max((width_px - gutter) // 2, 1)
         detail_h = _frame_height(style, details[0], detail_w)
         plate_h = anchor_h + gutter + detail_h
+        if max_px is not None and plate_h > max_px:
+            # ponytail: scale both frames down by the same factor; a head taller than the
+            # page needs the plate's room, and a second page would change the edition.
+            room = max(max_px - gutter, 2)
+            factor = room / (anchor_h + detail_h)
+            anchor_h = max(1, round(anchor_h * factor))
+            detail_h = max(1, room - anchor_h)
+            plate_h = anchor_h + gutter + detail_h
         frames = (
             (anchor, anchor_w, anchor_h, 0, 0),
             (details[0], detail_w, detail_h, 0, anchor_h + gutter),
@@ -227,14 +243,53 @@ def index(
     The register is one rule and one entry under it, so the words sit in a piece of furniture
     of their own and never between the pictures. The entry's words are the item's own facts.
     """
-    out = [_rule(width_px, top_px, exhibit)]
-    y = top_px + 12
+    entries: list[tuple[str, str]] = []
     for number, item_id in enumerate(exhibit.item_ids, start=1):
         item = facts[item_id]
         words = f"[{number}] {item.title}"
         length = length_label(style, item)
         if length:
             words = f"{words} · {length}"
+        entries.append((words, item_id))
+    return _register(style, cuts, exhibit, entries, width_px, top_px=top_px, desk_id=desk_id)
+
+
+def story_index(
+    style: Style,
+    cuts: Mapping[str, Cut],
+    item: ItemFacts,
+    exhibit: Exhibit,
+    width_px: int,
+    *,
+    top_px: int,
+) -> list[Part]:
+    """One keyed row for one story's three stills, in a register below the plate.
+
+    The stills carry no caption facts on the real days, so the row names the story instead:
+    its own title, byline and length. One row keys all three badges; no invented caption is
+    pinned to one frame.
+    """
+    words = f"[1-{FRAMES}] {item.title} · {item.creator.name}"
+    length = length_label(style, item)
+    if length:
+        words = f"{words} · {length}"
+    return _register(style, cuts, exhibit, [(words, item.item_id)], width_px, top_px=top_px)
+
+
+def _register(
+    style: Style,
+    cuts: Mapping[str, Cut],
+    exhibit: Exhibit,
+    entries: Sequence[tuple[str, str]],
+    width_px: int,
+    *,
+    top_px: int,
+    desk_id: str = "",
+) -> list[Part]:
+    """The plate's key register: a rule, then one stated entry per line."""
+    out = [_rule(width_px, top_px, exhibit)]
+    y = top_px + 12
+    for words, item_id in entries:
         parts = render(
             style,
             "exhibit-key",
@@ -275,7 +330,8 @@ def story_head(
 
     The head's own block prints the words with no picture (`picture_stated`), and the plate
     is shifted under them by the style's own section space, so the plate can never split the
-    story's text and the text never stands between the pictures.
+    story's text and the text never stands between the pictures. The one keyed row follows the
+    plate in its own register, paid from the page room this whole head may occupy.
     """
     values = item_words(style, item)
     if mode == "lead":
@@ -308,8 +364,35 @@ def story_head(
             type_scale=type_scale,
         )
     top = height_of(words) + style.tokens.spacing_px[2]
-    frames, _height = plate(style, cuts, exhibit, width_px, top_px=top)
-    return [*words, *frames]
+    room = _page_room_px(style, width_px)
+    key = story_index(style, cuts, item, exhibit, width_px, top_px=0)
+    key_gap = height_of(key) + INDEX_GAP_PX
+    _, natural = plate(style, cuts, exhibit, width_px, top_px=top)
+    # The wide plate pays for the register from its own height, so the head's total height
+    # does not change. The linearized plate pays from its frame's room; a desk opener is added
+    # to the head after this call, so reserve its allowance, then one body line plus the head's
+    # below space and the pour's edge gap.
+    # ponytail: a fixed opener allowance costs up to 48 px of picture on a phone without one;
+    # pass the measured opener down from deskflow when that seam belongs to this lane.
+    frame = _frame_of(style, width_px)
+    opener_allowance = frame.line_px + style.tokens.spacing_px[2] if frame else 0
+    body_allowance = (
+        frame.line_px + style.tokens.spacing_px[2] + style.tokens.spacing_px[0] if frame else 0
+    )
+    reserve = opener_allowance + body_allowance if width_px < WIDE_MIN_PX else 0
+    budget = natural - key_gap if width_px >= WIDE_MIN_PX else natural
+    if room is not None:
+        budget = min(budget, room - top - key_gap - reserve)
+        if mode == "lead" and budget < PLATE_MIN_PX:
+            # The lead's words continue first. Give the keyed plate a fresh page rather
+            # than squeezing its pictures into the few pixels below those words.
+            budget = min(natural, room - key_gap)
+            if budget < PLATE_MIN_PX:
+                raise ExhibitPlateTooTall("the lead's keyed picture plate cannot fit a fresh page")
+    frames, height = plate(style, cuts, exhibit, width_px, top_px=top, max_px=budget)
+    key_top = top + height + INDEX_GAP_PX
+    key = [replace(part, y_px=part.y_px + key_top) for part in key]
+    return [*words, *frames, *key]
 
 
 def suite_head(
@@ -322,20 +405,32 @@ def suite_head(
     top_px: int = 0,
     desk_id: str = "",
 ) -> list[Part]:
-    """A suite's head: the plate and its keyed index, with no text between the pictures."""
-    frames, height = plate(style, cuts, exhibit, width_px, top_px=top_px, desk_id=desk_id)
-    return [
-        *frames,
-        *index(
-            style,
-            cuts,
-            exhibit,
-            facts,
-            width_px,
-            top_px=top_px + height + INDEX_GAP_PX,
-            desk_id=desk_id,
-        ),
-    ]
+    """A suite's head: the plate and its keyed index, with no text between the pictures.
+
+    The register's height is paid from the page room left after the desk's opener (`top_px`)
+    before the frames are drawn.
+    """
+    room = _page_room_px(style, width_px)
+    key = index(style, cuts, exhibit, facts, width_px, top_px=0, desk_id=desk_id)
+    key_gap = height_of(key) + INDEX_GAP_PX
+    budget = room - top_px - key_gap if room is not None else None
+    frames, height = plate(
+        style, cuts, exhibit, width_px, top_px=top_px, desk_id=desk_id, max_px=budget
+    )
+    key_top = top_px + height + INDEX_GAP_PX
+    key = [replace(part, y_px=part.y_px + key_top) for part in key]
+    return [*frames, *key]
+
+
+def _frame_of(style: Style, width_px: int) -> Frame | None:
+    """The frame the style states at this content width, when there is one."""
+    return next((one for one in style.frames if one.content_px == width_px), None)
+
+
+def _page_room_px(style: Style, width_px: int) -> int | None:
+    """The frame's body-box height, when the style states a frame of this content width."""
+    frame = _frame_of(style, width_px)
+    return frame.height_px - frame.margin_top_px - frame.margin_bottom_px if frame else None
 
 
 def _frame_height(style: Style, picture: Picture, width_px: int) -> int:

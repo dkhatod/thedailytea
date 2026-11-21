@@ -24,6 +24,8 @@ thumbnail is kept exactly as stated — a derivation never overwrites a fact.
 from __future__ import annotations
 
 import re
+import unicodedata
+from collections.abc import Callable
 from fractions import Fraction
 from typing import Any
 from urllib.parse import unquote, urlsplit
@@ -32,6 +34,7 @@ from urllib.parse import unquote, urlsplit
 # (`contracts/facts.py`, beside `can_dominate`): flow reads them from there, and this
 # module re-imports them so its own builders refuse what cannot paint (`build`, `body`).
 from app.curated.contracts.facts import (  # noqa: F401  (re-exported for the facts layer)  # noqa: F401 - re-exported for the facts' callers
+    AUTHOR_IMAGE,
     BAND_RATIO,
     BEACON_HOSTS,
     BEACON_LABELS,
@@ -43,6 +46,7 @@ from app.curated.contracts.facts import (  # noqa: F401  (re-exported for the fa
     DOMINANT_MIN_WIDTH_PX,
     FURNITURE_LABELS,
     MIN_PICTURE_PX,
+    BodyBlock,
     Picture,
     can_dominate,
     data_uri_px,
@@ -98,6 +102,52 @@ def is_furniture_alt(label: str | None) -> bool:
     if not isinstance(label, str) or not label.strip():
         return False
     return is_author_portrait(label) or FURNITURE_ALT.match(label) is not None
+
+
+#: An account picture named as one by the source (`…-avatar.png`).
+AVATAR_FILE = re.compile(r"[-_]avatar\.(?:png|jpe?g|webp|gif)$", re.IGNORECASE)
+
+#: A staff portrait named as one by the publisher (`STEVIE_BONIFIELD_BLURPLE.jpg`).
+STAFF_PORTRAIT_FILE = re.compile(r"/[A-Z][A-Z0-9_]*BLURPLE\.(?:jpe?g|png|webp)$")
+
+
+def _square(picture: Picture) -> bool:
+    return (
+        picture.px_w is not None
+        and picture.px_h is not None
+        and picture.px_w == picture.px_h
+    )
+
+
+def _name_key(value: str) -> str:
+    """A byline as a reader sees it, whatever apostrophe the publisher typed."""
+    apostrophes = str.maketrans("\u2018\u2019\u02bc", "'''")
+    folded = unicodedata.normalize("NFKC", value).translate(apostrophes)
+    return " ".join(folded.casefold().split())
+
+
+def is_source_chrome_picture(
+    picture: Picture | None, *, alt: str | None = None, maker: str | None = None
+) -> bool:
+    """Whether a source's own frame or mark is being offered as the story's picture.
+
+    A destructive refusal needs evidence that the image is furniture. A portrait matches
+    its owner's name in its alt and a known author-image path or staff-portrait filename.
+    An avatar says "avatar" in its file name and is square. A video host and thumbnail path
+    do not describe the image's content, so a video still keeps its place. A photograph also
+    keeps its place when the source gave it no alt at all.
+    """
+    if picture is None or not picture.url:
+        return False
+    parts = urlsplit(picture.url.strip())
+    path = unquote(parts.path)
+    named_person = bool(alt and maker and _name_key(alt) == _name_key(maker))
+    if named_person and (
+        AUTHOR_IMAGE.search(picture.url) is not None
+        or STAFF_PORTRAIT_FILE.search(path) is not None
+    ):
+        return True
+    return AVATAR_FILE.search(path) is not None and _square(picture)
 
 
 def same_photograph(one: str | None, other: str | None) -> bool:
@@ -290,3 +340,39 @@ def _text(value: object) -> str | None:
     if isinstance(value, str) and value.strip():
         return value
     return None
+
+
+#: The narrowest a picture can be and still stand as an item's own card: a card is drawn a
+#: column wide, and a photograph smaller than this is a thumbnail the page made for a list.
+CARD_MIN_WIDTH_PX = 300
+
+
+def card_picture(
+    blocks: list[BodyBlock], alt_of: Callable[[str], str | None], *, maker: str | None = None
+) -> tuple[int, Picture | None]:
+    """The body's first photograph that can stand as the item's card, with its index.
+
+    A card picture that is furniture (the writer's face, a rail's listing image, a video's
+    branded thumbnail) is refused here, and the story usually still has its own photograph
+    inside the body. That one is promoted — the same photograph the writer put in the
+    article, printed once above the copy. It must pass the same junk rules, be landscape or
+    square (a card is a column wide, not a portrait), and state at least
+    `CARD_MIN_WIDTH_PX` wide; nobody guesses a measurement, so an unsized picture cannot be
+    promoted. `(-1, None)` when nothing qualifies.
+    """
+    for index, block in enumerate(blocks):
+        picture = block.picture if block.kind == "image" else None
+        if picture is None or not picture.url:
+            continue
+        if is_beacon(picture.url, width=picture.px_w, height=picture.px_h):
+            continue
+        if is_furniture_alt(alt_of(picture.url)):
+            continue
+        if is_source_chrome_picture(picture, alt=alt_of(picture.url), maker=maker):
+            continue
+        if picture.px_w is None or picture.px_w < CARD_MIN_WIDTH_PX:
+            continue
+        if picture.px_h is not None and picture.px_h > picture.px_w:
+            continue
+        return index, picture
+    return -1, None

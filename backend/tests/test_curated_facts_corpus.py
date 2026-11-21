@@ -161,7 +161,13 @@ def test_no_real_body_prints_a_feed_s_link_label(built: list[tuple[str, ItemFact
     for _, facts in built:
         for block in facts.body:
             assert chrome_kind(block.text) is None, facts.item_id
-        dropped = sum(1 for edit in facts.body_edits if edit.kind == "chrome")
+        # A refused picture has no bearing on how much text the source withheld.
+        dropped = sum(
+            1
+            for edit in facts.body_edits
+            if edit.kind in ("chrome", "source_chrome")
+            and not edit.text.startswith(("http://", "https://"))
+        )
         assert dropped == 0 or facts.text_extent != "none"
 
 
@@ -255,7 +261,7 @@ def test_no_real_body_prints_a_promotion(built: list[tuple[str, ItemFacts]]) -> 
 
 def test_a_real_removal_names_its_kind(built: list[tuple[str, ItemFacts]]) -> None:
     """Every drop is a fact with one of the kinds the contract states."""
-    kinds = {"chrome", "promo", "links", "duplicate_picture", "beacon"}
+    kinds = {"chrome", "promo", "links", "duplicate_picture", "beacon", "source_chrome"}
     for _, facts in built:
         for edit in facts.body_edits:
             assert edit.kind in kinds

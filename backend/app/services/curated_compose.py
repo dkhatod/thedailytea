@@ -51,6 +51,7 @@ from app.curated.errors import Refusal
 from app.curated.facts import FactsError, StoredVersion, build_facts
 from app.curated.flow import FlowError
 from app.curated.flow import compose as compose_book
+from app.curated.flow.errors import ExhibitPlateTooTall
 from app.curated.flow.furniture.end import goodbye_words
 from app.curated.styles import load_style
 from app.repositories.curated_history import CuratedHistoryRepo
@@ -153,6 +154,8 @@ def _refused_at(stage: str) -> Iterator[None]:
 
 def _error_code(error: Exception) -> str:
     """A short, stable code for the engine's error, so a reason holds no prose."""
+    if isinstance(error, ExhibitPlateTooTall):
+        return error.code
     if isinstance(error, FlowError):
         return "flow"
     if isinstance(error, FactsError):

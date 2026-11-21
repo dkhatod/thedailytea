@@ -64,7 +64,7 @@ def facts(
         if len(blocks) < ways:
             blocks.append(BodyBlock(kind="heading", text="A subhead", level=3, words=2))
     return ItemFacts(
-        schema_version="1",
+        schema_version="2",
         item_id=item_id,
         version_id=f"{item_id}@1",
         source_id=source,

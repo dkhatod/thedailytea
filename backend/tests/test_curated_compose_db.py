@@ -109,13 +109,13 @@ async def rows(session: AsyncSession, query: str, **params: object) -> list[dict
 async def test_a_curated_paper_stores_its_plans_and_its_printed_items(
     session: AsyncSession,
 ) -> None:
-    """One edition: `curated/1`, the editorial plan, one page plan per frame, one row per item."""
+    """One edition: `curated/2`, the editorial plan, one page plan per frame, one row per item."""
     user = await make_user(session)
     profile_id = await paper(session, user_id=user)
     edition_id = await compose(session, profile_id)
 
     [edition] = await rows(session, "SELECT * FROM editions WHERE id = :e", e=edition_id)
-    assert edition["composer_version"] == "curated/1"
+    assert edition["composer_version"] == "curated/2"
     assert edition["layout_schema"] is None, "a curated edition has no legacy layout"
     assert edition["frozen_layout"]["engine"] == "curated"
     assert set(edition["composer_plan"]) == {"editorial", "critic", "left_out"}
@@ -129,7 +129,7 @@ async def test_a_curated_paper_stores_its_plans_and_its_printed_items(
         u=user,
     )
     assert [plan["frame_id"] for plan in plans] == ["a4", "phone"]
-    assert [plan["schema_version"] for plan in plans] == [1, 1]
+    assert [plan["schema_version"] for plan in plans] == [2, 2]
     a4 = plans[0]["page_plan"]
     assert a4["provenance"]["engine"] == "curated"
     assert edition["page_count"] == len(a4["pages"])
@@ -187,9 +187,7 @@ async def test_the_same_pool_edits_to_the_same_plan_and_draws_the_same_pages(
         assert _without_edition(plans[0]) == _without_edition(plans[1]), frame
 
     editorial = [
-        json.dumps(
-            {**record["composer_plan"]["editorial"], "edition_id": ""}, sort_keys=True
-        )
+        json.dumps({**record["composer_plan"]["editorial"], "edition_id": ""}, sort_keys=True)
         for record in await rows(
             session,
             "SELECT composer_plan FROM editions WHERE profile_id = :p ORDER BY number",
@@ -258,6 +256,39 @@ async def test_an_empty_pool_fails_without_writing_an_edition(
     assert after == before, "a refused curated paper must write no edition"
 
 
+async def test_an_oversized_exhibit_leaves_no_partial_edition(
+    session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A real engine refusal reaches the database-backed compose path before any write."""
+    from app.services.curated_compose import compose_plans
+    from tests.test_curated_exhibit import STYLE, _plan, _story_facts
+
+    user = await make_user(session)
+    profile_id = await paper(session, user_id=user, items=1)
+    before = await rows(session, "SELECT id FROM editions WHERE profile_id = :p", p=profile_id)
+    plan = _plan("reading")
+    assert plan.lead is not None
+    facts = _story_facts()
+    lead = facts[plan.lead]
+    facts[plan.lead] = lead.model_copy(update={"title": " ".join(["Democracy"] * 500)})
+
+    def oversized(**_kwargs: object) -> object:
+        return compose_plans(style=STYLE, editorial=plan, facts=facts, frames=("phone",))
+
+    monkeypatch.setattr("app.services.curated_compose.compose_plans", oversized)
+    with pytest.raises(CuratedFailure) as raised:
+        async with session.begin_nested():
+            await compose(session, profile_id)
+    assert raised.value.reason == {
+        "kind": "composer",
+        "code": "curated-failed",
+        "params": {"stage": "compose", "error": "exhibit_plate_too_tall"},
+    }
+    assert (
+        await rows(session, "SELECT id FROM editions WHERE profile_id = :p", p=profile_id) == before
+    )
+
+
 async def test_a_legacy_paper_stores_no_page_plan(session: AsyncSession) -> None:
     """The other engine is untouched by the dispatch: `8`, no plan, no page plan rows."""
     user = await make_user(session)
@@ -318,9 +349,7 @@ async def test_an_item_that_cannot_become_facts_is_recorded_not_hidden(
     )
     edition_id = await compose(session, profile_id)
 
-    [record] = await rows(
-        session, "SELECT composer_plan FROM editions WHERE id = :e", e=edition_id
-    )
+    [record] = await rows(session, "SELECT composer_plan FROM editions WHERE id = :e", e=edition_id)
     left_out = sorted(record["composer_plan"]["left_out"], key=lambda entry: entry["item_id"])
     assert [entry["item_id"] for entry in left_out] == [str(untitled)]
     assert {entry["reason"]["code"] for entry in left_out} == {"facts"}
@@ -329,8 +358,7 @@ async def test_an_item_that_cannot_become_facts_is_recorded_not_hidden(
         assert entry["reason"]["kind"] == "refusal"
         assert set(entry["reason"]) == {"kind", "code", "params"}
     counts = {
-        frame: summary["left_out"]
-        for frame, summary in record["composer_plan"]["critic"].items()
+        frame: summary["left_out"] for frame, summary in record["composer_plan"]["critic"].items()
     }
     assert counts == {"a4": 1, "phone": 1}
     # The paper still printed: a refusal of one item is not a refusal of the edition.
@@ -339,9 +367,10 @@ async def test_an_item_that_cannot_become_facts_is_recorded_not_hidden(
 
 async def test_a_curated_version_without_a_plan_is_refused_before_the_write() -> None:
     """The binding rule covers the new engine: a claim with no artifact is refused."""
-    check_binding("curated/1", {"editorial": {}, "critic": {}})
+    check_binding(
+        "curated/2", {"editorial": {"schema_version": "2"}}, {"a4": {"schema_version": "2"}}
+    )
     with pytest.raises(ComposerBindingError):
         check_binding("curated/1", None)
     with pytest.raises(ComposerBindingError):
         check_binding("8", {"editorial": {}, "critic": {}})
-

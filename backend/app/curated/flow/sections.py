@@ -1,8 +1,9 @@
 """The edition as sections, in reading order: page kit §7.2's list before the pour.
 
-`flow.js`'s `buildSections` is the reference. A section is an optional head that cannot
-break and a stream of column items; the lead goes first, then each feature prints as an
-article, a notice, an album or a piece of the mixed stream, chosen by the style's own
+`flow.js`'s `buildSections` is the reference. A section is an optional head and a stream of
+column items. Heads stay whole except an oversized lead, which continues at measured lines.
+The lead goes first, then each feature prints as an article, a notice, an album or a piece of
+the mixed stream, chosen by the style's own
 section rules (`Style.section_for`), never by a constant here. Notices are arranged before
 they are placed (§7.4), notes are numbered through the edition in page order, and a paired
 item prints as one line after the feature it belongs to.

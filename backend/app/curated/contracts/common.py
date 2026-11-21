@@ -14,9 +14,9 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 #: The contract version. One string for all four contracts at step 0; a change
 #: to a model's shape raises it and touches the ADR.
-SCHEMA_VERSION = "1"
+SCHEMA_VERSION = "2"
 
-type SchemaVersion = Literal["1"]
+type SchemaVersion = Literal["1", "2"]
 
 #: A length or a coordinate. Whole pixels, never negative, never a float.
 type Px = Annotated[int, Field(strict=True, ge=0)]

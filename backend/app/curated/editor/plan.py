@@ -40,6 +40,8 @@ from .types import EditError, Edition, Placement
 
 def make_plan(edition: Edition) -> EditorialPlan:
     """One cut of one day: the features, the order, the pairings and the rundown."""
+    if any(item.schema_version != SCHEMA_VERSION for item in edition.pool):
+        raise EditError("new compositions require facts schema version 2")
     if edition.source_desks is not None:
         from .desk_plan import make_desk_plan
 

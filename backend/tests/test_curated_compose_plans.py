@@ -58,7 +58,7 @@ def test_every_frame_the_style_declares_gets_its_own_plan() -> None:
 def test_the_version_names_the_engine_and_the_schema() -> None:
     """`composer_version` is `curated/<schema>`, so a row says which engine drew it."""
     plans = compose_plans(style=load_style(), editorial=load_editions()[0], facts=load_facts())
-    assert plans.version == "curated/1"
+    assert plans.version == "curated/2"
 
 
 def test_the_composer_plan_holds_the_editorial_plan_and_a_summary_per_frame() -> None:
@@ -101,9 +101,7 @@ def test_a_frozen_layout_names_the_style_and_carries_no_legacy_schema() -> None:
     assert frozen["style"] == {"name": style.name, "version": style.version}
     frames = frozen["frames"]
     assert isinstance(frames, list)
-    assert [frame["frame_id"] for frame in frames] == [
-        frame.frame_id for frame in style.frames
-    ]
+    assert [frame["frame_id"] for frame in frames] == [frame.frame_id for frame in style.frames]
     assert "schema" not in frozen
 
 
@@ -136,4 +134,39 @@ def test_a_refusal_names_its_stage_and_carries_no_prose() -> None:
         "kind": "composer",
         "code": "curated-failed",
         "params": {"stage": "compose", "error": "flow"},
+    }
+
+
+def test_exhibit_refusal_has_a_specific_safe_reason() -> None:
+    from app.curated.flow.errors import ExhibitPlateTooTall, FlowError
+
+    reason = CuratedFailure("compose", ExhibitPlateTooTall("private text")).reason
+    assert reason == {
+        "kind": "composer",
+        "code": "curated-failed",
+        "params": {"stage": "compose", "error": "exhibit_plate_too_tall"},
+    }
+    assert CuratedFailure("compose", FlowError("private text")).reason["params"] == {
+        "stage": "compose",
+        "error": "flow",
+    }
+
+
+def test_real_oversized_exhibit_reaches_job_failure_result() -> None:
+    from app.services.job_failures import failure_result
+    from tests.test_curated_exhibit import STYLE, _plan, _story_facts
+
+    plan = _plan("reading")
+    assert plan.lead is not None
+    facts = _story_facts()
+    lead = facts[plan.lead]
+    facts[plan.lead] = lead.model_copy(update={"title": " ".join(["Democracy"] * 500)})
+    with pytest.raises(CuratedFailure) as raised:
+        compose_plans(style=STYLE, editorial=plan, facts=facts, frames=("phone",))
+    assert failure_result(raised.value) == {
+        "reason": {
+            "kind": "composer",
+            "code": "curated-failed",
+            "params": {"stage": "compose", "error": "exhibit_plate_too_tall"},
+        }
     }

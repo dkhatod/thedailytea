@@ -46,10 +46,13 @@ from app.curated.contracts.page_plan import Page
 from app.curated.contracts.style import Frame, Style
 from app.curated.critic import as_dict, build, check, weights_for, with_badness
 from app.curated.critic.rhythm import score as rhythm_score
+from app.curated.dev.fixture_inputs import fixture_editions as _fixture_editions
+from app.curated.dev.fixture_inputs import fixture_facts as _fixture_facts
 from app.curated.editor import DEFAULT_PRESET, PRESETS, Edition, edit
 from app.curated.errors import Refusal
 from app.curated.facts import StoredVersion, build_facts
 from app.curated.flow import FlowError, compose, cuts_for
+from app.curated.flow.errors import ExhibitPlateTooTall
 from app.curated.flow.furniture.end import goodbye_words
 from app.curated.styles import load_style
 
@@ -61,9 +64,6 @@ SCHEMA_VERSION = "review/1"
 INDEX_NAME = "review-index.json"
 
 ROOT = Path(__file__).resolve().parents[4]
-
-#: The converted mockup: the editorial plans and facts the fixture editions are cut from.
-MATERIAL = ROOT / "backend" / "tests" / "curated_fixture"
 
 #: Where the station reads its bundles: untracked, fixture and real days together.
 BUNDLES = ROOT / "harness-local" / "review"
@@ -144,14 +144,18 @@ def build_fixture_bundles(
 
 #: The preview comparison the owner ruled for the pair shoot: the Weekend sitting's own
 #: shape with `articles="preview"`, so every long read prints its opening paragraphs and
-#: stops. It is a fourth family beside the legacy day, `-desks` and `-refetched-desks`,
-#: because an edition that prints previews is a different paper, not a frame of one.
+#: stops. It is a separate family because an edition that prints previews is a different
+#: paper, not a frame of one.
 PREVIEW: Preset = PRESETS["Weekend"].model_copy(update={"articles": "preview"})
 
 #: The name and label the comparison carries: `<day>-refetched-desks-preview`, so the shoot
 #: rig asks for it by name instead of composing its own edition.
 PREVIEW_TAG = "-refetched-desks-preview"
 PREVIEW_LABEL = "Weekend-preview"
+#: The same refetched material and sitting, with full articles for the comparison.
+FULL: Preset = PRESETS["Weekend"].model_copy(update={"articles": "full"})
+FULL_TAG = "-refetched-desks-full"
+FULL_LABEL = "Weekend-full"
 
 
 @cache
@@ -188,7 +192,9 @@ def build_real_bundles(*, style: Style | None = None) -> dict[str, dict[str, Any
     Each day composes twice: as the legacy plan, and as desks (`<day>-desks`). A desk paper
     needs an explicit source mapping, and the station states an empty one, so the editor's own
     guess decides every desk: the station shows what a reader would get before he arranges his
-    desks (plan §8.0). The re-fetched days compose as desks too, named `<day>-refetched-desks`.
+    desks (plan §8.0). Re-fetched days also compose as desks (`<day>-refetched-desks`) and
+    as the preview and full comparison families (`-refetched-desks-preview` and
+    `-refetched-desks-full`).
     """
     if not CORPUS.is_dir() and not REFETCHED.is_dir():
         return {}
@@ -397,8 +403,13 @@ def _frame_bundle(
         # One type for every way the engine declines an input (`app.curated.errors.Refusal`):
         # an unbreakable word, an unmeasurable character, a block the pour cannot print.
         # The station records it; it never crashes on a page the engine would not draw.
-        # `FlowError` still names itself here until it derives from `Refusal` (lane A).
-        return {"frame": box, "plan": None, "refusal": str(refusal), "findings": []}
+        result = {"frame": box, "plan": None, "refusal": str(refusal), "findings": []}
+        if isinstance(refusal, ExhibitPlateTooTall):
+            result["refusal_cause"] = {
+                "kind": "composer", "code": "curated-failed",
+                "params": {"stage": "compose", "error": refusal.code},
+            }
+        return result
     rows = check(composed, plan, facts, style)
     judged = with_badness(composed, rows, weights_for(style))
     return {
@@ -553,18 +564,6 @@ def _placed(plan: EditorialPlan) -> list[str]:
     return ids + list(plan.coming_up)
 
 
-def _fixture_facts() -> dict[str, ItemFacts]:
-    """Every item of the converted mockup, by id."""
-    raw = json.loads((MATERIAL / "facts.json").read_text())["items"]
-    return {key: ItemFacts.model_validate(value) for key, value in raw.items()}
-
-
-def _fixture_editions() -> list[EditorialPlan]:
-    """The seven editorial plans the mockup converted into, as given."""
-    raw = json.loads((MATERIAL / "editions.json").read_text())["editions"]
-    return [EditorialPlan.model_validate(edition) for edition in raw]
-
-
 def _real_days() -> Sequence[tuple[str, EditorialPlan, list[ItemFacts]]]:
     """Each captured day as the legacy plan, poured through the facts builder and the editor."""
     return _corpus_plans(CORPUS, tag="", desks=False)
@@ -575,8 +574,8 @@ def real_day_plans() -> Sequence[tuple[str, EditorialPlan, list[ItemFacts]]]:
 
     The legacy plan of each day, its desk paper (`-desks`), the re-fetched days as desk
     papers (`-refetched-desks`), and the re-fetched days again as the preview comparison
-    (`-refetched-desks-preview`): re-fetching replaces the bodies, and a preview edition
-    prints its openings rather than its stories, so none of the four is the same edition.
+    (`-refetched-desks-preview`) and full comparison (`-refetched-desks-full`). Re-fetching
+    replaces bodies, and article depth makes a different edition rather than another frame.
     """
     return [
         *_corpus_plans(CORPUS, tag="", desks=False),
@@ -591,6 +590,13 @@ def real_day_plans() -> Sequence[tuple[str, EditorialPlan, list[ItemFacts]]]:
             desks=True,
             preset=PREVIEW,
             label=PREVIEW_LABEL,
+        ),
+        *_corpus_plans(
+            REFETCHED,
+            tag=FULL_TAG,
+            desks=True,
+            preset=FULL,
+            label=FULL_LABEL,
         ),
     ]
 

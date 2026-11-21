@@ -43,7 +43,13 @@ from urllib.parse import urlsplit
 from app.curated.contracts.facts import BlockKind, BodyBlock, BodyEditKind, Picture, TextExtent
 
 from .clean import chrome_kind, promotion_kind, prose
-from .pictures import is_beacon, is_furniture_alt, same_photograph, sized
+from .pictures import (
+    is_beacon,
+    is_furniture_alt,
+    is_source_chrome_picture,
+    same_photograph,
+    sized,
+)
 from .types import FactsError
 from .words import block_words
 
@@ -432,6 +438,9 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
             if is_furniture_alt(_alt(entry)):
                 edits.append(("beacon", address or ""))
                 continue
+            if is_source_chrome_picture(block.picture, alt=_alt(entry)):
+                edits.append(("source_chrome", address or ""))
+                continue
             if block.picture is not None and is_beacon(
                 block.picture.url, width=block.picture.px_w, height=block.picture.px_h
             ):
@@ -486,40 +495,6 @@ def without_furniture(
             continue
         kept.append(block)
     return kept, edits
-
-
-#: The narrowest a picture can be and still stand as an item's own card: a card is drawn a
-#: column wide, and a photograph smaller than this is a thumbnail the page made for a list.
-CARD_MIN_WIDTH_PX = 300
-
-
-def card_picture(
-    blocks: list[BodyBlock], alt_of: Callable[[str], str | None]
-) -> tuple[int, Picture | None]:
-    """The body's first photograph that can stand as the item's card, with its index.
-
-    A card picture that is furniture (the writer's face, a rail's listing image) is refused
-    (`facts.pictures.is_furniture_alt`), and the story usually still has its own photograph
-    inside the body. That one is promoted — it is the same photograph the writer put in the
-    article, and the paper prints it once, above the copy. It has to be a picture the junk
-    rules accept, landscape or square (a card is a column wide, not a portrait), and at
-    least `CARD_MIN_WIDTH_PX` wide as the page states it; nobody guesses a measurement, so a
-    picture that states no size cannot be promoted. `(-1, None)` when nothing qualifies.
-    """
-    for index, block in enumerate(blocks):
-        picture = block.picture if block.kind == "image" else None
-        if picture is None or not picture.url:
-            continue
-        if is_beacon(picture.url, width=picture.px_w, height=picture.px_h):
-            continue
-        if is_furniture_alt(alt_of(picture.url)):
-            continue
-        if picture.px_w is None or picture.px_w < CARD_MIN_WIDTH_PX:
-            continue
-        if picture.px_h is not None and picture.px_h > picture.px_w:
-            continue
-        return index, picture
-    return -1, None
 
 
 def alts_of(raw: object) -> Callable[[str], str | None]:

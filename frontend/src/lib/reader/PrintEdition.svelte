@@ -9,18 +9,22 @@
 	import type { EditionPageData } from '../layout/types';
 	import EditionPage from '../layout/EditionPage.svelte';
 	import CuratedPrint from '../curated/Print.svelte';
+ import type { PagePlan } from '../curated/page-plan';
 
 	interface Props {
 		data: EditionPageData;
+        printPlan?: PagePlan | null;
 	}
 
-	let { data }: Props = $props();
+	let { data, printPlan = null }: Props = $props();
 
-	const plan = $derived(data.edition.pagePlan ?? null);
+	const plan = $derived(printPlan?.frame_id === 'a4' ? printPlan : (data.edition.pagePlan?.frame_id === 'a4' ? data.edition.pagePlan : null));
 </script>
 
 {#if plan}
 	<CuratedPrint {plan} />
+{:else if data.edition.pagePlan || data.edition.planUrl || data.edition.composerVersion?.startsWith('curated/')}
+ <p>The A4 print edition is unavailable. Please retry before printing.</p>
 {:else}
 	<EditionPage {...data} />
 {/if}

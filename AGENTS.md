@@ -131,8 +131,8 @@ procedures in `harness-local/AGENTS.md` do not replace this workflow.
 - `make verify-fast`: ruff, Pyrefly, import-linter, backend and harness fast
   tests, svelte-check.
 - `make verify-docs`: harness seam check, `scrub`, harness tests.
-- `make verify-full`: adds Vitest, Playwright, OpenAPI drift, Docker boot.
-- CI does not run Playwright (`.github/workflows/verify.yml` has no e2e step).
+- `make verify-full`: adds slow backend tests, Vitest and Playwright. OpenAPI drift and Docker boot run separately in CI.
+- CI runs the Playwright `@smoke` subset in `.github/workflows/verify.yml`; the full local suite is not covered by that job.
 
 ## Doc triggers (`harness/harness.toml`)
 When your diff touches certain paths:

@@ -1295,6 +1295,8 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** @enum {string} */
+        BlockKind: "paragraph" | "heading" | "quote" | "list" | "image" | "code";
         /**
          * BlockRef
          * @description A block group kept visible in the plan, so the checker can name it (§2.2).
@@ -2471,6 +2473,8 @@ export interface components {
              * @enum {string}
              */
             role: "masthead" | "title" | "credit" | "deck" | "heading" | "body" | "label" | "note" | "folio" | "picture" | "rule" | "marks" | "row";
+            /** @description The body block a text prints, when the plan knows it: a `code` sample is read as code, not as prose that leaked raw markup (the critic's junk rule). */
+            kind?: components["schemas"]["BlockKind"] | null;
             /**
              * Cut
              * @description The font cut for text.
@@ -2478,6 +2482,17 @@ export interface components {
             cut?: string | null;
             size_px?: components["schemas"]["Px"] | null;
             line_px?: components["schemas"]["Px"] | null;
+            /**
+             * Caps
+             * @description A text primitive set as capitals: the style's role said so and the composer set its lines, so the reader draws what the plan states (plan §8.0).
+             * @default false
+             */
+            caps: boolean;
+            /**
+             * Tracking Px
+             * @description The gap the reader adds after each character, in px, already counted in every line's `width_px`: the plan is measured, so a tracked label never outgrows its box.
+             */
+            tracking_px?: number | null;
             /** Lines */
             lines?: components["schemas"]["TextLine"][];
             /** Item Id */
@@ -2650,7 +2665,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "signal" | "limit";
+            kind: "signal" | "limit" | "desk" | "room" | "layout" | "editor";
             /** Code */
             code: string;
             /** Params */
@@ -2898,8 +2913,8 @@ export interface components {
             /** Next Compose At */
             next_compose_at: string | null;
         };
-        /** @constant */
-        SchemaVersion: "1";
+        /** @enum {string} */
+        SchemaVersion: "1" | "2";
         /** SecretStatus */
         SecretStatus: {
             /** Set */

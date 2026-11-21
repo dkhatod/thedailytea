@@ -32,6 +32,7 @@ from .pieces import length_label, pictures_of, src_key
 from .plan import Edition, page_plan
 from .pour import pour
 from .sections import build, lead_on_cover
+from .versions import require_current_inputs
 
 
 def cuts_for(style: Style) -> dict[str, Cut]:
@@ -62,6 +63,7 @@ def compose(
     style lists 0 first and a strictly cheaper edition has to beat it. `badness` is the
     critic's.
     """
+    require_current_inputs(style, plan, facts)
     frame = next((f for f in style.frames if f.frame_id == frame_id), None)
     if frame is None:
         raise FlowError(f"the style has no frame `{frame_id}`")

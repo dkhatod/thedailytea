@@ -7,3 +7,9 @@ from app.curated.errors import Refusal
 
 class FlowError(Refusal):
     """The flow cannot compose this input: it says which, and refuses."""
+
+
+class ExhibitPlateTooTall(FlowError):
+    """A keyed exhibit cannot fit together on a fresh page."""
+
+    code = "exhibit_plate_too_tall"

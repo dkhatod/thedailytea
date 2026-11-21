@@ -33,6 +33,7 @@
 		onFollow?: (page: string) => void;
 		highlight?: boolean;
 		galleryCurrent?: boolean;
+		interactive?: boolean;
 	}
 
 	let {
@@ -49,7 +50,8 @@
 		labelScale = 1,
 		onFollow,
 		highlight = false,
-		galleryCurrent = false
+		galleryCurrent = false,
+		interactive = false
 	}: Props = $props();
 
 	// A curated edition carries its plan; a legacy one has none, and draws its placements.
@@ -66,7 +68,7 @@
 		style:width="{width}px"
 		style:height="{height}px"
 	>
-		<CuratedPage page={planned} {plan} frame={frameOf(plan)} first={planned.n === 1} />
+		<CuratedPage page={planned} {plan} frame={frameOf(plan)} first={planned.n === 1} interactiveItems={interactive ? edition.items.flatMap((item) => item.itemId ? [item.itemId] : []) : []} />
 	</div>
 {:else}
 	<PlacedSheet

@@ -63,13 +63,17 @@ async def edition(session: AsyncSession, *, user_id: uuid.UUID) -> tuple[uuid.UU
     return profile_id, edition_id
 
 
-async def test_a_plan_is_stored_once_and_read_by_frame(session: AsyncSession) -> None:
-    """One row per frame; the read answers the frame asked for and nothing else."""
+@pytest.mark.parametrize("schema_version", ["1", "2"])
+async def test_a_plan_is_stored_once_and_read_by_frame(
+    session: AsyncSession, schema_version: str
+) -> None:
+    """The scoped repository returns both stored versions unchanged."""
     user = await make_user(session)
     _, edition_id = await edition(session, user_id=user)
     repo = EditionPagePlanRepo(session, user_id=user)
-    await repo.add(edition_id=edition_id, plans={"a4": PLAN})
-    assert await repo.read(edition_id=edition_id, frame_id="a4") == PLAN
+    plan = {**PLAN, "schema_version": schema_version}
+    await repo.add(edition_id=edition_id, plans={"a4": plan})
+    assert await repo.read(edition_id=edition_id, frame_id="a4") == plan
     assert await repo.read(edition_id=edition_id, frame_id="phone") is None
 
 

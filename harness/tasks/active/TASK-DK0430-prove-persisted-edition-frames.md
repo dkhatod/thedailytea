@@ -1,0 +1,88 @@
+---
+id: TASK-DK0430
+title: "Prove persisted edition frames in production reader"
+owner: "Dhruv Khatod"
+branch: ""
+base: "e9bf68e990be6b0124e539322d0868b6530e3add"        # HEAD sha at task creation; the gate diffs base..HEAD
+status: IN_PROGRESS
+subproject: "frontend"        # foundation | ingestion | composition | layout | onboarding
+depends_on: []        # e.g. ["TASK-041"]
+created: "2026-11-19"
+updated: "2026-11-19"
+---
+
+## Goal
+Prove that stored v1 and v2 plans render through the production reader, with immutable v1 and scoped 404.
+
+## Non-goals
+Do not change product behavior, user data, other agents' files, or commit.
+
+## Definition
+- **Assumptions and readings:** ADR 0088 amendment 07 and TASK-DK0428 require real storage, API and production reader, not fixture or mocked API proof.
+- **Questions asked:** The owner specified disposable isolated data and asked to stop if unsafe or a product decision is needed.
+- **Beyond the ask:** Make the proof repeatable and protect existing browser artifacts and data.
+- **Raw material:** Accepted amendment, persistence and API code, production reader and existing browser infrastructure.
+- **Method and tools:** Inspect the real boundaries; use an isolated disposable database and browser test if feasible.
+- **Independent proof:** Browser assertions plus scoped API and storage immutability checks across both versions.
+- **Rewritten ask:** Prove both stored plan versions render via real scoped production paths without touching existing data.
+
+## Budget
+- The manager sets a proportionate budget and reviews scope, time, and cost as work proceeds.
+
+## Exception policy
+- on_verification_failure: retry_once_then_block
+- on_seam_warning: recall_rules_then_continue
+
+## Evidence plan
+<!-- For non-trivial work, use evidence-discipline before implementation.
+     Keep this proportional; for a mechanical task, say why it does not apply. -->
+
+- **Consumer and outcome:** A reader loads both versions from stored editions.
+- **Plausible failure:** A mocked API or repository-only check hides broken reader wiring.
+- **Falsifier:** Browser reads real persisted v1 and v2; another user gets 404 and the v1 row remains unchanged.
+
+## Plan
+1. Inspect existing real end-to-end infrastructure and safe database isolation.
+2. Implement a narrow proof if safe and feasible.
+3. Run checks and record evidence and limits.
+
+## Progress
+- 2026-11-19: Created a new socket-only PostgreSQL cluster and migrated a distinct database. Built a copy of the production frontend under the cluster temp directory. Seeded real stored plans through the scoped repository and exercised real FastAPI and SvelteKit with Chromium.
+- Both plan documents came from the existing synthetic lead fixture. The v2 document changed the version fields and passed PagePlan validation; it was not produced by a v2 composer. No existing database or browser test-results was used.
+- Another task used its own separate database in the cluster and confirmed it finished. Stopped the cluster and retained its files.
+
+## Recall
+### 2026-11-19T22:18:55+00:00 composition: RULE-006, INBOX, INBOX, INBOX, INBOX
+### 2026-11-19T22:18:55+00:00 testing: RULE-015, RULE-014, RULE-012, RULE-007, RULE-005
+<!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
+     The gate (check --fail-on-seam) requires a line per touched seam domain. -->
+
+## Artifacts
+- `harness-local/agent-workflow/evidence/dk0430/`: seed and browser probes, migration log, scoped row fingerprints, duplicate-insert output and temporary identifiers. These are local one-off evidence, not an automated suite.
+- `/tmp/tdt-adr07-34DOQC/`: stopped isolated cluster and production frontend copy, retained.
+
+## Claims
+| claim | probe | result | not proved |
+|---|---|---|---|
+| Both stored A4 versions reach the actual reader | `cd /tmp/tdt-adr07-34DOQC/web && node probe.mjs` | v1 and v2: document 200, plan 200, two sheets for two plan pages, first page visible | Composed v2 provenance, phone plans, all plan shapes, or automated regression coverage |
+| Other users cannot read either plan | `cd /tmp/tdt-adr07-34DOQC/web && node phone.mjs` | SvelteKit plan proxy returned 404 for each edition; direct FastAPI also returned 404 | Every other API and authorization case |
+| Existing v1 plan survived reading and a duplicate insert | `cmp /tmp/tdt-adr07-34DOQC/before.txt /tmp/tdt-adr07-34DOQC/after.txt` and `duplicate.log` | Hashes unchanged; duplicate insert rejected by primary key | Database-level prohibition of all updates, or a pre-cutover production row |
+| Phone viewport currently uses the A4 plan | `cd /tmp/tdt-adr07-34DOQC/web && node phone.mjs` | At 390px the visible reader requested `/plan/a4` | Production phone-frame rendering |
+
+## Blockers
+- No reusable automated real-stack test was added; the scripts depend on a manually provisioned isolated cluster and temporary paths. A durable safe runner remains needed.
+- The v2 plan is synthetic and validated, not generated by the v2 composition pipeline. This does not establish end-to-end composition provenance.
+- The reader hardcodes A4; choosing whether and how to switch frames requires a product decision. No product selection was changed.
+- Full verification and READY_FOR_REVIEW gate not run; full browser tests would write the shared test-results path unless isolated.
+
+## Terminal Status
+- **Current state:** Partial one-off evidence; not ready for review.
+- **Next action:** Build an isolated repeatable real-stack test and decide production phone-frame behavior separately.
+- **PR:** none.
+- **Merge commit:** none.
+
+## Verification
+
+``` bash
+make verify-fast
+```

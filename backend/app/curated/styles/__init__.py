@@ -49,6 +49,8 @@ def merge_fragment(document: dict[str, Any], part: str, fragment: dict[str, Any]
     """
     for key, value in fragment.items():
         earlier = document.get(key)
+        if key == "schema_version" and earlier is not None and earlier != value:
+            raise ValueError(f"{part}.json has a conflicting schema_version")
         if isinstance(value, list) and isinstance(earlier, list):
             document[key] = [*earlier, *value]
         elif isinstance(value, list) and isinstance(earlier, dict):

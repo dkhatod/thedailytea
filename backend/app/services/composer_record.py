@@ -24,6 +24,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from app.curated.contracts.common import SCHEMA_VERSION
+
 INTENT_PREFIX = "intent/"
 """The prefix a version carries when the intent engine composed the edition."""
 
@@ -76,7 +78,11 @@ def plan_index_rows(plan: object) -> int | None:
     return None
 
 
-def check_binding(version: str, plan: Mapping[str, object] | None) -> None:
+def check_binding(
+    version: str,
+    plan: Mapping[str, object] | None,
+    page_plans: Mapping[str, Mapping[str, object]] | None = None,
+) -> None:
     """Refuse a version that does not name the engine whose work is stored."""
     engine = next((prefix for prefix in PLAN_PREFIXES if version.startswith(prefix)), None)
     has_plan = plan is not None
@@ -88,6 +94,20 @@ def check_binding(version: str, plan: Mapping[str, object] | None) -> None:
         raise ComposerBindingError(
             f"composer_version {version!r} names another engine, but a plan is stored"
         )
+
+    if engine == CURATED_PREFIX and plan is not None:
+        schema = version.removeprefix(CURATED_PREFIX)
+        editorial = plan.get("editorial")
+        if (
+            schema != SCHEMA_VERSION
+            or not isinstance(editorial, Mapping)
+            or editorial.get("schema_version") != schema
+            or not page_plans
+            or any(page.get("schema_version") != schema for page in page_plans.values())
+        ):
+            raise ComposerBindingError(
+                "curated version must match editorial and every stored page plan"
+            )
 
 
 def composer_reason(code: str, **params: object) -> dict[str, object]:

@@ -25,6 +25,9 @@ export function curatedFailureMessage(reason: ComposeFailureReason | null | unde
 	if (!reason) return null;
 	const stage = String(reason.params.stage ?? '');
 	const error = String(reason.params.error ?? '');
+	if (error === 'exhibit_plate_too_tall') {
+		return 'A picture and its key are too large to fit together on a page.';
+	}
 	if (stage === 'edit' || error === 'edit') {
 		return 'Nothing in today’s stories could be given room. The paper needs a story with a reason to print.';
 	}

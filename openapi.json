@@ -5093,6 +5093,17 @@
         "title": "BlockAnswers",
         "description": "One block of a layout read: the two answers, and the authored keys beside them."
       },
+      "BlockKind": {
+        "type": "string",
+        "enum": [
+          "paragraph",
+          "heading",
+          "quote",
+          "list",
+          "image",
+          "code"
+        ]
+      },
       "BlockRef": {
         "properties": {
           "group_id": {
@@ -7897,6 +7908,17 @@
             ],
             "title": "Role"
           },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlockKind"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The body block a text prints, when the plan knows it: a `code` sample is read as code, not as prose that leaked raw markup (the critic's junk rule)."
+          },
           "cut": {
             "anyOf": [
               {
@@ -7928,6 +7950,24 @@
                 "type": "null"
               }
             ]
+          },
+          "caps": {
+            "type": "boolean",
+            "title": "Caps",
+            "description": "A text primitive set as capitals: the style's role said so and the composer set its lines, so the reader draws what the plan states (plan \u00a78.0).",
+            "default": false
+          },
+          "tracking_px": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tracking Px",
+            "description": "The gap the reader adds after each character, in px, already counted in every line's `width_px`: the plan is measured, so a tracked label never outgrows its box."
           },
           "lines": {
             "items": {
@@ -8309,7 +8349,11 @@
             "type": "string",
             "enum": [
               "signal",
-              "limit"
+              "limit",
+              "desk",
+              "room",
+              "layout",
+              "editor"
             ],
             "title": "Kind"
           },
@@ -8998,7 +9042,10 @@
       },
       "SchemaVersion": {
         "type": "string",
-        "const": "1"
+        "enum": [
+          "1",
+          "2"
+        ]
       },
       "SecretStatus": {
         "properties": {

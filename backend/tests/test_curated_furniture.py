@@ -147,7 +147,7 @@ def test_the_cover_s_content_stands_above_the_folio_s_line() -> None:
     """
     style = load_style()
     folio_top = FRAME.height_px - FOLIO_BOTTOM_PX - style.types["folio"].line_px
-    assert folio_top == 1078, folio_top
+    assert folio_top == 1074, folio_top
     for key in EDITIONS:
         page = _cover(key)
         deepest = max(p.y_px + p.h_px for p in page.primitives)
@@ -350,8 +350,8 @@ def test_a_rundown_edition_s_cover_names_the_edition_and_no_lead() -> None:
 
 
 def test_the_cover_fills_its_page_without_leaving_one_gap() -> None:
-    """Spare height is spread between the cover's parts, never left at the foot (§8)."""
-    box = inset(STYLE, FRAME, "cover")
+    """Spread spare height inside the cover's printable box, above the folio (§8)."""
+    box = print_box(STYLE, FRAME, "cover")
     page = _cover()
     bottom = max(primitive.y_px + primitive.h_px for primitive in page.primitives)
     assert bottom > box.bottom_px - 40

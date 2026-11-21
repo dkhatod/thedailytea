@@ -41,3 +41,7 @@ describe('curatedFailureMessage', () => {
 		expect(pageLimitMessage('compose_failed')).toBeNull();
 	});
 });
+
+it('explains a keyed exhibit that cannot fit without naming its content', () => {
+ expect(curatedFailureMessage({ kind: 'composer', code: 'curated-failed', params: { stage: 'compose', error: 'exhibit_plate_too_tall' } })).toBe('A picture and its key are too large to fit together on a page.');
+});

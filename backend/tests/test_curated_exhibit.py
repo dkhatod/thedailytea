@@ -13,8 +13,9 @@ from functools import cache
 import pytest
 
 from app.curated.contracts.editorial import EditorialPlan
-from app.curated.contracts.facts import BodyBlock, Creator, Picture
+from app.curated.contracts.facts import BodyBlock, Creator, ItemFacts, Picture
 from app.curated.flow import sections
+from app.curated.flow.book import compose
 from app.curated.flow.exhibit import suite_exhibit, suite_head
 from app.curated.flow.pieces import src_key
 from app.curated.styles import load_style
@@ -84,12 +85,13 @@ def test_a_three_picture_lead_prints_one_plate_and_draws_each_file_once() -> Non
     assert top_detail.y_px + top_detail.height_px + 12 == bottom_detail.y_px
     assert {part.group_id for part in drawn} == {"exhibit:story"}
 
-    # One rectangle: two hairlines across the content measure, at the plate's own bounds.
+    # One rectangle: two hairlines at the plate's own bounds, then the key's own register.
     plate_parts = [part for part in lead_section.head if part.group_id == "exhibit:story"]
     rules = [part for part in plate_parts if part.type == "rule"]
-    assert [(rule.x_px, rule.w_px) for rule in rules] == [(0, 646), (0, 646)]
+    assert [(rule.x_px, rule.w_px) for rule in rules] == [(0, 646), (0, 646), (0, 646)]
     assert rules[0].y_px == anchor.y_px
     assert rules[1].y_px == anchor.y_px + anchor.height_px - 1
+    assert rules[2].y_px > rules[1].y_px
 
     # The numeral badges name the three frames in reading order.
     badges = [
@@ -97,7 +99,8 @@ def test_a_three_picture_lead_prints_one_plate_and_draws_each_file_once() -> Non
         for part in lead_section.head
         if part.type == "text" and part.group_id == "exhibit:story"
     ]
-    assert badges == ["1", "2", "3"]
+    assert badges[:3] == ["1", "2", "3"]
+    assert badges[3].startswith("[1-3] ")
 
     # The drawn registry: the body never prints a file the plate already drew.
     body_pictures = [
@@ -152,6 +155,84 @@ def test_a_picture_poor_day_stages_no_exhibit(edition: str) -> None:
     assert not [
         section for section in built if section.finding and section.finding.code == "exhibit.staged"
     ]
+
+
+def _story_facts() -> dict[str, ItemFacts]:
+    """A lead whose three undrawn stills earn one plate, with facts the key can repeat."""
+    plan = _plan("reading")
+    assert plan.lead is not None
+    facts = dict(load_facts())
+    cover = _picture(0)
+    pictures = [_picture(n) for n in (1, 2, 3)]
+    lead = facts[plan.lead]
+    facts[plan.lead] = lead.model_copy(
+        update={
+            "picture": cover,
+            # The heavy day's phone head runs tall: shorten nothing, let the plate pay.
+            "deck": (lead.deck or "") * 4,
+            "body": [
+                *(BodyBlock(kind="image", picture=one) for one in pictures),
+            ],
+        }
+    )
+    return facts
+
+
+def test_a_phone_story_plate_stays_inside_the_page() -> None:
+    """A consumer-level red: the heavy day's phone p3 printed ink past the folio.
+
+    The section head may be tall, but every primitive the plate emits must end inside the
+    body box, above the folio. The phone's linearized frames must be cut to the room the
+    head leaves, not to each picture's own aspect alone.
+    """
+    phone = next(one for one in STYLE.frames if one.frame_id == "phone")
+    plan = compose(
+        style=STYLE, plan=_plan("reading"), facts=_story_facts(), cuts=cuts(), frame_id="phone"
+    )
+    staged_pages = [
+        page
+        for page in plan.pages
+        if any((part.group_id or "").startswith("exhibit:") for part in page.primitives)
+    ]
+    assert staged_pages, "the story earned no plate, so the geometry cannot be judged"
+    bottom = phone.height_px - phone.margin_bottom_px
+    over = [
+        (page.n, part.type, part.y_px + part.h_px)
+        for page in staged_pages
+        for part in page.primitives
+        if part.role != "folio" and part.y_px + part.h_px > bottom
+    ]
+    assert over == [], f"plate ink past the phone's body box ({bottom}): {over}"
+
+
+def test_a_story_plate_keys_each_still_from_stated_facts() -> None:
+    """One story's three badges need one keyed row, not invented per-frame captions.
+
+    The row stands after the last frame. Its words are the story's own title, byline and
+    length, keyed to badges 1-3; no prose stands between the pictures.
+    """
+    facts = _story_facts()
+    built = _built("reading", facts)
+    head = built[0].head
+    pictures = [part for part in head if part.type == "picture"]
+    assert len(pictures) == 3
+    plate_bottom = max(part.y_px + part.height_px for part in head if part.type == "picture")
+    staged_text = [
+        part
+        for part in head
+        if part.type == "text" and part.group_id == "exhibit:story" and part.lines
+    ]
+    before = [part.lines[0].text for part in staged_text if part.y_px < plate_bottom]
+    assert before == ["1", "2", "3"], "text fragments the visual field"
+    after = [part for part in staged_text if part.y_px >= plate_bottom]
+    assert len(after) == 1, f"expected one keyed row, got {len(after)}"
+    keys = [line.text for part in after for line in part.lines]
+    lead_id = _plan("reading").lead
+    assert lead_id is not None
+    lead = facts[lead_id]
+    assert keys == [f"[1-3] {lead.title} · {lead.creator.name} · 16 min read"], (
+        f"the key rail does not state the story's own facts: {keys}"
+    )
 
 
 def test_the_phone_linearizes_the_plate_in_reading_order() -> None:

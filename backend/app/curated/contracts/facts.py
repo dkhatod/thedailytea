@@ -79,7 +79,9 @@ class TitleEdit(CuratedModel):
 
 
 #: Why the builder removed a paragraph or a picture from a body (DK0378, 16 November 2026).
-type BodyEditKind = Literal["chrome", "promo", "links", "duplicate_picture", "beacon"]
+type BodyEditKind = Literal[
+    "chrome", "promo", "links", "duplicate_picture", "beacon", "source_chrome"
+]
 
 
 class BodyEdit(CuratedModel):
@@ -90,7 +92,9 @@ class BodyEdit(CuratedModel):
     does not print them — and because the removal changes what the source sent,
     it is a fact, the way a `TitleEdit` is (`facts.clean`). A picture removed as a
     **beacon** (`facts/pictures.is_beacon`) is recorded here too: it is a picture the
-    source sent and the paper does not print.
+    source sent and the paper does not print. `source_chrome` names the stronger refusal:
+    a video's branded thumbnail, a writer's portrait or an account avatar — the source's
+    furniture, not the story's picture.
     """
 
     kind: BodyEditKind
@@ -354,6 +358,10 @@ class ItemFacts(CuratedModel):
     @model_validator(mode="after")
     def _episode_fields_agree(self) -> Self:
         """One rule: an episode states its number and the series' total together."""
+        if self.schema_version == "1" and any(
+            edit.kind == "source_chrome" for edit in self.body_edits
+        ):
+            raise ValueError("source_chrome requires facts schema version 2")
         if self.kind == "episode":
             if self.series is None or self.series_id is None or self.episode is None:
                 raise ValueError("an episode needs `series`, `series_id` and `episode`")
@@ -405,8 +413,9 @@ AUTHOR_IMAGE = re.compile(r"author[_/-]?profile|/authors?/|headshots?|byline", r
 
 #: Why an item is not a still: the one fact that failed, as the code the page's `fit` record
 #: states (`fit.still_refused`'s `why`). A page that swapped a photograph for type says which
-#: refusal it took, because "the cell printed briefs" has five different causes.
+#: refusal it took, because "the cell printed briefs" has several different causes.
 Refusal = Literal[
+    "source_chrome",
     "no_picture",
     "no_address",
     "missing_file",
@@ -446,6 +455,7 @@ def refusal_of(item: ItemFacts) -> Refusal | None:
     """
     picture = item.picture
     if picture is None:
+        # Body edits do not identify the lead; they cannot explain its absence.
         return "no_picture"
     if not picture.url:
         return "no_address"
@@ -493,6 +503,7 @@ def can_dominate(picture: Picture) -> bool:
     if picture.contrast is not None and picture.contrast < DOMINANT_MIN_CONTRAST:
         return False
     return picture.sharpness is None or picture.sharpness >= DOMINANT_MIN_SHARPNESS
+
 
 #: How much longer than wide a picture may be and still be a picture. Every address on the
 #: six private days beyond eight times is a section rule or a divider (a 750x10 stripe, a

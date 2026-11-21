@@ -257,7 +257,10 @@ there are few of those.
 An edition is a list of **sections** in the reading order. A section has two parts, and
 either may be absent:
 
-- a **head**: one box across both columns that cannot break;
+- a **head**: one box across both columns that cannot break. Exception: if a lead head
+  still exceeds a fresh page at the frame's minimum type size, continue its measured text
+  lines and remaining parts on the next page. Keep their order and every word; do not put
+  the body ahead of them;
 - a **stream**: a list of column items.
 
 The stream fills the first column to the foot of the page, then the second, then the first

@@ -12,6 +12,7 @@ import { pageBox, placedPages, type DrawnPage } from '../layout/page';
 	import { planFrame, planPages } from '../curated/reader';
 	import type { PagePlan } from '../curated/page-plan';
 import type { Mark } from './marks';
+import { mapFramePage } from './frameContinuity';
 import { deskLayout, type Desk } from './desk';
 import { isMagnified, nearestTop, type Box, type Camera, type Viewport } from './camera';
 import * as readerModel from './readerModel';
@@ -99,6 +100,13 @@ export class ReaderState {
 	}
 	/** The plan read `load()` started, so a caller can wait for the page source to settle. */
 	planRead: Promise<void> = Promise.resolve();
+ printPlan = $state<PagePlan | null>(null);
+ pendingFrame = $state<PagePlan | null>(null);
+ private awaitingInitialPlan = false;
+ frameNotice = $state<string | null>(null);
+ printNotice = $state<string | null>(null);
+ private frameIntent = 0;
+ private requestedFrame: 'a4' | 'phone' | null = null;
 	readonly pages = $derived(this.plan ? planPages(this.plan) : placedPages(this.edition));
 	readonly grid = $derived(pageBox(this.edition));
 	readonly pageSize = $derived(
@@ -338,6 +346,7 @@ export class ReaderState {
 	openItem = $state<EditionItem | null>(null);
 	marks = $state<Mark[]>([]);
 	lastFocused: HTMLElement | null = null;
+	lastArticleControl: { item: string; sheet: string } | null = null;
 
 	// ---- timers -----------------------------------------------------------
 
@@ -582,8 +591,19 @@ export class ReaderState {
 
 	// ---- the article overlay -----------------------------------------------
 
-	async openArticle(item: EditionItem) {
-		this.lastFocused = document.activeElement as HTMLElement | null;
+	async openArticle(item: EditionItem, origin?: Element) {
+		const focused = document.activeElement as HTMLElement | null;
+		const source = origin ?? focused;
+		const control = source?.closest('[data-article-control]');
+		const itemKey = control?.getAttribute('data-article-control') ?? source?.getAttribute('data-item');
+		const matches = itemKey === item.itemId || itemKey === `${item.sectionKey}:${item.position}`;
+		const sheet = source?.closest('[data-sheet]')?.getAttribute('data-sheet');
+		this.lastArticleControl = matches && itemKey && sheet ? { item: itemKey, sheet } : null;
+		// A pointer can open a different, non-focusable sheet. Never restore the
+		// unrelated control that happened to have focus before that activation.
+		this.lastFocused = origin
+			? matches && (focused === control || focused?.closest('[data-item]') === origin) ? focused : null
+			: control && !matches ? null : focused;
 		this.openItem = item;
 		if (!item.itemVersionId) return;
 		this.marks = await loadMarks(item.itemVersionId);
@@ -592,7 +612,18 @@ export class ReaderState {
 	async closeArticle() {
 		this.openItem = null;
 		await tick();
-		this.lastFocused?.focus?.();
+		const address = this.lastArticleControl;
+		if (address) {
+			const control = Array.from(this.host?.querySelectorAll<HTMLElement>('[data-article-control]') ?? [])
+				.find((candidate) => candidate.getAttribute('data-article-control') === address.item &&
+					candidate.closest('[data-sheet]')?.getAttribute('data-sheet') === address.sheet);
+			(control ?? this.host)?.focus({ preventScroll: true });
+		} else if (this.lastFocused?.isConnected) {
+			this.lastFocused.focus({ preventScroll: true });
+		} else {
+			this.host?.focus({ preventScroll: true });
+		}
+		this.lastArticleControl = null;
 	}
 
 	async createMark(mark: Omit<Mark, 'id'>): Promise<Mark | null> {
@@ -639,37 +670,88 @@ export class ReaderState {
 		this.stop = 'group';
 		this.cover = false;
 		this.gi = 0;
-		const remembered = readPosition(this.editionKey, this.pages.length);
+		this.awaitingInitialPlan = !!this.edition.planUrl && !this.plan;
+		const remembered = this.awaitingInitialPlan ? null : readPosition(this.editionKey, this.pages.length, this.plan?.frame_id ?? null);
 		if (remembered !== null) this.gi = this.groupFor(remembered);
 		this.mounted = true;
 		// The plan is a url, not a payload: the read starts with the reader (ADR-0089 §7).
-		this.planRead = this.loadPlan();
+		this.planRead = this.selectFrame(viewportWidth);
 	}
 
-	/**
-	 * Read the plan the payload names, and draw it (ADR-0089 §7).
-	 *
-	 * The plan is 1.36 MB of page primitives: inlined into the page it costs the reader every
-	 * byte on every visit, so it travels on its own same-origin url, compressed, once. A
-	 * failed read leaves the pages the payload already gives, which is what a legacy edition
-	 * draws: an edition that cannot load its sheets is a worse defect than no sheets.
-	 */
-	async loadPlan(): Promise<void> {
-		const url = this.edition.planUrl;
-		if (!url) return;
-		try {
-			const response = await fetch(url);
-			if (!response.ok) return;
-			this.source.edition.pagePlan = (await response.json()) as PagePlan;
-		} catch {
-			/* The reader keeps the page source it has; there is nothing to report to it. */
-		}
-	}
+ /** Select the frame without replacing the paper until its successor is ready. */
+ async selectFrame(width: number, retry = false): Promise<void> {
+  const base = this.edition.planUrl;
+  if (!base || width <= 0) return;
+  const frame = width < 700 ? 'phone' : 'a4';
+  if (!retry && this.requestedFrame === frame) return;
+  this.requestedFrame = frame;
+  const intent = ++this.frameIntent;
+  this.pendingFrame = null;
+  this.frameNotice = null;
+  const url = (name: string) => base.replace(/[^/]+$/, name);
+  const read = async (name: string) => {
+   const response = await fetch(url(name));
+   if (!response.ok) return { status: response.status, plan: null };
+   const plan = await response.json() as PagePlan;
+   const match = base.match(/\/api\/editions\/([^/]+)\/plan\//);
+   const expected = this.plan?.edition_id ?? (match ? decodeURIComponent(match[1]) : null);
+   if (plan.frame_id.toLowerCase() !== name || !Array.isArray(plan.pages) || !plan.pages.length || (expected && plan.edition_id !== expected)) throw new Error('Invalid plan');
+   return { status: response.status, plan };
+  };
+  try {
+   let result = await read(frame);
+   if (intent !== this.frameIntent) return;
+   if (frame === 'phone' && result.status === 404) {
+    result = await read('a4');
+    if (intent !== this.frameIntent) return;
+    this.frameNotice = 'The phone edition is not available. Showing A4 instead.';
+   }
+   if (!result.plan) {
+    this.frameNotice = 'The edition could not be loaded. Try again.';
+    return;
+   }
+   if (result.plan.frame_id === 'a4') { this.printPlan = result.plan; this.printNotice = null; }
+   if (frame === 'phone' && !this.printPlan) {
+    void read('a4').then((print) => {
+     if (intent !== this.frameIntent) return;
+     if (print.plan) { this.printPlan = print.plan; this.printNotice = null; }
+     else this.printNotice = 'The A4 print edition could not be loaded. Try again.';
+    }).catch(() => {
+     if (intent === this.frameIntent) this.printNotice = 'The A4 print edition could not be loaded. Try again.';
+    });
+   }
+   const old = this.plan;
+   const remembered = this.awaitingInitialPlan && !this.interacted
+    ? readPosition(this.editionKey, result.plan.pages.length, result.plan.frame_id) : null;
+   const index = old ? mapFramePage(old, this.currentPageIndex(), result.plan) : remembered ?? 0;
+   if ((old && old.frame_id !== result.plan.frame_id && index === null) || (!old && this.interacted)) {
+    this.pendingFrame = result.plan;
+    this.frameNotice = 'Your place could not be matched in the other layout.';
+    return;
+   }
+   this.source.edition.pagePlan = result.plan;
+   this.awaitingInitialPlan = false;
+   if (index !== null) this.gi = this.groupFor(index);
+  } catch {
+   if (intent === this.frameIntent) this.frameNotice = 'The edition could not be loaded. Try again.';
+  }
+ }
+
+ switchFrameFromStart(): void {
+  if (!this.pendingFrame) return;
+  this.source.edition.pagePlan = this.pendingFrame;
+  this.awaitingInitialPlan = false;
+  this.pendingFrame = null;
+  this.frameNotice = null;
+  this.gi = this.groupFor(0);
+ }
+
+ cancelFrameRequests(): void { this.frameIntent++; }
 
 	/** Remember the page as the reader moves, so the next visit resumes here. */
 	remember() {
-		if (this.mounted && this.pages.length > 0) {
-			savePosition(this.editionKey, this.cover ? 0 : this.currentPageIndex());
+		if (this.mounted && !this.awaitingInitialPlan && this.pages.length > 0) {
+			savePosition(this.editionKey, this.cover ? 0 : this.currentPageIndex(), this.plan?.frame_id ?? null);
 		}
 	}
 }

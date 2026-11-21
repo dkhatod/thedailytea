@@ -20,6 +20,7 @@ from .blocks import BlockContext, render
 from .errors import FlowError
 from .pages import Edition, place
 from .pieces import body_items, item_words
+from .versions import require_current_inputs
 
 
 def compose_lead(
@@ -31,6 +32,7 @@ def compose_lead(
     frame_id: str = "a4",
 ) -> PagePlan:
     """Compose the editorial plan's lead as a page plan in `frame_id`'s frame."""
+    require_current_inputs(style, plan, facts)
     section = _section(style)
     frame = _frame(style, frame_id)
     if plan.lead is None:

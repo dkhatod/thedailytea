@@ -18,6 +18,7 @@ from typing import Any
 
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
+from app.curated.dev.fixture_inputs import fixture_editions, fixture_facts
 from app.curated.flow import compose_lead, cuts_for
 from app.curated.styles import load_style
 from app.curated.typeset import load_cut
@@ -30,8 +31,6 @@ ROOT = Path(__file__).resolve().parents[4]
 #: The committed page plan the dev route draws.
 FIXTURE = ROOT / "frontend" / "src" / "lib" / "curated" / "fixtures" / "lead.json"
 
-#: The converted mockup: facts, editorial plans and the mockups' own placements.
-MATERIAL = ROOT / "backend" / "tests" / "curated_fixture"
 #: The lead whose picture the fixture draws, and where that picture lives.
 #:
 #: The conversion keeps a picture's shape and label and drops its url (it was read from a static
@@ -71,15 +70,15 @@ def _material(edition_id: str) -> tuple[EditorialPlan, dict[str, ItemFacts]]:
     Step 3's editor and facts builder replace this: the flow must not read a file, and
     a development command is the one place a fixture path belongs.
     """
-    raw_facts = json.loads((MATERIAL / "facts.json").read_text())["items"]
-    raw_facts[PICTURE_ITEM]["picture"]["url"] = PICTURE_URL
-    editions = json.loads((MATERIAL / "editions.json").read_text())["editions"]
-    plan = next(
-        EditorialPlan.model_validate(edition)
-        for edition in editions
-        if edition["edition_id"] == edition_id
+    facts = fixture_facts()
+    item = facts[PICTURE_ITEM]
+    if item.picture is None:
+        raise ValueError("the mockup lead must have a picture")
+    facts[PICTURE_ITEM] = item.model_copy(
+        update={"picture": item.picture.model_copy(update={"url": PICTURE_URL})}
     )
-    return plan, {key: ItemFacts.model_validate(value) for key, value in raw_facts.items()}
+    plan = next(edition for edition in fixture_editions() if edition.edition_id == edition_id)
+    return plan, facts
 
 
 if __name__ == "__main__":

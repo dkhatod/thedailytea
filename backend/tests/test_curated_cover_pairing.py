@@ -79,23 +79,17 @@ def test_a_cover_that_cannot_fit_the_pairing_sends_its_items_to_the_rundown() ->
     unpair = plan.model_copy(update={"pairings": []})
     assert cover_page(STYLE, unpair, facts, cuts_for(STYLE), phone).finding is None
     assert cover_page(STYLE, plan, facts, cuts_for(STYLE), phone, pairing_on_cover=True).finding
-    # The book's own answer on the phone: no, the pairing does not go on this cover. With the
-    # room an a4 cover offers it does (DK0392 r5b gave the list rows back their air), so the
-    # holds side of the contract lives here too: on the cover, once, never behind it.
-    assert cover_holds_pairing(STYLE, plan, facts, cuts_for(STYLE), phone) is False
-    a4 = next(frame for frame in STYLE.frames if frame.frame_id == "a4")
-    assert cover_holds_pairing(STYLE, plan, facts, cuts_for(STYLE), a4) is True
-    composed = compose(style=STYLE, plan=plan, facts=facts)
-    cover = composed.pages[0]
-    assert {p.item_id for p in cover.primitives} >= set(ids)
-    assert not [p for p in composed.pages[1:] if any(i.item_id in ids for i in p.primitives)]
-    # The paired items become rundown rows behind the cover, once, and never open page 2.
-    composed = compose(style=STYLE, plan=plan, facts=facts, frame_id="phone")
-    cover = composed.pages[0]
-    assert not [p for p in cover.primitives if p.item_id in ids]
-    places = [page.n for page in composed.pages[1:]
-              for p in page.primitives if p.item_id in ids]
-    assert places and min(places) > 1
+    # The approved larger folio leaves too little room on both crowded frames.
+    # The lighter day above still proves a pairing can fit on a cover.
+    for frame_id in ("a4", "phone"):
+        frame = next(frame for frame in STYLE.frames if frame.frame_id == frame_id)
+        assert cover_holds_pairing(STYLE, plan, facts, cuts_for(STYLE), frame) is False
+        composed = compose(style=STYLE, plan=plan, facts=facts, frame_id=frame_id)
+        cover = composed.pages[0]
+        assert not [p for p in cover.primitives if p.item_id in ids]
+        behind = {p.item_id for page in composed.pages[1:] for p in page.primitives}
+        assert set(ids) <= behind, "every paired item returns behind the cover"
+
 
 
 def test_the_flow_groups_a_returned_item_as_the_editor_does() -> None:

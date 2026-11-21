@@ -171,6 +171,49 @@ def test_the_spine_prints_more_than_one_brief_beside_a_cell() -> None:
     assert len(brief_items) >= 2, "the right column prints several briefs beside the still"
 
 
+def _column_bottoms(page) -> dict[int, int]:
+    """The last ink in each column of a printed page, read the way the eye reads it.
+
+    Rules are furniture, not ink: a foot rule drawn over air is the defect the r10 split
+    found. A column with no ink at all is a quiet page's rest, not a hole.
+    """
+    bottoms: dict[int, int] = {}
+    for part in page.parts:
+        if part.item_id is None or part.type == "rule":
+            continue
+        columns = (0, 1) if part.w_px >= A4.content_px else (
+            0 if part.x_px < A4.columns_px[0] else 1,
+        )
+        for column in columns:
+            bottoms[column] = max(bottoms.get(column, 0), part.y_px + part.height_px)
+    return bottoms
+
+
+def test_a_two_column_page_never_leaves_one_column_short() -> None:
+    """A page that opened on two columns ends on one datum; a one-column page may rest.
+
+    Red on the r10 tree: the News desk page (watching a4 p4) opened on two brief cells, then
+    printed its last brief in the left column alone. Its right column's ink stopped 160 px
+    above the left's while the eye read one page. A band's cells passed the rule because each
+    band was measured apart, but the page's own columns did not share a foot. The control is
+    the quiet page: one column with ink means a rest, not a hole, and must stay legal.
+    """
+    quiet = _filler(["i0"], "briefing_lead")
+    quiet_page = quiet.next(ROOM_PX)
+    assert quiet_page is not None
+    assert len(_column_bottoms(quiet_page)) == 1, "a one-item page rests in one column"
+
+    ids = [f"i{index}" for index in range(5)]
+    filler = _filler(ids, "briefing_lead")
+    page = filler.next(ROOM_PX)
+    assert page is not None
+    bottoms = _column_bottoms(page)
+    assert len(bottoms) == 2, "the page opened on two columns and must end on two"
+    assert abs(bottoms[0] - bottoms[1]) <= SPINE_HOLE_PX, (
+        f"one column's ink ends {abs(bottoms[0] - bottoms[1])} px from the other's: {bottoms}"
+    )
+
+
 def test_a_page_fills_to_its_datum_and_never_to_its_last_line() -> None:
     """The heft law: the page's datum is its foot less the breathing budget (capture 76ee20bd).
 
@@ -291,6 +334,7 @@ def test_the_crown_prints_the_lead_still_at_its_native_aspect() -> None:
         f"the crowned still draws {picture.w_px}x{picture.height_px}: not its native aspect"
     )
     assert picture.w_px <= A4.columns_px[0] + 1, "the still stands at one column's measure"
+    assert isinstance(filler, CrownedFiller)
     stated = filler.stated()
     assert stated[0]["page"] == 1
     assert stated[0]["desk"] == "watching"

@@ -20,9 +20,10 @@
 		frame: Frame;
 		/** The first sheet: its pictures load eagerly, so a reader never sees an empty frame. */
 		first?: boolean;
+		interactiveItems?: string[];
 	}
 
-	let { page, plan, frame, first = false }: Props = $props();
+	let { page, plan, frame, first = false, interactiveItems = [] }: Props = $props();
 
 	const primitives = $derived(orderedPrimitives(plan, page));
 	const background = $derived(page.stock ? plan.palette.stock : plan.palette.paper);
@@ -46,7 +47,7 @@
 	aria-label={`Page ${page.n}`}
 >
 	{#each primitives as primitive, index (index)}
-		<Primitive {primitive} {palette} eager={first} />
+		<Primitive {primitive} {palette} eager={first} interactive={!!primitive.item_id && interactiveItems.includes(primitive.item_id)} />
 	{/each}
 </section>
 
