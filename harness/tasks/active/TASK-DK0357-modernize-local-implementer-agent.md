@@ -69,7 +69,7 @@ Do not change the DeepSeek profile, repository product code, provider settings, 
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- `/Users/dkat/.pi/agent/agents/local-implementer.md` (global, outside the repository).
+- `~/.pi/agent/agents/local-implementer.md` (global, outside the repository).
 - `harness-local/answers.md` (current answers, local and untracked).
 
 ## Claims
@@ -80,7 +80,7 @@ Do not change the DeepSeek profile, repository product code, provider settings, 
 
 | claim | probe | result | not proved |
 |---|---|---|---|
-| The global profile retains its selected identity and model without tool or skill whitelists. | Ruby YAML parse of `/Users/dkat/.pi/agent/agents/local-implementer.md` | name `tielcoder-implementer`; model `splash/tiel-coder-35b`; `tools` and `skills` absent | Does not prove effective tools or behavior in an existing cached session. |
+| The global profile retains its selected identity and model without tool or skill whitelists. | Ruby YAML parse of `~/.pi/agent/agents/local-implementer.md` | name `tielcoder-implementer`; model `splash/tiel-coder-35b`; `tools` and `skills` absent | Does not prove effective tools or behavior in an existing cached session. |
 | A new local-agent profile can perform a read-only scout using the revised instructions. | `Agent` temporary type `tielcoder-profile-check`, report `d8bdf011-1671-41e` | Used `fffind` and read the requested five instruction lines; `codemode` and `ctx_execute` visible | Did not call those two tools, test implementation, or prove all project environments. |
 
 <!-- Legacy shape, still accepted:

@@ -20,7 +20,7 @@
 import { pathToFileURL } from "node:url";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { chromium } from "/Users/dkat/Documents/cs/thedailytea/frontend/node_modules/playwright/index.mjs";
+import { chromium } from "../../../frontend/node_modules/playwright/index.mjs";
 
 const FILE = process.argv[2];
 if (!FILE) {

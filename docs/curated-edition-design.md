@@ -9,7 +9,11 @@ their vocabulary. The hard invariants in `AGENTS.md` still apply. An accepted AD
 force until a new ADR replaces it.
 
 **Part one** covers the feel, the shape of an edition, the reader's choices, and how the
-engine selects. **Part two**, the look and the layout, is not designed yet.
+engine selects. **Part two**, the look and the layout, is drafted in §12 (the page kit),
+§14 (desks) and §15 (the spread grammar). `docs/adr/0088-amendment-10-the-edited-paper.md`
+(proposed) states the edited-paper rules: one ledger for every number, the front and the
+back, scored breaks, stories, form, covers and desk fronts. Where this file and the
+amendment disagree, the amendment wins.
 
 Each decision below is marked **(owner)** when the owner said it, and **(proposed)** when
 the writer suggested it and the owner has not objected. A proposed item is open to change.
@@ -220,8 +224,9 @@ Rules that keep it light: **(proposed)**
 - **Preview.** The title, the source's own deck when it has one, the opening paragraphs up
   to a paragraph break, and the time that remains ("12 minutes more"). The title opens the
   full article in the reader view. **(owner)**
-- **Full.** The whole article prints, or the item stays in the rundown. There is no
-  preview. **(owner: some readers want this)**
+- **Full.** The whole article prints. **(owner: some readers want this)** It prints in the
+  back of the edition, and the front keeps a fitted preview that points to it (ADR-0088
+  amendment 10 §2, proposed; this replaces "there is no preview").
 - **Auto.** The engine prints the article in full when it *sits well*, and as a preview
   when it does not. **(owner)**
 
@@ -239,6 +244,12 @@ The thresholds are numbers to find with real articles. They are not set here.
 Paper has no links. In print, an article defaults to full text. A video or a track prints
 as its title, its creator, its stated length, and a code to scan. A reader can choose
 preview on screen and full text in print. **(owner)**
+
+**Where the full text prints.** A full text prints in the **back** of the edition, never
+through the front: the front is the designed paper in every mode, and each preview in it
+points to its full text by page. ADR-0088 amendment 10 §2 (proposed) states the modes. It
+also narrows **Auto**: an article prints in full inline only when it sits well and its best
+break would leave less than a third of it.
 
 ### 6.4 Paper settings
 
@@ -378,8 +389,10 @@ Two things to do now so that a later model can be trained and checked: **(propos
 A change that implements this design answers two questions. The first does not imply the
 second.
 
-- **Is it correct?** Every item is in the rundown. Every feature has a reason. No printed
-  word is absent from the source. The features fit the sitting's minutes.
+- **Is it correct?** Every item prints exactly once: as a feature, a pairing, a story
+  member or a rundown line (page kit §1). Every feature has a reason. No printed word is
+  absent from the source. Every printed number agrees with the edition's ledger, and the
+  printed reading minutes fit the sitting (ADR-0088 amendment 10 §1).
 - **Does it feel curated?** The owner reads real editions made from their own sources at
   two presets, and answers: what led, was it the right thing, did you finish, and would
   you open the next one.
@@ -635,6 +648,11 @@ Four parts stay separate, each with a narrow contract: the **facts** an item car
 **editorial plan** (lead, features, order, pairings, reasons); a **style** as data (blocks,
 page order, theme); and the frozen **page plan** that the reader draws. A second style must
 ship with no change to the selector or the composer. That is the test of "modular".
+
+**The edited paper (21 November 2026, proposed).** The r10 draft composed real days with
+sound geometry but did not read as edited. ADR-0088 amendment 10 records eight rules that
+make it so, and names the outside judge: the editor's read (mechanical truth checks over
+every corpus day, plus a rubric read by an independent reviewer and the owner).
 
 
 ## 14. Desks (proposed)

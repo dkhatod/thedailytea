@@ -19,9 +19,11 @@ product is being rebuilt on a new engine. These files define it.
 | [`curated-edition-design.md`](curated-edition-design.md) | The new direction, part one: the feel, the shape of an edition, the reader's choices, how the engine selects. §13 states the decisions. |
 | [`curated-edition-page-kit.md`](curated-edition-page-kit.md) | The page kit the new direction builds to: the page, its parts, its rules. |
 | [`curated-edition-implementation-plan.md`](curated-edition-implementation-plan.md) | The draft plan to build it: five shaping decisions, the steps, the proofs, the risks. |
-| [`mockups/curated-edition/README.md`](mockups/curated-edition/README.md) | The browser mockups that test the look and the page structure. |
+| [`adr/0088-amendment-10-the-edited-paper.md`](adr/0088-amendment-10-the-edited-paper.md) | The edited-paper rules (proposed): one ledger for every number, the front and the back, scored breaks, stories, form, covers, desk fronts. |
+| [`mockups/curated-edition/README.md`](mockups/curated-edition/README.md) | The browser mockups that test the look and the page structure. **`mixed.html` is the visual target.** |
 
-Part two of the design, the look and the layout, is not written yet.
+Part two of the design, the look and the layout, is drafted in the design's §12, §14 and
+§15 and in the page kit.
 
 ## Read in this order
 

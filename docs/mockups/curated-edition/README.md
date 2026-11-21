@@ -54,6 +54,16 @@ browser; there is no build step.
   notices were arranged in pairs with an odd one large, and spare space went to pictures:
   "that's a lot better". The weekend and heavy days "look decent".
 
+## The visual target
+
+**`mixed.html` is the visual target** for the engine (21 November 2026, ADR-0088 amendment
+10). It is the newest whole-day design: spreads with one dominant piece, desk fronts that
+rank, the screening room, the More rundown and the end. `magazine.html` stays the house
+style, `covers.html` the cover families, `settings-v5.html` the settings, and
+`phone-reader.html` the phone. `edition.html` and `desks.html` are records of how the
+procedure and the desks were found. A review compares a composed live day with `mixed.html`
+spread by spread.
+
 ## Start here
 
 To understand the product's page, open `edition.html` and switch between the seven

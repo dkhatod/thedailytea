@@ -75,9 +75,9 @@ Do not modify code, fixtures, expectations, user data, or commit.
 
 ## Artifacts
 - Follow-up probes `/tmp/dk0431-matrix.py`, `/tmp/dk0431-nochrome.py`, `/tmp/dk0431-mechanism.py`, `/tmp/dk0431-front-diff.py`, `/tmp/dk0431-style-fields.py`; output `/tmp/dk0431-matrix.log`, `/tmp/dk0431-nochrome.log`, `/tmp/dk0431-part-*.log`, `/tmp/dk0431-style-fields.log`. The private old-facts transfer `/tmp/dk0431-facts-old.json` is mode 0600 and must not be published.
-- Base `e9bf68e990be6b0124e539322d0868b6530e3add`, archive `/tmp/dk0431-baseline.rhTZOe` (canonical `/private/tmp/dk0431-baseline.rhTZOe`); current `/Users/dkat/Documents/cs/thedailytea`.
+- Base `e9bf68e990be6b0124e539322d0868b6530e3add`, archive `/tmp/dk0431-baseline.rhTZOe` (canonical `/private/tmp/dk0431-baseline.rhTZOe`); current `$REPO`.
 - Probe `/tmp/dk0431-corrected-probe.py`; test logs `/tmp/dk0431-corrected-baseline.log` and `/tmp/dk0431-corrected-current.log`; structural logs `/tmp/dk0431-structure-baseline.log` and `/tmp/dk0431-structure-current.log`. The probe was subsequently corrected to hash `type`, `w_px`, and `h_px` rather than nonexistent fields; test invocations did not change.
-- Both corpus paths resolve to `/Users/dkat/Documents/cs/thedailytea/harness-local/corpus/refetched`; the archive uses a symlink. `live-2026-11-16-refetched.json` SHA-256 `e9a399e11cfbd25befd64be808fe3debd61043b0af69b92c6e0136f228ea1f88` in both. The logs also record all six style file hashes and fixture paths and hashes.
+- Both corpus paths resolve to `$REPO/harness-local/corpus/refetched`; the archive uses a symlink. `live-2026-11-16-refetched.json` SHA-256 `e9a399e11cfbd25befd64be808fe3debd61043b0af69b92c6e0136f228ea1f88` in both. The logs also record all six style file hashes and fixture paths and hashes.
 - Fixture facts SHA-256 `ed49bdfd50bd231a28a2cad0ee96592975e386cefce1031f8ef61113b3554dec`; fixture editions `f330bc93dc8ff5203176abf83cd91816d6113104164e3a1d44c263736630d815`, identical in both trees. These files are located but are not claimed to be the live corpus.
 - The archive style `paper.json` hash is `bf55bc809d1ae9d32ecfa5bc39881ae9f7c8dd9f1f58900bb1276d28d5ea78d6`; current `7265ec584db47ecada68c23ebcb261b1239e3e9b7acba495b43bba88cb1fc308`. Paper typography changed, and blocks, rules and words also have changed file hashes; the diff shows schema version changes in those three.
 
@@ -93,17 +93,17 @@ The follow-up producer and matrix commands were:
 
 ```sh
 TREE=/tmp/dk0431-baseline.rhTZOe
-cd "$TREE" && env PYTHONPATH="$TREE/backend" PROBE_ROOT="$TREE" DUMP=old PYTHONDONTWRITEBYTECODE=1 /Users/dkat/Documents/cs/thedailytea/.venv/bin/python /tmp/dk0431-matrix.py
-TREE=/Users/dkat/Documents/cs/thedailytea
+cd "$TREE" && env PYTHONPATH="$TREE/backend" PROBE_ROOT="$TREE" DUMP=old PYTHONDONTWRITEBYTECODE=1 $REPO/.venv/bin/python /tmp/dk0431-matrix.py
+TREE=$REPO
 cd "$TREE" && env PYTHONPATH="$TREE/backend" PROBE_ROOT="$TREE" PYTHONDONTWRITEBYTECODE=1 .venv/bin/python /tmp/dk0431-matrix.py
 ```
 
 The same Python and corpus were used in both runs. Exact earlier test command, once for each tree:
 
 ```sh
-TREE=/tmp/dk0431-baseline.rhTZOe # or /Users/dkat/Documents/cs/thedailytea
+TREE=/tmp/dk0431-baseline.rhTZOe # or $REPO
 cd "$TREE"
-env PYTHONPATH="$TREE/backend" PROBE_ROOT="$TREE" PYTHONDONTWRITEBYTECODE=1 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 /Users/dkat/Documents/cs/thedailytea/.venv/bin/python /tmp/dk0431-corrected-probe.py
+env PYTHONPATH="$TREE/backend" PROBE_ROOT="$TREE" PYTHONDONTWRITEBYTECODE=1 PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 $REPO/.venv/bin/python /tmp/dk0431-corrected-probe.py
 ```
 
 The script calls `pytest.main` with `-c /dev/null -p pytest_asyncio.plugin -p no:cacheprovider --import-mode=importlib -s -q --tb=short` and both exact test node IDs in `backend/tests/test_curated_cast.py`. It imports and asserts `app`, `book`, `review`, `styles`, `tests`, the test module, and critic fixture originate in the selected backend before pytest and after it; the setup hook checks the actual collected module and `book` during both tests. It resolves and hashes style fragments, fixture JSONs and the live corpus before execution. Structural-only runs used the same command with `SKIP_TESTS=1` after correcting hash field names. Two preliminary pytest invocations stopped before collection because strict config referenced disabled plugins; these were not test results. No full gate ran.

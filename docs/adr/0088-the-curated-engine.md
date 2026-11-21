@@ -192,3 +192,9 @@ paper explains itself.
 **Consequences.** A contract reader may now see `layout` in a reason's `kind`; no other
 contract changes. A layout reason states only names and numbers the engine measured — it
 never states prose, and it never states a choice it did not try.
+
+## Later amendments
+
+Amendments 03 to 10 are separate files beside this one: `0088-amendment-NN-*.md`. Each states its
+own status. Amendment 10, the edited paper (proposed, 21 November 2026), sets the rules for
+printed numbers, the front and the back, breaks, stories, form, covers and desk fronts.

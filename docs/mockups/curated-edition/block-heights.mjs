@@ -18,7 +18,7 @@ import { pathToFileURL } from 'node:url';
 import { basename } from 'node:path';
 import { writeFileSync } from 'node:fs';
 
-import { chromium } from '/Users/dkat/Documents/cs/thedailytea/frontend/node_modules/playwright/index.mjs';
+import { chromium } from '../../../frontend/node_modules/playwright/index.mjs';
 
 const FILE = process.argv[2] || 'docs/mockups/curated-edition/edition.html';
 const OUT = process.argv[3] || null;

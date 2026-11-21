@@ -13,32 +13,23 @@ updated: "2026-11-18"
 
 ## Goal
 
-<One or two sentences. What does "done" mean? Be precise enough that the
-final claim can be verified against it.>
+The contents page lists only the desks that print today, puts the quiet desks in one discreet note, and ends with intentional foot air on every captured desks day in both frames (design §14.7 as amended).
 
 ## Non-goals
 
-<What this task deliberately does NOT touch.>
+No ledger work (DK0449 owns printed numbers) and no change to desk selection.
 
 ## Definition
-<!-- Read .agents/skills/be-ambitious/SKILL.md before you fill this in: the seven
-     fields below are its output plus the four rules in AGENTS.md "Before you
-     start", not a form to guess at. Fill it before Plan and do not start work
-     until every field is answered. A task without a Definition is a request, not
-     a task. Routine work still gets one line per field, plus one sentence saying
-     why it is routine. -->
-- **Assumptions and readings:** <what you assumed, and the interpretations you
-  saw; say why you chose this one>
-- **Questions asked:** <the questions you put to the owner and the answers you
-  got; write "none needed — one reasonable approach" when the ask was specific>
-- **Beyond the ask:** <what a top professional in this field would do here that
-  the requester is not asking for>
-- **Raw material:** <the rawest sources to work from — spec sections, invariants,
-  a failing repro, real data — not a digest or summary of them>
-- **Method and tools:** <the specific methods and tools to use>
-- **Independent proof:** <what, other than the agent or the requester, would
-  show the result is right>
-- **Rewritten ask:** <the request restated to ask for exactly the above>
+
+- **Assumptions and readings:** Filled retroactively on 21 Nov 2026 by the r11 manager, at the owner's instruction ("continue"), from this file's own Progress record. The work was done in rounds r8-r9 against design §14.7 as amended.
+- **Questions asked:** The owner set the amended §14.7 (active desks only, one quiet note) during r8; no further question was needed.
+- **Beyond the ask:** State the day's shape in the contents' running head from the plan's own numbers, and make a thin day read as quiet rather than short.
+- **Raw material:** Design §14.7, the captured desks days in both frames, `flow/furniture/desk_contents.py`.
+- **Method and tools:** Page-plan box checks, measured fit fields, and contact-sheet review of every captured desks day.
+- **Independent proof:** The reviewer's pass recorded in Progress, and box check 0 on every captured day and frame.
+- **Rewritten ask:** Make the contents index the active day, note the quiet desks once, and end the page with intentional air in both frames.
+
+Open follow-ups now belong to r11: the contents numbering gap (1, 3, 5) and printed-number truth go to TASK-DK0454 and TASK-DK0449.
 
 ## Budget
 - The manager sets a proportionate budget and reviews scope, time, and cost as work proceeds.

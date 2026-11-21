@@ -1,0 +1,192 @@
+# ADR-0088 amendment 10: the edited paper
+
+- **Status:** proposed (the owner delegated these calls on 21 November 2026; the owner
+  merges each part with the code that implements it)
+- **Date:** 2026-11-21
+- **Deciders:** the owner, on the agent's recommendation
+- **Related:** ADR-0088, ADR-0092 (desks), design §5, §6.2, §6.3, §12.2, §14.4–14.6, §15;
+  TASK-DK0446 to TASK-DK0458
+
+## Context
+
+The r10 draft (`harness-local/review/shots/r10-draft-resume/`, heavy and live days, A4 and
+phone, 83 pages) composes real days end to end. Its geometry is mostly sound. A reader still
+does not see an edited paper. The draft shows five kinds of fault:
+
+1. **The numbers disagree.** The live cover says "Sixty minutes" and "44 min to read now".
+   The contents say News is "40 briefs · 164 min" and that News holds "36 min of the
+   sitting". `flow/desks.py` sums the full stated length of every listed brief, so a brief
+   is shown at its article's length. The cover, the contents and the end page read four
+   different counts. The contents number desks 1, 3, 5.
+2. **Form is not judged.** An REI deals listicle leads the heavy day and pours across about
+   ten A4 pages. Two 55-minute podcast transcripts print as reading features. Forced full
+   mode has no length cap (`editor/modes.py`, `flow/sections.py`).
+3. **One story prints many times.** The live day's air-traffic story prints as about five
+   separate items across News, Watching and the cover. `editor/dedup.py` collapses only
+   same-source items with the same title and summary.
+4. **Previews are fixed, not fitted.** `_preview_paragraphs()` takes three paragraphs,
+   plus or minus one. The page kit says a preview is the paper's elastic material
+   (design §5), but no slot asks a preview for a length.
+5. **Desks do not rank.** The News briefing is a grid of equals. The Watching hero is a
+   one-minute clip. With no stills, the watch desk falls back to a text list.
+
+The owner also asked for two modes: a short paper that prints previews and lays them out
+freely, and a long paper that prints whole articles for readers who print.
+
+## Decision
+
+### 1. One ledger for every number
+
+The editor builds one `EditionLedger` for each plan. Every count and every minute that
+prints — on the cover, the contents, a desk head, a piece, the end page — reads the ledger.
+Nothing else computes a printed number.
+
+- **A printed item costs its printed minutes:** the words that the paper prints, at the
+  reading speed of the style, with a floor of a quarter-minute. A brief costs about 30
+  seconds, not its article's length.
+- **The source's length is a separate fact.** It prints as the remainder: "12 min more".
+- **The sitting binds the printed reading minutes of the front** (§2). It does not bind the
+  back. Watching and listening print their stated lengths as "later", as today.
+- **Room follows design §14.4,** with weights 0.5/1/2, the clamped day factor and the
+  60% cap. Today's equal shares are replaced.
+- **A desk head prints what it holds and what it left:** "6 stories · 9 min · 24 more in
+  More, p. 11".
+- **A critic rule refuses a plan whose printed numbers disagree with the ledger.** Every
+  number in the plan carries a ledger key, so the rule compares keys, not strings.
+
+*Why:* the paper's promise is a sitting of a stated length. A number that disagrees with
+another number on the same page breaks trust faster than any layout fault.
+
+### 2. The front and the back
+
+An edition has a **front** and, in some modes, a **back**.
+
+- **The front is the designed paper.** Covers, contents, desk fronts, openers, previews,
+  rundown, end. Its shape does not depend on the Articles choice. The sitting binds it.
+- **The back holds full texts.** It prints the full text of every reading feature in the
+  front, in front order, in a plain two-column setting with no new design. Each text
+  starts with its title, source and a back-reference ("from p. 4"). Each front preview
+  ends with a forward reference ("continues p. 18").
+
+The Articles choice keeps its three values, with these meanings:
+
+| Articles | front | back |
+|---|---|---|
+| preview | every reading feature is a preview | none |
+| auto | a feature prints in full inline when it sits well (design §6.2) **and** its best break would leave less than a third of it; otherwise a preview | only when Medium is print |
+| full | every reading feature is a preview, fitted to its slot | always |
+
+- On screen, a preview without a back ends with "12 min more · in the reader view".
+- In print, a preview without a back ends with the remainder and a code to scan.
+- The contents page states the back separately: "Full texts · 9 articles · 84 min ·
+  pp. 17–38". A reader who prints sees the page count before printing.
+- **A full text never pours through the front.** This replaces the forced-full path that
+  lets one article take ten pages.
+
+*Why:* the front can be laid out freely only if its material is elastic. Previews are
+elastic; whole articles are not. The back gives readers who print every word, and the front
+does not change its design for them. The newspaper "jump" and the magazine's back of book
+are the precedents.
+
+### 3. Scored breaks and fitted previews
+
+The facts builder states every **break** in a reading article's body. A break is a paragraph
+boundary with its words before, its minutes after and a score. It is a fact, not an edit of
+the text.
+
+- **Never** a break inside a list, a table, code, a quotation, or after a paragraph that
+  ends with a colon. Never before 60 words.
+- **Prefer** a break after the second to fourth paragraph, a break before a subhead, and a
+  break after a paragraph that ends a thought (a full stop, not a dash or a colon).
+- **The flow asks for a length.** A slot gives a minimum and a maximum in lines. The
+  flow picks the highest-scored break in that range. If no break is in range, the slot
+  refuses the item with a structured reason and the arrangement search tries another
+  template.
+
+*Why:* a fitted preview is how the front fills its pages with the source's own words and
+no invented text. A scored break makes the cut feel chosen, not truncated.
+
+### 4. Stories, not items
+
+Before it scores, the editor groups items from different sources into **stories**.
+
+- **The match is conservative and lexical.** It uses distinctive title and deck tokens
+  within 72 hours. No model and no new dependency. Its threshold comes from a hand-labelled
+  pair set drawn from the corpus days. The match must keep **precision ≥ 0.95** on that
+  set. A missed match costs a repeat; a false match hides a story, which is worse.
+- **A story is scored once.** Coverage by more than one source adds a capped signal.
+- **The principal item is the most printable member.** It has a reading body or a still,
+  and it is in the desk where the story fits best. The other members print once, as one
+  "Also covered" line inside the principal's block (source, kind, length). Each member
+  carries `Reason(editor, story_member)`. Every item still appears exactly once.
+
+*Why:* grouping is the most visible thing an editor does, and "no repeats" is a story-level
+promise, not an item-level one.
+
+### 5. Form before importance
+
+The facts builder states an item's **form**: `article`, `commerce`, `transcript`, `code`,
+`notice`, `event`, `video` or `audio`. It records the evidence for the form (for example:
+prices and "where to buy" headings; "Today I'm talking with" and a podcast source; the
+share of the body in code blocks).
+
+- `commerce` never leads, and never prints in full in the front.
+- `transcript` goes to Listening when the paper has it, or prints as a preview with
+  its listening length.
+- `code` prints as a preview.
+- **An ambiguous item is an `article`.** This follows the owner's rule to keep
+  editorial material when the evidence is unclear.
+
+*Why:* an editor judges what a piece is before judging how important it is. A deals list
+can be worth a brief. It is never the front page.
+
+### 6. The cover follows the day; type alone is a cover
+
+`choose_cover()` keeps choosing from the day's shape (`flow/furniture/covers.py`). The
+**type cover** becomes a first-class family, not a fallback:
+
+- One headline at display size, with the source's own deck or first sentence as the
+  standfirst, and deliberate space.
+- An **"Inside" plate**: the best picture elsewhere in the edition, with its desk and page.
+  The cover then has a picture, and the picture points truthfully into the paper.
+- At most three other stories, small.
+- A cover is never only a list of equal headlines.
+
+A picture still changes how a story is treated, never how important it is (design §7).
+
+### 7. Desk fronts rank
+
+- **The briefing front** prints a lead, a second and briefs, then one line for what it
+  left: "24 more in More, p. 11".
+- **The Watching front** is a screening room. Its hero is the video with the highest
+  watch value that has a still. A clip under three minutes is not the hero unless it is
+  a favourite. A video with no still prints as a row.
+- **The Long reads front** prints one opener and fitted previews.
+
+### 8. Furniture tells the truth
+
+- The folio prints the section's name. The preset's name prints once, on the cover.
+- A source prints as its publisher's name, never as a feed slug ("theverge", "hnrss",
+  "feeds").
+- The contents number only the desks that print.
+- Counts agree in number ("1 feature").
+
+## Consequences
+
+- The plan's contract gains the ledger keys, item form, breaks, stories and the back.
+  The schema version rises (ADR-0088 rule) in the tasks that change the shape.
+- The bar's contested-spread count stays as a secondary measure. The primary judge is
+  the **editor's read** (TASK-DK0447): mechanical truth checks over every corpus day,
+  plus a rubric read by an independent reviewer and the owner.
+- `flow/sections.py` (983 lines), `facts/body.py` (975) and `flow/blocks.py` (795) are
+  past the ceiling. They split before this work extends them (TASK-DK0448).
+- The phone keeps its own design track (plan steps 7–8). This amendment does not design
+  the phone.
+
+## Rejected
+
+- **Full articles inline in full mode.** Rejected: one long article takes over the front,
+  and the page count cannot be predicted.
+- **Model-based story clustering.** Rejected for now: it adds a dependency, and the
+  conservative lexical match has not yet been shown to fall short.
+- **Picture leads only.** Rejected: it would let a picture make a story important.
