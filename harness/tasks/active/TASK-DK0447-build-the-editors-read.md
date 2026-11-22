@@ -94,6 +94,7 @@ Spec: `docs/adr/0088-amendment-10-the-edited-paper.md`. Plan and order: `harness
 - kind: criterion_not_met
   criterion: <text from Goal>
 -->
+| Follow-up (22 Nov): `furniture.source_slug` has recall (manager-gated on 67a1f786) | the check now compares whole printed source lines against the plan's owner labels; frozen `--judge-only` on 72 cached plans vs an independent printed-label oracle | 74 findings = 74 oracle hits (recall 0 → 74/74); 6/6 signatures reviewed true (Wilson 0.61–1.00); 5 synthetic red/preserve tests; on 67a1f786: ruff and pyrefly clean, 35 passed, 9 xfailed. The new live-day strict xfail still fails: 9 credit lines in flow/desks.py print plan labels | Recall on formats the corpus lacks; a stated name that equals another source's label could be flagged |
 
 ## Blockers
 - none

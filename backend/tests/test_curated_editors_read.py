@@ -417,19 +417,88 @@ def test_desk_front_requires_head_once() -> None:
     assert not any(f["check"] == "furniture.desk_head" for f in editors_read(plan, editorial, {}))
 
 
-def test_source_slug_in_credit_and_normal_name() -> None:
+def _source_read(
+    primitives: list[Primitive],
+    *,
+    source_id: str,
+    source_name: str,
+    source_name_kind: str | None = None,
+) -> list[dict]:
     from app.curated.contracts.facts import ItemFacts
 
-    editorial = EditorialPlan.model_construct(desks=[], label="Weekend", lead=None)
-    page = Page.model_construct(
-        n=1, role="body", section="", primitives=[primitive("credit", "news-source", "a")]
-    )
+    page = Page.model_construct(n=1, role="body", section="", primitives=primitives)
     plan = PagePlan.model_construct(frame_id="a4", pages=[page])
-    facts = {"a": ItemFacts.model_construct(source_name="news-source")}
-    assert any(f["check"] == "furniture.source_slug" for f in editors_read(plan, editorial, facts))
-    page.primitives[0] = primitive("credit", "News Source", "a")
-    assert not any(
-        f["check"] == "furniture.source_slug" for f in editors_read(plan, editorial, facts)
+    editorial = EditorialPlan.model_construct(desks=[], label="Weekend", lead=None)
+    facts = {
+        "a": ItemFacts.model_construct(
+            source_id=source_id, source_name=source_name, source_name_kind=source_name_kind
+        )
+    }
+    return [
+        f
+        for f in editors_read(plan, editorial, facts)
+        if f["check"] == "furniture.source_slug"
+    ]
+
+
+def test_owner_label_printed_as_source_line() -> None:
+    for role in ("credit", "label"):
+        findings = _source_read(
+            [primitive(role, "hnrss", "a")],
+            source_id="src-hnrss",
+            source_name="hnrss",
+        )
+        assert [(f["detail_code"], f["params"]["source_id"]) for f in findings] == [
+            ("owner_label_printed", "src-hnrss")
+        ]
+
+
+def test_platform_prefixed_owner_label_printed() -> None:
+    findings = _source_read(
+        [primitive("label", "youtube   BBCNEWS", "a")],
+        source_id="src-YouTube BBCNews",
+        source_name="YouTube BBCNews",
+    )
+    assert [(f["detail_code"], f["params"]["source_id"]) for f in findings] == [
+        ("owner_label_printed", "src-YouTube BBCNews")
+    ]
+
+
+def test_stated_name_is_not_an_owner_label() -> None:
+    assert (
+        _source_read(
+            [primitive("label", "BBC News", "a")],
+            source_id="src-bbcnews",
+            source_name="BBC News",
+            source_name_kind="stated",
+        )
+        == []
+    )
+
+
+def test_literal_domain_is_not_an_owner_label() -> None:
+    assert (
+        _source_read(
+            [primitive("label", "example.com", "a")],
+            source_id="src-examplecom",
+            source_name="example.com",
+            source_name_kind="domain",
+        )
+        == []
+    )
+
+
+def test_label_word_inside_headline_is_not_a_source_line() -> None:
+    assert (
+        _source_read(
+            [
+                primitive("title", "Feeds help readers follow many newspapers", "a"),
+                primitive("body", "The feeds arrived before dawn.", "a"),
+            ],
+            source_id="src-feeds",
+            source_name="feeds",
+        )
+        == []
     )
 
 

@@ -124,6 +124,14 @@ def composed():
                 strict=True, raises=KnownFault, reason="available video stills are omitted"
             ),
         ),
+        pytest.param(
+            "live-2026-11-16-desks",
+            "furniture.source_slug",
+            "owner_label_printed",
+            marks=pytest.mark.xfail(
+                strict=True, raises=KnownFault, reason="owner source label prints on the page"
+            ),
+        ),
     ],
 )
 def test_corpus_fault_is_absent(composed, edition: str, check: str, detail: str) -> None:
@@ -140,6 +148,11 @@ def test_corpus_fault_is_absent(composed, edition: str, check: str, detail: str)
             return row.get("item_id") == "83167544-fb4e-4a7d-9f64-a3b01d3788c7"
         if detail == "backref":
             return row.get("item_id") == "edfa6821-78fc-4815-9bf1-2b018f6f0fa8"
+        if detail == "owner_label_printed":
+            return (
+                row.get("item_id") == "23af7ce2-5704-4e79-ae89-c3762bfcee47"
+                and row["params"].get("source_id") == "src-hnrss"
+            )
         return True
 
     if any(is_named_fault(row) for row in composed(edition)):

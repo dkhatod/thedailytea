@@ -85,11 +85,30 @@ def _text(primitive: Primitive) -> str:
     return " ".join(line.text for line in primitive.lines).strip()
 
 
+def _owner_labels(facts: Mapping[str, ItemFacts]) -> dict[str, str]:
+    """Map normalised owner labels to source ids; stated names and domains are not labels."""
+    labels: dict[str, str] = {}
+    for fact in facts.values():
+        source_id = getattr(fact, "source_id", "")
+        candidates = [source_id, source_id.removeprefix("src-")]
+        if (
+            getattr(fact, "source_name", None)
+            and getattr(fact, "source_name_kind", None) not in ("stated", "domain")
+        ):
+            candidates.append(fact.source_name)
+        for label in candidates:
+            key = " ".join(label.casefold().split())
+            if key and "." not in key:
+                labels.setdefault(key, source_id)
+    return labels
+
+
 def editors_read(
     plan: PagePlan, editorial: EditorialPlan, facts: Mapping[str, ItemFacts]
 ) -> list[dict[str, Any]]:
     """Return structured, content-free findings for defects visible in *plan*."""
     findings: list[dict[str, Any]] = []
+    owner_labels = _owner_labels(facts)
 
     def add(
         check: str,
@@ -290,21 +309,16 @@ def editors_read(
                     add("watch.no_stills", page.n, "video_row_without_still", item_id=item_id)
         for primitive in primitives:
             text = _text(primitive)
-            fact = facts.get(primitive.item_id or "")
-            if (
-                primitive.role == "credit"
-                and fact
-                and fact.source_name
-                and text == fact.source_name
-                and re.fullmatch(r"[a-z0-9]+(?:[-_][a-z0-9]+)+", text)
-            ):
-                add(
-                    "furniture.source_slug",
-                    page.n,
-                    "slug_as_source",
-                    item_id=primitive.item_id,
-                    params={"advisory": True},
-                )
+            if primitive.role in ("credit", "source", "label") and "." not in text:
+                source_id = owner_labels.get(" ".join(text.casefold().split()))
+                if source_id:
+                    add(
+                        "furniture.source_slug",
+                        page.n,
+                        "owner_label_printed",
+                        item_id=primitive.item_id,
+                        params={"source_id": source_id},
+                    )
             for code, pattern in CHROME_PATTERNS.items():
                 if code == "doubled_byline" and primitive.role != "credit":
                     continue
