@@ -103,6 +103,48 @@ def test_a_deck_the_body_never_repeats_is_kept() -> None:
     assert [block.text for block in dedeck(blocks, "A standfirst")] == ["Other words entirely."]
 
 
+def test_a_picture_before_the_repeated_paragraph_does_not_hide_it() -> None:
+    said = "The harbour board met on Tuesday."
+    raw = [
+        {"kind": "image", "url": "https://cdn.test/picture.jpg", "alt": ""},
+        {"kind": "paragraph", "text": said},
+        {"kind": "paragraph", "text": "Copy."},
+    ]
+    blocks = cleaned(raw).blocks
+    rest = dedeck(blocks, said)
+    assert [block.kind for block in rest] == ["image", "paragraph"]
+    assert rest[-1].text == "Copy."
+
+
+def test_a_picture_before_an_unrepeated_paragraph_keeps_it() -> None:
+    raw = [
+        {"kind": "image", "url": "https://cdn.test/picture.jpg", "alt": ""},
+        {"kind": "paragraph", "text": "Copy."},
+    ]
+    blocks = cleaned(raw).blocks
+    assert [block.text for block in dedeck(blocks, "A standfirst")] == ["", "Copy."]
+
+
+def test_the_builder_drops_a_paragraph_repeated_after_a_picture() -> None:
+    said = "The harbour board met on Tuesday."
+    facts = build_facts(
+        version(
+            {
+                "summary": said,
+                "body": [
+                    {"kind": "image", "url": "https://cdn.test/picture.jpg", "alt": ""},
+                    {"kind": "paragraph", "text": said},
+                    {"kind": "paragraph", "text": "Copy."},
+                ],
+                "image": {"url": "https://cdn.test/lead.jpg", "alt": ""},
+            },
+            title="T",
+        )
+    )
+    assert facts.deck == said
+    assert [block.text for block in facts.body if block.text] == ["Copy."]
+
+
 # --- 3. the source's own name -----------------------------------------------------------
 
 
@@ -112,11 +154,12 @@ def test_a_source_name_the_plugin_states_is_the_fact() -> None:
     assert facts.source_name == "BBC News"
 
 
-def test_without_a_stated_name_the_stored_name_is_used() -> None:
+def test_without_a_stated_name_the_url_domain_is_used() -> None:
     facts = build_facts(
         version({"body": [{"kind": "paragraph", "text": "Copy."}]}, title="T", outlet="hnrss")
     )
-    assert facts.source_name == "hnrss"
+    assert facts.source_name == "example.test"
+    assert facts.source_name_kind == "domain"
 
 
 # --- 4. a picture that could not be fetched carries a mark ------------------------------

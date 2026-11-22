@@ -116,9 +116,16 @@ Before it scores, the editor groups items from different sources into **stories*
   set. A missed match costs a repeat; a false match hides a story, which is worse.
 - **A story is scored once.** Coverage by more than one source adds a capped signal.
 - **The principal item is the most printable member.** It has a reading body or a still,
-  and it is in the desk where the story fits best. The other members print once, as one
-  "Also covered" line inside the principal's block (source, kind, length). Each member
-  carries `Reason(editor, story_member)`. Every item still appears exactly once.
+  and it is in the desk where the story fits best. Each member carries
+  `Reason(editor, story_member)`. Every item still appears exactly once.
+- **The other members print their own headlines.** Below the principal, under a small
+  `ALSO` label, each member prints on one line: its own headline (words its source
+  wrote), its source and its length or kind ("NPR · video 4 min"). At most three
+  members print. The rest print as one line, "+2 more · in More, p. 11", and appear in
+  More with their story reason. The page does not state that the items are the same
+  story. It sets them side by side, and the reader can check the match. The owner chose
+  this on 22 November 2026 over a single "Also covered" line of source names, which
+  claims sameness without showing evidence (design §3, anti-goals).
 
 *Why:* grouping is the most visible thing an editor does, and "no repeats" is a story-level
 promise, not an item-level one.
@@ -136,6 +143,12 @@ share of the body in code blocks).
 - `code` prints as a preview.
 - **An ambiguous item is an `article`.** This follows the owner's rule to keep
   editorial material when the evidence is unclear.
+- **The page names a form that is not an article.** A small-caps kicker above the headline
+  names it: `DEALS`, `TRANSCRIPT · 48 MIN LISTEN`, `CODE`. An article carries no kicker.
+  The kicker is the visible half of the form's structured reason. The owner chose this on
+  22 November 2026.
+- There is no setting for forms. The editor's rule (a deals post never leads, and prints
+  as a brief at most) is the default. A setting is added only if the owner asks for one.
 
 *Why:* an editor judges what a piece is before judging how important it is. A deals list
 can be worth a brief. It is never the front page.
@@ -167,7 +180,20 @@ A picture still changes how a story is treated, never how important it is (desig
 
 - The folio prints the section's name. The preset's name prints once, on the cover.
 - A source prints as its publisher's name, never as a feed slug ("theverge", "hnrss",
-  "feeds").
+  "feeds"). The name comes from the first of these that exists:
+  1. the reader's alias for the source;
+  2. a name the source states (feed title, channel name);
+  3. the literal domain of the item's address (`theverge.com`);
+  4. none, in which case no source line prints.
+
+  The paper never prettifies a domain into a name, because that guesses words nobody
+  stated. The facts record which rule applied (`source_name_kind`). The owner chose this
+  order on 22 November 2026. The alias is a per-source setting that a later task adds.
+- **A source has one name everywhere.** The same order names a source in the paper, the
+  Library and the reader. The alias is account-wide, not per paper. It is edited in the
+  settings-v5 source panel: the panel's title is the name, a line under it says where the
+  name came from ("From the feed's title", "Your name · feed says …"), and Reset returns
+  to the stated name. The owner chose this on 22 November 2026.
 - The contents number only the desks that print.
 - Counts agree in number ("1 feature").
 

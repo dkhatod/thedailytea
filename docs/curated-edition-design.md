@@ -278,6 +278,11 @@ The replacement asks four plain questions. **(proposed)**
 Whether the three source states reuse the existing 1 to 5 priority of a source is a
 question for the build.
 
+> **The settings design is now `docs/mockups/curated-edition/settings-v5.html`** (owner,
+> 22 November 2026): the Library, sections of the paper, and the source panel. The step 6
+> mockup below records the reasoning behind each setting; where it and v5 disagree, v5
+> wins.
+
 #### The step 6 mockup: what each setting does **(proposed; owner to review)**
 
 Mockup: `docs/mockups/curated-edition/settings.html`. A sentence at the top says how the

@@ -42,7 +42,18 @@ from urllib.parse import urlsplit
 
 from app.curated.contracts.facts import BlockKind, BodyBlock, BodyEditKind, Picture, TextExtent
 
-from .body_chrome import SENTENCE_END, UI_WORDS, label_words, page_chrome, polluted
+from .body_chrome import (
+    SENTENCE_END,
+    UI_WORDS,
+    backref_mark,
+    crumb_line,
+    doubled_author_line,
+    label_words,
+    named_logo_line,
+    navigation_line,
+    page_chrome,
+    polluted,
+)
 from .clean import chrome_kind, promotion_kind, prose
 from .pictures import (
     is_beacon,
@@ -208,6 +219,21 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
                 pictures.append(address)
             blocks_out.append(block)
             continue
+        if block.kind == "list":
+            items: list[str] = []
+            marks: list[str] = []
+            for item in block.items:
+                mark = backref_mark(item)
+                if mark:
+                    marks.append(mark)
+                    items.append(item[: -len(mark)].rstrip())
+                else:
+                    items.append(item)
+            if marks:
+                edits.extend(("chrome", mark) for mark in marks)
+                block = block.model_copy(
+                    update={"items": items, "words": block_words("list", None, items)}
+                )
         kind = _removal(block)
         if kind is None and block.kind == "list":
             kind = _list_removal(block, lists_seen)
@@ -220,7 +246,11 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
 
 
 def without_furniture(
-    blocks: list[BodyBlock], *, title: str, url: str | None
+    blocks: list[BodyBlock],
+    *,
+    title: str,
+    url: str | None,
+    names: tuple[str, ...] = (),
 ) -> tuple[list[BodyBlock], list[tuple[BodyEditKind, str]]]:
     """The blocks without the two the page's own frame needs the item to judge.
 
@@ -235,8 +265,12 @@ def without_furniture(
       label ("Ars Technica has been separating the signal from the noise for over 25
       years") is the footer's, whatever the site is called: the label comes from the
       item's own address, so no site is named in this module.
+    - **a masthead printed as prose.** A welded brand plus `logo.` goes only when the
+      brand is corroborated by a name the source states or by its domain label; the
+      same words from an unknown source are the writer's and stay (`names`).
     """
     host = _domain_label(url)
+    domain_label = host
     kept: list[BodyBlock] = []
     edits: list[tuple[BodyEditKind, str]] = []
     headline = comparable_words(title)
@@ -246,6 +280,9 @@ def without_furniture(
             edits.append(("chrome", text))
             continue
         if host and block.kind == "paragraph" and _about_the_site(text, host):
+            edits.append(("chrome", text))
+            continue
+        if named_logo_line(text, names=(*names, domain_label)):
             edits.append(("chrome", text))
             continue
         kept.append(block)
@@ -354,7 +391,13 @@ def _removal(block: BodyBlock) -> BodyEditKind | None:
         return None
     if chrome_kind(block.text) is not None:
         return "chrome"
-    if page_chrome(block.text) or polluted(block.text):
+    if (
+        page_chrome(block.text)
+        or polluted(block.text)
+        or crumb_line(block.text)
+        or doubled_author_line(block.text)
+        or navigation_line(block.text)
+    ):
         return "chrome"
     return promotion_kind(block.text)
 

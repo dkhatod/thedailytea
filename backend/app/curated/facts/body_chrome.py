@@ -273,6 +273,136 @@ _CONNECTORS = frozenset(
 )
 
 
+
+# --- the shapes the r11 corpus mining found -------------------------------------
+#
+# A logo welded to itself, a row of crumbs, a doubled byline, a page navigation row
+# and a trailing footnote arrow are all the source's frame, not the writer's words.
+# The logo needs a second fact: a line that merely resembles a masthead can be the
+# writer's words, so its brand has to match a name the source states or its domain.
+
+LOGO_LINE = re.compile(r"^(?P<name>[A-Za-z][A-Za-z0-9 .'-]{0,38}?)\1\s+logo\.\s*$", re.I)
+
+CRUMB_JOIN = re.compile(r"(?<![a-z0-9:])[a-z][a-z0-9-]*//[a-z][a-z0-9-]*", re.I)
+
+BACKREF_END = re.compile(r"\s*(\u21a9\ufe0e?|\u21a9\ufe0f|\u21a6)\s*$")
+
+DOUBLED_AUTHOR_LINE = re.compile(r"^(by\s+.{3,}?)\s+\1\s*$", re.I)
+
+NAV_LINE_WORDS = frozenset(
+    [
+        "home", "about", "contact", "us", "news", "sections", "subscribe", "now",
+        "sign", "in", "search", "comments", "forum", "latest", "most", "popular",
+        "notifications", "newsletter", "newsletters", "podcasts", "video", "videos",
+        "politics", "world", "business", "sports", "opinion", "technology", "gadgets",
+        "apps", "reviews", "feature", "portfolio", "blog", "projects", "listen", "watch",
+        "my", "account", "follow", "share", "print", "settings", "text", "size", "small",
+        "standard", "large", "dark", "light", "system", "menu", "rss", "feeds",
+        "archive", "more", "from",
+    ]
+)
+
+NAV_LINE_MIN_WORDS = 3
+
+NAV_LINE_MAX_WORDS = 14
+
+
+def logo_name(text: str) -> str | None:
+    """The brand a whole short line names as its own logo, or `None`.
+
+    "HarbourHarbour logo." is a masthead; a sentence about a logo does not have
+    the welded name and whole-line shape.
+    """
+    flat = " ".join(text.split())
+    if len(flat) > 60:
+        return None
+    match = LOGO_LINE.match(flat)
+    return match.group("name").strip() if match is not None else None
+
+
+def _identity_key(name: str) -> str:
+    """A name folded for comparison: "The Verge" and "theverge" are one brand."""
+    return "".join(char for char in name.casefold() if char.isalnum())
+
+
+def named_logo_line(text: str, *, names: tuple[str, ...] = ()) -> bool:
+    """Whether a masthead-shaped line names a publisher the source itself names.
+
+    The shape alone is not evidence: an unknown source can print the same words as
+    its own prose. A stated name or the literal domain label makes the line a logo.
+    """
+    brand = logo_name(text)
+    if not brand:
+        return False
+    key = _identity_key(brand)
+    return any(key == _identity_key(name) for name in names if name)
+
+
+def crumb_joins(text: str) -> int:
+    """How many `word//word` crumbs a line carries, excluding URL schemes."""
+    return len(CRUMB_JOIN.findall(" ".join(text.split())))
+
+
+def crumb_line(text: str) -> bool:
+    """Whether a short unpunctuated line is a site's navigation crumbs.
+
+    One join can be an editorial notation; two welded joins with no sentence are
+    the page's own path. A spaced `North // South` in prose is not one.
+    """
+    flat = " ".join(text.split())
+    return (
+        len(flat) <= 120
+        and crumb_joins(flat) >= 2
+        and not flat.rstrip().endswith(SENTENCE_END)
+    )
+
+
+def crumb_suffix(text: str) -> str:
+    """The crumbs a deck carries at its tail, or "" when the deck is prose.
+
+    A feed's description may open with the writer's standfirst and end with the
+    page's own `about//portfolio//blog` row; only that row goes.
+    """
+    flat = " ".join(text.split())
+    joins = list(CRUMB_JOIN.finditer(flat))
+    if len(joins) < 2:
+        return ""
+    tail = flat[joins[0].start() :]
+    if len(tail.split()) > 24 or any(char in tail for char in ".!?"):
+        return ""
+    if crumb_joins(tail) < 2:
+        return ""
+    return tail
+
+
+def backref_mark(text: str) -> str:
+    """A trailing footnote arrow on one note, or "" when the note is prose."""
+    match = BACKREF_END.search(text)
+    return match.group(1) if match is not None else ""
+
+
+def doubled_author_line(text: str) -> bool:
+    """Whether a short paragraph repeats the same `by name` twice."""
+    flat = " ".join(text.split())
+    return len(flat.split()) <= 12 and DOUBLED_AUTHOR_LINE.match(flat) is not None
+
+
+def navigation_line(text: str) -> bool:
+    """Whether a short unpunctuated line is the page's navigation row.
+
+    A label alone can be editorial; a row of three or more menu words with no
+    sentence is the frame. The same words inside a sentence stay (evidence
+    discipline, label outranks evidence).
+    """
+    flat = " ".join(text.split())
+    tokens = [word for word in label_words(flat) if word and word not in _CONNECTORS]
+    if not NAV_LINE_MIN_WORDS <= len(tokens) <= NAV_LINE_MAX_WORDS:
+        return False
+    if flat.rstrip().endswith(SENTENCE_END):
+        return False
+    return sum(word in NAV_LINE_WORDS for word in tokens) >= NAV_LINE_MIN_WORDS
+
+
 def polluted(text: str) -> bool:
     """Whether a summary opens in the page's own furniture ("Search Sign In Sign in dialog…").
 

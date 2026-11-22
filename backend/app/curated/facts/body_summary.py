@@ -4,58 +4,106 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from app.curated.contracts.facts import BodyBlock
+from app.curated.contracts.facts import BodyBlock, BodyEditKind
 
 from .body import comparable_words
-from .body_chrome import page_chrome, polluted
+from .body_chrome import crumb_suffix, named_logo_line, page_chrome, polluted
 from .clean import chrome_kind, promotion_kind, prose
 from .words import block_words
 
 _PROSE = frozenset({"paragraph", "heading", "quote", "code"})
 
 
-def deck(summary: str, blocks: list[BodyBlock]) -> str | None:
-    """The source's summary, as the deck the paper prints above the body.
+DeckEdits = tuple[tuple[BodyEditKind, str], ...]
+
+
+def deck_with_edits(
+    summary: str, blocks: list[BodyBlock], *, names: tuple[str, ...] = ()
+) -> tuple[str | None, DeckEdits]:
+    """The source's summary as a deck, and each piece of frame removed from it.
 
     A summary that is the page's frame is no summary: on live 2026-11-16 a feed handed
     "<title> - Ars Technica Skip to content Ars Technica home Sections Forum Subscribe
-    Search" as its description, and the paper printed it as the italic deck.
+    Search" as its description, and the paper printed it as the italic deck. A masthead
+    the source itself names or a tail of navigation crumbs is frame too, and every drop
+    is a recorded edit.
     """
     text = " ".join(prose(summary).split())
-    if not text or page_chrome(text) or polluted(text):
-        return None
-    return text
+    if not text:
+        return None, ()
+    if page_chrome(text) or polluted(text) or named_logo_line(text, names=names):
+        return None, (("chrome", text),)
+    tail = crumb_suffix(text)
+    if tail:
+        trimmed = text[: text.rfind(tail)].rstrip(" \t\u2014\u2013-|")
+        if not trimmed:
+            return None, (("chrome", text),)
+        return trimmed, (("chrome", tail),)
+    return text, ()
+
+
+def deck(summary: str, blocks: list[BodyBlock]) -> str | None:
+    """The source's summary as a deck (the builder reads `deck_with_edits`)."""
+    return deck_with_edits(summary, blocks)[0]
+
+
+def dedeck_with_edits(
+    blocks: list[BodyBlock], deck_text: str | None
+) -> tuple[list[BodyBlock], DeckEdits]:
+    """The body without the deck's own first block, and the edit that removed it.
+
+    A source hands its summary as the deck and opens the copy with the same words, so
+    printing both says it twice. The first block can be a paragraph, heading, quote, code
+    or list: the paper compares words, not the block kind the extractor happened to emit.
+    A whole repeated non-paragraph block goes with a `chrome` edit, because a heading or
+    quote printed twice is a changed body. A paragraph that repeats the deck keeps the
+    older no-loss behaviour: whether it goes whole or keeps its remainder, the deck prints
+    the same words and no edit is recorded.
+    """
+    if not deck_text or not blocks:
+        return blocks, ()
+    wanted = comparable_words(deck_text).split()
+    # A lead picture can sit before the copy. It prints as a picture, not as the first
+    # words, so it must not hide the paragraph that repeats the deck.
+    position = _first_text_index(blocks)
+    if position is None or not wanted:
+        return blocks, ()
+    first = blocks[position]
+    without = blocks[:position] + blocks[position + 1 :]
+    if first.kind == "paragraph":
+        said = comparable_words(first.text).split()
+        if said == wanted:
+            return without, ()
+        if len(said) < len(wanted):
+            return (without, ()) if said == wanted[: len(said)] else (blocks, ())
+        if said[: len(wanted)] != wanted:
+            return blocks, ()
+        rest = _after_words(first.text, len(wanted))
+        if not rest or page_chrome(rest) or promotion_kind(rest) is not None:
+            # What is left after the deck is the page's own line ("… share it in our newsletter"):
+            # the deck prints the words, and the plug does not.
+            return without, ()
+        remainder = BodyBlock(kind="paragraph", text=rest, words=block_words("paragraph", rest, []))
+        return [*blocks[:position], remainder, *blocks[position + 1 :]], ()
+    other = first.text if first.text is not None else " ".join(first.items)
+    if comparable_words(other).split() == wanted:
+        return without, (("chrome", other),)
+    return blocks, ()
+
+
+def _first_text_index(blocks: list[BodyBlock]) -> int | None:
+    """The place of the first block that prints words, ignoring pictures and blanks."""
+    for index, block in enumerate(blocks):
+        if block.kind in _PROSE and block.text.strip():
+            return index
+        if block.kind == "list" and block.items:
+            return index
+    return None
 
 
 def dedeck(blocks: list[BodyBlock], deck_text: str | None) -> list[BodyBlock]:
-    """The body with the deck's own words taken off its first paragraph.
-
-    A source hands its summary as the deck and opens the copy with the same sentence, so
-    printing both says it twice (the mixed mockup: "Audrey Hobert: The Art of Observation",
-    "Against Against Handover"). The deck prints and the excerpt starts after it. No word is
-    lost, so nothing is recorded: every word still prints, once.
-
-    The comparison is on words as a reader sees them, so a hyphen on one side of a line
-    break is not a difference ("co-writing" and "co writing" are two words both ways).
-    """
-    if not deck_text or not blocks:
-        return blocks
-    wanted = comparable_words(deck_text).split()
-    first = blocks[0]
-    if not wanted or first.kind != "paragraph":
-        return blocks
-    said = comparable_words(first.text).split()
-    if len(said) < len(wanted):
-        return blocks[1:] if said == wanted[: len(said)] else blocks
-    if said[: len(wanted)] != wanted:
-        return blocks
-    rest = _after_words(first.text, len(wanted))
-    if not rest or page_chrome(rest) or promotion_kind(rest) is not None:
-        # What is left after the deck is the page's own line ("… share it in our newsletter"):
-        # the deck prints the words, and the plug does not.
-        return blocks[1:]
-    remainder = BodyBlock(kind="paragraph", text=rest, words=block_words("paragraph", rest, []))
-    return [remainder, *blocks[1:]]
+    """The body with the deck's opening words removed (the builder reads the edits)."""
+    return dedeck_with_edits(blocks, deck_text)[0]
 
 
 def _after_words(text: str, count: int) -> str:

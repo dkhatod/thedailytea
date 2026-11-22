@@ -182,13 +182,11 @@ def test_a_small_desk_keeps_the_equal_form_byte_identical() -> None:
 
 
 def test_the_rank_prefers_the_crowned_page() -> None:
-    """The crowned paper charges the judge a smaller cast penalty than the equal form.
+    """The crown answers a cast of equals, and prints nothing when no cast remains.
 
-    Re-pinned on the phone's live day at the r10 closing row: the a4 day's crowned trial now
-    moves the cast to another page and the floor refuses it
-    (`test_the_floor_refuses_a_crown_that_moves_the_cast`). On the phone the crown still
-    clears the floor: the equal form names two casts, the crowned paper names none, and the
-    crown never buys the penalty with a passing spread (3 against 3).
+    Re-pinned after r11 Clean removed the chrome that padded the phone day's equal rows:
+    the cast of equals is gone from the equal form, so both forms name no cast and the
+    crown's trial is correctly refused. The crown still never buys a smaller passing spread.
     """
     day = "live-2026-11-16-desks"
     plan, pool = _plans()[day]
@@ -212,9 +210,10 @@ def test_the_rank_prefers_the_crowned_page() -> None:
     crowned_pages = [
         one.params["page"] for one in crowned.findings if one.code == "layout.desk_crowned"
     ]
-    assert crowned_pages == [13], "the phone's live day crowns the page the judge names"
-    assert rc.cast_penalty < re.cast_penalty, "the crowned paper names no cast of equals"
-    assert score(crowned, frame)[3] > score(equal, frame)[3], "the rank's cast key rises"
+    # Chrome-only edits broke up the padded equal grid; no cast means no crown is correct.
+    assert crowned_pages == [], "no cast of equals remains, so no page is crowned"
+    assert rc.cast_penalty == re.cast_penalty == 0.0, "neither form names a cast of equals"
+    assert score(crowned, frame)[3] == score(equal, frame)[3], "the rank's cast key is level"
     assert len(rc.passing) >= len(re.passing), "the crown never buys the penalty with a spread"
 
 

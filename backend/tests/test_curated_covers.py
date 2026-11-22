@@ -303,13 +303,14 @@ def test_the_phone_quiet_lead_uses_its_own_type_step() -> None:
 #: geometry is unchanged, and the numbers the body hands the front (an item's page number
 #: in the cover's read-promise, the contents' index) moved with the denser body (live a4:
 #: 15 -> 13 pages), as the front's own rule says they must.
+# r11 Clean: chrome-only edits moved live cover page numbers and read minutes (a4 + phone).
 UNTOUCHED_FRONT = {
     "fullstory-2026-11-16-desks/a4": "e1083890bbcd00a4",
     "fullstory-2026-11-16-desks/phone": "6e7e83f0c8ee4452",
     "heavy-2026-11-14-desks/a4": "d867df69381737bd",
     "heavy-2026-11-14-desks/phone": "1103c22af52a3dbd",
-    "live-2026-11-16-desks/a4": "032b9d107880f60b",
-    "live-2026-11-16-desks/phone": "297b16a9831874a8",
+    "live-2026-11-16-desks/a4": "1dfa3e85ae697bcb",
+    "live-2026-11-16-desks/phone": "1167cf3de02674a1",
     "watching-2026-11-15-desks/a4": "41d37d25775c11bf",
     "watching-2026-11-15-desks/phone": "1fbf468f71055d44",
 }

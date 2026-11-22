@@ -81,23 +81,16 @@ def composed():
             "live-2026-11-16-desks",
             "text.chrome",
             "deck_repeats_body",
-            marks=pytest.mark.xfail(
-                strict=True, raises=KnownFault, reason="deck repeats the opening body paragraph"
-            ),
         ),
         pytest.param(
             "live-2026-11-16-desks",
             "text.chrome",
             "logo_alt",
-            marks=pytest.mark.xfail(
-                strict=True, raises=KnownFault, reason="duplicated logo alt text prints"
-            ),
         ),
         pytest.param(
             "live-2026-11-16-desks",
             "text.chrome",
             "backref",
-            marks=pytest.mark.xfail(strict=True, raises=KnownFault, reason="source backrefs print"),
         ),
         pytest.param(
             "live-2026-11-16-desks",

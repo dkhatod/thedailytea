@@ -18,6 +18,7 @@ import base64
 import binascii
 import re
 from typing import Annotated, Literal, Self
+from urllib.parse import urlsplit
 
 from pydantic import AwareDatetime, Field, model_validator
 
@@ -291,10 +292,14 @@ class ItemFacts(CuratedModel):
         default=None,
         min_length=1,
         description=(
-            "The outlet's own name as its feed or channel states it, for a page that prints "
-            "the source. The stored name is the owner's label for the source ('hnrss', "
-            "'feeds'), so a plugin that states the publisher's name fills this."
+            "The name a page prints for the source: a name the source states, else the "
+            "literal domain of its address. The owner's stored label ('hnrss', 'feeds') is "
+            "never a publisher name."
         ),
+    )
+    source_name_kind: Literal["stated", "domain", "omitted"] = Field(
+        default="omitted",
+        description="Which rule supplied `source_name`: a stated name, the URL domain, or none.",
     )
     deck: str | None = None
     brief: str | None = Field(
@@ -535,6 +540,7 @@ BEACON_HOSTS = (
 BEACON_LABELS = (
     "pixel",
     "noscript.gif",
+    "hit.png",
     "transparent.gif",
     "spacer.gif",
     "/tr",
@@ -611,8 +617,15 @@ def is_beacon(
         return pixels is None or min(pixels) <= min_px
     if any(host in address for host in BEACON_HOSTS):
         return True
-    if any(label in address for label in BEACON_LABELS):
-        return True
+    # A path word is a whole segment ("/tr" is tracking; a video id starting `tr` is not).
+    # A file-style label is a substring ("pixel" and "noscript.gif" name a file anywhere).
+    segments = {part for part in urlsplit(address).path.casefold().split("/") if part}
+    for label in BEACON_LABELS:
+        if label.startswith("/") and "." not in label:
+            if label.strip("/") in segments:
+                return True
+        elif label in address:
+            return True
     if any(label in address for label in FURNITURE_LABELS):
         return True
     return any(query in address for query in BEACON_QUERIES)

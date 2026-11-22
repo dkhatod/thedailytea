@@ -97,8 +97,9 @@ def test_a_matrix_is_symmetric_and_diagonal() -> None:
 FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {'days-heavy': (10, 'none', False, ('cover:briefing', 'cover:list'), ('cover:cover', 'contents:contents', 'body:lead', 'body:article', 'body:notices', 'body:notices', 'body:mixed', 'body:rundown', 'body', 'body')), 'days-nopix': (6, 'heading', False, ('cover-lead-type', 'cover:list'), ('cover:cover', 'contents:contents', 'body:lead', 'body:article', 'body:notices', 'back-cover:end')), 'days-quiet': (2, 'title', False, ('cover:quiet',), ('cover:cover', 'body:lead')), 'days-quiet-rundown': (2, 'heading', False, ('cover:rundown',), ('cover:cover', 'body:rundown')), 'days-reading': (8, 'heading', True, ('cover-lead', 'cover:list'), ('cover:cover', 'contents:contents', 'body:lead', 'body', 'body:article', 'body:article', 'body:mixed', 'body:rundown')), 'days-watching': (5, 'heading', True, ('cover-lead-video', 'cover:list'), ('cover:cover', 'contents:contents', 'body:lead', 'body:notices', 'body:mixed')), 'material-morning': (4, 'none', False, ('cover:briefing', 'cover:list'), ('cover:cover', 'body:lead', 'body', 'back-cover:end')), 'material-weekend': (8, 'heading', True, ('cover-lead', 'cover:list'), ('cover:cover', 'contents:contents', 'body:lead', 'body:notices', 'body:mixed', 'body:notices', 'body:album', 'body:notices'))}
 
 #: The private days on 16 November, as this tree composes them: page count, cover facts,
-#: and the share of pages that carry a picture.
-REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {'quiet-2026-11-10': (2, 'title', False, ('cover:quiet',), 0.5), 'nopictures-2026-11-13': (3, 'heading', False, ('cover:rundown',), 0.0), 'heavy-2026-11-14': (16, 'none', False, ('cover:briefing', 'cover:list'), 0.75), 'watching-2026-11-15': (3, 'heading', True, ('cover-lead-video', 'pairing', 'cover:list'), 0.667), 'fullstory-2026-11-16': (47, 'heading', True, ('cover-lead', 'cover:list'), 0.383), 'live-2026-11-16': (31, 'none', False, ('cover:briefing', 'cover:list'), 0.419)}
+#: and the share of pages that carry a picture. r11 Clean: fullstory 0.383 -> 0.404 and
+#: live 0.419 -> 0.452, because chrome-only removals let page 12 draw a picture on both.
+REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {'quiet-2026-11-10': (2, 'title', False, ('cover:quiet',), 0.5), 'nopictures-2026-11-13': (3, 'heading', False, ('cover:rundown',), 0.0), 'heavy-2026-11-14': (16, 'none', False, ('cover:briefing', 'cover:list'), 0.75), 'watching-2026-11-15': (3, 'heading', True, ('cover-lead-video', 'pairing', 'cover:list'), 0.667), 'fullstory-2026-11-16': (47, 'heading', True, ('cover-lead', 'cover:list'), 0.404), 'live-2026-11-16': (31, 'none', False, ('cover:briefing', 'cover:list'), 0.452)}
 
 #: The mean distance of every fixture pair: one number for "how alike are our fixtures".
 #: Re-pinned 19 November (r9, owner's quiet-cover ruling 84a12aa7): the quiet covers lost
@@ -112,8 +113,10 @@ FIXTURE_MEAN_PAIR = 0.5564
 #: material-weekend's fifth page relabels body:mixed, heavy's picture share 0.812 -> 0.75
 #: (the spine's rows carry more text per picture), and the r9 gap fix's pair settles
 #: heavy-watching 0.687, nopix-heavy 0.818, fullstory-live 0.397, morning-weekend 0.68.
-CONSECUTIVE = {('quiet-2026-11-10', 'nopictures-2026-11-13'): 0.615, ('nopictures-2026-11-13', 'heavy-2026-11-14'): 0.818, ('heavy-2026-11-14', 'watching-2026-11-15'): 0.688, ('watching-2026-11-15', 'fullstory-2026-11-16'): 0.658}
-CONSECUTIVE_MEAN = 0.6945
+# r11 Clean: chrome removal freed a fullstory picture on page 12; its share and both
+# distances that use it move with that one field.
+CONSECUTIVE = {('quiet-2026-11-10', 'nopictures-2026-11-13'): 0.615, ('nopictures-2026-11-13', 'heavy-2026-11-14'): 0.818, ('heavy-2026-11-14', 'watching-2026-11-15'): 0.688, ('watching-2026-11-15', 'fullstory-2026-11-16'): 0.654}
+CONSECUTIVE_MEAN = 0.6935
 
 #: Source-chrome refusal changes fullstory's distances from watching and live.
 #: Named pairs from the matrix, so a shift in one part of the corpus is named.
@@ -124,7 +127,7 @@ CONSECUTIVE_MEAN = 0.6945
 #: stated gap above the folio, and the tight fixture covers pay the step with one list row
 #: (fit.cover_list_cut), so the two fixture pairs each move a thousandth: 0.429 -> 0.428
 #: and 0.682 -> 0.681.
-PAIRS = {('days-heavy', 'days-reading'): 0.429, ('material-morning', 'material-weekend'): 0.68, ('quiet-2026-11-10', 'watching-2026-11-15'): 0.49, ('fullstory-2026-11-16', 'live-2026-11-16'): 0.403}
+PAIRS = {('days-heavy', 'days-reading'): 0.429, ('material-morning', 'material-weekend'): 0.68, ('quiet-2026-11-10', 'watching-2026-11-15'): 0.49, ('fullstory-2026-11-16', 'live-2026-11-16'): 0.401}
 
 
 @pytest.fixture(scope="module")

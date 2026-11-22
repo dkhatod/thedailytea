@@ -23,6 +23,8 @@ An adapter answers everything a payload alone can answer (`facts.adapters`).
 from __future__ import annotations
 
 from dataclasses import replace
+from typing import Literal
+from urllib.parse import urlsplit
 
 from app.curated.contracts.common import SCHEMA_VERSION
 from app.curated.contracts.facts import (
@@ -37,8 +39,8 @@ from app.curated.contracts.facts import (
 )
 
 from .adapters import ADAPTERS, generic
-from .body import alts_of, without_furniture
-from .body_summary import brief, deck, dedeck
+from .body import _domain_label, alts_of, without_furniture
+from .body_summary import brief, deck_with_edits, dedeck_with_edits
 from .clean import prose
 from .pictures import card_picture, is_beacon, is_furniture_alt, is_source_chrome_picture
 from .titles import creator_id, trim_title
@@ -65,19 +67,29 @@ def build_facts(version: StoredVersion, *, siblings: tuple[str, ...] = ()) -> It
     if maker is None:
         raise FactsError(f"item {version.item_id} states no maker and its source no name")
     picture, picture_edit = _kept_picture(draft.picture, _image_alt(version.payload), maker=maker)
-    source_name = _source_name(version)
+    address = version.url or text(version.payload.get("url"))
+    source_name, source_name_kind = _source_name(version, address)
+    # A channel is the maker, not the publication: a title that repeats its name is
+    # trimmed as a creator edit, never as an outlet edit.
+    trim_source = (
+        source_name
+        if source_name_kind == "stated" and version.plugin_id != "youtube"
+        else None
+    )
     trimmed, edits = trim_title(
         title,
         outlet=version.outlet,
         creator=draft.creator,
         series=draft.series,
-        source=source_name,
+        source=trim_source,
         siblings=(*siblings, *_platform_siblings(version, siblings)),
     )
+    names = tuple(name for name in (source_name, _domain_label(address)) if name)
     body, furniture_edits = without_furniture(
-        draft.body, title=trimmed, url=version.url or text(version.payload.get("url")) or ""
+        draft.body, title=trimmed, url=address or "", names=names
     )
-    body = dedeck(body, deck(draft.summary, body))
+    deck_text, deck_edits = deck_with_edits(draft.summary, body, names=names)
+    body, dedeck_edits = dedeck_with_edits(body, deck_text)
     if picture is None:
         # The card was furniture (a writer's portrait, a rail's listing image) and the story's
         # own photograph is in the body: it is promoted, and the body copy goes with a stated
@@ -98,13 +110,19 @@ def build_facts(version: StoredVersion, *, siblings: tuple[str, ...] = ()) -> It
         title_edits=list(edits),
         body_edits=[
             BodyEdit(kind=kind, text=text)
-            for kind, text in (*draft.body_edits, *furniture_edits)
+            for kind, text in (
+                *draft.body_edits,
+                *furniture_edits,
+                *deck_edits,
+                *dedeck_edits,
+            )
         ]
         + ([picture_edit] if picture_edit is not None else []),
         creator=Creator(creator_id=creator_id(version.source_id, maker), name=maker),
         outlet=version.outlet,
         source_name=source_name,
-        deck=deck(draft.summary, body),
+        source_name_kind=source_name_kind,
+        deck=deck_text,
         brief=brief(draft.summary, trimmed, body),
         when=draft.when if draft.kind == "event" else _when(version),
         place=draft.place,
@@ -138,18 +156,31 @@ def _platform_siblings(version: StoredVersion, siblings: tuple[str, ...]) -> tup
     )
 
 
-def _source_name(version: StoredVersion) -> str | None:
-    """The outlet's own name: the feed or channel title a plugin stated, else the stored name.
+def _source_name(
+    version: StoredVersion, address: str | None
+) -> tuple[str | None, Literal["stated", "domain", "omitted"]]:
+    """The name a page prints, and the rule that supplied it (never the owner's label).
 
-    The stored name is the owner's label for a source ("hnrss", "feeds", "YouTube BBCNews"),
-    which is a slug beside the page's masthead. A plugin that read the publisher's own title
-    states it in the payload (`source_name`), and that is what a page prints.
+    The stored name is the owner's label ("hnrss", "feeds", "YouTube BBCNews"), a slug
+    beside the page's masthead. What wins is a name the source states, then the literal
+    domain of its address; without either, the paper prints no source line.
     """
     stated = version.payload.get("source_name")
     if isinstance(stated, str) and stated.strip():
-        return prose(stated)
-    name = version.outlet or version.source_id
-    return prose(name) if name else None
+        name = prose(stated)
+        if name:
+            return name, "stated"
+    if version.plugin_id == "youtube":
+        video = version.payload.get("video")
+        channel = video.get("channel_title") if isinstance(video, dict) else None
+        if isinstance(channel, str) and channel.strip():
+            name = prose(channel)
+            if name:
+                return name, "stated"
+    host = urlsplit(address).hostname if isinstance(address, str) else None
+    if host and "." in host:
+        return host.casefold().removeprefix("www."), "domain"
+    return None, "omitted"
 
 
 def _image_alt(payload: object) -> str | None:
