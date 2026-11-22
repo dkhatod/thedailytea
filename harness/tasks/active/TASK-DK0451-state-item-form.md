@@ -46,9 +46,10 @@ Spec: `docs/adr/0088-amendment-10-the-edited-paper.md`. Plan and order: `harness
 
 ## Plan
 
-1. Label the set and record it as a fixture.
-2. Add `form` and its evidence to facts (schema version).
-3. Gate lead, mode and desk routing by form; flip the judge's lead check.
+1. Phase 1: add a pure `facts/form.py` judge and a six-case synthetic test; keep all rules in one module with stated constants and evidence codes.
+2. Phase 1: test the 168 judged, not-source-fixed ids against the strawman, with the 147 articles held to zero demotions; list the ten hard ids privately.
+3. Phase 1: judge all 773 stored versions and write ids plus predictions only; run ruff, Pyrefly, lint-imports and check-sizes.
+4. Phase 2 (not done, after Ledger commits): add the contract field and raise the schema version, wire `build_facts`, print the kicker (`DEALS`, `TRANSCRIPT · 48 MIN LISTEN`, `CODE`), keep commerce out of the lead and out of full front printing, and route transcripts to Listening.
 
 ## Progress
 
@@ -59,6 +60,11 @@ Spec: `docs/adr/0088-amendment-10-the-edited-paper.md`. Plan and order: `harness
   2. Recall on commerce and transcript is reported with Wilson intervals, and must at least match the strawman.
   3. All 10 hard ids are listed with the classifier's answer.
   4. Before the classifier is tuned, the four guideline gaps become written rules.
+- 2026-11-22 (Forms, phase 1): read the ADR §5, the lane handoff, the task, the agreement table, the guidelines, the labels, `facts/build.py` and `contracts/facts.py`; recalled composition. Asked the manager three questions (notice/event scope, proposal file shape, no phase-2 wiring); no answer arrived, so the reversible options were taken: no notice/event demotion, JSONL ids-only proposals, pure isolated judge.
+- 2026-11-22 (Forms, phase 1): red-first test added; the first run failed at collection with `ModuleNotFoundError: app.curated.facts.form`.
+- 2026-11-22 (Forms, phase 1): `facts/form.py` passed 9 tests. On the 168 judged rows: 147/147 articles preserved, commerce 4/4, transcript 8/9. Precision/recall: article 0.942/1.000, commerce 1.000/1.000, transcript 1.000/0.889. Wilson 95% recall: commerce 0.510..1.000; transcript 0.565..0.980. Ten hard ids answered privately; the heavy day's deals lead `42388265-4003-4d95-a270-82e4724ebaec` is commerce.
+- 2026-11-22 (Forms, phase 1): judged all 773 stored versions: article 491, video 251, transcript 19, commerce 12. The 31 ids-only, non-article and non-source proposals are in `harness-local/corpus/labels/form_proposals.ids` (private, unlabelled). ruff check and format, Pyrefly, lint-imports and check-sizes pass.
+- **Phase 2 is not done.** The contract field and schema version, the kicker (`DEALS`, `TRANSCRIPT · 48 MIN LISTEN`, `CODE`), the rule that commerce never leads or prints in full in the front, and transcript routing to Listening all remain for the phase after Ledger's commit.
   More labelled commerce and transcript items from new corpus days would tighten recall; that is not required for this task.
 
 ## Recall
@@ -79,7 +85,11 @@ Spec: `docs/adr/0088-amendment-10-the-edited-paper.md`. Plan and order: `harness
 
 | claim | probe | result | not proved |
 |---|---|---|---|
-| <one sentence a reader would recognise> | `<exact command>` or `path/to/artifact.json` -> `<field>` | <the number or the pass count> | <what this does not cover> |
+| No judged article is demoted by the phase-1 judge. | `harness-local/agent-workflow/memguard.sh 2500 400 uv run --directory backend pytest -q -s ../backend/tests/test_curated_form.py` -> `demoted` assertion and article line | 147/147 articles predicted `article`; 0 demoted; 9 tests passed, peak 887 MB | Other corpus rows, future days and the 82 source-fixed rows; the rules were tuned on these 168 labels |
+| Commerce and transcript beat the keyword strawman on the judged rows. | same command -> `commerce:` and `transcript:` lines | commerce P 1.000 / R 1.000 (support 4) vs 0/0; transcript P 1.000 / R 0.889 (support 9) vs 0.2/0.111; article P 0.942 / R 1.000 vs 0.884/0.932 | Generalisation: support is 4 and 9; Wilson intervals are wide; notice/event still default to article; no held-out set |
+| All 773 stored versions were judged and the proposals carry ids and forms only. | `harness-local/agent-workflow/memguard.sh 2000 400 uv run --directory backend python ../harness-local/agent-workflow/evidence/r11-forms/write_proposals.py` -> `versions`, `proposals`; `wc -l harness-local/corpus/labels/form_proposals.ids` | 773 versions; 31 proposals (19 transcript, 12 commerce); 31 lines | The proposals are not blind-labelled; source-kind video/audio rows are excluded by design |
+| The heavy day's deals lead is judged commerce. | same script -> `hard 42388265-4003-4d95-a270-82e4724ebaec` | gold `commerce`, prediction `commerce` | No proof that the lead gate or printed kicker works: phase 2 is not wired |
+| Static checks pass on the two new files. | `uv run ruff check …`, `uv run ruff format --check …`, `uv run pyrefly check …`, `uv run lint-imports`, `uv run python scripts/check_sizes.py` | ruff clean; Pyrefly 0 errors; 13 contracts kept; 0 size problems | No `make verify-fast` or `verify-full`; other lanes' uncommitted edits are outside this probe |
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran
