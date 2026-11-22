@@ -4,11 +4,11 @@ title: "Build the editor's read judge"
 owner: "Dhruv Khatod"
 branch: ""
 base: "e9bf68e990be6b0124e539322d0868b6530e3add"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-DK0446"]        # e.g. ["TASK-041"]
 created: "2026-11-21"
-updated: "2026-11-21"
+updated: "2026-11-22"
 ---
 
 ## Goal
@@ -53,6 +53,7 @@ Spec: `docs/adr/0088-amendment-10-the-edited-paper.md`. Plan and order: `harness
 ## Progress
 
 - 2026-11-21: Created from the r11 edited-paper plan after the r10 draft review. Not started.
+- 2026-11-22: Judge lane (hy4) reviewed all live signatures and a seeded heavy/quiet sample; 10 checks gate, the rest advisory. Committed by OakNova after the live-tree re-run.
 
 ## Recall
 ### 2026-11-21T16:48:37+00:00 composition: RULE-006, INBOX, INBOX, INBOX, INBOX
@@ -63,6 +64,9 @@ Spec: `docs/adr/0088-amendment-10-the-edited-paper.md`. Plan and order: `harness
 
 - `docs/adr/0088-amendment-10-the-edited-paper.md`
 - `harness-local/agent-workflow/r11-edited-paper-plan.md`
+- `backend/app/curated/dev/editors_read.py` (CLI documented in its docstring)
+- `backend/tests/test_curated_editors_read.py`, `backend/tests/test_curated_editors_read_corpus.py`
+- `harness-local/agent-workflow/evidence/r11-judge/precision.md`
 
 ## Claims
 <!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even
@@ -72,7 +76,11 @@ Spec: `docs/adr/0088-amendment-10-the-edited-paper.md`. Plan and order: `harness
 
 | claim | probe | result | not proved |
 |---|---|---|---|
-| <one sentence a reader would recognise> | `<exact command>` or `path/to/artifact.json` -> `<field>` | <the number or the pass count> | <what this does not cover> |
+| The editor's read finds the named r10 faults on printed plans | `uv run pytest backend/tests/test_curated_editors_read_corpus.py` | 11 strict xfails on the live tree after DK0448 (39 s, peak 1.5 GB) | Faults not named in the r10 review |
+| The checks' logic is pinned by red and preserve tests | `uv run pytest backend/tests/test_curated_editors_read.py` | 28 passed | - |
+| 10 checks gate with measured precision | `harness-local/agent-workflow/evidence/r11-judge/precision.md` | 1,284 findings collapse to signatures; 9 checks have every signature reviewed and all true (rule b); folio 60/60 reviewed, Wilson lower bound 0.940 (rule a); 3 earlier false-positive classes fixed, each with a preserve test | Recall. `numbers.disagree`, `furniture.source_slug` and `story.repeat` have 0 corpus hits and stay advisory; slugs are known to print, so slug recall is weak. The reviewer was another hy4 agent, not an independent model |
+| Gaps the plan cannot answer are counted, not hidden | `precision.md` "Gaps for DK0449" | `gap.sitting` 72, `gap.item_identity` 228, `gap.folio_section` 12, `gap.coverage` 1 | - |
+| Code quality | ruff, pyrefly, lint-imports on owned files | pass, 0 errors, 13 kept; `editors_read.py` 661 lines | - |
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran
@@ -91,8 +99,8 @@ Spec: `docs/adr/0088-amendment-10-the-edited-paper.md`. Plan and order: `harness
 - none
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
+- **Current state:** READY_FOR_REVIEW; the editor's read gates 10 checks.
+- **Next action:** wave-2 lanes flip the strict xfails; DK0449 adds the sitting and item ids so the gaps close.
 - **PR:**
 - **Merge commit:**
 
