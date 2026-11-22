@@ -1,0 +1,47 @@
+"""Select the body material printed for a feature."""
+
+from collections.abc import Mapping
+
+from app.curated.contracts.editorial import Feature
+from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.style import Style, TypeScale
+from app.curated.typeset import Cut
+
+from .columns import Item
+from .pieces import body_items
+
+
+def feature_body(
+    style: Style,
+    feature: Feature,
+    item: ItemFacts,
+    cuts: Mapping[str, Cut],
+    column_width: int,
+    type_scale: TypeScale,
+    scale: float,
+    drawn: set[str],
+) -> list[Item]:
+    """Print the whole body or the opening paragraphs of a preview."""
+    if feature.mode == "full":
+        return body_items(style, item, cuts, column_width, type_scale, drawn=drawn)
+    count = _preview_paragraphs(style, item, scale)
+    return body_items(
+        style,
+        item.model_copy(update={"body": item.body[:count]}),
+        cuts,
+        column_width,
+        type_scale,
+        drawn=drawn,
+    )
+
+
+def _preview_paragraphs(style: Style, item: ItemFacts, scale: float) -> int:
+    """How many paragraphs a preview prints: the style's row, one more or one fewer."""
+    base = int(style.fit.moves[2].params.get("preview_paragraphs", 3))
+    count = base + (1 if scale > 0.25 else -1 if scale < -0.25 else 0)
+    paragraphs = 0
+    for block in item.body:
+        if block.kind != "paragraph":
+            break
+        paragraphs += 1  # a preview keeps its opening paragraphs and stops at a heading
+    return max(1, min(count, paragraphs))

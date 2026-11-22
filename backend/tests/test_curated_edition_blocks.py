@@ -19,7 +19,8 @@ from typing import Any
 
 import pytest
 
-from app.curated.flow.blocks import BlockContext, Part, render
+from app.curated.flow.block_layout import render
+from app.curated.flow.blocks import BlockContext, Part
 from app.curated.flow.furniture.words import previously_words
 from app.curated.flow.pieces import item_words, length_label
 from app.curated.styles import load_style
@@ -274,7 +275,8 @@ def test_a_video_lead_prints_on_the_cover_alone() -> None:
     from app.curated.dev.review import _real_days
     from app.curated.flow import book
     from app.curated.flow.book import cuts_for
-    from app.curated.flow.sections import SECTION_LEAD, _head_name
+    from app.curated.flow.desk_words import head_name
+    from app.curated.flow.section_types import SECTION_LEAD
 
     style = load_style()
     watching = next(day for day in _real_days() if day[0].startswith("watching"))
@@ -300,12 +302,12 @@ def test_a_video_lead_prints_on_the_cover_alone() -> None:
     lead_feature = next(one for one in plan.features if one.item_id == plan.lead)
     assert [reason.code for reason in lead_feature.reasons], "the lead states its reasons"
     assert "Set by" not in body_text, "no page prints a reason note"
-    assert _head_name(style, style.sections[SECTION_LEAD], lead) == "watch", (
+    assert head_name(style, style.sections[SECTION_LEAD], lead) == "watch", (
         "the style still names the watch head for the lead"
     )
     notices = style.sections["notices"]
     video = next(one for one in facts.values() if one.kind == "video" and one.item_id != plan.lead)
-    assert _head_name(style, notices, video) == "watch", "a video that is not the lead is a watch"
+    assert head_name(style, notices, video) == "watch", "a video that is not the lead is a watch"
 
 
 def test_a_rundown_row_with_an_excerpt_prints_the_source_s_words_under_the_title() -> None:

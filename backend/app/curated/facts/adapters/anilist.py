@@ -22,7 +22,8 @@ from __future__ import annotations
 
 import re
 
-from app.curated.facts.body import cleaned, extent, summary_of
+from app.curated.facts.body import cleaned, extent
+from app.curated.facts.body_summary import summary_of
 from app.curated.facts.pictures import lead_picture
 from app.curated.facts.types import Draft, StoredVersion
 from app.curated.facts.values import positive, text

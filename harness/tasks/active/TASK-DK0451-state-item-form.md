@@ -26,7 +26,7 @@ No model-based classification. No change to scoring weights beyond the form gate
 - **Beyond the ask:** Measure the classifier against a hand-labelled set of corpus items with precision per form, so a later model swap has a baseline.
 - **Raw material:** All stored items of the corpus days; `facts/build.py`, `editor/order.py:280–306` (`choose_lead`), `editor/modes.py`.
 - **Method and tools:** Hand-label about 150 corpus items; heuristic features with evidence fields; tests per form plus a preserve set.
-- **Independent proof:** Precision ≥ 0.95 per non-article form on the labelled set; the judge's lead-fitness check passes on the heavy day.
+- **Independent proof:** 0 of 147 judged articles demoted (the false-demotion rate is below about 2% at 95%); commerce and transcript recall with Wilson intervals, at least the strawman's; the judge's lead-fitness check passes on the heavy day.
 - **Rewritten ask:** State each item's form from evidence, gate leads and full printing by form, and prove the classifier on a labelled corpus set.
 
 Spec: `docs/adr/0088-amendment-10-the-edited-paper.md`. Plan and order: `harness-local/agent-workflow/r11-edited-paper-plan.md`.
@@ -53,6 +53,13 @@ Spec: `docs/adr/0088-amendment-10-the-edited-paper.md`. Plan and order: `harness
 ## Progress
 
 - 2026-11-21: Created from the r11 edited-paper plan after the r10 draft review. Not started.
+- 2026-11-21: Ground truth ready (`harness-local/corpus/labels/`, private): 322 unique items (82 fixed by source kind, 168 judged and not source-fixed). An independent blind second annotator agreed on 33 of 34 (multiclass kappa 0.79); 4 guideline gaps have proposed rules (`evidence/r11-labels/forms-agreement.md`). Keyword strawman on the 168: commerce P 0.00 / R 0.00 (support 4), transcript P 0.20 / R 0.11 (support 9), notice R 0.00 (support 4), article P 0.88 / R 0.93 (support 147).
+- 2026-11-21 (manager): **The acceptance bar is reframed.** With 4 commerce and 9 transcript items, a per-form precision of 0.95 cannot be measured. The costly error is demoting a real article: it loses the lead or its full text. Bar:
+  1. **0 of 147 judged articles get a non-article form.** By the rule of three this bounds the false-demotion rate below about 2% at 95%.
+  2. Recall on commerce and transcript is reported with Wilson intervals, and must at least match the strawman.
+  3. All 10 hard ids are listed with the classifier's answer.
+  4. Before the classifier is tuned, the four guideline gaps become written rules.
+  More labelled commerce and transcript items from new corpus days would tighten recall; that is not required for this task.
 
 ## Recall
 ### 2026-11-21T16:48:37+00:00 composition: RULE-006, INBOX, INBOX, INBOX, INBOX

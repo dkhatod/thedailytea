@@ -407,7 +407,8 @@ def _render_a_role(style: Style, role: str, scale: TypeScale, cuts) -> list[int]
     A throwaway block with one word makes every role observable, including roles no shot day
     happens to print. The renderer -- not a copy of its arithmetic -- states the size.
     """
-    from app.curated.flow.blocks import BlockContext, render
+    from app.curated.flow.block_layout import render
+    from app.curated.flow.blocks import BlockContext
 
     block = Block(needs=[], primitives=[Primitive(type="text", style=role, text="Sample")])
     styled = style.model_copy(update={"blocks": {**style.blocks, "type-floor-probe": block}})

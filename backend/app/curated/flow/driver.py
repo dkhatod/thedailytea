@@ -4,7 +4,7 @@ from collections import deque
 from collections.abc import Sequence
 from typing import Protocol
 
-from .sections import Section
+from .section_types import Section
 from .tempo import waiting_after
 
 

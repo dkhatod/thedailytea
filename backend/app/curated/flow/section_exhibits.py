@@ -1,0 +1,142 @@
+"""Stage suite exhibits within their owning sections."""
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import replace
+
+from app.curated.contracts.editorial import DeskPlan
+
+from .block_layout import height_of
+from .exhibit import Exhibit, suite_exhibit, suite_head
+from .section_types import Built, Section, make_section, record_drawn
+
+
+def stage_exhibits(state: Built) -> None:
+    """Stage each desk's first suite as one exhibit, and leave the rest of the desk to print.
+
+    A suite is three pictured items one desk holds that share a creator id or a series id
+    (`exhibit.suite_exhibit`). The plate is a section head, so it prints at the desk's own
+    reading order; the three items leave the desk's pages and their titles and lengths print
+    in the keyed index under the plate. A suite that names a feature is left alone: a
+    feature's own section is the desk flow's to print, and the exhibit never re-ranks the
+    editor. The desk's opener, when its first section carries one, moves onto the plate, so
+    the department still names itself above the pictures.
+    """
+    if not state.plan.desks:
+        return
+    for desk in state.plan.desks:
+        # A Screening Room desk is a program, not a plate: its rank 1 draws a marquee, and a
+        # suite staged over it would take that marquee and re-rank the slate.
+        if desk.format == "watch_grid":
+            continue
+        indices = [
+            index for index, section in enumerate(state.sections) if section.desk_id == desk.desk_id
+        ]
+        if not indices:
+            continue
+        exhibit = suite_exhibit(
+            [item_id for item_id in _desk_order(state, desk) if item_id not in state.paired],
+            state.facts,
+            state.drawn,
+        )
+        if exhibit is None:
+            continue
+        if _prints_as_feature(state.sections[indices[0] : indices[-1] + 1], exhibit):
+            # A suite that the desk printed as its own feature section is left alone: that
+            # section is the desk flow's, and the exhibit never re-ranks the editor.
+            continue
+        if _crowns_a_suite(state.sections[indices[0] : indices[-1] + 1], exhibit):
+            # A judged cast's crown is the arrangement search's choice; the exhibit does not
+            # take a crowned item out from under it.
+            continue
+        first = state.sections[indices[0]]
+        opener = tuple(
+            part for part in first.head if (part.group_id or "") == f"desk:{desk.desk_id}"
+        )
+        gap = state.style.tokens.spacing_px[2] if opener else 0
+        head = [
+            *opener,
+            *suite_head(
+                state.style,
+                state.cuts,
+                exhibit,
+                state.facts,
+                state.frame_width,
+                top_px=height_of(opener) + gap,
+                desk_id=desk.desk_id,
+            ),
+        ]
+        record_drawn(state, head)
+        spare = set(exhibit.item_ids)
+        saved = state.desk_id
+        state.desk_id = desk.desk_id
+        built: list[Section] = []
+        for index, section in enumerate(state.sections):
+            if index == indices[0]:
+                built.append(
+                    make_section(
+                        state,
+                        name="exhibit",
+                        section_id="exhibit",
+                        items=(),
+                        head=tuple(head),
+                        finding=exhibit.reason(),
+                    )
+                )
+            if section.desk_id == desk.desk_id:
+                section = _without(section, spare)
+                if index == indices[0] and opener:
+                    section = replace(
+                        section, head=tuple(part for part in section.head if part not in opener)
+                    )
+            built.append(section)
+        state.desk_id = saved
+        state.sections[:] = built
+
+
+def _desk_order(state: Built, desk: DeskPlan) -> list[str]:
+    """Every item the desk owns, in the plan's reading order, once each."""
+    owned = set(desk.item_ids)
+    order = [*state.plan.order, *owned]
+    seen: set[str] = set()
+    out: list[str] = []
+    for item_id in order:
+        if item_id in owned and item_id not in seen and item_id in state.facts:
+            seen.add(item_id)
+            out.append(item_id)
+    return out
+
+
+def _prints_as_feature(sections: Sequence[Section], exhibit: Exhibit) -> bool:
+    """Whether the desk printed one of the suite's items as its own feature section."""
+    ids = set(exhibit.item_ids)
+    return any(ids.intersection(section.features) for section in sections)
+
+
+def _crowns_a_suite(sections: Sequence[Section], exhibit: Exhibit) -> bool:
+    """Whether the arrangement search crowned one of the suite's items on this desk."""
+    ids = set(exhibit.item_ids)
+    for section in sections:
+        crowns = getattr(section.pages, "crowns", None)
+        if crowns and ids.intersection(crowns.values()):
+            return True
+    return False
+
+
+def _without(section: Section, ids: set[str]) -> Section:
+    """The section without the suite's items: its pages, its rows and a rundown's groups."""
+    pages = section.pages
+    if pages is not None and hasattr(pages, "ids"):
+        # `Section.pages` states the compositor as `object` (this module builds sections and
+        # does not compose pages), so the one field read here is named by the guard above.
+        pages = replace(pages, ids=tuple(one for one in pages.ids if one not in ids))  # type: ignore[arg-type]
+    groups = tuple(
+        replace(group, rows=tuple(row for row in group.rows if row.item_id not in ids))
+        for group in section.groups
+    )
+    return replace(
+        section,
+        pages=pages,
+        groups=groups,
+        items=tuple(item for item in section.items if item.item_id not in ids),
+    )

@@ -32,7 +32,8 @@ from app.curated.contracts.facts import ItemFacts, Picture, has_still
 from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.typeset import Cut
 
-from .blocks import BlockContext, Part, aspect_of, height_of, render
+from .block_layout import height_of, render
+from .blocks import BlockContext, Part, aspect_of
 from .errors import ExhibitPlateTooTall
 from .leadhead import Note, head_parts, lead_head
 from .pieces import item_words, length_label, src_key

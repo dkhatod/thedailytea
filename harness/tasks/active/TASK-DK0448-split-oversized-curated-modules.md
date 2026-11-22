@@ -4,11 +4,11 @@ title: "Split oversized curated modules"
 owner: "Dhruv Khatod"
 branch: ""
 base: "e9bf68e990be6b0124e539322d0868b6530e3add"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: READY_FOR_REVIEW
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-DK0426"]        # e.g. ["TASK-041"]
 created: "2026-11-21"
-updated: "2026-11-21"
+updated: "2026-11-22"
 ---
 
 ## Goal
@@ -53,8 +53,10 @@ Spec: `docs/adr/0088-amendment-10-the-edited-paper.md`. Plan and order: `harness
 ## Progress
 
 - 2026-11-21: Created from the r11 edited-paper plan after the r10 draft review. Not started.
+- 2026-11-22: Split lane extracted 7 modules (byte-identical plans). OakNova finished the interrupted `comparable_words` rename, removed 45 duplicate definitions left in `body.py`, re-proved byte identity and ran the gates in a clean worktree. Lesson captured (bf84303c).
 
 ## Recall
+### 2026-11-21T22:39:05+00:00 composition: RULE-006, INBOX, INBOX, INBOX, INBOX
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
@@ -62,6 +64,8 @@ Spec: `docs/adr/0088-amendment-10-the-edited-paper.md`. Plan and order: `harness
 
 - `docs/adr/0088-amendment-10-the-edited-paper.md`
 - `harness-local/agent-workflow/r11-edited-paper-plan.md`
+- `harness-local/agent-workflow/evidence/r11-split/` (snapshot scripts, before/after hashes, handoff)
+- New modules: `facts/body_chrome.py`, `facts/body_summary.py`, `flow/block_layout.py`, `flow/desk_words.py`, `flow/preview_cut.py`, `flow/section_exhibits.py`, `flow/section_types.py`
 
 ## Claims
 <!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even
@@ -71,7 +75,11 @@ Spec: `docs/adr/0088-amendment-10-the-edited-paper.md`. Plan and order: `harness
 
 | claim | probe | result | not proved |
 |---|---|---|---|
-| <one sentence a reader would recognise> | `<exact command>` or `path/to/artifact.json` -> `<field>` | <the number or the pass count> | <what this does not cover> |
+| The split changes no printed plan | `snapshot.py` + `fixtures.py` in `evidence/r11-split/`, run on the final tree, SHA-256 vs `before/`, `fixture-before/` | 36/36 corpus files (72 plans: 18 days x 2 Looks x 2 frames) and 16/16 fixture files (32 plans) identical | Plans outside the corpus and fixtures; rendering |
+| Each of sections, body and blocks now has one job and is under the 700-line ceiling | `wc -l`; AST name comparison between each old module and its new modules | sections 668, body 523, blocks 526; no top-level name shared between an old module and its extractions | Cohesion inside `sections.py` beyond the moved helpers |
+| No duplicate definitions remain | AST compare of `body.py` vs `body_chrome.py`/`body_summary.py` | The Split lane had left 45 identical duplicates in `body.py`; OakNova removed them (975 -> 523 lines) | - |
+| Fast gate passes | `make verify-fast` in a clean worktree (HEAD + this diff, no other lanes' files), isolated Postgres | ruff, pyrefly 0 errors, lint-imports 13 kept, check_sizes pass, 3003 passed / 9 skipped / 11 xfailed; svelte-check 0 errors in the main tree (frontend unchanged; the worktree's symlinked node_modules lacked generated `$types`) | - |
+| Slow suite | `pytest backend/tests -m slow -n 3 --dist loadfile -p no:randomly` in the same worktree | 572 passed, 2 failed. Fixed here: `test_edition_plan_api` expected schema "1" since r10's v2 (10/10 pass after). Not fixed: `test_generate_now_db` expects the legacy composer's display units; it predates this split and is filed as a follow-up | `test_generate_now_db` |
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran
@@ -90,8 +98,8 @@ Spec: `docs/adr/0088-amendment-10-the-edited-paper.md`. Plan and order: `harness
 - none
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
+- **Current state:** READY_FOR_REVIEW; three oversized curated modules split with byte-identical plans.
+- **Next action:** owner review; follow-up for the stale `test_generate_now_db` slow test.
 - **PR:**
 - **Merge commit:**
 

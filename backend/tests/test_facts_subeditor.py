@@ -18,7 +18,8 @@ from __future__ import annotations
 import pytest
 
 from app.curated.facts import build_facts
-from app.curated.facts.body import cleaned, deck, dedeck
+from app.curated.facts.body import cleaned
+from app.curated.facts.body_summary import deck, dedeck
 from app.curated.facts.pictures import sized
 from app.curated.facts.titles import same_display_name, trim_title
 from app.curated.facts.types import StoredVersion

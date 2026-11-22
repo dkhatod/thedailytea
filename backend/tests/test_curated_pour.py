@@ -19,7 +19,7 @@ from app.curated.flow.columns import Item
 from app.curated.flow.pieces import box_of, gap
 from app.curated.flow.plan import Edition
 from app.curated.flow.pour import Poured, pour
-from app.curated.flow.sections import Section, SectionGroup
+from app.curated.flow.section_types import Section, SectionGroup
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
 from tests.curated_fixture import EDITIONS, load_editions, load_facts

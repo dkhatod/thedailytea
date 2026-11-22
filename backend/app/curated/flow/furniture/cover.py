@@ -19,7 +19,8 @@ from app.curated.contracts.page_plan import Page
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from ..blocks import Part, aspect_of, height_of
+from ..block_layout import height_of
+from ..blocks import Part, aspect_of
 from ..desks import has_still
 from ..pairing import pairing_items
 from ..pieces import item_words, src_key

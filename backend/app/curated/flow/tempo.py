@@ -14,7 +14,7 @@ from dataclasses import replace
 
 from .columns import Item
 from .notices import SECTION_NOTICES
-from .sections import Section
+from .section_types import Section
 
 #: The page fit record a yielding run leaves (`Page.fit`).
 TEMPO_YIELD = "fit.tempo_yield"

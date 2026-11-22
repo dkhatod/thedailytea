@@ -20,7 +20,8 @@ from app.curated.contracts.style import ColumnItem, Style, TypeScale
 from app.curated.contracts.titles import title_key
 from app.curated.typeset import Cut
 
-from .blocks import BlockContext, Part, height_of, render
+from .block_layout import height_of, render
+from .blocks import BlockContext, Part
 from .columns import Item
 from .errors import FlowError
 

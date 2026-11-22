@@ -23,7 +23,8 @@ import pytest
 
 from app.curated.contracts.editorial import EditorialPlan, Extent
 from app.curated.contracts.facts import When
-from app.curated.flow.blocks import BlockContext, height_of, render
+from app.curated.flow.block_layout import height_of, render
+from app.curated.flow.blocks import BlockContext
 from app.curated.flow.book import cuts_for
 from app.curated.flow.errors import FlowError
 from app.curated.flow.furniture import (
@@ -49,7 +50,6 @@ if TYPE_CHECKING:
 
 STYLE = load_style()
 FRAME = STYLE.frames[0]
-
 
 CUTS = cuts_for(STYLE)
 

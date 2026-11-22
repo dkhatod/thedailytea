@@ -20,7 +20,8 @@ import pytest
 
 from app.curated.contracts.facts import ItemFacts
 from app.curated.dev.review import build_real_bundles, real_day_plans
-from app.curated.flow.blocks import BlockContext, Part, render
+from app.curated.flow.block_layout import render
+from app.curated.flow.blocks import BlockContext, Part
 from app.curated.flow.book import RUNNING_HEAD_GROUP
 from app.curated.flow.pieces import item_words
 from app.curated.styles import load_style

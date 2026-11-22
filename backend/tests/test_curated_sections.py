@@ -1,8 +1,6 @@
 """The edition as sections: page kit §7.2's list, before anything is poured.
 
-These tests read the sections a build produces and check the properties the pour and the
-critic rely on: the lead first, every feature printed once, notes numbered through the
-edition in page order, the rundown holding only what no feature and no pairing print.
+Checks: lead first, features once, notes ordered, and only unused items in the rundown.
 """
 
 from __future__ import annotations
@@ -17,6 +15,7 @@ from app.curated.contracts.editorial import EditorialPlan
 from app.curated.flow import sections
 from app.curated.flow.errors import FlowError
 from app.curated.flow.pieces import body_items
+from app.curated.flow.section_types import Section
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
@@ -34,7 +33,7 @@ def _plan(edition: str) -> EditorialPlan:
     return next(p for p in load_editions() if p.edition_id == EDITIONS[edition])
 
 
-def build(edition: str = "reading") -> list[sections.Section]:
+def build(edition: str = "reading") -> list[Section]:
     """The edition's sections in the a4 frame: 646 px of content, two 306 px columns."""
     style = load_style()
     frame = next(one for one in style.frames if one.frame_id == "a4")
@@ -118,7 +117,8 @@ def test_a_notice_s_head_states_the_marks_of_its_series(edition: str) -> None:
     counts: the reader needs both the filled marks and the total, and they come from the
     episode's facts, never from a style (the owner's decision of 15 November).
     """
-    from app.curated.flow.blocks import BlockContext, render
+    from app.curated.flow.block_layout import render
+    from app.curated.flow.blocks import BlockContext
     from app.curated.flow.furniture.words import previously_words
     from app.curated.flow.pieces import item_words
 
@@ -331,7 +331,7 @@ def test_the_mixed_stream_holds_short_articles_and_previews() -> None:
     assert len(printed) >= 2, printed
 
 
-def _items(section: sections.Section) -> list[Any]:
+def _items(section: Section) -> list[Any]:
     return list(section.items)
 
 

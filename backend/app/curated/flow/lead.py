@@ -16,7 +16,8 @@ from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Frame, SectionDef, Style
 from app.curated.typeset import Cut
 
-from .blocks import BlockContext, render
+from .block_layout import render
+from .blocks import BlockContext
 from .errors import FlowError
 from .pages import Edition, place
 from .pieces import body_items, item_words

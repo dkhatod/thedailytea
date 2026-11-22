@@ -21,7 +21,8 @@ from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
-from .blocks import BlockContext, Part, aspect_of, height_of, render
+from .block_layout import height_of, render
+from .blocks import BlockContext, Part, aspect_of
 from .columns import Item
 from .errors import FlowError
 from .furniture.words import previously_words

@@ -84,7 +84,8 @@ def test_a_frame_scales_the_text_faces_and_the_display_faces() -> None:
     head and one body with the frame's scale.
     """
     from app.curated.contracts.style import TypeScale
-    from app.curated.flow.blocks import BlockContext, render
+    from app.curated.flow.block_layout import render
+    from app.curated.flow.blocks import BlockContext
     from app.curated.flow.pieces import body_items, item_words
 
     edition = next(e for e in load_editions() if e.edition_id == EDITIONS["reading"])

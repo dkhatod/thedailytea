@@ -17,7 +17,8 @@ from __future__ import annotations
 import pytest
 
 from app.curated.contracts.style import Glue, Primitive
-from app.curated.flow.blocks import BlockContext, Part, height_of, render
+from app.curated.flow.block_layout import height_of, render
+from app.curated.flow.blocks import BlockContext, Part
 from app.curated.flow.book import cuts_for
 from app.curated.styles import load_style
 

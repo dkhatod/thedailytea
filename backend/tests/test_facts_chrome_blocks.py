@@ -21,9 +21,9 @@ from app.curated.facts.body import (
     _list_removal,
     _one_block,
     cleaned,
-    page_chrome,
     without_furniture,
 )
+from app.curated.facts.body_chrome import page_chrome
 
 ROOT = Path(__file__).resolve().parents[2]
 CORPUS = ROOT / "harness-local" / "corpus" / "real"

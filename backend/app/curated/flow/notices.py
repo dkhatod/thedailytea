@@ -22,7 +22,8 @@ from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.style import Style
 from app.curated.typeset import Cut
 
-from .blocks import BlockContext, Part, aspect_of, render
+from .block_layout import render
+from .blocks import BlockContext, Part, aspect_of
 from .columns import Item
 from .desks import has_still
 from .errors import FlowError

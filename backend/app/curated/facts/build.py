@@ -37,7 +37,8 @@ from app.curated.contracts.facts import (
 )
 
 from .adapters import ADAPTERS, generic
-from .body import alts_of, brief, deck, dedeck, without_furniture
+from .body import alts_of, without_furniture
+from .body_summary import brief, deck, dedeck
 from .clean import prose
 from .pictures import card_picture, is_beacon, is_furniture_alt, is_source_chrome_picture
 from .titles import creator_id, trim_title

@@ -12,7 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from app.curated.flow.blocks import BlockContext, height_of, render
+from app.curated.flow.block_layout import height_of, render
+from app.curated.flow.blocks import BlockContext
 from app.curated.styles import load_style
 from tests.test_curated_block_heights import cuts
 

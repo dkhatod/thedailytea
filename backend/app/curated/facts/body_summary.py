@@ -1,0 +1,198 @@
+"""Choose and deduplicate the source summary and deck."""
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from app.curated.contracts.facts import BodyBlock
+
+from .body import comparable_words
+from .body_chrome import page_chrome, polluted
+from .clean import chrome_kind, promotion_kind, prose
+from .words import block_words
+
+_PROSE = frozenset({"paragraph", "heading", "quote", "code"})
+
+
+def deck(summary: str, blocks: list[BodyBlock]) -> str | None:
+    """The source's summary, as the deck the paper prints above the body.
+
+    A summary that is the page's frame is no summary: on live 2026-11-16 a feed handed
+    "<title> - Ars Technica Skip to content Ars Technica home Sections Forum Subscribe
+    Search" as its description, and the paper printed it as the italic deck.
+    """
+    text = " ".join(prose(summary).split())
+    if not text or page_chrome(text) or polluted(text):
+        return None
+    return text
+
+
+def dedeck(blocks: list[BodyBlock], deck_text: str | None) -> list[BodyBlock]:
+    """The body with the deck's own words taken off its first paragraph.
+
+    A source hands its summary as the deck and opens the copy with the same sentence, so
+    printing both says it twice (the mixed mockup: "Audrey Hobert: The Art of Observation",
+    "Against Against Handover"). The deck prints and the excerpt starts after it. No word is
+    lost, so nothing is recorded: every word still prints, once.
+
+    The comparison is on words as a reader sees them, so a hyphen on one side of a line
+    break is not a difference ("co-writing" and "co writing" are two words both ways).
+    """
+    if not deck_text or not blocks:
+        return blocks
+    wanted = comparable_words(deck_text).split()
+    first = blocks[0]
+    if not wanted or first.kind != "paragraph":
+        return blocks
+    said = comparable_words(first.text).split()
+    if len(said) < len(wanted):
+        return blocks[1:] if said == wanted[: len(said)] else blocks
+    if said[: len(wanted)] != wanted:
+        return blocks
+    rest = _after_words(first.text, len(wanted))
+    if not rest or page_chrome(rest) or promotion_kind(rest) is not None:
+        # What is left after the deck is the page's own line ("… share it in our newsletter"):
+        # the deck prints the words, and the plug does not.
+        return blocks[1:]
+    remainder = BodyBlock(kind="paragraph", text=rest, words=block_words("paragraph", rest, []))
+    return [remainder, *blocks[1:]]
+
+
+def _after_words(text: str, count: int) -> str:
+    """The text after its first `count` words as a reader counts them, or "" when none left."""
+    seen = 0
+    for index, word in enumerate(text.split()):
+        seen += len(comparable_words(word).split())
+        if seen >= count:
+            return " ".join(text.split()[index + 1 :]).lstrip(" \t,;:-\u2013\u2014|")
+    return ""
+
+
+BRIEF_MAX_CHARS = 160
+
+
+BRIEF_MIN_WORDS = 5
+
+
+BRIEF_PARAGRAPHS = 3
+
+
+BRIEF_LABELS: tuple[str, ...] = (
+    "continue reading",
+    "read more",
+    "read the full story",
+    "read the full article",
+    "read full article",
+    "the full story",
+)
+
+
+def brief(summary: str, title: str, blocks: list[BodyBlock]) -> str | None:
+    """The one line a briefing row prints, or `None` when the source offers nothing honest.
+
+    A desk page prints a row as title, one line, source (the sections paper). The line is
+    the source's own summary when it states one, and the body's first real paragraph
+    otherwise — never the page's furniture, never the title again, and never a wrapper's
+    "Continue reading". It is **cut, not written**: the longest whole sentence within
+    `BRIEF_MAX_CHARS`, or a word boundary and an ellipsis.
+    """
+    for candidate in (summary, *_paragraphs(blocks)):
+        line = _brief_line(candidate, title)
+        if line is not None:
+            return line
+    return None
+
+
+def _brief_line(candidate: str, title: str) -> str | None:
+    """One candidate as a printable line, or `None` when it is empty, chrome, or the title."""
+    flat = " ".join(prose(candidate).split())
+    flat = _without_labels(flat)
+    flat = _without_title(flat, title)
+    if not flat or polluted(flat):
+        return None
+    if chrome_kind(flat) is not None or promotion_kind(flat) is not None or page_chrome(flat):
+        return None
+    if len(flat.split()) < BRIEF_MIN_WORDS:
+        return None
+    return _cut(flat)
+
+
+def _without_title(text: str, title: str) -> str:
+    """The text with the title taken off its front: a row prints the title once, above it.
+
+    Sources repeat their own headline in the summary (a Substack description, a Hacker News
+    entry), and the row would then print it twice.
+    """
+    key = comparable_words(title)
+    if not key:
+        return text
+    comparable = comparable_words(text)
+    if not comparable.startswith(key):
+        return text
+    # Walk the original text until as many words as the title holds have gone by. Words are
+    # counted the way `comparable_words` counts them, so an apostrophe does not add one.
+    wanted = len(key.split())
+    seen = 0
+    for index, word in enumerate(text.split()):
+        seen += len(comparable_words(word).split())
+        if seen >= wanted:
+            return _TRIM_START.sub("", " ".join(text.split()[index + 1 :])).strip()
+    return ""
+
+
+_TRIM_START = re.compile(r"^[\s|:\u2013\u2014\-,.;!?]+")
+
+
+_TRIM_END = re.compile(r"[\s|:\u2013\u2014\-,;]+$")
+
+
+def _without_labels(text: str) -> str:
+    """The text without a wrapper's label at its end ("… Continue reading")."""
+    low = text.casefold().rstrip(" .!?\u2026")
+    for label in BRIEF_LABELS:
+        if low.endswith(label):
+            return _TRIM_END.sub("", text[: len(text) - len(label)])
+    return text
+
+
+def _cut(text: str) -> str | None:
+    """The text at its last sentence end within the limit, else at a word end with `…`."""
+    if len(text) <= BRIEF_MAX_CHARS:
+        return text
+    window = text[: BRIEF_MAX_CHARS + 1]
+    ends = [window.rfind(stop) for stop in (". ", "! ", "? ", "\u2026 ")]
+    best = max(ends)
+    if best > 0:
+        line = text[: best + 1].strip()
+        return line or None
+    space = text.rfind(" ", 0, BRIEF_MAX_CHARS)
+    if space <= 0:
+        return None
+    return _TRIM_END.sub("", text[:space]) + "\u2026"
+
+
+def _paragraphs(blocks: list[BodyBlock]) -> list[str]:
+    """The body's first real paragraphs, in order: copy, not headings or lists.
+
+    More than one because a page prints its own masthead as the body's first paragraph
+    ("The VergeThe Verge logo."): the line a row can print is usually two or three
+    paragraphs in, and a source with nothing honest there still gets no line.
+    """
+    found = [block.text for block in blocks if block.kind == "paragraph" and block.text.strip()]
+    return found[:BRIEF_PARAGRAPHS]
+
+
+def summary_of(payload: Any) -> str:
+    """`payload.summary` as a string: the source's own card copy, or nothing."""
+    value = payload.get("summary") if isinstance(payload, dict) else None
+    return value if isinstance(value, str) else ""
+
+
+def _opening(blocks: list[BodyBlock]) -> str:
+    """The first words the body prints, normalised the way a deck is."""
+    for block in blocks:
+        if block.kind in _PROSE and block.text.strip():
+            return " ".join(block.text.split())
+        if block.kind == "list" and block.items:
+            return " ".join(" ".join(block.items).split())
+    return ""

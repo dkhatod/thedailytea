@@ -19,6 +19,7 @@ from app.curated.contracts.editorial import DeskPlan, EditorialPlan
 from app.curated.contracts.facts import ItemFacts, Length, Picture
 from app.curated.flow import sections
 from app.curated.flow.program import MARQUEE_ASPECT, TYPE_BLOCK, marquee_block
+from app.curated.flow.section_types import Section
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
 from tests.test_curated_critic_fixture import editorial_of, facts_of
@@ -90,7 +91,7 @@ def _paper(
     return plan.model_copy(update={"desks": desks}), facts_of_items
 
 
-def _built(plan: EditorialPlan, facts: dict[str, ItemFacts]) -> list[sections.Section]:
+def _built(plan: EditorialPlan, facts: dict[str, ItemFacts]) -> list[Section]:
     return sections.build(
         STYLE,
         plan,
@@ -102,7 +103,7 @@ def _built(plan: EditorialPlan, facts: dict[str, ItemFacts]) -> list[sections.Se
     )
 
 
-def _program(built: list[sections.Section]) -> list[sections.Section]:
+def _program(built: list[Section]) -> list[Section]:
     """The Watching desk's own sections, in the order it prints them."""
     return [one for one in built if one.desk_id == "watching" and one.section_id == "watch_grid"]
 
@@ -115,7 +116,7 @@ def _words(part) -> str:
     return " ".join(line.text for line in part.lines)
 
 
-def _rows(built: list[sections.Section]) -> list:
+def _rows(built: list[Section]) -> list:
     """The slate's rows: every program item that is not the marquee."""
     program = _program(built)
     marquee = program[0].items[0] if program and program[0].items else None

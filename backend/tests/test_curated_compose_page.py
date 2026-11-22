@@ -19,7 +19,8 @@ from app.curated.contracts.editorial import EditorialPlan, Feature
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Page
 from app.curated.critic.fill import cell_holes
-from app.curated.flow.blocks import BlockContext, render
+from app.curated.flow.block_layout import render
+from app.curated.flow.blocks import BlockContext
 from app.curated.flow.book import cuts_for
 from app.curated.flow.compose_page import BAND_LINES, PageFiller
 from app.curated.flow.desks import has_still

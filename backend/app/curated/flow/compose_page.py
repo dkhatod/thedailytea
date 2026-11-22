@@ -16,8 +16,7 @@ The page is handed to the pour as **one item** whose height is the room it took.
 places it atomically in the section that belongs to the desk, so the desk keeps its place in
 the reading order, the page numbers still come from the pour, and a page can never be split.
 
-The search is bounded by the caller: a department tries the templates its material can fill,
-and `arrange.py`'s judge keeps the best paper. Nothing here scores or draws type.
+The caller bounds template search; `arrange.py` judges. Nothing here scores or draws type.
 """
 
 from __future__ import annotations
@@ -30,7 +29,8 @@ from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
 from . import spine
-from .blocks import Part, height_of, render
+from .block_layout import height_of, render
+from .blocks import Part
 from .columns import Item
 from .desks import has_still
 from .pieces import box_of, item_words, quote_of, src_key

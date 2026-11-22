@@ -19,15 +19,9 @@ from pathlib import Path
 import pytest
 
 from app.curated.contracts.facts import Picture
-from app.curated.facts.body import (
-    Body,
-    _list_removal,
-    _one_block,
-    cleaned,
-    deck,
-    page_chrome,
-    without_furniture,
-)
+from app.curated.facts.body import Body, _list_removal, _one_block, cleaned, without_furniture
+from app.curated.facts.body_chrome import page_chrome
+from app.curated.facts.body_summary import deck
 from app.curated.facts.pictures import is_author_portrait, same_photograph
 
 ROOT_EVIDENCE = (

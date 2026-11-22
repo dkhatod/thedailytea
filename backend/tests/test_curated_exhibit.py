@@ -18,6 +18,7 @@ from app.curated.flow import sections
 from app.curated.flow.book import compose
 from app.curated.flow.exhibit import suite_exhibit, suite_head
 from app.curated.flow.pieces import src_key
+from app.curated.flow.section_types import Section
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
@@ -39,7 +40,7 @@ def _picture(n: int) -> Picture:
     return Picture(url=f"https://example.com/exhibit-{n}.jpg", px_w=1200, px_h=800, aspect="3:2")
 
 
-def _built(edition: str, facts) -> list[sections.Section]:
+def _built(edition: str, facts) -> list[Section]:
     return sections.build(
         STYLE,
         _plan(edition),

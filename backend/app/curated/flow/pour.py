@@ -22,7 +22,8 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
 from . import compose_page, paging
-from .blocks import Part, height_of
+from .block_layout import height_of
+from .blocks import Part
 from .columns import Item, fill_column
 from .crown import CrownedFiller
 from .driver import drive
@@ -32,7 +33,7 @@ from .head_split import head_pages
 from .pieces import gap
 from .plan import Edition
 from .pour_membership import _feature_printed, _rows_left, _rundown_row_id
-from .sections import Section
+from .section_types import Section
 from .tempo import TEMPO_YIELD, held_over
 from .write import column_primitives, head_primitives, rule_primitive
 

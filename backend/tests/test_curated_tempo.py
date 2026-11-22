@@ -58,7 +58,7 @@ def test_a_wrapped_title_rejoins_at_its_hyphen() -> None:
 
 
 def test_tempo_never_yields_across_a_desk_boundary() -> None:
-    from app.curated.flow.sections import Section
+    from app.curated.flow.section_types import Section
     from app.curated.flow.tempo import waiting_after
 
     notices = Section(name="news", section_id="notices", items=(), desk_id="news")

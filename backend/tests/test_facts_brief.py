@@ -16,7 +16,8 @@ from pathlib import Path
 import pytest
 
 from app.curated.facts import build_facts
-from app.curated.facts.body import BRIEF_LABELS, BRIEF_MAX_CHARS, brief, cleaned
+from app.curated.facts.body import cleaned
+from app.curated.facts.body_summary import BRIEF_LABELS, BRIEF_MAX_CHARS, brief
 from app.curated.facts.types import StoredVersion
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -133,15 +134,17 @@ def _facts(path: Path) -> list:
 
 @pytest.mark.parametrize("path", _days(), ids=lambda path: path.stem)
 def test_no_real_line_is_its_title_chrome_or_too_long(path: Path) -> None:
-    from app.curated.facts.body import _comparable
+    from app.curated.facts.body import comparable_words
 
     for facts in _facts(path):
         line = facts.brief
         if line is None:
             continue
         assert len(line) <= BRIEF_MAX_CHARS, f"{path.stem}: {len(line)} chars"
-        assert _comparable(line) != _comparable(facts.title), f"{path.stem}: the title again"
-        assert not _comparable(line).startswith(_comparable(facts.title)), path.stem
+        assert comparable_words(line) != comparable_words(facts.title), (
+            f"{path.stem}: the title again"
+        )
+        assert not comparable_words(line).startswith(comparable_words(facts.title)), path.stem
         low = line.casefold()
         assert "\u00a9" not in low and "all rights reserved" not in low, path.stem
         assert "loading comments" not in low, path.stem

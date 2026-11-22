@@ -13,7 +13,8 @@ from dataclasses import replace
 
 from app.curated.contracts.style import Frame, Style
 
-from ..blocks import Part, height_of
+from ..block_layout import height_of
+from ..blocks import Part
 from .head import PageBox
 
 

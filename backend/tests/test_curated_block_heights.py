@@ -21,7 +21,8 @@ from typing import Any
 import pytest
 
 from app.curated.contracts.facts import ItemFacts
-from app.curated.flow.blocks import BlockContext, height_of, render
+from app.curated.flow.block_layout import height_of, render
+from app.curated.flow.blocks import BlockContext
 from app.curated.flow.pieces import length_label
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut

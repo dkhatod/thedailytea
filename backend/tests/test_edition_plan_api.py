@@ -18,6 +18,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import tokens
+from app.curated.contracts.common import SCHEMA_VERSION
 from app.db import Database
 from app.main import create_app
 from app.services.compose import ComposeService
@@ -126,9 +127,9 @@ async def test_the_plan_route_returns_one_frame_of_a_curated_edition(
     body = response.json()
     assert body["edition_id"] == str(edition_id)
     assert body["frame_id"] == "a4"
-    assert body["schema_version"] == "1"
+    assert body["schema_version"] == SCHEMA_VERSION
     plan = body["page_plan"]
-    assert plan["schema_version"] == "1"
+    assert plan["schema_version"] == SCHEMA_VERSION
     assert plan["provenance"]["engine"] == "curated"
     assert plan["pages"], "a plan with no page is not a plan"
     assert response.headers["ETag"], "an immutable read answers with an ETag"

@@ -24,6 +24,7 @@ from . import program, templates
 from .columns import Item
 from .compose_page import PageFiller
 from .crown import CrownedFiller
+from .desk_words import section_id
 from .desks import (
     DESK_BLOCK_PX,
     ROWS_ACROSS,
@@ -37,22 +38,11 @@ from .desks import rows as desk_rows
 from .errors import FlowError
 from .pieces import block_item, item_words
 from .row import meta_words
-from .sections import (
-    SECTION_ARTICLE,
-    _article,
-    _Built,
-    _flush_notices,
-    _lead,
-    _mixed,
-    _notices,
-    _ordered,
-    _place,
-    _section,
-    _section_id,
-)
+from .section_types import SECTION_ARTICLE, Built, make_section
+from .sections import _article, _flush_notices, _lead, _mixed, _notices, _ordered, _place
 
 
-def build_desks(state: _Built) -> None:
+def build_desks(state: Built) -> None:
     """Every desk of the plan, in the order it gives, each in its own format (§8.0).
 
     A desk prints its front, then what it owns: its features by the style's section rules, its
@@ -151,7 +141,7 @@ def build_desks(state: _Built) -> None:
     state.desk_id = None
 
 
-def _drop_tail(state: _Built, desk: DeskPlan, *, lines: int, start: int) -> None:
+def _drop_tail(state: Built, desk: DeskPlan, *, lines: int, start: int) -> None:
     """A composed desk's `source, n more` line is not given a page of its own.
 
     The line is true, but one row does not make a page: on the live day it opened a4 page 11
@@ -162,7 +152,7 @@ def _drop_tail(state: _Built, desk: DeskPlan, *, lines: int, start: int) -> None
     if len(state.sections) == start:
         return
     state.sections.append(
-        _section(
+        make_section(
             state,
             name=desk.format,
             section_id=desk.format,
@@ -177,7 +167,7 @@ def _drop_tail(state: _Built, desk: DeskPlan, *, lines: int, start: int) -> None
     )
 
 
-def _watch_program(state: _Built, desk: DeskPlan, ids: list[str], *, stage: bool) -> None:
+def _watch_program(state: Built, desk: DeskPlan, ids: list[str], *, stage: bool) -> None:
     """The Screening Room: the marquee section, then the numbered program slate (§14.6, r10).
 
     Two sections, because they are two shapes: the marquee opens a page of its own on the Look's
@@ -202,7 +192,7 @@ def _watch_program(state: _Built, desk: DeskPlan, ids: list[str], *, stage: bool
         shown = [one for one in ids if one != lead.item_id]
         state.sections.append(
             replace(
-                _section(
+                make_section(
                     state,
                     name=desk.format,
                     section_id=desk.format,
@@ -236,7 +226,7 @@ def _watch_program(state: _Built, desk: DeskPlan, ids: list[str], *, stage: bool
     state.returned = [one for one in state.returned if one not in printed]
 
 
-def _stages(state: _Built, desk: DeskPlan) -> bool:
+def _stages(state: Built, desk: DeskPlan) -> bool:
     """Whether this desk's marquee page carries the edition's one interior stage.
 
     A stage is a page drawn on the Look's ground, so it is never the paper's last page: beside
@@ -249,7 +239,7 @@ def _stages(state: _Built, desk: DeskPlan) -> bool:
     return bool(printed) and printed[-1] != desk.desk_id
 
 
-def _across(state: _Built, desk: DeskPlan) -> int:
+def _across(state: Built, desk: DeskPlan) -> int:
     """How many cells a row holds in this frame: never more than the page can keep legible.
 
     A phone is one 342 px column: three cells would be 103 px wide and a word would not fit.
@@ -265,7 +255,7 @@ def _across(state: _Built, desk: DeskPlan) -> int:
 MODULE_ARRANGEMENTS = ("brief_columns", "hero_rows", "digest_columns")
 
 
-def _module(state: _Built, desk: DeskPlan, ids: list[str]) -> tuple[Item | None, list[str]]:
+def _module(state: Built, desk: DeskPlan, ids: list[str]) -> tuple[Item | None, list[str]]:
     """The one dominant piece a department opens with, and the items left for its rows.
 
     Watching opens on a hero still (`watch-hero`), and any other department opens on its first
@@ -297,7 +287,7 @@ def _module(state: _Built, desk: DeskPlan, ids: list[str]) -> tuple[Item | None,
     return None, ids
 
 
-def _desk_item_ids(state: _Built, desk: DeskPlan) -> list[str]:
+def _desk_item_ids(state: Built, desk: DeskPlan) -> list[str]:
     """Every item the desk owns, in the plan's reading order, once each."""
     order = [*state.plan.order, *desk.item_ids]
     seen: set[str] = set()
@@ -309,12 +299,12 @@ def _desk_item_ids(state: _Built, desk: DeskPlan) -> list[str]:
     return out
 
 
-def _append_rows(state: _Built, desk: DeskPlan, items: list, width_px: int | None) -> None:
+def _append_rows(state: Built, desk: DeskPlan, items: list, width_px: int | None) -> None:
     """One section of the desk's own rows, in its format: the desk's items in that shape."""
     if not items:
         return
     state.sections.append(
-        _section(
+        make_section(
             state,
             name=desk.format,
             section_id=desk.format,
@@ -337,7 +327,7 @@ TEMPLATE_ORDER: dict[str, tuple[str, ...]] = {
 }
 
 
-def _composer(state: _Built, desk: DeskPlan, ids: list[str]) -> tuple[PageFiller, int]:
+def _composer(state: Built, desk: DeskPlan, ids: list[str]) -> tuple[PageFiller, int]:
     """The page compositor for one department, and the band it opens on's measured height.
 
     The order is the one the judge would try (`TEMPLATE_ORDER`), and the material decides: a
@@ -387,7 +377,7 @@ def _composer(state: _Built, desk: DeskPlan, ids: list[str]) -> tuple[PageFiller
     return filler, chosen[1]
 
 
-def _options(state: _Built, desk: DeskPlan) -> list[templates.Template]:
+def _options(state: Built, desk: DeskPlan) -> list[templates.Template]:
     """The templates this department's format offers, the searched one first.
 
     The search (`arrange.choose`) hands its winner in by desk id; it leads, so a template that
@@ -402,7 +392,7 @@ def _options(state: _Built, desk: DeskPlan) -> list[templates.Template]:
 
 
 def _append_pages(
-    state: _Built,
+    state: Built,
     desk: DeskPlan,
     filler: PageFiller,
     width_px: int,
@@ -412,7 +402,7 @@ def _append_pages(
     if filler.done:
         return
     state.sections.append(
-        _section(
+        make_section(
             state,
             name=desk.format,
             section_id=desk.format,
@@ -424,7 +414,7 @@ def _append_pages(
     )
 
 
-def _body_px(state: _Built) -> int:
+def _body_px(state: Built) -> int:
     """The page's body box: the height a template's opening band fills a share of."""
     frame = next((one for one in state.style.frames if one.content_px == state.frame_width), None)
     if frame is None:
@@ -448,7 +438,7 @@ def template_reason(template: templates.Template, height_px: int, body_px: int) 
     )
 
 
-def _open_section(state: _Built, start: int, desk: DeskPlan) -> None:
+def _open_section(state: Built, start: int, desk: DeskPlan) -> None:
     """A section's opener stands at the top of the page where the section starts (§8.0).
 
     There are no divider pages (the owner's decision of 16 November 2026): the opener is the
@@ -479,7 +469,7 @@ def _open_section(state: _Built, start: int, desk: DeskPlan) -> None:
     )
 
 
-def print_features(state: _Built, features: Sequence[Feature]) -> None:
+def print_features(state: Built, features: Sequence[Feature]) -> None:
     """Each feature printed by the section the style's rules give it, in this order."""
     for feature in features:
         item = state.facts.get(feature.item_id)
@@ -490,7 +480,7 @@ def print_features(state: _Built, features: Sequence[Feature]) -> None:
         feature_notes: list = []
         if feature.item_id == state.plan.lead:
             _lead(state, feature, item, feature_notes)
-        elif _section_id(state.style, feature, item) == SECTION_ARTICLE:
+        elif section_id(state.style, feature, item) == SECTION_ARTICLE:
             _flush_notices(state)
             _article(state, feature, item, feature_notes)
         elif not item.body:
@@ -500,7 +490,7 @@ def print_features(state: _Built, features: Sequence[Feature]) -> None:
             _mixed(state, feature, item, feature_notes)
 
 
-def desk_groups(state: _Built, desk: DeskPlan) -> list[tuple[str, list[str]]]:
+def desk_groups(state: Built, desk: DeskPlan) -> list[tuple[str, list[str]]]:
     """The desk's rows, in the plan's own group order, without the items already printed.
 
     A feature prints as its section and a pairing line prints with its feature, so neither

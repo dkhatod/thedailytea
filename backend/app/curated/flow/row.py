@@ -20,7 +20,8 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
-from .blocks import BlockContext, Part, height_of, render
+from .block_layout import height_of, render
+from .blocks import BlockContext, Part
 from .columns import Item
 from .pieces import box_of, item_words
 
