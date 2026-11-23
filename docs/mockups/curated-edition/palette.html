@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Daily Tea — the accent on cream: three options</title>
+<!--
+  PALETTE OPTIONS (r11, owner request 22 November: "golden text is hard to read on white").
+
+  The problem, measured. Each Look holds ONE accent, and the Paper Look's accent #e0b26a was
+  chosen for its dark cover (5.45:1 on stock #31423a). The same accent sets small type on the
+  cream inner sheet (stock as drawn: #f2eee4), where it measures 1.69:1. Small text needs
+  4.5:1 (WCAG AA). Daylight (#9c7538 on #f2eee4) is 3.61:1 and Quiet (#777777 on #f7f4ec) is
+  4.07:1: three of the six Looks fail, all three the light-stock ones.
+
+  This file renders the same three page types the reader sees — a desk front with its head and
+  count line, the end page's numbers table, and the contents page — in three options, on the
+  Paper Look's dark cover, its cream inner sheet, and the Daylight inner sheet. Every colour is
+  the one the option would ship; every ratio printed below a page is computed from those hexes
+  (harness-local/agent-workflow/evidence/palette/contrast.py), not estimated.
+  Text is fictional; no corpus words. House type and page kit are mixed.html's.
+  Dev-only file: no product code links it.
+-->
+<link href="fonts.css" rel="stylesheet">
+<style>
+  :root{
+    /* the house tokens (mixed.html) */
+    --stock:#31423a; --chalk:#efe9db; --paper:#f2eee4; --ink:#1b221f;
+    --gold:#e0b26a;                 /* the Paper Look's one accent */
+    --day-accent:#9c7538;           /* the Daylight Look's accent */
+    --display:"curated-fraunces-600-opsz44",Georgia,"Times New Roman",serif;
+    --mast:"curated-fraunces-600-opsz96",Georgia,serif;
+    --text:"curated-newsreader-400-opsz16",Georgia,serif;
+    --italic:"curated-newsreader-400i-opsz16",Georgia,serif;
+    --chrome:#171b18; --stage:#cfcabe;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--stage);color:#1b221f;font-family:var(--text)}
+
+  /* ---------- dev chrome: not printed ---------- */
+  .dev{max-width:1720px;margin:0 auto;padding:40px 40px 20px;color:#20261f}
+  .dev h1{font:600 40px/1.05 var(--display);margin:0 0 6px;letter-spacing:-.01em}
+  .dev .sub{font:400 17px/1.5 var(--text);margin:0 0 18px;max-width:62em}
+  .dev .fact{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:0 0 8px}
+  .dev .fact div{background:#f6f2e8;border:1px solid #bdb7a8;border-radius:3px;padding:10px 12px;font:400 13.5px/1.45 var(--text)}
+  .dev .fact b{display:block;font:600 26px/1 var(--display);margin-bottom:4px;font-variant-numeric:tabular-nums}
+  .dev .fact .bad b{color:#8a2b1c}
+  .dev .fact .ok b{color:#2c5442}
+  .dev code{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:.92em}
+
+  /* ---------- the page: 794 × 1123, the page kit's frame ---------- */
+  .pages{display:flex;flex-wrap:wrap;gap:26px;align-items:flex-start;max-width:1720px;margin:0 auto;padding:0 40px}
+  .page{position:relative;width:794px;height:1123px;flex:0 0 auto;overflow:hidden;
+        background:var(--ground);color:var(--type)}
+  .body{position:absolute;left:74px;right:74px;top:56px;bottom:104px;display:flex;flex-direction:column;min-height:0}
+  .folio{position:absolute;left:74px;right:74px;bottom:34px;display:flex;justify-content:space-between;gap:20px;
+         font:600 11px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--folio)}
+
+  /* Each surface states its own four colours, so an option changes a token, never a rule. */
+  .page--stock{--ground:var(--stock);--type:var(--chalk);--folio:#b6b7ab;--rule:#7c8a80}
+  .page--paper{--ground:var(--paper);--type:var(--ink);--folio:#5c5f5a;--rule:#a6a294}
+  .page--day{--ground:var(--paper);--type:var(--ink);--folio:#5c5f5a;--rule:#a6a294}
+
+  /* ---------- type, by role (mixed.html's scale) ---------- */
+  .mast{font:600 88px/.94 var(--mast);letter-spacing:-.02em;margin:0}
+  .h1{font:600 52px/.99 var(--display);letter-spacing:-.014em;margin:0;text-wrap:balance}
+  .h1--s{font-size:44px}
+  .h2{font:600 30px/1.06 var(--display);margin:0;text-wrap:balance}
+  .h3{font:600 20px/1.16 var(--display);margin:0}
+  .body-p{font:400 15px/1.54 var(--text);margin:0 0 10px}
+  .byline{font:400 13.5px/1.45 var(--text);margin:0;color:var(--muted)}
+  .meta{font:400 13.5px/1.45 var(--text);margin:0;color:var(--muted)}
+  .deck{font:400 15px/1.5 var(--italic);margin:0 0 14px}
+  .lab{font:600 12px/1.2 var(--display);letter-spacing:.1em;text-transform:uppercase;margin:0;
+       color:var(--accent)}
+  .count{font:400 13px/1 var(--text);color:var(--accent);white-space:nowrap}
+  .head-desk{font:600 22px/1 var(--display);color:var(--desk-head)}
+  .kicker{font:600 30px/1.08 var(--display);margin:0;letter-spacing:-.008em;color:var(--display-accent)}
+  .sep{border-top:1px solid var(--rule);margin:14px 0}
+  .sep--strong{border-top:1px solid var(--type);opacity:.55;margin:10px 0 18px}
+
+  /* The muted ink. 62% (the reader's current strength) measures 4.34:1 on cream; 68% is 5.26:1. */
+  .page{--muted:color-mix(in srgb,var(--type) 68%,var(--ground))}
+  .page--stock{--muted:color-mix(in srgb,var(--chalk) 78%,var(--stock))}
+
+  /* ---------- cover ---------- */
+  .cover{display:flex;flex-direction:column;height:100%;justify-content:space-between;min-height:0}
+  .dateline{display:flex;justify-content:space-between;gap:16px;align-items:baseline}
+  .rows{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+  .rows li{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:12px;align-items:baseline;
+           padding:9px 0 10px;border-bottom:1px solid var(--rule);font:600 19px/1.16 var(--display)}
+  .rows .n{font:600 12.5px/1 var(--display);color:var(--accent)}
+  .rows .p{font:400 13px/1 var(--text);color:var(--muted);white-space:nowrap}
+  .deskline{font:400 13.5px/1.5 var(--text);color:var(--type)}
+  .deskline .lab{display:inline;margin-right:6px}
+
+  /* ---------- desk front ---------- */
+  .head{display:flex;align-items:baseline;gap:14px;flex:none}
+  .band{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:34px;align-items:start;margin-top:2px}
+  .art{width:100%;aspect-ratio:3/2;margin:0 0 16px;background:
+        repeating-linear-gradient(135deg,#cfc9ba 0 9px,#c3bcab 9px 18px);outline:1px solid #b3ab99;outline-offset:-1px}
+  .page--stock .art{background:repeating-linear-gradient(135deg,#3d4f46 0 9px,#33443c 9px 18px)}
+
+  .more{margin-top:26px;border-top:1px solid var(--rule)}
+  .more-h{padding:10px 0 8px}
+  .more-row{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:12px;align-items:baseline;
+            padding:10px 0 11px;border-bottom:1px solid var(--rule)}
+  .more-row .mn{font:600 12.5px/1 var(--display);color:var(--accent)}
+  .more-row .mt{font:600 17px/1.2 var(--display)}
+  .more-row .mp{font:400 12.5px/1 var(--text);color:var(--muted);white-space:nowrap}
+
+  /* ---------- end page: the numbers ---------- */
+  .numbers{width:100%;border-collapse:collapse;margin:14px 0 22px}
+  .numbers th{text-align:left;vertical-align:baseline;padding:9px 22px 10px 0;width:150px;
+              border-top:1px solid var(--rule);font:600 12px/1.2 var(--display);letter-spacing:.1em;
+              text-transform:uppercase;color:var(--accent);white-space:nowrap}
+  .numbers td{vertical-align:baseline;padding:9px 0 10px;border-top:1px solid var(--rule);font:400 15px/1.4 var(--text)}
+  .numbers tr:last-child th,.numbers tr:last-child td{border-bottom:1px solid var(--rule)}
+  .endmark{font:400 15px/1 var(--text);text-align:center;margin:auto 0 0;color:var(--muted)}
+
+  /* ---------- contents ---------- */
+  .cont{margin:4px 0 0}
+  .cont .row{display:grid;grid-template-columns:34px minmax(0,1fr) 150px 40px;gap:2px 14px;
+             padding:16px 0 17px;border-bottom:1px solid var(--rule);align-items:baseline}
+  .cont .cn{grid-row:1 / span 2;font:600 13px/1 var(--display);color:var(--accent)}
+  .cont .ct{font:600 26px/1.1 var(--display)}
+  .cont .cm{grid-column:2;font:400 13px/1.4 var(--text);color:var(--muted)}
+  .cont .cp{grid-row:1 / span 2;grid-column:4;font:600 15px/1 var(--display);color:var(--accent);
+            text-align:right;font-variant-numeric:lining-nums}
+  .quiet{font:400 13.5px/1.5 var(--text);padding:14px 0 0;border-top:1px solid var(--type);margin-top:22px;color:var(--accent)}
+  .quiteline{margin-top:18px;padding-top:0}
+  .sits{display:flex;flex-direction:column;margin-top:26px}
+  .sit{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:2px 20px;align-items:baseline;padding:13px 0 14px}
+  .sit .sn{font:600 13px/1.2 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+  .sit .sv{font:400 13.5px/1.4 var(--text);text-align:right;color:var(--type)}
+  .sit .sd{grid-column:2;font:400 13px/1.4 var(--text);color:var(--accent)}
+  .note{font:400 13px/1.5 var(--text);margin:auto 0 0;padding-top:14px;border-top:1px solid var(--type);color:var(--accent)}
+
+  /* =====================================================================================
+     OPTION A — TWO GOLDS. The accent splits by surface: the light gold stays on the dark
+     cover, and a deep gold of the same family takes the light sheet. Gold stays the rules'.
+     ===================================================================================== */
+  .opt--a .page--paper{--accent:#8a6524; --mark:var(--gold)}
+  .opt--a .page--day{--accent:#83632f; --mark:var(--day-accent)}
+  .opt--a .page--stock{--accent:var(--gold); --mark:var(--gold)}
+  .opt--a .page{--desk-head:var(--accent); --display-accent:var(--accent)}
+  .opt--a .sep{border-top-color:var(--mark)}
+
+  /* =====================================================================================
+     OPTION B — INK LABELS. Small type prints in the muted ink (5.26:1). Gold keeps display
+     type at 24 px and over, where 3:1 is the floor, and keeps the rules.
+     ===================================================================================== */
+  .opt--b .page--paper{--accent:#60635e; --mark:var(--gold); --display-accent:var(--ink)}
+  .opt--b .page--day{--accent:#60635e; --mark:var(--day-accent); --display-accent:var(--day-accent)}
+  .opt--b .page--stock{--accent:var(--gold); --mark:var(--gold); --display-accent:var(--gold)}
+  .opt--b .page{--desk-head:var(--type)}
+  .opt--b .sep{border-top-color:var(--mark)}
+  .opt--b .page--stock .kicker{color:var(--gold)}
+
+  /* =====================================================================================
+     OPTION C — GOLD DRAWN, INK READ. The accent never colours a word on cream: it becomes
+     the mark the word hangs on — a gold head rule and a gold desk square — while every word
+     is ink. The dark cover keeps gold type, because there the gold already reads at 5.45:1.
+     ===================================================================================== */
+  .opt--c .page--paper{--accent:var(--ink); --mark:var(--gold); --display-accent:var(--ink)}
+  .opt--c .page--day{--accent:var(--ink); --mark:var(--day-accent); --display-accent:var(--ink)}
+  .opt--c .page--stock{--accent:var(--gold); --mark:var(--gold); --display-accent:var(--gold)}
+  .opt--c .page{--desk-head:var(--type)}
+  .opt--c .sep{border-top-color:var(--mark)}
+  /* a desk front opens on a gold head rule and a gold square beside the desk's name */
+  .opt--c .page--paper .head,.opt--c .page--day .head{
+    padding-top:13px;border-top:2px solid var(--mark);gap:12px}
+  .opt--c .page--paper .head::before,.opt--c .page--day .head::before{
+    content:"";flex:0 0 auto;align-self:center;width:11px;height:11px;background:var(--mark)}
+  .opt--c .page--paper .count,.opt--c .page--day .count{color:var(--muted)}
+  /* the numbers table: a gold rule above each row, a gold tick before each label */
+  .opt--c .page--paper .numbers th,.opt--c .page--day .numbers th,
+  .opt--c .page--paper .numbers td,.opt--c .page--day .numbers td{border-top-color:var(--mark);border-top-width:2px}
+  .opt--c .page--paper .numbers th::before,.opt--c .page--day .numbers th::before{
+    content:"";display:inline-block;width:5px;height:5px;background:var(--mark);margin-right:9px;vertical-align:2px}
+  /* the contents: the desk's number keeps a gold tick, the number itself is ink */
+  .opt--c .page--paper .cont .cn,.opt--c .page--paper .cont .cp,
+  .opt--c .page--day .cont .cn,.opt--c .page--day .cont .cp{color:var(--ink)}
+  .opt--c .page--paper .cont .row,.opt--c .page--day .cont .row{border-bottom:2px solid var(--mark)}
+  .opt--c .page--paper .sit .sn,.opt--c .page--day .sit .sn{color:var(--ink)}
+  .opt--c .page--paper .rows .n,.opt--c .page--day .rows .n,
+  .opt--c .page--paper .more-row .mn,.opt--c .page--day .more-row .mn{color:var(--ink)}
+
+  /* ---------- one option's own block ---------- */
+  .opt{max-width:1720px;margin:0 auto;padding:56px 40px 0}
+  .opt > header{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:30px;align-items:end;
+                border-top:2px solid #20261f;padding-top:16px;margin-bottom:22px}
+  .opt h2{font:600 34px/1.06 var(--display);margin:0 0 8px;letter-spacing:-.01em}
+  .opt h2 span{font:400 18px/1.3 var(--text);color:#4a5048;letter-spacing:0;display:block;margin-top:6px}
+  .opt .ruler{font:400 14.5px/1.5 var(--text);margin:0;color:#2c322b;max-width:46em}
+  .opt .ruler b{font-weight:400;color:#7a3226}
+  .opt .cost{font:400 13.5px/1.5 var(--text);color:#3d423b;border-left:2px solid #9aa093;padding-left:12px;margin:0}
+
+  .meas{max-width:1720px;margin:20px auto 0;padding:0 40px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 34px;align-items:start}
+  table.cx{border-collapse:collapse;font:400 13px/1.4 var(--text);min-width:620px}
+  table.cx caption{text-align:left;font:600 12px/1.2 var(--display);letter-spacing:.1em;text-transform:uppercase;
+                   padding:0 0 8px;color:#3d423b}
+  table.cx th{text-align:left;font:600 11.5px/1.2 var(--display);letter-spacing:.06em;text-transform:uppercase;
+              color:#4a5048;padding:0 16px 6px 0;border-bottom:1px solid #a8a294}
+  table.cx td{padding:6px 16px 7px 0;border-bottom:1px solid #c9c3b5;vertical-align:baseline}
+  table.cx td.r{font-variant-numeric:tabular-nums;white-space:nowrap}
+  table.cx .sw{display:inline-block;width:11px;height:11px;margin-right:7px;border:1px solid #0003;vertical-align:-1px}
+  .pass{color:#2c5442;font-weight:600}
+  .fail{color:#8a2b1c;font-weight:600}
+  .trade{font:400 15px/1.6 var(--text);margin:0;color:#232922;max-width:34em}
+  .trade b{font:600 18px/1.2 var(--display);display:block;margin-bottom:6px}
+  .trade .token{display:block;margin-top:14px;font:400 12.5px/1.55 ui-monospace,"SF Mono",Menlo,monospace;
+                background:#e6e1d3;border:1px solid #bdb7a8;border-radius:3px;padding:10px 12px;white-space:pre-wrap}
+
+  /* ---------- how deep the gold should go (the owner asked to see the trade) ---------- */
+  .depths{display:flex;max-width:1720px;margin:20px auto 0;padding:0 40px;gap:0}
+  .depth{flex:1 1 0;background:var(--paper);padding:16px 22px 14px;border-right:1px solid #b3ac9c}
+  .depth:last-child{border-right:none}
+  .depth .dw{font:600 22px/1 var(--display);color:var(--dc);margin:0}
+  .depth .dc{font:400 13px/1 var(--text);color:var(--dc);margin:3px 0 0}
+  .depth .dn{font:400 12.5px/1.4 var(--text);color:#4a5048;margin:10px 0 0;
+             border-top:1px solid #cfc8b7;padding-top:8px}
+  .depth .dn b{font-variant-numeric:tabular-nums}
+  .depths-cap{max-width:1720px;margin:0 auto;padding:0 40px;font:600 12px/1.2 var(--display);
+              letter-spacing:.1em;text-transform:uppercase;color:#3d423b}
+
+  /* ---------- the side-by-side sheet ---------- */
+  #compare{background:#f6f2e8;margin-top:70px;padding:40px 0 56px;border-top:2px solid #20261f}
+  #compare .dev{padding-top:0}
+  .cmp{display:grid;grid-template-columns:180px repeat(3,794px);gap:0;max-width:none;width:max-content;margin:0 auto}
+  .cmp .cap{font:600 12px/1.3 var(--display);letter-spacing:.1em;text-transform:uppercase;color:#4a5048;padding:22px 20px 0 0}
+  .cmp .who{font:400 15px/1.3 var(--text);letter-spacing:0;text-transform:none;color:#232922;padding:0 20px 0 0}
+  .cmp .who b{display:block;font:600 21px/1.1 var(--display);letter-spacing:-.01em;margin-bottom:3px}
+  .cmp .crop{width:794px;height:220px;overflow:hidden;position:relative;border-right:20px solid #f6f2e8}
+  .cmp .crop .page{position:absolute;left:0}
+  .foot{max-width:1720px;margin:34px auto 0;padding:0 40px;font:400 13px/1.6 var(--text);color:#3d423b}
+</style>
+</head>
+<body>
+
+<section class="dev">
+  <h1>The accent on cream: three options</h1>
+  <p class="sub">One Look holds one accent. The Paper Look's <code>#e0b26a</code> was chosen for the
+  dark cover, where it measures 5.45:1. The same accent sets small type on the cream inner sheet,
+  where it measures 1.69:1. These are the three ways to keep the gold and keep the words.</p>
+  <div class="fact">
+    <div class="bad"><b>1.69:1</b>Paper Look, <code>#e0b26a</code> on <code>#f2eee4</code><br>desk heads, count lines, table labels, contents</div>
+    <div class="ok"><b>5.45:1</b>the same gold on the cover, <code>#e0b26a</code> on <code>#31423a</code><br>the surface it was chosen for</div>
+    <div class="bad"><b>3 kinds of text</b>print in the accent on a light sheet<br>desk head · count line · numbers label</div>
+    <div class="ok"><b>4.5:1</b>WCAG AA for small text<br>3:1 is the floor at 24 px and over</div>
+  </div>
+</section>
+
+<div id="opts"></div>
+<div id="compare"></div>
+
+<script>
+/* ---------------------------------------------------------------- the three options ---- */
+const OPTIONS = [
+  {
+    id: 'a',
+    name: 'A · Two golds',
+    tag: 'the accent splits by surface',
+    ruler: 'Each Look gets a text-safe accent for each surface: a deep gold on the cream sheet, ' +
+           'the light gold on the dark cover. The same family, two inks, one Look. Gold keeps the rules.',
+    cost: 'Cost: one number per Look per surface in <code>looks.json</code>, and the deep gold is ' +
+          'the shallowest that clears AA — it is a warm brown-gold, not the cover\'s light gold.',
+    token: 'looks.json   paper   accent #e0b26a  accent_paper #8a6524\ndaylight accent #9c7538  accent_paper #83632f\nquiet    accent #777777  accent_paper #6b6b6b',
+    rows: [
+      ['Paper cover · the masthead, lead and body', '#efe9db', '#31423a', 'small'],
+      ['Paper cover · the muted ink: read time, contents line', '#c5c4b8', '#31423a', 'small'],
+      ['Paper cover · desk head, count line, rows, labels', '#e0b26a', '#31423a', 'small'],
+      ['Paper cover · the folio', '#b6b7ab', '#31423a', 'small'],
+      ['Paper sheet · ink: lead, body, byline', '#1b221f', '#f2eee4', 'small'],
+      ['Paper sheet · desk head, count, labels, quiet lines', '#8a6524', '#f2eee4', 'small'],
+      ['Paper sheet · the muted ink: meta, deck foot', '#60635e', '#f2eee4', 'small'],
+      ['Paper sheet · the gold rule (ornament, not a word)', '#e0b26a', '#f2eee4', 'nontext'],
+      ['Daylight sheet · ink: lead, body, byline', '#1b221f', '#f2eee4', 'small'],
+      ['Daylight sheet · desk head, count, labels, quiet', '#83632f', '#f2eee4', 'small'],
+      ['the folio of either sheet', '#5c5f5a', '#f2eee4', 'small'],
+      ['Daylight sheet · its own gold rule (ornament)', '#9c7538', '#f2eee4', 'nontext'],
+    ],
+    lede: 'The smallest change.<br>',
+    trade: 'The page keeps its gold and the cover does not move one pixel. The reader sees a warm ' +
+           'brown-gold where the light gold used to be: it reads as ink that has been warmed, which ' +
+           'is what a warm ink does on cream paper. This is the smallest change that fixes it.',
+  },
+  {
+    id: 'b',
+    name: 'B · Ink labels',
+    tag: 'the accent stops setting small type',
+    ruler: 'Small type — kickers, desk heads, count lines, table labels — prints in the muted ink at ' +
+           '5.26:1. Gold is kept for display type at 24 px and over, where 3:1 is the floor, and for the rules.',
+    cost: 'Cost: gold all but disappears inside the paper. On the Paper sheet it cannot come back at ' +
+          'any size — <code>#e0b26a</code> fails even the 3:1 display floor — so the same rule gives ' +
+          'Daylight gold heads and Paper ink ones.',
+    token: 'no token change: TONE_BY_ROLE, "label" accent -> ink\n(the cover keeps gold because it passes there)',
+    rows: [
+      ['Paper cover · the masthead, lead and body', '#efe9db', '#31423a', 'small'],
+      ['Paper cover · the muted ink: read time, contents line', '#c5c4b8', '#31423a', 'small'],
+      ['Paper cover · desk head, count line, rows, labels', '#e0b26a', '#31423a', 'small'],
+      ['Paper cover · the folio', '#b6b7ab', '#31423a', 'small'],
+      ['Paper sheet · ink: lead, body, byline', '#1b221f', '#f2eee4', 'small'],
+      ['Paper sheet · desk head, count, labels, quiet', '#60635e', '#f2eee4', 'small'],
+      ['Paper sheet · the contents kicker, 30 px', '#1b221f', '#f2eee4', 'display'],
+      ['Paper sheet · the gold rule (ornament)', '#e0b26a', '#f2eee4', 'nontext'],
+      ['Daylight sheet · ink: lead, body, byline', '#1b221f', '#f2eee4', 'small'],
+      ['Daylight sheet · desk head, count, labels, quiet', '#60635e', '#f2eee4', 'small'],
+      ['the folio of either sheet', '#5c5f5a', '#f2eee4', 'small'],
+      ['Daylight sheet · its own gold rule (ornament)', '#9c7538', '#f2eee4', 'nontext'],
+    ],
+    lede: 'The sober one.<br>',
+    trade: 'The most sober page and the least gold: an edition of cream, black and a hairline. It ' +
+           'holds the display-size exemption, and on the Daylight sheet that exemption would work ' +
+           '(<code>#9c7538</code> is 3.61:1 at 30 px) — but the Paper sheet has no such size, and a ' +
+           'desk head is 22 px, so the same rule gives Daylight a gold kicker and Paper an ink one.',
+  },
+  {
+    id: 'c',
+    name: 'C · Gold drawn, ink read',
+    tag: 'the accent becomes the mark, never the word',
+    ruler: 'The gold never colours a word on the cream sheet: it is the mark the words hang on — a ' +
+           'gold head rule and a gold desk square on a desk front, gold rules and gold ticks in the ' +
+           'numbers table — and every word prints in ink. The dark cover keeps gold type, because ' +
+           'there the gold already reads at 5.45:1.',
+    cost: 'Cost: a new primitive decoration — a mark that a block draws beside itself — and one ' +
+          'drawing rule per page type. The gold is a legible line and a legible square, never a ' +
+          'legible word: a reader who needs 4.5:1 loses nothing and a reader who loves the gold ' +
+          'sees it at full value.',
+    token: 'contracts/page_plan.py  Primitive.mark: "rule" | "square" | null\nblocks.py  a desk head and a numbers label name their mark; the tone stays ink',
+    rows: [
+      ['Paper cover · the masthead, lead and body', '#efe9db', '#31423a', 'small'],
+      ['Paper cover · the muted ink: read time, contents line', '#c5c4b8', '#31423a', 'small'],
+      ['Paper cover · desk head, count line, rows, labels', '#e0b26a', '#31423a', 'small'],
+      ['Paper cover · the folio', '#b6b7ab', '#31423a', 'small'],
+      ['Paper sheet · ink: head, count, labels, quiet', '#1b221f', '#f2eee4', 'small'],
+      ['Paper sheet · the muted ink: meta, the count', '#60635e', '#f2eee4', 'small'],
+      ['Paper sheet · the gold head rule and desk square', '#e0b26a', '#f2eee4', 'nontext'],
+      ['Daylight sheet · ink: head, count, labels, quiet', '#1b221f', '#f2eee4', 'small'],
+      ['Daylight sheet · the muted ink: meta', '#60635e', '#f2eee4', 'small'],
+      ['the sheet\'s folio · all three sheets', '#5c5f5a', '#f2eee4', 'small'],
+      ['Daylight sheet · its own gold rule and square', '#9c7538', '#f2eee4', 'nontext'],
+    ],
+    lede: 'The one with a signature.<br>',
+    trade: 'The most identity and the highest bill: the gold is at full value on the inner sheet, ' +
+           'exactly as on the cover, and a mark a reader comes to know as this paper\'s. It also ' +
+           'spends the accent on a few decisive gestures instead of on every label — but it changes ' +
+           'the page kit, not just a token.',
+  },
+];
+
+/* ------------------------------------------------------------------------ the pages ---- */
+/* A desk front: its head and count line, one feature, and the short rows under it. The two
+   surfaces print the same words; only the sheet's colours and the picture's tint differ. */
+const deskFront = (art) => `
+  <div class="body">
+    <div class="head"><span class="head-desk">Long reads</span><span class="count">1 feature · 55 min</span></div>
+    <div class="sep--strong"></div>
+    <div class="band">
+      <div>
+        <div class="art"${art ? ` style="background:${art}"` : ''}></div>
+        <h2 class="h2">The lightkeepers who burned the wrong lamp on purpose</h2>
+        <p class="byline" style="margin-top:10px">Idris Tamm</p>
+        <p class="deck" style="margin-top:8px">A series that began as a rumour among ferry crews and ended in the county archive, with a lamp in it.</p>
+        <p class="body-p">The rumour was small enough to lose: a light on a headland that did not
+          match the chart, and a keeper who would not say why. It took a winter of asking before
+          the second half arrived.</p>
+      </div>
+      <div>
+        <p class="body-p">What the archive holds is thin and exact. Three ledgers, a weather
+          book, and forty letters that were never posted, each one dated a fortnight apart.</p>
+        <p class="body-p">Read together they make an argument about who the light was for. The
+          crews had a chart; the keepers had a rule older than the chart, and two of them kept
+          to it after it had been withdrawn.</p>
+        <p class="meta" style="margin-top:14px">55 min read. Continues in the reader view.</p>
+      </div>
+    </div>
+    <div class="more">
+      <div class="more-h"><span class="lab">Also in this desk</span></div>
+      <div class="more-row"><span class="mn">2</span><span class="mt">The ferry timetable that was right twice a year</span><span class="mp">22 min read</span></div>
+      <div class="more-row"><span class="mn">3</span><span class="mt">A county's worth of flood bells, and one that still rings</span><span class="mp">16 min read</span></div>
+      <div class="more-row"><span class="mn">4</span><span class="mt">Two stones, ten minutes, and the thing they were for</span><span class="mp">9 min read</span></div>
+    </div>
+  </div>
+  <div class="folio"><span>The Daily Tea &nbsp; 16</span><span>Weekend</span><span>Long reads</span></div>`;
+
+const PAGES = [
+  {
+    key: 'cover', surface: 'stock', of: 'stock', name: 'Paper cover',
+    html: () => `
+      <div class="body"><div class="cover">
+        <div>
+          <div class="mast">The Daily Tea</div>
+          <div class="dateline" style="margin-top:14px">
+            <span class="lab">Saturday 22 November 2026</span>
+            <span class="lab">Fifty-five minutes for Dhruv</span>
+          </div>
+        </div>
+        <div>
+          <div class="sep"></div>
+          <p class="lab" style="margin-bottom:8px">In this edition</p>
+          <p class="body-p" style="margin-bottom:6px">5 features, 9 items in the rundown.</p>
+          <div class="sep"></div>
+          <div class="dateline" style="margin-bottom:12px">
+            <span class="lab">Lead</span><span class="lab">News page 3</span>
+          </div>
+          <h1 class="h1">The tide mill that ran for six hundred years and started again in March</h1>
+          <p class="byline" style="margin-top:12px">Marta Belisle</p>
+          <p class="meta">12 min read</p>
+          <ul class="rows" style="margin-top:22px">
+            <li><span class="n">2</span><span>The fog signal nobody could hear from the shore</span><span class="p">4 min to watch page 14</span></li>
+            <li><span class="n">3</span><span>What the harbour master kept in the ledger</span><span class="p">18 min read page 6</span></li>
+            <li><span class="n">4</span><span>A short history of the county's flood bells</span><span class="p">9 min read page 8</span></li>
+            <li><span class="n">5</span><span>The taste of a harbour at low water</span><span class="p">6 min read page 11</span></li>
+          </ul>
+        </div>
+        <div>
+          <div class="sep" style="margin-bottom:10px"></div>
+          <p class="deskline"><span class="lab">Desks</span>News 9 · Watching 4 · Long reads 1 · Local, Listening and More are quiet today.</p>
+          <p class="meta" style="margin-top:10px">All 5 features with their pages, page 2</p>
+        </div>
+      </div></div>
+      <div class="folio"><span>The Daily Tea &nbsp; 1</span><span>Weekend</span><span>Cover · Sections</span></div>`,
+  },
+  {
+    key: 'desk', surface: 'paper', name: 'Paper sheet · desk front',
+    html: () => deskFront(''),
+  },
+  {
+    key: 'end', surface: 'paper', name: 'Paper sheet · the numbers',
+    html: () => `
+      <div class="body">
+        <h2 class="h1--s h1">The end of the edition</h2>
+        <p class="body-p" style="margin-top:12px">5 features, 9 items in the rundown.</p>
+        <h3 class="h3" style="margin-top:26px">The numbers</h3>
+        <table class="numbers">
+          <tr><th>Longest</th><td>The tide mill that ran for six hundred years and started again in March, 55 min</td></tr>
+          <tr><th>Shortest</th><td>How a fog signal is tuned, 1 min</td></tr>
+          <tr><th>In all</th><td>14 to read, 5 to watch</td></tr>
+        </table>
+        <p class="body-p">See you Monday. The desks open at 06:30.</p>
+        <div class="endmark">- 30 -</div>
+      </div>
+      <div class="folio"><span>The Daily Tea &nbsp; 16</span><span>Weekend</span><span>The end</span></div>`,
+  },
+  {
+    key: 'cont', surface: 'paper', name: 'Paper sheet · contents',
+    html: () => `
+      <div class="body">
+        <h2 class="kicker">In this edition · 3 desks · 14 min to read</h2>
+        <div class="sep--strong"></div>
+        <div class="cont">
+          <div class="row"><span class="cn">1</span><span class="ct">News</span><span class="cm">Briefing · 9 briefs · 20 min</span><span class="cp">3</span></div>
+          <div class="row"><span class="cn">3</span><span class="ct">Watching</span><span class="cm">Watch grid · 4 to watch</span><span class="cp">14</span></div>
+          <div class="row"><span class="cn">5</span><span class="ct">Long reads</span><span class="cm">Feature · 1 feature · 55 min</span><span class="cp">16</span></div>
+        </div>
+        <p class="quiet" style="border-top:none;padding-top:12px">Local, Listening and More are quiet today.</p>
+        <div class="sits">
+          <div class="sit"><span class="sn">News</span><span class="sv">12 min of the sitting</span><span class="sd">a usual share of 30 min · holds the lead</span></div>
+          <div class="sit"><span class="sn">Watching</span><span class="sv">no sitting minutes</span></div>
+          <div class="sit"><span class="sn">Long reads</span><span class="sv">2 min of the sitting</span><span class="sd">a usual share of 30 min</span></div>
+        </div>
+        <p class="note">Desks print in the order you set, every day. Room changes the pages a desk takes, never its place.</p>
+      </div>
+      <div class="folio"><span>The Daily Tea &nbsp; 2</span><span>Weekend</span><span>Contents</span></div>`,
+  },
+  {
+    key: 'day', surface: 'day', name: 'Daylight sheet · desk front',
+    html: () => deskFront('repeating-linear-gradient(135deg,#ddd7c6 0 9px,#d0c9b6 9px 18px)'),
+  },
+];
+
+/* ------------------------------------------------------------------------- the build ---- */
+const page = (opt, p) => `
+  <section class="page page--${p.surface}" id="pg-${opt.id}-${p.key}" data-name="${opt.id} · ${p.name}">
+    ${p.html()}
+  </section>`;
+
+document.getElementById('opts').innerHTML = OPTIONS.map((o) => `
+  <section class="opt opt--${o.id}" id="opt-${o.id}">
+    <header>
+      <div><h2>${o.name}<span>${o.tag}</span></h2>
+        <p class="ruler">${o.ruler}</p></div>
+      <p class="cost">${o.cost}</p>
+    </header>
+    <div class="pages">${PAGES.map((p) => page(o, p)).join('')}</div>
+    <div class="meas">
+      <table class="cx">
+        <caption>Measured contrast, every text colour in this option</caption>
+        <thead><tr><th>Where and what</th><th>Text</th><th>Ground</th><th>Ratio</th><th>Floor</th></tr></thead>
+        <tbody>${o.rows.map(([where, fg, bg, kind]) => `
+          <tr data-fg="${fg}" data-bg="${bg}" data-kind="${kind}">
+            <td>${where}</td>
+            <td><span class="sw" style="background:${fg}"></span><code>${fg}</code></td>
+            <td><code>${bg}</code></td>
+            <td class="r">${ratio(fg, bg).toFixed(2)}:1</td>
+            <td class="r">${kind === 'nontext' ? '' : kind === 'display' ? '3' : '4.5'}</td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+      <p class="trade"><b>${o.lede}</b>${o.trade}
+        <span class="token">${o.token}</span></p>
+    </div>
+    ${o.id === 'a' ? DEPTHS() : ''}
+  </section>`).join('');
+
+/* The owner asked to see the trade between clearing AA and buying margin. The same desk head
+   and count line, three depths of the same hue family, all measured. */
+function DEPTHS() { return `
+  <p class="depths-cap">A · how deep the sheet's gold goes — the same words, three depths</p>
+  <div class="depths">
+    ${[['#8a6524', 'clears AA by 0.07 — the shallowest gold that passes'],
+       ['#876223', 'clears AA by 0.27, still a gold'],
+       ['#806021', 'about 5:1 — the margin, and the least gold']].map(([hex, says]) => `
+      <div class="depth">
+        <p class="dw" style="--dc:${hex}">Long reads</p>
+        <p class="dc" style="--dc:${hex}">1 feature · 55 min</p>
+        <p class="dn"><b>${hex}</b> · ${ratio(hex, '#f2eee4').toFixed(2)}:1 on #f2eee4<br>${says}</p>
+      </div>`).join('')}
+  </div>`; }
+
+/* the ratio the table prints, and the one the verdict is read from, are the same function */
+function ratio(a, b) {
+  const L = (hex) => {
+    const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+  };
+  const [x, y] = [L(a), L(b)];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+// The verdict is read off the same ratio the row prints. An ornament is not judged as text:
+// the accent has been the labels' and the rules' colour since the page kit, and a hairline
+// carries no meaning a reader must read, so its ratio is stated and left at that.
+for (const tr of document.querySelectorAll('table.cx tr[data-fg]')) {
+  const r = ratio(tr.dataset.fg, tr.dataset.bg);
+  const kind = tr.dataset.kind;
+  const cell = tr.lastElementChild;
+  if (kind === 'nontext') {
+    cell.className = 'r';
+    cell.textContent = 'ornament';
+    cell.title = 'a rule is geometry, not text: WCAG 1.4.11 asks 3:1 only of a mark the content needs';
+    continue;
+  }
+  const floor = kind === 'display' ? 3 : 4.5;
+  cell.className = r >= floor ? 'r pass' : 'r fail';
+  cell.textContent = `${r >= floor ? 'pass' : 'FAIL'} (${floor})`;
+  cell.title = `floor ${floor}:1 at ${kind === 'display' ? '24 px and over' : 'this size'}`;
+}
+
+/* ------------------------------------------------- the side-by-side sheet ---- */
+// The same page, cropped to the words that carry the accent, at the size the reader gets.
+const crop = (o, key, anchor, height, air = 26) => `
+  <div class="crop" data-anchor="${anchor}" data-height="${height || ''}" data-air="${air}"
+       style="height:${height || 100}px">
+    <div class="page page--paper opt--${o.id}">${PAGES.find((p) => p.key === key).html()}</div>
+  </div>`;
+
+document.getElementById('compare').innerHTML = `
+  <div class="dev">
+    <h1 style="font-size:28px">The same words, three ways, at page size</h1>
+    <p class="sub" style="margin-bottom:0">The desk front's head and count line, and the end page's
+    numbers table. Real size: 12 px labels, 13 px count line, 22 px desk head.</p>
+  </div>
+  <div class="cmp">
+    <div class="cap" style="padding-top:0">the same five words</div>
+    ${OPTIONS.map((o) => `<div class="who"><b>${o.name}</b>${o.tag}</div>`).join('')}
+  </div>
+  <div class="cmp" style="margin-top:34px">
+    <div class="cap" style="padding-top:6px">Paper sheet<br>desk front</div>
+    ${OPTIONS.map((o) => crop(o, 'desk', '.head', 'until:.band', 18)).join('')}
+  </div>
+  <div class="cmp" style="margin-top:26px">
+    <div class="cap" style="padding-top:6px">Paper sheet<br>the numbers</div>
+    ${OPTIONS.map((o) => crop(o, 'end', '.numbers', 0, 10)).join('')}
+  </div>
+  <p class="foot">Measured with <code>harness-local/agent-workflow/evidence/palette/contrast.py</code>:
+  WCAG 2.1 relative luminance, sRGB, no dithering assumed. A rule is an ornament unless the word
+  needs it, so the gold hairline is reported at its own 1.69:1 and judged as one.</p>`;
+
+// Each crop places itself from the DOM: the anchor sits 26 px below the window's top, and a
+// zero height means "as tall as the anchored block plus 26 px of air on either side".
+for (const c of document.querySelectorAll('.crop[data-anchor]')) {
+  const page = c.querySelector('.page');
+  const anchor = page.querySelector(c.dataset.anchor);
+  const air = Number(c.dataset.air ?? 26);
+  const top = anchor.getBoundingClientRect().top - page.getBoundingClientRect().top;
+  page.style.top = `${air - top}px`;
+  if (!c.dataset.height) {
+    c.style.height = `${Math.round(anchor.getBoundingClientRect().height + air * 2)}px`;
+  } else if (c.dataset.height.startsWith('until:')) {
+    // as tall as the page from this anchor to the end of another block
+    const until = page.querySelector(c.dataset.height.slice(6));
+    const h = until.getBoundingClientRect().bottom - anchor.getBoundingClientRect().top;
+    c.style.height = `${Math.round(h + air * 2)}px`;
+  }
+}
+</script>
+</body>
+</html>

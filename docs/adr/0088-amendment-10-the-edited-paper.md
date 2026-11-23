@@ -226,6 +226,18 @@ A picture still changes how a story is treated, never how important it is (desig
   day: rss 43/71 printed, youtube 12/105, nine of them one channel, substack 0/97, anilist
   1/49).
 
+### 6c. Text meets its contrast floor (owner decision, 22 November 2026)
+
+- **Two golds.** A Look's accent splits by surface: the light gold stays on dark stock (the
+  Paper cover is unchanged), and text on cream uses a deeper gold. For Paper it is
+  `#876223` (4.77:1 on `#f2eee4`). Daylight and Quiet get their own text-safe accent
+  (`docs/mockups/curated-edition/palette.html`, option A; the proposal is in
+  `harness-local/agent-workflow/evidence/palette/proposal.md`).
+- **The critic checks contrast.** `critic.text_contrast` refuses any text primitive under
+  4.5:1 against its page stock, or under 3:1 at display size, so every future Look is
+  checked. The muted ink the reader derives (`Page.svelte`, about 4.34:1) is stated in the
+  plan so the rule can see it.
+
 ### 7. Desk fronts rank
 
 - **The briefing front** prints a lead, a second and briefs, then one line for what it
