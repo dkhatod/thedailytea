@@ -226,6 +226,23 @@ A picture still changes how a story is treated, never how important it is (desig
   day: rss 43/71 printed, youtube 12/105, nine of them one channel, substack 0/97, anilist
   1/49).
 
+### 6b.1 How your shows and the watch front look (owner decisions, 22 November 2026)
+
+From `docs/mockups/curated-edition/watching.html`:
+- **The Your shows strip has two grammars, and the material chooses.** When one caught-up
+  episode is clearly strongest (for example, the reader is behind and the next episode is
+  announced), it gets the dominant plate that breaks the foot rule, with its "Next:" line,
+  and the others print as rows (option C). When no episode stands out, they print as equal
+  cards (option A). The plan records which grammar it chose and why, as a structured reason.
+- **The watch front is a screening room** (option A): one hero still, a 2×3 grid with the
+  creator's name on every cell, and Your shows at the foot. The phone uses the same grammar.
+  The hero is cropped to 2:1 around its focus so that the front fits one page; it never
+  takes a second page to keep 16:9.
+- **A caught-up episode may take the cover's Inside plate only when it wins the same contest**
+  as every other candidate. It gets no automatic claim.
+- **The source cap prints in the desk line**, for example "one of Rook Cinema's four is in
+  More, p. 9". The extent line counts what the front prints.
+
 ### 6c. Text meets its contrast floor (owner decision, 22 November 2026)
 
 - **Two golds.** A Look's accent splits by surface: the light gold stays on dark stock (the
