@@ -51,6 +51,7 @@ Spec: `docs/adr/0088-amendment-10-the-edited-paper.md`. Plan and order: `harness
 3. Change auto's inline rule; verify in reader and print.
 
 ## Progress
+- 2026-11-22: owner: the back is a JUMP (it resumes after the cut, and its minutes equal the preview's 'N min more'); no separate opener, because the contents page lists the full texts (ADR-0088 a10 §2).
 - 2026-11-22: Owner chose More option B, story then desk (ADR-0088 a10 §2; back-more.html).
 
 - 2026-11-21: Created from the r11 edited-paper plan after the r10 draft review. Not started.

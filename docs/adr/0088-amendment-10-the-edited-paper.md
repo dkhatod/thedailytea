@@ -95,6 +95,15 @@ are the precedents.
   More, p. X") points to that story's heading. A source that crosses a column prints again
   as "continued". More may take two pages.
 
+- **Owner decision, 22 November 2026: the back is a jump, not a reprint.** A full text
+  resumes at the paragraph after the preview's cut. Its head repeats the headline small,
+  with "continued from p. 4" and the source. The head's minutes are the minutes still to
+  read, the same ledger number as the preview's "12 min more". A feature that printed in
+  full inline has no back entry.
+- **Owner decision, 22 November 2026: no separate opener for the back.** The contents page
+  states "Full texts · 9 articles · 84 min · pp. 13–30" and lists each full text with its
+  page. The back starts directly with its first full text, with no house prose.
+
 ### 3. Scored breaks and fitted previews
 
 The facts builder states every **break** in a reading article's body. A break is a paragraph
