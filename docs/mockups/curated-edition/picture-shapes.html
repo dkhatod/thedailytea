@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Daily Tea — picture shapes: the plate fits the picture</title>
+<!--
+  PICTURE SHAPES (r11 lane Shapes, TASK-DK0471). The owner's charge, 23 November 2026: "we seem
+  to be losing image detail; we could better lay out our page around an image in different
+  shapes; it gives us that magazine feel which breaks the balance."
+
+  What the engine does today (measured on every composed open-corpus plan, a4 + phone,
+  base e8cf6de7): every picture box is drawn at the picture's OWN aspect except the exhibit
+  plate, whose anchor is clamped 220-560 px and whose two detail frames are forced to half
+  the anchor's height — 40 of 56 sized exhibit frames crop more than a 12%-per-axis budget,
+  worst 49-55% of the picture's area; and 63% of corpus pictures state no size at all, so
+  they are drawn in a 3:2 box nobody checked against the file. The plate that lost the
+  Decoder lettering was that second class. Also: 351 a4 column holes of 120 px or more where
+  one column prints and the facing column is empty.
+
+  THE RULE THIS MOCKUP PROPOSES (the crop budget):
+    - A photograph may lose at most ~12% of either axis to its frame. The frame is chosen
+      FROM the picture's own shape; when the room cannot hold that frame, the picture is
+      drawn smaller, not deeper-cropped.
+    - Lettered art — key art, sleeves, posters, charts, cover art: never cropped. It stands
+      whole, on a tinted mat when no frame matches its shape.
+    - Variety comes from the picture's own shape (portrait / square / landscape / panorama),
+      never from a random rotation of frames.
+
+  HOW LETTERING IS KNOWN: from the picture's own facts or not at all. Today the corpus facts
+  state no kind and no alt words for any of the 20 worst-cropped frames, so the reliable
+  signal must be computed once at ingest — the plugin states a kind (key art / sleeve) and
+  ingest measures the file — and the paper falls back to the square rule (a stated 1:1 shape
+  is art until a kind says photograph). Phase 2 puts the whole judgement in facts, typed, so
+  the flow only reads it.
+
+  House style, unchanged: type-cover.html / magazine.html — the page kit's tokens, the
+  static cuts in fonts.css, A4 at 794 × 1123 and the phone at 390 × 844, drawn placeholders.
+  Every name, title and number is FICTIONAL. No corpus material appears here.
+-->
+<link href="fonts.css" rel="stylesheet">
+<style>
+  :root{
+    --stock:#31423a; --accent:#9c7538; --paper:#f2eee4; --ink:#1b221f; --chalk:#efe9db;
+    --accent-soft:#d8b276; --tint:#e7dfc9;
+    --rule:color-mix(in srgb, var(--ink) 22%, transparent);
+    --rule-strong:color-mix(in srgb, var(--ink) 50%, transparent);
+    --display:"curated-fraunces-600-opsz44",Georgia,"Times New Roman",serif;
+    --light:"curated-fraunces-400-opsz44",Georgia,"Times New Roman",serif;
+    --text:"curated-newsreader-400-opsz16",Georgia,"Times New Roman",serif;
+    --italic:"curated-newsreader-400i-opsz16",Georgia,"Times New Roman",serif;
+    --chrome:#1a1e1b; --stage:#cbc6ba;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--stage);font-family:var(--text);-webkit-font-smoothing:antialiased;color:var(--ink)}
+  .bar{background:var(--chrome);color:#dbd6c9;padding:14px 24px;display:flex;gap:22px;align-items:baseline;font:400 13px/1.4 var(--text)}
+  .bar b{font:600 19px/1 var(--display);color:#f2ede0;white-space:nowrap}
+  .row{display:flex;flex-wrap:wrap;gap:40px 30px;padding:26px 22px 64px;align-items:flex-start;justify-content:center}
+  .item{display:flex;flex-direction:column;gap:10px;max-width:794px}
+  .item--phone{max-width:390px}
+  .cap{margin:0;font:400 13.5px/1.42 var(--text);color:#2f322c}
+  .cap b{font:600 13px/1 var(--display);letter-spacing:.08em;margin-right:9px;color:#1b221f}
+
+  /* ---------- the pages ---------- */
+  .page{position:relative;width:794px;height:1123px;flex:0 0 auto;overflow:hidden;background:var(--paper);color:var(--ink)}
+  .body{position:absolute;left:74px;right:74px;top:56px;bottom:104px;display:flex;flex-direction:column;min-height:0}
+  .folio{position:absolute;left:74px;right:74px;bottom:34px;display:flex;justify-content:space-between;font:600 11px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:color-mix(in srgb, var(--ink) 60%, transparent)}
+  .page--phone{width:390px;height:844px}
+  .page--phone .body{left:24px;right:24px;top:64px;bottom:56px}
+  .page--phone .folio{left:24px;right:24px;bottom:22px}
+
+  /* ---------- type ---------- */
+  .name{font:600 88px/.94 var(--mast, var(--display));letter-spacing:-.02em;margin:0;font-size:44px}
+  .kicker{display:flex;justify-content:space-between;gap:16px;padding-bottom:10px;border-bottom:1px solid var(--rule-strong);margin-bottom:18px}
+  .h1{font:600 34px/1.04 var(--display);letter-spacing:-.012em;margin:0;text-wrap:balance}
+  .h2{font:600 24px/1.12 var(--display);margin:0}
+  .label{font:600 12px/1.2 var(--display);letter-spacing:.1em;text-transform:uppercase;margin:0;color:var(--accent)}
+  .label--ink{color:color-mix(in srgb, var(--ink) 62%, transparent)}
+  .byline{font:400 13.5px/1.45 var(--text);margin:0;color:color-mix(in srgb, var(--ink) 78%, transparent)}
+  .standfirst{font:400 19px/1.34 var(--italic);margin:0;max-width:26em;color:color-mix(in srgb, var(--ink) 92%, transparent)}
+  .opening{font:400 15px/1.52 var(--text);margin:0}
+  .opening + .opening{margin-top:9px}
+  .drop{font-size:15px}
+  .num{font-variant-numeric:lining-nums}
+
+  /* ---------- pictures: drawn placeholders ---------- */
+  .art{position:relative;margin:0;overflow:hidden;background:var(--c1);aspect-ratio:var(--a);outline:1px solid color-mix(in srgb, var(--ink) 25%, transparent);outline-offset:-1px;flex:0 0 auto}
+  .art::after{content:"";position:absolute;inset:0;pointer-events:none;background-image:repeating-radial-gradient(circle at 1px 1px,rgba(255,255,255,.10) 0 1px,transparent 1px 3px)}
+  .art--photo::before{content:"";position:absolute;inset:0;background:
+    radial-gradient(120% 90% at 18% 12%, rgba(255,255,255,.28), transparent 55%),
+    linear-gradient(160deg, var(--c2) 0 38%, var(--c1) 38% 100%)}
+  .art--pano::before{content:"";position:absolute;inset:0;background:
+    linear-gradient(90deg, var(--c1) 0 30%, var(--c2) 30% 62%, var(--c3) 62% 100%),
+    linear-gradient(0deg, rgba(0,0,0,.22), transparent 46%)}
+  .art--lettered{background:var(--c1)}
+  .art--lettered .face{position:absolute;inset:14% 12% auto;display:flex;flex-direction:column;gap:6%}
+  .art--lettered .ttl{font:600 15px/1.15 var(--display);letter-spacing:.16em;text-transform:uppercase;color:#f2ede0}
+  .art--lettered .sub{font:400 10.5px/1.3 var(--text);letter-spacing:.14em;text-transform:uppercase;color:rgba(242,237,224,.72)}
+  .art--lettered .dia{position:absolute;right:12%;bottom:14%;width:26%;aspect-ratio:1;border:1.5px solid rgba(242,237,224,.8);border-radius:50%}
+  .art--chart{background:#f6f2e6}
+  .art--chart::before{content:"";position:absolute;left:10%;right:8%;bottom:12%;top:16%;
+    background:
+      repeating-linear-gradient(0deg, transparent 0 18%, var(--rule) 18% calc(18% + 1px)) right/34% 100% no-repeat,
+      repeating-linear-gradient(0deg, transparent 0 10%, color-mix(in srgb, var(--accent) 75%, transparent) 10% calc(10% + 1px)) 34% 34%/30% 52% no-repeat,
+      repeating-linear-gradient(0deg, transparent 0 10%, color-mix(in srgb, var(--accent) 75%, transparent) 10% calc(10% + 1px)) 66% 46%/26% 40% no-repeat}
+  .badge{position:absolute;right:8px;bottom:8px;z-index:1;background:rgba(14,18,16,.78);color:#f2ede0;padding:4px 7px;font:600 10.5px/1 var(--display);letter-spacing:.05em}
+
+  /* ---------- the shapes' furniture ---------- */
+  .mat{background:var(--tint);outline:1px solid var(--rule);padding:22px;display:flex;justify-content:center}
+  .mat .art{outline-color:color-mix(in srgb, var(--ink) 38%, transparent)}
+  .caption{font:400 12.5px/1.4 var(--text);margin:7px 0 0;color:color-mix(in srgb, var(--ink) 66%, transparent)}
+  .cols{display:grid;grid-template-columns:306px 306px;gap:34px;align-items:start}
+  .run{overflow:hidden}
+  .run-pic{float:left;width:230px;margin:0 22px 8px 0}
+  .run .art{outline-color:color-mix(in srgb, var(--ink) 30%, transparent)}
+  .run-cap{margin:6px 0 0;font:400 12.5px/1.4 var(--text);color:color-mix(in srgb, var(--ink) 66%, transparent)}
+  .run .opening{margin:0 0 9px;font-size:17px;line-height:1.5}
+  .quote{border-top:1px solid var(--rule-strong);border-bottom:1px solid var(--rule-strong);padding:14px 2px;margin:0;
+    font:400 21.5px/1.3 var(--italic);color:color-mix(in srgb, var(--ink) 92%, transparent)}
+  .quote .q-by{display:block;font:600 11.5px/1 var(--display);letter-spacing:.09em;text-transform:uppercase;color:var(--accent);margin-top:10px}
+  .bleed{position:relative;left:-74px;width:794px;flex:0 0 auto}
+  .briefs{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+  .briefs li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--rule)}
+  .briefs .a{font:600 12.5px/1 var(--display);color:var(--accent);font-variant-numeric:lining-nums;text-align:right}
+  .briefs .b{font:600 16.5px/1.16 var(--display)}
+  .briefs .c{font-size:12.5px;color:color-mix(in srgb, var(--ink) 70%, transparent);white-space:nowrap}
+  .module{display:flex;gap:24px}
+  .module .art{width:300px}
+  .module-tx{flex:1;min-width:0}
+  .module-tx .label{margin-bottom:8px}
+  .thumb-row{display:grid;grid-template-columns:104px 1fr;gap:16px;align-items:center}
+  .tile{display:grid;grid-template-columns:306px 306px;gap:34px;align-items:start}
+  .sp{flex:1 1 auto;min-height:0}
+  .tight{margin-top:14px}
+</style>
+</head>
+<body>
+<div class="bar"><b>The Daily Tea</b><span>Picture shapes — the plate fits the picture. Crop budget: a photograph loses at most ~12% of either axis; lettered art (key art, sleeves, posters, charts) is never cropped — it stands whole, on a mat when no frame matches; the picture's own shape chooses the band, never randomness. A4 at 794 × 1123, phone at 390 × 844. All content fictional; every image a drawn placeholder.</span></div>
+
+<div class="row">
+
+<!-- ================= 1 · SQUARE, LETTERED: one column, the text runs beside -->
+<div class="item">
+<section class="page" id="pg-a4-square-wrap">
+  <div class="body">
+    <div class="kicker"><span class="label">Listening · the desk front</span><span class="label label--ink num">Thursday 20 November 2026</span></div>
+    <div class="cols">
+      <div>
+        <figure class="art art--lettered" style="--a:1/1;--c1:#26323c">
+          <span class="face"><span class="ttl">The Breakfast<br>Signal</span><span class="sub">with Ida Marr · no. 214</span></span>
+          <span class="dia"></span>
+        </figure>
+        <h2 class="h1 tight">The morning the signal moved house</h2>
+        <p class="byline" style="margin-top:8px">Ida Marr · 34 min · whole episode, page 14</p>
+      </div>
+      <div>
+        <p class="standfirst" style="margin-bottom:12px">A podcast that has run from the same kitchen for nine years records its first episode from somewhere else — and its host will not say where.</p>
+        <p class="opening">For nine years the show has opened with the same sound: a kettle, two mugs, a chair that squeaks on the third beat. Listeners set their mornings by it the way a town sets itself by a bell.</p>
+        <p class="opening" style="margin-top:9px">Episode 214 opens with the kettle and no squeak. Somewhere between the second and third sentence, the show has moved, and Marr offers no address, only a promise: "Same signal. Different kitchen."</p>
+        <p class="opening" style="margin-top:9px">The show's art — the circle and the lettering its listeners know from eight hundred lock screens — stands whole on this page. Nothing about it was cut to fit a landscape frame.</p>
+        <ul class="briefs" style="margin-top:16px">
+          <li><span class="a num">2</span><span class="b">A field recording of the last mechanical exchange</span><span class="c">22 min</span></li>
+          <li><span class="a num">3</span><span class="b">Two archivists argue about tape hiss</span><span class="c">18 min</span></li>
+          <li><span class="a num">4</span><span class="b">The listening desk answers nine letters</span><span class="c">11 min</span></li>
+        </ul>
+        <p class="opening" style="margin-top:14px">The cover art is the show's one fixed thing. Eight hundred lock screens carry it at 60 px, where only the circle and the first word survive, and the hosts have refused every redesign that would have cut either.</p>
+        <p class="opening" style="margin-top:9px">The desk prints it at a column's width beside the report, whole, because a square cropped to a landscape band loses the lettering that tells a listener which show this is before they read a word of it.</p>
+      </div>
+    </div>
+  </div>
+  <div class="folio"><span>The Daily Tea</span><span class="num">6</span><span>Listening</span></div>
+</section>
+<p class="cap"><b>Square · wrap</b>Lettered art stands whole at one column; the desk's words run beside it instead of under it. The frame was chosen from the art's own 1:1 shape — no landscape slit through the lettering.</p>
+</div>
+
+<!-- ================= 2 · SQUARE, LETTERED: whole, on a tinted mat -->
+<div class="item">
+<section class="page" id="pg-a4-square-mat">
+  <div class="body">
+    <div class="kicker"><span class="label">Lead · Watching</span><span class="label label--ink num">Thursday 20 November 2026</span></div>
+    <p class="label label--ink" style="margin-bottom:7px">The picture cannot be cropped</p>
+    <h2 class="h1">The poster that named a whole strike</h2>
+    <p class="byline" style="margin:7px 0 14px">A design history · 12 min</p>
+    <div class="mat">
+      <figure class="art art--lettered" style="--a:1/1;--c1:#3a2f2a;width:372px">
+        <span class="face"><span class="ttl">Nicht<br>weiter<br>müde</span><span class="sub">plakat 214 · reproduction</span></span>
+      </figure>
+    </div>
+    <p class="caption">The poster's own words are the object of the story; the mat says the paper knows it is showing a document, not decorating a column.</p>
+    <div class="cols" style="margin-top:16px">
+      <p class="opening">The poster was screened in one night in 1912 and pulled down over three weeks. Its four words did more work than the pamphlets around it, which is why the museum keeps the paper, not the print run.</p>
+      <p class="opening">Reproductions crop it to a head and a shoulder for thumbnails. Set whole, the argument of the design is visible: the words sit at the eye-line and the figure stands behind them, not above.</p>
+      <p class="opening">The mat does the work a crop would have hidden. It takes the slack between the picture's own square and the measure of the two columns under it, and it says, in furniture rather than in words, that this is a document being shown.</p>
+      <p class="opening">Two other sheets from the same campaign hang beside it in the room, drawn to the same square and lettered to the same eye-line. The exhibition keeps them at their own size for the same reason the paper does.</p>
+    </div>
+  </div>
+  <div class="folio"><span>The Daily Tea</span><span class="num">4</span><span>Watching</span></div>
+</section>
+<p class="cap"><b>Square · mat</b>An un-croppable picture — lettering, a poster, a chart, cover art — is shown whole on a tinted mat. The mat is furniture, not a frame: it takes the slack a crop would have hidden.</p>
+</div>
+
+<!-- ================= 3 · TALL PORTRAIT: a column with the text running round it -->
+<div class="item">
+<section class="page" id="pg-a4-portrait-run">
+  <div class="body">
+    <div class="kicker"><span class="label">Feature · Local</span><span class="label label--ink num">Thursday 20 November 2026</span></div>
+    <h2 class="h1">The last keeper of the harbour depot</h2>
+    <p class="byline" style="margin:8px 0 14px">A morning's work, told in rota</p>
+    <div class="run">
+      <div class="run-pic">
+        <figure class="art art--photo" style="--a:3/4;--c1:#4c4436;--c2:#8a7a5c"></figure>
+        <p class="run-cap">Portrait 3:4, drawn whole at 230 px: its own height, no crop.</p>
+      </div>
+      <p class="opening">A portrait is the one shape a wide page is worst at. Cropped to a landscape slit it loses the person; cropped to a square it loses the doorframe she stands in; stepped down to a thumbnail it loses the hands, which are the argument of the picture.</p>
+      <p class="opening">So the picture is set at the width its own 3:4 shape earns — one narrow measure — and the type runs round it rather than under it. The columns close up behind the frame; nothing is pushed to a fresh band and no gap is left facing it.</p>
+      <p class="opening">She has kept the door for thirty-one years, through three owners and one flood that reached the second step. The rota is still on the wall in pencil, because a printed rota implies the arrangement is final, and it has never been.</p>
+      <p class="opening">The runaround is the whole mechanism: the frame's own width and height are the material, and the type measures itself against them. A paper that can do this can set a tall picture on a wide page without a crop and without a hole.</p>
+    </div>
+    <blockquote class="quote" style="margin-top:16px">"The ledgers say who paid. I say who came in from the rain."
+      <span class="q-by">The keeper, on the record</span>
+    </blockquote>
+    <p class="opening" style="margin-top:14px">Thirty-one years is not the whole of it either. The depot has been closed twice: once for the flood, once for a fortnight in the winter the harbour froze and nobody could say whether the door was still hers to keep.</p>
+    <p class="opening" style="margin-top:9px">What the paper does not do is invent words to fill the space a picture leaves. The quote is her own sentence, and the four paragraphs above are the report: the page closes on the foot without a filler band and without a slit through the photograph.</p>
+  </div>
+  <div class="folio"><span>The Daily Tea</span><span class="num">9</span><span>Local</span></div>
+</section>
+<p class="cap"><b>Portrait · runaround</b>A tall picture takes a narrow measure at its own 3:4 height and the body type runs round it, then closes up behind it; one pull quote ends the report at the full measure. Neither column is left facing a hole, and nothing is cropped to make the fit.</p>
+</div>
+
+<!-- ================= 4 · PANORAMA: a full-bleed band -->
+<div class="item">
+<section class="page" id="pg-a4-pano-bleed">
+  <div class="body">
+    <div class="kicker"><span class="label">Feature · Long reads</span><span class="label label--ink num">Thursday 20 November 2026</span></div>
+    <h2 class="h1" style="margin-bottom:10px">The line that carries a valley's water</h2>
+    <figure class="art art--pano bleed" style="--a:794/318;--c1:#33413c;--c2:#5a6a55;--c3:#b9a06a">
+      <span class="badge">panorama 2.50:1 · crop 0%</span>
+    </figure>
+    <p class="caption">The aqueduct's own 2.5:1 file, edge to edge. A wide picture is the one shape that may break the type measure — that is what buys the magazine feel.</p>
+    <div class="cols" style="margin-top:16px">
+      <div>
+        <p class="opening">The aqueduct has carried the valley's water for a hundred and six years without a pump, which is the whole of the argument for leaving it alone.</p>
+        <p class="opening" style="margin-top:9px">The survey that proposes to replace it with a tunnel begins from a number — 9.4 per cent loss over its length — that nobody has measured on the structure itself since 1974.</p>
+        <p class="opening" style="margin-top:9px">The photograph was taken for this story, at the file's own shape, so the page could open on it without a crop: the paper's frame meets the picture's, not the reverse.</p>
+        <p class="opening" style="margin-top:9px">A picture that wide is also the only one the page can open on without shrinking the type: a band two columns deep would push the report onto a page of its own, and the report is six hundred words.</p>
+        <p class="opening" style="margin-top:9px">The file is 2.5:1, which is the shape the band was drawn for. Nothing was cut from it, and the badge on the frame says so.</p>
+      </div>
+      <div>
+        <p class="opening">Two councils have already agreed to a joint feasibility study, which is scheduled to report after the maintenance grant that keeps the aqueduct's keeper in brushes expires.</p>
+        <p class="opening" style="margin-top:9px">The keeper walks the line twice a week and logs the same four joints every time. His notebook is now longer than the council's file on the structure, and considerably more recent.</p>
+        <p class="opening" style="margin-top:9px">Neither council has asked to see it. The survey's author says the notebook would be useful, and that the timetable has no room for what it is useful for.</p>
+        <p class="byline" style="margin-top:12px">Field notes · the survey, page 21 · the notebook, page 23</p>
+      </div>
+    </div>
+  </div>
+  <div class="folio"><span>The Daily Tea</span><span class="num">8</span><span>Long reads</span></div>
+</section>
+<p class="cap"><b>Panorama · full bleed</b>Only a very wide picture earns the full-bleed band: it breaks the type measure from edge to edge at its own aspect, with the headline above and two text columns restored below.</p>
+</div>
+
+<!-- ================= 5 · PHOTOGRAPH: the crop budget, spent and kept -->
+<div class="item">
+<section class="page" id="pg-a4-photo-budget">
+  <div class="body">
+    <div class="kicker"><span class="label">News · the day's pictures</span><span class="label label--ink num">Thursday 20 November 2026</span></div>
+    <figure class="art art--photo" style="--a:646/380;--c1:#44503e;--c2:#7d8a6a">
+      <span class="badge">source 3:2 · crop 12% on depth — at budget</span>
+    </figure>
+    <h2 class="h1 tight">The flood line, drawn from the bridge itself</h2>
+    <p class="byline" style="margin:8px 0 18px">The river desk · 6 min</p>
+    <div class="module">
+      <div class="module-tx">
+        <p class="label">Second picture</p>
+        <h2 class="h2">A street that became a canal for an afternoon</h2>
+        <p class="byline" style="margin-top:8px">The same flood, from the shop door</p>
+        <p class="caption" style="margin-top:10px">A 3:2 photograph needs no crop at one column's width: the frame is the file's own shape, 300 px wide, whole.</p>
+      </div>
+      <figure class="art art--photo" style="--a:3/2;--c1:#3c4650;--c2:#6a7684"></figure>
+    </div>
+    <ul class="briefs" style="margin-top:18px">
+      <li><span class="a num">3</span><span class="b">The flood map the council will not publish</span><span class="c">News · p. 3</span></li>
+      <li><span class="a num">4</span><span class="b">Two inches in the underpass, exactly as forecast</span><span class="c">Local · p. 9</span></li>
+    </ul>
+    <p class="opening" style="margin-top:18px">The hero picture is a 3:2 file in a frame 12 per cent deeper than the file, which is the whole of the crop: the sky above the bridge loses a strip and the water below loses none. The second picture is drawn at the file's own shape, so it loses nothing at all.</p>
+
+  </div>
+  <div class="folio"><span>The Daily Tea</span><span class="num">3</span><span>News</span></div>
+</section>
+<p class="cap"><b>Photograph · the budget</b>A 3:2 file may lose at most ~12% of one axis to a taller room (the hero band, top); past that the picture is drawn smaller, not deeper-cropped. At a column's width the same file needs no crop at all (the module, above).</p>
+</div>
+
+<!-- ================= 6 · SMALL PICTURE: a cell, a thumb, and text that does not yield -->
+<div class="item">
+<section class="page" id="pg-a4-small-cell">
+  <div class="body">
+    <div class="kicker"><span class="label">Also today</span><span class="label label--ink num">Thursday 20 November 2026</span></div>
+    <div class="thumb-row" style="border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:12px 0">
+      <figure class="art art--photo" style="--a:1/1;width:104px;--c1:#4a4234;--c2:#94835f"><span class="badge">104 px</span></figure>
+      <div>
+        <p class="label">New episode</p>
+        <h2 class="h2">The tape hiss argument, continued</h2>
+        <p class="caption" style="margin-top:6px">A small picture earns only a small frame — it is never enlarged to decorate a band it cannot fill.</p>
+      </div>
+    </div>
+    <div class="tile" style="margin-top:18px">
+      <div>
+        <figure class="art art--chart" style="--a:4/3">
+          <svg viewBox="0 0 120 90" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%">
+            <rect x="0" y="0" width="120" height="90" fill="#f6f2e6"/>
+            <line x1="14" y1="12" x2="14" y2="74" stroke="#c9bda0" stroke-width="1"/>
+            <line x1="14" y1="74" x2="108" y2="74" stroke="#c9bda0" stroke-width="1"/>
+            <rect x="24" y="40" width="14" height="34" fill="#9c7538" opacity=".85"/>
+            <rect x="46" y="26" width="14" height="48" fill="#9c7538" opacity=".62"/>
+            <rect x="68" y="50" width="14" height="24" fill="#9c7538" opacity=".85"/>
+            <rect x="90" y="34" width="14" height="40" fill="#9c7538" opacity=".62"/>
+            <line x1="14" y1="33" x2="108" y2="33" stroke="#31423a" stroke-dasharray="3 3" stroke-width="1"/>
+          </svg>
+          <span class="badge">chart · never cropped</span>
+        </figure>
+        <p class="caption">A chart is a document: it keeps its axes at any size, so it is drawn whole — the one picture that may be small and still stand alone.</p>
+      </div>
+      <div>
+        <p class="label label--ink" style="margin-bottom:8px">The desk, in brief</p>
+        <ul class="briefs">
+          <li><span class="a num">5</span><span class="b">The exchange closes its counter at last</span><span class="c">18 min</span></li>
+          <li><span class="a num">6</span><span class="b">A rota, three clerks, one telephone</span><span class="c">22 min</span></li>
+          <li><span class="a num">7</span><span class="b">What the fault log says about trees</span><span class="c">14 min</span></li>
+          <li><span class="a num">8</span><span class="b">The keeper's notebook, catalogued</span><span class="c">9 min</span></li>
+        </ul>
+      </div>
+    </div>
+    <div class="thumb-row" style="margin-top:22px;border-top:1px solid var(--rule);padding-top:14px">
+      <figure class="art art--pano" style="--a:2/1;width:104px;--c1:#3a4438;--c2:#6b7a5c;--c3:#a89a6a"></figure>
+      <div>
+        <p class="label label--ink">Also in this desk</p>
+        <h2 class="h2" style="font-size:19px">A wide file in a small cell keeps its own 2:1 band</h2>
+        <p class="caption" style="margin-top:6px">A 104 px cell still follows the file: a panorama stays a band, a square stays square. The cell is small; the shape is not negotiated.</p>
+      </div>
+    </div>
+    <ul class="briefs" style="margin-top:16px">
+      <li><span class="a num">9</span><span class="b">Two inches, and the pump that was not needed</span><span class="c">6 min</span></li>
+      <li><span class="a num">10</span><span class="b">The rota, printed at last, in pencil again</span><span class="c">12 min</span></li>
+      <li><span class="a num">11</span><span class="b">What the hall agreed, in four words</span><span class="c">8 min</span></li>
+      <li><span class="a num">12</span><span class="b">The exhibition keeps the paper, not the print run</span><span class="c">15 min</span></li>
+      <li><span class="a num">13</span><span class="b">Nine letters, and the desk's answers</span><span class="c">11 min</span></li>
+      <li><span class="a num">14</span><span class="b">The underpass, two inches, exactly as forecast</span><span class="c">6 min</span></li>
+      <li><span class="a num">15</span><span class="b">A tide table nobody has corrected since 1998</span><span class="c">4 min</span></li>
+    </ul>
+    <p class="opening" style="margin-top:14px">Every picture on this page is drawn at its own shape, in the frame the page could afford: a 104 px cell, a chart at a column's width, a band in a small cell. None of them was stretched to fill a band and none was enlarged to decorate one.</p>
+  </div>
+  <div class="folio"><span>The Daily Tea</span><span class="num">12</span><span>Also today</span></div>
+</section>
+<p class="cap"><b>Small · cell, chart, spine</b>Small pictures stay small: a 104 px episode cell beside its text; a chart drawn whole; a thumb beside briefs that fill to its foot. No small file is blown up, and no band is left half empty beside one.</p>
+</div>
+
+<!-- ================= 7 · THE FULL PAGE: two shapes meet -->
+<div class="item">
+<section class="page" id="pg-a4-rhythm">
+  <div class="body" style="padding:0">
+    <figure class="art art--pano bleed" style="--a:794/268;--c1:#2e3a34;--c2:#54634f;--c3:#a8905e;margin-top:0">
+      <span class="badge">panorama · whole</span>
+    </figure>
+    <div style="padding:0 0 0 0"></div>
+    <div style="padding:16px 0 0">
+      <p class="label">The day's picture</p>
+      <h2 class="h1">The morning the valley voted for its own grid</h2>
+      <p class="byline" style="margin:8px 0 0">The lead, reported from the hall</p>
+    </div>
+    <div class="cols" style="margin-top:16px">
+      <div>
+        <div class="mat" style="padding:16px">
+          <figure class="art art--lettered" style="--a:1/1;--c1:#26323c;width:262px">
+            <span class="face"><span class="ttl">Ballot<br>Sheet 4</span><span class="sub">the campaign's own card</span></span>
+          </figure>
+        </div>
+        <p class="caption" style="margin-top:8px">The campaign card, whole on a mat: its lettering is the story's own evidence.</p>
+        <p class="opening" style="margin-top:10px">The count took forty minutes. The card took two years to agree on, and its four words are why the hall filled at eight in the morning.</p>
+      </div>
+      <div>
+        <figure class="art art--photo" style="--a:3/4;width:240px;--c1:#4c4436;--c2:#8a7a5c"></figure>
+        <blockquote class="quote" style="margin-top:14px;padding:12px 2px;font-size:18.5px">"Nobody stood up and said it would be easy. Everybody stood up."
+          <span class="q-by">The count, as told</span>
+        </blockquote>
+        <p class="opening" style="margin-top:12px">Below the panorama, the page keeps two registers: a document at one column's width, and a portrait the quote answers. The shapes met; nothing was cropped to make them agree.</p>
+      </div>
+    </div>
+  </div>
+  <div class="folio"><span>The Daily Tea</span><span class="num">5</span><span>The day</span></div>
+</section>
+<p class="cap"><b>Full page · shapes meeting</b>The magazine rhythm the owner asked for: a panorama opens the page edge to edge; beneath it a lettered card sits whole on a mat at one column, answered by a portrait and one pull quote opposite — three of the paper's shapes on one sheet, and no column left half empty.</p>
+</div>
+
+<!-- ================= PHONE ================= -->
+
+<div class="item item--phone">
+<section class="page page--phone" id="pg-ph-square">
+  <div class="body">
+    <p class="label">Listening</p>
+    <figure class="art art--lettered" style="--a:1/1;--c1:#26323c">
+      <span class="face"><span class="ttl">The Breakfast<br>Signal</span><span class="sub">with Ida Marr · no. 214</span></span>
+      <span class="dia"></span>
+    </figure>
+    <h2 class="h2" style="margin-top:10px">The morning the signal moved house</h2>
+    <p class="byline" style="margin:6px 0 10px">Ida Marr · 34 min · whole episode</p>
+    <p class="opening">On the phone the square keeps the whole column — no crop, no mat, because the column already matches the art.</p>
+    <p class="opening" style="margin-top:9px">The episode runs below the fold; the listener starts it from the picture.</p>
+    <p class="opening" style="margin-top:9px">Eight hundred lock screens carry this art at 60 px, where the circle and the first word are all that survive.</p>
+    <p class="opening" style="margin-top:9px">So the phone has no special rule for a square. The column is already the art's own shape, and the frame is the column.</p>
+  </div>
+  <div class="folio"><span>The Daily Tea</span><span class="num">6</span><span>Listening</span></div>
+</section>
+<p class="cap"><b>Phone · square</b>Whole, at the column's width: the phone's one column is the mat.</p>
+</div>
+
+<div class="item item--phone">
+<section class="page page--phone" id="pg-ph-pano">
+  <div class="body">
+    <p class="label">Long reads</p>
+    <figure class="art art--pano" style="--a:342/137;--c1:#33413c;--c2:#5a6a55;--c3:#b9a06a">
+      <span class="badge">2.50:1 · whole</span>
+    </figure>
+    <h2 class="h2" style="margin-top:10px">The line that carries a valley's water</h2>
+    <p class="byline" style="margin:6px 0 10px">Field notes · 12 min</p>
+    <p class="opening">The panorama keeps its own width on the phone too: the band is shorter, not cropped, because the file's shape chose the frame.</p>
+    <p class="opening" style="margin-top:9px">A 2.5:1 file at 342 px is 137 px deep — a band, not a slit, and the page reads on.</p>
+    <p class="opening" style="margin-top:9px">The alternative, a square frame filled from a wide file, would have cut two thirds of the structure out of the picture and still printed it at the same width. The page would have been no fuller and the aqueduct would have been gone.</p>
+    <p class="opening" style="margin-top:9px">The survey's number has not been measured on the structure since 1974. The keeper's notebook has, twice a week, and it is the only record of the four joints the band above was taken to show.</p>
+    <p class="opening" style="margin-top:9px">Two councils meet on Thursday to agree the study's timetable. The maintenance grant expires in March, which is the part of the timetable that has a date in it.</p>
+  </div>
+  <div class="folio"><span>The Daily Tea</span><span class="num">8</span><span>Long reads</span></div>
+</section>
+<p class="cap"><b>Phone · panorama</b>The band is the file's own shape at the column's width; depth follows shape, never the other way round.</p>
+</div>
+
+<div class="item item--phone">
+<section class="page page--phone" id="pg-ph-rhythm">
+  <div class="body">
+    <p class="label">The day</p>
+    <h2 class="h2">The morning the valley voted for its own grid</h2>
+    <figure class="art art--pano" style="--a:342/137;--c1:#2e3a34;--c2:#54634f;--c3:#a8905e;margin-top:10px">
+      <span class="badge">panorama · whole</span>
+    </figure>
+    <div class="mat" style="margin-top:14px;padding:12px">
+      <figure class="art art--lettered" style="--a:1/1;--c1:#26323c;width:214px">
+        <span class="face"><span class="ttl">Ballot<br>Sheet 4</span><span class="sub">the campaign's own card</span></span>
+      </figure>
+    </div>
+    <p class="caption" style="margin-top:6px">The card, whole: the phone's mat is smaller, the rule is the same.</p>
+    <p class="opening" style="margin-top:10px">Two shapes meet on the phone as they do on the sheet: the wide picture opens, the lettered one stands whole below it.</p>
+    <p class="opening" style="margin-top:9px">No frame on this page cropped a file to fill it, and the two registers the sheet sets side by side are simply stacked: the wide picture, then the lettered one, then the words.</p>
+    <p class="opening" style="margin-top:9px">The count took forty minutes; the card took two years.</p>
+  </div>
+  <div class="folio"><span>The Daily Tea</span><span class="num">5</span><span>The day</span></div>
+</section>
+<p class="cap"><b>Phone · shapes meeting</b>The full page, linearised: panorama, then the mat, then the words — the same two registers the A4 page sets side by side.</p>
+</div>
+
+</div>
+</body>
+</html>
