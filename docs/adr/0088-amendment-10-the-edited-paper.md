@@ -326,6 +326,21 @@ From `docs/mockups/curated-edition/watching.html`:
 - **Rules carry tone:** head rules are drawn in ink or the desk colour, and dividers are soft
   hairlines.
 
+### 6d.1 A fetched page is not a story (owner decision, 23 November 2026)
+
+- A stored item whose body is a fetched web page carries the publisher's menus, rails and footer
+  as prose. The facts builder removes the page's frame and records one structured reason on
+  `ItemFacts.unrecoverable`: `{kind: "facts", code: "body.unrecoverable", params: {kept_words,
+  removed_blocks}}`. The `facts` kind extends the `Reason` literal; the contract's
+  `SCHEMA_VERSION` does not move, as in amendment 11's `art` kind.
+- When cleaning left fewer than forty words and more words than survived were removed, the
+  item is a **short entry**: its headline, a reader-facing source name, the surviving sentence
+  and a `Read it at <source>` pointer. A bare domain or the owner's feed slug is not a reader-
+  facing name, so no pointer prints without one. The editor reads the recorded reason to choose
+  the notice; no reading minutes are claimed. The item is never dropped and never given a full
+  page. The floor and the pointer live in one facts rule, so dropping such items later is one
+  line at its caller.
+
 ### 6e. Reader memory, bold moves and the colophon (owner decisions, 23 November 2026)
 
 - **The paper remembers what the reader read.** It records, per user, which pieces the reader

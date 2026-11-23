@@ -220,8 +220,8 @@ REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
     # DK0450 dividers: source furniture (repeated pictures, divider bands) leaves the body,
     # so fewer lines print; fullstory 50 -> 49 and live 50 -> 48 pages (OakNova traced 23 Nov).
     # Share 0.52 -> 0.449: item 3352b94f's 13 repeated storystream pictures are furniture now.
-    "fullstory-2026-11-16": (49, "heading", False, ("cover-lead-type", "cover:list"), 0.449),
-    "live-2026-11-16": (48, "none", False, ("cover:briefing", "cover:list"), 0.4375),
+    "fullstory-2026-11-16": (48, "heading", False, ("cover-lead-type", "cover:list"), 0.5417),
+    "live-2026-11-16": (46, "none", False, ("cover:briefing", "cover:list"), 0.5),
 }
 
 #: The mean distance of every fixture pair: one number for "how alike are our fixtures".
@@ -245,13 +245,19 @@ FIXTURE_MEAN_PAIR = 0.5473
 #: r11 FairLand: the live close's own back cover moves its two distances; the mean follows.
 #: DK0450 Dividers: 3352b94f's 13 repeated pictures leave fullstory and live (shares 0.449,
 #: 0.4375); watching-fullstory 0.691 -> 0.705, fullstory-live 0.194 -> 0.201.
+#: DK0463 Chrome4: site-frame text leaves bodies; 3352b94f becomes a short entry, so fullstory
+#: 49 -> 48 and live 48 -> 46 pages (fewer text-only pages: shares 0.5417, 0.5);
+#: watching-fullstory 0.705 -> 0.688, mean 0.7015.
 CONSECUTIVE = {
-    ("quiet-2026-11-10", "nopictures-2026-11-13"): 0.612,
+    # Merge 23 Nov (flow fit): a section head that leaves less room than its own first item
+    # now sends that item to the next page instead of printing it past the foot, so
+    # nopictures re-flows one picture later; the pair moves 0.612 -> 0.611.
+    ("quiet-2026-11-10", "nopictures-2026-11-13"): 0.611,
     ("nopictures-2026-11-13", "heavy-2026-11-14"): 0.819,
     ("heavy-2026-11-14", "watching-2026-11-15"): 0.687,
-    ("watching-2026-11-15", "fullstory-2026-11-16"): 0.705,
+    ("watching-2026-11-15", "fullstory-2026-11-16"): 0.688,
 }
-CONSECUTIVE_MEAN = 0.7058
+CONSECUTIVE_MEAN = 0.7015
 
 #: Source-chrome refusal changes fullstory's distances from watching and live.
 #: Named pairs from the matrix, so a shift in one part of the corpus is named.
@@ -268,6 +274,8 @@ CONSECUTIVE_MEAN = 0.7058
 #: (0.418 -> 0.198) and push watching-fullstory apart (0.668 -> 0.691); no other pair moves.
 #: DK0468 Minutes: quiet-watching 0.49 -> 0.483 (watching's rundown:read 30 -> 23); fullstory-live 0.198 -> 0.196.
 #: r11 FairLand: the two back-cover pairs move with their new closing pages.
+#: Chrome3 (23 Nov): the same removal of The Verge's page frame shortens fullstory and
+#: live alike, so that pair moves 0.194 -> 0.213; no other pair moves.
 PAIRS = {
     ("days-heavy", "days-reading"): 0.429,
     ("material-morning", "material-weekend"): 0.659,

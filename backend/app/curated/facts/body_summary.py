@@ -1,4 +1,5 @@
 """Choose and deduplicate the source summary and deck."""
+
 from __future__ import annotations
 
 import re

@@ -7,6 +7,8 @@ import re
 from collections.abc import Sequence
 from typing import Any
 
+from .chrome_vocab import FEED_CHROME_PHRASES
+
 # --- the page's own furniture, on a body that still carries it -------------------
 #
 # 35 of 68 stories could not be fetched again, so their stored blocks are the whole page:
@@ -22,25 +24,14 @@ from typing import Any
 #
 # A rights line is the third shape (a `©`, or "all rights reserved").
 
-UI_PHRASES: tuple[str, ...] = (
-    "skip to content",
-    "skip to main content",
-    "the homepage",
-    "this is the title for the native ad",
-    "will be added to your daily email digest",
-    "advertiser content from",
-    "sign in to see your notifications",
-    "manage preferences",
-    "minimize to nav",
-    "text settings",
-    "loading comments",
-)
+#: The shared table lives in `chrome_vocab`, beside the fetched-page control phrases.
+UI_PHRASES = FEED_CHROME_PHRASES
 
 
 _UI_VOCABULARY = """
 sign in out log login logout subscribe subscriber subscribers subscription subscriptions
 follow notifications notification search share print customize preferences settings text
-story size small standard large wide links orange only theme dark light system day night
+story size small standard large wide link links gift orange only theme dark light system day night
 pin learn more to width minimize nav navigation drawer hamburger menu button close logo forum
 comments comment loading prev previous next most read popular contact about us staff directory
 newsletters newsletter faq posting guidelines policy rss feeds feed blog blogs archive archives

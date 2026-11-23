@@ -585,3 +585,42 @@ def test_the_pour_refuses_rather_than_grows_without_bound() -> None:
             offset=1,
             max_pages=0,
         )
+
+
+def deepest_of(page) -> int:
+    """The lowest (largest) bottom a page's content reaches."""
+    return max(
+        (p.y_px + p.h_px for p in page.primitives if p.role != "folio"),
+        default=frame().margin_top_px,
+    )
+
+
+def test_an_item_that_cannot_fit_under_its_own_head_starts_the_next_page() -> None:
+    """§7.2: a body item too tall for the room its own section's head left starts a new page.
+
+    The head stands on this page and keeps the room it took. Printing the head again on a fresh
+    page would leave the same room again, so the stream runs on without it — the same mechanism
+    an oversized lead head already uses. Before this, the pour fell through to "an item taller
+    than the page prints anyway" and wrote the item into the room that was left, past the foot
+    (fullstory phone page 48: an article head leaving 78 px above a 228 px body picture,
+    `harness-local/agent-workflow/evidence/chrome4/`).
+    """
+    room = bottom() - frame().margin_top_px
+    head = (
+        _part(room - 78, lines=(TextLine(text="head", width_px=8),)),
+    )  # the plate head leaves 78 px of the body box
+    poured = at(section(box(228), box(24), head=head))
+    assert len(poured.pages) == 2, [len(page.primitives) for page in poured.pages]
+    assert all(deepest_of(page) <= bottom() for page in poured.pages), [
+        (page.n, deepest_of(page), bottom()) for page in poured.pages
+    ]
+    assert not [page for page in poured.pages if page.finding is not None], (
+        "the item fits a page of its own, so no page records a limit"
+    )
+    second = poured.pages[1]
+    assert min(p.y_px for p in second.primitives if p.role != "folio") == (
+        frame().margin_top_px
+    ), "the stream opens the new page at the flow's top"
+    assert not [
+        p for p in second.primitives if p.lines and p.lines[0].text == "head"
+    ], "the head printed once, on the page it stands on"

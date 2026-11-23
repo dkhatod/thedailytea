@@ -167,7 +167,7 @@ def can_feature(item: ItemFacts) -> bool:
 
 def mode_of(item: ItemFacts, preset: Preset, *, remaining_minutes: int) -> Mode:
     """The mode this item prints in, given the room left in the sitting."""
-    if item.kind != "article" or not item.body:
+    if item.unrecoverable is not None or item.kind != "article" or not item.body:
         return "notice"
     if item.text_extent != "full":
         return "notice"

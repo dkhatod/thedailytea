@@ -11,7 +11,7 @@ between a reader and a creator, so it lives here and never on an item.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from datetime import date
 from math import floor
 from typing import Annotated, Literal, Self
@@ -110,6 +110,27 @@ def spelled_minutes(value: float) -> str:
         else:
             word = _TENS[tens] + (f"-{_ONES[unit]}" if unit else "")
     return f"{word} minute{'' if count == 1 else 's'}"
+
+
+#: A fraction of a minute in the masthead's own words, matched to `format_minutes`.
+QUARTER_WORDS: Mapping[int, str] = {1: "a quarter", 2: "a half", 3: "three-quarters"}
+
+
+def spelled_extent(value: float) -> str:
+    """The masthead's minutes in words, with the same quarter the footer prints.
+
+    `format_minutes` rounds to a quarter; `spelled_minutes` rounds to a whole minute. The
+    latter alone made 11.75 read `twelve minutes` beside the footer's `11¾ min` (Judge1 a).
+    Flow prints this and the critic checks it, so the two never use different spellings.
+    """
+    whole, quarter = divmod(floor(value * 4 + 0.5), 4)
+    if quarter == 0:
+        return spelled_minutes(whole)
+    fraction = QUARTER_WORDS[quarter]
+    if whole == 0:
+        return f"{fraction.capitalize()} of a minute"
+    counted_minutes = spelled_minutes(whole).removesuffix(" minutes").removesuffix(" minute")
+    return f"{counted_minutes} and {fraction} minutes"
 
 
 #: The four reader choices (design §6). A change makes a new edition.
@@ -234,7 +255,11 @@ class LedgerNumber(CuratedModel):
     destination: str | None = None
 
     def display(self) -> str:
-        """The number as the paper prints it: quarter glyphs, no unit."""
+        """The printed number: quarter glyphs for minutes, a whole count for items."""
+        if self.unit == "items":
+            # A count is a whole number the page prints; `format_minutes` prints nothing under
+            # a quarter, which is right for a length and wrong for a count of zero (`0 more`).
+            return str(int(self.value))
         return format_minutes(self.value)
 
 
@@ -257,12 +282,12 @@ class Ledger(CuratedModel):
             raise KeyError(f"the ledger has no number `{key}`")
         return self.numbers[key]
 
-    def settle(
-        self, printed_words: Mapping[str, int], *, feature_ids: Sequence[str] = ()
-    ) -> Ledger:
+    def settle(self, printed_words: Mapping[str, int]) -> Ledger:
         """Price the words flow printed and return a new ledger; the estimate stays.
 
-        Only item costs and their remainders change. Desk totals, the sitting,
+        Only item costs and their remainders, and a desk's printed cost, change. The
+        edition's reading minutes are the editor's estimate: the same words must not cost
+        different minutes in another frame (OakNova, 23 November). Desk totals, the sitting,
         room and every count keep the estimate's value.
         """
         values = dict(self.numbers)
@@ -278,14 +303,6 @@ class Ledger(CuratedModel):
                 values[more] = values[more].model_copy(
                     update={"value": source_remainder(source, cost)}
                 )
-        read_key = "edition.read"
-        if read_key in values:
-            read = sum(
-                values[f"item.{item_id}.printed"].value
-                for item_id in feature_ids
-                if f"item.{item_id}.printed" in values
-            )
-            values[read_key] = values[read_key].model_copy(update={"value": read})
         for key, desk in list(values.items()):
             if not key.startswith("desk.") or not key.endswith(".printed"):
                 continue

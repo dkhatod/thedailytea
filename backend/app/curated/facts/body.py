@@ -43,23 +43,22 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, cast
 from urllib.parse import urlsplit
 
-from app.curated.contracts.facts import BlockKind, BodyBlock, BodyEditKind, Picture, TextExtent
+from app.curated.contracts.common import BlockKind
+from app.curated.contracts.facts import BodyBlock, BodyEditKind, Picture, TextExtent
 
 from .body_chrome import (
     SENTENCE_END,
-    UI_WORDS,
     backref_mark,
     byline_close_line,
     credit_line,
     credit_panel,
     crumb_line,
     doubled_author_line,
-    label_words,
     named_logo_line,
     navigation_line,
     not_text,
@@ -69,6 +68,23 @@ from .body_chrome import (
     rundown_line,
 )
 from .clean import chrome_kind, promotion_kind, prose
+from .frame_signals import (
+    carries_control,
+    company_note,
+    credit_only,
+    joined_rail,
+    list_removal,
+    menu_items,
+    rail_heading,
+    widget_join,
+)
+from .frame_signals import (
+    label as frame_label,
+)
+from .frame_signals import (
+    site_menu as site_menu,
+)
+from .page_frame import frame_run, shelf_block
 from .pictures import (
     is_beacon,
     is_divider_band,
@@ -121,62 +137,6 @@ JOINED_ITEM_WORDS = 4
 
 #: The longest a site's own blurb can be: a footer's paragraph, not a feature.
 ABOUT_SITE_WORDS = 70
-
-
-#: A rail item's rank, as a site numbers its most-read list: "1. ", "2) ".
-_RAIL_ITEM = re.compile(r"^\d{1,2}\s*[.)]\s+\S")
-
-#: A menu is a list of short section names, and a majority of them name sections.
-NAV_MIN_ITEMS = 4
-NAV_ITEM_WORDS = 3
-NAV_SECTION_NAMES = (
-    "ai",
-    "biz it",
-    "biz and it",
-    "cars",
-    "culture",
-    "gaming",
-    "health",
-    "policy",
-    "science",
-    "security",
-    "space",
-    "tech",
-    "reviews",
-    "feature",
-    "entertainment",
-    "business",
-    "sports",
-    "world",
-    "opinion",
-    "politics",
-    "technology",
-    "gadgets",
-    "apps",
-    "video",
-    "videos",
-    "podcasts",
-    "news",
-    "home",
-    "about us",
-    "staff directory",
-    "newsletters",
-    "general faq",
-    "posting guidelines",
-    "ai policy",
-    "rss feeds",
-    "facebook",
-    "threads",
-    "instagram",
-    "youtube",
-    "rss",
-    "hyperlight",
-    "day and night",
-    "dark",
-    "system",
-    "notifications",
-)
-NAV_SECTIONS = frozenset(NAV_SECTION_NAMES)
 
 
 @dataclass(frozen=True)
@@ -241,7 +201,18 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
     duplicates = {key for key, count in counts.items() if count > 1} - author_marks
     kept_duplicates: set[str] = set()
     withholds = False
+    runs = _paragraph_runs(raw)
+    skip_until = -1
     for position, entry in enumerate(raw):
+        if position < skip_until:
+            continue
+        if position in runs:
+            end = runs[position]
+            words = " ".join(_entry_text(raw[at]) for at in range(position, end))
+            edits.append(("chrome", words))
+            modules_at.extend(range(position, end))
+            skip_until = end
+            continue
         block = _one_block(entry)
         if block is None:
             continue
@@ -330,11 +301,13 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
         withholds = withholds or (kind == "chrome" and chrome_kind(block.text) == "continue")
     blocks_out, panel_edits = _without_panels(blocks_out, kept_at=kept_at, modules_at=modules_at)
     edits.extend(panel_edits)
-    return Body(
-        blocks=_collapsed_dividers(_joined_list(blocks_out)),
-        edits=tuple(edits),
-        withholds=withholds,
+    blocks_out, heading_edits = _headings_over_removed(
+        blocks_out, kept_at=kept_at, removed=set(modules_at)
     )
+    edits.extend(heading_edits)
+    blocks_out, frame_edits = _without_frame(_joined_list(blocks_out))
+    edits.extend(frame_edits)
+    return Body(blocks=_collapsed_dividers(blocks_out), edits=tuple(edits), withholds=withholds)
 
 
 def _collapsed_dividers(blocks: list[BodyBlock]) -> list[BodyBlock]:
@@ -509,6 +482,29 @@ def _list_item(block: BodyBlock) -> str | None:
     return None
 
 
+def _entry_text(entry: object) -> str:
+    """A raw block's words as the source sent them, for a run judged before cleaning."""
+    if not isinstance(entry, dict):
+        return ""
+    value = entry.get("text")
+    return str(value).strip() if isinstance(value, str) else ""
+
+
+def _paragraph_runs(raw: list[object]) -> dict[int, int]:
+    """The paragraph runs that are the page's menu, as `{first_position: end}`.
+
+    The run is judged before any single block is judged, so a menu the page printed one
+    label per paragraph goes as **one** `BodyEdit` and never as four. Only paragraphs can
+    be cells: a run of label-shaped *headings* is a real listing (measured: a meetup
+    list), and a list block is judged by `facts.page_frame.menu_items` instead.
+    """
+    texts = [
+        _entry_text(entry) if isinstance(entry, dict) and entry.get("kind") == "paragraph" else ""
+        for entry in raw
+    ]
+    return dict(frame_run(texts))
+
+
 def _removal(block: BodyBlock) -> BodyEditKind | None:
     """Why this paragraph does not print, or `None` when it is the publisher's prose."""
     if block.kind != "paragraph":
@@ -524,6 +520,11 @@ def _removal(block: BodyBlock) -> BodyEditKind | None:
         or doubled_author_line(block.text)
         or byline_close_line(block.text)
         or navigation_line(block.text)
+        or credit_only(block.text)
+        or widget_join(block.text)
+        or (frame_label(block.text) and carries_control(block.text))
+        or joined_rail(block.text)
+        or company_note(block.text)
     ):
         return "chrome"
     return promotion_kind(block.text)
@@ -604,93 +605,95 @@ def _paragraph_text(block: BodyBlock) -> bool:
 def _list_removal(block: BodyBlock, seen: list[tuple[str, ...]]) -> BodyEditKind | None:
     """Why a list is the site's menu rather than the article's list, or `None`.
 
-    `seen` is every list before this one in the same body, which the menus of a fetched
-    page repeat (a section bar printed twice, a footer once).
+    The judgment lives in `facts.page_frame` (`list_removal`), with the label run and the
+    rail shelf: one module owns "is this the page's frame?". The name stays because this
+    is the orchestrator's call and the callers of `facts.body` read it here.
     """
-    items = tuple(_flatten(item) for item in block.items if item.strip())
-    if not items:
-        return None
-    numbered = any(any(char.isdigit() for char in item) for item in items)
-    repeated = (
-        len(items) >= NAV_MIN_ITEMS and not numbered and any(items == other for other in seen)
-    )
-    seen.append(items)
-    if repeated:
-        return "chrome"
-    if len(items) >= 2 and all(item in NAV_SECTIONS for item in items):
-        return "chrome"
-    if _label_list(block.items):
-        return "chrome"
-    if site_menu(block.items):
-        return "chrome"
-    if _numbered_rail(block.items):
-        return "chrome"
-    if len(items) < NAV_MIN_ITEMS or any(len(item.split()) > NAV_ITEM_WORDS for item in items):
-        return None
-    sections = sum(1 for item in items if item in NAV_SECTIONS)
-    return "chrome" if sections * 3 >= len(items) * 2 else None
+    removed = list_removal(block.items, seen)
+    return "chrome" if removed is not None else None
 
 
-def _label_list(items: list[str]) -> bool:
-    """Whether every item is a control's label: "Contact us / Advertise with us / Reprints".
+def _headings_over_removed(
+    blocks: list[BodyBlock], *, kept_at: list[int], removed: set[int]
+) -> tuple[list[BodyBlock], list[tuple[BodyEditKind, str]]]:
+    """A short heading whose very next block was the page's frame goes with it.
 
-    Two items are enough: a menu of two links is still a menu, and no article writes a list
-    of nothing but the words a page puts in its own buttons.
+    "Our Sites" over a footer's list, "The Verge Daily" over its own promo: the heading
+    names the block the paper did not print, so it would stand over nothing. Only a short
+    heading is judged here (six words, no sentence end), which no article's section head
+    under a removed label needs to fear.
     """
-    if len(items) < 2 or len(items) > 12:
-        return False
-    for item in items:
-        words = [word for word in label_words(item) if word and not word.isdigit()]
-        if not words or len(words) > 4 or not all(word in UI_WORDS for word in words):
-            return False
-    return True
+    kept: list[BodyBlock] = []
+    edits: list[tuple[BodyEditKind, str]] = []
+    index = 0
+    while index < len(blocks):
+        block = blocks[index]
+        next_at = kept_at[index] + 1 if index < len(kept_at) else -1
+        if block.kind == "heading" and len((block.text or "").split()) <= 6 and next_at in removed:
+            end = _shelf_end(blocks, index + 1)
+            removed_here = blocks[index:end]
+            edits.append(("chrome", " ".join(_block_text(one) for one in removed_here)))
+            index = end
+            continue
+        kept.append(block)
+        index += 1
+    return kept, edits
 
 
-def site_menu(items: Sequence[str]) -> bool:
-    """Whether a list is the page's own menu, though one item is not a control.
+def _without_frame(
+    blocks: list[BodyBlock],
+) -> tuple[list[BodyBlock], list[tuple[BodyEditKind, str]]]:
+    """The page's frame left after the block rules: a joined menu, a rail's shelf.
 
-    A page prints its own name in its own menu: the live day stored
-    `Blog / About / Search / Techdirt` and printed all four under a story on page 16
-    (DK0411). Three of them are labels and the fourth is the site — so a menu is not
-    *only* labels (`_label_list`); it is **at least half** the page's own words, with
-    every item a short label that ends no sentence (a menu prints no prose).
-
-    Measured over the whole corpus (1,321 list blocks, six days): the rule refuses 7
-    lists, all of them an hnrss site menu, and keeps every article's own list — the
-    "places" and "contents" lists below, and The Ankler's three long named lines.
+    Two shapes only reach here. A menu the page split into paragraphs was judged as
+    paragraphs and welded into a list by `_joined_list`; it is judged again, as the list
+    it is, and it goes as **one** edit so the reader panel states one removal. A rail
+    heading ("Related", "More in: <story>") goes with the shelf under it, because the
+    heading names other stories' titles, never the article's next section.
     """
-    if len(items) < 2 or len(items) > 12:
-        return False
-    labels = 0
-    for item in items:
-        flat = " ".join(str(item).split())
-        if not flat or len(flat.split()) > NAV_ITEM_WORDS or flat.endswith(SENTENCE_END):
-            return False
-        words = [word for word in label_words(flat) if word and not word.isdigit()]
-        if words and all(word in UI_WORDS for word in words):
-            labels += 1
-    return labels >= 2 and labels * 2 >= len(items)
+    aligned = [_block_text(block) if block.kind == "paragraph" else "" for block in blocks]
+    starts = dict(frame_run(aligned))
+    kept: list[BodyBlock] = []
+    edits: list[tuple[BodyEditKind, str]] = []
+    index = 0
+    while index < len(blocks):
+        block = blocks[index]
+        text = _block_text(block)
+        if block.kind == "list" and menu_items(block.items):
+            edits.append(("chrome", text))
+            index += 1
+            continue
+        if index in starts:
+            end = min(starts[index], len(blocks))
+            edits.append(("chrome", " ".join(_block_text(one) for one in blocks[index:end])))
+            index = end
+            continue
+        if block.kind == "heading" and rail_heading(text):
+            # A rail heading names other stories, so it goes with its shelf; a rail heading
+            # whose shelf the block rules already removed goes too, or it heads nothing.
+            end = _shelf_end(blocks, index + 1)
+            edits.append(("chrome", " ".join(_block_text(one) for one in blocks[index:end])))
+            index = end
+            continue
+        kept.append(block)
+        index += 1
+    return kept, edits
 
 
-def _numbered_rail(items: list[str]) -> bool:
-    """Whether a list is a site's ranked rail: "1. Vulcan rocket fails…" to five.
-
-    The shape is general: every item opens with a rank, and no item ends a sentence, which
-    is how a rail of headlines reads and how a recipe's numbered steps do not.
-    """
-    if len(items) < NAV_MIN_ITEMS:
-        return False
-    for item in items:
-        match = _RAIL_ITEM.match(" ".join(item.split()))
-        if match is None or str(item).rstrip().endswith((".", "!", "?")):
-            return False
-    return True
+def _shelf_end(blocks: list[BodyBlock], start: int) -> int:
+    """Where a rail's shelf ends: the first block that is the writer's prose again."""
+    index = start
+    while index < len(blocks):
+        block = blocks[index]
+        if not shelf_block(_block_text(block), block.kind):
+            break
+        index += 1
+    return index
 
 
-def _flatten(text: str) -> str:
-    """A menu label as one comparable string: folded, `&` spelled, punctuation gone."""
-    folded = text.casefold().replace("&", " and ")
-    return " ".join("".join(char if char.isalnum() else " " for char in folded).split())
+def _block_text(block: BodyBlock) -> str:
+    """A block's words, wherever the block keeps them."""
+    return (block.text or " ".join(block.items)).strip()
 
 
 def extent(body: Body, summary: str, *, whole: bool | None) -> TextExtent:

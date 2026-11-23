@@ -26,7 +26,7 @@ from dataclasses import replace
 from typing import Literal
 from urllib.parse import urlsplit
 
-from app.curated.contracts.common import SCHEMA_VERSION
+from app.curated.contracts.common import SCHEMA_VERSION, Reason
 from app.curated.contracts.facts import (
     BodyEdit,
     Creator,
@@ -45,6 +45,7 @@ from .body_summary import brief, deck_with_edits, dedeck_with_edits
 from .breaks import state_breaks
 from .clean import prose
 from .dividers import SourcePictures, is_lead_divider, without_source_furniture
+from .page_frame import unrecoverable
 from .pictures import (
     card_picture,
     is_beacon,
@@ -128,10 +129,50 @@ def build_facts(
             picture = promoted
             furniture_edits = (*furniture_edits, ("duplicate_picture", promoted.url))
             body = [block for position, block in enumerate(body) if position != index]
+    all_edits = (
+        *draft.body_edits,
+        *source_edits,
+        *furniture_edits,
+        *deck_edits,
+        *dedeck_edits,
+    )
+    # The owner's floor (23 November 2026): a body the page's frame filled is a short
+    # entry, never a page. Its surviving sentence becomes the brief, and an empty body is
+    # the one fact the editor already reads as "notice" (`editor.modes.mode_of`), so the
+    # paper prints headline, source, deck and no reading-minutes length. The rule itself
+    # is `facts.page_frame.unrecoverable`; dropping such an item later is one line there.
+    kept_words = sum(block.words or 0 for block in body)
+    # Only page-frame edits count toward the floor. A non-paragraph block that repeats the
+    # source's own deck is also a `chrome` edit, but removing it is de-duplication, not a
+    # page the paper never got: the short-entry rule must not turn that real sentence into
+    # a notice (two clean-furniture cases pinned this, 23 November 2026).
+    frame_edits = [
+        removed
+        for kind, removed in (*draft.body_edits, *furniture_edits, *deck_edits)
+        if kind == "chrome"
+    ]
+    short_entry = unrecoverable(
+        kept_words=kept_words,
+        removed_blocks=len(frame_edits),
+        removed_words=sum(len(removed.split()) for removed in frame_edits),
+    )
+    surviving_brief = brief(draft.summary, trimmed, body)
+    if short_entry is not None:
+        body = []
+        # The surviving sentence is the short entry's dek: the notice prints `deck`, and
+        # a source that states its own summary keeps it. The pointer names the source the
+        # facts already state; no prose reason is invented here.
+        # A published outlet is a reader-facing name; a bare domain or the owner's feed
+        # slug is not (Judge1 routing 7). State no pointer rather than print either.
+        source = version.outlet or (source_name if source_name_kind == "stated" else None)
+        if source:
+            deck_text = f"{deck_text or surviving_brief} Read it at {source}."
+        else:
+            deck_text = deck_text or surviving_brief
     breaks = state_breaks(
         body, words_per_minute=READING_WORDS_PER_MINUTE, source_id=version.source_id
     )
-    length, length_issue = _length(replace(draft, body=body))
+    length, length_issue = _length(replace(draft, body=body), short_entry=short_entry)
     # A body refused as not language still states that its length was an artefact,
     # and a brief cut from those bytes is no brief (TASK-DK0463).
     refused = any(not_text(removed) for _, removed in draft.body_edits)
@@ -145,23 +186,15 @@ def build_facts(
         kind=draft.kind,
         title=trimmed,
         title_edits=list(edits),
-        body_edits=[
-            BodyEdit(kind=kind, text=text)
-            for kind, text in (
-                *draft.body_edits,
-                *source_edits,
-                *furniture_edits,
-                *deck_edits,
-                *dedeck_edits,
-            )
-        ]
+        body_edits=[BodyEdit(kind=kind, text=text) for kind, text in all_edits]
         + ([picture_edit] if picture_edit is not None else []),
         creator=Creator(creator_id=creator_id(version.source_id, maker), name=maker),
         outlet=version.outlet,
         source_name=source_name,
         source_name_kind=source_name_kind,
         deck=deck_text,
-        brief=None if refused and not_text(draft.summary) else brief(draft.summary, trimmed, body),
+        unrecoverable=short_entry,
+        brief=None if refused and not_text(draft.summary) else surviving_brief,
         when=draft.when if draft.kind == "event" else _when(version),
         place=draft.place,
         language=draft.language,
@@ -282,7 +315,9 @@ def _when(version: StoredVersion) -> When | None:
     return When(at=version.published_at, kind="published")
 
 
-def _length(draft: Draft) -> tuple[Length | None, LengthIssue | None]:
+def _length(
+    draft: Draft, *, short_entry: Reason | None = None
+) -> tuple[Length | None, LengthIssue | None]:
     """A stated length, or minutes counted from the body, or neither — and why not.
 
     Only an article is measured in reading minutes. A video's description is not
@@ -308,6 +343,11 @@ def _length(draft: Draft) -> tuple[Length | None, LengthIssue | None]:
     if draft.kind != "article":
         return None, None
     words = sum(block.words or 0 for block in draft.body)
+    # A body the page's frame filled is a short entry, not a reading: the owner's floor
+    # (23 November 2026) is one rule in `facts.page_frame.unrecoverable`, and its one
+    # consequence here is that no minutes are counted from what survived.
+    if short_entry is not None:
+        return None, None
     counted = reading_minutes(words)
     if counted is None:
         return None, ("implausible" if words > 0 else None)

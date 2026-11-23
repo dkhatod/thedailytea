@@ -24,9 +24,7 @@ from app.curated.flow.furniture.cover_quiet import quiet_block
 from app.curated.flow.furniture.covers import (
     LAYOUTS,
     choose_cover,
-    cover_shape,
     is_quiet_day,
-    lead_family,
 )
 from app.curated.flow.furniture.head import cover_box
 from app.curated.styles import load_style
@@ -181,9 +179,9 @@ def test_the_closing_lines_stand_one_stated_gap_above_the_folio() -> None:
         facts = {item.item_id: item for item in pool}
         for frame in style.frames:
             page = cover_page(style, plan, facts, cuts, frame, refs={})
-            box = cover_box(
-                style, plan, frame, cuts, shape=cover_shape(plan, facts, lead_family(style))
-            )
+            # `cover_box` measures the cover's real folio (ADR §8: the folio states the
+            # section and the preset, never the internal shape), so it takes no shape name.
+            box = cover_box(style, plan, frame, cuts)
             deepest = max((one.y_px + one.h_px for one in page.primitives if one.h_px), default=0)
             assert deepest <= box.bottom_px - gap, (
                 name,
@@ -317,15 +315,21 @@ def test_the_phone_quiet_lead_uses_its_own_type_step() -> None:
 # band), so each front below a two-child row moves up by that row's share of the spare.
 # Cause of each moved pin: front primitives at 8f0d2eeb vs this tree differ only in
 # y_px/h_px (evidence/spine/front-diff-land-8f0d2eeb.json); no words, numbers or pages moved.
+#: Chrome4 (23 Nov): The Verge's fetched-page frame (its menus, rails and footer) no
+#: longer reaches facts, so fullstory and live print a different lead, and 3352b94f is a
+#: short entry that leaves the also-list. Heavy and watching are unchanged: their leads
+#: are not that source. Cause and ids: evidence/chrome3/ and evidence/chrome4/.
 UNTOUCHED_FRONT = {
-    "fullstory-2026-11-16-desks/a4": "210f06f1d6874ae4",  # band y/h only (25 fields)
-    "fullstory-2026-11-16-desks/phone": "07da3ab11831fe72",  # band y/h only (16)
-    "heavy-2026-11-14-desks/a4": "e24dc869473cc82e",  # band y/h only (25)
-    "heavy-2026-11-14-desks/phone": "80a4b00d4f66b501",  # band y/h only (16)
-    "live-2026-11-16-desks/a4": "f07c25ec95ef1795",  # DK0450: furniture out, 32 -> 31¼ min
-    "live-2026-11-16-desks/phone": "646a698cf1420118",  # DK0450: 30¾ -> 30½ min, label 1 line
-    "watching-2026-11-15-desks/a4": "2258fb17d89534d1",  # no split row: unchanged
-    "watching-2026-11-15-desks/phone": "56e99e974b36b5f9",  # band y/h only (15)
+    # Truth's three causes (folio slots, desks numbered 1..N, no watch minutes row), then
+    # Chrome4's: the Verge page frame leaves the body and 3352b94f is a short entry.
+    "fullstory-2026-11-16-desks/a4": "d8aa1299a456a158",  # both: frame out, short entry leaves
+    "fullstory-2026-11-16-desks/phone": "f41dfe7bffb819a0",  # the same two causes
+    "heavy-2026-11-14-desks/a4": "580efb3da229c473",  # Truth only: exact 11¾ in the masthead
+    "heavy-2026-11-14-desks/phone": "700e24a77ffec5e8",  # the same causes; no Chrome change
+    "live-2026-11-16-desks/a4": "12f27a1406152dbd",  # both: frame out, short entry leaves
+    "live-2026-11-16-desks/phone": "ef40e6f95ffdc1be",  # the same two causes
+    "watching-2026-11-15-desks/a4": "d664bc292a1ec03a",  # Truth only: no empty minutes claim
+    "watching-2026-11-15-desks/phone": "610a279f9e670181",  # the same causes
 }
 
 

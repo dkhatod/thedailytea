@@ -24,7 +24,7 @@ from app.curated.typeset import Cut
 from . import compose_page, paging
 from .block_layout import height_of
 from .blocks import Part
-from .columns import Item, fill_column
+from .columns import Item, fill_column, need
 from .crown import CrownedFiller
 from .driver import drive
 from .errors import FlowError
@@ -224,7 +224,14 @@ class _Pour:
             self.close_page()
             self.page = _PageState(n=len(self.pages) + self.offset + 1, y=self.top)
         fresh = self.page.y == self.top
-        continued_head = section.name == "lead" and head_height > self.bottom - self.top
+        # §7.2: a head the section's own first item cannot stand under prints here and the stream
+        # runs on without it; a fresh page would leave it the same room again (evidence/chrome4/).
+        first = next((item for item in items if item.kind != "gap"), None)
+        continued_head = (
+            head_height > 0
+            and first is not None
+            and head_height + need((first,), 0) > self.bottom - self.top
+        )
         self._begin(section)
         index = 0
         while index < len(items):

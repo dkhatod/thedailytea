@@ -110,6 +110,7 @@ PROMO_PHRASES: tuple[str, ...] = (
     "follow us",
     "follow me",
     "turn on notifications",
+    "daily digest",
     "sponsored by",
     "this video is sponsored",
 )
