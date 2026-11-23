@@ -110,6 +110,7 @@ def _part_primitive(part: Part, item: Item | _NoItem, x_px: int, y_px: int, w_px
         "item_id": (part.line_ids[0] if part.line_ids else None) or part.item_id or item.item_id,
         "group_id": part.group_id or item.group_id,
         "note_n": part.note_n if part.note_n is not None else item.note_n,
+        "numbers": list(part.numbers),
     }
     if part.type == "picture":
         return Primitive(

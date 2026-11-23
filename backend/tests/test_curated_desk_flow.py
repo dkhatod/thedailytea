@@ -81,8 +81,11 @@ def test_a_desk_plan_opens_each_section_once_at_the_top_of_its_first_page() -> N
         # head. The name prints once, in the head; the line carries today's count and the
         # minutes (DK0411: the page printed "Long reads" twice, 137 px apart). A page a short
         # department shares keeps the running head of the section that started it (§15 rule 2).
-        line = detail(STYLE, desk, len(desk.item_ids), facts=by_id, ids=desk.item_ids)
-        assert line in printed, printed[:4]
+        # ADR-0088 a10 §1: the desk head prints the remainder from its ledger, even zero.
+        line = detail(
+            STYLE, desk, len(desk.item_ids), facts=by_id, ids=desk.item_ids, ledger=plan.ledger
+        )
+        assert str(line) in printed, printed[:4]
         assert sum(text.count(desk.name) for text in printed) <= 1, printed[:4]
         # No divider page: the section's own items stand on the page its opener opens. A
         # department printed in rows carries its cells on the primitives, not in `rids`.
@@ -232,17 +235,29 @@ def test_a_desk_prints_one_tail_line_and_the_end_panel_names_the_rest() -> None:
     pool = _pool()
     plan = _desk_plan(*pool)
     desk = next(one for one in plan.desks if one.item_ids)
+    # The facts now name the source: a source line prints only when a fact states a name.
+    extra = [
+        facts(f"tail-{index}", minutes=1).model_copy(
+            update={
+                "source_id": f"src{index}",
+                "source_name": f"Source {index}",
+                "source_name_kind": "stated",
+            }
+        )
+        for index in range(4)
+    ]
     entries = [
         RundownMore(
             source_id=f"src{index}",
-            source_name=f"Source {index}",
+            source_name=f"label-{index}",
             desk_id=desk.desk_id,
             count=count,
+            item_ids=[extra[index].item_id],
         )
         for index, count in enumerate((15, 2, 12, 3))
     ]
     plan = plan.model_copy(update={"rundown_more": entries})
-    by_id = {item.item_id: item for item in pool}
+    by_id = {item.item_id: item for item in [*pool, *extra]}
     tail = more(STYLE, plan, desk, by_id, width=520, cuts=CUTS)
     assert len(tail) == 1, f"a desk prints one tail line, not {len(tail)}"
     printed = " ".join(line.text for part in tail[0].parts for line in part.lines)
@@ -263,14 +278,20 @@ def test_a_desks_tail_line_does_not_open_a_page_of_its_own() -> None:
             "rundown_more": [
                 RundownMore(
                     source_id="src",
-                    source_name="Source",
+                    source_name="label",
                     desk_id=desk.desk_id,
                     count=15,
+                    item_ids=[pool[0].item_id],
                 )
             ]
         }
     )
     by_id = {item.item_id: item for item in pool}
+    # The facts now name the source: a source line prints only when a fact states a name.
+    named = by_id[pool[0].item_id]
+    by_id[pool[0].item_id] = named.model_copy(
+        update={"source_id": "src", "source_name": "Source", "source_name_kind": "stated"}
+    )
     composed = compose(style=STYLE, plan=plan, facts=by_id)
     for page in composed.pages:
         texts = texts_of(page)

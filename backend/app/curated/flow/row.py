@@ -21,7 +21,7 @@ from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
 from .block_layout import height_of, render
-from .blocks import BlockContext, Part
+from .blocks import BlockContext, Part, Slots
 from .columns import Item
 from .pieces import box_of, item_words
 
@@ -189,7 +189,7 @@ def fit_brief(
     a full stop; a text with no sentence mark that fits prints no brief at all, and the cell
     keeps its title and its foot. A brief never ends in an ellipsis.
     """
-    text = item_words(style, item)["item.brief"]
+    text = str(item_words(style, item)["item.brief"])
     if _lines(style, cuts, text, item, width, type_scale) <= lines:
         return text
     kept = ""
@@ -242,7 +242,7 @@ def _render(
     style: Style,
     cuts: Mapping[str, Cut],
     block: str,
-    values: Mapping[str, str],
+    values: Slots,
     item: ItemFacts,
     width: int,
     type_scale: TypeScale | None,

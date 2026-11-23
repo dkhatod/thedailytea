@@ -27,7 +27,7 @@ from dataclasses import dataclass, replace
 from typing import Literal
 
 from app.curated.contracts.common import Reason
-from app.curated.contracts.editorial import Feature
+from app.curated.contracts.editorial import Feature, Ledger
 from app.curated.contracts.facts import ItemFacts, Picture, has_still
 from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.typeset import Cut
@@ -35,6 +35,7 @@ from app.curated.typeset import Cut
 from .block_layout import height_of, render
 from .blocks import BlockContext, Part, aspect_of
 from .errors import ExhibitPlateTooTall
+from .keyed import Keyed, joined
 from .leadhead import Note, head_parts, lead_head
 from .pieces import item_words, length_label, src_key
 
@@ -238,20 +239,20 @@ def index(
     *,
     top_px: int,
     desk_id: str = "",
+    ledger: Ledger | None = None,
 ) -> list[Part]:
     """The keyed index under a suite's plate: each item's number, title and length.
 
     The register is one rule and one entry under it, so the words sit in a piece of furniture
-    of their own and never between the pictures. The entry's words are the item's own facts.
+    of their own and never between the pictures. The entry's words are the item's own facts,
+    and its length carries that item's ledger key: the register is a head, so its parts name
+    no item a later pass could key the number from (ADR amendment 10 §1).
     """
-    entries: list[tuple[str, str]] = []
+    entries: list[tuple[str | Keyed, str]] = []
     for number, item_id in enumerate(exhibit.item_ids, start=1):
         item = facts[item_id]
-        words = f"[{number}] {item.title}"
-        length = length_label(style, item)
-        if length:
-            words = f"{words} · {length}"
-        entries.append((words, item_id))
+        length = length_label(style, item, ledger)
+        entries.append((joined([f"[{number}] {item.title}", length]), item_id))
     return _register(style, cuts, exhibit, entries, width_px, top_px=top_px, desk_id=desk_id)
 
 
@@ -263,17 +264,17 @@ def story_index(
     width_px: int,
     *,
     top_px: int,
+    ledger: Ledger | None = None,
 ) -> list[Part]:
     """One keyed row for one story's three stills, in a register below the plate.
 
     The stills carry no caption facts on the real days, so the row names the story instead:
     its own title, byline and length. One row keys all three badges; no invented caption is
-    pinned to one frame.
+    pinned to one frame. The length carries the item's ledger key, because the register is a
+    head and names no item (ADR amendment 10 §1).
     """
-    words = f"[1-{FRAMES}] {item.title} · {item.creator.name}"
-    length = length_label(style, item)
-    if length:
-        words = f"{words} · {length}"
+    length = length_label(style, item, ledger)
+    words = joined([f"[1-{FRAMES}] {item.title} · {item.creator.name}", length])
     return _register(style, cuts, exhibit, [(words, item.item_id)], width_px, top_px=top_px)
 
 
@@ -281,7 +282,7 @@ def _register(
     style: Style,
     cuts: Mapping[str, Cut],
     exhibit: Exhibit,
-    entries: Sequence[tuple[str, str]],
+    entries: Sequence[tuple[str | Keyed, str]],
     width_px: int,
     *,
     top_px: int,
@@ -326,6 +327,7 @@ def story_head(
     mode: Literal["lead", "article"],
     feature: Feature | None = None,
     notes: Sequence[Note] = (),
+    ledger: Ledger | None = None,
 ) -> list[Part]:
     """The story's head: its single headline, deck and byline, then the plate under them.
 
@@ -333,8 +335,13 @@ def story_head(
     is shifted under them by the style's own section space, so the plate can never split the
     story's text and the text never stands between the pictures. The one keyed row follows the
     plate in its own register, paid from the page room this whole head may occupy.
+
+    The byline prints the item's stated length, so it carries that item's
+    `item.<id>.source` key: the head is written by `pour.head_primitives`, which names no
+    item, so a number without its key could not be matched to one later
+    (ADR amendment 10 §1).
     """
-    values = item_words(style, item)
+    values = item_words(style, item, ledger)
     if mode == "lead":
         words, _railed = lead_head(
             style,
@@ -366,7 +373,7 @@ def story_head(
         )
     top = height_of(words) + style.tokens.spacing_px[2]
     room = _page_room_px(style, width_px)
-    key = story_index(style, cuts, item, exhibit, width_px, top_px=0)
+    key = story_index(style, cuts, item, exhibit, width_px, top_px=0, ledger=ledger)
     key_gap = height_of(key) + INDEX_GAP_PX
     _, natural = plate(style, cuts, exhibit, width_px, top_px=top)
     # The wide plate pays for the register from its own height, so the head's total height
@@ -405,6 +412,7 @@ def suite_head(
     *,
     top_px: int = 0,
     desk_id: str = "",
+    ledger: Ledger | None = None,
 ) -> list[Part]:
     """A suite's head: the plate and its keyed index, with no text between the pictures.
 
@@ -412,7 +420,7 @@ def suite_head(
     before the frames are drawn.
     """
     room = _page_room_px(style, width_px)
-    key = index(style, cuts, exhibit, facts, width_px, top_px=0, desk_id=desk_id)
+    key = index(style, cuts, exhibit, facts, width_px, top_px=0, desk_id=desk_id, ledger=ledger)
     key_gap = height_of(key) + INDEX_GAP_PX
     budget = room - top_px - key_gap if room is not None else None
     frames, height = plate(

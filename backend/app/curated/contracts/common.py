@@ -14,9 +14,9 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 #: The contract version. One string for all four contracts at step 0; a change
 #: to a model's shape raises it and touches the ADR.
-SCHEMA_VERSION = "2"
+SCHEMA_VERSION = "3"
 
-type SchemaVersion = Literal["1", "2"]
+type SchemaVersion = Literal["1", "2", "3"]
 
 #: A length or a coordinate. Whole pixels, never negative, never a float.
 type Px = Annotated[int, Field(strict=True, ge=0)]
@@ -65,7 +65,7 @@ class Reason(CuratedModel):
     style (`AGENTS.md`, structured reasons).
     """
 
-    kind: Literal["signal", "limit", "desk", "room", "layout", "editor"]
+    kind: Literal["signal", "limit", "desk", "room", "layout", "editor", "critic"]
     code: str = Field(min_length=1, pattern=CODE)
     params: dict[str, JsonScalar] = Field(default_factory=dict)
 

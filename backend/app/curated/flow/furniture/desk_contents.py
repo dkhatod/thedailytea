@@ -20,13 +20,14 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from app.curated.contracts.common import Reason
-from app.curated.contracts.editorial import DeskPlan, EditorialPlan
+from app.curated.contracts.editorial import DeskPlan, EditorialPlan, Ledger
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.typeset import Cut
 
 from .. import desks
 from ..blocks import Part
+from ..keyed import Keyed, joined, keyed
 from .page import render
 
 #: One rendered row: the item it names (None for a desk) and its measured parts.
@@ -119,11 +120,18 @@ def desk_rows(
             "desk.page": str(page),
             # §14.7's row: the format, then one line of what the desk holds. Both come from
             # the plan; the format's name is the style's word for it.
-            "desk.detail": " · ".join(
+            "desk.detail": joined(
                 one
                 for one in (
                     desks.format_name(style, desk),
-                    desks.detail(style, desk, len(desk.item_ids), facts=facts, ids=desk.item_ids),
+                    desks.detail(
+                        style,
+                        desk,
+                        len(desk.item_ids),
+                        facts=facts,
+                        ids=desk.item_ids,
+                        ledger=plan.ledger,
+                    ),
                 )
                 if one
             ),
@@ -166,8 +174,8 @@ def desk_tail(
             "contents-desk-minutes",
             {
                 "desk.name": desk.name,
-                "desk.minutes": minutes(desk),
-                "desk.why": "" if condensed else why(style, desk),
+                "desk.minutes": minutes(desk, plan.ledger),
+                "desk.why": Keyed("") if condensed else why(style, desk, plan.ledger),
             },
             width,
             cuts,
@@ -197,7 +205,7 @@ def shape(style: Style, plan: EditorialPlan) -> str:
         return plan.label
     alive = sum(1 for desk in plan.desks if desk.item_ids)
     desks = f"{alive} desk" if alive == 1 else f"{alive} desks"
-    minutes = f"{plan.extent.read} min to read" if plan.extent.read else ""
+    minutes = f"{plan.extent.read:g} min to read" if plan.extent.read else ""
     said = (
         style.labels.get("contents.shape", DEFAULT_SHAPE)
         .replace("{desks}", desks)
@@ -248,24 +256,46 @@ def quiet_line(
     )
 
 
-def minutes(desk: DeskPlan) -> str:
-    """The desk's minutes of the sitting (§14.4), or the format's own answer when it has none."""
+def minutes(desk: DeskPlan, ledger: Ledger | None = None) -> Keyed:
+    """The desk's room in the sitting (§14.4), from the ledger when it has one.
+
+    The desk head prints printed minutes; this line answers the different question
+    of how much room the sitting gave the desk. Both numbers are keys, not guesses.
+    """
+    key = f"desk.{desk.desk_id}.room"
+    number = ledger.numbers.get(key) if ledger is not None else None
+    room = number.value if number is not None else desk.usual_minutes
     if desk.format in ("feature", "briefing") or desk.empty is not None:
-        return f"{desk.given_minutes} min of the sitting"
-    return "no sitting minutes"
+        return keyed(number, f"{room:g} min of the sitting")
+    return Keyed("no sitting minutes")
 
 
-def why(style: Style, desk: DeskPlan) -> str:
-    """Why the desk got the room it got: its room reasons in the style's own words."""
+def why(style: Style, desk: DeskPlan, ledger: Ledger | None = None) -> Keyed:
+    """Why the desk got the room it got: its room reasons in the style's own words.
+
+    A reason that states a ledger figure carries that figure's key with it: the share
+    (`desk.<id>.room`) or the minutes pooled from other desks (`desk.<id>.pooled`).
+    """
     if desk.empty is not None:
         # The desk's own line above already states the reason; the minutes row does not repeat it.
-        return ""
+        return Keyed("")
     if desk.format not in ("feature", "briefing"):
         # A watch grid, an agenda and a digest cost page room, not sitting minutes (§14.4),
         # so the minutes cell already answers them; a share of 0 min would only be noise.
-        return ""
-    said = [_reason_words(style, reason) for reason in desk.reasons if reason.kind == "room"]
-    return " · ".join(one for one in said if one)
+        return Keyed("")
+    pieces: list[str | Keyed] = []
+    for reason in desk.reasons:
+        if reason.kind != "room":
+            continue
+        text = _reason_words(style, reason)
+        if not text:
+            continue
+        key = {
+            "usual": f"desk.{desk.desk_id}.room",
+            "pooled": f"desk.{desk.desk_id}.pooled",
+        }.get(reason.code)
+        pieces.append(keyed(ledger.numbers.get(key) if ledger is not None and key else None, text))
+    return joined(pieces)
 
 
 def _reason_words(style: Style, reason: Reason) -> str:

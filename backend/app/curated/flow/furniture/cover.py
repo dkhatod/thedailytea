@@ -22,8 +22,9 @@ from app.curated.typeset import Cut
 from ..block_layout import height_of
 from ..blocks import Part, aspect_of
 from ..desks import has_still
+from ..keyed import Keyed
 from ..pairing import pairing_items
-from ..pieces import item_words, src_key
+from ..pieces import item_words, printed_length, src_key
 from .cover_air import above_folio, breathe, quiet_air, stack_tail, tail_gap, to_the_foot
 from .cover_quiet import quiet_block, quiet_index
 from .covers import (
@@ -37,6 +38,7 @@ from .desk_contents import quiet_sentence
 from .head import PageBox, cover_box
 from .page import blank, other_features, own, render, stack, unsaid, written
 from .rows import (
+    Row,
     first_rows,
     layout_rows,
     row_groups,
@@ -104,8 +106,15 @@ def cover_page(
 
     block = quiet_block(style, layout, frame) or _lead_block(style, layout, lead)
 
-    def body_of(rows: list[str], block_name: str | None = None) -> list[Part]:
-        """The layout block, with the edition's words and the day's rows."""
+    def body_of(rows: list[Row] | list[Keyed], block_name: str | None = None) -> list[Part]:
+        """The layout block, with the edition's words and the day's rows.
+
+        Each row becomes a `Keyed` row, so the number a row states and its ledger key
+        travel together into the measured part instead of being matched later.
+        """
+        keyed_rows = [
+            row if isinstance(row, Keyed) else Keyed(str(row), row.numbers) for row in rows
+        ]
         return render(
             style,
             block_name or block,
@@ -113,17 +122,17 @@ def cover_page(
             frame.content_px,
             cuts,
             item=lead,
-            rows=rows,
+            rows=keyed_rows,
             type_scale=frame.type_scale,
         )
 
-    body = body_of([str(row) for row in day_rows])
+    body = body_of(list(day_rows))
     # A row wider than the measure wraps to a second line (§15 rule 9: a headline is never
     # cut), and a row that cannot print in two gives way. Both are the day's own material,
     # so the body is rendered again with the lines the rows actually print.
     groups, row_finding = row_groups(day_rows, body, frame.content_px, cuts)
     flat = [line for group in groups for line in group]
-    if flat != [str(row) for row in day_rows]:
+    if [str(row) for row in flat] != [str(row) for row in day_rows]:
         body = body_of(flat)
     tail = render(
         style,
@@ -158,7 +167,7 @@ def cover_page(
                 "cover-line",
                 {
                     "item.title": f"{number}  {item.title}",
-                    "item.length": item_words(style, item)["item.length"],
+                    "item.length": printed_length(style, plan, item),
                     "item.page": f"page {pages[item_id]}" if item_id in pages else "",
                 },
                 frame.content_px,
@@ -346,6 +355,7 @@ def _pairing(
         paired=set(),
         column_width=frame.content_px,
         type_scale=frame.type_scale,
+        ledger=plan.ledger,
     )
     return list(items[0].parts) if items else []
 

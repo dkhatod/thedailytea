@@ -62,6 +62,9 @@ class Edition:
     history: History = field(default_factory=History)
     label: str = DEFAULT_PRESET
     source_desks: Mapping[str, str | None] | None = None
+    #: A desk's room in the reader's words: `less`, `usual` or `more` (design §14.4).
+    #: An omitted desk prints at its usual weight.
+    desk_rooms: Mapping[str, str] = field(default_factory=dict)
     source_treatment: Mapping[str, str | None] = field(default_factory=dict)
     capped_sources: Mapping[str, tuple[str, int]] = field(default_factory=dict)
 

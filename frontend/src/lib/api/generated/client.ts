@@ -2142,6 +2142,51 @@ export interface components {
                 [key: string]: components["schemas"]["LayoutAnswers"];
             };
         };
+        /**
+         * Ledger
+         * @description The single keyed source of every number the edition prints.
+         */
+        Ledger: {
+            sitting?: components["schemas"]["LedgerNumber"];
+            /**
+             * Words Per Minute
+             * @default 238
+             */
+            words_per_minute: number;
+            /** Numbers */
+            numbers?: {
+                [key: string]: components["schemas"]["LedgerNumber"];
+            };
+        };
+        /**
+         * LedgerNumber
+         * @description One printed number and the key that authorises it (ADR amendment 10 §1).
+         *
+         *     A number carries the sitting it belongs to and the items it counts, so a judge
+         *     can bind a printed figure to an edition and to an item without parsing prose.
+         *     `destination` is the nullable home of the items a desk left for the back; the
+         *     back itself belongs to DK0455.
+         */
+        LedgerNumber: {
+            /** Key */
+            key: string;
+            /** Value */
+            value: number;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "minutes" | "items";
+            /** Sitting Minutes */
+            sitting_minutes: number;
+            /**
+             * Item Ids
+             * @default []
+             */
+            item_ids: string[];
+            /** Destination */
+            destination?: string | null;
+        };
         /** LoginRequest */
         LoginRequest: {
             /** Username */
@@ -2387,6 +2432,7 @@ export interface components {
              * @default 0
              */
             scale_step: number;
+            ledger?: components["schemas"]["Ledger"] | null;
             /**
              * Findings
              * @description What the edition had to accept rather than refuse, as structured reasons — one per thing, not one per item: a character the typeface has no glyph for is set as `typeset.glyph_missing` with its codepoints and counts (owner's rule, 16 November).
@@ -2558,6 +2604,11 @@ export interface components {
              * @description How many marks a marks part draws: the series' length (§5).
              */
             marks_of?: number | null;
+            /**
+             * Numbers
+             * @description Every number this primitive prints, each with its ledger key: the reader formats the value it is given and computes nothing (ADR amendment 10 §1).
+             */
+            numbers?: components["schemas"]["LedgerNumber"][];
         };
         /**
          * PrimitiveRef
@@ -2665,7 +2716,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "signal" | "limit" | "desk" | "room" | "layout" | "editor";
+            kind: "signal" | "limit" | "desk" | "room" | "layout" | "editor" | "critic";
             /** Code */
             code: string;
             /** Params */
@@ -2914,7 +2965,7 @@ export interface components {
             next_compose_at: string | null;
         };
         /** @enum {string} */
-        SchemaVersion: "1" | "2";
+        SchemaVersion: "1" | "2" | "3";
         /** SecretStatus */
         SecretStatus: {
             /** Set */

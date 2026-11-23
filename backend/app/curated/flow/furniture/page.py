@@ -20,18 +20,19 @@ from app.curated.typeset import Cut
 from ..block_layout import height_of
 from ..block_layout import render as render_block
 from ..blocks import BlockContext, Part
+from ..keyed import Keyed
 from ..write import parts_primitives
 
 
 def render(
     style: Style,
     block: str,
-    values: Mapping[str, str],
+    values: Mapping[str, str | Keyed],
     w_px: int,
     cuts: Mapping[str, Cut],
     *,
     item: ItemFacts | None = None,
-    rows: Sequence[str] = (),
+    rows: Sequence[str | Keyed] = (),
     opened: bool = False,
     type_scale: TypeScale | None = None,
 ) -> list[Part]:

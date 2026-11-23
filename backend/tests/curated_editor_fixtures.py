@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime
 
+from app.curated.contracts.common import SCHEMA_VERSION
 from app.curated.contracts.editorial import EditorialPlan, Preset
 from app.curated.contracts.facts import (
     BodyBlock,
@@ -64,7 +65,7 @@ def facts(
         if len(blocks) < ways:
             blocks.append(BodyBlock(kind="heading", text="A subhead", level=3, words=2))
     return ItemFacts(
-        schema_version="2",
+        schema_version=SCHEMA_VERSION,
         item_id=item_id,
         version_id=f"{item_id}@1",
         source_id=source,

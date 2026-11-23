@@ -443,7 +443,7 @@ def test_in_all_omits_a_zero_cell() -> None:
     facts = load_facts()
     for key, edition in EDITIONS.items():
         plan = next(p for p in load_editions() if p.edition_id == edition)
-        cells = number_words(plan, facts)["numbers.in_all"].split(", ")
+        cells = str(number_words(plan, facts)["numbers.in_all"]).split(", ")
         extent = plan.extent
         printed = [
             value
@@ -453,7 +453,9 @@ def test_in_all_omits_a_zero_cell() -> None:
         assert len(cells) == len(printed), (key, cells)
         assert not [cell for cell in cells if cell.startswith("0 ")], (key, cells)
     morning = next(p for p in load_editions() if p.edition_id == EDITIONS["morning"])
-    assert number_words(morning, facts)["numbers.in_all"] == "5 to read, 24 to watch, 2 coming up"
+    assert str(number_words(morning, facts)["numbers.in_all"]) == (
+        "5 to read, 24 to watch, 2 coming up"
+    )
 
 
 def test_a_rundown_edition_s_numbers_count_the_whole_pool() -> None:
@@ -471,7 +473,7 @@ def test_a_rundown_edition_s_numbers_count_the_whole_pool() -> None:
     )
     words = number_words(plan, facts)
     assert words["numbers.in_all"], "a rundown edition still counts its minutes"
-    assert "to read" in words["numbers.in_all"]
+    assert "to read" in str(words["numbers.in_all"])
     panel = end_panel(style, plan, facts, cuts_for(style), FRAME, room_px=600)
     text = " ".join(line.text for part in panel.primitives for line in part.lines)
     assert "In all" in text

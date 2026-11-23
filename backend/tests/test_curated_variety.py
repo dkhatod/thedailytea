@@ -127,7 +127,9 @@ CONSECUTIVE_MEAN = 0.6935
 #: stated gap above the folio, and the tight fixture covers pay the step with one list row
 #: (fit.cover_list_cut), so the two fixture pairs each move a thousandth: 0.429 -> 0.428
 #: and 0.682 -> 0.681.
-PAIRS = {('days-heavy', 'days-reading'): 0.429, ('material-morning', 'material-weekend'): 0.68, ('quiet-2026-11-10', 'watching-2026-11-15'): 0.49, ('fullstory-2026-11-16', 'live-2026-11-16'): 0.401}
+# ADR-0088 a10 §1: item lengths and desk tails print the ledger's settled cost, so one
+# measured pair moves from 0.401 to 0.405; the other pairs and their order are unchanged.
+PAIRS = {('days-heavy', 'days-reading'): 0.429, ('material-morning', 'material-weekend'): 0.68, ('quiet-2026-11-10', 'watching-2026-11-15'): 0.49, ('fullstory-2026-11-16', 'live-2026-11-16'): 0.405}
 
 
 @pytest.fixture(scope="module")

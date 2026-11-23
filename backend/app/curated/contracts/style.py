@@ -503,6 +503,10 @@ class Style(CuratedModel):
     notices: Notices
     picture_stretch: list[PictureStretch] = Field(min_length=1)
     fit: Fit
+    #: The style's reading speed and preview opening, in words and paragraphs. The
+    #: ledger costs what these print; the fit search cannot change either number.
+    words_per_minute: int = Field(default=238, ge=1)
+    preview_paragraphs: int = Field(default=3, ge=1)
     labels: dict[str, str] = Field(
         default_factory=dict,
         description="The words the paper may print (page kit §4), `{n}` for a value.",

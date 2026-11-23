@@ -23,6 +23,7 @@ from .common import (
     SchemaVersion,
     Tone,
 )
+from .editorial import Ledger, LedgerNumber
 
 #: What a primitive is for, so the reader can pick the element and a test can find it.
 PrimitiveRole = Literal[
@@ -168,6 +169,13 @@ class Primitive(CuratedModel):
     marks_of: Annotated[int, Field(ge=1)] | None = Field(
         default=None, description="How many marks a marks part draws: the series' length (§5)."
     )
+    numbers: list[LedgerNumber] = Field(
+        default_factory=list,
+        description=(
+            "Every number this primitive prints, each with its ledger key: the reader "
+            "formats the value it is given and computes nothing (ADR amendment 10 §1)."
+        ),
+    )
 
     @model_validator(mode="after")
     def _marks_state_their_counts(self) -> Self:
@@ -266,6 +274,9 @@ class PagePlan(CuratedModel):
     scale_step: float = Field(
         default=0.0, description="The edition-wide scale the fit search kept (§7.5 step 3)."
     )
+    #: The same ledger the editorial plan built, carried so the reader and the critic
+    #: can check a printed value without asking the editor again.
+    ledger: Ledger | None = None
     findings: list[Reason] = Field(
         default_factory=list,
         description=(

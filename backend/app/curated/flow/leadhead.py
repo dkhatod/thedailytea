@@ -22,7 +22,7 @@ from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
 from .block_layout import height_of, render
-from .blocks import BlockContext, Part, aspect_of
+from .blocks import BlockContext, Part, Slots, aspect_of
 from .columns import Item
 from .errors import FlowError
 from .furniture.words import previously_words
@@ -51,7 +51,7 @@ def head_parts(
     width_px: int,
     feature: Feature | None = None,
     scale: float = 0.0,
-    values: Mapping[str, str] = {},
+    values: Slots | None = None,
     picture: Picture | None = None,
     picture_stated: bool = False,
     type_scale: TypeScale | None = None,
@@ -63,7 +63,7 @@ def head_parts(
     """
     if block_name is None:
         raise FlowError("the section has no head block")
-    slots = dict(values)
+    slots = dict(values or {})
     if feature is not None:
         slots.update(previously_words(style, item, feature.reasons))
     return render(
@@ -89,7 +89,7 @@ def lead_head(
     notes: Sequence[Note],
     *,
     block_name: str | None,
-    values: Mapping[str, str],
+    values: Slots,
     width_px: int,
     gutter_px: int,
     scale: float,
@@ -227,9 +227,7 @@ def rail(style: Style, cuts: Mapping[str, Cut], notes: Sequence[Note], width_px:
     return out
 
 
-def note_item(
-    style: Style, cuts: Mapping[str, Cut], width_px: int, note: Note
-) -> Item:
+def note_item(style: Style, cuts: Mapping[str, Cut], width_px: int, note: Note) -> Item:
     """One note as a column item, for a feature whose notes stand after it (§5 margin note)."""
     return block_item(
         style,

@@ -28,6 +28,7 @@ from .columns import Item
 from .desk_words import head_name, lede
 from .errors import FlowError
 from .exhibit import story_exhibit, story_head
+from .keyed import Keyed
 from .leadhead import Note, head_parts, lead_head, note_item
 from .notices import Notices, NoticeSection
 from .pairing import pairing_items
@@ -38,6 +39,7 @@ from .pieces import (
     gap,
     item_words,
     length_label,
+    printed_length,
     src_key,
 )
 from .preview_cut import feature_body
@@ -122,6 +124,7 @@ def build(
         gutter_px=gutter_px,
         scale=scale,
         pairing=lambda feature: _pairing_items(state, feature),
+        ledger=state.plan.ledger,
         drawn=state.drawn,
     )
     from .deskflow import build_desks, print_features
@@ -213,6 +216,7 @@ def _lead(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[Note]
             type_scale=state.type_scale,
             mode="lead",
             notes=notes,
+            ledger=state.plan.ledger,
         )
         record_drawn(state, head)
         items = _stream_of(
@@ -232,7 +236,7 @@ def _lead(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[Note]
                 items=tuple(items),
                 head=tuple(head),
                 features=(item.item_id,),
-                label=length_label(state.style, item),
+                label=str(length_label(state.style, item, state.plan.ledger)),
                 starts_page=section.starts_page,
                 stock=section.starts_page,
                 stream=section.stream,
@@ -277,7 +281,7 @@ def _lead(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[Note]
             items=tuple(items),
             head=tuple(head),
             features=(item.item_id,),
-            label=length_label(style, item),
+            label=str(length_label(style, item, state.plan.ledger)),
             starts_page=section.starts_page,
             stock=section.starts_page,
             stream=section.stream,
@@ -317,6 +321,7 @@ def _article(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[No
             type_scale=state.type_scale,
             mode="article",
             feature=feature,
+            ledger=state.plan.ledger,
         )
     else:
         head = head_parts(
@@ -339,7 +344,7 @@ def _article(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[No
             items=tuple(items),
             head=tuple(head),
             features=(item.item_id,),
-            label=length_label(style, item),
+            label=str(length_label(style, item, state.plan.ledger)),
             stream=section.stream,
             head_below_px=style.tokens.spacing_px[2],
             finding=exhibit.reason() if exhibit is not None else None,
@@ -377,10 +382,18 @@ def _stream_of(
     if card is not None:
         items.extend(_card_of(state, item, card, length=not tailed))
     if body and item.body:
-        items.extend(feature_body(
-            state.style, feature, item, state.cuts, state.column_width,
-            state.type_scale, state.scale, state.drawn,
-        ))
+        items.extend(
+            feature_body(
+                state.style,
+                feature,
+                item,
+                state.cuts,
+                state.column_width,
+                state.type_scale,
+                state.scale,
+                state.drawn,
+            )
+        )
         if tailed:
             # The tail closes this item and never opens a column on its own: the item before it
             # takes the gap and the tail into its keep (§7.3, page kit's keep_with).
@@ -634,9 +647,16 @@ def _rundown_head(state: Built) -> Callable[[int], tuple[Part, ...]]:
     return head
 
 
-def _values(state: Built, item: ItemFacts) -> dict[str, str]:
-    """The slots a block may name about this item (page kit §5, "Needs")."""
-    return item_words(state.style, item)
+def _values(state: Built, item: ItemFacts) -> dict[str, str | Keyed]:
+    """The slots a block may name about this item (page kit §5, "Needs").
+
+    A reading item's length is what the settled ledger charges for the words this
+    edition prints, not the source's full length. The source's own length stays a
+    separate key and is not silently rewritten (ADR amendment 10 §1).
+    """
+    values = item_words(state.style, item)
+    values["item.length"] = printed_length(state.style, state.plan, item)
+    return values
 
 
 def _note_items(state: Built, notes: Sequence[Note]) -> list[Item]:
@@ -655,6 +675,7 @@ def _pairing_items(state: Built, feature: Feature) -> list[Item]:
         paired=state.paired,
         column_width=state.column_width,
         type_scale=state.type_scale,
+        ledger=state.plan.ledger,
     )
 
 

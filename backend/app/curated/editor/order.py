@@ -31,7 +31,7 @@ from .constants import (
     RUNDOWN_GROUPS,
     SITTING_MINUTES,
 )
-from .modes import minutes, read_cost
+from .modes import minutes, printed_cost
 from .signals import score
 from .treatment import may_feature, row_reason
 from .types import Edition, Placement
@@ -306,21 +306,30 @@ def by_weight(placements: Sequence[Placement]) -> list[Placement]:
     return sorted(placements, key=lambda placement: (-placement.weight, placement.item.item_id))
 
 
-def totals(features: Sequence[Placement]) -> Mapping[str, int]:
-    """The features' minutes, as the cover states them (design §12.5).
+def totals(
+    features: Sequence[Placement],
+    *,
+    words_per_minute: int = 238,
+    preview_paragraphs: int = 3,
+) -> Mapping[str, float]:
+    """The features' printed minutes, as the cover states them (design §12.5).
 
-    Reading is what this sitting prints now, so a preview counts as its printed
-    opening and a full article as its whole length — the cover never claims more
-    reading than the sitting has. Watching and listening are printed apart, as time
-    to spend later, so they are the features' own stated lengths.
+    The ledger's cost rule is the only one that prices a feature, so the cover, the
+    desks and the item lines cannot part company. Watching and listening are stated
+    for later and stay whole minutes.
     """
-    sums = {"read": 0, "watch": 0, "listen": 0}
+    sums: dict[str, float] = {"read": 0.0, "watch": 0.0, "listen": 0.0}
     for placement in features:
         length = placement.item.length
         if length is None:
             continue
         if length.unit == "read":
-            sums["read"] += read_cost(placement.item, placement.mode)
+            sums["read"] += printed_cost(
+                placement.item,
+                placement.mode,
+                words_per_minute,
+                preview_paragraphs=preview_paragraphs,
+            )
         else:
             sums[length.unit] += length.value
     return sums

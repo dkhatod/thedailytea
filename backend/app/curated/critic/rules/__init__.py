@@ -16,7 +16,7 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
 
-from . import length, membership, space, text
+from . import ledger, length, membership, space, text
 from .base import Context, RuleRow
 
 #: Every rule the critic runs, in the reference judge's own order.
@@ -44,6 +44,7 @@ RULES = {
     "slack": space.slack,
     "balance": space.balance,
     "hole": space.hole,
+    "number_disagrees": ledger.number_disagrees,
 }
 
 

@@ -1,5 +1,5 @@
 {
-  "schema_version": "2",
+  "schema_version": "3",
   "name": "magazine",
   "version": "2",
   "labels": {
@@ -60,11 +60,11 @@
     "desk.format.watch_grid": "Watch grid",
     "desk.format.feature": "Feature",
     "desk.format.digest": "Digest",
-    "desk.detail.briefs": "{n} briefs · {minutes} min",
+    "desk.detail.briefs": "{n} stories · {minutes} min · {left} more",
     "desk.detail.events": "{n} events",
     "desk.detail.watch": "{n} to watch",
     "desk.detail.items": "{n} items",
-    "desk.detail.features": "{n} features · {minutes} min",
+    "desk.detail.features": "{n} stories · {minutes} min · {left} more",
     "desk.count": "{n}",
     "desk.empty.no_new_items": "Nothing new today.",
     "desk.empty.no_room": "No room in the sitting today.",

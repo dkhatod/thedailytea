@@ -36,7 +36,7 @@ def _credits_with_length(plan: EditorialPlan, facts: dict[str, ItemFacts]) -> li
                 continue
             if item.item_id not in stills:  # no still on this page: the length prints here only
                 continue
-            words = length_label(STYLE, item)
+            words = str(length_label(STYLE, item))
             found += [
                 f"{page.role} {item.item_id}: {line.text}"
                 for line in primitive.lines

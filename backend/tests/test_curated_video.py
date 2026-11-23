@@ -160,9 +160,9 @@ def test_a_video_preview_prints_no_reader_tail() -> None:
     told = dict(facts, **{VIDEO: facts[VIDEO].model_copy(update={"body": article.body[:1]})})
     lines = _body_lines(compose(style=STYLE, plan=plan, facts=told))
     assert any(
-        line.startswith(length_label(STYLE, article)) and READER_TAIL in line for line in lines
+        line.startswith(str(length_label(STYLE, article))) and READER_TAIL in line for line in lines
     ), "an article keeps its tail"
-    watch = length_label(STYLE, facts[VIDEO])
+    watch = str(length_label(STYLE, facts[VIDEO]))
     assert not [line for line in lines if line.startswith(watch) and READER_TAIL in line]
 
 

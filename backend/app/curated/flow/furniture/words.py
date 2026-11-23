@@ -11,11 +11,12 @@ from collections.abc import Mapping, Sequence
 from datetime import date
 
 from app.curated.contracts.common import Reason
-from app.curated.contracts.editorial import EditorialPlan
+from app.curated.contracts.editorial import EditorialPlan, LedgerNumber
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style
 
 from ..errors import FlowError
+from ..keyed import Keyed, joined, keyed
 from .desk_contents import quiet, quiet_sentence
 
 #: The word before the cover's desk counts when the style states none (`cover.desks`).
@@ -31,10 +32,9 @@ NUMBER_KEYS = ("longest", "shortest", "in_all")
 NO_RUNDOWN_STATEMENT = "{features} features."
 
 #: How long a sitting is, in minutes, by the preset's band: the editor's own numbers (the
-#: owner's 5, 20 and 60, `editor.constants.SITTING_MINUTES`). The flow may not import the
-#: editor (import-linter: the flow pours with the typesetter only) and the plan carries the
-#: band, not the minutes, so the words read the band here; when `EditorialPlan` carries the
-#: sitting's minutes this table goes.
+#: owner's 5, 20 and 60, `editor.constants.SITTING_MINUTES`). A plan without a ledger still
+#: reads the band here; a real edition reads the sitting from its own ledger, so the printed
+#: number can be bound to a key (brief rule 7).
 SITTING_MINUTES: Mapping[str, int] = {"short": 5, "medium": 20, "long": 60}
 
 #: The words the paper spells a number with, for the sitting's minutes (`Twenty minutes`).
@@ -75,12 +75,14 @@ def long_date(day: date) -> str:
 def sitting_words(plan: EditorialPlan) -> str:
     """The cover's right-hand date label: the sitting, never the preset's name (§4).
 
-    `Twenty minutes for Dhruv`: the minutes the reader's preset asks of them — the owner's
-    5, 20 and 60, which the editor states once (`SITTING_MINUTES`) — spelled as a word, and
-    the reader's name. The plan carries the band, not the minutes; when it carries the
-    minutes this reads them instead. A band the editor does not know prints nothing, so the
-    cover prints its date alone.
+    An edition prints the ledger's number (`60 minutes for Dhruv`), so the critic can bind
+    the figure to `edition.sitting` without reading prose. A plan with no ledger (a
+    hand-built probe of another rule) still spells the preset's band in the paper's words,
+    as it did before the ledger: `Twenty minutes for Dhruv`. An unknown band prints nothing.
     """
+    if plan.ledger.numbers:
+        number = plan.ledger.sitting
+        return f"{number.value:g} minutes for {plan.inputs.reader_name}"
     minutes = SITTING_MINUTES.get(plan.inputs.preset.time)
     if minutes is None:
         return ""
@@ -133,9 +135,7 @@ def cover_words(style: Style, plan: EditorialPlan) -> dict[str, str]:
         words["edition.items"] = str(items)
     if plan.desks:
         head = style.labels.get("cover.desks", DEFAULT_DESK_LABEL)
-        active = [
-            f"{desk.name} {len(desk.item_ids)}" for desk in plan.desks if not quiet(desk)
-        ]
+        active = [f"{desk.name} {len(desk.item_ids)}" for desk in plan.desks if not quiet(desk)]
         folding = quiet_sentence(style, plan)
         if active and folding:
             words["edition.desks"] = f"{head}  {' · '.join(active)} · {folding}"
@@ -151,7 +151,7 @@ def lead_words(
     plan: EditorialPlan,
     lead: ItemFacts,
     pages: Mapping[str, int],
-) -> dict[str, str]:
+) -> dict[str, str | Keyed]:
     """The lead's words, with the label's section and page (§4, the cover lead's label).
 
     `item.page` carries the word (`page 6`), so a page the plan did not resolve prints no
@@ -173,7 +173,7 @@ def edition_words(style: Style, plan: EditorialPlan) -> dict[str, str]:
     labels = style.labels
     extent = plan.extent
     minutes = [
-        f"{value} {labels.get(f'extent.{name}', name)}"
+        f"{value:g} {labels.get(f'extent.{name}', name)}"
         for name, value in (
             ("read", extent.read),
             ("watch", extent.watch),
@@ -244,12 +244,16 @@ def previously_words(style: Style, item: ItemFacts, reasons: Sequence[Reason]) -
     return {"episode.of": of, "episode.part": printed}
 
 
-def number_words(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> dict[str, str]:
-    """The end panel's three computed facts, from the whole pool (§5, "the numbers")."""
+def number_words(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> dict[str, str | Keyed]:
+    """The end panel's three computed facts, from the whole pool (§5, "the numbers").
+
+    Each printed figure carries the ledger key it came from: the source length of the
+    longest and shortest item, and the edition's own extents (ADR amendment 10 §1).
+    """
     counted = [facts[item_id] for item_id in pool(plan) if item_id in facts]
     timed = [item for item in counted if item.length is not None]
     if not timed:
-        return {f"numbers.{key}": "" for key in NUMBER_KEYS}
+        return {f"numbers.{key}": Keyed("") for key in NUMBER_KEYS}
     longest = max(timed, key=_minutes_of)
     shortest = min(timed, key=_minutes_of)
     # "In all" is the edition's own extent in minutes, the same numbers the cover prints
@@ -265,10 +269,36 @@ def number_words(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> dict[st
         (len(plan.coming_up), "coming up"),
     ]
     return {
-        "numbers.longest": f"{longest.title}, {_minutes(longest)}",
-        "numbers.shortest": f"{shortest.title}, {_minutes(shortest)}",
-        "numbers.in_all": ", ".join(f"{value} {what}" for value, what in cells if value > 0),
+        "numbers.longest": keyed(
+            _number(plan, longest, "source"), f"{longest.title}, {_minutes(longest)}"
+        ),
+        "numbers.shortest": keyed(
+            _number(plan, shortest, "source"), f"{shortest.title}, {_minutes(shortest)}"
+        ),
+        "numbers.in_all": _in_all(plan, cells),
     }
+
+
+def _number(plan: EditorialPlan, item: ItemFacts, suffix: str) -> LedgerNumber | None:
+    """One item's ledger key, or None when the plan carries no ledger."""
+    ledger = plan.ledger
+    if ledger is None:
+        return None
+    return ledger.numbers.get(f"item.{item.item_id}.{suffix}")
+
+
+def _in_all(plan: EditorialPlan, cells: Sequence[tuple[float, str]]) -> Keyed:
+    """`31 to read, 71 to watch, ...`, each minute cell keyed to the edition's extent."""
+    keys = {"to read": "edition.read", "to watch": "edition.watch", "to listen": "edition.listen"}
+    ledger = plan.ledger
+    pieces: list[Keyed] = []
+    for value, what in cells:
+        if value <= 0:
+            continue
+        key = keys.get(what)
+        number = ledger.numbers.get(key) if ledger is not None and key else None
+        pieces.append(keyed(number, f"{value:g} {what}"))
+    return joined(pieces, ", ")
 
 
 def pool(plan: EditorialPlan) -> list[str]:

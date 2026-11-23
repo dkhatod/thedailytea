@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from app.curated.contracts.common import Reason, Tone
+from app.curated.contracts.editorial import LedgerNumber
 from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.page_plan import PrimitiveRole, TextLine
 from app.curated.contracts.style import Primitive as StylePrimitive
@@ -20,6 +21,7 @@ from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import GLYPH_MISSING, Cut, break_lines, drawable, glyph_reason, width_px
 
 from .errors import FlowError
+from .keyed import Keyed
 from .marks import marks_width as marks_width
 
 #: What one measured part of a block is.
@@ -116,7 +118,7 @@ TONE_BY_ROLE: dict[PrimitiveRole, Tone] = {
 }
 
 #: The slots a block's text may name, as one flat mapping, so a typo cannot print.
-Slots = Mapping[str, str]
+Slots = Mapping[str, str | Keyed]
 
 
 @dataclass(frozen=True)
@@ -170,6 +172,9 @@ class Part:
     align: Literal["left", "right"] = "left"
     """Which edge of its box this text part stands against (§7.1): the style's own choice,
     the mockup's right-hand column in a rundown row."""
+    numbers: tuple[LedgerNumber, ...] = ()
+    """The ledger numbers this part prints, each with its key (ADR amendment 10 §1): the
+    builder formatted the value and the key together, so no one re-parses the words."""
 
 
 @dataclass(frozen=True)
@@ -178,7 +183,7 @@ class BlockContext:
 
     values: Slots = field(default_factory=dict)
     item: ItemFacts | None = None
-    rows: Sequence[str] = ()
+    rows: Sequence[str | Keyed] = ()
     open: bool = False
     """The block opens its column: its top rule and the space above it are dropped (§7.3)."""
     picture: Picture | None = None
@@ -199,17 +204,31 @@ class BlockContext:
 SLOT = re.compile(r"\{[a-z][a-z0-9_.]*\}")
 
 
-def fill(text: str, slots: Slots, findings: list[Reason] | None = None) -> str:
+def fill(
+    text: str,
+    slots: Slots,
+    findings: list[Reason] | None = None,
+    numbers: list[LedgerNumber] | None = None,
+) -> str:
     """Replace `{slot}` in a block's text; an unfilled slot prints nothing and is recorded.
 
     A style and its facts can disagree - a template names a slot the caller does not pass - and
     refusing the edition over one slot loses the whole paper. The words print, the slot is
     dropped, and `findings` (when the caller collects them) gets a structured reason naming it,
     the way `break_lines` reports a word cut at the measure.
+
+    A slot whose value is a `Keyed` also contributes the ledger numbers it states, so the
+    part that prints the words carries the key without a later pass parsing it back out.
     """
     filled = text
     for name, value in slots.items():
-        filled = filled.replace("{" + name + "}", value)
+        placeholder = "{" + name + "}"
+        if isinstance(value, Keyed):
+            if placeholder in filled and numbers is not None:
+                numbers.extend(value.numbers)
+            filled = filled.replace(placeholder, value.text)
+            continue
+        filled = filled.replace(placeholder, value)
     for match in SLOT.finditer(filled):
         if findings is not None:
             findings.append(
@@ -278,7 +297,8 @@ def _text(
     font = style.fonts[spec.cut]
     cut_id = font.metrics_id
     limits: list[Reason] = []
-    words = fill(primitive.text or "", ctx.values, findings=limits)
+    numbers: list[LedgerNumber] = []
+    words = fill(primitive.text or "", ctx.values, findings=limits, numbers=numbers)
     sink.extend(limits)
     if not words:
         return None
@@ -314,6 +334,7 @@ def _text(
         lines=tuple(TextLine(text=line.text, width_px=_up(line.width_px)) for line in lines),
         finding=next((one for one in limits if one.code != GLYPH_MISSING), None),
         glyphs=tuple(one for one in limits if one.code == GLYPH_MISSING),
+        numbers=_distinct(numbers),
     )
 
 
@@ -335,8 +356,14 @@ def _rows(
     cut_id = style.fonts[spec.cut].metrics_id
     missing: Counter[str] = Counter()
     lines: list[TextLine] = []
+    numbers: list[LedgerNumber] = []
     for row in ctx.rows:
-        drawn, gone = drawable(row, cuts[cut_id])
+        if isinstance(row, Keyed):
+            text = row.text
+            numbers.extend(row.numbers)
+        else:
+            text = row
+        drawn, gone = drawable(text, cuts[cut_id])
         missing.update(gone)
         # A row keeps its own line, so it is not broken here; its width is still stated, so
         # the plan tells the truth when a composed row runs past the measure (the reader
@@ -358,7 +385,16 @@ def _rows(
         glue_px=glue,
         lines=tuple(lines),
         glyphs=(glyph_reason(missing),) if missing else (),
+        numbers=_distinct(numbers),
     )
+
+
+def _distinct(numbers: list[LedgerNumber]) -> tuple[LedgerNumber, ...]:
+    """One entry per key: a block that names the same figure twice keys it once."""
+    kept: dict[str, LedgerNumber] = {}
+    for number in numbers:
+        kept.setdefault(number.key, number)
+    return tuple(kept.values())
 
 
 def _picture(

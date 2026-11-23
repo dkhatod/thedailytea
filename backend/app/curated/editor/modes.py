@@ -21,7 +21,10 @@ Three rules decide it, and each is the owner's:
 from __future__ import annotations
 
 from app.curated.contracts.common import Mode
-from app.curated.contracts.editorial import Preset
+from app.curated.contracts.editorial import (
+    Preset,
+    printed_minutes,
+)
 from app.curated.contracts.facts import ItemFacts
 
 from .constants import (
@@ -35,6 +38,40 @@ from .constants import (
 
 #: The body blocks that give a reader a way into a wall of text (design §6.2).
 WAYS_IN_KINDS = frozenset({"heading", "quote", "image"})
+
+
+def preview_words(item: ItemFacts, preview_paragraphs: int) -> int:
+    """The words the preview really prints, from the same cut the flow uses.
+
+    A preview keeps leading paragraphs only: the first heading, quote or picture ends
+    the opening. When the body opens with no paragraph, the cut still prints that first
+    block, so the estimator prices what prints. Flow keeps the fit scale's lever and
+    later reports the words it really printed, so the settled cost is priced from them
+    (ruling of 22 November, ADR amendment 10 §1).
+    """
+    if preview_paragraphs <= 0:
+        return 0
+    leading = 0
+    for block in item.body:
+        if block.kind != "paragraph":
+            break
+        leading += 1
+    count = max(1, min(preview_paragraphs, leading))
+    return sum(block.words or 0 for block in item.body[:count])
+
+
+def printed_cost(
+    item: ItemFacts,
+    mode: Mode,
+    words_per_minute: int,
+    *,
+    preview_paragraphs: int = 3,
+) -> float:
+    """What this item spends of the sitting, from the words its mode prints."""
+    if mode == "notice" or item.length is None or item.length.unit != "read":
+        return 0.0
+    body = preview_words(item, preview_paragraphs) if mode == "preview" else words(item)
+    return printed_minutes(body, words_per_minute)
 
 
 def ways_in(item: ItemFacts) -> int:
@@ -143,12 +180,19 @@ def mode_of(item: ItemFacts, preset: Preset, *, remaining_minutes: int) -> Mode:
     return "full" if sits_well(item, remaining_minutes) else "preview"
 
 
-def read_cost(item: ItemFacts, mode: Mode) -> int:
-    """How many of the sitting's reading minutes this feature spends.
+def read_cost(
+    item: ItemFacts,
+    mode: Mode,
+    *,
+    words_per_minute: int = 238,
+    preview_paragraphs: int = 3,
+) -> int:
+    """Whole minutes the selector reserves for an item, not what the ledger prints.
 
-    A notice spends none: it is a title, a maker and a length. Watching and
-    listening time is printed apart from the sitting (design §12.5), and a preview
-    spends only its opening (design §6.2), which is `PREVIEW_MINUTES`.
+    The source's stated length is the estimate's reservation: a preview claims at most
+    `PREVIEW_MINUTES`. Pricing a 200-word brief at `ceil(words / 238)` would reserve one
+    minute for it, so 49 briefs would each become a feature and break the cast of equals
+    (DK0405). The exact printed cost lives in the ledger; this budget never prints.
     """
     if mode == "notice" or item.length is None or item.length.unit != "read":
         return 0

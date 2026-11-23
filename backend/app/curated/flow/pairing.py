@@ -15,7 +15,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
-from app.curated.contracts.editorial import Feature, Pairing
+from app.curated.contracts.editorial import Feature, Ledger, Pairing
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
@@ -23,6 +23,7 @@ from app.curated.typeset import Cut
 from .blocks import Part
 from .columns import Item
 from .errors import FlowError
+from .keyed import Keyed
 from .pieces import block_item, length_label, part_words
 
 #: The style block that prints a pairing, by how many lines it carries (`flow.js` caps three).
@@ -39,6 +40,7 @@ def pairing_items(
     paired: set[str],
     column_width: int,
     type_scale: TypeScale,
+    ledger: Ledger | None = None,
 ) -> list[Item]:
     """The pairing line that follows a feature, when the editor made one (§5 pairing)."""
     pairing = next((one for one in pairings if one.feature_id == feature.item_id), None)
@@ -54,7 +56,7 @@ def pairing_items(
     item = block_item(
         style,
         block,
-        _values(style, feature, pairing, rows, facts),
+        _values(style, feature, pairing, rows, facts, ledger),
         column_width,
         cuts,
         type_scale=type_scale,
@@ -90,14 +92,21 @@ def _values(
     pairing: Pairing,
     rows: Sequence[ItemFacts],
     facts: Mapping[str, ItemFacts],
-) -> dict[str, str]:
-    """The slots a pairing block names: its heading, then each line's title, kind and length."""
+    ledger: Ledger | None = None,
+) -> dict[str, str | Keyed]:
+    """The slots a pairing block names: its heading, then each line's title, kind and length.
+
+    Each row's length is its own item's source key, so a three-line pairing keys three
+    different items rather than the first row's key standing for all of them.
+    """
     label = style.labels.get(f"pairing.{pairing.heading_kind}", "{creator}")
-    values = {"pairing.heading": label.replace("{creator}", _creator(feature, facts))}
+    values: dict[str, str | Keyed] = {
+        "pairing.heading": label.replace("{creator}", _creator(feature, facts))
+    }
     for index, row in enumerate(rows):
         values[f"pairing.{index}.title"] = row.title
         values[f"pairing.{index}.kind"] = row.kind
-        values[f"pairing.{index}.length"] = length_label(style, row)
+        values[f"pairing.{index}.length"] = length_label(style, row, ledger)
     return values
 
 

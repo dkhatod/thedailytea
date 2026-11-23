@@ -24,16 +24,17 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
+from app.curated.contracts.editorial import Ledger
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
 from . import spine
 from .block_layout import height_of, render
-from .blocks import Part
+from .blocks import Part, Slots
 from .columns import Item
 from .desks import has_still
-from .pieces import box_of, item_words, quote_of, src_key
+from .pieces import box_of, item_words, picture_aspect, quote_of, src_key
 from .row import MAX_BRIEF_LINES, fit_brief, meta_words
 from .row import _sentences as sentences_of
 from .spine import FOOT_RULE_PX, SPINE_HOLE_PX, Measured, foot_rule, moved
@@ -89,6 +90,8 @@ class PageFiller:
     gutter_px: int
     desk_id: str
     line_px: int
+    ledger: Ledger | None = None
+    """The edition ledger, so a piece prices its length from the settled key (ADR a10 §1)."""
     band_gap_px: int = 12
     type_scale: TypeScale | None = None
     light: bool = False
@@ -223,9 +226,7 @@ class PageFiller:
                 taken.extend(forced.taken)
         return out, taken
 
-    def _leaves_a_column_short(
-        self, measured: Measured, out: Sequence[Part], top: int
-    ) -> bool:
+    def _leaves_a_column_short(self, measured: Measured, out: Sequence[Part], top: int) -> bool:
         """Whether one spine band would leave the page's other column high and dry.
 
         A one-column spine is a rest when the page has one column of ink: that is how a quiet
@@ -242,9 +243,7 @@ class PageFiller:
         prior = [
             part.y_px + part.height_px
             for part in out
-            if part.type != "rule"
-            and part.item_id
-            and (part.x_px < self.column_px) != band_left
+            if part.type != "rule" and part.item_id and (part.x_px < self.column_px) != band_left
         ]
         if not prior:
             return False
@@ -468,7 +467,7 @@ class PageFiller:
         must not register as printed until the band prints it. `_zone` is this plus the note.
         """
         item = self.facts[item_id]
-        values = {**item_words(self.style, item), "item.meta": meta_words(item)}
+        values = {**item_words(self.style, item, self.ledger), "item.meta": meta_words(item)}
         if zone.fit == "brief" or zone.block == BRIEF_BLOCK:
             values["item.brief"] = fit_brief(
                 self.style,
@@ -515,7 +514,10 @@ class PageFiller:
                 if self.light and self._reserved(item):
                     continue
                 for lines in range(MAX_CLOSE_LINES, 0, -1):
-                    values = {**item_words(self.style, item), "item.meta": meta_words(item)}
+                    values = {
+                        **item_words(self.style, item, self.ledger),
+                        "item.meta": meta_words(item),
+                    }
                     if band is CLOSE:
                         values["item.brief"] = fit_brief(
                             self.style, self.cuts, item, self.content_px, self.type_scale, lines
@@ -583,7 +585,7 @@ class PageFiller:
             # The poster anchor prints a source pull-quote: an item with no quote fills it
             # with nothing the reader could call a poster, so the band is not offered it.
             return False
-        if zone.aspect > 0.0 and _aspect(item) < zone.aspect:
+        if zone.aspect > 0.0 and picture_aspect(item) < zone.aspect:
             # A still across the measure draws at the content width: a portrait still is
             # 860 px tall and takes the whole page (rule 6: it is inset, not full-bleed).
             return False
@@ -633,7 +635,7 @@ def _render(
     style: Style,
     cuts: Mapping[str, Cut],
     block: str,
-    values: Mapping[str, str],
+    values: Slots,
     item: ItemFacts,
     width: int,
     type_scale: TypeScale | None,
@@ -653,7 +655,7 @@ def _render(
 
 
 def _context(
-    values: Mapping[str, str],
+    values: Slots,
     item: ItemFacts,
     type_scale: TypeScale | None,
     rows: Sequence[str] = (),
@@ -670,29 +672,6 @@ def _already_on_a_page(drawn: set[str], item: ItemFacts) -> bool:
     """Whether the item's still is already printed somewhere in the edition."""
     picture = item.picture
     return picture is not None and bool(picture.url) and src_key(picture.url) in drawn
-
-
-def _aspect(item: ItemFacts) -> float:
-    """A still's width over its height: what decides how tall a full-width picture draws.
-
-    The facts state the shape twice: as measured pixels (`px_w`/`px_h`) and as the item's own
-    `aspect` label. The label is used when the pixels are absent, and 0.0 means "unknown",
-    which a full-width zone refuses: a picture drawn at the content width whose height no one
-    measured is how a portrait still came out 860 px tall and took a page of its own.
-    """
-    picture = item.picture
-    if picture is None:
-        return 0.0
-    if picture.px_w and picture.px_h:
-        return picture.px_w / picture.px_h
-    label = (picture.aspect or "").replace(" ", "")
-    if ":" in label:
-        width, _, height = label.partition(":")
-        try:
-            return float(width) / float(height) if float(height) else 0.0
-        except ValueError:
-            return 0.0
-    return 0.0
 
 
 def _shift(parts: Sequence[Part], dy: int) -> list[Part]:

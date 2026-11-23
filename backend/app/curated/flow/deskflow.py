@@ -349,6 +349,7 @@ def _composer(state: Built, desk: DeskPlan, ids: list[str]) -> tuple[PageFiller,
         gutter_px=state.gutter_px,
         desk_id=desk.desk_id,
         line_px=frame.line_px if frame is not None else 24,
+        ledger=state.plan.ledger,
         band_gap_px=state.style.tokens.spacing_px[1],
         type_scale=state.type_scale,
         drawn=state.drawn,
@@ -455,6 +456,7 @@ def _open_section(state: Built, start: int, desk: DeskPlan) -> None:
         width=state.frame_width,
         cuts=state.cuts,
         type_scale=state.type_scale,
+        ledger=state.plan.ledger,
     )
     first = state.sections[start]
     # The section's own head moves down by the opener: two blocks each start at y 0, and a

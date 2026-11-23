@@ -65,14 +65,12 @@ def test_a_feature_with_no_signal_still_says_why_it_fits() -> None:
 
 
 def test_the_budget_stops_at_the_sitting() -> None:
-    """A five-minute sitting cannot print two four-minute articles as features."""
-    plan = edit(
-        edition(
-            facts("a", minutes=4),
-            facts("b", minutes=4, source="src2", creator="Bea"),
-            preset=Preset(time="short", lean="read", articles="full", medium="screen"),
-        )
-    )
+    """A five-minute sitting reserves each article's stated minutes, so one fits."""
+    pool = (facts("a", minutes=4), facts("b", minutes=4, source="src2", creator="Bea"))
+    preset = Preset(time="short", lean="read", articles="full", medium="screen")
+    plan = edit(edition(*pool, preset=preset))
+    # ADR-0088 a10 §1: the ledger prints 0.75 min for a brief, but the selector must
+    # reserve whole stated minutes; one-minute briefs would flood the sitting (DK0405).
     assert len(plan.features) == 1
     others = [i for pairing in plan.pairings for i in pairing.item_ids]
     others += [i for group in plan.rundown for i in group.item_ids]
@@ -245,7 +243,8 @@ def test_a_preview_says_how_many_minutes_it_holds_back() -> None:
 
 def test_a_preview_spends_its_opening_not_the_whole_article() -> None:
     """Design §6.2: a preview prints the opening and says how much remains."""
-    item = facts("a", minutes=40, words=2000, ways=1)
+    # ADR-0088 a10 §1: a brief costs what prints; one wall paragraph has no opening to keep.
+    item = facts("a", minutes=40, words=2000, ways=4)
     assert read_cost(item, "preview") < read_cost(item, "full")
     assert read_cost(item, "notice") == 0
 
@@ -653,7 +652,8 @@ def test_extent_states_the_features_minutes_by_unit() -> None:
             preset=PRESETS["Weekend"],
         )
     )
-    assert (plan.extent.read, plan.extent.watch, plan.extent.listen) == (4, 20, 0)
+    # ADR-0088 a10 §1: a brief costs what prints (0.75 min), not its 4 source minutes.
+    assert (plan.extent.read, plan.extent.watch, plan.extent.listen) == (0.75, 20, 0)
 
 
 def test_the_edition_never_claims_more_reading_than_the_sitting() -> None:

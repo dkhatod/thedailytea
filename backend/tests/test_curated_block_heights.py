@@ -23,6 +23,7 @@ import pytest
 from app.curated.contracts.facts import ItemFacts
 from app.curated.flow.block_layout import height_of, render
 from app.curated.flow.blocks import BlockContext
+from app.curated.flow.keyed import Keyed
 from app.curated.flow.pieces import length_label
 from app.curated.styles import load_style
 from app.curated.typeset import Cut, load_cut
@@ -418,7 +419,7 @@ def _other_headings(style: Any, record: dict[str, Any], paired: list[ItemFacts])
     }
 
 
-def _item_words(style: Any, item: ItemFacts) -> dict[str, str]:
+def _item_words(style: Any, item: ItemFacts) -> dict[str, str | Keyed]:
     """The slots an item's head names, from the style's own words (page kit §4)."""
     return {
         "item.title": item.title,

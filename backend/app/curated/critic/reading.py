@@ -136,7 +136,7 @@ def computed_numbers(editorial: EditorialPlan, facts: Mapping[str, ItemFacts]) -
     }
 
 
-def in_all_line(read: int, watch: int, listen: int, coming_up: int) -> str:
+def in_all_line(read: float, watch: float, listen: float, coming_up: int) -> str:
     """The end panel's `In all` line, with every zero cell left out (the owner's D1).
 
     The cover omits a zero in its own extent line, and the owner decided on 15 November that
@@ -150,7 +150,7 @@ def in_all_line(read: int, watch: int, listen: int, coming_up: int) -> str:
         (listen, "to listen"),
         (coming_up, "coming up"),
     )
-    return ", ".join(f"{count} {label}" for count, label in cells if count > 0)
+    return ", ".join(f"{count:g} {label}" for count, label in cells if count > 0)
 
 
 def colour_choice(style: Style) -> str:

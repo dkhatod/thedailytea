@@ -50,6 +50,8 @@ PROVISIONAL_WEIGHTS: Mapping[str, int] = {
     "picfill": 25,
     "slack": 20,
     "balance": 20,
+    # A printed number that disagrees with the ledger breaks the paper's promise.
+    "number_disagrees": 100,
 }
 
 #: A rule with no weight would cost nothing, which reads as a pass. Charge it a known sum

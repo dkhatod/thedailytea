@@ -20,14 +20,16 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 
-from app.curated.contracts.editorial import EditorialPlan, RundownMore
+from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import Primitive
 from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.typeset import Cut
 
+from ..blocks import Part
 from ..pieces import item_words, part_words
-from .page import render, side_by_side, stack, written
+from ..source_lines import printed_source_name
+from .page import Owner, render, side_by_side, stack, written
 from .words import NUMBER_KEYS, edition_words, fact, number_words
 
 #: The closing sentence's default words: the next edition's day, and the opening time when
@@ -152,6 +154,27 @@ def _mark(style: Style, frame: Frame, width: int, cuts: Mapping[str, Cut]) -> li
     return out
 
 
+#: One part and the owner the plan knows it by. Remainder rows carry the source id from
+#: the moment they print, so a name change cannot detach a row from its source (§8).
+Owned = tuple[Part, Owner]
+
+
+def _own(parts: Sequence[Part]) -> list[Owned]:
+    """Parts with no owner yet."""
+    return [(part, (None, None)) for part in parts]
+
+
+def _glue_owned(owned: Sequence[Owned], gap_px: int) -> list[Owned]:
+    """One owned group, moved down by the space the form leaves above it."""
+    return [(replace(part, y_px=part.y_px + gap_px), owner) for part, owner in owned]
+
+
+def _stack_owned(groups: Sequence[Sequence[Owned]]) -> tuple[list[Part], list[Owner]]:
+    """Owned groups laid out as one run, with their owners still in the same order."""
+    parts = stack([[part for part, _ in group] for group in groups])
+    return parts, [owner for group in groups for _, owner in group]
+
+
 def end_panel(
     style: Style,
     plan: EditorialPlan,
@@ -171,59 +194,69 @@ def end_panel(
     width = w_px if w_px is not None else frame.content_px
     words = {**edition_words(style, plan), **number_words(plan, facts)}
     form = _form(style, room_px)
-    head = render(
-        style,
-        "end-panel-head-band" if form == "band" else "end-panel-head",
-        words,
-        width,
-        cuts,
-        type_scale=frame.type_scale,
+    head = _own(
+        render(
+            style,
+            "end-panel-head-band" if form == "band" else "end-panel-head",
+            words,
+            width,
+            cuts,
+            type_scale=frame.type_scale,
+        )
     )
-    numbers = render(style, "end-panel-numbers", words, width, cuts, type_scale=frame.type_scale)
+    numbers = _own(
+        render(style, "end-panel-numbers", words, width, cuts, type_scale=frame.type_scale)
+    )
     # The band's right column is half the content width: render it at the width it stands in,
     # or its parts are laid out 646 px wide and placed at x=414 (lane C's 340 px out). The
     # remainder lines stand in the left column, so they are rendered at that width too.
     column = (width - frame.gutter_px) // 2 if form == "band" else width
     more = _rundown_more(style, plan, column, cuts, frame, facts)
-    coming = _coming(style, plan, facts, cuts, column, type_scale=frame.type_scale)
+    coming = _own(_coming(style, plan, facts, cuts, column, type_scale=frame.type_scale))
     if form == "band":
         half = (width - frame.gutter_px) // 2
-        head = render(style, "end-panel-head-band", words, half, cuts, type_scale=frame.type_scale)
-        narrow = render(style, "end-panel-numbers", words, half, cuts, type_scale=frame.type_scale)
+        head = _own(
+            render(style, "end-panel-head-band", words, half, cuts, type_scale=frame.type_scale)
+        )
+        narrow = _own(
+            render(style, "end-panel-numbers", words, half, cuts, type_scale=frame.type_scale)
+        )
         right = coming or narrow
         # The remainder lines stand in the band too: they are every item's way back into the
         # reader, and a form that dropped them lost a whole source's count (DK0401, round 6).
-        left = stack([head, _glue(narrow, 18)]) if coming else head
+        left_groups = [head, _glue_owned(narrow, 18)] if coming else [head]
         if more:
-            left = stack([left, _glue(more, 12)])
-        parts = side_by_side(left, right, half, frame.gutter_px)
+            left_groups.append(_glue_owned(more, 12))
+        left, left_owners = _stack_owned(left_groups)
+        parts = side_by_side(left, [part for part, _ in right], half, frame.gutter_px)
+        owners = [*left_owners, *(owner for _, owner in right)]
     elif form == "back":
-        parts = stack(
+        name = _own(
+            render(
+                style,
+                "end-panel-name",
+                words,
+                width,
+                cuts,
+                type_scale=frame.type_scale,
+            )
+        )
+        parts, owners = _stack_owned(
             [
                 head,
-                _glue(more, 24) if more else [],
-                _glue(numbers, 48),
-                _glue(coming, 48) if coming else [],
-                _glue(
-                    render(
-                        style,
-                        "end-panel-name",
-                        words,
-                        width,
-                        cuts,
-                        type_scale=frame.type_scale,
-                    ),
-                    48,
-                ),
+                _glue_owned(more, 24) if more else [],
+                _glue_owned(numbers, 48),
+                _glue_owned(coming, 48) if coming else [],
+                _glue_owned(name, 48),
             ]
         )
     else:
-        parts = stack(
+        parts, owners = _stack_owned(
             [
                 head,
-                _glue(more, 24) if more else [],
-                _glue(numbers, 24),
-                _glue(coming, 24) if coming else [],
+                _glue_owned(more, 24) if more else [],
+                _glue_owned(numbers, 24),
+                _glue_owned(coming, 24) if coming else [],
             ]
         )
     # The mark closes the edition, whatever the form: every paper ends the way a finished
@@ -240,25 +273,22 @@ def end_panel(
     # above and below, and the field the page could afford is the one it states.
     close_top = max(body_px + END_MARK_GAP_PX, room_px - END_FOOT_AIR_PX - close_px)
     field_px = close_top - body_px
+    body = list(zip(parts, owners, strict=True))
     if goodbye_parts:
-        parts = stack([parts, _glue(goodbye_parts, close_top - body_px)])
-        parts = stack([parts, _glue(mark, END_MARK_GAP_PX)])
+        parts, owners = _stack_owned(
+            [
+                body,
+                _glue_owned(_own(goodbye_parts), close_top - body_px),
+                _glue_owned(_own(mark), END_MARK_GAP_PX),
+            ]
+        )
     else:
-        parts = stack([parts, _glue(mark, close_top - body_px)])
-    owners = _owners(style, parts, plan, facts)
-    for index, part in enumerate(parts):
-        if part.lines and any(
-            part.lines[0].text.startswith(f"{entry.source_name}, ") for entry in plan.rundown_more
-        ):
-            entry = next(
-                one
-                for one in plan.rundown_more
-                if part.lines[0].text.startswith(f"{one.source_name}, ")
-            )
-            owners[index] = (None, f"rundown:more:{entry.source_id}")
-            if index + 1 < len(owners):
-                owners[index + 1] = (None, f"rundown:more:{entry.source_id}")
-    primitives, _ = written(parts, frame, owners=owners)
+        parts, owners = _stack_owned([body, _glue_owned(_own(mark), close_top - body_px)])
+    computed = _owners(style, parts, plan, facts)
+    for index, (_, owner) in enumerate(zip(parts, owners, strict=True)):
+        if owner != (None, None):
+            computed[index] = owner
+    primitives, _ = written(parts, frame, owners=computed)
     return Panel(form=form, primitives=tuple(primitives), height_px=_used(parts), field_px=field_px)
 
 
@@ -293,7 +323,7 @@ def _rundown_more(
     cuts: Mapping[str, Cut],
     frame: Frame,
     facts: Mapping[str, ItemFacts],
-) -> list:
+) -> list[Owned]:
     """The items the rundown was too small to list, one line a source (plan §8.0).
 
     `BBC News, 24 more` in the rundown's own row style, after the rows and before the numbers:
@@ -304,20 +334,16 @@ def _rundown_more(
     """
     if plan.desks:
         return []
-    out: list = []
+    out: list[Owned] = []
     for entry in plan.rundown_more:
-        values = {"source.name": fact_name(entry, facts), "source.count": str(entry.count)}
-        out.extend(render(style, "rundown-more", values, width, cuts, type_scale=frame.type_scale))
+        name = printed_source_name(entry, facts)
+        if name is None:
+            continue
+        values = {"source.name": name, "source.count": str(entry.count)}
+        rows = render(style, "rundown-more", values, width, cuts, type_scale=frame.type_scale)
+        owner: Owner = (None, f"rundown:more:{entry.source_id}")
+        out.extend((part, owner) for part in rows)
     return out
-
-
-def fact_name(entry: RundownMore, facts: Mapping[str, ItemFacts]) -> str:
-    """The outlet's own name when its facts state one, else the plan's label (plan §8.0)."""
-    for item_id in entry.item_ids:
-        item = facts.get(item_id)
-        if item is not None and item.source_name:
-            return item.source_name
-    return entry.source_name
 
 
 def _coming(
@@ -359,11 +385,6 @@ def _coming(
     # `Coming up` sits 6 px above its first row (edition.html `.ep .label{margin-bottom:6px}`).
     rows = [replace(part, y_px=part.y_px + 6) for part in parts[1:]]
     return [*parts[:1], *rows]
-
-
-def _glue(parts: Sequence, gap_px: int) -> list:
-    """One group of the panel, moved down by the space the form leaves above it."""
-    return [replace(part, y_px=part.y_px + gap_px) for part in parts]
 
 
 def _form(style: Style, room_px: int) -> str:

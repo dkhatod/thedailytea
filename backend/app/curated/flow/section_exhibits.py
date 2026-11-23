@@ -1,4 +1,5 @@
 """Stage suite exhibits within their owning sections."""
+
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -64,6 +65,7 @@ def stage_exhibits(state: Built) -> None:
                 state.frame_width,
                 top_px=height_of(opener) + gap,
                 desk_id=desk.desk_id,
+                ledger=state.plan.ledger,
             ),
         ]
         record_drawn(state, head)

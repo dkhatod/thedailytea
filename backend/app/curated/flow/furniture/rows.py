@@ -19,7 +19,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from app.curated.contracts.common import Reason
-from app.curated.contracts.editorial import EditorialPlan
+from app.curated.contracts.editorial import EditorialPlan, LedgerNumber
 from app.curated.contracts.facts import ItemFacts
 from app.curated.typeset import Cut, break_lines, width_px
 
@@ -44,6 +44,8 @@ class Row:
 
     text: str
     tail: str = ""
+    numbers: tuple[LedgerNumber, ...] = ()
+    """The ledger numbers this row prints, each with its key (ADR amendment 10 §1)."""
 
     def __str__(self) -> str:
         return f"{self.text}{self.tail}"
@@ -66,7 +68,7 @@ def layout_rows(
 
 def row_groups(
     rows: Sequence[Row], body: Sequence[Part], w_px: int, cuts: Mapping[str, Cut]
-) -> tuple[list[list[str]], Reason | None]:
+) -> tuple[list[list[Row]], Reason | None]:
     """The composed rows as the line groups they print, each wrapped to the measure.
 
     The block's own `rows` part states every row's drawn width (`blocks._rows`), so this reads
@@ -78,12 +80,12 @@ def row_groups(
     part = next((one for one in body if one.type == "rows" and one.lines), None)
     cut = cuts.get(part.cut or "") if part is not None else None
     if part is None or cut is None:
-        return [[str(row)] for row in rows], None
-    groups: list[list[str]] = []
+        return [[row] for row in rows], None
+    groups: list[list[Row]] = []
     dropped = 0
     for row, drawn in zip(rows, part.lines, strict=False):
         if drawn.width_px <= w_px:
-            groups.append([drawn.text])
+            groups.append([Row(drawn.text, numbers=row.numbers)])
             continue
         lines = wrap_row(row, cut, part.size_px, w_px)
         if len(lines) <= ROW_LINES:
@@ -105,7 +107,7 @@ def row_groups(
     return groups, finding
 
 
-def wrap_row(row: Row, cut: Cut, size_px: int, w_px: int) -> list[str]:
+def wrap_row(row: Row, cut: Cut, size_px: int, w_px: int) -> list[Row]:
     """A row wider than the measure as the lines it prints: words wrap, the meta never splits.
 
     The tail is measured first and held back from the room the words may use, so it always
@@ -115,12 +117,12 @@ def wrap_row(row: Row, cut: Cut, size_px: int, w_px: int) -> list[str]:
     """
     full = str(row)
     if width_px(full, cut, size_px) <= w_px:
-        return [full]
+        return [row]
     indent = _number_column(row.text)
     tail_w = width_px(row.tail, cut, size_px) if row.tail else 0
     indent_w = width_px(indent, cut, size_px) if indent else 0
     if w_px - tail_w <= 0:
-        return [row.tail.strip() or full]
+        return [Row(row.tail.strip() or full, numbers=row.numbers)]
     first = [line.text for line in break_lines(row.text, cut, size_px, w_px - tail_w)]
     if len(first) > 1 and indent and indent_w and w_px - tail_w - indent_w > 0:
         # The first line takes the whole measure; the wrapped lines stand in the title column.
@@ -130,7 +132,7 @@ def wrap_row(row: Row, cut: Cut, size_px: int, w_px: int) -> list[str]:
     else:
         lines = first
     lines[-1] = f"{lines[-1]}{row.tail}"
-    return lines
+    return [Row(line, numbers=row.numbers) for line in lines]
 
 
 #: A composed row's number column: two digits and the gap the composer sets after them.
@@ -162,7 +164,11 @@ def _briefing_rows(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> list[
         item = facts.get(item_id)
         if item is not None:
             minutes = f"  ·  {item.length.value} min" if item.length else ""
-            rows.append(Row(f"{index:02d}  {item.title}", minutes))
+            key = f"item.{item_id}.source"
+            number = plan.ledger.numbers.get(key) if plan.ledger is not None else None
+            rows.append(
+                Row(f"{index:02d}  {item.title}", minutes, (number,) if number else ())
+            )
     return rows
 
 

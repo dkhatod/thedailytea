@@ -17,13 +17,13 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
-from app.curated.contracts.editorial import Feature
+from app.curated.contracts.editorial import Feature, Ledger
 from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.style import Style
 from app.curated.typeset import Cut
 
 from .block_layout import render
-from .blocks import BlockContext, Part, aspect_of
+from .blocks import BlockContext, Part, Slots, aspect_of
 from .columns import Item
 from .desks import has_still
 from .errors import FlowError
@@ -71,6 +71,7 @@ class Notices:
     gutter_px: int
     scale: float
     pairing: Callable[[Feature], list[Item]]
+    ledger: Ledger | None = None
     run: list[Entry] = field(default_factory=list)
     drawn: set[str] = field(default_factory=set)
     """The picture addresses the edition has already drawn (`pieces.src_key`), shared with the
@@ -145,9 +146,11 @@ class Notices:
             width_px=self.frame_width,
             gutter_px=self.gutter_px,
         )
-        columns = [] if railed else [
-            note_item(self.style, self.cuts, self.column_width, one) for one in notes
-        ]
+        columns = (
+            []
+            if railed
+            else [note_item(self.style, self.cuts, self.column_width, one) for one in notes]
+        )
         items = (*columns, *self.pairing(feature))
         return NoticeSection(
             name=SECTION_ALBUM if album else SECTION_NOTICES,
@@ -155,7 +158,7 @@ class Notices:
             items=tuple(items),
             head=tuple(placed),
             features=(item.item_id,),
-            label=length_label(self.style, item),
+            label=str(length_label(self.style, item, self.ledger)),
         )
 
     def _pair(self, pair: Sequence[Entry]) -> NoticeSection:
@@ -192,9 +195,7 @@ class Notices:
                     scale=self.scale,
                 )
             self._record_drawn(head.parts)
-            columns = [
-                note_item(self.style, self.cuts, self.column_width, one) for one in notes
-            ]
+            columns = [note_item(self.style, self.cuts, self.column_width, one) for one in notes]
             items.extend([head, *columns, *self.pairing(feature)])
         return NoticeSection(
             name=SECTION_NOTICES,
@@ -217,19 +218,18 @@ class Notices:
             return list(rows)
         out: list[str] = []
         for row in rows:
-            out.extend(wrap_row(Row(row, ""), cut, part.size_px, part.w_px))
+            # A wrapped row's lines are plain words: `_tracks` states no number of its own.
+            out.extend(str(one) for one in wrap_row(Row(row, ""), cut, part.size_px, part.w_px))
         return out
 
-    def _values(self, item: ItemFacts, feature: Feature) -> dict[str, str]:
+    def _values(self, item: ItemFacts, feature: Feature) -> Slots:
         """The slots a notice names: its own words and its place in its series."""
         return {
             **item_words(self.style, item),
             **previously_words(self.style, item, feature.reasons),
         }
 
-    def _context(
-        self, item: ItemFacts, feature: Feature, rows: Sequence[str]
-    ) -> BlockContext:
+    def _context(self, item: ItemFacts, feature: Feature, rows: Sequence[str]) -> BlockContext:
         """What a notice's block may print: its words, its notes' rows, and its picture."""
         picture, stated = self._picture(item)
         return BlockContext(

@@ -11,12 +11,38 @@ between a reader and a creator, so it lives here and never on an item.
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from datetime import date
+from math import floor
 from typing import Annotated, Literal, Self
 
 from pydantic import Field, model_validator
 
 from .common import CuratedModel, Mode, Reason, SchemaVersion
+
+#: The smallest cost a printed item can have: a quarter of a reading minute.
+MIN_PRINTED_MINUTES = 0.25
+
+
+def printed_minutes(words: int, words_per_minute: int) -> float:
+    """The reading cost of the words the paper prints, on a quarter-minute grid.
+
+    This is the single cost rule the editor estimates and flow settles. An empty
+    body costs nothing; anything printed costs at least a quarter minute.
+    """
+    if words_per_minute <= 0:
+        raise ValueError("a reading speed must be positive")
+    if words <= 0:
+        return 0.0
+    return max(MIN_PRINTED_MINUTES, floor(4 * words / words_per_minute) / 4)
+
+
+def source_remainder(source_minutes: float, printed: float) -> float:
+    """What the paper holds back: the source's length less what prints now."""
+    if source_minutes < 0 or printed < 0:
+        raise ValueError("minutes cannot be negative")
+    return max(0.0, source_minutes - printed)
+
 
 #: The four reader choices (design §6). A change makes a new edition.
 Time = Annotated[str, Field(pattern=r"^(short|medium|long)$")]
@@ -91,11 +117,15 @@ class RundownGroup(CuratedModel):
 
 
 class Extent(CuratedModel):
-    """The edition's own size in minutes, split by how the minutes are spent."""
+    """The edition's own size in minutes, split by how the minutes are spent.
 
-    read: int = Field(ge=0)
-    watch: int = Field(ge=0)
-    listen: int = Field(ge=0)
+    Reading minutes may be a quarter-minute: a printed brief costs what it prints.
+    Watching and listening are stated whole minutes from the source.
+    """
+
+    read: float = Field(ge=0)
+    watch: float = Field(ge=0)
+    listen: float = Field(ge=0)
 
 
 class RundownMore(CuratedModel):
@@ -119,6 +149,97 @@ class RundownMore(CuratedModel):
     capped_count: int = Field(default=0, ge=0, description="Versions excluded before facts.")
 
 
+class LedgerNumber(CuratedModel):
+    """One printed number and the key that authorises it (ADR amendment 10 §1).
+
+    A number carries the sitting it belongs to and the items it counts, so a judge
+    can bind a printed figure to an edition and to an item without parsing prose.
+    `destination` is the nullable home of the items a desk left for the back; the
+    back itself belongs to DK0455.
+    """
+
+    key: str = Field(min_length=1)
+    value: float = Field(ge=0)
+    unit: Literal["minutes", "items"]
+    sitting_minutes: int = Field(ge=0)
+    item_ids: tuple[str, ...] = ()
+    destination: str | None = None
+
+    def display(self) -> str:
+        """The number as the paper prints it: no unit, no invented rounding."""
+        return f"{self.value:g}"
+
+
+class Ledger(CuratedModel):
+    """The single keyed source of every number the edition prints."""
+
+    sitting: LedgerNumber = Field(
+        default_factory=lambda: LedgerNumber(
+            key="edition.sitting", value=0, unit="minutes", sitting_minutes=0
+        )
+    )
+    words_per_minute: int = Field(ge=1, default=238)
+    numbers: dict[str, LedgerNumber] = Field(default_factory=dict)
+
+    def number(self, key: str) -> LedgerNumber:
+        """The value a printed key reads, or a typed error for an unknown key."""
+        if key == self.sitting.key:
+            return self.sitting
+        if key not in self.numbers:
+            raise KeyError(f"the ledger has no number `{key}`")
+        return self.numbers[key]
+
+    def settle(
+        self, printed_words: Mapping[str, int], *, feature_ids: Sequence[str] = ()
+    ) -> Ledger:
+        """Price the words flow printed and return a new ledger; the estimate stays.
+
+        Only item costs and their remainders change. Desk totals, the sitting,
+        room and every count keep the estimate's value.
+        """
+        values = dict(self.numbers)
+        for item_id, words in printed_words.items():
+            key = f"item.{item_id}.printed"
+            if key not in values:
+                continue
+            cost = printed_minutes(words, self.words_per_minute)
+            values[key] = values[key].model_copy(update={"value": cost})
+            more = f"item.{item_id}.more"
+            if more in values:
+                source = values[f"item.{item_id}.source"].value
+                values[more] = values[more].model_copy(
+                    update={"value": source_remainder(source, cost)}
+                )
+        read_key = "edition.read"
+        if read_key in values:
+            read = sum(
+                values[f"item.{item_id}.printed"].value
+                for item_id in feature_ids
+                if f"item.{item_id}.printed" in values
+            )
+            values[read_key] = values[read_key].model_copy(update={"value": read})
+        for key, desk in list(values.items()):
+            if not key.startswith("desk.") or not key.endswith(".printed"):
+                continue
+            printed = sum(
+                values[f"item.{item_id}.printed"].value
+                for item_id in desk.item_ids
+                if f"item.{item_id}.printed" in values
+            )
+            values[key] = desk.model_copy(update={"value": printed})
+        return self.model_copy(update={"numbers": values})
+
+    @model_validator(mode="after")
+    def _keys_name_their_values(self) -> Self:
+        """A key is an address, never a second statement of the number."""
+        if self.sitting.key != "edition.sitting":
+            raise ValueError("the sitting's key is `edition.sitting`")
+        for key, number in self.numbers.items():
+            if number.key != key:
+                raise ValueError(f"the ledger key `{key}` names a number keyed `{number.key}`")
+        return self
+
+
 class Counts(CuratedModel):
     """How many items print where. Computed by the editor, never typed by a hand."""
 
@@ -138,7 +259,9 @@ class DeskPlan(CuratedModel):
     briefs: list[str] = Field(default_factory=list)
     rows: list[str] = Field(default_factory=list)
     usual_minutes: int = Field(ge=0)
-    given_minutes: int = Field(ge=0)
+    given_minutes: float = Field(
+        ge=0, description="The minutes its items print, at the estimate's base preview."
+    )
     reasons: list[Reason] = Field(min_length=1)
     empty: Literal["no_new_items", "no_room"] | None = None
 
@@ -187,6 +310,9 @@ class EditorialPlan(CuratedModel):
     desk_reasons: dict[str, Reason] = Field(default_factory=dict)
     extent: Extent
     counts: Counts
+    #: Built once by the editor after selection. A hand-built probe may leave it empty,
+    #: but a real edition never prints a number that is not in it.
+    ledger: Ledger = Field(default_factory=Ledger)
 
     @model_validator(mode="after")
     def _the_plan_is_one_partition(self) -> Self:
@@ -236,6 +362,7 @@ class EditorialPlan(CuratedModel):
                 raise ValueError("a rundown reason names an item that is not a rundown row")
             if reason.kind != "limit":
                 raise ValueError("a rundown reason is a limit the engine could not pass")
+        self._ledger_agrees(feature_ids, rows)
         sources = [(entry.desk_id, entry.source_id) for entry in self.rundown_more]
         if len(sources) != len(set(sources)):
             raise ValueError("a source's remainder is stated twice")
@@ -249,6 +376,34 @@ class EditorialPlan(CuratedModel):
                 raise ValueError("desk membership reasons must have kind desk")
             self._validate_desks(feature_ids, paired, rows)
         return self
+
+    def _ledger_agrees(self, feature_ids: list[str], rows: list[str]) -> None:
+        """The ledger is the authority: a field that disagrees with it is not a plan.
+
+        The check only runs for editions that build a ledger, so a hand-built probe
+        of an unrelated rule need not state every number. A real plan always does.
+        """
+        if not self.ledger.numbers:
+            return
+        expected = {
+            "edition.read": self.extent.read,
+            "edition.watch": self.extent.watch,
+            "edition.listen": self.extent.listen,
+            "edition.features": len(feature_ids),
+            "edition.rundown": len(rows),
+        }
+        for key, stated in expected.items():
+            if key not in self.ledger.numbers:
+                raise ValueError(f"the ledger has no number `{key}`")
+            if self.ledger.numbers[key].value != stated:
+                raise ValueError(f"`{key}` disagrees with the ledger")
+        for desk in self.desks:
+            # `room` is the §14.4 share; `given_minutes` is what the desk's items cost.
+            # Only the share is a printed room number. The desk's printed minutes are
+            # the sum of its items' costs and are settled from what flow printed.
+            key = f"desk.{desk.desk_id}.room"
+            if key in self.ledger.numbers and self.ledger.numbers[key].value != desk.usual_minutes:
+                raise ValueError(f"`{key}` disagrees with the ledger")
 
     def _validate_desks(self, feature_ids: list[str], paired: list[str], rows: list[str]) -> None:
         """Explicit desks own every non-More item and refer to the global placements."""

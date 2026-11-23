@@ -1,12 +1,10 @@
 """The book: an editorial plan composed into one page plan, cover to end panel.
 
-`flow.js`'s `layout()` is the reference here: it puts the cover and the contents in front with
-the page numbers they print, pours every section, and closes the edition with the end panel on
-whatever room the last page leaves (§7.6). The scale search of §7.5 step 3 is not ported yet:
-`scale_step` is 0 and the edition is composed once.
+`flow.js`'s `layout()` is the reference here: the cover and contents lead with their page
+numbers, every section is poured, and the end panel closes on the last page's spare room
+(§7.6). The scale search of §7.5 step 3 is not ported yet: `scale_step` is 0.
 
-The furniture — the cover, the contents and the end panel — is `furniture/`'s; this module
-decides only where each one stands and what page it names.
+The furniture (`furniture/`) decides what prints; this module decides where it stands.
 """
 
 from __future__ import annotations
@@ -32,6 +30,7 @@ from .pieces import length_label, pictures_of, src_key
 from .plan import Edition, page_plan
 from .pour import pour
 from .sections import build, lead_on_cover
+from .settlement import settled_plan
 from .versions import require_current_inputs
 
 
@@ -136,6 +135,7 @@ def _compose_at(
     number depends on how many pages stand in front of the first body page: the count comes
     first, from a form that needs no page numbers, and sets the offset the pour starts at.
     """
+    plan = settled_plan(style, plan, facts, step)
     # A quiet day folds its front matter into the cover: no contents page, either frame
     # (owner, capture 3057aeec), so the body begins on page 2.
     has_contents = not is_quiet_day(plan) and (
@@ -218,7 +218,7 @@ def _compose_at(
     body = [_furnished(style, plan, facts, tables, frame, page) for page in body]
     front = [_furnished(style, plan, facts, tables, frame, page) for page in front]
     edition = _edition(plan, style)
-    composed = page_plan(style, frame, [*front, *body], edition)
+    composed = page_plan(style, frame, [*front, *body], edition, plan.ledger)
     findings = [
         *_glyph_findings(built),
         *_layout_findings(built),
@@ -649,7 +649,7 @@ def _section_label(
     if not page.feats:
         return ""
     item = facts.get(page.feats[0])
-    return length_label(style, item) if item is not None else ""
+    return str(length_label(style, item, plan.ledger)) if item is not None else ""
 
 
 def _panel_reserve(

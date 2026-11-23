@@ -35,8 +35,7 @@ from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
 from .columns import Item
-from .compose_page import _aspect
-from .pieces import block_item, item_words
+from .pieces import block_item, item_words, picture_aspect
 
 #: The style's three program blocks. A second style states its own program words under the same
 #: names; the shape (a marquee, a numbered row) is the format's, the words are the style's.
@@ -57,7 +56,7 @@ def marquee_block(item: ItemFacts) -> str:
     The question is the material's, and it is asked once: a still the pipeline refuses, or one
     whose shape no full-measure frame can hold, prints type. Never a second item's picture.
     """
-    if not has_still(item) or _aspect(item) < MARQUEE_ASPECT:
+    if not has_still(item) or picture_aspect(item) < MARQUEE_ASPECT:
         return TYPE_BLOCK
     return MARQUEE_BLOCK
 

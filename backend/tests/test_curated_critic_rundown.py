@@ -105,8 +105,8 @@ def test_the_critic_and_the_end_panel_name_the_same_longest_item() -> None:
     facts = facts_document(edition, r1={"minutes": 5}, r2={"minutes": 5}, r3={"minutes": 2})
     counted = computed_numbers(edition, facts)
     printed = number_words(edition, facts)
-    assert counted["longest"] == printed["numbers.longest"]
-    assert counted["shortest"] == printed["numbers.shortest"]
+    assert counted["longest"] == str(printed["numbers.longest"])
+    assert counted["shortest"] == str(printed["numbers.shortest"])
     assert counted["longest"].startswith(facts["r1"].title), "the first in order wins the tie"
 
 

@@ -15,15 +15,17 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
 from app.curated.contracts.common import BlockKind, Reason
+from app.curated.contracts.editorial import EditorialPlan, Ledger
 from app.curated.contracts.facts import BodyBlock, ItemFacts, Picture
 from app.curated.contracts.style import ColumnItem, Style, TypeScale
 from app.curated.contracts.titles import title_key
 from app.curated.typeset import Cut
 
 from .block_layout import height_of, render
-from .blocks import BlockContext, Part
+from .blocks import BlockContext, Part, Slots
 from .columns import Item
 from .errors import FlowError
+from .keyed import Keyed, keyed
 
 #: The style's column-item name for each kind of item the flow pours (page kit §7.3).
 COLUMN_ITEM = {
@@ -288,15 +290,28 @@ def _description(facts: ItemFacts) -> str:
     return text
 
 
-def length_label(style: Style, facts: ItemFacts) -> str:
-    """`16 min read`, in the paper's own words for the unit (page kit §4)."""
+def _source_key(facts: ItemFacts) -> str:
+    """The ledger key of an item's stated length, the number `length_label` prints."""
+    return f"item.{facts.item_id}.source"
+
+
+def length_label(style: Style, facts: ItemFacts, ledger: Ledger | None = None) -> Keyed:
+    """`16 min read`, in the paper's own words for the unit (page kit §4).
+
+    The words print the source's own stated length, so they carry that item's
+    `item.<id>.source` key when the plan has a ledger (ADR amendment 10 §1).
+    """
     if facts.length is None:
-        return ""
+        return Keyed("")
     words = style.labels.get(f"length.{facts.length.unit}", "{n}")
-    return words.replace("{n}", str(facts.length.value))
+    text = words.replace("{n}", str(facts.length.value))
+    number = ledger.numbers.get(_source_key(facts)) if ledger is not None else None
+    return keyed(number, text)
 
 
-def item_words(style: Style, facts: ItemFacts) -> dict[str, str]:
+def item_words(
+    style: Style, facts: ItemFacts, ledger: Ledger | None = None
+) -> dict[str, str | Keyed]:
     """The slots a block names about an item, from the item's facts (page kit §5)."""
     return {
         "item.title": facts.title,
@@ -305,7 +320,7 @@ def item_words(style: Style, facts: ItemFacts) -> dict[str, str]:
         "item.deck": facts.deck or "",
         "item.description": _description(facts),
         "item.series": facts.series or "",
-        "item.length": length_label(style, facts),
+        "item.length": length_label(style, facts, ledger),
         "item.when": facts.when.at.date().isoformat() if facts.when else "",
         "item.time": facts.when.at.strftime("%H:%M") if facts.when else "",
         "item.episode": str(facts.episode) if facts.episode is not None else "",
@@ -316,10 +331,52 @@ def item_words(style: Style, facts: ItemFacts) -> dict[str, str]:
     }
 
 
+def printed_length(style: Style, plan: EditorialPlan, facts: ItemFacts) -> Keyed:
+    """An item's stated slot, priced by the settled ledger when it has one.
+
+    A reading item's cost is the words this edition prints; the source's own length
+    is a separate ledger key. A watch or listen item has no printed cost, so it keeps
+    its stated length (ADR amendment 10 §1).
+
+    The words and their key come from one ledger value, so the piece never prints a
+    number that a later pass has to match to a key by parsing the text.
+    """
+    ledger = plan.ledger
+    key = f"item.{facts.item_id}.printed"
+    more = f"item.{facts.item_id}.more"
+    if ledger is not None and key in ledger.numbers and more in ledger.numbers:
+        number = ledger.number(key)
+        return keyed(number, f"{number.value:g} min read")
+    return length_label(style, facts, ledger)
+
+
+def picture_aspect(item: ItemFacts) -> float:
+    """A still's width over its height: what decides how tall a full-width picture draws.
+
+    The facts state the shape twice: as measured pixels (`px_w`/`px_h`) and as the item's own
+    `aspect` label. The label is used when the pixels are absent, and 0.0 means "unknown",
+    which a full-width zone refuses: a picture drawn at the content width whose height no one
+    measured is how a portrait still came out 860 px tall and took a page of its own.
+    """
+    picture = item.picture
+    if picture is None:
+        return 0.0
+    if picture.px_w and picture.px_h:
+        return picture.px_w / picture.px_h
+    label = (picture.aspect or "").replace(" ", "")
+    if ":" in label:
+        width, _, height = label.partition(":")
+        try:
+            return float(width) / float(height) if float(height) else 0.0
+        except ValueError:
+            return 0.0
+    return 0.0
+
+
 def block_item(
     style: Style,
     block_name: str,
-    values: Mapping[str, str],
+    values: Slots,
     w_px: int,
     cuts: Mapping[str, Cut],
     *,

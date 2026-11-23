@@ -846,7 +846,7 @@ def test_language_is_stated_only_when_the_source_states_it() -> None:
 def test_every_fact_names_the_version_it_came_from() -> None:
     facts = build_facts(version("rss", rss(), item_id="i9", version_id="v9", source_id="src9"))
     assert (facts.item_id, facts.version_id, facts.source_id) == ("i9", "v9", "src9")
-    assert facts.schema_version == "2"
+    assert facts.schema_version == "3"
 
 
 def test_a_deck_prints_and_the_body_starts_after_it() -> None:

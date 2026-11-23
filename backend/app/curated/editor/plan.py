@@ -20,7 +20,8 @@ from app.curated.contracts.editorial import (
 )
 from app.curated.contracts.facts import ItemFacts
 
-from .constants import RUNDOWN_ROWS
+from .constants import RUNDOWN_ROWS, SITTING_MINUTES
+from .ledger import build as build_ledger
 from .order import (
     by_weight,
     capped_rows,
@@ -38,26 +39,36 @@ from .signals import preview_reason
 from .types import EditError, Edition, Placement
 
 
-def make_plan(edition: Edition) -> EditorialPlan:
+def make_plan(
+    edition: Edition, *, words_per_minute: int = 238, preview_paragraphs: int = 3
+) -> EditorialPlan:
     """One cut of one day: the features, the order, the pairings and the rundown."""
     if any(item.schema_version != SCHEMA_VERSION for item in edition.pool):
-        raise EditError("new compositions require facts schema version 2")
+        raise EditError("new compositions require facts schema version 3")
     if edition.source_desks is not None:
         from .desk_plan import make_desk_plan
 
-        return make_desk_plan(edition)
+        return make_desk_plan(
+            edition,
+            words_per_minute=words_per_minute,
+            preview_paragraphs=preview_paragraphs,
+        )
     features = select(edition)
     grouped = coming_up_items(edition.pool, features, edition)
     if not features:
-        return _rundown_edition(edition, grouped)
+        return _rundown_edition(edition, grouped, words_per_minute, preview_paragraphs)
     lead = choose_lead(features)
     order = reading_order(features, lead)
     pairs = pairings(features, order, edition.pool, grouped, edition)
     full = rundown(edition.pool, features, pairs, grouped)
     groups, more = capped_rows(full, edition.pool, edition, cap=RUNDOWN_ROWS)
-    sums = totals(features)
+    sums = totals(
+        features,
+        words_per_minute=words_per_minute,
+        preview_paragraphs=preview_paragraphs,
+    )
     rows = sum(len(group.item_ids) for group in groups)
-    return EditorialPlan(
+    plan = EditorialPlan(
         schema_version=SCHEMA_VERSION,
         edition_id=edition.edition_id,
         date=edition.date,
@@ -74,6 +85,32 @@ def make_plan(edition: Edition) -> EditorialPlan:
         extent=Extent(read=sums["read"], watch=sums["watch"], listen=sums["listen"]),
         counts=Counts(features=len(features), rundown=rows),
     )
+    return _with_ledger(plan, edition, words_per_minute, preview_paragraphs)
+
+
+def _with_ledger(
+    plan: EditorialPlan,
+    edition: Edition,
+    words_per_minute: int,
+    preview_paragraphs: int,
+) -> EditorialPlan:
+    """Attach the ledger to a plan built on the path without desks."""
+    sitting = SITTING_MINUTES[edition.preset.time]
+    ledger = build_ledger(
+        sitting=sitting,
+        words_per_minute=words_per_minute,
+        modes={feature.item_id: feature.mode for feature in plan.features},
+        pool=edition.pool,
+        desks=plan.desks,
+        room={},
+        left={},
+        extent=plan.extent,
+        counts={"features": plan.counts.features, "rundown": plan.counts.rundown},
+        preview_paragraphs=preview_paragraphs,
+        watch=plan.extent.watch,
+        listen=plan.extent.listen,
+    )
+    return plan.model_copy(update={"ledger": ledger.contract()})
 
 
 def _inputs(edition: Edition) -> Inputs:
@@ -101,7 +138,12 @@ def _feature(placement: Placement) -> Feature:
     )
 
 
-def _rundown_edition(edition: Edition, coming_up: Sequence[str]) -> EditorialPlan:
+def _rundown_edition(
+    edition: Edition,
+    coming_up: Sequence[str],
+    words_per_minute: int = 238,
+    preview_paragraphs: int = 3,
+) -> EditorialPlan:
     """A day with nothing to feature: a cover, and every item as a rundown row.
 
     The owner's decision (16 November 2026, plan §8.0): when every source withheld
@@ -120,7 +162,7 @@ def _rundown_edition(edition: Edition, coming_up: Sequence[str]) -> EditorialPla
             "no item in this pool can be printed: the rundown is empty, so there is no "
             "edition to make"
         )
-    return EditorialPlan(
+    plan = EditorialPlan(
         schema_version=SCHEMA_VERSION,
         edition_id=edition.edition_id,
         date=edition.date,
@@ -142,6 +184,7 @@ def _rundown_edition(edition: Edition, coming_up: Sequence[str]) -> EditorialPla
         ),
         counts=Counts(features=0, rundown=rows),
     )
+    return _with_ledger(plan, edition, words_per_minute, preview_paragraphs)
 
 
 def items_by_id(edition: Edition) -> dict[str, ItemFacts]:

@@ -7203,6 +7203,86 @@
         "title": "LayoutOut",
         "description": "A layout read: the stored paper, the presets, and each block's answers.\n\n`layout` and `presets` are `LayoutAnswers`, so `openapi.json` references the\nanswers rather than permitting anything (Q73). A preset is held to the same\nshape: the surface clones a preset's block, so a missing answer there would\nreach the page by a second road."
       },
+      "Ledger": {
+        "properties": {
+          "sitting": {
+            "$ref": "#/components/schemas/LedgerNumber"
+          },
+          "words_per_minute": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Words Per Minute",
+            "default": 238
+          },
+          "numbers": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LedgerNumber"
+            },
+            "type": "object",
+            "title": "Numbers"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Ledger",
+        "description": "The single keyed source of every number the edition prints."
+      },
+      "LedgerNumber": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Key"
+          },
+          "value": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Value"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "minutes",
+              "items"
+            ],
+            "title": "Unit"
+          },
+          "sitting_minutes": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Sitting Minutes"
+          },
+          "item_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Item Ids",
+            "default": []
+          },
+          "destination": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "value",
+          "unit",
+          "sitting_minutes"
+        ],
+        "title": "LedgerNumber",
+        "description": "One printed number and the key that authorises it (ADR amendment 10 \u00a71).\n\nA number carries the sitting it belongs to and the items it counts, so a judge\ncan bind a printed figure to an edition and to an item without parsing prose.\n`destination` is the nullable home of the items a desk left for the back; the\nback itself belongs to DK0455."
+      },
       "LoginRequest": {
         "properties": {
           "username": {
@@ -7707,6 +7787,16 @@
             "description": "The edition-wide scale the fit search kept (\u00a77.5 step 3).",
             "default": 0.0
           },
+          "ledger": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ledger"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "findings": {
             "items": {
               "$ref": "#/components/schemas/Reason"
@@ -8127,6 +8217,14 @@
             ],
             "title": "Marks Of",
             "description": "How many marks a marks part draws: the series' length (\u00a75)."
+          },
+          "numbers": {
+            "items": {
+              "$ref": "#/components/schemas/LedgerNumber"
+            },
+            "type": "array",
+            "title": "Numbers",
+            "description": "Every number this primitive prints, each with its ledger key: the reader formats the value it is given and computes nothing (ADR amendment 10 \u00a71)."
           }
         },
         "additionalProperties": false,
@@ -8353,7 +8451,8 @@
               "desk",
               "room",
               "layout",
-              "editor"
+              "editor",
+              "critic"
             ],
             "title": "Kind"
           },
@@ -9044,7 +9143,8 @@
         "type": "string",
         "enum": [
           "1",
-          "2"
+          "2",
+          "3"
         ]
       },
       "SecretStatus": {

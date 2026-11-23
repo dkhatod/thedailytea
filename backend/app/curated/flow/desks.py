@@ -15,16 +15,18 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime
 
-from app.curated.contracts.editorial import DeskPlan, EditorialPlan
+from app.curated.contracts.editorial import DeskPlan, EditorialPlan, Ledger
 from app.curated.contracts.facts import ItemFacts, has_still
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
-from .blocks import Part
+from .blocks import Part, Slots
 from .columns import Item
 from .errors import FlowError
+from .keyed import Keyed
 from .pieces import block_item, gap, item_words
 from .row import row as make_row
+from .source_lines import printed_source_name
 
 #: The one column a desk's rows print in, as the rundown's block does (§5): a row is a line
 #: of words with a count or a time at its right, and a frame column would wrap it.
@@ -70,19 +72,15 @@ def format_name(style: Style, desk: DeskPlan) -> str:
     return _label(style, f"desk.format.{desk.format}", desk.format.replace("_", " ").title())
 
 
-def reading_minutes(facts: Mapping[str, ItemFacts], ids: Sequence[str]) -> int | None:
-    """The minutes the section's own items state, in the read unit: what the reader is given.
+def reading_minutes(ledger: Ledger | None, desk_id: str, fallback: float) -> float | int:
+    """The settled minutes a reading desk prints, from its ledger key.
 
-    A section's line must agree with the lengths printed under its titles (the owner's rule,
-    16 November): the editor's `given_minutes` counts the sitting, and a preview spends less
-    than the article it opens, so the two numbers part company. The line states the items'.
+    The old sum of the source's stated lengths made a desk's head disagree with
+    both the sitting and the item lines; the ledger's printed cost is the only
+    authority now (ADR amendment 10 §1).
     """
-    minutes = [
-        item.length.value
-        for item in (facts[one] for one in ids if one in facts)
-        if item.length is not None and item.length.unit == "read" and item.length.value
-    ]
-    return sum(minutes) if minutes else None
+    key = f"desk.{desk_id}.printed"
+    return ledger.number(key).value if ledger is not None and key in ledger.numbers else fallback
 
 
 def desk_page(desk: DeskPlan, pages: Mapping[str, int]) -> int | None:
@@ -104,14 +102,24 @@ def detail(
     *,
     facts: Mapping[str, ItemFacts] | None = None,
     ids: Sequence[str] = (),
-) -> str:
+    ledger: Ledger | None = None,
+) -> Keyed:
     """The desk's line about itself: how many items, and what the sitting gave it.
 
     Watching, Listening and the agenda format spend page room, not reading minutes (DK0391's
-    handoff), so only a reading desk states minutes here.
+    handoff), so only a reading desk states minutes here. With a ledger, the held,
+    printed and left numbers are all read from keys, and the words carry those keys.
     """
-    stated = reading_minutes(facts, ids) if facts is not None else None
-    minutes = str(stated if stated is not None else desk.given_minutes)
+    key = f"desk.{desk.desk_id}.held"
+    if ledger is not None and key in ledger.numbers:
+        count = int(ledger.number(key).value)
+    left_key = f"desk.{desk.desk_id}.left"
+    left = (
+        int(ledger.number(left_key).value)
+        if ledger is not None and left_key in ledger.numbers
+        else None
+    )
+    minutes = f"{reading_minutes(ledger, desk.desk_id, desk.given_minutes):g}"
     key = {
         "briefing": "desk.detail.briefs",
         "agenda": "desk.detail.events",
@@ -126,7 +134,19 @@ def detail(
         "digest": "{n} items",
         "feature": "{n} features · {minutes} min",
     }[desk.format]
-    return _label(style, key, default).replace("{n}", str(count)).replace("{minutes}", minutes)
+    text = (
+        _label(style, key, default)
+        .replace("{n}", str(count))
+        .replace("{minutes}", minutes)
+        .replace("{left}", str(left if left is not None else ""))
+    )
+    numbers: list[str] = [f"desk.{desk.desk_id}.held"]
+    if desk.format in ("feature", "briefing"):
+        numbers.append(f"desk.{desk.desk_id}.printed")
+    if left is not None:
+        numbers.append(f"desk.{desk.desk_id}.left")
+    keys = [ledger.numbers[key] for key in numbers if ledger and key in ledger.numbers]
+    return Keyed(text, tuple(keys))
 
 
 def empty_line(style: Style, desk: DeskPlan) -> str:
@@ -149,6 +169,7 @@ def opener(
     width: int,
     cuts: Mapping[str, Cut],
     type_scale: TypeScale | None = None,
+    ledger: Ledger | None = None,
 ) -> tuple[Part, ...]:
     """A section's opener: today's count and the minutes it spends, under the running head.
 
@@ -163,7 +184,7 @@ def opener(
         "desk-head",
         {
             "desk.name": "",
-            "desk.detail": detail(style, desk, count, facts=facts, ids=ids),
+            "desk.detail": detail(style, desk, count, facts=facts, ids=ids, ledger=ledger),
         },
         width,
         cuts,
@@ -505,7 +526,7 @@ def _lines(item: Item) -> int:
 def _cut_title(
     style: Style,
     block: str,
-    values: Mapping[str, str],
+    values: Slots,
     facts: ItemFacts,
     width: int,
     cuts: Mapping[str, Cut],
@@ -518,7 +539,7 @@ def _cut_title(
     keeps as many words as the cell holds on `TILE_TITLE_LINES` lines and states the cut, so
     the reader sees one tile, not two overlapping ones.
     """
-    words = values["item.title"].split()
+    words = str(values["item.title"]).split()
     best: Item | None = None
     while words:
         cut = {**values, "item.title": " ".join([*words, "…"])}
@@ -542,7 +563,7 @@ def _cut_title(
     return block_item(
         style,
         block,
-        {**values, "item.title": " ".join(values["item.title"].split()[:2]) + "…"},
+        {**values, "item.title": " ".join(str(values["item.title"]).split()[:2]) + "…"},
         width,
         cuts,
         item=facts,
@@ -576,30 +597,17 @@ def more(
     if not own:
         return []
     biggest = max(own, key=lambda entry: entry.count)
-    values = {
-        "source.name": source_name(biggest, facts),
-        "source.count": str(biggest.count),
-    }
+    name = printed_source_name(biggest, facts)
+    if name is None:
+        return []
+    values = {"source.name": name, "source.count": str(biggest.count)}
     return [fitted(style, "rundown-more", values, "source.name", width, cuts, type_scale)]
-
-
-def source_name(entry, facts: Mapping[str, ItemFacts]) -> str:
-    """The outlet's own name when its facts state one, else the plan's label (plan §8.0).
-
-    The stored name is the owner's label for the source (`hnrss`, `feeds`); a plugin that
-    states the publisher names it, and a reader should read "BBC News, 24 more".
-    """
-    for item_id in entry.item_ids:
-        item = facts.get(item_id)
-        if item is not None and item.source_name:
-            return item.source_name
-    return entry.source_name
 
 
 def fitted(
     style: Style,
     block: str,
-    values: Mapping[str, str],
+    values: Slots,
     key: str,
     width: int,
     cuts: Mapping[str, Cut],

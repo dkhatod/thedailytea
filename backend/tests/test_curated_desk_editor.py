@@ -3,7 +3,7 @@
 from dataclasses import replace
 
 from app.curated.editor import PRESETS, edit
-from app.curated.editor.modes import read_cost
+from app.curated.editor.modes import printed_cost
 from tests.test_curated_editor import edition, facts
 
 
@@ -61,6 +61,8 @@ def test_excerpt_is_not_a_feature_and_pairings_stay_within_their_desks() -> None
 
 
 def test_lead_can_exceed_cap_but_other_items_cannot_add_to_it() -> None:
+    # ADR-0088 a10 §1: the ledger prints 0.75 min for the 50-minute brief, but the
+    # selector reserves stated minutes, so the second item still exceeds the desk room.
     lead = facts("lead", minutes=50)
     same_desk = facts("another", minutes=15, source="src2")
     preset = PRESETS["Weekend"].model_copy(update={"articles": "full"})
@@ -72,16 +74,29 @@ def test_lead_can_exceed_cap_but_other_items_cannot_add_to_it() -> None:
     )
     assert plan.lead == "lead"
     desk = next(d for d in plan.desks if d.desk_id == "long_reads")
-    assert desk.given_minutes == 50
+    by_id = {item.item_id: item for item in (lead, same_desk)}
+    assert desk.given_minutes == sum(
+        printed_cost(by_id[item_id], mode, 238)
+        for item_id, mode in ((f.item_id, f.mode) for f in plan.features)
+        if item_id in desk.features
+    )
     assert "another" not in desk.features
 
 
 def test_unused_share_is_pooled_without_exceeding_desk_cap() -> None:
-    pool = [facts(f"short{i}", minutes=4) for i in range(20)]
+    # ADR-0088 a10 §1: state enough printed words to spend the room, so the unused
+    # share really is pooled. A 200-word brief now costs 0.75 min, not its 4 source minutes.
+    pool = [facts(f"short{i}", minutes=4, words=1000, ways=2) for i in range(20)]
     plan = edit(replace(edition(*pool), source_desks={}))
     news = next(d for d in plan.desks if d.desk_id == "news")
     by_id = {item.item_id: item for item in pool}
-    assert news.given_minutes == sum(read_cost(by_id[f.item_id], f.mode) for f in plan.features)
+    # ADR-0088 a10 §1: the desk's room holds the exact printed minutes, not the
+    # selector's whole-minute reserve and not every desk's features added together.
+    assert news.given_minutes == sum(
+        printed_cost(by_id[f.item_id], f.mode, 238)
+        for f in plan.features
+        if plan.desk_reasons[f.item_id].params["desk"] == "news"
+    )
     assert news.usual_minutes < news.given_minutes <= 36
     assert any(reason.code == "pooled" for reason in news.reasons)
 
@@ -90,6 +105,8 @@ def test_more_is_counted_by_source_and_fact_desk() -> None:
     pool = [facts(f"short{i}", minutes=4) for i in range(100)]
     pool += [facts(f"long{i}", minutes=15) for i in range(100)]
     plan = edit(replace(edition(*pool), source_desks={}))
+    # ADR-0088 a10 §1: the ledger prints the shorter briefs' real cost, but the
+    # selector reserves stated minutes, so News still has a remainder too.
     assert {entry.desk_id for entry in plan.rundown_more} == {"news", "long_reads"}
     for entry in plan.rundown_more:
         assert all(
