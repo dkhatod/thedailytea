@@ -1,7 +1,6 @@
 # ADR-0096 amendment 1: what the memory counts
 
-- **Status:** proposed (the owner decided these rules on 23 November 2026; the owner merges each
-  part with the code that implements it)
+- **Status:** accepted (owner, 23 November 2026, with the answers below); the owner merges each phase with its code
 - **Date:** 2026-11-23
 - **Deciders:** the owner (ADR-0088 amendment 10 §6e, binding); drafted by `MemoryPlan`
 - **Amends:** ADR-0096 §1 (the store), §2 (the read interface), §3 (the consumers), §4 (the
