@@ -65,10 +65,24 @@ class Palette(CuratedModel):
 
     stock: HexColour
     accent: HexColour
+    accent_paper: HexColour | None = Field(
+        default=None,
+        description=(
+            "The accent that reads on `paper` (ADR-0088 §6c); a plan stored before the "
+            "field existed states None and the reader keeps `accent`."
+        ),
+    )
     paper: HexColour
     ink: HexColour
     chalk: HexColour
     soft: HexColour
+    muted_stock: HexColour | None = Field(
+        default=None,
+        description=(
+            "The muted ink on `stock` (ADR-0088 §6c): the stock's own chalk at the same "
+            "strength as `soft`, stated so a critic can measure a muted credit on a cover."
+        ),
+    )
 
 
 def _print_palette() -> Palette:
@@ -76,10 +90,12 @@ def _print_palette() -> Palette:
     return Palette(
         stock="#ffffff",
         accent="#000000",
+        accent_paper="#000000",
         paper="#ffffff",
         ink="#000000",
         chalk="#000000",
         soft="#000000",
+        muted_stock="#000000",
     )
 
 

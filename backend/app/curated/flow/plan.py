@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from app.curated.contracts.common import SCHEMA_VERSION
+from app.curated.contracts.common import SCHEMA_VERSION, contrast_ratio
 from app.curated.contracts.editorial import Ledger, LedgerNumber
 from app.curated.contracts.page_plan import (
     Page,
@@ -178,31 +178,64 @@ def ledger_sitting_key(text: str) -> str:
     return "edition.sitting" if "minutes for" in text else ""
 
 
+#: The strength the muted ink keeps of the page's own ink (ADR-0088 §6c): 0.62 composited
+#: to 4.34:1 on the cream sheet, under the 4.5 floor; 0.68 composites to 5.26:1.
+MUTED_STRENGTH = 0.68
+
+
+def muted_ink(ink: str, ground: str) -> str:
+    """The ink muted over its ground, as the browser would composite it, above the floor.
+
+    The plan states this colour instead of leaving the reader to derive it, so a critic can
+    measure the muted type a reader actually sees. `Page.svelte` uses the stated colour on
+    the paper and `muted_stock` on a stock. The strength starts at `MUTED_STRENGTH` and
+    steps up until the mute clears 4.5:1 on this ground: Daylight's sand needs more ink
+    than the cream sheet does, and a mute that fails the floor is not a mute, it is a
+    defect (ADR-0088 §6c).
+    """
+    for step in range(round(MUTED_STRENGTH * 100), 100, 2):
+        share = step / 100
+        channels = [
+            round(int(ink[at : at + 2], 16) * share + int(ground[at : at + 2], 16) * (1 - share))
+            for at in (1, 3, 5)
+        ]
+        colour = "#" + "".join(f"{channel:02x}" for channel in channels)
+        if contrast_ratio(colour, ground) >= 4.5:
+            return colour
+    return ink
+
+
 def palette(style: Style) -> Palette:
     """The colours the edition prints in, resolved ONCE from the reader's Look (§2.10).
 
-    The Look is data: its ground, its type, its accent and its second picture colour fill
-    the stock, chalk, accent and soft slots. The paper and its ink stay the style's tokens,
-    because both the dark House Look and the light Daylight Look print their body pages on
-    the same paper. A style that names no Looks keeps the old colour-option resolution, so
-    the field is additive and no stored plan changes shape.
+    The Look is data: its ground, its type, its accents and its second picture colour fill
+    the stock, chalk, accent, accent_paper and soft slots. A Look may print its body pages
+    on its own paper (`Look.paper`, ADR-0088 §6d: every Look has two grounds); a Look that
+    names none uses the style's `paper` token. A style that names no Looks keeps the old
+    colour-option resolution, so the fields are additive and no stored plan changes shape.
     """
     tokens = style.tokens.colours
     look = style.chosen_look()
     if look is not None:
+        paper = look.paper or tokens.get("paper", "#ffffff")
+        ink = tokens.get("ink", "#000000")
         return Palette(
             stock=look.stock,
             accent=look.accent,
-            paper=tokens.get("paper", "#ffffff"),
-            ink=tokens.get("ink", "#000000"),
+            accent_paper=look.accent_paper or look.accent,
+            paper=paper,
+            ink=ink,
             chalk=look.ink,
-            soft=look.second,
+            soft=muted_ink(ink, paper),
+            muted_stock=muted_ink(look.ink, look.stock),
         )
     option = next((o for o in style.options if o.option_id == "colour"), None)
     chosen = str(option.default).lower() if option else "none"
+    accent = tokens.get(f"{chosen}-accent", tokens.get("ink", "#000000"))
     return Palette(
         stock=tokens.get(f"{chosen}-stock", tokens.get("paper", "#ffffff")),
-        accent=tokens.get(f"{chosen}-accent", tokens.get("ink", "#000000")),
+        accent=accent,
+        accent_paper=tokens.get(f"{chosen}-accent-paper", accent),
         paper=tokens.get("paper", "#ffffff"),
         ink=tokens.get("ink", "#000000"),
         chalk=tokens.get("chalk", "#ffffff"),

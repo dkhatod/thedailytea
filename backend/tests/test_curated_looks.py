@@ -9,6 +9,7 @@ reason. The Phone cover's list also stops above the folio the folio actually pri
 
 from __future__ import annotations
 
+from app.curated.contracts.common import contrast_ratio
 from app.curated.critic import critique
 from app.curated.flow.book import compose, cuts_for
 from app.curated.flow.furniture.cover import cover_page
@@ -21,7 +22,7 @@ from app.curated.flow.furniture.covers import (
     lead_family,
 )
 from app.curated.flow.furniture.head import folio
-from app.curated.flow.plan import palette
+from app.curated.flow.plan import muted_ink, palette
 from app.curated.styles import load_style
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
 from tests.test_curated_covers import _lead, _with_lead
@@ -36,12 +37,13 @@ GALLERY = [
         "#31423a", "#efe9db", "#e0b26a", "#5b6e57", "cover", 600,
     ),
     (
+        # ADR-0088 §6c/§6d: a light sand stock, distinct from the sheet, and a text-safe gold.
         "daylight", "Page", "Daylight", "Light stock",
-        "#f2eee4", "#1b221f", "#9c7538", "#c9b27a", "cover", 600,
+        "#e6d8b6", "#1b221f", "#70551a", "#c9b27a", "cover", 600,
     ),
     (
         "quiet", "Page", "Quiet", "Type only",
-        "#f7f4ec", "#222222", "#777777", "#cccccc", "type", 400,
+        "#f7f4ec", "#222222", "#6b6b6b", "#cccccc", "type", 400,
     ),
     (
         "vivid", "Page", "Vivid", "Colour and big pictures",
@@ -106,7 +108,7 @@ def test_gold_furniture_reads_on_both_stocks() -> None:
     assert STYLE.types["label"].cut == "newsreader-600-opsz16", "the label's weight rose to 600"
     paper, daylight = STYLE.look("paper"), STYLE.look("daylight")
     assert paper is not None and paper.accent == "#e0b26a"
-    assert daylight is not None and daylight.accent == "#9c7538"
+    assert daylight is not None and daylight.accent == "#70551a"
 
 
 def test_a_style_without_looks_keeps_its_token_palette() -> None:
@@ -118,6 +120,18 @@ def test_a_style_without_looks_keeps_its_token_palette() -> None:
     assert resolved.accent == "#000000"
     assert resolved.paper == STYLE.tokens.colours["paper"]
     assert resolved.chalk == STYLE.tokens.colours["chalk"]
+
+
+def test_the_stated_muted_ink_clears_the_floor_on_both_grounds() -> None:
+    """The plan states the mute, so it must read wherever the paper prints it (§6c)."""
+    grounds = [
+        ("#1b221f", "#f2eee4"),  # House ink on the cream sheet
+        ("#1b221f", "#e6d8b6"),  # Daylight ink on the sand stock
+        ("#1b221f", "#f9f6ef"),  # Daylight ink on its alabaster paper
+        ("#efe9db", "#31423a"),  # House chalk on the dark cover
+    ]
+    for ink, ground in grounds:
+        assert contrast_ratio(muted_ink(ink, ground), ground) >= 4.5
 
 
 def test_house_is_today_s_palette() -> None:
@@ -138,7 +152,9 @@ def test_daylight_changes_the_resolved_palette_on_a_composed_edition() -> None:
     house = compose(style=_with_look("paper"), plan=plan, facts=facts, cuts=cuts)
     daylight = compose(style=_with_look("daylight"), plan=plan, facts=facts, cuts=cuts)
     assert house.palette != daylight.palette
-    assert house.palette.paper == daylight.palette.paper
+    # ADR-0088 §6d: every Look has two grounds, so the sheet differs from the sand stock.
+    assert daylight.palette.paper == "#f9f6ef"
+    assert daylight.palette.paper != daylight.palette.stock
     assert house.palette.stock != daylight.palette.stock
     assert house.palette.chalk != daylight.palette.chalk
     assert len(house.pages) == len(daylight.pages)

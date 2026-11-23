@@ -96,6 +96,9 @@ PRODUCT_RULES: dict[str, str] = {
         "a cover line printed over its own folio — the owner's screenshot of 15 November is "
         "the defect this rule finds."
     ),
+    "text_contrast": "ADR-0088 §6c: every word a page prints meets WCAG's 4.5:1 floor.",
+    "look_contrast": "ADR-0088 §6c: a Look's accent reads on its stock and on its own sheet.",
+    "stock_not_paper": "ADR-0088 §6d: every Look has two grounds, so a cover and a page differ.",
 }
 
 

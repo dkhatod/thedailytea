@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mutedColour, textTone, type Primitive } from './page-plan';
+import { accentOn, mutedColour, ruleTone, textTone, type Palette, type Primitive } from './page-plan';
 
 /**
  * The reader's two colour decisions (plan §2.10, page kit §6): which palette slot a
@@ -9,6 +9,49 @@ import { mutedColour, textTone, type Primitive } from './page-plan';
 
 function primitive(role: Primitive['role'], tone?: Primitive['tone']): Primitive {
 	return { type: 'text', x_px: 0, y_px: 0, w_px: 10, h_px: 10, role, tone };
+}
+
+function drawn(role: Primitive['role'], tone?: Primitive['tone']): Primitive {
+	return { type: 'rule', x_px: 0, y_px: 0, w_px: 300, h_px: 1, role, tone };
+}
+
+/** The Paper Look's palette: the one Look whose stock is dark and whose sheet is cream. */
+const PAPER: Palette = {
+	stock: '#31423a',
+	accent: '#e0b26a',
+	accent_paper: '#876223',
+	paper: '#f2eee4',
+	ink: '#1b221f',
+	chalk: '#efe9db',
+	soft: '#5b6e57'
+};
+
+// WCAG 2.1 relative luminance, so a test can prove the floor the owner asked for (§6c).
+function luminance(hex: string): number {
+	const [r, g, b] = [1, 3, 5].map((at) => {
+		const channel = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
+		return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+	});
+	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function ratio(one: string, other: string): number {
+	const [hi, lo] = [luminance(one), luminance(other)].sort((a, b) => b - a);
+	return (hi + 0.05) / (lo + 0.05);
+}
+
+/** A translucent hex over its ground, as the browser composites it. */
+function over(hex: string, ground: string): string {
+	const share = Number.parseInt(hex.slice(7, 9), 16) / 255;
+	return [1, 3, 5]
+		.map((at) => {
+			const fg = Number.parseInt(hex.slice(at, at + 2), 16);
+			const bg = Number.parseInt(ground.slice(at, at + 2), 16);
+			return Math.round(fg * share + bg * (1 - share))
+				.toString(16)
+				.padStart(2, '0');
+		})
+		.reduce((all, pair) => all + pair, '#');
 }
 
 describe('textTone', () => {
@@ -38,7 +81,12 @@ describe('textTone', () => {
 
 describe('mutedColour', () => {
 	it('keeps the page own ink and lowers its strength', () => {
-		expect(mutedColour('#1b221f')).toBe('#1b221f9e');
+		// 0.68, not 0.62: the owner's floor is 4.5 and 0.62 composites to 4.34 on cream (§6c).
+		expect(mutedColour('#1b221f')).toBe('#1b221fad');
+	});
+
+	it('mutes to a colour that still reads on the cream sheet', () => {
+		expect(ratio(over(mutedColour('#1b221f'), '#f2eee4'), '#f2eee4')).toBeGreaterThanOrEqual(4.5);
 	});
 
 	it('takes a strength, and 1 keeps the ink whole', () => {
@@ -50,5 +98,48 @@ describe('mutedColour', () => {
 		expect(mutedColour('color-mix(in srgb, #000 50%, #fff)')).toBe(
 			'color-mix(in srgb, #000 50%, #fff)'
 		);
+	});
+});
+
+describe('accentOn', () => {
+	it('keeps the light gold on the dark stock: the cover does not move', () => {
+		expect(accentOn(PAPER, PAPER.stock)).toBe('#e0b26a');
+	});
+
+	it('takes the sheet accent on the cream sheet (ADR-0088 §6c, 4.77:1)', () => {
+		expect(accentOn(PAPER, PAPER.paper)).toBe('#876223');
+		expect(ratio(accentOn(PAPER, PAPER.paper), PAPER.paper)).toBeGreaterThanOrEqual(4.5);
+	});
+
+	it('keeps the accent a plan stored before the field existed states', () => {
+		const old = { ...PAPER, accent_paper: undefined };
+		expect(accentOn(old, PAPER.paper)).toBe('#e0b26a');
+	});
+
+	it('keeps an accent that already reads on the sheet', () => {
+		const grid = { ...PAPER, accent: '#3c5680', accent_paper: '#3c5680' };
+		expect(accentOn(grid, '#efe9db')).toBe('#3c5680');
+	});
+
+	it('does not trust a sheet accent that cannot read there', () => {
+		const bad = { ...PAPER, accent_paper: '#ffe9a8' };
+		expect(accentOn(bad, PAPER.paper)).toBe('#e0b26a');
+	});
+
+	it('leaves a colour it cannot read alone, rather than inventing one', () => {
+		const named = { ...PAPER, accent: 'navy', accent_paper: 'navy' };
+		expect(accentOn(named, PAPER.paper)).toBe('navy');
+	});
+});
+
+describe('ruleTone', () => {
+	it('draws a rule in the slot the plan states', () => {
+		expect(ruleTone(drawn('rule', 'ink'))).toBe('ink');
+		expect(ruleTone(drawn('rule', 'accent'))).toBe('accent');
+		expect(ruleTone(drawn('rule', 'soft'))).toBe('soft');
+	});
+
+	it('draws a rule that states no tone in the ink', () => {
+		expect(ruleTone(drawn('rule'))).toBe('ink');
 	});
 });

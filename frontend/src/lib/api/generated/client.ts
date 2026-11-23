@@ -2446,10 +2446,14 @@ export interface components {
         Palette: {
             stock: components["schemas"]["HexColour"];
             accent: components["schemas"]["HexColour"];
+            /** @description The accent that reads on `paper` (ADR-0088 §6c); a plan stored before the field existed states None and the reader keeps `accent`. */
+            accent_paper?: components["schemas"]["HexColour"] | null;
             paper: components["schemas"]["HexColour"];
             ink: components["schemas"]["HexColour"];
             chalk: components["schemas"]["HexColour"];
             soft: components["schemas"]["HexColour"];
+            /** @description The muted ink on `stock` (ADR-0088 §6c): the stock's own chalk at the same strength as `soft`, stated so a critic can measure a muted credit on a cover. */
+            muted_stock?: components["schemas"]["HexColour"] | null;
         };
         /** PaperOut */
         PaperOut: {

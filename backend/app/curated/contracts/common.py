@@ -92,3 +92,25 @@ def _hex_colour(value: str) -> str:
 #: A colour as the reader draws it. The page plan carries resolved values, so a
 #: colour is never a name that needs the style to interpret it.
 type HexColour = Annotated[str, AfterValidator(_hex_colour)]
+
+
+def _channel(value: int) -> float:
+    """One sRGB channel as WCAG 2.1 relative luminance measures it."""
+    share = value / 255
+    return share / 12.92 if share <= 0.04045 else ((share + 0.055) / 1.055) ** 2.4
+
+
+def luminance(colour: str) -> float:
+    """The WCAG 2.1 relative luminance of a `#rrggbb` colour."""
+    red, green, blue = (int(colour[at : at + 2], 16) for at in (1, 3, 5))
+    return 0.2126 * _channel(red) + 0.7152 * _channel(green) + 0.0722 * _channel(blue)
+
+
+def contrast_ratio(one: str, other: str) -> float:
+    """The WCAG 2.1 contrast ratio between two `#rrggbb` colours, from 1 to 21.
+
+    The one place the paper measures contrast: the composer states a readable muted ink
+    with it (`flow/plan.py`), and the critic judges every word with it (§6c).
+    """
+    first, second = luminance(one), luminance(other)
+    return (max(first, second) + 0.05) / (min(first, second) + 0.05)

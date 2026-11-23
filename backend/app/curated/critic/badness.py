@@ -52,6 +52,11 @@ PROVISIONAL_WEIGHTS: Mapping[str, int] = {
     "balance": 20,
     # A printed number that disagrees with the ledger breaks the paper's promise.
     "number_disagrees": 100,
+    # A word a reader cannot read is not a page: unreadable type, an accent that only reads
+    # on one of a Look's two grounds, and a Look with one ground for both.
+    "text_contrast": 100,
+    "look_contrast": 100,
+    "stock_not_paper": 100,
 }
 
 #: A rule with no weight would cost nothing, which reads as a pass. Charge it a known sum

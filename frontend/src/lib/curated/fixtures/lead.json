@@ -17,18 +17,22 @@
   "palette": {
     "stock": "#31423a",
     "accent": "#e0b26a",
+    "accent_paper": "#876223",
     "paper": "#f2eee4",
     "ink": "#1b221f",
     "chalk": "#efe9db",
-    "soft": "#5b6e57"
+    "soft": "#60635e",
+    "muted_stock": "#b2b4a7"
   },
   "print_palette": {
     "stock": "#ffffff",
     "accent": "#000000",
+    "accent_paper": "#000000",
     "paper": "#ffffff",
     "ink": "#000000",
     "chalk": "#000000",
-    "soft": "#000000"
+    "soft": "#000000",
+    "muted_stock": "#000000"
   },
   "pages": [
     {

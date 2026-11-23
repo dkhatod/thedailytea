@@ -470,7 +470,22 @@ class Look(CuratedModel):
     sentence: str = Field(min_length=1, description="One line saying what the Look is.")
     stock: HexColour = Field(description="The ground the cover and stocked pages print on.")
     ink: HexColour = Field(description="The type that reads on the stock.")
-    accent: HexColour = Field(description="The labels' and rules' colour.")
+    accent: HexColour = Field(description="The labels' and rules' colour on the stock.")
+    accent_paper: HexColour | None = Field(
+        default=None,
+        description=(
+            "The labels' and rules' colour on the inner sheet (ADR-0088 §6c): the same hue "
+            "family one step deeper, because the light accent that reads on a dark stock "
+            "does not read on a light sheet. Defaults to `accent`."
+        ),
+    )
+    paper: HexColour | None = Field(
+        default=None,
+        description=(
+            "The inner sheet a Look prints on (ADR-0088 §6d, a Look has two grounds); "
+            "defaults to the style's `paper` token."
+        ),
+    )
     second: HexColour = Field(description="The second picture colour, for a lead's own tint.")
     lead: Literal["cover", "type", "full", "split"] = Field(
         description=(

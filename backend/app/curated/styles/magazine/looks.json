@@ -10,19 +10,22 @@
       "accent": "#e0b26a",
       "second": "#5b6e57",
       "lead": "cover",
-      "weight": 600
+      "weight": 600,
+      "accent_paper": "#876223"
     },
     {
       "look_id": "daylight",
       "group": "Page",
       "name": "Daylight",
       "sentence": "Light stock",
-      "stock": "#f2eee4",
+      "stock": "#e6d8b6",
       "ink": "#1b221f",
-      "accent": "#9c7538",
+      "accent": "#70551a",
       "second": "#c9b27a",
       "lead": "cover",
-      "weight": 600
+      "weight": 600,
+      "accent_paper": "#70551a",
+      "paper": "#f9f6ef"
     },
     {
       "look_id": "quiet",
@@ -31,10 +34,11 @@
       "sentence": "Type only",
       "stock": "#f7f4ec",
       "ink": "#222222",
-      "accent": "#777777",
+      "accent": "#6b6b6b",
       "second": "#cccccc",
       "lead": "type",
-      "weight": 400
+      "weight": 400,
+      "accent_paper": "#6b6b6b"
     },
     {
       "look_id": "vivid",
@@ -46,7 +50,8 @@
       "accent": "#e0b26a",
       "second": "#37605b",
       "lead": "full",
-      "weight": 600
+      "weight": 600,
+      "accent_paper": "#876223"
     },
     {
       "look_id": "cover",
@@ -58,7 +63,8 @@
       "accent": "#e0b8a0",
       "second": "#6b4a63",
       "lead": "full",
-      "weight": 600
+      "weight": 600,
+      "accent_paper": "#9b5a33"
     },
     {
       "look_id": "grid",
@@ -70,7 +76,8 @@
       "accent": "#3c5680",
       "second": "#b9c8e0",
       "lead": "split",
-      "weight": 600
+      "weight": 600,
+      "accent_paper": "#3c5680"
     }
   ]
 }

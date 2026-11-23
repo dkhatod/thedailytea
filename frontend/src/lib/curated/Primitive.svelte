@@ -7,7 +7,7 @@
 	 * against the edge the plan names (`align`: left, or right for a rundown's
 	 * length and a group's count). The reader measures and decides nothing.
 	 */
-	import { headingLevel, textTone, type Palette, type Primitive } from './page-plan';
+	import { headingLevel, ruleTone, textTone, type Palette, type Primitive } from './page-plan';
 	import { pictureMode } from './picture-mode';
 	import { pictureSrc } from './picture-src';
 
@@ -132,7 +132,7 @@
 		style:top={box.top}
 		style:width={box.width}
 		style:height={box.height}
-		style:background={palette.ink}
+		style:background={palette[ruleTone(primitive)]}
 	></div>
 {:else if primitive.type === 'marks'}
 	<!-- A row of marks, one an episode of the series: those up to this one filled, the rest

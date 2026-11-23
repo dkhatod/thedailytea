@@ -77,10 +77,14 @@ export type Tone = 'ink' | 'chalk' | 'accent' | 'stock' | 'soft' | 'paper';
 export interface Palette {
 	stock: string;
 	accent: string;
+	/** The accent that reads on `paper` (ADR-0088 §6c); absent on a plan stored before it. */
+	accent_paper?: string | null;
 	paper: string;
 	ink: string;
 	chalk: string;
 	soft: string;
+	/** The muted ink on `stock`; absent on a plan stored before the field (ADR-0088 §6c). */
+	muted_stock?: string | null;
 }
 
 export interface BlockRef {
@@ -234,25 +238,63 @@ export function textTone(primitive: Primitive): Tone {
 
 /**
  * A muted ink: the page's own readable colour at reduced strength, so it mutes on
- * paper and on the stock alike (the browser composites it over the page). A colour
- * this cannot read — a `color-mix`, a named colour — is left as it stands.
+ * paper and on the stock alike (the browser composites it over the page). 0.68 keeps
+ * the muted type over the 4.5 floor on the cream sheet; 0.62 composited to 4.34
+ * (ADR-0088 §6c). A colour this cannot read — a `color-mix`, a named colour — is left
+ * as it stands.
  */
-export function mutedColour(hex: string, strength = 0.62): string {
+export function mutedColour(hex: string, strength = 0.68): string {
 	if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex;
 	const alpha = Math.round(Math.min(Math.max(strength, 0), 1) * 255);
 	return `${hex}${alpha.toString(16).padStart(2, '0')}`;
 }
 
-/**
- * The colour text takes on a background. The page plan stores no colour per
- * primitive, so the reader picks: the paper's ink on a light ground, its chalk
- * on a dark one (page kit §6 — text on the stock must still read). A plan that
- * wanted a per-primitive colour would need a contract field, not a guess here.
- */
+
+/** WCAG 2.1 relative luminance of an sRGB hex, or `null` for a colour this cannot read. */
+function luminance(hex: string): number | null {
+	if (!/^#[0-9a-f]{6}$/i.test(hex)) return null;
+	const [r, g, b] = [1, 3, 5].map((at) => {
+		const channel = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
+		return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+	});
+	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** WCAG 2.1 contrast between two colours; `null` when either is not a hex. */
+function contrastRatio(one: string, other: string): number | null {
+	const first = luminance(one);
+	const second = luminance(other);
+	if (first === null || second === null) return null;
+	return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+}
+
+/** The colour text takes on a background. */
 export function textColourOn(palette: Palette, background: string): string {
-	const [r, g, b] = [1, 3, 5].map((at) => Number.parseInt(background.slice(at, at + 2), 16) / 255);
-	const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-	return luminance < 0.5 ? palette.chalk : palette.ink;
+	const ground = luminance(background);
+	return ground !== null && ground < 0.5 ? palette.chalk : palette.ink;
+}
+
+/**
+ * The accent a page prints, by its ground (ADR-0088 §6c). The plan states both accents: the
+ * Look's `accent` reads on its stock, `accent_paper` on the inner sheet. A dark ground keeps
+ * the stock accent, so the cover never changes; a light ground takes the sheet accent, and a
+ * plan stored before that field existed keeps `accent` rather than the reader inventing one.
+ */
+export function accentOn(palette: Palette, background: string): string {
+	const ground = luminance(background);
+	if (ground !== null && ground < 0.5) return palette.accent;
+	const sheet = palette.accent_paper;
+	const reads = sheet != null && (contrastRatio(sheet, background) ?? 0) >= 4.5;
+	return reads && sheet ? sheet : palette.accent;
+}
+
+/**
+ * The colour a rule draws in: the slot the plan states, else the ink. A head rule is ink
+ * (or the accent); a divider states `soft` and draws a hairline (page kit §6).
+ */
+export function ruleTone(primitive: Primitive): Tone {
+	const tone = primitive.tone;
+	return tone === 'soft' || tone === 'accent' ? tone : 'ink';
 }
 
 /** The element a heading role prints as (plan §2.9: a heading is a heading element). */

@@ -7827,6 +7827,17 @@
           "accent": {
             "$ref": "#/components/schemas/HexColour"
           },
+          "accent_paper": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HexColour"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The accent that reads on `paper` (ADR-0088 \u00a76c); a plan stored before the field existed states None and the reader keeps `accent`."
+          },
           "paper": {
             "$ref": "#/components/schemas/HexColour"
           },
@@ -7838,6 +7849,17 @@
           },
           "soft": {
             "$ref": "#/components/schemas/HexColour"
+          },
+          "muted_stock": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HexColour"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The muted ink on `stock` (ADR-0088 \u00a76c): the stock's own chalk at the same strength as `soft`, stated so a critic can measure a muted credit on a cover."
           }
         },
         "additionalProperties": false,

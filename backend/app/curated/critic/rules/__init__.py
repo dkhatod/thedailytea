@@ -16,6 +16,7 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
 
+from .. import contrast
 from . import ledger, length, membership, space, text
 from .base import Context, RuleRow
 
@@ -45,6 +46,11 @@ RULES = {
     "balance": space.balance,
     "hole": space.hole,
     "number_disagrees": ledger.number_disagrees,
+    # ADR-0088 §6c and §6d: a word meets its floor, a Look's accent meets it on both
+    # grounds, and a Look's cover and inner page are never one ground.
+    "text_contrast": contrast.text_contrast,
+    "look_contrast": contrast.look_contrast,
+    "stock_not_paper": contrast.stock_not_paper,
 }
 
 

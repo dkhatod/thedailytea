@@ -6,6 +6,7 @@
 	 */
 	import Primitive from './Primitive.svelte';
 	import {
+		accentOn,
 		mutedColour,
 		orderedPrimitives,
 		textColourOn,
@@ -27,12 +28,21 @@
 
 	const primitives = $derived(orderedPrimitives(plan, page));
 	const background = $derived(page.stock ? plan.palette.stock : plan.palette.paper);
-	// The stock may be light or dark, so the page asks the palette which ink
-	// reads on it (page kit §6); everywhere else it is the paper's ink. The muted
-	// ink is that same ink at lower strength, so a summary mutes on paper or stock.
+	// The stock may be light or dark, so the page asks the palette which ink and which
+	// accent read on it (page kit §6, ADR-0088 §6c): the light gold stays on the cover's
+	// dark stock and the sheet takes its own deeper gold. The muted ink is the plan's own
+	// `soft` on the paper and `muted_stock` on the stock, so a critic can measure both; a
+	// plan stored before those fields existed still gets the reader's own mute.
 	const palette = $derived.by(() => {
 		const ink = textColourOn(plan.palette, background);
-		return { ...plan.palette, ink, soft: mutedColour(ink) };
+		return {
+			...plan.palette,
+			ink,
+			soft: page.stock
+				? plan.palette.muted_stock || mutedColour(ink)
+				: plan.palette.soft || mutedColour(ink),
+			accent: accentOn(plan.palette, background)
+		};
 	});
 </script>
 
