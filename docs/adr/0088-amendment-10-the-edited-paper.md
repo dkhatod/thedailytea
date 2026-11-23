@@ -286,6 +286,17 @@ From `docs/mockups/curated-edition/watching.html`:
   Owner, 23 November 2026: the line is spelled out and states reading time only, rounded to
   the whole minute ("Thirty minutes for Dhruv"); watch and listen time stay in the contents.
   An item that costs under a quarter-minute prints no length at all.
+- **Fill the sitting, then stop** (owner, 23 November 2026): the editor prints up to the
+  sitting, but only with pieces that earn their place. A thin day prints a shorter paper and
+  says so; the paper is never padded to reach the number.
+- **Watching is a showcase, budgeted by room, not minutes** (owner, 23 November 2026): a video
+  communicates through its still and its title, so choosing among videos is cheap and a tile
+  takes little room. Video minutes do not count against the sitting. The watch desk is limited
+  by the room it takes (tiles on its front and pages), and its contents line states a count
+  ("12 to watch"), not a minute total; each tile still prints its own length.
+- **A desk front ranks** (owner, 23 November 2026; §7 brought forward): one hero with its picture
+  and preview, then a ranked list of headlines with source and length that fills the page. A
+  front never leaves most of its page empty.
 - **A section the reader adds is made of sources they pick** (owner, 23 November 2026): a
   name plus a set of sources; how it prints follows those sources' forms (DK0460). Keyword or
   topic sections are not part of this amendment.
