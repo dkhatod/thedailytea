@@ -260,6 +260,8 @@ so a future ranker needs no schema change.
     | `audit_log` | keep (append-only, small); archive by date only if it grows |
     | `invites` | delete expired **unused** rows; used rows are kept as the "who joined via which invite" record |
     | `profile_item_seen` | keep by default; prune is opt-in insurance (below) |
+    | `item_reads` | keep while its edition exists; no prune. One row per piece of one edition the reader touched (open, depth, pass, dismiss): a dozen interactions a day is ~4k rows a year, and depth adds 2 bytes to each. It pins `item_versions` nowhere, so the registry does not carry it, and account deletion removes it with the edition (ADR-0096 §1, amendment 1 §3.4) |
+    | `edition_page_plans` | keep while its edition exists; no prune. It is the edition's own drawing, and its `refs` is the memory's page index (ADR-0096 §1) |
     | `sessions` | delete expired or revoked rows |
   - **The `profile_item_seen` prune is insurance, off by default.** The seen
     check runs *after* the window filter, so a seen row whose item is older than

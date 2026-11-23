@@ -1037,10 +1037,31 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /** Record Read Act */
+        put: operations["record_read_act_v1_editions__edition_id__reads__item_id__put"];
         post?: never;
         /** Mark Unread */
         delete: operations["mark_unread_v1_editions__edition_id__reads__item_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Forget What I Opened
+         * @description Clear what the reader opened, how far they read and their passes. Dismissals survive.
+         */
+        delete: operations["forget_what_i_opened_v1_reads_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2668,6 +2689,38 @@ export interface components {
             title: string;
             /** Empty */
             empty: string;
+        };
+        /**
+         * ReadActPayload
+         * @description One act of the reader on one printed piece.
+         *
+         *     Every field but `depth_bp` is a yes/no act; a body that states none of them is refused,
+         *     because a request that names no act cannot answer honestly. The bounds are the database's
+         *     (`item_reads_depth_check`), stated here too so a bad number is a 422 rather than a 500.
+         */
+        ReadActPayload: {
+            /**
+             * Opened
+             * @default false
+             */
+            opened: boolean;
+            /**
+             * Seen
+             * @default false
+             */
+            seen: boolean;
+            /**
+             * Passed
+             * @default false
+             */
+            passed: boolean;
+            /** Depth Bp */
+            depth_bp?: number | null;
+            /**
+             * Dismissed
+             * @default false
+             */
+            dismissed: boolean;
         };
         /** ReadMarkPayload */
         ReadMarkPayload: {
@@ -5723,6 +5776,42 @@ export interface operations {
             };
         };
     };
+    record_read_act_v1_editions__edition_id__reads__item_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                edition_id: string;
+                item_id: string;
+            };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadActPayload"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     mark_unread_v1_editions__edition_id__reads__item_id__delete: {
         parameters: {
             query?: never;
@@ -5731,6 +5820,35 @@ export interface operations {
                 edition_id: string;
                 item_id: string;
             };
+            cookie?: {
+                tdt_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forget_what_i_opened_v1_reads_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
             cookie?: {
                 tdt_session?: string | null;
             };

@@ -798,8 +798,15 @@ CREATE TABLE item_reads (
     user_id UUID NOT NULL,
     edition_id UUID NOT NULL,
     item_id UUID NOT NULL,
-    read_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    PRIMARY KEY (user_id, edition_id, item_id)
+    read_at TIMESTAMPTZ,
+    seen_at TIMESTAMPTZ,
+    passed_at TIMESTAMPTZ,
+    depth_bp SMALLINT DEFAULT 0 NOT NULL,
+    dismissed_at TIMESTAMPTZ,
+    PRIMARY KEY (user_id, edition_id, item_id),
+    CHECK (((read_at IS NOT NULL) OR (seen_at IS NOT NULL) OR (passed_at IS NOT NULL) OR (dismissed_at IS NOT NULL))),
+    CHECK (((depth_bp >= 0) AND (depth_bp <= 10000))),
+    CHECK (((depth_bp = 0) OR (read_at IS NOT NULL)))
 );
 ```
 

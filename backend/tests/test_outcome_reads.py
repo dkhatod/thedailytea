@@ -147,7 +147,12 @@ async def test_the_outcome_read_names_the_opened_feature_with_its_desk_and_weigh
     )
     opened_item = printed[0]
     await session.execute(
-        text("INSERT INTO item_reads (user_id, edition_id, item_id) VALUES (:u, :e, :i)"),
+        # `read_at` is stated because the widened record has no default for it: a row exists
+        # because of an act, and an open states its own time (ADR-0096 amendment 1 §3.2).
+        text(
+            "INSERT INTO item_reads (user_id, edition_id, item_id, read_at)"
+            " VALUES (:u, :e, :i, now())"
+        ),
         {"u": user_id, "e": edition_id, "i": opened_item},
     )
     await session.flush()
@@ -162,3 +167,32 @@ async def test_the_outcome_read_names_the_opened_feature_with_its_desk_and_weigh
         (str(printed[1]), "watch", 2, False),
     ]
     assert outcomes[0].opened == 1
+
+
+async def test_a_page_pass_is_not_an_open_in_the_measure(session: AsyncSession) -> None:
+    """A row exists because the page was seen unopened; §7.3 measures opens, so it counts none.
+
+    The widened record makes this row possible (ADR-0096 amendment 1 §2 signal "page seen"), and
+    the measure is the thing the paper checks a model against: a pass that read as an open would
+    overstate the one number the owner asked for.
+    """
+    user_id = await make_user(session)
+    edition_id, printed = await _stored(
+        session, user_id=user_id, features=((7, "read"), (2, "watch"))
+    )
+    await session.execute(
+        text(
+            "INSERT INTO item_reads (user_id, edition_id, item_id, seen_at)"
+            " VALUES (:u, :e, :i, now())"
+        ),
+        {"u": user_id, "e": edition_id, "i": printed[0]},
+    )
+    await session.flush()
+    outcomes = await session.run_sync(
+        lambda sync: read_outcomes(sync.connection(), user_id=user_id, editions=1)
+    )
+    assert [(f.item_id, f.opened) for f in outcomes[0].features] == [
+        (str(printed[0]), False),
+        (str(printed[1]), False),
+    ]
+    assert outcomes[0].opened == 0

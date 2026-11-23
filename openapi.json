@@ -4267,6 +4267,76 @@
       }
     },
     "/v1/editions/{edition_id}/reads/{item_id}": {
+      "put": {
+        "tags": [
+          "reads"
+        ],
+        "summary": "Record Read Act",
+        "operationId": "record_read_act_v1_editions__edition_id__reads__item_id__put",
+        "parameters": [
+          {
+            "name": "edition_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Edition Id"
+            }
+          },
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Item Id"
+            }
+          },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadActPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
       "delete": {
         "tags": [
           "reads"
@@ -4294,6 +4364,49 @@
               "title": "Item Id"
             }
           },
+          {
+            "name": "tdt_session",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tdt Session"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/reads": {
+      "delete": {
+        "tags": [
+          "reads"
+        ],
+        "summary": "Forget What I Opened",
+        "description": "Clear what the reader opened, how far they read and their passes. Dismissals survive.",
+        "operationId": "forget_what_i_opened_v1_reads_delete",
+        "parameters": [
           {
             "name": "tdt_session",
             "in": "cookie",
@@ -8380,6 +8493,46 @@
         ],
         "title": "QuietSection",
         "description": "A section that printed nothing, and the sentence that says so."
+      },
+      "ReadActPayload": {
+        "properties": {
+          "opened": {
+            "type": "boolean",
+            "title": "Opened",
+            "default": false
+          },
+          "seen": {
+            "type": "boolean",
+            "title": "Seen",
+            "default": false
+          },
+          "passed": {
+            "type": "boolean",
+            "title": "Passed",
+            "default": false
+          },
+          "depth_bp": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depth Bp"
+          },
+          "dismissed": {
+            "type": "boolean",
+            "title": "Dismissed",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "ReadActPayload",
+        "description": "One act of the reader on one printed piece.\n\nEvery field but `depth_bp` is a yes/no act; a body that states none of them is refused,\nbecause a request that names no act cannot answer honestly. The bounds are the database's\n(`item_reads_depth_check`), stated here too so a bad number is a 422 rather than a 500."
       },
       "ReadMarkPayload": {
         "properties": {

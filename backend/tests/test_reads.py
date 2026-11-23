@@ -105,15 +105,18 @@ async def _composed(session: AsyncSession, user_id: uuid.UUID) -> tuple[uuid.UUI
     await link_source(
         session, user_id=user_id, profile_id=profile, source_id=source_id, alias="alpha"
     )
-    await seed_item(
-        session,
-        user_id=user_id,
-        source_id=source_id,
-        external_id=f"r{uuid.uuid4().hex[:8]}",
-        title="One story",
-        url=f"https://a.example/{uuid.uuid4().hex[:8]}",
-        published_at=NOW - timedelta(hours=1),
-    )
+    # Two stories, because the widened record's own falsifiers need two rows on one edition:
+    # one opened, one seen unopened. The pin below was one item and stays valid either way.
+    for order in (1, 2):
+        await seed_item(
+            session,
+            user_id=user_id,
+            source_id=source_id,
+            external_id=f"r{uuid.uuid4().hex[:8]}",
+            title=f"Story {order}",
+            url=f"https://a.example/{uuid.uuid4().hex[:8]}",
+            published_at=NOW - timedelta(hours=order),
+        )
     await session.commit()
     edition_id = await ComposeService(session).compose(profile, now=NOW, trigger="manual")
     await session.commit()
@@ -193,3 +196,215 @@ def test_read_state_does_not_pin_item_versions() -> None:
     # It references items and editions, so it dies with the paper instead of
     # stopping retention from pruning text.
     assert "item_reads" not in RETENTION_REGISTRY
+
+
+# --- the widened record (ADR-0096 amendment 1 §2, §3.2, §4.1) ----------------
+#
+# Every act the owner named is one monotonic merge into the row `item_reads` already keys, so a
+# duplicate, a retry or an out-of-order write cannot corrupt the memory. Written before the
+# implementation (TDD), against the DDL in the amendment and the one `PUT` that carries every
+# signal.
+
+
+async def _row(
+    session: AsyncSession, user_id: uuid.UUID, edition_id: uuid.UUID, item_id: uuid.UUID
+) -> dict[str, object] | None:
+    """The stored act row, read directly: the record is the fact under test."""
+    result = await session.execute(
+        text(
+            "SELECT read_at, seen_at, passed_at, depth_bp, dismissed_at FROM item_reads"
+            " WHERE user_id = :u AND edition_id = :e AND item_id = :i"
+        ),
+        {"u": user_id, "e": edition_id, "i": item_id},
+    )
+    row = result.mappings().first()
+    return dict(row) if row is not None else None
+
+
+async def test_depth_rises_and_never_falls(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """2000 → 9500 → 4000 leaves 9500: the measure is monotonic, so a retry cannot lower it."""
+    user_id = await _reader(client, session)
+    edition_id, items = await _composed(session, user_id)
+    await client.post(f"/v1/editions/{edition_id}/reads", json={"item_id": str(items[0])})
+
+    for depth in (2000, 9500, 4000):
+        answered = await client.put(
+            f"/v1/editions/{edition_id}/reads/{items[0]}",
+            json={"opened": True, "depth_bp": depth},
+        )
+        assert answered.status_code == 204
+
+    row = await _row(session, user_id, edition_id, items[0])
+    assert row is not None
+    assert row["read_at"] is not None
+    assert row["depth_bp"] == 9500
+
+
+async def test_a_page_pass_shows_no_open(client: httpx.AsyncClient, session: AsyncSession) -> None:
+    """A page seen unopened writes a row, and that row is not an open: the list must not show it."""
+    user_id = await _reader(client, session)
+    edition_id, items = await _composed(session, user_id)
+
+    answered = await client.put(f"/v1/editions/{edition_id}/reads/{items[0]}", json={"seen": True})
+    assert answered.status_code == 204
+
+    row = await _row(session, user_id, edition_id, items[0])
+    assert row is not None
+    assert row["seen_at"] is not None
+    assert row["read_at"] is None
+    assert (await client.get(f"/v1/editions/{edition_id}/reads")).json()["items"] == []
+
+
+async def test_a_quick_leave_is_a_pass(client: httpx.AsyncClient, session: AsyncSession) -> None:
+    """Ten seconds beats 100%: a pass is stored even when the depth says the piece was read."""
+    user_id = await _reader(client, session)
+    edition_id, items = await _composed(session, user_id)
+    await client.put(
+        f"/v1/editions/{edition_id}/reads/{items[0]}",
+        json={"opened": True, "depth_bp": 10000},
+    )
+
+    answered = await client.put(
+        f"/v1/editions/{edition_id}/reads/{items[0]}", json={"passed": True}
+    )
+    assert answered.status_code == 204
+
+    row = await _row(session, user_id, edition_id, items[0])
+    assert row is not None
+    assert row["passed_at"] is not None
+    assert row["depth_bp"] == 10000
+    # The finish predicate is derived, and a pass overrides it: this row is not a finish.
+    assert row["passed_at"] is not None
+
+
+async def test_a_dismissal_is_first_write_and_survives_a_forget(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """The reader's word is a first-write fact, and 'Forget what I opened' leaves it alone."""
+    user_id = await _reader(client, session)
+    edition_id, items = await _composed(session, user_id)
+    await client.post(f"/v1/editions/{edition_id}/reads", json={"item_id": str(items[0])})
+    await client.put(f"/v1/editions/{edition_id}/reads/{items[0]}", json={"dismissed": True})
+    first = await _row(session, user_id, edition_id, items[0])
+    assert first is not None and first["dismissed_at"] is not None
+
+    await client.put(f"/v1/editions/{edition_id}/reads/{items[0]}", json={"dismissed": True})
+    assert await _row(session, user_id, edition_id, items[0]) == first
+
+    assert (await client.delete("/v1/reads")).status_code == 204
+
+    kept = await _row(session, user_id, edition_id, items[0])
+    assert kept is not None
+    # The reading is gone; the refusal stays, so the piece stays retired.
+    assert kept["dismissed_at"] is not None
+    assert kept["read_at"] is None
+    assert kept["depth_bp"] == 0
+
+
+async def test_forget_keeps_passes_and_drops_a_row_with_nothing_left(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """Forget clears reads, depth and passes; a pass (seen) survives, an empty row does not."""
+    user_id = await _reader(client, session)
+    edition_id, items = await _composed(session, user_id)
+    assert len(items) >= 2, "the composed edition should carry two items"
+    opened, seen = items[0], items[1]
+    await client.put(
+        f"/v1/editions/{edition_id}/reads/{opened}", json={"opened": True, "depth_bp": 8000}
+    )
+    await client.put(f"/v1/editions/{edition_id}/reads/{seen}", json={"seen": True})
+
+    assert (await client.delete("/v1/reads")).status_code == 204
+
+    assert await _row(session, user_id, edition_id, opened) is None
+    kept = await _row(session, user_id, edition_id, seen)
+    assert kept is not None
+    assert kept["seen_at"] is not None
+    # Forget is absolute, so a second call is still 204 and changes nothing.
+    assert (await client.delete("/v1/reads")).status_code == 204
+    assert await _row(session, user_id, edition_id, seen) == kept
+
+
+async def test_forget_keeps_the_other_readers_rows(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """Forget is one reader's act: another reader's edition keeps its own record."""
+    first = await _reader(client, session)
+    first_edition, first_items = await _composed(session, first)
+    await client.put(
+        f"/v1/editions/{first_edition}/reads/{first_items[0]}",
+        json={"opened": True, "depth_bp": 7000},
+    )
+    client.cookies.clear()
+    other = await _reader(client, session)
+
+    assert (await client.delete("/v1/reads")).status_code == 204
+
+    kept = await _row(session, first, first_edition, first_items[0])
+    assert kept is not None
+    assert kept["read_at"] is not None
+    assert kept["depth_bp"] == 7000
+    assert other != first
+
+
+async def test_a_depth_write_before_its_open_is_dropped_not_raised(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """Depth extends a record that already accrues; it does not create one, or break a read."""
+    user_id = await _reader(client, session)
+    edition_id, items = await _composed(session, user_id)
+
+    answered = await client.put(
+        f"/v1/editions/{edition_id}/reads/{items[0]}", json={"depth_bp": 6000}
+    )
+
+    assert answered.status_code == 204
+    assert await _row(session, user_id, edition_id, items[0]) is None
+
+
+async def test_another_edition_is_404_for_a_depth_write(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """Another reader's edition is 404 for the widened write too, never 403 and never a row."""
+    first = await _reader(client, session)
+    edition_id, items = await _composed(session, first)
+    client.cookies.clear()
+    other = await _reader(client, session)
+
+    refused = await client.put(
+        f"/v1/editions/{edition_id}/reads/{items[0]}",
+        json={"opened": True, "depth_bp": 5000},
+    )
+
+    assert refused.status_code == 404
+    assert await _row(session, other, edition_id, items[0]) is None
+    assert await _row(session, first, edition_id, items[0]) is None
+
+
+async def test_an_item_not_on_the_edition_cannot_record_an_act(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    user_id = await _reader(client, session)
+    edition_id, _items = await _composed(session, user_id)
+
+    refused = await client.put(
+        f"/v1/editions/{edition_id}/reads/{uuid.uuid4()}",
+        json={"opened": True, "depth_bp": 5000},
+    )
+
+    assert refused.status_code == 404
+
+
+async def test_a_body_that_states_no_act_or_an_out_of_bounds_depth_is_refused(
+    client: httpx.AsyncClient, session: AsyncSession
+) -> None:
+    """A request that states no act, or a depth outside 0…10000, cannot answer honestly."""
+    user_id = await _reader(client, session)
+    edition_id, items = await _composed(session, user_id)
+    path = f"/v1/editions/{edition_id}/reads/{items[0]}"
+
+    assert (await client.put(path, json={})).status_code == 422
+    assert (await client.put(path, json={"opened": True, "depth_bp": 10001})).status_code == 422
+    assert (await client.put(path, json={"opened": True, "depth_bp": -1})).status_code == 422

@@ -64,6 +64,9 @@ _ROWS = text(
                WHERE ir.user_id = :user_id
                  AND ir.edition_id = r.id
                  AND ir.item_id = (f.value ->> 'item_id')::uuid
+                 -- An open is an open: a row that exists because a page was seen unopened is a
+                 -- pass, and §7.3 measures opens (ADR-0096 amendment 1 §2, §3.2).
+                 AND ir.read_at IS NOT NULL
            ) AS opened
     FROM recent r
     CROSS JOIN LATERAL jsonb_array_elements(
