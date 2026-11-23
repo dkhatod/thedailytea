@@ -1,6 +1,11 @@
 # ADR-0037: An item's own time axis
 
-- **Status:** proposed
+> **Expired on 23 November 2026** by the ADR sweep, after the owner retired the previous
+> composition direction on 13 November 2026 (`docs/curated-edition-design.md` §13).
+> Its rules lived in `app.composition.itemtime` and drove the retired selection window;
+> the curated engine does not use them. Its stated status below is historical.
+
+- **Status:** expired (was proposed)
 - **Date:** 2026-11-01
 - **Deciders:** dkat, agent (TASK-DK0090)
 - **Related:** ADR-0036, `docs/composition.md` §2/§3/§5, `docs/plugins.md` §3,

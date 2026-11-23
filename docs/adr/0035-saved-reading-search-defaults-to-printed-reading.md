@@ -1,6 +1,6 @@
 # ADR-0035: Saved-reading search defaults to printed reading
 
-- **Status:** proposed
+- **Status:** accepted (owner, 23 November 2026, as the record of the code that ships; was: proposed)
 - **Date:** 2026-10-31
 - **Deciders:** user (in-session request, 2026-10-31)
 - **Related:** TASK-DK0085, ADR-0028, `docs/notebook-source-discovery-design.md`,

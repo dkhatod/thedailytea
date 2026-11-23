@@ -1,6 +1,6 @@
 # ADR-0008: Persistence — SQLAlchemy Core expressions with mirrored table definitions
 
-- **Status:** proposed
+- **Status:** accepted (owner, 23 November 2026, as the record of the code that ships; was: proposed)
 - **Date:** 2026-10-13
 - **Deciders:** dkat
 - **Related:** TASK-DK0003, ADR-0004, ARCHITECTURE.md §5, docs/schema.md

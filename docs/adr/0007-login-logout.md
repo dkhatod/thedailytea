@@ -1,6 +1,6 @@
 # ADR-0007: Login, logout, login throttling and the Origin check
 
-- **Status:** proposed
+- **Status:** accepted (owner, 23 November 2026, as the record of the code that ships; was: proposed)
 - **Date:** 2026-10-12
 - **Deciders:** unchangingConstant
 - **Related:** TASK-U0002, ADR-0006, docs/auth-and-api.md §1, §3

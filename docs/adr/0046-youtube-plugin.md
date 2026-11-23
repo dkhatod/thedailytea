@@ -1,6 +1,6 @@
 # ADR-0046: YouTube sources keep everything YouTube says about a video
 
-- **Status:** proposed
+- **Status:** accepted (owner, 23 November 2026, as the record of the code that ships; was: proposed)
 - **Date:** 2026-11-09
 - **Deciders:** Andy Chang (review: Dhruv Khatod)
 - **Related:** TASK-AC0006, ADR-0014 (write-only secrets), ADR-0044 (a

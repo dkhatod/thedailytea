@@ -1,6 +1,6 @@
 # ADR-0045: AniList sources: new episodes, coming up, and trending
 
-- **Status:** proposed
+- **Status:** accepted (owner, 23 November 2026, as the record of the code that ships; was: proposed)
 - **Date:** 2026-11-05
 - **Deciders:** Andy Chang (review: Dhruv Khatod)
 - **Related:** TASK-AC0005, ADR-0037 (the item time axis), ADR-0013

@@ -1,6 +1,6 @@
 # ADR-0002: Repository scoping is enforced at construction
 
-- **Status:** proposed
+- **Status:** accepted (owner, 23 November 2026, as the record of the code that ships; was: proposed)
 - **Date:** 2026-10-08
 - **Deciders:** dkhatod
 - **Related:** PLAN-foundation step 11, docs/data-model.md §8,

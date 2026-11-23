@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Proposed |
+| **Status** | Accepted (owner, 23 November 2026, as the record of the code that ships; was: Proposed) |
 | **Date** | 2026-10-18 |
 | **Deciders** | Owner (product), agent (draft) |
 | **Related** | `docs/reader-rebuild-design.md` (Persistence and accessibility boundaries), `docs/data-model.md` §5, `docs/extension-seams.md` §2 item 4 |

@@ -3,7 +3,7 @@
 > Renumbered 2026-10-24 from 0008, which collided with ADR-0008 (persistence).
 > Dates, not numbers, order the decisions.
 
-- **Status:** proposed
+- **Status:** accepted (owner, 23 November 2026, as the record of the code that ships; was: proposed)
 - **Date:** 2026-10-14
 - **Deciders:** unchangingConstant
 - **Related:** ADR-0001, ADR-0006, docs/auth-and-api.md §1, docs/data-model.md

@@ -1,6 +1,6 @@
 # ADR-0030: A note remembers which comments it set aside
 
-- **Status:** proposed (drafted with the code; a human accepts on merge)
+- **Status:** accepted (owner, 23 November 2026, as the record of the code that ships; was: proposed (drafted with the code; a human accepts on merge))
 - **Date:** 2026-10-30
 - **Deciders:** user, through the in-session review
 - **Related:** ADR-0025 (a note keeps its own identity and material),

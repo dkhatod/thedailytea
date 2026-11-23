@@ -1,6 +1,6 @@
 # ADR-0077 amendment 01: the sweep proves a missing reader, not unreachability
 
-- **Status:** proposed — needs the owner's acceptance with the code it corrects.
+- **Status:** accepted (owner, 23 November 2026, as the record of the code that ships; was: proposed — needs the owner's acceptance with the code it corrects.)
 - **Date:** 2026-11-11.
 - **Deciders:** the owner (acceptance); a reviewer reproduced all three cases below (Q101 in `harness-local/answers.md`).
 - **Amends:** [ADR-0077](0077-a-name-nothing-calls-is-a-gate.md).

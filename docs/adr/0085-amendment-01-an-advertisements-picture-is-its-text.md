@@ -1,5 +1,11 @@
 # ADR-0085 amendment 01: An advertisement's picture is the same class as its text
-- **Status:** **proposed** (2026-11-11). The owner's earlier rulings — *"remove 'Also from this publisher'"* and *"it has a
+
+> **Expired on 23 November 2026** by the ADR sweep, after the owner retired the previous
+> composition direction on 13 November 2026 (`docs/curated-edition-design.md` §13).
+> Its 6:1 banner rule came from the retired `image_rules.py`; the curated engine has its
+> own picture rules. Its stated status below is historical.
+
+- **Status:** **expired** (was **proposed** 2026-11-11). The owner's earlier rulings — *"remove 'Also from this publisher'"* and *"it has a
   powered by chargebee ad"* — establish the **promotion** decision (ADR-0085); they do **not** establish approval of this
   specific **banner** rule. So the record is proposed and waits for the owner.
 - **Code ahead of the record, stated plainly:** `image_rules.py` already excludes a banner by shape ≥ 6:1 **and** position (an

@@ -1,6 +1,11 @@
 # 0046 — A source's tags replace the item-kind filter
 
-- **Status:** proposed
+> **Expired on 23 November 2026** by the ADR sweep, after the owner retired the previous
+> composition direction on 13 November 2026 (`docs/curated-edition-design.md` §13).
+> It removed `feed.types` from the retired section settings; ADR-0093 now governs kinds
+> in the curated engine. Its stated status below is historical.
+
+- **Status:** expired (was proposed)
 - **Date:** 2026-11-02
 - **Task:** TASK-DK0120
 - **Touches:** `backend/app/services/compose.py` (`Feed`),

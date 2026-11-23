@@ -1,6 +1,11 @@
 # ADR-0086 — a pin is this paper, decided by the owner and remembered
 
-- **Status:** proposed (draft; a human merges it with the code)
+> **Expired on 23 November 2026** by the ADR sweep, after the owner retired the previous
+> composition direction on 13 November 2026 (`docs/curated-edition-design.md` §13).
+> Its owner pin and `Lead.overridden` belonged to the retired composer; the curated edition
+> gives the lead to rank and desks. Its stated status below is historical.
+
+- **Status:** expired (was proposed; draft)
 - **Date:** 2026-11-11
 - **Task:** `TASK-DK0326` (design approved in `TASK-DK0301` §"The pin")
 - **Supersedes:** nothing. Amends ADR-0071 §3 (three authorities) with the owner's own reason.

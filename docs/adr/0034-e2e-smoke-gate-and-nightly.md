@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Proposed |
+| **Status** | Accepted (owner, 23 November 2026, as the record of the code that ships; was: Proposed) |
 | **Date** | 2026-10-31 |
 | **Deciders** | Dhruv Khatod |
 | **Related** | TASK-DK0082; `docs/testing-and-deployment.md` §1; `.github/workflows/verify.yml`, `.github/workflows/nightly.yml`; `frontend/playwright.config.ts`; `TEST-EFFICIENCY-REPORT.md` §2, §4 |

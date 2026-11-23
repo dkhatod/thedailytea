@@ -1,6 +1,11 @@
 # ADR-0068: Suspected source boilerplate is not promoted, but it is not dropped
 
-- **Status:** proposed (needs owner approval; narrower than the earlier draft)
+> **Expired on 23 November 2026** by the ADR sweep, after the owner retired the previous
+> composition direction on 13 November 2026 (`docs/curated-edition-design.md` §13).
+> Its `suspected-chrome` ranker reason belonged to the retired composer; curated facts drop
+> page furniture before layout. Its stated status below is historical.
+
+- **Status:** expired (was proposed; needed owner approval)
 - **Date:** 2026-11-09
 - **Deciders:** Dhruv Khatod
 - **Related:** `docs/page-contract.md` §3, `docs/editorial-direction.md` "Let the material
