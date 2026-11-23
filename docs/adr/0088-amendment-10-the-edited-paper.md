@@ -283,8 +283,16 @@ From `docs/mockups/curated-edition/watching.html`:
   refuses `stock == paper`.
 - **Code has a typeface.** One self-hosted, open-licence monospace cut sets inline and block
   code. It is inline at about 0.88em on a faint tint and never split out of its sentence.
-- **Desk colour signatures are mocked up first** (rule only, rule plus kicker, and Watching on
-  dark stock), within the contrast rule of §6c.
+- **Desk colour signatures, option B** (owner, 23 November 2026,
+  `docs/mockups/curated-edition/desk-signatures.html`): each desk's head rule, its name, its
+  folio and its contents-page marker take the desk's colour. The colours are News gold, Local
+  brick, Watching indigo, Listening teal and Long reads plum; More stays ink. Each value is
+  solved per Look and ground to the smallest step that clears 4.5:1. The machine-readable
+  table is in the page (`desk-signatures-tokens`). Watching keeps the Look's ground (option C was
+  not chosen).
+- **Daylight's grounds:** sand stock `#e6d8b6` for fronts and alabaster paper `#f9f6ef`.
+- **Rules carry tone:** head rules are drawn in ink or the desk colour, and dividers are soft
+  hairlines.
 
 ### 7. Desk fronts rank
 
