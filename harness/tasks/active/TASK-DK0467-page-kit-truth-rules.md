@@ -49,6 +49,23 @@ The gold text decision is already made (§6c); this task builds it with `critic.
 - **Plausible failure:** a fix that is green on fixtures but changes nothing on the real corpus, or a pin that is rebaselined without a cause.
 - **Falsifier:** the before/after survival or geometry tables from the real bundles.
 
+## Root causes from the reviewer (23 Nov; write red-first tests from these)
+- **Masthead/kicker 7 px sag** (live A4 p01, primitives 01/02 y=159/166, 07/08 y=309/316):
+  `flow/furniture/cover_air.py` `spread()` adds `extra * index` per flattened part, so a row's
+  right child drops by `extra` below its left sibling. Spread by distinct y band, not by index.
+- **Double rules** (live A4 p06): the `brief-row` block ends with its own rule, and
+  `flow/spine.py` ~193-204 appends a `foot_rule` per column without dropping the last cell's
+  trailing rule. Gaps of 10/17/37 px, and 2 px bars where the column meets the datum.
+- **0 px rule-to-cap** (live p06, rule [49] bottom 652, item [50] at 652): the `_fill`
+  fallback in `spine.py` ~308 sets the lead to 0 instead of `page.band_gap_px`.
+- **Jackknife** (heavy p15/16, primitives [20:28]): a 447 px single-column head (picture,
+  title, credit, deck) plus 2 orphan body lines, then a 507 px jump up to column 2. In r11 the
+  end block sat 24 px under the mid-sentence orphan. Rule: a feature head that tall spans both
+  columns (or the picture does), and an end block never sits under an unfinished column.
+- **Phone folio wrap** (live phone p01): four equal 85 px boxes out of 342; "THE DAILY TEA"
+  needs 97 px and "COVER · SECTIONS" 115 px. Size the folio by content; template ids
+  ("COVER · SECTIONS") are furniture the reader should not see (DK0454).
+
 ## Plan
 1. Mockup: `desk-signatures.html` with 3 options (owner visual).
 2. `looks.json`: text accent per ground (§6c) plus a distinct stock for Daylight; `critic.text_contrast` and `stock != paper`.
