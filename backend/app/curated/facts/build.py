@@ -40,6 +40,7 @@ from app.curated.contracts.facts import (
 
 from .adapters import ADAPTERS, generic
 from .body import _domain_label, alts_of, without_furniture
+from .body_chrome import not_text
 from .body_summary import brief, deck_with_edits, dedeck_with_edits
 from .clean import prose
 from .pictures import card_picture, is_beacon, is_furniture_alt, is_source_chrome_picture
@@ -72,9 +73,7 @@ def build_facts(version: StoredVersion, *, siblings: tuple[str, ...] = ()) -> It
     # A channel is the maker, not the publication: a title that repeats its name is
     # trimmed as a creator edit, never as an outlet edit.
     trim_source = (
-        source_name
-        if source_name_kind == "stated" and version.plugin_id != "youtube"
-        else None
+        source_name if source_name_kind == "stated" and version.plugin_id != "youtube" else None
     )
     trimmed, edits = trim_title(
         title,
@@ -100,6 +99,11 @@ def build_facts(version: StoredVersion, *, siblings: tuple[str, ...] = ()) -> It
             furniture_edits = (*furniture_edits, ("duplicate_picture", promoted.url))
             body = [block for position, block in enumerate(body) if position != index]
     length, length_issue = _length(replace(draft, body=body))
+    # A body refused as not language still states that its length was an artefact,
+    # and a brief cut from those bytes is no brief (TASK-DK0463).
+    refused = any(not_text(removed) for _, removed in draft.body_edits)
+    if refused and length is None:
+        length_issue = "implausible"
     return ItemFacts(
         schema_version=SCHEMA_VERSION,
         item_id=version.item_id,
@@ -123,7 +127,7 @@ def build_facts(version: StoredVersion, *, siblings: tuple[str, ...] = ()) -> It
         source_name=source_name,
         source_name_kind=source_name_kind,
         deck=deck_text,
-        brief=brief(draft.summary, trimmed, body),
+        brief=None if refused and not_text(draft.summary) else brief(draft.summary, trimmed, body),
         when=draft.when if draft.kind == "event" else _when(version),
         place=draft.place,
         language=draft.language,
@@ -133,6 +137,7 @@ def build_facts(version: StoredVersion, *, siblings: tuple[str, ...] = ()) -> It
         series_id=draft.series_id,
         episode=draft.episode,
         of=draft.of,
+        watched=draft.watched,
         length=length,
         length_issue=length_issue,
         generic=adapter is None,

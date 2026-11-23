@@ -386,7 +386,15 @@ def episode_item(airing: Airing, watched: int, zone: ZoneInfo) -> Item:
         "url": url,
         "summary": summary,
         "published_at": airing.airs.isoformat(),
+        # The same facts as numbers, so the engine can rank an episode without
+        # reading the sentence above (ADR-0045 amendment, ADR-0088 §6b).
+        "media_id": airing.media_id,
+        "episode": airing.episode,
+        "watched": watched,
+        "aired_at": airing.airs.isoformat(),
     }
+    if airing.total is not None:
+        payload["of"] = airing.total
     if airing.image is not None:
         payload["image"] = airing.image
     return Item(
@@ -442,6 +450,10 @@ def schedule_item(coming: list[Airing], config: Config, now: datetime) -> Item:
             f" {_when(first.airs, config.zone)}.",
             "body": body,
             "published_at": published.isoformat(),
+            "next": [
+                {"media_id": a.media_id, "episode": a.episode, "airs_at": a.airs.isoformat()}
+                for a in coming
+            ],
         },
     )
 

@@ -308,8 +308,8 @@ def test_the_phone_quiet_lead_uses_its_own_type_step() -> None:
 # heavy 14 -> 11.75), item lengths and a separately keyed desk room, so these hashes move.
 # Geometry and order are unchanged; only the numbers and their labels differ.
 UNTOUCHED_FRONT = {
-    "fullstory-2026-11-16-desks/a4": "c9e2ba783956416c",
-    "fullstory-2026-11-16-desks/phone": "f649f91c3e702b40",
+    "fullstory-2026-11-16-desks/a4": "ab6c04c8a60257b0",
+    "fullstory-2026-11-16-desks/phone": "6b69d0dc7adf59ca",
     "heavy-2026-11-14-desks/a4": "f3ceb203ccb5061f",
     "heavy-2026-11-14-desks/phone": "46ac6e8d451c3681",
     "live-2026-11-16-desks/a4": "c40484824efc4360",

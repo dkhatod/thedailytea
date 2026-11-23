@@ -1,21 +1,27 @@
 """An AniList entry: an episode notice, a listings box, or a trending title.
 
-AniList is the one source that answers with prose. An episode arrives as
-`article@1` whose only episode facts are the title `"<show>: Episode 5"` and the
-sentence `"Episode 5 of 28 aired Mon 10 Nov · 18:00."`, so the builder reads the
-address first and the sentences only where the pattern is exact:
+AniList is the one source that states the reader's **own progress**, so an episode is
+the only item that can say "you've seen six of these". That number is a fact the engine
+ranks on (continuity: the next episode of a show the reader follows, ADR-0088 §6b), and
+it is read in this order:
 
-1. **`series_id`** — `/anime/<media_id>` in `payload.url`, which is structured.
-   No media path means no series id, and an item without a series id cannot be
-   an episode (the contract says so: a favourite names an id, never a name).
-2. **`episode`** — `?episode=<n>` in the address, else a title ending
-   `: Episode <n>`.
-3. **`of`** — the total, only from `Episode <n> of <total>` in the summary.
+1. **The plugin's keys** — `payload.media_id`, `episode`, `of`, `watched` and
+   `aired_at`, which the plugin has written since DK0465. They are structured, so they
+   win.
+2. **The address and the sentences**, for every stored version older than that:
+   `/anime/<media_id>` in `payload.url` gives `series_id`; `?episode=<n>`, else a title
+   ending `: Episode <n>`, gives `episode`; `Episode <n> of <total>` gives `of`; and
+   `You've watched <n>.` gives `watched`. A pattern that does not match states nothing.
 
-AniList states **no maker**: 0 of 208 stored versions carry an author or a
-channel. The paper's creator slot is required, so an episode states the show it
-belongs to and a listing states the outlet — the most specific name the record
-holds. It also states no length and no picture size (0 of 205).
+No media path and no `media_id` means no series id, and an item without a series id
+cannot be an episode (the contract says so: a favourite names an id, never a name).
+`You're caught up.` states **no** count: the sentence says the reader is at the episode,
+not how many they watched before it, and the engine never invents a number.
+
+AniList states **no maker**: 0 of 208 stored versions carry an author or a channel. The
+paper's creator slot is required, so an episode states the show it belongs to and a
+listing states the outlet — the most specific name the record holds. It also states no
+length and no picture size (0 of 205).
 """
 
 from __future__ import annotations
@@ -42,19 +48,22 @@ _TITLE_EPISODE = re.compile(r":\s*Episode\s+(\d+)\s*$")
 #: The total an episode's own sentence states: `Episode 5 of 28 aired …`.
 _SUMMARY_TOTAL = re.compile(r"^Episode\s+\d+\s+of\s+(\d+)\b")
 
+#: How far the reader had watched, as the sentence older versions carry: `You've watched 6.`
+_SUMMARY_WATCHED = re.compile(r"You've watched (\d+)\.")
+
 #: The prefix a series id carries, so two sources' ids cannot collide.
 SERIES_PREFIX = "anilist:"
 
 
 def draft(version: StoredVersion) -> Draft:
-    """An AniList entry, with its episode facts read from the address first."""
+    """An AniList entry, with its episode facts read from the payload first."""
     payload = version.payload
     picture = lead_picture(payload)
     body = cleaned(payload.get("body"), lead=picture.url if picture is not None else None)
     summary = summary_of(payload)
     title = text(payload.get("title")) or version.title or ""
     url = text(payload.get("url")) or version.url
-    series_id, series, episode, of = _episode(url, title, summary)
+    series_id, series, episode, of, watched = _episode(url, title, summary, payload)
     return Draft(
         kind="episode" if episode is not None else "article",
         body=body.blocks,
@@ -66,6 +75,7 @@ def draft(version: StoredVersion) -> Draft:
         series_id=series_id,
         episode=episode,
         of=of,
+        watched=watched,
         picture=picture,
     )
 
@@ -75,23 +85,37 @@ def _group(match: re.Match[str] | None) -> int | None:
     return positive(int(match.group(1))) if match is not None else None
 
 
+def _key(payload: object, name: str) -> int | None:
+    """A number the plugin wrote as a payload key, or None when it wrote none."""
+    value = payload.get(name) if isinstance(payload, dict) else None
+    if isinstance(value, bool) or not isinstance(value, int):
+        return None
+    return value if value >= 0 else None
+
+
 def _episode(
-    url: str | None, title: str, summary: str
-) -> tuple[str | None, str | None, int | None, int | None]:
-    """`(series_id, series, episode, of)`, each stated only where the record states it."""
+    url: str | None, title: str, summary: str, payload: object = None
+) -> tuple[str | None, str | None, int | None, int | None, int | None]:
+    """`(series_id, series, episode, of, watched)`, from the keys, else the address."""
     media = _MEDIA.match(url or "")
-    if media is None:
-        return None, None, None, None
-    series_id = f"{SERIES_PREFIX}{media.group(1)}"
-    from_address = _ADDRESS_EPISODE.search(url or "")
+    media_id = _key(payload, "media_id") or (int(media.group(1)) if media else None)
+    if media_id is None:
+        return None, None, None, None, None
+    series_id = f"{SERIES_PREFIX}{media_id}"
     from_title = _TITLE_EPISODE.search(title)
-    episode = _group(from_address)
+    series = title[: from_title.start()].strip() if from_title else title.strip()
+    episode = _key(payload, "episode") or _group(_ADDRESS_EPISODE.search(url or ""))
     if episode is None:
         episode = _group(from_title)
-    series = title[: from_title.start()].strip() if from_title else title.strip()
     if episode is None:
-        return series_id, series or None, None, None
-    of = _group(_SUMMARY_TOTAL.match(summary.strip()))
-    if of is not None and of < episode:
+        return series_id, series or None, None, None, None
+    of = _key(payload, "of") or _group(_SUMMARY_TOTAL.match(summary.strip()))
+    watched = _key(payload, "watched")
+    if watched is None:
+        watched = _group(_SUMMARY_WATCHED.search(summary))
+    # A rewatch can pass the series' total, and the contract refuses `watched > of`
+    # (contracts/facts.py). The reader's count is the load-bearing fact, so it stays
+    # and a total it contradicts goes.
+    if of is not None and (of < episode or (watched is not None and watched > of)):
         of = None
-    return series_id, series or title.strip(), episode, of
+    return series_id, series or title.strip(), episode, of, watched

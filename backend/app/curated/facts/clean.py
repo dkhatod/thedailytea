@@ -23,14 +23,15 @@ items end in "Read full article" then "Comments" — the source's own word that 
 withheld the text — and no other item carries chrome.
 
 A **promotion** is the second table, and it is the description's, not the feed's
-(`harness-local/agent-workflow/evidence/manager-review-real-2.md`, item 2). Two
+(`harness-local/agent-workflow/evidence/manager-review-real-2.md`, item 2). Three
 shapes make a paragraph a promotion, because one is not enough: the paragraph
 **opens with a call to action** ("Subscribe to our channel…", "Watch the full
-episode…"), or it carries a **plug phrase** ("wherever you get your podcasts") and
-is a line rather than prose, under `PROMO_LINE_WORDS`. The length guard is what
-keeps a real paragraph: a 66-word paragraph about a guest who hosts a podcast is
-the article, and it stays. Measured on the corpus: 33 paragraphs match, of which
-the prose ones are all over 40 words.
+episode…"), it **asks the reader to install the publisher's app** ("Download the CNN
+App Politics 3 min read"), or it carries a **plug phrase** ("wherever you get your
+podcasts") and is a line rather than prose, under `PROMO_LINE_WORDS`. The length
+guard is what keeps a real paragraph: a 66-word paragraph about a guest who hosts a
+podcast is the article, and it stays. Measured on the corpus: 33 paragraphs match,
+of which the prose ones are all over 40 words.
 
 A third shape leaves nothing to print: a paragraph that is **mostly a bare link**
 — under `LINK_LABEL_WORDS` words beside its addresses — is a way out of the
@@ -112,6 +113,21 @@ PROMO_PHRASES: tuple[str, ...] = (
     "sponsored by",
     "this video is sponsored",
 )
+
+#: An install line: the reader is told to put the publisher's own software on their device
+#: (TASK-DK0463). It opens with the instruction, not with a sentence about one.
+INSTALL_OPENERS: tuple[str, ...] = ("download ", "scan the qr", "get the ")
+
+#: What an install line installs. "Download the report" is an article's instruction and
+#: stays; a line is the page's own only when it names software the page ships.
+APP_NOUN = re.compile(
+    r"\b(?:apps?|android|ios|iphone|ipad|app store|google play|qr code|play store)\b",
+    re.IGNORECASE,
+)
+
+#: An install line is a line, not a paragraph (measured: the longest on the open corpus is
+#: 13 words; a paragraph about an app's launch is 50 and stays).
+INSTALL_LINE_WORDS = 14
 
 #: A promotion is a line, not a paragraph: this many words and it is prose (measured:
 #: every prose paragraph on the corpus that mentions a podcast is over forty words).
@@ -196,6 +212,22 @@ def chrome_kind(text: str) -> ChromeKind | None:
     return CHROME_LABELS.get(label)
 
 
+def install_line(text: str) -> bool:
+    """Whether a line tells the reader to install the publisher's app (TASK-DK0463).
+
+    "Download the CNN App Politics 3 min read" is the page's own promotion with its section
+    and read time welded behind it. Two facts together make it: an instruction at the head,
+    and software in the line. "Download the report" stays — a report is not an install.
+    """
+    flat = " ".join(text.split())
+    low = flat.casefold()
+    if len(flat.split()) > INSTALL_LINE_WORDS:
+        return False
+    if not low.startswith(INSTALL_OPENERS):
+        return False
+    return APP_NOUN.search(low) is not None
+
+
 def promotion_kind(text: str) -> PromotionKind | None:
     """Whether a paragraph is a publisher's promotion or a bare link, and which.
 
@@ -206,6 +238,8 @@ def promotion_kind(text: str) -> PromotionKind | None:
     low = flat.casefold()
     words = len(flat.split())
     if any(low.startswith(opener) for opener in PROMO_OPENERS):
+        return "promo"
+    if install_line(flat):
         return "promo"
     if words <= PROMO_LINE_WORDS and any(phrase in low for phrase in PROMO_PHRASES):
         return "promo"

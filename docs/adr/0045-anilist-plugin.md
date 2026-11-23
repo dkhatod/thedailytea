@@ -84,6 +84,33 @@ live (read-only queries, 2026-11-05):
    list query, four airing pages and two trending queries, which is well
    under the rate limit.
 
+## Amendment 01 (22 November 2026): progress and the next airing are numbers *(owner, ADR-0088 §6b)*
+
+AniList was the one source that stated what the reader watches, and it stated it
+only as a sentence: "You've watched 6." The engine could not rank on that, so the
+owner's strongest signal — **the next episode of a show the reader is caught up
+on** — could not exist (`reader-walk/diagnosis.md`, R3).
+
+Decision 2 stands, and each item now carries the same facts as keys beside the
+prose, which is unchanged because existing readers depend on it:
+
+- An **aired episode** adds `payload.media_id`, `payload.episode`,
+  `payload.of` (absent when AniList states no total), `payload.watched` (the
+  reader's own count, `0` when they have not started) and `payload.aired_at`
+  (the ISO instant the prose rounds to a weekday and a clock time).
+- The **coming-up box** adds `payload.next`: one `{media_id, episode, airs_at}`
+  per episode in the box, in airing order. The prose and the body stay as they
+  are.
+
+There is **one address per episode and one box per day** unchanged, so the
+content hash of an episode item changes once on the next fetch and appends one
+version per episode. The facts contract gains `ItemFacts.watched`
+(`0 <= watched <= of` where the total is stated); the adapter reads the keys
+first and the address and the prose only for versions stored before this
+amendment. `You're caught up.` states no count: it says the reader is at the
+episode, not how many they watched before it, and the engine states no number it
+cannot read.
+
 ## Consequences
 
 ### Positive

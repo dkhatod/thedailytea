@@ -4,7 +4,7 @@ title: "Your shows and the watch list"
 owner: "Dhruv Khatod"
 branch: ""
 base: "e90f62d0b14bc359e2bc5fb03b3eff6532a75af7"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: READY_FOR_REVIEW
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-23"
@@ -37,9 +37,16 @@ No learned model. No new format beyond the closed five. The Your shows strip is 
 <!-- For non-trivial work, use evidence-discipline before implementation.
      Keep this proportional; for a mechanical task, say why it does not apply. -->
 
-- **Consumer and outcome:** What must receive or use the result?
-- **Plausible failure:** What could look correct here but fail at the boundary?
-- **Falsifier:** What independent check would catch it, and what valid case must pass?
+- **Consumer and outcome:** The facts builder and, through it, the editor: `ItemFacts.watched`
+  beside `episode` is what lets a ranker know the reader is one episode behind a show
+  (ADR-0088 §6b).
+- **Plausible failure:** The adapter could read a sentence as a count it does not hold
+  ("You're caught up.") or keep a `watched` above the series' `of` and make the contract
+  refuse the item — a whole episode lost to an off-by-one.
+- **Falsifier:** A payload with no progress key and no progress sentence must state `None`,
+  and a payload with `watched` past `of` must build with the count kept; the OPEN corpus
+  must still build every stored AniList version. Both are asserted in
+  `backend/tests/test_curated_anilist_facts.py` and in the corpus probe.
 
 ## Plan
 1. Facts (now): the plugin emits structured `payload.episode`, `of`, `watched` and `aired_at` on episode items (additive; documented in ADR-0045 and docs/plugins.md). The adapter reads them into ItemFacts (episode, of, a new `watched`), never from the prose. Tests use synthetic payloads; the corpus check uses an existing item that carries "You've watched N".
@@ -49,9 +56,11 @@ No learned model. No new format beyond the closed five. The Your shows strip is 
 5. Judge: the four checks above in `dev/editors_read.py`.
 
 ## Progress
-- <date>: <what happened, what was decided>
+- 2026-11-23, phase 1 (plugin + facts): each aired-episode item now carries `payload.media_id`, `episode`, `of`, `watched`, `aired_at` beside unchanged prose, and the coming-up box carries `payload.next` (`{media_id, episode, airs_at}`). `ItemFacts.watched` added (`0 <= watched`, `watched <= of` when the total is known); `Draft.watched` and one line of `facts/build.py` carry it. The adapter reads the keys first and falls back to the address and the sentence (`Episode <n> of <total>`, `You've watched <n>.`) for older versions; `You're caught up.` states no count. A rewatch past the total keeps `watched` and drops `of`, because the contract refuses `watched > of` and the count is the load-bearing fact. `SCHEMA_VERSION` is already "3" in the tree (Ledger9); the field is a shape change and rides that bump — no edit to `contracts/common.py` by this lane. Docs: ADR-0045 amendment 01, docs/plugins.md §3.3.
 
 ## Recall
+### 2026-11-23T04:31:22+00:00 plugins: INBOX, INBOX, INBOX, INBOX, INBOX
+### 2026-11-23T04:31:24+00:00 composition: RULE-006, INBOX, INBOX, INBOX, INBOX
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
@@ -66,7 +75,13 @@ No learned model. No new format beyond the closed five. The Your shows strip is 
 
 | claim | probe | result | not proved |
 |---|---|---|---|
-| <one sentence a reader would recognise> | `<exact command>` or `path/to/artifact.json` -> `<field>` | <the number or the pass count> | <what this does not cover> |
+| An aired episode states the reader's progress as numbers beside its prose. | `uv run pytest backend/tests/test_plugin_anilist.py -q` -> 34 passed (3 new: keys, watched 0, box `next`) | pass | No live AniList fetch; the fixtures are the plugin's own shape, not a captured answer. |
+| The adapter reads the keys first and the old address and prose only when they are absent. | `uv run pytest backend/tests/test_curated_anilist_facts.py -q` -> 10 passed (structured, keys beat prose, prose-only "You've watched 6.", no progress, caught up, rewatch past the total) | pass | The fallback is proved on hand-made payloads, not on the plugin's own older fetches. |
+| `ItemFacts.watched` is optional and bounded. | `pytest backend/tests/test_curated_anilist_facts.py -k series_total` (watched 12 ok, 13 and -1 refused) | pass | The bound is the contract's own law; no source has yet stated a count above its total in the corpus. |
+| Stored AniList versions older than the keys stay readable. | `/tmp/corpus_anilist.py` over `harness-local/corpus/real` (OPEN corpus, unique item ids) | 49 AniList items, 2 episode items, both build; 1 states `watched` (3, from the sentence) | The corpus holds no episode item that carries the keys, so the structured path is proved by tests only. |
+| Corpus: how many AniList episode items state `watched`, and how many are next-unwatched. | same script | 1 of 2 state `watched`; 0 are `watched == episode - 1` (Black Clover ep 7 has watched 3; The Apothecary Diaries ep 7 states no progress) | Days `live-2026-11-16` and `heavy-2026-11-14` only; the live day captured 44 trending titles and 1 episode, so the pool is thin. |
+| The gates this lane owns are clean. | `ruff check` + `ruff format --check` on the 7 files -> "All checks passed"; `uv run pyrefly check .` -> 0 errors; `uv run lint-imports` -> 13 kept, 0 broken; `uv run python scripts/check_sizes.py` -> 0 problems | pass | `make verify-fast` / `verify-full` were not run (other lanes are in flight). |
+| The paper ranks on continuity. | `-` | not built | Phase 2: the signal, the room and the strip are other lanes (`flow/`, `editor/`). |
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran

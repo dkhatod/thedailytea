@@ -7,7 +7,8 @@ editorial plan (`docs/curated-edition-implementation-plan.md` §2.10).
 
 The facts **builder** (step 3) derives what a source's payload cannot state: a
 stable `Creator.creator_id` from the source and the normalised name, an
-`episode` item (`kind="episode"`, season `episode`, `of` and `series_id`) from an
+`episode` item (`kind="episode"`, season `episode`, `of`, `series_id` and the
+reader's `watched` progress) from an
 AniList entry, and a `TitleEdit` for each segment it removes from a title. A
 facts document only ever states those values.
 """
@@ -334,6 +335,15 @@ class ItemFacts(CuratedModel):
     )
     episode: Annotated[int, Field(ge=1)] | None = None
     of: Annotated[int, Field(ge=1)] | None = None
+    watched: Annotated[int, Field(ge=0)] | None = Field(
+        default=None,
+        description=(
+            "How many episodes of the series the reader had watched when this version was "
+            "built: the source's own count, never derived from a sentence the builder "
+            "wrote (ADR-0088 §6b). `episode` one past `watched` is the next episode of a "
+            "show the reader follows, and that is the editor's strongest continuity signal."
+        ),
+    )
     length: Length | None = None
     length_issue: LengthIssue | None = Field(
         default=None,
@@ -376,6 +386,8 @@ class ItemFacts(CuratedModel):
             raise ValueError("only an episode carries `episode` and `of`")
         if self.series_id is not None and self.series is None:
             raise ValueError("a `series_id` needs the series' `series` name beside it")
+        if self.watched is not None and self.of is not None and self.watched > self.of:
+            raise ValueError("`watched` cannot be greater than the series' `of`")
         if self.kind == "album" and not self.tracks:
             raise ValueError("an album needs its tracks")
         return self

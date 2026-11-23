@@ -27,6 +27,13 @@ not a rename and live here:
 - **a repeated picture** — a body picture that is the item's own picture resized
   is the same photograph twice on two pages, so the body copy goes and the record
   says so (`facts.pictures.same_photograph`).
+- **a block that is not language** — a long paragraph whose characters are mostly
+  not letters is bytes an extractor typed as prose, and it is refused whole with
+  `source_chrome`; `facts.body_chrome.not_text` states the reason.
+- **the page's own panels** — a byline widget, a speaker-bio panel and a week's
+  rundown printed one line per paragraph are the source's frame, not its article
+  (`facts.body_chrome`, TASK-DK0463). The rundown loses no word: it is joined into
+  the list it already is.
 
 An unknown block kind or a block that cannot satisfy the contract raises
 `FactsError`: a closed set that drifted must not lose a block's words quietly.
@@ -46,13 +53,19 @@ from .body_chrome import (
     SENTENCE_END,
     UI_WORDS,
     backref_mark,
+    byline_close_line,
+    credit_line,
+    credit_panel,
     crumb_line,
     doubled_author_line,
     label_words,
     named_logo_line,
     navigation_line,
+    not_text,
     page_chrome,
+    person_panel,
     polluted,
+    rundown_line,
 )
 from .clean import chrome_kind, promotion_kind, prose
 from .pictures import (
@@ -188,11 +201,13 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
     if not isinstance(raw, list):
         return Body(blocks=[])
     blocks_out: list[BodyBlock] = []
+    kept_at: list[int] = []
+    modules_at: list[int] = []
     edits: list[tuple[BodyEditKind, str]] = []
     lists_seen: list[tuple[str, ...]] = []
     pictures: list[str] = []
     withholds = False
-    for entry in raw:
+    for position, entry in enumerate(raw):
         block = _one_block(entry)
         if block is None:
             continue
@@ -218,6 +233,7 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
             if address:
                 pictures.append(address)
             blocks_out.append(block)
+            kept_at.append(position)
             continue
         if block.kind == "list":
             items: list[str] = []
@@ -239,9 +255,13 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
             kind = _list_removal(block, lists_seen)
         if kind is None:
             blocks_out.append(block)
+            kept_at.append(position)
             continue
         edits.append((kind, block.text or " ".join(block.items)))
+        modules_at.append(position)
         withholds = withholds or (kind == "chrome" and chrome_kind(block.text) == "continue")
+    blocks_out, panel_edits = _without_panels(blocks_out, kept_at=kept_at, modules_at=modules_at)
+    edits.extend(panel_edits)
     return Body(blocks=_joined_list(blocks_out), edits=tuple(edits), withholds=withholds)
 
 
@@ -379,6 +399,11 @@ def _list_item(block: BodyBlock) -> str | None:
     marked = _LIST_MARKER.match(block.text)
     if marked is not None:
         return block.text[marked.end() :].strip() or None
+    if rundown_line(block.text):
+        # A week's rundown prints one item per line. Its rows are the publisher's own words,
+        # so nothing is removed: two or more rows become the list they are, and a cut never
+        # falls between them (`facts.breaks` never breaks after a list).
+        return block.text.strip()
     words = block.text.split()
     if len(words) <= JOINED_ITEM_WORDS and not block.text.rstrip().endswith(SENTENCE_END):
         return block.text.strip()
@@ -389,6 +414,8 @@ def _removal(block: BodyBlock) -> BodyEditKind | None:
     """Why this paragraph does not print, or `None` when it is the publisher's prose."""
     if block.kind != "paragraph":
         return None
+    if not_text(block.text):
+        return "source_chrome"
     if chrome_kind(block.text) is not None:
         return "chrome"
     if (
@@ -396,10 +423,83 @@ def _removal(block: BodyBlock) -> BodyEditKind | None:
         or polluted(block.text)
         or crumb_line(block.text)
         or doubled_author_line(block.text)
+        or byline_close_line(block.text)
         or navigation_line(block.text)
     ):
         return "chrome"
     return promotion_kind(block.text)
+
+
+def _without_panels(
+    blocks: list[BodyBlock],
+    *,
+    kept_at: list[int],
+    modules_at: list[int],
+) -> tuple[list[BodyBlock], list[tuple[BodyEditKind, str]]]:
+    """The blocks without the page's module about a person, and one edit per line printed.
+
+    Two shapes are that module, and both need a *run*: a speaker panel's `Name - role`
+    lines, and the author box the page split into a name line and a line that opens
+    mid-sentence ("is a news writer focused on …"). One such line alone can be the writer
+    attributing a quotation or signing a letter, so one block cannot prove it.
+
+    The author box needs a second fact as well, because a real sentence that opens with a
+    name can look the same from two blocks: the pair has to stand inside the page's own
+    module (a chrome removal within the three blocks before it, `modules_at`) or at the
+    body's tail, which is where a page prints an author. A name and a bio alone in the
+    middle of the article stay (owner's ruling, 2026-11-23).
+    """
+    kept: list[BodyBlock] = []
+    edits: list[tuple[BodyEditKind, str]] = []
+    index = 0
+    while index < len(blocks):
+        start = index
+        while (
+            index < len(blocks)
+            and _paragraph_text(blocks[index])
+            and credit_line(blocks[index].text or "")
+        ):
+            index += 1
+        if credit_panel([blocks[position].text or "" for position in range(start, index)]):
+            edits.extend(
+                ("chrome", blocks[position].text or "") for position in range(start, index)
+            )
+            continue
+        index = start
+        pair = (
+            index + 1 < len(blocks)
+            and _paragraph_text(blocks[index])
+            and _paragraph_text(blocks[index + 1])
+            and person_panel(blocks[index].text or "", blocks[index + 1].text or "")
+            and _inside_a_module(kept_at[index], modules_at, blocks, index)
+        )
+        if pair:
+            edits.extend(("chrome", blocks[position].text or "") for position in (index, index + 1))
+            index += 2
+            continue
+        kept.append(blocks[index])
+        index += 1
+    return kept, edits
+
+
+#: How close the page's own module has to stand to a name-and-bio pair for the pair to be
+#: part of it. Three blocks is the widest gap a page leaves between its dateline, its
+#: byline widget and its author box (measured on the open corpus).
+MODULE_REACH = 3
+
+
+def _inside_a_module(
+    position: int, modules_at: list[int], blocks: list[BodyBlock], index: int
+) -> bool:
+    """Whether a name-and-bio pair stands in the page's author module, or at the tail."""
+    if any(0 <= position - removed <= MODULE_REACH for removed in modules_at):
+        return True
+    return index + 1 >= len(blocks) - 1
+
+
+def _paragraph_text(block: BodyBlock) -> bool:
+    """Whether a block is a paragraph with words, the only shape a panel line takes."""
+    return block.kind == "paragraph" and bool((block.text or "").strip())
 
 
 def _list_removal(block: BodyBlock, seen: list[tuple[str, ...]]) -> BodyEditKind | None:

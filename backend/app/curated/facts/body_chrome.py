@@ -1,8 +1,11 @@
 """Identify page furniture embedded in article text."""
+
 from __future__ import annotations
 
 import itertools
 import re
+from collections.abc import Sequence
+from typing import Any
 
 # --- the page's own furniture, on a body that still carries it -------------------
 #
@@ -156,8 +159,8 @@ def _welded(word: str) -> bool:
 
 
 _BYLINE_DATE = re.compile(
-    r"\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2},\s+\d{4}"
-    r"\s+\d{1,2}:\d{2}\s*(?:am|pm)\b",
+    r"\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2},\s+\d{4},?\s+"
+    r"\d{1,2}:\d{2}\s*(?:am|pm)\b",
     re.IGNORECASE,
 )
 
@@ -273,7 +276,6 @@ _CONNECTORS = frozenset(
 )
 
 
-
 # --- the shapes the r11 corpus mining found -------------------------------------
 #
 # A logo welded to itself, a row of crumbs, a doubled byline, a page navigation row
@@ -291,14 +293,63 @@ DOUBLED_AUTHOR_LINE = re.compile(r"^(by\s+.{3,}?)\s+\1\s*$", re.I)
 
 NAV_LINE_WORDS = frozenset(
     [
-        "home", "about", "contact", "us", "news", "sections", "subscribe", "now",
-        "sign", "in", "search", "comments", "forum", "latest", "most", "popular",
-        "notifications", "newsletter", "newsletters", "podcasts", "video", "videos",
-        "politics", "world", "business", "sports", "opinion", "technology", "gadgets",
-        "apps", "reviews", "feature", "portfolio", "blog", "projects", "listen", "watch",
-        "my", "account", "follow", "share", "print", "settings", "text", "size", "small",
-        "standard", "large", "dark", "light", "system", "menu", "rss", "feeds",
-        "archive", "more", "from",
+        "home",
+        "about",
+        "contact",
+        "us",
+        "news",
+        "sections",
+        "subscribe",
+        "now",
+        "sign",
+        "in",
+        "search",
+        "comments",
+        "forum",
+        "latest",
+        "most",
+        "popular",
+        "notifications",
+        "newsletter",
+        "newsletters",
+        "podcasts",
+        "video",
+        "videos",
+        "politics",
+        "world",
+        "business",
+        "sports",
+        "opinion",
+        "technology",
+        "gadgets",
+        "apps",
+        "reviews",
+        "feature",
+        "portfolio",
+        "blog",
+        "projects",
+        "listen",
+        "watch",
+        "my",
+        "account",
+        "follow",
+        "share",
+        "print",
+        "settings",
+        "text",
+        "size",
+        "small",
+        "standard",
+        "large",
+        "dark",
+        "light",
+        "system",
+        "menu",
+        "rss",
+        "feeds",
+        "archive",
+        "more",
+        "from",
     ]
 )
 
@@ -350,11 +401,7 @@ def crumb_line(text: str) -> bool:
     the page's own path. A spaced `North // South` in prose is not one.
     """
     flat = " ".join(text.split())
-    return (
-        len(flat) <= 120
-        and crumb_joins(flat) >= 2
-        and not flat.rstrip().endswith(SENTENCE_END)
-    )
+    return len(flat) <= 120 and crumb_joins(flat) >= 2 and not flat.rstrip().endswith(SENTENCE_END)
 
 
 def crumb_suffix(text: str) -> str:
@@ -410,10 +457,197 @@ def polluted(text: str) -> bool:
     can print, so the builder falls through to the body's first paragraph instead.
     """
     opening = " ".join(text.split()[:10])
-    labels = [
-        word for word in label_words(opening) if word in UI_WORDS and word not in _CONNECTORS
-    ]
+    labels = [word for word in label_words(opening) if word in UI_WORDS and word not in _CONNECTORS]
     if len(labels) >= 3 and len(set(labels)) < len(labels):
         return True  # "Search Sign In Sign in dialog…": the same control, twice
     window = " ".join(text.split()[:14]).casefold()
     return any(phrase in window for phrase in UI_PHRASES)
+
+
+# --- the furniture that reads as a truncated cut (TASK-DK0463) -------------------
+#
+# The preview cut is honest now, and that exposed the next lie: on 200 unique open-corpus
+# articles, every cut that read as truncation stood in front of a block the source's page
+# had printed, not the writer. Four shapes carry it, and none of them is a site's name:
+#
+# - **a byline widget.** "by Jess WeatherbedClose": a writer's byline with the control that
+#   dismisses the module welded to the last word. The weld is what convicts — "by Ruth
+#   Close" is a writer whose surname is Close and stays.
+# - **an app promo.** "Download the CNN App Politics 3 min read": a line that tells the
+#   reader to install the publisher's app, with the section and read time glued behind it.
+#   It lives in `facts.clean.promotion_kind`, which already owns a call to action.
+# - **a speaker-bio panel.** Two or more lines in a row, each a person's name, a dash, and
+#   the role the page prints beside them. One such line can be the writer attributing a
+#   quotation; a run of them with no sentence in any is the panel.
+# - **a rundown.** A week's items printed one paragraph per line, each opening with a
+#   weekday and an arrow. Its words are the publisher's and stay: it is joined into one
+#   list, which `facts.breaks` already refuses to cut inside, so no reader meets it as
+#   broken prose.
+#
+# Measured over the open corpus (322 unique items, ids only in `evidence/r11-clean2`): the
+# existing `chrome_kind`/`promotion_kind` rules caught 0 of the 156 best cuts' neighbours;
+# the byline widget stands in front of 6 of them, the rundown 2.
+
+BYLINE_CLOSE_WORDS = 8
+
+
+def byline_close_line(text: str) -> bool:
+    """Whether a short paragraph is a writer's byline welded to a dismiss control.
+
+    "by Jess WeatherbedClose" is the page's author module, not the article. The control is
+    glued to the name, which is why the weld is required: a byline of "by Ruth Close" is a
+    writer and is kept.
+    """
+    words = text.split()
+    if not 2 <= len(words) <= BYLINE_CLOSE_WORDS or words[0].casefold() != "by":
+        return False
+    if not words[-1].endswith("Close"):
+        return False
+    return any(_welded(word) for word in words[1:])
+
+
+CREDIT_LINE_WORDS = 20
+
+CREDIT_NAME_WORDS = 5
+
+CREDIT_PANEL_MIN_LINES = 2
+
+#: What separates a person's name from the role a page prints beside it.
+_CREDIT_SEP = re.compile(r"\s+[-\u2013\u2014]\s+")
+
+#: A byline's particles, which a page prints in lower case: "Lara de Wit".
+_NAME_PARTICLES = frozenset({"de", "del", "der", "di", "da", "van", "von", "bin", "al"})
+
+
+def credit_line(text: str) -> bool:
+    """Whether a short sentence-less line is a person's name and the role printed beside it.
+
+    "Rumman Chowdhury - former US Science Envoy for AI and CEO of Humane Intelligence" is a
+    speaker panel's line. A sentence that happens to carry a dash is not: its words before
+    the dash are too many, or not a name (an all-capitals shout, a number, a verb).
+    """
+    flat = " ".join(text.split())
+    words = flat.split()
+    if not words or len(words) > CREDIT_LINE_WORDS:
+        return False
+    if flat.rstrip().endswith(SENTENCE_END):
+        return False
+    match = _CREDIT_SEP.search(flat)
+    if match is None:
+        return False
+    name = flat[: match.start()].split()
+    if not 1 <= len(name) <= CREDIT_NAME_WORDS:
+        return False
+    if not all(_name_word(word) for word in name):
+        return False
+    # The words after the dash describe the person: a headline is capitalised throughout.
+    role = flat[match.end() :].split()
+    return any(word[:1].islower() for word in role)
+
+
+def _name_word(word: str) -> bool:
+    """Whether one word of a person's name is printed the way a name is printed.
+
+    A name is capitalised and is not a shout, an initialism or a number: "OMG THIS
+    WORKED" and "1.0 (12 October 2026)" are neither.
+    """
+    bare = word.strip("'\"\u2018\u2019\u201c\u201d()")
+    if not bare or not bare[0].isalpha():
+        return False
+    if len(bare) > 1 and bare.isupper():
+        return False
+    return bare[0].isupper() or bare.casefold() in _NAME_PARTICLES
+
+
+def credit_panel(lines: Sequence[str]) -> bool:
+    """Whether consecutive lines are a speaker panel: every line a name and a role."""
+    return len(lines) >= CREDIT_PANEL_MIN_LINES and all(credit_line(line) for line in lines)
+
+
+NAME_LINE_WORDS = 4
+
+#: The role a page prints under a name, in a line that opens mid-sentence ("is a news
+#: writer focused on …"). Lower case at the head is what convicts: prose opens with a
+#: capital, and a page that split its author module leaves the fragment behind.
+_BIO_OPEN = re.compile(r"^(?:is|was)\s+(?:a|an|the)\b")
+
+BIO_LINE_WORDS = 90
+
+
+def name_line(text: str) -> bool:
+    """Whether a short paragraph is a person's name and nothing else: "Jess Weatherbed"."""
+    flat = " ".join(text.split())
+    words = flat.split()
+    if not 1 < len(words) <= NAME_LINE_WORDS or flat.rstrip().endswith(SENTENCE_END):
+        return False
+    return all(_name_word(word) for word in words)
+
+
+def bio_line(text: str) -> bool:
+    """Whether a paragraph continues a name the page printed above it: "is a news writer…"."""
+    flat = " ".join(text.split())
+    return len(flat.split()) <= BIO_LINE_WORDS and _BIO_OPEN.match(flat) is not None
+
+
+def person_panel(before: str, text: str) -> bool:
+    """Whether two consecutive paragraphs are the page's module about one person.
+
+    The name line and the role line the page split apart are one panel: "Jess Weatherbed"
+    then "is a news writer focused on creative industries…". A name line alone is a
+    letter's sign-off and stays, and a paragraph about a person that opens with a capital
+    is the article's own sentence and stays too.
+    """
+    return name_line(before) and bio_line(text)
+
+
+RUNDOWN_MAX_WORDS = 25
+
+_RUNDOWN_LINE = re.compile(
+    r"^\s*(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday"
+    r"|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)s?\s*"
+    r"(?:\u2192|->|>|:\s|\u2014|-)\s+\S",
+    re.IGNORECASE,
+)
+
+
+def rundown_line(text: str) -> bool:
+    """Whether a line is one row of a week's rundown: a weekday, an arrow, an item.
+
+    "Friday \u2192 HBO, A24 Collab On '80s IP" is one row. The row's words are the publisher's
+    own and are kept: the body joins consecutive rows into one list, so no cut falls
+    between them and a reader meets them as the rundown they are.
+    """
+    flat = " ".join(text.split())
+    return (
+        len(flat.split()) <= RUNDOWN_MAX_WORDS
+        and not flat.rstrip().endswith(SENTENCE_END)
+        and _RUNDOWN_LINE.match(flat) is not None
+    )
+
+
+#: A block under this many words is never judged as "not text": a short line of symbols is
+#: a symbol (a formula, a rating, an arrow), and languages written without spaces count one
+#: word per line (`facts.words`).
+NOT_TEXT_MIN_WORDS = 100
+
+#: A block whose letters and spaces are less than this share is not a language: it is bytes
+#: an extractor typed as paragraphs. Measured on the open corpus: 4,136 prose blocks of 20+
+#: words have a letter share from 0.675 up, median 0.966; the one corrupt body's 14 blocks
+#: sit at 0.316-0.476.
+NOT_TEXT_MAX_LETTERS = 0.60
+
+
+def not_text(text: str) -> dict[str, Any] | None:
+    """Why a long block is not language at all, or `None` when it is.
+
+    The reason is `{code, params}` — the shape a reasoned decision takes (ADR-0088 a10
+    Hard invariants) — so a caller can record why it refused the text beside the removal.
+    """
+    flat = " ".join(text.split())
+    words = len(flat.split())
+    if words < NOT_TEXT_MIN_WORDS:
+        return None
+    letters = sum(1 for char in flat if char.isalpha() or char.isspace()) / len(flat)
+    if letters >= NOT_TEXT_MAX_LETTERS:
+        return None
+    return {"code": "mostly_non_language", "params": {"letters": round(letters, 3), "words": words}}

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
@@ -173,6 +174,51 @@ async def test_aired_episodes_are_items_and_coming_ones_one_box(anilist) -> None
     assert box["payload"]["summary"] == (
         "2 episodes air in the next 7 days. Next: Frieren, episode 6, Fri 06 Nov · 18:00."
     )
+
+
+async def test_an_aired_episode_carries_its_numbers(anilist) -> None:
+    """The prose is for the page; the numbers are for the engine (ADR-0045
+    amendment, ADR-0088 §6b). Progress is the reader's own count, so the paper
+    can know it is one episode behind without reading a sentence."""
+    web = FakeAniList()
+    items = by_id(await anilist.fetch(web.ctx(), EPISODES_ONLY))
+
+    behind = items["episode:2:3"]["payload"]
+    assert behind["media_id"] == 2
+    assert behind["episode"] == 3
+    assert "of" not in behind  # AniList states no total for this show
+    assert behind["watched"] == 2
+    assert behind["aired_at"] == (NOW - timedelta(hours=3)).isoformat()
+
+    caught_up = items["episode:1:5"]["payload"]
+    assert caught_up["media_id"] == 1
+    assert caught_up["episode"] == 5
+    assert caught_up["of"] == 12
+    assert caught_up["watched"] == 5
+    assert caught_up["aired_at"] == (NOW - timedelta(hours=48)).isoformat()
+    # The words the page already prints are unchanged by the numbers.
+    assert caught_up["summary"] == ("Episode 5 of 12 aired Tue 03 Nov · 12:00. You're caught up.")
+
+
+def test_an_episode_the_reader_has_not_started_states_zero(anilist) -> None:
+    """Absent is not zero: `watched` is always stated on an episode item, so the
+    engine never confuses "no progress known" with "not started"."""
+    airing = anilist.airing_of(SCHEDULE[0])
+    assert airing is not None
+    item = anilist.episode_item(airing, 0, ZoneInfo("UTC"))
+    assert item["payload"]["watched"] == 0
+    assert "You've watched" not in item["payload"]["summary"]
+
+
+async def test_the_schedule_box_states_what_is_next(anilist) -> None:
+    """The alert ahead of an episode must be a number too: which show, which
+    episode, and the instant it airs (ADR-0088 §6b, continuity)."""
+    web = FakeAniList()
+    box = by_id(await anilist.fetch(web.ctx(), EPISODES_ONLY))[DAY]
+    assert box["payload"]["next"] == [
+        {"media_id": 1, "episode": 6, "airs_at": (NOW + timedelta(hours=30)).isoformat()},
+        {"media_id": 2, "episode": 4, "airs_at": (NOW + timedelta(hours=80)).isoformat()},
+    ]
 
 
 async def test_the_box_never_outranks_news_from_the_same_day(anilist) -> None:

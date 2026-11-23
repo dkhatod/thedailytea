@@ -72,6 +72,7 @@ class Draft:
     series_id: str | None = None
     episode: int | None = None
     of: int | None = None
+    watched: int | None = None
     stated_seconds: int | None = None
     stated_words: int | None = None
     stated_unit: LengthUnit = "watch"

@@ -89,7 +89,8 @@ manifest's `sdk = ">=1.0,<2.0"` still matches all of them:
 - `anilist` — one public AniList user, through AniList's public GraphQL API
   (no key). New episodes of the shows on their Watching list, a daily
   "Coming up on your list" box, and trending anime and manga, all `article`
-  items; each part is a setting. Adult titles
+  items; each part is a setting. An aired episode states the reader's progress
+  as numbers beside its prose (§3.3). Adult titles
   are never printed; a private profile fails as `auth_required`
   (docs/adr/0045).
 - `youtube` — one YouTube channel or playlist (a video link follows its
@@ -174,6 +175,32 @@ write it. A plugin that can meet a paywall writes these exact keys and values;
 It is populated by the plugin when the source's metadata supports the estimate,
 and left absent otherwise. Sections may select on `types: ["longform"]`;
 absence is not an error.
+
+### 3.3 An AniList episode's numbers
+
+AniList is the only source that states the reader's own progress, and the engine
+ranks on it: the next episode of a show the reader is caught up on is the
+decision's strongest continuity signal (ADR-0088 §6b, ADR-0045 amendment 01).
+The prose stays as it was — "Episode 7 of 12 aired Sat 15 Nov · 18:00. You've
+watched 6." — and the same facts are written beside it:
+
+``` json
+{"media_id": 151807, "episode": 7, "of": 12, "watched": 6,
+ "aired_at": "2026-11-15T18:00:00+00:00"}
+```
+
+`of` is absent when AniList states no total. `watched` is always written on an
+episode item, `0` included, so "not started" and "unknown" cannot be confused;
+`aired_at` is the instant the prose rounds to a weekday. The "Coming up on your
+list" box adds `payload.next`, one `{media_id, episode, airs_at}` per episode it
+lists, in airing order — an alert ahead of an episode is a fact too.
+
+The keys are additive, so every manifest's `>=1.0,<2.0` range still matches. The
+facts builder reads them first and falls back to the address (`?episode=N`,
+`/anime/<media_id>`) and the sentence (`of <total>`, `You've watched <n>.`) for
+versions stored before them. `ItemFacts.watched` states the count, bounded by
+`of` where the total is known. Because the keys are inside the payload, an
+already-stored episode gains one version on its next fetch.
 
 ### 3.1 Body extraction
 
