@@ -147,7 +147,7 @@ def measure(
         return None
     if not left.taken or not right.taken:
         only = left if left.taken else right
-        parts = list(only.parts)
+        parts = without_tail_rule(only.parts)
         parts.append(
             foot_rule(
                 only.x_px,
@@ -172,13 +172,17 @@ def measure(
             left = replaced
         else:
             right = replaced
+    # A row that took its gutter from the spare stands the band up to one gap taller, so the
+    # foot rules close where the ink ends. The fill's own budget still reads the datum it was
+    # measured against, so a taller band never turns an allowed hole into a dropped column.
+    foot = max(datum, left.height_px, right.height_px)
     if max(hole_px(one.parts, datum) for one in (left, right)) > SPINE_HOLE_PX:
         # The day ran out before the short column reached the datum (the department's last
         # band): a lone cell leaves no band hole, so print the tall column alone and let the
         # other's items close the page's foot. This is the last band's case only.
         tall = left if left.height_px >= right.height_px else right
         parts = [
-            *shift_x(tall.parts, tall.x_px),
+            *shift_x(without_tail_rule(tall.parts), tall.x_px),
             foot_rule(
                 tall.x_px,
                 tall.height_px,
@@ -189,15 +193,15 @@ def measure(
         ]
         page.note_drawn(parts)
         return Measured(tuple(parts), tall.taken, tall.height_px + FOOT_RULE_PX, (tall.height_px,))
-    left = replace(left, parts=tuple(shift_x(left.parts, left.x_px)))
-    right = replace(right, parts=tuple(shift_x(right.parts, right.x_px)))
+    left = replace(left, parts=tuple(shift_x(without_tail_rule(left.parts), left.x_px)))
+    right = replace(right, parts=tuple(shift_x(without_tail_rule(right.parts), right.x_px)))
     parts = [*left.parts, *right.parts]
     for column in (left, right):
         if column.taken:
             parts.append(
                 foot_rule(
                     column.x_px,
-                    datum,
+                    foot,
                     column.width_px,
                     column.taken[-1],
                     page.group_of(column.taken[-1]),
@@ -207,7 +211,7 @@ def measure(
     return Measured(
         tuple(parts),
         (*left.taken, *right.taken),
-        datum + FOOT_RULE_PX,
+        foot + FOOT_RULE_PX,
         (left.height_px, right.height_px),
     )
 
@@ -235,6 +239,7 @@ def _linear(
             y += lead + height_of(rendered)
     if not taken:
         return None
+    parts = without_tail_rule(parts)
     parts.append(foot_rule(0, y, page.content_px, taken[-1], page.group_of(taken[-1])))
     return Measured(tuple(parts), tuple(taken), y + FOOT_RULE_PX, (y,))
 
@@ -289,19 +294,19 @@ def _fill(
         spare = datum - height
         if hole_px(out, datum) <= SPINE_HOLE_PX:
             break
+        # The row stands one gutter clear of the ink above it, always. The old last resort
+        # placed a row that only fitted in `spare` flush on the cell's own rule (live a4 p6:
+        # rule bottom 652, the row's first line at 652). A row that needs the gutter takes it
+        # from the band: the band stands up to one gap taller, and the datum is re-read below.
         got = _row(page, zone, (*blocked, *taken), spare - page.band_gap_px)
-        lead = page.band_gap_px if got is not None else 0
         if got is None:
-            # The last row may stand flush on the datum when the gutter is all that blocks it:
-            # a 12 px gutter is not a reason to leave a band-sized hole.
             got = _row(page, zone, (*blocked, *taken), spare)
-            lead = 0 if got is not None else page.band_gap_px
         if got is None:
             break
         rendered, item_id = got
-        out.extend(moved(rendered, 0, height + lead, item_id, page.group_of(item_id)))
+        out.extend(moved(rendered, 0, height + page.band_gap_px, item_id, page.group_of(item_id)))
         taken.append(item_id)
-        height += lead + height_of(rendered)
+        height += page.band_gap_px + height_of(rendered)
     return out, taken, height
 
 
@@ -383,6 +388,24 @@ def moved(parts: Sequence[Part], x: int, y: int, item_id: str, group_id: str) ->
 def shift_x(parts: Sequence[Part], dx: int) -> list[Part]:
     """The same parts, moved across the page: a spine column's own measure."""
     return [replace(part, x_px=part.x_px + dx) for part in parts]
+
+
+def without_tail_rule(parts: Sequence[Part]) -> list[Part]:
+    """A column's parts without the rule its last cell already ends on.
+
+    A brief row and a rundown row print their own trailing rule, and the spine adds the band's
+    foot rule at the datum on top of it. The reader saw two rules close one band: 1 px apart
+    where the cell reached the datum (a 2 px bar) and up to 37 px apart where it could not
+    (live a4 p6, the r11 review). One rule separates rows and one foot rule closes the band
+    (§15 rule 14a), so the cell's own rule gives way when it is the lowest thing the column
+    prints: the foot rule stands where the band ends, and every row above keeps its separator.
+    """
+    if not parts:
+        return list(parts)
+    lowest = max(range(len(parts)), key=lambda index: parts[index].y_px + parts[index].height_px)
+    if parts[lowest].type != "rule":
+        return list(parts)
+    return [part for index, part in enumerate(parts) if index != lowest]
 
 
 def foot_rule(x: int, y: int, width: int, item_id: str, group_id: str) -> Part:

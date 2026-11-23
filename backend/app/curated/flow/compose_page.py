@@ -37,7 +37,7 @@ from .desks import has_still
 from .pieces import box_of, item_words, picture_aspect, quote_of, src_key
 from .row import MAX_BRIEF_LINES, fit_brief, meta_words
 from .row import _sentences as sentences_of
-from .spine import FOOT_RULE_PX, SPINE_HOLE_PX, Measured, foot_rule, moved
+from .spine import FOOT_RULE_PX, SPINE_HOLE_PX, Measured, foot_rule, moved, without_tail_rule
 from .templates import BRIEF_BLOCK, CLOSE, CLOSE_TIGHT, Frame, Spine, Template, Zone
 
 #: A page is full when both its columns reach this share of the body box, and an empty band
@@ -393,14 +393,16 @@ class PageFiller:
             tallest = max(tallest, height_of(rendered))
             cells.append((x, item_id, width))
             cell_heights.append(height_of(rendered))
-            parts.extend(moved(rendered, x, 0, item_id, self.group_of(item_id)))
+            parts.extend(moved(without_tail_rule(rendered), x, 0, item_id, self.group_of(item_id)))
             taken.append(item_id)
             x += width + self.gutter_px
         if not taken:
             return None
         # The grid holds (§15 rule 14a): the cells of a band share one foot, so the shorter
         # cell gets a rule at the band's own foot, exactly as a make-up editor draws it. Two
-        # cells side by side that end 100 px apart is the defect this rule prevents.
+        # cells side by side that end 100 px apart is the defect this rule prevents. A cell
+        # that already ends on its own trailing rule gives it up for this one, so one rule
+        # closes the band and not two (the r11 review's 2 px bars).
         for x_px, item_id, width in cells:
             parts.append(foot_rule(x_px, tallest, width, item_id, self.group_of(item_id)))
         return Measured(tuple(parts), tuple(taken), tallest + FOOT_RULE_PX, tuple(cell_heights))

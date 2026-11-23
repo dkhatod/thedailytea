@@ -313,15 +313,19 @@ def test_the_phone_quiet_lead_uses_its_own_type_step() -> None:
 #: titles, page numbers and read-promises. Watching's two fronts do not move.
 #: DK0468 Minutes (23 Nov) also moves all eight: quarter glyphs replace decimals and the
 #: masthead spells the reading minutes from `edition.read` (printed words and widths only).
+# DK0467 spine: a cover row's children share one baseline (`cover_air.spread` moves a whole
+# band), so each front below a two-child row moves up by that row's share of the spare.
+# Cause of each moved pin: front primitives at 8f0d2eeb vs this tree differ only in
+# y_px/h_px (evidence/spine/front-diff-land-8f0d2eeb.json); no words, numbers or pages moved.
 UNTOUCHED_FRONT = {
-    "fullstory-2026-11-16-desks/a4": "8f46333ebc88d2e8",
-    "fullstory-2026-11-16-desks/phone": "3702870606429bf7",
-    "heavy-2026-11-14-desks/a4": "2aca3dfaf2d989e1",
-    "heavy-2026-11-14-desks/phone": "3f0be1eaecbfc65f",
-    "live-2026-11-16-desks/a4": "6cb911a464f082fb",
-    "live-2026-11-16-desks/phone": "e084b3e91aff9118",
-    "watching-2026-11-15-desks/a4": "2258fb17d89534d1",
-    "watching-2026-11-15-desks/phone": "2f6a1347ae483e68",
+    "fullstory-2026-11-16-desks/a4": "210f06f1d6874ae4",  # band y/h only (25 fields)
+    "fullstory-2026-11-16-desks/phone": "07da3ab11831fe72",  # band y/h only (16)
+    "heavy-2026-11-14-desks/a4": "e24dc869473cc82e",  # band y/h only (25)
+    "heavy-2026-11-14-desks/phone": "80a4b00d4f66b501",  # band y/h only (16)
+    "live-2026-11-16-desks/a4": "145c6987a2a6ccb9",  # band y/h only (25)
+    "live-2026-11-16-desks/phone": "c6bf8aae52d396f3",  # band y/h only (16)
+    "watching-2026-11-15-desks/a4": "2258fb17d89534d1",  # no split row: unchanged
+    "watching-2026-11-15-desks/phone": "56e99e974b36b5f9",  # band y/h only (15)
 }
 
 

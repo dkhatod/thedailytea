@@ -105,13 +105,23 @@ def quiet_air(
 
 
 def spread(parts: list[Part], available_px: int) -> None:
-    """Give the cover its spare height, evenly between its parts (page kit §8)."""
+    """Give the cover its spare height, evenly between its bands (page kit §8).
+
+    A band is every part that shares a y: a row's left and right children are one thing the
+    reader reads across, so they move together. Spreading by part index (as this did) dropped
+    a row's right child `extra` px below its left - the 7 px masthead sag on the live a4 cover
+    and the 1 px one on the phone (r11 review, live p01).
+    """
     spare = available_px - height_of(parts)
     if spare <= 0 or len(parts) < 2:
         return
+    bands = sorted({part.y_px for part in parts})
+    if len(bands) < 2:
+        return
     extra = spare // len(parts)
+    index_of = {y: index for index, y in enumerate(bands)}
     for index, part in enumerate(parts):
-        parts[index] = replace(part, y_px=part.y_px + extra * index)
+        parts[index] = replace(part, y_px=part.y_px + extra * index_of[part.y_px])
 
 
 def breathe(parts: list[Part], after: int, available_px: int) -> None:

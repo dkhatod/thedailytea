@@ -78,6 +78,8 @@ Order: the mockup now; the rest after Ledger9 commits (it owns the styles and cr
 
 ## Progress
 
+- 2026-11-23 (OakNova): **Spine landed** (SpineLand): cover rows share a baseline, one rule closes a spine band (151 same-item doubles -> 0), no row with a 0 px lead; 7 front hashes moved with y-only diffs (`evidence/spine/front-diff-land-8f0d2eeb.json`). Gate: verify-fast backend 3245 passed. Left: the jackknife (A+D), `pour._begin` (25 cross-item doubles), 9 cover:list 0 px contacts; partial attempt in `evidence/spine/partial-jackknife-78534dfa.diff`.
+
 - 2026-11-23 (OakNova): **Grounds landed.** Each Look has two grounds and a text-safe accent on paper (`accent_paper`; Cover Look rust `#9b5a33`, owner); Daylight sand stock `#e6d8b6` on alabaster `#f9f6ef`; rules carry tone; the muted ink is stated in the plan (`muted_stock`); `critic/contrast.py` refuses text under 4.5:1 (3:1 display). Live day: 48 sub-floor text items -> 0. Gate: verify-fast in /tmp/oak-gate2 at 78534dfa plus the patch: backend 3220 passed, pyrefly 0, 13 contracts kept, sizes 0 problems; main tree svelte-check 0, vitest 1486 passed; `make docs-openapi` shows no drift. Not run: Playwright e2e. Shots: `harness-local/review/shots/grounds/` (owner reviewed and approved 23 Nov).
 - <date>: <what happened, what was decided>
 
