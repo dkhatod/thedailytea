@@ -126,9 +126,7 @@ def test_no_extent_with_no_text(built: list[tuple[str, ItemFacts]]) -> None:
 
 
 @pytest.mark.parametrize("field", ["title", "deck"])
-def test_no_real_text_prints_an_html_entity(
-    built: list[tuple[str, ItemFacts]], field: str
-) -> None:
+def test_no_real_text_prints_an_html_entity(built: list[tuple[str, ItemFacts]], field: str) -> None:
     """A feed's escape (`can&#8217;t`) is not a word the paper may print (DK0378)."""
     escaped = [
         (facts.item_id, value)
@@ -261,7 +259,16 @@ def test_no_real_body_prints_a_promotion(built: list[tuple[str, ItemFacts]]) -> 
 
 def test_a_real_removal_names_its_kind(built: list[tuple[str, ItemFacts]]) -> None:
     """Every drop is a fact with one of the kinds the contract states."""
-    kinds = {"chrome", "promo", "links", "duplicate_picture", "beacon", "source_chrome"}
+    kinds = {
+        "chrome",
+        "promo",
+        "links",
+        "duplicate_picture",
+        "beacon",
+        "source_chrome",
+        "author_divider",
+        "source_furniture",
+    }
     for _, facts in built:
         for edit in facts.body_edits:
             assert edit.kind in kinds
@@ -306,10 +313,7 @@ def test_no_real_item_keeps_a_beacon_as_its_picture(built: list[tuple[str, ItemF
         (facts.item_id, picture.url)
         for _, facts in built
         for picture in [facts.picture, *(block.picture for block in facts.body)]
-        if picture is not None
-        and is_beacon(
-            picture.url, width=picture.px_w, height=picture.px_h
-        )
+        if picture is not None and is_beacon(picture.url, width=picture.px_w, height=picture.px_h)
     ]
     assert kept == []
 

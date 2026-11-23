@@ -2809,6 +2809,44 @@
           "text": "{exhibit.key}"
         }
       ]
+    },
+    "body-divider": {
+      "needs": [],
+      "primitives": [
+        {
+          "type": "row",
+          "shares": [0, 0, 0],
+          "children": [
+            {"type": "text", "style": "pairing-meta", "text": ""},
+            {
+              "type": "stack",
+              "children": [
+                {
+                  "type": "row",
+                  "shares": [0, "fit", 0],
+                  "children": [
+                    {"type": "text", "style": "pairing-meta", "text": ""},
+                    {"type": "text", "style": "pairing-meta", "tone": "accent", "text": "*"},
+                    {"type": "text", "style": "pairing-meta", "text": ""}
+                  ]
+                },
+                {
+                  "type": "row",
+                  "shares": [0, "fit", "fit", 0],
+                  "gap_px": 6,
+                  "children": [
+                    {"type": "text", "style": "pairing-meta", "text": ""},
+                    {"type": "text", "style": "pairing-meta", "tone": "accent", "text": "*"},
+                    {"type": "text", "style": "pairing-meta", "tone": "accent", "text": "*"},
+                    {"type": "text", "style": "pairing-meta", "text": ""}
+                  ]
+                }
+              ]
+            },
+            {"type": "text", "style": "pairing-meta", "text": ""}
+          ]
+        }
+      ]
     }
   },
   "body_blocks": {
@@ -2817,6 +2855,7 @@
     "quote": "quote-block",
     "list": "body-block",
     "image": "column-picture",
-    "code": "code-block"
+    "code": "code-block",
+    "divider": "body-divider"
   }
 }

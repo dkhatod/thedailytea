@@ -217,8 +217,11 @@ REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
         ("cover-lead-video", "pairing", "cover:list"),
         0.667,
     ),
-    "fullstory-2026-11-16": (50, "heading", False, ("cover-lead-type", "cover:list"), 0.52),
-    "live-2026-11-16": (50, "none", False, ("cover:briefing", "cover:list"), 0.52),
+    # DK0450 dividers: source furniture (repeated pictures, divider bands) leaves the body,
+    # so fewer lines print; fullstory 50 -> 49 and live 50 -> 48 pages (OakNova traced 23 Nov).
+    # Share 0.52 -> 0.449: item 3352b94f's 13 repeated storystream pictures are furniture now.
+    "fullstory-2026-11-16": (49, "heading", False, ("cover-lead-type", "cover:list"), 0.449),
+    "live-2026-11-16": (48, "none", False, ("cover:briefing", "cover:list"), 0.4375),
 }
 
 #: The mean distance of every fixture pair: one number for "how alike are our fixtures".
@@ -240,13 +243,15 @@ FIXTURE_MEAN_PAIR = 0.5473
 #: the mean follows 0.6972 -> 0.703. Cause and item ids: evidence/fair/fronts-diff.md.
 #: DK0468 Minutes (23 Nov): rundown rows under a quarter-minute print no length (rundown:read live 98 -> 74), which moves three pairs 1-3 thousandths on top of Fair's change.
 #: r11 FairLand: the live close's own back cover moves its two distances; the mean follows.
+#: DK0450 Dividers: 3352b94f's 13 repeated pictures leave fullstory and live (shares 0.449,
+#: 0.4375); watching-fullstory 0.691 -> 0.705, fullstory-live 0.194 -> 0.201.
 CONSECUTIVE = {
     ("quiet-2026-11-10", "nopictures-2026-11-13"): 0.612,
     ("nopictures-2026-11-13", "heavy-2026-11-14"): 0.819,
     ("heavy-2026-11-14", "watching-2026-11-15"): 0.687,
-    ("watching-2026-11-15", "fullstory-2026-11-16"): 0.691,
+    ("watching-2026-11-15", "fullstory-2026-11-16"): 0.705,
 }
-CONSECUTIVE_MEAN = 0.7023
+CONSECUTIVE_MEAN = 0.7058
 
 #: Source-chrome refusal changes fullstory's distances from watching and live.
 #: Named pairs from the matrix, so a shift in one part of the corpus is named.
@@ -267,7 +272,7 @@ PAIRS = {
     ("days-heavy", "days-reading"): 0.429,
     ("material-morning", "material-weekend"): 0.659,
     ("quiet-2026-11-10", "watching-2026-11-15"): 0.483,
-    ("fullstory-2026-11-16", "live-2026-11-16"): 0.194,
+    ("fullstory-2026-11-16", "live-2026-11-16"): 0.201,
 }
 
 

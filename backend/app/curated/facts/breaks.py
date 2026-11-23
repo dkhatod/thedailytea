@@ -24,10 +24,9 @@ holds through the block kind.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Sequence
 
-from app.curated.contracts.common import JsonScalar
+from app.curated.contracts.breaks import Break, BreakReason
 from app.curated.contracts.facts import BodyBlock
 
 from .words import MAX_READING_MINUTES, block_words
@@ -41,6 +40,8 @@ PREFERRED_ORDINAL_LAST = 4
 #: losing the ordering the rules state.
 SCORE_PREFERRED_ORDINAL = 300
 SCORE_BEFORE_SUBHEAD = 200
+#: The author's own section break outranks every editorial preference (owner, 23 November).
+SCORE_AUTHOR_DIVIDER = 1000
 SCORE_ENDS_THOUGHT = 250
 SCORE_ENDS_DASH = -200
 SCORE_ENDS_ELLIPSIS = -300
@@ -57,31 +58,13 @@ _THOUGHT_STOPS = frozenset(".!?")
 _DASHES = frozenset("-\u2013\u2014")
 
 
-@dataclass(frozen=True)
-class BreakReason:
-    """One stated reason for a break's score, with the values that made it."""
-
-    code: str
-    params: Mapping[str, JsonScalar] = field(default_factory=dict)
+# `Break` and `BreakReason` are contract models, re-exported so existing callers of
+# `facts.breaks` keep one name for them and the builder can state them on `ItemFacts`.
 
 
-@dataclass(frozen=True)
-class Break:
-    """A place a preview may end: after a block, with the score that says how good.
-
-    `after_block` is the index of the last block the preview prints, so the preview is
-    `blocks[: after_block + 1]`. `minutes_after` is what the reader still has to read after
-    the cut, which a preview prints as "12 min more". The score is in milli.
-    """
-
-    after_block: int
-    words_before: int
-    minutes_after: int
-    score: int
-    reasons: tuple[BreakReason, ...] = ()
-
-
-def state_breaks(blocks: Sequence[BodyBlock], *, words_per_minute: int) -> tuple[Break, ...]:
+def state_breaks(
+    blocks: Sequence[BodyBlock], *, words_per_minute: int, source_id: str = ""
+) -> tuple[Break, ...]:
     """Every legal break in a body, in body order, each with its score and reasons.
 
     A body with no legal break returns `()`, which is the flow's cue to refuse the slot
@@ -102,7 +85,7 @@ def state_breaks(blocks: Sequence[BodyBlock], *, words_per_minute: int) -> tuple
         ordinal += 1
         if not _is_legal(block.text, before, total - before):
             continue
-        score, reasons = _score(index, ordinal, block.text, blocks, words)
+        score, reasons = _score(index, ordinal, block.text, blocks, words, source_id=source_id)
         found.append(
             Break(
                 after_block=index,
@@ -141,37 +124,51 @@ def _score(
     text: str,
     blocks: Sequence[BodyBlock],
     words: Sequence[int],
+    *,
+    source_id: str = "",
 ) -> tuple[int, tuple[BreakReason, ...]]:
     """The score of one legal break in milli, and the reasons that produced it."""
     score = 0
     reasons: list[BreakReason] = []
+    following_divider = blocks[index + 1] if index + 1 < len(blocks) else None
+    if following_divider is not None and following_divider.kind == "divider":
+        score += SCORE_AUTHOR_DIVIDER
+        reasons.append(
+            BreakReason(
+                code="author_divider",
+                params={
+                    "copies": following_divider.divider_copies or 1,
+                    "source": source_id,
+                },
+            )
+        )
     if PREFERRED_ORDINAL_FIRST <= ordinal <= PREFERRED_ORDINAL_LAST:
         score += SCORE_PREFERRED_ORDINAL
-        reasons.append(BreakReason("paragraph_ordinal", {"ordinal": ordinal}))
+        reasons.append(BreakReason(code="paragraph_ordinal", params={"ordinal": ordinal}))
     following = _next_printed(blocks, words, index)
     if following is not None and following.kind == "heading":
         score += SCORE_BEFORE_SUBHEAD
-        reasons.append(BreakReason("before_subhead", {"level": following.level or 1}))
+        reasons.append(BreakReason(code="before_subhead", params={"level": following.level or 1}))
     stop = _last_mark(text)
     trailing = _ends_ellipsis(text)
     if trailing:
         score += SCORE_ENDS_ELLIPSIS
-        reasons.append(BreakReason("ends_ellipsis"))
+        reasons.append(BreakReason(code="ends_ellipsis"))
     elif stop in _THOUGHT_STOPS:
         score += SCORE_ENDS_THOUGHT
-        reasons.append(BreakReason("ends_thought", {"mark": stop}))
+        reasons.append(BreakReason(code="ends_thought", params={"mark": stop}))
     elif stop in _DASHES:
         score += SCORE_ENDS_DASH
-        reasons.append(BreakReason("ends_dash", {"mark": stop}))
+        reasons.append(BreakReason(code="ends_dash", params={"mark": stop}))
     unclosed = _unclosed_quotes(text)
     if unclosed:
         score += SCORE_OPEN_QUOTE
-        reasons.append(BreakReason("open_quote", {"unclosed": unclosed}))
+        reasons.append(BreakReason(code="open_quote", params={"unclosed": unclosed}))
     if following is not None and following.kind in HANGS_OPEN_KINDS:
         score += SCORE_HANGS_OPEN
-        reasons.append(BreakReason("hangs_open", {"kind": following.kind}))
+        reasons.append(BreakReason(code="hangs_open", params={"kind": following.kind}))
     if not reasons:
-        reasons.append(BreakReason("plain_boundary"))
+        reasons.append(BreakReason(code="plain_boundary"))
     return score, tuple(reasons)
 
 

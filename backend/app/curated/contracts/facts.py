@@ -23,6 +23,7 @@ from urllib.parse import urlsplit
 
 from pydantic import AwareDatetime, Field, model_validator
 
+from .breaks import Break, divider_block_problem
 from .common import (
     BlockKind,
     CuratedModel,
@@ -82,7 +83,14 @@ class TitleEdit(CuratedModel):
 
 #: Why the builder removed a paragraph or a picture from a body (DK0378, 16 November 2026).
 type BodyEditKind = Literal[
-    "chrome", "promo", "links", "duplicate_picture", "beacon", "source_chrome"
+    "chrome",
+    "promo",
+    "links",
+    "duplicate_picture",
+    "beacon",
+    "source_chrome",
+    "author_divider",
+    "source_furniture",
 ]
 
 
@@ -264,6 +272,7 @@ class BodyBlock(CuratedModel):
         ge=0,
         description="The block's own word count, so a preview is priced from facts.",
     )
+    divider_copies: int | None = Field(default=None, ge=1, description="Marks collapsed into one.")
 
     @model_validator(mode="after")
     def _holds_what_its_kind_needs(self) -> Self:
@@ -275,10 +284,13 @@ class BodyBlock(CuratedModel):
             "list": ("items",),
             "image": ("picture",),
             "code": ("text",),
+            "divider": (),
         }
         for name in needs[self.kind]:
             if getattr(self, name) in (None, "", []):
                 raise ValueError(f"a {self.kind} block needs `{name}`")
+        if problem := divider_block_problem(self):
+            raise ValueError(problem)
         if self.kind != "heading" and self.level is not None:
             raise ValueError("only a heading block carries a level")
         if self.kind != "list" and self.items:
@@ -388,6 +400,7 @@ class ItemFacts(CuratedModel):
         ),
     )
     body: list[BodyBlock] = Field(default_factory=list)
+    breaks: list[Break] = Field(default_factory=list, description="Scored cut points in this body.")
     story: StoryFetch | None = Field(
         default=None, description="What the feed's story fetch came to, when it tried (ADR-0091)."
     )
@@ -550,10 +563,6 @@ def can_dominate(picture: Picture) -> bool:
     return picture.sharpness is None or picture.sharpness >= DOMINANT_MIN_SHARPNESS
 
 
-#: How much longer than wide a picture may be and still be a picture. Every address on the
-#: six private days beyond eight times is a section rule or a divider (a 750x10 stripe, a
-#: 1503x65 band under a heading, a 1150x36 rule); no photograph on any day reaches 6:1. A
-#: band cannot be drawn as a plate, so it is not a picture (DK0402).
 BAND_RATIO = 8
 
 #: The smallest picture the paper draws. At or below this on either side it is not a

@@ -236,6 +236,7 @@ def magazine_style() -> Style:
             "list": "article-head",
             "image": "article-head",
             "code": "article-head",
+            "divider": "article-head",
         },
         sections={
             "article": SectionDef(section_id="article", head_block="article-head", stream=True)

@@ -322,8 +322,8 @@ UNTOUCHED_FRONT = {
     "fullstory-2026-11-16-desks/phone": "07da3ab11831fe72",  # band y/h only (16)
     "heavy-2026-11-14-desks/a4": "e24dc869473cc82e",  # band y/h only (25)
     "heavy-2026-11-14-desks/phone": "80a4b00d4f66b501",  # band y/h only (16)
-    "live-2026-11-16-desks/a4": "145c6987a2a6ccb9",  # band y/h only (25)
-    "live-2026-11-16-desks/phone": "c6bf8aae52d396f3",  # band y/h only (16)
+    "live-2026-11-16-desks/a4": "f07c25ec95ef1795",  # DK0450: furniture out, 32 -> 31¼ min
+    "live-2026-11-16-desks/phone": "646a698cf1420118",  # DK0450: 30¾ -> 30½ min, label 1 line
     "watching-2026-11-15-desks/a4": "2258fb17d89534d1",  # no split row: unchanged
     "watching-2026-11-15-desks/phone": "56e99e974b36b5f9",  # band y/h only (15)
 }

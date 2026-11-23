@@ -9,6 +9,7 @@ prove it fails.
 These rules belong to the contracts, not to the reader or the composer: the same
 check runs at style load, at compose time, and in the test suite.
 """
+
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -19,9 +20,9 @@ from .facts import ItemFacts
 from .page_plan import PagePlan
 from .style import Block, SectionDef, Style
 
-#: The six body block kinds a style must be able to print (plan §2.10).
+#: The body block kinds a style must be able to print (plan §2.10).
 ALL_BLOCK_KINDS: frozenset[str] = frozenset(
-    {"paragraph", "heading", "quote", "list", "image", "code"}
+    {"paragraph", "heading", "quote", "list", "image", "code", "divider"}
 )
 
 
@@ -100,9 +101,7 @@ def _check_section(style: Style, section_id: str, section: SectionDef) -> None:
             )
 
 
-def check_editorial_references(
-    plan: EditorialPlan, facts: Mapping[str, ItemFacts]
-) -> None:
+def check_editorial_references(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> None:
     """Every item the editorial plan prints must be in the facts (§2.10).
 
     A rundown edition names no lead (§8.0), so the lead joins the set only when it is there.
@@ -124,9 +123,7 @@ def check_editorial_references(
         raise ContractError(f"the editorial plan names items the facts lack: {unknown}")
 
 
-def check_block_needs(
-    style: Style, plan: EditorialPlan, facts: Mapping[str, ItemFacts]
-) -> None:
+def check_block_needs(style: Style, plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> None:
     """A block may print only an item that carries what the block needs (page kit §5).
 
     This is the rule §2.10 asks for: a block that needs a fact the item lacks is

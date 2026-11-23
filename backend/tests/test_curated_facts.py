@@ -333,9 +333,7 @@ def test_a_title_publishes_the_character_the_source_escaped() -> None:
 
 
 def test_a_body_paragraph_publishes_the_character_the_source_escaped() -> None:
-    payload = rss(
-        body=[{"kind": "paragraph", "text": "The board said it can&#8217;t decide."}]
-    )
+    payload = rss(body=[{"kind": "paragraph", "text": "The board said it can&#8217;t decide."}])
     facts = build_facts(version("rss", payload))
     assert facts.body[0].text == "The board said it can\u2019t decide."
 
@@ -601,9 +599,12 @@ def test_a_body_picture_that_repeats_the_item_picture_is_dropped() -> None:
     )
     facts = build_facts(version("rss", payload))
     assert [block.kind for block in facts.body] == ["paragraph"]
+    # One hero repeated at the top of the body is a layout duplicate, not a section
+    # break: the lead stays and only the body copy is dropped (23 Nov risk ruling).
     assert [(edit.kind, edit.text) for edit in facts.body_edits] == [
         ("duplicate_picture", "https://ichef.bbci.co.uk/news/abc.jpg?width=800")
     ]
+    assert facts.picture is not None
 
 
 def test_a_body_picture_of_another_photograph_stays() -> None:

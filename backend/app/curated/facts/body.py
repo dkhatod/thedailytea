@@ -42,6 +42,7 @@ An unknown block kind or a block that cannot satisfy the contract raises
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, cast
@@ -70,8 +71,10 @@ from .body_chrome import (
 from .clean import chrome_kind, promotion_kind, prose
 from .pictures import (
     is_beacon,
+    is_divider_band,
     is_furniture_alt,
     is_source_chrome_picture,
+    photo_key,
     same_photograph,
     sized,
 )
@@ -192,6 +195,31 @@ class Body:
     withholds: bool = False
 
 
+def _picture_marks(raw: list[Any]) -> tuple[Counter[str], set[str]]:
+    """The body's pictures counted, and the keys that repeat as the author's marks.
+
+    A key is a mark only when one copy has body content between it and another copy:
+    two sizes of one photograph printed one after the other are one picture, not a
+    section break. Any non-picture block separates; a different picture does not.
+    """
+    counts: Counter[str] = Counter()
+    seen: set[str] = set()
+    content_since: set[str] = set()
+    marks: set[str] = set()
+    for entry in raw:
+        url = entry.get("url") if isinstance(entry, dict) and entry.get("kind") == "image" else None
+        if not isinstance(url, str):
+            content_since |= seen
+            continue
+        key = photo_key(url)
+        counts[key] += 1
+        if counts[key] > 1 and key in content_since:
+            marks.add(key)
+        content_since.discard(key)
+        seen.add(key)
+    return counts, marks
+
+
 def cleaned(raw: object, *, lead: str | None = None) -> Body:
     """The payload's body as contract blocks, without what the publisher wrapped in it.
 
@@ -205,7 +233,13 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
     modules_at: list[int] = []
     edits: list[tuple[BodyEditKind, str]] = []
     lists_seen: list[tuple[str, ...]] = []
-    pictures: list[str] = []
+    # Every copy of a picture repeated with content between the copies goes: the first
+    # one is not a lead the writer chose, but one of the marks the writer used to
+    # separate sections. Copies printed one after the other are one picture duplicated
+    # at another size, so the first stays and the rest go as `duplicate_picture`.
+    counts, author_marks = _picture_marks(raw)
+    duplicates = {key for key, count in counts.items() if count > 1} - author_marks
+    kept_duplicates: set[str] = set()
     withholds = False
     for position, entry in enumerate(raw):
         block = _one_block(entry)
@@ -214,7 +248,23 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
         if block.kind == "image":
             address = block.picture.url if block.picture is not None else None
             if lead and address and same_photograph(address, lead):
-                edits.append(("duplicate_picture", address))
+                if photo_key(address) in author_marks:
+                    # The writer repeated this picture inside the body with content
+                    # between the copies: every copy is a mark, and the lead it repeats
+                    # is no lead either.
+                    edits.append(("author_divider", address))
+                    blocks_out.append(
+                        BodyBlock(
+                            kind="divider",
+                            words=0,
+                            divider_copies=counts.get(photo_key(address), 1),
+                        )
+                    )
+                    kept_at.append(position)
+                else:
+                    # One hero repeated at the top of the body is a layout duplicate,
+                    # not the author's section break: keep the lead, drop this copy.
+                    edits.append(("duplicate_picture", address))
                 continue
             if is_furniture_alt(_alt(entry)):
                 edits.append(("beacon", address or ""))
@@ -222,16 +272,34 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
             if is_source_chrome_picture(block.picture, alt=_alt(entry)):
                 edits.append(("source_chrome", address or ""))
                 continue
+            if is_divider_band(block.picture):
+                # A long strip under a heading is the author's own rule: the paper
+                # prints a break, never a band stretched across a column (DK0402).
+                edits.append(("author_divider", address or ""))
+                blocks_out.append(BodyBlock(kind="divider", words=0, divider_copies=1))
+                kept_at.append(position)
+                continue
             if block.picture is not None and is_beacon(
                 block.picture.url, width=block.picture.px_w, height=block.picture.px_h
             ):
                 edits.append(("beacon", address or ""))
                 continue
-            if address and any(same_photograph(address, kept) for kept in pictures):
-                edits.append(("duplicate_picture", address))
+            if address and photo_key(address) in author_marks:
+                edits.append(("author_divider", address))
+                blocks_out.append(
+                    BodyBlock(
+                        kind="divider", words=0, divider_copies=counts.get(photo_key(address), 1)
+                    )
+                )
+                kept_at.append(position)
                 continue
             if address:
-                pictures.append(address)
+                key = photo_key(address)
+                if key in duplicates:
+                    if key in kept_duplicates:
+                        edits.append(("duplicate_picture", address))
+                        continue
+                    kept_duplicates.add(key)
             blocks_out.append(block)
             kept_at.append(position)
             continue
@@ -262,7 +330,38 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
         withholds = withholds or (kind == "chrome" and chrome_kind(block.text) == "continue")
     blocks_out, panel_edits = _without_panels(blocks_out, kept_at=kept_at, modules_at=modules_at)
     edits.extend(panel_edits)
-    return Body(blocks=_joined_list(blocks_out), edits=tuple(edits), withholds=withholds)
+    return Body(
+        blocks=_collapsed_dividers(_joined_list(blocks_out)),
+        edits=tuple(edits),
+        withholds=withholds,
+    )
+
+
+def _collapsed_dividers(blocks: list[BodyBlock]) -> list[BodyBlock]:
+    """One author break per run, and none where a body starts or ends.
+
+    A break at the first or last block separates nothing: it is ornament at a column
+    edge, not a section the author made. Consecutive pictures become one break.
+    """
+    kept: list[BodyBlock] = []
+    for block in blocks:
+        if block.kind != "divider":
+            kept.append(block)
+            continue
+        if not kept:
+            continue
+        if kept[-1].kind == "divider":
+            previous = kept[-1]
+            kept[-1] = previous.model_copy(
+                update={
+                    "divider_copies": (previous.divider_copies or 1) + (block.divider_copies or 1)
+                }
+            )
+        else:
+            kept.append(block)
+    while kept and kept[-1].kind == "divider":
+        kept.pop()
+    return kept
 
 
 def without_furniture(

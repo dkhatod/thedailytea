@@ -42,15 +42,28 @@ from .adapters import ADAPTERS, generic
 from .body import _domain_label, alts_of, without_furniture
 from .body_chrome import not_text
 from .body_summary import brief, deck_with_edits, dedeck_with_edits
+from .breaks import state_breaks
 from .clean import prose
-from .pictures import card_picture, is_beacon, is_furniture_alt, is_source_chrome_picture
+from .dividers import SourcePictures, is_lead_divider, without_source_furniture
+from .pictures import (
+    card_picture,
+    is_beacon,
+    is_divider_band,
+    is_furniture_alt,
+    is_source_chrome_picture,
+)
 from .titles import creator_id, trim_title
 from .types import Draft, FactsError, StoredVersion
 from .values import text
-from .words import reading_minutes, stated_minutes
+from .words import READING_WORDS_PER_MINUTE, reading_minutes, stated_minutes
 
 
-def build_facts(version: StoredVersion, *, siblings: tuple[str, ...] = ()) -> ItemFacts:
+def build_facts(
+    version: StoredVersion,
+    *,
+    siblings: tuple[str, ...] = (),
+    source_pictures: SourcePictures | None = None,
+) -> ItemFacts:
     """The facts of one stored item version, or `FactsError` if they cannot be stated.
 
     A plugin with no adapter of its own is read from the item envelope
@@ -58,6 +71,12 @@ def build_facts(version: StoredVersion, *, siblings: tuple[str, ...] = ()) -> It
     at worst, so the builder never refuses a source for being new. What it built is a
     fact (`ItemFacts.generic`), so the record says why the item is thin.
     """
+    payload, source_edits = without_source_furniture(
+        version.payload,
+        source_id=version.source_id,
+        source_pictures=source_pictures or {},
+    )
+    version = replace(version, payload=payload)
     adapter = ADAPTERS.get(version.plugin_id)
     draft = generic.draft(version) if adapter is None else adapter(version)
     title = text(version.title) or text(version.payload.get("title"))
@@ -67,7 +86,18 @@ def build_facts(version: StoredVersion, *, siblings: tuple[str, ...] = ()) -> It
     maker = draft.creator or version.outlet
     if maker is None:
         raise FactsError(f"item {version.item_id} states no maker and its source no name")
+    lead_band = is_divider_band(draft.picture)
     picture, picture_edit = _kept_picture(draft.picture, _image_alt(version.payload), maker=maker)
+    lead_divider = lead_band or is_lead_divider(
+        picture.url if picture is not None else None, draft.body_edits
+    )
+    if lead_band and picture_edit is not None:
+        picture_edit = BodyEdit(kind="author_divider", text=picture_edit.text)
+    if lead_divider and picture is not None:
+        # A divider repeated in the body has no lead: every copy was an author's mark,
+        # and promoting one would put the ornament back as a photograph.
+        picture_edit = BodyEdit(kind="author_divider", text=picture.url or "")
+        picture = None
     address = version.url or text(version.payload.get("url"))
     source_name, source_name_kind = _source_name(version, address)
     # A channel is the maker, not the publication: a title that repeats its name is
@@ -89,7 +119,7 @@ def build_facts(version: StoredVersion, *, siblings: tuple[str, ...] = ()) -> It
     )
     deck_text, deck_edits = deck_with_edits(draft.summary, body, names=names)
     body, dedeck_edits = dedeck_with_edits(body, deck_text)
-    if picture is None:
+    if picture is None and not lead_divider:
         # The card was furniture (a writer's portrait, a rail's listing image) and the story's
         # own photograph is in the body: it is promoted, and the body copy goes with a stated
         # edit, because one photograph prints once (`facts.pictures.card_picture`).
@@ -98,6 +128,9 @@ def build_facts(version: StoredVersion, *, siblings: tuple[str, ...] = ()) -> It
             picture = promoted
             furniture_edits = (*furniture_edits, ("duplicate_picture", promoted.url))
             body = [block for position, block in enumerate(body) if position != index]
+    breaks = state_breaks(
+        body, words_per_minute=READING_WORDS_PER_MINUTE, source_id=version.source_id
+    )
     length, length_issue = _length(replace(draft, body=body))
     # A body refused as not language still states that its length was an artefact,
     # and a brief cut from those bytes is no brief (TASK-DK0463).
@@ -116,6 +149,7 @@ def build_facts(version: StoredVersion, *, siblings: tuple[str, ...] = ()) -> It
             BodyEdit(kind=kind, text=text)
             for kind, text in (
                 *draft.body_edits,
+                *source_edits,
                 *furniture_edits,
                 *deck_edits,
                 *dedeck_edits,
@@ -142,6 +176,7 @@ def build_facts(version: StoredVersion, *, siblings: tuple[str, ...] = ()) -> It
         length_issue=length_issue,
         generic=adapter is None,
         body=body,
+        breaks=list(breaks),
         story=_story(version.payload),
         picture=picture,
     )

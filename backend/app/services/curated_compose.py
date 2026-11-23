@@ -49,6 +49,7 @@ from app.curated.editor import (
 )
 from app.curated.errors import Refusal
 from app.curated.facts import FactsError, StoredVersion, build_facts
+from app.curated.facts.dividers import source_picture_posts
 from app.curated.flow import FlowError
 from app.curated.flow import compose as compose_book
 from app.curated.flow.errors import ExhibitPlateTooTall
@@ -502,16 +503,21 @@ class CuratedComposeService:
         plugins = await self._plugins.plugins([source.source_id for source in sources])
         built: dict[str, ItemFacts] = {}
         left_out: list[dict[str, object]] = []
-        for candidate in candidates:
-            plugin = plugins[candidate.source_id]
+        versions = [
+            _stored(
+                candidate,
+                outlet=outlets.get(candidate.source_id),
+                plugin_id=plugins[candidate.source_id],
+            )
+            for candidate in candidates
+        ]
+        source_pictures = source_picture_posts(versions)
+        for candidate, stored in zip(candidates, versions, strict=True):
             try:
                 facts = build_facts(
-                    _stored(
-                        candidate,
-                        outlet=outlets.get(candidate.source_id),
-                        plugin_id=plugin,
-                    ),
+                    stored,
                     siblings=tuple(name for name in outlets.values() if name),
+                    source_pictures=source_pictures,
                 )
             except FactsError as error:
                 left_out.append(_left_out(candidate, "facts", error_type=type(error).__name__))

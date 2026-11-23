@@ -43,7 +43,9 @@ COLUMN_ITEM = {
 #: The kinds this flow prints. A kind it does not know is printed as body text with a
 #: structured finding, never refused: a real paper may carry a block nobody planned for
 #: (`fit.block_kind_not_poured`).
-POURED: frozenset[BlockKind] = frozenset({"paragraph", "heading", "quote", "image", "list", "code"})
+POURED: frozenset[BlockKind] = frozenset(
+    {"paragraph", "heading", "quote", "image", "list", "code", "divider"}
+)
 
 
 def body_items(
@@ -72,9 +74,12 @@ def body_items(
     headline = title_key(facts.title)
     items: list[Item] = []
     for index, block in enumerate(facts.body):
+        # An author break carries one body line of air on each side, so it reads as a
+        # section opening and not as a stray mark between two crowded paragraphs.
+        before = twenty_four if index and facts.body[index - 1].kind == "divider" else twelve
         if block.kind == "paragraph":
             if items:
-                items.append(gap(twelve))
+                items.append(gap(before))
             items.extend(
                 _lines(style, index, facts, cuts, measure_px, block.text, type_scale=type_scale)
             )
@@ -82,7 +87,7 @@ def body_items(
             if block.kind == "heading" and block.text and title_key(block.text) == headline:
                 continue
             if items:
-                items.append(gap(twenty_four if block.kind == "heading" else twelve))
+                items.append(gap(twenty_four if block.kind == "heading" else before))
             items.append(_block_item(style, block, index, facts, cuts, measure_px, type_scale))
             items.append(gap(six if block.kind == "heading" else twelve))
         elif block.kind == "list":
@@ -92,7 +97,7 @@ def body_items(
             if not block.items:
                 continue
             if items:
-                items.append(gap(twelve))
+                items.append(gap(before))
             for number, entry in enumerate(block.items):
                 if number:
                     items.append(gap(six))
@@ -115,19 +120,33 @@ def body_items(
             if not block.text:
                 continue
             if items:
-                items.append(gap(twelve))
+                items.append(gap(before))
             items.extend(_described_lines(style, block, index, facts, cuts, measure_px, type_scale))
+        elif block.kind == "divider":
+            # Facts own the edge rule. The flow asserts it instead of collapsing a
+            # second time: a divider that reaches here at a column edge is a fact bug.
+            assert 0 < index < len(facts.body) - 1, "facts must collapse edge dividers"  # noqa: S101
+            assert facts.body[index - 1].kind != "divider", "facts must merge adjacent dividers"  # noqa: S101
+            assert any(  # noqa: S101
+                later.text or later.items or later.picture is not None
+                for later in facts.body[index + 1 :]
+            ), "facts must not leave a trailing divider"
+            if items:
+                items.append(gap(twenty_four))
+            items.append(_divider_item(style, index, facts, cuts, measure_px, type_scale))
         elif block.kind == "image":
             # §5a, "In a column": the picture is the column's width and keeps its aspect. A
             # real day's body carries them, often with no size stated, and a paper that
             # refuses the day over one is a paper nobody can read.
             if block.picture is not None and _first_use(drawn, block.picture):
+                if before == twenty_four:
+                    items.append(gap(before))
                 items.append(_image_item(style, block, index, facts, cuts, measure_px, type_scale))
                 items.append(gap(twelve))
             elif block.text:
                 # The file is already on a page: its words print, the picture does not.
                 if items:
-                    items.append(gap(twelve))
+                    items.append(gap(before))
                 items.extend(
                     _described_lines(style, block, index, facts, cuts, measure_px, type_scale)
                 )
@@ -135,7 +154,7 @@ def body_items(
             # A kind nobody planned for: print what the source wrote, in the body face, and
             # record why. Losing the words or refusing the paper are both worse.
             if items:
-                items.append(gap(twelve))
+                items.append(gap(before))
             items.extend(_described_lines(style, block, index, facts, cuts, measure_px, type_scale))
     return items
 
@@ -520,6 +539,35 @@ def _image_item(
             measure_px,
             cuts,
         )
+    return box_of(
+        parts,
+        item_id=facts.item_id,
+        group_id=f"body:{index}",
+        block_index=index,
+    )
+
+
+def _divider_item(
+    style: Style,
+    index: int,
+    facts: ItemFacts,
+    cuts: Mapping[str, Cut],
+    measure_px: int,
+    type_scale: TypeScale | None = None,
+) -> Item:
+    """The Look's author-break ornament: three accent stars, never a picture.
+
+    It is a style block of existing text parts, so the reader draws it with the primitives
+    already in the plan and no frontend change is needed. The style states the gap above
+    it; `body_items` states the gap below it from the same spacing token.
+    """
+    parts = render(
+        style,
+        style.body_blocks["divider"],
+        BlockContext(values={}, item=facts, type_scale=type_scale or TypeScale()),
+        measure_px,
+        cuts,
+    )
     return box_of(
         parts,
         item_id=facts.item_id,

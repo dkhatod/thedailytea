@@ -51,6 +51,7 @@ from app.curated.dev.fixture_inputs import fixture_facts as _fixture_facts
 from app.curated.editor import DEFAULT_PRESET, PRESETS, Edition, edit
 from app.curated.errors import Refusal
 from app.curated.facts import StoredVersion, build_facts
+from app.curated.facts.dividers import source_picture_posts
 from app.curated.flow import FlowError, compose, cuts_for
 from app.curated.flow.errors import ExhibitPlateTooTall
 from app.curated.flow.furniture.end import goodbye_words
@@ -406,7 +407,8 @@ def _frame_bundle(
         result = {"frame": box, "plan": None, "refusal": str(refusal), "findings": []}
         if isinstance(refusal, ExhibitPlateTooTall):
             result["refusal_cause"] = {
-                "kind": "composer", "code": "curated-failed",
+                "kind": "composer",
+                "code": "curated-failed",
                 "params": {"stage": "compose", "error": refusal.code},
             }
         return result
@@ -669,7 +671,9 @@ def _day_of(document: Mapping[str, Any]) -> date:
 
 def _real_pool(items: Sequence[Mapping[str, Any]]) -> list[ItemFacts]:
     """One captured day's items as facts, the same way the corpus's test builds them."""
-    return [build_facts(_version(item)) for item in items]
+    versions = [_version(item) for item in items]
+    source_pictures = source_picture_posts(versions)
+    return [build_facts(version, source_pictures=source_pictures) for version in versions]
 
 
 def _version(item: Mapping[str, Any]) -> StoredVersion:

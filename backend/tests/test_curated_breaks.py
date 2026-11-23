@@ -14,6 +14,7 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from app.curated.contracts.facts import BodyBlock, ItemFacts, Picture
 from app.curated.facts import StoredVersion, build_facts
@@ -337,7 +338,9 @@ def test_every_reason_carries_a_scalar_param() -> None:
 def test_the_break_is_a_plain_frozen_value() -> None:
     break_ = state_breaks(body(para(80), para(200)), words_per_minute=WPM)[0]
     assert isinstance(break_.score, int)
-    with pytest.raises(AttributeError):
+    # Breaks moved into the frozen facts contract, so Pydantic refuses the mutation
+    # with its own error; the value is still immutable.
+    with pytest.raises((AttributeError, ValidationError)):
         break_.score = 1  # type: ignore[misc]
 
 

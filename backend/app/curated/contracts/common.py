@@ -5,6 +5,7 @@ length or a coordinate is whole pixels at 96 dpi, measured from the frame's top
 left corner, and its name ends in `_px`
 (`docs/curated-edition-implementation-plan.md` §2.10).
 """
+
 from __future__ import annotations
 
 import re
@@ -33,9 +34,7 @@ type ItemKind = Literal[
 ]
 
 #: The kinds of body block a source can carry (design §11, page kit §5).
-type BlockKind = Literal[
-    "paragraph", "heading", "quote", "list", "image", "code"
-]
+type BlockKind = Literal["paragraph", "heading", "quote", "list", "image", "code", "divider"]
 
 #: How much of an item the edition prints.
 type Mode = Literal["full", "preview", "notice"]

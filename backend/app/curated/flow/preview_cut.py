@@ -25,9 +25,14 @@ def feature_body(
     if feature.mode == "full":
         return body_items(style, item, cuts, column_width, type_scale, drawn=drawn)
     count = _preview_paragraphs(style, item, scale)
+    body = list(item.body[:count])
+    # A preview can stop on an author's mark. It separates nothing at this new edge,
+    # so the cut drops it; the full body still holds the break in its own place.
+    while body and body[-1].kind == "divider":
+        body.pop()
     return body_items(
         style,
-        item.model_copy(update={"body": item.body[:count]}),
+        item.model_copy(update={"body": body}),
         cuts,
         column_width,
         type_scale,

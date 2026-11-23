@@ -35,7 +35,6 @@ from urllib.parse import unquote, urlsplit
 # module re-imports them so its own builders refuse what cannot paint (`build`, `body`).
 from app.curated.contracts.facts import (  # noqa: F401  (re-exported for the facts layer)  # noqa: F401 - re-exported for the facts' callers
     AUTHOR_IMAGE,
-    BAND_RATIO,
     BEACON_HOSTS,
     BEACON_LABELS,
     BEACON_QUERIES,
@@ -53,6 +52,7 @@ from app.curated.contracts.facts import (  # noqa: F401  (re-exported for the fa
     is_beacon,
 )
 
+from .band import is_band_shape
 from .clean import readable
 
 #: A size a CDN writes into a filename: `_1200x630.jpeg`, `/1200x630/`.
@@ -112,11 +112,7 @@ STAFF_PORTRAIT_FILE = re.compile(r"/[A-Z][A-Z0-9_]*BLURPLE\.(?:jpe?g|png|webp)$"
 
 
 def _square(picture: Picture) -> bool:
-    return (
-        picture.px_w is not None
-        and picture.px_h is not None
-        and picture.px_w == picture.px_h
-    )
+    return picture.px_w is not None and picture.px_h is not None and picture.px_w == picture.px_h
 
 
 def _name_key(value: str) -> str:
@@ -143,8 +139,7 @@ def is_source_chrome_picture(
     path = unquote(parts.path)
     named_person = bool(alt and maker and _name_key(alt) == _name_key(maker))
     if named_person and (
-        AUTHOR_IMAGE.search(picture.url) is not None
-        or STAFF_PORTRAIT_FILE.search(path) is not None
+        AUTHOR_IMAGE.search(picture.url) is not None or STAFF_PORTRAIT_FILE.search(path) is not None
     ):
         return True
     return AVATAR_FILE.search(path) is not None and _square(picture)
@@ -159,6 +154,23 @@ def same_photograph(one: str | None, other: str | None) -> bool:
     The size token goes before the comparison; nothing else about the name is touched.
     """
     return _photograph_key(one) == _photograph_key(other) != ""
+
+
+def photo_key(address: str | None) -> str:
+    """The identity `same_photograph` compares, exposed for the pool's per-source counts."""
+    return _photograph_key(address)
+
+
+def is_divider_band(picture: Picture | None) -> bool:
+    """Whether a picture is a divider strip, not a photograph.
+
+    Only a stated extreme shape decides it. A small square icon stays a beacon, and an
+    unsized picture is never guessed to be a band: the same two facts the contract
+    states in `is_beacon`, read here so the author's break can be recorded as one.
+    """
+    if picture is None:
+        return False
+    return is_band_shape(picture.px_w, picture.px_h)
 
 
 def _photograph_key(address: str | None) -> str:
