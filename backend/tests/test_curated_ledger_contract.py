@@ -79,10 +79,10 @@ def test_every_printed_number_names_its_ledger_key_and_its_items() -> None:
             assert number.value == authority.value
             assert number.sitting_minutes == 60
     cover = next(page for page in page_plan.pages if page.role == "cover")
-    sitting = next(
-        p for p in cover.primitives if any(number.key == "edition.sitting" for number in p.numbers)
+    masthead = next(
+        p for p in cover.primitives if any(number.key == "edition.read" for number in p.numbers)
     )
-    assert sitting.numbers[0].sitting_minutes == 60
+    assert masthead.numbers[0].sitting_minutes == 60
 
 
 def test_a_hand_broken_number_is_refused_by_the_critic() -> None:
@@ -95,14 +95,14 @@ def test_a_hand_broken_number_is_refused_by_the_critic() -> None:
         (page_index, primitive_index)
         for page_index, page in enumerate(page_plan.pages)
         for primitive_index, primitive in enumerate(page.primitives)
-        if any(number.key == "edition.sitting" for number in primitive.numbers)
+        if any(number.key == "edition.read" for number in primitive.numbers)
     )
     page_index, primitive_index = victim
     page = page_plan.pages[page_index]
     primitive = page.primitives[primitive_index]
-    original = next(number for number in primitive.numbers if number.key == "edition.sitting")
+    original = next(number for number in primitive.numbers if number.key == "edition.read")
     broken = original.model_copy(update={"value": original.value + 7})
-    fixed = [broken if number.key == "edition.sitting" else number for number in primitive.numbers]
+    fixed = [broken if number.key == "edition.read" else number for number in primitive.numbers]
     bad_primitives = [*page.primitives]
     bad_primitives[primitive_index] = primitive.model_copy(update={"numbers": fixed})
     bad_page = page.model_copy(update={"primitives": bad_primitives})
@@ -113,9 +113,9 @@ def test_a_hand_broken_number_is_refused_by_the_critic() -> None:
     disagree = [row for row in findings if row.code == "number_disagrees"]
     assert disagree, [row.code for row in findings]
     assert disagree[0].params == {
-        "key": "edition.sitting",
+        "key": "edition.read",
         "printed": broken.value,
-        "ledger": 60,
+        "ledger": plan.ledger.number("edition.read").value,
     }
     clean = check(page_plan, plan, {i.item_id: i for i in (ITEM, SHORT)}, style)
     assert not any(row.code == "number_disagrees" for row in clean)

@@ -11,7 +11,12 @@ from collections.abc import Mapping, Sequence
 from datetime import date
 
 from app.curated.contracts.common import Reason
-from app.curated.contracts.editorial import EditorialPlan, LedgerNumber
+from app.curated.contracts.editorial import (
+    EditorialPlan,
+    LedgerNumber,
+    format_minutes,
+    spelled_minutes,
+)
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style
 
@@ -37,31 +42,6 @@ NO_RUNDOWN_STATEMENT = "{features} features."
 #: number can be bound to a key (brief rule 7).
 SITTING_MINUTES: Mapping[str, int] = {"short": 5, "medium": 20, "long": 60}
 
-#: The words the paper spells a number with, for the sitting's minutes (`Twenty minutes`).
-_ONES = (
-    "no",
-    "one",
-    "two",
-    "three",
-    "four",
-    "five",
-    "six",
-    "seven",
-    "eight",
-    "nine",
-    "ten",
-    "eleven",
-    "twelve",
-    "thirteen",
-    "fourteen",
-    "fifteen",
-    "sixteen",
-    "seventeen",
-    "eighteen",
-    "nineteen",
-)
-_TENS = ("", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety")
-
 
 def long_date(day: date) -> str:
     """The cover's date line as the paper writes it: `Friday 13 November 2026`, never ISO.
@@ -72,21 +52,23 @@ def long_date(day: date) -> str:
     return f"{day.strftime('%A')} {day.day} {day.strftime('%B')} {day.year}"
 
 
-def sitting_words(plan: EditorialPlan) -> str:
-    """The cover's right-hand date label: the sitting, never the preset's name (§4).
+def sitting_words(plan: EditorialPlan) -> str | Keyed:
+    """The cover's masthead line: the minutes the paper holds, in the paper's words.
 
-    An edition prints the ledger's number (`60 minutes for Dhruv`), so the critic can bind
-    the figure to `edition.sitting` without reading prose. A plan with no ledger (a
-    hand-built probe of another rule) still spells the preset's band in the paper's words,
-    as it did before the ledger: `Twenty minutes for Dhruv`. An unknown band prints nothing.
+    The owner's 23 November ruling (ADR a10 §6d): the line is spelled, states reading time
+    only, and rounds to the whole minute. It reads `edition.read`, not the sitting budget,
+    and carries that key so the critic can compare the spelled words with the value.
+    Without a ledger (a hand-built probe) it spells the preset's band as it did before.
     """
-    if plan.ledger.numbers:
-        number = plan.ledger.sitting
-        return f"{number.value:g} minutes for {plan.inputs.reader_name}"
+    number = plan.ledger.numbers.get("edition.read") if plan.ledger else None
+    name = plan.inputs.reader_name.strip()
+    tail = f"for {name}" if name else "today"
+    if number is not None:
+        return keyed(number, f"{spelled_minutes(number.value).capitalize()} {tail}")
     minutes = SITTING_MINUTES.get(plan.inputs.preset.time)
     if minutes is None:
         return ""
-    return f"{_spelled(minutes).capitalize()} minutes for {plan.inputs.reader_name}"
+    return f"{spelled_minutes(minutes).capitalize()} {tail}"
 
 
 def section_of(style: Style, plan: EditorialPlan, item_id: str) -> str:
@@ -106,21 +88,7 @@ def section_of(style: Style, plan: EditorialPlan, item_id: str) -> str:
     return ""
 
 
-def _spelled(n: int) -> str:
-    """A number in the paper's words: `twenty`, `forty-five`, and `1000` as itself.
-
-    The paper spells the numbers a sitting uses. Past ninety-nine there is no word to spell
-    it with, so it prints as the number: the date line is furniture and must never raise.
-    """
-    if 0 <= n < len(_ONES):
-        return _ONES[n]
-    tens, unit = divmod(n, 10)
-    if tens >= len(_TENS):
-        return str(n)
-    return _TENS[tens] + (f"-{_ONES[unit]}" if unit else "")
-
-
-def cover_words(style: Style, plan: EditorialPlan) -> dict[str, str]:
+def cover_words(style: Style, plan: EditorialPlan) -> dict[str, str | Keyed]:
     """The cover's edition words, plus the paper's own counts and its one furniture line.
 
     A desk paper's `edition.items` is empty (the desks hold the items), so the count is the
@@ -129,7 +97,10 @@ def cover_words(style: Style, plan: EditorialPlan) -> dict[str, str]:
     contents' one quiet sentence (`desk_contents.quiet_sentence`), because a count of nothing
     is an inventory row and the owner's law is to index the active day (18 November).
     """
-    words = dict(edition_words(style, plan))
+    words: dict[str, str | Keyed] = dict(edition_words(style, plan))
+    # Only the cover carries the number with its key; the other pages that read
+    # `edition_words` print no masthead, so they keep plain words.
+    words["edition.sitting"] = sitting_words(plan)
     items = len(plan.features) + sum(len(group.item_ids) for group in plan.rundown)
     if not words.get("edition.items"):
         words["edition.items"] = str(items)
@@ -172,15 +143,15 @@ def edition_words(style: Style, plan: EditorialPlan) -> dict[str, str]:
     """The words the cover, the contents and the end panel print about the edition (§4)."""
     labels = style.labels
     extent = plan.extent
-    minutes = [
-        f"{value:g} {labels.get(f'extent.{name}', name)}"
-        for name, value in (
-            ("read", extent.read),
-            ("watch", extent.watch),
-            ("listen", extent.listen),
-        )
-        if value > 0
-    ]
+    minutes = []
+    for name, value in (
+        ("read", extent.read),
+        ("watch", extent.watch),
+        ("listen", extent.listen),
+    ):
+        text = format_minutes(value)
+        if text:
+            minutes.append(f"{text} {labels.get(f'extent.{name}', name)}")
     statement = ""
     if plan.counts.rundown:
         statement = labels.get("end.statement", "").format(
@@ -197,7 +168,7 @@ def edition_words(style: Style, plan: EditorialPlan) -> dict[str, str]:
     return {
         "paper.name": labels.get("paper.name", style.name),
         "edition.date": long_date(plan.date),
-        "edition.sitting": sitting_words(plan),
+        "edition.sitting": str(sitting_words(plan)),
         "edition.label": plan.label,
         "reader.name": plan.inputs.reader_name,
         "edition.statement": statement,
@@ -295,9 +266,12 @@ def _in_all(plan: EditorialPlan, cells: Sequence[tuple[float, str]]) -> Keyed:
     for value, what in cells:
         if value <= 0:
             continue
+        text = format_minutes(value) if what != "coming up" else str(value)
+        if not text:
+            continue
         key = keys.get(what)
         number = ledger.numbers.get(key) if ledger is not None and key else None
-        pieces.append(keyed(number, f"{value:g} {what}"))
+        pieces.append(keyed(number, f"{text} {what}"))
     return joined(pieces, ", ")
 
 
@@ -346,7 +320,8 @@ def _minutes_of(item: ItemFacts) -> int:
 
 
 def _minutes(item: ItemFacts) -> str:
-    return f"{item.length.value} min" if item.length else ""
+    text = format_minutes(item.length.value) if item.length else ""
+    return f"{text} min" if text else ""
 
 
 def titles(facts: Mapping[str, ItemFacts], item_ids: Sequence[str]) -> list[str]:

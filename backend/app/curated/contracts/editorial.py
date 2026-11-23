@@ -44,6 +44,74 @@ def source_remainder(source_minutes: float, printed: float) -> float:
     return max(0.0, source_minutes - printed)
 
 
+#: The glyph the paper prints for each quarter of a minute.
+QUARTER_GLYPHS = ("", "¼", "½", "¾")
+
+
+def format_minutes(value: float) -> str:
+    """The one printed form of a minute: nearest quarter, glyphs, never a decimal.
+
+    A value under a quarter prints nothing (the owner's 23 November ruling): an item
+    that short carries no length line at all, rather than "0 min" or a floored one.
+    Every minute a reader sees passes through here, from a piece's credit to the
+    edition's extent.
+    """
+    if value < MIN_PRINTED_MINUTES:
+        return ""
+    quarters = floor(value * 4 + 0.5)
+    whole, quarter = divmod(quarters, 4)
+    return f"{whole if whole else ''}{QUARTER_GLYPHS[quarter]}"
+
+
+def whole_minutes(value: float) -> int:
+    """A minute count rounded to the nearest whole minute, halves upward."""
+    return floor(value + 0.5)
+
+
+_ONES = (
+    "no",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+    "eleven",
+    "twelve",
+    "thirteen",
+    "fourteen",
+    "fifteen",
+    "sixteen",
+    "seventeen",
+    "eighteen",
+    "nineteen",
+)
+_TENS = ("", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety")
+
+
+def spelled_minutes(value: float) -> str:
+    """A whole minute count in the paper's words, for the spelled masthead.
+
+    The critic calls this on the ledger value, so the words on the cover and the value
+    behind them have one authority. Past ninety-nine there is no word to spell it
+    with, so the number prints itself.
+    """
+    count = whole_minutes(value)
+    if 0 <= count < len(_ONES):
+        word = _ONES[count]
+    else:
+        tens, unit = divmod(count, 10)
+        if tens >= len(_TENS):
+            word = str(count)
+        else:
+            word = _TENS[tens] + (f"-{_ONES[unit]}" if unit else "")
+    return f"{word} minute{'' if count == 1 else 's'}"
+
+
 #: The four reader choices (design §6). A change makes a new edition.
 Time = Annotated[str, Field(pattern=r"^(short|medium|long)$")]
 Lean = Annotated[str, Field(pattern=r"^(catch up|read)$")]
@@ -166,8 +234,8 @@ class LedgerNumber(CuratedModel):
     destination: str | None = None
 
     def display(self) -> str:
-        """The number as the paper prints it: no unit, no invented rounding."""
-        return f"{self.value:g}"
+        """The number as the paper prints it: quarter glyphs, no unit."""
+        return format_minutes(self.value)
 
 
 class Ledger(CuratedModel):

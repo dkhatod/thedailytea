@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from app.curated.contracts.common import Reason, Tone
-from app.curated.contracts.editorial import LedgerNumber
+from app.curated.contracts.editorial import LedgerNumber, format_minutes
 from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.page_plan import PrimitiveRole, TextLine
 from app.curated.contracts.style import Primitive as StylePrimitive
@@ -456,7 +456,8 @@ def length_label_of(item: ItemFacts | None) -> str | None:
         return None
     if item.length.unit != "watch":
         return None
-    return f"{item.length.value} min"
+    value = format_minutes(item.length.value)
+    return f"{value} min" if value else None
 
 
 def _context_picture(ctx: BlockContext) -> Picture | None:

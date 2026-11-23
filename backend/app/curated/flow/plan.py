@@ -140,7 +140,7 @@ def _candidate_keys(
 def _appears(value: LedgerNumber, text: str) -> bool:
     """Whether this value prints in this line, with the context its key requires."""
     token = value.display()
-    if not re.search(rf"(?<![0-9.]){re.escape(token)}(?![0-9.])", text):
+    if not token or not re.search(rf"(?<![0-9.]){re.escape(token)}(?![0-9.])", text):
         return False
     if value.key == ledger_sitting_key(text):
         return True

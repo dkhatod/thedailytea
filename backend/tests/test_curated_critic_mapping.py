@@ -88,6 +88,10 @@ NOT_PORTED: dict[str, str] = {
 PRODUCT_RULES: dict[str, str] = {
     "title": "The owner requires a title before its picture when they sit beside each other.",
     "number_disagrees": "Every printed number must read the one edition ledger.",
+    "minute": (
+        "ADR-0088 a10 §1 and §6d: a printed minute is a quarter glyph, never a decimal, "
+        "and the masthead's spelled minutes must agree with the ledger's reading minutes."
+    ),
     "length": "The printed edition keeps its stated sitting, measured from actual emitted words.",
     "furniture": (
         "page kit §2: 'Nothing else may enter this band.' The running head's band and the "

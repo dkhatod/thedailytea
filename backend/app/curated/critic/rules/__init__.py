@@ -17,7 +17,7 @@ from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
 
 from .. import contrast
-from . import ledger, length, membership, space, text
+from . import ledger, length, membership, minute, space, text
 from .base import Context, RuleRow
 
 #: Every rule the critic runs, in the reference judge's own order.
@@ -45,6 +45,7 @@ RULES = {
     "slack": space.slack,
     "balance": space.balance,
     "hole": space.hole,
+    "minute": minute.printed_minute,
     "number_disagrees": ledger.number_disagrees,
     # ADR-0088 §6c and §6d: a word meets its floor, a Look's accent meets it on both
     # grounds, and a Look's cover and inner page are never one ground.

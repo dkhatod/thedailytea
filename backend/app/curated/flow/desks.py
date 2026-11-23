@@ -15,7 +15,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, date, datetime
 
-from app.curated.contracts.editorial import DeskPlan, EditorialPlan, Ledger
+from app.curated.contracts.editorial import DeskPlan, EditorialPlan, Ledger, format_minutes
 from app.curated.contracts.facts import ItemFacts, has_still
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
@@ -119,7 +119,7 @@ def detail(
         if ledger is not None and left_key in ledger.numbers
         else None
     )
-    minutes = f"{reading_minutes(ledger, desk.desk_id, desk.given_minutes):g}"
+    minutes = format_minutes(reading_minutes(ledger, desk.desk_id, desk.given_minutes))
     key = {
         "briefing": "desk.detail.briefs",
         "agenda": "desk.detail.events",

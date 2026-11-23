@@ -20,7 +20,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from app.curated.contracts.common import Reason
-from app.curated.contracts.editorial import DeskPlan, EditorialPlan, Ledger
+from app.curated.contracts.editorial import DeskPlan, EditorialPlan, Ledger, format_minutes
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.typeset import Cut
@@ -205,7 +205,8 @@ def shape(style: Style, plan: EditorialPlan) -> str:
         return plan.label
     alive = sum(1 for desk in plan.desks if desk.item_ids)
     desks = f"{alive} desk" if alive == 1 else f"{alive} desks"
-    minutes = f"{plan.extent.read:g} min to read" if plan.extent.read else ""
+    value = format_minutes(plan.extent.read)
+    minutes = f"{value} min to read" if value else ""
     said = (
         style.labels.get("contents.shape", DEFAULT_SHAPE)
         .replace("{desks}", desks)
@@ -226,13 +227,9 @@ def quiet_sentence(style: Style, plan: EditorialPlan) -> str:
     if not names:
         return ""
     if len(names) == 1:
-        return style.labels.get("contents.quiet.one", DEFAULT_QUIET_ONE).replace(
-            "{name}", names[0]
-        )
+        return style.labels.get("contents.quiet.one", DEFAULT_QUIET_ONE).replace("{name}", names[0])
     joined = f"{', '.join(names[:-1])} and {names[-1]}"
-    return style.labels.get("contents.quiet.many", DEFAULT_QUIET_MANY).replace(
-        "{names}", joined
-    )
+    return style.labels.get("contents.quiet.many", DEFAULT_QUIET_MANY).replace("{names}", joined)
 
 
 def quiet_line(
@@ -265,8 +262,9 @@ def minutes(desk: DeskPlan, ledger: Ledger | None = None) -> Keyed:
     key = f"desk.{desk.desk_id}.room"
     number = ledger.numbers.get(key) if ledger is not None else None
     room = number.value if number is not None else desk.usual_minutes
-    if desk.format in ("feature", "briefing") or desk.empty is not None:
-        return keyed(number, f"{room:g} min of the sitting")
+    value = format_minutes(room)
+    if value and (desk.format in ("feature", "briefing") or desk.empty is not None):
+        return keyed(number, f"{value} min of the sitting")
     return Keyed("no sitting minutes")
 
 
@@ -305,7 +303,9 @@ def _reason_words(style: Style, reason: Reason) -> str:
         return ""
     sentence = style.labels.get(f"room.{reason.code}", default)
     for name, value in reason.params.items():
-        sentence = sentence.replace("{" + name + "}", str(value))
+        typed = value if isinstance(value, (int, float)) else 0
+        text = format_minutes(typed) if name in ("minutes", "usual") else str(value)
+        sentence = sentence.replace("{" + name + "}", text)
     return sentence
 
 

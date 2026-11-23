@@ -19,7 +19,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from app.curated.contracts.common import Reason
-from app.curated.contracts.editorial import EditorialPlan, LedgerNumber
+from app.curated.contracts.editorial import EditorialPlan, LedgerNumber, format_minutes
 from app.curated.contracts.facts import ItemFacts
 from app.curated.typeset import Cut, break_lines, width_px
 
@@ -163,12 +163,11 @@ def _briefing_rows(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> list[
     for index, item_id in enumerate(_brief_items(plan)[:BRIEFING_ROWS], 1):
         item = facts.get(item_id)
         if item is not None:
-            minutes = f"  ·  {item.length.value} min" if item.length else ""
+            value = format_minutes(item.length.value) if item.length else ""
+            minutes = f"  ·  {value} min" if value else ""
             key = f"item.{item_id}.source"
             number = plan.ledger.numbers.get(key) if plan.ledger is not None else None
-            rows.append(
-                Row(f"{index:02d}  {item.title}", minutes, (number,) if number else ())
-            )
+            rows.append(Row(f"{index:02d}  {item.title}", minutes, (number,) if number else ()))
     return rows
 
 

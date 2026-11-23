@@ -16,6 +16,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
+from app.curated.contracts.editorial import format_minutes
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
@@ -150,9 +151,10 @@ def meta_words(item: ItemFacts) -> str:
 
 def length(item: ItemFacts) -> str:
     """`4 min`, from the item's own facts: the only number a meta line may state."""
-    if item.length is None or item.length.value is None:
+    if item.length is None:
         return ""
-    return f"{item.length.value} min"
+    value = format_minutes(item.length.value)
+    return f"{value} min" if value else ""
 
 
 def _brief(

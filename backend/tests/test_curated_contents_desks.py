@@ -14,6 +14,7 @@ from dataclasses import replace
 
 import pytest
 
+from app.curated.contracts.editorial import format_minutes
 from app.curated.editor import edit
 from app.curated.flow.book import cuts_for
 from app.curated.flow.desks import format_name
@@ -137,7 +138,7 @@ def test_the_running_head_states_the_day_s_shape_in_its_own_terms() -> None:
     text = " ".join(_texts(_pages(plan, desk_pages=_desk_pages())))
     assert f"{alive} desks" in text, text
     if read:
-        assert f"{read} min to read" in text, text
+        assert f"{format_minutes(read)} min to read" in text, text
     legacy = _plan().model_copy(update={"desks": []})
     legacy_text = " ".join(_texts(_pages(legacy, desk_pages={})))
     assert "desk" not in legacy_text.split("In this edition")[1][:40], "no shape without desks"
@@ -185,10 +186,12 @@ def test_below_the_list_each_desk_prints_its_minutes_and_why() -> None:
     text = " ".join(_texts(_pages(plan, desk_pages=_desk_pages())))
     for desk in plan.desks:
         if desk.given_minutes:
-            assert f"{desk.given_minutes} min" in text, desk.desk_id
+            assert f"{format_minutes(desk.given_minutes)} min" in text, desk.desk_id
     reading = next(desk for desk in plan.desks if desk.format in ("feature", "briefing"))
     usual = next(r for r in reading.reasons if r.kind == "room" and r.code == "usual")
-    assert f"{usual.params['usual']} min" in text, "the usual share is the plan's number"
+    assert f"{format_minutes(usual.params['usual'])} min" in text, (
+        "the usual share is the plan's number"
+    )
     lead = next((r for r in reading.reasons if r.code == "lead"), None)
     if lead is not None:
         assert "holds the lead" in text

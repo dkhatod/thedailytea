@@ -15,7 +15,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
 from app.curated.contracts.common import BlockKind, Reason
-from app.curated.contracts.editorial import EditorialPlan, Ledger
+from app.curated.contracts.editorial import EditorialPlan, Ledger, format_minutes
 from app.curated.contracts.facts import BodyBlock, ItemFacts, Picture
 from app.curated.contracts.style import ColumnItem, Style, TypeScale
 from app.curated.contracts.titles import title_key
@@ -303,8 +303,11 @@ def length_label(style: Style, facts: ItemFacts, ledger: Ledger | None = None) -
     """
     if facts.length is None:
         return Keyed("")
+    value = format_minutes(facts.length.value)
+    if not value:
+        return Keyed("")
     words = style.labels.get(f"length.{facts.length.unit}", "{n}")
-    text = words.replace("{n}", str(facts.length.value))
+    text = words.replace("{n}", value)
     number = ledger.numbers.get(_source_key(facts)) if ledger is not None else None
     return keyed(number, text)
 
@@ -346,7 +349,8 @@ def printed_length(style: Style, plan: EditorialPlan, facts: ItemFacts) -> Keyed
     more = f"item.{facts.item_id}.more"
     if ledger is not None and key in ledger.numbers and more in ledger.numbers:
         number = ledger.number(key)
-        return keyed(number, f"{number.value:g} min read")
+        value = format_minutes(number.value)
+        return keyed(number, f"{value} min read") if value else Keyed("")
     return length_label(style, facts, ledger)
 
 

@@ -50,6 +50,8 @@ PROVISIONAL_WEIGHTS: Mapping[str, int] = {
     "picfill": 25,
     "slack": 20,
     "balance": 20,
+    # A decimal minute or a masthead that leaves the ledger breaks the same promise.
+    "minute": 100,
     # A printed number that disagrees with the ledger breaks the paper's promise.
     "number_disagrees": 100,
     # A word a reader cannot read is not a page: unreadable type, an accent that only reads

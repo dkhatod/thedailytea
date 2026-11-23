@@ -15,7 +15,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from app.curated.contracts.editorial import EditorialPlan, Feature
+from app.curated.contracts.editorial import EditorialPlan, Feature, format_minutes
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import PagePlan, Primitive
 from app.curated.contracts.style import Style
@@ -129,9 +129,14 @@ def computed_numbers(editorial: EditorialPlan, facts: Mapping[str, ItemFacts]) -
     ahead = len(editorial.coming_up)
     longest = max(timed, key=lambda pair: pair[0]) if timed else None
     shortest = min(timed, key=lambda pair: pair[0]) if timed else None
+
+    def length_line(pair: tuple[float, str]) -> str:
+        value = format_minutes(pair[0])
+        return f"{pair[1]}, {value} min" if value else ""
+
     return {
-        "longest": f"{longest[1]}, {longest[0]} min" if longest else "",
-        "shortest": f"{shortest[1]}, {shortest[0]} min" if shortest else "",
+        "longest": length_line(longest) if longest else "",
+        "shortest": length_line(shortest) if shortest else "",
         "in_all": in_all_line(extent.read, extent.watch, extent.listen, ahead),
     }
 
@@ -150,7 +155,12 @@ def in_all_line(read: float, watch: float, listen: float, coming_up: int) -> str
         (listen, "to listen"),
         (coming_up, "coming up"),
     )
-    return ", ".join(f"{count:g} {label}" for count, label in cells if count > 0)
+    lines: list[str] = []
+    for count, label in cells:
+        value = format_minutes(count)
+        if value:
+            lines.append(f"{value} {label}")
+    return ", ".join(lines)
 
 
 def colour_choice(style: Style) -> str:

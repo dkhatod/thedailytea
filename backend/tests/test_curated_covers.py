@@ -306,16 +306,19 @@ def test_the_phone_quiet_lead_uses_its_own_type_step() -> None:
 # r11 Clean: chrome-only edits moved live cover page numbers and read minutes (a4 + phone).
 # ADR-0088 a10 §1/§14.4: the front now prints settled costs (live a4 44 -> 29.25 min,
 # heavy 14 -> 11.75), item lengths and a separately keyed desk room, so these hashes move.
-# Geometry and order are unchanged; only the numbers and their labels differ.
+# r11 Minutes (23 Nov): owner ruling 997361cc and §6d change the same front text again —
+# quarter glyphs replace decimals and the masthead spells the reading minutes from
+# `edition.read`. No layout rule changed in this lane; only the printed words and their
+# measured text widths move. Re-captured from the four real days, once, after that change.
 UNTOUCHED_FRONT = {
-    "fullstory-2026-11-16-desks/a4": "ab6c04c8a60257b0",
-    "fullstory-2026-11-16-desks/phone": "6b69d0dc7adf59ca",
-    "heavy-2026-11-14-desks/a4": "f3ceb203ccb5061f",
-    "heavy-2026-11-14-desks/phone": "46ac6e8d451c3681",
-    "live-2026-11-16-desks/a4": "c40484824efc4360",
-    "live-2026-11-16-desks/phone": "5b1969ea4ab4bce7",
-    "watching-2026-11-15-desks/a4": "790235f7abfa813d",
-    "watching-2026-11-15-desks/phone": "a80b97fa264aa1e8",
+    "fullstory-2026-11-16-desks/a4": "8a73e70259f35cc9",
+    "fullstory-2026-11-16-desks/phone": "a0c3d4966c5c8e18",
+    "heavy-2026-11-14-desks/a4": "431a11c5d8009d91",
+    "heavy-2026-11-14-desks/phone": "cb0a92112dbefce3",
+    "live-2026-11-16-desks/a4": "d3aa759d2f9131ec",
+    "live-2026-11-16-desks/phone": "2f006ecdaac2af14",
+    "watching-2026-11-15-desks/a4": "2258fb17d89534d1",
+    "watching-2026-11-15-desks/phone": "2f6a1347ae483e68",
 }
 
 
