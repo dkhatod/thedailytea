@@ -326,6 +326,27 @@ From `docs/mockups/curated-edition/watching.html`:
 - **Rules carry tone:** head rules are drawn in ink or the desk colour, and dividers are soft
   hairlines.
 
+### 6e. Reader memory, bold moves and the colophon (owner decisions, 23 November 2026)
+
+- **The paper remembers what the reader read.** It records, per user, which pieces the reader
+  opened and finished. Tomorrow's paper does not reprint a finished piece. It follows a story
+  or series the reader read ("part 9; you read part 8"). A piece the reader **skipped on
+  purpose** (dismissed, or passed in the reader view without opening) is not offered again in
+  the same form. Every effect of memory prints its structured reason. No hidden learned
+  weights adjust a source's space.
+- **The paper may make four bold moves when the day earns them**: a **poster cover** (one
+  story clearly leads and has a strong picture: full bleed, headline set very large); a
+  **day accent** (taken from the lead picture's palette, held to the contrast floor of §6c;
+  the Look still sets type and grounds); a **breathing page** (one picture or pull-quote given
+  a page between dense sections); a **quote spread** (an essay that earns it opens with a
+  large pull-quote). Each move is decided once per edition and recorded with its reason.
+- **Print can refuse them.** Bold moves are made for the screen. A reader who prints can turn
+  them off (ink-heavy poster covers and breathing pages are the first to go); the printed
+  paper keeps its page count honest after the choice.
+- **The front ends with a colophon.** A quiet last page: today's sources, the reading time,
+  and one "Tomorrow" line drawn from memory (for example, the next part of a series that is
+  due). It closes the edition as a magazine's colophon does.
+
 ### 7. Desk fronts rank
 
 - **The briefing front** prints a lead, a second and briefs, then one line for what it
