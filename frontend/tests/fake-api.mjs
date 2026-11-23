@@ -822,6 +822,9 @@ function send(res, status, body) {
 
 // Per-session state keeps profile browser cases independent of archive/home.
 const accounts = new Map();
+// What the reader posted as opened (ADR-0096 §3c). One flat list: the spec reads it back as
+// ids and clears it with `__reset`.
+const reads = [];
 let inspections = 0;
 let probes = 0;
 const RECIPES = [
@@ -847,6 +850,11 @@ const RECIPES = [
 const server = http.createServer(async (req, res) => {
 	const url = new URL(req.url ?? '/', 'http://localhost');
 	if (url.pathname === '/healthz') return send(res, 200, { status: 'ok' });
+	// What the reader recorded as opened (ADR-0096 §3c). Ids only, so a spec can prove the
+	// writer ran once per open: the counter is the assertion, not the payload.
+	if (url.pathname === '/__reads') {
+		return send(res, 200, { reads: reads.map((read) => ({ ...read })) });
+	}
 	// Which document a slice run actually drew: bytes, not intent. Read before the session guard
 	// because it names no user data.
 	if (url.pathname === '/__slice') {
@@ -881,6 +889,7 @@ const server = http.createServer(async (req, res) => {
 	// session that asked for it: parallel files cannot wipe one another's fixtures.
 	if (url.pathname === '/__reset' && req.method === 'POST') {
 		notebooks.set(storeKeyOf(sessionOf(req)), emptyNotebook());
+		reads.length = 0;
 		// The onboarding job counter is per session, and only the caller's counts
 		// are cleared: a spec that resets its own fixtures mid-run must not stall
 		// another spec's reveal, which is still polling the same job id.
@@ -1510,6 +1519,30 @@ const server = http.createServer(async (req, res) => {
 			schema_version: CURATED_PLAN.schema_version,
 			page_plan: { ...CURATED_PLAN, edition_id: plan[1] }
 		});
+	}
+	const readsRoute = url.pathname.match(/^\/v1\/editions\/([^/]+)\/reads$/);
+	if (readsRoute && req.method === 'POST') {
+		// `POST /v1/editions/{id}/reads` (ADR-0096 §3c): idempotent by (edition, item), and an
+		// edition it does not know is a 404, as the real API answers for another reader's paper.
+		if (!DETAILS[readsRoute[1]]) return send(res, 404, { code: 'not_found' });
+		const body = await readJson(req);
+		if (typeof body?.item_id !== 'string') return send(res, 404, { code: 'not_found' });
+		if (!reads.some((read) => read.edition_id === readsRoute[1] && read.item_id === body.item_id)) {
+			reads.push({ edition_id: readsRoute[1], item_id: body.item_id });
+		}
+		res.writeHead(204, { 'cache-control': 'private, no-store' });
+		return res.end();
+	}
+	const forgetRoute = url.pathname.match(/^\/v1\/editions\/([^/]+)\/reads\/([^/]+)$/);
+	if (forgetRoute && req.method === 'DELETE') {
+		if (!DETAILS[forgetRoute[1]]) return send(res, 404, { code: 'not_found' });
+		const kept = reads.filter(
+			(read) => !(read.edition_id === forgetRoute[1] && read.item_id === forgetRoute[2])
+		);
+		reads.length = 0;
+		reads.push(...kept);
+		res.writeHead(204, { 'cache-control': 'private, no-store' });
+		return res.end();
 	}
 	const detail = url.pathname.match(/^\/v1\/editions\/([^/]+)$/);
 	if (detail && req.method === 'GET') {

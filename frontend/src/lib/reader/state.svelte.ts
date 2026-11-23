@@ -53,6 +53,7 @@ import {
 	loadMarks,
 	noteMark as noteMarkRequest
 } from '../api/highlights';
+import { markRead } from '../api/reads';
 import { MOVE_END_MS, motionCss, prefersStill } from './motion';
 import type { CoverFlight, Slide } from './overlays';
 
@@ -345,6 +346,12 @@ export class ReaderState {
 
 	openItem = $state<EditionItem | null>(null);
 	marks = $state<Mark[]>([]);
+	/**
+	 * The items this visit already recorded as opened (ADR-0096 §3c). Plain field, not state:
+	 * nothing renders it. The API is idempotent, so this only stops a re-open from posting a
+	 * second time in one visit.
+	 */
+	recordedReads = new Set<string>();
 	lastFocused: HTMLElement | null = null;
 	lastArticleControl: { item: string; sheet: string } | null = null;
 
@@ -605,8 +612,21 @@ export class ReaderState {
 			? matches && (focused === control || focused?.closest('[data-item]') === origin) ? focused : null
 			: control && !matches ? null : focused;
 		this.openItem = item;
+		this.recordOpen(item);
 		if (!item.itemVersionId) return;
 		this.marks = await loadMarks(item.itemVersionId);
+	}
+
+	/**
+	 * Record that the article was opened from this paper (ADR-0096 §3c). Only an edition that
+	 * names its id counts: a sample edition and the Library's reader have none, so an item opened
+	 * from search is never recorded as an outcome. A failed call is dropped on purpose.
+	 */
+	private recordOpen(item: EditionItem) {
+		const editionId = this.source.editionId;
+		if (!editionId || !item.itemId || this.recordedReads.has(item.itemId)) return;
+		this.recordedReads.add(item.itemId);
+		void markRead(editionId, item.itemId);
 	}
 
 	async closeArticle() {

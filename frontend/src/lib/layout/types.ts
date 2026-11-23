@@ -482,6 +482,12 @@ export interface EditionLink {
 /** What the page needs beyond the edition itself. */
 export interface EditionPageData {
   slug: string;
+  /**
+   * `editions.id`, so the reader can record that an article was opened from this paper
+   * (ADR-0096 §3c). Absent on a sample edition, which no API answers for: the reader then
+   * posts nothing, because there is no edition to record against.
+   */
+  editionId?: string;
   edition: Edition;
   previous: EditionLink | null;
   next: EditionLink | null;

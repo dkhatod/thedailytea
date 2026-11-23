@@ -150,6 +150,34 @@ passes on real stored editions.
   `make verify-*`. Two defects named in the Definition (the two never-filled `History` fields; the
   never-written `item_reads`) are fixed by phase 2 and phase 5 rather than in a side change.
 
+- 2026-11-23 (**phase 5, the writer**, `Outcomes`): the reader now records an outcome, and the
+  measure §7.3 names has a producer for the first time.
+  - `frontend/src/routes/api/editions/[id]/reads/+server.ts` (POST) and
+    `…/reads/[itemId]/+server.ts` (DELETE) proxy the existing API routes through `contentProxy`:
+    session-scoped, another reader's edition is the API's 404, a 204 stays an empty 204. Both ids
+    are passed through untouched — the API owns what a valid id is, so the proxy never re-decides
+    one (a second answer to "is this item on the edition" is exactly what the repository's single
+    statement exists to avoid).
+  - `EditionPageData.editionId` is new and optional, set by `loadEdition`. The reader records the
+    open in `ReaderState.openArticle`, so the Library's reader and the sample editions (no
+    `editionId`) record nothing: an open from search is not an outcome from the paper. One POST
+    per item per visit; the API is idempotent, so a re-open of a different item still records.
+  - `backend/app/curated/dev/outcomes.py` answers "for the last N editions, which features the
+    reader opened, with desk and weight" in one statement over `item_reads` and the stored
+    `composer_plan`. `summarise` is pure; the printout is counts and ids only.
+  - Tests: `frontend/src/lib/reader/openOutcome.test.ts` (one POST per item, none without an
+    edition, the article opens when the record cannot be written);
+    `frontend/src/routes/api/editions/[id]/reads/server.test.ts` (401 anonymous, 404 and 422
+    passthrough, 204, forwarded session/host/origin, no exception leaked);
+    `backend/tests/test_outcome_reads.py` (one open is exactly one row, a repeat writes none; the
+    dev read names the opened feature with its desk and weight); `test_curated_outcomes.py` (the
+    pure half); Playwright `frontend/src/routes/papers/edition.reads.e2e.ts` (opening a title from
+    the paper posts exactly one read and the stand-in API holds it; red proved by disabling the
+    call).
+  - **Not built, on purpose:** the **Memory** row in paper settings (ADR-0096 §4). The panel is a
+    settings-v5 surface and settings-v5 arrives with the DK0442 cutover, so the row waits for it.
+    The `DELETE` proxy it will call is shipped and tested here.
+
 ## Recall
 ### 2026-11-23T04:07:37+00:00 composition: RULE-006, INBOX, INBOX, INBOX, INBOX
 
@@ -158,6 +186,12 @@ passes on real stored editions.
 - `docs/adr/0096-the-paper-remembers-in-ids.md` — the design, status proposed.
 - `harness-local/agent-workflow/evidence/memory/handoff.md` — the mapping and its evidence.
 - `harness-local/inbox/oaknova.md` — the three owner questions and their recommendations.
+- Phase 5: `frontend/src/lib/api/reads.ts` (the browser's door: `markRead`, `forgetRead`),
+  `frontend/src/routes/api/editions/[id]/reads/` (POST and DELETE proxies plus their test),
+  `frontend/src/lib/reader/openOutcome.test.ts`, `frontend/src/routes/papers/edition.reads.e2e.ts`,
+  `frontend/tests/fake-api.mjs` (a `POST …/reads` handler and `__reads` so the e2e can read back
+  what was recorded), `backend/app/curated/dev/outcomes.py`,
+  `backend/tests/test_outcome_reads.py`, `backend/tests/test_curated_outcomes.py`.
 
 ## Claims
 
@@ -168,6 +202,10 @@ passes on real stored editions.
 | `item_reads` has no production writer | `grep -rn mark_read frontend/src` (only the generated client); `find frontend/src/routes/api -name +server.ts` (no reads route) | 1 reference, generated; 0 proxy routes | that no operator writes it by hand |
 | Two selector signals are dead | `backend/app/services/curated_compose.py:553` passes 2 of 4 `History` fields; `editor/signals.py:64-96` reads the other two | `continuity` and `rarity` return `0, None` for every item | whether the owner wants rarity at all |
 | No migration and no retention-registry change | the two new facts are JSON fields inside `editions.composer_plan`; nothing new references `item_versions` | 0 DDL changes, 0 registry changes; 2 matrix rows added to `docs/data-model.md` | that `item_reads` growth stays small at 100k editions |
+| The paper records an open, once per item per visit | `frontend/src/lib/reader/openOutcome.test.ts` (unit, red proved); `frontend/src/routes/papers/edition.reads.e2e.ts` (Playwright, red proved by disabling the call) | opening a title posts 1 call with the edition's id and the item's id; a re-open of the same item posts nothing; an edition with no id posts nothing | that a reader with JavaScript off records an open (they do not: the reader is client-only, and the paper is still readable) |
+| Another reader's edition is a 404, not a 403 | `reads/server.test.ts` (404/422 passthrough, 401 without a session); `backend/tests/test_reads.py::test_another_readers_edition_is_not_there` | the API's 404 reaches the browser unchanged; the route never invents a status | that a proxy cannot be used to enumerate another reader's edition ids (it answers 404 for every one it does not own) |
+| One open is exactly one `item_reads` row | `backend/tests/test_outcome_reads.py::test_one_open_writes_exactly_one_row_and_a_repeat_writes_none` | 1 row after the first call, still 1 after the repeat; the row names the right edition and item | that a later schema change keeps `ON CONFLICT DO NOTHING` (this pins the behaviour, not the DDL) |
+| The outcome read answers desk and weight from the stored plan | `test_outcome_reads.py::test_the_outcome_read_names_the_opened_feature_with_its_desk_and_weight`; `test_curated_outcomes.py` (pure half) | features in plan order with desk `read`/`watch`, weights 7/2, opened true/false from `item_reads` | that the e2e's fixture plan ids are production ids: `lead.json` names items with mockup ids (`d-reading-r1`), so the browser case proves the path, and the uuid the API requires is proved in the API's own tests |
 
 ## Blockers
 
@@ -175,6 +213,12 @@ passes on real stored editions.
   phase 1, not a blocker.
 - The owner's answers to the three questions (Q1 reach, Q2 control, Q3 writer) can change phase 4
   and phase 5's shape, not phase 1–3. Recommendations stand if none arrives.
+- Phase 5's **Memory** settings row is not built: it is a settings-v5 surface, and settings-v5
+  arrives with the DK0442 cutover. The `DELETE` proxy it will call is shipped and proved. No
+  reader-visible change is lost by waiting: nothing else on the panel exists yet.
+- `backend/app/curated/dev/outcomes.py` reads `editorial -> features[].weight` and
+  `editorial -> desks[].features`. If the contracts wave renames either, the read follows in the
+  same change; it is a query, not a stored copy.
 
 ## Terminal Status
 

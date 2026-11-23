@@ -140,6 +140,9 @@ export async function loadEdition(
 	edition.planUrl = planUrlFor(found.match.id, edition.composerVersion);
 	return {
 		slug,
+		// The id the reader records an open against (ADR-0096 §3c). The sample editions
+		// above have none: no API answers for them, so there is nothing to record.
+		editionId: found.match.id,
 		edition,
 		editions: found.newest.map((s) => editionLink(s)),
 		hasMore: found.hasMore,
