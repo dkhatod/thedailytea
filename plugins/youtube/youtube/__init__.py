@@ -168,9 +168,7 @@ def _config(config: dict[str, object]) -> Config | TypedFailure:
         or not 0 <= duration_limit <= MAX_LIMIT
     ):
         return TypedFailure("schema_violation", "config.duration_limit is out of range")
-    return Config(
-        link=link, limit=limit, api_key=key or None, duration_limit=duration_limit
-    )
+    return Config(link=link, limit=limit, api_key=key or None, duration_limit=duration_limit)
 
 
 # --- Fetch -----------------------------------------------------------------------
@@ -625,9 +623,7 @@ def parse_length(text: str) -> int | None:
 async def watch_length(ctx, video_id: str) -> tuple[int | None, str]:
     """(seconds, why not) for one video's watch page. The reason is a typed word, never content."""
     try:
-        response = await ctx.http.get(
-            f"{SITE}/watch?v={video_id}", headers={"Accept": "text/html"}
-        )
+        response = await ctx.http.get(f"{SITE}/watch?v={video_id}", headers={"Accept": "text/html"})
     except Exception as error:  # a plugin may not raise at the ingest for one row
         return None, type(error).__name__.lower()
     if response.status_code != 200:
@@ -747,6 +743,8 @@ def video_item(record: dict) -> Item:
         payload["published_at"] = published.isoformat()
     if record["channel_title"]:
         payload["author"] = record["channel_title"]
+        # The channel's own name, for the host to lift onto the source (ADR-0095 §2).
+        payload["source_name"] = record["channel_title"]
     thumb = best_thumbnail(record["thumbnails"])
     if thumb is not None:
         payload["image"] = {**thumb, "alt": f"Thumbnail of {title}"}

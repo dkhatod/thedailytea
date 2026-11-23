@@ -4,7 +4,7 @@ title: "one true source name and one alias"
 owner: "Dhruv Khatod"
 branch: ""
 base: "016d4002fb1f9d0c6466a237243dd3e1c6392cfd"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: READY_FOR_REVIEW
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-DK0450"]        # Clean lands the name rule in facts before this task moves it
 created: "2026-11-23"
@@ -148,7 +148,34 @@ accepts `docs/adr/0095-a-source-has-one-name.md`** (gated: plugin boundary and s
   three owner questions are in `harness-local/inbox/oaknova.md`; the Plan holds the most
   reversible answer to each. Handoff: `harness-local/agent-workflow/evidence/names/handoff.md`.
 
+- 2026-11-23 (Names1, phases 2 and 3; gated paths, ADR-0095 accepted):
+  1. **Phase 2, the plugin seam.** `feedparse` already wrote `payload.source_name` for RSS
+     and Atom (the ADR says so); the four fixtures that prove it are new, and the YouTube
+     plugin now writes the channel title under the same key. `SDK_VERSION` is 1.6.0 and
+     `docs/plugins.md` §2 carries the version history and §3 the key. Nothing else changed on
+     the plugin boundary: no new `FetchContext` member, no new SDK type.
+  2. **Phase 3, storage and the lift.** Revision `0023` adds `sources.stated_name` and
+     `sources.display_alias` with their two CHECKs and backfills the stated name from each
+     source's newest stored version. **`SourceRepository` is exactly at its 517-line budget**,
+     so the three name methods live in a new one-responsibility module,
+     `app/repositories/source_names.py` (`SourceNameRepository`: `get_name_parts`,
+     `set_stated_name`, `set_display_alias`), all `user_id`-scoped. No ceiling was raised and
+     no budget was rewritten. `services/ingest.py` lifts the first non-empty
+     `payload.source_name` of an accepted item on a run that is not a failure; a run that
+     states nothing leaves the last stated name alone.
+  3. Questions sent to the owner (no answer inside 10 minutes, most reversible option taken):
+     the new repository module above, and one further reading — `get_name_parts` returns
+     `{stated_name, display_alias}` only; the item's address stays the caller's, as §1 of the
+     ADR states. A manager who prefers the methods on `SourceRepository` must free ~30 lines
+     there first (extract another responsibility), or accept the new module.
+  4. `docs/schema.md` was regenerated from a database at head (`scripts/gen_schema_doc.py`),
+     which also picked up the already-merged 0021/0022 drift (`profile_sources.desk`,
+     `.treatment`, `sources_user_name_idx`, `items_source_created_idx`) that HEAD carried.
+
 ## Recall
+### 2026-11-23T04:13:38+00:00 plugins: INBOX, INBOX, INBOX, INBOX, INBOX
+### 2026-11-23T04:13:38+00:00 schema: INBOX, INBOX, INBOX, INBOX, INBOX
+### 2026-11-23T04:15:15+00:00 api: INBOX, INBOX, INBOX, INBOX, INBOX
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 - Not run yet: the implementation session runs `harness recall --domain plugins --for
@@ -156,8 +183,13 @@ accepts `docs/adr/0095-a-source-has-one-name.md`** (gated: plugin boundary and s
   before it starts phase 2.
 
 ## Artifacts
-- `docs/adr/0095-a-source-has-one-name.md` (proposed)
+- `docs/adr/0095-a-source-has-one-name.md` (accepted)
 - `harness-local/agent-workflow/evidence/names/handoff.md`
+- `harness-local/agent-workflow/evidence/names/phase23-handoff.md` (phases 2 and 3)
+- `backend/migrations/versions/20261123_0900_0023_source_names.py`
+- `backend/app/repositories/source_names.py`
+- `backend/tests/test_plugin_source_name.py`, `backend/tests/test_source_names_db.py`,
+  `backend/tests/test_migration_source_names.py`
 
 ## Claims
 
@@ -167,6 +199,13 @@ accepts `docs/adr/0095-a-source-has-one-name.md`** (gated: plugin boundary and s
 | The mapping is true to the code | `grep -n` at each file:line the ADR cites, in the four surfaces | every cited line exists and says what the ADR says | The corpus counts are Clean's probe, not re-run here |
 | The alias cannot eat prose | planned test: a body containing the alias, built from a hand-made `StoredVersion` | not run (no code) | The whole chrome rule set at the time of implementation |
 | Nothing was implemented | `git status --porcelain docs harness` | one new ADR and one new task file | — |
+| A stated name reaches the source from a plugin | `pytest backend/tests/test_plugin_source_name.py backend/tests/test_source_names_db.py -q` (the youtube case was red first) | 6 plugin cases and 8 lift/repository cases pass; the run lifts the first stated name | the other plugins state none, so nothing to lift |
+| The stated name survives a run that states nothing, and a failure | `test_source_names_db.py::test_a_run_that_states_no_name_leaves_the_last_one_alone` and `::test_a_failed_run_lifts_nothing` | last stated name kept; a typed failure writes nothing | a run whose items are all invalid (validation refuses them before the lift) |
+| Every name method is user-scoped | `test_source_names_db.py::test_another_users_source_is_not_found` | `NotFoundError` on all three, and the other user's row is unchanged | — |
+| The migration backfills the newest stated name and invents nothing | `pytest backend/tests/test_migration_source_names.py -q` on a scratch DB (upgrade 0022, seed, upgrade head) | `{stated: "The Verge", label_only: (None, None)}`; a whitespace-only payload states nothing | a source whose newest version is a same-instant tie (no column records append order) |
+| The CHECKs hold, and the downgrade undoes the columns | same file, real Postgres | empty/whitespace `stated_name` and a 61-char alias raise `IntegrityError`; 60 chars pass; downgrade to 0022 removes both columns | — |
+| The gate is clean for this diff | `ruff check`/`format`, `pyrefly check`, `lint-imports`, `scripts/check_sizes.py`, `gen_schema_doc.py --check`, `harness check --task TASK-DK0459 --fail-on-seam` | ruff clean, pyrefly 0 errors, 13 contracts kept, no size problem in my files, schema doc up to date, seam gate passes | `make verify-fast`/`verify-full` were not run (other lanes in the tree) |
+| The test database is at head | `alembic current` on `oak_test` before and after | `000000000023 (head)` both times; the snapshot and downgrade ran on scratch databases | — |
 
 ## Not proved
 

@@ -64,6 +64,17 @@ converter, and `http_failure` for feed status codes; SDK 1.3 adds
 Plugins import the SDK, never each other, so code two plugins need lives here
 (docs/adr/0043, 0044).
 
+The SDK version history, newest first. Every step is additive, so an existing
+manifest's `sdk = ">=1.0,<2.0"` still matches all of them:
+
+- **1.6.0** — `payload.source_name` (§3; ADR-0095 §2).
+- **1.5.0** — `ctx.scrape` and the typed recipe page (ADR-0069).
+- **1.4.0** — the `refused` failure kind: one more value in the closed set, not
+  a new member (ADR-0061).
+- **1.3.0** — `feedparse.with_body_html` (ADR-0044).
+- **1.2.0** — `app.plugins.feedparse` joined the SDK (ADR-0043).
+- **1.1.0** — the `ctx.render` member (ADR-0036).
+
 **First-party plugins.**
 
 - `rss` — any RSS / Atom feed.
@@ -119,6 +130,15 @@ populate it when the source provides the data — word count for text, duration
 in seconds for audio and video. The composer uses `length_hint` for pagination
 measurement; items without it are measured conservatively (see
 `docs/composition.md` §2 step 8).
+
+**`payload.source_name`** is the publisher's own words for itself: a feed's
+`channel`/`feed` `<title>`, or a YouTube channel's title (SDK 1.6.0, ADR-0095
+§2). A plugin that knows the name writes it on **every** item it returns; a
+plugin that does not states no name and writes no key. The key is additive, so
+every existing manifest's `>=1.0,<2.0` range still matches. The host lifts the
+first non-empty `source_name` of a successful run onto the source row
+(`sources.stated_name`), and every surface prints it as the source's name. A
+plugin never writes the row itself, and the host owns the lift.
 
 ### 3.2 A paywall claim
 

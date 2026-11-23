@@ -306,10 +306,13 @@ CREATE TABLE profile_sources (
     muted BOOLEAN DEFAULT false NOT NULL,
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     user_id UUID NOT NULL,
+    desk TEXT,
+    treatment TEXT,
     PRIMARY KEY (profile_id, source_id),
     CHECK ((alias ~ '^[a-z0-9][a-z0-9-]{0,31}$'::text)),
     CHECK (((priority >= 1) AND (priority <= 5))),
-    UNIQUE (profile_id, alias)
+    UNIQUE (profile_id, alias),
+    CHECK (((treatment IS NULL) OR (treatment = ANY (ARRAY['always_feature'::text, 'list_only'::text]))))
 );
 ALTER TABLE profile_sources ADD CONSTRAINT profile_sources_profile_id_user_fkey
   FOREIGN KEY (profile_id, user_id) REFERENCES profiles(id, user_id) ON DELETE CASCADE;
@@ -367,15 +370,20 @@ CREATE TABLE sources (
     catalog_ref TEXT,
     created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    stated_name TEXT,
+    display_alias TEXT,
     PRIMARY KEY (id),
     CHECK ((jsonb_typeof(config) = 'object'::text)),
+    CHECK (((display_alias IS NULL) OR ((btrim(display_alias) <> ''::text) AND (length(display_alias) <= 60)))),
     UNIQUE (id, user_id),
-    CHECK ((name <> ''::text))
+    CHECK ((name <> ''::text)),
+    CHECK (((stated_name IS NULL) OR (btrim(stated_name) <> ''::text)))
 );
 ALTER TABLE sources ADD CONSTRAINT sources_user_id_fkey
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT;
 CREATE UNIQUE INDEX sources_config_hash_uq ON sources USING btree (user_id, plugin_id, config_hash);
 CREATE INDEX sources_user_id_idx ON sources USING btree (user_id);
+CREATE INDEX sources_user_name_idx ON sources USING btree (user_id, lower(name), id);
 ```
 
 ``` sql
@@ -436,6 +444,7 @@ CREATE TABLE items (
 );
 ALTER TABLE items ADD CONSTRAINT items_source_id_user_fkey
   FOREIGN KEY (source_id, user_id) REFERENCES sources(id, user_id) ON DELETE RESTRICT;
+CREATE INDEX items_source_created_idx ON items USING btree (source_id, created_at DESC);
 CREATE INDEX items_user_id_idx ON items USING btree (user_id);
 ```
 

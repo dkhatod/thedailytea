@@ -32,6 +32,7 @@ from app.fetch.scrape import ScrapeError, ScrapeService
 from app.plugins.host import LoadedPlugin
 from app.plugins.sdk import RenderedPage, ScrapedPage, ScrapeRecipe, TypedFailure
 from app.repositories.pool import PoolRepository
+from app.repositories.source_names import SourceNameRepository
 from app.repositories.sources import SourceRepository
 from app.services.clock import utcnow
 from app.services.ingest_store import store_batch, version_row
@@ -170,6 +171,17 @@ def _declared(raw: dict[str, Any], produces: set[str]) -> bool:
     return f"{raw.get('type')}@{raw.get('schema_version')}" in produces
 
 
+def _stated_name(raw: dict[str, Any]) -> str | None:
+    """The publisher's own name on an item, or `None` (ADR-0095 §2).
+
+    A plugin states its name as `payload.source_name`; a non-string or blank
+    value is not a name, and a plugin that states nothing writes no key.
+    """
+    payload = raw.get("payload")
+    name = payload.get("source_name") if isinstance(payload, dict) else None
+    return name.strip() if isinstance(name, str) and name.strip() else None
+
+
 async def _save_plugin_state(
     sources: SourceRepository, source_id: uuid.UUID, state: dict[str, object]
 ) -> None:
@@ -202,6 +214,7 @@ async def run_ingest(
     `auth_required` without calling the plugin.
     """
     sources = SourceRepository(session, user_id=user_id)
+    names = SourceNameRepository(session, user_id=user_id)
     pool = PoolRepository(session, user_id=user_id)
     source = await sources.get(source_id)
     plugin_state = await sources.get_plugin_state(source_id)
@@ -249,6 +262,7 @@ async def run_ingest(
         # The per-item semantics (validity, first-wins dedupe, version diff) are unchanged.
         rows: list[dict[str, Any]] = []
         external_ids: set[str] = set()
+        stated_name: str | None = None
         pictures = budget_for(http)
         desk = desk_for(http)
         declared = set(plugin.manifest.produces) if plugin is not None else set()
@@ -262,7 +276,12 @@ async def run_ingest(
                 continue  # the feed listed the same entry twice
             external_ids.add(external_id)
             rows.append(version_row(raw))
+            if stated_name is None:
+                stated_name = _stated_name(raw)
         new = await store_batch(pool, source_id, rows, fetched_at, pictures, desk)
+        # The host owns the row: the run's first stated name refreshes the source's.
+        if stated_name is not None:
+            await names.set_stated_name(source_id=source_id, stated_name=stated_name)
         decodes = desk.stats()["decodes"]
         status = "partial" if invalid else "ok"
 
