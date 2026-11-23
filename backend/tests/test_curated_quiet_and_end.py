@@ -112,13 +112,17 @@ def test_a_quiet_contents_has_no_unmeasured_hole_and_states_its_day(frame_id: st
 def test_the_end_mark_stands_at_the_page_s_foot_with_its_field_stated(frame_id: str) -> None:
     """The close is a ritual at the page's foot: the field above the mark is measured."""
     frame = _frame(frame_id)
-    box = inset(STYLE, frame, "body")
     failures: list[str] = []
     for name, plan, by_id in _days():
         if name != HEAVY:
             continue
         composed = compose(style=STYLE, plan=plan, facts=by_id, frame_id=frame_id)
         last = composed.pages[-1]
+        # The close uses the foot of the page it prints on. A panel too tall for the last
+        # body page takes its own back cover, whose inset has a different foot.
+        box = inset(STYLE, frame, "back-cover" if last.role == "back-cover" else "body")
+        if last.role == "back-cover":
+            assert any(move.code == "fit.end_panel_takes_its_own_page" for move in last.fit)
         mark = next(
             primitive
             for primitive in last.primitives
@@ -198,13 +202,13 @@ def test_the_end_page_prints_the_goodbye_above_the_mark_with_its_field(frame_id:
     from app.curated.flow.furniture.end import END_MARK_GAP_PX
 
     frame = _frame(frame_id)
-    box = inset(STYLE, frame, "body")
     sentence = "See you Monday. The desks open at seven."
     for name, plan, by_id in _days():
         if name != HEAVY:
             continue
         composed = compose(style=STYLE, plan=plan, facts=by_id, frame_id=frame_id, goodbye=sentence)
         last = composed.pages[-1]
+        box = inset(STYLE, frame, "back-cover" if last.role == "back-cover" else "body")
         words = [
             (primitive, " ".join(line.text for line in primitive.lines))
             for primitive in last.primitives

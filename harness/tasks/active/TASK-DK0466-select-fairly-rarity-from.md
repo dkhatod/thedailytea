@@ -4,7 +4,7 @@ title: "Select fairly: rarity from pool dates, penalties that persist, no Short 
 owner: "Dhruv Khatod"
 branch: ""
 base: "26e1e9e4375919f3d1da61b4d28a7afab9068395"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: NOT_STARTED
+status: READY_FOR_REVIEW
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: ["TASK-DK0449"]        # e.g. ["TASK-041"]
 created: "2026-11-23"
@@ -57,17 +57,18 @@ Paper memory (DK0464), the per-source cap and your shows (DK0465), commerce clas
 5. More names lost sources by voice, then a 'Quiet:' line listing every silent source.
 6. A Judge survival-by-source check.
 Order: after Ledger9 (DK0449) commits, because it owns `desk_plan.py`.
-3.
+FairFinish follow-through (23 Nov): (7) red-first guard for a card whose only picture is already drawn, so `box_of` never takes an empty list; (8) add `Placement.net_weight` and compare cross-desk offers by net, with a red-first test for both; (9) re-pin the six cover fronts and four corpus measures to the Fair selection, each with one traced cause; align the picture-cover test with the rule that a refused picture takes the type cover.
 
 ## Progress
-- <date>: <what happened, what was decided>
+- 23 Nov: Fair landed rarity, persistent penalties and substance. FairFinish landed the empty-card guard and net offer comparison; all three new tests were red before the fixes. Pinned corpus values moved from one cause: the new feature sets on the two 16 Nov days. Re-pinned with that cause; all named gates pass.
 
 ## Recall
 <!-- `harness recall --domain D --for TASK-DK0001` appends one `### ` line per domain.
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- <PR URL, migration files, ADR links>
+- Patch: `harness-local/agent-workflow/evidence/fair/patch.diff` against 78534dfa.
+- Evidence: `harness-local/agent-workflow/evidence/fair/` (survival, fronts, pins and probe logs).
 
 ## Claims
 <!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even
@@ -77,7 +78,10 @@ Order: after Ledger9 (DK0449) commits, because it owns `desk_plan.py`.
 
 | claim | probe | result | not proved |
 |---|---|---|---|
-| <one sentence a reader would recognise> | `<exact command>` or `path/to/artifact.json` -> `<field>` | <the number or the pass count> | <what this does not cover> |
+| A second card for one picture prints no empty box. | `uv run pytest backend/tests/test_curated_fair_finish.py -q` | 3 passed; the card test raised IndexError before the guard | Other empty-card sources beyond a duplicate picture |
+| Cross-desk offers compare unclamped nets. | same test, plus `evidence/fair/fronts-before.json` vs `fronts-after.json` | Both net tests red before the change; 18 composed plans byte-identical after it | No corpus day produces a negative-net winning offer, so the corpus cannot show the change |
+| The edited days still pass every pinned corpus check. | `uv run pytest backend/tests/test_curated_variety.py backend/tests/test_curated_covers.py backend/tests/test_curated_editors_read.py backend/tests/test_curated_editors_read_corpus.py -q` | 67 passed, 5 xfailed; eight front hashes and four distances re-pinned with one traced cause | Sealed days are not touched; two owner verdict skips remain |
+| Platformer, Veritasium and Blackbird Spyplane now reach a front. | `evidence/fair/survival-final-clean2.json` -> `by_source` | 0/1, 0/1, 0/8 -> 1/1, 1/1, 1/8 on live-2026-11-16-desks; hnrss 6 -> 4 on live and fullstory | Open corpus only; the answer key for a Judge verdict is absent |
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran
@@ -96,10 +100,10 @@ Order: after Ledger9 (DK0449) commits, because it owns `desk_plan.py`.
 - none
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
-- **PR:**
-- **Merge commit:**
+- **Current state:** patch delivered; manager owns the status change.
+- **Next action:** merge the patch into the moving HEAD and re-run the full gate once.
+- **PR:** not opened by this lane.
+- **Merge commit:** none yet.
 
 ## Verification
 

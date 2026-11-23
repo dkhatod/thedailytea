@@ -15,7 +15,7 @@ import pytest
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import DeskPlan, EditorialPlan, RundownGroup
-from app.curated.contracts.facts import ItemFacts, Picture
+from app.curated.contracts.facts import ItemFacts, Picture, has_still
 from app.curated.dev.review import CORPUS, real_day_plans
 from app.curated.flow.book import compose, cuts_for, desk_pages
 from app.curated.flow.furniture.cover import cover_page
@@ -306,17 +306,20 @@ def test_the_phone_quiet_lead_uses_its_own_type_step() -> None:
 # r11 Clean: chrome-only edits moved live cover page numbers and read minutes (a4 + phone).
 # ADR-0088 a10 §1/§14.4: the front now prints settled costs (live a4 44 -> 29.25 min,
 # heavy 14 -> 11.75), item lengths and a separately keyed desk room, so these hashes move.
-# r11 Minutes (23 Nov): owner ruling 997361cc and §6d change the same front text again —
-# quarter glyphs replace decimals and the masthead spells the reading minutes from
-# `edition.read`. No layout rule changed in this lane; only the printed words and their
-# measured text widths move. Re-captured from the four real days, once, after that change.
+# Geometry and order are unchanged; only the numbers and their labels differ.
+#: DK0466 (FairFinish): one cause moves six fronts, not their geometry or their section list.
+#: Fair's rarity and persistent-penalty selection changes which items each desk features and
+#: their order (item ids in evidence/fair/fronts-diff.md), so cover and contents carry new
+#: titles, page numbers and read-promises. Watching's two fronts do not move.
+#: DK0468 Minutes (23 Nov) also moves all eight: quarter glyphs replace decimals and the
+#: masthead spells the reading minutes from `edition.read` (printed words and widths only).
 UNTOUCHED_FRONT = {
-    "fullstory-2026-11-16-desks/a4": "8a73e70259f35cc9",
-    "fullstory-2026-11-16-desks/phone": "a0c3d4966c5c8e18",
-    "heavy-2026-11-14-desks/a4": "431a11c5d8009d91",
-    "heavy-2026-11-14-desks/phone": "cb0a92112dbefce3",
-    "live-2026-11-16-desks/a4": "d3aa759d2f9131ec",
-    "live-2026-11-16-desks/phone": "2f006ecdaac2af14",
+    "fullstory-2026-11-16-desks/a4": "8f46333ebc88d2e8",
+    "fullstory-2026-11-16-desks/phone": "3702870606429bf7",
+    "heavy-2026-11-14-desks/a4": "2aca3dfaf2d989e1",
+    "heavy-2026-11-14-desks/phone": "3f0be1eaecbfc65f",
+    "live-2026-11-16-desks/a4": "6cb911a464f082fb",
+    "live-2026-11-16-desks/phone": "e084b3e91aff9118",
     "watching-2026-11-15-desks/a4": "2258fb17d89534d1",
     "watching-2026-11-15-desks/phone": "2f6a1347ae483e68",
 }
@@ -486,17 +489,27 @@ def test_every_real_day_gets_the_cover_its_shape_chooses() -> None:
 
 @pytest.mark.skipif(not CORPUS.is_dir(), reason=CORPUS_MARK)
 def test_a_real_days_picture_lead_chooses_the_picture_cover() -> None:
-    """Where a corpus day's lead picture can dominate, the picture cover is the rule's answer."""
+    """A printable lead picture takes a picture cover; a refused one never takes a plate."""
     from app.curated.dev.review import _real_days
     from app.curated.facts.pictures import can_dominate
 
     picks = []
+    refused = []
     for name, plan, pool in _real_days():
         facts = {item.item_id: item for item in pool}
         lead = facts.get(plan.lead or "")
-        if lead is None or lead.picture is None or not can_dominate(lead.picture):
+        if lead is None or lead.picture is None:
             continue
-        picks.append((name, choose_cover(plan, facts).name))
+        # The cover asks two facts of a lead's picture: it dominates and it paints. A large
+        # picture the pipeline refused as a beacon earns the type cover, never a plate.
+        printed = has_still(lead) and can_dominate(lead.picture)
+        choice = choose_cover(plan, facts).name
+        if printed:
+            picks.append((name, choice))
+        else:
+            refused.append((name, choice))
+    assert refused, "no corpus lead has a picture the cover refuses to print"
+    assert all(choice != "picture-lead" for _day, choice in refused), refused
     assert all(
         name in ("picture-lead", "video-lead", "briefing", "sections") for _day, name in picks
-    )
+    ), picks

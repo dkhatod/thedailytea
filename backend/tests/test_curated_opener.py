@@ -186,14 +186,35 @@ def test_no_desk_page_prints_ink_past_the_content_foot(frame_id: str) -> None:
 
 
 def test_the_phone_lead_body_stays_above_the_folio() -> None:
-    """Live phone p03's first preview line never prints across the running folio."""
+    """The live lead's first preview never prints across the running folio.
+
+    Fair made the lead long, so its preview moved off the phone's front grid onto the lead's
+    own opener (§5a: preview to an honest break, then jump to the back). The invariant is the
+    line's place, not the page it landed on: find the lead by the item the cover prints and
+    read the first page that previews it. A missing preview or a line in the folio fails here.
+    """
     bundle = build_real_bundles().get("live-2026-11-16-desks")
     if bundle is None:
         pytest.skip("the captured corpus is not in this checkout")
     drawn = next(one for one in bundle["frames"] if one["frame"]["frame_id"] == "phone")
-    page = next(one for one in drawn["plan"]["pages"] if one["n"] == 3)
-    lines = [one for one in page["primitives"] if one.get("role") == "body"]
-    assert lines, "the lead's first preview line is missing"
+    plan = drawn["plan"]
+    cover = next(one for one in plan["pages"] if one["n"] == 1)
+    lead_id = next(one["item_id"] for one in cover["primitives"] if one.get("item_id"))
+    openers = [
+        one
+        for one in plan["pages"]
+        if any(
+            part.get("role") == "body" and part.get("item_id") == lead_id
+            for part in one["primitives"]
+        )
+    ]
+    assert openers, "the lead's first preview line is missing"
+    page = openers[0]
+    lines = [
+        one
+        for one in page["primitives"]
+        if one.get("role") == "body" and one.get("item_id") == lead_id
+    ]
     bottom = drawn["frame"]["height_px"] - drawn["frame"]["margin_bottom_px"]
     deepest = max(one["y_px"] + one["h_px"] for one in lines)
     assert deepest <= bottom, (
@@ -204,7 +225,7 @@ def test_the_phone_lead_body_stays_above_the_folio() -> None:
             line["text"]
             for part in page["primitives"]
             if part.get("role") == role
-            for line in part["lines"]
+            for line in part.get("lines", [])
         )
         for role in ("title", "deck")
     }
@@ -213,9 +234,9 @@ def test_the_phone_lead_body_stays_above_the_folio() -> None:
         for name, _plan, pool in real_day_plans()
         if name == "live-2026-11-16-desks"
         for item in pool
-        if item.title == printed["title"].replace("- ", "-")
+        if item.item_id == lead_id
     )
     # A line break after a hyphen adds a space the source did not state.
-    drawn = {role: text.replace("- ", "-") for role, text in printed.items()}
-    assert drawn["title"] == source.title, "the head must keep its own title"
-    assert drawn["deck"] == source.deck, "the head must keep every word of its own deck"
+    words = {role: text.replace("- ", "-") for role, text in printed.items()}
+    assert words["title"] == source.title, "the head must keep its own title"
+    assert words["deck"] == (source.deck or ""), "the head must keep every word of its own deck"

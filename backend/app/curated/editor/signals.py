@@ -23,7 +23,9 @@ design §3 makes an anti-goal.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import date
+from itertools import pairwise
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import ItemFacts
@@ -82,17 +84,46 @@ def continuity(item: ItemFacts, edition: Edition, remaining: int) -> tuple[int, 
 def rarity(item: ItemFacts, edition: Edition, remaining: int) -> tuple[int, Reason | None]:
     """A source that rarely publishes, when the paper has measured how rarely.
 
-    One day's pool cannot state a cadence: a source with one item looks rare
-    whether it publishes daily or yearly. So the fact comes from the history, and
-    without it the signal is silent (design §3, no invented text).
+    The cadence is a measured number, never a guess (design §3). The day's own pool
+    states it from the dates its items carry (ADR-0088 a10 §6d), and the paper's
+    memory overrides it once it has a longer record (ADR-0096) — the same signal and
+    the same reason code either way. A source with fewer than two publication days
+    states no interval, so the signal is silent rather than inventing one.
     """
     del remaining
     cadence = edition.history.source_cadence.get(item.source_id)
+    if cadence is None:
+        cadence = pool_cadence(edition.pool).get(item.source_id)
     if cadence is None:
         return 0, None
     return POINTS["rarity"], _signal(
         "rarity", who=item.outlet or item.creator.name, every=cadence_words(cadence)
     )
+
+
+def pool_cadence(pool: Sequence[ItemFacts]) -> dict[str, int]:
+    """Each source's publishing cadence, in days, from the dates already in the pool.
+
+    The cadence is the **median interval between the distinct days** a source
+    published in the pool (ADR-0088 a10 §6d). Distinct days, because twelve posts on
+    one day measure no interval between days; an even number of intervals takes the
+    upper of the two middle ones, so the stated cadence is always a real interval
+    rather than an invented average. A source with one day, or none, states nothing
+    and is absent from the answer.
+    """
+    days: dict[str, list[date]] = {}
+    for item in pool:
+        if item.when is None:
+            continue
+        days.setdefault(item.source_id, []).append(item.when.at.date())
+    cadence: dict[str, int] = {}
+    for source_id, published in days.items():
+        unique = sorted(set(published))
+        if len(unique) < 2:
+            continue
+        gaps = sorted((later - earlier).days for earlier, later in pairwise(unique))
+        cadence[source_id] = gaps[len(gaps) // 2]
+    return cadence
 
 
 def freshness(item: ItemFacts, edition: Edition, remaining: int) -> tuple[int, Reason | None]:

@@ -34,7 +34,7 @@ from .order import (
     rundown,
     totals,
 )
-from .select import notice_cap, select
+from .select import notice_cap, select, variety_penalties
 from .types import EditError, Edition, Placement
 
 DESK_META: dict[
@@ -48,6 +48,11 @@ DESK_META: dict[
     "more": ("More", "digest"),
 }
 READING_DESKS = ("news", "long_reads")
+
+
+def _best_offer(offers: Sequence[tuple[str, Placement]]) -> tuple[str, Placement]:
+    """The desk whose offer the paper values most, variety penalties included."""
+    return max(offers, key=lambda offer: (offer[1].net_weight, offer[1].item.item_id))
 
 
 def _select_desks(
@@ -94,7 +99,12 @@ def _select_desks(
         candidates = [
             i for i in edition.pool if membership[i.item_id] == desk and i.item_id != lead_id
         ]
-        selected = select(replace(edition, pool=candidates), budget=budget, fallback=False)
+        selected = select(
+            replace(edition, pool=candidates),
+            budget=budget,
+            fallback=False,
+            penalties=variety_penalties(chosen, candidates),
+        )
         chosen.extend(selected)
         spent[desk] += sum(
             read_cost(
@@ -120,7 +130,12 @@ def _select_desks(
             pool = [
                 i for i in edition.pool if membership[i.item_id] == desk and i.item_id not in used
             ]
-            options = select(replace(edition, pool=pool), budget=budget, fallback=False)
+            options = select(
+                replace(edition, pool=pool),
+                budget=budget,
+                fallback=False,
+                penalties=variety_penalties(chosen, pool),
+            )
             if options and (
                 options[0].mode != "notice"
                 or sum(p.mode == "notice" for p in chosen) < notice_cap(edition)
@@ -128,7 +143,7 @@ def _select_desks(
                 offers.append((desk, options[0]))
         if not offers:
             break
-        desk, placement = max(offers, key=lambda offer: (offer[1].weight, offer[1].item.item_id))
+        desk, placement = _best_offer(offers)
         cost = read_cost(
             placement.item,
             placement.mode,

@@ -76,7 +76,7 @@ class Edition:
 
 @dataclass(frozen=True)
 class Placement:
-    """One feature: the item, the mode it prints in, its weight and its reasons.
+    """One feature: the item, its mode, its clamped and net scores, and its reasons.
 
     This is the selector's whole output (design §7.3). The reading order, the
     pairings and the rundown read only this, so a decision model that returns it
@@ -87,3 +87,6 @@ class Placement:
     mode: Mode
     weight: int
     reasons: tuple[Reason, ...]
+    #: The unclamped score. A penalty may put it below zero while `weight` stays a valid
+    #: contract value; the pooled desk loop compares offers by this number (a10 §6d).
+    net_weight: int

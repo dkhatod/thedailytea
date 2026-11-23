@@ -94,6 +94,9 @@ def test_a_matrix_is_symmetric_and_diagonal() -> None:
 
 #: The fixture editions, as this tree composes them: page count, the cover's lead kind,
 #: whether page 1 draws a picture, its block ids, and every page's `role:section` label.
+#: r11 FairLand: the end panel now keeps its stated foot air; a panel too tall for the last
+#: body page takes its own back cover. days-quiet (2 -> 3) and material-weekend (8 -> 9) gain
+#: that closing page; no cover or body label moves. Probe: evidence/fair/probe-variety.log.
 FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
     "days-heavy": (
         10,
@@ -127,7 +130,13 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
             "back-cover:end",
         ),
     ),
-    "days-quiet": (2, "title", False, ("cover:quiet",), ("cover:cover", "body:lead")),
+    "days-quiet": (
+        3,
+        "title",
+        False,
+        ("cover:quiet",),
+        ("cover:cover", "body:lead", "back-cover:end"),
+    ),
     "days-quiet-rundown": (
         2,
         "heading",
@@ -166,7 +175,7 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
         ("cover:cover", "body:lead", "body", "back-cover:end"),
     ),
     "material-weekend": (
-        8,
+        9,
         "heading",
         True,
         ("cover-lead", "cover:list"),
@@ -179,6 +188,7 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
             "body:notices",
             "body:album",
             "body:notices",
+            "back-cover:end",
         ),
     ),
 }
@@ -189,6 +199,13 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
 #: DK0463 (CleanTrace, 23 Nov): the person_panel rule removes publisher author boxes from 13
 #: Verge items, so their lengths shrink: fullstory 0.404 -> 0.340 (47 p, 16 pictures), live
 #: 0.452 -> 0.419 (31 p, 13), watching-fullstory 0.654 -> 0.668, fullstory-live 0.405 -> 0.418.
+#: DK0466 (FairFinish, 23 Nov): one cause moves the 16th's two days. Rarity from pool dates
+#: and penalties that persist change their feature sets (ids in evidence/fair/fronts-diff.md):
+#: fullstory 47 -> 50 pages, 16 -> 26 picture pages, and its lead becomes an item whose large
+#: picture is refused as a beacon, so the cover reads type-only with no plate; live 31 -> 49
+#: pages, 13 -> 26 picture pages. The other four days do not move.
+#: r11 FairLand: the end-foot fix gives live's full close its own back cover, 49 -> 50 pages
+#: with the same 26 picture pages (share 0.531 -> 0.52). The other five days do not move.
 REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
     "quiet-2026-11-10": (2, "title", False, ("cover:quiet",), 0.5),
     "nopictures-2026-11-13": (3, "heading", False, ("cover:rundown",), 0.0),
@@ -200,14 +217,15 @@ REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
         ("cover-lead-video", "pairing", "cover:list"),
         0.667,
     ),
-    "fullstory-2026-11-16": (47, "heading", True, ("cover-lead", "cover:list"), 0.3404255319148936),
-    "live-2026-11-16": (31, "none", False, ("cover:briefing", "cover:list"), 0.41935483870967744),
+    "fullstory-2026-11-16": (50, "heading", False, ("cover-lead-type", "cover:list"), 0.52),
+    "live-2026-11-16": (50, "none", False, ("cover:briefing", "cover:list"), 0.52),
 }
 
 #: The mean distance of every fixture pair: one number for "how alike are our fixtures".
 #: Re-pinned 19 November (r9, owner's quiet-cover ruling 84a12aa7): the quiet covers lost
 #: their picks list, and the fixture pairs' mean moves 0.554 -> 0.5564 with their new shape.
-FIXTURE_MEAN_PAIR = 0.5564
+#: r11 FairLand: two fixture back covers move the mean 0.5564 -> 0.5473.
+FIXTURE_MEAN_PAIR = 0.5473
 
 #: Source-chrome refusal removes proven furniture; the exhibit register adds keyed rows.
 #: Each private day against the next one captured, in day order, and the mean of them.
@@ -218,16 +236,17 @@ FIXTURE_MEAN_PAIR = 0.5564
 #: heavy-watching 0.687, nopix-heavy 0.818, fullstory-live 0.397, morning-weekend 0.68.
 # r11 Clean: chrome removal freed a fullstory picture on page 12; its share and both
 # distances that use it move with that one field.
-#: Re-pinned 23 November (DK0468 Minutes, owner: an item under a quarter-minute prints no
-#: length): those rundown rows lose their length primitive, so 'rundown:read' falls by about
-#: a quarter on the four real days with rundowns (live 98 -> 74) and each pair moves 1-3 thousandths.
+#: DK0466 (FairFinish): Fair's new feature set moves watching-fullstory 0.668 -> 0.691;
+#: the mean follows 0.6972 -> 0.703. Cause and item ids: evidence/fair/fronts-diff.md.
+#: DK0468 Minutes (23 Nov): rundown rows under a quarter-minute print no length (rundown:read live 98 -> 74), which moves three pairs 1-3 thousandths on top of Fair's change.
+#: r11 FairLand: the live close's own back cover moves its two distances; the mean follows.
 CONSECUTIVE = {
     ("quiet-2026-11-10", "nopictures-2026-11-13"): 0.612,
     ("nopictures-2026-11-13", "heavy-2026-11-14"): 0.819,
-    ("heavy-2026-11-14", "watching-2026-11-15"): 0.686,
-    ("watching-2026-11-15", "fullstory-2026-11-16"): 0.666,
+    ("heavy-2026-11-14", "watching-2026-11-15"): 0.687,
+    ("watching-2026-11-15", "fullstory-2026-11-16"): 0.691,
 }
-CONSECUTIVE_MEAN = 0.6958
+CONSECUTIVE_MEAN = 0.7023
 
 #: Source-chrome refusal changes fullstory's distances from watching and live.
 #: Named pairs from the matrix, so a shift in one part of the corpus is named.
@@ -240,12 +259,15 @@ CONSECUTIVE_MEAN = 0.6958
 #: and 0.682 -> 0.681.
 # ADR-0088 a10 §1: item lengths and desk tails print the ledger's settled cost, so one
 # measured pair moves from 0.401 to 0.405; the other pairs and their order are unchanged.
-#: DK0468 (23 Nov): live's rundown rows under a quarter-minute drop their length (rundown:read 98 -> 74), so fullstory-live 0.418 -> 0.415 and quiet-watching 0.49 -> 0.483 (watching 30 -> 23).
+#: DK0466 (FairFinish): the same two feature sets make fullstory and live read more alike
+#: (0.418 -> 0.198) and push watching-fullstory apart (0.668 -> 0.691); no other pair moves.
+#: DK0468 Minutes: quiet-watching 0.49 -> 0.483 (watching's rundown:read 30 -> 23); fullstory-live 0.198 -> 0.196.
+#: r11 FairLand: the two back-cover pairs move with their new closing pages.
 PAIRS = {
     ("days-heavy", "days-reading"): 0.429,
-    ("material-morning", "material-weekend"): 0.68,
+    ("material-morning", "material-weekend"): 0.659,
     ("quiet-2026-11-10", "watching-2026-11-15"): 0.483,
-    ("fullstory-2026-11-16", "live-2026-11-16"): 0.415,
+    ("fullstory-2026-11-16", "live-2026-11-16"): 0.194,
 }
 
 
@@ -319,7 +341,7 @@ def test_the_sameness_baseline_holds_for_the_fixtures(measured: tuple[Composed, 
     assert len(covers) == 6, covers
     pages = [label for reading in readings.values() for label in reading.page_labels]
     assert pages.count("body") == 4, pages
-    assert len(pages) == 45
+    assert len(pages) == 47
 
 
 def test_the_fixture_pairs_are_as_different_as_they_are_today(

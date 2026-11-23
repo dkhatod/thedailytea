@@ -448,13 +448,13 @@ def _card_of(state: Built, item: ItemFacts, block_name: str, *, length: bool = T
         state.column_width,
         state.cuts,
     )
-    if not parts:
-        return []
     # A card whose picture is already on a page prints its words alone (the owner's rule, 17
     # November): the card of the second item to carry one file is not a second picture.
     parts = [
         part for part in parts if part.type != "picture" or src_key(part.src) not in state.drawn
     ]
+    if not parts:
+        return []
     record_drawn(state, parts)
     keep = column_rule(style, "title_block").keep_with
     # No item id on the card: the browser's card is the feature's words, not a block or a

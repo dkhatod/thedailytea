@@ -24,7 +24,7 @@ from .errors import FlowError
 from .furniture import contents_pages, cover_holds_pairing, cover_page, end_panel
 from .furniture.contents import contents_page_count
 from .furniture.covers import choose_cover, cover_shape, family_reason, is_quiet_day, lead_family
-from .furniture.end import Panel
+from .furniture.end import END_FOOT_AIR_PX, Panel
 from .furniture.head import folio, head, inset
 from .pieces import length_label, pictures_of, src_key
 from .plan import Edition, page_plan
@@ -493,13 +493,14 @@ def _panel_that_fits(
     """The panel that stands in the room the last page leaves, or None for the back cover.
 
     `flow.js` measures the panel and compares it with the room; a style states the room each
-    form needs, so the smallest form is tried when the one the room allows turns out taller
-    than the room (`Page.finding` is where a page says what it could not do, and a panel 200 px
+    form needs, so the smallest form is tried when the allowed one is taller (a panel 200 px
     over the foot is not something a reader should ever see).
     """
     for ask in (room, _least_room(style)):
         panel = end_panel(style, plan, facts, cuts, frame, room_px=ask, goodbye=goodbye)
-        if panel.height_px <= room:
+        # The mark stands at the panel's foot: a panel that fills the room leaves only a few
+        # pixels of air (7 px on Fair's a4 live day), so a taller one takes the back cover.
+        if panel.height_px <= room - END_FOOT_AIR_PX:
             return panel
     return None
 

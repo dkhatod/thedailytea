@@ -15,6 +15,7 @@ stays in the rundown.
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping, Sequence
 
 from app.curated.contracts.common import Mode
 from app.curated.contracts.facts import ItemFacts
@@ -70,7 +71,11 @@ def eligible(item: ItemFacts, edition: Edition) -> bool:
 
 
 def select(
-    edition: Edition, *, budget: int | None = None, fallback: bool = True
+    edition: Edition,
+    *,
+    budget: int | None = None,
+    fallback: bool = True,
+    penalties: Mapping[str, int] | None = None,
 ) -> list[Placement]:
     """The features, in the order the selector picked them, each with its weight.
 
@@ -82,6 +87,10 @@ def select(
     An empty list is a real answer: it says the day has nothing the paper may
     feature, and the plan then states a **rundown edition** — a cover and every
     item as a row (owner, 16 November 2026, plan §8.0).
+
+    `penalties` seeds the variety score with picks already made elsewhere, so the
+    desk loop remembers what the lead and earlier desks took instead of starting
+    from zero (ADR-0088 a10 §6d). It is not mutated.
 
     `fallback` says whether `_one_brief` may give a day of briefs its one feature. Only
     the whole day's selection may: a desk, and each offer the pooled loop makes, must be
@@ -99,7 +108,7 @@ def select(
         and (edition.source_desks is None or item.text_extent != "excerpt")
     ]
     chosen: list[Placement] = []
-    penalties: dict[str, int] = {}
+    carried = dict(penalties or {})
     remaining = sitting
     readings, notices = 0, 0
     while candidates:
@@ -107,22 +116,24 @@ def select(
             candidates,
             edition,
             remaining,
-            penalties,
+            carried,
             readings=readings,
             notices=notices,
         )
         if best is None:
             break
-        item, weight, reasons = best
+        item, net, weight, reasons = best
         mode = mode_of(item, edition.preset, remaining_minutes=remaining)
-        chosen.append(Placement(item=item, mode=mode, weight=weight, reasons=tuple(reasons)))
+        chosen.append(
+            Placement(item=item, mode=mode, weight=weight, net_weight=net, reasons=tuple(reasons))
+        )
         if mode == "notice":
             notices += 1
         else:
             readings += 1
             remaining -= read_cost(item, mode)
         candidates = [c for c in candidates if c.item_id != item.item_id]
-        _lower_scores(candidates, item, penalties)
+        _lower_scores(candidates, item, carried)
     if not chosen and fallback:
         chosen = _one_brief(edition, sitting)
     return chosen
@@ -170,7 +181,9 @@ def _one_brief(edition: Edition, sitting: int) -> list[Placement]:
     mode = mode_of(item, edition.preset, remaining_minutes=sitting)
     if edition.source_desks is not None and read_cost(item, mode) > sitting:
         return []
-    return [Placement(item=item, mode=mode, weight=weight, reasons=tuple(reasons))]
+    return [
+        Placement(item=item, mode=mode, weight=weight, net_weight=weight, reasons=tuple(reasons))
+    ]
 
 
 def _best(
@@ -181,15 +194,22 @@ def _best(
     *,
     readings: int,
     notices: int,
-) -> tuple[ItemFacts, int, list] | None:
-    """The highest-scoring candidate both quotas and the sitting still have room for."""
-    best: tuple[ItemFacts, int, list] | None = None
+) -> tuple[ItemFacts, int, int, list] | None:
+    """The best candidate, its net, its clamped weight and its reasons.
+
+    The key is `(always first, net, spends the sitting, substance, item id)`: the
+    **net** score orders, not the clamped one, so a variety penalty lowers a
+    candidate instead of tying it at zero with a stranger (ADR-0088 a10 §6d). The
+    item's own `weight` stays the contract's non-negative value.
+    """
+    best: tuple[ItemFacts, int, int, list] | None = None
     best_key: tuple[int, int, int, int, str] | None = None
     for item in candidates:
         points, reasons = score(item, edition, remaining=remaining)
         if not reasons:
             continue
-        weight = max(0, points - penalties.get(item.item_id, 0))
+        net = points - penalties.get(item.item_id, 0)
+        weight = max(0, net)
         mode = mode_of(item, edition.preset, remaining_minutes=remaining)
         if not _has_room(edition, mode, readings=readings, notices=notices):
             continue
@@ -200,14 +220,33 @@ def _best(
             reasons = [*reasons, treatment]
         key = (
             int(always_first(item, edition)),
-            weight,
+            net,
             _spends_the_sitting(item, mode),
-            -_minutes(item),
+            _substance(item, mode),
             item.item_id,
         )
         if best_key is None or key > best_key:
-            best, best_key = (item, weight, reasons), key
+            best, best_key = (item, net, weight, reasons), key
     return best
+
+
+def variety_penalties(chosen: Sequence[Placement], pool: Sequence[ItemFacts]) -> dict[str, int]:
+    """The variety penalty every item in the pool carries after those picks.
+
+    A pure function of what was picked, so the desk loop can state the same
+    penalties `select` would have accumulated had every pick happened in one call.
+    """
+    penalties: dict[str, int] = {}
+    for item in pool:
+        penalty = 0
+        for placement in chosen:
+            if item.source_id == placement.item.source_id:
+                penalty += VARIETY_PENALTY_SOURCE
+            if item.kind == placement.item.kind:
+                penalty += VARIETY_PENALTY_KIND
+        if penalty:
+            penalties[item.item_id] = penalty
+    return penalties
 
 
 def _lower_scores(
@@ -235,6 +274,19 @@ def _spends_the_sitting(item: ItemFacts, mode: Mode) -> int:
     return 1 if read_cost(item, mode) > 0 else 0
 
 
+def _substance(item: ItemFacts, mode: Mode) -> int:
+    """The tie-break inside one net weight: what the reader gets for the room.
+
+    Two reading candidates of the same weight are separated by the minutes the
+    reader actually reads in this mode, so the substantial piece wins and the crumb
+    does not (ADR-0088 a10 §6d). A notice is the other grammar: it is a title and a
+    length, so two equal notices still put the shorter one first.
+    """
+    if mode == "notice":
+        return -_minutes(item)
+    return read_cost(item, mode)
+
+
 def _minutes(item: ItemFacts) -> int:
-    """The item's length, for the tie-break a reader would notice: the shorter first."""
+    """The item's stated length in its own unit, or zero when it states none."""
     return item.length.value if item.length is not None else 0
