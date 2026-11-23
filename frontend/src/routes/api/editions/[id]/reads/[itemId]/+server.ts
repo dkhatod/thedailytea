@@ -70,4 +70,3 @@ export const PUT: RequestHandler = async (event) => {
 		{ method: 'PUT', body: readAct(body) }
 	);
 };
-
