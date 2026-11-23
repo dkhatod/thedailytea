@@ -55,6 +55,7 @@ Do not change production code, delete data, mark the ADR accepted, or invent una
 3. Ask for human review and acceptance before implementation; run the proportionate documentation checks.
 
 ## Progress
+- 2026-11-22 (OakNova, from TASK-DK0461): at the cutover, `test_generate_now_db` placement assertions move to curated page plans. No composer selector in tests.
 - 2026-11-20: Owner chose curated-only composition, inert legacy and curated-v1 records with backups untouched, and an unsaved preview of current material and reading history. The owner accepted the cutover ADR direction but then asked us to inspect richer settings mockups; initial two-preset wording was withdrawn pending alignment. The owner endorsed settings v5 and its Look gallery as visual direction, while deferring section and other advanced customization. Independent review identified historical payload protection, full v2 validation and migration/reader proof gaps; revised the draft. Detailed settings, preview and unsupported-edition behavior remain open.
 
 ## Recall

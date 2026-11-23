@@ -82,6 +82,16 @@ async def test_generate_now_fetches_the_substack_and_shows_its_posts(
     # (docs/page-contract.md §3, ADR-0020).
     edition = (await api.get(f"/v1/editions/{summary['id']}")).json()
     first = [item for item in edition["items"] if item["title"] == "First post"]
+    # The assertions below read the legacy composer's placement `display`:
+    # `unit`, `page` and `continues_on_page` (docs/page-contract.md §3, ADR-0020).
+    # A curated paper's rows carry no page and an empty display (ADR-0089 §5), so
+    # name that cause here instead of failing in an empty `next()` or a key read.
+    units = [(item.get("display") or {}).get("unit") for item in first]
+    assert "story" in units and {"brief", "rail"} & set(units), (
+        f"'First post' printed as {units}, with no front-page teaser: this test"
+        f" reads the legacy composer's placements, and this edition's"
+        f" composer_version is {edition.get('composer_version')!r}"
+    )
     teaser = next(item for item in first if item["display"].get("unit") in ("brief", "rail"))
     story = next(item for item in first if item["display"].get("unit") == "story")
     assert story is not teaser
