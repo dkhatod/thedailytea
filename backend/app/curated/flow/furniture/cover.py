@@ -28,11 +28,9 @@ from ..pieces import item_words, printed_length, src_key
 from .cover_air import above_folio, breathe, quiet_air, stack_tail, tail_gap, to_the_foot
 from .cover_quiet import quiet_block, quiet_index
 from .covers import (
-    RUNDOWN_SHAPE,
     CoverLayout,
     choose_cover,
     lead_family,
-    shape_name,
 )
 from .desk_contents import quiet_sentence
 from .head import PageBox, cover_box
@@ -43,7 +41,7 @@ from .rows import (
     layout_rows,
     row_groups,
 )
-from .words import cover_words, fact, lead_words
+from .words import cover_words, fact, keyed_words, lead_words
 
 
 def _for_kind(style: Style, block: str, item: ItemFacts) -> str:
@@ -85,9 +83,9 @@ def cover_page(
     pages = dict(refs or {})
     layout = choose_cover(plan, facts, lead_family(style))
     if plan.lead is None:
-        box = cover_box(style, plan, frame, cuts, shape=RUNDOWN_SHAPE)
+        box = cover_box(style, plan, frame, cuts)
         return _rundown(style, plan, facts, cuts, frame, above_folio(box, style), pages, n=n)
-    box = cover_box(style, plan, frame, cuts, shape=shape_name(layout))
+    box = cover_box(style, plan, frame, cuts)
     lead = fact(facts, plan.lead)
     if not layout.picture or not has_still(lead):
         # A cover whose layout prints no picture, or whose lead's picture the facts refuse (a
@@ -183,7 +181,9 @@ def cover_page(
             "cover-more",
             {
                 **cover_words(style, plan),
-                "edition.features": str(len(plan.features)),
+                "edition.features": keyed_words(
+                    plan, str(len(plan.features)), ("edition.features",)
+                ),
                 "contents.page": str(pages.get("_contents", 2)),
             },
             frame.content_px,

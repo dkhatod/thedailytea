@@ -15,7 +15,6 @@ from app.curated.flow.book import compose, cuts_for
 from app.curated.flow.furniture.cover import cover_page
 from app.curated.flow.furniture.covers import (
     LEAD_FAMILIES,
-    RUNDOWN_SHAPE,
     choose_cover,
     cover_shape,
     family_reason,
@@ -33,29 +32,77 @@ STYLE = load_style()
 #: sentence, stock (`bg`), ink, accent (`ac`), second (`pc2`), lead family and weight.
 GALLERY = [
     (
-        "paper", "Page", "Paper", "House style",
-        "#31423a", "#efe9db", "#e0b26a", "#5b6e57", "cover", 600,
+        "paper",
+        "Page",
+        "Paper",
+        "House style",
+        "#31423a",
+        "#efe9db",
+        "#e0b26a",
+        "#5b6e57",
+        "cover",
+        600,
     ),
     (
         # ADR-0088 §6c/§6d: a light sand stock, distinct from the sheet, and a text-safe gold.
-        "daylight", "Page", "Daylight", "Light stock",
-        "#e6d8b6", "#1b221f", "#70551a", "#c9b27a", "cover", 600,
+        "daylight",
+        "Page",
+        "Daylight",
+        "Light stock",
+        "#e6d8b6",
+        "#1b221f",
+        "#70551a",
+        "#c9b27a",
+        "cover",
+        600,
     ),
     (
-        "quiet", "Page", "Quiet", "Type only",
-        "#f7f4ec", "#222222", "#6b6b6b", "#cccccc", "type", 400,
+        "quiet",
+        "Page",
+        "Quiet",
+        "Type only",
+        "#f7f4ec",
+        "#222222",
+        "#6b6b6b",
+        "#cccccc",
+        "type",
+        400,
     ),
     (
-        "vivid", "Page", "Vivid", "Colour and big pictures",
-        "#1c2a2a", "#ffffff", "#e0b26a", "#37605b", "full", 600,
+        "vivid",
+        "Page",
+        "Vivid",
+        "Colour and big pictures",
+        "#1c2a2a",
+        "#ffffff",
+        "#e0b26a",
+        "#37605b",
+        "full",
+        600,
     ),
     (
-        "cover", "Magazine", "Cover story", "Full-bleed cover",
-        "#2b2430", "#ffffff", "#e0b8a0", "#6b4a63", "full", 600,
+        "cover",
+        "Magazine",
+        "Cover story",
+        "Full-bleed cover",
+        "#2b2430",
+        "#ffffff",
+        "#e0b8a0",
+        "#6b4a63",
+        "full",
+        600,
     ),
     (
-        "grid", "Magazine", "Split", "Title left, picture right",
-        "#efe9db", "#1b221f", "#3c5680", "#b9c8e0", "split", 600,
+        "grid",
+        "Magazine",
+        "Split",
+        "Title left, picture right",
+        "#efe9db",
+        "#1b221f",
+        "#3c5680",
+        "#b9c8e0",
+        "split",
+        600,
     ),
 ]
 
@@ -227,12 +274,13 @@ def test_the_phone_cover_ends_above_the_folio_it_actually_prints() -> None:
     for edition in EDITIONS:
         plan = _plan(edition)
         page = cover_page(STYLE, plan, facts, cuts, phone, refs={})
-        shape = cover_shape(plan, facts, lead_family(STYLE))
-        foot = folio(STYLE, plan, phone, 1, cuts=cuts, shape=shape)
+        # The folio prints the preset on a cover and the section on a page (ADR §8); the
+        # internal shape name is no longer one of its slots.
+        foot = folio(STYLE, plan, phone, 1, cuts=cuts, cover=True)
         folio_top = min(p.y_px for p in foot) if foot else phone.height_px
         body = [p for p in page.primitives if p.role != "folio"]
         deepest = max((p.y_px + p.h_px for p in body), default=0)
-        assert deepest <= folio_top, (edition, deepest, folio_top, shape)
+        assert deepest <= folio_top, (edition, deepest, folio_top)
 
 
 def test_the_rundown_cover_also_stops_above_the_wrapped_folio() -> None:
@@ -246,7 +294,7 @@ def test_the_rundown_cover_also_stops_above_the_wrapped_folio() -> None:
         update={"lead": None, "features": [], "extent": Extent(read=11, watch=0, listen=34)}
     )
     page = cover_page(STYLE, plan, facts, cuts, phone, refs={})
-    foot = folio(STYLE, plan, phone, 1, cuts=cuts, shape=RUNDOWN_SHAPE)
+    foot = folio(STYLE, plan, phone, 1, cuts=cuts, cover=True)
     folio_top = min(p.y_px for p in foot) if foot else phone.height_px
     deepest = max(p.y_px + p.h_px for p in page.primitives)
     assert deepest <= folio_top, (deepest, folio_top)

@@ -1,8 +1,9 @@
 """The two-stage ledger: flow settles the estimate at each fit scale (DK0449).
 
 The estimate is built by the editor at the style's base preview length. Flow then reports
-the paragraphs it printed, and the ledger it hands the reader and the critic is settled
-from those words. No printed number may still hold the estimate.
+the paragraphs it printed, and each item's printed credit is settled from those words. The
+edition's reading minutes stay the estimate: the fit step depends on the frame, and one
+edition must not state two reading times (OakNova, 23 November).
 """
 
 from __future__ import annotations
@@ -45,8 +46,10 @@ def test_printed_costs_are_the_settled_costs_at_every_fit_step(
     assert ledger is not None
     expected = printed_minutes(paragraphs * 119, ledger.words_per_minute)
     assert ledger.number("item.fit-i1.printed").value == pytest.approx(expected)
+    # Cause of the re-pin: the edition's reading minutes are no longer priced by the
+    # frame's fit step, so they equal the editor's estimate on every step and frame.
     assert ledger.number("edition.read").value == pytest.approx(
-        sum(ledger.number(f"item.{feature.item_id}.printed").value for feature in plan.features)
+        plan.ledger.number("edition.read").value
     )
     printed = [
         number

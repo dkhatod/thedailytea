@@ -350,7 +350,7 @@
         {
           "type": "text",
           "style": "meta",
-          "text": "All {edition.items} items, page {contents.page}",
+          "text": "All {edition.items}, page {contents.page}",
           "glue": {
             "min_px": 6,
             "ideal_px": 6,
@@ -697,8 +697,7 @@
         {
           "type": "row",
           "shares": [
-            0,
-            0,
+            "fit",
             0,
             0
           ],
@@ -717,11 +716,6 @@
               "type": "text",
               "style": "folio",
               "text": "{edition.label}"
-            },
-            {
-              "type": "text",
-              "style": "folio",
-              "text": "{cover.shape}"
             }
           ]
         }
@@ -899,7 +893,7 @@
             {
               "type": "text",
               "style": "meta",
-              "text": "{edition.items} items   {edition.minutes}",
+              "text": "{edition.items}   {edition.minutes}",
               "tone": "chalk",
               "glue": {
                 "min_px": 12,

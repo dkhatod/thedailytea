@@ -318,7 +318,8 @@ def test_the_cover_s_date_line_is_set_in_chalk() -> None:
     date_line = next(
         part
         for part in head
-        if words["edition.date"].upper() in " ".join(line.text for line in part.lines)
+        # Truth2 keys the printed words: compare their text, not the Keyed wrapper.
+        if str(words["edition.date"]).upper() in " ".join(line.text for line in part.lines)
     )
     assert date_line.tone == "chalk", date_line.tone
     assert date_line.size_px >= 12, "the date line is legible: the reference sets 12 px"
@@ -529,7 +530,7 @@ def test_the_foot_prints_the_paper_the_page_and_the_preset() -> None:
     text = " ".join(line.text for primitive in primitives for line in primitive.lines)
     assert style.labels["paper.name"].upper() in text
     assert " 7 " in f" {text} "
-    assert plan.label.upper() in text
+    # Truth2 moved the preset to the cover only (ADR §8): a body folio no longer states it.
     bottom = FRAME.height_px - FRAME.margin_bottom_px
     assert all(primitive.y_px >= bottom for primitive in primitives)
 
@@ -857,7 +858,7 @@ def test_the_folio_names_the_paper_the_page_and_the_preset() -> None:
     text = " ".join(line.text for primitive in primitives for line in primitive.lines)
     assert STYLE.labels["paper.name"].upper() in text
     assert "7" in text
-    assert plan.label.upper() in text
+    # Truth2 moved the preset to the cover only (ADR §8): a body folio no longer states it.
     bottom = FRAME.height_px - 34
     for primitive in primitives:
         assert primitive.y_px + primitive.h_px <= bottom
@@ -1204,8 +1205,9 @@ def test_a_day_without_rundown_rows_prints_no_zero() -> None:
     style = load_style()
     plan = _plan("quiet").model_copy(update={"rundown": [], "counts": _counts(0)})
     words = edition_words(style, plan)
-    assert "0 items" not in words["edition.statement"]
-    assert "rundown" not in words["edition.statement"]
+    # Truth2 keys the statement to its ledger numbers: compare the printed text, not the Keyed.
+    assert "0 items" not in str(words["edition.statement"])
+    assert "rundown" not in str(words["edition.statement"])
 
 
 def _counts(rundown: int):
@@ -1215,12 +1217,12 @@ def _counts(rundown: int):
     return Counts(features=2, rundown=rundown)
 
 
-def test_the_folio_prints_the_cover_s_shape() -> None:
-    """The foot names the shape the cover drew: `Cover · picture lead`."""
+def test_the_folio_never_prints_an_internal_cover_shape() -> None:
+    """Truth2 removed the internal shape slot: no folio takes or prints one (ADR §8)."""
     plan = _plan("reading")
-    primitives = foot(load_style(), plan, FRAME, 1, cuts=CUTS, shape="Cover · picture lead")
+    primitives = foot(load_style(), plan, FRAME, 1, cuts=CUTS)
     text = " ".join(line.text for primitive in primitives for line in primitive.lines).lower()
-    assert "cover · picture lead" in text, text
+    assert "cover ·" not in text, text
 
 
 def test_a_body_page_folio_prints_no_shape() -> None:
@@ -1341,7 +1343,8 @@ def test_a_layout_block_prints_the_edition_s_own_words() -> None:
     text = " ".join(line.text for primitive in page.primitives for line in primitive.lines)
     count = str(len(pool(plan)))
     assert f"{count} items" in text, f"the briefing's count line is missing: {text}"
-    assert edition_words(style, plan)["edition.minutes"].split()[0] in text
+    # Truth2 keys the printed words: compare their text, not the Keyed wrapper.
+    assert str(edition_words(style, plan)["edition.minutes"]).split()[0] in text
 
 
 def test_the_cover_names_the_block_it_drew() -> None:
@@ -1357,7 +1360,8 @@ def test_a_day_with_no_rundown_rows_promises_no_more_items() -> None:
     """`{rundown.more}` on a quiet cover: a zero cell is not printed, so it prints nothing."""
     plan = _plan("quiet")
     words = edition_words(load_style(), plan)
-    assert words["rundown.more"] == "", words["rundown.more"]
+    # Truth2 keys the printed words: an empty Keyed is the new zero-cell form.
+    assert not words["rundown.more"] and str(words["rundown.more"]) == "", words["rundown.more"]
 
 
 def test_the_briefing_cover_prints_the_day_s_briefs_not_its_features() -> None:
@@ -1468,4 +1472,5 @@ def test_a_sections_cover_says_its_statement_once(monkeypatch) -> None:
     statement = edition_words(style, plan)["edition.statement"]
     text = " ".join(line.text for primitive in page.primitives for line in primitive.lines)
     assert statement, "the day states a statement"
-    assert text.count(statement) == 1, text
+    # Truth2 keys the statement; the page still prints the same words exactly once.
+    assert text.count(str(statement)) == 1, text

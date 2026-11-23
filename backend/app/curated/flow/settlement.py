@@ -25,7 +25,11 @@ def settled_plan(
     facts: Mapping[str, ItemFacts],
     step: float,
 ) -> EditorialPlan:
-    """Price the opening this fit step prints, leaving the editor's estimate untouched."""
+    """Price the opening this fit step prints, leaving the editor's estimate untouched.
+
+    The fit step differs by frame, so it may change an item's printed credit. It never
+    changes the edition's reading minutes: those belong to the editor's chosen words.
+    """
     if not plan.ledger.numbers:
         return plan
     words: dict[str, int] = {}
@@ -42,7 +46,7 @@ def settled_plan(
         words[item.item_id] = sum(
             block.words or 0 for block in item.body[:count] if block.kind in PRINTED_KINDS
         )
-    ledger = plan.ledger.settle(words, feature_ids=[feature.item_id for feature in plan.features])
+    ledger = plan.ledger.settle(words)
     extent = Extent(
         read=ledger.numbers["edition.read"].value,
         watch=ledger.numbers["edition.watch"].value,

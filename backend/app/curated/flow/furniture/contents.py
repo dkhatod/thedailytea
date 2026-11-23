@@ -53,6 +53,7 @@ from app.curated.typeset import Cut
 
 from ..block_layout import height_of
 from ..blocks import Part
+from ..keyed import Keyed
 from ..pieces import item_words
 from .desk_contents import QUIET, Row, Tail, desk_rows, desk_tail, item_of, shape, why_lines
 from .head import head, inset
@@ -559,12 +560,16 @@ def _head(
 ) -> list[Primitive]:
     """The running head: `In this edition`, or its continuation on the second page (§5)."""
     key = "contents.continued" if continued else "contents.head"
-    words = style.labels.get(key, "In this edition, continued" if continued else "In this edition")
+    words: str | Keyed = style.labels.get(
+        key, "In this edition, continued" if continued else "In this edition"
+    )
     # A desk paper states the day's shape in its running head: how many desks are alive and
     # how much there is to read, so a thin day reads as a quiet day, not a shortfall
-    # (DK0414's rung 2). The head has one slot, so the shape rides beside the page's name.
+    # (DK0414's rung 2). The head has one slot, so the shape rides beside the page's name,
+    # and both of its figures carry their ledger keys (`edition.desks`, `edition.read`).
     if plan.desks and not continued:
-        words = f"{words} · {shape(style, plan)}"
+        said = shape(style, plan)
+        words = Keyed(f"{words} · {said}", said.numbers)
     return head(style, plan, frame, section=words, label=plan.label, cuts=cuts)
 
 

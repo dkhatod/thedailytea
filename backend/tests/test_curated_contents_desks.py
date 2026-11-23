@@ -80,9 +80,12 @@ def test_the_rows_are_the_plan_s_desks_in_order_with_number_name_format_and_page
         and p.x_px == _frame().margin_left_px
         and " ".join(line.text for line in p.lines).isdigit()
     ]
-    expected = [
-        str(number) for number, desk in enumerate(plan.desks, start=1) if desk.empty is None
-    ]
+    # Rebaselined (DK0454): ADR-0088 amendment 10 §8 says "the contents number only the
+    # desks that print". A quiet desk keeps no row, so it keeps no number and the printed
+    # numbers run 1..N. The old expectation numbered the plan's desks and printed 1, 3, 5;
+    # the reader who sees a gap asks where 2 went.
+    printed = [desk for desk in plan.desks if desk.empty is None]
+    expected = [str(number) for number in range(1, len(printed) + 1)]
     assert numbers == expected, (numbers, expected)
 
 
@@ -225,12 +228,15 @@ def test_a_long_desks_page_still_states_its_fit_move_and_keeps_every_desk() -> N
 def test_a_full_desks_page_with_no_room_condenses_its_lowest_rows_first() -> None:
     """§14.7: keep the foot margin by cutting the why lines before the desk rows or a page.
 
-    A frame 184 px short of the phone's own: the full rows and the minutes still fit, but
+    A frame 204 px short of the phone's own: the full rows and the minutes still fit, but
     not the why lines. The page states `fit.contents_condensed`, prints every desk's minutes
     and the order note, and ends on its margin rather than spilling to a second page.
     """
     plan = _plan()
-    phone = _frame("phone").model_copy(update={"height_px": 660})
+    # Rebaselined (DK0454): 660 px (184 short) now fits the whole tail, because a watch desk
+    # prints no minutes row — "no sitting minutes" is not a lie the paper tells (§8). The
+    # tallest frame that still condenses is 640 (measured: 620 and 640 condense, 660 is full).
+    phone = _frame("phone").model_copy(update={"height_px": 640})
     pages = contents_pages(STYLE, plan, {i.item_id: i for i in _pool()}, CUTS, phone, refs={})
     assert len(pages) == 1
     assert [move.code for move in pages[0].fit] == ["fit.contents_condensed"]

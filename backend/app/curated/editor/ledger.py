@@ -168,7 +168,7 @@ class EditionLedger:
         paragraph fewer or more. Keys that do not name reading words (the sitting,
         room, held and left counts, watching and listening) keep their estimate.
         """
-        settled = self.contract().settle(printed_words, feature_ids=self.feature_ids)
+        settled = self.contract().settle(printed_words)
         return EditionLedger.from_contract(settled, feature_ids=self.feature_ids)
 
     def number(self, key: str) -> LedgerNumber:
@@ -238,6 +238,9 @@ def build(
     put("edition.features", counts.get("features", 0), "items")
     put("edition.rundown", counts.get("rundown", 0), "items")
     put("edition.items", len(pool), "items")
+    # The desks that print a row: a desk with material is listed, a quiet one is folded into
+    # the one quiet line, so the contents' own count (`N desks`) is a ledger fact (§8).
+    put("edition.desks", sum(1 for desk in desks if desk.item_ids), "items")
 
     for item in pool:
         printed = printed_cost(

@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 
 from app.curated.contracts.common import Reason
-from app.curated.contracts.editorial import spelled_minutes
+from app.curated.contracts.editorial import spelled_extent
 
 from .base import Context, RuleRow
 
@@ -57,7 +57,7 @@ def spelled_minute(ctx: Context) -> list[RuleRow]:
                     continue
                 if not SPELLED_MASTHEAD.search(text):
                     continue
-                expected = f"{spelled_minutes(number.value).capitalize()} "
+                expected = f"{spelled_extent(number.value).capitalize()} "
                 if text.lower().startswith(expected.lower()):
                     continue
                 rows.append(

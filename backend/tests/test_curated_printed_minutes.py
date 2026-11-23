@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 
-from app.curated.contracts.editorial import format_minutes, spelled_minutes
+from app.curated.contracts.editorial import format_minutes, spelled_extent, spelled_minutes
 from app.curated.critic import check
 from app.curated.critic.rules.base import Context
 from app.curated.critic.rules.minute import decimal_minute, spelled_minute
@@ -53,6 +53,9 @@ def test_one_formatter_prints_the_four_quarter_glyphs_and_no_decimal() -> None:
     assert format_minutes(0) == ""
     assert spelled_minutes(29.75) == "thirty minutes"
     assert spelled_minutes(1) == "one minute"
+    # The masthead shares the footer's quarter: 11.75 is never rounded up to 12 (Judge1 a).
+    assert spelled_extent(11.75) == "eleven and three-quarters minutes"
+    assert spelled_extent(30) == "thirty minutes"
 
 
 def test_the_composed_day_prints_no_decimal_minute() -> None:
@@ -92,13 +95,15 @@ def test_the_masthead_spells_the_reading_minutes_and_carries_the_ledger_key() ->
     assert read is not None
     words = sitting_words(editorial.model_copy(update={"ledger": plan.ledger}))
     assert isinstance(words, Keyed)
-    assert str(words) == f"{spelled_minutes(read.value).capitalize()} for Dhruv"
+    # Cause of the re-pin: spelled_extent, not the whole-minute round (Judge1 a).
+    assert str(words) == f"{spelled_extent(read.value).capitalize()} for Dhruv"
     assert words.numbers == (read,)
     cover = next(page for page in plan.pages if page.role == "cover")
     masthead = [
         primitive
         for primitive in cover.primitives
-        if any("minute for" in line.text.lower() for line in primitive.lines)
+        # A fraction makes the noun plural: '... MINUTES FOR DHRUV' (Judge1 a).
+        if any(re.search(r"minutes? for", line.text, re.I) for line in primitive.lines)
     ]
     assert masthead
     assert any(number.key == "edition.read" for number in masthead[0].numbers)
@@ -120,7 +125,8 @@ def test_a_hand_broken_spelled_minute_is_refused_against_the_ledger() -> None:
     primitive = next(
         primitive
         for primitive in cover.primitives
-        if any("minute for" in line.text.lower() for line in primitive.lines)
+        # A fraction makes the noun plural: '... MINUTES FOR DHRUV' (Judge1 a).
+        if any(re.search(r"minutes? for", line.text, re.I) for line in primitive.lines)
     )
     broken_lines = [
         line.model_copy(update={"text": line.text.replace("ONE", "TWO", 1)})

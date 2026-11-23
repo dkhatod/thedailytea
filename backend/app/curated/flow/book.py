@@ -23,7 +23,7 @@ from .desks import desk_page, has_still
 from .errors import FlowError
 from .furniture import contents_pages, cover_holds_pairing, cover_page, end_panel
 from .furniture.contents import contents_page_count
-from .furniture.covers import choose_cover, cover_shape, family_reason, is_quiet_day, lead_family
+from .furniture.covers import choose_cover, family_reason, is_quiet_day, lead_family
 from .furniture.end import END_FOOT_AIR_PX, Panel
 from .furniture.head import folio, head, inset
 from .pieces import length_label, pictures_of, src_key
@@ -578,9 +578,10 @@ def _furnished(
     They stand in the frame's margins - the head in the 51 px band above the flow, the folio
     34 px above the foot - so they name no item and move no page's flow. A body page's head
     names the reading section of the first thing it prints and that feature's length; the
-    cover prints the folio alone, because the masthead is its head.
+    cover prints no head, because the masthead is its head (ADR §8).
     """
     above: list[Primitive] = []
+    section = _section_name(style, plan, page) if page.role == "body" else ""
     if page.role == "body":
         above = [
             one.model_copy(update={"group_id": RUNNING_HEAD_GROUP})
@@ -588,15 +589,14 @@ def _furnished(
                 style,
                 plan,
                 frame,
-                section=_section_name(style, plan, page),
+                section=section,
                 label=_section_label(style, plan, facts, page),
                 cuts=cuts,
             )
         ]
-    # The cover is the only page that knows which shape it drew, so it is the only page whose
-    # folio names it (`Cover · picture lead`). A body page passes nothing (DK0397's folio).
-    shape = cover_shape(plan, facts, lead_family(style)) if page.role == "cover" else ""
-    below = folio(style, plan, frame, page.n, cuts=cuts, shape=shape)
+    below = folio(
+        style, plan, frame, page.n, cuts=cuts, section=section, cover=page.role == "cover"
+    )
     return page.model_copy(update={"primitives": [*above, *page.primitives, *below]})
 
 

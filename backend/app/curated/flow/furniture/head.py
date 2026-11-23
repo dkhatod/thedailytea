@@ -24,6 +24,7 @@ from app.curated.typeset import Cut
 
 from ..blocks import Part
 from ..errors import FlowError
+from ..keyed import Keyed
 from ..write import parts_primitives
 from .page import render
 from .words import edition_words
@@ -94,19 +95,17 @@ def cover_box(
     plan: EditorialPlan,
     frame: Frame,
     cuts: Mapping[str, Cut],
-    *,
-    shape: str,
 ) -> PageBox:
     """The cover's box, less the folio's real height when its name wraps (phone).
 
-    `print_box` reserves the folio's one-line band, which is right on A4. On the phone the
-    cover's shape wraps to two lines, so the reserved band is short and the list or extent
-    printed into the folio (Luna's r6 shots, 17 November). The box ends above the folio's
-    actual line(s); the cover's own fit cuts then say `fit.cover_list_cut` /
-    `fit.cover_end_cut` as they do on A4.
+    `print_box` reserves the folio's one-line band, which is right on A4. On a narrower frame
+    the cover's folio may wrap, so the reserved band is short and the list or extent printed
+    into the folio (Luna's r6 shots, 17 November). The box ends above the folio's actual
+    line(s); the cover's own fit cuts then say `fit.cover_list_cut` / `fit.cover_end_cut` as
+    they do on A4.
     """
     box = print_box(style, frame, "cover")
-    reserve = folio_height(style, plan, frame, cuts, shape=shape)
+    reserve = folio_height(style, plan, frame, cuts, cover=True)
     return PageBox(
         top_px=box.top_px,
         bottom_px=min(box.bottom_px, frame.height_px - FOLIO_BOTTOM_PX - reserve),
@@ -118,7 +117,7 @@ def head(
     plan: EditorialPlan,
     frame: Frame,
     *,
-    section: str,
+    section: str | Keyed,
     label: str,
     cuts: Mapping[str, Cut],
     top_px: int | None = None,
@@ -144,15 +143,22 @@ def folio(
     n: int,
     *,
     cuts: Mapping[str, Cut],
-    shape: str = "",
+    section: str = "",
+    cover: bool = False,
 ) -> list[Primitive]:
-    """The foot: the paper's name at the left, the page's number, the preset at the right.
+    """The foot: the paper's name at the left, the page's number, and the page's own label.
 
-    `shape` is the cover's name for itself (`Cover · picture lead`). Only the cover page knows
-    which shape it drew, so `cover_page` answers with `covers.cover_shape`; a body page passes
-    nothing and the folio prints none of it.
+    ADR §8: the folio prints the section's name, and the preset's name prints once, on the
+    cover. So a body page's folio states its section (`section`), the cover's states the
+    preset (`plan.label`), and the internal shape names (`Cover · sections`) never print:
+    they were the cover's own vocabulary, not the reader's.
     """
-    words = {**edition_words(style, plan), "page.n": str(n), "cover.shape": shape}
+    words = {
+        **edition_words(style, plan),
+        "page.n": str(n),
+        "edition.label": plan.label if cover else section,
+        "cover.shape": "",
+    }
     parts = render(style, "folio", words, frame.content_px, cuts, type_scale=frame.type_scale)
     top = frame.height_px - FOLIO_BOTTOM_PX - max((part.height_px for part in parts), default=0)
     primitives, _ = parts_primitives(parts, frame.margin_left_px, top, frame.content_px)
@@ -165,16 +171,22 @@ def folio_height(
     frame: Frame,
     cuts: Mapping[str, Cut],
     *,
-    shape: str = "",
+    section: str = "",
+    cover: bool = False,
 ) -> int:
-    """How tall the folio really prints in this frame: one line, or two when it wraps.
+    """How tall the folio really prints in this frame: one line, or more when it wraps.
 
-    `folio_band` reserves one line, which is right on A4. The phone's 342 px measure wraps
-    the cover's name onto a second line, so a cover that reserved one line printed its list
-    into the folio's upper line (Luna's phone shots, 17 November). The cover asks this
-    question, so its room is the room the folio actually takes.
+    `folio_band` reserves one line, which is right on A4. A narrow frame's measure may wrap a
+    folio slot, so a cover that reserved one line printed its list into the folio's upper line
+    (Luna's phone shots, 17 November). The cover asks this question, so its room is the room
+    the folio actually takes.
     """
-    words = {**edition_words(style, plan), "page.n": "1", "cover.shape": shape}
+    words = {
+        **edition_words(style, plan),
+        "page.n": "1",
+        "edition.label": plan.label if cover else section,
+        "cover.shape": "",
+    }
     parts = render(style, "folio", words, frame.content_px, cuts, type_scale=frame.type_scale)
     return max((part.height_px for part in parts), default=0)
 

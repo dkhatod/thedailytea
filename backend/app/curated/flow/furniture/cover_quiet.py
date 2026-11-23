@@ -14,6 +14,7 @@ from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.style import Frame, Style
 
 from ..desks import desk_page
+from ..keyed import Keyed
 from .covers import CoverLayout
 from .desk_contents import quiet
 
@@ -37,15 +38,24 @@ def quiet_block(style: Style, layout: CoverLayout, frame: Frame) -> str | None:
     return None
 
 
-def quiet_index(plan: EditorialPlan, pages: Mapping[str, int]) -> str:
-    """The quiet fold's one index row: each active desk with its page (`Watching 2 · page 3`)."""
+def quiet_index(plan: EditorialPlan, pages: Mapping[str, int]) -> Keyed:
+    """The quiet fold's one index row: each active desk with its held count and its page.
+
+    Each desk's count reads `desk.<id>.held` and carries that key (ADR §1): the cover's fold
+    is a furniture line, so its figures are the ledger's, never a list length.
+    """
     # The cover is page one; the index points into the body, so a page-1 assignment (the
     # lead the cover already prints) is not the desk's index page.
     body_pages = {item_id: page for item_id, page in pages.items() if page > 1}
-    cells = []
+    cells: list[str] = []
+    numbers = []
     for desk in plan.desks:
         if quiet(desk):
             continue
+        number = plan.ledger.numbers.get(f"desk.{desk.desk_id}.held") if plan.ledger else None
+        held = int(number.value) if number is not None else len(desk.item_ids)
+        if number is not None:
+            numbers.append(number)
         page = desk_page(desk, body_pages)
-        cells.append(f"{desk.name} {len(desk.item_ids)}" + (f" · page {page}" if page else ""))
-    return " · ".join(cells)
+        cells.append(f"{desk.name} {held}" + (f" · page {page}" if page else ""))
+    return Keyed(" · ".join(cells), tuple(numbers))
