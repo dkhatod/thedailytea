@@ -17,8 +17,11 @@ async def test_editor_receives_source_membership(monkeypatch: pytest.MonkeyPatch
     service = curated_compose.CuratedComposeService(AsyncMock(), user_id=user_id)
     service._history.read = AsyncMock(return_value=SimpleNamespace(featured={}, opened=set()))
     captured = []
+    # The editor now prices what prints; the service passes the style's speed and fit lever.
     monkeypatch.setattr(
-        curated_compose, "edit", lambda edition: captured.append(edition) or editorial_plan()
+        curated_compose,
+        "edit",
+        lambda edition, **_kwargs: captured.append(edition) or editorial_plan(),
     )
     now = datetime(2026, 11, 16, tzinfo=UTC)
     profile = curated_compose.Profile(

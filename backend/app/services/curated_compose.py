@@ -467,6 +467,8 @@ class CuratedComposeService:
             facts=facts,
             sources=sources,
             capped=capped_counts,
+            words_per_minute=style.words_per_minute,
+            preview_paragraphs=style.preview_paragraphs,
         )
         return CuratedRun(
             edition_id=edition_id,
@@ -527,6 +529,8 @@ class CuratedComposeService:
         facts: Mapping[str, ItemFacts],
         sources: Sequence[Source],
         capped: Mapping[str, int] | None = None,
+        words_per_minute: int = 238,
+        preview_paragraphs: int = 3,
     ) -> EditorialPlan:
         """This cut's editorial plan: the default preset, no favourites, a week's history.
 
@@ -555,5 +559,7 @@ class CuratedComposeService:
                         source: (source_names[source], count)
                         for source, count in (capped or {}).items()
                     },
-                )
+                ),
+                words_per_minute=words_per_minute,
+                preview_paragraphs=preview_paragraphs,
             )

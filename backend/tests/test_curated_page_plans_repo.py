@@ -63,7 +63,7 @@ async def edition(session: AsyncSession, *, user_id: uuid.UUID) -> tuple[uuid.UU
     return profile_id, edition_id
 
 
-@pytest.mark.parametrize("schema_version", ["1", "2"])
+@pytest.mark.parametrize("schema_version", ["1", "2", "3"])
 async def test_a_plan_is_stored_once_and_read_by_frame(
     session: AsyncSession, schema_version: str
 ) -> None:

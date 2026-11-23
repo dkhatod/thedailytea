@@ -1,5 +1,5 @@
 {
-  "schema_version": "2",
+  "schema_version": "3",
   "edition_id": "days-reading",
   "frame_id": "a4",
   "provenance": {
@@ -8,10 +8,10 @@
     "style_name": "magazine",
     "style_version": "2",
     "contract_versions": {
-      "facts": "2",
-      "editorial": "2",
-      "style": "2",
-      "page_plan": "2"
+      "facts": "3",
+      "editorial": "3",
+      "style": "3",
+      "page_plan": "3"
     }
   },
   "palette": {
@@ -74,7 +74,8 @@
           "badge": null,
           "picture_item_id": null,
           "marks_filled": null,
-          "marks_of": null
+          "marks_of": null,
+          "numbers": []
         },
         {
           "type": "text",
@@ -108,7 +109,8 @@
           "badge": null,
           "picture_item_id": null,
           "marks_filled": null,
-          "marks_of": null
+          "marks_of": null,
+          "numbers": []
         },
         {
           "type": "text",
@@ -146,7 +148,8 @@
           "badge": null,
           "picture_item_id": null,
           "marks_filled": null,
-          "marks_of": null
+          "marks_of": null,
+          "numbers": []
         },
         {
           "type": "picture",
@@ -175,7 +178,8 @@
           "badge": null,
           "picture_item_id": "d-reading-r1",
           "marks_filled": null,
-          "marks_of": null
+          "marks_of": null,
+          "numbers": []
         },
         {
           "type": "text",
@@ -225,7 +229,8 @@
           "badge": null,
           "picture_item_id": null,
           "marks_filled": null,
-          "marks_of": null
+          "marks_of": null,
+          "numbers": []
         },
         {
           "type": "text",
@@ -283,7 +288,8 @@
           "badge": null,
           "picture_item_id": null,
           "marks_filled": null,
-          "marks_of": null
+          "marks_of": null,
+          "numbers": []
         },
         {
           "type": "text",
@@ -321,7 +327,8 @@
           "badge": null,
           "picture_item_id": null,
           "marks_filled": null,
-          "marks_of": null
+          "marks_of": null,
+          "numbers": []
         },
         {
           "type": "text",
@@ -359,7 +366,8 @@
           "badge": null,
           "picture_item_id": null,
           "marks_filled": null,
-          "marks_of": null
+          "marks_of": null,
+          "numbers": []
         },
         {
           "type": "rule",
@@ -388,7 +396,8 @@
           "badge": null,
           "picture_item_id": null,
           "marks_filled": null,
-          "marks_of": null
+          "marks_of": null,
+          "numbers": []
         },
         {
           "type": "text",
@@ -454,7 +463,8 @@
           "badge": null,
           "picture_item_id": null,
           "marks_filled": null,
-          "marks_of": null
+          "marks_of": null,
+          "numbers": []
         },
         {
           "type": "text",
@@ -488,7 +498,8 @@
           "badge": null,
           "picture_item_id": null,
           "marks_filled": null,
-          "marks_of": null
+          "marks_of": null,
+          "numbers": []
         },
         {
           "type": "rule",
@@ -517,7 +528,8 @@
           "badge": null,
           "picture_item_id": null,
           "marks_filled": null,
-          "marks_of": null
+          "marks_of": null,
+          "numbers": []
         }
       ],
       "fit": [],
@@ -594,7 +606,8 @@
           "badge": null,
           "picture_item_id": null,
           "marks_filled": null,
-          "marks_of": null
+          "marks_of": null,
+          "numbers": []
         },
         {
           "type": "text",
@@ -644,7 +657,8 @@
           "badge": null,
           "picture_item_id": null,
           "marks_filled": null,
-          "marks_of": null
+          "marks_of": null,
+          "numbers": []
         },
         {
           "type": "text",
@@ -698,7 +712,8 @@
           "badge": null,
           "picture_item_id": null,
           "marks_filled": null,
-          "marks_of": null
+          "marks_of": null,
+          "numbers": []
         },
         {
           "type": "text",
@@ -748,7 +763,8 @@
           "badge": null,
           "picture_item_id": null,
           "marks_filled": null,
-          "marks_of": null
+          "marks_of": null,
+          "numbers": []
         },
         {
           "type": "text",
@@ -782,7 +798,8 @@
           "badge": null,
           "picture_item_id": null,
           "marks_filled": null,
-          "marks_of": null
+          "marks_of": null,
+          "numbers": []
         },
         {
           "type": "text",
@@ -832,7 +849,8 @@
           "badge": null,
           "picture_item_id": null,
           "marks_filled": null,
-          "marks_of": null
+          "marks_of": null,
+          "numbers": []
         },
         {
           "type": "text",
@@ -890,7 +908,8 @@
           "badge": null,
           "picture_item_id": null,
           "marks_filled": null,
-          "marks_of": null
+          "marks_of": null,
+          "numbers": []
         },
         {
           "type": "rule",
@@ -919,7 +938,8 @@
           "badge": null,
           "picture_item_id": null,
           "marks_filled": null,
-          "marks_of": null
+          "marks_of": null,
+          "numbers": []
         },
         {
           "type": "text",
@@ -973,7 +993,8 @@
           "badge": null,
           "picture_item_id": null,
           "marks_filled": null,
-          "marks_of": null
+          "marks_of": null,
+          "numbers": []
         },
         {
           "type": "text",
@@ -1007,7 +1028,8 @@
           "badge": null,
           "picture_item_id": null,
           "marks_filled": null,
-          "marks_of": null
+          "marks_of": null,
+          "numbers": []
         },
         {
           "type": "rule",
@@ -1036,7 +1058,8 @@
           "badge": null,
           "picture_item_id": null,
           "marks_filled": null,
-          "marks_of": null
+          "marks_of": null,
+          "numbers": []
         },
         {
           "type": "text",
@@ -1094,7 +1117,8 @@
           "badge": null,
           "picture_item_id": null,
           "marks_filled": null,
-          "marks_of": null
+          "marks_of": null,
+          "numbers": []
         },
         {
           "type": "text",
@@ -1148,7 +1172,8 @@
           "badge": null,
           "picture_item_id": null,
           "marks_filled": null,
-          "marks_of": null
+          "marks_of": null,
+          "numbers": []
         },
         {
           "type": "text",
@@ -1210,7 +1235,8 @@
           "badge": null,
           "picture_item_id": null,
           "marks_filled": null,
-          "marks_of": null
+          "marks_of": null,
+          "numbers": []
         }
       ],
       "fit": [],
@@ -1399,5 +1425,6 @@
   ],
   "badness": null,
   "scale_step": 0.0,
+  "ledger": null,
   "findings": []
 }

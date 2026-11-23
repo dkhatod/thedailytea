@@ -115,7 +115,7 @@ async def test_a_curated_paper_stores_its_plans_and_its_printed_items(
     edition_id = await compose(session, profile_id)
 
     [edition] = await rows(session, "SELECT * FROM editions WHERE id = :e", e=edition_id)
-    assert edition["composer_version"] == "curated/2"
+    assert edition["composer_version"] == "curated/3"
     assert edition["layout_schema"] is None, "a curated edition has no legacy layout"
     assert edition["frozen_layout"]["engine"] == "curated"
     assert set(edition["composer_plan"]) == {"editorial", "critic", "left_out"}
@@ -129,7 +129,7 @@ async def test_a_curated_paper_stores_its_plans_and_its_printed_items(
         u=user,
     )
     assert [plan["frame_id"] for plan in plans] == ["a4", "phone"]
-    assert [plan["schema_version"] for plan in plans] == [2, 2]
+    assert [plan["schema_version"] for plan in plans] == [3, 3]
     a4 = plans[0]["page_plan"]
     assert a4["provenance"]["engine"] == "curated"
     assert edition["page_count"] == len(a4["pages"])
@@ -368,7 +368,7 @@ async def test_an_item_that_cannot_become_facts_is_recorded_not_hidden(
 async def test_a_curated_version_without_a_plan_is_refused_before_the_write() -> None:
     """The binding rule covers the new engine: a claim with no artifact is refused."""
     check_binding(
-        "curated/2", {"editorial": {"schema_version": "2"}}, {"a4": {"schema_version": "2"}}
+        "curated/3", {"editorial": {"schema_version": "3"}}, {"a4": {"schema_version": "3"}}
     )
     with pytest.raises(ComposerBindingError):
         check_binding("curated/1", None)

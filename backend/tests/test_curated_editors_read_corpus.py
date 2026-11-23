@@ -49,17 +49,11 @@ def composed():
             "live-2026-11-16-desks",
             "numbers.over_sitting",
             "unqualified_desk_minutes",
-            marks=pytest.mark.xfail(
-                strict=True, raises=KnownFault, reason="unqualified desk minutes exceed the sitting"
-            ),
         ),
         pytest.param(
             "live-2026-11-16-desks",
             "numbers.unit_ambiguous",
             "desk_minutes_unqualified",
-            marks=pytest.mark.xfail(
-                strict=True, raises=KnownFault, reason="desk minute units are ambiguous"
-            ),
         ),
         pytest.param(
             "live-2026-11-16-desks",
@@ -73,9 +67,6 @@ def composed():
             "heavy-2026-11-14-desks",
             "furniture.count",
             "singular_plural",
-            marks=pytest.mark.xfail(
-                strict=True, raises=KnownFault, reason="singular count uses a plural noun"
-            ),
         ),
         pytest.param(
             "live-2026-11-16-desks",
@@ -112,9 +103,6 @@ def composed():
             "nopictures-2026-11-13-desks",
             "cover.list_only",
             "equal_headlines",
-            marks=pytest.mark.xfail(
-                strict=True, raises=KnownFault, reason="cover is a list of equal headlines"
-            ),
         ),
         pytest.param(
             "live-2026-11-16-desks",

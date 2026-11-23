@@ -27,7 +27,7 @@ def test_v1_facts_cannot_claim_source_chrome():
 
 def test_style_fragment_version_conflict_is_not_overwritten():
     with pytest.raises(ValueError, match="schema_version"):
-        merge_fragment({"schema_version": "1"}, "blocks", {"schema_version": "2"})
+        merge_fragment({"schema_version": "1"}, "blocks", {"schema_version": "3"})
 
 
 def test_editor_rejects_v1_pool_without_interpreting_facts_version():
@@ -62,13 +62,13 @@ def test_lead_only_composition_rejects_each_v1_input():
 
 
 def test_curated_binding_matches_all_stored_versions():
-    plan = {"editorial": {"schema_version": "2"}}
-    pages = {"a4": {"schema_version": "2"}}
-    check_binding("curated/2", plan, pages)
+    plan = {"editorial": {"schema_version": "3"}}
+    pages = {"a4": {"schema_version": "3"}}
+    check_binding("curated/3", plan, pages)
     for v, p, pg in [
         ("curated/1", plan, pages),
-        ("curated/2", plan, {}),
-        ("curated/2", plan, {"a4": {"schema_version": "1"}}),
+        ("curated/3", plan, {}),
+        ("curated/3", plan, {"a4": {"schema_version": "1"}}),
     ]:
         with pytest.raises(ComposerBindingError):
             check_binding(v, p, pg)
@@ -97,7 +97,7 @@ async def test_writer_refuses_mismatched_plan_before_any_insert():
     writes = SimpleNamespace(insert_edition=AsyncMock())
     composed = SimpleNamespace(
         composer_version="curated/2",
-        composer_plan={"editorial": {"schema_version": "2"}},
+        composer_plan={"editorial": {"schema_version": "3"}},
         page_plans={"a4": {"schema_version": "1"}},
     )
     with pytest.raises(ComposerBindingError):

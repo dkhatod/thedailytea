@@ -342,7 +342,7 @@ def test_every_top_level_schema_is_generated() -> None:
     for model in (ItemFacts, EditorialPlan, Style, PagePlan):
         schema = model.model_json_schema()
         assert schema["title"]
-    assert SCHEMA_VERSION == "2"  # the version is a contract, not a comment
+    assert SCHEMA_VERSION == "3"  # the version is a contract, not a comment
 
 
 def test_a_reason_without_a_code_is_refused() -> None:
