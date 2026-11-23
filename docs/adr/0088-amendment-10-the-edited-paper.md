@@ -44,6 +44,10 @@ Nothing else computes a printed number.
 - **A printed item costs its printed minutes:** the words that the paper prints, at the
   reading speed of the style, with a floor of a quarter-minute. A brief costs about 30
   seconds, not its article's length.
+- **Minutes print as typographic fractions** (owner, 23 November 2026). The ledger's
+  quarter-minutes print as `¼ ½ ¾`, for example "¾ min read", "4½ min read" and "29¼ min to
+  read". A whole value prints with no fraction. A plan never prints a decimal minute, and
+  the critic refuses one.
 - **The source's length is a separate fact.** It prints as the remainder: "12 min more".
 - **The sitting binds the printed reading minutes of the front** (§2). It does not bind the
   back. Watching and listening print their stated lengths as "later", as today.
