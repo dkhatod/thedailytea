@@ -364,7 +364,7 @@
   "frontend/src/lib/reader/MagazineBook.svelte": 254,
   "frontend/src/lib/reader/PageSlide.svelte": 128,
   "frontend/src/lib/reader/PlacedSheet.svelte": 888,
-  "frontend/src/lib/reader/Reader.svelte": 545,
+  "frontend/src/lib/reader/Reader.svelte": 548,
   "frontend/src/lib/reader/ReaderBar.svelte": 551,
   "frontend/src/lib/reader/ReaderChrome.svelte": 111,
   "frontend/src/lib/reader/ReaderHero.svelte": 150,

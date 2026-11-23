@@ -911,3 +911,65 @@ test.describe('without JavaScript', () => {
 		await expect(page.locator('.reader-bar')).toHaveCount(0);
 	});
 });
+
+/**
+ * [Memory2 phase 2 — authored, FIXME, not run] The reading is measured through the one write
+ * path: a scroll sends depth, leaving early sends the pass that overrides it, and "Not this one"
+ * sends the dismissal. Asserted against the stand-in API's `__reads` row, which is the fact the
+ * record would hold (ADR-0096 amendment 1 §2, §4).
+ *
+ * FIXME: every fixture paper the reader suite can open (`src/lib/server/fixtures.ts`) is design-
+ * review sample data — it carries no `editionId` — so `recordOpen`/`noteDepth`/`recordSeen`/
+ * `dismiss` all refuse, which is the behaviour `openOutcome.test.ts` pins for a sample edition.
+ * A browser read-back needs an API-served edition that also has a page plan; the stand-in API
+ * serves neither by number today. Phase 6's panel case (counts from `GET /v1/reads/summary`) is
+ * where the read-back belongs.
+ */
+test.fixme('[Memory2] a scroll measures the reading, and "Not this one" records the refusal', async ({
+	page,
+	baseURL
+}) => {
+	const fake = `http://localhost:${process.env.FAKE_API_PORT ?? 4180}`;
+	await openReader(page, baseURL);
+	await page.request.post(`${fake}/__reset`);
+	await page.locator('.placed-sheet .story-headline').first().click();
+	const surface = page.locator('.article-surface');
+	await expect(surface).toBeVisible();
+
+	// The whole way down, then out inside ten seconds: a pass that keeps the depth it reached.
+	await surface.evaluate((element) => element.scrollTo({ top: element.scrollHeight }));
+	await page.getByRole('button', { name: 'Not this one' }).click();
+	await page.keyboard.press('Escape');
+	await expect(surface).toHaveCount(0);
+
+	await expect
+		.poll(async () => (await (await page.request.get(`${fake}/__reads`)).json()).reads.length)
+		.toBeGreaterThan(0);
+	const { reads } = await (await page.request.get(`${fake}/__reads`)).json();
+	const row = reads[0];
+	expect(row.opened).toBe(true);
+	expect(row.depth_bp).toBeGreaterThan(0);
+	expect(row.passed).toBe(true);
+	expect(row.dismissed).toBe(true);
+});
+
+/**
+ * [Memory2 phase 2] The reader's own word about a piece: a quiet control at the end of the
+ * article, and a sentence that says what it did. No network is asserted here — the fixture
+ * paper has no edition id — but the control a reader actually presses is proved reachable and
+ * wired (amendment 1 "Answers" Q1).
+ */
+test('[Memory2] the article offers a quiet "Not this one" that says what it did', async ({
+	page,
+	baseURL
+}) => {
+	await openReader(page, baseURL);
+	await page.locator('.placed-sheet .story-headline').first().click();
+	const surface = page.locator('.article-surface');
+	await expect(surface).toBeVisible();
+
+	const control = page.getByRole('button', { name: 'Not this one' });
+	await expect(control).toBeVisible();
+	await control.click();
+	await expect(surface.getByText('Noted. The paper will not offer this again.')).toBeVisible();
+});

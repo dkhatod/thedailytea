@@ -19,6 +19,11 @@
 			timezone={reader.edition.timezone}
 			onClose={() => void reader.closeArticle()}
 			onWheelBack={() => muteWheel(reader)}
+			onDepth={(depth) => reader.noteDepth(depth)}
+			onDismiss={() => {
+				const item = reader.openItem;
+				if (item?.itemId) reader.dismiss(item.itemId);
+			}}
 			onTextSize={(direction) => reader.setTextSize(direction)}
 			onTheme={(theme) => reader.setTheme(theme)}
 			onFont={(font) => reader.setFont(font)}

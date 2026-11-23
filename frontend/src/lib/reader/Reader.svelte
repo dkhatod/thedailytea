@@ -29,6 +29,7 @@
 	import ReaderHero from './ReaderHero.svelte';
 	import PageSlide from './PageSlide.svelte';
 	import { ReaderState } from './state.svelte';
+	import ReadMeasure from './ReadMeasure.svelte';
 	import type { ReaderPrefsPayload } from './settings';
 	import { clampCamera, isMagnified } from './camera';
 	import { land, openAtDefault, setCamera } from './commands/camera';
@@ -360,6 +361,8 @@
 	/>
 {/if}
 <ReaderPrint data={reader.source} printPlan={reader.printPlan} />
+<!-- What the reader's own visit writes: the page dwell and "Not this one" in the paper. -->
+<ReadMeasure {reader} />
 
 <style>
  .measure-host { position: fixed; inset: 0; visibility: hidden; pointer-events: none; }

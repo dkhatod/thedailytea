@@ -60,7 +60,11 @@ describe("curated article controls", () => {
       props: { page, edition, width: 794, height: 1123, interactive: true },
     }).body;
     expect(body).toMatch(/<button[^>]*>.*A story/s);
-    expect(body.match(/<button/g) ?? []).toHaveLength(1);
+    // Two controls, one per act (ADR-0096 am.1 "Answers" Q1): the headline opens the piece, and
+    // the quiet "Not this one" beside it states that the piece is not for this reader. The pair
+    // is pinned, and so is the fact that the dismiss control names the item it acts on.
+    expect(body.match(/<button/g) ?? []).toHaveLength(2);
+    expect(body).toMatch(/<button[^>]*data-not-this-one="story"[^>]*>Not this one</);
   });
   it("keeps inactive reader sheets noninteractive", () => {
     const body = render(Sheet, {

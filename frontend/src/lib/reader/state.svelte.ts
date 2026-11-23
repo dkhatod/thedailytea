@@ -53,7 +53,8 @@ import {
 	loadMarks,
 	noteMark as noteMarkRequest
 } from '../api/highlights';
-import { markRead } from '../api/reads';
+import { markRead, recordRead, type ReadAct } from '../api/reads';
+import { nextDepthStep, quickLeave, seenItemIds } from './memory';
 import { MOVE_END_MS, motionCss, prefersStill } from './motion';
 import type { CoverFlight, Slide } from './overlays';
 
@@ -352,6 +353,14 @@ export class ReaderState {
 	 * second time in one visit.
 	 */
 	recordedReads = new Set<string>();
+	/**
+	 * The reading in progress, and how much of it has been written (amendment 1 §2). Plain
+	 * fields, not state: nothing renders them. The visit holds the last depth sent so the
+	 * decile rule costs one write per decile rather than one per scroll event.
+	 */
+	readVisit: { itemId: string; openedAt: number; deepest: number; sent: number } | null = null;
+	/** The items this visit already recorded as seen unopened: one write each, at most. */
+	recordedSeen = new Set<string>();
 	lastFocused: HTMLElement | null = null;
 	lastArticleControl: { item: string; sheet: string } | null = null;
 
@@ -612,6 +621,8 @@ export class ReaderState {
 			? matches && (focused === control || focused?.closest('[data-item]') === origin) ? focused : null
 			: control && !matches ? null : focused;
 		this.openItem = item;
+		this.finishRead();
+		this.openRead(item);
 		this.recordOpen(item);
 		if (!item.itemVersionId) return;
 		this.marks = await loadMarks(item.itemVersionId);
@@ -629,7 +640,79 @@ export class ReaderState {
 		void markRead(editionId, item.itemId);
 	}
 
+	/** A new reading of the piece: how far it has been read is measured from here. */
+	private openRead(item: EditionItem) {
+		if (!this.source.editionId || !item.itemId) return;
+		this.readVisit = { itemId: item.itemId, openedAt: Date.now(), deepest: 0, sent: 0 };
+	}
+
+	/**
+	 * The deepest point the article overlay has reached, in basis points (amendment 1 §2). Sent
+	 * on a rising decile only, and every depth write restates the open: the record accepts a
+	 * depth only on a row whose open the same statement states (`repositories/reads.py`).
+	 */
+	noteDepth(depth: number) {
+		const visit = this.readVisit;
+		const editionId = this.source.editionId;
+		if (!visit || !editionId) return;
+		visit.deepest = Math.max(visit.deepest, depth);
+		const step = nextDepthStep(visit.deepest, visit.sent);
+		if (step === null) return;
+		visit.sent = step;
+		void recordRead(editionId, visit.itemId, { opened: true, depth_bp: step });
+	}
+
+	/**
+	 * The visit's last two facts, written together: the depth the reader stopped at (the decile
+	 * would have rounded it down) and, inside ten seconds, the pass that overrides that depth.
+	 */
+	private finishRead() {
+		const visit = this.readVisit;
+		const editionId = this.source.editionId;
+		this.readVisit = null;
+		if (!visit || !editionId) return;
+		const act: ReadAct = {};
+		if (visit.deepest > visit.sent) act.depth_bp = visit.deepest;
+		if (quickLeave(visit.openedAt, Date.now())) act.passed = true;
+		if (Object.keys(act).length === 0) return;
+		void recordRead(editionId, visit.itemId, { opened: true, ...act });
+	}
+
+	/**
+	 * The items of the page or spread on screen now, from the plan's own refs. Empty on a legacy
+	 * edition, which has no page plan and so records no page pass (amendment 1 §14).
+	 */
+	itemsOnScreen(): string[] {
+		if (this.cover || this.stop !== 'group') return [];
+		return seenItemIds(this.geom, this.gi, this.plan);
+	}
+
+	/**
+	 * Record that a page stayed on screen for its dwell without the item being opened
+	 * (amendment 1 §2). One write per item per visit; a piece the reader opened is not a pass.
+	 */
+	recordSeen(itemIds: string[]) {
+		const editionId = this.source.editionId;
+		if (!editionId) return;
+		for (const itemId of itemIds) {
+			if (!itemId || this.recordedReads.has(itemId) || this.recordedSeen.has(itemId)) continue;
+			this.recordedSeen.add(itemId);
+			void recordRead(editionId, itemId, { seen: true });
+		}
+	}
+
+	/**
+	 * "Not this one": the reader's own word that the paper should not offer the piece again
+	 * (amendment 1 "Answers" Q1). A quiet control, one write, monotonic on the row.
+	 */
+	dismiss(itemId: string) {
+		const editionId = this.source.editionId;
+		if (!editionId || !itemId) return;
+		void recordRead(editionId, itemId, { dismissed: true });
+	}
+
 	async closeArticle() {
+		this.finishRead();
 		this.openItem = null;
 		await tick();
 		const address = this.lastArticleControl;

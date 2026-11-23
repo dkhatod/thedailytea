@@ -1533,6 +1533,21 @@ const server = http.createServer(async (req, res) => {
 		res.writeHead(204, { 'cache-control': 'private, no-store' });
 		return res.end();
 	}
+	const actRoute = url.pathname.match(/^\/v1\/editions\/([^/]+)\/reads\/([^/]+)$/);
+	if (actRoute && req.method === 'PUT') {
+		// `PUT …/reads/{itemId}` (amendment 1 §4.1): one monotonic merge into one row, so the fake
+		// merges rather than appends. `__reads` reads the row back, which is what the browser case
+		// asserts: depth is the maximum the reader reached, never the last scroll event.
+		if (!DETAILS[actRoute[1]]) return send(res, 404, { code: 'not_found' });
+		const act = { opened: false, seen: false, passed: false, dismissed: false, depth_bp: 0, ...(await readJson(req)) };
+		const found = reads.find((read) => read.edition_id === actRoute[1] && read.item_id === actRoute[2]);
+		const row = found ?? { edition_id: actRoute[1], item_id: actRoute[2] };
+		if (!found) reads.push(row);
+		for (const name of ['opened', 'seen', 'passed', 'dismissed']) if (act[name]) row[name] = true;
+		if (typeof act.depth_bp === 'number') row.depth_bp = Math.max(row.depth_bp ?? 0, act.depth_bp);
+		res.writeHead(204, { 'cache-control': 'private, no-store' });
+		return res.end();
+	}
 	const forgetRoute = url.pathname.match(/^\/v1\/editions\/([^/]+)\/reads\/([^/]+)$/);
 	if (forgetRoute && req.method === 'DELETE') {
 		if (!DETAILS[forgetRoute[1]]) return send(res, 404, { code: 'not_found' });

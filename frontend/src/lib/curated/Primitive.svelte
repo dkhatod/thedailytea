@@ -35,6 +35,37 @@
 	});
 	const showImage = $derived(!!primitive.src && !broken);
 
+	// The one control a reader has on a piece in the paper itself: "Not this one", shown on
+	// hover or focus and, on a touch screen, after a long press (amendment 1 "Answers" Q1). It
+	// bubbles a plain DOM event, so the reader that owns the record wires it once at the stage
+	// and no third of the paper's five sheet mount points has to learn a new prop.
+	const LONG_PRESS_MS = 500;
+	let revealed = $state(false);
+	let pressTimer: ReturnType<typeof setTimeout> | undefined;
+
+	function pressStart(event: PointerEvent): void {
+		// A mouse hovers instead; a finger holds.
+		if (event.pointerType === 'mouse' || !interactive || !primitive.item_id) return;
+		event.stopPropagation();
+		pressTimer = setTimeout(() => (revealed = true), LONG_PRESS_MS);
+	}
+
+	function pressEnd(): void {
+		clearTimeout(pressTimer);
+	}
+
+	function notThisOne(event: MouseEvent): void {
+		event.stopPropagation();
+		event.preventDefault();
+		(event.currentTarget as HTMLElement).dispatchEvent(
+			new CustomEvent('notthisone', {
+				detail: { itemId: primitive.item_id },
+				bubbles: true
+			})
+		);
+		revealed = false;
+	}
+
 	const level = $derived(headingLevel(primitive.role));
 	const tag = $derived(level ? `h${level}` : 'p');
 	const cut = $derived(primitive.cut ?? '');
@@ -86,6 +117,17 @@
 			<button type="button" class="article-control" data-article-control={primitive.item_id}>
 				{@render lines()}
 			</button>
+			<button
+				type="button"
+				class="not-this-one"
+				class:revealed
+				data-not-this-one={primitive.item_id}
+				onpointerdown={pressStart}
+				onpointerup={pressEnd}
+				onpointercancel={pressEnd}
+				onpointerleave={pressEnd}
+				onclick={notThisOne}
+			>Not this one</button>
 		{:else}
 			{@render lines()}
 		{/if}
@@ -231,6 +273,34 @@
 		cursor: pointer;
 	}
 	.article-control:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+	/* The quiet control: no box, no weight, and out of the way until the reader means it. */
+	.not-this-one {
+		position: absolute;
+		right: 0;
+		bottom: 100%;
+		z-index: 3;
+		padding: 2px 6px;
+		border: 0;
+		border-radius: 2px;
+		background: transparent;
+		color: inherit;
+		font-family: system-ui, sans-serif;
+		font-size: 9px;
+		font-weight: 400;
+		letter-spacing: 0;
+		line-height: 1.4;
+		white-space: nowrap;
+		opacity: 0;
+		pointer-events: none;
+		cursor: pointer;
+	}
+	.curated-text:hover .not-this-one,
+	.not-this-one.revealed,
+	.not-this-one:focus-visible {
+		opacity: 0.72;
+		pointer-events: auto;
+	}
+	.not-this-one:hover { opacity: 1; }
 	.curated-line {
 		display: block;
 		white-space: pre;
