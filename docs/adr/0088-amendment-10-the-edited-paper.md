@@ -57,6 +57,16 @@ Nothing else computes a printed number.
 *Why:* the paper's promise is a sitting of a stated length. A number that disagrees with
 another number on the same page breaks trust faster than any layout fault.
 
+**As built (22 November 2026).** The editor builds an estimate of every printed cost at
+the style's base preview length, and flow settles it: `ledger.settle(printed_words)` prices
+the words the paper actually printed, and those settled values are the ones the plan and
+the critic read. Selection is the one place that does not settle, so a feature's room is
+reserved in stated whole minutes (a preview reserves at most two) and a desk's total is
+stated as `desk.<id>.pooled`. A builder formats a ledger value and the key together as a
+`Keyed`, so the number reaches the primitive with its words and nobody re-parses printed
+text to find it. One limit stands while no desk-weight history exists: the day factor is
+1, so §14.4's weights are today's equal weights.
+
 ### 2. The front and the back
 
 An edition has a **front** and, in some modes, a **back**.
@@ -95,6 +105,11 @@ are the precedents.
   More, p. X") points to that story's heading. A source that crosses a column prints again
   as "continued". More may take two pages.
 
+- **Owner decision, 22 November 2026: the default is Auto, read as "preview first".** A new
+  reader's paper is a set of fitted previews whose titles open the reader view. A short
+  article that sits well prints in full inline, because opening the reader for one more
+  paragraph is not curation (the `auto` row above: its best break would leave less than a
+  third). Full, with the back, is the choice for readers who print.
 - **Owner decision, 22 November 2026: the back is a jump, not a reprint.** A full text
   resumes at the paragraph after the preview's cut. Its head repeats the headline small,
   with "continued from p. 4" and the source. The head's minutes are the minutes still to
@@ -190,6 +205,26 @@ can be worth a brief. It is never the front page.
   reads the ledger (§1).
 
 A picture still changes how a story is treated, never how important it is (design §7).
+
+### 6b. The watch list, and your shows (owner decisions, 22 November 2026)
+
+- **Watching has its own budget.** The sitting is reading time. Watching gets its own
+  guaranteed front, stated from the ledger ("To watch · 4 videos · 2 episodes · 1 h 40"),
+  with a still for every piece. It never competes with reading minutes; pages, not minutes,
+  limit it.
+- **Your shows lead with continuity.** An episode from the reader's own list that aired
+  after the last episode they watched is the strongest signal the editor has
+  (`signal.continuity`, with params: show, watched, aired). Such episodes print in a
+  **"Your shows" strip near the front** (on the contents spread), each with the show's
+  cover art: "Black Clover · Episode 7 · you've seen 6 · aired Sat". The strongest one may
+  be the cover's Inside plate. The facts come from the plugin as structured numbers, never
+  from its prose.
+- **Volume is not presence.** A source takes at most three places on a desk front; the
+  rest go to More. "New" means new since the reader's last paper, looked back over each
+  source's own cadence, so a weekly writer is not lost to a daily window.
+- Evidence: `harness-local/agent-workflow/evidence/reader-walk/diagnosis.md` (on the live
+  day: rss 43/71 printed, youtube 12/105, nine of them one channel, substack 0/97, anilist
+  1/49).
 
 ### 7. Desk fronts rank
 
