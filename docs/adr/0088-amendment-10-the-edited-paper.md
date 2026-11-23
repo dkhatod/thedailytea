@@ -254,6 +254,10 @@ From `docs/mockups/curated-edition/watching.html`:
   `#876223` (4.77:1 on `#f2eee4`). Daylight and Quiet get their own text-safe accent
   (`docs/mockups/curated-edition/palette.html`, option A; the proposal is in
   `harness-local/agent-workflow/evidence/palette/proposal.md`).
+- **Each Look's text accent on paper** (owner, 23 November 2026): Paper and Vivid `#876223`;
+  Daylight `#70551a` on both grounds; Quiet `#6b6b6b`; Grid keeps `#3c5680`; the Cover Look
+  takes a deep rust, `#9b5a33`, so its pink-peach accent stays on dark stock and text on cream
+  is rust. Each value clears 4.5:1 on that Look's paper; the critic proves it.
 - **The critic checks contrast.** `critic.text_contrast` refuses any text primitive under
   4.5:1 against its page stock, or under 3:1 at display size, so every future Look is
   checked. The muted ink the reader derives (`Page.svelte`, about 4.34:1) is stated in the
