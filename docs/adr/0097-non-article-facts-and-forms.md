@@ -335,7 +335,7 @@ the fetch day; `{kind: "limit", code: "shape.offer.missing_currency", params: {i
 | `steps` | list of `{text: str, quantity?: {value: number, unit: str}}` | yes, ≥ 2 | list order is the step order; a quantity belongs to the step that states it |
 | `ingredients` | list of `{text: str, quantity?: {value: number, unit: str}}` | no | a stated ingredient panel, printed before the steps |
 | `tools` | list of str | no | a stated tool panel, printed before the steps |
-| `yield` | `{value: int, unit: str}` | no | a stated output with its unit |
+| `makes` | `{value: int, unit: str}` | no | a stated output with its unit |
 | `duration_s` | int > 0 | no | a stated total, printed as a label |
 | `image` | `{url, alt}` | no | a stated picture of the finished thing |
 
