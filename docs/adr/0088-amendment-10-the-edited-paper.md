@@ -294,6 +294,13 @@ From `docs/mockups/curated-edition/watching.html`:
   takes little room. Video minutes do not count against the sitting. The watch desk is limited
   by the room it takes (tiles on its front and pages), and its contents line states a count
   ("12 to watch"), not a minute total; each tile still prints its own length.
+- **A repeated picture is the author's section break** (owner, 23 November 2026): every copy of
+  a picture repeated in one article is removed, and its position becomes a section break that
+  previews prefer as a cut. The paper prints it as a centred asterism (⁂) in the Look's accent.
+  A picture that repeats across three or more of one source's posts is that source's furniture
+  and is removed everywhere, with its reason recorded.
+- **Watching takes one spread on a normal day** (owner, 23 November 2026): its front and one
+  facing page, about 8 to 12 tiles and a hero; further videos are counted in More.
 - **A desk front ranks** (owner, 23 November 2026; §7 brought forward): one hero with its picture
   and preview, then a ranked list of headlines with source and length that fills the page. A
   front never leaves most of its page empty.
