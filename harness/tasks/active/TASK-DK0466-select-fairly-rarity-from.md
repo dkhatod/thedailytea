@@ -13,7 +13,7 @@ updated: "2026-11-23"
 
 ## Goal
 
-On every corpus day, selection is fair by the rules in ADR-0088 a10 §6d. Rarity comes from each source's own pool dates. Variety penalties persist across the pooled desk loop and never clamp to a tie. Equal reading candidates prefer substance over brevity. A Short is never a hero, and `Include Shorts` removes Shorts. A long piece can lead as a preview. Every followed source that lost is named in More.
+On every corpus day, selection is fair by the rules in ADR-0088 a10 §6d. Rarity comes from each source's own pool dates. Variety penalties persist across the pooled desk loop and never clamp to a tie. Equal reading candidates prefer substance over brevity. A Short is never a hero. A long piece can lead as a preview. Every followed source that lost is named in More.
 
 ## Non-goals
 
@@ -52,9 +52,9 @@ Paper memory (DK0464), the per-source cap and your shows (DK0465), commerce clas
 ## Plan
 1. Rarity: `source_cadence` measured from pool dates (median interval), so the signal fires with a structured reason.
 2. The pooled loop carries penalties; no clamp to 0; among equal readings, the larger substance wins.
-3. Facts carry `is_short`; the editor bars Shorts from hero and cover; the Watching Shorts strip; the `include_shorts` setting (default on).
+3. Facts carry `is_short`; the editor bars Shorts from hero and cover; the Watching Shorts strip; (the per-source 'Include Shorts' setting is deferred by the owner; do not build it).
 4. A long lead prints as a preview (it needs DK0453 phase 2 breaks).
-5. More names lost sources by voice, then a 'Quiet:' line.
+5. More names lost sources by voice, then a 'Quiet:' line listing every silent source.
 6. A Judge survival-by-source check.
 Order: after Ledger9 (DK0449) commits, because it owns `desk_plan.py`.
 3.
