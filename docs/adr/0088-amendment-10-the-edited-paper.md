@@ -266,6 +266,18 @@ From `docs/mockups/curated-edition/watching.html`:
   candidates, the more substantial piece wins; the shortest piece does not.
 - **A Short is not a hero.** The YouTube plugin already marks `is_short`. The editor never gives
   a Short the cover or a desk front's hero plate, and Shorts print at their own size.
+- **Shorts print as a vertical strip on Watching**: up to four tall thumbnails under the grid,
+  with a count and the minutes. A paper setting, "Include Shorts" (default on), removes them for
+  a reader who wants only full-length video. The setting goes in the video section of
+  `settings-v5.html`.
+- **A long piece can lead.** The lead is the strongest story whatever its length. When it is
+  longer than the sitting, the cover and the opener print its preview up to an honest break
+  (DK0453) and jump to the back. Length does not decide the lead; commerce cannot lead (§5).
+- **The masthead states what the paper holds**, for example "Six minutes for Dhruv", and it
+  agrees with the contents and the ledger. The budget is a setting, not a headline.
+- **Every followed source that lost is named in More** by its real name and voice, for example
+  "Astral Codex Ten · 2 essays this week · 7–8 min". Sources silent for weeks share one closing
+  line, "Quiet: …". No source gets a quota on a front.
 - **Every Look has two grounds.** Fronts (stock) and inside pages (paper) differ in every Look.
   Daylight gets a light sand stock that is distinct from its alabaster paper, and the critic
   refuses `stock == paper`.
