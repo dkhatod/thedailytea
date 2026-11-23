@@ -255,6 +255,25 @@ From `docs/mockups/curated-edition/watching.html`:
   checked. The muted ink the reader derives (`Page.svelte`, about 4.34:1) is stated in the
   plan so the rule can see it.
 
+### 6d. Fair selection, ground and type (owner decisions, 22 November 2026, after the r11 reader review)
+
+- **Rarity starts now.** The editor measures each source's cadence from the publication dates
+  of the items already in its pool. When the paper's memory (ADR-0096) exists, the memory
+  refines this value. A weekly essayist then beats a wire that posts twelve times a day, and the
+  reason states the cadence.
+- **Selection does not forget.** Variety penalties carry across the pooled desk loop. A
+  penalty does not clamp a weight to zero and turn the choice into a tie. Among equal reading
+  candidates, the more substantial piece wins; the shortest piece does not.
+- **A Short is not a hero.** The YouTube plugin already marks `is_short`. The editor never gives
+  a Short the cover or a desk front's hero plate, and Shorts print at their own size.
+- **Every Look has two grounds.** Fronts (stock) and inside pages (paper) differ in every Look.
+  Daylight gets a light sand stock that is distinct from its alabaster paper, and the critic
+  refuses `stock == paper`.
+- **Code has a typeface.** One self-hosted, open-licence monospace cut sets inline and block
+  code. It is inline at about 0.88em on a faint tint and never split out of its sentence.
+- **Desk colour signatures are mocked up first** (rule only, rule plus kicker, and Watching on
+  dark stock), within the contrast rule of §6c.
+
 ### 7. Desk fronts rank
 
 - **The briefing front** prints a lead, a second and briefs, then one line for what it
