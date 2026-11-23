@@ -283,6 +283,12 @@ From `docs/mockups/curated-edition/watching.html`:
   (DK0453) and jump to the back. Length does not decide the lead; commerce cannot lead (§5).
 - **The masthead states what the paper holds**, for example "Six minutes for Dhruv", and it
   agrees with the contents and the ledger. The budget is a setting, not a headline.
+  Owner, 23 November 2026: the line is spelled out and states reading time only, rounded to
+  the whole minute ("Thirty minutes for Dhruv"); watch and listen time stay in the contents.
+  An item that costs under a quarter-minute prints no length at all.
+- **A section the reader adds is made of sources they pick** (owner, 23 November 2026): a
+  name plus a set of sources; how it prints follows those sources' forms (DK0460). Keyword or
+  topic sections are not part of this amendment.
 - **Every followed source that lost is named in More** by its real name and voice, for example
   "Astral Codex Ten · 2 essays this week · 7–8 min". Every source that is silent for weeks is
   listed on one closing line, "Quiet: …", with none left out. No source gets a quota on a front.
