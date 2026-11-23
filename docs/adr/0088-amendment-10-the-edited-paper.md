@@ -343,6 +343,10 @@ From `docs/mockups/curated-edition/watching.html`:
   pass. A piece never shown to the reader is not a pass. Every retirement prints its reason
   (`reader_dismissed`, `reader_passed_twice`) where the reader can inspect it.
 - **One print switch** turns all four bold moves off for print.
+- **The reader view records how far the reader read** (owner, 23 November 2026): the deepest
+  point reached in a piece, as a share of its length, per user. A finish is that share at 90% or
+  more. The depth serves the finish rule and the outcome evaluation; it never becomes a hidden
+  weight, the reader can see it, and "Forget what I opened" clears it.
 - **The paper may make four bold moves when the day earns them**: a **poster cover** (one
   story clearly leads and has a strong picture: full bleed, headline set very large); a
   **day accent** (taken from the lead picture's palette, held to the contrast floor of §6c;
