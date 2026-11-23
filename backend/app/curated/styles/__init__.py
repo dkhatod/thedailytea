@@ -90,11 +90,12 @@ def style_document(name: str = "magazine") -> dict[str, Any]:
     return copy.deepcopy(_style_document(name))
 
 
-@cache
 def load_style(name: str = "magazine") -> Style:
     """The named style, merged from its fragments and validated against the contract.
 
-    The model is frozen (`contracts.common.CuratedModel`), so sharing one validated style is
-    safe: no caller can edit it.
+    The model is frozen (`contracts.common.CuratedModel`), but its lists and dicts are not:
+    sharing one validated style would let a caller that edits `fit.scale_steps` or a block
+    change every edition composed after it. The merged document stays cached; validating a
+    fresh copy for each caller is about 1.7 ms and keeps the containers private.
     """
     return Style.model_validate(_style_document(name))

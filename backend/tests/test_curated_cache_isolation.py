@@ -16,11 +16,16 @@ Two defences, and each has a test here:
 
 from __future__ import annotations
 
+import hashlib
+import json
+
 import pytest
 from pydantic import ValidationError
 
+from app.curated.contracts.style import Style
 from app.curated.styles import load_style, style_document
 from app.curated.typeset import load_cut
+from app.services.curated_compose import compose_plans, stored_plans
 from tests.curated_fixture import load_editions, load_expectations, load_facts
 
 
@@ -81,3 +86,28 @@ def test_the_fixture_containers_a_caller_edits_do_not_reach_the_next_caller() ->
     expectations = load_expectations()
     expectations["a-test-added-this"] = True
     assert "a-test-added-this" not in load_expectations()
+
+
+def test_a_style_a_caller_changes_through_its_nested_lists_reaches_no_later_edition() -> None:
+    """Frozen stops `style.frame = …`, not `style.fit.scale_steps[0] = …`.
+
+    `load_style` shares one validated model, so a caller that edits a nested list or dict
+    changes every edition composed after it. The cache must hand out private containers:
+    this test breaks one on purpose, then checks the next style and the next plan.
+    """
+    edition, facts = load_editions()[0], load_facts()
+
+    def plan_digest(style: Style) -> str:
+        plans = compose_plans(style=style, editorial=edition, facts=facts)
+        return hashlib.sha256(json.dumps(stored_plans(plans), sort_keys=True).encode()).hexdigest()
+
+    first = load_style()
+    baseline = plan_digest(first)
+    saved = list(first.fit.scale_steps)
+    try:
+        first.fit.scale_steps[:] = [1.0]
+        fresh = load_style()
+        assert plan_digest(fresh) == baseline, "a changed style changed a later edition"
+        assert fresh.fit.scale_steps == saved, "two callers share a mutable style list"
+    finally:
+        first.fit.scale_steps[:] = saved
