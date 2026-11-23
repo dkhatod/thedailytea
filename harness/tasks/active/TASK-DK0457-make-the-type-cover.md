@@ -51,6 +51,7 @@ Spec: `docs/adr/0088-amendment-10-the-edited-paper.md`. Plan and order: `harness
 3. Shoot covers for all corpus days and review.
 
 ## Progress
+- 2026-11-22: Owner chose option C plus B's shape line, with A as the fallback (ADR-0088 a10 §6; type-cover.html).
 
 - 2026-11-21: Created from the r11 edited-paper plan after the r10 draft review. Not started.
 

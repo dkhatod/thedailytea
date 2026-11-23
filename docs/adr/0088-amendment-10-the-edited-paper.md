@@ -88,6 +88,13 @@ elastic; whole articles are not. The back gives readers who print every word, an
 does not change its design for them. The newspaper "jump" and the magazine's back of book
 are the precedents.
 
+- **Owner decision, 22 November 2026** (`docs/mockups/curated-edition/back-more.html`, option
+  B): **More is ordered by story, then by desk.** A story keeps its principal's headline,
+  with its members beneath, each with its desk label, source and length. Items that are not
+  in a story follow as one-line rows grouped by desk. The front's ALSO line ("+N more · in
+  More, p. X") points to that story's heading. A source that crosses a column prints again
+  as "continued". More may take two pages.
+
 ### 3. Scored breaks and fitted previews
 
 The facts builder states every **break** in a reading article's body. A break is a paragraph
@@ -164,6 +171,14 @@ can be worth a brief. It is never the front page.
   The cover then has a picture, and the picture points truthfully into the paper.
 - At most three other stories, small.
 - A cover is never only a list of equal headlines.
+- **Owner decision, 22 November 2026** (`docs/mockups/curated-edition/type-cover.html`, option C
+  with B's shape line): the type cover **opens the lead**. Under the nameplate is one line
+  stating the day's shape from the ledger ("A 60-minute edition. 9 features, 14 briefs, 42
+  more."). Then the lead's kicker, headline and credit ("15 min more · continues p. 18"),
+  then the lead's opening as body text, cut at a scored break (§3), then the Inside plate.
+  When the lead has no honest opening (no legal break, or a list-like body), the cover
+  falls back to the Statement grammar above (option A). Every number in the shape line
+  reads the ledger (§1).
 
 A picture still changes how a story is treated, never how important it is (design §7).
 

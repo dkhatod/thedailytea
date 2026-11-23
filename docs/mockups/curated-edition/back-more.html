@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Daily Tea — the back, and what More holds</title>
+<!--
+  THE BACK, AND MORE (TASK-DK0455, ADR-0088 amendment 10 §2). One fictional day —
+  Wednesday 19 November 2026, sixty minutes for Dhruv, 12 sources, 4 desks, 65 items:
+  9 features and 14 briefs in the front, and 42 items left over that print in More.
+
+  The SAME 42 items are ordered three ways, so the owner compares a grammar and not material:
+    A · desk, then source    one page,  the row is one line: title, and its length at the right
+    B · story, then desk     two pages, six stories keep their headlines and their members
+    C · rank, then rundown   two pages, eight picks keep their source's deck
+  Then the back of the edition (ADR §2): the full-texts opener and one text's first page.
+
+  House style, unchanged: magazine.html / mixed.html / covers.html — the page kit's tokens, the
+  static cuts in fonts.css, A4 at 794 x 1123. No build step, no script. Every name, title,
+  number and sentence of body copy is FICTIONAL, written for this mockup; nothing here is corpus
+  text. Rows were laid out from one list, so the three orderings print the same 42 items.
+-->
+<link href="fonts.css" rel="stylesheet">
+<style>
+  :root{
+    --stock:#31423a; --accent:#9c7538; --paper:#f2eee4; --ink:#1b221f; --chalk:#efe9db; --soft:#d8b276;
+    --rule:color-mix(in srgb,var(--ink) 22%,transparent);
+    --rule-strong:color-mix(in srgb,var(--ink) 50%,transparent);
+    --display:"curated-fraunces-600-opsz44",Georgia,"Times New Roman",serif;
+    --light:"curated-fraunces-400-opsz44",Georgia,"Times New Roman",serif;
+    --mast:"curated-fraunces-600-opsz96",Georgia,"Times New Roman",serif;
+    --text:"curated-newsreader-400-opsz16",Georgia,"Times New Roman",serif;
+    --italic:"curated-newsreader-400i-opsz16",Georgia,"Times New Roman",serif;
+    --chrome:#1a1e1b; --stage:#cbc6ba;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--stage);font-family:var(--text);-webkit-font-smoothing:antialiased;color:var(--ink)}
+  .bar{background:var(--chrome);color:#dbd6c9;padding:14px 24px;display:flex;gap:22px;align-items:baseline;font:400 13px/1.4 var(--text)}
+  .bar b{font:600 19px/1 var(--display);color:#f2ede0;white-space:nowrap}
+  .sheet{display:flex;flex-direction:column;gap:44px;padding:26px 22px 64px;align-items:center}
+  .opt{display:flex;flex-direction:column;gap:10px;max-width:1620px}
+  .pages{display:flex;gap:0}
+  .cap{margin:0;font:400 13.5px/1.45 var(--text);color:#2f322c;max-width:1588px}
+  .cap b{font:600 13px/1 var(--display);letter-spacing:.08em;margin-right:9px;color:#1b221f}
+
+  /* ---------- the page ---------- */
+  .page{position:relative;width:794px;height:1123px;flex:0 0 auto;overflow:hidden;background:var(--paper);color:var(--ink)}
+  .page + .page{box-shadow:-1px 0 0 #0003}
+  .body{position:absolute;left:74px;right:74px;top:56px;bottom:104px;display:flex;flex-direction:column;min-height:0}
+  .folio{position:absolute;left:74px;right:74px;bottom:34px;display:flex;justify-content:space-between;font:600 11px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:color-mix(in srgb,var(--ink) 60%,transparent)}
+
+  /* ---------- type ---------- */
+  .h1{font:600 36px/.99 var(--display);letter-spacing:-.012em;margin:0;text-wrap:balance}
+  .label{font:600 12px/1.2 var(--display);letter-spacing:.1em;text-transform:uppercase;margin:0;color:var(--accent)}
+  .label--ink{color:color-mix(in srgb,var(--ink) 60%,transparent)}
+  .byline{font:400 13.5px/1.45 var(--text);margin:0;color:color-mix(in srgb,var(--ink) 72%,transparent)}
+  .statement{font:400 19px/1.3 var(--light);margin:0}
+  .muted{color:color-mix(in srgb,var(--ink) 66%,transparent)}
+  .num{font-variant-numeric:lining-nums}
+  .rh{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding-bottom:7px;border-bottom:1px solid var(--rule-strong);margin-bottom:13px;flex:0 0 auto}
+  .rh .sect{font:600 26px/1 var(--display);letter-spacing:-.008em}
+
+  /* ---------- A and the rundowns: an index in two columns ---------- */
+  .more{columns:2;column-gap:34px;flex:1 1 auto;min-height:0}
+  .dg{margin:0 0 10px}
+  .colbreak{break-before:column}
+  .dgh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 0 2px;font:600 19px/1.1 var(--display);break-after:avoid}
+  .dgh .n,.sgh .n{font:400 11.5px/1.2 var(--text);color:color-mix(in srgb,var(--ink) 58%,transparent)}
+  .sgh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:5px 0 1px;font:600 10px/1.2 var(--display);letter-spacing:.09em;text-transform:uppercase;color:color-mix(in srgb,var(--ink) 62%,transparent);break-after:avoid}
+  .rows{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+  .rows li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;align-items:baseline;padding:5px 0 6px;border-bottom:1px solid var(--rule);break-inside:avoid}
+  .rows .rt{font:400 14px/1.2 var(--text)}
+  .rows .rm{font:400 11px/1.2 var(--text);color:color-mix(in srgb,var(--ink) 62%,transparent);white-space:nowrap}
+  .rows--2 li{grid-template-columns:minmax(0,1fr);gap:2px;padding:11px 0 12px}
+  .rows--2 .rm{font-size:11.5px}
+  .rows--2 .rt{font:600 15px/1.2 var(--display)}
+  .rows--tight li{grid-template-columns:minmax(0,1fr);gap:2px;padding:8px 0 9px}
+  .rows--tight .rm{font-size:11.5px}
+  .rows--tight .rt{font-size:14px;line-height:1.2}
+
+  /* ---------- B · story, then desk ---------- */
+  .stories{display:flex;flex-direction:column;gap:27px;flex:1 1 auto;min-height:0}
+  .story{break-inside:avoid}
+  .st{font:600 22px/1.14 var(--display);margin:0;max-width:40ch}
+  .stm{font:400 12.5px/1.3 var(--text);margin:5px 0 6px;color:color-mix(in srgb,var(--ink) 62%,transparent)}
+  .srows{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+  .srows li{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:11px 0 12px;border-bottom:1px solid var(--rule)}
+  .sd{font:600 9px/1.2 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--accent);white-space:nowrap}
+  .srt{font:400 15px/1.22 var(--text)}
+  .sm{font:400 12px/1.2 var(--text);color:color-mix(in srgb,var(--ink) 62%,transparent);white-space:nowrap}
+
+  /* ---------- C · the picks, then the rest ---------- */
+  .picks{list-style:none;margin:0;padding:0;flex:1 1 auto;min-height:0}
+  .pick{display:grid;grid-template-columns:26px minmax(0,1fr);gap:0 12px;padding:14px 0 15px;border-bottom:1px solid var(--rule);break-inside:avoid}
+  .pk{grid-row:1 / span 3;font:600 12.5px/1.3 var(--display);color:var(--accent)}
+  .pt{grid-column:2;font:600 18.5px/1.16 var(--display);margin:0}
+  .pd{grid-column:2;font:400 13.5px/1.34 var(--text);margin:5px 0 0;color:color-mix(in srgb,var(--ink) 80%,transparent);max-width:52ch}
+  .pm{grid-column:2;font:400 11.5px/1.2 var(--text);margin:5px 0 0;color:color-mix(in srgb,var(--ink) 58%,transparent)}
+
+  /* ---------- the back: plain two columns, no new design ---------- */
+  .cols{columns:2;column-gap:32px;font:400 15px/1.54 var(--text);flex:1 1 auto;min-height:0}
+  .cols p{margin:0 0 11px;text-indent:15px;orphans:2;widows:2}
+  .cols p:first-child{text-indent:0}
+  .backlist{list-style:none;margin:6px 0 0;padding:0;border-top:1px solid var(--rule)}
+  .backlist li{display:grid;grid-template-columns:minmax(0,1fr) 46px;grid-template-rows:auto auto;gap:4px 16px;align-items:baseline;padding:17px 0 18px;border-bottom:1px solid var(--rule)}
+  .backlist .bt{grid-column:1;grid-row:1;font:600 20px/1.14 var(--display)}
+  .backlist .bd{grid-column:1;grid-row:2;font:400 12.5px/1.3 var(--text);color:color-mix(in srgb,var(--ink) 62%,transparent)}
+  .backlist .bp{grid-column:2;grid-row:1 / span 2;font:600 20px/1 var(--display);color:var(--accent);text-align:right;font-variant-numeric:lining-nums}
+</style>
+</head>
+<body>
+<div class="bar"><b>The Daily Tea</b><span>The back and More — one fictional day: 42 items left after the front, 12 sources, 4 desks. The same 42 items in three orderings, then the full texts (ADR §2). A4 at 794 × 1123. Content is fictional.</span></div>
+
+<div class="sheet">
+  <div class="opt" data-opt="A">
+    <div class="pages">
+    <section class="page" id="pg-more-a">
+      <div class="body">
+        <div class="rh"><span class="sect">More</span><span class="label label--ink">42 items · 12 sources · 4 desks</span></div>
+                  <div class="more">
+            <section class="dg"><h2 class="dgh">News<span class="n num">15</span></h2>
+              <section class="sg"><h3 class="sgh">The County Line<span class="n num">4</span></h3>
+                <ul class="rows">
+                  <li><span class="rt">Council papers show the depot was priced twice</span><span class="rm num">4 min</span></li>
+                  <li><span class="rt">The by-election nobody wanted files its paperwork</span><span class="rm num">2 min</span></li>
+                  <li><span class="rt">Two schools, one kitchen: the merger goes to a vote</span><span class="rm num">3 min</span></li>
+                  <li><span class="rt">Frost warning ends the last of the outdoor markets</span><span class="rm num">1 min</span></li>
+                </ul>
+              </section>
+              <section class="sg"><h3 class="sgh">Northern Wire<span class="n num">4</span></h3>
+                <ul class="rows">
+                  <li><span class="rt">The bus franchise row goes to the regulator</span><span class="rm num">6 min</span></li>
+                  <li><span class="rt">The water board&#x27;s new rate lands in April</span><span class="rm num">3 min</span></li>
+                  <li><span class="rt">Bridge 9 reopens to one lane, six weeks late</span><span class="rm num">2 min</span></li>
+                  <li><span class="rt">A recount in the third district changes nothing but the tone</span><span class="rm num">4 min</span></li>
+                </ul>
+              </section>
+              <section class="sg"><h3 class="sgh">Brass Tacks<span class="n num">4</span></h3>
+                <ul class="rows">
+                  <li><span class="rt">Who owns the land under the new depot?</span><span class="rm num">5 min</span></li>
+                  <li><span class="rt">The tenants&#x27; union wins its first arbitration</span><span class="rm num">3 min</span></li>
+                  <li><span class="rt">The regulators&#x27; letter, annotated</span><span class="rm num">7 min</span></li>
+                  <li><span class="rt">The hospital trust drops its parking appeal</span><span class="rm num">2 min</span></li>
+                </ul>
+              </section>
+              <section class="sg"><h3 class="sgh">Kettle<span class="n num">3</span></h3>
+                <ul class="rows">
+                  <li><span class="rt">The pier&#x27;s volunteers need a third boat</span><span class="rm num">2 min</span></li>
+                  <li><span class="rt">Open studios: 34 doors, one weekend</span><span class="rm num">1 min</span></li>
+                  <li><span class="rt">The chalk stream is running clear for the first time since 2019</span><span class="rm num">3 min</span></li>
+                </ul>
+              </section>
+            </section>
+            <section class="dg"><h2 class="dgh">Watching<span class="n num">12</span></h2>
+              <section class="sg"><h3 class="sgh">Long Way Round<span class="n num">4</span></h3>
+                <ul class="rows">
+                  <li><span class="rt">The coast path, walked in three tides</span><span class="rm num">42 min</span></li>
+                  <li><span class="rt">Every level crossing on the branch line</span><span class="rm num">28 min</span></li>
+                  <li><span class="rt">A day in the life of a lock keeper</span><span class="rm num">19 min</span></li>
+                  <li><span class="rt">The last ferry timetable, explained</span><span class="rm num">12 min</span></li>
+                </ul>
+              </section>
+              <section class="sg"><h3 class="sgh">Studio Nine<span class="n num">4</span></h3>
+                <ul class="rows">
+                  <li><span class="rt">The repair shop that fixes what nobody else will</span><span class="rm num">24 min</span></li>
+                  <li><span class="rt">Inside the seed bank at the end of the valley</span><span class="rm num">31 min</span></li>
+                </ul>
+              </section>
+              <div class="colbreak"></div>
+              <section class="sg"><h3 class="sgh">Studio Nine, continued<span class="n num">2</span></h3>
+                <ul class="rows">
+                  <li><span class="rt">The crew that re-lays a mile of track in a night</span><span class="rm num">17 min</span></li>
+                  <li><span class="rt">What the tide left behind</span><span class="rm num">9 min</span></li>
+                </ul>
+              </section>
+              <section class="sg"><h3 class="sgh">Low Tide Films<span class="n num">4</span></h3>
+                <ul class="rows">
+                  <li><span class="rt">Winter swimmers, 6 a.m., unedited</span><span class="rm num">14 min</span></li>
+                  <li><span class="rt">Skate park at 40</span><span class="rm num">22 min</span></li>
+                  <li><span class="rt">The allotment year, in eleven minutes</span><span class="rm num">11 min</span></li>
+                  <li><span class="rt">How to fold a chart</span><span class="rm num">3 min</span></li>
+                </ul>
+              </section>
+            </section>
+            <section class="dg"><h2 class="dgh">Listening<span class="n num">6</span></h2>
+              <section class="sg"><h3 class="sgh">The Interval<span class="n num">3</span></h3>
+                <ul class="rows">
+                  <li><span class="rt">A school nurse on twenty-two years of sick rooms</span><span class="rm num">34 min</span></li>
+                  <li><span class="rt">The archivist who found the flood photographs</span><span class="rm num">28 min</span></li>
+                  <li><span class="rt">Two hours with a bus scheduler</span><span class="rm num">51 min</span></li>
+                </ul>
+              </section>
+              <section class="sg"><h3 class="sgh">The Kiln<span class="n num">3</span></h3>
+                <ul class="rows">
+                  <li><span class="rt">On repairing rather than replacing</span><span class="rm num">39 min</span></li>
+                  <li><span class="rt">The sound of a town at 4 a.m.</span><span class="rm num">22 min</span></li>
+                  <li><span class="rt">What a parish council actually does</span><span class="rm num">26 min</span></li>
+                </ul>
+              </section>
+            </section>
+            <section class="dg"><h2 class="dgh">Long reads<span class="n num">9</span></h2>
+              <section class="sg"><h3 class="sgh">Field Notes<span class="n num">3</span></h3>
+                <ul class="rows">
+                  <li><span class="rt">Eleven winters of counting birds badly</span><span class="rm num">11 min</span></li>
+                  <li><span class="rt">The orchard that was forgotten on purpose</span><span class="rm num">9 min</span></li>
+                  <li><span class="rt">Notes from a quarry that filled with water</span><span class="rm num">14 min</span></li>
+                </ul>
+              </section>
+              <section class="sg"><h3 class="sgh">Understory<span class="n num">3</span></h3>
+                <ul class="rows">
+                  <li><span class="rt">The case for the ugly hedge</span><span class="rm num">8 min</span></li>
+                  <li><span class="rt">How a path gets remembered</span><span class="rm num">12 min</span></li>
+                  <li><span class="rt">Six weeks without a car</span><span class="rm num">10 min</span></li>
+                </ul>
+              </section>
+              <section class="sg"><h3 class="sgh">The Margin<span class="n num">3</span></h3>
+                <ul class="rows">
+                  <li><span class="rt">Against the useful bookcase</span><span class="rm num">7 min</span></li>
+                  <li><span class="rt">The year I read only what was on the shelf</span><span class="rm num">13 min</span></li>
+                  <li><span class="rt">On keeping a ledger of small repairs</span><span class="rm num">8 min</span></li>
+                </ul>
+              </section>
+            </section>
+          </div>
+      </div>
+      <div class="folio"><span>The Daily Tea</span><span class="num">10</span><span>More</span></div>
+    </section>
+    </div>
+    <p class="cap"><b>A</b>Desk, then source — a row is one line: the title and its length, under the source that wrote it; where a source crosses the column it prints again as “continued”, so every column starts under a head. Tradeoff: all 42 items on one page and no reason to read any of them — the cheapest page in the paper.</p>
+  </div>
+
+  <div class="opt" data-opt="B">
+    <div class="pages">
+    <section class="page" id="pg-more-b1">
+      <div class="body">
+        <div class="rh"><span class="sect">More</span><span class="label label--ink">6 stories · 15 items · 27 left over</span></div>
+        <div class="stories">
+          <section class="story">
+            <h2 class="st">Who owns the land under the new depot?</h2>
+            <p class="stm num">Brass Tacks · News · 5 min</p>
+            <ul class="srows">
+              <li><span class="sd">News</span><span class="srt">Council papers show the depot was priced twice</span><span class="sm num">The County Line · 4 min</span></li>
+              <li><span class="sd">News</span><span class="srt">The bus franchise row goes to the regulator</span><span class="sm num">Northern Wire · 6 min</span></li>
+            </ul>
+          </section>
+          <section class="story">
+            <h2 class="st">Bridge 9 reopens to one lane, six weeks late</h2>
+            <p class="stm num">Northern Wire · News · 2 min</p>
+            <ul class="srows">
+              <li><span class="sd">Watching</span><span class="srt">Every level crossing on the branch line</span><span class="sm num">Long Way Round · 28 min</span></li>
+              <li><span class="sd">Watching</span><span class="srt">The crew that re-lays a mile of track in a night</span><span class="sm num">Studio Nine · 17 min</span></li>
+            </ul>
+          </section>
+          <section class="story">
+            <h2 class="st">The water board&#x27;s new rate lands in April</h2>
+            <p class="stm num">Northern Wire · News · 3 min</p>
+            <ul class="srows">
+              <li><span class="sd">News</span><span class="srt">The regulators&#x27; letter, annotated</span><span class="sm num">Brass Tacks · 7 min</span></li>
+            </ul>
+          </section>
+          <section class="story">
+            <h2 class="st">Two schools, one kitchen: the merger goes to a vote</h2>
+            <p class="stm num">The County Line · News · 3 min</p>
+            <ul class="srows">
+              <li><span class="sd">Listening</span><span class="srt">What a parish council actually does</span><span class="sm num">The Kiln · 26 min</span></li>
+            </ul>
+          </section>
+          <section class="story">
+            <h2 class="st">The pier&#x27;s volunteers need a third boat</h2>
+            <p class="stm num">Kettle · News · 2 min</p>
+            <ul class="srows">
+              <li><span class="sd">Watching</span><span class="srt">What the tide left behind</span><span class="sm num">Studio Nine · 9 min</span></li>
+            </ul>
+          </section>
+          <section class="story">
+            <h2 class="st">The chalk stream is running clear for the first time since 2019</h2>
+            <p class="stm num">Kettle · News · 3 min</p>
+            <ul class="srows">
+              <li><span class="sd">Listening</span><span class="srt">The archivist who found the flood photographs</span><span class="sm num">The Interval · 28 min</span></li>
+              <li><span class="sd">Long reads</span><span class="srt">Eleven winters of counting birds badly</span><span class="sm num">Field Notes · 11 min</span></li>
+            </ul>
+          </section>
+        </div>
+        <p class="byline" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--rule-strong)">The 27 items that are their own story, one line each, on page 11.</p>
+      </div>
+      <div class="folio"><span>The Daily Tea</span><span class="num">10</span><span>More</span></div>
+    </section>
+    <section class="page" id="pg-more-b2">
+      <div class="body">
+        <div class="rh"><span class="sect">More, continued</span><span class="label label--ink">27 items · no story of their own</span></div>
+        <div class="more">
+          <section class="dg"><h2 class="dgh">News<span class="n num">6</span></h2>
+            <ul class="rows rows--2">
+              <li><span class="rt">The by-election nobody wanted files its paperwork</span><span class="rm num">The County Line · 2 min</span></li>
+              <li><span class="rt">Frost warning ends the last of the outdoor markets</span><span class="rm num">The County Line · 1 min</span></li>
+              <li><span class="rt">A recount in the third district changes nothing but the tone</span><span class="rm num">Northern Wire · 4 min</span></li>
+              <li><span class="rt">The tenants&#x27; union wins its first arbitration</span><span class="rm num">Brass Tacks · 3 min</span></li>
+              <li><span class="rt">The hospital trust drops its parking appeal</span><span class="rm num">Brass Tacks · 2 min</span></li>
+              <li><span class="rt">Open studios: 34 doors, one weekend</span><span class="rm num">Kettle · 1 min</span></li>
+            </ul>
+          </section>
+          <section class="dg"><h2 class="dgh">Watching<span class="n num">9</span></h2>
+            <ul class="rows rows--2">
+              <li><span class="rt">The coast path, walked in three tides</span><span class="rm num">Long Way Round · 42 min</span></li>
+              <li><span class="rt">A day in the life of a lock keeper</span><span class="rm num">Long Way Round · 19 min</span></li>
+              <li><span class="rt">The last ferry timetable, explained</span><span class="rm num">Long Way Round · 12 min</span></li>
+              <li><span class="rt">The repair shop that fixes what nobody else will</span><span class="rm num">Studio Nine · 24 min</span></li>
+              <li><span class="rt">Inside the seed bank at the end of the valley</span><span class="rm num">Studio Nine · 31 min</span></li>
+              <li><span class="rt">Winter swimmers, 6 a.m., unedited</span><span class="rm num">Low Tide Films · 14 min</span></li>
+              <li><span class="rt">Skate park at 40</span><span class="rm num">Low Tide Films · 22 min</span></li>
+              <li><span class="rt">The allotment year, in eleven minutes</span><span class="rm num">Low Tide Films · 11 min</span></li>
+              <li><span class="rt">How to fold a chart</span><span class="rm num">Low Tide Films · 3 min</span></li>
+            </ul>
+          </section>
+          <section class="dg"><h2 class="dgh">Listening<span class="n num">4</span></h2>
+            <ul class="rows rows--2">
+              <li><span class="rt">A school nurse on twenty-two years of sick rooms</span><span class="rm num">The Interval · 34 min</span></li>
+              <li><span class="rt">Two hours with a bus scheduler</span><span class="rm num">The Interval · 51 min</span></li>
+              <li><span class="rt">On repairing rather than replacing</span><span class="rm num">The Kiln · 39 min</span></li>
+              <li><span class="rt">The sound of a town at 4 a.m.</span><span class="rm num">The Kiln · 22 min</span></li>
+            </ul>
+          </section>
+          <section class="dg"><h2 class="dgh">Long reads<span class="n num">8</span></h2>
+            <ul class="rows rows--2">
+              <li><span class="rt">The orchard that was forgotten on purpose</span><span class="rm num">Field Notes · 9 min</span></li>
+              <li><span class="rt">Notes from a quarry that filled with water</span><span class="rm num">Field Notes · 14 min</span></li>
+              <li><span class="rt">The case for the ugly hedge</span><span class="rm num">Understory · 8 min</span></li>
+              <li><span class="rt">How a path gets remembered</span><span class="rm num">Understory · 12 min</span></li>
+              <li><span class="rt">Six weeks without a car</span><span class="rm num">Understory · 10 min</span></li>
+              <li><span class="rt">Against the useful bookcase</span><span class="rm num">The Margin · 7 min</span></li>
+              <li><span class="rt">The year I read only what was on the shelf</span><span class="rm num">The Margin · 13 min</span></li>
+              <li><span class="rt">On keeping a ledger of small repairs</span><span class="rm num">The Margin · 8 min</span></li>
+            </ul>
+          </section>
+        </div>
+      </div>
+      <div class="folio"><span>The Daily Tea</span><span class="num">11</span><span>More</span></div>
+    </section>
+    </div>
+    <p class="cap"><b>B</b>Story, then desk — six stories keep their headlines and their members under a desk label; the items that stand alone follow as rows. Tradeoff: it shows the work the editor did, and it costs two pages; a story group also looks like a section, so the paper has to keep More plain enough to say it is not one.</p>
+  </div>
+
+  <div class="opt" data-opt="C">
+    <div class="pages">
+    <section class="page" id="pg-more-c1">
+      <div class="body">
+        <div class="rh"><span class="sect">Also worth your time</span><span class="label label--ink">8 with a deck · 34 in the rundown</span></div>
+        <ol class="picks">
+          <li class="pick"><span class="pk num">1</span>
+            <h2 class="pt">The coast path, walked in three tides</h2>
+            <p class="pd">Three tides, forty-one miles and one camera. The path closes at high water in two places, so we waited both times.</p>
+            <p class="pm num">Long Way Round · Watching · 42 min</p></li>
+          <li class="pick"><span class="pk num">2</span>
+            <h2 class="pt">Who owns the land under the new depot?</h2>
+            <p class="pd">The council says the question is settled. Three filings in the last six weeks suggest otherwise.</p>
+            <p class="pm num">Brass Tacks · News · 5 min</p></li>
+          <li class="pick"><span class="pk num">3</span>
+            <h2 class="pt">The repair shop that fixes what nobody else will</h2>
+            <p class="pd">Kettles, tape decks, a prosthetic leg. The waiting list is nine months long and nobody who works here is paid.</p>
+            <p class="pm num">Studio Nine · Watching · 24 min</p></li>
+          <li class="pick"><span class="pk num">4</span>
+            <h2 class="pt">Eleven winters of counting birds badly</h2>
+            <p class="pd">The same field, the same hour, for eleven years. What I have is not data. It is a habit that has started to answer back.</p>
+            <p class="pm num">Field Notes · Long reads · 11 min</p></li>
+          <li class="pick"><span class="pk num">5</span>
+            <h2 class="pt">A school nurse on twenty-two years of sick rooms</h2>
+            <p class="pd">She kept every note she was ever sent home with. We read them in order.</p>
+            <p class="pm num">The Interval · Listening · 34 min</p></li>
+          <li class="pick"><span class="pk num">6</span>
+            <h2 class="pt">The chalk stream is running clear for the first time since 2019</h2>
+            <p class="pd">Two winters of rain did what four years of letters did not. The water company says it always would have.</p>
+            <p class="pm num">Kettle · News · 3 min</p></li>
+          <li class="pick"><span class="pk num">7</span>
+            <h2 class="pt">Inside the seed bank at the end of the valley</h2>
+            <p class="pd">Twelve thousand varieties in a former dairy, kept at minus eighteen by a generator that has failed twice.</p>
+            <p class="pm num">Studio Nine · Watching · 31 min</p></li>
+          <li class="pick"><span class="pk num">8</span>
+            <h2 class="pt">Against the useful bookcase</h2>
+            <p class="pd">The case for shelves that hold nothing you need.</p>
+            <p class="pm num">The Margin · Long reads · 7 min</p></li>
+        </ol>
+      </div>
+      <div class="folio"><span>The Daily Tea</span><span class="num">10</span><span>More</span></div>
+    </section>
+    <section class="page" id="pg-more-c2">
+      <div class="body">
+        <div class="rh"><span class="sect">The rundown</span><span class="label label--ink">34 items · the rest of the day</span></div>
+        <div class="more">
+          <ul class="rows rows--tight">
+              <li><span class="rt">Council papers show the depot was priced twice</span><span class="rm num">The County Line · 4 min</span></li>
+              <li><span class="rt">The by-election nobody wanted files its paperwork</span><span class="rm num">The County Line · 2 min</span></li>
+              <li><span class="rt">Two schools, one kitchen: the merger goes to a vote</span><span class="rm num">The County Line · 3 min</span></li>
+              <li><span class="rt">Frost warning ends the last of the outdoor markets</span><span class="rm num">The County Line · 1 min</span></li>
+              <li><span class="rt">The bus franchise row goes to the regulator</span><span class="rm num">Northern Wire · 6 min</span></li>
+              <li><span class="rt">The water board&#x27;s new rate lands in April</span><span class="rm num">Northern Wire · 3 min</span></li>
+              <li><span class="rt">Bridge 9 reopens to one lane, six weeks late</span><span class="rm num">Northern Wire · 2 min</span></li>
+              <li><span class="rt">A recount in the third district changes nothing but the tone</span><span class="rm num">Northern Wire · 4 min</span></li>
+              <li><span class="rt">The tenants&#x27; union wins its first arbitration</span><span class="rm num">Brass Tacks · 3 min</span></li>
+              <li><span class="rt">The regulators&#x27; letter, annotated</span><span class="rm num">Brass Tacks · 7 min</span></li>
+              <li><span class="rt">The hospital trust drops its parking appeal</span><span class="rm num">Brass Tacks · 2 min</span></li>
+              <li><span class="rt">The pier&#x27;s volunteers need a third boat</span><span class="rm num">Kettle · 2 min</span></li>
+              <li><span class="rt">Open studios: 34 doors, one weekend</span><span class="rm num">Kettle · 1 min</span></li>
+              <li><span class="rt">Every level crossing on the branch line</span><span class="rm num">Long Way Round · 28 min</span></li>
+              <li><span class="rt">A day in the life of a lock keeper</span><span class="rm num">Long Way Round · 19 min</span></li>
+              <li><span class="rt">The last ferry timetable, explained</span><span class="rm num">Long Way Round · 12 min</span></li>
+              <li><span class="rt">The crew that re-lays a mile of track in a night</span><span class="rm num">Studio Nine · 17 min</span></li>
+              <li><span class="rt">What the tide left behind</span><span class="rm num">Studio Nine · 9 min</span></li>
+              <li><span class="rt">Winter swimmers, 6 a.m., unedited</span><span class="rm num">Low Tide Films · 14 min</span></li>
+              <li><span class="rt">Skate park at 40</span><span class="rm num">Low Tide Films · 22 min</span></li>
+              <li><span class="rt">The allotment year, in eleven minutes</span><span class="rm num">Low Tide Films · 11 min</span></li>
+              <li><span class="rt">How to fold a chart</span><span class="rm num">Low Tide Films · 3 min</span></li>
+              <li><span class="rt">The archivist who found the flood photographs</span><span class="rm num">The Interval · 28 min</span></li>
+              <li><span class="rt">Two hours with a bus scheduler</span><span class="rm num">The Interval · 51 min</span></li>
+              <li><span class="rt">On repairing rather than replacing</span><span class="rm num">The Kiln · 39 min</span></li>
+              <li><span class="rt">The sound of a town at 4 a.m.</span><span class="rm num">The Kiln · 22 min</span></li>
+              <li><span class="rt">What a parish council actually does</span><span class="rm num">The Kiln · 26 min</span></li>
+              <li><span class="rt">The orchard that was forgotten on purpose</span><span class="rm num">Field Notes · 9 min</span></li>
+              <li><span class="rt">Notes from a quarry that filled with water</span><span class="rm num">Field Notes · 14 min</span></li>
+              <li><span class="rt">The case for the ugly hedge</span><span class="rm num">Understory · 8 min</span></li>
+              <li><span class="rt">How a path gets remembered</span><span class="rm num">Understory · 12 min</span></li>
+              <li><span class="rt">Six weeks without a car</span><span class="rm num">Understory · 10 min</span></li>
+              <li><span class="rt">The year I read only what was on the shelf</span><span class="rm num">The Margin · 13 min</span></li>
+              <li><span class="rt">On keeping a ledger of small repairs</span><span class="rm num">The Margin · 8 min</span></li>
+          </ul>
+        </div>
+      </div>
+      <div class="folio"><span>The Daily Tea</span><span class="num">11</span><span>More</span></div>
+    </section>
+    </div>
+    <p class="cap"><b>C</b>Rank, then the rest — eight items keep their source's own deck at the top of the page, and the other 34 print one line each. Tradeoff: the top of More is worth reading, and it costs two pages; a rank is a judgement printed without its reason, so a reader cannot see why 1 is 1.</p>
+  </div>
+
+  <div class="opt" data-opt="back">
+    <div class="pages">
+    <section class="page" id="pg-back-open">
+      <div class="body">
+        <div class="rh"><span class="sect">Full texts</span><span class="label label--ink">9 articles · 84 min · pp. 13–30</span></div>
+        <p class="statement" style="font-size:26px;line-height:1.22;max-width:26em;margin:4px 0 14px">Every reading feature in this edition, in full, in the order the front prints it. The plain setting is the whole design.</p>
+        <ul class="backlist">
+          <li><span class="bt">The county drops its appeal over the depot price</span><span class="bd">News · Brass Tacks · 6 min</span><span class="bp num">14</span></li>
+          <li><span class="bt">The water board votes on the rate tonight</span><span class="bd">News · Northern Wire · 5 min</span><span class="bp num">15</span></li>
+          <li><span class="bt">The substation sale: seven years of minutes</span><span class="bd">News · The County Line · 4 min</span><span class="bp num">16</span></li>
+          <li><span class="bt">The pier rebuild starts in March</span><span class="bd">News · Kettle · 3 min</span><span class="bp num">17</span></li>
+          <li><span class="bt">The town that bought its own grid back</span><span class="bd">Long reads · Field Notes · 24 min</span><span class="bp num">18</span></li>
+          <li><span class="bt">The reservoir that was a village first</span><span class="bd">Long reads · Understory · 14 min</span><span class="bp num">21</span></li>
+          <li><span class="bt">What the tide clock is counting</span><span class="bd">Long reads · The Margin · 11 min</span><span class="bp num">24</span></li>
+          <li><span class="bt">A year of sitting on the same bench</span><span class="bd">Long reads · Field Notes · 9 min</span><span class="bp num">26</span></li>
+          <li><span class="bt">The last hand-thrown bricks in the county</span><span class="bd">Long reads · Understory · 8 min</span><span class="bp num">28</span></li>
+        </ul>
+        <p class="byline" style="margin-top:20px;padding-top:14px;border-top:1px solid var(--rule-strong)">A text is not cut here. It ends where the source ends, and the front&rsquo;s own setting does not change because of it.</p>
+      </div>
+      <div class="folio"><span>The Daily Tea</span><span class="num">13</span><span>Full texts</span></div>
+    </section>
+    <section class="page" id="pg-back-start">
+      <div class="body">
+        <div class="rh"><span class="label label--ink">Full texts</span><span class="label label--ink">4 min</span></div>
+        <p class="label">News</p>
+        <h1 class="h1" style="font-size:36px;margin-top:8px;max-width:24ch">The substation sale: seven years of minutes</h1>
+        <p class="byline" style="margin-top:8px">The County Line · 4 min · from p. 4</p>
+        <div class="cols" style="margin-top:16px">
+          <p>The depot file is eleven centimetres thick. It has been to committee six times, to the information commissioner twice, and once, in 2019, to a filing cabinet in a corridor that was later painted over.</p>
+          <p>What it shows is a building bought twice. In March 2019 the district paid Southfield Estates £2.4 million for the freehold of the yard on Brantwater Road, and the minute records the price as “within the approved envelope”. Seven months later the same freehold appears in the asset register at £3.1 million, with a note in the margin that says “revaluation”.</p>
+          <p>Councillor Maren Holt, who chaired the committee that approved the first figure, says she was never shown the second. “I asked for the valuation in October and I was told it was commercially sensitive. It was in the register the whole time. Anyone could have read it.”</p>
+          <p>The register is a public document. It sits in a folder on the council&#x27;s site, in a directory that also holds the tree survey and the list of grit bins. The 2019 entry is on page 214.</p>
+          <p>Asked why the figure changed, the council said the revaluation followed a routine review of all land held by the authority, and that no money changed hands as a result. That is true and it is also the point: the number that a committee approved and the number the authority has carried ever since are not the same number, and nothing in the file reconciles them.</p>
+          <p>The difference matters at the next step. The bus franchise agreement, signed in February, prices the depot&#x27;s use at the higher figure. Every pound of that is money the operator will not spend on the route, which is the route that stopped running on Sundays in 2023.</p>
+          <p>Southfield Estates was dissolved in 2021. Its last filed accounts list the yard as a fixed asset and the district as a debtor. Two people who worked on the sale did not reply to letters asking what the second figure was for.</p>
+          <p>There is a version of this in which the answer is dull: a surveyor typed a number into the wrong field and it was carried forward for six years. The file does not say that either. It says “revaluation”, in a margin, in pencil.</p>
+          <p>The committee meets again on 3 December. Item 7 is the depot. The papers went out on Friday and they run to four pages, which for this file is short. Two of the four are the valuation that was asked for in October and, according to the minute, never shown to anybody.</p>
+          <p>It is not a scandal, exactly. Nobody's roof leaks because of it. But a number typed once and carried for six years is how a bus route ends, and the file is the only place that shows it happening, and for seven years the file has been public. The valuation itself is one page, stapled in the wrong place.</p>
+        </div>
+      </div>
+      <div class="folio"><span>The Daily Tea</span><span class="num">16</span><span>Full texts</span></div>
+    </section>
+    </div>
+    <p class="cap"><b>Back</b>The opener is the back's contents, so a reader who prints knows the extent before the printer runs; a text starts with its title, its source and the page it came from — “from p. 4” — and runs in two plain columns with no new design.</p>
+  </div>
+
+</div>
+</body>
+</html>
