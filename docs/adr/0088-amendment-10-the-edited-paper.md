@@ -334,6 +334,15 @@ From `docs/mockups/curated-edition/watching.html`:
   purpose** (dismissed, or passed in the reader view without opening) is not offered again in
   the same form. Every effect of memory prints its structured reason. No hidden learned
   weights adjust a source's space.
+- **What the memory counts** (owner, 23 November 2026). This widens ADR-0096, which counted
+  only an open: the reader view also records a **finish** when the reader reaches 90% of the
+  piece, and "Forget what I opened" clears finishes too. A **dismiss** retires the piece. A
+  piece whose page the reader **saw but did not open** is not judged on one pass, because the
+  reader may only have lacked time: it may be offered once more, in a later edition, and a
+  second pass unopened retires it. Opening and leaving within about ten seconds counts as a
+  pass. A piece never shown to the reader is not a pass. Every retirement prints its reason
+  (`reader_dismissed`, `reader_passed_twice`) where the reader can inspect it.
+- **One print switch** turns all four bold moves off for print.
 - **The paper may make four bold moves when the day earns them**: a **poster cover** (one
   story clearly leads and has a strong picture: full bleed, headline set very large); a
   **day accent** (taken from the lead picture's palette, held to the contrast floor of §6c;
