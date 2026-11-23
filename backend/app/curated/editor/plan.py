@@ -21,6 +21,7 @@ from app.curated.contracts.editorial import (
 from app.curated.contracts.facts import ItemFacts
 
 from .constants import RUNDOWN_ROWS, SITTING_MINUTES
+from .direction import build_direction
 from .ledger import build as build_ledger
 from .order import (
     by_weight,
@@ -48,15 +49,20 @@ def make_plan(
     if edition.source_desks is not None:
         from .desk_plan import make_desk_plan
 
-        return make_desk_plan(
+        return _with_direction(
+            make_desk_plan(
+                edition,
+                words_per_minute=words_per_minute,
+                preview_paragraphs=preview_paragraphs,
+            ),
             edition,
-            words_per_minute=words_per_minute,
-            preview_paragraphs=preview_paragraphs,
         )
     features = select(edition)
     grouped = coming_up_items(edition.pool, features, edition)
     if not features:
-        return _rundown_edition(edition, grouped, words_per_minute, preview_paragraphs)
+        return _with_direction(
+            _rundown_edition(edition, grouped, words_per_minute, preview_paragraphs), edition
+        )
     lead = choose_lead(features)
     order = reading_order(features, lead)
     pairs = pairings(features, order, edition.pool, grouped, edition)
@@ -85,7 +91,19 @@ def make_plan(
         extent=Extent(read=sums["read"], watch=sums["watch"], listen=sums["listen"]),
         counts=Counts(features=len(features), rundown=rows),
     )
-    return _with_ledger(plan, edition, words_per_minute, preview_paragraphs)
+    return _with_direction(
+        _with_ledger(plan, edition, words_per_minute, preview_paragraphs), edition
+    )
+
+
+def _with_direction(plan: EditorialPlan, edition: Edition) -> EditorialPlan:
+    """Attach the edition's one art direction, built from the plan and the day's facts.
+
+    The record is built once, after the lead and the ledger, before the plan is returned
+    (ADR-0088 amendment 11 §1). It is attached with a copy, so a plan the desk path already
+    built is not rebuilt to hold it.
+    """
+    return plan.model_copy(update={"art": build_direction(plan, items_by_id(edition))})
 
 
 def _with_ledger(

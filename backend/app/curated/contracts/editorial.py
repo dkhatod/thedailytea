@@ -18,7 +18,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import Field, model_validator
 
-from .common import CuratedModel, Mode, Reason, SchemaVersion
+from .common import CuratedModel, JsonScalar, Mode, Reason, SchemaVersion
 
 #: The smallest cost a printed item can have: a quarter of a reading minute.
 MIN_PRINTED_MINUTES = 0.25
@@ -315,6 +315,48 @@ class Counts(CuratedModel):
     rundown: int = Field(ge=0)
 
 
+#: The paper's four bold moves, in the order the edition states them (ADR-0088 amendment 11
+#: §6e). A fifth move is one new value here, one row in `editor.direction.ART_ORDER` and one
+#: EARN rule; nothing else forks (§8).
+type ArtMoveCode = Literal["poster_cover", "day_accent", "breathing_page", "quote_spread"]
+
+
+class ArtMove(CuratedModel):
+    """One bold move, and the numbers its decision rested on (amendment 11 §1).
+
+    A refusal is a decision: `on` is false and the reason states the test that failed, so a
+    day that earns nothing says why it is quiet. `params` holds the measured values, never a
+    mood word: a weight margin, a pixel width, a crop share, an item count, a word count.
+    """
+
+    code: ArtMoveCode
+    on: bool
+    params: dict[str, JsonScalar] = Field(default_factory=dict)
+    reason: Reason
+
+
+class ArtDirection(CuratedModel):
+    """One edition's art direction: one decision per move, and the one print switch.
+
+    The record is built once, by the editor, after the lead and before the plan is returned.
+    Flow reads it; it never edits it. `print_safe` is the whole switch: when it is true every
+    move is off, because §6e gives the paper one print switch and not four (amendment 11 §4).
+    """
+
+    moves: list[ArtMove] = Field(default_factory=list)
+    print_safe: bool = Field(
+        default=False, description="The one print switch: true states that every move is off."
+    )
+
+    @model_validator(mode="after")
+    def _one_decision_per_code(self) -> Self:
+        """At most one move of each kind, a rule the type enforces so no caller can break it."""
+        codes = [move.code for move in self.moves]
+        if len(codes) != len(set(codes)):
+            raise ValueError("two moves state one code")
+        return self
+
+
 class DeskPlan(CuratedModel):
     """A desk's ordered ownership and references into the global plan."""
 
@@ -381,6 +423,10 @@ class EditorialPlan(CuratedModel):
     #: Built once by the editor after selection. A hand-built probe may leave it empty,
     #: but a real edition never prints a number that is not in it.
     ledger: Ledger = Field(default_factory=Ledger)
+    #: The edition's one art direction. Built once by the editor from the plan and the facts
+    #: (ADR-0088 amendment 11). A hand-built probe may leave it empty, but a real edition
+    #: states one decision for each move.
+    art: ArtDirection = Field(default_factory=ArtDirection)
 
     @model_validator(mode="after")
     def _the_plan_is_one_partition(self) -> Self:

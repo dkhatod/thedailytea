@@ -2773,7 +2773,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "signal" | "limit" | "desk" | "room" | "layout" | "editor" | "critic";
+            kind: "signal" | "limit" | "desk" | "room" | "layout" | "editor" | "critic" | "art";
             /** Code */
             code: string;
             /** Params */
