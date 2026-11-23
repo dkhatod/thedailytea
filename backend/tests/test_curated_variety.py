@@ -94,7 +94,94 @@ def test_a_matrix_is_symmetric_and_diagonal() -> None:
 
 #: The fixture editions, as this tree composes them: page count, the cover's lead kind,
 #: whether page 1 draws a picture, its block ids, and every page's `role:section` label.
-FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {'days-heavy': (10, 'none', False, ('cover:briefing', 'cover:list'), ('cover:cover', 'contents:contents', 'body:lead', 'body:article', 'body:notices', 'body:notices', 'body:mixed', 'body:rundown', 'body', 'body')), 'days-nopix': (6, 'heading', False, ('cover-lead-type', 'cover:list'), ('cover:cover', 'contents:contents', 'body:lead', 'body:article', 'body:notices', 'back-cover:end')), 'days-quiet': (2, 'title', False, ('cover:quiet',), ('cover:cover', 'body:lead')), 'days-quiet-rundown': (2, 'heading', False, ('cover:rundown',), ('cover:cover', 'body:rundown')), 'days-reading': (8, 'heading', True, ('cover-lead', 'cover:list'), ('cover:cover', 'contents:contents', 'body:lead', 'body', 'body:article', 'body:article', 'body:mixed', 'body:rundown')), 'days-watching': (5, 'heading', True, ('cover-lead-video', 'cover:list'), ('cover:cover', 'contents:contents', 'body:lead', 'body:notices', 'body:mixed')), 'material-morning': (4, 'none', False, ('cover:briefing', 'cover:list'), ('cover:cover', 'body:lead', 'body', 'back-cover:end')), 'material-weekend': (8, 'heading', True, ('cover-lead', 'cover:list'), ('cover:cover', 'contents:contents', 'body:lead', 'body:notices', 'body:mixed', 'body:notices', 'body:album', 'body:notices'))}
+FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
+    "days-heavy": (
+        10,
+        "none",
+        False,
+        ("cover:briefing", "cover:list"),
+        (
+            "cover:cover",
+            "contents:contents",
+            "body:lead",
+            "body:article",
+            "body:notices",
+            "body:notices",
+            "body:mixed",
+            "body:rundown",
+            "body",
+            "body",
+        ),
+    ),
+    "days-nopix": (
+        6,
+        "heading",
+        False,
+        ("cover-lead-type", "cover:list"),
+        (
+            "cover:cover",
+            "contents:contents",
+            "body:lead",
+            "body:article",
+            "body:notices",
+            "back-cover:end",
+        ),
+    ),
+    "days-quiet": (2, "title", False, ("cover:quiet",), ("cover:cover", "body:lead")),
+    "days-quiet-rundown": (
+        2,
+        "heading",
+        False,
+        ("cover:rundown",),
+        ("cover:cover", "body:rundown"),
+    ),
+    "days-reading": (
+        8,
+        "heading",
+        True,
+        ("cover-lead", "cover:list"),
+        (
+            "cover:cover",
+            "contents:contents",
+            "body:lead",
+            "body",
+            "body:article",
+            "body:article",
+            "body:mixed",
+            "body:rundown",
+        ),
+    ),
+    "days-watching": (
+        5,
+        "heading",
+        True,
+        ("cover-lead-video", "cover:list"),
+        ("cover:cover", "contents:contents", "body:lead", "body:notices", "body:mixed"),
+    ),
+    "material-morning": (
+        4,
+        "none",
+        False,
+        ("cover:briefing", "cover:list"),
+        ("cover:cover", "body:lead", "body", "back-cover:end"),
+    ),
+    "material-weekend": (
+        8,
+        "heading",
+        True,
+        ("cover-lead", "cover:list"),
+        (
+            "cover:cover",
+            "contents:contents",
+            "body:lead",
+            "body:notices",
+            "body:mixed",
+            "body:notices",
+            "body:album",
+            "body:notices",
+        ),
+    ),
+}
 
 #: The private days on 16 November, as this tree composes them: page count, cover facts,
 #: and the share of pages that carry a picture. r11 Clean: fullstory 0.383 -> 0.404 and
@@ -102,7 +189,20 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
 #: DK0463 (CleanTrace, 23 Nov): the person_panel rule removes publisher author boxes from 13
 #: Verge items, so their lengths shrink: fullstory 0.404 -> 0.340 (47 p, 16 pictures), live
 #: 0.452 -> 0.419 (31 p, 13), watching-fullstory 0.654 -> 0.668, fullstory-live 0.405 -> 0.418.
-REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {'quiet-2026-11-10': (2, 'title', False, ('cover:quiet',), 0.5), 'nopictures-2026-11-13': (3, 'heading', False, ('cover:rundown',), 0.0), 'heavy-2026-11-14': (16, 'none', False, ('cover:briefing', 'cover:list'), 0.75), 'watching-2026-11-15': (3, 'heading', True, ('cover-lead-video', 'pairing', 'cover:list'), 0.667), 'fullstory-2026-11-16': (47, 'heading', True, ('cover-lead', 'cover:list'), 0.3404255319148936), 'live-2026-11-16': (31, 'none', False, ('cover:briefing', 'cover:list'), 0.41935483870967744)}
+REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
+    "quiet-2026-11-10": (2, "title", False, ("cover:quiet",), 0.5),
+    "nopictures-2026-11-13": (3, "heading", False, ("cover:rundown",), 0.0),
+    "heavy-2026-11-14": (16, "none", False, ("cover:briefing", "cover:list"), 0.75),
+    "watching-2026-11-15": (
+        3,
+        "heading",
+        True,
+        ("cover-lead-video", "pairing", "cover:list"),
+        0.667,
+    ),
+    "fullstory-2026-11-16": (47, "heading", True, ("cover-lead", "cover:list"), 0.3404255319148936),
+    "live-2026-11-16": (31, "none", False, ("cover:briefing", "cover:list"), 0.41935483870967744),
+}
 
 #: The mean distance of every fixture pair: one number for "how alike are our fixtures".
 #: Re-pinned 19 November (r9, owner's quiet-cover ruling 84a12aa7): the quiet covers lost
@@ -118,8 +218,16 @@ FIXTURE_MEAN_PAIR = 0.5564
 #: heavy-watching 0.687, nopix-heavy 0.818, fullstory-live 0.397, morning-weekend 0.68.
 # r11 Clean: chrome removal freed a fullstory picture on page 12; its share and both
 # distances that use it move with that one field.
-CONSECUTIVE = {('quiet-2026-11-10', 'nopictures-2026-11-13'): 0.615, ('nopictures-2026-11-13', 'heavy-2026-11-14'): 0.818, ('heavy-2026-11-14', 'watching-2026-11-15'): 0.688, ('watching-2026-11-15', 'fullstory-2026-11-16'): 0.668}
-CONSECUTIVE_MEAN = 0.6972
+#: Re-pinned 23 November (DK0468 Minutes, owner: an item under a quarter-minute prints no
+#: length): those rundown rows lose their length primitive, so 'rundown:read' falls by about
+#: a quarter on the four real days with rundowns (live 98 -> 74) and each pair moves 1-3 thousandths.
+CONSECUTIVE = {
+    ("quiet-2026-11-10", "nopictures-2026-11-13"): 0.612,
+    ("nopictures-2026-11-13", "heavy-2026-11-14"): 0.819,
+    ("heavy-2026-11-14", "watching-2026-11-15"): 0.686,
+    ("watching-2026-11-15", "fullstory-2026-11-16"): 0.666,
+}
+CONSECUTIVE_MEAN = 0.6958
 
 #: Source-chrome refusal changes fullstory's distances from watching and live.
 #: Named pairs from the matrix, so a shift in one part of the corpus is named.
@@ -132,7 +240,13 @@ CONSECUTIVE_MEAN = 0.6972
 #: and 0.682 -> 0.681.
 # ADR-0088 a10 §1: item lengths and desk tails print the ledger's settled cost, so one
 # measured pair moves from 0.401 to 0.405; the other pairs and their order are unchanged.
-PAIRS = {('days-heavy', 'days-reading'): 0.429, ('material-morning', 'material-weekend'): 0.68, ('quiet-2026-11-10', 'watching-2026-11-15'): 0.49, ('fullstory-2026-11-16', 'live-2026-11-16'): 0.418}
+#: DK0468 (23 Nov): live's rundown rows under a quarter-minute drop their length (rundown:read 98 -> 74), so fullstory-live 0.418 -> 0.415 and quiet-watching 0.49 -> 0.483 (watching 30 -> 23).
+PAIRS = {
+    ("days-heavy", "days-reading"): 0.429,
+    ("material-morning", "material-weekend"): 0.68,
+    ("quiet-2026-11-10", "watching-2026-11-15"): 0.483,
+    ("fullstory-2026-11-16", "live-2026-11-16"): 0.415,
+}
 
 
 @pytest.fixture(scope="module")

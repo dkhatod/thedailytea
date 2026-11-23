@@ -189,7 +189,7 @@ def test_below_the_list_each_desk_prints_its_minutes_and_why() -> None:
             assert f"{format_minutes(desk.given_minutes)} min" in text, desk.desk_id
     reading = next(desk for desk in plan.desks if desk.format in ("feature", "briefing"))
     usual = next(r for r in reading.reasons if r.kind == "room" and r.code == "usual")
-    assert f"{format_minutes(usual.params['usual'])} min" in text, (
+    assert f"{format_minutes(float(usual.params['usual']))} min" in text, (
         "the usual share is the plan's number"
     )
     lead = next((r for r in reading.reasons if r.code == "lead"), None)
