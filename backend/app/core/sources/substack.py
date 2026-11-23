@@ -10,6 +10,8 @@ Accepted input:
 - a host: `astralcodexten.substack.com`
 - a URL: `https://astralcodexten.substack.com/p/some-post`, or a custom domain
   such as `https://www.slowboring.com`
+- a profile link: `substack.com/@astralcodexten` (the address a publication's
+  page shows today; the handle names the publication)
 
 The result is always the publication root plus `/feed`; a post or profile path
 is dropped.
@@ -24,6 +26,10 @@ from urllib.parse import urlsplit
 from app.core.sources import InvalidSourceError, ensure_supported_host
 
 _HANDLE_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
+# Substack's own host serves profiles and its app, never a publication's feed.
+# A profile address is `substack.com/@<handle>`, optionally with a path after it.
+_APEX = "substack.com"
+_PROFILE_PATH = re.compile(r"^/@([a-z0-9][a-z0-9-]{0,62})(?:/|$)")
 # A DNS host name: labels of letters, digits and hyphens, at least one dot.
 HOST_RE = re.compile(r"^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 _ALIAS_MAX = 32
@@ -76,6 +82,18 @@ def normalize_substack(raw: str) -> SubstackSource:
         host = parts.hostname or ""
         if not HOST_RE.match(host):
             raise InvalidSourceError("that does not look like a Substack handle or URL")
+        # `substack.com/@handle` is the address a publication's own page shows,
+        # and it serves no feed: Substack answers 404 to `@handle/feed` and
+        # redirects the profile page to its app (checked 2026-11-23). Storing it
+        # as a feed made every such follow fail `not_found` forever, so the
+        # profile path is read for the handle instead (TASK-DK0462).
+        if host.removeprefix("www.") == _APEX:
+            profile = _PROFILE_PATH.match(parts.path.lower())
+            if profile is None:
+                raise InvalidSourceError(
+                    "use the publication's address, such as astralcodexten.substack.com"
+                )
+            host = f"{profile.group(1)}{_SUBSTACK_SUFFIX}"
 
     ensure_supported_host(host.removeprefix("www."))
     if host.endswith(_SUBSTACK_SUFFIX):

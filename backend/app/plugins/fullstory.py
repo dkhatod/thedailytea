@@ -103,6 +103,16 @@ PAYWALL_MIN_WORDS = 60
 #: What a page must accept, so a story is served to a reader of HTML.
 PAGE_ACCEPT = "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5"
 
+#: The types that name a page. A story link is read only as these.
+_PAGE_TYPES = frozenset({"text/html", "application/xhtml+xml"})
+
+#: The types that name no file either way: a host that omits or generalizes its
+#: `Content-Type` still gets its body read, so a mislabelled page keeps its story.
+_UNNAMED_TYPES = frozenset({"application/octet-stream", "binary/octet-stream"})
+
+#: The first bytes of a file that is not a page, whichever type the host named.
+_FILE_OPENERS = (b"%PDF-", b"PK\x03\x04", b"\x1f\x8b", b"GIF8", b"\x89PNG", b"RIFF")
+
 #: What one attempt came to (ADR-0091 rule 7).
 type StoryState = Literal["fetched", "robots", "paywall", "failed", "capped", "skipped"]
 
@@ -298,6 +308,9 @@ async def _one_story(
     if response.status_code >= 400:
         ctx.log("warning", "story status %s", response.status_code)
         return {"state": "failed"}, _with_state(item, "failed", url, None)
+    if not is_page(response):
+        ctx.log("warning", "story is not a page (%s)", page_type(response) or "untyped body")
+        return {"state": "failed"}, _with_state(item, "failed", url, None)
 
     html = response.text
     try:
@@ -328,6 +341,28 @@ async def _one_story(
         },
         _with_state(rebuilt, "fetched", url, words),
     )
+
+
+def page_type(response: httpx.Response) -> str:
+    """The media type the host named, without its parameters (`text/html; charset=utf-8`)."""
+    return response.headers.get("content-type", "").split(";")[0].strip().lower()
+
+
+def is_page(response: httpx.Response) -> bool:
+    """Whether this answer is a web page, and not some other file at the link's address.
+
+    Rule 8's "a body the extractor cannot read" is narrower than the live case: an
+    RSS entry linked a PDF, the page fetch asked for HTML, and the 12 MB file was
+    decoded as text and stored as `paragraph` blocks (TASK-DK0462, 2026-11-16). A
+    type that names a file, or a body that opens with a file's own bytes, is refused
+    before the decode; the feed's excerpt is then kept, as for any other failure.
+    """
+    kind = page_type(response)
+    if kind in _PAGE_TYPES:
+        return True
+    if response.content[:512].lstrip().startswith(_FILE_OPENERS):
+        return False
+    return not kind or kind.startswith("text/") or kind in _UNNAMED_TYPES
 
 
 def _with_state(item: Item, state: StoryState, url: str, words: int | None) -> Item:

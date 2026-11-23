@@ -20,6 +20,7 @@ from app.plugins.sdk import Item
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "stories"
 
+
 def payload_of(item: Item) -> dict[str, Any]:
     """The item's payload, as the plugin wrote it."""
     payload = item["payload"]
@@ -44,6 +45,7 @@ def body_of(item: Item) -> list[dict[str, Any]]:
 def body_text(item: Item) -> str:
     """Every word the item's body prints, joined: for a substring check, never for output."""
     return " ".join(str(block.get("text") or "") for block in body_of(item))
+
 
 AT = dt.datetime(2026, 11, 16, 7, 0, tzinfo=dt.UTC)
 
@@ -80,12 +82,19 @@ def excerpt_item(url: str = "https://example.test/news/ferry", **overrides: obje
 class Context:
     """A context with a recorded transport, so the loop is driven, not the network."""
 
-    def __init__(self, routes: dict[str, bytes], *, statuses: dict[str, int] | None = None) -> None:
+    def __init__(
+        self,
+        routes: dict[str, bytes],
+        *,
+        statuses: dict[str, int] | None = None,
+        types: dict[str, str] | None = None,
+    ) -> None:
         self.requests: list[str] = []
         self.state: dict[str, object] = {}
         self.logs: list[tuple[str, str]] = []
         self._routes = routes
         self._statuses = statuses or {}
+        self._types = types or {}
         self.http = httpx.AsyncClient(transport=httpx.MockTransport(self._handler))
 
     def _handler(self, request: httpx.Request) -> httpx.Response:
@@ -93,7 +102,9 @@ class Context:
         self.requests.append(url)
         status = self._statuses.get(url, 200)
         body = self._routes.get(url, b"")
-        return httpx.Response(status, content=body)
+        kind = self._types.get(url)
+        headers = {"content-type": kind} if kind else None
+        return httpx.Response(status, content=body, headers=headers)
 
     def log(self, level: str, message: str, *args: object) -> None:
         self.logs.append((level, message))
@@ -234,6 +245,7 @@ async def test_a_bookkeeping_failure_keeps_the_excerpt_and_the_run() -> None:
 async def test_a_network_error_is_recorded_and_the_item_is_kept() -> None:
     url = "https://example.test/news/ferry"
     ctx = Context({})
+
     def refuse(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("refused")
 
@@ -256,9 +268,9 @@ async def test_a_relative_picture_in_a_story_is_resolved_against_the_story() -> 
     routes = {"https://example.test/robots.txt": robots_allowing(), url: html}
     [item] = await run(Context(routes), [excerpt_item(url)])
     assert story_of(item)["state"] == "fetched"
-    pictures = [
-        block["url"] for block in body_of(item) if block.get("kind") == "image"
-    ] + [payload_of(item)["image"]["url"]]
+    pictures = [block["url"] for block in body_of(item) if block.get("kind") == "image"] + [
+        payload_of(item)["image"]["url"]
+    ]
     assert pictures, "the story keeps its picture"
     assert all(str(address).startswith("https://") for address in pictures)
 
@@ -274,6 +286,46 @@ async def test_a_story_with_a_control_character_is_stored_clean() -> None:
     [item] = await run(Context(routes), [excerpt_item(url)])
     assert story_of(item)["state"] == "fetched"
     assert "\x00" not in body_text(item)
+
+
+# --- A link that is not a page (rule 8) ---------------------------------------
+
+
+#: The shape a live RSS entry linked on 2026-11-16: a PDF, 12 MB of it, stored as
+#: `paragraph` blocks because the fetch decoded the file as text (TASK-DK0462).
+#: Invented bytes in the real shape: `%PDF-`, an object, a compressed stream. The
+#: stream's bytes decode to markup-looking runs, which is how a file became
+#: `paragraph` blocks; the live payload's first bytes were `%PDF-1.7 %` and U+FFFD.
+def pdf_file() -> bytes:
+    return (
+        b"%PDF-1.7\n1 0 obj<</Filter/FlateDecode>>stream\n"
+        + b"stream data with <p>words and xref tables " * 2000
+        + b"\nendstream endobj"
+    )
+
+
+async def test_a_link_that_answers_a_pdf_keeps_the_excerpt_and_records_failed() -> None:
+    """The page fetch asks for HTML; a PDF is a proof lost, never a body."""
+    url = "https://example.test/news/paper.pdf"
+    ctx = Context(
+        {"https://example.test/robots.txt": robots_allowing(), url: pdf_file()},
+        types={url: "application/pdf"},
+    )
+    [item] = await run(ctx, [excerpt_item(url)])
+    assert story_of(item)["state"] == "failed"
+    assert body_text(item).endswith("Read full article")
+    assert any("page" in message for _, message in ctx.logs)
+
+
+async def test_a_type_that_does_not_name_a_file_is_still_read_as_a_page() -> None:
+    """Negative control: a host that mislabels a page must not lose its story."""
+    url = "https://example.test/news/mislabelled"
+    ctx = Context(
+        {"https://example.test/robots.txt": robots_allowing(), url: page("bbc-story.html")},
+        types={url: "application/octet-stream"},
+    )
+    [item] = await run(ctx, [excerpt_item(url)])
+    assert story_of(item)["state"] == "fetched"
 
 
 async def test_a_story_with_a_byte_order_mark_is_stored_clean() -> None:
@@ -378,14 +430,17 @@ async def test_fetched_ars_page_does_not_restore_chrome_when_trim_is_small() -> 
     """The feed fallback must not put a fetched page's navigation in the story."""
     url = "https://arstechnica.com/news/ferry"
     html = page("ars-story.html").decode()
-    nav = "<nav>" + "".join(
-        f"<p>Site navigation link {i} account preferences and sections.</p>"
-        for i in range(20)
-    ) + "</nav>"
-    html = html.replace('<body>', '<body>' + nav)
+    nav = (
+        "<nav>"
+        + "".join(
+            f"<p>Site navigation link {i} account preferences and sections.</p>" for i in range(20)
+        )
+        + "</nav>"
+    )
+    html = html.replace("<body>", "<body>" + nav)
     # The same HTML supplied as a feed fragment retains the conservative fallback.
     feed_blocks = fullstory.article_blocks(html, url=url)
-    assert any('Site navigation link' in str(block) for block in feed_blocks)
+    assert any("Site navigation link" in str(block) for block in feed_blocks)
     ctx = Context({"https://arstechnica.com/robots.txt": robots_allowing(), url: html.encode()})
     [item] = await run(ctx, [excerpt_item(url)])
     assert story_of(item)["state"] == "fetched"
@@ -399,11 +454,11 @@ async def test_fetched_page_without_an_extract_keeps_the_feed(
     """An unreadable page must not replace an excerpt with unknown site chrome."""
     import trafilatura
 
-    monkeypatch.setattr(trafilatura, 'extract', lambda *_args, **_kwargs: None)
-    url = 'https://example.test/news/ferry'
+    monkeypatch.setattr(trafilatura, "extract", lambda *_args, **_kwargs: None)
+    url = "https://example.test/news/ferry"
     ctx = Context(
-        {'https://example.test/robots.txt': robots_allowing(), url: page('ars-story.html')}
+        {"https://example.test/robots.txt": robots_allowing(), url: page("ars-story.html")}
     )
     [item] = await run(ctx, [excerpt_item(url)])
-    assert story_of(item)['state'] == 'failed'
-    assert body_text(item).endswith('Read full article')
+    assert story_of(item)["state"] == "failed"
+    assert body_text(item).endswith("Read full article")
