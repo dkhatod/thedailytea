@@ -448,3 +448,141 @@ async def test_a_row_that_is_not_inserted_costs_no_decode() -> None:
         desk=QualityBudget(fetch),
     )
     assert pool.written == []
+
+
+#: The measurements a decode states, as the payload spells them (ADR-0094 amendment 03 adds
+#: `ink`, `flat` and `edge`, the numbers the `whole` rule reads).
+WHOLE_NUMBERS = ("ink", "flat", "edge")
+
+
+@pytest.mark.asyncio()
+async def test_the_files_own_size_replaces_a_stated_size_the_bytes_contradict() -> None:
+    """A source that states 500x500 for a 160x120 file spends 64 times the pixels it has.
+
+    The decode is the truth `Picture.px_w` is read from, so the payload states the file's own
+    size, and what it overruled is recorded as a structured reason rather than lost.
+    """
+    url = "https://example.test/a.png"
+    fetch = Decoding({url: Decoded(tiny_png())})
+    updated, _filled = await record_quality(
+        {"image": {"url": url, "width": 500, "height": 500}}, fetch
+    )
+    image = updated["image"]
+    assert (image["width"], image["height"]) == (160, 120)
+    assert image["size_corrected"] == {
+        "kind": "signal",
+        "code": "picture.size_corrected",
+        "params": {
+            "claim": "stated",
+            "stated_w": 500,
+            "stated_h": 500,
+            "px_w": 160,
+            "px_h": 120,
+        },
+    }
+
+
+@pytest.mark.asyncio()
+async def test_a_size_the_address_claims_is_corrected_too() -> None:
+    """A CDN token is the facts' fallback (`facts.pictures.size_in_url`), and the file wins.
+
+    The one wrong size a reader could see on a composed page was this kind: an address that
+    said 500x500 for a 56x56 file, with nothing stated in the payload.
+    """
+    url = "https://example.test/lead_500x500.png"
+    fetch = Decoding({url: Decoded(tiny_png())})
+    updated, _filled = await record_quality({"image": {"url": url}}, fetch)
+    image = updated["image"]
+    assert (image["width"], image["height"]) == (160, 120)
+    assert image["size_corrected"]["params"] == {
+        "claim": "address",
+        "stated_w": 500,
+        "stated_h": 500,
+        "px_w": 160,
+        "px_h": 120,
+    }
+
+
+@pytest.mark.asyncio()
+async def test_an_address_whose_size_the_file_confirms_records_nothing() -> None:
+    url = "https://example.test/lead_160x120.png"
+    fetch = Decoding({url: Decoded(tiny_png())})
+    updated, _filled = await record_quality({"image": {"url": url}}, fetch)
+    assert "size_corrected" not in updated["image"]
+
+
+@pytest.mark.asyncio()
+async def test_a_stated_size_the_file_confirms_records_nothing() -> None:
+    """A fact that agrees with its measurement is not a correction: nothing is recorded."""
+    url = "https://example.test/a.png"
+    fetch = Decoding({url: Decoded(tiny_png())})
+    updated, _filled = await record_quality(
+        {"image": {"url": url, "width": 160, "height": 120}}, fetch
+    )
+    assert "size_corrected" not in updated["image"]
+    assert (updated["image"]["width"], updated["image"]["height"]) == (160, 120)
+
+
+@pytest.mark.asyncio()
+async def test_a_picture_measured_before_the_whole_numbers_is_read_again() -> None:
+    """The fields grew after the first backfill; a picture that states four of the seven
+    numbers is one the page cannot ask the `whole` question of. The gate is the field set,
+    not "was this picture ever decoded", and this is the backfill for the stored corpus."""
+    url = "https://example.test/a.png"
+    fetch = Decoding({url: Decoded(tiny_png())})
+    payload = {
+        "image": {
+            "url": url,
+            "width": 160,
+            "height": 120,
+            "sharpness": 0.5,
+            "contrast": 0.5,
+            "focus_x": 0.4,
+            "focus_y": 0.6,
+        }
+    }
+    updated, filled = await record_quality(payload, fetch)
+    assert fetch.asked == [url]
+    assert filled == 1
+    for number in WHOLE_NUMBERS:
+        assert updated["image"][number] is not None, number
+
+
+@pytest.mark.asyncio()
+async def test_a_picture_that_states_every_number_is_not_read_again() -> None:
+    """One decode per picture: the desk is not a checkbox that runs on every ingest."""
+    url = "https://example.test/a.png"
+    fetch = Decoding({})
+    payload = {
+        "image": {
+            "url": url,
+            "width": 160,
+            "height": 120,
+            "sharpness": 0.5,
+            "contrast": 0.5,
+            "focus_x": 0.4,
+            "focus_y": 0.6,
+            "ink": 0.1,
+            "flat": 0.2,
+            "edge": 0.3,
+        }
+    }
+    updated, filled = await record_quality(payload, fetch)
+    assert fetch.asked == []
+    assert filled == 0
+    assert updated["image"] == payload["image"]
+
+
+@pytest.mark.asyncio()
+async def test_the_measured_whole_numbers_become_the_pictures_facts() -> None:
+    """The consuming surface: ingest writes the numbers, `facts.pictures` reads them."""
+    from app.curated.facts.pictures import lead_picture
+
+    url = "https://example.test/a.png"
+    fetch = Decoding({url: Decoded(tiny_png())})
+    updated, _filled = await record_quality({"image": {"url": url}}, fetch)
+    picture = lead_picture(updated)
+    assert picture is not None
+    assert (picture.px_w, picture.px_h) == (160, 120), "the file's size, not a guess"
+    for number in WHOLE_NUMBERS:
+        assert getattr(picture, number) is not None, number

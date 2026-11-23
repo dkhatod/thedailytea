@@ -216,6 +216,34 @@ class Picture(CuratedModel):
             "ingest. Absent on the same rule as `sharpness`."
         ),
     )
+    ink: float | None = Field(
+        default=None,
+        ge=0.0,
+        le=1.0,
+        description=(
+            "The share of the frame that is a near-extreme tone, from 0 to 1, measured at "
+            "ingest. One of the three numbers the `whole` rule reads: lettering, a chart and "
+            "cover art are ink on ground, a photograph is neither."
+        ),
+    )
+    flat: float | None = Field(
+        default=None,
+        ge=0.0,
+        le=1.0,
+        description=(
+            "The share of the frame's 8x8 blocks that do not spread, from 0 to 1, measured at "
+            "ingest: ground a photograph does not have."
+        ),
+    )
+    edge: float | None = Field(
+        default=None,
+        ge=0.0,
+        le=1.0,
+        description=(
+            "The share of the frame that is a strong boundary, from 0 to 1, measured at "
+            "ingest: the marks a drawing makes."
+        ),
+    )
 
 
 class BodyBlock(CuratedModel):

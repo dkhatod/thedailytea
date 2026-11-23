@@ -8,13 +8,23 @@ records what the file says, in the payload fields the facts already read
 
 Rules, and each one is a test:
 
-- **A stated size is never overwritten.** A source that states a size is the authority;
-  a derivation does not outrank a fact (`app.curated.facts.pictures`).
+- **The bytes are the truth about a size; a claim they contradict is corrected and the
+  correction is recorded.** A picture's size is claimed twice: the payload may state it, and
+  the address may carry a CDN token (`…-500x500.jpg`) the facts read as a fallback. One 56x56
+  file was claimed 500x500, and the page drew a frame 64 times the pixels it has. A header
+  read (`record_sizes`) fills a missing size and never overwrites one; a decode
+  (`record_quality`) states the file's own size and records the claim it overruled as
+  `size_corrected` (`{kind, code, params}`), so a reader of the payload sees both.
 - **A few pictures per item, not a download per picture.** `MAX_PICTURES` bounds the work
   one item can cause, and each fetch asks for a byte range: 64 kB, never the file.
 - **Best effort, and silent only about its own failure.** A picture that cannot be read
   keeps the payload it had, and the run records how many it filled rather than failing a
   whole source over one broken image. Nothing here logs a URL: a URL is content.
+- **One decode per picture, and the field set is the gate.** A payload measured before the
+  `whole` numbers existed states four of the seven numbers, so the page cannot ask the
+  `whole` question of it; it is decoded again (`MEASURED_KEYS`). A version stored before
+  ADR-0094 amendment 03 therefore gains the numbers the next time its item changes, and an
+  unchanged one is not re-measured — the same re-run rule amendment 01 states.
 """
 
 from __future__ import annotations
@@ -27,7 +37,8 @@ from typing import Any
 import httpx
 
 from app.core.image_size import HEADER_BYTES, size_of
-from app.core.picture_quality import measure
+from app.core.picture_quality import Quality, measure
+from app.curated.facts.pictures import size_in_url
 
 #: How many pictures one item may cost a header read each.
 MAX_PICTURES = 4
@@ -53,6 +64,11 @@ MAX_QUALITY_PER_RUN = 24
 
 #: The largest file a decode will spend bytes on. Past this the picture keeps its header size.
 MAX_DECODE_BYTES = 3 * 1024 * 1024
+
+#: Every number a decode states, as the payload spells them. A picture missing any of them is
+#: decoded again: the set grew when the `whole` trio landed (ADR-0094 amendment 03), and a
+#: payload that states some of the numbers is one the page cannot ask the `whole` question of.
+MEASURED_KEYS = ("sharpness", "contrast", "focus_x", "focus_y", "ink", "flat", "edge")
 
 
 @dataclass(frozen=True)
@@ -135,9 +151,10 @@ class QualityBudget:
     """One run's allowance of whole-file decodes, with a byte ceiling and no repeats.
 
     The header reads answer "how big is it"; this answers "what is it" — sharp, flat, which
-    colour, and where the subject sits. It is a different cost (a download, not a range
-    request) so it gets its own, smaller allowance: `MAX_QUALITY_PER_RUN` pictures a run, one
-    read per address, and nothing above `MAX_DECODE_BYTES`.
+    colour, where the subject sits, whether the frame is drawn art, and how big the file really
+    is. It is a different cost (a download, not a range request) so it gets its own, smaller
+    allowance: `MAX_QUALITY_PER_RUN` pictures a run, one read per address, and nothing above
+    `MAX_DECODE_BYTES`.
     """
 
     def __init__(
@@ -194,9 +211,11 @@ async def measure_changed(rows: list[dict[str, Any]], desk: QualityBudget) -> di
     """Measure the pictures on the rows a run is about to insert, and only those.
 
     The same rule as `fill_changed`, for the same reason: an unchanged version's payload
-    already states what its pictures are, so a repeat costs nothing. Called after the header
-    pass, because a header that already stated a size keeps it (`_measured` never overwrites
-    a stated measurement, and a decode is the only thing that states quality).
+    already states what its pictures are, so a repeat costs nothing. That also bounds the
+    backfill: a version stored before the `whole` numbers existed gains them the next time its
+    item changes, and not on a run that leaves it alone (the rule amendment 01 ships under).
+    Called after the header pass: a range read fills a missing size cheaply, and the decode
+    then states the file's own size, which outranks every claim about it.
     """
     for row in rows:
         payload = row.get("payload")
@@ -224,9 +243,9 @@ async def record_quality(
 ) -> tuple[dict[str, Any], int]:
     """The payload with each picture measured from its own pixels, and how many it filled.
 
-    A picture the payload already measured is left alone: a derivation never overwrites a
-    fact. `width`/`height` are filled only where the payload states none — the file's real
-    size outranks a CDN filename, and never a size the source itself stated.
+    A picture the payload already states every number for is left alone. The decode states the
+    file's own size, so a size the bytes contradict is corrected: the payload keeps the truth
+    and records the claim it overruled in `size_corrected`.
     """
     filled = 0
     updated = dict(payload)
@@ -258,7 +277,7 @@ async def _measured(
     picture: dict[str, Any], fetch: DecodeFetch, *, allowed: int
 ) -> tuple[dict[str, Any], bool]:
     """One picture's dict, with what its pixels state, if it is not measured already."""
-    if allowed <= 0 or picture.get("sharpness") is not None:
+    if allowed <= 0 or all(picture.get(number) is not None for number in MEASURED_KEYS):
         return picture, False
     url = picture.get("url")
     if not isinstance(url, str) or not url.strip():
@@ -283,11 +302,44 @@ async def _measured(
     picture["contrast"] = round(quality.contrast, 3)
     picture["focus_x"] = round(quality.focus_x, 3)
     picture["focus_y"] = round(quality.focus_y, 3)
+    picture["ink"] = round(quality.ink, 3)
+    picture["flat"] = round(quality.flat, 3)
+    picture["edge"] = round(quality.edge, 3)
     if quality.colour is not None:
         picture["colour"] = quality.colour
-    if not _stated(picture.get("width"), picture.get("height")):
-        picture["width"], picture["height"] = quality.px_w, quality.px_h
+    _state_size(picture, quality, url)
     return picture, True
+
+
+def _state_size(picture: dict[str, Any], quality: Quality, url: str) -> None:
+    """The file's own size on the payload, and the claim it overruled, when it overruled one.
+
+    A picture's size can be claimed twice, and the file outranks both. The payload may state
+    it, and the address may carry it as a CDN token (`…-500x500.jpg`), which the facts read as
+    a fallback when the payload states nothing (`facts.pictures.sized`). One 56x56 picture was
+    claimed 500x500 and the page drew a frame 64 times the pixels it has, so when the decode
+    overrules a claim it records it — structured, so the page (or the critic) can print the
+    claim rather than take it on trust.
+    """
+    claim = "stated"
+    stated = (picture.get("width"), picture.get("height"))
+    if not _stated(*stated):
+        claim = "address"
+        token = size_in_url(url)
+        stated = token if token is not None else (None, None)
+    if _stated(*stated) and stated != (quality.px_w, quality.px_h):
+        picture["size_corrected"] = {
+            "kind": "signal",
+            "code": "picture.size_corrected",
+            "params": {
+                "claim": claim,
+                "stated_w": stated[0],
+                "stated_h": stated[1],
+                "px_w": quality.px_w,
+                "px_h": quality.px_h,
+            },
+        }
+    picture["width"], picture["height"] = quality.px_w, quality.px_h
 
 
 async def sized_item(raw: Mapping[str, Any], http: httpx.AsyncClient) -> dict[str, Any]:
@@ -391,7 +443,7 @@ async def _sized(
 
 
 def _stated(width: object, height: object) -> bool:
-    """Whether the payload already states a usable size, which is never overwritten."""
+    """Whether a payload states a usable size: the claim `_state_size` weighs the file against."""
     return (
         isinstance(width, int)
         and isinstance(height, int)

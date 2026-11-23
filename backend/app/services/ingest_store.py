@@ -91,8 +91,8 @@ async def store_batch(
         # Only the rows about to be inserted: an unchanged item already states its sizes.
         await fill_changed(changed, pictures)
     if desk is not None:
-        # And only after the sizes: a decode states the file's own size too, but never a size
-        # the header already stated, so the two passes cannot disagree about one picture.
+        # And only after the sizes: a header read fills a size no one stated, and the decode
+        # then states the file's own size on the same payload, so one picture keeps one truth.
         await measure_changed(changed, desk)
     await pool.insert_versions(changed)
     return len(changed)

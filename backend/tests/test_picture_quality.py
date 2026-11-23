@@ -18,6 +18,7 @@ from PIL import Image, ImageDraw, ImageFilter
 from app.core.picture_quality import (
     SHARPNESS_REF,
     VOID_CONTRAST_AT,
+    Quality,
     is_void,
     measure,
 )
@@ -206,3 +207,100 @@ def test_a_photograph_is_never_a_void() -> None:
     assert measured is not None
     assert is_void(measured) is False
     assert measured.contrast > VOID_CONTRAST_AT
+
+
+#: The `whole` rule the phase-1 judge scored on 40 labelled corpus pictures (Shapes report
+#: §5): `ink ≥ 0.2 or (edge ≥ 0.12 and flat ≥ 0.35)`. Step 0 states the three numbers; the
+#: rule is read here so the desk's numbers and the evidence cannot drift apart.
+def whole(measured: Quality) -> bool:
+    return measured.ink >= 0.2 or (measured.edge >= 0.12 and measured.flat >= 0.35)
+
+
+def poster(size: tuple[int, int] = (400, 500), ink_rows: float = 0.42) -> Image.Image:
+    """Lettering on paper: rows of short thick marks over a plain ground, the rest still."""
+    image = Image.new("RGB", size, (250, 248, 242))
+    draw = ImageDraw.Draw(image)
+    step = size[0] / 400
+    y = 28 * step
+    while y < size[1] * ink_rows:
+        x = 28 * step
+        while x < size[0] - 28 * step:
+            draw.rectangle((x, y, x + 7 * step, y + 1.5 * step), fill=(14, 14, 16))
+            x += 11 * step
+        y += 9 * step
+    return image
+
+
+def grain(size: tuple[int, int] = (300, 200), spread: float = 18) -> Image.Image:
+    """Continuous tone: noise in every block, no flat ground.
+
+    A photograph's own texture is what the flat-field signal reads; `effect_noise` is a
+    stand-in for it, and the point is only that no 8x8 block is still.
+    """
+    return Image.effect_noise(size, spread).convert("RGB")
+
+
+def test_a_lettered_poster_reads_flat_ground_and_edges() -> None:
+    """Drawn art's marks: ground that does not move, and boundaries that do.
+
+    `ink` counts near-extreme tones, so on paper it is the paper as much as the lettering;
+    the two marks that separate the kinds are a still block and an edge (report §5).
+    """
+    measured = measure(encoded(poster()))
+    assert measured is not None
+    assert measured.flat > 0.5, measured.flat
+    assert measured.edge > 0.12, measured.edge
+    assert measured.ink > 0.05, measured.ink
+    assert whole(measured) is True
+
+
+def test_a_photograph_reads_no_flat_ground() -> None:
+    """The signal's false-positive cost: a continuous-tone frame must not read as art."""
+    measured = measure(encoded(grain()))
+    assert measured is not None
+    assert measured.flat < 0.05, measured.flat
+    assert measured.edge > 0.12, measured.edge
+    assert whole(measured) is False
+
+
+def test_a_still_frame_with_no_edges_is_not_graphic_art() -> None:
+    """A flat field is the opposite of art: a still block alone must never flag a picture."""
+    measured = measure(encoded(Image.new("RGB", (400, 300), (120, 120, 120))))
+    assert measured is not None
+    assert measured.flat > 0.95, measured.flat
+    assert measured.edge < 0.05, measured.edge
+    assert whole(measured) is False
+
+
+def test_the_whole_numbers_do_not_depend_on_the_files_size() -> None:
+    """A 200 px file and a 1200 px file of the same art read the same: the copy is fixed."""
+    small = measure(encoded(poster((400, 500))))
+    large = measure(encoded(poster((1200, 1500))))
+    assert small is not None and large is not None
+    assert abs(small.flat - large.flat) < 0.1, (small.flat, large.flat)
+    assert abs(small.ink - large.ink) < 0.1, (small.ink, large.ink)
+    assert abs(small.edge - large.edge) < 0.1, (small.edge, large.edge)
+    assert whole(small) is True and whole(large) is True
+
+
+def test_a_measured_picture_states_its_whole_numbers() -> None:
+    """Step 0 states the numbers on the facts; the rule that reads them lands in step 1."""
+    measured = measure(encoded(poster()))
+    assert measured is not None
+    picture = sized(
+        url="https://cdn.test/a.jpg",
+        width=measured.px_w,
+        height=measured.px_h,
+        ink=measured.ink,
+        flat=measured.flat,
+        edge=measured.edge,
+    )
+    assert picture is not None
+    assert (picture.ink, picture.flat, picture.edge) == (
+        measured.ink,
+        measured.flat,
+        measured.edge,
+    )
+    unmeasured = sized(url="https://cdn.test/b.jpg")
+    assert unmeasured is not None
+    assert (unmeasured.ink, unmeasured.flat, unmeasured.edge) == (None, None, None)

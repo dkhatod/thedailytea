@@ -654,6 +654,9 @@ def _picture(entry: dict[str, Any]) -> Picture | None:
         contrast=entry.get("contrast"),
         focus_x=entry.get("focus_x"),
         focus_y=entry.get("focus_y"),
+        ink=entry.get("ink"),
+        flat=entry.get("flat"),
+        edge=entry.get("edge"),
         missing=entry.get("missing"),
     )
 

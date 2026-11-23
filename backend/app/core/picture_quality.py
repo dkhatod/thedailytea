@@ -20,7 +20,13 @@ Every number is a stated fact, never a guess:
   colour a lead can draw;
 - **focus** — the centroid of edge energy, `(x, y)` in `0..1` of the frame. A photograph's
   subject is where the detail is (that is what a crop tool like smartcrop measures), and a
-  crop that keeps that point keeps the subject.
+  crop that keeps that point keeps the subject;
+- **ink**, **flat** and **edge** — the three numbers the `whole` rule reads, so the page can
+  tell lettered art, a chart or cover art from a continuous-tone photograph (ADR-0094
+  amendment 03). They are shares of a fixed `WHOLE_PX`-wide grey copy: a near-extreme tone is
+  ink, an 8x8 block that does not spread is a flat field, and a strong gradient is an edge. A
+  photograph has noise in every block and few extremes; drawn art has both marks. The
+  measured desk states the numbers; the rule that reads them lives in the facts.
 
 Nothing here raises for bytes it cannot read: `measure` answers `None`, the way
 `core.image_size.size_of` does, because one broken picture must not fail a source.
@@ -65,6 +71,28 @@ COLOUR_LEVELS = 16
 COLOUR_FLOOR = 24
 COLOUR_CEILING = 231
 
+#: The width of the grey copy the `whole` signal is measured on. Fixed, so the numbers do
+#: not depend on the file's size and a 56 px file is comparable with a 5000 px one.
+WHOLE_PX = 200
+
+#: The block the flat-field search reads, and the grey spread under which a block is still.
+#: A photograph carries sensor noise in every block; a chart, a poster and cover art sit on
+#: ground that does not move.
+FLAT_BLOCK = 8
+FLAT_SPREAD = 3.0
+
+#: The squared spread a still block stays under, as whole numbers. With `n` pixels in the
+#: block, `n*Σx² - (Σx)² < FLAT_SPREAD² * n²` is "the variance is under `FLAT_SPREAD`",
+#: and it needs no float in the loop.
+FLAT_STILL = int(FLAT_SPREAD**2 * (FLAT_BLOCK**2) ** 2)
+
+#: A tone this near black, or this near white, is ink: lettering, line work, a chart's axes.
+INK_FLOOR = 16
+INK_CEILING = 239
+
+#: A `FIND_EDGES` response above this is an edge: the boundary of a drawn mark.
+EDGE_TONE = 48
+
 #: The Laplacian kernel, as Pillow's 3x3 convolution wants it. The offset of 128 keeps the
 #: sign: a negative response would otherwise be clipped to zero, and a bright edge would read
 #: as detail while a dark one disappeared — which moves the centroid off the subject.
@@ -86,6 +114,9 @@ class Quality:
     colour: str | None
     focus_x: float
     focus_y: float
+    ink: float
+    flat: float
+    edge: float
 
 
 def measure(body: bytes) -> Quality | None:
@@ -103,6 +134,7 @@ def measure(body: bytes) -> Quality | None:
         return None
     grey = _grey(image)
     sharpness, focus = _sharpness_and_focus(grey)
+    ink, flat_fields, edge = _whole(image)
     return Quality(
         px_w=width,
         px_h=height,
@@ -111,6 +143,9 @@ def measure(body: bytes) -> Quality | None:
         colour=_dominant_colour(image),
         focus_x=focus[0],
         focus_y=focus[1],
+        ink=ink,
+        flat=flat_fields,
+        edge=edge,
     )
 
 
@@ -178,6 +213,40 @@ def _sharpness_and_focus(grey: object) -> tuple[float, tuple[float, float]]:
         return sharpness, (0.5, 0.5)
     centre = (min(1.0, max(0.0, x / total / width)), min(1.0, max(0.0, y / total / height)))
     return sharpness, centre
+
+
+def _whole(image: object) -> tuple[float, float, float]:
+    """`(ink, flat, edge)`: the shares the `whole` rule reads, on a `WHOLE_PX`-wide copy.
+
+    The copy is fixed so the numbers do not move with the file's size, and the blocks are
+    counted in whole numbers so the same picture always gives the same answer. Calibrated on
+    the labelled corpus by the phase-1 judge (`evidence/shapes/pixels_judge.py`).
+    """
+    from PIL import Image, ImageFilter
+
+    grey = image.convert("L")  # type: ignore[attr-defined]
+    ratio = WHOLE_PX / grey.width
+    # BICUBIC is Pillow's `resize` default and the copy the phase-1 judge made, so its
+    # calibrated thresholds transfer unchanged (40 corpus files agree to 0.001).
+    thumb = grey.resize((WHOLE_PX, max(1, round(grey.height * ratio))), Image.Resampling.BICUBIC)
+    tones = thumb.tobytes()
+    ink = sum(1 for tone in tones if tone < INK_FLOOR or tone > INK_CEILING) / max(len(tones), 1)
+    blocks = still = 0
+    stride = thumb.width
+    for y in range(0, thumb.height - FLAT_BLOCK + 1, FLAT_BLOCK):
+        for x in range(0, stride - FLAT_BLOCK + 1, FLAT_BLOCK):
+            blocks += 1
+            total = square = 0
+            for row in range(FLAT_BLOCK):
+                start = (y + row) * stride + x
+                for tone in tones[start : start + FLAT_BLOCK]:
+                    total += tone
+                    square += tone * tone
+            if square * FLAT_BLOCK * FLAT_BLOCK - total * total < FLAT_STILL:
+                still += 1
+    edges = thumb.filter(ImageFilter.FIND_EDGES).tobytes()
+    edge = sum(1 for tone in edges if tone > EDGE_TONE) / max(len(edges), 1)
+    return ink, (still / blocks if blocks else 0.0), edge
 
 
 def _contrast(grey: object) -> float:
