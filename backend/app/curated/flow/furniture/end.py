@@ -334,7 +334,7 @@ def _rundown_more(
     """
     if plan.desks:
         return []
-    out: list[Owned] = []
+    pairs: list[Owned] = []
     for entry in plan.rundown_more:
         name = printed_source_name(entry, facts)
         if name is None:
@@ -342,8 +342,13 @@ def _rundown_more(
         values = {"source.name": name, "source.count": str(entry.count)}
         rows = render(style, "rundown-more", values, width, cuts, type_scale=frame.type_scale)
         owner: Owner = (None, f"rundown:more:{entry.source_id}")
-        out.extend((part, owner) for part in rows)
-    return out
+        pairs.extend((part, owner) for part in rows)
+    # Every render starts at y=0. One group of unstacked rows overprints them all; one
+    # stack puts every row under the one before it (decision 29, legacy paper only).
+    return [
+        (part, owner)
+        for part, (_, owner) in zip(stack([[part] for part, _ in pairs]), pairs, strict=True)
+    ]
 
 
 def _coming(

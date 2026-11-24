@@ -327,6 +327,11 @@ def test_the_phone_quiet_lead_uses_its_own_type_step() -> None:
 # feature list and its page numbers; front_diff.py against 117f7149 shows moved words
 # and y/h fields (front-diff-stories7.json), not a geometry-only drift.
 UNTOUCHED_FRONT = {
+    # DK0463 follow-up Chrome5 (24 Nov): the owner's folio gap ruling moved the folio, and
+    # only the folio, on every front. Probes (evidence/merge, front prims before e7e931fa vs
+    # after this tree, a4 and phone, all four days): each front's 3 folio primitives move
+    # +12 px right and 12 px narrower, so the folio's ink clears the page edge. No words,
+    # pages, other primitives or geometry move; the words are byte-identical in both trees.
     # Merged tree 23 Nov (6da2c33a + Stories7). Each cause names the text that moved, from
     # probe_fronts/probe_front_text in evidence/merge/ (before = 6da2c33a, after = this tree):
     # live/fullstory: the lead swaps (Deliver drones 3352b94f -> Whistleblower/OpenAI), the
@@ -334,14 +339,14 @@ UNTOUCHED_FRONT = {
     # so Stories7's one-score-per-story grouping rearranges the chosen features.
     # heavy/watching: the rundown count drops 9 -> 8 and 14 -> 13 (`6 features, 8 items`;
     # `Watch grid . 13 to watch`), the short entry and story grouping leaving one item.
-    "fullstory-2026-11-16-desks/a4": "df1c5ad567eeb72a",  # lead + minutes + page label moved
-    "fullstory-2026-11-16-desks/phone": "1f7c9796334ec8fb",  # the same causes
-    "heavy-2026-11-14-desks/a4": "45ea0d7c45b715be",  # rundown 9 -> 8 items
-    "heavy-2026-11-14-desks/phone": "b30ae2dba0a2a1ff",  # the same cause
-    "live-2026-11-16-desks/a4": "18e8073440f9f0e1",  # lead + minutes + NEWS -> LONG READS
-    "live-2026-11-16-desks/phone": "3d2e8130779e249e",  # the same causes
-    "watching-2026-11-15-desks/a4": "66d663873b388a24",  # rundown 14 -> 13 to watch
-    "watching-2026-11-15-desks/phone": "8dbf6af25f48ce03",  # the same cause
+    "fullstory-2026-11-16-desks/a4": "04f10c5092cb6c2f",  # lead + minutes + page label moved
+    "fullstory-2026-11-16-desks/phone": "1d8d55eb55d26288",  # the same causes
+    "heavy-2026-11-14-desks/a4": "d266aae59d619337",  # rundown 9 -> 8 items
+    "heavy-2026-11-14-desks/phone": "ca57b26da33e9fbd",  # the same cause
+    "live-2026-11-16-desks/a4": "516bcfb2035eff4f",  # lead + minutes + NEWS -> LONG READS
+    "live-2026-11-16-desks/phone": "82e31780f7688574",  # the same causes
+    "watching-2026-11-15-desks/a4": "24a4f884cdad950a",  # rundown 14 -> 13 to watch
+    "watching-2026-11-15-desks/phone": "c5eb33d7a368b9d4",  # the same cause
 }
 
 

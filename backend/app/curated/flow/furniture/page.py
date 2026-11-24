@@ -65,8 +65,10 @@ def side_by_side(
     left: Sequence[Part], right: Sequence[Part], width_px: int, gutter_px: int
 ) -> list[Part]:
     """Two rendered columns as one run: level at the top, each at its own half's width."""
+    # Each part already carries the width its own block measured. Widening the left parts
+    # to the column would give a 41 px label a 306 px box over the value beside it.
     return [
-        *(replace(part, w_px=width_px) for part in left),
+        *left,
         *(replace(part, x_px=part.x_px + width_px + gutter_px) for part in right),
     ]
 

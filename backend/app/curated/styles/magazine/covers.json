@@ -701,6 +701,7 @@
             0,
             0
           ],
+          "gap_px": 12,
           "children": [
             {
               "type": "text",

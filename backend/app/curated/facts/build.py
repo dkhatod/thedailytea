@@ -166,7 +166,10 @@ def build_facts(
         # slug is not (Judge1 routing 7). State no pointer rather than print either.
         source = version.outlet or (source_name if source_name_kind == "stated" else None)
         if source:
-            deck_text = f"{deck_text or surviving_brief} Read it at {source}."
+            # The sentence is optional: a body that was all frame has only the pointer.
+            # Never print Python's `None` as a word on the paper.
+            sentence = deck_text or surviving_brief or ""
+            deck_text = f"{sentence} Read it at {source}." if sentence else f"Read it at {source}."
         else:
             deck_text = deck_text or surviving_brief
     breaks = state_breaks(

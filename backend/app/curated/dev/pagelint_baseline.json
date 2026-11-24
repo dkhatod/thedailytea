@@ -1,12 +1,10 @@
 {
   "rows": {
     "days-heavy|a4|p10|furniture.two_numbers": 1,
-    "days-heavy|a4|p10|overlap.two_boxes": 6,
     "days-heavy|a4|p10|rhythm.empty_cell": 1,
     "days-heavy|a4|p6|rhythm.empty_cell": 1,
     "days-heavy|a4|p7|rhythm.empty_cell": 1,
     "days-heavy|phone|p17|furniture.two_numbers": 1,
-    "days-heavy|phone|p17|overlap.two_boxes": 9,
     "days-nopix|a4|p6|furniture.two_numbers": 1,
     "days-nopix|phone|p9|furniture.two_numbers": 1,
     "days-quiet-rundown|a4|p2|fill.field_over_limit": 1,
@@ -34,9 +32,8 @@
     "live-2026-11-16-desks|a4|p11|furniture.two_numbers": 1,
     "live-2026-11-16-desks|phone|p15|furniture.two_numbers": 1,
     "live-2026-11-16|a4|p47|furniture.two_numbers": 1,
-    "live-2026-11-16|a4|p47|overlap.two_boxes": 171,
+    "live-2026-11-16|a4|p47|overlap.two_boxes": 2,
     "live-2026-11-16|phone|p95|furniture.two_numbers": 1,
-    "live-2026-11-16|phone|p95|overlap.two_boxes": 171,
     "material-morning|a4|p4|furniture.two_numbers": 1,
     "material-morning|phone|p5|furniture.two_numbers": 1,
     "material-weekend|a4|p9|furniture.two_numbers": 1,

@@ -40,6 +40,7 @@ from .pieces import (
     item_words,
     length_label,
     printed_length,
+    short_entry_block,
     src_key,
 )
 from .preview_cut import feature_body
@@ -593,7 +594,7 @@ def _rundown_row(state: Built, item_id: str, group_id: str, width_px: int) -> It
     """One row of the rundown: its title, who it is by, and how long it takes."""
     return block_item(
         state.style,
-        "rundown-row",
+        short_entry_block(state.facts[item_id], "rundown-row"),
         _values(state, state.facts[item_id]),
         width_px,
         state.cuts,

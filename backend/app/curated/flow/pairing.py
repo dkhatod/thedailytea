@@ -24,7 +24,8 @@ from .blocks import Part
 from .columns import Item
 from .errors import FlowError
 from .keyed import Keyed
-from .pieces import block_item, length_label, part_words
+from .pieces import block_item, item_words, length_label, part_words, short_entry_block
+from .returned import GROUP_OF_KIND
 
 #: The style block that prints a pairing, by how many lines it carries (`flow.js` caps three).
 PAIRING_BLOCKS = {1: "pairing", 2: "pairing-two", 3: "pairing-three"}
@@ -50,20 +51,70 @@ def pairing_items(
     if not rows:
         return []
     paired.update(pairing.item_ids)
-    block = PAIRING_BLOCKS.get(len(rows))
-    if block is None:
-        raise FlowError(f"a pairing carries {len(rows)} lines: the style prints up to three")
-    item = block_item(
-        style,
-        block,
-        _values(style, feature, pairing, rows, facts, ledger),
-        column_width,
-        cuts,
-        type_scale=type_scale,
-        item_id=pairing.item_ids[0],
-        group_id=f"pairing:{feature.item_id}",
-    )
-    return [replace(item, parts=_row_ids(item.parts, rows))]
+    group_id = f"pairing:{feature.item_id}"
+    short = [row for row in rows if row.unrecoverable is not None]
+    whole = [row for row in rows if row.unrecoverable is None]
+    if not short:
+        block = PAIRING_BLOCKS.get(len(rows))
+        if block is None:
+            raise FlowError(f"a pairing carries {len(rows)} lines: the style prints up to three")
+        item = block_item(
+            style,
+            block,
+            _values(style, feature, pairing, rows, facts, ledger),
+            column_width,
+            cuts,
+            type_scale=type_scale,
+            item_id=pairing.item_ids[0],
+            group_id=group_id,
+        )
+        return [replace(item, parts=_row_ids(item.parts, rows))]
+    # One short entry does not change how the other rows print. The heading keeps its
+    # block; each short row prints the same brief row it would get in the rundown.
+    out: list[Item] = [
+        block_item(
+            style,
+            "pairing",
+            _values(style, feature, pairing, [], facts, ledger),
+            column_width,
+            cuts,
+            type_scale=type_scale,
+            group_id=group_id,
+        )
+    ]
+    if whole:
+        block = PAIRING_BLOCKS.get(len(whole))
+        if block is None:
+            raise FlowError(f"a pairing carries {len(whole)} lines: the style prints up to three")
+        whole_values = _values(style, feature, pairing, whole, facts, ledger)
+        whole_values["pairing.heading"] = ""  # the heading above prints once
+        item = block_item(
+            style,
+            block,
+            whole_values,
+            column_width,
+            cuts,
+            type_scale=type_scale,
+            item_id=whole[0].item_id,
+            group_id=group_id,
+        )
+        out.append(replace(item, parts=_row_ids(item.parts, whole)))
+    for row in short:
+        block = short_entry_block(row, "pairing")
+        out.append(
+            block_item(
+                style,
+                block,
+                item_words(style, row, ledger),
+                column_width,
+                cuts,
+                type_scale=type_scale,
+                item=row,
+                item_id=row.item_id,
+                group_id=group_id,
+            )
+        )
+    return out
 
 
 def _row_ids(parts: Sequence[Part], rows: Sequence[ItemFacts]) -> tuple[Part, ...]:
@@ -105,7 +156,10 @@ def _values(
     }
     for index, row in enumerate(rows):
         values[f"pairing.{index}.title"] = row.title
-        values[f"pairing.{index}.kind"] = row.kind
+        # A kind locates an item in the rundown; it is not the word the paper prints.
+        # The style's own section label is the reader's word for that kind.
+        group = GROUP_OF_KIND.get(row.kind, "read")
+        values[f"pairing.{index}.kind"] = style.labels.get(f"sections.{group}", group)
         values[f"pairing.{index}.length"] = length_label(style, row, ledger)
     return values
 

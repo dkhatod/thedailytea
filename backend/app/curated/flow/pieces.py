@@ -26,6 +26,7 @@ from .blocks import BlockContext, Part, Slots
 from .columns import Item
 from .errors import FlowError
 from .keyed import Keyed, keyed
+from .templates import BRIEF_BLOCK
 
 #: The style's column-item name for each kind of item the flow pours (page kit §7.3).
 COLUMN_ITEM = {
@@ -320,7 +321,9 @@ def length_label(style: Style, facts: ItemFacts, ledger: Ledger | None = None) -
     The words print the source's own stated length, so they carry that item's
     `item.<id>.source` key when the plan has a ledger (ADR amendment 10 §1).
     """
-    if facts.length is None:
+    if facts.length is None or facts.unrecoverable is not None:
+        # A short entry has no reading length: the owner's 23 November ruling. Its one
+        # sentence and pointer are the whole entry, wherever the row prints.
         return Keyed("")
     value = format_minutes(facts.length.value)
     if not value:
@@ -363,6 +366,8 @@ def printed_length(style: Style, plan: EditorialPlan, facts: ItemFacts) -> Keyed
     The words and their key come from one ledger value, so the piece never prints a
     number that a later pass has to match to a key by parsing the text.
     """
+    if facts.unrecoverable is not None:
+        return length_label(style, facts, plan.ledger)  # the one short-entry rule
     ledger = plan.ledger
     key = f"item.{facts.item_id}.printed"
     more = f"item.{facts.item_id}.more"
@@ -397,6 +402,17 @@ def picture_aspect(item: ItemFacts) -> float:
         except ValueError:
             return 0.0
     return 0.0
+
+
+def short_entry_block(item: ItemFacts | None, block: str) -> str:
+    """The row a short entry prints in, wherever it lands (facts owns the sentence).
+
+    `facts.page_frame` records why an unrecoverable body is a notice; its one sentence and
+    reader-facing pointer are already in `ItemFacts.deck`. A row that prints such an item uses
+    the style's brief row, the same one the desk templates use, so the reader sees the same
+    considered entry in an also-list, the rundown or a desk. No other item's block changes.
+    """
+    return BRIEF_BLOCK if item is not None and item.unrecoverable is not None else block
 
 
 def block_item(

@@ -32,7 +32,15 @@ def deck_with_edits(
     text = " ".join(prose(summary).split())
     if not text:
         return None, ()
-    if page_chrome(text) or polluted(text) or named_logo_line(text, names=names):
+    if (
+        page_chrome(text)
+        or polluted(text)
+        or named_logo_line(text, names=names)
+        or chrome_kind(text) is not None
+        or promotion_kind(text) is not None
+    ):
+        # The same structural furniture tests `brief` uses on a row: a summary that is
+        # only a channel plug or a control cannot become a short entry's one sentence.
         return None, (("chrome", text),)
     tail = crumb_suffix(text)
     if tail:
