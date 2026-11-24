@@ -21,6 +21,7 @@ from collections.abc import Mapping, Sequence
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import Pairing, RundownGroup, RundownMore
 from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.form import form_of
 
 from .constants import (
     COMING_UP_KINDS,
@@ -140,7 +141,8 @@ def row_reasons(edition: Edition, groups: Sequence[RundownGroup]) -> dict[str, R
     """Why a held-back rundown row is a row: the fact the paper could not trust.
 
     A rundown row normally needs no reason: it is there because the edition ran out of
-    room, which the reader sees. Three rows are held back for a stated reason instead —
+    room, which the reader sees. A commerce row is held back by the form rule, and three
+    more rows are held back for a stated reason instead —
     an item whose length is outside `facts.words`' bounds (DK0393), one the generic
     adapter built from the envelope alone (`facts.adapters.generic`, plan §8.0), and one
     whose source the reader put on `list_only` (`editor.treatment`) — and the plan says
@@ -153,8 +155,12 @@ def row_reasons(edition: Edition, groups: Sequence[RundownGroup]) -> dict[str, R
             item = by_id.get(item_id)
             if item is None:
                 continue
-            held = row_reason(item, edition)
-            if held is not None:
+            if form_of(item) == "commerce":
+                # The editor's form rule: a deals post stays a row and names why.
+                found[item_id] = Reason(
+                    kind="editor", code="lead_refused", params={"form": "commerce"}
+                )
+            elif (held := row_reason(item, edition)) is not None:
                 found[item_id] = held
             elif item.length_issue is not None:
                 found[item_id] = Reason(kind="limit", code="length.implausible")

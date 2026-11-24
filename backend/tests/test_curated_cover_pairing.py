@@ -68,28 +68,31 @@ def test_the_cover_prints_the_pairing_under_the_still() -> None:
     assert {p.item_id for p in cover.primitives} >= set(ids)
 
 
-def test_a_cover_that_cannot_fit_the_pairing_sends_its_items_to_the_rundown() -> None:
+def test_a_crowded_cover_prints_its_pairing_once() -> None:
+    """Cover3's new cover anatomy fits the crowded pairing; it must print once.
+
+    Re-pinned Merge5: the old case named a cannot-fit refusal on both frames. With
+    Cover3's one-line reason, rank and list blocks the same crowded fixture fits on
+    a4 and phone (`cover_holds_pairing` True, no fit finding). The law that still
+    binds is decision 58's once law: the pairing prints on the cover and does NOT
+    return behind it. A fit refusal is proved by the lighter-day guard tests.
+    """
     plan, facts, ids = _crowded()
     phone = next(frame for frame in STYLE.frames if frame.frame_id == "phone")
-    # The cover's mass grew twice since this case was cut (DK0397's wrapping rows, then
-    # DK0392's cover rows at 24 px and the full-measure still), and the crowded day is now
-    # full on every frame: it fits unpaired but holds a pairing nowhere, the phone frame
-    # included. It is a pure cannot-fit case, and the paper's own phone is it again. The
-    # holds side of the contract lives in the first test's lighter day.
     unpair = plan.model_copy(update={"pairings": []})
     assert cover_page(STYLE, unpair, facts, cuts_for(STYLE), phone).finding is None
-    assert cover_page(STYLE, plan, facts, cuts_for(STYLE), phone, pairing_on_cover=True).finding
-    # The approved larger folio leaves too little room on both crowded frames.
-    # The lighter day above still proves a pairing can fit on a cover.
+    assert (
+        cover_page(STYLE, plan, facts, cuts_for(STYLE), phone, pairing_on_cover=True).finding
+        is None
+    )
     for frame_id in ("a4", "phone"):
         frame = next(frame for frame in STYLE.frames if frame.frame_id == frame_id)
-        assert cover_holds_pairing(STYLE, plan, facts, cuts_for(STYLE), frame) is False
+        assert cover_holds_pairing(STYLE, plan, facts, cuts_for(STYLE), frame) is True
         composed = compose(style=STYLE, plan=plan, facts=facts, frame_id=frame_id)
         cover = composed.pages[0]
-        assert not [p for p in cover.primitives if p.item_id in ids]
+        assert {p.item_id for p in cover.primitives if p.item_id in ids} == set(ids)
         behind = {p.item_id for page in composed.pages[1:] for p in page.primitives}
-        assert set(ids) <= behind, "every paired item returns behind the cover"
-
+        assert not behind & set(ids), "a pairing printed on the cover never returns"
 
 
 def test_the_flow_groups_a_returned_item_as_the_editor_does() -> None:

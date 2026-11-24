@@ -84,6 +84,22 @@ def reading_minutes(ledger: Ledger | None, desk_id: str, fallback: float) -> flo
     return ledger.number(key).value if ledger is not None and key in ledger.numbers else fallback
 
 
+def desk_pages(plan: EditorialPlan, pages: Mapping[str, int]) -> dict[str, int] | None:
+    """The page each desk starts on, or None when the plan has no desks.
+
+    A desk whose items print nowhere has no page, and the contents gives it its one line
+    instead (DK0382). The cover's index and the contents read this one mapping.
+    """
+    if not plan.desks:
+        return None
+    out: dict[str, int] = {}
+    for desk in plan.desks:
+        page = desk_page(desk, pages)
+        if page is not None:
+            out[desk.desk_id] = page
+    return out
+
+
 def desk_page(desk: DeskPlan, pages: Mapping[str, int]) -> int | None:
     """The page a desk starts on: the first page any of its items prints on.
 
@@ -120,7 +136,8 @@ def detail(
         if ledger is not None and left_key in ledger.numbers
         else None
     )
-    minutes = format_minutes(reading_minutes(ledger, desk.desk_id, desk.given_minutes))
+    raw_minutes = reading_minutes(ledger, desk.desk_id, desk.given_minutes)
+    minutes = format_minutes(raw_minutes) if raw_minutes is not None else ""
     key = {
         "briefing": "desk.detail.briefs",
         "agenda": "desk.detail.events",
@@ -135,9 +152,13 @@ def detail(
         "digest": "{n} items",
         "feature": "{n} features · {minutes} min",
     }[desk.format]
+    template = _label(style, key, default)
+    # AD cover3 auto-reject (24 Nov): a desk with no printed minutes printed `· min`, a
+    # unit with no value. Drop the whole segment here, the one owner of this row's text.
+    if not minutes:
+        template = template.replace(" · {minutes} min", "")
     text = (
-        _label(style, key, default)
-        .replace("{n}", str(count))
+        template.replace("{n}", str(count))
         .replace("{minutes}", minutes)
         # More's own count is added after the back page is cut (More5's restated_details):
         # one phrase, one owner, so the template states the slot and this pass empties it.
@@ -542,6 +563,7 @@ def _cut_title(
     keeps as many words as the cell holds on `TILE_TITLE_LINES` lines and states the cut, so
     the reader sees one tile, not two overlapping ones.
     """
+
     def render(written: str) -> Item:
         return block_item(
             style,

@@ -99,11 +99,16 @@ def test_the_masthead_spells_the_reading_minutes_and_carries_the_ledger_key() ->
     assert str(words) == f"{spelled_extent(read.value).capitalize()} for Dhruv"
     assert words.numbers == (read,)
     cover = next(page for page in plan.pages if page.role == "cover")
+    # Cover3: a spelled extent that wraps falls back to the numeral form. Both forms
+    # carry `edition.read`; only the one-line form reaches the page.
+    numeral = format_minutes(read.value)
     masthead = [
         primitive
         for primitive in cover.primitives
-        # A fraction makes the noun plural: '... MINUTES FOR DHRUV' (Judge1 a).
-        if any(re.search(r"minutes? for", line.text, re.I) for line in primitive.lines)
+        if any(
+            re.search(r"minutes? for", line.text, re.I) or numeral.lower() in line.text.lower()
+            for line in primitive.lines
+        )
     ]
     assert masthead
     assert any(number.key == "edition.read" for number in masthead[0].numbers)
@@ -121,16 +126,21 @@ def test_the_masthead_says_today_when_the_account_has_no_name() -> None:
 
 def test_a_hand_broken_spelled_minute_is_refused_against_the_ledger() -> None:
     editorial, _, plan = _day()
+    read = plan.ledger.number("edition.read") if plan.ledger else None
+    assert read is not None
     cover = next(page for page in plan.pages if page.role == "cover")
     primitive = next(
         primitive
         for primitive in cover.primitives
-        # A fraction makes the noun plural: '... MINUTES FOR DHRUV' (Judge1 a).
-        if any(re.search(r"minutes? for", line.text, re.I) for line in primitive.lines)
+        if any(number.key == "edition.read" for number in primitive.numbers)
     )
+    # A hand-broken spelling must still be refused: the critic reads the page, not the
+    # word builder. Cover3's numeral fallback means the fixture prints `1¼ min`, so the
+    # falsifier writes a wrong spelled form onto that primitive itself.
+    wrong = f"{spelled_extent(read.value + 1).capitalize()} for Dhruv"
     broken_lines = [
-        line.model_copy(update={"text": line.text.replace("ONE", "TWO", 1)})
-        for line in primitive.lines
+        one.model_copy(update={"text": wrong if index == 0 else ""})
+        for index, one in enumerate(primitive.lines)
     ]
     broken_primitive = primitive.model_copy(update={"lines": broken_lines})
     pages = [*plan.pages]
@@ -140,3 +150,12 @@ def test_a_hand_broken_spelled_minute_is_refused_against_the_ledger() -> None:
     bad = plan.model_copy(update={"pages": pages})
     rows = spelled_minute(Context.of(bad, editorial, {}, STYLE))
     assert [row.code for row in rows] == ["minute.spelled_disagrees"]
+
+
+def test_a_minute_under_one_is_never_called_a_half_of_a_minute() -> None:
+    """Owner ruling 23 Nov: a sub-minute cover says UNDER A MINUTE, not a fraction phrase."""
+    assert spelled_extent(0.1).lower() == "under a minute"
+    assert spelled_extent(0.5).lower() == "under a minute"
+    assert spelled_extent(0.75).lower() == "under a minute"
+    # Fractions of a whole minute keep the footer's quarter (Judge1 a).
+    assert spelled_extent(11.75) == "eleven and three-quarters minutes"

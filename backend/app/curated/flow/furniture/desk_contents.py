@@ -8,11 +8,11 @@ content, because a desk row is a different piece from a feature row:
 - one discreet line naming the quiet desks together, built from their
   `desk/empty/no_new_items` reasons, and one row for a desk with items but no room
   (`no_new_items` and `no_room` are the plan's two empty reasons);
-- below the list, each active desk's minutes of the sitting and the room reason it got them
-  by (§14.4), then one note on why the order is the reader's (§14.5).
+- below the list, each active desk's PRINTED minutes from the one ledger owner and, when
+  the room was unusual, one short reader-facing sentence (§14.4), then the order note (§14.5).
 
-Every number comes from the plan: `given_minutes` for the sitting, the room reasons' params
-for the share, the desk's items for what it holds. Nothing here types a number or a day.
+Every number comes from the ledger's `desk.<id>.read`, the same figure the cover prints. No
+planned share and no reason's number reaches the page: reasons stay structured in the plan.
 """
 
 from __future__ import annotations
@@ -42,28 +42,14 @@ MINUTES = "contents:minutes"
 ORDER_NOTE = "contents:order"
 
 #: The note below the desk list when the style states none (§14.5).
-DEFAULT_ORDER = (
-    "Desks print in the order you set, every day. Room changes the pages a desk takes, "
-    "never its place."
-)
-
-#: The formats that spend the sitting's reading minutes: the minutes row states their room.
-#: A watch grid, an agenda and a digest cost page room, not sitting minutes (§14.4), so they
-#: print no minutes row at all: "no sitting minutes" is not a thing a paper says.
-SITTING_FORMATS = ("feature", "briefing")
-
+DEFAULT_ORDER = "Desks run in the order you set."
 
 #: The room reasons' default sentences, with the plan's params filled in. A style may word
 #: them its own way; the numbers always come from the reason, never from this table.
 ROOM_WHY: dict[str, str] = {
-    "usual": "a usual share of {usual} min",
-    "lead": "holds the lead",
-    # The editor spends more than the desk's share on a lead. Nothing records a desk giving
-    # those minutes up, so the paper states the spending and never a transfer (§1).
-    "pooled": "{minutes} min more than its usual share",
-    "heavy_day": "a heavy day",
-    "quiet_day": "a quiet day",
-    "empty": "no room in the sitting today",
+    "lead": "{name} opens the paper.",
+    "pooled": "{name} runs long today: a busy day.",
+    "heavy_day": "A busy day for {name}.",
 }
 
 #: The quiet line's default sentences: one desk, or several (§14.7).
@@ -91,16 +77,30 @@ def quiet(desk: DeskPlan) -> bool:
 def why_lines(plan: EditorialPlan) -> int:
     """How many why lines the tail prints: one for each desk that has a minutes row.
 
-    A quiet desk prints no minutes, and neither does a desk whose format spends page room
-    rather than sitting minutes (`SITTING_FORMATS`), so a page that cuts the why lines cuts
-    this many, and `contents.py` says so in `fit.contents_condensed`'s `cuts`.
+    A quiet desk prints no minutes, and neither does a desk whose printed figure is empty,
+    so a page that cuts the why lines cuts this many, and `contents.py` says so in
+    `fit.contents_condensed`'s `cuts`.
     """
-    return sum(1 for desk in plan.desks if prints_minutes(desk))
+    ledger = plan.ledger
+    if ledger is None:
+        return 0
+    count = 0
+    for desk in plan.desks:
+        key = f"desk.{desk.desk_id}.read"
+        number = ledger.numbers.get(key)
+        if prints_minutes(desk) and number is not None and format_minutes(number.value):
+            count += 1
+    return count
 
 
 def prints_minutes(desk: DeskPlan) -> bool:
-    """Whether the contents prints this desk's minutes row: a reading desk with material."""
-    return not quiet(desk) and desk.format in SITTING_FORMATS
+    """Whether the contents may print this desk's minutes row: a desk that holds material.
+
+    Decision 26 prices every printed item's own words, whatever desk it sits on. A watch
+    grid's row headline and line are read too, so a watch desk with a printed figure has a
+    minutes row like any other.
+    """
+    return not quiet(desk)
 
 
 def item_of(key: str) -> str | None:
@@ -188,12 +188,15 @@ def desk_tail(
     for desk in plan.desks:
         if not prints_minutes(desk):
             continue
+        printed = minutes(style, desk, plan.ledger)
+        if not str(printed):
+            continue
         parts = render(
             style,
             "contents-desk-minutes",
             {
                 "desk.name": desk.name,
-                "desk.minutes": minutes(desk, plan.ledger),
+                "desk.minutes": printed,
                 "desk.why": Keyed("") if condensed else why(style, desk, plan.ledger),
             },
             width,
@@ -249,6 +252,10 @@ def quiet_sentence(style: Style, plan: EditorialPlan) -> str:
     sentence lives here, as every other default does. The contents prints it as its own line
     and the cover folds it into its one desk line, so both pages word it the same way.
     """
+    # Merge5: Cover3 excluded More from this line whenever its rundown printed, but
+    # `desk_rows` still skipped the quiet More desk, so the refetched paper named More
+    # nowhere on p02 (both frames). OakNova restored main's line on 24 Nov; a truthful
+    # More row is Craft2's work, not a number invented here.
     names = [desk.name for desk in plan.desks if quiet(desk)]
     if not names:
         return ""
@@ -279,20 +286,20 @@ def quiet_line(
     )
 
 
-def minutes(desk: DeskPlan, ledger: Ledger | None = None) -> Keyed:
-    """The desk's room in the sitting (§14.4), from the ledger when it has one.
+def minutes(style: Style, desk: DeskPlan, ledger: Ledger | None = None) -> Keyed:
+    """The desk's PRINTED minutes from the one ledger owner (decision 26).
 
-    The desk head prints printed minutes; this line answers the different question
-    of how much room the sitting gave the desk. Only a desk that spends reading minutes
-    prints it (`SITTING_FORMATS`); both numbers are keys, not guesses.
+    The cover's masthead, the footer and the index read the same key. A room budget is a
+    plan, not a figure the reader got; it never prints here. The number carries its ledger
+    key so a later pass cannot substitute a second estimate.
     """
-    key = f"desk.{desk.desk_id}.room"
+    key = f"desk.{desk.desk_id}.read"
     number = ledger.numbers.get(key) if ledger is not None else None
-    room = number.value if number is not None else desk.usual_minutes
-    value = format_minutes(room)
-    if not value or desk.format not in SITTING_FORMATS:
+    value = format_minutes(number.value) if number is not None else ""
+    if not value:
         return Keyed("")
-    return keyed(number, f"{value} min of the sitting")
+    label = style.labels.get("contents.minutes", "{minutes} min to read")
+    return keyed(number, label.replace("{minutes}", value))
 
 
 def why(style: Style, desk: DeskPlan, ledger: Ledger | None = None) -> Keyed:
@@ -304,36 +311,27 @@ def why(style: Style, desk: DeskPlan, ledger: Ledger | None = None) -> Keyed:
     if desk.empty is not None:
         # The desk's own line above already states the reason; the minutes row does not repeat it.
         return Keyed("")
-    if desk.format not in ("feature", "briefing"):
-        # A watch grid, an agenda and a digest cost page room, not sitting minutes (§14.4),
-        # so the minutes cell already answers them; a share of 0 min would only be noise.
-        return Keyed("")
     pieces: list[str | Keyed] = []
     for reason in desk.reasons:
         if reason.kind != "room":
             continue
-        text = _reason_words(style, reason)
+        text = _reason_words(style, reason, desk)
         if not text:
             continue
-        key = {
-            "usual": f"desk.{desk.desk_id}.room",
-            "pooled": f"desk.{desk.desk_id}.pooled",
-        }.get(reason.code)
-        pieces.append(keyed(ledger.numbers.get(key) if ledger is not None and key else None, text))
+        # The sentence explains the printed figure beside it; the reason's own numeric
+        # params are a plan and never reach the reader.
+        key = f"desk.{desk.desk_id}.read"
+        pieces.append(keyed(ledger.numbers.get(key) if ledger is not None else None, text))
     return joined(pieces)
 
 
-def _reason_words(style: Style, reason: Reason) -> str:
-    """One room reason as a sentence: the style's words, the reason's values."""
+def _reason_words(style: Style, reason: Reason, desk: DeskPlan) -> str:
+    """One unusual room reason as a short reader-facing sentence, with no planned number."""
     default = ROOM_WHY.get(reason.code)
     if default is None:
         return ""
     sentence = style.labels.get(f"room.{reason.code}", default)
-    for name, value in reason.params.items():
-        typed = value if isinstance(value, (int, float)) else 0
-        text = format_minutes(typed) if name in ("minutes", "usual") else str(value)
-        sentence = sentence.replace("{" + name + "}", text)
-    return sentence
+    return sentence.replace("{name}", desk.name) if sentence else ""
 
 
 def empty_line(style: Style, desk: DeskPlan) -> str:

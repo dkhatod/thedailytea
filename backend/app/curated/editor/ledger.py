@@ -35,7 +35,7 @@ from app.curated.contracts.editorial import (
     Ledger as LedgerContract,
 )
 from app.curated.contracts.facts import ItemFacts
-from app.curated.editor.modes import minutes, preview_words, printed_cost
+from app.curated.editor.modes import minutes, preview_words, printed_cost, printed_words
 
 __all__ = [
     "MIN_PRINTED_MINUTES",
@@ -44,7 +44,9 @@ __all__ = [
     "day_factor",
     "preview_words",
     "printed_cost",
+    "printed_extent",
     "printed_minutes",
+    "printed_words",
     "room_shares",
     "room_weights",
     "source_remainder",
@@ -195,6 +197,30 @@ class EditionLedger:
         )
 
 
+def printed_extent(
+    pool: Sequence[ItemFacts],
+    printed: Mapping[str, Mode],
+    words_per_minute: int,
+    preview_paragraphs: int,
+) -> tuple[dict[str, int], float]:
+    """Price the words the paper puts in the reader's hand, once, for the whole edition.
+
+    The editor's estimate and the ledger read the same function: a row's own headline
+    and line count, a feature's printed body counts, and the source minutes behind an
+    article do not. The fit scale may change a preview's cut later; the edition's
+    figure stays the one the editor priced (frame stability, 23 November).
+    """
+    by_id = {
+        item.item_id: (
+            printed_words(item, printed[item.item_id], preview_paragraphs)
+            if item.item_id in printed
+            else 0
+        )
+        for item in pool
+    }
+    return by_id, printed_minutes(sum(by_id.values()), words_per_minute)
+
+
 def build(
     *,
     sitting: int,
@@ -207,6 +233,7 @@ def build(
     extent: Extent,
     counts: Mapping[str, int],
     preview_paragraphs: int,
+    printed: Mapping[str, Mode] | None = None,
     watch: float = 0,
     listen: float = 0,
     also: Mapping[str, Sequence[AlsoLine]] | None = None,
@@ -215,10 +242,12 @@ def build(
 
     `room` is each paying desk's §14.4 share; `left` names the items a desk did not
     print, so a held count and a left count always add up to what the desk owned.
-    `also` names the members each principal prints, so their count and the rest that
-    go to More are ledger numbers like every other figure on the page.
     """
     values: dict[str, LedgerNumber] = {}
+    # The modes map names features only. When the caller names every item the paper
+    # prints (features, rows and briefs), that map is the one owner of printed words.
+    printed = printed if printed is not None else modes
+    words_by_id, read = printed_extent(pool, printed, words_per_minute, preview_paragraphs)
 
     def put(
         key: str,
@@ -237,7 +266,7 @@ def build(
             destination=destination,
         )
 
-    put("edition.read", extent.read, "minutes")
+    put("edition.read", read, "minutes")
     put("edition.watch", watch, "minutes")
     put("edition.listen", listen, "minutes")
     put("edition.features", counts.get("features", 0), "items")
@@ -248,15 +277,15 @@ def build(
     put("edition.desks", sum(1 for desk in desks if desk.item_ids), "items")
 
     for item in pool:
-        printed = printed_cost(
+        cost = printed_cost(
             item,
-            modes.get(item.item_id, "notice"),
+            printed.get(item.item_id, "notice"),
             words_per_minute,
             preview_paragraphs=preview_paragraphs,
         )
         source = minutes(item)
         later = item.length is not None and item.length.unit != "read"
-        put(f"item.{item.item_id}.printed", printed, "minutes", ids=[item.item_id])
+        put(f"item.{item.item_id}.printed", cost, "minutes", ids=[item.item_id])
         put(
             f"item.{item.item_id}.source",
             source,
@@ -267,12 +296,13 @@ def build(
         if not later:
             put(
                 f"item.{item.item_id}.more",
-                source_remainder(source, printed),
+                source_remainder(source, cost),
                 "minutes",
                 ids=[item.item_id],
                 destination="reader view",
             )
 
+    desk_words: dict[str, int] = {}
     for principal, lines in (also or {}).items():
         member_ids = [line.item_id for line in lines]
         put(
@@ -297,12 +327,13 @@ def build(
         # The printed key costs the desk's items, never its room: a 30-minute share
         # can hold one 3-minute preview. `settle` sums the same keys from the words
         # flow printed, so the two stages can differ only by the fit lever.
-        printed = sum(
+        cost = sum(
             values[f"item.{item_id}.printed"].value
             for item_id in held
             if f"item.{item_id}.printed" in values
         )
-        put(f"desk.{desk.desk_id}.printed", printed, "minutes", ids=held)
+        put(f"desk.{desk.desk_id}.printed", cost, "minutes", ids=held)
+        desk_words[desk.desk_id] = sum(words_by_id.get(item_id, 0) for item_id in held)
         # The minutes a desk borrowed past its usual share: the contents prints it as
         # "N min pooled", so it is a ledger fact. Selection spends it on whole-minute
         # reservations, so the editor's structured `pooled` reason is the authority; the
@@ -323,6 +354,19 @@ def build(
             "items",
             ids=left_ids,
             destination="More" if left_ids else None,
+        )
+    # One owner for the minutes a reader sees: the edition's whole-paper figure shared
+    # out by the words each desk prints, on the same quarter grid. Largest remainder
+    # makes the index sum equal the masthead and footer exactly; `.printed` above is
+    # the fitter's changing per-item cost and never a reader-facing number.
+    shares = _largest_remainder(round(read * 4), desk_words) if sum(desk_words.values()) else {}
+    for desk in desks:
+        held = list(desk.item_ids)
+        put(
+            f"desk.{desk.desk_id}.read",
+            shares.get(desk.desk_id, 0) / 4,
+            "minutes",
+            ids=held,
         )
     return EditionLedger(
         sitting=sitting,

@@ -17,6 +17,7 @@ from dataclasses import replace
 from app.curated.contracts.common import BlockKind, Reason
 from app.curated.contracts.editorial import EditorialPlan, Ledger, PullQuote, format_minutes
 from app.curated.contracts.facts import BodyBlock, ItemFacts, Picture
+from app.curated.contracts.form import form_of
 from app.curated.contracts.style import ColumnItem, Style, TypeScale
 from app.curated.contracts.titles import title_key
 from app.curated.typeset import Cut
@@ -348,10 +349,18 @@ def length_label(style: Style, facts: ItemFacts, ledger: Ledger | None = None) -
 def item_words(
     style: Style, facts: ItemFacts, ledger: Ledger | None = None
 ) -> dict[str, str | Keyed]:
-    """The slots a block names about an item, from the item's facts (page kit §5)."""
+    """The slots a block names about an item, from the item's facts (page kit §5).
+
+    A commerce row names its form in the creator slot: the editor keeps a deals post out
+    of the features, so the printed row must say what kind of thing it is.
+    """
+    creator = facts.creator.name
+    if form_of(facts) == "commerce":
+        label = style.labels.get("form.commerce", "Deals")
+        creator = f"{label} · {creator}"
     return {
         "item.title": facts.title,
-        "item.creator": facts.creator.name,
+        "item.creator": creator,
         "item.outlet": facts.outlet or "",
         "item.deck": facts.deck or "",
         "item.description": _description(facts),

@@ -5,7 +5,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import Literal
 
-from app.curated.contracts.common import SCHEMA_VERSION, Reason
+from app.curated.contracts.common import SCHEMA_VERSION, Mode, Reason
 from app.curated.contracts.editorial import (
     ALSO_PRINT_LIMIT,
     Counts,
@@ -279,7 +279,7 @@ def make_desk_plan(
     by_id = {item.item_id: item for item in edition.pool}
     row_ids = [item_id for group in groups for item_id in group.item_ids]
     paired_ids = [item_id for pair in pairs for item_id in pair.item_ids]
-    printed = set(row_ids + paired_ids + coming + feature_ids + list(also_ids))
+    printed_ids = set(row_ids + paired_ids + coming + feature_ids + list(also_ids))
     remainder: dict[tuple[str, str], list[str]] = defaultdict(list)
     for entry in raw_more:
         for item_id in entry.item_ids:
@@ -297,7 +297,7 @@ def make_desk_plan(
     # prints under its principal is already counted there and never appears here.
     counted = {item_id for ids in remainder.values() for item_id in ids}
     for item_id in sorted(story_more):
-        if item_id in printed or item_id in counted:
+        if item_id in printed_ids or item_id in counted:
             continue
         remainder[(membership[item_id], by_id[item_id].source_id)].append(item_id)
     more = [
@@ -318,7 +318,7 @@ def make_desk_plan(
     # An ALSO member belongs to its principal's print, not to its source desk's rows.
     # Leaving it in a desk's items makes the flow set it again as a row (once.foreign), so
     # the partition names it once, on the feature's ALSO line, and nowhere else.
-    owned = printed - also_ids
+    owned = printed_ids - also_ids
     left_by_desk: dict[str, list[str]] = defaultdict(list)
     for item in edition.pool:
         if (
@@ -417,10 +417,18 @@ def make_desk_plan(
         words_per_minute=words_per_minute,
         preview_paragraphs=preview_paragraphs,
     )
+    # Every printed item owns words: the feature's own body in its mode, and each row's
+    # headline and line. The ledger prices that set once; no second feature-only sum is
+    # allowed to become the edition's figure.
+    printed: dict[str, Mode] = {p.item.item_id: p.mode for p in features}
+    for item_id in owned:
+        if item_id not in printed:
+            printed[item_id] = "notice"
     ledger = build_ledger(
         sitting=sitting,
         words_per_minute=words_per_minute,
         modes={p.item.item_id: p.mode for p in features},
+        printed=printed,
         pool=edition.pool,
         desks=desks,
         room=shares,
@@ -456,7 +464,7 @@ def make_desk_plan(
         rundown_reasons=row_reasons(edition, groups),
         desks=desks,
         desk_reasons={i: match[1] for i, match in matches.items()},
-        extent=extent,
+        extent=extent.model_copy(update={"read": ledger.number("edition.read").value}),
         counts=Counts(features=len(features), rundown=len(row_ids)),
         ledger=ledger.contract(),
     )

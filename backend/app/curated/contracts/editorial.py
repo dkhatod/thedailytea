@@ -13,125 +13,22 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import date
-from math import floor
 from typing import Annotated, Literal, Self
 
 from pydantic import Field, model_validator
 
 from .common import CuratedModel, JsonScalar, Mode, Reason, SchemaVersion
 
-#: The smallest cost a printed item can have: a quarter of a reading minute.
-MIN_PRINTED_MINUTES = 0.25
-
-
-def printed_minutes(words: int, words_per_minute: int) -> float:
-    """The reading cost of the words the paper prints, on a quarter-minute grid.
-
-    This is the single cost rule the editor estimates and flow settles. An empty
-    body costs nothing; anything printed costs at least a quarter minute.
-    """
-    if words_per_minute <= 0:
-        raise ValueError("a reading speed must be positive")
-    if words <= 0:
-        return 0.0
-    return max(MIN_PRINTED_MINUTES, floor(4 * words / words_per_minute) / 4)
-
-
-def source_remainder(source_minutes: float, printed: float) -> float:
-    """What the paper holds back: the source's length less what prints now."""
-    if source_minutes < 0 or printed < 0:
-        raise ValueError("minutes cannot be negative")
-    return max(0.0, source_minutes - printed)
-
-
-#: The glyph the paper prints for each quarter of a minute.
-QUARTER_GLYPHS = ("", "¼", "½", "¾")
-
-
-def format_minutes(value: float) -> str:
-    """The one printed form of a minute: nearest quarter, glyphs, never a decimal.
-
-    A value under a quarter prints nothing (the owner's 23 November ruling): an item
-    that short carries no length line at all, rather than "0 min" or a floored one.
-    Every minute a reader sees passes through here, from a piece's credit to the
-    edition's extent.
-    """
-    if value < MIN_PRINTED_MINUTES:
-        return ""
-    quarters = floor(value * 4 + 0.5)
-    whole, quarter = divmod(quarters, 4)
-    return f"{whole if whole else ''}{QUARTER_GLYPHS[quarter]}"
-
-
-def whole_minutes(value: float) -> int:
-    """A minute count rounded to the nearest whole minute, halves upward."""
-    return floor(value + 0.5)
-
-
-_ONES = (
-    "no",
-    "one",
-    "two",
-    "three",
-    "four",
-    "five",
-    "six",
-    "seven",
-    "eight",
-    "nine",
-    "ten",
-    "eleven",
-    "twelve",
-    "thirteen",
-    "fourteen",
-    "fifteen",
-    "sixteen",
-    "seventeen",
-    "eighteen",
-    "nineteen",
-)
-_TENS = ("", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety")
-
-
-def spelled_minutes(value: float) -> str:
-    """A whole minute count in the paper's words, for the spelled masthead.
-
-    The critic calls this on the ledger value, so the words on the cover and the value
-    behind them have one authority. Past ninety-nine there is no word to spell it
-    with, so the number prints itself.
-    """
-    count = whole_minutes(value)
-    if 0 <= count < len(_ONES):
-        word = _ONES[count]
-    else:
-        tens, unit = divmod(count, 10)
-        if tens >= len(_TENS):
-            word = str(count)
-        else:
-            word = _TENS[tens] + (f"-{_ONES[unit]}" if unit else "")
-    return f"{word} minute{'' if count == 1 else 's'}"
-
-
-#: A fraction of a minute in the masthead's own words, matched to `format_minutes`.
-QUARTER_WORDS: Mapping[int, str] = {1: "a quarter", 2: "a half", 3: "three-quarters"}
-
-
-def spelled_extent(value: float) -> str:
-    """The masthead's minutes in words, with the same quarter the footer prints.
-
-    `format_minutes` rounds to a quarter; `spelled_minutes` rounds to a whole minute. The
-    latter alone made 11.75 read `twelve minutes` beside the footer's `11¾ min` (Judge1 a).
-    Flow prints this and the critic checks it, so the two never use different spellings.
-    """
-    whole, quarter = divmod(floor(value * 4 + 0.5), 4)
-    if quarter == 0:
-        return spelled_minutes(whole)
-    fraction = QUARTER_WORDS[quarter]
-    if whole == 0:
-        return f"{fraction.capitalize()} of a minute"
-    counted_minutes = spelled_minutes(whole).removesuffix(" minutes").removesuffix(" minute")
-    return f"{counted_minutes} and {fraction} minutes"
-
+# Re-exported: eight modules and two test files read the paper's length words from here, and
+# the arithmetic now lives in `minutes` (r11 merge: this file crossed its ceiling).
+from .minutes import MIN_PRINTED_MINUTES as MIN_PRINTED_MINUTES
+from .minutes import QUARTER_GLYPHS as QUARTER_GLYPHS
+from .minutes import format_minutes as format_minutes
+from .minutes import printed_minutes as printed_minutes
+from .minutes import source_remainder as source_remainder
+from .minutes import spelled_extent as spelled_extent
+from .minutes import spelled_minutes as spelled_minutes
+from .minutes import whole_minutes as whole_minutes
 
 #: The four reader choices (design §6). A change makes a new edition.
 Time = Annotated[str, Field(pattern=r"^(short|medium|long)$")]
@@ -592,7 +489,14 @@ class EditorialPlan(CuratedModel):
         for item_id, reason in self.rundown_reasons.items():
             if item_id not in rows:
                 raise ValueError("a rundown reason names an item that is not a rundown row")
-            if reason.kind != "limit":
+            # A commerce row is different: the editor refused the lead by form, and that
+            # decision must keep its own layer in `kind` (ADR a10 §5, DK0457).
+            refused_lead = (
+                reason.kind == "editor"
+                and reason.code == "lead_refused"
+                and reason.params.get("form") == "commerce"
+            )
+            if reason.kind != "limit" and not refused_lead:
                 raise ValueError("a rundown reason is a limit the engine could not pass")
         self._ledger_agrees(feature_ids, rows)
         sources = [(entry.desk_id, entry.source_id) for entry in self.rundown_more]

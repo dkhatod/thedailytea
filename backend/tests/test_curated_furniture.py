@@ -1434,10 +1434,14 @@ def test_a_sections_cover_leads_with_a_display_story(monkeypatch) -> None:
     facts = load_facts()
     page = cover_page(style, plan, facts, cuts_for(style), FRAME, refs={})
     lead = facts[_lead(plan)]
+    # Cover3 (24 Nov): the section cover's lead group became `cover-sections-display`
+    # when the cover gained its one-line reason, rank and list blocks. The story is
+    # still at display weight; only the group key moved with that anatomy.
     display = [
         one
         for one in page.primitives
-        if one.type == "text" and one.group_id == "cover-sections" and (one.size_px or 0) >= 38
+        if one.type == "text" and one.group_id == "cover-sections-display"
+        and (one.size_px or 0) >= 38
     ]
     assert display, "the sections cover prints no display-weight story"
     words = " ".join(line.text for line in display[0].lines)

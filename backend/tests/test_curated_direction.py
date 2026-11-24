@@ -398,10 +398,39 @@ def page_bytes(style: Style, plan) -> dict[str, bytes]:
     }
 
 
-def test_every_stored_fixture_edition_composes_to_identical_bytes_with_the_record() -> None:
-    """All four moves are off in phase 1, so the record changes no page byte (§Phases)."""
+def test_attaching_art_moves_changes_only_the_front_page() -> None:
+    """Cover3 makes the chosen cover rule visible; the body record stays.
+
+    Re-pinned Merge5: phase 1's byte-identical law was written before the cover
+    printed its `cover:why` line. Attaching art now changes page 1 — the reason
+    line, and on a crowded front two rank rows it displaces (decision 71). Page
+    counts, body pages, body reading order and every printed number stay identical.
+    """
     style = load_style()
     for stored in load_editions():
         attached = stored.model_copy(update={"art": build_direction(stored, load_facts())})
         assert attached.art.moves, stored.edition_id
-        assert page_bytes(style, stored) == page_bytes(style, attached), stored.edition_id
+        before, after = page_bytes(style, stored), page_bytes(style, attached)
+        assert before.keys() == after.keys(), stored.edition_id
+        for frame in before:
+            plain = json.loads(before[frame])
+            moved = json.loads(after[frame])
+            assert len(plain["pages"]) == len(moved["pages"]), (stored.edition_id, frame)
+            assert plain["pages"][1:] == moved["pages"][1:], (stored.edition_id, frame)
+            # The cover:why line adds primitives on page 1, so its reading_order
+            # entries shift; every body entry keeps its page and index.
+            assert [
+                item for item in plain["reading_order"] if item["page_n"] > 1
+            ] == [
+                item for item in moved["reading_order"] if item["page_n"] > 1
+            ], (stored.edition_id, frame)
+            for key in set(plain) - {"pages", "reading_order"}:
+                assert plain[key] == moved[key], (stored.edition_id, frame, key)
+            # The reason line takes room on page 1: on a crowded front it can also
+            # replace two rank rows. That is the cover's own art, decision 71; the
+            # law that binds is that no body page or printed number changes.
+            front = moved["pages"][0]["primitives"]
+            assert any(p.get("group_id") == "cover:why" for p in front), (
+                stored.edition_id,
+                frame,
+            )

@@ -14,8 +14,9 @@ from dataclasses import replace
 
 import pytest
 
-from app.curated.contracts.editorial import format_minutes
+from app.curated.contracts.editorial import LedgerNumber, format_minutes
 from app.curated.editor import edit
+from app.curated.flow import desks as desk_flow
 from app.curated.flow.book import cuts_for
 from app.curated.flow.desks import format_name
 from app.curated.flow.furniture.contents import FOOT_AIR_PX, contents_pages
@@ -184,20 +185,50 @@ def test_a_desk_with_no_room_says_so_and_prints_no_page() -> None:
 
 
 def test_below_the_list_each_desk_prints_its_minutes_and_why() -> None:
-    """§14.7 with §14.4: the minutes the plan gives each desk, and the room reason for them."""
+    """Decision 26: the desk line reads the same printed owner as the cover.
+
+    Re-pinned (Cover2, 24 Nov): the old assertion checked `given_minutes` and the plan's
+    `usual` room share — numbers the reader never got. The printed `desk.<id>.read` key is
+    now the only figure on this line, and an unusual room prints a sentence without a number.
+    """
     plan = _plan()
     text = " ".join(_texts(_pages(plan, desk_pages=_desk_pages())))
     for desk in plan.desks:
-        if desk.given_minutes:
-            assert f"{format_minutes(desk.given_minutes)} min" in text, desk.desk_id
+        number = plan.ledger.numbers.get(f"desk.{desk.desk_id}.read")
+        if number is not None and format_minutes(number.value):
+            assert f"{format_minutes(number.value)} min" in text, desk.desk_id
     reading = next(desk for desk in plan.desks if desk.format in ("feature", "briefing"))
-    usual = next(r for r in reading.reasons if r.kind == "room" and r.code == "usual")
-    assert f"{format_minutes(float(usual.params['usual']))} min" in text, (
-        "the usual share is the plan's number"
-    )
     lead = next((r for r in reading.reasons if r.code == "lead"), None)
     if lead is not None:
-        assert "holds the lead" in text
+        assert "opens the paper" in text
+
+
+@pytest.mark.parametrize("frame_id", ("a4", "phone"))
+def test_a_desk_with_zero_printed_minutes_has_no_bare_min_unit(frame_id: str) -> None:
+    """AD cover3 auto-reject: a unit without a value prints no unit.
+
+    Scoped Merge5 exception (OakNova, 24 Nov): the one owner of the contents row's
+    duration string, `flow.desks.detail`, drops the minutes segment when the printed
+    figure rounds below a quarter minute. Both frames compose p02, so the reader never
+    sees `Briefing · 9 stories · min`.
+    """
+    plan = _plan()
+    numbers = {
+        f"desk.{desk.desk_id}.printed": LedgerNumber(
+            key=f"desk.{desk.desk_id}.printed",
+            value=0,
+            unit="minutes",
+            sitting_minutes=int(plan.ledger.sitting.value),
+        )
+        for desk in plan.desks
+    }
+    ledger = plan.ledger.model_copy(update={"numbers": {**plan.ledger.numbers, **numbers}})
+    plan = plan.model_copy(update={"ledger": ledger})
+    for desk in plan.desks:
+        line = desk_flow.detail(STYLE, desk, len(desk.item_ids), ledger=ledger).text
+        assert "min" not in line, line
+    texts = _texts(_pages(plan, frame_id=frame_id, desk_pages=_desk_pages()))
+    assert not [text for text in texts if " · min" in text], texts
 
 
 def test_the_reader_s_order_is_noted_once() -> None:
@@ -233,16 +264,17 @@ def test_a_full_desks_page_with_no_room_condenses_its_lowest_rows_first() -> Non
     and the order note, and ends on its margin rather than spilling to a second page.
     """
     plan = _plan()
-    # Rebaselined (DK0454): 660 px (184 short) now fits the whole tail, because a watch desk
-    # prints no minutes row — "no sitting minutes" is not a lie the paper tells (§8). The
-    # tallest frame that still condenses is 640 (measured: 620 and 640 condense, 660 is full).
-    phone = _frame("phone").model_copy(update={"height_px": 640})
+    # Re-pinned (Cover2, 24 Nov): 606 px, down from 640. Decision 26 gives the watch desk a
+    # printed-minutes row too (its rows' own words count), so the tail is taller and runs out
+    # of room earlier. Measured: 606 condenses, 620 is full. The reason lines are shorter and
+    # carry no planned numbers.
+    phone = _frame("phone").model_copy(update={"height_px": 606})
     pages = contents_pages(STYLE, plan, {i.item_id: i for i in _pool()}, CUTS, phone, refs={})
     assert len(pages) == 1
     assert [move.code for move in pages[0].fit] == ["fit.contents_condensed"]
     text = " ".join(_texts(pages))
-    assert "usual share" not in text and "holds the lead" not in text, "the why lines are cut"
-    assert "min of the sitting" in text, "the minutes stay"
+    assert "runs long today" not in text and "opens the paper" not in text, "why lines cut"
+    assert "min to read" in text, "the printed minutes stay"
     assert "order you set" in text, "the order note stays"
     for desk in plan.desks:
         if desk.empty is None:
@@ -294,7 +326,13 @@ def test_a_live_desks_contents_prints_every_desk_once(frame_id: str) -> None:
         if "live-2026-11-16-refetched" not in name:
             continue
         text = " ".join(_texts(contents_pages(STYLE, plan, by_id, CUTS, frame, refs={})))
+        # Re-pinned (Cover2, 24 Nov): a More section that prints rows is never a quiet desk.
+        # More's name is not in the quiet line, but its row count is printed in the index.
+        more_prints = any(more.count for more in plan.rundown_more)
         for desk in plan.desks:
+            if desk.desk_id == "more" and more_prints:
+                assert "more" in text.lower(), name
+                continue
             assert desk.name in text, (name, desk.desk_id)
             if desk.empty is None:
                 assert format_name(STYLE, desk) in text, (name, desk.desk_id)

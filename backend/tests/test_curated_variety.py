@@ -92,15 +92,28 @@ def test_a_matrix_is_symmetric_and_diagonal() -> None:
 
 # --- the corpus baseline: what the papers measure today, not what they should measure ---
 
-#: Decision 33 (More4, 23 Nov): every edition now ends with a colophon page. Each page
-#: count grows by one, every page-label tuple gains `colophon:colophon`, and no cover or
-#: body label moves. Probe: evidence/more4/probe_variety.py (ids and counts only).
+#: Merge5 re-pin on More6 + Cover3 (24 Nov), measured on THIS tree with a probe that
+#: prints ids, counts and distances only (no item text). Two causes move these numbers from
+#: either branch's pins: Cover3 adds `cover:why`, a cover rank block and new lead kinds;
+#: More6 adds one colophon page to EVERY paper and restates the desk detail line. Direction5's
+#: one-frame plate and Chrome5's folio remain. All tuples, shares and means below are
+#: re-measured together, not copied from a branch.
+
+#: The fixture editions, as this tree composes them: page count, the cover's lead kind,
+#: whether page 1 draws a picture, its block ids, and every page's `role:section` label.
+#: r11 FairLand: the end panel now keeps its stated foot air; a panel too tall for the last
+#: body page takes its own back cover. days-quiet (2 -> 3) and material-weekend (8 -> 9) gain
+#: that closing page; no cover or body label moves. Probe: evidence/fair/probe-variety.log.
+#: DK0457 (Cover): the opening index and the rank cell change every cover's `blocks`, and a
+#: commerce item is no longer a feature, so heavy 16 -> 7 and live 50 -> 46 pages. The
+#: type-led fullstory day now opens its lead and draws an Inside plate (50 -> 51 pages).
+#: Probe: evidence/cover/variety-after.txt. Page labels and section order are unchanged.
 FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
     "days-heavy": (
         11,
         "none",
         False,
-        ('cover:briefing', 'cover:list'),
+        ("cover:briefing", "cover:rank", "cover:list"),
         (
             "cover:cover",
             "contents:contents",
@@ -117,9 +130,9 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
     ),
     "days-nopix": (
         7,
-        "heading",
+        "none",
         False,
-        ('cover-lead-type', 'cover:list'),
+        ("cover-lead-type-opening-big", "cover:opening", "cover:rank", "cover:list"),
         (
             "cover:cover",
             "contents:contents",
@@ -134,29 +147,21 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
         3,
         "title",
         False,
-        ('cover:quiet',),
-        (
-            "cover:cover",
-            "body:lead",
-            "colophon:colophon",
-        ),
+        ("cover:quiet",),
+        ("cover:cover", "body:lead", "colophon:colophon"),
     ),
     "days-quiet-rundown": (
         3,
         "heading",
         False,
-        ('cover:rundown',),
-        (
-            "cover:cover",
-            "body:rundown",
-            "colophon:colophon",
-        ),
+        ("cover:rundown",),
+        ("cover:cover", "body:rundown", "colophon:colophon"),
     ),
     "days-reading": (
         9,
-        "heading",
+        "none",
         True,
-        ('cover-lead', 'cover:list'),
+        ("cover-lead", "cover:rank", "cover:list"),
         (
             "cover:cover",
             "contents:contents",
@@ -171,9 +176,9 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
     ),
     "days-watching": (
         6,
-        "heading",
+        "none",
         True,
-        ('cover-lead-video', 'cover:list'),
+        ("cover-lead-video", "cover:rank", "cover:list"),
         (
             "cover:cover",
             "contents:contents",
@@ -187,20 +192,14 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
         5,
         "none",
         False,
-        ('cover:briefing', 'cover:list'),
-        (
-            "cover:cover",
-            "body:lead",
-            "body",
-            "back-cover:end",
-            "colophon:colophon",
-        ),
+        ("cover:briefing", "cover:rank", "cover:list"),
+        ("cover:cover", "body:lead", "body", "back-cover:end", "colophon:colophon"),
     ),
     "material-weekend": (
         10,
-        "heading",
+        "none",
         True,
-        ('cover-lead', 'cover:list'),
+        ("cover-lead", "cover:rank", "cover:list"),
         (
             "cover:cover",
             "contents:contents",
@@ -229,29 +228,60 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
 #: pages, 13 -> 26 picture pages. The other four days do not move.
 #: r11 FairLand: the end-foot fix gives live's full close its own back cover, 49 -> 50 pages
 #: with the same 26 picture pages (share 0.531 -> 0.52). The other five days do not move.
+#: DK0457 on merge-gate: commerce refusal and one minute owner shorten the two long days;
+#: the type cover takes its 56 px display token and prints an Inside plate. Probe: mg-variety.txt.
 #: DK0471 Shapes (23 Nov): shape-aware frames at the picture's own aspect grow fullstory
 #: 50 -> 51 pages; cover kinds and picture share are unchanged. The one-page delta was
 #: measured at base 788135a5 and at the shape tree with the same open corpus (ids only in
 #: /tmp/shape-{base,mine}.json). The optional dev backfill adds a second page in that
 #: untracked mode; these pins are for the default corpus path CI composes.
 REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
-    "quiet-2026-11-10": (3, "title", False, ('cover:quiet',), 0.33333),
-    "nopictures-2026-11-13": (4, "heading", False, ('cover:rundown',), 0.0),
-    "heavy-2026-11-14": (17, "none", False, ('cover:briefing', 'cover:list'), 0.70588),
-    "watching-2026-11-15": (4, "heading", True, ('cover-lead-video', 'pairing', 'cover:list'), 0.5),
-    "fullstory-2026-11-16": (52, "heading", False, ('cover-lead-type', 'cover:list'), 0.65385),
-    "live-2026-11-16": (51, "none", False, ('cover:briefing', 'cover:list'), 0.60784),
+    "quiet-2026-11-10": (3, "none", False, ("cover:why", "cover:quiet"), 0.33333),
+    "nopictures-2026-11-13": (4, "none", False, ("cover:why", "cover:rundown"), 0.0),
+    "heavy-2026-11-14": (
+        8,
+        "none",
+        False,
+        ("cover:why", "cover:briefing", "cover:rank", "cover:list"),
+        0.375,
+    ),
+    "watching-2026-11-15": (
+        4,
+        "none",
+        True,
+        ("cover:why", "cover-lead-video", "pairing", "cover:rank", "cover:list"),
+        0.5,
+    ),
+    "fullstory-2026-11-16": (
+        44,
+        "none",
+        True,
+        (
+            "cover:why",
+            "cover-lead-type-opening-big",
+            "cover:opening",
+            "cover:inside",
+            "cover:rank",
+            "cover:list",
+        ),
+        0.59091,
+    ),
+    "live-2026-11-16": (
+        48,
+        "none",
+        False,
+        ("cover:why", "cover:briefing", "cover:rank", "cover:list"),
+        0.58333,
+    ),
 }
 
 #: The mean distance of every fixture pair: one number for "how alike are our fixtures".
 #: Re-pinned 19 November (r9, owner's quiet-cover ruling 84a12aa7): the quiet covers lost
 #: their picks list, and the fixture pairs' mean moves 0.554 -> 0.5564 with their new shape.
 #: r11 FairLand: two fixture back covers move the mean 0.5564 -> 0.5473.
-#: Decision 33 adds one named last page; the colophon owner row's share fix
-#: (`[76,0]`, replacing a natural-width value that left the column) wraps its last
-#: lines. Both causes move the mean pair 0.5473 -> 0.493.
-FIXTURE_MEAN_PAIR = 0.4881
-# fixture corpus: 54 pages, unnamed body pages 5, cover shapes 6
+# Direction5 (25 Nov merge): material-weekend's moved notices page takes the fixture mean
+# 0.5373 -> 0.5319 on the merged tree.
+FIXTURE_MEAN_PAIR = 0.47873
 
 #: Source-chrome refusal removes proven furniture; the exhibit register adds keyed rows.
 #: Each private day against the next one captured, in day order, and the mean of them.
@@ -275,12 +305,12 @@ FIXTURE_MEAN_PAIR = 0.4881
 #: in every pair's signature is new and the four distances move together; no cover or body
 #: label changes. Probe: evidence/more6/probe_law_rows + the variety signature itself.
 CONSECUTIVE = {
-    ('quiet-2026-11-10', 'nopictures-2026-11-13'): 0.461,
-    ('nopictures-2026-11-13', 'heavy-2026-11-14'): 0.771,
-    ('heavy-2026-11-14', 'watching-2026-11-15'): 0.689,
-    ('watching-2026-11-15', 'fullstory-2026-11-16'): 0.694,
+    ("quiet-2026-11-10", "nopictures-2026-11-13"): 0.392,
+    ("nopictures-2026-11-13", "heavy-2026-11-14"): 0.491,
+    ("heavy-2026-11-14", "watching-2026-11-15"): 0.489,
+    ("watching-2026-11-15", "fullstory-2026-11-16"): 0.609,
 }
-CONSECUTIVE_MEAN = 0.6538
+CONSECUTIVE_MEAN = 0.49525
 
 #: Source-chrome refusal changes fullstory's distances from watching and live.
 #: Named pairs from the matrix, so a shift in one part of the corpus is named.
@@ -302,10 +332,10 @@ CONSECUTIVE_MEAN = 0.6538
 #: DK0450 More2+More5 (25 Nov, merged tree): the colophon page every edition now ends with
 #: moves all four named pairs; the fixture pairs' mean is unchanged (0.493).
 PAIRS = {
-    ('days-heavy', 'days-reading'): 0.407,
-    ('material-morning', 'material-weekend'): 0.564,
-    ('quiet-2026-11-10', 'watching-2026-11-15'): 0.416,
-    ('fullstory-2026-11-16', 'live-2026-11-16'): 0.211,
+    ("days-heavy", "days-reading"): 0.34,
+    ("material-morning", "material-weekend"): 0.498,
+    ("quiet-2026-11-10", "watching-2026-11-15"): 0.351,
+    ("fullstory-2026-11-16", "live-2026-11-16"): 0.213,
 }
 
 

@@ -155,9 +155,23 @@ def test_the_cover_tail_lines_never_share_pixels() -> None:
         for frame in style.frames:
             page = cover_page(style, plan, facts, cuts, frame, refs={})
             letters = [one for one in page.primitives if one.y_px > frame.height_px // 2]
-            spans = sorted((one.y_px, one.y_px + one.h_px, one.role) for one in letters if one.h_px)
-            for (top, bottom, role), (next_top, _next_bottom, next_role) in pairwise(spans):
-                assert next_top >= bottom, (name, frame.frame_id, role, next_role, top, bottom)
+            spans = sorted(
+                (
+                    one.y_px,
+                    one.y_px + one.h_px,
+                    one.x_px,
+                    one.x_px + one.w_px,
+                    one.role,
+                )
+                for one in letters
+                if one.h_px
+            )
+            # DK0457 sets rank numerals in their own cell beside the headline, so two
+            # primitives may share a baseline without sharing a pixel. Check the vertical
+            # gap only where their horizontal spans actually meet.
+            for first, second in pairwise(spans):
+                if second[2] < first[3] and first[2] < second[3]:
+                    assert second[0] >= first[1], (name, frame.frame_id, first, second)
             checked += 1
     assert checked, "no desk day's cover was checked"
 
@@ -326,28 +340,45 @@ def test_the_phone_quiet_lead_uses_its_own_type_step() -> None:
 # story, ALSO members under the principal). The cover and contents print the chosen
 # feature list and its page numbers; front_diff.py against 117f7149 shows moved words
 # and y/h fields (front-diff-stories7.json), not a geometry-only drift.
+#: DK0472 Cover2 (23 Nov): the ledger owner prices every printed item's own words once,
+#: so the masthead, footer and index figures change; `cover-head` gives the date and
+#: minutes a measured 24 px gap; sections covers try the 56 px display step (42 px on
+#: phone); contents desk lines print `desk.<id>.read` and More leaves the quiet line.
+#: DK0471 Shapes7 (24 Nov) frames a plate at the picture's own aspect, moving the cover's
+#: geometry where a plate prints. Cover3's re-pin below is measured on the union tree
+#: (ec217d3e + Cover3) by evidence/rhythm4/probe_front_digest.py; the two causes are the
+#: Cover3 union (Stories7 selection, printed minutes, dateline gap, display step, contents,
+#: plate geometry, one-line extent) and Chrome5's folio gap (+12 px right, 12 px narrower,
+#: the same words). No section list, page order or item selection changed in this rebase.
 UNTOUCHED_FRONT = {
-    # Causes, measured on THIS merged tree (f293871e + More6), probe
-    # evidence/merge/probe_front_direction5.py, all eight fronts:
-    #   - Chrome5's folio gap (+12 px right, 12 px narrower) on every front;
-    #   - Stories7 grouping, Shapes7's own-aspect plates and Direction5's caption collapse, as
-    #     the earlier pins recorded (the live day's printed extent is 39 1/2 min, fullstory
-    #     36 1/4, and a long read's row reads 9 min);
-    #   - More6 (25 Nov merge): the desk detail line states More's OWN count and drops the
-    #     unprinted rest — `· 0 more` disappears, `· 174 more` becomes `· 17 in More`, watching
-    #     gains `· 1 in More`, and live's Feature row restates its minutes (1 1/2 -> 1 3/4).
-    #     No other primitive moves; every paper gains its More and colophon pages, so its page
-    #     count grows by 1-4 (the fronts themselves keep their 2 pages).
-    "fullstory-2026-11-16-desks/a4": "4930f5bd856a92c8",  # `· 0 more` drops (More6)
-    "fullstory-2026-11-16-desks/phone": "2f23294d5497f930",  # the same cause
-    "heavy-2026-11-14-desks/a4": "c1b70aadb7139d65",  # `· 0 more` drops, `· 1 in More`
-    "heavy-2026-11-14-desks/phone": "24f9a6f781fa893a",  # the same cause
-    "live-2026-11-16-desks/a4": "866aca7e93771900",  # `· 17 in More`, minutes restated
-    "live-2026-11-16-desks/phone": "9d8ba451370aaea4",  # the same cause
-    "watching-2026-11-15-desks/a4": "3e504177b669076e",  # `· 0 more` drops
-    "watching-2026-11-15-desks/phone": "8b507eb3ed96cb31",  # the same cause
+    # Causes, measured on THIS merged tree (More6 061966d0 + Cover3), probe
+    # harness-local/agent-workflow/evidence/merge/probe_front_direction5.py, all eight
+    # fronts. Two causes change the front primitives from the More6-only pins:
+    #   - Cover3's cover anatomy (`cover:why`, a desk row per desk, a rank/list pair),
+    #     Cover2's printed-minute owner and dateline/display steps, Stories7's grouping,
+    #     Shapes7's plate geometry, Direction5's one caption, Chrome5's folio gap;
+    #   - Cover3's one-line extent law: fullstory, live and watching have no spelled form
+    #     that fits one a4 line, so their a4 masthead prints the numeral with the
+    #     `cover.extent_numeral` reason (36 1/4, 39 1/2 and 2 1/2 MIN); heavy's spelled
+    #     extent fits; the phone never prints the figure.
+    # More6 restates the contents desk detail line (`· N in More` instead of the
+    # unprinted rest) and adds More and colophon pages AFTER these two fronts. All
+    # eight digests are re-measured once on the union tree, not from either branch.
+    "fullstory-2026-11-16-desks/a4": "40721c3292e61893",  # anatomy + numeral from Cover3
+    "fullstory-2026-11-16-desks/phone": "eaf88c69b0181935",  # cover anatomy
+    # Merge5 final re-pins, both causes traced and measured on THIS tree:
+    #   - AD cover3 auto-reject: a desk with 0 printed minutes drops the bare `· min`
+    #     unit (flow.desks.detail);
+    #   - OakNova's 24 Nov option A: More returns to the quiet line on the days whose
+    #     rundown prints, so the refetched desk named More nowhere on p02.
+    # fullstory and quiet have neither cause, so their digests are unchanged.
+    "heavy-2026-11-14-desks/a4": "f4c5b54caae8b9b2",  # no bare unit; More named
+    "heavy-2026-11-14-desks/phone": "6a21bc0f84ca9446",  # the same two causes
+    "live-2026-11-16-desks/a4": "ee7f111a5921732a",  # numeral + More's count + quiet line
+    "live-2026-11-16-desks/phone": "b80d1568fafc6a86",  # the same two causes
+    "watching-2026-11-15-desks/a4": "fd90397845254f75",  # numeral + no bare unit + quiet line
+    "watching-2026-11-15-desks/phone": "8e37a646c18d7b9d",  # the same two causes
 }
-
 
 
 @pytest.mark.skipif(not CORPUS.is_dir(), reason=_CORPUS_MARK)
@@ -441,17 +472,26 @@ def test_the_sections_cover_leads_with_one_display_story_then_ranked_picks() -> 
         if (primitive.size_px or 0) >= 38 and facts["a1"].title in words
     ]
     assert display, "the sections cover prints no display-weight lead"
-    # Ranked picks at row weight, numbered from 2.
+    # Ranked picks at row weight: the numeral is now its OWN cell (owner decision 23 Nov),
+    # so the number and the headline are two primitives of the same row, never one string.
     picks = [
         words
         for primitive, words in texts
         if primitive.group_id == "cover:list" and (primitive.size_px or 0) == 24
     ]
-    assert picks and all(words.split()[0].isdigit() for words in picks), picks
-    # One quiet furniture line for the desks, and no same-weight desk row.
-    desk_lines = [words for _primitive, words in texts if words.startswith("Desks ")]
-    assert len(desk_lines) == 1, desk_lines
-    assert "News 2" in desk_lines[0], desk_lines[0]
+    ranks = [
+        words
+        for primitive, words in texts
+        if primitive.group_id == "cover:rank" and words.isdigit()
+    ]
+    assert picks and ranks == ["2", "3", "4"], (picks, ranks)
+    # The desks are now an OPENING INDEX: numbered rows with pages and minutes, not one
+    # same-weight digest under the picks.
+    index = [words for primitive, words in texts if primitive.group_id == "cover:index"]
+    assert index and any("news" in words.lower() for words in index), index
+    assert not any(
+        words.startswith("Desks ") for _primitive, words in texts if isinstance(words, str)
+    ), texts
     tall_desk = [
         words for primitive, words in texts if (primitive.size_px or 0) >= 24 and "News" in words
     ]

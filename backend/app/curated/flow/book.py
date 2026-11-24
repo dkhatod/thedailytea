@@ -243,6 +243,7 @@ def _compose_at(
     if on_the_cover:
         pages[str(plan.lead)] = 1
     picture_reasons: list[Reason] = []
+    cover_findings: list[Reason] = []
     cover = cover_page(
         style,
         plan,
@@ -254,6 +255,7 @@ def _compose_at(
         pairing_on_cover=on_cover,
         drawn=claimed,
         picture_reasons=picture_reasons,
+        findings=cover_findings,
     )
     front = [cover.model_copy(update={"feats": [str(plan.lead)]}) if on_the_cover else cover]
     if has_contents:
@@ -308,6 +310,7 @@ def _compose_at(
         *owed.reasons,
         *layout_findings(built),
         *poured.crowns,
+        *cover_findings,
     ]
     # The Look's lead family shaped the cover chooser; the plan says so as a reason (§2.10).
     family = family_reason(style, plan, facts)

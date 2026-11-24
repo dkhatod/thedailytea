@@ -36,6 +36,11 @@ from .constants import (
     WAYS_IN_WORDS,
 )
 
+#: The composed text classes that count as reading (owner ruling 23 Nov): headline,
+#: standfirst and body. Folios, running heads, kickers, bylines, sources and page
+#: numbers are furniture and never enter an edition minute.
+COUNTED_ROLES = frozenset({"title", "heading", "body"})
+
 #: The body blocks that give a reader a way into a wall of text (design §6.2).
 WAYS_IN_KINDS = frozenset({"heading", "quote", "image"})
 
@@ -58,6 +63,28 @@ def preview_words(item: ItemFacts, preview_paragraphs: int) -> int:
         leading += 1
     count = max(1, min(preview_paragraphs, leading))
     return sum(block.words or 0 for block in item.body[:count])
+
+
+def printed_words(
+    item: ItemFacts,
+    mode: Mode,
+    preview_paragraphs: int,
+) -> int:
+    """The words this item puts on the page in its slot (owner decision 26).
+
+    A feature contributes the words its mode really prints: its own headline and line
+    plus the body blocks the mode keeps. A row or a notice contributes its headline
+    and line only; the article behind it is not in the reader's hand. Body words are
+    the counted facts, never a re-read of the source text.
+    """
+    line = len(item.title.split()) + len((item.deck or "").split())
+    if mode == "full":
+        body = words(item)
+    elif mode == "preview":
+        body = preview_words(item, preview_paragraphs)
+    else:
+        body = 0
+    return line + body
 
 
 def printed_cost(

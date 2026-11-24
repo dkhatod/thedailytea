@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from app.curated.contracts.editorial import EditorialPlan
+from app.curated.contracts.editorial import EditorialPlan, LedgerNumber
 from app.curated.contracts.style import Frame, Style
 
 from ..desks import desk_page
@@ -39,23 +39,27 @@ def quiet_block(style: Style, layout: CoverLayout, frame: Frame) -> str | None:
 
 
 def quiet_index(plan: EditorialPlan, pages: Mapping[str, int]) -> Keyed:
-    """The quiet fold's one index row: each active desk with its held count and its page.
+    """The quiet fold's one index row: each active desk, its held count and its page.
 
-    Each desk's count reads `desk.<id>.held` and carries that key (ADR §1): the cover's fold
-    is a furniture line, so its figures are the ledger's, never a list length.
+    The count reads `desk.<id>.held` and carries that key (ADR §1): the cover's fold is a
+    furniture line, so its figures are the ledger's, never a list length. Only desks that
+    print are numbered; minutes have one owner elsewhere, so no budget is printed here.
     """
     # The cover is page one; the index points into the body, so a page-1 assignment (the
     # lead the cover already prints) is not the desk's index page.
     body_pages = {item_id: page for item_id, page in pages.items() if page > 1}
     cells: list[str] = []
-    numbers = []
+    numbers: list[LedgerNumber] = []
     for desk in plan.desks:
         if quiet(desk):
             continue
-        number = plan.ledger.numbers.get(f"desk.{desk.desk_id}.held") if plan.ledger else None
-        held = int(number.value) if number is not None else len(desk.item_ids)
-        if number is not None:
-            numbers.append(number)
+        held_key = plan.ledger.numbers.get(f"desk.{desk.desk_id}.held") if plan.ledger else None
+        held = int(held_key.value) if held_key is not None else len(desk.item_ids)
+        if held_key is not None:
+            numbers.append(held_key)
         page = desk_page(desk, body_pages)
-        cells.append(f"{desk.name} {held}" + (f" · page {page}" if page else ""))
+        if page is None:
+            continue
+        cell = f"{len(cells) + 1} {desk.name} {held}" + (f" · page {page}" if page else "")
+        cells.append(cell)
     return Keyed(" · ".join(cells), tuple(numbers))

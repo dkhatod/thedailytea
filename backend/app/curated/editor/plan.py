@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from app.curated.contracts.common import SCHEMA_VERSION
+from app.curated.contracts.common import SCHEMA_VERSION, Mode
 from app.curated.contracts.editorial import (
     AlsoLine,
     Counts,
@@ -144,10 +144,21 @@ def _with_ledger(
 ) -> EditorialPlan:
     """Attach the ledger to a plan built on the path without desks."""
     sitting = SITTING_MINUTES[edition.preset.time]
+    # Every item the plan prints owns words: the feature's body in its mode, and a row's
+    # own headline and line. The ledger prices them once; the extent below reads that
+    # same figure instead of keeping a second, feature-only estimate.
+    printed: dict[str, Mode] = {feature.item_id: feature.mode for feature in plan.features}
+    for item_id in [
+        *(item for group in plan.rundown for item in group.item_ids),
+        *(item for pair in plan.pairings for item in pair.item_ids),
+        *plan.coming_up,
+    ]:
+        printed[item_id] = "notice"
     ledger = build_ledger(
         sitting=sitting,
         words_per_minute=words_per_minute,
         modes={feature.item_id: feature.mode for feature in plan.features},
+        printed=printed,
         pool=edition.pool,
         desks=plan.desks,
         room={},
@@ -158,7 +169,8 @@ def _with_ledger(
         watch=plan.extent.watch,
         listen=plan.extent.listen,
     )
-    return plan.model_copy(update={"ledger": ledger.contract()})
+    extent = plan.extent.model_copy(update={"read": ledger.number("edition.read").value})
+    return plan.model_copy(update={"ledger": ledger.contract(), "extent": extent})
 
 
 def _inputs(edition: Edition) -> Inputs:

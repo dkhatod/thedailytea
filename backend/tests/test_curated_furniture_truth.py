@@ -111,8 +111,12 @@ def test_a_desk_over_its_share_says_so_and_claims_no_transfer() -> None:
     """The pooled reason states the extra minutes; it never invents a desk that gave them."""
     reason = Reason(kind="room", code="pooled", params={"minutes": 6})
     words = ROOM_WHY["pooled"]
+    # Cover3 (24 Nov): decision 36 forbids a planned-share number in reader English.
+    # The room's extra minutes still carry their structured reason and ledger key
+    # (asserted below); the sentence now says only what the reader can see.
     assert "pooled from other desks" not in words
-    assert "{minutes}" in words
+    assert "{minutes}" not in words
+    assert "busy day" in words
     desk = _plan().desks[0]
     ledger = _plan().ledger
     assert ledger is not None
@@ -120,7 +124,9 @@ def test_a_desk_over_its_share_says_so_and_claims_no_transfer() -> None:
     planned = desk.model_copy(update={"reasons": [reason]})
     said = why(STYLE, planned, ledger)
     assert said.numbers, "the printed extra minutes carry their key"
-    assert said.numbers[0].key == f"desk.{desk.desk_id}.pooled"
+    # Cover3 (24 Nov): decision 26 gives the printed desk minutes ONE owner,
+    # `desk.<id>.read`; the pooled reason names the cause, not a second number.
+    assert said.numbers[0].key == f"desk.{desk.desk_id}.read"
 
 
 @pytest.mark.parametrize("frame_id", ["a4", "phone"])

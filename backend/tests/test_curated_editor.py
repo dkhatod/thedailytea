@@ -83,7 +83,7 @@ def test_watching_time_is_printed_apart_from_the_sitting() -> None:
     plan = edit(edition(facts("v", kind="video", minutes=90), preset=PRESETS["Morning tea"]))
     assert featured(plan) == ["v"]
     assert plan.extent.watch == 90
-    assert plan.extent.read == 0
+    assert plan.extent.read == 0.25  # Cover3: 52 printed row words, not the stated 90 video min
 
 
 def test_a_source_gets_one_feature_before_its_second() -> None:
@@ -281,7 +281,7 @@ def test_a_notice_spends_none_of_the_sitting_and_has_its_own_cap() -> None:
     plan = edit(edition(*items, preset=PRESETS["Weekend"]))
     assert all(feature.mode == "notice" for feature in plan.features)
     assert len(plan.features) == 4, "a long sitting gives room to four notices"
-    assert plan.extent.read == 0
+    assert plan.extent.read == 0.25  # Cover3: four rows price together; watch stays in extent.watch
 
 
 def test_reading_features_and_notices_have_separate_quotas() -> None:
@@ -399,14 +399,14 @@ def test_a_rundown_edition_states_the_minutes_its_rows_hold() -> None:
     video = facts("v", kind="video", extent="excerpt", minutes=9, source="s2", creator="Bea")
     plan = edit(edition(article, video, preset=PRESETS["Weekend"]))
     assert plan.kind == "rundown"
-    assert plan.extent == Extent(read=3, watch=9, listen=0)
+    assert plan.extent == Extent(read=0.25, watch=9, listen=0)  # Cover3: printed row words (70)
 
 
 def test_a_rundown_edition_with_no_stated_lengths_states_zero_minutes() -> None:
-    """Negative control: a row that states no length is not invented into the minutes."""
+    """Cover3: a printed headline costs ¼ min even with no stated length."""
     plan = edit(edition(facts("a", extent="excerpt", minutes=None), preset=PRESETS["Weekend"]))
     assert plan.kind == "rundown"
-    assert plan.extent == Extent(read=0, watch=0, listen=0)
+    assert plan.extent == Extent(read=0.25, watch=0, listen=0)
 
 
 def test_a_pool_with_nothing_printable_at_all_refuses_by_name() -> None:

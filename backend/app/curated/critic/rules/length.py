@@ -1,26 +1,27 @@
 """Compare actual printed text with the editorial extent, not the planned text."""
 
+from app.curated.contracts.minutes import printed_reading_words
+
 from .base import Context, RuleRow, _row
 
 # Brysbaert (2019), the same reading rate used by the facts builder.
 READING_WORDS_PER_MINUTE = 238
 
-#: The pages the sitting does not buy words for. The sitting is the reader's minutes:
-#: the back (`more`) keeps its own fixed size and is not part of them (owner decision 43),
-#: and the colophon is the paper's own record, not reading matter. ADR-0088 amendment 10
-#: §2 states the law: the sitting binds the front, not the back.
-UNPRICED_SECTIONS = frozenset({"more", "colophon"})
-
-
 def length(ctx: Context) -> list[RuleRow]:
-    """Report printed words beyond 115% of the edition's stated extent."""
-    words = sum(
-        len(line.text.split())
-        for page in ctx.plan.pages
-        if page.section not in UNPRICED_SECTIONS
-        for primitive in page.primitives
-        for line in primitive.lines
-    )
+    """Report the ledger's item words beyond 115% of the edition's stated extent.
+
+    A' (24 Nov): the old rule counted every text primitive, including cover teasers
+    and contents labels, so a quarter-minute rundown was called over the sitting for
+    printing 216 glyphs of which only 58 were reading. `contracts.minutes` now owns
+    one definition of printed reading words; this rule only reads it, with the ledger's
+    priced item ids when the edition carries them.
+    """
+    priced_ids = {
+        key[len("item.") : -len(".printed")]
+        for key in ctx.editorial.ledger.numbers
+        if key.startswith("item.") and key.endswith(".printed")
+    }
+    words = printed_reading_words(ctx.plan.pages, priced_ids=priced_ids or None)
     extent = ctx.editorial.extent
     minutes = extent.read + extent.watch + extent.listen
     if words * 100 <= minutes * READING_WORDS_PER_MINUTE * 115:

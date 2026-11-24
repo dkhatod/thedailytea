@@ -19,6 +19,7 @@ from collections.abc import Mapping, Sequence
 
 from app.curated.contracts.common import Mode, Reason
 from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.form import form_of
 
 from .constants import (
     CARRY_OVER_DAYS,
@@ -106,7 +107,8 @@ def select(
     candidates = [
         item
         for item in edition.pool
-        if eligible(item, edition)
+        if form_of(item) != "commerce"  # a deals post is never a feature, so never a lead
+        and eligible(item, edition)
         and can_feature(item)
         and may_feature(item, edition)
         and (edition.source_desks is None or item.text_extent != "excerpt")
@@ -159,7 +161,8 @@ def _one_brief(
     printable = [
         item
         for item in edition.pool
-        if eligible(item, edition)
+        if form_of(item) != "commerce"  # the form rule holds on the one-brief fallback too
+        and eligible(item, edition)
         and may_print(item)
         and may_feature(item, edition)
         and can_trust_length(item)
