@@ -41,6 +41,7 @@ from .pieces import (
     item_words,
     length_label,
     printed_length,
+    reader_view_words,
     short_entry_block,
     src_key,
 )
@@ -383,7 +384,14 @@ def _stream_of(
     items: list[Item] = []
     # A preview's tail states the minutes (`preview-tail`): the card above must not repeat
     # them (§15 rules 7 and 11; DK0411's two "52 min read" lines).
-    tailed = tail is not None and feature.mode != "full" and not is_video(item)
+    # A tail with no whole minute to hold back prints no line at all: no dash, no
+    # estimate and no empty block for the critic to find (amendment 12, condition 4).
+    tailed = (
+        tail is not None
+        and feature.mode != "full"
+        and not is_video(item)
+        and bool(reader_view_words(item, state.plan.ledger))
+    )
     if card is not None:
         items.extend(_card_of(state, item, card, length=not tailed))
     if body and item.body:
@@ -669,6 +677,7 @@ def _values(state: Built, item: ItemFacts) -> dict[str, str | Keyed]:
     """
     values = item_words(state.style, item)
     values["item.length"] = printed_length(state.style, state.plan, item)
+    values["item.more"] = reader_view_words(item, state.plan.ledger)
     return values
 
 

@@ -1,9 +1,9 @@
-"""The two-stage ledger: flow settles the estimate at each fit scale (DK0449).
+"""The two-stage ledger: flow prices the words this fit step printed (DK0449).
 
-The estimate is built by the editor at the style's base preview length. Flow then reports
-the paragraphs it printed, and each item's printed credit is settled from those words. The
-edition's reading minutes stay the estimate: the fit step depends on the frame, and one
-edition must not state two reading times (OakNova, 23 November).
+The editor prices its seats at the style's base preview. Flow then reports every atom
+this step printed, and the contract settles atoms, edition and desk display from them.
+OakNova's 23 November ruling still holds for identical words; the 24 November ruling
+lets the frames differ because they print different words.
 """
 
 from __future__ import annotations
@@ -12,7 +12,6 @@ import pytest
 
 from app.curated.contracts.facts import BodyBlock
 from app.curated.editor import PRESETS
-from app.curated.editor.ledger import printed_minutes
 from app.curated.styles import load_style
 from app.services.curated_compose import compose_plans
 from tests.curated_editor_fixtures import edition, facts
@@ -44,13 +43,16 @@ def test_printed_costs_are_the_settled_costs_at_every_fit_step(
     page_plan = plans.page_plans["a4"]
     ledger = page_plan.ledger
     assert ledger is not None
-    expected = printed_minutes(paragraphs * 119, ledger.words_per_minute)
+    expected = (4 + paragraphs * 119) / ledger.words_per_minute
     assert ledger.number("item.fit-i1.printed").value == pytest.approx(expected)
-    # Cause of the re-pin: the edition's reading minutes are no longer priced by the
-    # frame's fit step, so they equal the editor's estimate on every step and frame.
-    assert ledger.number("edition.read").value == pytest.approx(
-        plan.ledger.number("edition.read").value
+    # Cause of the re-pin: the edition figure is the floor of THIS frame's atoms,
+    # never a second estimate held from the editor (amendment 12).
+    atoms = sum(
+        number.value
+        for key, number in ledger.numbers.items()
+        if key.startswith("item.") and key.endswith(".printed")
     )
+    assert ledger.number("edition.read").value == pytest.approx(int(atoms * 4) / 4)
     printed = [
         number
         for page in page_plan.pages
@@ -66,7 +68,9 @@ def test_the_estimate_and_the_settlement_are_distinct_stages() -> None:
     """Selection reads the estimate; the page plan reads the settlement."""
     plan = _plan()
     estimated = plan.ledger.number("item.fit-i1.printed").value
-    assert estimated == pytest.approx(printed_minutes(3 * 119, plan.ledger.words_per_minute))
+    assert estimated == pytest.approx(
+        (4 + 3 * 119) / plan.ledger.words_per_minute
+    )
     style = load_style()
     forced = style.model_copy(update={"fit": style.fit.model_copy(update={"scale_steps": [-1.0]})})
     page_plan = compose_plans(

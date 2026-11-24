@@ -115,8 +115,9 @@ def test_every_items_estimate_is_within_one_preview_paragraph_of_settled() -> No
 def test_a_desks_estimated_printed_minutes_are_its_items_not_its_room() -> None:
     """The printed key names the sum of the item estimates, not the 30-minute room."""
     plan, _ = _sitting()
+    desk = next(d for d in plan.desks if d.desk_id == "news")
     items = sum(
-        plan.ledger.numbers[f"item.{feature.item_id}.printed"].value for feature in plan.features
+        plan.ledger.numbers[f"item.{item_id}.printed"].value for item_id in desk.item_ids
     )
     assert plan.ledger.numbers["desk.news.printed"].value == pytest.approx(items)
     assert plan.ledger.numbers["desk.news.room"].value == pytest.approx(30)

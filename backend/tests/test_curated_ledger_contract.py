@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import pytest
 
+from app.curated.contracts.minutes import printed_words
 from app.curated.critic import check
 from app.curated.editor import make_plan
 from app.curated.styles import load_style
@@ -46,8 +47,11 @@ def test_the_editorial_plan_carries_one_keyed_ledger() -> None:
         assert number.key == key
         assert number.sitting_minutes == 60
     assert ledger.numbers["item.ledger-i1.source"].value == 12
-    assert ledger.numbers["item.ledger-i1.printed"].value == pytest.approx(3.0)
-    assert ledger.numbers["item.ledger-i1.more"].value == pytest.approx(9.0)
+    # Amendment 12: an atom is the item's own printed words / 238, before any
+    # rounding; the quarter floor belongs to the edition figure alone.
+    raw = printed_words(ITEM, "full", 3) / ledger.words_per_minute
+    assert ledger.numbers["item.ledger-i1.printed"].value == pytest.approx(raw)
+    assert ledger.numbers["item.ledger-i1.more"].value == pytest.approx(12 - raw)
 
 
 def test_the_left_number_names_the_destination_but_builds_no_back() -> None:

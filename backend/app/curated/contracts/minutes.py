@@ -16,10 +16,61 @@ from math import floor
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:  # page_plan imports editorial, which re-exports this module
+    from .common import Mode
+    from .facts import ItemFacts
     from .page_plan import Page
 
 #: The smallest cost a printed item can have: a quarter of a reading minute.
 MIN_PRINTED_MINUTES = 0.25
+
+
+def preview_words(item: ItemFacts, preview_paragraphs: int) -> int:
+    """The words the preview really prints, from the same cut the flow uses.
+
+    A preview keeps leading paragraphs only: the first heading, quote or picture ends
+    the opening. When the body opens with no paragraph, the cut still prints that first
+    block, so the estimator prices what prints.
+    """
+    if preview_paragraphs <= 0:
+        return 0
+    leading = 0
+    for block in item.body:
+        if block.kind != "paragraph":
+            break
+        leading += 1
+    count = max(1, min(preview_paragraphs, leading))
+    return sum(block.words or 0 for block in item.body[:count])
+
+
+def printed_words(item: ItemFacts, mode: Mode, preview_paragraphs: int) -> int:
+    """The words this item puts on the page in its slot (owner decision 26).
+
+    A feature contributes the words its mode really prints: its own headline and line
+    plus the body blocks the mode keeps. A row or a notice contributes its headline
+    and line only; the article behind it is not in the reader's hand. Body words are
+    the counted facts, never a re-read of the source text. This is the one definition
+    the editor prices and the flow re-prices at its own fit step.
+    """
+    line = len(item.title.split()) + len((item.deck or "").split())
+    if mode == "full":
+        body = sum(block.words or 0 for block in item.body)
+    elif mode == "preview":
+        body = preview_words(item, preview_paragraphs)
+    else:
+        body = 0
+    return line + body
+
+
+def largest_remainder(total: int, weights: Mapping[str, float]) -> dict[str, int]:
+    """Whole shares whose sum is exactly `total`, with ties broken by key."""
+    grand = sum(weights.values())
+    exact = {key: total * weight / grand for key, weight in weights.items()} if grand else {}
+    result = {key: floor(value) for key, value in exact.items()}
+    left = total - sum(result.values())
+    order = sorted(exact, key=lambda key: (-(exact[key] - result[key]), key))
+    for key in order[:left]:
+        result[key] += 1
+    return result
 
 
 def printed_minutes(words: int, words_per_minute: int) -> float:
@@ -94,6 +145,18 @@ def source_remainder(source_minutes: float, printed: float) -> float:
     if source_minutes < 0 or printed < 0:
         raise ValueError("minutes cannot be negative")
     return max(0.0, source_minutes - printed)
+
+
+def floor_quarter(raw_minutes: float) -> float:
+    """The stated figure: floor to a quarter ONCE, so it never exceeds the raw cost."""
+    if raw_minutes < 0:
+        raise ValueError("minutes cannot be negative")
+    return floor(raw_minutes * 4) / 4
+
+
+def reader_view_minutes(minutes: float) -> int:
+    """The whole minutes a Reader View line may state, or zero when there is none."""
+    return whole_minutes(minutes) if whole_minutes(minutes) >= 1 else 0
 
 
 #: The glyph the paper prints for each quarter of a minute.

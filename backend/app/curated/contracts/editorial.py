@@ -23,7 +23,9 @@ from .common import CuratedModel, JsonScalar, Mode, Reason, SchemaVersion
 # the arithmetic now lives in `minutes` (r11 merge: this file crossed its ceiling).
 from .minutes import MIN_PRINTED_MINUTES as MIN_PRINTED_MINUTES
 from .minutes import QUARTER_GLYPHS as QUARTER_GLYPHS
+from .minutes import floor_quarter as floor_quarter
 from .minutes import format_minutes as format_minutes
+from .minutes import largest_remainder as largest_remainder
 from .minutes import printed_minutes as printed_minutes
 from .minutes import source_remainder as source_remainder
 from .minutes import spelled_extent as spelled_extent
@@ -269,35 +271,91 @@ class Ledger(CuratedModel):
         return self.numbers[key]
 
     def settle(self, printed_words: Mapping[str, int]) -> Ledger:
-        """Price the words flow printed and return a new ledger; the estimate stays.
+        """Price the words one frame printed, from the atoms up (amendment 12).
 
-        Only item costs and their remainders, and a desk's printed cost, change. The
-        edition's reading minutes are the editor's estimate: the same words must not cost
-        different minutes in another frame (OakNova, 23 November). Desk totals, the sitting,
-        room and every count keep the estimate's value.
+        Every item with a printed key is priced once at words / 238. The edition's
+        figure floors the sum to a quarter ONCE; desks and a front atom share those
+        quarters by largest remainder, so the index always adds up. The remainder is
+        the source's length less this printed cost. Keys that name no reading (the
+        sitting, rooms, counts, watching and listening) keep their estimate.
         """
         values = dict(self.numbers)
-        for item_id, words in printed_words.items():
-            key = f"item.{item_id}.printed"
-            if key not in values:
+        raw: dict[str, float] = {}
+        for key, number in values.items():
+            if not (key.startswith("item.") and key.endswith(".printed")):
                 continue
-            cost = printed_minutes(words, self.words_per_minute)
-            values[key] = values[key].model_copy(update={"value": cost})
+            item_id = key.removeprefix("item.").removesuffix(".printed")
+            cost = printed_words.get(item_id, 0) / self.words_per_minute
+            raw[item_id] = cost
+            values[key] = number.model_copy(update={"value": cost})
             more = f"item.{item_id}.more"
             if more in values:
                 source = values[f"item.{item_id}.source"].value
                 values[more] = values[more].model_copy(
                     update={"value": source_remainder(source, cost)}
                 )
-        for key, desk in list(values.items()):
-            if not key.startswith("desk.") or not key.endswith(".printed"):
-                continue
-            printed = sum(
-                values[f"item.{item_id}.printed"].value
-                for item_id in desk.item_ids
-                if f"item.{item_id}.printed" in values
+        total = sum(raw.values())
+        stated = floor_quarter(total)
+        read = values.get("edition.read")
+        if read is None:
+            read = LedgerNumber(
+                key="edition.read",
+                value=0,
+                unit="minutes",
+                sitting_minutes=self.sitting.value,
             )
-            values[key] = desk.model_copy(update={"value": printed})
+        values["edition.read"] = read.model_copy(update={"value": stated})
+        more_total = sum(
+            number.value
+            for key, number in values.items()
+            if key.startswith("item.") and key.endswith(".more")
+        )
+        edition_more = values.get("edition.more")
+        if edition_more is None:
+            edition_more = LedgerNumber(
+                key="edition.more",
+                value=0,
+                unit="minutes",
+                sitting_minutes=self.sitting.value,
+                destination="reader view",
+            )
+        values["edition.more"] = edition_more.model_copy(
+            update={"value": more_total}
+        )
+        desks = {
+            key.removeprefix("desk.").removesuffix(".printed"): number
+            for key, number in values.items()
+            if key.startswith("desk.") and key.endswith(".printed")
+        }
+        weights = {
+            desk_id: sum(raw.get(item_id, 0.0) for item_id in number.item_ids)
+            for desk_id, number in desks.items()
+        }
+        owned = {item_id for number in desks.values() for item_id in number.item_ids}
+        weights["edition.front"] = sum(
+            cost for item_id, cost in raw.items() if item_id not in owned
+        )
+        shares = largest_remainder(round(stated * 4), weights) if total > 0 else {}
+        for desk_id, number in desks.items():
+            values[f"desk.{desk_id}.printed"] = number.model_copy(
+                update={"value": weights[desk_id]}
+            )
+            displayed = values.get(f"desk.{desk_id}.read")
+            if displayed is not None:
+                values[f"desk.{desk_id}.read"] = displayed.model_copy(
+                    update={"value": shares.get(desk_id, 0) / 4}
+                )
+        front = values.get("edition.front")
+        if front is None:
+            front = LedgerNumber(
+                key="edition.front",
+                value=0,
+                unit="minutes",
+                sitting_minutes=self.sitting.value,
+            )
+        values["edition.front"] = front.model_copy(
+            update={"value": shares.get("edition.front", 0) / 4}
+        )
         return self.model_copy(update={"numbers": values})
 
     @model_validator(mode="after")

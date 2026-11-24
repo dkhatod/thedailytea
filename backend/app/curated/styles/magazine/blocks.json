@@ -536,7 +536,7 @@
             {
               "type": "text",
               "style": "meta",
-              "text": "{item.length}. Continues in the reader view."
+              "text": "{item.more}"
             }
           ]
         }
