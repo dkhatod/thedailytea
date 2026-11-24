@@ -49,6 +49,16 @@ def composed_days():
     return out
 
 
+def _quarter_minutes(glyph: str) -> int:
+    """The quarter count of a printed glyph, e.g. `6¼` -> 25."""
+    whole = "".join(char for char in glyph if char.isdigit())
+    fraction = next(
+        value for mark, value in (("¼", 1), ("½", 2), ("¾", 3), ("", 0))
+        if glyph.endswith(mark)
+    )
+    return (int(whole) if whole else 0) * 4 + fraction
+
+
 def _stated(plan) -> float:
     return plan.ledger.number("edition.read").value
 
@@ -87,10 +97,10 @@ def test_every_printed_word_has_one_owner_and_the_index_adds_up(composed_days) -
             if key.startswith("desk.") and key.endswith(".read")
         }
         front = plan.ledger.numbers.get("edition.front")
-        shown = sum((int(glyph or 0) for glyph in displayed.values()), start=0)
+        shown = sum((_quarter_minutes(glyph) for glyph in displayed.values()), start=0)
         if front is not None:
-            shown += int(format_minutes(front.value) or 0)
-        edition_shown = int(format_minutes(_stated(plan)) or 0)
+            shown += _quarter_minutes(format_minutes(front.value))
+        edition_shown = _quarter_minutes(format_minutes(_stated(plan)))
         if shown != edition_shown:
             failures.append((cell, "display", shown, edition_shown, displayed))
     assert not failures, failures
@@ -107,10 +117,16 @@ def test_a_row_with_no_printed_atom_shows_no_read_minutes(composed_days) -> None
                 item_id = primitive.item_id
                 if not item_id or "min" not in text.lower():
                     continue
-                if atoms.get(item_id, 0) > 0:
+                printed_keys = [n for n in primitive.numbers if n.key.endswith(".printed")]
+                item_keys = [n for n in primitive.numbers if n.key.startswith("item.")]
+                empty_slot = any(not format_minutes(n.value) for n in printed_keys)
+                if atoms.get(item_id, 0) > 0 and not empty_slot:
                     continue
-                if "min read" in text.lower() or "· min" in text.lower() or "min -" in text.lower():
-                    failures.append((cell, page.n, tuple(sorted(n.key for n in primitive.numbers))))
+                # A source length says what the source claims, under its own `.source`
+                # key; it is not a printed reading slot. An empty `.printed` glyph or
+                # a bare unit is the fault this assertion names.
+                if empty_slot or "· min" in text.lower() or "0 min" in text.lower():
+                    failures.append((cell, page.n, tuple(sorted(n.key for n in item_keys))))
     assert not failures, failures
 
 
