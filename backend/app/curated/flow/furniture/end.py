@@ -273,11 +273,11 @@ def end_panel(
                     parts, owners = back(twin)
             else:
                 # AD Keep2 (26 Nov): a one-column phone cannot set 19 host rows in two
-                # levels without breaking a name inside a word. It can close the 12 px
-                # gap above the rows, so the last row clears the folio instead of
-                # running through the paper's number. This is the same back form, not
-                # a new layout: only the space before the rows changes.
-                parts, owners = back(more, row_gap_px=12)
+                # levels without breaking a name inside a word. It can spend the whole
+                # 24 px gap above the rows, so the last row stands clear of the folio
+                # instead of running through the paper's number. This is the same back
+                # form, not a new layout: only the space before the rows changes.
+                parts, owners = back(more, row_gap_px=0)
     else:
         parts, owners = _stack_owned(
             [
