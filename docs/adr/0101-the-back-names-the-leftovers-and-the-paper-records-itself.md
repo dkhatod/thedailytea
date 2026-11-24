@@ -205,9 +205,8 @@ added to the set. The comment in `length.py` states that debt.
 
 - More's page is `section="more"`; the colophon's is `section="colophon"`. Both draw their own
   heads, so the running-head pass skips them (`flow/book.py:492-495`, `:508`).
-- `group_source_name` states one name per source group (`flow/source_lines.py:36`). Today it
-  refuses a bare domain (`flow/source_lines.py:47`). Owner decision 59 reverses that refusal;
-  the code does not follow it yet (see open questions).
+- `group_source_name` states one name per source group and reads the one owner,
+  `contracts.facts.printed_source_name`. Owner decision 59 now prints a bare domain where that is all the source states.
 
 ## Alternatives considered
 
@@ -227,8 +226,8 @@ added to the set. The comment in `length.py` states that debt.
 - **Let the colophon print its own computed numbers:** rejected. The merged count law judged
   them unkeyed on the live day (`evidence/more6/report.md`, "Fault 2"). Minting the numbers at
   the record and merging them into the ledger keeps one owner per figure.
-- **Drop a source row whose facts state only a domain:** rejected by owner decision 59. The
-  code still does it; the fix is out of this ADR's scope.
+- **Drop a source row whose facts state only a domain:** rejected by owner decision 59; the paper
+  names the host through `contracts/facts.py::printed_source_name`.
 
 ## Tests
 
@@ -252,10 +251,8 @@ landing commit reports pagelint 53 → 8 rows, 44 cleared and 0 new.
 
 ## Open questions for the owner
 
-1. **Decision 59 and `group_source_name`.** Decision 59 says a bare domain prints when the
-   source states no real name, and calls Facts-keep F1's refusal rejected. `flow/source_lines.py:47`
-   still refuses `domain`, so a host-only source prints no More row. The ADR records the code
-   as it is; the change needs a lane.
+1. **Decision 59 and `group_source_name`.** Closed by Keep2: a source whose only name is its host
+   prints on More rows, desk lines and the colophon; no owner decision remains open here.
 2. **The colophon's eleven `.one` sentences** are new copy and want the owner's eye.
 3. **The heavy cover's unkeyed minutes.** `heavy-2026-11-14` a4 and phone print
    `24 items 11¾ min to read now 4 min to watch later`; the `11¾` carries no ledger key. More6

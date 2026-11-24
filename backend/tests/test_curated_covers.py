@@ -372,9 +372,15 @@ UNTOUCHED_FRONT = {
     #   - OakNova's 24 Nov option A: More returns to the quiet line on the days whose
     #     rundown prints, so the refetched desk named More nowhere on p02.
     # fullstory and quiet have neither cause, so their digests are unchanged.
+    # Keep2 (26 Nov, owner decision 59) re-pins ONE pin on this merged tree: live a4
+    #  ee7f111a5921732a -> af71fc842f07fc30. `group_source_name` now reads the one owner
+    #  in contracts.facts.printed_source_name, so the long-reads desk prints its
+    #  astralcodexten.com `…, 8 more` line, takes one paragraph less and its printed cost
+    #  moves 1 3/4 -> 1 1/2 min in the contents row. The live phone front and the other
+    #  seven fronts stay byte-identical. Probe: pytest -k fold, evidence/merge7/covers-keep2.txt.
     "heavy-2026-11-14-desks/a4": "f4c5b54caae8b9b2",  # no bare unit; More named
     "heavy-2026-11-14-desks/phone": "6a21bc0f84ca9446",  # the same two causes
-    "live-2026-11-16-desks/a4": "ee7f111a5921732a",  # numeral + More's count + quiet line
+    "live-2026-11-16-desks/a4": "af71fc842f07fc30",  # decision 59: long reads 1 3/4 -> 1 1/2
     "live-2026-11-16-desks/phone": "b80d1568fafc6a86",  # the same two causes
     "watching-2026-11-15-desks/a4": "fd90397845254f75",  # numeral + no bare unit + quiet line
     "watching-2026-11-15-desks/phone": "8e37a646c18d7b9d",  # the same two causes

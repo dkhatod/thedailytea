@@ -235,15 +235,19 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
 #: measured at base 788135a5 and at the shape tree with the same open corpus (ids only in
 #: /tmp/shape-{base,mine}.json). The optional dev backfill adds a second page in that
 #: untracked mode; these pins are for the default corpus path CI composes.
+#: Keep2 (26 Nov): a source whose only name is its host prints again on More rows. The
+#: heavy day gains a back cover (8 -> 9 pages, share 0.375 -> 0.44444) and the live day
+#: gains a back-cover:end page (share 0.58333 -> 0.5625); the other four days are unchanged.
+#: Probe: evidence/merge/probe_variety_union.py, evidence/merge7/variety-keep2.txt.
 REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
     "quiet-2026-11-10": (3, "none", False, ("cover:why", "cover:quiet"), 0.33333),
     "nopictures-2026-11-13": (4, "none", False, ("cover:why", "cover:rundown"), 0.0),
     "heavy-2026-11-14": (
-        8,
+        9,
         "none",
         False,
         ("cover:why", "cover:briefing", "cover:rank", "cover:list"),
-        0.375,
+        0.44444,
     ),
     "watching-2026-11-15": (
         4,
@@ -271,7 +275,7 @@ REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
         "none",
         False,
         ("cover:why", "cover:briefing", "cover:rank", "cover:list"),
-        0.58333,
+        0.5625,
     ),
 }
 
@@ -304,13 +308,21 @@ FIXTURE_MEAN_PAIR = 0.47873
 #: DK0450 More2+More5 (25 Nov, merged tree): each day gains the colophon page, so one page
 #: in every pair's signature is new and the four distances move together; no cover or body
 #: label changes. Probe: evidence/more6/probe_law_rows + the variety signature itself.
+#: Owner decision 59 (26 Nov): `group_source_name` reads the one owner in
+#: `contracts.facts.printed_source_name`, so a source whose only name is its host prints on
+#: More rows again. Re-measured on THIS merged tree (d3336397 + Keep2) with
+#: evidence/merge/probe_variety_union.py: quiet-nopictures 0.392 -> 0.389, nopictures-heavy
+#: 0.491 -> 0.524 (the heavy day gains a back cover, REAL 8 -> 9 pages), heavy-watching
+#: 0.489 -> 0.466, watching-fullstory 0.609 unchanged; mean 0.49525 -> 0.497. Keep2 measured
+#: 0.458/0.767/0.687/0.694 on its own base; Cover3's union changed those pages, so this is a
+#: re-measure on the merged tree, not a pin carried from either branch. See keep2.txt.
 CONSECUTIVE = {
-    ("quiet-2026-11-10", "nopictures-2026-11-13"): 0.392,
-    ("nopictures-2026-11-13", "heavy-2026-11-14"): 0.491,
-    ("heavy-2026-11-14", "watching-2026-11-15"): 0.489,
+    ("quiet-2026-11-10", "nopictures-2026-11-13"): 0.389,
+    ("nopictures-2026-11-13", "heavy-2026-11-14"): 0.524,
+    ("heavy-2026-11-14", "watching-2026-11-15"): 0.466,
     ("watching-2026-11-15", "fullstory-2026-11-16"): 0.609,
 }
-CONSECUTIVE_MEAN = 0.49525
+CONSECUTIVE_MEAN = 0.497
 
 #: Source-chrome refusal changes fullstory's distances from watching and live.
 #: Named pairs from the matrix, so a shift in one part of the corpus is named.
@@ -331,11 +343,16 @@ CONSECUTIVE_MEAN = 0.49525
 #: live alike, so that pair moves 0.194 -> 0.213; no other pair moves.
 #: DK0450 More2+More5 (25 Nov, merged tree): the colophon page every edition now ends with
 #: moves all four named pairs; the fixture pairs' mean is unchanged (0.493).
+#: Owner decision 59 (26 Nov): the two long papers regain host source lines on their More
+#: rows. Re-measured on THIS merged tree with evidence/merge/probe_variety_union.py:
+#: quiet-watching 0.351 -> 0.354 and fullstory-live 0.213 -> 0.225; the two fixture pairs
+#: (0.34, 0.498) and their mean (0.47873) are unchanged. Keep2's own base measured 0.419 and
+#: 0.215; Cover3's union moved the pages those pins describe.
 PAIRS = {
     ("days-heavy", "days-reading"): 0.34,
     ("material-morning", "material-weekend"): 0.498,
-    ("quiet-2026-11-10", "watching-2026-11-15"): 0.351,
-    ("fullstory-2026-11-16", "live-2026-11-16"): 0.213,
+    ("quiet-2026-11-10", "watching-2026-11-15"): 0.354,
+    ("fullstory-2026-11-16", "live-2026-11-16"): 0.225,
 }
 
 
