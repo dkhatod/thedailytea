@@ -97,16 +97,21 @@ def _items(page) -> int:
     )
 
 
-def test_the_floor_refuses_a_crown_that_moves_the_cast() -> None:
+def test_a_crown_stands_only_on_a_page_the_walk_cleared() -> None:
     """The floor's own bound (c600dcd9), on the real day it now guards.
 
-    The closing-row law healed the day's spent columns (the two cell holes the r10 bar failed).
     The judge names one cast on the live day's equal form; the crown's trial pours that
-    spread's own lead at one column's measure beside its brief column, but the denser columns
-    reflow the desk and the cast lands whole on a later spread. A trial that clears its own
-    spread by moving the cast is not progress, so the walk refuses it and the day keeps the
-    equal form. Fair changed the page and the lead that hold the cast, not the bound, so the
-    case finds them in the judged paper rather than pinning either.
+    spread's own lead at one column's measure beside its brief column. The walk keeps a trial
+    only when it clears the named page (the floor), so the paper states a crown only on a page
+    the equal form named and that is no longer a cast.
+
+    Material moved under this case (Chrome4, page-frame chrome removal): 48 of the day's bodies
+    lose 1700 words of site furniture, page 9's own lead becomes `0acbb4ba` (was `23af7ce2`),
+    and the crowned trial now CLEARS the judged cast instead of moving it. The floor accepts it
+    and the paper states the crown, so this case holds the bound by property - a stated crown
+    stands on a judged page it cleared, the printed items do not change - not by the outcome
+    the old material gave. Before/after: `evidence/merge/probe_trial_outcome.py` prints the
+    trial's pages, cast pages and stated flag on either tree.
     """
     from app.curated.critic.rhythm import cast_pages
     from app.curated.flow.book import _compose_at, _cost
@@ -172,17 +177,19 @@ def test_the_floor_refuses_a_crown_that_moves_the_cast() -> None:
         }
 
     assert printed_ids(trial) == printed_ids(incumbent), "the trial keeps the edition's items"
-    moved = cast_pages(trial, FRAME)
-    assert not set(moved) & set(named), (
-        f"the crown moved the cast from {named} to {moved}, it did not clear it"
-    )
-    assert len(trial.pages) > len(incumbent.pages), "the trial reflowed the desk into more pages"
-    # And the paper the reader gets is the equal form: no crown stated, the cast still named.
+    cleared = cast_pages(trial, FRAME)
+    assert len(cleared) < len(named), "a trial the floor may keep names fewer cast pages"
+    # The paper the reader gets states the crown the floor accepted, and only on a page the
+    # equal form named and the judge no longer calls a field of equals.
     paper = _compose(day)
-    assert not [one for one in paper.findings if one.code == "layout.desk_crowned"], (
-        "the crowned pass shipped nothing: the trial moved the cast, and the floor refused it"
+    crowns = [one for one in paper.findings if one.code == "layout.desk_crowned"]
+    assert crowns, "the crowned pass states the crown the floor accepted"
+    crowned_pages = {one.params["page"] for one in crowns}
+    assert crowned_pages <= set(named), "a crown stands only on a page the equal form named"
+    assert not crowned_pages & set(cast_pages(paper, FRAME)), (
+        "the crowned page is no longer a cast of equals"
     )
-    assert cast_pages(paper, FRAME) == named, "the day's cast stands, stated"
+    assert printed_ids(paper) == printed_ids(incumbent), "the crown keeps the edition's items"
 
 
 def test_a_small_desk_keeps_the_equal_form_byte_identical() -> None:
@@ -194,13 +201,17 @@ def test_a_small_desk_keeps_the_equal_form_byte_identical() -> None:
     assert crowned.model_dump() == equal.model_dump(), "the paper is byte-identical"
 
 
-def test_the_rank_prefers_the_crowned_page() -> None:
-    """The crown answers a named cast it can clear, and prints nothing when no cast exists.
+def test_a_crown_never_raises_the_cast_penalty_or_costs_a_passing_spread() -> None:
+    """A crown may print only where it clears the cast, and it never lowers the paper's rank.
 
-    Re-expressed after Fair changed the phone day's material: the equal form names two casts,
-    and the pass crowns the one it can clear. A crown must stand on a spread the judge named,
-    must clear that spread, and must leave no more casts than the equal form. It still never
-    buys a smaller passing spread.
+    Re-expressed twice. Fair changed the phone day's material; Chrome4 (page-frame chrome
+    removal) changed it again: the equal form now names one cast on page 17, and the pass's
+    only trial moves it to page 23 (29 pages against 26) without stating a crown, so the floor
+    refuses it and the phone day keeps the equal form. The pass is still alive on the a4 live
+    day (`test_curated_cast.py::test_the_crown_ends_the_live_days_cast_of_equals`); this case
+    holds the rank's side of the law on the material the day now gives: a stated crown stands
+    on a named spread, clears it, leaves no more casts, and never buys that with a spread.
+    Before/after: `evidence/merge/probe_phone_trial.py`.
     """
     day = "live-2026-11-16-desks"
     plan, pool = _plans()[day]
@@ -236,8 +247,7 @@ def test_the_rank_prefers_the_crowned_page() -> None:
     ]
     named = cast_pages(equal, frame)
     cleared = cast_pages(crowned, frame)
-    if named:
-        assert crowned_pages, "the judge named casts, and the pass answers one it can clear"
+    if crowned_pages:
         assert set(crowned_pages) <= set(named), "a crown stands only on a named cast"
         assert not set(crowned_pages) & set(cleared), "the crown clears the page it crowns"
     else:

@@ -117,16 +117,18 @@ def _composed_live_a4(style, plan, facts, *, crown: bool = True):
 
 
 def test_the_crown_ends_the_live_days_cast_of_equals() -> None:
-    """The owner's second read (19 November), and the floor's answer to a moved cast.
+    """The owner's second read (19 November), on the live day's own cast of equals.
 
     The news desk's grid is a field of equals: no cell crowns its spread, the judge names it a
-    cast, no still or title claims the entry. The crowned pass still tries - it crowns the
-    spread's own lead - but the denser columns reflow the desk and the cast lands whole on
-    another spread, so the trial moves the cast instead of clearing it and the floor refuses it
-    (the bound c600dcd9; the trial is proven in
-    `test_curated_crown.py::test_the_floor_refuses_a_crown_that_moves_the_cast`). Fair changed
-    which spread holds the cast, not the law, so the case finds the cast by the judge's reading.
-    The day keeps the equal form: the cast stands, stated, and the paper states no crown.
+    cast, no still or title claims the entry. The crowned pass tries - it crowns the spread's
+    own lead - and the floor keeps the trial only when it clears the named page.
+
+    Chrome4 (page-frame chrome removal) moved the material under this case: 48 of the day's
+    bodies lose 1700 words of site furniture, page 9's own lead becomes `0acbb4ba` (was
+    `23af7ce2`), and the crowned trial now CLEARS the judged cast instead of moving it. So the
+    day's crowned pass ships: a crown on the spread the equal form named, the cast no longer
+    standing there, every item still printed. `evidence/merge/probe_crown.py` prints the equal
+    and crowned papers on either tree; the old material's answer was the refusal.
     """
     from app.curated.dev.review import CORPUS, real_day_plans
 
@@ -148,28 +150,39 @@ def test_the_crown_ends_the_live_days_cast_of_equals() -> None:
     assert not equal[pair].contested, "no still or title claims the entry: the old judge passed it"
 
     on = _composed_live_a4(style, plan, facts)
-    assert not [one for one in on.findings if one.code == "layout.desk_crowned"], (
-        "the crowned pass shipped nothing: the trial moved the cast, and the floor refused it"
+    crowns = [one for one in on.findings if one.code == "layout.desk_crowned"]
+    assert crowns, "the crowned pass ships the crown that cleared the judged cast"
+    crowned_pages = {one.params["page"] for one in crowns}
+    assert crowned_pages <= {pair[0] for pair in equal_casts}, (
+        "the crown stands on the spread the equal form named"
     )
     crowned = {one.pages: one for one in spreads_of(on, frame=frame)}
-    assert {pair for pair, spread in crowned.items() if spread.cast} == equal_casts, (
-        "the day's cast stands, stated"
+    standing = {pair for pair, spread in crowned.items() if spread.cast}
+    assert len(standing) < len(equal_casts), "the crown shrinks the field of equals"
+    assert not any(set(crowned_pages) & set(pair) for pair in standing), (
+        "the crowned spread is no longer a cast"
     )
-    assert on.model_dump() == _composed_live_a4(style, plan, facts, crown=False).model_dump(), (
-        "the equal form is the paper"
-    )
+    assert {
+        one.item_id or one.picture_item_id
+        for page in on.pages
+        for one in page.primitives
+        if one.item_id or one.picture_item_id
+    } == {
+        one.item_id or one.picture_item_id
+        for page in _composed_live_a4(style, plan, facts, crown=False).pages
+        for one in page.primitives
+        if one.item_id or one.picture_item_id
+    }, "the crown prints no item twice and drops none"
 
 
 def test_the_live_day_answers_every_judged_cast_it_can() -> None:
-    """The owner's ruling, on the live day: the crowned paper answers every cast it can.
+    """The owner's ruling, on the live day: a crowned paper clears the cast it crowns.
 
-    At the r10 closing row the a4 day can answer none: the trial that crowns the cast moves it
-    to another spread, and the floor keeps the equal form (measured and pinned in
-    `test_curated_crown.py::test_the_floor_refuses_a_crown_that_moves_the_cast`). The phone's
-    live day still answers the cast it can crown
-    (`test_curated_crown.py::test_the_rank_prefers_the_crowned_page`) - so the pass is alive;
-    this day's measured answer is the refusal. Fair moved the cast's page; the judge's own
-    reading names it, so this case does not depend on where the desk lands.
+    Chrome4 (page-frame chrome removal) re-packed the desk: page 9's own lead is `0acbb4ba`
+    (was `23af7ce2`), and the crowned trial now clears the named cast instead of moving it, so
+    the pass answers it. The phone day's live material still answers none
+    (`test_curated_crown.py::test_a_crown_never_raises_the_cast_penalty_or_costs_a_passing_spread`),
+    so the pass is live on one frame and refused on the other: both are measured answers.
     """
     from app.curated.critic.rhythm import cast_pages
     from app.curated.dev.review import CORPUS, real_day_plans
@@ -182,12 +195,10 @@ def test_the_live_day_answers_every_judged_cast_it_can() -> None:
     plan, pool = plans["live-2026-11-16-refetched-desks"]
     facts = {item.item_id: item for item in pool}
     paper = _composed_live_a4(style, plan, facts)
-    named = cast_pages(paper, frame)
-    assert len(named) == 1, f"the judge names one cast, found {named}"
-    assert not [one for one in paper.findings if one.code == "layout.desk_crowned"], (
-        "the floor refused the move: the paper states no crown"
-    )
+    crowns = [one for one in paper.findings if one.code == "layout.desk_crowned"]
+    assert crowns, "the pass answers the cast it can clear"
+    assert not cast_pages(paper, frame), "the crown clears the judged field of equals"
     equal = _composed_live_a4(style, plan, facts, crown=False)
-    assert cast_pages(equal, frame) == named, (
-        "the cast stands where the equal form named it: the trial moved it, and the floor refused"
+    assert {one.params["page"] for one in crowns} <= set(cast_pages(equal, frame)), (
+        "the crown stands on a page the equal form named"
     )
