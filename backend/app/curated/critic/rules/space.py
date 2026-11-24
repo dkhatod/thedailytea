@@ -15,6 +15,8 @@ from __future__ import annotations
 from app.curated.contracts.page_plan import Page
 
 from ..geometry import (
+    END_MARK,
+    FOLIO_ROLE,
     GRID_PX,
     HOLE_MAX,
     OUTSIDE_PX,
@@ -24,6 +26,7 @@ from ..geometry import (
     folio_band,
     furniture_area,
     head_band,
+    is_mark,
     largest_hole,
     measured_slack,
     page_content,
@@ -221,6 +224,10 @@ def furniture(ctx: Context) -> list[RuleRow]:
 
     A product rule: `check.mjs` has no row for the bands, because the mockup drew them by
     hand. `tests/test_curated_critic_mapping.py` names it as one.
+
+    The band's own promise also runs the other way (owner decision 13): a page that prints
+    the printer's mark `- 30 -` and the folio's number slot prints two page numbers, and one
+    page has one. Whichever number the close keeps, the other is furniture that lied.
     """
     rows: list[RuleRow] = []
     for page in ctx.plan.pages:
@@ -230,7 +237,28 @@ def furniture(ctx: Context) -> list[RuleRow]:
         foot = folio_band(ctx.frame, page)
         if foot is not None:
             rows.extend(_overprints(ctx, page, foot, FOOT_INK, "foot"))
+        rows.extend(_two_numbers(page))
     return rows
+
+
+def _two_numbers(page: Page) -> list[RuleRow]:
+    """Owner decision 13: the close's mark and the folio's number cannot both print.
+
+    The folio names its page in its middle slot (the `foot` block's `page.n`), so the check
+    reads the slot's own words rather than guessing which text is a number: a slot that
+    prints the page's number is a page number, whatever else the folio says.
+    """
+    if not any(is_mark(one) for one in page.primitives):
+        return []
+    numbered = any(
+        one.role == FOLIO_ROLE
+        and bool(one.lines)
+        and "".join(line.text for line in one.lines).strip() == str(page.n)
+        for one in page.primitives
+    )
+    if not numbered:
+        return []
+    return [_row("furniture.two_numbers", page.n, folio=page.n, mark=END_MARK)]
 
 
 def _overprints(

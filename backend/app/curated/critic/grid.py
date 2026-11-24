@@ -19,7 +19,7 @@ from app.curated.contracts.style import Frame
 from .fill import Cell, cells_of
 from .geometry import column_spans
 from .piece import Block, blocks_of
-from .rules.base import RuleRow, _row
+from .rules.base import Context, RuleRow, _row
 
 #: Cells in one row agree within a pixel, a row is read at a four-pixel tolerance, and a page
 #: needs this many cell-width blocks before its rows are a grid at all.
@@ -251,3 +251,14 @@ def _occupied(span: tuple[int, int], top: int, bottom: int, blocks: Sequence[Blo
         and min(one.y_px + one.h_px, bottom) - max(one.y_px, top) > 0
         for one in blocks
     )
+
+
+def empty_cells_of(ctx: Context) -> list[RuleRow]:
+    """The rule-set form of the eighth check, so an empty cell is a finding before a cost.
+
+    The check itself is unchanged (`empty_cells`); this is the adapter the rule set runs
+    (owner decision 13: the faults the owner named fail a gate before eye review), and its
+    code keeps the family's own prefix, `rhythm.empty_cell`, because that is the name the
+    pour's score has charged since the check was written.
+    """
+    return empty_cells(ctx.plan.pages, ctx.frame)

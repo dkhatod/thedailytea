@@ -32,6 +32,26 @@ HOLE_MAX = Hole(160, 120)
 #: size there.
 GRID_PX = 10
 
+#: The printer's mark that closes an edition (page kit §7.6): "- 30 -", the sign a
+#: finished paper prints under its last row. It is furniture, not content, and both the
+#: band rule and the field rule read its words — stated here once because the flow's own
+#: constant is the flow's, and the critic never imports the flow.
+END_MARK = "- 30 -"
+
+
+def is_mark(primitive: Primitive) -> bool:
+    """Whether a primitive is the printer's mark, by its words (§7.6).
+
+    The mark is furniture that carries no role of its own (the `foot` block sets it as a
+    credit line), so the words are the one thing that names it.
+    """
+    return (
+        primitive.type == "text"
+        and bool(primitive.lines)
+        and "".join(line.text for line in primitive.lines).strip() == END_MARK
+    )
+
+
 #: A browser's rounding, once. The plan is whole pixels, so a disagreement larger than
 #: this is a real one.
 TOLERANCE_PX = 2

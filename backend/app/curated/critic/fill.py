@@ -22,9 +22,9 @@ from itertools import pairwise
 from app.curated.contracts.page_plan import Page, Primitive
 from app.curated.contracts.style import Frame
 
-from .geometry import Box, boxes_of, column_bottoms, head_band, page_content
+from .geometry import Box, boxes_of, column_bottoms, head_band, is_mark, page_content
 from .piece import Block
-from .rules.base import RuleRow, _row
+from .rules.base import Context, RuleRow, _row
 
 #: The share of a page's body box a column must fill to count as full (`FILL_SHARE`), and
 #: how many body lines the deepest empty band may be. The owner's numbers, 16 November: "a
@@ -264,6 +264,52 @@ def _tallest_band(page: Page, frame: Frame) -> int:
         tallest = max(tallest, top - at)
         at = max(at, bottom)
     return max(tallest, content.bottom - at)
+
+
+#: The close's own height: a line or two of goodbye and the mark's breathing room above
+#: the last row (§7.6's 36 px), so ink within this band above the mark belongs to the
+#: close, and the field is the air above the band, not the goodbye itself.
+CLOSE_BAND_PX = 72
+
+
+def closing_fields(ctx: Context) -> list[RuleRow]:
+    """Owner decision 13: a page whose closing field passes a limit is a fault.
+
+    The closing field (§12.4) is the deliberate air between the page's last row and the
+    close — the goodbye and the printer's mark that end the edition. The pour states it
+    on the pages it composes (`fit.end_field`), but a stated number no rule reads is not
+    a judgement, so this measures it from the page's own ink: the close is the ink within
+    `CLOSE_BAND_PX` of the mark, and the field is the gap between it and the deepest other
+    ink. The limit is the style's own one-sixth law (`fit.slack_max_px`, §8) — the same law
+    the foot obeys, so a closing page ends as full as any other. A page that breathes —
+    the back cover the end panel may take (§7.6) — is the designed exception, exactly as
+    the `air` rule grants it.
+    """
+    limit = ctx.style.fit.slack_max_px
+    rows: list[RuleRow] = []
+    for page in ctx.plan.pages:
+        if page.air:
+            continue
+        marks = [one for one in page.primitives if is_mark(one)]
+        if not marks:
+            continue
+        mark_y = min(one.y_px for one in marks)
+        ink = [
+            one
+            for one in page.primitives
+            if one.type in ("text", "rows", "picture") and one.role != "folio"
+        ]
+        close = [one for one in ink if one.y_px + one.h_px > mark_y - CLOSE_BAND_PX]
+        if not close:
+            continue
+        close_top = min(one.y_px for one in close)
+        body = [one for one in ink if one.y_px + one.h_px <= close_top]
+        if not body:
+            continue
+        field = close_top - max(one.y_px + one.h_px for one in body)
+        if field > limit:
+            rows.append(_row("fill.field_over_limit", page.n, field_px=field, limit_px=limit))
+    return rows
 
 
 def counterpoint(pages: Sequence[Page]) -> RuleRow | None:

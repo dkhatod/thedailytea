@@ -98,11 +98,23 @@ PRODUCT_RULES: dict[str, str] = {
         "page foot's belong to the page's own furniture, and nothing from the flow may print "
         "in them. The mockup drew both bands by hand, so `check.mjs` never had a row to catch "
         "a cover line printed over its own folio — the owner's screenshot of 15 November is "
-        "the defect this rule finds."
+        "the defect this rule finds. The band's promise runs the other way too (owner "
+        "decision 13): a page that prints the close's mark and the folio's number prints two "
+        "page numbers, and one page has one."
     ),
     "text_contrast": "ADR-0088 §6c: every word a page prints meets WCAG's 4.5:1 floor.",
     "look_contrast": "ADR-0088 §6c: a Look's accent reads on its stock and on its own sheet.",
     "stock_not_paper": "ADR-0088 §6d: every Look has two grounds, so a cover and a page differ.",
+    "fill": (
+        "Owner decision 13: a page whose closing field — the air between its last row and "
+        "the close — passes the style's one-sixth law is a fault the gate refuses. The pour "
+        "states the field; this rule judges it."
+    ),
+    "rhythm": (
+        "The judge's eighth check, wired into the rule set by owner decision 13: a grid row "
+        "that prints fewer cells than the page has columns leaves an empty cell, and an "
+        "empty cell is a fault before it is a cost."
+    ),
 }
 
 

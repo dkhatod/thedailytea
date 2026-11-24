@@ -16,7 +16,8 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
 
-from .. import contrast
+from .. import contrast, fill
+from ..grid import empty_cells_of
 from . import ledger, length, membership, minute, space, text
 from .base import Context, RuleRow
 
@@ -45,6 +46,8 @@ RULES = {
     "slack": space.slack,
     "balance": space.balance,
     "hole": space.hole,
+    "fill": fill.closing_fields,
+    "rhythm": empty_cells_of,
     "minute": minute.printed_minute,
     "number_disagrees": ledger.number_disagrees,
     # ADR-0088 §6c and §6d: a word meets its floor, a Look's accent meets it on both

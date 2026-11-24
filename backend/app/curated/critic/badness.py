@@ -54,6 +54,10 @@ PROVISIONAL_WEIGHTS: Mapping[str, int] = {
     "minute": 100,
     # A printed number that disagrees with the ledger breaks the paper's promise.
     "number_disagrees": 100,
+    # Owner decision 13: the faults a lane's gate refuses before eye review — a closing
+    # field past the one-sixth law, and a grid row a cell short.
+    "fill": 30,
+    "rhythm": 30,
     # A word a reader cannot read is not a page: unreadable type, an accent that only reads
     # on one of a Look's two grounds, and a Look with one ground for both.
     "text_contrast": 100,

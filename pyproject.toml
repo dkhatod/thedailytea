@@ -150,6 +150,9 @@ ignore = [
 # change the shape of the code, only its address.
 "harness/bin/**" = ["T20", "S112", "S602", "S603", "S607", "S101"]
 "scripts/**" = ["T20"]
+# The page lint is the harness CLI's shape in the backend: stdout is the gate's output,
+# the exit code is its verdict, and there is nothing else to log.
+"backend/app/curated/dev/pagelint.py" = ["T20"]
 # Frontend hand-run scripts (font subsetting) are the same: stdout is the output.
 "frontend/scripts/**" = ["T20"]
 
