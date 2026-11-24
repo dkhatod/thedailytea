@@ -132,7 +132,9 @@ def anilist(**overrides: object) -> dict[str, object]:
 
 def test_every_source_the_paper_reads_has_an_adapter() -> None:
     """A source without an adapter is a source the engine cannot print."""
-    assert set(ADAPTERS) == {"substack", "rss", "youtube", "anilist", "all_events"}
+    # Facts-keep (23 Nov 2026): web_recipe gains an adapter, because its method and panel
+    # are typed shape facts (ADR-0097 decision 22), not envelope-only material.
+    assert set(ADAPTERS) == {"substack", "rss", "youtube", "anilist", "all_events", "web_recipe"}
 
 
 # --- Creator and outlet (rule 1) ----------------------------------------------
@@ -186,11 +188,13 @@ def test_trailing_hashtags_are_removed_and_recorded() -> None:
     ]
 
 
-def test_an_episode_title_drops_its_series_prefix() -> None:
-    """The owner (15 Nov): a title that opens with its series name says it twice."""
+def test_an_episode_title_keeps_its_series_when_the_rest_is_only_a_number() -> None:
+    """F2 (23 Nov 2026) supersedes the 15 Nov trim for this case: "Episode 5" does not
+    identify the item, so the series name stays. The traced cause is the owner's review:
+    the More page printed "Episode 7" twice and a reader could not tell them apart."""
     facts = build_facts(version("anilist", anilist()))
-    assert facts.title == "Episode 5"
-    assert [(edit.kind, edit.text) for edit in facts.title_edits] == [("series", "Frieren:")]
+    assert facts.title == "Frieren: Episode 5"
+    assert facts.title_edits == []
 
 
 def test_a_series_prefix_that_is_not_the_whole_name_is_kept() -> None:
@@ -207,14 +211,12 @@ def test_a_series_prefix_never_empties_a_title() -> None:
     assert build_facts(version("anilist", payload)).title == "Frieren:"
 
 
-def test_a_series_prefix_and_an_outlet_suffix_both_go_and_are_both_recorded() -> None:
-    """The three rules keep the order the words sit in: series, then the tail."""
+def test_an_outlet_suffix_still_goes_when_the_series_is_kept_for_a_bare_position() -> None:
+    """F2 (23 Nov 2026): the series stays because "Episode 5" does not identify the item;
+    the repeated outlet still goes. The traced cause is the owner's More review."""
     title, edits = trim_title("Frieren: Episode 5 | AniList", outlet="AniList", series="Frieren")
-    assert title == "Episode 5"
-    assert [(edit.kind, edit.text) for edit in edits] == [
-        ("series", "Frieren:"),
-        ("outlet", "| AniList"),
-    ]
+    assert title == "Frieren: Episode 5"
+    assert [(edit.kind, edit.text) for edit in edits] == [("outlet", "| AniList")]
 
 
 def test_a_title_with_no_series_keeps_every_word() -> None:
@@ -343,11 +345,12 @@ def test_a_deck_publishes_the_character_the_source_escaped() -> None:
     assert build_facts(version("rss", payload)).deck == "The board can\u2019t decide."
 
 
-def test_a_title_loses_a_trailing_segment_that_equals_its_series() -> None:
-    """A feed that writes the show after a pipe repeats it, the way a creator does."""
+def test_a_trailing_series_stays_when_the_rest_is_only_a_position() -> None:
+    """F2 (23 Nov 2026): the remainder "Episode 5" does not identify the item, so the
+    series name after the pipe stays; the traced cause is the same owner review."""
     title, edits = trim_title("Episode 5 | Lantern", series="Lantern")
-    assert title == "Episode 5"
-    assert [(edit.kind, edit.text) for edit in edits] == [("series", "| Lantern")]
+    assert title == "Episode 5 | Lantern"
+    assert not edits
 
 
 def test_a_trailing_series_that_is_not_the_whole_name_is_kept() -> None:
@@ -847,7 +850,9 @@ def test_language_is_stated_only_when_the_source_states_it() -> None:
 def test_every_fact_names_the_version_it_came_from() -> None:
     facts = build_facts(version("rss", rss(), item_id="i9", version_id="v9", source_id="src9"))
     assert (facts.item_id, facts.version_id, facts.source_id) == ("i9", "v9", "src9")
-    assert facts.schema_version == "3"
+    # Facts-keep (23 Nov 2026): ADR-0097 shape facts are a contract shape change, so the
+    # curated schema version rises to 4 (AGENTS.md: the schema version rises with the shape).
+    assert facts.schema_version == "4"
 
 
 def test_a_deck_prints_and_the_body_starts_after_it() -> None:
@@ -866,3 +871,4 @@ def test_the_built_facts_are_a_contract_model() -> None:
     facts = build_facts(version("substack", substack()))
     assert isinstance(facts, ItemFacts)
     assert isinstance(facts.picture, Picture)
+

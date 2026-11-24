@@ -24,6 +24,14 @@ from app.curated.contracts.facts import (
     TextExtent,
     When,
 )
+from app.curated.contracts.shapes import (
+    Ingredient,
+    Makes,
+    Metric,
+    Score,
+    Shape,
+    Step,
+)
 
 
 class FactsError(ValueError):
@@ -50,6 +58,7 @@ class StoredVersion:
     url: str | None = None
     published_at: datetime | None = None
     outlet: str | None = None
+    stated_name: str | None = None
 
 
 @dataclass(frozen=True)
@@ -79,3 +88,13 @@ class Draft:
     picture: Picture | None = None
     when: When | None = None
     place: str | None = None
+    shape: Shape = "story"
+    ordinal: int | None = None
+    score: Score | None = None
+    steps: list[Step] = field(default_factory=list)
+    ingredients: list[Ingredient] = field(default_factory=list)
+    tools: list[str] = field(default_factory=list)
+    makes: Makes | None = None
+    duration_s: int | None = None
+    metrics: list[Metric] = field(default_factory=list)
+    source_label: str | None = None

@@ -13,7 +13,7 @@ from app.plugins.sdk import ScrapeField, ScrapeRecipe, TypedFailure
 
 RECIPE_FIELDS = frozenset(
     {"title", "url", "external_id", "body", "summary", "published_at", "author", "image"}
-)
+) | frozenset({"steps", "ingredients", "tools", "yield", "total_time", "source_name"})
 _REQUIRED_FIELDS = frozenset({"title", "url"})
 _MODES = frozenset({"http", "render"})
 _DEFAULT_LIMIT = 50

@@ -100,7 +100,7 @@ def build_facts(
         picture_edit = BodyEdit(kind="author_divider", text=picture.url or "")
         picture = None
     address = version.url or text(version.payload.get("url"))
-    source_name, source_name_kind = _source_name(version, address)
+    source_name, source_name_kind = _source_name(version, address, label=draft.source_label)
     # A channel is the maker, not the publication: a title that repeats its name is
     # trimmed as a creator edit, never as an outlet edit.
     trim_source = (
@@ -210,6 +210,15 @@ def build_facts(
         watched=draft.watched,
         length=length,
         length_issue=length_issue,
+        shape=draft.shape,
+        ordinal=draft.ordinal,
+        score=draft.score,
+        steps=draft.steps,
+        ingredients=draft.ingredients,
+        tools=draft.tools,
+        makes=draft.makes,
+        duration_s=draft.duration_s,
+        metrics=draft.metrics,
         generic=adapter is None,
         body=body,
         breaks=list(breaks),
@@ -233,14 +242,23 @@ def _platform_siblings(version: StoredVersion, siblings: tuple[str, ...]) -> tup
 
 
 def _source_name(
-    version: StoredVersion, address: str | None
-) -> tuple[str | None, Literal["stated", "domain", "omitted"]]:
-    """The name a page prints, and the rule that supplied it (never the owner's label).
+    version: StoredVersion, address: str | None, *, label: str | None = None
+) -> tuple[str | None, Literal["stated", "label", "domain", "omitted"]]:
+    """The publisher's name a page prints, and the rule that supplied it.
 
-    The stored name is the owner's label ("hnrss", "feeds", "YouTube BBCNews"), a slug
-    beside the page's masthead. What wins is a name the source states, then the literal
-    domain of its address; without either, the paper prints no source line.
+    The order is the owner's (F1, 23 November 2026; ADR-0095): the source's stated name
+    (its feed title, lifted once onto the source row), then the name this item states as
+    `payload.source_name`, then the plugin's own label when the plugin *is* the publisher
+    (AniList), then the literal address domain. A domain is provenance, never a publisher:
+    `flow.source_lines.printed_source_name` refuses it, so a page with no publisher name
+    prints no source line rather than a host. The owner's stored label ("hnrss", "feeds")
+    never wins.
     """
+    stated = version.stated_name
+    if isinstance(stated, str) and stated.strip():
+        name = prose(stated)
+        if name:
+            return name, "stated"
     stated = version.payload.get("source_name")
     if isinstance(stated, str) and stated.strip():
         name = prose(stated)
@@ -253,6 +271,10 @@ def _source_name(
             name = prose(channel)
             if name:
                 return name, "stated"
+    if isinstance(label, str) and label.strip():
+        name = prose(label)
+        if name:
+            return name, "label"
     host = urlsplit(address).hostname if isinstance(address, str) else None
     if host and "." in host:
         return host.casefold().removeprefix("www."), "domain"

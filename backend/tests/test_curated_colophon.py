@@ -128,8 +128,12 @@ def test_reasons_are_grouped_by_code_over_what_printed() -> None:
     assert not any("3 stories" in row.sentence for row in record.reasons)
 
 
-def test_a_source_row_never_prints_a_domain_or_a_handle() -> None:
-    """F1: the printed name comes from the facts, never the host or the owner's label."""
+def test_a_source_row_prints_its_domain_but_never_the_owner_s_label() -> None:
+    """Owner decision 59 (25 November 2026): a domain beats nothing, a label never prints.
+
+    Facts-keep's F1 dropped the host, and the record lost the row that located those items.
+    Two sources here, so each group states its own one name.
+    """
     from app.curated.flow.colophon_facts import colophon_facts
 
     plan, by_id = _plan()
@@ -137,7 +141,11 @@ def test_a_source_row_never_prints_a_domain_or_a_handle() -> None:
         update={"source_name": "example.test", "source_name_kind": "domain"}
     )
     stated = by_id["r1"].model_copy(
-        update={"source_name": "Harbour Notes", "source_name_kind": "stated"}
+        update={
+            "source_id": "src3",
+            "source_name": "Harbour Notes",
+            "source_name_kind": "stated",
+        }
     )
     record = colophon_facts(
         STYLE,
@@ -147,8 +155,27 @@ def test_a_source_row_never_prints_a_domain_or_a_handle() -> None:
         page_count=9,
     )
     names = " ".join(f"{row.label} {row.value}" for row in record.sources)
-    assert "Harbour Notes" in names
-    assert "example.test" not in names and "src1" not in names
+    assert "example.test" in names and "Harbour Notes" in names
+    assert "src1" not in names and "src3" not in names
+
+
+def test_a_source_row_prints_no_name_when_the_facts_state_none() -> None:
+    """`omitted` prints nothing: the record drops the row rather than inventing the label."""
+    from app.curated.flow.colophon_facts import colophon_facts
+
+    plan, by_id = _plan()
+    omitted = by_id["a1"].model_copy(
+        update={"source_name": None, "source_name_kind": "omitted"}
+    )
+    record = colophon_facts(
+        STYLE,
+        plan,
+        {**by_id, "a1": omitted},
+        printed=frozenset({"a1", "r1"}),
+        page_count=9,
+    )
+    names = " ".join(f"{row.label} {row.value}" for row in record.sources)
+    assert "src1" not in names
 
 
 @pytest.mark.parametrize("frame_id", ["a4", "phone"])

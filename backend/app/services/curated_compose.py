@@ -400,7 +400,13 @@ def _left_out(candidate: PoolCandidate, code: str, **params: object) -> dict[str
     }
 
 
-def _stored(candidate: PoolCandidate, *, outlet: str | None, plugin_id: str) -> StoredVersion:
+def _stored(
+    candidate: PoolCandidate,
+    *,
+    outlet: str | None,
+    plugin_id: str,
+    stated_name: str | None = None,
+) -> StoredVersion:
     """One pool candidate as the facts builder reads it: one immutable version."""
     return StoredVersion(
         item_id=str(candidate.ref.item_id),
@@ -413,6 +419,7 @@ def _stored(candidate: PoolCandidate, *, outlet: str | None, plugin_id: str) -> 
         url=candidate.url,
         published_at=candidate.ref.published_at,
         outlet=outlet,
+        stated_name=stated_name,
     )
 
 
@@ -500,6 +507,7 @@ class CuratedComposeService:
         (`facts.adapters.generic`), so plan §8.0's "any plugin prints" holds here too.
         """
         outlets = {source.source_id: source.name for source in sources}
+        stated_names = {source.source_id: source.stated_name for source in sources}
         plugins = await self._plugins.plugins([source.source_id for source in sources])
         built: dict[str, ItemFacts] = {}
         left_out: list[dict[str, object]] = []
@@ -508,6 +516,7 @@ class CuratedComposeService:
                 candidate,
                 outlet=outlets.get(candidate.source_id),
                 plugin_id=plugins[candidate.source_id],
+                stated_name=stated_names.get(candidate.source_id),
             )
             for candidate in candidates
         ]

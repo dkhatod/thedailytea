@@ -194,6 +194,11 @@ def end_panel(
     width = w_px if w_px is not None else frame.content_px
     words = {**edition_words(style, plan), **number_words(plan, facts)}
     form = _form(style, room_px)
+    # The printer's mark and the goodbye close the panel whatever the form, so the room they
+    # need is known before a form is filled: the back form fits its rows to it.
+    mark = _mark(style, frame, width, cuts)
+    goodbye_parts = _goodbye(style, frame, width, cuts, goodbye) if goodbye else []
+    close_px = _used(mark) + (END_MARK_GAP_PX + _used(goodbye_parts) if goodbye_parts else 0)
     head = _own(
         render(
             style,
@@ -241,15 +246,28 @@ def end_panel(
                 type_scale=frame.type_scale,
             )
         )
-        parts, owners = _stack_owned(
-            [
-                head,
-                _glue_owned(more, 24) if more else [],
-                _glue_owned(numbers, 48),
-                _glue_owned(coming, 48) if coming else [],
-                _glue_owned(name, 48),
-            ]
-        )
+
+        def back(rows: Sequence[Owned]) -> tuple[list[Part], list[Owner]]:
+            return _stack_owned(
+                [
+                    head,
+                    _glue_owned(rows, 24) if rows else [],
+                    _glue_owned(numbers, 48),
+                    _glue_owned(coming, 48) if coming else [],
+                    _glue_owned(name, 48),
+                ]
+            )
+
+        parts, owners = back(more)
+        # A paper on its own last page has every column of it: a day that leaves more sources
+        # than one column holds (19 on the live day) sets the rows in two levels, so no row
+        # leaves the sheet and no count is dropped (owner decision 59, 25 November 2026). Only
+        # a frame that has two columns can: a phone column cut to half its measure breaks a
+        # host name inside a word, which reads as a fault, not as a name.
+        if len(frame.columns_px) > 1 and more and _used(parts) > room_px - close_px:
+            twin = _rundown_more(style, plan, column, cuts, frame, facts, columns=2)
+            if twin:
+                parts, owners = back(twin)
     else:
         parts, owners = _stack_owned(
             [
@@ -262,12 +280,7 @@ def end_panel(
     # The mark closes the edition, whatever the form: every paper ends the way a finished
     # paper does, and the reader may read the last row to its full stop first (§7.6). It
     # stands at the box's foot margin, and the band above it is the page's measured field.
-    mark = _mark(style, frame, width, cuts)
-    goodbye_parts = _goodbye(style, frame, width, cuts, goodbye) if goodbye else []
     body_px = _used(parts)
-    mark_px = _used(mark)
-    goodbye_px = _used(goodbye_parts)
-    close_px = mark_px + (END_MARK_GAP_PX + goodbye_px if goodbye_parts else 0)
     # The close stands at the box's foot margin: the goodbye, its breathing room, the mark.
     # When the page is too full for that, the group still keeps its minimum breathing room
     # above and below, and the field the page could afford is the one it states.
@@ -323,6 +336,8 @@ def _rundown_more(
     cuts: Mapping[str, Cut],
     frame: Frame,
     facts: Mapping[str, ItemFacts],
+    *,
+    columns: int = 1,
 ) -> list[Owned]:
     """The items the rundown was too small to list, one line a source (plan §8.0).
 
@@ -331,24 +346,51 @@ def _rundown_more(
 
     A paper that prints desks names each desk's remaining items inside that desk, so the panel
     prints none of them here: a reader must not read the same source's count twice.
+
+    `columns=2` sets the rows in two levels, the paper's own column pattern, for a day whose
+    list is taller than the room the panel has: the caller asks only when one column would
+    leave the sheet (owner decision 59, 25 November 2026).
     """
     if plan.desks:
         return []
-    pairs: list[Owned] = []
+    step = frame.gutter_px if columns > 1 else 0
+    column_px = (width - step * (columns - 1)) // columns
+    groups: list[list[Owned]] = []
     for entry in plan.rundown_more:
         name = printed_source_name(entry, facts)
         if name is None:
             continue
         values = {"source.name": name, "source.count": str(entry.count)}
-        rows = render(style, "rundown-more", values, width, cuts, type_scale=frame.type_scale)
+        rows = render(style, "rundown-more", values, column_px, cuts, type_scale=frame.type_scale)
         owner: Owner = (None, f"rundown:more:{entry.source_id}")
-        pairs.extend((part, owner) for part in rows)
+        groups.append([(part, owner) for part in rows])
+    if len(groups) < 2 or columns < 2:
+        return _level_rows(groups)
+    # The shorter column ends the paper's list: half the rows stand beside the other half,
+    # in order, so the reader still reads down one column and then the second.
+    half = (len(groups) + 1) // 2
+    left = _level_rows(groups[:half])
+    right = _level_rows(groups[half:])
+    if not right:
+        return left
+    return [
+        *left,
+        *((replace(part, x_px=part.x_px + column_px + step), owner) for part, owner in right),
+    ]
+
+
+def _level_rows(groups: Sequence[Sequence[Owned]]) -> list[Owned]:
+    """Every row under the one before it, its parts still its own (decision 29).
+
+    One row is stacked as one block, so the row's own line and rule keep the space the style
+    gave them; a part-by-part stack added the whole block's height to each part instead and
+    spaced the rows nearly twice as far apart as their own type asks.
+    """
     # Every render starts at y=0. One group of unstacked rows overprints them all; one
     # stack puts every row under the one before it (decision 29, legacy paper only).
-    return [
-        (part, owner)
-        for part, (_, owner) in zip(stack([[part] for part, _ in pairs]), pairs, strict=True)
-    ]
+    parts = stack([[part for part, _ in group] for group in groups])
+    owners = [owner for group in groups for _, owner in group]
+    return list(zip(parts, owners, strict=True))
 
 
 def _coming(

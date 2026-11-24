@@ -27,3 +27,6 @@ class Source:
     desk: str | None = None
     # The reader's treatment of this source in this paper, or `None` (migration 0022).
     treatment: str | None = None
+    # The publisher's own words, lifted from the feed's title (ADR-0095 §2). Never the
+    # owner's label; `None` means the source has stated no name yet.
+    stated_name: str | None = None

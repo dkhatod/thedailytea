@@ -35,6 +35,7 @@ from .common import (
 from .picture_shape import BAND_RATIO as BAND_RATIO
 from .picture_shape import PictureBand, band_of
 from .picture_shape import PictureShape as PictureShape
+from .shapes import ShapeFacts
 
 #: How a length is spent. The edition states reading, watching and listening
 #: apart from each other (page kit §5, "the minutes").
@@ -152,12 +153,8 @@ class Length(CuratedModel):
     source: Literal["stated", "counted"]
 
 
-class ItemFacts(CuratedModel):
-    """One item version, as facts. This is the top-level model of the contract.
-
-    A style block states what it needs; these fields are the slots it names
-    (`backend/app/curated/contracts/rules.py`).
-    """
+class ItemFacts(ShapeFacts):
+    """One item version, as facts: the top-level model. Shape facts come from `ShapeFacts`."""
 
     schema_version: SchemaVersion
     item_id: str = Field(min_length=1)
@@ -190,9 +187,11 @@ class ItemFacts(CuratedModel):
             "never a publisher name."
         ),
     )
-    source_name_kind: Literal["stated", "domain", "omitted"] = Field(
+    source_name_kind: Literal["stated", "label", "domain", "omitted"] = Field(
         default="omitted",
-        description="Which rule supplied `source_name`: a stated name, the URL domain, or none.",
+        description="The name's provenance: stated, plugin label, domain or omitted. "
+        "A domain prints when it is all the source states (owner decision 59, 25 "
+        "November 2026): a domain beats nothing.",
     )
     deck: str | None = None
     unrecoverable: Reason | None = Field(
@@ -284,8 +283,8 @@ class ItemFacts(CuratedModel):
                 raise ValueError("an episode needs `series`, `series_id` and `episode`")
             if self.of is not None and self.of < self.episode:
                 raise ValueError("`of` cannot be smaller than `episode`")
-        elif self.episode is not None or self.of is not None:
-            raise ValueError("only an episode carries `episode` and `of`")
+        elif self.episode is not None or (self.of is not None and self.shape != "ranking"):
+            raise ValueError("only an episode or a ranking carries `of`")
         if self.series_id is not None and self.series is None:
             raise ValueError("a `series_id` needs the series' `series` name beside it")
         if self.watched is not None and self.of is not None and self.watched > self.of:
@@ -346,10 +345,13 @@ Refusal = Literal[
 
 
 def printed_source_name(item: ItemFacts) -> str:
-    """The source name a printed line states, from facts alone (ADR a10 §8).
+    """The source name a printed line states, from facts alone (ADR-0088 a10 §8, ADR-0095).
 
-    Only a stated publisher or literal domain prints. The owner's feed label is an
-    identity, never a byline; `omitted` states that no source line exists.
+    A stated publisher, a plugin that is its own publisher (AniList's `label`), and the
+    literal host all print; only `omitted` states that no source line exists. A domain
+    beats nothing (owner decision 59, 25 November 2026): the row keeps the reader's only
+    pointer to the items it names, and the paper never prettifies the host. The owner's
+    stored feed label ("hnrss", "feeds") is an identity, never a byline.
     """
     if item.source_name_kind == "omitted":
         return ""

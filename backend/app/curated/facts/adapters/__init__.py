@@ -27,7 +27,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 
 from ..types import Draft, StoredVersion
-from . import all_events, anilist, rss, substack, youtube
+from . import all_events, anilist, rss, substack, web_recipe, youtube
 
 #: An adapter: one stored version in, one source's stated facts out.
 type Adapter = Callable[[StoredVersion], Draft]
@@ -39,4 +39,5 @@ ADAPTERS: Mapping[str, Adapter] = {
     youtube.PLUGIN: youtube.draft,
     anilist.PLUGIN: anilist.draft,
     all_events.PLUGIN: all_events.draft,
+    web_recipe.PLUGIN: web_recipe.draft,
 }

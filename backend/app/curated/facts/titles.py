@@ -39,6 +39,14 @@ _TRAILING_HASHTAGS = re.compile(r"(?:\s+#[^\s#]+)+\s*$")
 
 #: A trailing segment: whitespace, one separator, the name, end of string.
 _SEPARATOR = r"\s+[|\u2013\u2014-]\s+"
+
+#: A title that names a position and nothing else: "Episode 7", "Part 2", "Vol. 3".
+#: Such a remainder does not identify its item, so the series name must stay (F2, 23 Nov).
+_BARE_POSITION = re.compile(
+    r"^(?:episode|ep\.?|part|chapter|ch\.?|vol\.?|volume|book|season)\s*\d+"
+    r"\s*(?:$|\s+[|\u2013\u2014-]\s+)",
+    re.IGNORECASE,
+)
 _UNSAFE_ID = re.compile(r"[^\w]+")
 
 
@@ -105,7 +113,7 @@ def _remove_series(text: str, series: str | None) -> tuple[str, TitleEdit | None
     if match is None:
         return text, None
     shortened = text[match.end() :].lstrip()
-    if not shortened:
+    if not shortened or _BARE_POSITION.match(shortened):
         return text, None
     return shortened, TitleEdit(kind="series", text=match.group(0).strip())
 
@@ -237,7 +245,13 @@ def trim_title(
         ("creator", (creator,)),
         ("series", (series,)),
     ):
+        before = text
         text, edit = _remove_name(text, kind, names)
+        if edit is not None and kind == "series" and _BARE_POSITION.match(text.strip()):
+            # F2 (23 Nov 2026): the remainder names a position, not the item, so the
+            # series name stays and no word is removed. A title that identifies its item
+            # still loses a repeated series name.
+            text, edit = before, None
         if edit is not None:
             edits.append(edit)
     text, platform_edit = _remove_platform(text, source or outlet, siblings)

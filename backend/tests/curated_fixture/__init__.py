@@ -21,6 +21,7 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
+from app.curated.contracts.common import SCHEMA_VERSION
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 
@@ -32,7 +33,7 @@ def _facts() -> dict[str, ItemFacts]:
     """Every fixture item, by id, as the cache keeps it."""
     raw = json.loads((FIXTURE / "facts.json").read_text())
     return {
-        key: ItemFacts.model_validate({**value, "schema_version": "3"})
+        key: ItemFacts.model_validate({**value, "schema_version": SCHEMA_VERSION})
         for key, value in raw["items"].items()
     }
 
@@ -42,7 +43,8 @@ def _editions() -> list[EditorialPlan]:
     """The fixture editions, as the cache keeps them."""
     raw = json.loads((FIXTURE / "editions.json").read_text())
     return [
-        EditorialPlan.model_validate({**value, "schema_version": "3"}) for value in raw["editions"]
+        EditorialPlan.model_validate({**value, "schema_version": SCHEMA_VERSION})
+        for value in raw["editions"]
     ]
 
 

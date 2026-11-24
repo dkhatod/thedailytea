@@ -202,9 +202,11 @@ def test_the_legacy_remainder_rows_stack_instead_of_overprinting() -> None:
         for part in page.primitives
         if (part.group_id or "").startswith("rundown:more:") and part.lines
     ]
-    # More6 (25 Nov merge): the groups whose only name is a domain no longer print a row
-    # (`group_source_name`, F1), so the legacy panel prints 6 rows where it printed 13. The
-    # law this test states is the stacking, not the count; 6 keeps a floor on it.
-    assert len(rows) >= 6
+    # Owner decision 59 (25 November 2026): a domain beats nothing, so the five groups whose
+    # only name is a host print again (`theverge.com, 10 more` and its four companions) and
+    # the panel prints 19 rows on this day. More6 had printed 6: it dropped 10 host rows and
+    # 3 AniList rows. The law this test states is the stacking, not the count; the count is
+    # pinned so a dropped pointer is named.
+    assert len(rows) == 19
     counts = Counter(part.y_px for part in rows)
     assert counts and counts.most_common(1)[0][1] <= 2, counts.most_common(4)

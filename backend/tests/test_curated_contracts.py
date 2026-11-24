@@ -343,7 +343,9 @@ def test_every_top_level_schema_is_generated() -> None:
     for model in (ItemFacts, EditorialPlan, Style, PagePlan):
         schema = model.model_json_schema()
         assert schema["title"]
-    assert SCHEMA_VERSION == "3"  # the version is a contract, not a comment
+    # Facts-keep (23 Nov 2026): the ADR-0097 shape facts are a contract shape change, so
+    # the version rises to 4 (AGENTS.md: the schema version rises with the shape).
+    assert SCHEMA_VERSION == "4"  # the version is a contract, not a comment
 
 
 def test_a_reason_without_a_code_is_refused() -> None:

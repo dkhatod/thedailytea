@@ -63,3 +63,24 @@ def test_the_end_panel_prints_no_source_line_when_the_fact_omits_the_name() -> N
     text = _printed(panel)
     assert ", 1 more" not in text, text
     assert "harbourfeed" not in text, text
+
+
+def test_the_end_panel_prints_a_domain_when_it_is_all_the_source_states() -> None:
+    """Owner decision 59 (25 November 2026): a domain beats nothing.
+
+    Facts-keep's F1 refused the host, and the live day lost four rows that were the reader's
+    only pointer to 22 items. The host prints as the source wrote it (ADR-0095); the owner's
+    label still never prints.
+    """
+    facts = load_facts()
+    facts["m-a1"] = facts["m-a1"].model_copy(
+        update={
+            "source_id": "harbour-source",
+            "source_name": "example.com",
+            "source_name_kind": "domain",
+        }
+    )
+    panel = end_panel(STYLE, _plan_with_remainder(), facts, CUTS, FRAME, room_px=600)
+    text = _printed(panel)
+    assert "example.com, 1 more" in text, text
+    assert "harbourfeed" not in text, text

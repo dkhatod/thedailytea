@@ -128,8 +128,8 @@ class EditionReadRepo:
     async def load_sources(self, *, profile_id: uuid.UUID, user_id: uuid.UUID) -> list[Source]:
         rows = await self._session.execute(
             text(
-                "SELECT ps.source_id, s.name, ps.alias, ps.priority, s.tags, ps.desk,"
-                " ps.treatment"
+                "SELECT ps.source_id, s.name, s.stated_name, ps.alias, ps.priority, s.tags,"
+                " ps.desk, ps.treatment"
                 " FROM profile_sources ps JOIN sources s ON s.id = ps.source_id"
                 " WHERE ps.profile_id = :p AND ps.user_id = :u AND s.user_id = :u"
                 "   AND s.enabled AND s.archived_at IS NULL AND NOT ps.muted"
@@ -141,6 +141,7 @@ class EditionReadRepo:
             Source(
                 source_id=r["source_id"],
                 name=r["name"],
+                stated_name=r["stated_name"],
                 alias=r["alias"],
                 priority=r["priority"],
                 tags=tuple(r["tags"] or ()),

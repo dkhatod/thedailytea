@@ -12,6 +12,7 @@ from __future__ import annotations
 from app.curated.facts.body import cleaned, extent
 from app.curated.facts.body_summary import summary_of
 from app.curated.facts.pictures import video_still
+from app.curated.facts.shapes import declared, metrics
 from app.curated.facts.types import Draft, StoredVersion
 from app.curated.facts.values import mapping, positive, text
 
@@ -27,6 +28,8 @@ def draft(version: StoredVersion) -> Draft:
     summary = summary_of(payload)
     return Draft(
         kind="video",
+        shape=declared(payload) or "story",
+        metrics=metrics({"metrics": _stated(video.get("stats"))}),
         body=body.blocks,
         body_edits=body.edits,
         creator=text(payload.get("author")) or text(video.get("channel_title")),
@@ -37,3 +40,22 @@ def draft(version: StoredVersion) -> Draft:
         stated_unit="watch",
         picture=picture,
     )
+
+
+#: The names `video.stats` states, in the order a page may print them.
+_STAT_NAMES = ("views", "likes", "comments")
+
+
+def _stated(stats: object) -> list[dict[str, object]]:
+    """`video.stats` as metric entries; one bad value states no metric, never a guess."""
+    fields = mapping(stats)
+    as_of = fields.get("as_of")
+    if not isinstance(as_of, str) or not as_of:
+        return []
+    kept: list[dict[str, object]] = []
+    for name in _STAT_NAMES:
+        value = fields.get(name)
+        if isinstance(value, bool) or not isinstance(value, int):
+            continue
+        kept.append({"metric": name, "value": value, "unit": name, "as_of": as_of})
+    return kept

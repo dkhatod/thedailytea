@@ -388,6 +388,8 @@ def episode_item(airing: Airing, watched: int, zone: ZoneInfo) -> Item:
         "published_at": airing.airs.isoformat(),
         # The same facts as numbers, so the engine can rank an episode without
         # reading the sentence above (ADR-0045 amendment, ADR-0088 §6b).
+        "shape": "programme",
+        "source_name": "AniList",
         "media_id": airing.media_id,
         "episode": airing.episode,
         "watched": watched,
@@ -469,15 +471,22 @@ async def _trending(ctx, kind: str, limit: int) -> list[Item] | TypedFailure:
     media = block.get("media") if isinstance(block, dict) else None
     if not isinstance(media, list):
         return TypedFailure("parse_error", "anilist trending has an unexpected shape")
-    items = [trending_item(entry, kind) for entry in media[:limit] if isinstance(entry, dict)]
+    returned = media[:limit]
+    items = [
+        trending_item(entry, kind, ordinal=index, of=len(returned))
+        for index, entry in enumerate(returned, start=1)
+        if isinstance(entry, dict)
+    ]
     return [item for item in items if item is not None]
 
 
-def trending_item(media: dict, kind: str) -> Item | None:
+def trending_item(media: dict, kind: str, *, ordinal: int, of: int) -> Item | None:
     """One trending title as `article@1`, or `None` if unusable.
 
-    No rank, score or count goes in the item: the rank moves every day, and a
-    moving value would store a new version of the same title on every fetch.
+    The fetch order is the only order AniList states (`TRENDING_DESC`), so it is kept as
+    `ordinal`/`of` (ADR-0097 §8, owner decision 22), not derived from `trending` or
+    `popularity`. A moved ordinal versions the title on the next fetch; that is the cost
+    of a stated fact, and movement stays ours (the previous edition's ordinal).
     """
     if media.get("isAdult") is not False:
         return None
@@ -495,6 +504,10 @@ def trending_item(media: dict, kind: str) -> Item | None:
         "title": title,
         "url": url,
         "summary": _summary(body) or f"Trending {label} on AniList.",
+        "shape": "ranking",
+        "source_name": "AniList",
+        "ordinal": ordinal,
+        "of": of,
     }
     if body:
         payload["body"] = body

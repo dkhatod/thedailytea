@@ -13,9 +13,18 @@ async def test_source_read_returns_desk_and_scopes_paper_and_user() -> None:
     user_id, profile_id, source_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
     session = AsyncMock()
     result = MagicMock()
-    result.mappings.return_value = [{"source_id": source_id, "name": "News", "alias": "news",
-                                     "priority": 1, "tags": [], "desk": "local",
-                                     "treatment": "list_only"}]
+    result.mappings.return_value = [
+        {
+            "source_id": source_id,
+            "name": "News",
+            "stated_name": None,
+            "alias": "news",
+            "priority": 1,
+            "tags": [],
+            "desk": "local",
+            "treatment": "list_only",
+        }
+    ]
     session.execute.return_value = result
     sources = await EditionReadRepo(session).load_sources(profile_id=profile_id, user_id=user_id)
     assert sources[0].desk == "local"

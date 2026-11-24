@@ -346,20 +346,30 @@ async def test_adult_titles_never_print(anilist) -> None:
     assert all("Adult" not in item["title"] for item in items)
 
 
-async def test_a_trending_item_carries_no_moving_value(anilist) -> None:
+async def test_a_trending_item_states_its_fetch_order_as_a_ranking(anilist) -> None:
+    """Re-pinned by Facts-keep (23 November 2026): ADR-0097 §8 and owner decision 22
+    supersede the earlier "no moving value" rule. The fetch order is the only order
+    AniList states, so it is kept as `ordinal`/`of`; a moved ordinal versions the title
+    on the next fetch, which is the stated cost of keeping a stated fact."""
     web = FakeAniList()
     first = by_id(await anilist.fetch(web.ctx(), {"username": "reader", "trending_limit": 2}))
     again = by_id(
         await anilist.fetch(FakeAniList().ctx(), {"username": "reader", "trending_limit": 2})
     )
-    assert first == again  # the same title is the same item version on the next fetch
-    assert set(first["trending:anime:100"]["payload"]) == {
+    assert first == again  # this fixture returns the same order twice
+    payload = first["trending:anime:100"]["payload"]
+    assert set(payload) == {
         "title",
         "url",
         "summary",
         "body",
         "image",
+        "shape",
+        "source_name",
+        "ordinal",
+        "of",
     }
+    assert (payload["shape"], payload["ordinal"], payload["of"]) == ("ranking", 1, 2)
 
 
 async def test_schedules_are_paged_at_most_four_times(anilist) -> None:

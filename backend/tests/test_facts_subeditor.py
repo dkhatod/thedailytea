@@ -26,7 +26,12 @@ from app.curated.facts.types import StoredVersion
 
 
 def version(
-    payload: dict, *, title: str, outlet: str | None = None, source_id: str = "src"
+    payload: dict,
+    *,
+    title: str,
+    outlet: str | None = None,
+    source_id: str = "src",
+    stated_name: str | None = None,
 ) -> StoredVersion:
     return StoredVersion(
         item_id="i1",
@@ -38,6 +43,7 @@ def version(
         title=title,
         url="https://example.test/a",
         outlet=outlet,
+        stated_name=stated_name,
     )
 
 
@@ -242,3 +248,30 @@ def test_a_programme_of_another_organisation_stays() -> None:
         siblings=("YouTube Vox",),
     )
     assert title.endswith("| The Gray Area") and edits == ()
+
+
+# --- 5. the publisher's name, never a domain (F1, 23 November 2026) ----------------------
+
+
+def test_the_source_row_stated_name_is_the_printed_publisher() -> None:
+    """A source learned its feed title; an old item version still prints it."""
+    facts = build_facts(version({"body": []}, title="T", stated_name="BBC News"))
+    assert facts.source_name == "BBC News"
+    assert facts.source_name_kind == "stated"
+
+
+def test_the_plugin_label_is_the_last_publisher_and_a_domain_is_never_one() -> None:
+    """AniList is its own publisher; a bare URL domain is not a name a page prints."""
+    anilist = StoredVersion(
+        item_id="i1",
+        version_id="v1",
+        source_id="src-anilist",
+        plugin_id="anilist",
+        type="article",
+        payload={"title": "T", "url": "https://anilist.co/anime/1"},
+        title="T",
+        url="https://anilist.co/anime/1",
+        outlet="AniList dhawk",
+    )
+    facts = build_facts(anilist)
+    assert (facts.source_name, facts.source_name_kind) == ("AniList", "label")

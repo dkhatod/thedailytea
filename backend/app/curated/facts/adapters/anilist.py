@@ -31,6 +31,7 @@ import re
 from app.curated.facts.body import cleaned, extent
 from app.curated.facts.body_summary import summary_of
 from app.curated.facts.pictures import lead_picture
+from app.curated.facts.shapes import declared, ranking
 from app.curated.facts.types import Draft, StoredVersion
 from app.curated.facts.values import positive, text
 
@@ -64,8 +65,18 @@ def draft(version: StoredVersion) -> Draft:
     title = text(payload.get("title")) or version.title or ""
     url = text(payload.get("url")) or version.url
     series_id, series, episode, of, watched = _episode(url, title, summary, payload)
+    shape = declared(payload)
+    ordinal, ranked_of, scaled = ranking(payload)
+    if shape == "ranking" and ordinal is None:
+        shape = None
+    if shape == "programme" and episode is None:
+        shape = None
     return Draft(
         kind="episode" if episode is not None else "article",
+        shape=shape or "story",
+        ordinal=ordinal if shape == "ranking" else None,
+        score=scaled if shape == "ranking" else None,
+        source_label="AniList",
         body=body.blocks,
         body_edits=body.edits,
         creator=series or version.outlet,
@@ -74,7 +85,7 @@ def draft(version: StoredVersion) -> Draft:
         series=series,
         series_id=series_id,
         episode=episode,
-        of=of,
+        of=ranked_of if shape == "ranking" else of,
         watched=watched,
         picture=picture,
     )
