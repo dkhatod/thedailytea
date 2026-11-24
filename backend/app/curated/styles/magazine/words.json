@@ -76,7 +76,10 @@
     "desk.empty.no_new_items": "Nothing new today.",
     "desk.empty.no_room": "No room in the sitting today.",
     "agenda.day": "{weekday} {day} {month}",
-    "agenda.no_date": "No date"
+    "agenda.no_date": "No date",
+    "air.rows": "Between {before} and {after} · one page of air",
+    "air.run": "A rest in {section}",
+    "air.section": "the long reads"
   },
   "reason_text": {
     "duplicate": {
@@ -106,6 +109,22 @@
     "preview": {
       "says": "{minutes} minutes of unbroken text. This sitting prints the opening.",
       "control": "Articles"
+    },
+    "art.long_read": {
+      "says": "This feature sets {words} words. Its own {pictures} pictures and {pull_words} words of its own quotation pace the read.",
+      "control": "Design"
+    },
+    "art.long_read_refused": {
+      "says": "This feature sets {words} words; a long read needs {need_words}. It prints as the source set it.",
+      "control": "Design"
+    },
+    "art.commerce": {
+      "says": "Commerce never takes a bold move. The page keeps its own shape.",
+      "control": "Design"
+    },
+    "art.long_read_unprinted": {
+      "says": "This feature prints as a row: its desk gives it no page to pace from inside.",
+      "control": "Design"
     }
   },
   "options": [

@@ -339,12 +339,20 @@ UNTOUCHED_FRONT = {
     # so Stories7's one-score-per-story grouping rearranges the chosen features.
     # heavy/watching: the rundown count drops 9 -> 8 and 14 -> 13 (`6 features, 8 items`;
     # `Watch grid . 13 to watch`), the short entry and story grouping leaving one item.
-    "fullstory-2026-11-16-desks/a4": "04f10c5092cb6c2f",  # lead + minutes + page label moved
-    "fullstory-2026-11-16-desks/phone": "1d8d55eb55d26288",  # the same causes
+    # Direction5 (25 Nov merge): the four long-read fronts move again and ONLY the minutes
+    # words move. Probes (evidence/merge/probe_front_direction5.py, ec217d3e vs this tree,
+    # both frames, four days): fullstory a4 32 -> 31 3/4 min, live a4 33 1/2 -> 33 1/4, and
+    # each cover's long-read row 9 1/4 -> 9 min read, so the contents' desk minute line
+    # follows (31 1/2 -> 31 1/4; 31 3/4 -> 31 1/2). Cause: Direction5's caption-as-paragraph
+    # collapse no longer prints a caption's words twice, so the measured reading time of the
+    # day falls by a quarter minute. Page numbers, page count, geometry and every other
+    # word are identical; heavy and watching are byte-identical (they hold no long read).
+    "fullstory-2026-11-16-desks/a4": "e86dc662be5818a3",  # 32 -> 31 3/4 min (caption collapse)
+    "fullstory-2026-11-16-desks/phone": "3bfc5e06196343d5",  # the same cause
     "heavy-2026-11-14-desks/a4": "d266aae59d619337",  # rundown 9 -> 8 items
     "heavy-2026-11-14-desks/phone": "ca57b26da33e9fbd",  # the same cause
-    "live-2026-11-16-desks/a4": "516bcfb2035eff4f",  # lead + minutes + NEWS -> LONG READS
-    "live-2026-11-16-desks/phone": "82e31780f7688574",  # the same causes
+    "live-2026-11-16-desks/a4": "9e0b79cd547d5ebd",  # 33 1/2 -> 33 1/4 min (caption collapse)
+    "live-2026-11-16-desks/phone": "148580b9e0709c38",  # the same cause
     "watching-2026-11-15-desks/a4": "24a4f884cdad950a",  # rundown 14 -> 13 to watch
     "watching-2026-11-15-desks/phone": "c5eb33d7a368b9d4",  # the same cause
 }

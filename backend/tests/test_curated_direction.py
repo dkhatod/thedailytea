@@ -102,10 +102,20 @@ def test_a_record_may_state_one_move_and_the_others_are_the_critic_s_business() 
 
 
 def test_every_plan_states_one_decision_for_each_of_the_four_codes() -> None:
-    """Four codes, in the ADR's order, each with a reason of kind `art` (§1, §6e)."""
+    """Four codes, in the ADR's order, each with a reason of kind `art` (§1, §6e).
+
+    Re-pinned 23 November (Direction5): owner decision 23 is CRAFT, not a bold move, so
+    `long_read` is no longer an `ArtMoveCode`; it is a per-item reason on the feature
+    (`art.long_read`). The four codes and their order are unchanged from amendment 11.
+    """
     plan = edit(edition(facts("lead", picture=True), facts("second", source="src2")))
     assert [move.code for move in plan.art.moves] == list(ART_ORDER)
-    assert ART_ORDER == ("poster_cover", "day_accent", "breathing_page", "quote_spread")
+    assert ART_ORDER == (
+        "poster_cover",
+        "day_accent",
+        "breathing_page",
+        "quote_spread",
+    )
     for move in plan.art.moves:
         assert move.reason.kind == "art"
         assert move.params, "a refusal states the values it measured"
@@ -119,11 +129,15 @@ def test_the_same_plan_states_the_same_record_twice() -> None:
     assert first.art == second.art
 
 
-def test_a_rundown_edition_states_four_refusals() -> None:
-    """Nothing is featured, so nothing is earned, and each refusal says why (§1)."""
+def test_a_rundown_edition_states_one_refusal_per_code() -> None:
+    """Nothing is featured, so nothing is earned, and each refusal says why (§1).
+
+    Re-pinned 23 November (Direction5): decision 23 is craft on the item, not a fifth move,
+    so the record holds the four codes again. A rundown edition refuses every one.
+    """
     plan = next(e for e in load_editions() if e.edition_id.endswith("-rundown"))
     direction = build_direction(plan, load_facts())
-    assert [move.on for move in direction.moves] == [False, False, False, False]
+    assert [move.on for move in direction.moves] == [False] * len(ART_ORDER)
     assert all(code_of(move) == f"art.{move.code}_refused" for move in direction.moves)
     assert all(move.reason.params["why"] for move in direction.moves)
 
@@ -245,7 +259,10 @@ def test_a_breathing_page_turns_on_between_two_dense_sections() -> None:
     move = earn_breathing_page([("news", 9), ("watching", 8), ("listening", 3)])
     assert move.on is True
     assert code_of(move) == "art.breathing_page"
-    assert move.params == {"slot": "news", "before": 9, "after": 8}
+    # Pinned params changed with a traced cause (Direction2, phase 2 arc): the move now has
+    # two measured causes, the row wall and the text-run wall (§2c), so the record states
+    # which one it earned on. On this day the rows earn it, and the values are unchanged.
+    assert move.params == {"because": "rows", "slot": "news", "before": 9, "after": 8}
 
 
 def test_a_breathing_page_is_refused_when_no_two_sections_are_dense() -> None:
@@ -358,7 +375,7 @@ def test_a_quote_spread_needs_a_full_article_a_quote_prints() -> None:
 
 
 def test_print_turns_every_move_off_at_once_with_its_own_reason() -> None:
-    """One flag, four moves, no per-move switch (§4.1)."""
+    """One flag, every move, no per-move switch (§4.1)."""
     pool = (facts("lead", picture=True), facts("second", source="src2"))
     plan = edit(edition(*pool))
     direction = build_direction(plan, {item.item_id: item for item in pool}, print_safe=True)

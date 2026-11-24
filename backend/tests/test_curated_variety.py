@@ -174,6 +174,11 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
         ("cover:briefing", "cover:list"),
         ("cover:cover", "body:lead", "body", "back-cover:end"),
     ),
+    # Direction5 (25 Nov merge): the caption-as-paragraph collapse prints one body
+    # primitive fewer on this fixture (probe evidence/merge/probe_edition_pages.py,
+    # ec217d3e vs this tree: 40 body primitives -> 39, page 3 24 -> 23), so page 4 has the
+    # room for the mixed items that used to open page 5 and the notices page moves 4 -> 5.
+    # Page count, cover shape, every item id and the album/rundown arc are unchanged.
     "material-weekend": (
         9,
         "heading",
@@ -183,8 +188,8 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
             "cover:cover",
             "contents:contents",
             "body:lead",
+            "body",
             "body:notices",
-            "body:mixed",
             "body:notices",
             "body:album",
             "body:notices",
@@ -228,18 +233,30 @@ REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
     # DK0471 Shapes7 (merged tree 24 Nov): a whole plate that states no measurement keeps its
     # own aspect instead of being cropped into the frame, so fullstory prints one fewer
     # picture page: share 0.5417 -> 0.5208 (26 -> 25 of 48 pages); page count unchanged.
-    "fullstory-2026-11-16": (48, "heading", False, ("cover-lead-type", "cover:list"), 0.5208),
+    # Direction5 (25 Nov merge, owner decision 23a): a long read's head draws ONE picture
+    # across the frame instead of a three-picture plate, so the plate keeps that picture's
+    # own aspect at the column's full width and the legacy paper grows 48 -> 51 pages (probe
+    # evidence/merge/probe_desk*.py: fullstory legacy a4 48 -> 51, phone 104 -> 106; the
+    # desk papers and every desk's page count are unchanged). With the one-frame rule off
+    # the same tree composes 48 pages again, so this rule alone is the cause. The picture
+    # share follows: 25 of 51 pages carry a picture (0.5208 -> 0.6667).
+    "fullstory-2026-11-16": (51, "heading", False, ("cover-lead-type", "cover:list"), 0.6667),
     # DK0471 Shapes7 (merged tree 24 Nov): a whole/unmeasured plate keeps its own aspect and
     # takes one more page on the live day, so 46 -> 47 pages and the picture share follows
     # 0.5 -> 0.4894 (the same 23 picture pages over one more page); cover and blocks unchanged.
-    "live-2026-11-16": (47, "none", False, ("cover:briefing", "cover:list"), 0.4894),
+    # Direction5 (25 Nov merge): the same one-frame rule; live legacy 47 -> 50 pages a4 and
+    # 95 -> 98 phone, with 31 of 50 pages carrying a picture (0.4894 -> 0.62).
+    "live-2026-11-16": (50, "none", False, ("cover:briefing", "cover:list"), 0.62),
 }
 
 #: The mean distance of every fixture pair: one number for "how alike are our fixtures".
 #: Re-pinned 19 November (r9, owner's quiet-cover ruling 84a12aa7): the quiet covers lost
 #: their picks list, and the fixture pairs' mean moves 0.554 -> 0.5564 with their new shape.
 #: r11 FairLand: two fixture back covers move the mean 0.5564 -> 0.5473.
-FIXTURE_MEAN_PAIR = 0.5473
+#: Direction5 (25 Nov merge): material-weekend's arc moves (its notices page 4 -> 5, one
+#: caption paragraph no longer prints), so its distance from every other fixture grows and
+#: the mean moves 0.5473 -> 0.5418. No other fixture's shape moved.
+FIXTURE_MEAN_PAIR = 0.5418
 
 #: Source-chrome refusal removes proven furniture; the exhibit register adds keyed rows.
 #: Each private day against the next one captured, in day order, and the mean of them.
@@ -268,9 +285,13 @@ CONSECUTIVE = {
     ("heavy-2026-11-14", "watching-2026-11-15"): 0.687,
     # DK0471 Shapes7: fullstory's own-aspect plates move its distance from watching
     # 0.688 -> 0.692 and the consecutive mean 0.7015 -> 0.7023 (live's extra plate page too).
-    ("watching-2026-11-15", "fullstory-2026-11-16"): 0.692,
+    # Direction5 (25 Nov merge): fullstory's legacy paper grows 48 -> 51 pages with the
+    # one-frame long-read plate (its own cause, see REAL below), so its distance from
+    # watching moves 0.692 -> 0.664 and the mean 0.7023 -> 0.6953 (the other three pairs
+    # are byte-identical).
+    ("watching-2026-11-15", "fullstory-2026-11-16"): 0.664,
 }
-CONSECUTIVE_MEAN = 0.7023
+CONSECUTIVE_MEAN = 0.6953
 
 #: Source-chrome refusal changes fullstory's distances from watching and live.
 #: Named pairs from the matrix, so a shift in one part of the corpus is named.
@@ -291,10 +312,14 @@ CONSECUTIVE_MEAN = 0.7023
 #: live alike, so that pair moves 0.194 -> 0.213; no other pair moves.
 PAIRS = {
     ("days-heavy", "days-reading"): 0.429,
-    ("material-morning", "material-weekend"): 0.659,
+    # Direction5 (25 Nov merge): material-weekend's notices page moves 4 -> 5 (see the
+    # FIXTURES pin), so its arc reads less like material-morning's: 0.659 -> 0.614.
+    ("material-morning", "material-weekend"): 0.614,
     ("quiet-2026-11-10", "watching-2026-11-15"): 0.483,
     # DK0471 Shapes7: fullstory's own-aspect plates move this pair 0.201 -> 0.203.
-    ("fullstory-2026-11-16", "live-2026-11-16"): 0.203,
+    # Direction5: both long-read days grow by the one-frame rule (48/47 -> 51/50 pages),
+    # so this pair moves 0.203 -> 0.214.
+    ("fullstory-2026-11-16", "live-2026-11-16"): 0.214,
 }
 
 
@@ -367,7 +392,10 @@ def test_the_sameness_baseline_holds_for_the_fixtures(measured: tuple[Composed, 
     assert covers.most_common(1)[0][1] == 2, covers
     assert len(covers) == 6, covers
     pages = [label for reading in readings.values() for label in reading.page_labels]
-    assert pages.count("body") == 4, pages
+    # Direction5 (25 Nov merge): material-weekend's first mixed page no longer states a
+    # section (its caption collapse frees a page's room), so 4 -> 5 unnamed body pages.
+    # The fixture corpus is still 47 pages and still six cover shapes over eight days.
+    assert pages.count("body") == 5, pages
     assert len(pages) == 47
 
 

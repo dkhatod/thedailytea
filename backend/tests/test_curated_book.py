@@ -15,6 +15,7 @@ import pytest
 
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.page_plan import PagePlan, PrimitiveRole
+from app.curated.critic.reading import printed as prints_on
 from app.curated.flow import compose
 from app.curated.flow.furniture.head import inset
 from app.curated.styles import load_style
@@ -184,15 +185,10 @@ def test_a_printed_page_number_is_the_page_the_item_prints_on(edition: str) -> N
     """
     plan_ed = next(e for e in load_editions() if e.edition_id == EDITIONS[edition])
     made = compose(style=style(), plan=plan_ed, facts=load_facts(), frame_id="a4")
-    where: dict[str, int] = {}
-    for page in made.pages:
-        if page.role != "body":
-            continue
-        for primitive in page.primitives:
-            item_id = primitive.item_id
-            starts = primitive.block_index is not None or primitive.group_id is not None
-            if item_id is not None and primitive.note_n is None and starts:
-                where.setdefault(item_id, page.n)
+    # The engine's own definition of "the page an item prints on" (critic.reading.printed):
+    # a feature opener page carries the feature in `page.feats` with its head and no body, so
+    # a scan of primitives alone would name the body page and disagree with the contents.
+    where = {item: mark.page for item, mark in prints_on(made).items()}
     wrong = [
         (page.n, item_id, printed, where.get(item_id))
         for page in made.pages

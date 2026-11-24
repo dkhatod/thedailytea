@@ -56,10 +56,10 @@ def test_a_favourite_outranks_a_fresher_item() -> None:
 
 
 def test_a_feature_with_no_signal_still_says_why_it_fits() -> None:
-    """Every feature has a reason: the day it came out, and the room it takes."""
+    """Every feature has a reason: the day it came out, the room it takes, and (D5) its craft."""
     plan = edit(edition(facts("plain", minutes=3)))
     reasons = plan.features[0].reasons
-    assert [reason.code for reason in reasons] == ["freshness", "fit"]
+    assert [r.code for r in reasons if not r.code.startswith("art.")] == ["freshness", "fit"]
     assert reasons[0].params == {"when": "out today"}
     assert reasons[1].params == {"minutes": 3}
 

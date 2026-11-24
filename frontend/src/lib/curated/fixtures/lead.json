@@ -580,7 +580,7 @@
       "role": "body",
       "section": "lead",
       "stock": false,
-      "slack_px": 96,
+      "slack_px": 84,
       "primitives": [
         {
           "type": "text",
@@ -620,7 +620,7 @@
         {
           "type": "text",
           "x_px": 74,
-          "y_px": 149,
+          "y_px": 155,
           "w_px": 306,
           "h_px": 120,
           "role": "body",
@@ -671,7 +671,7 @@
         {
           "type": "text",
           "x_px": 74,
-          "y_px": 281,
+          "y_px": 287,
           "w_px": 306,
           "h_px": 144,
           "role": "body",
@@ -726,7 +726,7 @@
         {
           "type": "text",
           "x_px": 74,
-          "y_px": 437,
+          "y_px": 443,
           "w_px": 306,
           "h_px": 120,
           "role": "body",
@@ -777,7 +777,7 @@
         {
           "type": "text",
           "x_px": 74,
-          "y_px": 581,
+          "y_px": 587,
           "w_px": 306,
           "h_px": 24,
           "role": "heading",
@@ -812,7 +812,7 @@
         {
           "type": "text",
           "x_px": 74,
-          "y_px": 623,
+          "y_px": 635,
           "w_px": 306,
           "h_px": 120,
           "role": "body",
@@ -863,7 +863,7 @@
         {
           "type": "text",
           "x_px": 74,
-          "y_px": 755,
+          "y_px": 767,
           "w_px": 306,
           "h_px": 168,
           "role": "body",

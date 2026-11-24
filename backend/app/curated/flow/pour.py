@@ -97,12 +97,12 @@ class _Pour:
 
     # --- the page -----------------------------------------------------------------
     def open_page(self, *, stock: bool = False, air: bool = False, section: str = "") -> None:
-        """Start a new page. The first one is already open."""
+        """Start a new page. The first one is already open; a stock page keeps its air."""
         if self.page.primitives or self.page.y > self.top:
             self.close_page()
             self.page = _PageState(n=len(self.pages) + self.offset + 1, y=self.top)
         self.page.stock = stock
-        self.page.air = air
+        self.page.air = air or stock
         if section:
             self.page.section = section
 
@@ -187,7 +187,7 @@ class _Pour:
         reserve = self.reserve if last else 0
         mark = self._mark()
         if starts_fresh:
-            self.open_page(stock=section.stock, air=section.stock, section=section.section_id)
+            self.open_page(stock=section.stock, air=section.air, section=section.section_id)
         elif self.page.y > self.top and (
             self.page.y + self.style.tokens.spacing_px[2] * 2 + head_height + 96 > self.bottom
         ):
@@ -375,7 +375,7 @@ class _Pour:
         rundown, so its heads count what is left.
         """
         rows = self.pool.get(self.last_group) if self.run is not None else None
-        if not rows or self.rundown_started or self.run is None:
+        if not rows or self.rundown_started or self.run is None or self.page.air:
             return
         widths, self.column_widths = self.column_widths, self._columns_of(self.run)
         try:

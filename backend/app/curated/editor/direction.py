@@ -7,6 +7,10 @@ a quiet day states why it is quiet instead of hiding it.
 
 A fifth bold move is one new `ArtMoveCode`, one row in `ART_ORDER` and one EARN function here;
 flow reads the record in one place and the critic judges it in one place (§8).
+
+Owner decision 23 is CRAFT, not a bold move: every long article the paper prints is paced
+from inside (`long_reads`), and its per-item reason is `art.long_read` on the feature itself,
+never an `ArtMove` (the review of 23 November). The four moves above stay four.
 """
 
 from __future__ import annotations
@@ -21,9 +25,13 @@ from app.curated.contracts.editorial import (
     ArtMoveCode,
     EditorialPlan,
     Feature,
+    TextRun,
 )
 from app.curated.contracts.facts import ItemFacts, Picture, can_dominate
 from app.curated.facts.pictures import safe_crop
+from app.curated.facts.quotables import QUOTE_MAX_WORDS, QUOTE_MIN_WORDS
+
+from .longread import body_words, is_commerce
 
 #: The order the moves are stated in, so two editions' records diff line by line (§1, §6e).
 ART_ORDER: tuple[ArtMoveCode, ...] = (
@@ -45,16 +53,25 @@ POSTER_MIN_ASPECT = 1.2
 POSTER_MIN_CROP = 0.40
 #: The items two consecutive sections must each print to be a wall of rows worth air (§2c).
 DENSE_SECTION_ITEMS = 8
-#: The words a pull-quote sets in three to six lines at the page's own measure (§2d).
-QUOTE_MIN_WORDS = 12
-QUOTE_MAX_WORDS = 36
+#: The words a run of printed full articles sets before the paper owes the reader a rest.
+#: 2,600 is about three and a half A4 pages at the paper's own measure: below that the run
+#: already has title breaks, and a rest between them would be air for its own sake (§2c).
+TEXT_RUN_WORDS = 2600
+#: A run is at least two articles: one article is a piece, not a wall (§2c).
+TEXT_RUN_ARTICLES = 2
+#: The pull-quote window (`QUOTE_MIN_WORDS`, `QUOTE_MAX_WORDS`) lives in `facts.quotables`,
+#: where the candidates are measured against it, and this module reads it from there.
 
 
 # --- The record --------------------------------------------------------------------------
 
 
 def build_direction(
-    plan: EditorialPlan, facts: Mapping[str, ItemFacts], *, print_safe: bool = False
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    *,
+    print_safe: bool = False,
+    run: TextRun | None = None,
 ) -> ArtDirection:
     """The edition's one record: one decision per move, built once from the plan and facts.
 
@@ -62,10 +79,19 @@ def build_direction(
     every move is off with its `_print` reason: one value, four moves, no per-move flag. The
     screen's record is never edited; the caller asks for the composition it wants.
     """
+    run = run or text_run(plan, facts)
+    form, form_item = printable_form(run, facts)
     moves = [
         earn_poster_cover(plan.lead, plan.features, facts),
         earn_day_accent(facts.get(plan.lead) if plan.lead is not None else None),
-        earn_breathing_page(sections(plan), rundown=plan.kind == "rundown"),
+        earn_breathing_page(
+            sections(plan),
+            rundown=plan.kind == "rundown",
+            run=run,
+            form=form,
+            form_item=form_item,
+            facts=facts,
+        ),
         earn_quote_spread(
             plan.order,
             lead=plan.lead,
@@ -86,6 +112,25 @@ def _move(code: ArtMoveCode, on: bool, params: dict[str, JsonScalar]) -> ArtMove
         on=on,
         params=params,
         reason=Reason(kind="art", code=f"art.{code}{suffix}", params=params),
+    )
+
+
+def _refuse_commerce(code: ArtMoveCode, item_id: str) -> ArtMove:
+    """The one commerce refusal every art move shares (owner decision 24).
+
+    A commerce or Offer-like item is refused by EVERY move and by the long-read craft, with
+    one reason family and one code, `art.commerce`, so the reader sees a single rule rather
+    than one exception per move. Callers state which item the move was about; the predicate
+    and the refusal are each written once.
+    """
+    params: dict[str, JsonScalar] = {"why": "commerce", "item_id": item_id}
+    # The move states what it measured; the shared sentence reads no number, so the reason
+    # carries none and every move's commerce refusal prints the same one line.
+    return ArtMove(
+        code=code,
+        on=False,
+        params=params,
+        reason=Reason(kind="art", code="art.commerce", params={}),
     )
 
 
@@ -111,6 +156,8 @@ def earn_poster_cover(
     item = facts.get(lead) if lead is not None else None
     if chosen is None or item is None:
         return _move("poster_cover", False, {"why": "no_lead"})
+    if is_commerce(item):
+        return _refuse_commerce("poster_cover", item.item_id)
     second = max(
         (feature for feature in features if feature.item_id != lead),
         key=lambda feature: feature.weight,
@@ -191,6 +238,8 @@ def earn_day_accent(lead: ItemFacts | None) -> ArtMove:
     That step needs the resolved `Look`, which the editor does not read (design §7.1), so
     phase 2 decides whether the solve lands here or in flow, where `palette` is.
     """
+    if lead is not None and is_commerce(lead):
+        return _refuse_commerce("day_accent", lead.item_id)
     colour = lead.lead_colour if lead is not None else None
     if colour is None:
         return _move("day_accent", False, {"why": "no_colour"})
@@ -215,12 +264,27 @@ def sections(plan: EditorialPlan) -> list[tuple[str, int]]:
     return [(group.group_id, len(group.features) + len(group.item_ids)) for group in plan.rundown]
 
 
-def earn_breathing_page(counts: Sequence[tuple[str, int]], *, rundown: bool = False) -> ArtMove:
-    """Two consecutive sections that each print 8 items or more are a dense run (§2c).
+def earn_breathing_page(
+    counts: Sequence[tuple[str, int]],
+    *,
+    rundown: bool = False,
+    run: TextRun | None = None,
+    form: str | None = None,
+    form_item: str | None = None,
+    facts: Mapping[str, ItemFacts] | None = None,
+) -> ArtMove:
+    """A wall of rows, or a long text run, earns the edition one page of air (§2c).
 
-    A refusal states the densest consecutive pair, so the reader can see how far the day
-    was from earning the page. A rundown edition is one wall by the owner's decision of 16
-    November (§8.0): it has no second section to breathe between, and it states that.
+    Two consecutive sections that each print 8 items or more are a dense run. Failing that,
+    a run of consecutive printed full articles that sets `TEXT_RUN_WORDS` or more is the
+    other wall: one title break every five pages is not a rest, and Judge1 met exactly that
+    on the live day (a4 p05-09). The row test is answered first, so the record states one
+    cause, `because`, and the numbers that cause rested on.
+
+    A refusal states the densest consecutive pair and the longest run, so the reader can see
+    how far the day was from earning the page. A rundown edition is one wall by the owner's
+    decision of 16 November (§8.0): it has no second section to breathe between, and it says
+    that.
     """
     if rundown:
         return _move("breathing_page", False, {"why": "rundown"})
@@ -230,16 +294,127 @@ def earn_breathing_page(counts: Sequence[tuple[str, int]], *, rundown: bool = Fa
             densest = (slot, count, following)
         if count >= DENSE_SECTION_ITEMS and following >= DENSE_SECTION_ITEMS:
             return _move(
-                "breathing_page", True, {"slot": slot, "before": count, "after": following}
+                "breathing_page",
+                True,
+                {"because": "rows", "slot": slot, "before": count, "after": following},
             )
-    if densest is None:
-        return _move("breathing_page", False, {"why": "no_dense_run"})
-    slot, count, following = densest
-    return _move(
-        "breathing_page",
-        False,
-        {"slot": slot, "before": count, "after": following, "why": "no_dense_run"},
-    )
+    if run is not None and run.articles >= TEXT_RUN_ARTICLES and run.words >= TEXT_RUN_WORDS:
+        if form is None:
+            # Decision 17: a move is earned only when a printable form exists. "Earned but
+            # invisible" is a defect, so the wall states why the paper cannot break it.
+            return _move(
+                "breathing_page",
+                False,
+                {
+                    "why": "no_printable_form",
+                    "slot": run.first or "",
+                    "articles": run.articles,
+                    "words": run.words,
+                },
+            )
+        if (
+            form_item is not None
+            and facts is not None
+            and form_item in facts
+            and is_commerce(facts[form_item])
+        ):
+            return _refuse_commerce("breathing_page", form_item)
+        return _move(
+            "breathing_page",
+            True,
+            {
+                "because": "text_run",
+                "slot": run.first or "",
+                "articles": run.articles,
+                "words": run.words,
+                "form": form,
+            },
+        )
+    params: dict[str, JsonScalar] = {
+        "why": "no_dense_run",
+        "run_articles": run.articles if run is not None else 0,
+        "run_words": run.words if run is not None else 0,
+        "need_words": TEXT_RUN_WORDS,
+    }
+    if densest is not None:
+        slot, count, following = densest
+        params |= {"slot": slot, "before": count, "after": following}
+    return _move("breathing_page", False, params)
+
+
+def text_run(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> TextRun | None:
+    """The longest run of consecutive printed full articles in reading order, or None.
+
+    Only a reader who meets one article title after another feels a wall, so the run counts
+    the paper's own printed order, not the editor's weights. The lead is not in it: the lead
+    already owns the cover and its own air, and a rest right after the opening is not a rest.
+    An item the plan does not print, or prints in any mode other than full, ends the run.
+    """
+    modes = {feature.item_id: feature.mode for feature in plan.features}
+    best: TextRun | None = None
+    run: list[tuple[str, int]] = []
+
+    def close() -> None:
+        nonlocal best
+        if not run:
+            return
+        candidate = TextRun(
+            articles=len(run),
+            words=sum(words for _id, words in run),
+            first=run[0][0],
+            last=run[-1][0],
+            ids=tuple(item_id for item_id, _words in run),
+        )
+        if best is None or (candidate.articles, candidate.words) > (best.articles, best.words):
+            best = candidate
+        run.clear()
+
+    for item_id in plan.order:
+        item = facts.get(item_id)
+        if item is None or item_id == plan.lead:
+            close()
+            continue
+        if modes.get(item_id) == "full" and item.text_extent == "full":
+            run.append((item_id, body_words(item)))
+        else:
+            close()
+    close()
+    return best
+
+
+def printable_form(
+    run: TextRun | None, facts: Mapping[str, ItemFacts]
+) -> tuple[str | None, str | None]:
+    """Which form the rest can print, from facts alone, and the item it comes from.
+
+    Decision 17: the editor decides that a printable form exists, before flow chooses what
+    to print. The order is flow's order, so the two cannot disagree: a quote block inside
+    the pull-quote window, then the run's next article's own head (a feature opener). The
+    item id lets the caller refuse the move when the form's own article is commerce
+    (owner decision 24), so the guard reads one item and not the whole run.
+
+    A run's dominant still is NOT a form: every run item prints, and an article prints its
+    own lead picture, so that still is already on the paper and the rest may not show a file
+    twice (the owner's review, 23 Nov). A still is only a rest's plate when the paper has not
+    printed it, which is a flow fact (`printed_files`), never a fact the editor holds.
+    """
+    if run is None:
+        return None, None
+    for item_id in run.ids:
+        item = facts.get(item_id)
+        if item is None:
+            continue
+        for block in item.body:
+            if block.kind != "quote":
+                continue
+            words = block.words if block.words is not None else len(block.text.split())
+            if QUOTE_MIN_WORDS <= words <= QUOTE_MAX_WORDS:
+                return "quote", item_id
+    if len(run.ids) > 1:
+        opener = facts.get(run.ids[1])
+        if opener is not None and opener.title.strip():
+            return "opener", opener.item_id
+    return None, None
 
 
 # --- quote_spread (§2d) --------------------------------------------------------------------
@@ -269,6 +444,8 @@ def earn_quote_spread(
             lead_words = words if why in (None, "words") else None
             continue
         if why is None and words is not None:
+            if is_commerce(item):
+                return _refuse_commerce("quote_spread", item_id)
             return _move("quote_spread", True, {"item_id": item_id, "words": words})
         if why is not None and first is None:
             first = (why, words)

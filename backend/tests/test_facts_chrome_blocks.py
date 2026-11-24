@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from app.curated.contracts.facts import BodyBlock, Picture
 from app.curated.facts.body import (
     Body,
     _list_removal,
@@ -31,7 +32,7 @@ CORPUS = ROOT / "harness-local" / "corpus" / "real"
 #: The page's chrome, as the corpus stores it.
 CHROME = {
     "ognav": (
-        "Jensen Huang allies build a \"war room\" to get him back at Nvidia - Ars Technica Skip "
+        'Jensen Huang allies build a "war room" to get him back at Nvidia - Ars Technica Skip '
         "to content Ars Technica home Sections Forum Subscribe Search"
     ),
     "settings": (
@@ -274,3 +275,38 @@ def test_a_clean_source_loses_under_five_percent(path: Path) -> None:
 
 def _words(body: Body) -> int:
     return sum(block.words or 0 for block in body.blocks)
+
+
+def test_a_caption_extracted_twice_prints_once() -> None:
+    """A figure's alt and its figcaption can arrive as one paragraph setting it twice.
+
+    The live desks day printed the same 17-word caption + credit twice on phone p10 and
+    p13 (Direction4's sheet): the doubling is inside one paragraph block, so the page's
+    own chrome rule (which needs a repeated whole sentence) missed a second copy whose
+    tail carries the credit. The paper prints the caption once and says what it dropped.
+    """
+    one = "Remains of a Shahed drone at an exhibition. Credit: A Photographer/Getty Images"
+    block = BodyBlock(kind="paragraph", text=f"{one} {one}", words=len((one + " " + one).split()))
+    picture = BodyBlock(
+        kind="image",
+        text="",
+        picture=Picture(url="https://example.test/a.jpg", kind="photograph", px_w=1600, px_h=1000),
+    )
+    kept, edits = without_furniture([picture, block], title="A title", url=None)
+    assert [b.kind for b in kept] == ["image", "paragraph"]
+    assert kept[1].text == one
+    assert kept[1].words == len(one.split())
+    assert edits == [("source_furniture", one)]
+
+
+def test_a_writer_s_refrain_is_not_a_doubled_caption() -> None:
+    """Only an EXACT half collapses: a refrain is the writer's, and it stays."""
+    text = (
+        "We came for the water and we stayed for the light. The town was quiet. "
+        "We came back the next year and the light was still there, and the water was lower."
+    )
+    kept, edits = without_furniture(
+        [BodyBlock(kind="paragraph", text=text, words=len(text.split()))], title="T", url=None
+    )
+    assert kept and kept[0].text == text
+    assert edits == []

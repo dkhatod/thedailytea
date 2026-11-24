@@ -371,6 +371,16 @@
       "cut": "newsreader-400-opsz16",
       "size_px": 13,
       "line_px": 18
+    },
+    "breather-quote": {
+      "cut": "fraunces-400-opsz44",
+      "size_px": 34,
+      "line_px": 42
+    },
+    "breather-by": {
+      "cut": "newsreader-400-opsz16",
+      "size_px": 14,
+      "line_px": 20
     }
   },
   "tokens": {

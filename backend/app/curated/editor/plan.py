@@ -22,8 +22,9 @@ from app.curated.contracts.editorial import (
 from app.curated.contracts.facts import ItemFacts
 
 from .constants import RUNDOWN_ROWS, SITTING_MINUTES
-from .direction import build_direction
+from .direction import build_direction, text_run
 from .ledger import build as build_ledger
+from .longread import long_read_reason, paced_items, pacing
 from .order import (
     by_weight,
     capped_rows,
@@ -98,13 +99,41 @@ def make_plan(
 
 
 def _with_direction(plan: EditorialPlan, edition: Edition) -> EditorialPlan:
-    """Attach the edition's one art direction, built from the plan and the day's facts.
+    """Attach the edition's one art direction, and the per-item craft reasons.
 
     The record is built once, after the lead and the ledger, before the plan is returned
     (ADR-0088 amendment 11 §1). It is attached with a copy, so a plan the desk path already
-    built is not rebuilt to hold it.
+    built is not rebuilt to hold it. Owner decision 23 is craft on EVERY long article, not
+    a bold move, so each printed full article the paper could pace carries its own
+    `art.long_read` / `art.long_read_refused` reason on the feature the reader taps. The
+    codes this pass owns are dropped first, so re-cutting a plan states each one once.
     """
-    return plan.model_copy(update={"art": build_direction(plan, items_by_id(edition))})
+    facts = items_by_id(edition)
+    run = text_run(plan, facts)
+    paced = set(paced_items(plan, facts))
+    pull = pacing(plan, facts)
+    owned = {"art.long_read", "art.long_read_refused"}
+    features = [
+        feature.model_copy(
+            update={
+                "reasons": [
+                    *(reason for reason in feature.reasons if reason.code not in owned),
+                    long_read_reason(plan, facts, feature.item_id),
+                ],
+                "pull": pull.get(feature.item_id),
+            }
+        )
+        if feature.item_id in paced
+        else feature
+        for feature in plan.features
+    ]
+    return plan.model_copy(
+        update={
+            "art": build_direction(plan, facts, run=run),
+            "features": features,
+            "text_run": run,
+        }
+    )
 
 
 def _with_ledger(

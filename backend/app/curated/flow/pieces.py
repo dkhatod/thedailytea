@@ -15,7 +15,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
 from app.curated.contracts.common import BlockKind, Reason
-from app.curated.contracts.editorial import EditorialPlan, Ledger, format_minutes
+from app.curated.contracts.editorial import EditorialPlan, Ledger, PullQuote, format_minutes
 from app.curated.contracts.facts import BodyBlock, ItemFacts, Picture
 from app.curated.contracts.style import ColumnItem, Style, TypeScale
 from app.curated.contracts.titles import title_key
@@ -26,6 +26,12 @@ from .blocks import BlockContext, Part, Slots
 from .columns import Item
 from .errors import FlowError
 from .keyed import Keyed, keyed
+
+# Re-exported: `book`, `breather`, `program` and `compose_page` read the picture helpers
+# from here, and two in-flight lane patches touch those modules this week (r11 merge).
+from .pictures import picture_aspect as picture_aspect
+from .pictures import pictures_of as pictures_of
+from .pictures import src_key as src_key
 from .templates import BRIEF_BLOCK
 
 #: The style's column-item name for each kind of item the flow pours (page kit §7.3).
@@ -56,6 +62,7 @@ def body_items(
     measure_px: int,
     type_scale: TypeScale | None = None,
     drawn: set[str] | None = None,
+    pull: PullQuote | None = None,
 ) -> list[Item]:
     """The item's body as column items: lines, headings and quotes, measured (§7.3).
 
@@ -64,6 +71,13 @@ def body_items(
     picture appears once, and a continuation uses the item's second picture or none). It is
     carried by the caller and grows as this body takes its pictures, so one body never draws
     one file twice either.
+
+    `pull` is the article's own quotation the editor set large for the reader (owner
+    decision 23b), as a character span into the block it came from, and `pull.at_words` is
+    where it lands: the first block boundary at or after that many body words. It is a
+    `quote-block` item like any other, so the pour needs no new rule to place it — and the
+    block it quotes still prints where the source set it (the print precedent for a
+    pull-quote). An `in_place` pull-quote prints where it already stands, and nothing repeats.
     """
     six, twelve, twenty_four = style.tokens.spacing_px[:3]
     # A story prints its title once on a spread. A source's article repeats its own H1 as the
@@ -74,7 +88,17 @@ def body_items(
     # subhead is a word the source wrote and the paper prints.
     headline = title_key(facts.title)
     items: list[Item] = []
+    before_words = 0
+    pending = pull
     for index, block in enumerate(facts.body):
+        if pending is not None and before_words >= pending.at_words:
+            items.extend(_pull_quote_items(style, pending, facts, cuts, measure_px, type_scale))
+            pending = None
+        before_words += (
+            block.words
+            if block.words is not None
+            else len(block.text.split() if block.text else "")
+        )
         # An author break carries one body line of air on each side, so it reads as a
         # section opening and not as a stray mark between two crowded paragraphs.
         before = twenty_four if index and facts.body[index - 1].kind == "divider" else twelve
@@ -90,7 +114,13 @@ def body_items(
             if items:
                 items.append(gap(twenty_four if block.kind == "heading" else before))
             items.append(_block_item(style, block, index, facts, cuts, measure_px, type_scale))
-            items.append(gap(six if block.kind == "heading" else twelve))
+            # Owner decision 23(c): an author's subhead gets display type and AIR. The air
+            # ABOVE stays the style's 24 px (it separates the head from the paragraph it
+            # answers); the air BELOW grows from 6 px to 12 px, so the head binds to the
+            # column that follows and does not crowd its own last line (mockup
+            # `paged-feature.html` `.cols h2{margin:15px 0 5px}` = 0.43em below the body).
+            # Measured as one step: the 6 open days' page delta is in the Direction5 report.
+            items.append(gap(twelve))
         elif block.kind == "list":
             # A source's list prints its items one under another at the body size, 6 px apart
             # and under a 12 px gap: the engine may not drop what a source wrote (flow.js
@@ -143,7 +173,6 @@ def body_items(
                 if before == twenty_four:
                     items.append(gap(before))
                 items.append(_image_item(style, block, index, facts, cuts, measure_px, type_scale))
-                items.append(gap(twelve))
             elif block.text:
                 # The file is already on a page: its words print, the picture does not.
                 if items:
@@ -157,7 +186,32 @@ def body_items(
             if items:
                 items.append(gap(before))
             items.extend(_described_lines(style, block, index, facts, cuts, measure_px, type_scale))
+    if pending is not None:
+        items.extend(_pull_quote_items(style, pending, facts, cuts, measure_px, type_scale))
     return items
+
+
+def _pull_quote_items(
+    style: Style,
+    pull: PullQuote,
+    facts: ItemFacts,
+    cuts: Mapping[str, Cut],
+    measure_px: int,
+    type_scale: TypeScale | None,
+) -> list[Item]:
+    """The pull-quote as a column item: the style's `quote` block, with air above and below.
+
+    Its words are the article's own, verbatim: the span the editor measured is sliced out of
+    the block it names, so the paper sets no line it was not given and writes no attribution
+    the article did not state. The block is the same one an in-place quote prints, so the
+    pour needs no new rule.
+    """
+    twelve, twenty_four = style.tokens.spacing_px[1], style.tokens.spacing_px[2]
+    source = facts.body[pull.block]
+    text = (source.text or "")[pull.begin : pull.end]
+    block = BodyBlock(kind="quote", text=text, by=source.by or "", words=len(text.split()))
+    item = _block_item(style, block, pull.block, facts, cuts, measure_px, type_scale)
+    return [gap(twenty_four), item, gap(twelve)]
 
 
 def _described_lines(
@@ -201,49 +255,6 @@ def _first_use(drawn: set[str] | None, picture: Picture) -> bool:
         return False
     drawn.add(key)
     return True
-
-
-def pictures_of(item: ItemFacts) -> tuple[Picture, ...]:
-    """An item's pictures in the order a reader meets them: its own, then its body's.
-
-    The lead's opener may not repeat the picture the cover already shows (§8.0, the owner's
-    decision of 16 November), so it takes the next one - a body image - and a item with one
-    picture prints its opener without art. Two addresses of the same file (the query differs)
-    are one picture, the way the facts' duplicate-picture rule counts them.
-    """
-    out: list[Picture] = []
-    seen: set[str] = set()
-    for picture in (
-        *([item.picture] if item.picture is not None else []),
-        *(block.picture for block in item.body if block.kind == "image" and block.picture),
-    ):
-        key = _picture_key(picture)
-        if key in seen:
-            continue
-        seen.add(key)
-        out.append(picture)
-    return tuple(out)
-
-
-def _picture_key(picture: Picture) -> str:
-    """The address that decides "the same picture": the host and the path, no query."""
-    return src_key(picture.url)
-
-
-def src_key(src: str | None) -> str:
-    """The address that decides "the same picture": the host and the path, no query.
-
-    Two addresses of one file differ only in the query (`?w=640`), and a paper that printed
-    both printed one picture twice. A page's picture primitive carries only the address, so
-    the key is worked out from the address alone.
-    """
-    url = src or ""
-    _scheme, _, rest = url.partition("://")
-    host, _, path = rest.partition("/")
-    if not host:
-        return url.partition("?")[0]
-    # The query asks the server for a size; it is not part of the file's identity.
-    return f"{host}/{path.partition('?')[0].partition('#')[0]}"
 
 
 def gap(height_px: int) -> Item:
@@ -376,32 +387,6 @@ def printed_length(style: Style, plan: EditorialPlan, facts: ItemFacts) -> Keyed
         value = format_minutes(number.value)
         return keyed(number, f"{value} min read") if value else Keyed("")
     return length_label(style, facts, ledger)
-
-
-def picture_aspect(item: ItemFacts) -> float:
-    """A still's width over its height: what decides how tall a full-width picture draws.
-
-    The facts state the shape twice: as measured pixels (`px_w`/`px_h`) and as the item's own
-    `aspect` label. The label is used when the pixels are absent, and 0.0 means "unknown",
-    which a full-width zone refuses: a picture drawn at the content width whose height no one
-    measured is how a portrait still came out 860 px tall and took a page of its own.
-    """
-    picture = item.picture
-    if picture is None:
-        return 0.0
-    shape = picture.shape
-    if shape is not None and shape.aspect is not None:
-        return shape.aspect
-    if picture.px_w and picture.px_h:
-        return picture.px_w / picture.px_h
-    label = (picture.aspect or "").replace(" ", "")
-    if ":" in label:
-        width, _, height = label.partition(":")
-        try:
-            return float(width) / float(height) if float(height) else 0.0
-        except ValueError:
-            return 0.0
-    return 0.0
 
 
 def short_entry_block(item: ItemFacts | None, block: str) -> str:

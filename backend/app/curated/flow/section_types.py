@@ -1,4 +1,5 @@
 """Define section data and the state used to assemble it."""
+
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
@@ -65,6 +66,9 @@ class Section:
     rids: tuple[str, ...] = ()
     label: str = ""
     starts_page: bool = False
+    air: bool = False
+    """Whether the page this section opens is deliberately air (§2c): the rest and the feature
+    opener are the whole of their page, so no filler row runs under them."""
     stock: bool = False
     stream: bool = True
     head_below_px: int = 0

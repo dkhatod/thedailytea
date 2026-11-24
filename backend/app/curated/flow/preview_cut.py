@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 
-from app.curated.contracts.editorial import Feature
+from app.curated.contracts.editorial import Feature, PullQuote
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
@@ -20,10 +20,19 @@ def feature_body(
     type_scale: TypeScale,
     scale: float,
     drawn: set[str],
+    pull: PullQuote | None = None,
 ) -> list[Item]:
     """Print the whole body or the opening paragraphs of a preview."""
     if feature.mode == "full":
-        return body_items(style, item, cuts, column_width, type_scale, drawn=drawn)
+        return body_items(
+            style,
+            item,
+            cuts,
+            column_width,
+            type_scale,
+            drawn=drawn,
+            pull=pull,
+        )
     count = _preview_paragraphs(style, item, scale)
     body = list(item.body[:count])
     # A preview can stop on an author's mark. It separates nothing at this new edge,

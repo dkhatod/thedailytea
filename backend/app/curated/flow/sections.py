@@ -16,7 +16,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 
-from app.curated.contracts.editorial import EditorialPlan, Feature
+from app.curated.contracts.editorial import EditorialPlan, Feature, PullQuote
 from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
@@ -26,7 +26,8 @@ from .blocks import BlockContext, Part, is_video
 from .columns import Item
 from .desk_words import head_name, lede
 from .errors import FlowError
-from .exhibit import story_exhibit, story_head
+from .exhibit import FRAMES, story_exhibit, story_head
+from .furniture.breather import arc
 from .furniture.story_also import also_items
 from .keyed import Keyed
 from .leadhead import Note, head_parts, lead_head, note_item
@@ -137,15 +138,15 @@ def build(
         # its own pages print the rest. The post-pass is here because the desk's material is
         # only known after it is built, and the plate is a section head, not a desk rule.
         stage_exhibits(state)
-        return state.sections
+        return arc(state)
     if plan.kind == "rundown":
         # A rundown edition prints no lead and no feature: cover, then the day's rows (§8.0).
         _rundown(state)
-        return state.sections
+        return arc(state)
     print_features(state, _ordered(plan))
     _flush_notices(state)
     _rundown(state)
-    return state.sections
+    return arc(state)
 
 
 def _ordered(plan: EditorialPlan) -> list[Feature]:
@@ -201,7 +202,8 @@ def _lead(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[Note]
             )
         )
         return
-    exhibit = story_exhibit(item, _lead_drawn(state, item))
+    pull = feature.pull
+    exhibit = story_exhibit(item, _lead_drawn(state, item), frames=1 if feature.paced else FRAMES)
     if exhibit is not None:
         # A story with three undrawn pictures prints one plate under its words: the body
         # never stacks the same files down the column (§15 rule 3, the exhibit).
@@ -228,6 +230,7 @@ def _lead(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[Note]
             card=None,
             tail="preview-tail",
             notes_first=True,
+            pull=pull,
         )
         state.sections.append(
             make_section(
@@ -272,6 +275,7 @@ def _lead(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[Note]
         card=None,
         tail="preview-tail",
         notes_first=not railed,
+        pull=pull,
     )
 
     state.sections.append(
@@ -308,7 +312,8 @@ def _article(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[No
     """A full article long enough to take a spanning head (page kit §7.2)."""
     style = state.style
     section = lede(style, SECTION_ARTICLE)
-    exhibit = story_exhibit(item, state.drawn)
+    pull = feature.pull
+    exhibit = story_exhibit(item, state.drawn, frames=1 if feature.paced else FRAMES)
     if exhibit is not None:
         head = story_head(
             style,
@@ -336,7 +341,7 @@ def _article(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[No
             values=_values(state, item),
         )
     record_drawn(state, head)
-    items = _stream_of(state, feature, item, notes, card=section.card_block)
+    items = _stream_of(state, feature, item, notes, card=section.card_block, pull=pull)
     state.sections.append(
         make_section(
             state,
@@ -363,6 +368,7 @@ def _stream_of(
     tail: str | None = None,
     notes_first: bool = False,
     body: bool = True,
+    pull: PullQuote | None = None,
 ) -> list[Item]:
     """A feature's own stream: its card, its body (full or preview), its notes, its pairing.
 
@@ -381,6 +387,10 @@ def _stream_of(
     if card is not None:
         items.extend(_card_of(state, item, card, length=not tailed))
     if body and item.body:
+        # Owner decision 23 (Q1): the article's own quote block in the window IS the
+        # pull-quote where it stands, so flow inserts no second copy of it. `pull.in_place`
+        # carries that; a repeat is only an excerpt of a longer quotation or of the prose.
+        repeats = pull is not None and not pull.in_place
         items.extend(
             feature_body(
                 state.style,
@@ -391,6 +401,7 @@ def _stream_of(
                 state.type_scale,
                 state.scale,
                 state.drawn,
+                pull=pull if repeats else None,
             )
         )
         if tailed:

@@ -127,13 +127,22 @@ def stills(item: ItemFacts, drawn: Mapping[str, object] | set[str] | None = None
 
 
 def story_exhibit(
-    item: ItemFacts, drawn: Mapping[str, object] | set[str] | None = None
+    item: ItemFacts,
+    drawn: Mapping[str, object] | set[str] | None = None,
+    *,
+    frames: int = FRAMES,
 ) -> Exhibit | None:
-    """The story's plate, when it has three undrawn distinct pictures; else None."""
+    """The story's plate, when it has `frames` undrawn distinct pictures; else None.
+
+    `frames` is one for a long read (owner decision 23a): the head prints the article's first
+    own picture across the frame, and the article's other pictures print down its body where
+    the source set them. A plate of three would spend them all at the front, and the reader
+    would meet a wall of grey on every page after it.
+    """
     pictures = stills(item, drawn)
-    if len(pictures) < FRAMES:
+    if len(pictures) < frames:
         return None
-    return Exhibit("story", (item.item_id,) * FRAMES, tuple(pictures[:FRAMES]))
+    return Exhibit("story", (item.item_id,) * frames, tuple(pictures[:frames]))
 
 
 def suite_exhibit(
@@ -207,8 +216,18 @@ def plate(
         Every frame is the picture's own box plus its mat's pad (`picture_frame.box`). A plate
         that must fit `max_px` shrinks all its widths and heights by one factor, so a frame
         keeps its aspect and no picture is cropped to make the page: the picture is drawn
-        smaller, never deeper-cropped (phase-1 §6).
+        smaller, never deeper-cropped (phase-1 §6). A one-frame plate is the same path with
+        one box: the picture's own height, or less when the head leaves it less room.
         """
+        if not details:
+            # A one-frame plate (Direction5, owner decision 23a): a long read's head prints
+            # the article's FIRST own picture across the frame, and its other pictures print
+            # down the body. One frame takes the same measured path as three: the picture's
+            # own box plus its mat, shrunk by one factor when the head leaves less room.
+            anchor_w = round(width_px * scale)
+            inner_w, inner_h, pad = box(style, anchor, anchor_w)
+            height = inner_h + 2 * pad
+            return (PlateFrame(anchor, anchor_w, height, 0, 0, pad, inner_w, inner_h),), height
         if width_px >= WIDE_MIN_PX:
             anchor_w = round(min(ANCHOR_PX, width_px - gutter - 1) * scale)
             detail_w = round((width_px - min(ANCHOR_PX, width_px - gutter - 1) - gutter) * scale)
@@ -348,7 +367,9 @@ def story_index(
     head and names no item (ADR amendment 10 §1).
     """
     length = length_label(style, item, ledger)
-    words = joined([f"[1-{FRAMES}] {item.title} · {item.creator.name}", length])
+    count = len(exhibit.pictures)
+    number = "[1]" if count == 1 else f"[1-{count}]"
+    words = joined([f"{number} {item.title} · {item.creator.name}", length])
     return _register(style, cuts, exhibit, [(words, item.item_id)], width_px, top_px=top_px)
 
 

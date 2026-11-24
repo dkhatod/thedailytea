@@ -103,7 +103,13 @@ def score_verdicts(plan: EditorialPlan, verdicts: Mapping[str, Verdict]) -> Verd
             if verdict == "right":
                 agreed += 1
             continue
-        codes = ",".join(reason.code for reason in reasons.get(item_id, ())) or "no reason"
+        # The row names the SIGNAL the owner overruled. Art craft (`art.long_read` and the
+        # bold moves) is the page's decision, not the editor's fitness claim, so it is not a
+        # signal a verdict can overrule.
+        codes = (
+            ",".join(reason.code for reason in reasons.get(item_id, ()) if reason.kind != "art")
+            or "no reason"
+        )
         disagreements.append(f"{item_id} ({codes})")
     return VerdictScore(
         edition=plan.edition_id,

@@ -189,6 +189,51 @@ class AlsoLine(CuratedModel):
     reason: Reason
 
 
+class PullQuote(CuratedModel):
+    """The article's own words the paper sets large, and where they stand (decision 23).
+
+    The editor decides; the plan carries the decision; flow places it. The span is stated as
+    a character range into the body block it came from, so the plan holds numbers and never
+    the source's prose, and flow slices exactly the words the editor measured. `in_place`
+    says the block itself IS the pull-quote (a 12-36 word `quote` block), so nothing repeats
+    and flow inserts no second item.
+    """
+
+    block: int = Field(ge=0, description="The index of the body block the words come from.")
+    begin: int = Field(ge=0, description="The character in that block's text the span opens on.")
+    end: int = Field(ge=1, description="The character the span stops at, exclusive.")
+    at_words: int = Field(ge=0, description="The article's body words that stand before it.")
+    in_place: bool = False
+
+    @model_validator(mode="after")
+    def _span_is_a_span(self) -> Self:
+        """A range that ends before it starts states no words."""
+        if self.end <= self.begin:
+            raise ValueError("a pull-quote's span ends after it begins")
+        return self
+
+
+#: The words a pull-quote sets in three to six lines at the page's own measure (am.11 §2d).
+#: They live here, not in `facts.quotables`, because the editor chooses the span and flow
+#: places it: one definition both layers may read (the flow never imports facts or the editor).
+QUOTE_MIN_WORDS = 12
+QUOTE_MAX_WORDS = 36
+
+
+class TextRun(CuratedModel):
+    """The longest run of consecutive printed full articles, and the words it sets.
+
+    The editor measures it (decision 23's other wall) and the plan carries it as data, so
+    flow's rest page can find the run's own items without importing the editor.
+    """
+
+    articles: int = Field(ge=0)
+    words: int = Field(ge=0)
+    first: str | None = None
+    last: str | None = None
+    ids: tuple[str, ...] = ()
+
+
 class Feature(CuratedModel):
     """An item the edition gives room to, with at least one reason."""
 
@@ -204,6 +249,20 @@ class Feature(CuratedModel):
         ge=0,
         description="Story members the page leaves for More; the ledger states the same count.",
     )
+
+    pull: PullQuote | None = Field(
+        default=None,
+        description="The pull-quote the editor decided this article earned, if any.",
+    )
+
+    @property
+    def paced(self) -> bool:
+        """Whether the editor decided the paper paces this article from inside (decision 23).
+
+        The decision is the plan's: the reason code says it, so flow reads data and never
+        calls the editor. A feature without it prints exactly as the paper printed before.
+        """
+        return any(reason.code == "art.long_read" for reason in self.reasons)
 
 
 class Pairing(CuratedModel):
@@ -362,9 +421,10 @@ class Counts(CuratedModel):
     rundown: int = Field(ge=0)
 
 
-#: The paper's four bold moves, in the order the edition states them (ADR-0088 amendment 11
+#: The paper's bold moves, in the order the edition states them (ADR-0088 amendment 11
 #: §6e). A fifth move is one new value here, one row in `editor.direction.ART_ORDER` and one
-#: EARN rule; nothing else forks (§8).
+#: EARN rule; nothing else forks (§8). Owner decision 23 is craft, not a move: a long
+#: article's pacing is a per-item reason (`art.long_read`), so the four codes below stay four.
 type ArtMoveCode = Literal["poster_cover", "day_accent", "breathing_page", "quote_spread"]
 
 
@@ -467,6 +527,10 @@ class EditorialPlan(CuratedModel):
     desk_reasons: dict[str, Reason] = Field(default_factory=dict)
     extent: Extent
     counts: Counts
+    #: The longest run of consecutive printed full articles, measured once by the editor.
+    #: The plan carries it so flow's rest page reads it as data (the flow never imports the
+    #: editor). A plan without a run states none.
+    text_run: TextRun | None = None
     #: Built once by the editor after selection. A hand-built probe may leave it empty,
     #: but a real edition never prints a number that is not in it.
     ledger: Ledger = Field(default_factory=Ledger)

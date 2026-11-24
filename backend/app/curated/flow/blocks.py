@@ -94,6 +94,12 @@ ROLE_BY_TYPE: dict[str, PrimitiveRole] = {
     "contents-deck": "label",
     "contents-page": "label",
     "code": "label",
+    # Direction5's breather (r11 merge): the pull-quote the rest page sets large is the
+    # article's own words, so it reads as body and draws ink. Stated here because
+    # `test_no_editorial_copy_prints_in_the_furniture_colour` resolves a role this table
+    # does not name as a label, and a label draws the furniture's gold.
+    "breather-quote": "body",
+    "breather-by": "credit",
 }
 
 #: What a type role this table does not know prints as: the words a block sets are read, so

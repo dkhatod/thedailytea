@@ -337,6 +337,10 @@ def _collapsed_dividers(blocks: list[BodyBlock]) -> list[BodyBlock]:
     return kept
 
 
+#: The shortest block an exact self-repeat must have to be the frame's, not a refrain.
+REPEAT_MIN_WORDS = 12
+
+
 def without_furniture(
     blocks: list[BodyBlock],
     *,
@@ -360,14 +364,22 @@ def without_furniture(
     - **a masthead printed as prose.** A welded brand plus `logo.` goes only when the
       brand is corroborated by a name the source states or by its domain label; the
       same words from an unknown source are the writer's and stay (`names`).
+    - **a caption extracted twice.** A figure's alt and its figcaption can arrive as one
+      paragraph setting its words twice over. The second copy is the page's frame, not the
+      article, so the block prints once and the edit says what was dropped.
     """
     host = _domain_label(url)
     domain_label = host
     kept: list[BodyBlock] = []
     edits: list[tuple[BodyEditKind, str]] = []
     headline = comparable_words(title)
-    for block in blocks:
+    for index, block in enumerate(blocks):
         text = block.text or " ".join(block.items)
+        halved = _halved(block, index, blocks)
+        if halved is not None:
+            edits.append(("source_furniture", text[len(halved) :].strip() or text))
+            block = block.model_copy(update={"text": halved, "words": len(halved.split())})
+            text = halved
         if headline and block.kind == "heading" and comparable_words(text) == headline:
             edits.append(("chrome", text))
             continue
@@ -379,6 +391,32 @@ def without_furniture(
             continue
         kept.append(block)
     return kept, edits
+
+
+def _halved(block: BodyBlock, index: int, blocks: list[BodyBlock]) -> str | None:
+    """The half of a CAPTION whose words are exactly one copy of themselves, twice over.
+
+    A fetched caption and its credit sometimes arrive as one paragraph holding the same
+    words twice (the figure's alt and its figcaption both became body text). The words are
+    the source's; the second copy is the page's frame, not the article. Two facts must hold,
+    so a writer's refrain or a synthetic filler paragraph is never touched: the repeat is
+    EXACT (half the words, whole-word), and the block stands beside the picture it captions.
+    """
+    if block.kind not in ("paragraph", "heading", "quote"):
+        return None
+    beside_picture = any(
+        0 <= other < len(blocks) and blocks[other].kind == "image"
+        for other in (index - 1, index + 1)
+    )
+    if not beside_picture:
+        return None
+    words = (block.text or "").split()
+    if len(words) < 2 * REPEAT_MIN_WORDS or len(words) % 2:
+        return None
+    half = len(words) // 2
+    if words[:half] != words[half:]:
+        return None
+    return " ".join(words[:half])
 
 
 def alts_of(raw: object) -> Callable[[str], str | None]:
