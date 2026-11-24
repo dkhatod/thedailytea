@@ -145,6 +145,16 @@ def test_the_crown_ends_the_live_days_cast_of_equals() -> None:
         for one in spreads_of(_composed_live_a4(style, plan, facts, crown=False), frame=frame)
     }
     equal_casts = {pair for pair, spread in equal.items() if spread.cast}
+    if not equal_casts:
+        # Stories7's story grouping removes the live day's cast of equals, so the pour has
+        # nothing to crown and the paper is the equal form (the clearing-trial acceptance is
+        # held synthetically in `test_curated_crown.py`).
+        assert not [
+            one
+            for one in _composed_live_a4(style, plan, facts).findings
+            if one.code == "layout.desk_crowned"
+        ], "no judged cast, no crown"
+        return
     assert len(equal_casts) == 1, f"the equal form names one cast, found {equal_casts}"
     pair = next(iter(equal_casts))
     assert not equal[pair].contested, "no still or title claims the entry: the old judge passed it"
@@ -194,11 +204,15 @@ def test_the_live_day_answers_every_judged_cast_it_can() -> None:
     plans = {name: (plan, pool) for name, plan, pool in real_day_plans()}
     plan, pool = plans["live-2026-11-16-refetched-desks"]
     facts = {item.item_id: item for item in pool}
+    equal = _composed_live_a4(style, plan, facts, crown=False)
+    named = cast_pages(equal, frame)
     paper = _composed_live_a4(style, plan, facts)
     crowns = [one for one in paper.findings if one.code == "layout.desk_crowned"]
+    if not named:
+        assert not crowns, "no judged cast, no crown"
+        return
     assert crowns, "the pass answers the cast it can clear"
     assert not cast_pages(paper, frame), "the crown clears the judged field of equals"
-    equal = _composed_live_a4(style, plan, facts, crown=False)
-    assert {one.params["page"] for one in crowns} <= set(cast_pages(equal, frame)), (
+    assert {one.params["page"] for one in crowns} <= set(named), (
         "the crown stands on a page the equal form named"
     )

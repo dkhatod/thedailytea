@@ -214,8 +214,11 @@ def plate(
             (details[0], detail_w, detail_h, 0, anchor_h + gutter),
             (details[1], detail_w, detail_h, detail_w + gutter, anchor_h + gutter),
         )
+    # The plate is one visual cell. Its badges and hairlines belong to the anchor's group,
+    # not to a free-floating `exhibit:` group whose rules would span a cell without ink.
+    plate_group = _item_group(exhibit, exhibit.item_ids[0], desk_id)
     out: list[Part] = [
-        _rule(width_px, top_px, exhibit),
+        _rule(width_px, top_px, plate_group),
         *[
             _picture_part(exhibit.item_ids[index], picture, w, h, x, y + top_px, exhibit, desk_id)
             for index, (picture, w, h, x, y) in enumerate(frames)
@@ -223,11 +226,11 @@ def plate(
         *[
             badge
             for index, (_, _, _, x, y) in enumerate(frames)
-            for badge in _badge(style, cuts, index + 1, x + 8, top_px + y + 8, exhibit)
+            for badge in _badge(style, cuts, index + 1, x + 8, top_px + y + 8, exhibit, plate_group)
         ],
-        _rule(width_px, top_px + plate_h - 1, exhibit),
+        _rule(width_px, top_px + plate_h - 1, plate_group),
     ]
-    return _group(out, exhibit), plate_h
+    return _group(out, exhibit, plate_group), plate_h
 
 
 def index(
@@ -289,7 +292,7 @@ def _register(
     desk_id: str = "",
 ) -> list[Part]:
     """The plate's key register: a rule, then one stated entry per line."""
-    out = [_rule(width_px, top_px, exhibit)]
+    out = [_rule(width_px, top_px, _item_group(exhibit, exhibit.item_ids[0], desk_id))]
     y = top_px + 12
     for words, item_id in entries:
         parts = render(
@@ -310,7 +313,7 @@ def _register(
                 )
             )
         y += height_of(parts) + 6
-    return _group(out, exhibit)
+    return _group(out, exhibit, _item_group(exhibit, exhibit.item_ids[0], desk_id))
 
 
 def story_head(
@@ -498,6 +501,7 @@ def _badge(
     x_px: int,
     y_px: int,
     exhibit: Exhibit,
+    group_id: str | None = None,
 ) -> list[Part]:
     """The small numeral in a frame's corner: the key the index repeats."""
     parts = render(
@@ -513,13 +517,13 @@ def _badge(
             x_px=x_px + part.x_px,
             y_px=y_px + part.y_px,
             item_id=None,
-            group_id=f"exhibit:{exhibit.trigger}",
+            group_id=group_id or f"exhibit:{exhibit.trigger}",
         )
         for part in parts
     ]
 
 
-def _rule(width_px: int, y_px: int, exhibit: Exhibit) -> Part:
+def _rule(width_px: int, y_px: int, group_id: str) -> Part:
     """The plate's own hairline: the frame the reader sees around the group."""
     return Part(
         type="rule",
@@ -531,10 +535,11 @@ def _rule(width_px: int, y_px: int, exhibit: Exhibit) -> Part:
         w_px=width_px,
         height_px=1,
         y_px=y_px,
-        group_id=f"exhibit:{exhibit.trigger}",
+        group_id=group_id,
     )
 
 
-def _group(parts: list[Part], exhibit: Exhibit) -> list[Part]:
+def _group(parts: list[Part], exhibit: Exhibit, group_id: str | None = None) -> list[Part]:
     """Every part of one exhibit carries its group, so the page names the plate once."""
-    return [replace(part, group_id=part.group_id or f"exhibit:{exhibit.trigger}") for part in parts]
+    group = group_id or f"exhibit:{exhibit.trigger}"
+    return [replace(part, group_id=part.group_id or group) for part in parts]

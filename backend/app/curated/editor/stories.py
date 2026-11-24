@@ -23,12 +23,13 @@ import html
 import math
 import re
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from app.curated.contracts.common import Reason
-from app.curated.contracts.facts import ItemFacts, has_still
+from app.curated.contracts.editorial import AlsoLine, format_minutes
+from app.curated.contracts.facts import ItemFacts, has_still, printed_source_name
 
 #: The study's stop list (evidence/r11-stories/matcher.py), including words that occur in
 #: nearly every headline. Kept here because the study lives in the private, untracked corpus.
@@ -58,6 +59,10 @@ MIN_PARAGRAPH_CHARS = 40
 MILLI = 1000
 STORY_ID_PREFIX = "story-"
 STORY_ID_HEX = 16
+#: Cross-source coverage is a small, capped importance signal, never a second score for
+#: the same event. A third source says no more than the second.
+COVERAGE_CAP = 2
+COVERAGE_POINTS_PER_SOURCE = 6
 
 
 @dataclass(frozen=True)
@@ -127,6 +132,50 @@ def group_stories(items: Sequence[ItemFacts], *, now: datetime) -> tuple[Story, 
         )
         stories.append(Story(_story_id(member_ids), principal.item_id, member_ids, reasons))
     return tuple(stories)
+
+
+def coverage_points(source_count: int) -> int:
+    """The capped points a story earns for being reported by more than one source."""
+    extra = min(max(0, source_count - 1), COVERAGE_CAP)
+    return extra * COVERAGE_POINTS_PER_SOURCE
+
+
+def source_count(story: Story, by_id: Mapping[str, ItemFacts]) -> int:
+    """How many sources report this story, counted once each."""
+    return len({by_id[item_id].source_id for item_id in story.member_ids})
+
+
+def also_lines(story: Story, by_id: Mapping[str, ItemFacts]) -> tuple[AlsoLine, ...]:
+    """The members that print under the principal, with their own words and reasons.
+
+    Every member is carried, not just the three the page sets: the ledger counts the rest
+    for the "+N more" line and the plan accounts for them once, under their principal.
+    """
+    out: list[AlsoLine] = []
+    for item_id in story.member_ids[1:]:
+        reason = story.reason_for(item_id)
+        if reason is None:
+            raise ValueError(f"a story member `{item_id}` has no reason")
+        item = by_id[item_id]
+        out.append(
+            AlsoLine(
+                item_id=item_id,
+                headline=item.title,
+                # One source-name rule for every printed line (ADR a10 §8).
+                source=printed_source_name(item),
+                length=_member_length(item),
+                reason=reason,
+            )
+        )
+    return tuple(out)
+
+
+def _member_length(item: ItemFacts) -> str:
+    """The length or kind this member's line states, from the source's own fact."""
+    value = format_minutes(item.length.value) if item.length is not None else ""
+    if item.kind in ("video", "audio"):
+        return f"{item.kind} {value}".strip()
+    return f"{value} min read" if value else ""
 
 
 def _match(

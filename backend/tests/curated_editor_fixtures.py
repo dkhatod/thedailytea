@@ -39,6 +39,7 @@ def facts(
     item_id: str = "i1",
     *,
     kind: str = "article",
+    title: str | None = None,
     minutes: int | None = 10,
     words: int = 200,
     ways: int = 1,
@@ -70,7 +71,7 @@ def facts(
         version_id=f"{item_id}@1",
         source_id=source,
         kind=kind,  # type: ignore[arg-type]
-        title=f"A title for {item_id}",
+        title=title or f"A title for {item_id}",
         creator=Creator(
             creator_id=f"{source}:{creator.casefold().replace(' ', '-')}", name=creator
         ),

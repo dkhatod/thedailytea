@@ -17,7 +17,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 
-from app.curated.contracts.common import Mode
+from app.curated.contracts.common import Mode, Reason
 from app.curated.contracts.facts import ItemFacts
 
 from .constants import (
@@ -32,6 +32,7 @@ from .constants import (
 )
 from .modes import can_feature, can_trust_length, may_print, mode_of, read_cost
 from .signals import age_days, score
+from .stories import coverage_points
 from .treatment import always_first, feature_reason, may_feature
 from .types import Edition, Placement
 
@@ -76,6 +77,7 @@ def select(
     budget: int | None = None,
     fallback: bool = True,
     penalties: Mapping[str, int] | None = None,
+    coverage: Mapping[str, int] | None = None,
 ) -> list[Placement]:
     """The features, in the order the selector picked them, each with its weight.
 
@@ -90,7 +92,9 @@ def select(
 
     `penalties` seeds the variety score with picks already made elsewhere, so the
     desk loop remembers what the lead and earlier desks took instead of starting
-    from zero (ADR-0088 a10 §6d). It is not mutated.
+    from zero (ADR-0088 a10 §6d). It is not mutated. `coverage` is the capped
+    cross-source signal of a story whose principal is this item, scored once and
+    never as a second feature for the same event.
 
     `fallback` says whether `_one_brief` may give a day of briefs its one feature. Only
     the whole day's selection may: a desk, and each offer the pooled loop makes, must be
@@ -119,6 +123,7 @@ def select(
             carried,
             readings=readings,
             notices=notices,
+            coverage=coverage,
         )
         if best is None:
             break
@@ -135,11 +140,13 @@ def select(
         candidates = [c for c in candidates if c.item_id != item.item_id]
         _lower_scores(candidates, item, carried)
     if not chosen and fallback:
-        chosen = _one_brief(edition, sitting)
+        chosen = _one_brief(edition, sitting, coverage=coverage)
     return chosen
 
 
-def _one_brief(edition: Edition, sitting: int) -> list[Placement]:
+def _one_brief(
+    edition: Edition, sitting: int, *, coverage: Mapping[str, int] | None = None
+) -> list[Placement]:
     """The one feature a day of briefs still gets: its longest item, printed small.
 
     Design §5.1: "a short edition is a rundown with one feature". A real day can
@@ -162,6 +169,13 @@ def _one_brief(edition: Edition, sitting: int) -> list[Placement]:
     scored = []
     for item in printable:
         points, reasons = score(item, edition, remaining=sitting)
+        sources = (coverage or {}).get(item.item_id, 1)
+        if extra := coverage_points(sources):
+            points += extra
+            reasons = [
+                *reasons,
+                Reason(kind="editor", code="story_coverage", params={"sources": sources}),
+            ]
         if reasons:
             treatment = feature_reason(item, edition)
             scored.append(
@@ -194,6 +208,7 @@ def _best(
     *,
     readings: int,
     notices: int,
+    coverage: Mapping[str, int] | None = None,
 ) -> tuple[ItemFacts, int, int, list] | None:
     """The best candidate, its net, its clamped weight and its reasons.
 
@@ -208,6 +223,13 @@ def _best(
         points, reasons = score(item, edition, remaining=remaining)
         if not reasons:
             continue
+        sources = (coverage or {}).get(item.item_id, 1)
+        if extra := coverage_points(sources):
+            points += extra
+            reasons = [
+                *reasons,
+                Reason(kind="editor", code="story_coverage", params={"sources": sources}),
+            ]
         net = points - penalties.get(item.item_id, 0)
         weight = max(0, net)
         mode = mode_of(item, edition.preset, remaining_minutes=remaining)

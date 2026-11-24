@@ -342,6 +342,17 @@ Refusal = Literal[
 ]
 
 
+def printed_source_name(item: ItemFacts) -> str:
+    """The source name a printed line states, from facts alone (ADR a10 §8).
+
+    Only a stated publisher or literal domain prints. The owner's feed label is an
+    identity, never a byline; `omitted` states that no source line exists.
+    """
+    if item.source_name_kind == "omitted":
+        return ""
+    return item.source_name or ""
+
+
 def has_still(item: ItemFacts) -> bool:
     """Whether an item states a still a page may draw: one that will paint something.
 

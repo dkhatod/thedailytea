@@ -2847,6 +2847,41 @@
           ]
         }
       ]
+    },
+    "story-also": {
+      "needs": [],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "text",
+              "style": "label",
+              "text": "{also.label}"
+            },
+            {
+              "type": "text",
+              "style": "row-summary",
+              "text": "{also.line}",
+              "glue": {
+                "min_px": 2,
+                "ideal_px": 2,
+                "max_px": 2
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "story-also-more": {
+      "needs": [],
+      "primitives": [
+        {
+          "type": "text",
+          "style": "row-meta",
+          "text": "{also.more}"
+        }
+      ]
     }
   },
   "body_blocks": {

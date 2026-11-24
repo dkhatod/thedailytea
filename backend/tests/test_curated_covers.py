@@ -315,21 +315,33 @@ def test_the_phone_quiet_lead_uses_its_own_type_step() -> None:
 # band), so each front below a two-child row moves up by that row's share of the spare.
 # Cause of each moved pin: front primitives at 8f0d2eeb vs this tree differ only in
 # y_px/h_px (evidence/spine/front-diff-land-8f0d2eeb.json); no words, numbers or pages moved.
-#: Chrome4 (23 Nov): The Verge's fetched-page frame (its menus, rails and footer) no
-#: longer reaches facts, so fullstory and live print a different lead, and 3352b94f is a
-#: short entry that leaves the also-list. Heavy and watching are unchanged: their leads
-#: are not that source. Cause and ids: evidence/chrome3/ and evidence/chrome4/.
+#: Merged tree (23 Nov): Stories7's DK0452 story grouping (one score per story, ALSO
+#: members under the principal) AND Chrome4's page-frame removal (the Verge's menus and
+#: rails leave facts, 3352b94f is a short entry) AND Truth's folio/desk/minute causes all
+#: move the chosen features and the page numbers cover and contents print. Digests are
+#: measured on the merged tree; the causes, per front, are: story grouping moves the
+#: feature list; fullstory and live also lose the Verge lead; heavy and watching take
+#: Truth's masthead/furniture changes only. Evidence: evidence/stories2/, evidence/chrome4/.
+# Stories7 re-pin: all eight fronts move with DK0452 story grouping (one score per
+# story, ALSO members under the principal). The cover and contents print the chosen
+# feature list and its page numbers; front_diff.py against 117f7149 shows moved words
+# and y/h fields (front-diff-stories7.json), not a geometry-only drift.
 UNTOUCHED_FRONT = {
-    # Truth's three causes (folio slots, desks numbered 1..N, no watch minutes row), then
-    # Chrome4's: the Verge page frame leaves the body and 3352b94f is a short entry.
-    "fullstory-2026-11-16-desks/a4": "d8aa1299a456a158",  # both: frame out, short entry leaves
-    "fullstory-2026-11-16-desks/phone": "f41dfe7bffb819a0",  # the same two causes
-    "heavy-2026-11-14-desks/a4": "580efb3da229c473",  # Truth only: exact 11¾ in the masthead
-    "heavy-2026-11-14-desks/phone": "700e24a77ffec5e8",  # the same causes; no Chrome change
-    "live-2026-11-16-desks/a4": "12f27a1406152dbd",  # both: frame out, short entry leaves
-    "live-2026-11-16-desks/phone": "ef40e6f95ffdc1be",  # the same two causes
-    "watching-2026-11-15-desks/a4": "d664bc292a1ec03a",  # Truth only: no empty minutes claim
-    "watching-2026-11-15-desks/phone": "610a279f9e670181",  # the same causes
+    # Merged tree 23 Nov (6da2c33a + Stories7). Each cause names the text that moved, from
+    # probe_fronts/probe_front_text in evidence/merge/ (before = 6da2c33a, after = this tree):
+    # live/fullstory: the lead swaps (Deliver drones 3352b94f -> Whistleblower/OpenAI), the
+    # minutes line moves (31 3/4 -> 32; 33 -> 33 1/2), and NEWS PAGE 3 -> LONG READS PAGE 9/10,
+    # so Stories7's one-score-per-story grouping rearranges the chosen features.
+    # heavy/watching: the rundown count drops 9 -> 8 and 14 -> 13 (`6 features, 8 items`;
+    # `Watch grid . 13 to watch`), the short entry and story grouping leaving one item.
+    "fullstory-2026-11-16-desks/a4": "df1c5ad567eeb72a",  # lead + minutes + page label moved
+    "fullstory-2026-11-16-desks/phone": "1f7c9796334ec8fb",  # the same causes
+    "heavy-2026-11-14-desks/a4": "45ea0d7c45b715be",  # rundown 9 -> 8 items
+    "heavy-2026-11-14-desks/phone": "b30ae2dba0a2a1ff",  # the same cause
+    "live-2026-11-16-desks/a4": "18e8073440f9f0e1",  # lead + minutes + NEWS -> LONG READS
+    "live-2026-11-16-desks/phone": "3d2e8130779e249e",  # the same causes
+    "watching-2026-11-15-desks/a4": "66d663873b388a24",  # rundown 14 -> 13 to watch
+    "watching-2026-11-15-desks/phone": "8dbf6af25f48ce03",  # the same cause
 }
 
 

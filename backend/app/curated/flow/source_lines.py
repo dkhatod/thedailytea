@@ -12,6 +12,7 @@ from collections.abc import Mapping
 
 from app.curated.contracts.editorial import RundownMore
 from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.facts import printed_source_name as stated_source_name
 
 
 def printed_source_name(entry: RundownMore, facts: Mapping[str, ItemFacts]) -> str | None:
@@ -23,6 +24,6 @@ def printed_source_name(entry: RundownMore, facts: Mapping[str, ItemFacts]) -> s
     """
     for item_id in entry.item_ids:
         item = facts.get(item_id)
-        if item is not None and item.source_name and item.source_name_kind != "omitted":
-            return item.source_name
+        if item is not None and (name := stated_source_name(item)):
+            return name
     return None

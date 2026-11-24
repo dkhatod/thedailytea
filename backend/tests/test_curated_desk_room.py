@@ -110,9 +110,19 @@ def test_a_small_briefing_lists_every_brief() -> None:
 
 def test_a_rundown_edition_states_the_minutes_its_rows_hold() -> None:
     """No feature is no reason to claim no minutes (DK0401's zero extent)."""
+    # Stories7 groups stories by their title and deck, so the two events must read as two
+    # stories: the shared fixture title ("A title for wake") matched ("A title for talk") on
+    # three of four tokens and merged them, one row where the case measures two.
     pool = [
-        facts("wake", kind="event", minutes=5, source="src1"),
-        facts("talk", kind="event", minutes=7, source="src2", creator="Bea"),
+        facts("wake", kind="event", title="Ferry strike ends", minutes=5, source="src1"),
+        facts(
+            "talk",
+            kind="event",
+            title="Library hours extended",
+            minutes=7,
+            source="src2",
+            creator="Bea",
+        ),
     ]
     plan = edit(edition(*pool, source_desks={"src1": "local", "src2": "local"}))
     assert plan.kind == "rundown"

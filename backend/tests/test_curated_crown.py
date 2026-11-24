@@ -144,6 +144,16 @@ def test_a_crown_stands_only_on_a_page_the_walk_cleared() -> None:
         incumbent=(incumbent, rank),
     )
     named = cast_pages(incumbent, FRAME)
+    if not named:
+        # Stories7's story grouping (one score per story, ALSO members under the principal)
+        # removes the live day's cast of equals: the judge names no page, the pour crowns
+        # nothing, and the paper is the equal form. The floor law for a clearing trial is
+        # held synthetically by
+        # `test_the_crown_is_kept_when_it_clears_the_floor_at_a_higher_cost`.
+        paper = _compose(day)
+        assert _crown(paper) is None, "no judged cast, no crown"
+        assert paper.model_dump() == _compose(day, crown=False).model_dump()
+        return
     assert len(named) == 1, f"the equal form names one cast, found {named}"
     pins = arrange._crown_pins(incumbent, named)
     assert set(pins) == set(named), "each judged cast pins its own lead"

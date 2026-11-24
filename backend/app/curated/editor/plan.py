@@ -12,6 +12,7 @@ from collections.abc import Sequence
 
 from app.curated.contracts.common import SCHEMA_VERSION
 from app.curated.contracts.editorial import (
+    AlsoLine,
     Counts,
     EditorialPlan,
     Extent,
@@ -141,8 +142,10 @@ def _inputs(edition: Edition) -> Inputs:
     )
 
 
-def _feature(placement: Placement) -> Feature:
-    """One feature, with the reason a preview prints added to the selector's own."""
+def _feature(
+    placement: Placement, also: Sequence[AlsoLine] = (), also_more: int = 0
+) -> Feature:
+    """One feature, with its story members and the reason a preview prints."""
     reasons = list(placement.reasons)
     if placement.mode == "preview":
         reason = preview_reason(placement.item)
@@ -153,6 +156,8 @@ def _feature(placement: Placement) -> Feature:
         mode=placement.mode,
         weight=placement.weight,
         reasons=reasons,
+        also=list(also),
+        also_more=also_more,
     )
 
 

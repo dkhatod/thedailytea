@@ -63,8 +63,10 @@ def test_excerpt_is_not_a_feature_and_pairings_stay_within_their_desks() -> None
 def test_lead_can_exceed_cap_but_other_items_cannot_add_to_it() -> None:
     # ADR-0088 a10 §1: the ledger prints 0.75 min for the 50-minute brief, but the
     # selector reserves stated minutes, so the second item still exceeds the desk room.
-    lead = facts("lead", minutes=50)
-    same_desk = facts("another", minutes=15, source="src2")
+    # Stories7 groups by title and deck: the two must read as two stories, not one (the
+    # default fixture titles share three of four tokens and merge at 0.75 > MIN_SCORE).
+    lead = facts("lead", title="Ferry strike ends", minutes=50)
+    same_desk = facts("another", title="Library hours extended", minutes=15, source="src2")
     preset = PRESETS["Weekend"].model_copy(update={"articles": "full"})
     plan = edit(
         replace(

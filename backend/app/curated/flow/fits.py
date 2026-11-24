@@ -14,7 +14,7 @@ that drew the picture.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 
 from app.curated.contracts.common import FitCode
@@ -28,6 +28,23 @@ FOOT_KEEP_PX = 12
 
 #: The most a picture's width steps down by while the page tests whether it still fits.
 WIDTH_STEP_PX = 4
+
+
+def fit_words(
+    render: Callable[[str], Item], text: str, fits: Callable[[Item], bool], *, ellipsis: str = "…"
+) -> Item:
+    """Set the most words that fit, then mark the cut (one rule for every ellipsis).
+
+    `render` draws one candidate at the page's measure; `fits` is the caller's own line or
+    width ceiling. Both the grid tile and a story member use this, so they cannot drift.
+    """
+    words = text.split()
+    for count in range(len(words), 0, -1):
+        written = text if count == len(words) else " ".join([*words[:count], ellipsis])
+        item = render(written)
+        if fits(item):
+            return item
+    return render(ellipsis)
 
 
 def share_px(style: Style) -> int:

@@ -15,7 +15,12 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from app.curated.contracts.editorial import EditorialPlan, Feature, format_minutes
+from app.curated.contracts.editorial import (
+    ALSO_PRINT_LIMIT,
+    EditorialPlan,
+    Feature,
+    format_minutes,
+)
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import PagePlan, Primitive
 from app.curated.contracts.style import Style
@@ -25,6 +30,9 @@ ROW_GROUPS = frozenset({"rundown", "end"})
 
 #: The group that prints an item as one line beside its feature (page kit §5, pairing).
 PAIRING_GROUP = "pairing"
+
+#: The group that prints a story member under its principal (ADR a10 §4).
+ALSO_GROUP = "also"
 
 #: The pages that are whole pages rather than sections, and print a list, not a print.
 LIST_GROUPS = frozenset({"cover", "contents"})
@@ -58,7 +66,8 @@ def printed(plan: PagePlan) -> dict[str, Printed]:
     """Each item the plan prints, by the groups and the first page that print it.
 
     A note and a body primitive name their item too, so only the groups that *print* an
-    item count: the page's feature list, a rundown or Coming up row, and a pairing line.
+    item count: the page's feature list, a row, a pairing line, and a story member's ALSO
+    line. An ALSO member counts under that line and must not also be a row.
     """
     found: dict[str, Printed] = {}
     for page in plan.pages:
@@ -68,7 +77,7 @@ def printed(plan: PagePlan) -> dict[str, Printed]:
             if primitive.item_id is None:
                 continue
             group = group_of(primitive)
-            if group in ROW_GROUPS or group == PAIRING_GROUP:
+            if group in ROW_GROUPS or group in (PAIRING_GROUP, ALSO_GROUP):
                 _remember(found, primitive.item_id, group, page.n)
     return found
 
@@ -97,6 +106,11 @@ def edition_pool(editorial: EditorialPlan) -> list[str]:
     """
     order = [
         *editorial.order,
+        *(
+            line.item_id
+            for feature in editorial.features
+            for line in feature.also[:ALSO_PRINT_LIMIT]
+        ),
         *(item for pairing in editorial.pairings for item in pairing.item_ids),
         *(item for group in editorial.rundown for item in group.item_ids),
         *editorial.coming_up,

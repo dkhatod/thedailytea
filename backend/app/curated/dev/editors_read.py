@@ -91,9 +91,9 @@ def _owner_labels(facts: Mapping[str, ItemFacts]) -> dict[str, str]:
     for fact in facts.values():
         source_id = getattr(fact, "source_id", "")
         candidates = [source_id, source_id.removeprefix("src-")]
-        if (
-            getattr(fact, "source_name", None)
-            and getattr(fact, "source_name_kind", None) not in ("stated", "domain")
+        if getattr(fact, "source_name", None) and getattr(fact, "source_name_kind", None) not in (
+            "stated",
+            "domain",
         ):
             candidates.append(fact.source_name)
         for label in candidates:
@@ -153,6 +153,7 @@ def editors_read(
     )
 
     seen_titles: dict[str, int] = {}
+    seen_blocks: set[tuple[str, str]] = set()
     title_tokens: dict[str, tuple[int, set[str]]] = {}
     quantities: dict[tuple[str, str], tuple[int, int, int]] = {}
     seen_desks: set[str] = set()
@@ -161,6 +162,24 @@ def editors_read(
         if page.role != "contents":
             next_ordinal = 1
         primitives = page.primitives
+        # An ALSO member is a grouped line, not a repeat; undeclared ones stay findings.
+        for primitive in primitives:
+            group = primitive.group_id or ""
+            if not group.startswith("also:"):
+                continue
+            principal = group.split(":", 1)[1]
+            if not primitive.item_id:
+                continue  # the `+N more` line names a count, not a member
+            feature = next((f for f in editorial.features if f.item_id == principal), None)
+            declared = {line.item_id for line in feature.also} if feature is not None else set()
+            if primitive.item_id not in declared:
+                add(
+                    "story.repeat",
+                    page.n,
+                    "undeclared_also_member",
+                    item_id=primitive.item_id,
+                    params={"principal_id": principal},
+                )
         if page.role == "body":
             if any(p.role == "title" and p.type == "text" and not p.item_id for p in primitives):
                 add(
@@ -173,6 +192,12 @@ def editors_read(
                 item_id = primitive.item_id
                 if not item_id or primitive.role not in ("title", "row"):
                     continue
+                # One row's block names one place in the paper, not two prints.
+                block = primitive.group_id or f"{page.n}:{primitive.role}"
+                key = (item_id, block)
+                if key in seen_blocks:
+                    continue
+                seen_blocks.add(key)
                 if item_id in seen_titles:
                     add(
                         "story.repeat",

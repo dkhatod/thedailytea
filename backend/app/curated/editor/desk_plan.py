@@ -7,6 +7,7 @@ from typing import Literal
 
 from app.curated.contracts.common import SCHEMA_VERSION, Reason
 from app.curated.contracts.editorial import (
+    ALSO_PRINT_LIMIT,
     Counts,
     DeskPlan,
     EditorialPlan,
@@ -17,7 +18,7 @@ from app.curated.contracts.editorial import (
 from app.curated.contracts.facts import ItemFacts
 
 from .constants import BRIEFS_PER_DESK, RUNDOWN_ROWS, SITTING_MINUTES
-from .dedup import REPEAT_RULE, without_repeats
+from .dedup import merge_rule, without_repeats
 from .desks import DESK_IDS, desk_for
 from .ledger import build as build_ledger
 from .ledger import room_shares, room_weights
@@ -35,6 +36,7 @@ from .order import (
     totals,
 )
 from .select import notice_cap, select, variety_penalties
+from .story_assembly import prepare
 from .types import EditError, Edition, Placement
 
 DESK_META: dict[
@@ -61,6 +63,7 @@ def _select_desks(
     *,
     words_per_minute: int,
     preview_paragraphs: int,
+    coverage: Mapping[str, int],
 ) -> tuple[list[Placement], dict[str, int], dict[str, int], dict[str, float], str | None]:
     """Lead first, then each desk's share, then return unused minutes to the pool.
 
@@ -70,7 +73,7 @@ def _select_desks(
     sitting = SITTING_MINUTES[edition.preset.time]
     # §14.4: room weights, the clamped day factor and the 60% cap decide the shares.
     # The lead is chosen before the cap is applied, so the cap cannot evict it.
-    all_features = select(edition)
+    all_features = select(edition, coverage=coverage)
     if not all_features:
         empty_shares = dict.fromkeys(READING_DESKS, 0)
         return [], dict.fromkeys(DESK_IDS, 0), empty_shares, {}, None
@@ -104,6 +107,7 @@ def _select_desks(
             budget=budget,
             fallback=False,
             penalties=variety_penalties(chosen, candidates),
+            coverage=coverage,
         )
         chosen.extend(selected)
         spent[desk] += sum(
@@ -135,6 +139,7 @@ def _select_desks(
                 budget=budget,
                 fallback=False,
                 penalties=variety_penalties(chosen, pool),
+                coverage=coverage,
             )
             if options and (
                 options[0].mode != "notice"
@@ -240,27 +245,41 @@ def make_desk_plan(
     # split across a feature and a row, or across two desks (`editor.dedup`). The plan
     # still accounts for the merged item, on its desk's "N more" line.
     cut, merged = without_repeats(edition.pool)
+    prepared = prepare(cut, day=edition.date)
     selection = replace(edition, pool=cut)
     matches = {item.item_id: desk_for(item, edition.source_desks) for item in edition.pool}
     membership = {item_id: match[0] for item_id, match in matches.items()}
+    # Only principals reach the selector: one score and one print for each story. The
+    # covered signal is passed with them and spent once, on that principal.
     features, spent, shares, factors, lead = _select_desks(
-        selection,
+        replace(selection, pool=list(prepared.principals)),
         membership,
         words_per_minute=words_per_minute,
         preview_paragraphs=preview_paragraphs,
+        coverage=prepared.coverage,
     )
-    coming = coming_up_items(cut, features, selection)
+    feature_ids = [placement.item.item_id for placement in features]
+    also_by_feature, whole_stories, story_more = prepared.lines_for(feature_ids)
+    also_ids = {line.item_id for lines in also_by_feature.values() for line in lines}
+    consumed = {
+        line.item_id for story in prepared.stories for line in prepared.lines[story.principal_id]
+    }
+    kept_pool = [item for item in cut if item.item_id not in consumed]
+    coming = coming_up_items(kept_pool, features, selection)
     order = reading_order(features, lead) if lead else []
     pairs = []
     for desk in DESK_IDS:
-        desk_pool = [item for item in cut if membership[item.item_id] == desk]
+        desk_pool = [item for item in kept_pool if membership[item.item_id] == desk]
         desk_features = [p for p in features if membership[p.item.item_id] == desk]
         desk_order = [item_id for item_id in order if membership[item_id] == desk]
         pairs.extend(pairings(desk_features, desk_order, desk_pool, coming, selection))
-    full = rundown(cut, features, pairs, coming)
-    groups, raw_more = capped_rows(full, cut, selection, cap=RUNDOWN_ROWS)
-    groups, dropped_briefs, brief_caps = capped_briefs(groups, cut, membership, shares)
+    full = rundown(kept_pool, features, pairs, coming)
+    groups, raw_more = capped_rows(full, kept_pool, selection, cap=RUNDOWN_ROWS)
+    groups, dropped_briefs, brief_caps = capped_briefs(groups, kept_pool, membership, shares)
     by_id = {item.item_id: item for item in edition.pool}
+    row_ids = [item_id for group in groups for item_id in group.item_ids]
+    paired_ids = [item_id for pair in pairs for item_id in pair.item_ids]
+    printed = set(row_ids + paired_ids + coming + feature_ids + list(also_ids))
     remainder: dict[tuple[str, str], list[str]] = defaultdict(list)
     for entry in raw_more:
         for item_id in entry.item_ids:
@@ -272,6 +291,14 @@ def make_desk_plan(
     # So does a story the source sent twice: the paper prints it once, and the second print
     # is counted where every item the page had no room for is counted.
     for item_id in merged:
+        remainder[(membership[item_id], by_id[item_id].source_id)].append(item_id)
+    # Members a principal cannot set (the fourth and later, or every member of a story the
+    # paper did not feature) stay reachable on their own desk's More line. A member that
+    # prints under its principal is already counted there and never appears here.
+    counted = {item_id for ids in remainder.values() for item_id in ids}
+    for item_id in sorted(story_more):
+        if item_id in printed or item_id in counted:
+            continue
         remainder[(membership[item_id], by_id[item_id].source_id)].append(item_id)
     more = [
         RundownMore(
@@ -288,12 +315,16 @@ def make_desk_plan(
         for source, (name, count) in edition.capped_sources.items()
         if count > 0
     )
-    row_ids = [item_id for group in groups for item_id in group.item_ids]
-    paired_ids = [item_id for pair in pairs for item_id in pair.item_ids]
-    owned = set(row_ids + paired_ids + coming + [p.item.item_id for p in features])
+    # An ALSO member belongs to its principal's print, not to its source desk's rows.
+    # Leaving it in a desk's items makes the flow set it again as a row (once.foreign), so
+    # the partition names it once, on the feature's ALSO line, and nowhere else.
+    owned = printed - also_ids
     left_by_desk: dict[str, list[str]] = defaultdict(list)
     for item in edition.pool:
-        if item.item_id not in owned or item.item_id in merged:
+        if (
+            (item.item_id not in owned and item.item_id not in also_ids)
+            or item.item_id in merged
+        ):
             left_by_desk[membership[item.item_id]].append(item.item_id)
     printed_by_desk = {
         desk: sum(
@@ -355,7 +386,9 @@ def make_desk_plan(
                     code="duplicate",
                     params={
                         "count": len(merged_here),
-                        "rule": REPEAT_RULE,
+                        "rule": ",".join(
+                            sorted({merge_rule(by_id[item_id]) for item_id in merged_here})
+                        ),
                         "kept": ",".join(sorted({merged[item_id] for item_id in merged_here})),
                     },
                 )
@@ -397,6 +430,7 @@ def make_desk_plan(
         preview_paragraphs=preview_paragraphs,
         watch=extent.watch,
         listen=extent.listen,
+        also=whole_stories,
     )
     return EditorialPlan(
         schema_version=SCHEMA_VERSION,
@@ -406,7 +440,14 @@ def make_desk_plan(
         inputs=_inputs(edition),
         kind="edition" if features else "rundown",
         lead=lead,
-        features=[_feature(p) for p in by_weight(features)],
+        features=[
+            _feature(
+                p,
+                also_by_feature.get(p.item.item_id, ()),
+                max(0, len(whole_stories.get(p.item.item_id, ())) - ALSO_PRINT_LIMIT),
+            )
+            for p in by_weight(features)
+        ],
         order=order,
         pairings=pairs,
         rundown=groups,

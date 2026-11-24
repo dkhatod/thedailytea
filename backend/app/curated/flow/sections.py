@@ -3,10 +3,9 @@
 `flow.js`'s `buildSections` is the reference. A section is an optional head and a stream of
 column items. Heads stay whole except an oversized lead, which continues at measured lines.
 The lead goes first, then each feature prints as an article, a notice, an album or a piece of
-the mixed stream, chosen by the style's own
-section rules (`Style.section_for`), never by a constant here. Notices are arranged before
-they are placed (§7.4), notes are numbered through the edition in page order, and a paired
-item prints as one line after the feature it belongs to.
+the mixed stream, chosen by the style's own section rules (`Style.section_for`), never by a
+constant here. Notices are arranged before they are placed (§7.4), notes are numbered through
+the edition in page order, and a paired item prints as one line after the feature it belongs to.
 
 The numbers this file uses — the space between two items, the shape of a notice run — come
 from the style's spacing and `notices` rules. It chooses no size.
@@ -28,6 +27,7 @@ from .columns import Item
 from .desk_words import head_name, lede
 from .errors import FlowError
 from .exhibit import story_exhibit, story_head
+from .furniture.story_also import also_items
 from .keyed import Keyed
 from .leadhead import Note, head_parts, lead_head, note_item
 from .notices import Notices, NoticeSection
@@ -374,10 +374,8 @@ def _stream_of(
     """
     style = state.style
     items: list[Item] = []
-    # A preview closes on a tail that states the minutes (`preview-tail`): the card above it
-    # does not print them a second time (§15 rule 7, no line repeats a length; rule 11 keeps
-    # the minutes, once). Two meta lines saying "52 min read" is the loose metadata the
-    # p. 16 shot showed (DK0411).
+    # A preview's tail states the minutes (`preview-tail`): the card above must not repeat
+    # them (§15 rules 7 and 11; DK0411's two "52 min read" lines).
     tailed = tail is not None and feature.mode != "full" and not is_video(item)
     if card is not None:
         items.extend(_card_of(state, item, card, length=not tailed))
@@ -421,6 +419,9 @@ def _stream_of(
         items = [*[part for note in note_items for part in (gap(12), note)], *items]
     else:
         items = _with_notes(items, note_items)
+    # Members print below the principal's whole stream (body, tail and notes), measured by
+    # the furniture, never by this file: they never interrupt a piece's own parts.
+    items.extend(also_items(state, feature))
     items.extend(_pairing_items(state, feature))
     return items
 

@@ -21,7 +21,9 @@ from types import MappingProxyType
 
 from app.curated.contracts.common import Mode
 from app.curated.contracts.editorial import (
+    ALSO_PRINT_LIMIT,
     MIN_PRINTED_MINUTES,
+    AlsoLine,
     DeskPlan,
     Extent,
     Ledger,
@@ -207,11 +209,14 @@ def build(
     preview_paragraphs: int,
     watch: float = 0,
     listen: float = 0,
+    also: Mapping[str, Sequence[AlsoLine]] | None = None,
 ) -> EditionLedger:
     """Build the whole key set after selection, before any page is composed.
 
     `room` is each paying desk's §14.4 share; `left` names the items a desk did not
     print, so a held count and a left count always add up to what the desk owned.
+    `also` names the members each principal prints, so their count and the rest that
+    go to More are ledger numbers like every other figure on the page.
     """
     values: dict[str, LedgerNumber] = {}
 
@@ -267,6 +272,23 @@ def build(
                 ids=[item.item_id],
                 destination="reader view",
             )
+
+    for principal, lines in (also or {}).items():
+        member_ids = [line.item_id for line in lines]
+        put(
+            f"story.{principal}.members",
+            len(member_ids) + 1,
+            "items",
+            ids=[principal, *member_ids],
+        )
+        rest = member_ids[ALSO_PRINT_LIMIT:]
+        put(
+            f"story.{principal}.more",
+            len(rest),
+            "items",
+            ids=rest,
+            destination="More" if rest else None,
+        )
 
     for desk in desks:
         held = list(desk.item_ids)

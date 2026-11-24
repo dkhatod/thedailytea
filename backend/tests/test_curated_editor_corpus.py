@@ -61,6 +61,8 @@ def every_day() -> list[tuple[str, date, list[ItemFacts], Preset]]:
 def _placed(plan: EditorialPlan) -> list[str]:
     """Every item id the plan accounts for, in the order the fixture lists them."""
     ids = [feature.item_id for feature in plan.features]
+    # A story member is in the partition under its principal's ALSO line (ADR a10 §4).
+    ids += [line.item_id for feature in plan.features for line in feature.also]
     ids += [item for pairing in plan.pairings for item in pairing.item_ids]
     ids += [item for group in plan.rundown for item in group.item_ids]
     ids += [item for entry in plan.rundown_more for item in entry.item_ids]

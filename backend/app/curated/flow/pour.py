@@ -33,30 +33,18 @@ from .head_split import head_pages
 from .pieces import gap
 from .plan import Edition
 from .pour_membership import _feature_printed, _rows_left, _rundown_row_id
+from .pour_state import (
+    FILLER_MAX_ROWS,
+    FILLER_MIN_ROOM_PX,
+    PAGES_ALLOWANCE,
+    _Mark,
+    _PageState,
+    _Taken,
+    page_bound,
+)
 from .section_types import Section
 from .tempo import TEMPO_YIELD, held_over
 from .write import column_primitives, head_primitives, rule_primitive
-
-
-@dataclass
-class _PageState:
-    """One page while it is being filled."""
-
-    n: int
-    y: int
-    primitives: list[Primitive] = field(default_factory=list)
-    feats: list[str] = field(default_factory=list)
-    rids: list[str] = field(default_factory=list)
-    notes: list[int] = field(default_factory=list)
-    section: str = ""
-    label: str = ""
-    stock: bool = False
-    air: bool = False
-    slack: int = 0
-    fit: list = field(default_factory=list)
-    finding: Reason | None = None
-    grow: Growable | None = None
-    closed: bool = False
 
 
 @dataclass(frozen=True)
@@ -67,23 +55,6 @@ class Poured:
     end_room_px: int
     crowns: list[Reason] = field(default_factory=list)
     """The crowned desk casts this pour printed, as `layout.desk_crowned` reasons."""
-
-
-#: Pages a pour may make for each item, beyond a fixed allowance. No real edition comes near
-#: it: the bound exists so a rule that loops refuses at once instead of eating the host's memory.
-PAGES_PER_ITEM = 4
-PAGES_ALLOWANCE = 20
-
-#: The most rundown rows a page that falls short may start (`flow.js`'s `filler()`).
-FILLER_MAX_ROWS = 12
-
-#: The least room a page must leave before the rundown rows are worth starting (§7.4 step 6).
-FILLER_MIN_ROOM_PX = 60
-
-
-def page_bound(*, items: int) -> int:
-    """The most pages a pour of `items` column items may make before it refuses."""
-    return PAGES_ALLOWANCE + PAGES_PER_ITEM * items
 
 
 class _Pour:
@@ -487,8 +458,12 @@ class _Pour:
                 self._limit(section.head)
                 self.page.y += height_of(section.head)
             if section.head_below_px and (section.items or section.groups):
-                # `flow.js`'s head `below`: the body does not start against the head.
-                self.page.y += section.head_below_px
+                # `flow.js`'s head `below`: the body does not start against the head. The gap
+                # is air, not ink: it may never spend the room the stream needs. A measured
+                # lead head can end within a line of a phone's foot, so keep one line under it
+                # instead of pushing the first body line into the folio.
+                room = max(0, self.bottom - self.page.y - self.style.tokens.spacing_px[2])
+                self.page.y += min(section.head_below_px, room)
         self.page.section = self.page.section or section.section_id
         # A feature a section's *head* prints is counted here, because a head is not a column
         # item and the collector never sees it. A section with no head stamps nothing: its
@@ -630,28 +605,6 @@ class _Pour:
             row = _rundown_row_id(item)
             if row is not None and row not in self.page.rids:
                 self.page.rids.append(row)
-
-
-@dataclass(frozen=True)
-class _Mark:
-    """Where the pour stood before a section's head printed: page, foot, and what it named."""
-
-    pages: int
-    y: int
-    primitives: int
-    feats: int
-    rids: int
-    notes: int
-    finding: Reason | None
-
-
-@dataclass(frozen=True)
-class _Taken:
-    """What one page's columns took: the items, where the pour stands, and how many."""
-
-    placed: list[list[Item]]
-    end: int
-    items_placed: int
 
 
 def pour(

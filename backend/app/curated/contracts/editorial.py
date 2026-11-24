@@ -167,6 +167,28 @@ class Inputs(CuratedModel):
     )
 
 
+#: How many of a story's members print under its principal (ADR a10 §4).
+ALSO_PRINT_LIMIT = 3
+
+
+class AlsoLine(CuratedModel):
+    """One other member of a story, printed under the principal (ADR a10 §4).
+
+    The headline is the member's own words; the page sets it beside its source and its
+    stated length. The reason is the one the grouper gave when it admitted the member,
+    so a reader can check why the two reports stand together.
+    """
+
+    item_id: str = Field(min_length=1)
+    headline: str = Field(min_length=1)
+    source: str = Field(
+        default="",
+        description="The source's stated name or literal domain; empty when none is stated.",
+    )
+    length: str = Field(default="", description="The member's stated length or kind.")
+    reason: Reason
+
+
 class Feature(CuratedModel):
     """An item the edition gives room to, with at least one reason."""
 
@@ -174,6 +196,14 @@ class Feature(CuratedModel):
     mode: Mode
     weight: int = Field(ge=0, description="The selector's score, for ordering only.")
     reasons: list[Reason] = Field(min_length=1)
+    also: list[AlsoLine] = Field(
+        default_factory=list, description="Other members of this item's story, in print order."
+    )
+    also_more: int = Field(
+        default=0,
+        ge=0,
+        description="Story members the page leaves for More; the ledger states the same count.",
+    )
 
 
 class Pairing(CuratedModel):
@@ -478,9 +508,16 @@ class EditorialPlan(CuratedModel):
         paired = [i for p in self.pairings for i in p.item_ids]
         rows = [i for g in self.rundown for i in g.item_ids]
         more = [i for entry in self.rundown_more for i in entry.item_ids]
-        placed = feature_ids + paired + rows + more + self.coming_up
+        also = [line.item_id for feature in self.features for line in feature.also]
+        placed = feature_ids + paired + rows + more + self.coming_up + also
         if len(placed) != len(set(placed)):
             raise ValueError("an item is printed twice")
+        for feature in self.features:
+            for line in feature.also:
+                if line.reason.kind != "editor" or line.reason.code != "story_member":
+                    raise ValueError("an ALSO member needs a structured story reason")
+                if line.reason.params.get("principal_id") != feature.item_id:
+                    raise ValueError("an ALSO reason names another principal")
         for pairing in self.pairings:
             if pairing.feature_id not in feature_ids:
                 raise ValueError("a pairing names an item that is not a feature")
@@ -528,6 +565,22 @@ class EditorialPlan(CuratedModel):
                 raise ValueError(f"the ledger has no number `{key}`")
             if self.ledger.numbers[key].value != stated:
                 raise ValueError(f"`{key}` disagrees with the ledger")
+        for feature in self.features:
+            if not feature.also:
+                continue
+            members = f"story.{feature.item_id}.members"
+            more = f"story.{feature.item_id}.more"
+            if members in self.ledger.numbers and (
+                self.ledger.numbers[members].value < len(feature.also) + 1
+            ):
+                raise ValueError(f"`{members}` disagrees with the ALSO lines")
+            # The ledger counts the whole story; the plan carries only what the page sets.
+            whole = int(self.ledger.numbers[members].value) if members in self.ledger.numbers else 1
+            hidden = max(0, whole - 1 - ALSO_PRINT_LIMIT)
+            if more in self.ledger.numbers and self.ledger.numbers[more].value != hidden:
+                raise ValueError(f"`{more}` disagrees with the ALSO lines")
+            if feature.also_more != hidden:
+                raise ValueError(f"`also_more` disagrees with the ledger for `{more}`")
         for desk in self.desks:
             # `room` is the §14.4 share; `given_minutes` is what the desk's items cost.
             # Only the share is a printed room number. The desk's printed minutes are
@@ -536,8 +589,17 @@ class EditorialPlan(CuratedModel):
             if key in self.ledger.numbers and self.ledger.numbers[key].value != desk.usual_minutes:
                 raise ValueError(f"`{key}` disagrees with the ledger")
 
-    def _validate_desks(self, feature_ids: list[str], paired: list[str], rows: list[str]) -> None:
-        """Explicit desks own every non-More item and refer to the global placements."""
+    def _validate_desks(
+        self,
+        feature_ids: list[str],
+        paired: list[str],
+        rows: list[str],
+    ) -> None:
+        """Explicit desks own every item printed on its own, not a story's ALSO member.
+
+        A member's one print is the principal's ALSO line: the global partition counts it
+        there (`feature.also`), so naming it on a desk too would print it twice.
+        """
         desk_ids = [desk.desk_id for desk in self.desks]
         if len(desk_ids) != len(set(desk_ids)):
             raise ValueError("a desk appears twice")
@@ -549,7 +611,7 @@ class EditorialPlan(CuratedModel):
         owned = [item for desk in self.desks for item in desk.item_ids]
         if len(owned) != len(set(owned)):
             raise ValueError("an item belongs to more than one desk")
-        if set(owned) != set(feature_ids + paired + rows + self.coming_up):
+        if set(owned) != {*feature_ids, *paired, *rows, *self.coming_up}:
             raise ValueError("desk ownership disagrees with the global partition and More")
         for desk in self.desks:
             items = set(desk.item_ids)

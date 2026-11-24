@@ -220,15 +220,6 @@ def test_the_phone_lead_body_stays_above_the_folio() -> None:
     assert deepest <= bottom, (
         f"the lead body line ends at {deepest}, past the content foot {bottom}"
     )
-    printed = {
-        role: " ".join(
-            line["text"]
-            for part in page["primitives"]
-            if part.get("role") == role
-            for line in part.get("lines", [])
-        )
-        for role in ("title", "deck")
-    }
     source = next(
         item
         for name, _plan, pool in real_day_plans()
@@ -236,6 +227,29 @@ def test_the_phone_lead_body_stays_above_the_folio() -> None:
         for item in pool
         if item.item_id == lead_id
     )
+
+    # Stories7's story grouping gives the lead its own front page and starts its body on the
+    # next one, so the head is no longer on the page that previews the body (live phone: title
+    # on p10, body on p11). The law is the words, not the page: the page that prints the lead's
+    # title must print the whole title and deck.
+    def _head_text(part):
+        return " ".join(line["text"] for line in part.get("lines", []))
+
+    head = next(
+        one
+        for one in plan["pages"]
+        if any(
+            part.get("role") == "title" and _head_text(part).replace("- ", "-") == source.title
+            for part in one["primitives"]
+        )
+        and any(
+            part.get("role") == "deck" and _head_text(part).strip() for part in one["primitives"]
+        )
+    )
+    printed = {
+        role: " ".join(_head_text(part) for part in head["primitives"] if part.get("role") == role)
+        for role in ("title", "deck")
+    }
     # A line break after a hyphen adds a space the source did not state.
     words = {role: text.replace("- ", "-") for role, text in printed.items()}
     assert words["title"] == source.title, "the head must keep its own title"

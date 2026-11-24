@@ -5,7 +5,7 @@ The owner saw one story twice on page 7 of the live day
 two-episode summary, printed as two briefs. The corpus day carries the entry twice,
 so every later pass sees two honest items and only the editor can tell they are one.
 
-**The rule.** Two items from the same source are one story when their `title_key` and their
+**The rule.** Two items from one source are one story when their `title_key` and their
 stated summary are exactly equal; the reason that records the merge names the rule and the
 item the paper kept. The title is the facts' own, which already lost its trims (`facts.titles`),
 read through `contracts.titles.title_key` so a feed that states one headline twice - once with
@@ -18,6 +18,11 @@ second fact besides the title: two real videos from one channel may share a titl
 So an item whose source states no summary never merges — it cannot be shown to be
 the same story. Measured on every captured day, this costs nothing: one duplicate
 group, and it states a summary.
+
+**The catalogue rule.** A stated catalogue record merges across sources on
+`series_id + episode + of`, whatever account fetched it. The label file
+`evidence/r11-labels/anilist_dupes.jsonl` names 29 such pairs; the corpus test checks every
+labelled id, not a rule written to fit one pair.
 
 **Why the kept one is the first in the pool.** The rundown prints inside a group in
 the pool's order (`order.capped_rows`: "the pool's order, newest first"), so the
@@ -36,6 +41,9 @@ from app.curated.contracts.titles import title_key
 #: title in its comparable form, and the summary the row prints. A reader who disagrees can
 #: see both in the reason and widen or narrow the rule without touching the facts.
 REPEAT_RULE = "title_key+summary"
+#: An AniList catalogue record is named by its series id and episode, whatever account
+#: fetched it. Two accounts sending one record are one item, not a story match.
+CATALOG_RULE = "catalogue_record"
 
 
 def summary_of(item: ItemFacts) -> str | None:
@@ -59,6 +67,25 @@ def story_of(item: ItemFacts) -> tuple[str, str, str] | None:
     return (item.source_id, title_key(item.title, byline=item.creator.name), written)
 
 
+def catalog_key(item: ItemFacts) -> tuple[str, int | None, int | None] | None:
+    """The canonical catalogue record, when the source states one.
+
+    AniList derives `series_id` from `/anime/<media_id>`, so it names the record whatever
+    account fetched it. `episode` and `of` separate records of the same series; both are
+    absent on a catalogue note, where the series id alone names the record. The account
+    (`source_id`) is deliberately not part of the key: two accounts seeing one record are
+    a duplicate, not two stories.
+    """
+    if not item.series_id:
+        return None
+    return item.series_id, item.episode, item.of
+
+
+def merge_rule(item: ItemFacts) -> str:
+    """Which rule merged this item, for the reason the desk states."""
+    return CATALOG_RULE if catalog_key(item) is not None else REPEAT_RULE
+
+
 def without_repeats(pool: Sequence[ItemFacts]) -> tuple[list[ItemFacts], dict[str, str]]:
     """The pool with each story kept once, and which item each merged print became.
 
@@ -67,17 +94,22 @@ def without_repeats(pool: Sequence[ItemFacts]) -> tuple[list[ItemFacts], dict[st
     is not lost: its desk states the count, and the plan still accounts for it on the
     desk's "N more" line.
     """
-    standing: dict[tuple[str, str, str], str] = {}
+    standing: dict[tuple[str | int | None, ...], str] = {}
     kept: list[ItemFacts] = []
     merged: dict[str, str] = {}
     for item in pool:
-        story = story_of(item)
-        if story is None:
+        record = catalog_key(item)
+        key: tuple[str | int | None, ...] | None = ("catalog", *record) if record else None
+        if key is None:
+            story = story_of(item)
+            if story is not None:
+                key = ("repeat", *story)
+        if key is None:
             kept.append(item)
             continue
-        first = standing.get(story)
+        first = standing.get(key)
         if first is None:
-            standing[story] = item.item_id
+            standing[key] = item.item_id
             kept.append(item)
             continue
         merged[item.item_id] = first

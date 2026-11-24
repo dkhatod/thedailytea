@@ -6,8 +6,9 @@ from collections.abc import Mapping, Sequence
 
 from .columns import Item
 
-#: The block groups whose items print a feature's stream (page kit §5, §7.4).
-STREAM_GROUPS = ("body", "preview", "notice")
+#: The block groups whose items print a feature's stream (page kit §5, §7.4). A preview's
+#: tail states its time on the page, so it claims the feature even when its card did not fit.
+STREAM_GROUPS = ("body", "preview", "notice", "tail")
 
 
 def _feature_printed(item: Item) -> str | None:
@@ -16,14 +17,15 @@ def _feature_printed(item: Item) -> str | None:
     A body, preview or notice item is its own feature. A pairing line belongs to the feature
     it follows, so it counts that feature and never the paired item: a paired item is in the
     pairing group, and the edition's features must not outnumber the features it prints.
-    A note, a rundown row and a gap count no feature.
+    An ALSO line counts its principal, not the member whose words it sets. A note, a rundown
+    row and a gap count no feature.
     """
     if item.item_id is None or item.note_n is not None:
         return None
     key, _, owner = (item.group_id or "").partition(":")
     if key in STREAM_GROUPS:
         return item.item_id
-    if key == "pairing":
+    if key in ("pairing", "also"):
         return owner or None
     return None
 

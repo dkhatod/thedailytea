@@ -23,6 +23,7 @@ from app.curated.typeset import Cut
 from .blocks import Part, Slots
 from .columns import Item
 from .errors import FlowError
+from .fits import fit_words
 from .keyed import Keyed
 from .pieces import block_item, gap, item_words
 from .row import row as make_row
@@ -539,14 +540,11 @@ def _cut_title(
     keeps as many words as the cell holds on `TILE_TITLE_LINES` lines and states the cut, so
     the reader sees one tile, not two overlapping ones.
     """
-    words = str(values["item.title"]).split()
-    best: Item | None = None
-    while words:
-        cut = {**values, "item.title": " ".join([*words, "…"])}
-        item = block_item(
+    def render(written: str) -> Item:
+        return block_item(
             style,
             block,
-            cut,
+            {**values, "item.title": written},
             width,
             cuts,
             item=facts,
@@ -554,22 +552,9 @@ def _cut_title(
             group_id=f"rundown:desk:{desk_id}:{facts.item_id}",
             type_scale=type_scale,
         )
-        if _lines(item) <= TILE_TITLE_LINES:
-            best = item
-            break
-        words.pop()
-    if best is not None:
-        return best
-    return block_item(
-        style,
-        block,
-        {**values, "item.title": " ".join(str(values["item.title"]).split()[:2]) + "…"},
-        width,
-        cuts,
-        item=facts,
-        item_id=facts.item_id,
-        group_id=f"rundown:desk:{desk_id}:{facts.item_id}",
-        type_scale=type_scale,
+
+    return fit_words(
+        render, str(values["item.title"]), lambda item: _lines(item) <= TILE_TITLE_LINES
     )
 
 

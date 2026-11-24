@@ -20,7 +20,7 @@ from datetime import timedelta
 from app.curated.contracts.editorial import DeskPlan, EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.editor import edit
-from app.curated.editor.dedup import REPEAT_RULE
+from app.curated.editor.dedup import REPEAT_RULE, without_repeats
 from tests.curated_editor_fixtures import WHEN, edition, facts
 
 #: The live day's repeated entry, word for word (`live-2026-11-16-refetched`).
@@ -107,10 +107,15 @@ def test_one_title_with_two_different_summaries_prints_twice() -> None:
     assert _duplicates(plan) == []
 
 
-def test_the_same_story_from_two_sources_prints_twice() -> None:
-    plan = _paper(_story("a"), _story("b", source="src2"))
-    assert sorted(_printed(plan)) == ["a", "b"]
-    assert _duplicates(plan) == []
+def test_the_same_story_from_two_sources_is_not_a_duplicate_merge() -> None:
+    """Dedup keeps both: cross-source reports are stories, not source repeats."""
+    items = [_story("a"), _story("b", source="src2")]
+    kept, merged = without_repeats(items)
+    assert [item.item_id for item in kept] == ["a", "b"]
+    assert merged == {}
+    plan = _paper(*items)
+    assert len(_printed(plan)) == 1, "the story prints once, under its principal"
+    assert _duplicates(plan) == [], "no item was deleted as a source duplicate"
 
 
 def test_a_title_with_no_stated_summary_is_not_enough_to_merge() -> None:
