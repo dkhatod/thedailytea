@@ -247,11 +247,13 @@ def end_panel(
             )
         )
 
-        def back(rows: Sequence[Owned]) -> tuple[list[Part], list[Owner]]:
+        def back(
+            rows: Sequence[Owned], *, row_gap_px: int = 24
+        ) -> tuple[list[Part], list[Owner]]:
             return _stack_owned(
                 [
                     head,
-                    _glue_owned(rows, 24) if rows else [],
+                    _glue_owned(rows, row_gap_px) if rows else [],
                     _glue_owned(numbers, 48),
                     _glue_owned(coming, 48) if coming else [],
                     _glue_owned(name, 48),
@@ -264,10 +266,18 @@ def end_panel(
         # leaves the sheet and no count is dropped (owner decision 59, 25 November 2026). Only
         # a frame that has two columns can: a phone column cut to half its measure breaks a
         # host name inside a word, which reads as a fault, not as a name.
-        if len(frame.columns_px) > 1 and more and _used(parts) > room_px - close_px:
-            twin = _rundown_more(style, plan, column, cuts, frame, facts, columns=2)
-            if twin:
-                parts, owners = back(twin)
+        if more and _used(parts) > room_px - close_px:
+            if len(frame.columns_px) > 1:
+                twin = _rundown_more(style, plan, column, cuts, frame, facts, columns=2)
+                if twin:
+                    parts, owners = back(twin)
+            else:
+                # AD Keep2 (26 Nov): a one-column phone cannot set 19 host rows in two
+                # levels without breaking a name inside a word. It can close the 12 px
+                # gap above the rows, so the last row clears the folio instead of
+                # running through the paper's number. This is the same back form, not
+                # a new layout: only the space before the rows changes.
+                parts, owners = back(more, row_gap_px=12)
     else:
         parts, owners = _stack_owned(
             [
