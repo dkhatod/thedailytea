@@ -151,7 +151,9 @@ def folio(
     ADR §8: the folio prints the section's name, and the preset's name prints once, on the
     cover. So a body page's folio states its section (`section`), the cover's states the
     preset (`plan.label`), and the internal shape names (`Cover · sections`) never print:
-    they were the cover's own vocabulary, not the reader's.
+    they were the cover's own vocabulary, not the reader's. More5's back rooms (`More`,
+    `Colophon`) are their own rooms: flow passes that word as `section`, so the reader knows
+    where they are instead of reading the weekend's name on the back of the paper.
     """
     words = {
         **edition_words(style, plan),

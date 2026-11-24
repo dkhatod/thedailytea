@@ -64,17 +64,19 @@ def test_every_printed_number_names_its_ledger_key_and_its_items() -> None:
     style = load_style()
     pool = {i.item_id: i for i in (ITEM, SHORT)}
     page_plan = compose_plans(style=style, editorial=plan, facts=pool).page_plans["a4"]
+    # The plan carries the edition's ledger, and it is the authority the critic reads: the
+    # colophon is composed after the arrangement search, so its counts join the ledger then
+    # (`flow/book.py::_with_colophon`) and only the carried ledger holds them.
+    ledger = page_plan.ledger or plan.ledger
     numbered = [
         primitive for page in page_plan.pages for primitive in page.primitives if primitive.numbers
     ]
     assert numbered
     for primitive in numbered:
         for number in primitive.numbers:
-            assert number.key == "edition.sitting" or number.key in plan.ledger.numbers
+            assert number.key == "edition.sitting" or number.key in ledger.numbers
             authority = (
-                plan.ledger.sitting
-                if number.key == "edition.sitting"
-                else plan.ledger.numbers[number.key]
+                ledger.sitting if number.key == "edition.sitting" else ledger.numbers[number.key]
             )
             assert number.value == authority.value
             assert number.sitting_minutes == 60

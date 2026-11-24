@@ -8,11 +8,10 @@ the entry's `source_id` stays the one identity used for grouping and for the cri
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
 from app.curated.contracts.editorial import RundownMore
 from app.curated.contracts.facts import ItemFacts
-from app.curated.contracts.facts import printed_source_name as stated_source_name
 
 
 def printed_source_name(entry: RundownMore, facts: Mapping[str, ItemFacts]) -> str | None:
@@ -22,8 +21,29 @@ def printed_source_name(entry: RundownMore, facts: Mapping[str, ItemFacts]) -> s
     owner's label. The facts state which rule supplied the name, so no other component
     needs to guess whether a value is a publisher, a domain or a slug.
     """
-    for item_id in entry.item_ids:
-        item = facts.get(item_id)
-        if item is not None and (name := stated_source_name(item)):
-            return name
-    return None
+    return (
+        group_source_name(
+            [
+                item
+                for item in (facts.get(item_id) for item_id in entry.item_ids)
+                if item is not None
+            ]
+        )
+        or None
+    )
+
+
+def group_source_name(items: Sequence[ItemFacts]) -> str:
+    """The one name a source's group of rows prints, or none when the facts state none.
+
+    A group of rows speaks for one source, so it prints one name: the first name a source
+    stated (or, after Facts-keep lands, the plugin's own label). A host is provenance, never
+    a publisher: `domain` prints nothing here either (F1, owner decision of 23 November).
+    The owner's label for the feed (`hnrss`, `feeds`) is never a printed name. Two rows of one
+    source therefore cannot print two different names, and one source cannot open twice on a
+    page.
+    """
+    for item in items:
+        if item.source_name and item.source_name_kind not in ("omitted", "domain"):
+            return item.source_name
+    return ""

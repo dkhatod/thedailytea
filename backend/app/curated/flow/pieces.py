@@ -367,7 +367,9 @@ def item_words(
     }
 
 
-def printed_length(style: Style, plan: EditorialPlan, facts: ItemFacts) -> Keyed:
+def printed_length(
+    style: Style, plan: EditorialPlan, facts: ItemFacts, *, short: bool = False
+) -> Keyed:
     """An item's stated slot, priced by the settled ledger when it has one.
 
     A reading item's cost is the words this edition prints; the source's own length
@@ -375,7 +377,9 @@ def printed_length(style: Style, plan: EditorialPlan, facts: ItemFacts) -> Keyed
     its stated length (ADR amendment 10 §1).
 
     The words and their key come from one ledger value, so the piece never prints a
-    number that a later pass has to match to a key by parsing the text.
+    number that a later pass has to match to a key by parsing the text. `short` is the back
+    page's register — a list says `4 min`, where an article's head says `4 min read` — and
+    the number and its key are the same either way.
     """
     if facts.unrecoverable is not None:
         return length_label(style, facts, plan.ledger)  # the one short-entry rule
@@ -385,8 +389,22 @@ def printed_length(style: Style, plan: EditorialPlan, facts: ItemFacts) -> Keyed
     if ledger is not None and key in ledger.numbers and more in ledger.numbers:
         number = ledger.number(key)
         value = format_minutes(number.value)
-        return keyed(number, f"{value} min read") if value else Keyed("")
-    return length_label(style, facts, ledger)
+        if not value:
+            return Keyed("")
+        return keyed(number, f"{value} min" if short else f"{value} min read")
+    return _short_length(style, facts, ledger) if short else length_label(style, facts, ledger)
+
+
+def _short_length(style: Style, facts: ItemFacts, ledger: Ledger | None) -> Keyed:
+    """`4 min`: the same stated length without its unit clause, for a list's right column."""
+    if facts.length is None:
+        return Keyed("")
+    value = format_minutes(facts.length.value)
+    if not value:
+        return Keyed("")
+    words = style.labels.get("length.short", "{n} min")
+    number = ledger.numbers.get(_source_key(facts)) if ledger is not None else None
+    return keyed(number, words.replace("{n}", value))
 
 
 def short_entry_block(item: ItemFacts | None, block: str) -> str:

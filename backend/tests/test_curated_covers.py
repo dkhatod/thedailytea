@@ -327,35 +327,27 @@ def test_the_phone_quiet_lead_uses_its_own_type_step() -> None:
 # feature list and its page numbers; front_diff.py against 117f7149 shows moved words
 # and y/h fields (front-diff-stories7.json), not a geometry-only drift.
 UNTOUCHED_FRONT = {
-    # DK0463 follow-up Chrome5 (24 Nov): the owner's folio gap ruling moved the folio, and
-    # only the folio, on every front. Probes (evidence/merge, front prims before e7e931fa vs
-    # after this tree, a4 and phone, all four days): each front's 3 folio primitives move
-    # +12 px right and 12 px narrower, so the folio's ink clears the page edge. No words,
-    # pages, other primitives or geometry move; the words are byte-identical in both trees.
-    # Merged tree 23 Nov (6da2c33a + Stories7). Each cause names the text that moved, from
-    # probe_fronts/probe_front_text in evidence/merge/ (before = 6da2c33a, after = this tree):
-    # live/fullstory: the lead swaps (Deliver drones 3352b94f -> Whistleblower/OpenAI), the
-    # minutes line moves (31 3/4 -> 32; 33 -> 33 1/2), and NEWS PAGE 3 -> LONG READS PAGE 9/10,
-    # so Stories7's one-score-per-story grouping rearranges the chosen features.
-    # heavy/watching: the rundown count drops 9 -> 8 and 14 -> 13 (`6 features, 8 items`;
-    # `Watch grid . 13 to watch`), the short entry and story grouping leaving one item.
-    # Direction5 (25 Nov merge): the four long-read fronts move again and ONLY the minutes
-    # words move. Probes (evidence/merge/probe_front_direction5.py, ec217d3e vs this tree,
-    # both frames, four days): fullstory a4 32 -> 31 3/4 min, live a4 33 1/2 -> 33 1/4, and
-    # each cover's long-read row 9 1/4 -> 9 min read, so the contents' desk minute line
-    # follows (31 1/2 -> 31 1/4; 31 3/4 -> 31 1/2). Cause: Direction5's caption-as-paragraph
-    # collapse no longer prints a caption's words twice, so the measured reading time of the
-    # day falls by a quarter minute. Page numbers, page count, geometry and every other
-    # word are identical; heavy and watching are byte-identical (they hold no long read).
-    "fullstory-2026-11-16-desks/a4": "e86dc662be5818a3",  # 32 -> 31 3/4 min (caption collapse)
-    "fullstory-2026-11-16-desks/phone": "3bfc5e06196343d5",  # the same cause
-    "heavy-2026-11-14-desks/a4": "d266aae59d619337",  # rundown 9 -> 8 items
-    "heavy-2026-11-14-desks/phone": "ca57b26da33e9fbd",  # the same cause
-    "live-2026-11-16-desks/a4": "9e0b79cd547d5ebd",  # 33 1/2 -> 33 1/4 min (caption collapse)
-    "live-2026-11-16-desks/phone": "148580b9e0709c38",  # the same cause
-    "watching-2026-11-15-desks/a4": "24a4f884cdad950a",  # rundown 14 -> 13 to watch
-    "watching-2026-11-15-desks/phone": "c5eb33d7a368b9d4",  # the same cause
+    # Causes, measured on THIS merged tree (f293871e + More6), probe
+    # evidence/merge/probe_front_direction5.py, all eight fronts:
+    #   - Chrome5's folio gap (+12 px right, 12 px narrower) on every front;
+    #   - Stories7 grouping, Shapes7's own-aspect plates and Direction5's caption collapse, as
+    #     the earlier pins recorded (the live day's printed extent is 39 1/2 min, fullstory
+    #     36 1/4, and a long read's row reads 9 min);
+    #   - More6 (25 Nov merge): the desk detail line states More's OWN count and drops the
+    #     unprinted rest — `· 0 more` disappears, `· 174 more` becomes `· 17 in More`, watching
+    #     gains `· 1 in More`, and live's Feature row restates its minutes (1 1/2 -> 1 3/4).
+    #     No other primitive moves; every paper gains its More and colophon pages, so its page
+    #     count grows by 1-4 (the fronts themselves keep their 2 pages).
+    "fullstory-2026-11-16-desks/a4": "4930f5bd856a92c8",  # `· 0 more` drops (More6)
+    "fullstory-2026-11-16-desks/phone": "2f23294d5497f930",  # the same cause
+    "heavy-2026-11-14-desks/a4": "c1b70aadb7139d65",  # `· 0 more` drops, `· 1 in More`
+    "heavy-2026-11-14-desks/phone": "24f9a6f781fa893a",  # the same cause
+    "live-2026-11-16-desks/a4": "866aca7e93771900",  # `· 17 in More`, minutes restated
+    "live-2026-11-16-desks/phone": "9d8ba451370aaea4",  # the same cause
+    "watching-2026-11-15-desks/a4": "3e504177b669076e",  # `· 0 more` drops
+    "watching-2026-11-15-desks/phone": "8b507eb3ed96cb31",  # the same cause
 }
+
 
 
 @pytest.mark.skipif(not CORPUS.is_dir(), reason=_CORPUS_MARK)

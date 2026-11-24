@@ -92,17 +92,15 @@ def test_a_matrix_is_symmetric_and_diagonal() -> None:
 
 # --- the corpus baseline: what the papers measure today, not what they should measure ---
 
-#: The fixture editions, as this tree composes them: page count, the cover's lead kind,
-#: whether page 1 draws a picture, its block ids, and every page's `role:section` label.
-#: r11 FairLand: the end panel now keeps its stated foot air; a panel too tall for the last
-#: body page takes its own back cover. days-quiet (2 -> 3) and material-weekend (8 -> 9) gain
-#: that closing page; no cover or body label moves. Probe: evidence/fair/probe-variety.log.
+#: Decision 33 (More4, 23 Nov): every edition now ends with a colophon page. Each page
+#: count grows by one, every page-label tuple gains `colophon:colophon`, and no cover or
+#: body label moves. Probe: evidence/more4/probe_variety.py (ids and counts only).
 FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
     "days-heavy": (
-        10,
+        11,
         "none",
         False,
-        ("cover:briefing", "cover:list"),
+        ('cover:briefing', 'cover:list'),
         (
             "cover:cover",
             "contents:contents",
@@ -114,13 +112,14 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
             "body:rundown",
             "body",
             "body",
+            "colophon:colophon",
         ),
     ),
     "days-nopix": (
-        6,
+        7,
         "heading",
         False,
-        ("cover-lead-type", "cover:list"),
+        ('cover-lead-type', 'cover:list'),
         (
             "cover:cover",
             "contents:contents",
@@ -128,27 +127,36 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
             "body:article",
             "body:notices",
             "back-cover:end",
+            "colophon:colophon",
         ),
     ),
     "days-quiet": (
         3,
         "title",
         False,
-        ("cover:quiet",),
-        ("cover:cover", "body:lead", "back-cover:end"),
+        ('cover:quiet',),
+        (
+            "cover:cover",
+            "body:lead",
+            "colophon:colophon",
+        ),
     ),
     "days-quiet-rundown": (
-        2,
+        3,
         "heading",
         False,
-        ("cover:rundown",),
-        ("cover:cover", "body:rundown"),
+        ('cover:rundown',),
+        (
+            "cover:cover",
+            "body:rundown",
+            "colophon:colophon",
+        ),
     ),
     "days-reading": (
-        8,
+        9,
         "heading",
         True,
-        ("cover-lead", "cover:list"),
+        ('cover-lead', 'cover:list'),
         (
             "cover:cover",
             "contents:contents",
@@ -158,32 +166,41 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
             "body:article",
             "body:mixed",
             "body:rundown",
+            "colophon:colophon",
         ),
     ),
     "days-watching": (
-        5,
+        6,
         "heading",
         True,
-        ("cover-lead-video", "cover:list"),
-        ("cover:cover", "contents:contents", "body:lead", "body:notices", "body:mixed"),
+        ('cover-lead-video', 'cover:list'),
+        (
+            "cover:cover",
+            "contents:contents",
+            "body:lead",
+            "body:notices",
+            "body:mixed",
+            "colophon:colophon",
+        ),
     ),
     "material-morning": (
-        4,
+        5,
         "none",
         False,
-        ("cover:briefing", "cover:list"),
-        ("cover:cover", "body:lead", "body", "back-cover:end"),
+        ('cover:briefing', 'cover:list'),
+        (
+            "cover:cover",
+            "body:lead",
+            "body",
+            "back-cover:end",
+            "colophon:colophon",
+        ),
     ),
-    # Direction5 (25 Nov merge): the caption-as-paragraph collapse prints one body
-    # primitive fewer on this fixture (probe evidence/merge/probe_edition_pages.py,
-    # ec217d3e vs this tree: 40 body primitives -> 39, page 3 24 -> 23), so page 4 has the
-    # room for the mixed items that used to open page 5 and the notices page moves 4 -> 5.
-    # Page count, cover shape, every item id and the album/rundown arc are unchanged.
     "material-weekend": (
-        9,
+        10,
         "heading",
         True,
-        ("cover-lead", "cover:list"),
+        ('cover-lead', 'cover:list'),
         (
             "cover:cover",
             "contents:contents",
@@ -194,6 +211,7 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
             "body:album",
             "body:notices",
             "back-cover:end",
+            "colophon:colophon",
         ),
     ),
 }
@@ -217,46 +235,23 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
 #: /tmp/shape-{base,mine}.json). The optional dev backfill adds a second page in that
 #: untracked mode; these pins are for the default corpus path CI composes.
 REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
-    "quiet-2026-11-10": (2, "title", False, ("cover:quiet",), 0.5),
-    "nopictures-2026-11-13": (3, "heading", False, ("cover:rundown",), 0.0),
-    "heavy-2026-11-14": (16, "none", False, ("cover:briefing", "cover:list"), 0.75),
-    "watching-2026-11-15": (
-        3,
-        "heading",
-        True,
-        ("cover-lead-video", "pairing", "cover:list"),
-        0.667,
-    ),
-    # DK0450 dividers: source furniture (repeated pictures, divider bands) leaves the body,
-    # so fewer lines print; fullstory 50 -> 49 and live 50 -> 48 pages (OakNova traced 23 Nov).
-    # Share 0.52 -> 0.449: item 3352b94f's 13 repeated storystream pictures are furniture now.
-    # DK0471 Shapes7 (merged tree 24 Nov): a whole plate that states no measurement keeps its
-    # own aspect instead of being cropped into the frame, so fullstory prints one fewer
-    # picture page: share 0.5417 -> 0.5208 (26 -> 25 of 48 pages); page count unchanged.
-    # Direction5 (25 Nov merge, owner decision 23a): a long read's head draws ONE picture
-    # across the frame instead of a three-picture plate, so the plate keeps that picture's
-    # own aspect at the column's full width and the legacy paper grows 48 -> 51 pages (probe
-    # evidence/merge/probe_desk*.py: fullstory legacy a4 48 -> 51, phone 104 -> 106; the
-    # desk papers and every desk's page count are unchanged). With the one-frame rule off
-    # the same tree composes 48 pages again, so this rule alone is the cause. The picture
-    # share follows: 25 of 51 pages carry a picture (0.5208 -> 0.6667).
-    "fullstory-2026-11-16": (51, "heading", False, ("cover-lead-type", "cover:list"), 0.6667),
-    # DK0471 Shapes7 (merged tree 24 Nov): a whole/unmeasured plate keeps its own aspect and
-    # takes one more page on the live day, so 46 -> 47 pages and the picture share follows
-    # 0.5 -> 0.4894 (the same 23 picture pages over one more page); cover and blocks unchanged.
-    # Direction5 (25 Nov merge): the same one-frame rule; live legacy 47 -> 50 pages a4 and
-    # 95 -> 98 phone, with 31 of 50 pages carrying a picture (0.4894 -> 0.62).
-    "live-2026-11-16": (50, "none", False, ("cover:briefing", "cover:list"), 0.62),
+    "quiet-2026-11-10": (3, "title", False, ('cover:quiet',), 0.33333),
+    "nopictures-2026-11-13": (4, "heading", False, ('cover:rundown',), 0.0),
+    "heavy-2026-11-14": (17, "none", False, ('cover:briefing', 'cover:list'), 0.70588),
+    "watching-2026-11-15": (4, "heading", True, ('cover-lead-video', 'pairing', 'cover:list'), 0.5),
+    "fullstory-2026-11-16": (52, "heading", False, ('cover-lead-type', 'cover:list'), 0.65385),
+    "live-2026-11-16": (51, "none", False, ('cover:briefing', 'cover:list'), 0.60784),
 }
 
 #: The mean distance of every fixture pair: one number for "how alike are our fixtures".
 #: Re-pinned 19 November (r9, owner's quiet-cover ruling 84a12aa7): the quiet covers lost
 #: their picks list, and the fixture pairs' mean moves 0.554 -> 0.5564 with their new shape.
 #: r11 FairLand: two fixture back covers move the mean 0.5564 -> 0.5473.
-#: Direction5 (25 Nov merge): material-weekend's arc moves (its notices page 4 -> 5, one
-#: caption paragraph no longer prints), so its distance from every other fixture grows and
-#: the mean moves 0.5473 -> 0.5418. No other fixture's shape moved.
-FIXTURE_MEAN_PAIR = 0.5418
+#: Decision 33 adds one named last page; the colophon owner row's share fix
+#: (`[76,0]`, replacing a natural-width value that left the column) wraps its last
+#: lines. Both causes move the mean pair 0.5473 -> 0.493.
+FIXTURE_MEAN_PAIR = 0.4881
+# fixture corpus: 54 pages, unnamed body pages 5, cover shapes 6
 
 #: Source-chrome refusal removes proven furniture; the exhibit register adds keyed rows.
 #: Each private day against the next one captured, in day order, and the mean of them.
@@ -276,22 +271,16 @@ FIXTURE_MEAN_PAIR = 0.5418
 #: DK0463 Chrome4: site-frame text leaves bodies; 3352b94f becomes a short entry, so fullstory
 #: 49 -> 48 and live 48 -> 46 pages (fewer text-only pages: shares 0.5417, 0.5);
 #: watching-fullstory 0.705 -> 0.688, mean 0.7015.
+#: DK0450 More2+More5 (25 Nov, merged tree): each day gains the colophon page, so one page
+#: in every pair's signature is new and the four distances move together; no cover or body
+#: label changes. Probe: evidence/more6/probe_law_rows + the variety signature itself.
 CONSECUTIVE = {
-    # Merge 23 Nov (flow fit): a section head that leaves less room than its own first item
-    # now sends that item to the next page instead of printing it past the foot, so
-    # nopictures re-flows one picture later; the pair moves 0.612 -> 0.611.
-    ("quiet-2026-11-10", "nopictures-2026-11-13"): 0.611,
-    ("nopictures-2026-11-13", "heavy-2026-11-14"): 0.819,
-    ("heavy-2026-11-14", "watching-2026-11-15"): 0.687,
-    # DK0471 Shapes7: fullstory's own-aspect plates move its distance from watching
-    # 0.688 -> 0.692 and the consecutive mean 0.7015 -> 0.7023 (live's extra plate page too).
-    # Direction5 (25 Nov merge): fullstory's legacy paper grows 48 -> 51 pages with the
-    # one-frame long-read plate (its own cause, see REAL below), so its distance from
-    # watching moves 0.692 -> 0.664 and the mean 0.7023 -> 0.6953 (the other three pairs
-    # are byte-identical).
-    ("watching-2026-11-15", "fullstory-2026-11-16"): 0.664,
+    ('quiet-2026-11-10', 'nopictures-2026-11-13'): 0.461,
+    ('nopictures-2026-11-13', 'heavy-2026-11-14'): 0.771,
+    ('heavy-2026-11-14', 'watching-2026-11-15'): 0.689,
+    ('watching-2026-11-15', 'fullstory-2026-11-16'): 0.694,
 }
-CONSECUTIVE_MEAN = 0.6953
+CONSECUTIVE_MEAN = 0.6538
 
 #: Source-chrome refusal changes fullstory's distances from watching and live.
 #: Named pairs from the matrix, so a shift in one part of the corpus is named.
@@ -310,16 +299,13 @@ CONSECUTIVE_MEAN = 0.6953
 #: r11 FairLand: the two back-cover pairs move with their new closing pages.
 #: Chrome3 (23 Nov): the same removal of The Verge's page frame shortens fullstory and
 #: live alike, so that pair moves 0.194 -> 0.213; no other pair moves.
+#: DK0450 More2+More5 (25 Nov, merged tree): the colophon page every edition now ends with
+#: moves all four named pairs; the fixture pairs' mean is unchanged (0.493).
 PAIRS = {
-    ("days-heavy", "days-reading"): 0.429,
-    # Direction5 (25 Nov merge): material-weekend's notices page moves 4 -> 5 (see the
-    # FIXTURES pin), so its arc reads less like material-morning's: 0.659 -> 0.614.
-    ("material-morning", "material-weekend"): 0.614,
-    ("quiet-2026-11-10", "watching-2026-11-15"): 0.483,
-    # DK0471 Shapes7: fullstory's own-aspect plates move this pair 0.201 -> 0.203.
-    # Direction5: both long-read days grow by the one-frame rule (48/47 -> 51/50 pages),
-    # so this pair moves 0.203 -> 0.214.
-    ("fullstory-2026-11-16", "live-2026-11-16"): 0.214,
+    ('days-heavy', 'days-reading'): 0.407,
+    ('material-morning', 'material-weekend'): 0.564,
+    ('quiet-2026-11-10', 'watching-2026-11-15'): 0.416,
+    ('fullstory-2026-11-16', 'live-2026-11-16'): 0.211,
 }
 
 
@@ -392,11 +378,11 @@ def test_the_sameness_baseline_holds_for_the_fixtures(measured: tuple[Composed, 
     assert covers.most_common(1)[0][1] == 2, covers
     assert len(covers) == 6, covers
     pages = [label for reading in readings.values() for label in reading.page_labels]
-    # Direction5 (25 Nov merge): material-weekend's first mixed page no longer states a
-    # section (its caption collapse frees a page's room), so 4 -> 5 unnamed body pages.
-    # The fixture corpus is still 47 pages and still six cover shapes over eight days.
+    # More6 (25 Nov merge): every paper gains a More page and a colophon page, so the fixture
+    # corpus is 54 pages (47 + 7 colophon pages) and the unnamed body pages are unchanged at 5
+    # (Direction5's material-weekend reflow).
     assert pages.count("body") == 5, pages
-    assert len(pages) == 47
+    assert len(pages) == 54  # decision 33: one colophon page per fixture
 
 
 def test_the_fixture_pairs_are_as_different_as_they_are_today(

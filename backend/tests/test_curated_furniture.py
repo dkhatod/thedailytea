@@ -49,6 +49,13 @@ if TYPE_CHECKING:
     from app.curated.flow.furniture.covers import CoverName
 
 STYLE = load_style()
+
+
+def _is_mark(primitive) -> bool:
+    """Decision 34: the tombstone is a drawn rule box whose `alt` names the sign."""
+    return primitive.alt == END_MARK
+
+
 FRAME = STYLE.frames[0]
 
 CUTS = cuts_for(STYLE)
@@ -406,17 +413,13 @@ def test_the_edition_closes_on_the_end_mark() -> None:
     for frame in STYLE.frames:
         for room in (600, (end.min_stack_px or 0) + 1, 10):
             panel = end_panel(STYLE, _plan(), load_facts(), CUTS, frame, room_px=room)
-            marks = [
-                part
-                for part in panel.primitives
-                if part.lines and " ".join(line.text for line in part.lines) == END_MARK
-            ]
+            marks = [part for part in panel.primitives if _is_mark(part)]
             assert len(marks) == 1, f"{frame.frame_id} {panel.form}: {len(marks)} marks"
             mark = marks[0]
             rows = [part for part in panel.primitives if part.lines and part is not mark]
             floor = max(part.y_px + part.h_px for part in rows)
             assert mark.y_px >= floor + END_MARK_GAP_PX, f"{frame.frame_id} {panel.form}"
-            ink = max(line.width_px for line in mark.lines)
+            ink = mark.w_px
             centre = mark.x_px + ink / 2
             assert abs(centre - (frame.margin_left_px + frame.content_px / 2)) <= 1, panel.form
             assert mark.y_px + mark.h_px <= frame.height_px, f"{frame.frame_id} {panel.form}"
@@ -711,11 +714,7 @@ def _close_height(panel: Panel) -> int:
     close at the page's foot (DK0414), so the band's own room is the panel's height less its
     body's deepest line: the field and the mark together, exact to the pixel.
     """
-    mark = [
-        part
-        for part in panel.primitives
-        if part.lines and " ".join(line.text for line in part.lines) == END_MARK
-    ]
+    mark = [part for part in panel.primitives if _is_mark(part)]
     if not mark:
         return 0
     drawn = [part for part in panel.primitives if part not in mark]

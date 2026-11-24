@@ -17,9 +17,13 @@ from app.curated.contracts.page_plan import Page
 from app.curated.flow import compose
 from app.curated.flow.book import cuts_for
 from app.curated.flow.furniture.contents import contents_pages
+from app.curated.flow.furniture.end import END_MARK
 from app.curated.flow.furniture.head import inset
 from app.curated.styles import load_style
 
+#: F5 (23 Nov): the end mark is a glyph, not "- 30 -". The five literal pins below now
+#: follow END_MARK: a reader read "- 30 -" as a second folio beside the page's number.
+#: Decision 34 makes it a drawn rule box, so the pins find the mark by `alt`, not by text.
 STYLE = load_style()
 CUTS = cuts_for(STYLE)
 
@@ -42,6 +46,23 @@ def _days():
 
 def _frame(frame_id: str):
     return next(one for one in STYLE.frames if one.frame_id == frame_id)
+
+
+def _closing_page(pages: list[Page]) -> Page:
+    """The page that closes the edition: the one that carries the printer's mark.
+
+    DK0455 and owner Q4 (23 Nov): More is the true last page and the mark and goodbye travel
+    to its foot. The old pin used `pages[-1]`, then the fit record; neither names the ending
+    once the mark moves. The mark does, so the pin follows it and stays honest when there is
+    no More (the mark then stays on the end panel).
+    """
+    for page in reversed(pages):
+        if any(p.alt == END_MARK for p in page.primitives):
+            return page
+    for page in reversed(pages):
+        if any(move.code.startswith("fit.end_panel") for move in page.fit):
+            return page
+    return pages[-1]
 
 
 def _ink_spans(page: Page) -> list[tuple[int, int]]:
@@ -117,19 +138,13 @@ def test_the_end_mark_stands_at_the_page_s_foot_with_its_field_stated(frame_id: 
         if name != HEAVY:
             continue
         composed = compose(style=STYLE, plan=plan, facts=by_id, frame_id=frame_id)
-        last = composed.pages[-1]
+        last = _closing_page(composed.pages)  # DK0455: More is now the last page
         # The close uses the foot of the page it prints on. A panel too tall for the last
         # body page takes its own back cover, whose inset has a different foot.
         box = inset(STYLE, frame, "back-cover" if last.role == "back-cover" else "body")
         if last.role == "back-cover":
             assert any(move.code == "fit.end_panel_takes_its_own_page" for move in last.fit)
-        mark = next(
-            primitive
-            for primitive in last.primitives
-            if primitive.type == "text"
-            and primitive.lines
-            and " ".join(line.text for line in primitive.lines).strip() == "- 30 -"
-        )
+        mark = next(primitive for primitive in last.primitives if primitive.alt == END_MARK)
         air = box.bottom_px - (mark.y_px + mark.h_px)
         if not 40 <= air <= 96:
             failures.append(f"{name}/{frame_id}: mark air {air}px")
@@ -186,7 +201,12 @@ def test_the_station_composes_the_close_from_its_stated_schedule() -> None:
         assert review._station_goodbye(plan) == "See you Tuesday. The desks open at 06:30."
         frame = review._frame_bundle(STYLE, plan, by_id, CUTS, "a4")
         assert frame["plan"] is not None, frame["refusal"]
-        last = frame["plan"]["pages"][-1]
+        # DK0455 + owner Q4: the mark is on More, the true last page.
+        last = next(
+            page
+            for page in reversed(frame["plan"]["pages"])
+            if any(one.get("alt") == END_MARK for one in page.get("primitives", []))
+        )
         said = [
             " ".join(line["text"] for line in one["lines"])
             for one in last["primitives"]
@@ -207,7 +227,7 @@ def test_the_end_page_prints_the_goodbye_above_the_mark_with_its_field(frame_id:
         if name != HEAVY:
             continue
         composed = compose(style=STYLE, plan=plan, facts=by_id, frame_id=frame_id, goodbye=sentence)
-        last = composed.pages[-1]
+        last = _closing_page(composed.pages)  # DK0455: More is now the last page
         box = inset(STYLE, frame, "back-cover" if last.role == "back-cover" else "body")
         words = [
             (primitive, " ".join(line.text for line in primitive.lines))
@@ -215,7 +235,7 @@ def test_the_end_page_prints_the_goodbye_above_the_mark_with_its_field(frame_id:
             if primitive.type == "text" and primitive.lines
         ]
         good = next((one for one, text in words if text.strip() == sentence), None)
-        mark = next((one for one, text in words if text.strip() == "- 30 -"), None)
+        mark = next((p for p in last.primitives if p.alt == END_MARK), None)
         assert good is not None, [text for _one, text in words]
         assert mark is not None
         assert good.y_px < mark.y_px, "the sentence looks forward, above the mark"
@@ -240,11 +260,12 @@ def test_the_end_page_prints_no_goodbye_when_the_schedule_is_silent(frame_id: st
     for name, plan, by_id in _days():
         if name != HEAVY:
             continue
-        last = compose(style=STYLE, plan=plan, facts=by_id, frame_id=frame_id).pages[-1]
+        # DK0455: More is now the last page; the close is the page that states the mark.
+        last = _closing_page(compose(style=STYLE, plan=plan, facts=by_id, frame_id=frame_id).pages)
         texts = " ".join(
             " ".join(line.text for line in primitive.lines)
             for primitive in last.primitives
             if primitive.type == "text" and primitive.lines
         )
         assert "See you" not in texts and "desks open" not in texts
-        assert "- 30 -" in texts
+        assert any(p.alt == END_MARK for p in last.primitives)

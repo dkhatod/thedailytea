@@ -113,11 +113,13 @@ class Panel:
     field_px: int = 0
 
 
-#: The mark a finished edition prints under its last row: the printer's "- 30 -".
+#: The mark a finished edition prints under its last row: a printer's tombstone.
 #:
 #: It is furniture, not content: no item owns it, and every edition in every style closes on
-#: it (DK0411). The dash is the ASCII hyphen: the mark is a printer's sign, not prose.
-END_MARK = "- 30 -"
+#: it (DK0411). Owner decision 34: "■", not "- 30 -" (a second folio) and not "‡". The
+#: shipped faces have no U+25A0; a tombstone is a drawn form, like a print shop's rule
+#: box, sized from the style's cap height. No font binary or glyph finding is involved.
+END_MARK = "■"
 
 #: The room the mark keeps above itself, so it never touches the panel's last row: three
 #: body lines of air, the least the page kit gives two blocks that must read apart (§9).
@@ -129,29 +131,27 @@ END_MARK_GAP_PX = 36
 END_FOOT_AIR_PX = 48
 
 
-def _mark(style: Style, frame: Frame, width: int, cuts: Mapping[str, Cut]) -> list:
-    """The end mark, centred on the panel's measure (page kit §7.6).
+def _mark(style: Style, frame: Frame, width: int, cuts: Mapping[str, Cut]) -> list[Part]:
+    """The tombstone, centred on the panel's measure (page kit §7.6).
 
-    The line takes the paper's folio type (`foot`), which is the style's furniture line: a
-    small, quiet label that names no item. Its two other slots are empty, so the block draws
-    the mark alone, and its ink is centred in the measure the panel stands in: the primitive
-    states no `center`, so the x is the middle less half the drawn line.
+    A printer sets a tombstone as a box of ink, not as a character: the style's cap height
+    sizes it, the reader draws it as a rule, and the plan names it with `alt`. It never
+    enters the line breaker, so no face is asked for a glyph it does not ship.
     """
-    parts = render(
-        style,
-        "foot",
-        {"paper.name": END_MARK, "page.n": "", "edition.label": ""},
-        width,
-        cuts,
-        type_scale=frame.type_scale,
+    del cuts, frame  # the mark is drawn from the token, not measured from a cut
+    size = style.tokens.cap_height_px
+    part = Part(
+        type="rule",
+        role="rule",
+        tone="ink",
+        cut=style.fonts[style.types["body"].cut].metrics_id,
+        size_px=size,
+        line_px=size,
+        w_px=size,
+        height_px=size,
+        alt=END_MARK,
     )
-    out: list = []
-    for part in parts:
-        if not part.lines:
-            continue
-        ink = max(line.width_px for line in part.lines)
-        out.append(replace(part, x_px=max((width - ink) // 2, 0), w_px=ink))
-    return out
+    return [replace(part, x_px=max((width - size) // 2, 0))]
 
 
 #: One part and the owner the plan knows it by. Remainder rows carry the source id from

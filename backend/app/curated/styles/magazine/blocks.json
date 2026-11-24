@@ -3030,6 +3030,377 @@
           "text": "{also.more}"
         }
       ]
+    },
+    "more-head": {
+      "needs": [],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "row",
+              "shares": [
+                0,
+                "fit"
+              ],
+              "gap_px": 16,
+              "children": [
+                {
+                  "type": "text",
+                  "style": "more-title",
+                  "text": "More"
+                },
+                {
+                  "type": "text",
+                  "style": "more-figure",
+                  "text": "{more.figure}",
+                  "align": "right"
+                }
+              ]
+            },
+            {
+              "type": "rule",
+              "glue": {
+                "min_px": 9,
+                "ideal_px": 9,
+                "max_px": 9
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "more-row": {
+      "needs": [
+        "title"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "row",
+              "shares": [
+                0,
+                52
+              ],
+              "gap_px": 10,
+              "children": [
+                {
+                  "type": "text",
+                  "style": "more-row-title",
+                  "text": "{item.title}"
+                },
+                {
+                  "type": "text",
+                  "style": "more-row-meta",
+                  "text": "{item.length}",
+                  "align": "right",
+                  "tone": "soft"
+                }
+              ]
+            },
+            {
+              "type": "rule",
+              "glue": {
+                "min_px": 5,
+                "ideal_px": 5,
+                "max_px": 5
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "more-desk": {
+      "needs": [],
+      "primitives": [
+        {
+          "type": "row",
+          "shares": [
+            0,
+            48
+          ],
+          "gap_px": 10,
+          "children": [
+            {
+              "type": "text",
+              "style": "more-desk",
+              "text": "{desk.name}"
+            },
+            {
+              "type": "text",
+              "style": "more-desk-count",
+              "text": "{desk.count}",
+              "align": "right",
+              "tone": "soft"
+            }
+          ]
+        }
+      ]
+    },
+    "more-source": {
+      "needs": [],
+      "primitives": [
+        {
+          "type": "row",
+          "shares": [
+            0,
+            34
+          ],
+          "gap_px": 10,
+          "children": [
+            {
+              "type": "text",
+              "style": "more-source",
+              "text": "{source.name}",
+              "tone": "soft"
+            },
+            {
+              "type": "text",
+              "style": "more-source-count",
+              "text": "{source.count}",
+              "align": "right",
+              "tone": "soft"
+            }
+          ]
+        }
+      ]
+    },
+    "more-source-continued": {
+      "needs": [],
+      "primitives": [
+        {
+          "type": "row",
+          "shares": [
+            0,
+            84
+          ],
+          "gap_px": 10,
+          "children": [
+            {
+              "type": "text",
+              "style": "more-source",
+              "text": "{source.name}",
+              "tone": "soft"
+            },
+            {
+              "type": "text",
+              "style": "more-source-count",
+              "text": "{source.count}",
+              "align": "right",
+              "tone": "soft"
+            }
+          ]
+        }
+      ]
+    },
+    "more-colophon": {
+      "needs": [],
+      "primitives": [
+        {
+          "type": "text",
+          "style": "more-link",
+          "text": "{more.colophon}"
+        }
+      ]
+    },
+    "colophon-head": {
+      "needs": [],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "row",
+              "shares": [
+                0,
+                "fit"
+              ],
+              "gap_px": 14,
+              "children": [
+                {
+                  "type": "text",
+                  "style": "colophon-title",
+                  "text": "{colophon.title}"
+                },
+                {
+                  "type": "text",
+                  "style": "colophon-label",
+                  "text": "{edition.label}",
+                  "align": "right"
+                }
+              ]
+            },
+            {
+              "type": "rule",
+              "glue": {
+                "min_px": 9,
+                "ideal_px": 9,
+                "max_px": 9
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "colophon-lede": {
+      "needs": [],
+      "primitives": [
+        {
+          "type": "text",
+          "style": "colophon-lede",
+          "text": "{colophon.lead}"
+        }
+      ]
+    },
+    "colophon-section": {
+      "needs": [],
+      "primitives": [
+        {
+          "type": "text",
+          "style": "colophon-section",
+          "text": "{section.name}",
+          "glue": {
+            "min_px": 12,
+            "ideal_px": 14,
+            "max_px": 14
+          }
+        }
+      ]
+    },
+    "colophon-rule-row": {
+      "needs": [],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "row",
+              "shares": [
+                0,
+                "fit"
+              ],
+              "gap_px": 10,
+              "children": [
+                {
+                  "type": "text",
+                  "style": "colophon-row",
+                  "text": "{row.label}"
+                },
+                {
+                  "type": "text",
+                  "style": "colophon-value",
+                  "text": "{row.value}",
+                  "align": "right",
+                  "tone": "soft"
+                }
+              ]
+            },
+            {
+              "type": "rule",
+              "glue": {
+                "min_px": 5,
+                "ideal_px": 5,
+                "max_px": 5
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "colophon-reason": {
+      "needs": [],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "row",
+              "shares": [
+                "fit",
+                0
+              ],
+              "gap_px": 10,
+              "children": [
+                {
+                  "type": "text",
+                  "style": "colophon-label",
+                  "text": "{reason.name}"
+                },
+                {
+                  "type": "text",
+                  "style": "colophon-value",
+                  "text": "{reason.sentence}"
+                }
+              ]
+            },
+            {
+              "type": "rule",
+              "glue": {
+                "min_px": 5,
+                "ideal_px": 5,
+                "max_px": 5
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "colophon-note": {
+      "needs": [],
+      "primitives": [
+        {
+          "type": "text",
+          "style": "colophon-note",
+          "text": "{colophon.note}",
+          "glue": {
+            "min_px": 8,
+            "ideal_px": 8,
+            "max_px": 8
+          }
+        }
+      ]
+    },
+    "colophon-chain": {
+      "needs": [],
+      "primitives": [
+        {
+          "type": "row",
+          "shares": [
+            76,
+            0
+          ],
+          "gap_px": 9,
+          "children": [
+            {
+              "type": "text",
+              "style": "colophon-code",
+              "text": "{chain.owner}"
+            },
+            {
+              "type": "text",
+              "style": "colophon-row",
+              "text": "{chain.did}"
+            }
+          ]
+        }
+      ]
+    },
+    "colophon-back": {
+      "needs": [],
+      "primitives": [
+        {
+          "type": "text",
+          "style": "colophon-label",
+          "text": "{colophon.back}",
+          "glue": {
+            "min_px": 12,
+            "ideal_px": 12,
+            "max_px": 12
+          }
+        }
+      ]
     }
   },
   "body_blocks": {

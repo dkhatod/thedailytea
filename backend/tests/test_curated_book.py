@@ -102,9 +102,7 @@ def test_a_frame_scales_the_text_faces_and_the_display_faces() -> None:
     scaled = base.model_copy(
         update={
             "fonts": families,
-            "frames": [
-                phone.model_copy(update={"type_scale": TypeScale(text=0.93, display=0.75)})
-            ],
+            "frames": [phone.model_copy(update={"type_scale": TypeScale(text=0.93, display=0.75)})],
         }
     )
     scale = scaled.frames[0].type_scale
@@ -114,9 +112,7 @@ def test_a_frame_scales_the_text_faces_and_the_display_faces() -> None:
         parts = render(
             scaled,
             "lead-head",
-            BlockContext(
-                values=item_words(scaled, item), item=item, type_scale=type_scale
-            ),
+            BlockContext(values=item_words(scaled, item), item=item, type_scale=type_scale),
             phone.content_px,
             {font.metrics_id: load_cut(font.metrics_id) for font in scaled.fonts.values()},
         )
@@ -199,11 +195,14 @@ def test_a_printed_page_number_is_the_page_the_item_prints_on(edition: str) -> N
 
 
 def test_the_end_panel_closes_the_last_page() -> None:
-    """§7.6: the panel ends the edition, on the last page or on a stock back cover."""
-    last = plan().pages[-1]
-    assert _has_panel(last), "the end panel is not on the edition's last page"
-    if last.section == "end":
-        assert last.stock is True, "a back cover is on the stock colour"
+    """§7.6: the panel ends the body, on its last page or on a stock back cover.
+
+    Decision 33 re-pins this by the panel's fit record: the colophon follows as the
+    edition's last page, so a page index no longer names the closing page.
+    """
+    page = next(page for page in reversed(plan().pages) if _has_panel(page))
+    if page.section == "end":
+        assert page.stock is True, "a back cover is on the stock colour"
 
 
 def test_the_panel_never_stands_in_less_room_than_it_needs() -> None:
@@ -213,7 +212,8 @@ def test_the_panel_never_stands_in_less_room_than_it_needs() -> None:
     the one thing a panel may never do: the smallest form and then the back cover are the ways
     out, and the record says which was taken.
     """
-    for record in _panel_records(plan().pages[-1]):
+    page = next(page for page in reversed(plan().pages) if _panel_records(page))
+    for record in _panel_records(page):
         assert record.params["panel_px"] <= record.params["room_px"], record
 
 
@@ -293,15 +293,14 @@ def test_a_body_page_prints_its_running_head_and_every_page_its_folio() -> None:
         assert str(page.n) in " ".join(line.text for p in foot for line in p.lines)
         assert all(p.item_id is None for p in foot), "the folio prints no item"
         band = [p for p in page.primitives if p.role == "label" and p.y_px < frame().margin_top_px]
-        if page.role == "cover":
-            assert not band, "the cover's masthead is its head"
+        if page.role in ("cover", "colophon"):
+            # Decision 33: the colophon is the paper's last page and draws its own head.
+            assert not band, f"the {page.role}'s own head is in its body"
             continue
         assert band, f"page {page.n} prints no running head"
         assert all(p.item_id is None for p in band), "the head prints no item"
         rule = next(
-            p
-            for p in page.primitives
-            if p.type == "rule" and p.y_px < frame().margin_top_px
+            p for p in page.primitives if p.type == "rule" and p.y_px < frame().margin_top_px
         )
         assert rule.y_px + rule.h_px + 15 == frame().margin_top_px, "the flow starts under it"
 
@@ -344,9 +343,7 @@ def test_the_back_cover_is_a_page_with_no_running_head_of_its_own() -> None:
     assert back.role == "back-cover"
     assert back.stock
     assert inset(style(), frame(), back.role).bottom_px > bottom()
-    band = [
-        p for p in back.primitives if p.role == "label" and p.y_px < frame().margin_top_px
-    ]
+    band = [p for p in back.primitives if p.role == "label" and p.y_px < frame().margin_top_px]
     assert not band, "the back cover prints no running head"
 
 

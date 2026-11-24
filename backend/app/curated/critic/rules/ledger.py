@@ -19,10 +19,13 @@ from app.curated.contracts.common import Reason
 from .base import Context, RuleRow
 
 #: A figure followed by a minute word is a printed number even if it lost its key.
-MINUTE_TEXT = re.compile(r"(?<![\d.])(\d+(?:\.\d+)?)\s*min\b", re.I)
+#: The figure can be a typographic fraction, printed alone (`¾ min`) or after a whole
+#: (`33½ min`): `format_minutes` prints the ledger's quarter-minutes that way, so a
+#: pattern that read only ASCII digits could not see the paper's own minute figures.
+MINUTE_TEXT = re.compile(r"(?<![\d.¼½¾])(\d+(?:\.\d+)?[¼½¾]?|[¼½¾])\s*min\b", re.I)
 
 #: A minute word with no figure in front of it: a slot the builder left empty.
-WORDLESS_MINUTE = re.compile(r"(?<![\d.\w])min\b", re.I)
+WORDLESS_MINUTE = re.compile(r"(?<![\d.\w¼½¾])min\b", re.I)
 
 #: A count a furniture page prints: a figure and the noun it counts.
 COUNT_TEXT = re.compile(
@@ -32,6 +35,17 @@ COUNT_TEXT = re.compile(
 
 #: The nouns that take a plural form: a count of one must never print one of these.
 PLURAL_NOUNS = frozenset({"stories", "items", "features", "briefs", "desks", "videos", "episodes"})
+
+
+#: The fraction glyphs `format_minutes` prints, and the value each one states.
+FRACTIONS = {"¼": 0.25, "½": 0.5, "¾": 0.75}
+
+
+def _printed_value(token: str) -> float:
+    """A printed minute token as its value: `¾` is 0.75 and `33½` is 33.5."""
+    if token and token[-1] in FRACTIONS:
+        return float(token[:-1] or 0) + FRACTIONS[token[-1]]
+    return float(token)
 
 
 def number_disagrees(ctx: Context) -> list[RuleRow]:
@@ -81,7 +95,7 @@ def number_disagrees(ctx: Context) -> list[RuleRow]:
                 token = match.group(1)
                 if token in minutes:
                     continue
-                rows.append(_unkeyed(float(token), page.n))
+                rows.append(_unkeyed(_printed_value(token), page.n))
             if _item_words(primitive):
                 # A title's digits are the source's words, not the edition's figures.
                 continue

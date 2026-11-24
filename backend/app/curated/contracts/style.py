@@ -203,6 +203,13 @@ class Tokens(CuratedModel):
     colours: dict[str, HexColour] = Field(default_factory=dict)
     spacing_px: list[Px] = Field(min_length=1)
     floor_px: Px = Field(default=11, description="Nothing a reader reads is smaller.")
+    cap_height_px: Px = Field(
+        default=11,
+        description=(
+            "The body face's cap height: the size of a drawn printer's mark, which is a "
+            "rule box rather than a glyph (owner ruling, 23 November)."
+        ),
+    )
 
 
 class Glue(CuratedModel):

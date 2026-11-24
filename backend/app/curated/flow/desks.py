@@ -139,7 +139,9 @@ def detail(
         _label(style, key, default)
         .replace("{n}", str(count))
         .replace("{minutes}", minutes)
-        .replace("{left}", str(left if left is not None else ""))
+        # More's own count is added after the back page is cut (More5's restated_details):
+        # one phrase, one owner, so the template states the slot and this pass empties it.
+        .replace("{in_more}", "")
     )
     numbers: list[str] = [f"desk.{desk.desk_id}.held"]
     if desk.format in ("feature", "briefing"):

@@ -206,7 +206,18 @@ def slack(ctx: Context) -> list[RuleRow]:
         if page.air:
             continue
         if last:
-            if measured > TOLERANCE_PX:
+            # The colophon is the paper's last page (decision 33) and its foot is a
+            # composed field, not the end panel's. It states that field in its fit
+            # record; a page that claims a field the ink does not show still fails.
+            stated = [
+                move.params.get("field_px") for move in page.fit if move.code == "fit.colophon_page"
+            ]
+            declared = (
+                len(stated) == 1
+                and isinstance(stated[0], int)
+                and abs(stated[0] - measured) <= SLACK_RECORD_TOLERANCE_PX
+            )
+            if measured > TOLERANCE_PX and not declared:
                 rows.append(_row("slack.last_page", page.n, measured=measured))
         elif measured > limit:
             rows.append(_row("slack.over_limit", page.n, measured=measured, limit_px=limit))

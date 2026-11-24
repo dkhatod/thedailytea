@@ -381,6 +381,101 @@
       "cut": "newsreader-400-opsz16",
       "size_px": 14,
       "line_px": 20
+    },
+    "more-title": {
+      "cut": "fraunces-600-opsz44",
+      "size_px": 30,
+      "line_px": 34
+    },
+    "more-figure": {
+      "cut": "newsreader-600-opsz16",
+      "size_px": 12,
+      "line_px": 17,
+      "caps": true,
+      "tracking_px": 1.1
+    },
+    "more-desk": {
+      "cut": "fraunces-600-opsz44",
+      "size_px": 18,
+      "line_px": 22
+    },
+    "more-desk-count": {
+      "cut": "newsreader-400-opsz16",
+      "size_px": 12,
+      "line_px": 18
+    },
+    "more-source": {
+      "cut": "newsreader-600-opsz16",
+      "size_px": 12,
+      "line_px": 17,
+      "caps": true,
+      "tracking_px": 0.7
+    },
+    "more-source-count": {
+      "cut": "newsreader-400-opsz16",
+      "size_px": 12,
+      "line_px": 17
+    },
+    "more-row-title": {
+      "cut": "newsreader-400-opsz16",
+      "size_px": 14,
+      "line_px": 17
+    },
+    "more-row-meta": {
+      "cut": "newsreader-400-opsz16",
+      "size_px": 12,
+      "line_px": 17
+    },
+    "more-link": {
+      "cut": "newsreader-600-opsz16",
+      "size_px": 12,
+      "line_px": 17,
+      "caps": true,
+      "tracking_px": 0.7
+    },
+    "colophon-title": {
+      "cut": "fraunces-600-opsz44",
+      "size_px": 26,
+      "line_px": 30
+    },
+    "colophon-lede": {
+      "cut": "fraunces-400-opsz44",
+      "size_px": 19,
+      "line_px": 25
+    },
+    "colophon-section": {
+      "cut": "fraunces-600-opsz44",
+      "size_px": 15,
+      "line_px": 19
+    },
+    "colophon-label": {
+      "cut": "newsreader-600-opsz16",
+      "size_px": 12,
+      "line_px": 17,
+      "caps": true,
+      "tracking_px": 1.0
+    },
+    "colophon-row": {
+      "cut": "newsreader-400-opsz16",
+      "size_px": 13,
+      "line_px": 18
+    },
+    "colophon-value": {
+      "cut": "newsreader-400-opsz16",
+      "size_px": 12,
+      "line_px": 17
+    },
+    "colophon-code": {
+      "cut": "newsreader-600-opsz16",
+      "size_px": 12,
+      "line_px": 17,
+      "caps": true,
+      "tracking_px": 0.8
+    },
+    "colophon-note": {
+      "cut": "newsreader-400-opsz16",
+      "size_px": 12,
+      "line_px": 16
     }
   },
   "tokens": {
@@ -403,6 +498,7 @@
       24,
       48
     ],
-    "floor_px": 11
+    "floor_px": 11,
+    "cap_height_px": 11
   }
 }

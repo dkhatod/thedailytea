@@ -124,7 +124,7 @@ def _part_primitive(part: Part, item: Item | _NoItem, x_px: int, y_px: int, w_px
             **common,
         )
     if part.type == "rule":
-        return Primitive(type="rule", role="rule", **common)
+        return Primitive(type="rule", role="rule", alt=part.alt, **common)
     if part.type == "marks":
         return Primitive(
             type="marks",
@@ -154,6 +154,7 @@ def _part_primitive(part: Part, item: Item | _NoItem, x_px: int, y_px: int, w_px
         tracking_px=part.tracking_px,
         lines=list(part.lines),
         align=part.align,
+        alt=part.alt,
         **common,
     )
 

@@ -42,6 +42,12 @@ def test_the_rundown_s_remainder_prints_on_a_real_day() -> None:
             ),
             entry.source_name,
         )
+        if not printed or (facts[entry.item_ids[0]].source_name_kind == "domain"
+                           if entry.item_ids and entry.item_ids[0] in facts else False):
+            # More5 (25 Nov merge) states F1 in `group_source_name`: a host is provenance,
+            # never a publisher, so a group whose only name is a domain prints no row at all.
+            # The item stays reachable on the More page; the panel just names no host.
+            continue
         assert f"{printed}, {entry.count} more" in text, printed
         if printed == entry.source_name:
             assert f"rundown:more:{entry.source_id}" in groups, entry.source_id

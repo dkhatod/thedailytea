@@ -11,21 +11,27 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 
-from app.curated.contracts.common import FitCode, Reason
+from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts, Picture
-from app.curated.contracts.page_plan import Page, PagePlan, Primitive
+from app.curated.contracts.page_plan import Page, PagePlan, Primitive, PrimitiveRef
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut, load_cut
 
+from .desk_more_count import restated_details
 from .desks import desk_page, has_still
 from .errors import FlowError
-from .findings import glyph_findings, layout_findings
-from .furniture import contents_pages, cover_holds_pairing, cover_page, end_panel
+from .findings import layout_findings
+from .furniture import contents_pages, cover_holds_pairing, cover_page
+from .furniture.closing import close as close_pages
+from .furniture.closing import panel_reserve
+from .furniture.colophon import colophon_pages
 from .furniture.contents import contents_page_count
 from .furniture.covers import choose_cover, family_reason, is_quiet_day, lead_family
-from .furniture.end import END_FOOT_AIR_PX, Panel
-from .furniture.head import folio, head, inset
+from .furniture.head import folio, head
+from .furniture.more import more_pages, move_close, point_cue
+from .glyphs import glyph_findings
+from .more_entries import collect_more, ledger_with, printed_ids, spilled_from
 from .pieces import length_label, pictures_of, src_key
 from .plan import Edition, page_plan
 from .pour import pour
@@ -95,7 +101,7 @@ def compose(
                 goodbye=goodbye,
             )
 
-        return arrange.choose(
+        chosen = arrange.choose(
             style=style,
             plan=plan,
             facts=facts,
@@ -106,6 +112,7 @@ def compose(
             cost=_cost,
             judge=judge,
         )
+        return _with_colophon(style, plan, facts, tables, frame, chosen)
     best: tuple[float, float, PagePlan] | None = None
     for step in steps:
         composed = _compose_at(style, plan, facts, tables, frame, step, goodbye=goodbye)
@@ -114,7 +121,54 @@ def compose(
             best = (cost, step, composed)
     if best is None:  # pragma: no cover - `steps` is never empty
         raise FlowError("the style names no scale to compose the edition at")
-    return best[2]
+    return _with_colophon(style, plan, facts, tables, frame, best[2])
+
+
+def _with_colophon(
+    style: Style,
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    cuts: Mapping[str, Cut],
+    frame: Frame,
+    composed: PagePlan,
+) -> PagePlan:
+    """Append the colophon once, after the arrangement search has chosen its paper.
+
+    A candidate is judged on its body; the last page adds no arrangement choice and no
+    cost. Composing it once, on the winner, is what keeps the search's memory bounded.
+    """
+    last = composed.pages[-1].n
+    colophon, figures = colophon_pages(
+        style,
+        plan,
+        facts,
+        frame,
+        cuts,
+        findings=composed.findings,
+        printed=printed_ids(*composed.pages),
+        more_page=last,
+        first=last + 1,
+    )
+    colophon = [_furnished(style, plan, facts, cuts, frame, page) for page in colophon]
+    pages = [*composed.pages, *colophon]
+    order = [
+        *composed.reading_order,
+        *(
+            PrimitiveRef(page_n=page.n, index=index)
+            for page in colophon
+            for index in range(len(page.primitives))
+        ),
+    ]
+    # Every count the last page prints reads the edition's ledger, never its own words
+    # (ADR-0088 amendment 10 §1); the page's figures join it here, additively. An edition
+    # that keeps no ledger keeps none: a ledger holding only the colophon's counts would
+    # tell the critic that every other figure on the paper is unauthorised.
+    ledger = composed.ledger
+    if ledger is not None and ledger.numbers:
+        ledger = ledger_with(ledger, list(figures))
+    return composed.model_copy(
+        update={"pages": pages, "reading_order": order, "ledger": ledger}
+    )
 
 
 def _compose_at(
@@ -178,7 +232,7 @@ def _compose_at(
         cuts=tables,
         edition=_edition(plan, style),
         offset=offset,
-        reserve_px=_panel_reserve(style, plan, facts, tables, frame),
+        reserve_px=panel_reserve(style, plan, facts, tables, frame),
     )
     body = list(poured.pages)
     pages = _page_of(body)
@@ -216,19 +270,46 @@ def _compose_at(
                 desk_pages=desk_pages(plan, pages),
             )
         )
-    body = _close(style, plan, facts, tables, frame, body, goodbye=goodbye)
+    body = close_pages(style, plan, facts, tables, frame, body, goodbye=goodbye)
+    # More is the last page: it reads the counts the fronts returned after the pour and names
+    # the strongest leftovers the paper did not print. Nothing here mutates the plan.
+    spilled = spilled_from(built)
+    owed = collect_more(
+        plan,
+        facts,
+        plan.ledger,
+        printed=printed_ids(*front, *body),
+        spilled=spilled,
+        frame_id=frame.frame_id,
+        style=style,
+        stories=getattr(plan, "stories", ()),
+    )
+    back_first = len(front) + len(body) + 1
+    more = more_pages(style, plan, facts, owed, frame, tables, first=back_first)
+    if more:
+        # More's foot names the page the colophon will take. The colophon is appended
+        # once on the winning paper, after this candidate search has finished.
+        more = point_cue(more, more[-1].n + 1, tables)
+        # One ending: the mark and goodbye travel to the last page of More (owner Q4).
+        body, closing = move_close(body, more[-1], frame)
+        body.extend([*more[:-1], closing])
+    ledger = ledger_with(plan.ledger, [*spilled.values(), *owed.counts])
+    # The back page is the owner of `more.desk.<id>`; only now can the front and the
+    # desk heads state how many of that desk's rows it really prints (decision 9).
+    restated = restated_details([*front, *body], style, ledger, tables)
+    front, body = restated[: len(front)], restated[len(front) :]
     body = [_furnished(style, plan, facts, tables, frame, page) for page in body]
     front = [_furnished(style, plan, facts, tables, frame, page) for page in front]
     edition = _edition(plan, style)
-    composed = page_plan(style, frame, [*front, *body], edition, plan.ledger)
+    composed = page_plan(style, frame, [*front, *body], edition, ledger)
     findings = [
         *picture_reasons,
         *glyph_findings(built),
+        *owed.reasons,
         *layout_findings(built),
         *poured.crowns,
     ]
-    # The Look's lead family shapes the cover chooser; when it did, the plan says so
-    # (`cover.family` or `cover.family_fallback`), never in prose (§2.10).
+    # The Look's lead family shaped the cover chooser; the plan says so as a reason (§2.10).
     family = family_reason(style, plan, facts)
     if family is not None:
         findings.append(family)
@@ -312,9 +393,6 @@ RUNDOWN = "_rundown"
 #: The section a page of the rundown reports, which is how the contents finds it.
 RUNDOWN_SECTION = "rundown"
 
-#: The role the back cover's content box is named by (page kit §7.7).
-BACK_COVER = "back-cover"
-
 
 def _opener_picture(
     plan: EditorialPlan, facts: Mapping[str, ItemFacts]
@@ -387,138 +465,6 @@ def _page_of(body: Sequence[Page]) -> dict[str, int]:
     return pages
 
 
-def _close(
-    style: Style,
-    plan: EditorialPlan,
-    facts: Mapping[str, ItemFacts],
-    cuts: Mapping[str, Cut],
-    frame: Frame,
-    body: list[Page],
-    *,
-    goodbye: str = "",
-) -> list[Page]:
-    """The end panel: on the room the last page leaves, or on a stock page of its own (§7.6).
-
-    The pour kept the band's room back on the pages it filled, so a page can only fall short
-    of the panel when the last section ends in it. When even the band does not fit there, the
-    panel takes the back cover, as `flow.js` does.
-    """
-    if not body:
-        return body
-    last = body[-1]
-    space = style.tokens.spacing_px[2]
-    room = max(bottom(frame) - _deepest(last) - space, 0)
-    panel = _panel_that_fits(style, plan, facts, cuts, frame, room, goodbye=goodbye)
-    if panel is None:
-        return _back_cover(style, plan, facts, cuts, frame, body, goodbye=goodbye)
-    # The panel is written from the frame's top edge, so move it to where it stands.
-    top = _deepest(last) + space - _top(frame)
-    body[-1] = last.model_copy(
-        update={
-            "primitives": [*last.primitives, *_shift(panel.primitives, top)],
-            "slack_px": 0,
-            "fit": [
-                *last.fit,
-                FitCode(
-                    step=5,
-                    code="fit.end_panel_closes_the_page",
-                    params={"room_px": room, "form": panel.form, "panel_px": panel.height_px},
-                ),
-                *(
-                    [
-                        FitCode(
-                            step=5,
-                            code="fit.end_field",
-                            params={"field_px": panel.field_px},
-                        )
-                    ]
-                    if panel.field_px
-                    else []
-                ),
-            ],
-        }
-    )
-    return body
-
-
-def _panel_that_fits(
-    style: Style,
-    plan: EditorialPlan,
-    facts: Mapping[str, ItemFacts],
-    cuts: Mapping[str, Cut],
-    frame: Frame,
-    room: int,
-    *,
-    goodbye: str = "",
-) -> Panel | None:
-    """The panel that stands in the room the last page leaves, or None for the back cover.
-
-    `flow.js` measures the panel and compares it with the room; a style states the room each
-    form needs, so the smallest form is tried when the allowed one is taller (a panel 200 px
-    over the foot is not something a reader should ever see).
-    """
-    for ask in (room, _least_room(style)):
-        panel = end_panel(style, plan, facts, cuts, frame, room_px=ask, goodbye=goodbye)
-        # The mark stands at the panel's foot: a panel that fills the room leaves only a few
-        # pixels of air (7 px on Fair's a4 live day), so a taller one takes the back cover.
-        if panel.height_px <= room - END_FOOT_AIR_PX:
-            return panel
-    return None
-
-
-def _back_cover(
-    style: Style,
-    plan: EditorialPlan,
-    facts: Mapping[str, ItemFacts],
-    cuts: Mapping[str, Cut],
-    frame: Frame,
-    body: list[Page],
-    *,
-    goodbye: str = "",
-) -> list[Page]:
-    """The panel on a page of its own, in the box a page with no running head may use.
-
-    It prints on the stock colour, starts where the cover starts and runs to the cover's foot:
-    a back cover is the cover's twin (page kit §7.6, §7.7).
-    """
-    box = inset(style, frame, BACK_COVER)
-    panel = end_panel(style, plan, facts, cuts, frame, room_px=box.height_px, goodbye=goodbye)
-    return [
-        *body,
-        Page(
-            n=body[-1].n + 1,
-            role="back-cover",
-            section="end",
-            stock=True,
-            air=True,
-            slack_px=0,
-            fit=[
-                FitCode(
-                    step=5,
-                    code="fit.end_panel_takes_its_own_page",
-                    params={
-                        "room_px": box.height_px,
-                        "form": panel.form,
-                        "panel_px": panel.height_px,
-                    },
-                ),
-                *(
-                    [
-                        FitCode(
-                            step=5,
-                            code="fit.end_field",
-                            params={"field_px": panel.field_px},
-                        )
-                    ]
-                    if panel.field_px
-                    else []
-                ),
-            ],
-            primitives=_shift(panel.primitives, box.top_px - _top(frame)),
-        ),
-    ]
-
-
 #: The group the running head prints under. A page's head is furniture of the page, not the
 #: head of the first piece that stands under it: named, so the judge reads it as its own small
 #: piece instead of widening the first cell of the page to the whole measure (that widening
@@ -543,7 +489,9 @@ def _furnished(
     """
     above: list[Primitive] = []
     section = _section_name(style, plan, page) if page.role == "body" else ""
-    if page.role == "body":
+    # More and the colophon draw their own heads in their own bodies: a second running
+    # head printed the page's name twice (More5's r11 self-review of the first More shot).
+    if page.role == "body" and page.section not in ("more", "colophon"):
         above = [
             one.model_copy(update={"group_id": RUNNING_HEAD_GROUP})
             for one in head(
@@ -555,8 +503,17 @@ def _furnished(
                 cuts=cuts,
             )
         ]
+    # The back page is its own room: its folio names it, where a body page names the
+    # preset (ADR §8: the cover states the preset, and the internal shape names never print).
+    room = {"more": "More", "colophon": "Colophon"}.get(page.section, "")
     below = folio(
-        style, plan, frame, page.n, cuts=cuts, section=section, cover=page.role == "cover"
+        style,
+        plan,
+        frame,
+        page.n,
+        cuts=cuts,
+        section=room or section,
+        cover=page.role == "cover",
     )
     return page.model_copy(update={"primitives": [*above, *page.primitives, *below]})
 
@@ -571,6 +528,8 @@ def _section_name(style: Style, plan: EditorialPlan, page: Page) -> str:
     A paper that prints desks names the desk instead (plan §8.0): a page prints rows of the
     desk it belongs to, and its running head says the section's own name, never "The rundown".
     """
+    if page.section == "more":
+        return "More"
     desk = _desk_of(plan, page)
     if desk is not None:
         return desk
@@ -612,50 +571,3 @@ def _section_label(
         return ""
     item = facts.get(page.feats[0])
     return str(length_label(style, item, plan.ledger)) if item is not None else ""
-
-
-def _panel_reserve(
-    style: Style,
-    plan: EditorialPlan,
-    facts: Mapping[str, ItemFacts],
-    cuts: Mapping[str, Cut],
-    frame: Frame,
-) -> int:
-    """The room the last section's pages hold back for the end panel (§7.6).
-
-    `flow.js` measures the panel in its two page-closing forms and keeps the room of the
-    smaller, plus the 24 px the panel stands under: `reserve = endH + 24`. A style that
-    states the band's least room but no forms' heights still gets that room held back, so a
-    book written before the panel had forms composes.
-    """
-    end = style.pages.end
-    heights = [
-        end_panel(style, plan, facts, cuts, frame, room_px=room).height_px
-        for form, room in (("band", end.min_band_px), ("stack", end.min_stack_px))
-        if form in end.forms and room is not None
-    ]
-    least = min(heights) if heights else _least_room(style)
-    return least + style.tokens.spacing_px[2]
-
-
-def _least_room(style: Style) -> int:
-    """The least room the end panel needs: the band's own minimum, or none at all (§7.6)."""
-    return style.pages.end.min_band_px or 0
-
-
-def _shift(primitives: Sequence[Primitive], dy: int) -> list[Primitive]:
-    """The same primitives, moved down the page."""
-    return [primitive.model_copy(update={"y_px": primitive.y_px + dy}) for primitive in primitives]
-
-
-def _deepest(page: Page) -> int:
-    return max((primitive.y_px + primitive.h_px for primitive in page.primitives), default=0)
-
-
-def _top(frame: Frame) -> int:
-    return frame.margin_top_px
-
-
-def bottom(frame: Frame) -> int:
-    """The foot of the flow, where a page's content may end."""
-    return frame.height_px - frame.margin_bottom_px

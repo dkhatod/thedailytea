@@ -6,6 +6,7 @@ every line, so a text primitive carries its lines and the reader breaks nothing
 needs no style (§2.10). Fit records, page numbers, note numbers and page
 references are stored here, never derived at draw time.
 """
+
 from __future__ import annotations
 
 from typing import Annotated, Literal, Self
@@ -44,8 +45,7 @@ PrimitiveRole = Literal[
 
 #: The parts of an edition that are whole pages rather than sections (page kit §5).
 #: `back-cover` is the end panel's own page when it cannot close the last body page (§7.6).
-PageRole = Literal["cover", "contents", "body", "back-cover"]
-
+PageRole = Literal["cover", "contents", "body", "back-cover", "colophon"]
 
 
 class Provenance(CuratedModel):
@@ -232,7 +232,8 @@ class Primitive(CuratedModel):
         prints_lines = self.type in ("text", "rows")
         if prints_lines != bool(self.lines):
             raise ValueError(
-                f"a {self.type} primitive must carry lines" if prints_lines
+                f"a {self.type} primitive must carry lines"
+                if prints_lines
                 else f"a {self.type} primitive cannot carry lines"
             )
         if self.type == "text" and self.cut is None:

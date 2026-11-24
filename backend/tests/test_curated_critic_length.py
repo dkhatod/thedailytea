@@ -10,6 +10,19 @@ def test_length_checks_printed_words_against_sitting() -> None:
     assert world_of([page(1, [huge])]).codes('length') == ['length.over_sitting']
 
 
+def test_the_back_and_the_colophon_are_not_priced_into_the_sitting() -> None:
+    """Decision 43 and ADR-0088 am.10 §2: the sitting buys the front, not the back.
+
+    More's rows and the paper's own record are not the reader's minutes, so their words
+    cannot make an edition over the sitting it states.
+    """
+    huge = text(LEFT, TOP, words='word ' * 100000)
+    front = page(1, [text(LEFT, TOP, words='word ' * 100)])
+    for role, section in (("body", "more"), ("colophon", "colophon")):
+        behind = page(2, [huge], role=role, section=section)
+        assert world_of([front, behind]).codes('length') == [], section
+
+
 def test_picture_must_not_sit_left_of_its_title() -> None:
     from tests.test_curated_critic_fixture import picture
 
