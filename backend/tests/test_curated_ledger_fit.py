@@ -43,7 +43,9 @@ def test_printed_costs_are_the_settled_costs_at_every_fit_step(
     page_plan = plans.page_plans["a4"]
     ledger = page_plan.ledger
     assert ledger is not None
-    expected = (4 + paragraphs * 119) / ledger.words_per_minute
+    # The fixture's head prints no item-owned words on the page, so the settled
+    # atom holds only the body lines the paper set (the shared counter's rule).
+    expected = paragraphs * 119 / ledger.words_per_minute
     assert ledger.number("item.fit-i1.printed").value == pytest.approx(expected)
     # Cause of the re-pin: the edition figure is the floor of THIS frame's atoms,
     # never a second estimate held from the editor (amendment 12).

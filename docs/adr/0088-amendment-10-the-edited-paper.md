@@ -37,6 +37,11 @@ freely, and a long paper that prints whole articles for readers who print.
 
 ### 1. One ledger for every number
 
+> **Superseded by amendment 12** for the ownership of reading minutes: the editor's
+> reservation is no longer the printed figure. Every frame settles its own figure from
+> the words that frame printed; the one counter is `contracts.minutes.printed_words_by_item`.
+> The ledger rule for counts and keys below still stands.
+
 The editor builds one `EditionLedger` for each plan. Every count and every minute that
 prints — on the cover, the contents, a desk head, a piece, the end page — reads the ledger.
 Nothing else computes a printed number.

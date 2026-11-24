@@ -92,13 +92,15 @@ def _select_desks(
     desk_cap = sitting * 3 // 5
     chosen = [lead]
     spent = dict.fromkeys(DESK_IDS, 0)
-    # Every item owns its headline and line when the paper prints it, as a feature or
-    # as a row. Reserve that price BEFORE seating whole reads: without it a 60-minute
-    # feature could take the whole sitting and leave no room for the words it prints.
-    row_words = sum(
-        printed_words(item, "notice", preview_paragraphs) for item in edition.pool
-    )
-    spent[ROW_RESERVE] = floor_quarter(row_words / words_per_minute)
+    # A full-article setting can seat one read for the whole sitting; the paper still
+    # has to print that item's own headline and line (and every row's). Reserve that
+    # price BEFORE seating so the seat cannot consume words the page must print.
+    # The auto and preview settings already cap a seat, so they keep their cast.
+    if edition.preset.articles == "full":
+        row_words = sum(
+            printed_words(item, "notice", preview_paragraphs) for item in edition.pool
+        )
+        spent[ROW_RESERVE] = floor_quarter(row_words / words_per_minute)
     spent[lead_desk] = read_cost(
         lead.item,
         lead.mode,

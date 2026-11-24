@@ -97,7 +97,7 @@ FRONT_INDEX_GROUPS = (
     "note:",
     "numbers:",
     "cover-sections-display",
-    "tail:",
+    "tail",
 )
 
 

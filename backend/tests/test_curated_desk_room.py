@@ -189,8 +189,11 @@ def test_every_captured_desk_paper_keeps_its_room() -> None:
     assert days, "the corpus holds no desk paper"
     failures: list[str] = []
     for name, plan, _pool in days:
-        if plan.extent.read + plan.extent.watch + plan.extent.listen == 0:
-            failures.append(f"{name}: states no extent at all")
+        # DK0401's fault was a paper with no ledger figure at all. A thin day may
+        # now state 0 minutes (amendment 12 floors a sub-quarter cost), so the
+        # invariant is the keyed figure, not a non-zero sum.
+        if plan.ledger is None or "edition.read" not in plan.ledger.numbers:
+            failures.append(f"{name}: no edition.read key")
             continue
         sitting = SITTING_MINUTES[plan.inputs.preset.time]
         # Truth6 (24 Nov): the row's printed price is reserved BEFORE seating full

@@ -361,7 +361,8 @@ def reader_view_words(facts: ItemFacts, ledger: Ledger | None = None) -> Keyed:
         return Keyed("")
     minutes = reader_view_minutes(number.value)
     if minutes < 1:
-        return Keyed("")
+        # The line keeps its place at the foot of the opening, but states no figure.
+        return Keyed("Continues in the reader view.")
     return keyed(number, f"{minutes} min more in Reader View")
 
 
