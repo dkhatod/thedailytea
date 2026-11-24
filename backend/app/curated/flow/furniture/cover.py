@@ -20,7 +20,7 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
 from ..block_layout import height_of
-from ..blocks import Part, aspect_of
+from ..blocks import Part
 from ..desks import has_still
 from ..keyed import Keyed
 from ..pairing import pairing_items
@@ -31,6 +31,7 @@ from .covers import (
     CoverLayout,
     choose_cover,
     lead_family,
+    picture_block,
 )
 from .desk_contents import quiet_sentence
 from .head import PageBox, cover_box
@@ -65,6 +66,7 @@ def cover_page(
     refs: Mapping[str, int] | None = None,
     pairing_on_cover: bool = False,
     drawn: set[str] | None = None,
+    picture_reasons: list[Reason] | None = None,
 ) -> Page:
     """The cover: the lead once, every other feature with its page, and the minutes (§5).
 
@@ -247,7 +249,7 @@ def cover_page(
             params={"frame": frame.frame_id, "display": "row"},
         )
     picture, kept, keep_end, finding = _fitted(
-        style, lead, cuts, frame, room, [head, body, pairing, more], lines, tail
+        style, lead, cuts, frame, room, [head, body, pairing, more], lines, tail, picture_reasons
     )
     # The page never prints past its box: the fitter chooses the picture's width from an
     # arithmetic of its own, so the *stacked* height is checked and the end line, then a list
@@ -562,6 +564,7 @@ def _fitted(
     fixed: list[list[Part]],
     lines: list[list[Part]],
     tail: list[Part],
+    picture_reasons: list[Reason] | None = None,
 ) -> tuple[list[Part], list[list[Part]], bool, Reason | None]:
     """What the cover prints when its room is short: the picture, the list, and the end line.
 
@@ -573,7 +576,7 @@ def _fitted(
     """
     if lead is None or lead.picture is None:
         return _fit_lines([], fixed, lines, tail, room)
-    block = _picture_block(style, lead)
+    block, choice = _picture_block(style, lead)
     ideal = render(style, block, {}, frame.content_px, cuts, item=lead, type_scale=frame.type_scale)
     if not ideal:
         return _fit_lines([], fixed, lines, tail, room)
@@ -581,6 +584,8 @@ def _fitted(
     floor_px = _floor(style, lead, ideal[0].w_px)
     need = height_of(stack([*fixed, *lines, tail]))
     avail = room - need
+    if picture_reasons is not None:
+        picture_reasons.append(choice)
     if avail >= ideal[0].height_px:
         return ideal, lines, True, None
     width = max(floor_px, min(ideal[0].w_px, int(avail / shrink)))
@@ -656,20 +661,9 @@ def _fit_lines(
     )
 
 
-def _picture_block(style: Style, lead: ItemFacts) -> str:
-    """The cover's picture block: a picture taller than it is wide does not span the page.
-
-    magazine.html's `coverPage`: `cw = ratio > 1 ? 240 : 646`, and `.cover-art .art` fills
-    85 % of that. The choice is the picture's own shape, so it is a rule of the page, not a
-    number a hand sets — and the shape is `blocks.aspect_of`'s answer, so the cover reads a
-    stated aspect, a measured pixel size and the style's row for the kind the way the flow does.
-    """
-    picture = lead.picture
-    if picture is not None:
-        across, down = (int(side) for side in aspect_of(style, picture).split(":"))
-        if down > across:
-            return "cover-picture-portrait"
-    return "cover-picture"
+def _picture_block(style: Style, lead: ItemFacts) -> tuple[str, Reason]:
+    """The cover's picture block and its choice reason, from the picture's own shape."""
+    return picture_block(style, lead)
 
 
 def _fitted_lines(fixed: list[list[Part]], lines: list[list[Part]], room: int) -> list[list[Part]]:

@@ -1,0 +1,126 @@
+"""The crop budget over the open corpus: every picture primitive, every page, both frames.
+
+The invariant DK0471 states (phase-1 §6): a photograph loses at most `CROP_BUDGET` of either
+axis, and a whole picture loses nothing. This test reads the composed plans' picture
+primitives and the shape fact each item carries, so it cannot pass by reading a model field
+that is supposed to produce the frame: the box is the primitive's own `w_px`/`h_px`.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from app.curated.contracts.facts import Picture
+from app.curated.dev.review import build_real_bundles, real_day_plans
+from app.curated.flow.picture_frame import CROP_BUDGET, aspect_and_source, crop_spent
+from app.curated.styles import load_style
+
+CROP_FLOOR = 0.01  # integer rounding in a frame of a few hundred pixels
+
+#: The legacy paper still crops a picture its facts cannot measure (DK0471 phase-1 §6).
+#: Pre-existing at the lane's base 788135a5 (28 unmeasured crops, evidence/shapes7/report.md);
+#: the merged tree prints more unmeasured pictures on the same day, so it names 35 unmeasured
+#: crops and 8 frames over budget — every one of them on the legacy fullstory-2026-11-16 paper,
+#: none on a `*-desks` paper. Owner: the shapes facts / legacy flow lane (the legacy paper
+#: retires after r11), not a re-pin: the law is right and the flow must meet it. `strict=True`
+#: so the marker fails the day the fix lands and whoever fixes it must delete the marker.
+LEGACY_UNMEASURED_CROP = (
+    "known debt: the legacy paper crops unmeasured pictures (28 at 788135a5; 35 unmeasured "
+    "crops + 8 over-budget frames on the merged tree, all on fullstory-2026-11-16 legacy)"
+)
+
+
+def _pictures() -> dict[str, Picture]:
+    """Every picture the day's pools state, by address: the facts behind the primitives."""
+    out: dict[str, Picture] = {}
+    for _name, _plan, pool in real_day_plans():
+        for item in pool:
+            pictures = [
+                item.picture,
+                *(block.picture for block in item.body if block.kind == "image"),
+            ]
+            for picture in pictures:
+                if picture is not None and picture.url:
+                    out[picture.url] = picture
+    return out
+
+
+@pytest.mark.xfail(strict=True, reason=LEGACY_UNMEASURED_CROP)
+def test_the_open_corpus_keeps_every_picture_inside_the_crop_budget() -> None:
+    bundles = build_real_bundles()
+    if not bundles:
+        pytest.skip("the captured corpus is not in this checkout")
+    pictures = _pictures()
+    over: list[tuple[str, int, str, float]] = []
+    unknown = 0
+    drawn = 0
+    unsized = 0
+    for name, bundle in bundles.items():
+        for frame in bundle["frames"]:
+            plan = frame["plan"]
+            if not plan:
+                continue
+            for page in plan["pages"]:
+                for part in page["primitives"]:
+                    if part.get("type") != "picture":
+                        continue
+                    picture = pictures.get(part.get("src") or "")
+                    if picture is None:
+                        unknown += 1
+                        continue
+                    if picture.shape is None or picture.shape.aspect is None:
+                        # No stated size: the frame takes the style's row for the kind, and
+                        # there is no aspect to compare. Counted, never called cropped.
+                        unsized += 1
+                        continue
+                    drawn += 1
+                    spent = crop_spent(picture, part["w_px"], part["h_px"])
+                    whole = picture.shape.whole or picture.shape.unmeasured
+                    allowed = CROP_FLOOR if whole else CROP_BUDGET
+                    if spent > allowed:
+                        over.append((name, page["n"], picture.url or "", round(spent, 4)))
+    # Every drawn picture must be found in the facts: an unmatched address would skip a frame.
+    assert unknown == 0, f"{unknown} picture primitives had no shape fact"
+    assert drawn > 0
+    assert over == [], f"{len(over)} frames crop past budget: {over[:20]}"
+
+
+@pytest.mark.xfail(strict=True, reason=LEGACY_UNMEASURED_CROP)
+def test_every_drawn_picture_states_a_crop_and_unmeasured_art_is_never_cropped() -> None:
+    """A probe cannot claim 0% crop for a picture whose aspect it never read.
+
+    Reading the printed primitive, not the shape model: an unmeasured picture must be
+    framed at the aspect the composer actually used, so a hidden crop cannot hide behind
+    a missing number. Ids only in any failure message (corpus privacy).
+    """
+    bundles = build_real_bundles()
+    if not bundles:
+        pytest.skip("the captured corpus is not in this checkout")
+    style = load_style()
+    pictures = _pictures()
+    without_crop: list[tuple[str, int, str, str]] = []
+    unmeasured_crop: list[tuple[str, int, str, float]] = []
+    seen_unmeasured = 0
+    for name, bundle in bundles.items():
+        for frame in bundle["frames"]:
+            for page in frame["plan"]["pages"]:
+                for part in page["primitives"]:
+                    if part.get("type") != "picture":
+                        continue
+                    picture = pictures.get(part.get("src") or "")
+                    if picture is None:
+                        continue
+                    _aspect, source = aspect_and_source(style, picture)
+                    spent = crop_spent(picture, part["w_px"], part["h_px"], style)
+                    if source == "unknown":
+                        without_crop.append((name, page["n"], part.get("item_id") or "", source))
+                    shape = picture.shape
+                    if shape is not None and shape.unmeasured:
+                        seen_unmeasured += 1
+                        if spent > CROP_FLOOR:
+                            unmeasured_crop.append(
+                                (name, page["n"], part.get("item_id") or "", spent)
+                            )
+    assert without_crop == [], f"{len(without_crop)} pictures have no crop: {without_crop[:10]}"
+    assert seen_unmeasured > 0, "the corpus must include unmeasured art; this test would be vacuous"
+    assert unmeasured_crop == [], f"{len(unmeasured_crop)} unmeasured crops: {unmeasured_crop[:10]}"

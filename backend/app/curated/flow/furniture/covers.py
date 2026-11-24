@@ -24,8 +24,9 @@ from typing import Literal
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
-from app.curated.contracts.facts import ItemFacts, can_dominate
+from app.curated.contracts.facts import ItemFacts, PictureBand, can_dominate
 from app.curated.contracts.style import Style
+from app.curated.flow.blocks import aspect_of
 from app.curated.flow.desks import has_still
 
 #: A day that prints this many items or fewer is a quiet day: there is little to promise,
@@ -252,3 +253,45 @@ def _can_dominate(lead: ItemFacts) -> bool:
     type cover instead (the owner's rule, 17 November).
     """
     return lead.picture is not None and has_still(lead) and can_dominate(lead.picture)
+
+
+def picture_block(style: Style, lead: ItemFacts) -> tuple[str, Reason]:
+    """The cover's picture block and the reason for choosing it.
+
+    magazine.html's `coverPage`: `cw = ratio > 1 ? 240 : 646`, and `.cover-art .art` fills
+    85 % of that. The choice is the shape fact (DK0471): a portrait takes the narrow slot,
+    and a `whole` picture whose band is square or landscape takes it too, so lettering and
+    cover art print at their own shape rather than as a 646 px band. The reason travels to
+    the book, which records it once on the edition's findings (OakNova, 23 November).
+    """
+    picture = lead.picture
+    if picture is None:
+        return "cover-picture", Reason(
+            kind="layout",
+            code="cover.picture_choice",
+            params={"block": "cover-picture", "band": "none"},
+        )
+    shape = picture.shape
+    band = shape.band if shape is not None else None
+    aspect = shape.aspect if shape is not None else None
+    if band is None:
+        across, down = (int(side) for side in aspect_of(style, picture).split(":"))
+        aspect = aspect or across / down
+        band = PictureBand.PORTRAIT if down > across else None
+    whole = bool(shape and shape.whole)
+    if band is PictureBand.PORTRAIT or (
+        whole and band in (PictureBand.SQUARE, PictureBand.LANDSCAPE)
+    ):
+        block = "cover-picture-portrait"
+    else:
+        block = "cover-picture"
+    params: dict[str, str | float | bool] = {
+        "block": block,
+        "band": band.value if band is not None else "none",
+        "whole": whole,
+    }
+    if aspect is not None:
+        params["aspect"] = round(aspect, 3)
+    if shape is not None and shape.unmeasured:
+        params["unmeasured"] = True
+    return block, Reason(kind="layout", code="cover.picture_choice", params=params)

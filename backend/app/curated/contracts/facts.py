@@ -32,6 +32,9 @@ from .common import (
     Reason,
     SchemaVersion,
 )
+from .picture_shape import BAND_RATIO as BAND_RATIO
+from .picture_shape import PictureBand, band_of
+from .picture_shape import PictureShape as PictureShape
 
 #: How a length is spent. The edition states reading, watching and listening
 #: apart from each other (page kit §5, "the minutes").
@@ -432,8 +435,6 @@ def can_dominate(picture: Picture) -> bool:
     return picture.sharpness is None or picture.sharpness >= DOMINANT_MIN_SHARPNESS
 
 
-BAND_RATIO = 8
-
 #: The smallest picture the paper draws. At or below this on either side it is not a
 #: picture: a beacon, an avatar, an icon, a widget's frame, or a divider banner that stands
 #: for nothing on a sheet of newsprint. Measured against the corpus: every stated size in
@@ -523,7 +524,7 @@ def is_beacon(
     """
     if width and height and min(width, height) <= min_px:
         return True
-    if width and height and max(width, height) >= min(width, height) * BAND_RATIO:
+    if band_of(width, height) is PictureBand.STRIP:
         return True
     if not isinstance(url, str) or not url.strip():
         return False

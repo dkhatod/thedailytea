@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { accentOn, mutedColour, ruleTone, textTone, type Palette, type Primitive } from './page-plan';
+import {
+	accentOn,
+	matOn,
+	mutedColour,
+	ruleTone,
+	textTone,
+	type Palette,
+	type Primitive
+} from './page-plan';
 
 /**
  * The reader's two colour decisions (plan §2.10, page kit §6): which palette slot a
@@ -23,7 +31,9 @@ const PAPER: Palette = {
 	paper: '#f2eee4',
 	ink: '#1b221f',
 	chalk: '#efe9db',
-	soft: '#5b6e57'
+	soft: '#5b6e57',
+	mat: '#e5ddcd',
+	mat_stock: '#7d857a'
 };
 
 // WCAG 2.1 relative luminance, so a test can prove the floor the owner asked for (§6c).
@@ -132,11 +142,30 @@ describe('accentOn', () => {
 	});
 });
 
+describe('matOn', () => {
+	it('reads the pale slot for the page ground', () => {
+		expect(matOn(PAPER, PAPER.paper)).toBe('#e5ddcd');
+		expect(matOn(PAPER, PAPER.stock)).toBe('#7d857a');
+	});
+
+	it('never resolves to the muted ink', () => {
+		expect(matOn(PAPER, PAPER.paper)).not.toBe(PAPER.soft);
+		expect(luminance(matOn(PAPER, PAPER.stock))).toBeGreaterThan(luminance(PAPER.stock));
+	});
+
+	it('keeps an old plan on its ground rather than inventing a colour', () => {
+		const old = { ...PAPER, mat: null, mat_stock: null };
+		expect(matOn(old, old.paper)).toBe(old.paper);
+		expect(matOn(old, old.stock)).toBe(old.stock);
+	});
+});
+
 describe('ruleTone', () => {
 	it('draws a rule in the slot the plan states', () => {
 		expect(ruleTone(drawn('rule', 'ink'))).toBe('ink');
 		expect(ruleTone(drawn('rule', 'accent'))).toBe('accent');
 		expect(ruleTone(drawn('rule', 'soft'))).toBe('soft');
+		expect(ruleTone(drawn('rule', 'mat'))).toBe('mat');
 	});
 
 	it('draws a rule that states no tone in the ink', () => {

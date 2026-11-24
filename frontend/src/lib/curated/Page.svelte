@@ -7,6 +7,7 @@
 	import Primitive from './Primitive.svelte';
 	import {
 		accentOn,
+		matOn,
 		mutedColour,
 		orderedPrimitives,
 		textColourOn,
@@ -41,7 +42,8 @@
 			soft: page.stock
 				? plan.palette.muted_stock || mutedColour(ink)
 				: plan.palette.soft || mutedColour(ink),
-			accent: accentOn(plan.palette, background)
+			accent: accentOn(plan.palette, background),
+			mat: matOn(plan.palette, background)
 		};
 	});
 </script>

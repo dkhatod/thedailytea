@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from app.curated.contracts.common import SCHEMA_VERSION, contrast_ratio
+from app.curated.contracts.common import SCHEMA_VERSION, contrast_ratio, luminance
 from app.curated.contracts.editorial import Ledger, LedgerNumber
 from app.curated.contracts.page_plan import (
     Page,
@@ -182,6 +182,35 @@ def ledger_sitting_key(text: str) -> str:
 #: to 4.34:1 on the cream sheet, under the 4.5 floor; 0.68 composites to 5.26:1.
 MUTED_STRENGTH = 0.68
 
+#: A mat is a pale mount, not a slab (picture-shapes.html's `--tint:#e7dfc9`, DK0471). On a
+#: light sheet a step toward its own accent lands within eight hex steps of that tint; on
+#: a dark ground the mount steps the other way, toward the ground's own chalk. The dark
+#: strength is the owner's pick from the 25/40/70% sheet (evidence/shapes7/sheet.png):
+#: 70% chalk gives `#b6b7ab` on the dark Watching ground, a pale gallery mount.
+MAT_PAPER_STRENGTH = 0.12
+MAT_STOCK_STRENGTH = 0.70
+LIGHT_GROUND = 0.5  # the reader's own light/dark test (`page-plan.ts:textColourOn`)
+
+
+def _mix(ground: str, other: str, share: float) -> str:
+    """One sRGB step from `ground` toward `other`: the one colour mix the plan resolves."""
+    channels = [
+        round(int(ground[at : at + 2], 16) * (1 - share) + int(other[at : at + 2], 16) * share)
+        for at in (1, 3, 5)
+    ]
+    return "#" + "".join(f"{channel:02x}" for channel in channels)
+
+
+def mat_tint(ground: str, accent: str, chalk: str) -> str:
+    """The pale mount for one ground: a tint on paper, a lighter step on dark stock.
+
+    Resolved in the palette, never in a block: the mat's furniture colour is a Look's
+    own ground and type, so the same rule holds for all six Looks and both grounds.
+    """
+    if luminance(ground) < LIGHT_GROUND:
+        return _mix(ground, chalk, MAT_STOCK_STRENGTH)
+    return _mix(ground, accent, MAT_PAPER_STRENGTH)
+
 
 def muted_ink(ink: str, ground: str) -> str:
     """The ink muted over its ground, as the browser would composite it, above the floor.
@@ -195,11 +224,7 @@ def muted_ink(ink: str, ground: str) -> str:
     """
     for step in range(round(MUTED_STRENGTH * 100), 100, 2):
         share = step / 100
-        channels = [
-            round(int(ink[at : at + 2], 16) * share + int(ground[at : at + 2], 16) * (1 - share))
-            for at in (1, 3, 5)
-        ]
-        colour = "#" + "".join(f"{channel:02x}" for channel in channels)
+        colour = _mix(ground, ink, share)
         if contrast_ratio(colour, ground) >= 4.5:
             return colour
     return ink
@@ -219,6 +244,7 @@ def palette(style: Style) -> Palette:
     if look is not None:
         paper = look.paper or tokens.get("paper", "#ffffff")
         ink = tokens.get("ink", "#000000")
+        mat = mat_tint(paper, look.accent_paper or look.accent, look.ink)
         return Palette(
             stock=look.stock,
             accent=look.accent,
@@ -228,16 +254,23 @@ def palette(style: Style) -> Palette:
             chalk=look.ink,
             soft=muted_ink(ink, paper),
             muted_stock=muted_ink(look.ink, look.stock),
+            mat=mat,
+            mat_stock=mat_tint(look.stock, look.accent, look.ink),
         )
     option = next((o for o in style.options if o.option_id == "colour"), None)
     chosen = str(option.default).lower() if option else "none"
     accent = tokens.get(f"{chosen}-accent", tokens.get("ink", "#000000"))
+    stock = tokens.get(f"{chosen}-stock", tokens.get("paper", "#ffffff"))
+    paper = tokens.get("paper", "#ffffff")
+    chalk = tokens.get("chalk", "#ffffff")
     return Palette(
-        stock=tokens.get(f"{chosen}-stock", tokens.get("paper", "#ffffff")),
+        stock=stock,
         accent=accent,
         accent_paper=tokens.get(f"{chosen}-accent-paper", accent),
-        paper=tokens.get("paper", "#ffffff"),
+        paper=paper,
         ink=tokens.get("ink", "#000000"),
-        chalk=tokens.get("chalk", "#ffffff"),
+        chalk=chalk,
         soft=tokens.get("soft", tokens.get("ink", "#000000")),
+        mat=mat_tint(paper, tokens.get(f"{chosen}-accent-paper", accent), chalk),
+        mat_stock=mat_tint(stock, accent, chalk),
     )

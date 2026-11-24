@@ -41,7 +41,7 @@ type Mode = Literal["full", "preview", "notice"]
 
 #: The colour something draws in, as a slot of the page plan's palette. A style chooses a
 #: slot; the plan resolves it; the reader never decides a colour (§2.10).
-type Tone = Literal["ink", "chalk", "accent", "stock", "soft", "paper"]
+type Tone = Literal["ink", "chalk", "accent", "stock", "soft", "paper", "mat"]
 
 #: A value a reason carries. Reasons print their values into a sentence, so a
 #: nested object is never allowed.

@@ -79,19 +79,26 @@ def test_a_three_picture_lead_prints_one_plate_and_draws_each_file_once() -> Non
     drawn = [part for part in lead_section.head if part.type == "picture"]
     assert [src_key(part.src) for part in drawn] == [src_key(one.url) for one in pictures]
     anchor, top_detail, bottom_detail = drawn
-    assert (anchor.w_px, anchor.x_px) == (422, 0)
+    # The page's room shrank the plate to 81% of its widths, and every frame kept its own
+    # aspect (DK0471: a picture is drawn smaller, never cropped deeper), so the 422 px anchor
+    # is 342 px and the 212 px details are 172 px.
+    assert (anchor.w_px, anchor.x_px) == (338, 0)
     assert anchor.height_px > top_detail.height_px
-    assert (top_detail.w_px, top_detail.x_px) == (212, 434)
-    assert bottom_detail.x_px == 434
+    assert (top_detail.w_px, top_detail.x_px) == (170, 350)
+    assert bottom_detail.x_px == 350
     assert top_detail.y_px + top_detail.height_px + 12 == bottom_detail.y_px
     assert {part.group_id for part in drawn} == {"exhibit:story"}
 
     # One rectangle: two hairlines at the plate's own bounds, then the key's own register.
     plate_parts = [part for part in lead_section.head if part.group_id == "exhibit:story"]
-    rules = [part for part in plate_parts if part.type == "rule"]
+    # The plate's own hairlines are ink; a mat under a whole picture is a soft-tone box.
+    rules = [part for part in plate_parts if part.type == "rule" and part.tone == "ink"]
     assert [(rule.x_px, rule.w_px) for rule in rules] == [(0, 646), (0, 646), (0, 646)]
     assert rules[0].y_px == anchor.y_px
-    assert rules[1].y_px == anchor.y_px + anchor.height_px - 1
+    # Each frame takes its picture's own aspect (DK0471), so the plate's foot is the deeper
+    # of the two columns, not the anchor's own bottom.
+    plate_h = max(anchor.height_px, top_detail.height_px * 2 + 12)
+    assert rules[1].y_px == anchor.y_px + plate_h - 1
     assert rules[2].y_px > rules[1].y_px
 
     # The numeral badges name the three frames in reading order.

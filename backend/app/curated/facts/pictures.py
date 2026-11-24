@@ -47,6 +47,9 @@ from app.curated.contracts.facts import (  # noqa: F401  (re-exported for the fa
     MIN_PICTURE_PX,
     BodyBlock,
     Picture,
+    PictureBand,
+    PictureShape,
+    band_of,
     can_dominate,
     data_uri_px,
     is_beacon,
@@ -76,6 +79,71 @@ AUTHOR_PORTRAIT = re.compile(
 
 #: The size tokens a CDN writes into one file's name, so one photograph has many addresses.
 _SIZE_TOKEN = re.compile(r"[-_]\d{2,4}x\d{2,4}$|[-_](?:w|h)\d{2,4}$")
+
+#: The `whole` rule's three thresholds (DK0471), measured once at ingest on a 200 px copy:
+#: lettering, a chart, a screenshot and cover art are ink on still ground; a photograph is
+#: neither. A picture missing any of the three is unmeasured, and a frame then treats it as
+#: whole: never crop what the engine cannot see.
+WHOLE_INK = 0.20
+WHOLE_EDGE = 0.12
+WHOLE_FLAT = 0.35
+
+#: Fronts8's text-on-colour card: sparse ink on a flat ground, measured once like `whole`.
+CARD_FLAT = 0.55
+CARD_INK_MIN = 0.03
+CARD_INK_MAX = 0.25
+
+
+def _shape(width: int | None, height: int | None, ink: Any, flat: Any, edge: Any) -> PictureShape:
+    """The one shape fact, from a pixel size and the three measured numbers.
+
+    Pure, so the facts layer can compute it once while it builds, and a `Picture` built
+    elsewhere (a test, an older record) can still be read without a second convention.
+    """
+    stated = bool(width and height and width > 0 and height > 0)
+    aspect = width / height if stated and width and height else None
+    numbers = (_unit(ink), _unit(flat), _unit(edge))
+    if any(value is None for value in numbers):
+        return PictureShape(
+            band=band_of(width, height),
+            whole=False,
+            stated=stated,
+            aspect=aspect,
+            unmeasured=True,
+        )
+    ink_value, flat_value, edge_value = numbers
+    whole = bool(
+        ink_value is not None
+        and flat_value is not None
+        and edge_value is not None
+        and (ink_value >= WHOLE_INK or (edge_value >= WHOLE_EDGE and flat_value >= WHOLE_FLAT))
+    )
+    card = bool(
+        ink_value is not None
+        and flat_value is not None
+        and flat_value >= CARD_FLAT
+        and CARD_INK_MIN <= ink_value <= CARD_INK_MAX
+    )
+    return PictureShape(
+        band=band_of(width, height),
+        whole=whole,
+        card=card,
+        stated=stated,
+        aspect=aspect,
+        unmeasured=False,
+    )
+
+
+def shape(picture: Picture) -> PictureShape:
+    """A picture's shape as its fact states it, else as its numbers give it.
+
+    The facts builder stores `Picture.shape` once (`sized`, `video_still`); this reads it,
+    and only computes when a caller hands a `Picture` built before the field existed. No
+    layout module calls this with pixels of its own: it asks the fact.
+    """
+    if picture.shape is not None:
+        return picture.shape
+    return _shape(picture.px_w, picture.px_h, picture.ink, picture.flat, picture.edge)
 
 
 #: What an alt says when the picture belongs to the page rather than the story: a rail's
@@ -247,8 +315,12 @@ def sized(
     tint = colour if isinstance(colour, str) and HEX_COLOUR.match(colour) else None
     if tint is not None:
         kept["colour"] = tint
+    width_px, height_px = pixels if pixels is not None else (None, None)
+    measured_shape = _shape(
+        width_px, height_px, kept.get("ink"), kept.get("flat"), kept.get("edge")
+    )
     if pixels is None:
-        return Picture(kind=kind, url=url, label=words, **kept)
+        return Picture(kind=kind, url=url, label=words, shape=measured_shape, **kept)
     return Picture(
         kind=kind,
         url=url,
@@ -256,6 +328,7 @@ def sized(
         px_h=pixels[1],
         aspect=aspect_of(*pixels),
         label=words,
+        shape=measured_shape,
         **kept,
     )
 
@@ -346,6 +419,9 @@ def video_still(payload: Any, video: Any) -> Picture | None:
         px_w=width,
         px_h=height,
         aspect=aspect_of(width, height),
+        # The derived form has no payload of its own, so its shape carries no numbers: it is
+        # framed as whole, which a 16:9 still drawn at its own aspect satisfies.
+        shape=_shape(width, height, None, None, None),
     )
 
 

@@ -9,7 +9,6 @@ The furniture (`furniture/`) decides what prints; this module decides where it s
 
 from __future__ import annotations
 
-from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 
 from app.curated.contracts.common import FitCode, Reason
@@ -17,10 +16,11 @@ from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive
 from app.curated.contracts.style import Frame, Style
-from app.curated.typeset import GLYPH_MISSING, Cut, load_cut
+from app.curated.typeset import Cut, load_cut
 
 from .desks import desk_page, has_still
 from .errors import FlowError
+from .findings import glyph_findings, layout_findings
 from .furniture import contents_pages, cover_holds_pairing, cover_page, end_panel
 from .furniture.contents import contents_page_count
 from .furniture.covers import choose_cover, family_reason, is_quiet_day, lead_family
@@ -188,6 +188,7 @@ def _compose_at(
     on_the_cover = plan.lead is not None and plan.lead not in pages
     if on_the_cover:
         pages[str(plan.lead)] = 1
+    picture_reasons: list[Reason] = []
     cover = cover_page(
         style,
         plan,
@@ -198,6 +199,7 @@ def _compose_at(
         refs=pages,
         pairing_on_cover=on_cover,
         drawn=claimed,
+        picture_reasons=picture_reasons,
     )
     front = [cover.model_copy(update={"feats": [str(plan.lead)]}) if on_the_cover else cover]
     if has_contents:
@@ -220,8 +222,9 @@ def _compose_at(
     edition = _edition(plan, style)
     composed = page_plan(style, frame, [*front, *body], edition, plan.ledger)
     findings = [
-        *_glyph_findings(built),
-        *_layout_findings(built),
+        *picture_reasons,
+        *glyph_findings(built),
+        *layout_findings(built),
         *poured.crowns,
     ]
     # The Look's lead family shapes the cover chooser; when it did, the plan says so
@@ -230,19 +233,6 @@ def _compose_at(
     if family is not None:
         findings.append(family)
     return composed.model_copy(update={"scale_step": step, "findings": findings})
-
-
-def _layout_findings(sections: Sequence[object]) -> list[Reason]:
-    """Every layout choice a section states, as reasons: the template a department printed in.
-
-    A composed department picks its page template from the ones its material can open on
-    (`deskflow.TEMPLATE_ORDER`), and the choice is a decision a reader may want to see: the
-    reason names the template and the share of the body box its opening band filled. It rides
-    the section, so the edition states it beside its glyph, cover and arrangement reasons.
-    """
-    return [
-        reason for section in sections if (reason := getattr(section, "finding", None)) is not None
-    ]
 
 
 def _cover_claim(style: Style, plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> set[str]:
@@ -262,35 +252,6 @@ def _cover_claim(style: Style, plan: EditorialPlan, facts: Mapping[str, ItemFact
     if picture.missing or not (picture.url or "").strip():
         return set()
     return {src_key(picture.url)}
-
-
-def _glyph_findings(sections: Sequence[object]) -> list[Reason]:
-    """One reason for every character the edition had to substitute, merged from its parts.
-
-    A text hands up one reason per text (a block, a row); the edition states one for the whole
-    paper, with every codepoint and how often it appeared — `typeset.glyph_missing`. A paper
-    may never refuse over a glyph its typeface lacks (the owner's rule, 16 November), so the
-    edition says which characters it could not draw instead.
-    """
-    counts: Counter[str] = Counter()
-    for section in sections:
-        items = list(getattr(section, "items", ()))
-        parts = [
-            *getattr(section, "head", ()),
-            *(part for item in items for part in getattr(item, "parts", ())),
-        ]
-        reasons = [
-            *(reason for part in parts for reason in getattr(part, "glyphs", ())),
-            *(reason for item in items for reason in getattr(item, "glyphs", ())),
-        ]
-        for reason in reasons:
-            for code, count in reason.params.items():
-                counts[code] += int(count)
-    if not counts:
-        return []
-    return [
-        Reason(kind="limit", code=GLYPH_MISSING, params=dict(sorted(counts.items()))),
-    ]
 
 
 #: The weights of the edition's cost, until the style states them (§7.5 step 3, flow.js's own).

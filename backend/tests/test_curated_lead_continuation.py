@@ -111,7 +111,9 @@ def test_oversized_lead_keeps_a_three_picture_plate_usable_and_together() -> Non
         if row.page == page_number and row.code in {"frame.outside", "furniture.overprint"}
     ]
     title_pages = [
-        page.n for page in result.pages for part in page.primitives
+        page.n
+        for page in result.pages
+        for part in page.primitives
         if part.role == "title" and any("Democracy" in line.text for line in part.lines)
     ]
     assert title_pages and max(title_pages) < page_number

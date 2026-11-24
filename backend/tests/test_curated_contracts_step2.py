@@ -52,7 +52,7 @@ def test_a_primitive_carries_a_palette_slot_and_not_a_hex() -> None:
 def test_every_palette_slot_a_primitive_may_name_exists() -> None:
     """A slot with no palette entry would draw nothing, so the plan refuses it."""
     palette = _palette()
-    for slot in ("ink", "chalk", "accent", "stock", "soft", "paper"):
+    for slot in ("ink", "chalk", "accent", "stock", "soft", "paper", "mat"):
         assert getattr(palette, slot) is not None
         assert _text(tone=slot).tone == slot
 
@@ -100,6 +100,7 @@ def _palette() -> Palette:
         ink="#1b221f",
         chalk="#efe9db",
         soft="#1b221f",
+        mat="#e7dfc9",
     )
 
 

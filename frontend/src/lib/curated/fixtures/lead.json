@@ -22,7 +22,9 @@
     "ink": "#1b221f",
     "chalk": "#efe9db",
     "soft": "#60635e",
-    "muted_stock": "#b2b4a7"
+    "muted_stock": "#b2b4a7",
+    "mat": "#e5ddcd",
+    "mat_stock": "#b6b7ab"
   },
   "print_palette": {
     "stock": "#ffffff",
@@ -32,7 +34,9 @@
     "ink": "#000000",
     "chalk": "#000000",
     "soft": "#000000",
-    "muted_stock": "#000000"
+    "muted_stock": "#000000",
+    "mat": "#ffffff",
+    "mat_stock": "#ffffff"
   },
   "pages": [
     {

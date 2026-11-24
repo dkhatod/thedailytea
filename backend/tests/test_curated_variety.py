@@ -206,6 +206,11 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
 #: pages, 13 -> 26 picture pages. The other four days do not move.
 #: r11 FairLand: the end-foot fix gives live's full close its own back cover, 49 -> 50 pages
 #: with the same 26 picture pages (share 0.531 -> 0.52). The other five days do not move.
+#: DK0471 Shapes (23 Nov): shape-aware frames at the picture's own aspect grow fullstory
+#: 50 -> 51 pages; cover kinds and picture share are unchanged. The one-page delta was
+#: measured at base 788135a5 and at the shape tree with the same open corpus (ids only in
+#: /tmp/shape-{base,mine}.json). The optional dev backfill adds a second page in that
+#: untracked mode; these pins are for the default corpus path CI composes.
 REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
     "quiet-2026-11-10": (2, "title", False, ("cover:quiet",), 0.5),
     "nopictures-2026-11-13": (3, "heading", False, ("cover:rundown",), 0.0),
@@ -220,8 +225,14 @@ REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
     # DK0450 dividers: source furniture (repeated pictures, divider bands) leaves the body,
     # so fewer lines print; fullstory 50 -> 49 and live 50 -> 48 pages (OakNova traced 23 Nov).
     # Share 0.52 -> 0.449: item 3352b94f's 13 repeated storystream pictures are furniture now.
-    "fullstory-2026-11-16": (48, "heading", False, ("cover-lead-type", "cover:list"), 0.5417),
-    "live-2026-11-16": (46, "none", False, ("cover:briefing", "cover:list"), 0.5),
+    # DK0471 Shapes7 (merged tree 24 Nov): a whole plate that states no measurement keeps its
+    # own aspect instead of being cropped into the frame, so fullstory prints one fewer
+    # picture page: share 0.5417 -> 0.5208 (26 -> 25 of 48 pages); page count unchanged.
+    "fullstory-2026-11-16": (48, "heading", False, ("cover-lead-type", "cover:list"), 0.5208),
+    # DK0471 Shapes7 (merged tree 24 Nov): a whole/unmeasured plate keeps its own aspect and
+    # takes one more page on the live day, so 46 -> 47 pages and the picture share follows
+    # 0.5 -> 0.4894 (the same 23 picture pages over one more page); cover and blocks unchanged.
+    "live-2026-11-16": (47, "none", False, ("cover:briefing", "cover:list"), 0.4894),
 }
 
 #: The mean distance of every fixture pair: one number for "how alike are our fixtures".
@@ -255,9 +266,11 @@ CONSECUTIVE = {
     ("quiet-2026-11-10", "nopictures-2026-11-13"): 0.611,
     ("nopictures-2026-11-13", "heavy-2026-11-14"): 0.819,
     ("heavy-2026-11-14", "watching-2026-11-15"): 0.687,
-    ("watching-2026-11-15", "fullstory-2026-11-16"): 0.688,
+    # DK0471 Shapes7: fullstory's own-aspect plates move its distance from watching
+    # 0.688 -> 0.692 and the consecutive mean 0.7015 -> 0.7023 (live's extra plate page too).
+    ("watching-2026-11-15", "fullstory-2026-11-16"): 0.692,
 }
-CONSECUTIVE_MEAN = 0.7015
+CONSECUTIVE_MEAN = 0.7023
 
 #: Source-chrome refusal changes fullstory's distances from watching and live.
 #: Named pairs from the matrix, so a shift in one part of the corpus is named.
@@ -280,7 +293,8 @@ PAIRS = {
     ("days-heavy", "days-reading"): 0.429,
     ("material-morning", "material-weekend"): 0.659,
     ("quiet-2026-11-10", "watching-2026-11-15"): 0.483,
-    ("fullstory-2026-11-16", "live-2026-11-16"): 0.201,
+    # DK0471 Shapes7: fullstory's own-aspect plates move this pair 0.201 -> 0.203.
+    ("fullstory-2026-11-16", "live-2026-11-16"): 0.203,
 }
 
 

@@ -33,10 +33,12 @@ from app.curated.contracts.style import Frame, Style, TypeScale
 from app.curated.typeset import Cut
 
 from .block_layout import height_of, render
-from .blocks import BlockContext, Part, aspect_of
+from .blocks import BlockContext, Part
 from .errors import ExhibitPlateTooTall
 from .keyed import Keyed, joined
 from .leadhead import Note, head_parts, lead_head
+from .picture_frame import box, frame_height, matted
+from .picture_frame import reason as frame_reason
 from .pieces import item_words, length_label, src_key
 
 #: The three frames an exhibit draws: one anchor and two details.
@@ -58,6 +60,20 @@ PLATE_MAX_PX = 560
 #: The space between a plate's two detail frames is the plate's own gutter, and the keyed
 #: index stands 24 px under the plate in a register of its own.
 INDEX_GAP_PX = 24
+
+
+@dataclass(frozen=True)
+class PlateFrame:
+    """One frame on the plate: its picture, its outer box, its place, and its inner box."""
+
+    picture: Picture
+    w_px: int
+    h_px: int
+    x_px: int
+    y_px: int
+    pad: int
+    inner_w: int
+    inner_h: int
 
 
 @dataclass(frozen=True)
@@ -178,55 +194,110 @@ def plate(
     """
     anchor, details = exhibit.pictures[0], exhibit.pictures[1:]
     gutter = GUTTER_PX
-    if width_px >= WIDE_MIN_PX:
-        anchor_w = min(ANCHOR_PX, width_px - gutter - 1)
-        detail_w = width_px - anchor_w - gutter
-        anchor_h = _frame_height(style, anchor, anchor_w)
-        detail_h = max((anchor_h - gutter) // 2, 1)
-        plate_h = detail_h * 2 + gutter
-        if max_px is not None and plate_h > max_px:
-            detail_h = max(1, (max_px - gutter) // 2)
-            plate_h = detail_h * 2 + gutter
-            anchor_h = plate_h
-        detail_x = anchor_w + gutter
-        second_y = detail_h + gutter
-        frames = (
-            (anchor, anchor_w, plate_h, 0, 0),
-            (details[0], detail_w, detail_h, detail_x, 0),
-            (details[1], detail_w, detail_h, detail_x, second_y),
-        )
-    else:
-        anchor_w = width_px
-        anchor_h = _frame_height(style, anchor, anchor_w)
-        detail_w = max((width_px - gutter) // 2, 1)
-        detail_h = _frame_height(style, details[0], detail_w)
-        plate_h = anchor_h + gutter + detail_h
-        if max_px is not None and plate_h > max_px:
-            # ponytail: scale both frames down by the same factor; a head taller than the
-            # page needs the plate's room, and a second page would change the edition.
-            room = max(max_px - gutter, 2)
-            factor = room / (anchor_h + detail_h)
-            anchor_h = max(1, round(anchor_h * factor))
-            detail_h = max(1, room - anchor_h)
-            plate_h = anchor_h + gutter + detail_h
-        frames = (
-            (anchor, anchor_w, anchor_h, 0, 0),
-            (details[0], detail_w, detail_h, 0, anchor_h + gutter),
-            (details[1], detail_w, detail_h, detail_w + gutter, anchor_h + gutter),
-        )
+
+    def frame_of(
+        picture: Picture, width: int, height: int, x: int, y: int, b: tuple[int, int, int]
+    ) -> PlateFrame:
+        """One frame: its picture, its outer box, its place, and the inner box it draws."""
+        return PlateFrame(picture, width, height, x, y, b[2], b[0], b[1])
+
+    def layout(scale: float) -> tuple[tuple[PlateFrame, ...], int]:
+        """The three frames at one scale of the plate's widths, and the height it stands.
+
+        Every frame is the picture's own box plus its mat's pad (`picture_frame.box`). A plate
+        that must fit `max_px` shrinks all its widths and heights by one factor, so a frame
+        keeps its aspect and no picture is cropped to make the page: the picture is drawn
+        smaller, never deeper-cropped (phase-1 §6).
+        """
+        if width_px >= WIDE_MIN_PX:
+            anchor_w = round(min(ANCHOR_PX, width_px - gutter - 1) * scale)
+            detail_w = round((width_px - min(ANCHOR_PX, width_px - gutter - 1) - gutter) * scale)
+            anchor_inner_w, anchor_inner_h, anchor_pad = box(style, anchor, anchor_w)
+            boxes = [box(style, one, detail_w) for one in details]
+            anchor_h = anchor_inner_h + 2 * anchor_pad
+            heights = [inner_h + 2 * pad for _, inner_h, pad in boxes]
+            plate_h = max(anchor_h, sum(heights) + gutter)
+            detail_x = anchor_w + gutter
+            second_y = heights[0] + gutter
+            return (
+                PlateFrame(
+                    anchor, anchor_w, anchor_h, 0, 0, anchor_pad, anchor_inner_w, anchor_inner_h
+                ),
+                frame_of(details[0], detail_w, heights[0], detail_x, 0, boxes[0]),
+                frame_of(details[1], detail_w, heights[1], detail_x, second_y, boxes[1]),
+            ), plate_h
+        anchor_w = round(width_px * scale)
+        anchor_inner_w, anchor_inner_h, anchor_pad = box(style, anchor, anchor_w)
+        detail_w = max(1, round((width_px - gutter) / 2 * scale))
+        boxes = [box(style, one, detail_w) for one in details]
+        anchor_h = anchor_inner_h + 2 * anchor_pad
+        heights = [inner_h + 2 * pad for _, inner_h, pad in boxes]
+        plate_h = anchor_h + gutter + max(heights)
+        return (
+            PlateFrame(
+                anchor, anchor_w, anchor_h, 0, 0, anchor_pad, anchor_inner_w, anchor_inner_h
+            ),
+            frame_of(details[0], detail_w, heights[0], 0, anchor_h + gutter, boxes[0]),
+            frame_of(
+                details[1], detail_w, heights[1], detail_w + gutter, anchor_h + gutter, boxes[1]
+            ),
+        ), plate_h
+
+    scale = 1.0
+    frames, plate_h = layout(scale)
+    while max_px is not None and plate_h > max_px and scale > 0.02:
+        # Rounding a frame to whole pixels can leave a pixel or two over the room; take one
+        # more step so the slice never has to overrun the foot (head_split keeps a plate whole).
+        scale *= max_px / plate_h * 0.999
+        frames, plate_h = layout(scale)
     # The plate is one visual cell. Its badges and hairlines belong to the anchor's group,
     # not to a free-floating `exhibit:` group whose rules would span a cell without ink.
     plate_group = _item_group(exhibit, exhibit.item_ids[0], desk_id)
     out: list[Part] = [
         _rule(width_px, top_px, plate_group),
         *[
-            _picture_part(exhibit.item_ids[index], picture, w, h, x, y + top_px, exhibit, desk_id)
-            for index, (picture, w, h, x, y) in enumerate(frames)
+            mat
+            for index, frame in enumerate(frames)
+            if frame.pad
+            and (
+                mat := _mat_part(
+                    frame.picture,
+                    frame.w_px,
+                    frame.h_px,
+                    frame.x_px,
+                    frame.y_px + top_px,
+                    exhibit,
+                    desk_id,
+                    exhibit.item_ids[index],
+                )
+            )
+            is not None
+        ],
+        *[
+            _picture_part(
+                exhibit.item_ids[index],
+                frame.picture,
+                frame.inner_w,
+                frame.inner_h,
+                frame.x_px + frame.pad,
+                frame.y_px + frame.pad + top_px,
+                exhibit,
+                desk_id,
+            )
+            for index, frame in enumerate(frames)
         ],
         *[
             badge
-            for index, (_, _, _, x, y) in enumerate(frames)
-            for badge in _badge(style, cuts, index + 1, x + 8, top_px + y + 8, exhibit, plate_group)
+            for index, frame in enumerate(frames)
+            for badge in _badge(
+                style,
+                cuts,
+                index + 1,
+                frame.x_px + 8,
+                top_px + frame.y_px + 8,
+                exhibit,
+                plate_group,
+            )
         ],
         _rule(width_px, top_px + plate_h - 1, plate_group),
     ]
@@ -446,10 +517,8 @@ def _page_room_px(style: Style, width_px: int) -> int | None:
 
 
 def _frame_height(style: Style, picture: Picture, width_px: int) -> int:
-    """A frame's height from the picture's own shape, clamped to what a page can hold."""
-    across, down = (int(side) for side in aspect_of(style, picture).split(":"))
-    height = round(width_px * down / max(across, 1))
-    return max(PLATE_MIN_PX, min(PLATE_MAX_PX, height))
+    """A frame's height: the picture's own aspect, never a crop past the budget (DK0471)."""
+    return frame_height(style, picture, width_px)
 
 
 def _item_group(exhibit: Exhibit, item_id: str, desk_id: str) -> str:
@@ -474,7 +543,7 @@ def _picture_part(
     exhibit: Exhibit,
     desk_id: str,
 ) -> Part:
-    """One frame's picture, cropped by the reader to the box the plate gives it."""
+    """One frame's picture, at the shape its fact states, with the reason the frame chose."""
     return Part(
         type="picture",
         role="picture",
@@ -490,6 +559,40 @@ def _picture_part(
         src=picture.url,
         picture_item_id=item_id,
         item_id=item_id,
+        group_id=_item_group(exhibit, item_id, desk_id),
+        finding=frame_reason(picture, w_px, h_px),
+    )
+
+
+def _mat_part(
+    picture: Picture,
+    w_px: int,
+    h_px: int,
+    x_px: int,
+    y_px: int,
+    exhibit: Exhibit,
+    desk_id: str,
+    item_id: str,
+) -> Part | None:
+    """The tint under a whole picture: furniture that takes the slack a crop would hide.
+
+    The frame is the picture's own box plus the mat's pad on every side (`picture_frame.box`),
+    drawn before the picture so the art stands on it. Only art whose marks are its meaning
+    gets a mat; a photograph fills its frame.
+    """
+    if not matted(picture):
+        return None
+    return Part(
+        type="rule",
+        role="rule",
+        tone="mat",
+        cut="",
+        size_px=0,
+        line_px=0,
+        w_px=w_px,
+        height_px=max(1, h_px),
+        x_px=x_px,
+        y_px=y_px,
         group_id=_item_group(exhibit, item_id, desk_id),
     )
 

@@ -384,6 +384,9 @@ def picture_aspect(item: ItemFacts) -> float:
     picture = item.picture
     if picture is None:
         return 0.0
+    shape = picture.shape
+    if shape is not None and shape.aspect is not None:
+        return shape.aspect
     if picture.px_w and picture.px_h:
         return picture.px_w / picture.px_h
     label = (picture.aspect or "").replace(" ", "")

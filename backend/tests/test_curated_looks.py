@@ -9,7 +9,7 @@ reason. The Phone cover's list also stops above the folio the folio actually pri
 
 from __future__ import annotations
 
-from app.curated.contracts.common import contrast_ratio
+from app.curated.contracts.common import contrast_ratio, luminance
 from app.curated.critic import critique
 from app.curated.flow.book import compose, cuts_for
 from app.curated.flow.furniture.cover import cover_page
@@ -179,6 +179,49 @@ def test_the_stated_muted_ink_clears_the_floor_on_both_grounds() -> None:
     ]
     for ink, ground in grounds:
         assert contrast_ratio(muted_ink(ink, ground), ground) >= 4.5
+
+
+def test_the_mat_is_a_pale_mount_and_not_a_dark_slab() -> None:
+    """B1: the mockup's tint is light paper furniture, not the muted ink.
+
+    The composed mat prints as a `rule` primitive; its tone must resolve to a
+    pale step of the ground on both grounds, else a whole picture looks mounted
+    on a slab (picture-shapes.html `.mat`, DK0471 eye review).
+    """
+    house = palette(STYLE)
+    assert house.mat is not None and house.mat_stock is not None
+    assert house.mat != house.soft, "a mat is not the muted ink"
+    # The mockup names #e7dfc9. A tint of this paper stays close in each channel.
+    tint = [int(house.mat[at : at + 2], 16) for at in (1, 3, 5)]
+    target = [int("e7dfc9"[at : at + 2], 16) for at in (0, 2, 4)]
+    assert all(abs(one - other) <= 8 for one, other in zip(tint, target, strict=True))
+    assert 1.0 < contrast_ratio(house.mat, house.paper) < 1.35
+    # On the dark stock the mount steps lighter; it is a pale plate, not a hole.
+    assert luminance(house.mat_stock) > luminance(house.stock)
+    assert 2.5 <= contrast_ratio(house.mat_stock, house.stock) <= 6.0
+
+
+def test_every_look_states_both_mat_slots() -> None:
+    """Each Look has two grounds; the mat is resolved for both, never hard-coded."""
+    for look in STYLE.looks:
+        resolved = palette(_with_look(look.look_id))
+        assert resolved.mat is not None and resolved.mat_stock is not None
+        assert resolved.mat != resolved.soft
+        # A dark stock needs a visible light step; a light stock, like the sheet, needs a
+        # quiet tint (Daylight's sand is already 0.69 luminance).
+        stock_step = contrast_ratio(resolved.mat_stock, resolved.stock)
+        if luminance(resolved.stock) < 0.5:
+            assert stock_step >= 2.5
+        else:
+            assert 1.0 < stock_step < 1.5
+        assert contrast_ratio(resolved.mat, resolved.paper) < 1.5
+
+
+def test_a_style_without_looks_still_states_a_mat() -> None:
+    """An older style keeps its token palette and gets the same pale mat."""
+    resolved = palette(STYLE.model_copy(update={"looks": []}))
+    assert resolved.mat is not None and resolved.mat_stock is not None
+    assert contrast_ratio(resolved.mat, resolved.paper) < 1.5
 
 
 def test_house_is_today_s_palette() -> None:

@@ -17,7 +17,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
 from app.curated.contracts.editorial import Feature
-from app.curated.contracts.facts import ItemFacts, Picture
+from app.curated.contracts.facts import ItemFacts, Picture, PictureBand
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
 
@@ -141,17 +141,24 @@ def lead_block(style: Style, item: ItemFacts, block_name: str | None) -> str:
     picture = item.picture
     if picture is None:
         return block_name or "lead-head"
-    # The shape the page will draw: the facts' own, or the style's row for an unsized kind
-    # (§5a). Reading `picture.aspect` alone sent an unsized picture to the wide block while a
-    # tall or square one printed - the opener's box and its block disagreed.
-    shape = aspect_of(style, picture)
-    across, down = (int(side) for side in shape.split(":"))
-    ratio = down / across
+    # The one shape fact decides the block (DK0471): a portrait takes the tall block, a
+    # square the square one, everything else the wide one. A picture built before the fact
+    # existed falls back to the style's row for its kind, as an unsized picture must (§5a).
+    band = picture.shape.band if picture.shape is not None else None
+    if band is None:
+        shape = aspect_of(style, picture)
+        across, down = (int(side) for side in shape.split(":"))
+        if down > across:
+            band = PictureBand.PORTRAIT
+        elif down == across:
+            band = PictureBand.SQUARE
+        else:
+            band = PictureBand.LANDSCAPE
     for name in ("lead-head-tall", "lead-head-square", block_name):
         if name in style.blocks:
-            if name == "lead-head-tall" and ratio <= 1:
+            if name == "lead-head-tall" and band is not PictureBand.PORTRAIT:
                 continue
-            if name == "lead-head-square" and ratio != 1:
+            if name == "lead-head-square" and band is not PictureBand.SQUARE:
                 continue
             return name
     return block_name or "lead-head"

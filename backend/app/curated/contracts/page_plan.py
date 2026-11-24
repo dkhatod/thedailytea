@@ -83,6 +83,20 @@ class Palette(CuratedModel):
             "strength as `soft`, stated so a critic can measure a muted credit on a cover."
         ),
     )
+    mat: HexColour | None = Field(
+        default=None,
+        description=(
+            "The pale mount a whole picture stands on (DK0471): a light tint of `paper`, "
+            "never the muted ink. Absent on a plan stored before the mat tone existed."
+        ),
+    )
+    mat_stock: HexColour | None = Field(
+        default=None,
+        description=(
+            "The mat on a stocked page: a lighter step of the Look's `stock`, stated so "
+            "the reader resolves no colour (ADR-0088 §6c's two-ground precedent)."
+        ),
+    )
 
 
 def _print_palette() -> Palette:
@@ -96,6 +110,8 @@ def _print_palette() -> Palette:
         chalk="#000000",
         soft="#000000",
         muted_stock="#000000",
+        mat="#ffffff",
+        mat_stock="#ffffff",
     )
 
 

@@ -72,7 +72,7 @@ export interface Primitive {
 }
 
 /** The colour a primitive draws in, as a slot of the plan's palette (§2.10). */
-export type Tone = 'ink' | 'chalk' | 'accent' | 'stock' | 'soft' | 'paper';
+export type Tone = 'ink' | 'chalk' | 'accent' | 'stock' | 'soft' | 'paper' | 'mat';
 
 export interface Palette {
 	stock: string;
@@ -85,6 +85,10 @@ export interface Palette {
 	soft: string;
 	/** The muted ink on `stock`; absent on a plan stored before the field (ADR-0088 §6c). */
 	muted_stock?: string | null;
+	/** The pale mount under a whole picture, on the sheet; absent on an older plan. */
+	mat?: string | null;
+	/** The same mount on a stocked page: a lighter step of the Look's stock. */
+	mat_stock?: string | null;
 }
 
 export interface BlockRef {
@@ -290,11 +294,23 @@ export function accentOn(palette: Palette, background: string): string {
 
 /**
  * The colour a rule draws in: the slot the plan states, else the ink. A head rule is ink
- * (or the accent); a divider states `soft` and draws a hairline (page kit §6).
+ * (or the accent); a divider states `soft` and draws a hairline; a whole picture's mat
+ * states `mat` and draws the pale mount (picture-shapes.html `.mat`, DK0471, page kit §6).
  */
 export function ruleTone(primitive: Primitive): Tone {
 	const tone = primitive.tone;
-	return tone === 'soft' || tone === 'accent' ? tone : 'ink';
+	return tone === 'soft' || tone === 'accent' || tone === 'mat' ? tone : 'ink';
+}
+
+/**
+ * The mat's slot on this page's ground. The plan states both resolved tints; a plan stored
+ * before them shows no tint rather than the reader inventing a colour (ADR-0088 §6c's
+ * two-ground precedent).
+ */
+export function matOn(palette: Palette, background: string): string {
+	const ground = luminance(background);
+	const stated = ground !== null && ground < 0.5 ? palette.mat_stock : palette.mat;
+	return stated ?? background;
 }
 
 /** The element a heading role prints as (plan §2.9: a heading is a heading element). */

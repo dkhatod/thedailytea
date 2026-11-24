@@ -16,8 +16,9 @@ from pydantic import Field, model_validator
 
 from .breaks import divider_block_problem
 from .common import BlockKind, CuratedModel, HexColour, Px
+from .picture_shape import PictureShape
 
-#: What a picture is, which decides how far it may stretch (page kit §5a).
+#: What a picture is, which decides how far it may stretch (page kit §5a)
 PictureKind = Literal[
     "photograph",
     "key art",
@@ -119,6 +120,15 @@ class Picture(CuratedModel):
         description=(
             "The share of the frame that is a strong boundary, from 0 to 1, measured at "
             "ingest: the marks a drawing makes."
+        ),
+    )
+
+    shape: PictureShape | None = Field(
+        default=None,
+        description=(
+            "The picture's own shape, computed once in the facts layer from `px_w`/`px_h` and "
+            "`ink`/`flat`/`edge` (`facts.pictures.shape`). A layout module reads it to choose "
+            "a frame and never re-measures a pixel."
         ),
     )
 
