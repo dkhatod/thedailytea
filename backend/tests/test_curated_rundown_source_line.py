@@ -82,3 +82,50 @@ def test_a_source_that_states_only_a_domain_still_names_its_row() -> None:
     assert "theverge.com, 10 more" in hosts, hosts
     for row in hosts:
         assert row in text, row
+
+
+def test_the_phone_back_cover_keeps_its_last_source_row_clear_of_the_folio() -> None:
+    """Decision 59's 19 rows must not run into the folio on the one-column phone back (AD Keep2).
+
+    The a4 back sets the rows in two levels; the phone has one 342 px column and cannot split
+    a host name across two. The rows may be closer together, but the paper's own number must
+    stay readable. Ids only: no source text or item content leaves the process.
+    """
+    from app.curated.dev.review import _real_days
+    from app.curated.flow import book
+
+    live = next((day for day in _real_days() if day[0].startswith("live")), None)
+    if live is None:
+        return  # the open corpus is private and absent
+    _name, plan, pool = live
+    style = load_style()
+    composed = book.compose(
+        style=style,
+        plan=plan,
+        facts={item.item_id: item for item in pool},
+        cuts=cuts_for(style),
+        frame_id="phone",
+    )
+    pages = [
+        page
+        for page in composed.pages
+        if any(str(part.group_id).startswith("rundown:more:") for part in page.primitives)
+    ]
+    assert pages, "the live phone paper prints its source rows"
+    for page in pages:
+        folios = [part for part in page.primitives if part.role == "folio"]
+        rows = [
+            part
+            for part in page.primitives
+            if part.type == "text" and str(part.group_id).startswith("rundown:more:")
+        ]
+        assert folios and rows
+        for row in rows:
+            for folio in folios:
+                overlap = (
+                    row.x_px < folio.x_px + folio.w_px
+                    and folio.x_px < row.x_px + row.w_px
+                    and row.y_px < folio.y_px + folio.h_px
+                    and folio.y_px < row.y_px + row.h_px
+                )
+                assert not overlap, "a source row runs into the paper's folio"
