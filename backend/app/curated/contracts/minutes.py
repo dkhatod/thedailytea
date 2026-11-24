@@ -38,37 +38,54 @@ def printed_minutes(words: int, words_per_minute: int) -> float:
 #: Pages the sitting does not buy: the back keeps its own size and the colophon is
 #: the paper's own record (decision 43, ADR-0088 amendment 10 §2).
 UNPRICED_SECTIONS = frozenset({"more", "colophon"})
-#: A front index names an item; it does not print it a second time (decision 58).
-FRONT_INDEX_GROUPS = ("cover:", "contents:", "note:", "numbers:")
+#: Groups that name an item but print no reading: the front's indexes (decision 58),
+#: the cover's section display and the tail's length label (ADR amendment 12).
+FRONT_INDEX_GROUPS = (
+    "cover:",
+    "contents:",
+    "note:",
+    "numbers:",
+    "cover-sections-display",
+    "tail:",
+)
 
 
-def printed_reading_words(
-    pages: Iterable[Page], *, priced_ids: Collection[str] | None = None
-) -> int:
-    """The words the sitting buys: item-owned text, each item once, no furniture.
+def printed_words_by_item(pages: Iterable[Page]) -> dict[str, int]:
+    """The one definition of the words an item printed on the paper.
 
-    This is the page-side half of `editor.modes.printed_words`: the editor prices the
-    same set from the selected facts before composition; the critic reads it from the
-    composed page. A cover or contents index names an item but prints no reading, and
-    a primitive with no item id is the paper's own furniture. `priced_ids`, when given,
-    is the ledger's set of items with an `item.<id>.printed` number, so the two readers
-    cannot disagree about which items the paper actually printed.
+    The ledger prices these atoms, the critic sums them, and the truth probe counts
+    them: a primitive's own item (or the item whose picture it captions) owns its
+    words once. An index or a tail names an item without printing it again, the back
+    and the colophon are indexes, and a primitive with no item is the paper's own
+    furniture. A row's headline and line ARE its words; a More or colophon title is
+    not (the stated rule, ADR amendment 12).
     """
     by_item: dict[str, int] = {}
     for page in pages:
         if page.section in UNPRICED_SECTIONS:
             continue
         for prim in page.primitives:
-            item_id = prim.item_id
-            if (
-                item_id is None
-                or (priced_ids is not None and item_id not in priced_ids)
-                or (prim.group_id or "").startswith(FRONT_INDEX_GROUPS)
-            ):
+            item_id = prim.item_id or prim.picture_item_id
+            if item_id is None or (prim.group_id or "").startswith(FRONT_INDEX_GROUPS):
                 continue
             by_item[item_id] = by_item.get(item_id, 0) + sum(
                 len(line.text.split()) for line in prim.lines
             )
+    return by_item
+
+
+def printed_reading_words(
+    pages: Iterable[Page], *, priced_ids: Collection[str] | None = None
+) -> int:
+    """The words the paper prints, from the one atom counter above.
+
+    `priced_ids`, when given, is the ledger's set of items with an `item.<id>.printed`
+    number, so the critic and the ledger cannot disagree about which items the paper
+    actually printed.
+    """
+    by_item = printed_words_by_item(pages)
+    if priced_ids is not None:
+        by_item = {key: value for key, value in by_item.items() if key in priced_ids}
     return sum(by_item.values())
 
 

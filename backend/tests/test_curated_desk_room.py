@@ -193,22 +193,8 @@ def test_every_captured_desk_paper_keeps_its_room() -> None:
             failures.append(f"{name}: states no extent at all")
             continue
         sitting = SITTING_MINUTES[plan.inputs.preset.time]
-        if (
-            name in (
-                "fullstory-2026-11-16-refetched-desks-full",
-                "live-2026-11-16-refetched-desks-full",
-            )
-            and plan.extent.read > sitting
-        ):
-            # Truth6 blocker (OakNova, 24 Nov): the editor charges a row's printed
-            # price AFTER seating full reads, so these two -full DEV fixtures state
-            # 61.00 / 62.25 min against a 60-min sitting. The fix reserves row price
-            # before seating; it is outside this patch. strict=True: a pass XFAILs
-            # the test until Truth6 lands, so the debt cannot be forgotten.
-            pytest.xfail(
-                f"Truth6: row price not reserved before seating ({name} "
-                f"states {plan.extent.read} of {sitting} min)"
-            )
+        # Truth6 (24 Nov): the row's printed price is reserved BEFORE seating full
+        # reads, so the two -full DEV fixtures no longer state more than the sitting.
         if plan.kind == "edition" and plan.extent.read > sitting:
             failures.append(f"{name}: reads {plan.extent.read} of {sitting} minutes")
         # Cover3 (24 Nov): desk shares budget SEATS; `edition.read` prices every
