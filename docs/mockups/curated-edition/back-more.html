@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.generated.css">
 <title>The Daily Tea — the back, and what More holds</title>
 <!--
   THE BACK, AND MORE (TASK-DK0455, ADR-0088 amendment 10 §2). One fictional day —
@@ -22,17 +23,7 @@
 -->
 <link href="fonts.css" rel="stylesheet">
 <style>
-  :root{
-    --stock:#31423a; --accent:#9c7538; --paper:#f2eee4; --ink:#1b221f; --chalk:#efe9db; --soft:#d8b276;
-    --rule:color-mix(in srgb,var(--ink) 22%,transparent);
-    --rule-strong:color-mix(in srgb,var(--ink) 50%,transparent);
-    --display:"curated-fraunces-600-opsz44",Georgia,"Times New Roman",serif;
-    --light:"curated-fraunces-400-opsz44",Georgia,"Times New Roman",serif;
-    --mast:"curated-fraunces-600-opsz96",Georgia,"Times New Roman",serif;
-    --text:"curated-newsreader-400-opsz16",Georgia,"Times New Roman",serif;
-    --italic:"curated-newsreader-400i-opsz16",Georgia,"Times New Roman",serif;
-    --chrome:#1a1e1b; --stage:#cbc6ba;
-  }
+  :root{--chrome:#1a1e1b;--stage:#cbc6ba}
   *{box-sizing:border-box}
   body{margin:0;background:var(--stage);font-family:var(--text);-webkit-font-smoothing:antialiased;color:var(--ink)}
   .bar{background:var(--chrome);color:#dbd6c9;padding:14px 24px;display:flex;gap:22px;align-items:baseline;font:400 13px/1.4 var(--text)}

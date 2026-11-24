@@ -72,7 +72,17 @@ export interface Primitive {
 }
 
 /** The colour a primitive draws in, as a slot of the plan's palette (§2.10). */
-export type Tone = 'ink' | 'chalk' | 'accent' | 'stock' | 'soft' | 'paper' | 'mat';
+export type Tone =
+	| 'ink'
+	| 'chalk'
+	| 'accent'
+	| 'stock'
+	| 'soft'
+	| 'paper'
+	| 'mat'
+	| 'hair'
+	| 'mid'
+	| 'head';
 
 export interface Palette {
 	stock: string;
@@ -89,6 +99,18 @@ export interface Palette {
 	mat?: string | null;
 	/** The same mount on a stocked page: a lighter step of the Look's stock. */
 	mat_stock?: string | null;
+	/**
+	 * The three rule tones on the inner sheet: the page's own ink at the sheet's hair (14%),
+	 * mid (24%) and head (62%) share of the type (`tokens.json` `rule`). Absent on a plan
+	 * stored before the tones were data, and the reader keeps the ink.
+	 */
+	hair?: string | null;
+	mid?: string | null;
+	head?: string | null;
+	/** The same three tones on the Look's stock, its own type at the same shares. */
+	hair_stock?: string | null;
+	mid_stock?: string | null;
+	head_stock?: string | null;
 }
 
 export interface BlockRef {
@@ -293,13 +315,16 @@ export function accentOn(palette: Palette, background: string): string {
 }
 
 /**
- * The colour a rule draws in: the slot the plan states, else the ink. A head rule is ink
- * (or the accent); a divider states `soft` and draws a hairline; a whole picture's mat
- * states `mat` and draws the pale mount (picture-shapes.html `.mat`, DK0471, page kit §6).
+ * The colour a rule draws in: the slot the plan states, else the ink. The three tones are
+ * data (D12): `hair` separates rows, `mid` divides a group, `head` opens a desk or a section
+ * (`tokens.json` `rule`), and the plan resolves each on both grounds in `Plan.svelte`'s
+ * palette. `soft` draws a muted divider, `accent` an accent rule, `mat` a picture's mount.
  */
+const RULE_TONES = new Set<Tone>(['soft', 'accent', 'mat', 'hair', 'mid', 'head']);
+
 export function ruleTone(primitive: Primitive): Tone {
 	const tone = primitive.tone;
-	return tone === 'soft' || tone === 'accent' || tone === 'mat' ? tone : 'ink';
+	return tone && RULE_TONES.has(tone) ? tone : 'ink';
 }
 
 /**

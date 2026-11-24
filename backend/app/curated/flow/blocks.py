@@ -6,6 +6,7 @@ The style supplies type roles, palette slots and spacing. Recursive layout lives
 
 from __future__ import annotations
 
+import math
 import re
 from collections import Counter
 from collections.abc import Mapping, Sequence
@@ -297,9 +298,11 @@ def _text(
     sink: list[Reason],
 ) -> Part | None:
     role_name = primitive.style or "body"
-    spec = style.types.get(role_name)
-    if spec is None:
+    base = style.types.get(role_name)
+    if base is None:
         raise FlowError(f"the style has no type role `{role_name}`")
+    # The frame's own cell for the role (the token sheet's device column), else the style's.
+    spec = ctx.type_scale.spec(role_name, base)
     font = style.fonts[spec.cut]
     cut_id = font.metrics_id
     limits: list[Reason] = []
@@ -309,8 +312,10 @@ def _text(
     if not words:
         return None
     factor = ctx.type_scale.of(font.family)
-    size_px = max(1, round(spec.size_px * factor))
-    line_px = max(1, round(spec.line_px * factor))
+    # A half pixel is real type (the sheet's 10.5 label, 13.5 byline), and Python's round()
+    # is a banker's round: round(10.5) is 10, which put a label under the furniture floor.
+    size_px = _half_up(spec.size_px * factor)
+    line_px = int(_half_up(spec.line_px * factor))
     # Small caps are capitals at the stated size: the face ships no small-cap cut, and the
     # reader draws the plan's words as it gets them (plan §8.0, the owner's decision).
     if spec.caps:
@@ -344,6 +349,11 @@ def _text(
     )
 
 
+def _half_up(value: float) -> float:
+    """The nearest half pixel, rounding .5 up: the sheet states 10.5 and 13.5, and they stay."""
+    return math.floor(value * 2 + 0.5) / 2
+
+
 def _rows(
     style: Style,
     primitive: StylePrimitive,
@@ -358,7 +368,9 @@ def _rows(
     *substituted* here, because the reader draws what this part says — a row with a glyph the
     face lacks would print as a box otherwise (the owner's rule, 16 November).
     """
-    spec = style.types.get(primitive.style or "body") or style.types["body"]
+    role_name = primitive.style or "body"
+    base = style.types.get(role_name) or style.types["body"]
+    spec = ctx.type_scale.spec(role_name, base)
     cut_id = style.fonts[spec.cut].metrics_id
     missing: Counter[str] = Counter()
     lines: list[TextLine] = []
@@ -384,10 +396,10 @@ def _rows(
         role="row",
         tone=primitive.tone or "ink",
         cut=cut_id,
-        size_px=spec.size_px,
-        line_px=spec.line_px,
+        size_px=float(spec.size_px),
+        line_px=int(spec.line_px),
         w_px=w_px,
-        height_px=len(lines) * spec.line_px,
+        height_px=len(lines) * int(spec.line_px),
         glue_px=glue,
         lines=tuple(lines),
         glyphs=(glyph_reason(missing),) if missing else (),

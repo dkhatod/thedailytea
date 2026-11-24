@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.generated.css">
 <title>The Daily Tea — mixed spreads</title>
 <!--
   MIXED SPREADS (DK0403, step 4 of the art-direction loop). Four A4 pairs and three phone pages,
@@ -18,17 +19,7 @@
 -->
 <link href="fonts.css" rel="stylesheet">
 <style>
-  :root{
-    --stock:#31423a; --accent:#9c7538; --paper:#f2eee4; --ink:#1b221f; --chalk:#efe9db; --soft:#d8b276;
-    --rule:color-mix(in srgb,var(--ink) 22%,transparent);
-    --rule-strong:color-mix(in srgb,var(--ink) 50%,transparent);
-    --display:"curated-fraunces-600-opsz44",Georgia,"Times New Roman",serif;
-    --light:"curated-fraunces-400-opsz44",Georgia,serif;
-    --mast:"curated-fraunces-600-opsz96",Georgia,serif;
-    --text:"curated-newsreader-400-opsz16",Georgia,serif;
-    --italic:"curated-newsreader-400i-opsz16",Georgia,serif;
-    --chrome:#1a1e1b; --stage:#cbc6ba;
-  }
+  :root{--chrome:#1a1e1b;--stage:#cbc6ba}
   *{box-sizing:border-box}
   html,body{height:100%;margin:0;overflow:hidden;background:var(--chrome)}
   body{font-family:var(--text);color:var(--ink);-webkit-font-smoothing:antialiased}
@@ -47,7 +38,7 @@
   /* ---------- the page: 794 × 1123, the page kit's frame ---------- */
   .page{position:relative;width:794px;height:1123px;flex:0 0 auto;overflow:hidden;background:var(--paper);color:var(--ink)}
   .page + .page{box-shadow:-1px 0 0 #0003}
-  .page[data-stock=green]{background:var(--stock);color:var(--chalk);--rule:color-mix(in srgb,var(--chalk) 28%,transparent);--rule-strong:color-mix(in srgb,var(--chalk) 55%,transparent)}
+  .page[data-stock=green]{background:var(--stock);color:var(--chalk);--type:var(--chalk);--ground:var(--stock)}
   .body{position:absolute;left:74px;right:74px;top:56px;bottom:104px;display:flex;flex-direction:column;min-height:0}
   .folio{position:absolute;left:74px;right:74px;bottom:34px;display:flex;justify-content:space-between;font:600 11px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:color-mix(in srgb,var(--ink) 60%,transparent)}
   .page[data-stock=green] .folio{color:color-mix(in srgb,var(--chalk) 66%,transparent)}

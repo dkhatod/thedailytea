@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any
 
 from ..contracts.style import Style
+from ..contracts.tokens import sheet_for
 
 #: Where the styles live: one directory per style, one fragment per concern.
 STYLES = Path(__file__).parent
@@ -72,12 +73,17 @@ def merge_fragment(document: dict[str, Any], part: str, fragment: dict[str, Any]
 
 @cache
 def _style_document(name: str) -> dict[str, Any]:
-    """The named style's fragments merged, as the cache keeps it."""
+    """The named style's fragments merged, resolved against the token sheet, as cached.
+
+    The sheet is read first: it owns the type roles, each frame's geometry and the palette,
+    so a fragment states a role name or a reference and never a value. A reference that
+    names nothing raises here, with its path, and never falls back to a default.
+    """
     document: dict[str, Any] = {}
     for part in STYLE_PARTS:
         fragment = json.loads((STYLES / name / f"{part}.json").read_text())
         merge_fragment(document, part, fragment)
-    return document
+    return sheet_for(document, STYLES / name / "tokens.json")
 
 
 def style_document(name: str = "magazine") -> dict[str, Any]:

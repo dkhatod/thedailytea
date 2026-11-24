@@ -212,6 +212,23 @@ def mat_tint(ground: str, accent: str, chalk: str) -> str:
     return _mix(ground, accent, MAT_PAPER_STRENGTH)
 
 
+#: The three rule tones' shares when a style names none (the sheet's own values): the AD's
+#: hair 14 / mid 24 / head 62 (ad-1 §system). A style's `tokens.rule` overrides them.
+RULE_SHARES = {"hair": 0.14, "mid": 0.24, "head": 0.62}
+
+
+def rule_slots(type_colour: str, ground: str, shares: dict[str, float]) -> dict[str, str]:
+    """The three rule tones over one ground: the page's own type at hair/mid/head share.
+
+    The plan states the resolved colours, so a critic measures the same pixel a reader sees
+    and the reader never mixes two colours (the two-ground precedent, ADR-0088 §6c).
+    """
+    return {
+        tone: _mix(ground, type_colour, shares.get(tone, share))
+        for tone, share in RULE_SHARES.items()
+    }
+
+
 def muted_ink(ink: str, ground: str) -> str:
     """The ink muted over its ground, as the browser would composite it, above the floor.
 
@@ -240,6 +257,7 @@ def palette(style: Style) -> Palette:
     colour-option resolution, so the fields are additive and no stored plan changes shape.
     """
     tokens = style.tokens.colours
+    shares = style.tokens.rule or RULE_SHARES
     look = style.chosen_look()
     if look is not None:
         paper = look.paper or tokens.get("paper", "#ffffff")
@@ -256,6 +274,14 @@ def palette(style: Style) -> Palette:
             muted_stock=muted_ink(look.ink, look.stock),
             mat=mat,
             mat_stock=mat_tint(look.stock, look.accent, look.ink),
+            **{
+                f"{tone}{suffix}": colour
+                for suffix, ground, ink in (
+                    ("", paper, ink),
+                    ("_stock", look.stock, look.ink),
+                )
+                for tone, colour in rule_slots(ink, ground, shares).items()
+            },
         )
     option = next((o for o in style.options if o.option_id == "colour"), None)
     chosen = str(option.default).lower() if option else "none"
@@ -273,4 +299,12 @@ def palette(style: Style) -> Palette:
         soft=tokens.get("soft", tokens.get("ink", "#000000")),
         mat=mat_tint(paper, tokens.get(f"{chosen}-accent-paper", accent), chalk),
         mat_stock=mat_tint(stock, accent, chalk),
+        **{
+            f"{tone}{suffix}": colour
+            for suffix, ground, ink in (
+                ("", paper, tokens.get("ink", "#000000")),
+                ("_stock", stock, chalk),
+            )
+            for tone, colour in rule_slots(ink, ground, shares).items()
+        },
     )

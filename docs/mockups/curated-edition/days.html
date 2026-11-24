@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.generated.css">
 <title>The Daily Tea — five days</title>
 
 <link href="fonts.css" rel="stylesheet">
@@ -10,24 +11,7 @@
   /* ---------- tokens ----------
      Fraunces is the display face: normal width, 600 at size, lining numerals that cannot
      read as letters. Newsreader is the text face. Two faces, no third. */
-  :root{
-    /* two colour variables carry the edition colour. --stock fills a tinted page and
-       --accent marks it; the two neutrals (--paper, --ink) and --chalk are white, black or
-       a grey under "None", so no colour survives the choice. */
-    --stock:#31423a;
-    --accent:#9c7538;
-    --paper:#f2eee4;
-    --ink:#1b221f;
-    --chalk:#efe9db;
-    --accent-soft:#d8b276;
-    --rule:color-mix(in srgb, var(--ink) 22%, transparent);
-    --rule-strong:color-mix(in srgb, var(--ink) 50%, transparent);
-    --display:"Fraunces",Georgia,"Times New Roman",serif;
-    --text:"Newsreader",Georgia,"Times New Roman",serif;
-    --chrome:#1a1e1b;
-    --stage:#cbc6ba;
-    --ease-out:cubic-bezier(.23,1,.32,1);
-  }
+  :root{--chrome:#1a1e1b;--stage:#cbc6ba;--ease-out:cubic-bezier(.23,1,.32,1)}
   *{box-sizing:border-box}
   html,body{height:100%;margin:0;overflow:hidden;background:var(--chrome);}
   body{font-family:var(--text);-webkit-font-smoothing:antialiased;}
@@ -373,10 +357,7 @@
      The product ships static instances (plan §2.6) so the server can measure the same file
      the reader draws (§2.1). A type role therefore names its own cut: 44 for the titles,
      96 for the masthead, 16 for the text face. */
-  :root{
-    --display:"curated-fraunces-600-opsz44",Georgia,"Times New Roman",serif;
-    --text:"curated-newsreader-400-opsz16",Georgia,"Times New Roman",serif;
-  }
+  
   .name{font-family:"curated-fraunces-600-opsz96",Georgia,"Times New Roman",serif}
   .deck,.pwhen,.setby{font-family:"curated-newsreader-400i-opsz16",Georgia,"Times New Roman",serif}
 </style>

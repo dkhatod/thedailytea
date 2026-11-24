@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.generated.css">
 <title>The Daily Tea — bold moves</title>
 <!--
   BOLD MOVES (ADR-0088 amendment 11, TASK for DirectionPlan lane). The four art-direction moves
@@ -23,19 +24,7 @@
 -->
 <link href="fonts.css" rel="stylesheet">
 <style>
-  :root{
-    --stock:#2b2430; --accent:#e0b8a0; --accent-paper:#9b5a33; --second:#6b4a63;
-    --paper:#f2eee4; --ink:#1b221f; --chalk:#efe9db;
-    --day-accent:#d9a24e; --day-accent-paper:#826738;
-    --rule:color-mix(in srgb, var(--ink) 22%, transparent);
-    --rule-strong:color-mix(in srgb, var(--ink) 50%, transparent);
-    --display:"curated-fraunces-600-opsz44",Georgia,"Times New Roman",serif;
-    --light:"curated-fraunces-400-opsz44",Georgia,"Times New Roman",serif;
-    --mast:"curated-fraunces-600-opsz96",Georgia,"Times New Roman",serif;
-    --text:"curated-newsreader-400-opsz16",Georgia,"Times New Roman",serif;
-    --italic:"curated-newsreader-400i-opsz16",Georgia,"Times New Roman",serif;
-    --chrome:#15121a; --stage:#c8c2b6;
-  }
+  :root{--second:#6b4a63;--day-accent:#d9a24e;--day-accent-paper:#826738;--chrome:#15121a;--stage:#c8c2b6}
   *{box-sizing:border-box}
   body{margin:0;background:var(--stage);font-family:var(--text);-webkit-font-smoothing:antialiased;color:var(--ink)}
   .bar{background:var(--chrome);color:#dbd6c9;padding:16px 26px;display:flex;gap:24px;align-items:baseline;font:400 13px/1.45 var(--text)}

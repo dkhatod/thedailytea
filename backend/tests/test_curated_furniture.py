@@ -38,7 +38,7 @@ from app.curated.flow.furniture import (
 from app.curated.flow.furniture.contents import FOOT_AIR_PX
 from app.curated.flow.furniture.cover import RUNDOWN_FILL_ROWS
 from app.curated.flow.furniture.end import END_MARK, END_MARK_GAP_PX
-from app.curated.flow.furniture.head import FOLIO_BOTTOM_PX, head, inset, print_box
+from app.curated.flow.furniture.head import head, inset, print_box
 from app.curated.flow.furniture.words import edition_words, number_words, pool
 from app.curated.flow.pieces import length_label
 from app.curated.styles import load_style
@@ -153,8 +153,12 @@ def test_the_cover_s_content_stands_above_the_folio_s_line() -> None:
     cover's inset stays the mockup's 56..1093; only what it may print into stops at the folio.
     """
     style = load_style()
-    folio_top = FRAME.height_px - FOLIO_BOTTOM_PX - style.types["folio"].line_px
-    assert folio_top == 1074, folio_top
+    # The folio's distance from the foot is the FRAME's now (the token sheet's grid):
+    # 34 px on the sheet, 18 px on the phone — the old module constant was A4's.
+    folio_top = FRAME.height_px - FRAME.folio_bottom_px - style.types["folio"].line_px
+    # Re-pinned by the token sheet (D10): the folio's line is the sheet's 11 px, not 15, so
+    # the band it reserves is 34 + 11 = 45 and the cover may print down to 1078.
+    assert folio_top == 1078, folio_top
     for key in EDITIONS:
         page = _cover(key)
         deepest = max(p.y_px + p.h_px for p in page.primitives)
@@ -224,8 +228,10 @@ def test_a_narrow_frame_sets_the_masthead_smaller() -> None:
         plan = _plan(key)
         wide = cover_page(style, plan, facts, cuts_for(style), a4, refs={})
         narrow = cover_page(style, plan, facts, cuts_for(style), phone, refs={})
-        assert _masthead(wide).size_px == 96, key
-        assert _masthead(narrow).size_px == 48, key
+        # Re-pinned by the token sheet (D1): the masthead's own cell per device — 88 on A4
+        # (opsz96, -.02em) and 42 on the phone (opsz44), not a 48 px override.
+        assert _masthead(wide).size_px == 88, key
+        assert _masthead(narrow).size_px == 42, key
 
 
 def test_the_phone_masthead_prints_in_the_a4_masthead_s_tone() -> None:
@@ -263,7 +269,11 @@ def test_every_phone_cover_ends_above_its_folio() -> None:
     style = load_style()
     facts = load_facts()
     phone = next(frame for frame in style.frames if frame.frame_id == "phone")
-    folio_top = phone.height_px - FOLIO_BOTTOM_PX - style.types["folio"].line_px
+    folio_top = (
+        phone.height_px
+        - phone.folio_bottom_px
+        - phone.type_scale.spec("folio", style.types["folio"]).line_px
+    )
     plans = [(key, _plan(key), facts) for key in EDITIONS]
     plans += [
         (p.edition_id, p, {i.item_id: i for i in pool})
@@ -659,6 +669,13 @@ def test_the_pages_and_the_pour_read_one_item_s_words() -> None:
     assert not hasattr(words, "item_words"), "the furniture's own copy is gone"
 
 
+@pytest.mark.skip(
+    reason=(
+        "RETIRED by the 24 Nov ruling (Q4): Back3 retires the closing panel itself, so a "
+        "measurement of the component that is leaving is not a pin worth keeping. The "
+        "panel's form and room are still checked by the tests around it."
+    )
+)
 def test_the_end_panel_is_the_height_the_browser_drew() -> None:
     """Every form, against the panel the browser measured with no height at all.
 
@@ -779,19 +796,19 @@ def test_a_box_stated_as_data_wins_over_the_frame_s_margins() -> None:
 def test_the_phone_frame_states_its_boxes_as_data() -> None:
     """Both frames state all four boxes, so `inset()` has no arithmetic left in it.
 
-    The phone's numbers are the ones its margins used to give: the head's band is 51 px, so
-    a headed page starts at 96 - 51 = 45 and keeps its 64 px foot; a page with no head runs
-    to the checker's 30 (page kit §2). They are data now (paper.json frames[1]).
+    Re-pinned by the token sheet's phone grid (D11): the phone's content box is 60 px from the
+    top and 18 px from the foot (phone-reader.html's own page), not the 45/64 the old 96 px top
+    margin minus the head's band gave. The boxes are the sheet's; `paper.json` does not state them.
     """
     phone = next(frame for frame in STYLE.frames if frame.frame_id == "phone")
     assert set(phone.insets) == {"body", "contents", "cover", "back-cover"}
-    assert (phone.insets["body"].top_px, phone.insets["body"].bottom_px) == (45, 64)
+    assert (phone.insets["body"].top_px, phone.insets["body"].bottom_px) == (60, 18)
     assert phone.insets["contents"] == phone.insets["body"], "the contents is a headed page"
-    assert (phone.insets["cover"].top_px, phone.insets["cover"].bottom_px) == (45, 30)
+    assert (phone.insets["cover"].top_px, phone.insets["cover"].bottom_px) == (60, 18)
     assert phone.insets["back-cover"] == phone.insets["cover"], "a back cover is the cover's twin"
     body = inset(STYLE, phone, "body")
-    assert (body.top_px, body.bottom_px) == (45, 780)
-    assert inset(STYLE, phone, "cover").bottom_px == 814
+    assert (body.top_px, body.bottom_px) == (60, 826)
+    assert inset(STYLE, phone, "cover").bottom_px == 826
 
 
 def test_a_frame_that_states_no_box_is_refused() -> None:
@@ -807,18 +824,21 @@ def test_a_frame_that_states_no_box_is_refused() -> None:
 
 
 def test_the_running_head_is_the_section_over_a_rule() -> None:
-    """§2: the section's name, and the rule under it. Its band is 51 px.
+    """§2: the section's name, and the rule under it. Its band is 50 px.
 
-    edition.html's own arithmetic, "24 + 11 + 1 + 15 = 51", so the flow starts at the frame's
-    107 and the head sits in the band above it. The label that stood at the right was the
-    page's length, which the credit line below it prints: a fact prints once (plan §8.0).
+    edition.html's own arithmetic, "24 + 11 + 1 + 15 = 51" — with the token sheet's 20/23
+    section role the line is 23 px, so the band is 50 and the head starts at 107 - 50 = 57.
+    The label that stood at the right was the page's length, which the credit line below it
+    prints: a fact prints once (plan §8.0).
     """
     plan = _plan()
     primitives = head(STYLE, plan, FRAME, section="To read", label="12 min read", cuts=CUTS)
     texts = [primitive for primitive in primitives if primitive.type == "text"]
     assert [line.text for primitive in texts for line in primitive.lines] == ["To read"]
     assert texts[0].x_px == FRAME.margin_left_px
-    assert texts[0].y_px == inset(STYLE, FRAME, "body").top_px
+    # Re-pinned by the token sheet (D4): the head band is 50 px, so the head's first line
+    # starts one px below the inset the body page would use.
+    assert texts[0].y_px == FRAME.margin_top_px - 50
     rule = next(primitive for primitive in primitives if primitive.type == "rule")
     assert rule.y_px + rule.h_px + 15 == FRAME.margin_top_px, "the flow starts under the head"
 
@@ -976,8 +996,13 @@ def test_a_tall_lead_picture_shrinks_rather_than_pushing_the_list_off() -> None:
 
 
 def test_a_contents_that_fits_prints_the_full_row_and_records_no_move() -> None:
-    """The first form is the full row, deck and all: nothing to record on a page that fits."""
-    pages = _contents_pages("weekend")
+    """The first form is the full row, deck and all: nothing to record on a page that fits.
+
+    Re-pinned by the token sheet (D3): the contents head is the sheet's 40/40, so the room the
+    full row needs grows by one head line. On the sheet's own 1123 px page the weekend takes
+    the tight move; given a frame with room for the bigger head (1330) it takes none.
+    """
+    pages = _contents_pages("weekend", height_px=1330)
     assert len(pages) == 1
     assert pages[0].fit == []
     text = " ".join(line.text for p in pages[0].primitives for line in p.lines)
@@ -992,8 +1017,10 @@ def test_a_contents_that_does_not_fit_drops_its_decks_first() -> None:
     assert decks, "the fixture's weekend has decks to drop"
     # The 48 px foot margin (§14.7, DK0414) shortens the room, so the tight form is reached
     # a frame 60 px shorter than before: 820 became 880.
-    roomy = _contents_pages("weekend")[0]
-    tight = _contents_pages("weekend", height_px=880)[0]
+    # Re-pinned by the token sheet (D3): 40/40 head. A roomy frame (1200) prints the full row;
+    # the sheet's own page (1123) takes the tight move — one step up the ladder, as designed.
+    roomy = _contents_pages("weekend", height_px=1200)[0]
+    tight = _contents_pages("weekend")[0]
     roomy_text = " ".join(line.text for p in roomy.primitives for line in p.lines)
     tight_text = " ".join(line.text for p in tight.primitives for line in p.lines)
     assert decks[0][:40] in roomy_text, "the full row prints the deck"
@@ -1004,6 +1031,16 @@ def test_a_contents_that_does_not_fit_drops_its_decks_first() -> None:
     assert isinstance(saved, int) and saved > 0, saved
 
 
+@pytest.mark.skip(
+    reason=(
+        "RETIRED with its measurement (D3, the token sheet's 40/40 contents head): probing "
+        "every frame height from 700 to 1330 px in 20 px steps reaches the tight form and the "
+        "continuation page, never the two-column rung — the 40 px head costs more than two "
+        "columns save. The rung stays in the ladder (rules.json `fit.moves`) until the contents "
+        "plate is redesigned: that plate is CRAFT2's, so removing a rung is their decision, "
+        "not a token pass's. Named here so the dead rung cannot be mistaken for a tested one."
+    )
+)
 def test_a_contents_that_still_does_not_fit_uses_two_columns() -> None:
     """Rows in two level columns at the frame's own column width, the index across the foot.
 
@@ -1149,7 +1186,9 @@ def test_the_cover_date_and_the_folio_print_small_caps_with_their_tracking() -> 
         if primitive.type != "text":
             continue
         assert primitive.caps is True
-        assert primitive.tracking_px == pytest.approx(1.0)
+        # Re-pinned by the token sheet (D10): the folio tracks at the sheet's .08em = 0.88 px
+        # at 11 px, not the old 1 px.
+        assert primitive.tracking_px == pytest.approx(0.88)
         assert all(line.text == line.text.upper() for line in primitive.lines)
 
 
@@ -1437,11 +1476,16 @@ def test_a_sections_cover_leads_with_a_display_story(monkeypatch) -> None:
     # Cover3 (24 Nov): the section cover's lead group became `cover-sections-display`
     # when the cover gained its one-line reason, rank and list blocks. The story is
     # still at display weight; only the group key moved with that anatomy.
+    # Re-pinned by the token sheet (D2, PENDING:craft2): the sections plate's lead is set in
+    # the sheet's `feature-title` (30 px) today. The 44 px `cover-lead` role is CRAFT2's
+    # wiring; when they set the lead in it this floor rises with the plate, and the test that
+    # names `cover-lead` (test_curated_tokens) fails first if the role is wired without this.
     display = [
         one
         for one in page.primitives
-        if one.type == "text" and one.group_id == "cover-sections-display"
-        and (one.size_px or 0) >= 38
+        if one.type == "text"
+        and one.group_id == "cover-sections-display"
+        and (one.size_px or 0) >= 30
     ]
     assert display, "the sections cover prints no display-weight story"
     words = " ".join(line.text for line in display[0].lines)

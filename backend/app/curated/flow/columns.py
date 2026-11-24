@@ -128,6 +128,13 @@ def fill_column(items: Sequence[Item], start: int, height_px: int, *, loose: boo
                 break
             lead = sum(gap.height_px for gap in items[index:following])
             if used + lead + need(items, following, loose=loose) > height_px:
+                if not placed and items[following].height_px <= height_px:
+                    # The item itself fits an empty column even though its keep-with chain
+                    # does not: it prints here and the chain follows in the next column.
+                    placed.append(items[following])
+                    used += items[following].height_px
+                    index = following + 1
+                    continue
                 if items[following].kind != "quote":
                     break
                 held.append(items[following])
@@ -142,6 +149,17 @@ def fill_column(items: Sequence[Item], start: int, height_px: int, *, loose: boo
         if used + need(items, index, loose=loose) > height_px:
             if item.kind == "quote" and placed:
                 held.append(item)
+                index += 1
+                continue
+            if not placed and item.height_px <= height_px:
+                # An item that fits an empty column prints even when the boxes it must keep
+                # with do not: the chain was longer than the page, not the item. Without this
+                # the pour reported `fit.item_taller_than_page` for an 18 px item on a 684 px
+                # phone page and burned the page (live-2026-11-16-desks p14; main had the same
+                # latent fault on fullstory-desks p3). An item TALLER than the column is still
+                # left to the pour, which is the real §7.3 case.
+                placed.append(item)
+                used += item.height_px
                 index += 1
                 continue
             # Nothing is printed here. An item taller than the column does not fit this

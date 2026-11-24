@@ -76,15 +76,15 @@ def test_a_rundown_edition_composes_a_cover_and_its_rundown_pages() -> None:
     )
 
 
-def test_a_frame_scales_the_text_faces_and_the_display_faces() -> None:
-    """§12, the owner's decision: a phone sets text at 93 % and display at 75 % of A4's type.
+def test_the_phone_sets_each_role_from_its_own_cell() -> None:
+    """§12, re-pinned by the token sheet: a phone is not a scaled A4, it is its own column.
 
-    The frame states the pair and the style states each cut's family; every block reads them,
-    so a body line and a title shrink together. The style's own phone frame states neither yet
-    (B's data comes after this shape), so the test writes both into a copy and renders one
-    head and one body with the frame's scale.
+    The old law was one factor per family (93 % text, 75 % display), and every phone drift
+    came from it (D1, D8, D9, D10). The sheet now states a cell per role per device, and the
+    frame carries it, so this test asks the renderer for a title and a body line on each
+    frame and compares them with the SHEET's own cells: no factor, no rounding, no default.
     """
-    from app.curated.contracts.style import TypeScale
+    from app.curated.contracts.tokens import TokenSheet
     from app.curated.flow.block_layout import render
     from app.curated.flow.blocks import BlockContext
     from app.curated.flow.pieces import body_items, item_words
@@ -92,43 +92,25 @@ def test_a_frame_scales_the_text_faces_and_the_display_faces() -> None:
     edition = next(e for e in load_editions() if e.edition_id == EDITIONS["reading"])
     item = load_facts()[_lead_id(edition)]
     base = style()
-    phone = next(frame for frame in base.frames if frame.frame_id == "phone")
-    families = {
-        name: font.model_copy(
-            update={"family": "display" if name.startswith("fraunces") else "text"}
-        )
-        for name, font in base.fonts.items()
-    }
-    scaled = base.model_copy(
-        update={
-            "fonts": families,
-            "frames": [phone.model_copy(update={"type_scale": TypeScale(text=0.93, display=0.75)})],
-        }
-    )
-    scale = scaled.frames[0].type_scale
-    flat = TypeScale()
-
-    def title_size(type_scale: TypeScale) -> int:
+    sheet = TokenSheet.load()
+    passes = [
+        (frame, sheet.cell("lead-title", frame.frame_id), sheet.cell("body", frame.frame_id))
+        for frame in base.frames
+    ]
+    for frame, title_cell, body_cell in passes:
+        cuts = {font.metrics_id: load_cut(font.metrics_id) for font in base.fonts.values()}
         parts = render(
-            scaled,
+            base,
             "lead-head",
-            BlockContext(values=item_words(scaled, item), item=item, type_scale=type_scale),
-            phone.content_px,
-            {font.metrics_id: load_cut(font.metrics_id) for font in scaled.fonts.values()},
+            BlockContext(values=item_words(base, item), item=item, type_scale=frame.type_scale),
+            frame.content_px,
+            cuts,
         )
-        return next(part for part in parts if part.role == "title").size_px
-
-    def body_line(type_scale: TypeScale) -> tuple[int, int]:
-        cuts = {font.metrics_id: load_cut(font.metrics_id) for font in scaled.fonts.values()}
-        lines = body_items(scaled, item, cuts, 342, type_scale)
+        title = next(part for part in parts if part.role == "title")
+        assert title.size_px == title_cell.size_px, (frame.frame_id, title.size_px)
+        lines = body_items(base, item, cuts, frame.content_px, frame.type_scale)
         line = next(one for one in lines if one.kind == "line")
-        return line.size_px, line.line_px
-
-    assert title_size(flat) == 52, "the drawn title size, unscaled"
-    assert title_size(scale) == round(52 * 0.75)
-    flat_size = body_line(flat)
-    assert flat_size == (15, 24), flat_size
-    assert body_line(scale) == (round(15 * 0.93), round(24 * 0.93))
+        assert (line.size_px, line.line_px) == (body_cell.size_px, body_cell.line_px), frame.frame_id
 
 
 def test_the_cover_lists_the_other_features_with_the_page_they_print_on() -> None:
@@ -393,24 +375,27 @@ def _numbers(composed: PagePlan) -> dict[tuple[str, PrimitiveRole], tuple[int | 
     }
 
 
-def test_the_end_panel_s_numbers_follow_the_frame_s_type_scale() -> None:
-    """§8.0: the phone sets text at 93 %, and the end panel's numbers are text.
+def test_the_end_panel_s_numbers_are_the_phone_s_own_cells() -> None:
+    """§8.0, re-pinned by the token sheet: the panel's numbers are set in the frame it closes.
 
-    The furniture draws the numbers in the frame it closes with, so every computed line of the
-    panel is the a4 size at the phone's text scale. The owner's numbers must reach the page the
+    The furniture draws the numbers in the frame it closes with, so a phone's panel is set in
+    the sheet's phone cells, not at a factor of A4. The owner's numbers must reach the page the
     reader ends on and not stop at the body (DK0373b's band rewrite dropped them once, and a
     composer that draws the panel at the content width cannot know which frame it is in).
     """
+    from app.curated.contracts.tokens import TokenSheet
+
     edition = next(e for e in load_editions() if e.edition_id == EDITIONS[EDITION])
-    phone_frame = next(f for f in style().frames if f.frame_id == "phone")
-    factor = phone_frame.type_scale.text
     a4 = _numbers(compose(style=style(), plan=edition, facts=load_facts(), frame_id="a4"))
     phone = _numbers(compose(style=style(), plan=edition, facts=load_facts(), frame_id="phone"))
     assert a4, "the edition closes with an end panel's numbers"
     assert a4.keys() == phone.keys(), "the same lines, in both frames"
+    sheet = TokenSheet.load()
+    panel_roles = {"label": "numbers-label", "body": "numbers-value", "row": "numbers-value"}
     wrong = {
-        key: (sizes, phone[key])
-        for key, (sizes, lines) in a4.items()
-        if phone[key] != (round(sizes * factor), round(lines * factor))
+        key: (sheet.cell(panel_roles.get(role, "numbers-value"), "phone").size_px, phone[key])
+        for key, (sizes, _lines) in phone.items()
+        for role in [key[1]]
+        if sizes != sheet.cell(panel_roles.get(role, "numbers-value"), "phone").size_px
     }
-    assert not wrong, f"the phone's numbers are the a4's at {factor}: {wrong}"
+    assert not wrong, f"the phone's numbers are the sheet's phone cells: {wrong}"

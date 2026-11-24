@@ -61,7 +61,8 @@
                 "min_px": 12,
                 "ideal_px": 12,
                 "max_px": 12
-              }
+              },
+              "tone": "head"
             }
           ]
         }
@@ -82,7 +83,8 @@
                 "min_px": 0,
                 "ideal_px": 0,
                 "max_px": 0
-              }
+              },
+              "tone": "mid"
             },
             {
               "type": "text",
@@ -126,7 +128,8 @@
                 "min_px": 18,
                 "ideal_px": 18,
                 "max_px": 18
-              }
+              },
+              "tone": "hair"
             }
           ]
         }
@@ -193,7 +196,8 @@
                 "min_px": 12,
                 "ideal_px": 12,
                 "max_px": 12
-              }
+              },
+              "tone": "hair"
             }
           ]
         }
@@ -403,7 +407,8 @@
                 "min_px": 12,
                 "ideal_px": 12,
                 "max_px": 12
-              }
+              },
+              "tone": "mid"
             },
             {
               "type": "row",
@@ -1042,7 +1047,8 @@
                 "min_px": 8,
                 "ideal_px": 8,
                 "max_px": 8
-              }
+              },
+              "tone": "hair"
             },
             {
               "type": "row",
@@ -1144,7 +1150,8 @@
                 "min_px": 9,
                 "ideal_px": 9,
                 "max_px": 9
-              }
+              },
+              "tone": "hair"
             }
           ]
         }
@@ -1247,7 +1254,8 @@
                 "min_px": 9,
                 "ideal_px": 9,
                 "max_px": 9
-              }
+              },
+              "tone": "hair"
             }
           ]
         }
@@ -1279,7 +1287,8 @@
           "type": "stack",
           "children": [
             {
-              "type": "rule"
+              "type": "rule",
+              "tone": "head"
             },
             {
               "type": "text",
@@ -1307,7 +1316,8 @@
                 "min_px": 12,
                 "ideal_px": 12,
                 "max_px": 12
-              }
+              },
+              "tone": "hair"
             }
           ]
         }
@@ -1416,7 +1426,8 @@
             "min_px": 16,
             "ideal_px": 16,
             "max_px": 16
-          }
+          },
+          "tone": "hair"
         }
       ]
     },
@@ -1492,7 +1503,8 @@
             "min_px": 12,
             "ideal_px": 12,
             "max_px": 12
-          }
+          },
+          "tone": "hair"
         }
       ]
     },
@@ -1617,7 +1629,8 @@
                 "min_px": 8,
                 "ideal_px": 8,
                 "max_px": 8
-              }
+              },
+              "tone": "hair"
             }
           ]
         }
@@ -1890,7 +1903,8 @@
                 "min_px": 9,
                 "ideal_px": 9,
                 "max_px": 9
-              }
+              },
+              "tone": "hair"
             }
           ]
         }
@@ -1923,7 +1937,8 @@
                 "min_px": 10,
                 "ideal_px": 10,
                 "max_px": 10
-              }
+              },
+              "tone": "mid"
             }
           ]
         }
@@ -1970,7 +1985,8 @@
                 "min_px": 10,
                 "ideal_px": 10,
                 "max_px": 10
-              }
+              },
+              "tone": "hair"
             }
           ]
         }
@@ -2006,7 +2022,8 @@
                 "min_px": 8,
                 "ideal_px": 8,
                 "max_px": 8
-              }
+              },
+              "tone": "hair"
             }
           ]
         }
@@ -2029,7 +2046,8 @@
                 "min_px": 6,
                 "ideal_px": 6,
                 "max_px": 6
-              }
+              },
+              "tone": "mid"
             }
           ]
         }
@@ -2074,7 +2092,8 @@
                 "min_px": 10,
                 "ideal_px": 10,
                 "max_px": 10
-              }
+              },
+              "tone": "hair"
             }
           ]
         }
@@ -2126,7 +2145,8 @@
                 "min_px": 9,
                 "ideal_px": 9,
                 "max_px": 9
-              }
+              },
+              "tone": "hair"
             }
           ]
         }
@@ -2202,7 +2222,8 @@
             "min_px": 16,
             "ideal_px": 16,
             "max_px": 16
-          }
+          },
+          "tone": "mid"
         }
       ]
     },
@@ -2212,7 +2233,7 @@
         {
           "type": "text",
           "style": "row-meta",
-          "text": "{desk.name} · {desk.empty}",
+          "text": "{desk.name} \u00b7 {desk.empty}",
           "glue": {
             "min_px": 6,
             "ideal_px": 6,
@@ -2279,7 +2300,8 @@
           },
           "children": [
             {
-              "type": "rule"
+              "type": "rule",
+              "tone": "hair"
             },
             {
               "type": "text",
@@ -2354,7 +2376,7 @@
             {
               "type": "text",
               "style": "group",
-              "text": "{desk.name} · {desk.detail}"
+              "text": "{desk.name} \u00b7 {desk.detail}"
             },
             {
               "type": "rule",
@@ -2362,7 +2384,8 @@
                 "min_px": 6,
                 "ideal_px": 6,
                 "max_px": 6
-              }
+              },
+              "tone": "head"
             }
           ]
         }
@@ -2534,7 +2557,8 @@
                 "min_px": 16,
                 "ideal_px": 16,
                 "max_px": 16
-              }
+              },
+              "tone": "mid"
             }
           ]
         }
@@ -2572,7 +2596,8 @@
                 "min_px": 12,
                 "ideal_px": 12,
                 "max_px": 12
-              }
+              },
+              "tone": "hair"
             },
             {
               "type": "rows",
@@ -2918,7 +2943,8 @@
                 "min_px": 14,
                 "ideal_px": 14,
                 "max_px": 14
-              }
+              },
+              "tone": "head"
             },
             {
               "type": "picture",
@@ -2962,7 +2988,8 @@
                 "min_px": 14,
                 "ideal_px": 14,
                 "max_px": 14
-              }
+              },
+              "tone": "head"
             },
             {
               "type": "text",
@@ -2990,7 +3017,8 @@
                 "min_px": 18,
                 "ideal_px": 18,
                 "max_px": 18
-              }
+              },
+              "tone": "hair"
             }
           ]
         }
@@ -3064,7 +3092,8 @@
                 "min_px": 9,
                 "ideal_px": 9,
                 "max_px": 9
-              }
+              },
+              "tone": "head"
             }
           ]
         }
@@ -3106,7 +3135,8 @@
                 "min_px": 5,
                 "ideal_px": 5,
                 "max_px": 5
-              }
+              },
+              "tone": "hair"
             }
           ]
         }
@@ -3238,7 +3268,8 @@
                 "min_px": 9,
                 "ideal_px": 9,
                 "max_px": 9
-              }
+              },
+              "tone": "head"
             }
           ]
         }
@@ -3303,7 +3334,8 @@
                 "min_px": 5,
                 "ideal_px": 5,
                 "max_px": 5
-              }
+              },
+              "tone": "hair"
             }
           ]
         }
@@ -3341,7 +3373,8 @@
                 "min_px": 5,
                 "ideal_px": 5,
                 "max_px": 5
-              }
+              },
+              "tone": "hair"
             }
           ]
         }

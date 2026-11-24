@@ -101,11 +101,13 @@ def _part_primitive(part: Part, item: Item | _NoItem, x_px: int, y_px: int, w_px
     A part that stands in a head names itself when the block stamped it (a spanning notice
     head names the item it prints); a part of a column item is named by the item.
     """
+    # A page coordinate is a whole pixel; a type size may be a half (the sheet's 10.5 label,
+    # 13.5 byline), so only the geometry rounds here and the plan keeps the size it was set in.
     common = {
-        "x_px": x_px,
-        "y_px": y_px,
-        "w_px": part.w_px or w_px,
-        "h_px": part.height_px,
+        "x_px": round(x_px),
+        "y_px": round(y_px),
+        "w_px": round(part.w_px or w_px),
+        "h_px": round(part.height_px),
         "tone": part.tone,
         "item_id": (part.line_ids[0] if part.line_ids else None) or part.item_id or item.item_id,
         "group_id": part.group_id or item.group_id,

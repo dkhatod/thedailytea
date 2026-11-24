@@ -1,9 +1,9 @@
 """A bounded type fit for a lead head that would push its first body line into the folio.
 
 A page's head must leave room for one body line above the content foot. The plain lead
-head is the one block whose caller omits the frame's type scale, so a phone can set an A4
+head is the one block whose caller omits the frame's type table, so a phone can set an A4
 title over seven lines. This decorator re-renders that head at successively smaller
-factors, stops at the first that fits, and keeps every word. The frame's own factors are
+settings, stops at the first that fits, and keeps every word. The frame's own cells are
 the smallest step: this closes a missing handoff, not a new setting.
 """
 
@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 #: Lead heads are the only blocks whose caller may omit the frame's type scale.
 LEAD_HEAD_BLOCKS = frozenset({"lead-head", "lead-head-square", "lead-head-tall"})
 
-#: One step at a time, and never below the frame's own display factor.
+#: One step at a time, and never below the frame's own setting.
 FIT_STEPS = (1.0, 0.95, 0.90, 0.85, 0.80, 0.75)
 
 
@@ -64,13 +64,7 @@ def fit_lead_head(render: _Render) -> _Render:
         if _height(parts) <= budget:
             return parts
         for step in FIT_STEPS[1:]:
-            trial = replace(
-                ctx,
-                type_scale=TypeScale(
-                    text=round(ctx.type_scale.text * step, 2),
-                    display=round(ctx.type_scale.display * step, 2),
-                ),
-            )
+            trial = replace(ctx, type_scale=ctx.type_scale.scaled(step))
             parts = render(style, block_name, trial, w_px, cuts)
             if _height(parts) <= budget:
                 return parts
