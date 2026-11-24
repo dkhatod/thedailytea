@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.curated.contracts.common import Reason
+from app.curated.contracts.common import SCHEMA_VERSION, Reason
 from app.curated.contracts.editorial import (
     ArtDirection,
     ArtMove,
@@ -257,7 +257,7 @@ def _commerce_item(item_id: str) -> ItemFacts:
     )
     return item.model_copy(
         update={
-            "schema_version": "3",
+            "schema_version": SCHEMA_VERSION,
             "title": "Fictional half-price sale",
             "creator": Creator(creator_id="deals-desk", name="A Shop"),
         }
@@ -268,7 +268,7 @@ def test_commerce_never_leads_and_the_refusal_is_recorded() -> None:
     """A favourite deals post still does not take the cover; its reason names the form."""
     deal = _commerce_item("deal")
     story = facts_of("story", minutes=20, title="A long fictional account of a bridge")
-    story = story.model_copy(update={"schema_version": "3"})
+    story = story.model_copy(update={"schema_version": SCHEMA_VERSION})
     edition = Edition(
         edition_id="cover-commerce",
         date=datetime(2026, 11, 15, tzinfo=UTC).date(),
