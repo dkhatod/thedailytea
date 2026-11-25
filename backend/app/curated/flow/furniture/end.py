@@ -28,7 +28,7 @@ from app.curated.typeset import Cut
 
 from ..blocks import Part
 from ..pieces import item_words, part_words
-from ..source_lines import printed_source_name
+from ..source_lines import merged_more_entries, printed_source_name
 from .page import Owner, render, side_by_side, stack, written
 from .words import NUMBER_KEYS, edition_words, fact, number_words
 
@@ -247,13 +247,11 @@ def end_panel(
             )
         )
 
-        def back(
-            rows: Sequence[Owned], *, row_gap_px: int = 24
-        ) -> tuple[list[Part], list[Owner]]:
+        def back(rows: Sequence[Owned]) -> tuple[list[Part], list[Owner]]:
             return _stack_owned(
                 [
                     head,
-                    _glue_owned(rows, row_gap_px) if rows else [],
+                    _glue_owned(rows, 24) if rows else [],
                     _glue_owned(numbers, 48),
                     _glue_owned(coming, 48) if coming else [],
                     _glue_owned(name, 48),
@@ -272,12 +270,11 @@ def end_panel(
                 if twin:
                     parts, owners = back(twin)
             else:
-                # AD Keep2 (26 Nov): a one-column phone cannot set 19 host rows in two
-                # levels without breaking a name inside a word. It can spend the whole
-                # 24 px gap above the rows, so the last row stands clear of the folio
-                # instead of running through the paper's number. This is the same back
-                # form, not a new layout: only the space before the rows changes.
-                parts, owners = back(more, row_gap_px=0)
+                # AD Keep2 (26 Nov): a one-column phone cannot set host rows in two
+                # levels without breaking a name inside a word. M1 merges three
+                # AniList rows into one, which frees the room for the head's own
+                # 24 px of air without running the last row into the folio.
+                parts, owners = back(more)
     else:
         parts, owners = _stack_owned(
             [
@@ -366,7 +363,7 @@ def _rundown_more(
     step = frame.gutter_px if columns > 1 else 0
     column_px = (width - step * (columns - 1)) // columns
     groups: list[list[Owned]] = []
-    for entry in plan.rundown_more:
+    for entry in merged_more_entries(plan.rundown_more, facts):
         name = printed_source_name(entry, facts)
         if name is None:
             continue

@@ -35,6 +35,37 @@ def printed_source_name(entry: RundownMore, facts: Mapping[str, ItemFacts]) -> s
     )
 
 
+def merged_more_entries(
+    entries: Sequence[RundownMore], facts: Mapping[str, ItemFacts]
+) -> tuple[RundownMore, ...]:
+    """The printed remainder rows, with one row per printed name.
+
+    Two feeds can state the same publisher name (three AniList accounts on the live day).
+    A reader sees one source repeated, so the rows share one line with the summed count.
+    The facts still own the name; this function only groups by what they print. Nameless
+    entries keep their own source id, since no reader could tell them apart by name. The
+    largest contributor keeps the row's anchor, and every item id stays in the row.
+    """
+    groups: dict[tuple[str | None, str | None, str | None], list[RundownMore]] = {}
+    for entry in entries:
+        name = printed_source_name(entry, facts)
+        key = (name, entry.desk_id, None) if name else (None, entry.desk_id, entry.source_id)
+        groups.setdefault(key, []).append(entry)
+    merged: list[RundownMore] = []
+    for group in groups.values():
+        lead = max(group, key=lambda entry: entry.count)
+        merged.append(
+            lead.model_copy(
+                update={
+                    "count": sum(entry.count for entry in group),
+                    "capped_count": sum(entry.capped_count for entry in group),
+                    "item_ids": [item_id for entry in group for item_id in entry.item_ids],
+                }
+            )
+        )
+    return tuple(merged)
+
+
 def group_source_name(items: Sequence[ItemFacts]) -> str:
     """The one name a source's group of rows prints, or "" when the facts state none.
 

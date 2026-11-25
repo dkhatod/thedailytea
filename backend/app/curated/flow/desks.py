@@ -27,7 +27,7 @@ from .fits import fit_words
 from .keyed import Keyed
 from .pieces import block_item, gap, item_words
 from .row import row as make_row
-from .source_lines import printed_source_name
+from .source_lines import merged_more_entries, printed_source_name
 
 #: The one column a desk's rows print in, as the rundown's block does (§5): a row is a line
 #: of words with a count or a time at its right, and a frame column would wrap it.
@@ -601,7 +601,9 @@ def more(
     panel still prints every source where a list belongs (`flow/furniture/end.py`).
     """
     own = [
-        entry for entry in plan.rundown_more if entry.desk_id == desk.desk_id and entry.count > 0
+        entry
+        for entry in merged_more_entries(plan.rundown_more, facts)
+        if entry.desk_id == desk.desk_id and entry.count > 0
     ]
     if not own:
         return []

@@ -9,6 +9,7 @@ from __future__ import annotations
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.flow.book import cuts_for
+from app.curated.flow.source_lines import merged_more_entries
 from app.curated.styles import load_style
 
 
@@ -37,7 +38,7 @@ def test_the_rundown_s_remainder_prints_on_a_real_day() -> None:
 
     The owner's decision (plan §8.0): the rundown keeps the rows the paper can print, then one
     line a source — `BBC News, 24 more` — so every item stays reachable. The panel carries them,
-    each line grouped by its source.
+    each line grouped by its printed source name (one row for the three AniList feeds).
     """
     from app.curated.dev.review import _real_days
 
@@ -45,7 +46,8 @@ def test_the_rundown_s_remainder_prints_on_a_real_day() -> None:
         return  # the open corpus is private and absent
     text, plan, facts = _live_panel()
     assert plan.rundown_more, "the day states the items the rundown did not list"
-    for entry in plan.rundown_more:
+    # AD Keep2 M1: feeds that state one printed name share one row and one summed count.
+    for entry in merged_more_entries(plan.rundown_more, facts):
         # Owner decision 59 (25 November 2026): a domain beats nothing. Only `omitted` prints
         # no row; the stated name, the plugin's own label and the literal host all print.
         fact = next(
