@@ -61,8 +61,30 @@ def test_no_real_day_video_credit_prints_a_length() -> None:
     assert not printed
 
 
+def _draws_a_picture(block: object) -> bool:
+    """Whether a block draws a picture anywhere: the still the running time belongs beside."""
+    primitives: list[object] = list(block.primitives)  # type: ignore[arg-type]
+    while primitives:
+        primitive = primitives.pop()
+        if getattr(primitive, "type", None) == "picture":
+            return True
+        primitives.extend(getattr(primitive, "children", []) or [])
+    return False
+
+
 def test_no_video_block_names_a_length_in_its_credit() -> None:
-    """By data: every block the style names for a video leaves `{item.length}` out."""
+    """By data: a video block states `{item.length}` only where the still itself is drawn.
+
+    A credit has no still, so a length there would print twice on one page. The screening still
+    (OakNova's 03:15 UTC pixel-guard ruling) is the one form that shows the still AND its running
+    time: the length is the caption of the picture, not the credit's repetition of it.
+    """
     video = [name for name in STYLE.blocks if "-video" in name]
     assert {"notice-video", "notice-video-cell", "cover-lead-video"} <= set(video)
-    assert not [name for name in video if "{item.length}" in STYLE.blocks[name].model_dump_json()]
+    stated = [name for name in video if "{item.length}" in STYLE.blocks[name].model_dump_json()]
+    assert stated == ["cover-lead-video-still"], (
+        f"only the screening still prints its own running time, not {stated}"
+    )
+    assert _draws_a_picture(STYLE.blocks["cover-lead-video-still"]), (
+        "the block that prints a video's length must draw the still it belongs to"
+    )
