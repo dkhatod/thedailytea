@@ -1,13 +1,15 @@
-# ADR-0103: one token sheet is the house style
+# ADR-0107: one token sheet is the house style
 
-- **Status:** Draft (24 Nov 2026, Craft1b lane for OakNova). The ADR is the `gated` doc for the
-  `backend/app/curated/` diff; a human merges it with the code.
+- **Status:** Draft (24 Nov 2026, Craft1b lane, completed by Craft1c for OakNova). The ADR is the
+  `gated` doc for the `backend/app/curated/` diff; a human merges it with the code.
 - **Date:** 2026-11-24
-- **Deciders:** owner (decisions 74 and 77; ADRs 0088, 0101, 0102)
+- **Deciders:** owner (decisions 74, 77, 91 and 95; ADRs 0088, 0101, 0102)
 - **Related:** ADR-0088 and its amendments (the curated engine); `evidence/ad/ad-1.md` §system
   (the AD's type and rule table) and §drift D1-D15; `evidence/craft1/{design.md,
-  mockup-switch-diff.md, pages-per-day.md, face-proof.md, fit-pendings.md}`; the brief
-  `harness-local/inbox/craft1.md`; `harness-local/inbox/oaknova.md` "## Craft1 — stage B fixes".
+  mockup-switch-diff.md, pages-per-day.md, face-proof.md, fit-pendings.md}`;
+  `evidence/craft1c/handoff.md`; the briefs `harness-local/inbox/craft1.md`;
+  `harness-local/inbox/oaknova.md` "## Craft1 — stage B fixes" and "## OakNova RULINGS
+  (real UTC 03:20) on the Craft1c kickoff".
 - **Doc tier:** `gated` (`harness/harness.toml:103-106`).
 
 ## Context
@@ -40,6 +42,8 @@ AD asked for (a 40 px contents head, an 18/27 News body) even though no mockup s
 - `colour`: the house paper/ink/chalk/stock, the gold pair (`lit #e0b26a`, `deep #876223`), the
   Daylight pair, the colour option's three grounds and every Look's palette.
 - `export`: the generated file's name.
+- `poster`: the poster cover's stylization as data (owner decision 91; §8 below).
+- `motion`: two beats, one curve and stillness as data (owner decision 95; §9 below).
 
 ### 2. The loader
 
@@ -109,14 +113,89 @@ and each frame's geometry: those values live on the sheet and nowhere else.
 - The AD's table is data (`docs/mockups/curated-edition/ad-system.json`), so a later lane can
   test a role against the AD's number as well as the mockup's.
 
+### 8. The poster cover is data (decision 91)
+
+The owner chose the mockup's poster over the proposed cover: the masthead sits ON the
+photograph's top band, the photo fills the upper part of the page, and a deep dark strip holds
+the cast rows and the lead. The stylization is now on the sheet, so every poster day reads the
+same, and the values are the mockup's own (`signature.html` `#poster-a4`, read through the
+browser by `harness-local/agent-workflow/tools/craft1c/poster.mjs`, not by eye):
+
+| part | value |
+| --- | --- |
+| `poster.masthead.role` | `masthead` — 88/83, the house masthead, `-1.76` tracking |
+| `poster.masthead.ink` | `#ffffff` — light type on the photograph |
+| `poster.masthead.contrast_floor` | `4.5` — WCAG AA for large type, measured on the top band |
+| `poster.masthead.measure` | `picture.top_band` — the function that supplies the band's numbers |
+| `poster.masthead.fallback` | `strip` — the masthead moves onto the strip when the band fails |
+| `poster.masthead.veil` | the mockup's four-stop gradient over the photograph |
+| `poster.strip.ground` | `#121614` — the mockup's deep stock, **not** the house `#31423a` |
+| `poster.strip.ink` / `.rule` | `#efe9db` chalk / `#e0b26a` gold hair on the strip's top edge |
+| `poster.strip.type.date` / `.kicker` | `poster-label` — 12/14 caps, 1.2 tracking |
+| `poster.strip.type.cast` | `poster-cast` — 19/22 |
+| `poster.strip.type.cast_index` | `poster-cast-index` — 12/12 |
+| `poster.strip.type.lead` | `poster-lead` — 56/55, `-0.78` tracking |
+| `poster.strip.type.deck` / `.byline` | `deck` (18/27) / `folio` (11/11 caps) — the house cells, named |
+
+The strip's ground is an **owner-approved exception to decision 82 for the poster only**: the
+owner preferred the mockup's dark strip to a house-green one. It stays legal because the strip
+is data with a guard: `Poster._the_strip_is_dark_and_its_type_legible` refuses a sheet whose
+strip ink does not clear the poster's floor on its own ground (the strip is `#efe9db` on
+`#121614`, 13.4:1), so a pale strip cannot arrive silently.
+
+Four roles are new; where the mockup sets a house role the sheet **names** it (`deck`, `folio`,
+`masthead`) instead of restating the cell, and the date line and the kicker are one role because
+the mockup sets them identically. The phone cells are the poster's card form (decision 79): the
+strip does not print on the phone, so those cells carry the card's own measurements raised to
+the phone's read floor (`poster-label` 11/13; `poster-cast-index` 11/13; `poster-lead` 30/32;
+`poster-cast` borrows `group`, the card's 17.5/21 row cell).
+
+### 9. Motion is data, and it is restrained (decision 95)
+
+| token | value | why |
+| --- | --- | --- |
+| `motion.duration.short_ms` | `240` | the reader's `fade` beat: a sheet settling at a focus change |
+| `motion.duration.medium_ms` | `480` | the reader's `move` beat: the camera fit and the desk reflow that rides it |
+| `motion.easing.standard` | `cubic-bezier(0.32, 0.72, 0, 1)` | one curve: quick to leave, slow to settle |
+| `motion.reduced.duration_ms` | `0` | a reader who asked for stillness gets none, never a shorter one |
+
+Two beats and one curve: a third duration is a new decision, and the model refuses it (the
+sheet forbids extra fields) as it refuses a non-zero stillness. Both numbers are the beats the
+reader already ships (`frontend/src/lib/reader/motion.ts`), and Craft6's `transition: none`
+under `prefers-reduced-motion` is the same rule the exported media block states, so the sheet
+names the paper's motion rather than inventing a second one. The generated CSS carries
+`--motion-duration-short`, `--motion-duration-medium`, `--motion-ease` and a
+`@media (prefers-reduced-motion: reduce)` block that zeroes both durations.
+
+### 10. Two oracles retired (feedback)
+
+`docs/mockups/curated-edition/block-heights-static.json` and the page-by-page parity table were
+browser measurements of `edition.html`'s **own hand-set CSS** (15/24 body, 24 px rows). The
+sheet replaced that authority: the engine now sets its roles (18/27 body, 23 px headings), so
+every line and heading block differs by the design's own change, and re-measuring needs
+TASK-DK0370a's shoot tool, which is not in this tree. Keeping a superseded oracle as nine
+skipped tests is a second source of truth with the light off, so both are **deleted**, with the
+reason in the commit: `test_curated_block_heights.py` and the static JSON go; the furniture test
+that referenced the JSON reads the sheet's own roles instead.
+
 ## What this ADR does not decide
 
+- The poster's **block set and composer path** (`cover-poster-*` in `covers.json`, the place on
+  the page) belong to CRAFT2-BUILD (front matter and covers). This ADR puts the poster's
+  stylization on the sheet and in the generated CSS, so that lane reads roles instead of
+  numbers; it does not add a cover grammar, and the composer prints no poster page today.
+- The **top-band measurement** the masthead's guard reads. The sheet states the floor (4.5:1),
+  the light ink, the fallback (`strip`) and the name of the measure (`picture.top_band`); the
+  measuring function is MEASURE2's (Quality3 lane). One owner per measure, so the sheet stores
+  no second copy of how a band is measured.
+- The **reader's per-beat motion table** (`frontend/src/lib/reader/motion.ts`: slide 360 ms, zoom
+  420 ms, cover beats). The sheet names the two beats the reader already ships as its short and
+  medium values; moving that table onto the sheet is that file's owner's change, and no colour
+  moves meanwhile because the numbers are equal.
 - The cover plate's roles (`cover-lead` 44) are CRAFT2's wiring; the sheet holds the role name in
   `PENDING_ROLES` so it cannot be added before the plate uses it.
 - The long read's own standfirst (`longread-standfirst` 20/29, 17/27) is on the sheet and no
   block prints it yet; `PENDING_WIRING` fails the moment one does.
 - Picture fit and crop (D14, CRAFT4), fit slack (D15, CRAFT2/3), and the contents plate's
   two-column rung (unreachable at the 40 px head; CRAFT2 replaces or retires it).
-- `block-heights-static.json` and the parity table were measured from `edition.html`'s own
-  hand-set CSS; both are marked superseded in their tests, and re-measuring needs
-  TASK-DK0370a's shoot tool, which is not in this tree.
+

@@ -2,6 +2,10 @@
 /**
  * The per-block height table: what the browser actually draws for each block (DK0373).
  *
+ * RETIRED OUTPUT: `block-heights-static.json` was deleted when the token sheet became the
+ * source (a table measured on `edition.html`'s own hand-set CSS is a second author). The tool
+ * stays: run it to re-measure against today's sheet.
+ *
  * `edition.html` lays out the seven fixture editions with `flow.js` on the static cuts.
  * This measures every *block* it draws — a spanning head, a heading, a quote, a notice
  * card, a margin note, a pairing line, a rundown row — in page pixels, and writes the

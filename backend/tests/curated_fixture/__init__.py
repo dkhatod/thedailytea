@@ -71,9 +71,10 @@ def load_expectations() -> dict[str, Any]:
     return copy.deepcopy(_expectations())
 
 
-#: The baseline's edition keys, and the fixture edition each one draws
-#: (`docs/mockups/curated-edition/baseline-static.json`). The baseline was captured from
-#: the mockup, whose item ids are short (`r1`); the contract's are prefixed (`d-reading-r1`).
+#: The fixture editions' short keys, and the fixture edition each one draws. The keys came
+#: from the mockup's browser baseline (retired with the token sheet: `baseline-static.json` was
+#: a measurement of `edition.html`'s own CSS); the mockup's item ids are short (`r1`) and the
+#: contract's are prefixed (`d-reading-r1`), so a test asks for the key and composes the edition.
 EDITIONS: dict[str, str] = {
     "morning": "material-morning",
     "weekend": "material-weekend",
