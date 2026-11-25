@@ -394,6 +394,30 @@
   --type-plabel-line: 23px;
   --type-phone-plabel-size: 17px;
   --type-phone-plabel-line: 27px;
+  --type-poster-cast-cut: "curated-newsreader-400-opsz16";
+  --type-poster-cast-size: 19px;
+  --type-poster-cast-line: 22px;
+  --type-phone-poster-cast-size: 17.5px;
+  --type-phone-poster-cast-line: 21px;
+  --type-poster-cast-index-cut: "curated-fraunces-600-opsz44";
+  --type-poster-cast-index-size: 12px;
+  --type-poster-cast-index-line: 12px;
+  --type-phone-poster-cast-index-size: 11px;
+  --type-phone-poster-cast-index-line: 13px;
+  --type-poster-label-cut: "curated-fraunces-600-opsz44";
+  --type-poster-label-size: 12px;
+  --type-poster-label-line: 14px;
+  --type-poster-label-tracking: 1.2px;
+  --type-phone-poster-label-size: 11px;
+  --type-phone-poster-label-line: 13px;
+  --type-phone-poster-label-tracking: 1.05px;
+  --type-poster-lead-cut: "curated-fraunces-600-opsz44";
+  --type-poster-lead-size: 56px;
+  --type-poster-lead-line: 55px;
+  --type-poster-lead-tracking: -0.78px;
+  --type-phone-poster-lead-size: 30px;
+  --type-phone-poster-lead-line: 32px;
+  --type-phone-poster-lead-tracking: -0.42px;
   --type-quote-cut: "curated-fraunces-400-opsz44";
   --type-quote-size: 22px;
   --type-quote-line: 26px;
@@ -472,6 +496,19 @@
   --grid-phone-columns: 1;
   --grid-phone-column: 346px;
 
+  /* the poster cover: one stylization, so every poster day reads the same (91) */
+  --poster-masthead-ink: #ffffff;
+  --poster-masthead-floor: 4.5;
+  --poster-masthead-veil: linear-gradient(180deg,rgba(9,12,11,.56) 0%,rgba(9,12,11,.06) 24%,rgba(9,12,11,.04) 54%,rgba(9,12,11,.30) 74%);
+  --poster-strip-ground: #121614;
+  --poster-strip-ink: #efe9db;
+  --poster-strip-rule: #e0b26a;
+
+  /* restrained motion: two beats and one curve (95); stillness is the media block */
+  --motion-duration-short: 240ms;
+  --motion-duration-medium: 480ms;
+  --motion-ease: cubic-bezier(0.32, 0.72, 0, 1);
+
   /* the mockups' own names for the same values, so a switch moves no geometry */
   --accent: var(--gold-lit);
   --accent-paper: var(--gold-deep);
@@ -480,4 +517,12 @@
   --rule: var(--rule-mid);
   --rule-strong: var(--rule-head);
   --hair: var(--rule-hair);
+}
+
+/* A reader who asked for stillness gets no duration at all, never a shorter one. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-duration-short: 0ms;
+    --motion-duration-medium: 0ms;
+  }
 }

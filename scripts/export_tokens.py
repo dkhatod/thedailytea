@@ -140,6 +140,22 @@ def export(sheet: TokenSheet) -> str:
             lines.append(f"  {prefix}-inset-{role}: {top}px {bottom}px;")
         lines.append(f"  {prefix}-columns: {len(grid.columns_px)};")
         lines.append(f"  {prefix}-column: {_number(grid.columns_px[0])}px;")
+    poster, motion = sheet.poster, sheet.motion
+    lines += [
+        "",
+        "  /* the poster cover: one stylization, so every poster day reads the same (91) */",
+        f"  --poster-masthead-ink: {poster.masthead.ink};",
+        f"  --poster-masthead-floor: {_number(poster.masthead.contrast_floor)};",
+        f"  --poster-masthead-veil: {poster.masthead.veil};",
+        f"  --poster-strip-ground: {poster.strip.ground};",
+        f"  --poster-strip-ink: {poster.strip.ink};",
+        f"  --poster-strip-rule: {poster.strip.rule};",
+        "",
+        "  /* restrained motion: two beats and one curve (95); stillness is the media block */",
+        f"  --motion-duration-short: {_number(motion.duration.short_ms)}ms;",
+        f"  --motion-duration-medium: {_number(motion.duration.medium_ms)}ms;",
+        f"  --motion-ease: {motion.easing.standard};",
+    ]
     lines += [
         "",
         "  /* the mockups' own names for the same values, so a switch moves no geometry */",
@@ -150,6 +166,14 @@ def export(sheet: TokenSheet) -> str:
         "  --rule: var(--rule-mid);",
         "  --rule-strong: var(--rule-head);",
         "  --hair: var(--rule-hair);",
+        "}",
+        "",
+        "/* A reader who asked for stillness gets no duration at all, never a shorter one. */",
+        "@media (prefers-reduced-motion: reduce) {",
+        "  :root {",
+        f"    --motion-duration-short: {_number(motion.reduced.duration_ms)}ms;",
+        f"    --motion-duration-medium: {_number(motion.reduced.duration_ms)}ms;",
+        "  }",
         "}",
     ]
     return "\n".join(lines) + "\n"

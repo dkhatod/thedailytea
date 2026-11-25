@@ -23,7 +23,13 @@ from pathlib import Path
 
 import pytest
 
-from app.curated.contracts.tokens import NAMESPACES, REFERENCE, TokenError, TokenSheet
+from app.curated.contracts.tokens import (
+    NAMESPACES,
+    REFERENCE,
+    TokenError,
+    TokenSheet,
+    contrast_ratio,
+)
 from app.curated.styles import load_style, style_document
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -338,6 +344,95 @@ def test_a_role_another_lane_owns_is_absent_until_that_lane_lands() -> None:
             f"{role} appeared on the sheet: {lane} landed, so delete PENDING_ROLES[{role!r}] "
             "and wire it"
         )
+
+
+# --- 5. the poster cover and the motion set are the sheet's too (decisions 91, 95) --------
+
+
+def test_the_poster_is_the_mockups_own_measurements() -> None:
+    """Decision 91: the poster's stylization is data, and every role it names is on the sheet.
+
+    The values are the mockup's browser-computed cells (`signature.html` `#poster-a4`, measured by
+    `tools/craft1c/poster.mjs`), so a hand reading of the CSS cannot drift from the sheet.
+    """
+    sheet = TokenSheet.load(SHEET)
+    poster = sheet.poster
+    assert poster.masthead.role == "masthead"
+    assert poster.masthead.contrast_floor == 4.5
+    assert poster.masthead.measure == "picture.top_band"
+    assert poster.masthead.fallback == "strip"
+    assert poster.masthead.ink == "#ffffff"
+    assert poster.strip.ground == "#121614", "the mockup's deep strip, not the house stock"
+    named = poster.strip.roles()
+    assert set(named) == {"date", "cast", "cast_index", "kicker", "lead", "deck", "byline"}
+    for part, role in named.items():
+        assert role in sheet.type, f"poster.strip.type.{part} names no role: {role}"
+    # The strip's own type: the measured cells, once, and no second copy of a house role.
+    cast = sheet.cell(named["cast"], "a4")
+    assert (cast.size_px, cast.line_px) == (19, 22)
+    lead = sheet.cell(named["lead"], "a4")
+    assert (lead.size_px, lead.line_px, lead.tracking_px) == (56, 55, -0.78)
+    assert named["deck"] == "deck", "the strip's deck is the house deck: one owner"
+    assert named["byline"] == "folio", "the strip's byline is the house folio cell: one owner"
+    assert named["date"] == named["kicker"], "the date line and the kicker are one cell"
+
+
+def test_the_strip_prints_light_type() -> None:
+    """The strip is dark by decision 91; light type on it must still clear the poster's floor."""
+    sheet = TokenSheet.load(SHEET)
+    ratio = contrast_ratio(sheet.poster.strip.ink, sheet.poster.strip.ground)
+    assert ratio >= sheet.poster.masthead.contrast_floor, (
+        f"the strip's {sheet.poster.strip.ink} on {sheet.poster.strip.ground} is {ratio:.2f}:1"
+    )
+    document = sheet.model_dump(by_alias=True)
+    document["poster"]["strip"]["ground"] = "#f7f4ec"
+    # A model validator raises through pydantic, which is a ValueError; the message is the proof.
+    with pytest.raises(ValueError, match="strip"):
+        TokenSheet.model_validate(document)
+
+
+def test_motion_is_two_durations_one_curve_and_stillness() -> None:
+    """Decision 95, minimal: a short beat, a medium beat, one curve, and a still setting.
+
+    The numbers are the reader's own shipped beats (`frontend/src/lib/reader/motion.ts`), so the
+    sheet names the beats the paper already rides instead of inventing a second set.
+    """
+    sheet = TokenSheet.load(SHEET)
+    motion = sheet.motion
+    assert 0 < motion.duration.short_ms < motion.duration.medium_ms
+    assert motion.easing.standard.startswith("cubic-bezier(")
+    assert motion.reduced.duration_ms == 0
+    document = sheet.model_dump(by_alias=True)
+    document["motion"]["reduced"]["duration_ms"] = 100
+    with pytest.raises(ValueError, match="duration_ms"):
+        TokenSheet.model_validate(document)
+    document = sheet.model_dump(by_alias=True)
+    document["motion"]["duration"]["third_ms"] = 600
+    with pytest.raises(ValueError):
+        TokenSheet.model_validate(document)
+
+
+def test_the_motion_and_the_poster_reach_the_mockups_as_custom_properties() -> None:
+    """The sheet is the one source only when the generated CSS carries it: check the file."""
+    css = GENERATED.read_text()
+    sheet = TokenSheet.load(SHEET)
+    assert f"--motion-duration-short: {sheet.motion.duration.short_ms:g}ms;" in css
+    assert f"--motion-duration-medium: {sheet.motion.duration.medium_ms:g}ms;" in css
+    assert f"--motion-ease: {sheet.motion.easing.standard};" in css
+    assert "@media (prefers-reduced-motion: reduce)" in css
+    still = css.split("@media (prefers-reduced-motion: reduce)", 1)[1]
+    assert "--motion-duration-short: 0ms;" in still
+    assert "--motion-duration-medium: 0ms;" in still
+    assert f"--poster-strip-ground: {sheet.poster.strip.ground};" in css
+    assert "--poster-masthead-ink: #ffffff;" in css
+
+
+def test_a_fragment_may_reference_the_poster_and_the_motion() -> None:
+    """A namespace the sheet owns is referenceable, so a block states the role, not a value."""
+    assert {"poster", "motion"} <= NAMESPACES
+    sheet = TokenSheet.load(SHEET)
+    assert sheet.resolve({"g": "{poster.strip.ground}"}) == {"g": "#121614"}
+    assert sheet.resolve({"d": "{motion.duration.short_ms}"}) == {"d": 240}
 
 
 def test_every_reference_in_a_fragment_resolves() -> None:

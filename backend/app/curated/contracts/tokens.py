@@ -31,7 +31,7 @@ from .common import CuratedModel
 REFERENCE = re.compile(r"^\{(?P<path>[a-z0-9_]+(?:\.[a-z0-9_-]+)+)\}$")
 
 #: The sheet's namespaces: the only dotted paths a style fragment may reference.
-NAMESPACES = frozenset({"type", "grid", "rule", "space", "colour", "export"})
+NAMESPACES = frozenset({"type", "grid", "rule", "space", "colour", "export", "poster", "motion"})
 
 #: The sheet this style ships with. A caller may name another file (a test breaks one field).
 DEFAULT_SHEET = Path(__file__).parent.parent / "styles" / "magazine" / "tokens.json"
@@ -190,6 +190,117 @@ class Export(CuratedModel):
     css_file: str = Field(min_length=1)
 
 
+#: A line of type must clear this much contrast to be read (`WCAG 2.1` AA for large type).
+#: The poster's masthead IS large type standing on a photograph, so the floor is the guard that
+#: decides whether it stays on the image or moves to the strip (owner decision 91).
+LEGIBLE_RATIO = 4.5
+
+
+def _linear(channel: int) -> float:
+    """One 8-bit sRGB channel as a linear-light share (WCAG 2.1 relative luminance)."""
+    share = channel / 255
+    return share / 12.92 if share <= 0.04045 else ((share + 0.055) / 1.055) ** 2.4
+
+
+def luminance(colour: str) -> float:
+    """A `#rrggbb` colour's relative luminance: 0 is black, 1 is white."""
+    if not re.fullmatch(r"#[0-9a-fA-F]{6}", colour):
+        raise TokenError(f"`{colour}` is not a #rrggbb colour")
+    red, green, blue = (int(colour[index : index + 2], 16) for index in (1, 3, 5))
+    return 0.2126 * _linear(red) + 0.7152 * _linear(green) + 0.0722 * _linear(blue)
+
+
+def contrast_ratio(first: str, second: str) -> float:
+    """Two colours' contrast ratio, 1:1 to 21:1: what a reader's eye can separate."""
+    one, two = sorted((luminance(first), luminance(second)), reverse=True)
+    return (one + 0.05) / (two + 0.05)
+
+
+class PosterMasthead(CuratedModel):
+    """The masthead standing ON the photograph: the role it sets, its ink, and its guard.
+
+    `measure` names the function that supplies the top band's numbers (`picture.top_band`). The
+    sheet states the floor and the fallback; the measuring belongs to that function's owner, so
+    the sheet cannot hold a second copy of how a band is measured.
+    """
+
+    role: str = Field(min_length=1)
+    ink: str = Field(min_length=1)
+    contrast_floor: float = Field(ge=1, le=21)
+    measure: str = Field(min_length=1)
+    veil: str = Field(min_length=1)
+    fallback: Literal["strip"]
+
+
+class PosterStrip(CuratedModel):
+    """The deep dark band under the photograph: its ground, its one rule, and its roles.
+
+    The ground is the mockup's own `--stock` (#121614), deeper than the house stock: owner
+    decision 91 amends decision 82 for the poster only, and `test_the_strip_prints_light_type`
+    refuses a ground the strip's light type cannot be read on.
+    """
+
+    ground: str = Field(min_length=1)
+    ink: str = Field(min_length=1)
+    rule: str = Field(min_length=1)
+    type: dict[str, str] = Field(min_length=1)
+
+    def roles(self) -> dict[str, str]:
+        """The part of the strip -> the type role it sets, as a plain mapping."""
+        return dict(self.type)
+
+
+class Poster(CuratedModel):
+    """The poster cover's stylization as data, so every poster day reads the same."""
+
+    masthead: PosterMasthead
+    strip: PosterStrip
+
+    @model_validator(mode="after")
+    def _the_strip_is_dark_and_its_type_legible(self) -> Poster:
+        """Decision 91's strip is deep and dark; its type still has to clear the poster's floor."""
+        ratio = contrast_ratio(self.strip.ink, self.strip.ground)
+        if ratio < self.masthead.contrast_floor:
+            raise TokenError(
+                f"the poster strip's {self.strip.ink} on {self.strip.ground} is {ratio:.2f}:1, "
+                f"under the poster's {self.masthead.contrast_floor}:1 floor"
+            )
+        return self
+
+
+class MotionDurations(CuratedModel):
+    """Exactly two beats: a short one and a medium one. A third beat is a new decision."""
+
+    short_ms: int = Field(gt=0)
+    medium_ms: int = Field(gt=0)
+
+    @model_validator(mode="after")
+    def _the_two_beats_are_a_hierarchy(self) -> MotionDurations:
+        if self.short_ms >= self.medium_ms:
+            raise TokenError("the short motion beat must be shorter than the medium one")
+        return self
+
+
+class MotionEasing(CuratedModel):
+    """One curve for the paper: the system sheet ease, quick to leave and slow to settle."""
+
+    standard: str = Field(pattern=r"^cubic-bezier\(\s*-?[0-9.]+\s*,\s*-?[0-9.]+\s*,\s*-?[0-9.]+\s*,\s*-?[0-9.]+\s*\)$")
+
+
+class MotionReduced(CuratedModel):
+    """A reader who asked for stillness gets no duration at all, never a shorter one."""
+
+    duration_ms: Literal[0]
+
+
+class Motion(CuratedModel):
+    """Restrained motion as data (owner decision 95): two beats, one curve, and stillness."""
+
+    duration: MotionDurations
+    easing: MotionEasing
+    reduced: MotionReduced
+
+
 class TokenSheet(CuratedModel):
     """The whole sheet: one measurement a role, one owner a value."""
 
@@ -201,6 +312,8 @@ class TokenSheet(CuratedModel):
     space: Space
     colour: Colour
     export: Export
+    poster: Poster
+    motion: Motion
 
     @classmethod
     def load(cls, path: Path | str | None = None) -> TokenSheet:
