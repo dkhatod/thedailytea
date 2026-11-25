@@ -57,6 +57,54 @@ def test_the_end_panel_groups_a_remainder_by_source_id_and_prints_its_stated_nam
     assert "rundown:more:harbour-source" in groups, groups
 
 
+def test_two_sources_with_one_printed_name_share_one_summed_row() -> None:
+    """AD Keep2 M1: two AniList feeds read as one source, not a repeated name.
+
+    The facts own the printed name. When two source ids state the same name, the end
+    panel prints one row with the summed count instead of two or three rows that a
+    reader reads as a fault. The row keeps the largest contributor's anchor.
+    """
+    facts = load_facts()
+    groups = (
+        ("harbour-source", ["m-a1", "m-a2"]),
+        ("pier-source", ["m-a3", "m-a4", "m-a5"]),
+    )
+    for source_id, item_ids in groups:
+        for item_id in item_ids:
+            facts[item_id] = facts[item_id].model_copy(
+                update={
+                    "source_id": source_id,
+                    "source_name": "Harbour News",
+                    "source_name_kind": "stated",
+                }
+            )
+    plan = _plan_with_remainder().model_copy(
+        update={
+            "rundown_more": [
+                RundownMore(
+                    source_id=source_id,
+                    source_name="an owner's label",
+                    count=len(item_ids),
+                    item_ids=item_ids,
+                )
+                for source_id, item_ids in groups
+            ]
+        }
+    )
+    panel = end_panel(STYLE, plan, facts, CUTS, FRAME, room_px=600)
+    text = _printed(panel)
+    assert text.count("Harbour News, 5 more") == 1, text
+    assert "Harbour News, 2 more" not in text, text
+    assert "Harbour News, 3 more" not in text, text
+    rows = [
+        part
+        for part in panel.primitives
+        if str(part.group_id or "").startswith("rundown:more:") and part.lines
+    ]
+    assert len(rows) == 1
+    assert rows[0].group_id == "rundown:more:pier-source"
+
+
 def test_the_end_panel_prints_no_source_line_when_the_fact_omits_the_name() -> None:
     """No stated name and no domain means no source line, not the owner's label."""
     panel = end_panel(STYLE, _plan_with_remainder(), load_facts(), CUTS, FRAME, room_px=600)

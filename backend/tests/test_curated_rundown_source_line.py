@@ -84,6 +84,49 @@ def test_a_source_that_states_only_a_domain_still_names_its_row() -> None:
         assert row in text, row
 
 
+def test_the_phone_back_cover_keeps_air_between_its_head_and_its_first_source_row() -> None:
+    """AD Keep2 M2: a remainder row is not a third line of the head's deck.
+
+    The back form gives the rows 24 px of air below the head. Keep2 briefly spent that
+    air on the folio; the room now comes from the rows that M1 merges instead.
+    """
+    from app.curated.dev.review import _real_days
+    from app.curated.flow import book
+
+    live = next((day for day in _real_days() if day[0].startswith("live")), None)
+    if live is None:
+        return  # the open corpus is private and absent
+    _name, plan, pool = live
+    composed = book.compose(
+        style=load_style(),
+        plan=plan,
+        facts={item.item_id: item for item in pool},
+        cuts=cuts_for(load_style()),
+        frame_id="phone",
+    )
+    page = next(
+        page
+        for page in composed.pages
+        if any(str(part.group_id or "").startswith("rundown:more:") for part in page.primitives)
+    )
+    rows = [
+        part
+        for part in page.primitives
+        if str(part.group_id or "").startswith("rundown:more:")
+        and part.type == "text"
+        and part.lines
+    ]
+    first_y = min(row.y_px for row in rows)
+    head = [
+        part
+        for part in page.primitives
+        if part.role in ("title", "deck") and part.y_px < first_y
+    ]
+    assert head
+    gap = first_y - max(part.y_px + part.h_px for part in head)
+    assert gap >= 24, gap
+
+
 def test_the_phone_back_cover_keeps_its_last_source_row_clear_of_the_folio() -> None:
     """Decision 59's 19 rows must not run into the folio on the one-column phone back (AD Keep2).
 
