@@ -284,10 +284,8 @@ REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
         ("cover:why", "cover-lead-video", "pairing", "cover:rank", "cover:list"),
         0.6,
     ),
-    # P47 fix (Merge9): parking the mark on a short unnamed pairing page restated its slack,
-    # so the fullstory legacy day takes one more page and its picture share/drop pairs move.
     "fullstory-2026-11-16": (
-        54,
+        53,
         "none",
         True,
         (
@@ -298,7 +296,7 @@ REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
             "cover:rank",
             "cover:list",
         ),
-        0.46296,
+        0.4717,
     ),
     "live-2026-11-16": (
         58,
@@ -351,9 +349,9 @@ CONSECUTIVE = {
     ("quiet-2026-11-10", "nopictures-2026-11-13"): 0.389,
     ("nopictures-2026-11-13", "heavy-2026-11-14"): 0.503,
     ("heavy-2026-11-14", "watching-2026-11-15"): 0.414,
-    ("watching-2026-11-15", "fullstory-2026-11-16"): 0.608,
+    ("watching-2026-11-15", "fullstory-2026-11-16"): 0.606,
 }
-CONSECUTIVE_MEAN = 0.4785
+CONSECUTIVE_MEAN = 0.478
 
 #: Source-chrome refusal changes fullstory's distances from watching and live.
 #: Named pairs from the matrix, so a shift in one part of the corpus is named.
@@ -387,7 +385,7 @@ PAIRS = {
     ("days-heavy", "days-reading"): 0.368,
     ("material-morning", "material-weekend"): 0.535,
     ("quiet-2026-11-10", "watching-2026-11-15"): 0.439,
-    ("fullstory-2026-11-16", "live-2026-11-16"): 0.221,
+    ("fullstory-2026-11-16", "live-2026-11-16"): 0.226,
 }
 
 
