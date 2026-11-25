@@ -69,3 +69,37 @@ quarter-minute, because the atoms were floored per item and the edition was not.
   its desk pages are unchanged. That is a reader-visible cell for the design gate.
 - The editor's ledger is a reservation, not a second statement. Any consumer that needs
   the stated figure reads the composed page plan's settled ledger.
+
+## Verification map (25 November, Truth6c)
+
+- **One counter.** `backend/app/curated/contracts/minutes.py:104`
+  `printed_words_by_item` owns the atom; `:128` `printed_reading_words` is its thin sum for
+  the critic (`backend/app/curated/critic/rules/length.py:10`). Flow settles from the atoms in
+  `backend/app/curated/flow/book.py:139-145`, the ledger in
+  `backend/app/curated/editor/ledger.py:156`, and the harness probe at
+  `harness-local/agent-workflow/evidence/merge/probe_truth_minutes.py:48` counts the same
+  primitives. No consumer re-prices item text.
+- **Tests.** `backend/tests/test_curated_truth_minutes.py:74`
+  `test_no_cell_states_minutes_the_paper_did_not_print`, `:86`
+  `test_every_printed_word_has_one_owner_and_the_index_adds_up`, `:109`
+  `test_a_row_with_no_printed_atom_shows_no_read_minutes`, `:133`
+  `test_the_reader_view_tail_is_only_a_real_remainder` cover six days x A4/phone. The 23
+  November equality ruling and the 24 November per-frame ruling live together in
+  `backend/tests/test_curated_frame_truth.py:46`
+  `test_identical_words_have_one_atom_in_both_frames` and `:64`
+  `test_each_frame_states_what_that_frame_printed`. The preset-scoped reservation is held by
+  `backend/tests/test_curated_desk_room.py:111`
+  `test_a_rundown_edition_states_no_quarter_it_did_not_print` and `:186`
+  `test_every_captured_desk_paper_keeps_its_room`.
+- **Reservation scope.** `backend/app/curated/editor/desk_plan.py:96-103` reserves the row
+  price only when `preset.articles == "full"`. Seats and pages per desk for all twelve cells
+  are compared against the base tree in
+  `harness-local/agent-workflow/evidence/truth6/report.md`.
+- **Quiet-phone fork A.** The floor leaves `edition.read = 0` on `quiet-2026-11-10-desks`
+  phone. The end panel closes on p02, so p03 vanishes: no invented quarter, no orphan unit.
+  The true words are already one key (`backend/app/curated/styles/magazine/words.json:97`,
+  `colophon.reading.under_minute`) and one branch
+  (`backend/app/curated/flow/colophon_facts.py:100-104`); the masthead's branch is
+  `backend/app/curated/contracts/minutes.py:241-246`. No new display code was needed. The AD
+  sheet names quiet p02 and the vanished p03 in
+  `harness-local/review/shots/truth6/`.
