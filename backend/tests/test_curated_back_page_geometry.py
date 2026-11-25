@@ -38,6 +38,8 @@ def test_back_page_blocks_clear_the_folio_and_the_sheet(day: str) -> None:
         )
         pages = [page for page in composed.pages if page.role in BACK_ROLES]
         assert pages, f"{day} {frame.frame_id} prints a back page"
+        line_px = style.types["body"].line_px
+        last_n = composed.pages[-1].n
         for page in pages:
             folios = [part for part in page.primitives if part.role == "folio"]
             assert folios, f"{page.role} p{page.n} carries a folio"
@@ -56,3 +58,14 @@ def test_back_page_blocks_clear_the_folio_and_the_sheet(day: str) -> None:
                         and folio.y_px < lower
                     )
                     assert not overlap, (frame.frame_id, page.n, part.role, part.y_px, lower)
+            if page.n != last_n:
+                content = [
+                    part
+                    for part in page.primitives
+                    if part.role != "folio" and part.alt != END_MARK
+                ]
+                if content:
+                    empty = min(folio.y_px for folio in folios) - max(
+                        part.y_px + part.h_px for part in content
+                    )
+                    assert empty <= 3 * line_px, (frame.frame_id, page.n, empty)
