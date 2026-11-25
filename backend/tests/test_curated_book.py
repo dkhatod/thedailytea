@@ -110,7 +110,8 @@ def test_the_phone_sets_each_role_from_its_own_cell() -> None:
         assert title.size_px == title_cell.size_px, (frame.frame_id, title.size_px)
         lines = body_items(base, item, cuts, frame.content_px, frame.type_scale)
         line = next(one for one in lines if one.kind == "line")
-        assert (line.size_px, line.line_px) == (body_cell.size_px, body_cell.line_px), frame.frame_id
+        drawn = (line.size_px, line.line_px)
+        assert drawn == (body_cell.size_px, body_cell.line_px), frame.frame_id
 
 
 def test_the_cover_lists_the_other_features_with_the_page_they_print_on() -> None:
@@ -365,7 +366,9 @@ def _lead_id(edition: EditorialPlan) -> str:
     return lead
 
 
-def _numbers(composed: PagePlan) -> dict[tuple[str, PrimitiveRole], tuple[int | None, int | None]]:
+def _numbers(
+    composed: PagePlan,
+) -> dict[tuple[str, PrimitiveRole], tuple[float | None, float | None]]:
     """The end panel's computed lines: group and role, and the size and line they draw at."""
     return {
         (primitive.group_id or "", primitive.role): (primitive.size_px, primitive.line_px)

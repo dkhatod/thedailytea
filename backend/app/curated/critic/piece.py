@@ -81,7 +81,7 @@ class Block:
     h_px: int
     item_id: str | None = None
     credit_y: int | None = None
-    title_px: int = 0
+    title_px: float = 0
     """The largest title size the piece prints, 0 when it prints no title (a continuation
     of a piece that opened on an earlier page)."""
     picture_px: int = 0

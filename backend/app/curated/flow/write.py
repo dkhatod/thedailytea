@@ -95,6 +95,11 @@ def item_primitives(item: Item, x_px: int, top_px: int, w_px: int) -> tuple[list
     return out, depth
 
 
+def _pixel(value: float) -> int:
+    """A page coordinate as the plan states it: a whole pixel, never a half."""
+    return int(value + 0.5)
+
+
 def _part_primitive(part: Part, item: Item | _NoItem, x_px: int, y_px: int, w_px: int) -> Primitive:
     """One measured part as the primitive the reader draws.
 
@@ -104,10 +109,10 @@ def _part_primitive(part: Part, item: Item | _NoItem, x_px: int, y_px: int, w_px
     # A page coordinate is a whole pixel; a type size may be a half (the sheet's 10.5 label,
     # 13.5 byline), so only the geometry rounds here and the plan keeps the size it was set in.
     common = {
-        "x_px": round(x_px),
-        "y_px": round(y_px),
-        "w_px": round(part.w_px or w_px),
-        "h_px": round(part.height_px),
+        "x_px": _pixel(x_px),
+        "y_px": _pixel(y_px),
+        "w_px": _pixel(part.w_px or w_px),
+        "h_px": _pixel(part.height_px),
         "tone": part.tone,
         "item_id": (part.line_ids[0] if part.line_ids else None) or part.item_id or item.item_id,
         "group_id": part.group_id or item.group_id,

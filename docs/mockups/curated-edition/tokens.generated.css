@@ -13,6 +13,16 @@
   --daylight-inside: #f9f6ef;
   --daylight-accent: #70551a;
 
+  --option-harbour-accent: #2f6076;
+  --option-harbour-accent-paper: #2f6076;
+  --option-harbour-stock: #22303f;
+  --option-none-accent: #000000;
+  --option-none-accent-paper: #000000;
+  --option-none-stock: #ffffff;
+  --option-oxblood-accent: #8c3b2e;
+  --option-oxblood-accent-paper: #8c3b2e;
+  --option-oxblood-stock: #4a2028;
+
   /* the page's two grounds, so a rule states its own tone on either */
   --type: var(--ink);
   --ground: var(--paper);
@@ -366,7 +376,7 @@
   --type-phone-numbers-value-line: 18px;
   --type-pairing-meta-cut: "curated-newsreader-400-opsz16";
   --type-pairing-meta-size: 12px;
-  --type-pairing-meta-line: 16px;
+  --type-pairing-meta-line: 12px;
   --type-phone-pairing-meta-size: 12.5px;
   --type-phone-pairing-meta-line: 16px;
   --type-pairing-title-cut: "curated-fraunces-600-opsz44";

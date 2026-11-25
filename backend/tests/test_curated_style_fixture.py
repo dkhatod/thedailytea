@@ -417,7 +417,7 @@ def test_the_cover_rows_carry_their_mass_against_the_masthead() -> None:
 # --- no type role may emit below the floor, at any frame's scale (A5) -------------------
 
 
-def _render_a_role(style: Style, role: str, scale: TypeScale, cuts) -> list[int]:
+def _render_a_role(style: Style, role: str, scale: TypeScale, cuts) -> list[float]:
     """The sizes the renderer actually emits for one style role at one frame's scale.
 
     A throwaway block with one word makes every role observable, including roles no shot day

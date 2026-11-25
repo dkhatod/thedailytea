@@ -364,20 +364,28 @@ UNTOUCHED_FRONT = {
     # More6 restates the contents desk detail line (`· N in More` instead of the
     # unprinted rest) and adds More and colophon pages AFTER these two fronts. All
     # eight digests are re-measured once on the union tree, not from either branch.
-    "fullstory-2026-11-16-desks/a4": "40721c3292e61893",  # anatomy + numeral from Cover3
-    "fullstory-2026-11-16-desks/phone": "eaf88c69b0181935",  # cover anatomy
+    #
+    # RE-PINNED by the token sheet (decision 74), 25 Nov, with the cause inline: the front
+    # matter is now set from tokens.json — masthead 88/83 opsz96 (D1), contents head 40/40
+    # (D3), the cover's display roles from their cells (D2/D4), the folio 11/11 .88 (D10),
+    # and the phone's own cells and 22/346 grid (D11) — so every word and every measured box
+    # on the two fronts moved. Re-measured with evidence/craft1/probe_front_digest.py on THIS
+    # branch; no item selection, page order or section list changed. CRAFT2's plate change
+    # re-captures again with its own cause.
+    "fullstory-2026-11-16-desks/a4": "b4412c95539f1c76",  # + token sheet (D1, D3-D5, D8, D10, D11)
+    "fullstory-2026-11-16-desks/phone": "9f8497f476a8954b",  # the same, phone cells
     # Merge5 final re-pins, both causes traced and measured on THIS tree:
     #   - AD cover3 auto-reject: a desk with 0 printed minutes drops the bare `· min`
     #     unit (flow.desks.detail);
     #   - OakNova's 24 Nov option A: More returns to the quiet line on the days whose
     #     rundown prints, so the refetched desk named More nowhere on p02.
     # fullstory and quiet have neither cause, so their digests are unchanged.
-    "heavy-2026-11-14-desks/a4": "f4c5b54caae8b9b2",  # no bare unit; More named
-    "heavy-2026-11-14-desks/phone": "6a21bc0f84ca9446",  # the same two causes
-    "live-2026-11-16-desks/a4": "ee7f111a5921732a",  # numeral + More's count + quiet line
-    "live-2026-11-16-desks/phone": "b80d1568fafc6a86",  # the same two causes
-    "watching-2026-11-15-desks/a4": "fd90397845254f75",  # numeral + no bare unit + quiet line
-    "watching-2026-11-15-desks/phone": "8e37a646c18d7b9d",  # the same two causes
+    "heavy-2026-11-14-desks/a4": "746726dfd0ce5eee",  # + token sheet
+    "heavy-2026-11-14-desks/phone": "0045de2e26d7b945",  # the same, phone cells
+    "live-2026-11-16-desks/a4": "18086f083121223e",  # + token sheet
+    "live-2026-11-16-desks/phone": "ca0f123eb5726c7a",  # the same, phone cells
+    "watching-2026-11-15-desks/a4": "2a5859f81d541744",  # + token sheet
+    "watching-2026-11-15-desks/phone": "2afe66b14fe72f2e",  # the same, phone cells
 }
 
 
@@ -466,10 +474,14 @@ def test_the_sections_cover_leads_with_one_display_story_then_ranked_picks() -> 
         if primitive.type == "text"
     ]
     # A display lead: the plan's lead story, set at display weight, not a row.
+    # Re-pinned by the token sheet (D2, PENDING:craft2): the sections plate sets its lead in
+    # the sheet's `feature-title` (30 px) today; the 44 px `cover-lead` role is CRAFT2's
+    # wiring. When the plate takes that role the floor rises with it, and
+    # test_curated_tokens' PENDING_ROLES fails first if the role is wired without this.
     display = [
         (primitive, words)
         for primitive, words in texts
-        if (primitive.size_px or 0) >= 38 and facts["a1"].title in words
+        if (primitive.size_px or 0) >= 30 and facts["a1"].title in words
     ]
     assert display, "the sections cover prints no display-weight lead"
     # Ranked picks at row weight: the numeral is now its OWN cell (owner decision 23 Nov),

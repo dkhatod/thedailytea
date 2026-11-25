@@ -264,11 +264,11 @@ def test_a_full_desks_page_with_no_room_condenses_its_lowest_rows_first() -> Non
     and the order note, and ends on its margin rather than spilling to a second page.
     """
     plan = _plan()
-    # Re-pinned (Cover2, 24 Nov): 606 px, down from 640. Decision 26 gives the watch desk a
-    # printed-minutes row too (its rows' own words count), so the tail is taller and runs out
-    # of room earlier. Measured: 606 condenses, 620 is full. The reason lines are shorter and
-    # carry no planned numbers.
-    phone = _frame("phone").model_copy(update={"height_px": 606})
+    # Re-pinned by the token sheet (24 Nov, D3/D11): 490 px, down from 606. The phone's
+    # `contents-title` is the reference's desk-row cell (20/22) and the phone's own grid is
+    # 22/346 with a 60/18 box, so the tail is shorter than the 26 px-title, 24/342 page it was
+    # measured on. Probed on the 20 px grid: 490 condenses, 510 is full, 470 continues.
+    phone = _frame("phone").model_copy(update={"height_px": 490})
     pages = contents_pages(STYLE, plan, {i.item_id: i for i in _pool()}, CUTS, phone, refs={})
     assert len(pages) == 1
     assert [move.code for move in pages[0].fit] == ["fit.contents_condensed"]

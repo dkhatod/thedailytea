@@ -72,7 +72,7 @@ DASHES = "\u2013\u2014"
 PIECE = re.compile(rf"[^\s{DASHES}-]*[{DASHES}-]+(?=\S)|[^\s{DASHES}-]+|[{DASHES}-]+")
 
 
-def width_px(text: str, cut: Cut, size_px: int) -> float:
+def width_px(text: str, cut: Cut, size_px: float) -> float:
     """The width of `text` set in `cut` at `size_px`, in px: its advances scaled.
 
     One error names **every** character no table in the chain measures (the owner's rule,
@@ -92,7 +92,7 @@ def _pieces(text: str) -> list[tuple[str, bool]]:
 
 
 def _longest_prefix(
-    piece: str, cut: Cut, size_px: int, room_px: float, tracking_px: float = 0.0
+    piece: str, cut: Cut, size_px: float, room_px: float, tracking_px: float = 0.0
 ) -> int:
     """How many leading characters of `piece` fit in `room_px`, counting from zero.
 
@@ -177,7 +177,7 @@ def glyph_reason(missing: Counter[str]) -> Reason:
 def break_lines(
     text: str,
     cut: Cut,
-    size_px: int,
+    size_px: float,
     measure_px: float,
     *,
     tracking_px: float = 0.0,

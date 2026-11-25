@@ -73,13 +73,30 @@ def inset(style: Style, frame: Frame, role: str) -> PageBox:
     return PageBox(top_px=stated.top_px, bottom_px=frame.height_px - stated.bottom_px)
 
 
+def head_fits(style: Style, frame: Frame) -> bool:
+    """Whether the page's top inset leaves the head's own band above the flow.
+
+    The head stands in the page's margins (page kit §2), and the page's box starts at its
+    inset: a frame whose inset starts at the flow's top has no band for a head. The sheet's
+    phone grid is the reference's own page — type starts 60 px from the top, as phone-reader.html
+    draws it, and no running head — so the phone prints no head; A4's inset starts at 56 and
+    its flow at 107, which is a band, so A4 prints one.
+    """
+    body = frame.insets.get("body")
+    if body is None:
+        return True
+    return frame.margin_top_px - HEAD_BAND_PX >= body.top_px
+
+
 def folio_band(style: Style, frame: Frame) -> int:
     """The room the folio takes at the page's foot: its frame's distance and its own line.
 
     A body page pours to the flow's foot and never reaches this, but a page that spreads its
     spare height to fill its box would print over the folio.
     """
-    return frame.folio_bottom_px + frame.type_scale.spec("folio", style.types["folio"]).line_px
+    line = frame.type_scale.spec("folio", style.types["folio"]).line_px
+    # A page box edge is a whole pixel even when the role is set on a half-pixel cell.
+    return round(frame.folio_bottom_px + line)
 
 
 def print_box(style: Style, frame: Frame, role: str) -> PageBox:

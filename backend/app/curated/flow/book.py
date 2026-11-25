@@ -28,7 +28,7 @@ from .furniture.closing import panel_reserve
 from .furniture.colophon import colophon_pages
 from .furniture.contents import contents_page_count
 from .furniture.covers import choose_cover, family_reason, is_quiet_day, lead_family
-from .furniture.head import folio, head
+from .furniture.head import folio, head, head_fits
 from .furniture.more import more_pages, move_close, point_cue
 from .glyphs import glyph_findings
 from .more_entries import collect_more, ledger_with, printed_ids, spilled_from
@@ -494,7 +494,7 @@ def _furnished(
     section = _section_name(style, plan, page) if page.role == "body" else ""
     # More and the colophon draw their own heads in their own bodies: a second running
     # head printed the page's name twice (More5's r11 self-review of the first More shot).
-    if page.role == "body" and page.section not in ("more", "colophon"):
+    if page.role == "body" and page.section not in ("more", "colophon") and head_fits(style, frame):
         above = [
             one.model_copy(update={"group_id": RUNNING_HEAD_GROUP})
             for one in head(

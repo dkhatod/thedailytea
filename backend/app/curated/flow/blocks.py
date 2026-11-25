@@ -136,7 +136,7 @@ class Part:
     role: PrimitiveRole
     tone: Tone
     cut: str
-    size_px: int
+    size_px: float
     line_px: int
     w_px: int
     height_px: int

@@ -23,11 +23,22 @@ from pathlib import Path
 
 import pytest
 
-from app.curated.contracts.tokens import REFERENCE, NAMESPACES, TokenError, TokenSheet
+from app.curated.contracts.tokens import NAMESPACES, REFERENCE, TokenError, TokenSheet
 from app.curated.styles import load_style, style_document
-from scripts.export_tokens import export
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def _exporter():
+    """The exporter as a module: it lives in `scripts/`, which is a tool and not a package."""
+    import importlib.util
+
+    path = ROOT / "scripts" / "export_tokens.py"
+    spec = importlib.util.spec_from_file_location("craft1_export_tokens", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.export
 MOCKUPS = ROOT / "docs" / "mockups" / "curated-edition"
 FRAGMENTS = ROOT / "backend" / "app" / "curated" / "styles" / "magazine"
 GENERATED = MOCKUPS / "tokens.generated.css"
@@ -89,6 +100,9 @@ COLOUR_LITERAL = re.compile(r"#[0-9a-fA-F]{6}\b")
 ROOT_BLOCK = re.compile(r":root\s*\{([^}]*)\}", re.S)
 
 
+export = _exporter()
+
+
 def generated_properties() -> set[str]:
     """The custom properties the generated file declares: the names a mockup may not state."""
     body = re.search(r":root\s*\{(.*?)\n\}", GENERATED.read_text(), re.S)
@@ -122,9 +136,14 @@ def test_a_hand_edit_of_the_sheet_fails_the_export() -> None:
     """The other direction: the CSS follows the sheet, so a value cannot be changed in one place."""
     sheet = TokenSheet.load(SHEET)
     changed = sheet.model_copy(
-        update={"type": {**sheet.type, "body": sheet.type["body"].model_copy(
-            update={"a4": sheet.type["body"].a4.model_copy(update={"size_px": 19.0})}
-        )}}
+        update={
+            "type": {
+                **sheet.type,
+                "body": sheet.type["body"].model_copy(
+                    update={"a4": sheet.type["body"].a4.model_copy(update={"size_px": 19.0})}
+                ),
+            }
+        }
     )
     assert export(changed) != GENERATED.read_text()
     assert "--type-body-size: 19px;" in export(changed)
@@ -227,7 +246,9 @@ def test_the_current_mockups_read_only_what_the_sheet_declares() -> None:
         }
         declared = set(re.findall(r"(--[a-z0-9-]+)\s*:", text))
         offenders += [f"{name}: {var}" for var in sorted(read - owned - declared)]
-    assert not offenders, "a current mockup reads a house value the sheet does not declare:\n" + "\n".join(offenders)
+    assert not offenders, (
+        "a current mockup reads a house value the sheet does not declare:\n" + "\n".join(offenders)
+    )
 
 
 # --- 3. the style fragments state references, never values --------------------------------
@@ -299,7 +320,7 @@ def _text_roles_in_blocks() -> set[str]:
 
 
 def test_a_sheet_role_awaiting_a_wiring_has_no_block() -> None:
-    """PENDING_WIRING: the role is on the sheet and nothing prints it; the test fails when one does."""
+    """PENDING_WIRING: the role is on the sheet and no block prints it; fails when one does."""
     style = load_style()
     used = _text_roles_in_blocks()
     for role, lane in PENDING_WIRING.items():

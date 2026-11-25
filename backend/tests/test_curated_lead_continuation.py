@@ -59,7 +59,9 @@ def test_a_long_phone_lead_continues_without_crossing_the_foot(
         (n, part) for n, part in primitives if part.role == "body" and part.item_id == lead.item_id
     ]
     assert body and body[0][0] >= words[-1][0]
-    floor = round(style.types["lead-title"].size_px * frame.type_scale.display)
+    # Re-pinned by the token sheet (D2): the phone's lead title is its own cell (30/32), not
+    # 75 % of A4's 52. The floor is the sheet's phone cell for the role.
+    floor = frame.type_scale.spec("lead-title", style.types["lead-title"]).size_px
     assert all(
         part.size_px is not None and part.size_px >= floor
         for _, part in words

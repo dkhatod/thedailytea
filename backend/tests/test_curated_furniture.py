@@ -1031,40 +1031,12 @@ def test_a_contents_that_does_not_fit_drops_its_decks_first() -> None:
     assert isinstance(saved, int) and saved > 0, saved
 
 
-@pytest.mark.skip(
-    reason=(
-        "RETIRED with its measurement (D3, the token sheet's 40/40 contents head): probing "
-        "every frame height from 700 to 1330 px in 20 px steps reaches the tight form and the "
-        "continuation page, never the two-column rung — the 40 px head costs more than two "
-        "columns save. The rung stays in the ladder (rules.json `fit.moves`) until the contents "
-        "plate is redesigned: that plate is CRAFT2's, so removing a rung is their decision, "
-        "not a token pass's. Named here so the dead rung cannot be mistaken for a tested one."
-    )
-)
-def test_a_contents_that_still_does_not_fit_uses_two_columns() -> None:
-    """Rows in two level columns at the frame's own column width, the index across the foot.
-
-    The page is 780 px tall, not 770: the contents' entry is the mockup's 26 px display line
-    (`contents-title`, crouch 17 November), three px taller a row than the 22 px it replaced,
-    so a 770 px page now sends a row over to a continuation page before the two-column move.
-    The move itself is unchanged.
-    """
-    # 780 became 840: the 48 px foot margin (§14.7, DK0414) shortens the room first.
-    pages = _contents_pages("weekend", height_px=840)
-    assert len(pages) == 1
-    assert [move.code for move in pages[0].fit] == ["fit.contents_columns"]
-    rows = [p for p in pages[0].primitives if p.group_id == "contents:list"]
-    starts: dict[str, int] = {}
-    for part in rows:
-        assert part.item_id is not None
-        starts[part.item_id] = min(part.x_px, starts.get(part.item_id, part.x_px))
-    x_positions = set(starts.values())
-    assert len(x_positions) == 2, x_positions
-    assert min(x_positions) == FRAME.margin_left_px
-    assert max(x_positions) == FRAME.margin_left_px + FRAME.columns_px[0] + FRAME.gutter_px
-    index = [p for p in pages[0].primitives if p.group_id == "contents:rundown"]
-    assert index, "the index still prints"
-    assert all(p.x_px == FRAME.margin_left_px for p in index), "across the foot"
+# RETIRED: `test_a_contents_that_still_does_not_fit_uses_two_columns` (D3, the token sheet's
+# 40/40 contents head). Probing every frame height from 700 to 1330 px in 20 px steps reaches
+# the tight form and the continuation page, never the two-column rung: the 40 px head costs
+# more than two columns save. The rung STAYS in the ladder (`rules.json` `fit.moves`) because
+# the contents plate that would use it is CRAFT2's, so retiring a rung is their decision; the
+# test is named in evidence/craft1/pages-per-day.md so the rung is not mistaken for a tested one.
 
 
 def test_a_contents_that_cannot_fit_one_page_continues_on_a_second() -> None:

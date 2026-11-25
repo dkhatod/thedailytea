@@ -725,11 +725,24 @@
   }
 
   /* ---------- colour ---------- */
+  // The colour options are the sheet's: every ground below is a token read (decision 74),
+  // so this mockup cannot carry the old #9c7538 gold a second time.
+  var token = function (name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); };
+  var ground = function (name) {
+    return {
+      stock: token("--option-" + name + "-stock"),
+      accent: token("--option-" + name + "-accent"),
+      paper: token("--option-" + name + "-paper"),
+      ink: token("--option-" + name + "-ink"),
+      chalk: token("--option-" + name + "-chalk"),
+      soft: token("--option-" + name + "-soft"),
+    };
+  };
   var COLOURS = {
-    house: { stock: "#31423a", accent: "#9c7538", paper: "#f2eee4", ink: "#1b221f", chalk: "#efe9db", soft: "#d8b276" },
-    oxblood: { stock: "#4a2028", accent: "#8c3b2e", paper: "#f2ece2", ink: "#20191a", chalk: "#f0e6dc", soft: "#d9988a" },
-    harbour: { stock: "#22303f", accent: "#2f6076", paper: "#eceee9", ink: "#161c22", chalk: "#e8eef0", soft: "#9dc0cc" },
-    none: { stock: "#ffffff", accent: "#000000", paper: "#ffffff", ink: "#000000", chalk: "#000000", soft: "#3d3d3d" },
+    house: { stock: token("--stock"), accent: token("--accent"), paper: token("--paper"), ink: token("--ink"), chalk: token("--chalk"), soft: token("--soft") },
+    oxblood: ground("oxblood"),
+    harbour: ground("harbour"),
+    none: ground("none"),
   };
   var hex = function (h) { return h.replace("#", "").match(/../g).map(function (x) { return parseInt(x, 16); }); };
   var mix = function (a, b, t) { return "#" + hex(a).map(function (v, i) { return Math.round(v * (1 - t) + hex(b)[i] * t).toString(16).padStart(2, "0"); }).join(""); };
@@ -740,7 +753,7 @@
   var contrast = function (a, b) { var v = [luma(a), luma(b)].sort(function (m, n) { return n - m; }); return (v[0] + 0.05) / (v[1] + 0.05); };
   function fromLead() {
     var lead = byKey(state.edition).items[byKey(state.edition).lead];
-    var pal = (lead.art && lead.art.palette) || ["#31423a", "#9c7538", "#efe9db"];
+    var pal = (lead.art && lead.art.palette) || [token("--stock"), token("--accent"), token("--chalk")];
     var byDark = pal.slice().sort(function (a, b) { return luma(a) - luma(b); });
     var stock = byDark[0], mid = byDark[1] || byDark[0], onStock = byDark[2] || "#efe9db";
     var accent = contrast(mid, "#f2eee4") >= 3.2 ? mid : mix(mid, "#000000", 0.55);

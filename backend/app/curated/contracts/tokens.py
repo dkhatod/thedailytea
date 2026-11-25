@@ -101,7 +101,8 @@ class PhoneCell(CuratedModel):
             return self
         if not states_cell:
             raise TokenError("a phone cell states size_px and line_px, or `as` a role")
-        if self.tracking_px is not None and abs(self.tracking_px) > float(self.size_px) + 1e-9:
+        size = self.size_px or 0.0
+        if self.tracking_px is not None and abs(self.tracking_px) > size + 1e-9:
             raise TokenError(
                 f"phone tracking {self.tracking_px} px is wider than its {self.size_px} px type"
             )
@@ -252,7 +253,11 @@ class TokenSheet(CuratedModel):
             phone = self.type[role].phone
             if phone.borrow is not None:
                 return self.cell(phone.borrow, device, (*seen, role))
-            return Cell(size_px=phone.size_px, line_px=phone.line_px, tracking_px=phone.tracking_px)
+            return Cell(
+                size_px=phone.size_px or 0.0,
+                line_px=phone.line_px or 0.0,
+                tracking_px=phone.tracking_px,
+            )
         return self.type[role].a4
 
     def spec(self, role: str, device: str) -> dict[str, Any]:

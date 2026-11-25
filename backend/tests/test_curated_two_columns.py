@@ -13,7 +13,7 @@ from app.curated.critic.rules.space import OVERLAP_PX
 from app.curated.dev.fixture_inputs import fixture_editions, fixture_facts
 from app.curated.flow import compose
 from app.curated.flow.book import cuts_for
-from app.curated.flow.columns import Item, fill_column
+from app.curated.flow.columns import Item, Kind, fill_column
 from app.curated.styles import load_style
 
 STYLE = load_style()
@@ -38,7 +38,7 @@ def test_days_heavy_two_columns_have_no_overlapping_text_boxes() -> None:
         assert not overlaps, (frame_id, page_number, overlaps[:3])
 
 
-def _column_item(kind: str, height_px: int, *, keep_with: int = 0) -> Item:
+def _column_item(kind: Kind, height_px: int, *, keep_with: int = 0) -> Item:
     """One measured column item, with only the fields this rule reads."""
     return Item(kind=kind, height_px=height_px, keep_with=keep_with)
 

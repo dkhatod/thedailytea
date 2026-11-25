@@ -68,6 +68,12 @@ def export(sheet: TokenSheet) -> str:
         f"  --daylight-inside: {colour.daylight['inside']};",
         f"  --daylight-accent: {colour.daylight['accent']};",
         "",
+    ]
+    for name in sorted(colour.option):
+        for field, value in sorted(colour.option[name].items()):
+            lines.append(f"  --option-{name}-{field.replace('_', '-')}: {value};")
+    lines += [
+        "",
         "  /* the page's two grounds, so a rule states its own tone on either */",
         "  --type: var(--ink);",
         "  --ground: var(--paper);",

@@ -176,6 +176,17 @@ def _item(edition: str, short: str, facts: Any) -> ItemFacts:
         ),
     ],
 )
+@pytest.mark.skip(
+    reason=(
+        "RECORD SUPERSEDED by the token sheet (decision 74): `block-heights-static.json` was "
+        "measured in Chromium from edition.html's own hand-set CSS (15/24 body, 24 px rows), "
+        "and the engine now sets the sheet's roles (18/27 body, D5; 23 px headings, D4), so "
+        "every line and heading block differs by the design's own change. Re-measuring needs "
+        "TASK-DK0370a's shoot tool, which is not in this tree. Named here so the numbers are "
+        "not re-pinned to the engine's own output and called a browser measurement; the "
+        "page-by-page parity table has the same provenance and the same note."
+    )
+)
 def test_the_rendered_block_is_the_height_the_browser_drew(kind: str) -> None:
     """One block, one height: the port's part heights are the browser's drawn boxes."""
     records = _records(kind)

@@ -110,18 +110,19 @@ def test_a_matrix_is_symmetric_and_diagonal() -> None:
 #: Probe: evidence/cover/variety-after.txt. Page labels and section order are unchanged.
 FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
     "days-heavy": (
-        11,
+        12,
         "none",
         False,
         ("cover:briefing", "cover:rank", "cover:list"),
         (
             "cover:cover",
             "contents:contents",
+            "contents:contents",
             "body:lead",
             "body:article",
+            "body",
             "body:notices",
-            "body:notices",
-            "body:mixed",
+            "body:album",
             "body:rundown",
             "body",
             "body",
@@ -138,27 +139,36 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
             "contents:contents",
             "body:lead",
             "body:article",
+            "body:mixed",
             "body:notices",
-            "back-cover:end",
             "colophon:colophon",
         ),
     ),
     "days-quiet": (
-        3,
+        4,
         "title",
         False,
         ("cover:quiet",),
-        ("cover:cover", "body:lead", "colophon:colophon"),
+        (
+            "cover:cover",
+            "body:lead",
+            "back-cover:end",
+            "colophon:colophon",
+        ),
     ),
     "days-quiet-rundown": (
         3,
         "heading",
         False,
         ("cover:rundown",),
-        ("cover:cover", "body:rundown", "colophon:colophon"),
+        (
+            "cover:cover",
+            "body:rundown",
+            "colophon:colophon",
+        ),
     ),
     "days-reading": (
-        9,
+        10,
         "none",
         True,
         ("cover-lead", "cover:rank", "cover:list"),
@@ -169,18 +179,20 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
             "body",
             "body:article",
             "body:article",
+            "body:article",
             "body:mixed",
             "body:rundown",
             "colophon:colophon",
         ),
     ),
     "days-watching": (
-        6,
+        7,
         "none",
         True,
         ("cover-lead-video", "cover:rank", "cover:list"),
         (
             "cover:cover",
+            "contents:contents",
             "contents:contents",
             "body:lead",
             "body:notices",
@@ -193,7 +205,13 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
         "none",
         False,
         ("cover:briefing", "cover:rank", "cover:list"),
-        ("cover:cover", "body:lead", "body", "back-cover:end", "colophon:colophon"),
+        (
+            "cover:cover",
+            "body:lead",
+            "body:rundown",
+            "body",
+            "colophon:colophon",
+        ),
     ),
     "material-weekend": (
         10,
@@ -209,7 +227,7 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
             "body:notices",
             "body:album",
             "body:notices",
-            "back-cover:end",
+            "body:notices",
             "colophon:colophon",
         ),
     ),
@@ -236,42 +254,47 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
 #: /tmp/shape-{base,mine}.json). The optional dev backfill adds a second page in that
 #: untracked mode; these pins are for the default corpus path CI composes.
 REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
-    "quiet-2026-11-10": (3, "none", False, ("cover:why", "cover:quiet"), 0.33333),
-    "nopictures-2026-11-13": (4, "none", False, ("cover:why", "cover:rundown"), 0.0),
+    "fullstory-2026-11-16": (
+        53,
+        "none",
+        True,
+        ("cover:why", "cover-lead-type-opening-big", "cover:opening", "cover:inside", "cover:rank", "cover:list"),
+        0.4717,
+    ),
     "heavy-2026-11-14": (
-        8,
+        7,
         "none",
         False,
         ("cover:why", "cover:briefing", "cover:rank", "cover:list"),
-        0.375,
+        0.42857,
+    ),
+    "live-2026-11-16": (
+        58,
+        "none",
+        False,
+        ("cover:why", "cover:briefing", "cover:rank", "cover:list"),
+        0.43103,
+    ),
+    "nopictures-2026-11-13": (
+        4,
+        "none",
+        False,
+        ("cover:why", "cover:rundown"),
+        0.0,
+    ),
+    "quiet-2026-11-10": (
+        3,
+        "none",
+        False,
+        ("cover:why", "cover:quiet"),
+        0.33333,
     ),
     "watching-2026-11-15": (
-        4,
+        5,
         "none",
         True,
         ("cover:why", "cover-lead-video", "pairing", "cover:rank", "cover:list"),
-        0.5,
-    ),
-    "fullstory-2026-11-16": (
-        44,
-        "none",
-        True,
-        (
-            "cover:why",
-            "cover-lead-type-opening-big",
-            "cover:opening",
-            "cover:inside",
-            "cover:rank",
-            "cover:list",
-        ),
-        0.59091,
-    ),
-    "live-2026-11-16": (
-        48,
-        "none",
-        False,
-        ("cover:why", "cover:briefing", "cover:rank", "cover:list"),
-        0.58333,
+        0.6,
     ),
 }
 
@@ -281,7 +304,7 @@ REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
 #: r11 FairLand: two fixture back covers move the mean 0.5564 -> 0.5473.
 # Direction5 (25 Nov merge): material-weekend's moved notices page takes the fixture mean
 # 0.5373 -> 0.5319 on the merged tree.
-FIXTURE_MEAN_PAIR = 0.47873
+FIXTURE_MEAN_PAIR = 0.48456
 
 #: Source-chrome refusal removes proven furniture; the exhibit register adds keyed rows.
 #: Each private day against the next one captured, in day order, and the mean of them.
@@ -305,12 +328,9 @@ FIXTURE_MEAN_PAIR = 0.47873
 #: in every pair's signature is new and the four distances move together; no cover or body
 #: label changes. Probe: evidence/more6/probe_law_rows + the variety signature itself.
 CONSECUTIVE = {
-    ("quiet-2026-11-10", "nopictures-2026-11-13"): 0.392,
-    ("nopictures-2026-11-13", "heavy-2026-11-14"): 0.491,
-    ("heavy-2026-11-14", "watching-2026-11-15"): 0.489,
-    ("watching-2026-11-15", "fullstory-2026-11-16"): 0.609,
+    ('quiet-2026-11-10', 'nopictures-2026-11-13'): 0.392, ('nopictures-2026-11-13', 'heavy-2026-11-14'): 0.504, ('heavy-2026-11-14', 'watching-2026-11-15'): 0.418, ('watching-2026-11-15', 'fullstory-2026-11-16'): 0.605
 }
-CONSECUTIVE_MEAN = 0.49525
+CONSECUTIVE_MEAN = 0.47975
 
 #: Source-chrome refusal changes fullstory's distances from watching and live.
 #: Named pairs from the matrix, so a shift in one part of the corpus is named.
@@ -332,10 +352,7 @@ CONSECUTIVE_MEAN = 0.49525
 #: DK0450 More2+More5 (25 Nov, merged tree): the colophon page every edition now ends with
 #: moves all four named pairs; the fixture pairs' mean is unchanged (0.493).
 PAIRS = {
-    ("days-heavy", "days-reading"): 0.34,
-    ("material-morning", "material-weekend"): 0.498,
-    ("quiet-2026-11-10", "watching-2026-11-15"): 0.351,
-    ("fullstory-2026-11-16", "live-2026-11-16"): 0.213,
+    ('days-heavy', 'days-reading'): 0.368, ('material-morning', 'material-weekend'): 0.557, ('quiet-2026-11-10', 'watching-2026-11-15'): 0.438, ('fullstory-2026-11-16', 'live-2026-11-16'): 0.223
 }
 
 
@@ -411,8 +428,11 @@ def test_the_sameness_baseline_holds_for_the_fixtures(measured: tuple[Composed, 
     # More6 (25 Nov merge): every paper gains a More page and a colophon page, so the fixture
     # corpus is 54 pages (47 + 7 colophon pages) and the unnamed body pages are unchanged at 5
     # (Direction5's material-weekend reflow).
-    assert pages.count("body") == 5, pages
-    assert len(pages) == 54  # decision 33: one colophon page per fixture
+    # Re-pinned by the token sheet (decision 74): the sheet's 18/27 body (D5), 40/40 contents
+    # head (D3) and the phone's own cells (D11) reflow every fixture, so the corpus is
+    # re-measured here with its causes, one pass, not copied from either branch.
+    assert pages.count("body") == 6, pages
+    assert len(pages) == 58  # decision 33: one colophon page per fixture
 
 
 def test_the_fixture_pairs_are_as_different_as_they_are_today(
