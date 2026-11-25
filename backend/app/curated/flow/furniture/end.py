@@ -281,16 +281,18 @@ def end_panel(
             return parts, owners, tuple(spans)
 
         parts, owners, group_spans = back(more)
-        # A paper on its own last page has every column of it: a day that leaves more sources
-        # than one column holds (19 on the live day) sets the rows in two levels, so no row
-        # leaves the sheet and no count is dropped (owner decision 59, 25 November 2026). Only
-        # a frame that has two columns can: a phone column cut to half its measure breaks a
-        # host name inside a word, which reads as a fault, not as a name.
-        if more and _used(parts) > room_px - close_px:
-            if len(frame.columns_px) > 1:
-                twin = _rundown_more(style, plan, column, cuts, frame, facts, columns=2)
-                if twin:
-                    parts, owners, group_spans = back(twin)
+        # A paper on its own last page has every column of it: a day whose rows are taller
+        # than the room sets them in two levels, so no row leaves the sheet and no count is
+        # dropped (owner decision 59, 25 November 2026). Only a frame with two columns can:
+        # a phone column cut to half its measure breaks a host name inside a word. On one
+        # column, `closing.py` pours the named groups onto the next page instead.
+        if (
+            more
+            and _used(parts) > room_px - close_px
+            and len(frame.columns_px) > 1
+            and (twin := _rundown_more(style, plan, column, cuts, frame, facts, columns=2))
+        ):
+            parts, owners, group_spans = back(twin)
     else:
         parts, owners = _stack_owned(
             [
