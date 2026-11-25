@@ -19,7 +19,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 
 from pydantic import Field, model_validator
 
@@ -284,7 +284,12 @@ class MotionDurations(CuratedModel):
 class MotionEasing(CuratedModel):
     """One curve for the paper: the system sheet ease, quick to leave and slow to settle."""
 
-    standard: str = Field(pattern=r"^cubic-bezier\(\s*-?[0-9.]+\s*,\s*-?[0-9.]+\s*,\s*-?[0-9.]+\s*,\s*-?[0-9.]+\s*\)$")
+    #: Four numbers and nothing else: a curve the browser cannot parse is a duration with no shape.
+    CURVE: ClassVar[str] = (
+        r"^cubic-bezier\(-?[0-9.]+, ?-?[0-9.]+, ?-?[0-9.]+, ?-?[0-9.]+\)$"
+    )
+
+    standard: str = Field(pattern=CURVE)
 
 
 class MotionReduced(CuratedModel):
