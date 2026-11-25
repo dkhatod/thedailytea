@@ -13,8 +13,6 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-DAYS = ("live-2026-11-16-desks", "heavy-2026-11-14-desks")
-FRAMES = ("a4", "phone")
 
 PROBE = """
 import hashlib
@@ -23,14 +21,14 @@ from app.curated.dev.review import real_day_plans
 from app.curated.flow import compose, cuts_for
 from app.curated.styles import load_style
 
-days = {!r}
-frames = {!r}
+days = ("live-2026-11-16-desks", "heavy-2026-11-14-desks")
+frames = ("a4", "phone")
 style = load_style()
 cuts = cuts_for(style)
 for name, plan, pool in real_day_plans():
     if name not in days:
         continue
-    facts = {{item.item_id: item for item in pool}}
+    facts = {item.item_id: item for item in pool}
     for frame in frames:
         pages = compose(style=style, plan=plan, facts=facts, cuts=cuts,
                         frame_id=frame, judge=score).pages
@@ -48,13 +46,14 @@ for name, plan, pool in real_day_plans():
             for page in pages
         ]
         digest = hashlib.sha256(repr(shape).encode()).hexdigest()
-        print(f"{{name}} {{frame}} {{len(pages)}} {{digest}}")
-""".format(DAYS, FRAMES)
+        print(f"{name} {frame} {len(pages)} {digest}")
+"""
 
 
 def _frame_digests(seed: int) -> str:
     env = {**os.environ, "PYTHONHASHSEED": str(seed), "PYTHONPATH": str(ROOT / "backend")}
-    result = subprocess.run(
+    # The command is this interpreter and an embedded probe: no caller input is executed.
+    result = subprocess.run(  # noqa: S603
         [sys.executable, "-c", PROBE], cwd=ROOT, env=env, capture_output=True, text=True
     )
     assert result.returncode == 0, result.stderr
