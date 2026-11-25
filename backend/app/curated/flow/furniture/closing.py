@@ -16,7 +16,7 @@ from app.curated.contracts.page_plan import Page, Primitive
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut
 
-from .end import END_FOOT_AIR_PX, Panel, end_panel
+from .end import END_FOOT_AIR_PX, END_MARK, Panel, end_panel
 from .head import inset, print_box
 
 #: The role the back cover's content box is named by (page kit §7.7).
@@ -115,6 +115,8 @@ def _back_cover(
     foot = print_box(style, frame, BACK_COVER)
     chunks = _back_chunks(panel, foot.bottom_px - foot.top_px, frame.margin_top_px)
     dy = box.top_px - frame.margin_top_px
+    if len(chunks) > 1:
+        _park_end(chunks[-1][0], frame, dy)
     pages = []
     for index, (primitives, field_px) in enumerate(chunks):
         if len(chunks) == 1:
@@ -163,6 +165,36 @@ def _back_cover(
             )
         )
     return [*body, *pages]
+
+
+def _park_end(primitives: list[Primitive], frame: Frame, dy: int) -> None:
+    """Put the closing mark at the foot of a back section's last, short page.
+
+    The air under a short section is its close only when the mark names it. The mark's
+    own words stay beside it, so a goodbye keeps the gap the panel gave it.
+    """
+    mark = next((part for part in primitives if part.alt == END_MARK), None)
+    if mark is None:
+        return
+    foot_y = frame.height_px - frame.margin_bottom_px - END_FOOT_AIR_PX - dy
+    delta = foot_y - mark.y_px
+    first = panel_mark_index(primitives)
+    for index in range(first, len(primitives)):
+        part = primitives[index]
+        primitives[index] = part.model_copy(update={"y_px": part.y_px + delta})
+
+
+def panel_mark_index(primitives: Sequence[Primitive]) -> int:
+    """Where the closing mark and its sentence begin on the printed page."""
+    return next(
+        index
+        for index, part in enumerate(primitives)
+        if part.alt == END_MARK
+        or any(
+            line.text.startswith("See you ") or "The desks open at" in line.text
+            for line in part.lines
+        )
+    )
 
 
 def _back_chunks(

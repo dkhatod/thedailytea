@@ -39,7 +39,8 @@ def test_back_page_blocks_clear_the_folio_and_the_sheet(day: str) -> None:
         pages = [page for page in composed.pages if page.role in BACK_ROLES]
         assert pages, f"{day} {frame.frame_id} prints a back page"
         line_px = style.types["body"].line_px
-        last_n = composed.pages[-1].n
+        # A back section's last page may end short when its mark names the close.
+        last_of_section = {page.section: page.n for page in pages}
         for page in pages:
             folios = [part for part in page.primitives if part.role == "folio"]
             assert folios, f"{page.role} p{page.n} carries a folio"
@@ -58,14 +59,17 @@ def test_back_page_blocks_clear_the_folio_and_the_sheet(day: str) -> None:
                         and folio.y_px < lower
                     )
                     assert not overlap, (frame.frame_id, page.n, part.role, part.y_px, lower)
-            if page.n != last_n:
-                content = [
-                    part
-                    for part in page.primitives
-                    if part.role != "folio" and part.alt != END_MARK
-                ]
-                if content:
-                    empty = min(folio.y_px for folio in folios) - max(
-                        part.y_px + part.h_px for part in content
-                    )
-                    assert empty <= 3 * line_px, (frame.frame_id, page.n, empty)
+            if page.n == last_of_section[page.section]:
+                if page.section == "end":
+                    assert any(part.alt == END_MARK for part in page.primitives), page.n
+                continue
+            content = [
+                part
+                for part in page.primitives
+                if part.role != "folio" and part.alt != END_MARK
+            ]
+            if content:
+                empty = min(folio.y_px for folio in folios) - max(
+                    part.y_px + part.h_px for part in content
+                )
+                assert empty <= 3 * line_px, (frame.frame_id, page.n, empty)
