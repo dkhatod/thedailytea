@@ -166,6 +166,26 @@
     "cover.why.art.poster_cover_refused.picture": "No single picture can carry today's cover, so the words lead.",
     "cover.why.art.quote_spread": "An essay opens with its own words today.",
     "cover.why.art.quote_spread_refused": "No essay earns a pull quote today.",
+    "score.variant.poster": "Picture cover",
+    "score.variant.plain_plate": "Plain plate",
+    "score.variant.quiet": "Quiet cover",
+    "score.variant.video_lead": "Screening still",
+    "score.variant.sections": "Sections",
+    "score.variant.briefing": "Briefing",
+    "score.variant.picture_lead": "Picture lead",
+    "score.variant.type_only": "Type alone",
+    "score.variant.rest": "Rest",
+    "score.variant.no_rest": "No rest",
+    "score.variant.quote": "Pull quote",
+    "score.variant.no_quote": "No pull quote",
+    "score.variant.accent": "Day accent",
+    "score.character.watching_led.yes": "Watching leads",
+    "score.character.watching_led.no": "Reading leads",
+    "score.character.picture_poor.yes": "Few pictures",
+    "score.character.picture_poor.no": "Pictures to spare",
+    "score.character.one_source.yes": "One source carries it",
+    "score.character.one_source.no": "Many sources carry it",
+    "score.character.lead_tone.unmeasured": "Tone not yet measured",
     "form.commerce": "Deals",
     "inside.elsewhere": "Elsewhere in the paper"
   },
@@ -233,6 +253,38 @@
     "more.length_unprintable": {
       "says": "{source} stated a length below a printed minute, so this row shows no number.",
       "control": "Time"
+    },
+    "score.demoted": {
+      "says": "A louder page follows the cover, so the page after the cover speaks more quietly.",
+      "control": "Design"
+    },
+    "score.variety": {
+      "says": "Yesterday's issue opened the other way, and today's facts support both.",
+      "control": "Design"
+    },
+    "score.character": {
+      "says": "Today's issue has a character of its own, drawn from what it holds.",
+      "control": "Design"
+    },
+    "score.character_unmeasured": {
+      "says": "The lead's tone is not measured yet, so this issue states only what it knows.",
+      "control": "Design"
+    },
+    "score.pinned": {
+      "says": "You asked for this form, and today's paper prints it.",
+      "control": "Design"
+    },
+    "score.pin_refused": {
+      "says": "You asked for this form, but today's facts do not support it, so the paper chose another.",
+      "control": "Design"
+    },
+    "score.fit_fallback": {
+      "says": "The chosen form did not fit the page, so the paper printed the form that does.",
+      "control": "Design"
+    },
+    "score.print_safe": {
+      "says": "This page keeps every word and picture inside its frame.",
+      "control": "Design"
     }
   },
   "options": [

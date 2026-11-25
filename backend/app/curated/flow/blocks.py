@@ -522,6 +522,10 @@ def picture_width(style: Style, primitive: StylePrimitive, ctx: BlockContext, w_
     if primitive.ideal_px is not None:
         width = min(width, primitive.ideal_px)
     width = _scaled(style, primitive, width, ctx.scale)
+    if primitive.at_most_natural and picture.px_w:
+        # A still's own pixels are its ceiling: drawing it wider is an upscale, and the AD
+        # refused a 320 px still blown up to the cover's plate.
+        width = min(width, picture.px_w)
     return min(width, w_px)
 
 

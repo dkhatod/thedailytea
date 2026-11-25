@@ -14,8 +14,8 @@ import pytest
 
 from app.curated.flow.block_layout import height_of, render
 from app.curated.flow.blocks import BlockContext
+from app.curated.flow.book import cuts_for
 from app.curated.styles import load_style
-from tests.test_curated_block_heights import cuts
 
 TABLE = (
     Path(__file__).parent.parent.parent / "docs/mockups/curated-edition/rundown-rows-magazine.json"
@@ -26,7 +26,9 @@ STYLE = load_style()
 
 def _row(title: str, creator: str, length: str) -> list:
     values = {"item.title": title, "item.creator": creator, "item.length": length}
-    return render(STYLE, "rundown-row", BlockContext(values=values), RECORD["width"], cuts())
+    return render(
+        STYLE, "rundown-row", BlockContext(values=values), RECORD["width"], cuts_for(STYLE)
+    )
 
 
 @pytest.mark.parametrize("row", RECORD["rows"], ids=lambda row: row["title"][:24])

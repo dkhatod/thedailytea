@@ -318,6 +318,14 @@ class Primitive(CuratedModel):
             "that does not move, which is what a picture the size of its column is."
         ),
     )
+    at_most_natural: bool = Field(
+        default=False,
+        description=(
+            "A picture never draws wider than its own pixels (`px_w`). A still is drawn at the "
+            "size its pixels support: an upscaled one is soft, and the AD refused a 320 px "
+            "still blown up to the cover's plate (OakNova's pixel-guard ruling, 03:15 UTC). "
+        ),
+    )
     children: list[Primitive] = Field(default_factory=list)
 
     @model_validator(mode="after")
