@@ -111,6 +111,11 @@ class Panel:
     primitives: tuple[Primitive, ...]
     height_px: int
     field_px: int = 0
+    #: Index ranges into `primitives`, one per block of the back form. The closer pours
+    #: one range at a time, so a block that will not fit moves to the next page whole.
+    groups: tuple[tuple[int, int], ...] = ()
+    #: Where the closing sentence and the printer's mark start in `primitives`.
+    close_start: int = 0
 
 
 #: The mark a finished edition prints under its last row: a printer's tombstone.
@@ -193,6 +198,7 @@ def end_panel(
     """
     width = w_px if w_px is not None else frame.content_px
     words = {**edition_words(style, plan), **number_words(plan, facts)}
+    group_spans: tuple[tuple[int, int], ...] = ()
     form = _form(style, room_px)
     # The printer's mark and the goodbye close the panel whatever the form, so the room they
     # need is known before a form is filled: the back form fits its rows to it.
@@ -247,18 +253,34 @@ def end_panel(
             )
         )
 
-        def back(rows: Sequence[Owned]) -> tuple[list[Part], list[Owner]]:
-            return _stack_owned(
+        def back(
+            rows: Sequence[Owned],
+        ) -> tuple[list[Part], list[Owner], tuple[tuple[int, int], ...]]:
+            # The head keeps its first row; every other block travels as one group, so a
+            # block that moves to the next page carries its own heading with its content.
+            blocks = [
                 [
-                    head,
-                    _glue_owned(rows, 24) if rows else [],
-                    _glue_owned(numbers, 48),
-                    _glue_owned(coming, 48) if coming else [],
-                    _glue_owned(name, 48),
-                ]
-            )
+                    *head,
+                    *(
+                        _glue_owned(rows, _used([part for part, _ in head]) + 24)
+                        if rows
+                        else []
+                    ),
+                ],
+                _glue_owned(numbers, 48),
+                _glue_owned(coming, 48) if coming else [],
+                _glue_owned(name, 48),
+            ]
+            blocks = [block for block in blocks if block]
+            parts, owners = _stack_owned(blocks)
+            spans: list[tuple[int, int]] = []
+            start = 0
+            for block in blocks:
+                spans.append((start, start + len(block)))
+                start += len(block)
+            return parts, owners, tuple(spans)
 
-        parts, owners = back(more)
+        parts, owners, group_spans = back(more)
         # A paper on its own last page has every column of it: a day that leaves more sources
         # than one column holds (19 on the live day) sets the rows in two levels, so no row
         # leaves the sheet and no count is dropped (owner decision 59, 25 November 2026). Only
@@ -268,13 +290,7 @@ def end_panel(
             if len(frame.columns_px) > 1:
                 twin = _rundown_more(style, plan, column, cuts, frame, facts, columns=2)
                 if twin:
-                    parts, owners = back(twin)
-            else:
-                # AD Keep2 (26 Nov): a one-column phone cannot set host rows in two
-                # levels without breaking a name inside a word. M1 merges three
-                # AniList rows into one, which frees the room for the head's own
-                # 24 px of air without running the last row into the folio.
-                parts, owners = back(more)
+                    parts, owners, group_spans = back(twin)
     else:
         parts, owners = _stack_owned(
             [
@@ -293,6 +309,7 @@ def end_panel(
     # above and below, and the field the page could afford is the one it states.
     close_top = max(body_px + END_MARK_GAP_PX, room_px - END_FOOT_AIR_PX - close_px)
     field_px = close_top - body_px
+    close_start = len(parts)
     body = list(zip(parts, owners, strict=True))
     if goodbye_parts:
         parts, owners = _stack_owned(
@@ -309,7 +326,14 @@ def end_panel(
         if owner != (None, None):
             computed[index] = owner
     primitives, _ = written(parts, frame, owners=computed)
-    return Panel(form=form, primitives=tuple(primitives), height_px=_used(parts), field_px=field_px)
+    return Panel(
+        form=form,
+        primitives=tuple(primitives),
+        height_px=_used(parts),
+        field_px=field_px,
+        groups=group_spans,
+        close_start=close_start,
+    )
 
 
 def _goodbye(
