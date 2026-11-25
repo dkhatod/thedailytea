@@ -141,7 +141,7 @@ The strip's ground is an **owner-approved exception to decision 82 for the poste
 owner preferred the mockup's dark strip to a house-green one. It stays legal because the strip
 is data with a guard: `Poster._the_strip_is_dark_and_its_type_legible` refuses a sheet whose
 strip ink does not clear the poster's floor on its own ground (the strip is `#efe9db` on
-`#121614`, 13.4:1), so a pale strip cannot arrive silently.
+`#121614`, 15.1:1), so a pale strip cannot arrive silently.
 
 Four roles are new; where the mockup sets a house role the sheet **names** it (`deck`, `folio`,
 `masthead`) instead of restating the cell, and the date line and the kicker are one role because
