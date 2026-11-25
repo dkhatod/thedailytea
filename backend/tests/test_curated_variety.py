@@ -331,9 +331,11 @@ CONSECUTIVE_MEAN = 0.49525
 #: live alike, so that pair moves 0.194 -> 0.213; no other pair moves.
 #: DK0450 More2+More5 (25 Nov, merged tree): the colophon page every edition now ends with
 #: moves all four named pairs; the fixture pairs' mean is unchanged (0.493).
+#: Truth6b (24 Nov): amendment 12 changes the printed figure on the fixture pages, so
+#: the material pair's signature moves 0.498 -> 0.499; the other three pairs hold.
 PAIRS = {
     ("days-heavy", "days-reading"): 0.34,
-    ("material-morning", "material-weekend"): 0.498,
+    ("material-morning", "material-weekend"): 0.499,
     ("quiet-2026-11-10", "watching-2026-11-15"): 0.351,
     ("fullstory-2026-11-16", "live-2026-11-16"): 0.213,
 }
