@@ -123,9 +123,7 @@ def test_a_notice_s_head_states_the_marks_of_its_series(edition: str) -> None:
     from app.curated.flow.pieces import item_words
 
     facts = load_facts()
-    episode = next(
-        it for it in facts.values() if it.episode is not None and it.of is not None
-    )
+    episode = next(it for it in facts.values() if it.episode is not None and it.of is not None)
     style = load_style()
     block = style.sections["notices"].head_blocks.get(episode.kind, "notice-episode")
     parts = render(
@@ -146,9 +144,7 @@ def test_a_notice_s_head_states_the_marks_of_its_series(edition: str) -> None:
 
     plan_ed = next(e for e in load_editions() if e.edition_id == EDITIONS[edition])
     plan = compose(style=style, plan=plan_ed, facts=facts, frame_id="a4")
-    drawn = [
-        p for page in plan.pages for p in page.primitives if p.type == "marks"
-    ]
+    drawn = [p for page in plan.pages for p in page.primitives if p.type == "marks"]
     assert drawn, f"{edition}: no page draws a marks row"
     assert all(
         p.marks_filled is not None and p.marks_of is not None and p.marks_filled <= p.marks_of
@@ -165,9 +161,7 @@ def _row_style(shape: str):
     return style.model_copy(
         update={
             "picture_stretch": [
-                one
-                for one in style.picture_stretch
-                if one.picture_kind != "unspecified"
+                one for one in style.picture_stretch if one.picture_kind != "unspecified"
             ]
             + [PictureStretch(picture_kind="unspecified", shrink=0.6, grow=1.6, aspect=shape)]
         }
@@ -194,6 +188,7 @@ def test_an_unsized_picture_takes_its_style_shape_where_a_block_is_chosen() -> N
     pictured = next(item for item in load_facts().values() if item.picture is not None)
     assert lead_block(style, _unsized(pictured), "lead-head") == "lead-head-tall"
 
+
 def test_an_unsized_notice_is_arranged_by_its_style_shape() -> None:
     """§7.4: a run of notices is arranged by picture shape, and the style states the shape.
 
@@ -206,6 +201,7 @@ def test_an_unsized_notice_is_arranged_by_its_style_shape() -> None:
     style = _row_style("3:2")
     pictured = next(item for item in load_facts().values() if item.picture is not None)
     assert notice_shape(style, _unsized(pictured)) == "wide"
+
 
 @pytest.mark.parametrize("edition", KEYS)
 def test_a_pairing_names_each_paired_item_on_its_own_row(edition: str) -> None:
@@ -222,11 +218,7 @@ def test_a_pairing_names_each_paired_item_on_its_own_row(edition: str) -> None:
         for item in section.items:
             if not (item.group_id or "").startswith("pairing:"):
                 continue
-            pairing = next(
-                one
-                for one in pairings
-                if f"pairing:{one.feature_id}" == item.group_id
-            )
+            pairing = next(one for one in pairings if f"pairing:{one.feature_id}" == item.group_id)
             titles = {facts[item_id].title: item_id for item_id in pairing.item_ids}
             named = {
                 title: part.line_ids[0]
@@ -254,8 +246,7 @@ def test_a_pair_cell_prints_the_kind_s_cell_block_when_the_style_has_one() -> No
     feature = next(
         one
         for one in plan.features
-        if load_facts()[one.item_id].body == []
-        and load_facts()[one.item_id].picture is not None
+        if load_facts()[one.item_id].body == [] and load_facts()[one.item_id].picture is not None
     )
     item = load_facts()[feature.item_id]
     head = notices._block(style, item)
@@ -443,8 +434,8 @@ def test_a_body_code_block_prints_as_body_text() -> None:
             "body": [
                 BodyBlock(kind="paragraph", text="Before the snippet."),
                 BodyBlock(
-                kind="code", text="curl -X POST https://example.test/v1/items --data '{}'"
-            ),
+                    kind="code", text="curl -X POST https://example.test/v1/items --data '{}'"
+                ),
                 BodyBlock(kind="paragraph", text="After the snippet."),
             ]
         }
@@ -480,9 +471,7 @@ def test_every_body_kind_the_facts_can_build_is_poured(kind: BlockKind) -> None:
         if kind == "image"
         else None,
     )
-    poured = body_items(
-        style, facts.model_copy(update={"body": [block]}), cuts(), 306
-    )
+    poured = body_items(style, facts.model_copy(update={"body": [block]}), cuts(), 306)
     assert poured, f"the {kind} block printed nothing"
 
 
@@ -655,7 +644,8 @@ def test_a_body_list_prints_its_items_as_lines() -> None:
     poured = body_items(style, item, cuts(), 306)
     first = _at(poured, "The first")
     assert poured[first].group_id == "body:1"
-    assert poured[first].kind == "line" and poured[first].height_px == 24
+    # Re-pinned by the token sheet (D5): a body line is the sheet's 18/27 (was 15/24).
+    assert poured[first].kind == "line" and poured[first].height_px == 27
     second = _at(poured, "The second")
     assert poured[second].group_id == "body:1"
     assert poured[second - 1].kind == "gap" and poured[second - 1].height_px == 6

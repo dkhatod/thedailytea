@@ -1832,6 +1832,110 @@
           ]
         }
       ]
+    },
+    {
+      "id": "cover-lead-video-still",
+      "needs": [
+        "picture",
+        "title",
+        "creator",
+        "length"
+      ],
+      "primitives": [
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "row",
+              "shares": [
+                0,
+                0
+              ],
+              "children": [
+                {
+                  "type": "text",
+                  "style": "cover-date",
+                  "text": "Lead",
+                  "tone": "accent"
+                },
+                {
+                  "type": "text",
+                  "style": "cover-date",
+                  "text": "{item.section}   {item.page}",
+                  "tone": "accent"
+                }
+              ]
+            },
+            {
+              "type": "picture",
+              "min_px": 280,
+              "ideal_px": 646,
+              "max_px": 646,
+              "scale_step": 0,
+              "at_most_natural": true,
+              "glue": {
+                "min_px": 14,
+                "ideal_px": 14,
+                "max_px": 14
+              }
+            },
+            {
+              "type": "row",
+              "shares": [
+                0,
+                0
+              ],
+              "glue": {
+                "min_px": 12,
+                "ideal_px": 12,
+                "max_px": 12
+              },
+              "children": [
+                {
+                  "type": "rule",
+                  "tone": "chalk"
+                },
+                {
+                  "type": "rule",
+                  "tone": "chalk"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "style": "cover-title",
+              "text": "{item.title}"
+            },
+            {
+              "type": "row",
+              "shares": [
+                0,
+                0
+              ],
+              "glue": {
+                "min_px": 9,
+                "ideal_px": 9,
+                "max_px": 9
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "style": "label",
+                  "text": "{item.creator}",
+                  "tone": "accent"
+                },
+                {
+                  "type": "text",
+                  "style": "label",
+                  "text": "{item.length}",
+                  "tone": "accent",
+                  "align": "right"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

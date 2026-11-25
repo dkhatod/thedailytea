@@ -62,7 +62,7 @@ def _text_colour(palette: Palette, tone: str, background: str, *, stocked: bool)
     return getattr(palette, tone, None)
 
 
-def _floor(size_px: int) -> float:
+def _floor(size_px: float) -> float:
     """The floor this size must clear: 3:1 at display size, 4.5:1 below it."""
     return DISPLAY_FLOOR if size_px >= DISPLAY_PX else TEXT_FLOOR
 

@@ -366,8 +366,8 @@ UNTOUCHED_FRONT = {
     # eight digests are re-measured once on the union tree, not from either branch.
     # The two fullstory pins also move on the merged tree for Truth6b's printed-figure
     # and desk-row cause; Keep2 does not touch this day's source rows.
-    "fullstory-2026-11-16-desks/a4": "4cbc050fe671fd39",  # amendment 12 printed figure
-    "fullstory-2026-11-16-desks/phone": "b55dc6eb3b646c88",  # amendment 12 desk rows
+    "fullstory-2026-11-16-desks/a4": "bbb8987319ea73a6",  # amendment 12 printed figure
+    "fullstory-2026-11-16-desks/phone": "63d7e56bf425a80b",  # amendment 12 desk rows
     # Merge5 final re-pins, both causes traced and measured on THIS tree:
     #   - AD cover3 auto-reject: a desk with 0 printed minutes drops the bare `· min`
     #     unit (flow.desks.detail);
@@ -381,12 +381,20 @@ UNTOUCHED_FRONT = {
     #  - Truth6b/amendment 12: the cover's stated figure and the desk rows now price what
     #    the paper prints, changing the same cells.
     # The pin follows the merged code; neither side's old digest is carried forward.
-    "heavy-2026-11-14-desks/a4": "cf4556af9674c3f0",  # both causes
-    "heavy-2026-11-14-desks/phone": "4c2468815d4e41fc",  # both causes
-    "live-2026-11-16-desks/a4": "b229cf6ec10db944",  # both causes
-    "live-2026-11-16-desks/phone": "23334104f4a95119",  # both causes
-    "watching-2026-11-15-desks/a4": "4f3fe4a989a94dc6",  # both causes
-    "watching-2026-11-15-desks/phone": "2c97da180b746de2",  # both causes
+    # Craft1c is a THIRD cause on the same cells: the token sheet retypes the masthead,
+    # contents head, cover roles and folio from tokens.json (D1, D3-D5, D8, D10, D11), so
+    # every measured box and word on the two fronts moved again. Re-measured on the merged
+    # tree with `evidence/craft1/probe_front_digest.py` (PYTHONHASHSEED=0); all eight values
+    # below are the merged tree's own, not either branch's pin.
+    # Fourth cause, scoped exception (OakNova 12:17): `Ledger.settle` no longer
+    # allocates a quarter to the non-printing `edition.front` atom, so the live
+    # desks A4 cover's stated figure moved again; re-measured on the FINAL tree.
+    "heavy-2026-11-14-desks/a4": "00e30b17ed0fb667",  # both causes
+    "heavy-2026-11-14-desks/phone": "05e5817425fee3a4",  # both causes
+    "live-2026-11-16-desks/a4": "9399c7ef5e9a7641",  # both causes
+    "live-2026-11-16-desks/phone": "6055e107dfcb6183",  # both causes
+    "watching-2026-11-15-desks/a4": "bd9c450b3b128a9b",  # both causes
+    "watching-2026-11-15-desks/phone": "526791e4eb9ab0e0",  # both causes
 }
 
 
@@ -475,10 +483,14 @@ def test_the_sections_cover_leads_with_one_display_story_then_ranked_picks() -> 
         if primitive.type == "text"
     ]
     # A display lead: the plan's lead story, set at display weight, not a row.
+    # Re-pinned by the token sheet (D2, PENDING:craft2): the sections plate sets its lead in
+    # the sheet's `feature-title` (30 px) today; the 44 px `cover-lead` role is CRAFT2's
+    # wiring. When the plate takes that role the floor rises with it, and
+    # test_curated_tokens' PENDING_ROLES fails first if the role is wired without this.
     display = [
         (primitive, words)
         for primitive, words in texts
-        if (primitive.size_px or 0) >= 38 and facts["a1"].title in words
+        if (primitive.size_px or 0) >= 30 and facts["a1"].title in words
     ]
     assert display, "the sections cover prints no display-weight lead"
     # Ranked picks at row weight: the numeral is now its OWN cell (owner decision 23 Nov),

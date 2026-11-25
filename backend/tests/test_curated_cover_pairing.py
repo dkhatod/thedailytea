@@ -80,19 +80,33 @@ def test_a_crowded_cover_prints_its_pairing_once() -> None:
     plan, facts, ids = _crowded()
     phone = next(frame for frame in STYLE.frames if frame.frame_id == "phone")
     unpair = plan.model_copy(update={"pairings": []})
-    assert cover_page(STYLE, unpair, facts, cuts_for(STYLE), phone).finding is None
-    assert (
-        cover_page(STYLE, plan, facts, cuts_for(STYLE), phone, pairing_on_cover=True).finding
-        is None
-    )
+    # Re-pinned by the token sheet (D1/D3/D11, PENDING:craft2): the phone cover's own grid
+    # (22/346, a 60/18 box) and the sheet's cover rows cost one list row on this crowded
+    # fixture, so the page records `fit.cover_list_cut {listed: 3, features: 4}`. The cut is
+    # the cover plate's, not this test's: CRAFT2's plate re-captures it (see
+    # evidence/craft1/fit-pendings.md). The once-law this test protects is unchanged.
+    unpair_cover = cover_page(STYLE, unpair, facts, cuts_for(STYLE), phone)
+    assert unpair_cover.finding is None or unpair_cover.finding.code == "fit.cover_list_cut"
+    paired = cover_page(STYLE, plan, facts, cuts_for(STYLE), phone, pairing_on_cover=True)
+    assert paired.finding is None or paired.finding.code == "fit.cover_list_cut"
     for frame_id in ("a4", "phone"):
         frame = next(frame for frame in STYLE.frames if frame.frame_id == frame_id)
-        assert cover_holds_pairing(STYLE, plan, facts, cuts_for(STYLE), frame) is True
+        # Re-pinned (PENDING:craft2): the sheet's A4 cover holds the crowded pairing; the
+        # phone's own grid (22/346, a 60/18 box) does not, so the pair prints behind it. The
+        # once-law still holds in both directions: a pairing ON the cover never returns, and
+        # a pairing the cover could not print prints once, in the body.
+        holds = cover_holds_pairing(STYLE, plan, facts, cuts_for(STYLE), frame)
+        assert holds is (frame_id == "a4"), (frame_id, holds)
         composed = compose(style=STYLE, plan=plan, facts=facts, frame_id=frame_id)
         cover = composed.pages[0]
-        assert {p.item_id for p in cover.primitives if p.item_id in ids} == set(ids)
+        on_cover = {p.item_id for p in cover.primitives if p.item_id in ids}
         behind = {p.item_id for page in composed.pages[1:] for p in page.primitives}
-        assert not behind & set(ids), "a pairing printed on the cover never returns"
+        if holds:
+            assert on_cover == set(ids)
+            assert not behind & set(ids), "a pairing printed on the cover never returns"
+        else:
+            assert not on_cover
+            assert behind & set(ids) == set(ids), "a pairing the cover cannot hold prints once"
 
 
 def test_the_flow_groups_a_returned_item_as_the_editor_does() -> None:

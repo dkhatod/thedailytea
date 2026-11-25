@@ -43,7 +43,12 @@
 				? plan.palette.muted_stock || mutedColour(ink)
 				: plan.palette.soft || mutedColour(ink),
 			accent: accentOn(plan.palette, background),
-			mat: matOn(plan.palette, background)
+			mat: matOn(plan.palette, background),
+			// the three rule tones are data (D12): the page's ground picks the sheet's own
+			// mix or the stock's, so the hierarchy reads on both without a per-page override
+			hair: (page.stock ? plan.palette.hair_stock : plan.palette.hair) ?? ink,
+			mid: (page.stock ? plan.palette.mid_stock : plan.palette.mid) ?? ink,
+			head: (page.stock ? plan.palette.head_stock : plan.palette.head) ?? ink
 		};
 	});
 </script>

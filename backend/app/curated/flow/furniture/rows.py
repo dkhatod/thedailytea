@@ -107,7 +107,7 @@ def row_groups(
     return groups, finding
 
 
-def wrap_row(row: Row, cut: Cut, size_px: int, w_px: int) -> list[Row]:
+def wrap_row(row: Row, cut: Cut, size_px: float, w_px: int) -> list[Row]:
     """A row wider than the measure as the lines it prints: words wrap, the meta never splits.
 
     The tail is measured first and held back from the room the words may use, so it always

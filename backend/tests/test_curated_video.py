@@ -144,8 +144,10 @@ def test_a_video_lead_s_page_is_the_cover() -> None:
     cover = composed.pages[0]
     assert cover.role == "cover" and cover.n == 1
     assert cover.feats == [plan.lead]
+    # Re-pinned by the token sheet: the cover names the lead as its feature AND the contents
+    # now names the lead's row, so two pages carry the ref — both point at page 1.
     printed = [page.refs[plan.lead] for page in composed.pages if plan.lead in page.refs]
-    assert printed == [1], "the contents names the lead's page"
+    assert printed and set(printed) == {1}, "every page that names the lead says page 1"
 
 
 def test_a_video_preview_prints_no_reader_tail() -> None:

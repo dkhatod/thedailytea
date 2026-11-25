@@ -23,6 +23,7 @@ from .common import (
     Reason,
     SchemaVersion,
     Tone,
+    TypePx,
 )
 from .editorial import Ledger, LedgerNumber
 
@@ -97,6 +98,21 @@ class Palette(CuratedModel):
             "the reader resolves no colour (ADR-0088 §6c's two-ground precedent)."
         ),
     )
+    hair: HexColour | None = Field(
+        default=None,
+        description=(
+            "A hairline on the inner sheet: the page's own ink at the sheet's hair share of "
+            "the type (`tokens.json` `rule.hair`, 14%). Absent on a plan stored before the "
+            "rule tones were data, and the reader keeps the ink."
+        ),
+    )
+    mid: HexColour | None = Field(default=None, description="A group rule: ink at 24%.")
+    head: HexColour | None = Field(default=None, description="A head rule: ink at 62%.")
+    hair_stock: HexColour | None = Field(
+        default=None, description="The hairline on the Look's stock: its type at 14%."
+    )
+    mid_stock: HexColour | None = Field(default=None, description="The group rule on the stock.")
+    head_stock: HexColour | None = Field(default=None, description="The head rule on the stock.")
 
 
 def _print_palette() -> Palette:
@@ -139,8 +155,8 @@ class Primitive(CuratedModel):
         ),
     )
     cut: str | None = Field(default=None, description="The font cut for text.")
-    size_px: Px | None = None
-    line_px: Px | None = None
+    size_px: TypePx | None = None
+    line_px: TypePx | None = None
     caps: bool = Field(
         default=False,
         description=(

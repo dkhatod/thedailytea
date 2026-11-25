@@ -313,8 +313,15 @@ def _credit_part(item):
 
 
 def test_a_member_headline_wraps_to_two_measured_lines_before_any_cut() -> None:
-    """Two lines of the source's words beat a shortened one-line headline."""
-    item = _also_item(HEADLINE, 240)
+    """Two lines of the source's words beat a shortened one-line headline.
+
+    Re-pinned by the token sheet (D5): the "Also" line is set in the sheet's type, which is
+    wider than the 15 px the 240 px probe was measured at, so 240 px now needs the cut this
+    test says comes only past two lines. 260 px is the narrowest measure at which the source's
+    own words still fit in two lines (probed 240..340 in 20 px steps); the assertion is the
+    same and the cut test below keeps its own 180 px.
+    """
+    item = _also_item(HEADLINE, 260)
     part = _credit_part(item)
     printed = " ".join(line.text for line in part.lines)
     assert len(part.lines) == 2, printed

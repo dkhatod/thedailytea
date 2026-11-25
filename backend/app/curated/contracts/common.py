@@ -22,6 +22,10 @@ type SchemaVersion = Literal["1", "2", "3", "4"]
 #: A length or a coordinate. Whole pixels, never negative, never a float.
 type Px = Annotated[int, Field(strict=True, ge=0)]
 
+#: A type measurement: whole or half pixels, never negative. A label is 10.5 and a byline is
+#: 13.5, so the style's type scale cannot be whole pixels only (the token sheet's cells).
+type TypePx = Annotated[float, Field(gt=0)]
+
 #: A count of things in an order: a block's index, a line's index. Not a length.
 type Index = Annotated[int, Field(strict=True, ge=0)]
 
@@ -41,7 +45,9 @@ type Mode = Literal["full", "preview", "notice"]
 
 #: The colour something draws in, as a slot of the page plan's palette. A style chooses a
 #: slot; the plan resolves it; the reader never decides a colour (§2.10).
-type Tone = Literal["ink", "chalk", "accent", "stock", "soft", "paper", "mat"]
+type Tone = Literal[
+    "ink", "chalk", "accent", "stock", "soft", "paper", "mat", "hair", "mid", "head"
+]
 
 #: A value a reason carries. Reasons print their values into a sentence, so a
 #: nested object is never allowed.

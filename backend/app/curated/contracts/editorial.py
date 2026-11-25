@@ -274,8 +274,10 @@ class Ledger(CuratedModel):
         """Price the words one frame printed, from the atoms up (amendment 12).
 
         Every item with a printed key is priced once at words / 238. The edition's
-        figure floors the sum to a quarter ONCE; desks and a front atom share those
-        quarters by largest remainder, so the index always adds up. The remainder is
+        figure floors the sum to a quarter ONCE; printing desks share those quarters
+        by largest remainder, so the cover index always adds up to its own masthead.
+        Unowned front words stay in the total but their non-printing atom never takes
+        a quarter (scoped exception, OakNova 12:17). The remainder is
         the source's length less this printed cost. Keys that name no reading (the
         sitting, rooms, counts, watching and listening) keep their estimate.
         """
@@ -331,11 +333,18 @@ class Ledger(CuratedModel):
             desk_id: sum(raw.get(item_id, 0.0) for item_id in number.item_ids)
             for desk_id, number in desks.items()
         }
-        owned = {item_id for number in desks.values() for item_id in number.item_ids}
-        weights["edition.front"] = sum(
-            cost for item_id, cost in raw.items() if item_id not in owned
+        # Scoped exception (OakNova 12:17, amendment 12): `edition.front` prints no
+        # index row, so it must never win a quarter. Its words still count in `total`
+        # and therefore in the single floor; only the printing desk rows are allocated.
+        # Craft1c's token reflow shifted the remainders enough for this unprinted atom
+        # to take 0.25 min on live-desks and the index to sum a quarter short.
+        shares = (
+            largest_remainder(
+                round(stated * 4), {desk_id: weights[desk_id] for desk_id in desks}
+            )
+            if total > 0
+            else {}
         )
-        shares = largest_remainder(round(stated * 4), weights) if total > 0 else {}
         for desk_id, number in desks.items():
             values[f"desk.{desk_id}.printed"] = number.model_copy(
                 update={"value": weights[desk_id]}
@@ -353,9 +362,7 @@ class Ledger(CuratedModel):
                 unit="minutes",
                 sitting_minutes=self.sitting.value,
             )
-        values["edition.front"] = front.model_copy(
-            update={"value": shares.get("edition.front", 0) / 4}
-        )
+        values["edition.front"] = front.model_copy(update={"value": 0})
         return self.model_copy(update={"numbers": values})
 
     @model_validator(mode="after")

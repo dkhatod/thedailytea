@@ -359,13 +359,28 @@ def test_the_pull_quote_prints_at_its_slot_in_the_quote_grammar() -> None:
         for part in one.parts
         if part.type == "text"
     ]
-    hits = [size for text, size in printed if "The distinct hum of an approaching drone" in text]
-    assert len(hits) == 2, (
-        "the pull-quote sets the article's own words verbatim, and the paragraph they came "
-        "from still prints them (print precedent: a pull-quote is a repeat)"
+    # The words are found in the RUN, not in one line: a body line holds eight words at the
+    # sheet's 18/27 in a 306 px column (main's 15 px held eleven), so the sentence straddles
+    # its line breaks. The claim is that the words print TWICE (a pull-quote is a repeat).
+    phrase = "The distinct hum of an approaching drone"
+    quote_sizes = [size for text, size in printed if phrase in text]
+    body_runs = [
+        " ".join(line.text for one in items for line in one.lines),
+        " ".join(
+            line.text
+            for one in items
+            for part in one.parts
+            if part.type == "text"
+            for line in part.lines
+        ),
+    ]
+    assert quote_sizes, "the pull quote sets the word verbatim"
+    assert any(phrase in run for run in body_runs), (
+        "the paragraph the words came from still prints them (print precedent: a pull-quote "
+        "is a repeat)"
     )
-    body_size = min(size for text, size in printed if "The distinct hum" not in text)
-    assert any(size > body_size for size in hits), (
+    body_sizes = [size for text, size in printed if phrase not in text]
+    assert body_sizes and all(size > min(body_sizes) for size in quote_sizes), (
         "the pull-quote is set in the display quote role, larger than the body line that "
         "carries the same words"
     )

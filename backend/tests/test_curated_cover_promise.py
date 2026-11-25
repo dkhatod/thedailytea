@@ -332,6 +332,9 @@ def test_masthead_footer_and_index_share_one_minute_owner() -> None:
                 continue
             total += number.value
             assert number.display() in index, (name, desk.desk_id, "index row")
+        # Scoped exception (OakNova 12:17): a non-printing `edition.front` atom
+        # must never take a quarter, or the index sums short of its masthead
+        # (live-desks: 21 vs 22 quarters after Craft1c's token reflow; red first).
         assert round(total * 4) == round(read * 4), (name, "index sum")
         checked += 1
     assert checked, "no desk day had an opening index"

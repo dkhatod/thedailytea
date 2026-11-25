@@ -255,12 +255,30 @@ class _Pour:
                     fresh = True
                     mark = self._mark()
                     continue
+                # The page is empty and still placed nothing. If the item itself fits the page,
+                # its keep-with chain or its orphan need was measured against a COLUMN, not the
+                # page: a widow rule may not burn a page, and "taller than the page" would be a
+                # reason that is not true (live-refetched-full phone p10: an 18 px line called
+                # taller than a 724 px page). The item prints alone; the chain follows.
+                page_px = self.bottom - self.top
+                if items[index].height_px <= page_px:
+                    self._write(
+                        _Taken(
+                            [[items[index]], *([] for _ in self.column_widths[1:])],
+                            index + 1,
+                            1,
+                        ),
+                        room_px=available,
+                    )
+                    index = index + 1
+                    fresh = False
+                    continue
                 # An item taller than a page prints anyway, and the page records it: a flow
                 # may not lose a word (page kit §7.3, flow.js's "taller than the page").
                 self.page.finding = Reason(
                     kind="limit",
                     code="fit.item_taller_than_page",
-                    params={"item_px": items[index].height_px, "page_px": self.bottom - self.top},
+                    params={"item_px": items[index].height_px, "page_px": page_px},
                 )
                 # One item, printed in the first column alone: every column is stated, so the
                 # writer's zip and the page's widths agree.

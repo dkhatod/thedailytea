@@ -53,7 +53,10 @@ def test_the_magazine_frames_are_the_page_kits() -> None:
     assert (a4.width_px, a4.height_px, a4.line_px) == (794, 1123, 24)
     assert a4.columns_px == [306, 306] and a4.gutter_px == 34
     assert a4.height_px - a4.margin_top_px - a4.margin_bottom_px == 912
-    assert phone.columns_px == [342] and len(phone.columns_px) == 1
+    # Re-pinned by the token sheet's phone grid (D11): the phone margins are 22/22 and its
+    # one column is 346 px inside them (phone-reader.html's own measure), not 342 at 24/24.
+    assert phone.columns_px == [346] and len(phone.columns_px) == 1
+    assert (phone.margin_left_px, phone.margin_right_px) == (22, 22)
 
 
 def test_the_style_satisfies_its_own_rules() -> None:
@@ -295,9 +298,15 @@ def test_a_type_role_states_small_caps_and_tracking_and_the_style_round_trips_th
     assert style.types["body"].tracking_px is None
 
 
-@pytest.mark.parametrize("tracking_px", [-0.5, 40.0])
+@pytest.mark.parametrize("tracking_px", [-40.0, 40.0])
 def test_absurd_tracking_is_refused_by_the_role_that_states_it(tracking_px: float) -> None:
-    """Negative tracking closes the type up; wider than the type is not tracking but a gap."""
+    """Wider than the type is a gap, not tracking — whichever way it points.
+
+    Re-pinned by the token sheet (decision 74): the display scale tracks CLOSED (-.02em is
+    real type: the masthead's -1.76 px, the cover lead's -0.62), so a negative value is legal
+    while the old "tracking opens, never closes" rule contradicted every display role in the
+    mockups. The bound is the type's own size in both directions.
+    """
     document = style_document()
     document["types"]["cover-date"] = {
         **document["types"]["cover-date"],
@@ -392,16 +401,23 @@ def test_the_cover_rows_carry_their_mass_against_the_masthead() -> None:
     # it floated as an isolated small line (Terra r5, the quiet rundown). A cover is not a
     # caption surface: no line of a cover row sets below the body's own size.
     document = style_document()
+    # Re-pinned by the token sheet (D4/D7): a cover row's own line is `cover-line-title` (24),
+    # and the credit under it is a caption at the sheet's `row-summary` (12.5) — the reference
+    # cover's own credit (mixed.html `.lines .c`). The old law compared the credit with the
+    # body's size, which the News body's 15 -> 18 (decision 77) turned into a 5 px demand on a
+    # furniture line. What the law protects is the row's mass, and that is the first line.
     for block_id in ("cover-line", "cover-rundown-row"):
-        for part in _text_parts(document["blocks"][block_id]):
+        lines = list(_text_parts(document["blocks"][block_id]))
+        assert style.types[lines[0]["style"]].size_px >= masthead * 0.25, block_id
+        for part in lines[1:]:
             size = style.types[part["style"]].size_px
-            assert size >= style.types["body"].size_px, (block_id, part["style"], size)
+            assert size >= style.types["row-summary"].size_px, (block_id, part["style"], size)
 
 
 # --- no type role may emit below the floor, at any frame's scale (A5) -------------------
 
 
-def _render_a_role(style: Style, role: str, scale: TypeScale, cuts) -> list[int]:
+def _render_a_role(style: Style, role: str, scale: TypeScale, cuts) -> list[float]:
     """The sizes the renderer actually emits for one style role at one frame's scale.
 
     A throwaway block with one word makes every role observable, including roles no shot day
@@ -416,11 +432,31 @@ def _render_a_role(style: Style, role: str, scale: TypeScale, cuts) -> list[int]
     return [part.size_px for part in parts if part.type == "text"]
 
 
-def test_no_phone_type_role_emits_below_the_style_floor() -> None:
-    """A phone scales the display faces to 75 % and the text faces to 93 %, but the floor holds.
+#: The furniture roles: the paper uses them to FIND a page, so they carry the 10.5 floor
+#: (`tokens.furniture_floor_px`), not the 11 px floor a line of reading text carries.
+FURNITURE_ROLES = frozenset(
+    {
+        "label",
+        "folio",
+        "cover-date",
+        "picture-label",
+        "more-figure",
+        "more-link",
+        "more-source",
+        "up-label",
+        "head-label",
+    }
+)
 
-    The floor is the style's own `tokens.floor_px`, the same number the critic compares with
-    the emitted primitive. A token that rounds below it is a defect even on an unshot day.
+
+def test_no_phone_type_role_emits_below_the_style_floor() -> None:
+    """Each role's phone cell comes from the sheet, and neither floor is crossed.
+
+    Re-pinned by the token sheet (Q3, the two floors): a phone is no longer A4 x 0.93/0.75,
+    it is its own cell per role, so the old "the scale holds the floor" law becomes "the
+    cell holds the floor it belongs to". A reading role is never under `read_floor_px` (11);
+    a furniture role (a label, a folio, a figure line) is never under `furniture_floor_px`
+    (10.5). A number under either is a defect even on an unshot day.
     """
     from app.curated.flow.book import cuts_for
 
@@ -428,10 +464,15 @@ def test_no_phone_type_role_emits_below_the_style_floor() -> None:
     phone = next(frame for frame in style.frames if frame.frame_id == "phone")
     cuts = cuts_for(style)
     offenders = [
-        (role, size, style.tokens.floor_px)
+        (role, size, floor)
         for role in style.types
         for size in _render_a_role(style, role, phone.type_scale, cuts)
-        if size < style.tokens.floor_px
+        for floor in [
+            style.tokens.furniture_floor_px
+            if role in FURNITURE_ROLES
+            else style.tokens.floor_px
+        ]
+        if size < floor
     ]
     assert offenders == []
 

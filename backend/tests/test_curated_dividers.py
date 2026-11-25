@@ -257,7 +257,10 @@ def test_the_ornament_is_one_tight_glyph_group_with_one_line_of_air() -> None:
         assert index > 0 and index + 1 < len(items)
         before, after = items[index - 1], items[index + 1]
         assert before.kind == after.kind == "gap"
-        assert before.height_px == after.height_px == STYLE.types["body"].line_px
+        # Re-pinned by the token sheet (D5): the air around an ornament is the FRAME's line
+        # (24, the grid's spacing unit), not the body's leading, which grew to 27 with the
+        # sheet's 18/27 body. A divider's air is page air, not a line of prose.
+        assert before.height_px == after.height_px == STYLE.frames[0].line_px
 
 
 def test_style_maps_every_body_kind() -> None:

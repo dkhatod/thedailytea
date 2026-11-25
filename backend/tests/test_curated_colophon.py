@@ -77,8 +77,15 @@ def _words(page) -> str:
 def test_the_colophon_is_the_last_page_after_more(frame_id: str) -> None:
     """Decision 33: one page of the paper, with its own folio, after More."""
     plan = _compose(frame_id)
-    assert [page.section for page in plan.pages][-2:] == ["more", "colophon"]
-    last = plan.pages[-1]
+    # Re-pinned by the token sheet (D5/Q5): the phone body is the sheet's 17/27, so the phone's
+    # colophon record sets in two pages. The law still holds — More, then only colophon pages —
+    # and the cue on More points at the FIRST colophon page.
+    sections = [page.section for page in plan.pages]
+    more_at = sections.index("more")
+    tail = sections[more_at + 1 :]
+    assert tail and set(tail) == {"colophon"}, sections
+    colophons = [page for page in plan.pages if page.section == "colophon"]
+    last = colophons[-1]
     assert last.role == "colophon"
     folios = [
         " ".join(line.text for line in primitive.lines)
@@ -87,9 +94,13 @@ def test_the_colophon_is_the_last_page_after_more(frame_id: str) -> None:
     ]
     assert any("COLOPHON" in one for one in folios), folios
     assert sum(one.strip().isdigit() for one in folios) == 1
-    cue = [one for one in plan.pages[-2].primitives if "HOW THIS PAPER WAS MADE" in _words_one(one)]
+    cue = [
+        one
+        for one in plan.pages[more_at].primitives
+        if "HOW THIS PAPER WAS MADE" in _words_one(one)
+    ]
     assert len(cue) == 1
-    assert str(last.n) in _words_one(cue[0]), "the cue points to the page, not a URL"
+    assert str(colophons[0].n) in _words_one(cue[0]), "the cue points to the page, not a URL"
     assert not any(
         getattr(primitive, "href", None) for page in plan.pages for primitive in page.primitives
     )

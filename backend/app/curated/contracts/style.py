@@ -32,6 +32,7 @@ from .common import (
     Px,
     SchemaVersion,
     Tone,
+    TypePx,
 )
 
 #: The fields of an item a block may need (page kit §5, "Needs").
@@ -80,21 +81,96 @@ class Inset(CuratedModel):
     bottom_px: Px
 
 
-class TypeScale(CuratedModel):
-    """How a frame sets the paper's type: one factor for each family of faces (§12).
+class Font(CuratedModel):
+    """A static cut that ships with the product, and the table that measures it."""
 
-    A phone is not a smaller A4: the owner's numbers are 93 % for the text faces and 75 % for
-    the display ones, because a 342 px column is read from further away than 646 px. The
-    frames state the pair; every block the flow renders reads it, so a body line and a title
-    scale together instead of one hard-coded size in `paper.json`.
+    file: str = Field(min_length=1)
+    family: Literal["text", "display"] = Field(
+        default="text",
+        description="Which of the frame's two scales sets this cut: the text faces or the display.",
+    )
+    metrics_id: str = Field(
+        min_length=1, description="The committed width table's id; empty means unmeasured."
+    )
+
+
+class TypeSpec(CuratedModel):
+    """One type role: which cut, at which size, on which line, and how it is spaced.
+
+    `caps` and `tracking_px` are the style's to state (plan §8.0, owner's decision of 17
+    November): the cover's date labels and the folio print as tracked small caps because the
+    block says so, not because the reader guesses from the role. Small caps here are capitals
+    at the stated size — the face ships no small-cap variant — and `tracking_px` is the gap the
+    renderer adds after each character. The schema stays minimal: another text property needs
+    the owner's decision first.
     """
 
+    cut: str = Field(min_length=1)
+    size_px: TypePx
+    line_px: TypePx
+    caps: bool = Field(default=False, description="Set the words as capitals at `size_px`.")
+    tracking_px: float | None = Field(
+        default=None,
+        description=(
+            "The gap added after each character, in px. `None` is the face's own spacing; "
+            "the composer measures every line with it, so a tracked label fits its column."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _tracking_is_tracking(self) -> Self:
+        """Negative tracking closes the type up; wider than 5% of the type is a gap."""
+        if self.tracking_px is None:
+            return self
+        if abs(self.tracking_px) > self.size_px + 1e-9:
+            raise ValueError(
+                f"tracking_px {self.tracking_px} is wider than the {self.size_px} px type"
+            )
+        return self
+
+
+class TypeScale(CuratedModel):
+    """How a frame sets the paper's type: its own role table, not a factor (§12).
+
+    A phone is not a smaller A4. The old model was one factor per family (93 % text, 75 %
+    display), and every phone drift came from that factor: a 342 px column read from further
+    away is a different setting, not a scaled one. The token sheet states a cell per role per
+    device; a non-A4 frame carries that table here and `spec()` answers with it. An empty
+    table is A4, which sets the style's own roles, so a hand-built fixture is unchanged.
+    """
+
+    roles: dict[str, TypeSpec] = Field(
+        default_factory=dict,
+        description="The frame's role table: `{}` on A4, the device's cells on a phone.",
+    )
     text: float = Field(default=1.0, gt=0, le=1.5)
     display: float = Field(default=1.0, gt=0, le=1.5)
 
     def of(self, family: str) -> float:
-        """The factor for a face family: a display face or a text face."""
+        """The factor a frame's table leaves at 1: a lead head's fit steps are the only user."""
         return self.display if family == "display" else self.text
+
+    def spec(self, role: str, base: TypeSpec) -> TypeSpec:
+        """This frame's cell for a role, else the style's own (which is the A4 cell)."""
+        return self.roles.get(role, base)
+
+    def scaled(self, step: float) -> TypeScale:
+        """The same table with every measurement multiplied: a bounded fit step (§7.5)."""
+        if not self.roles:
+            return TypeScale(text=round(self.text * step, 4), display=round(self.display * step, 4))
+        return TypeScale(
+            roles={
+                name: spec.model_copy(
+                    update={
+                        "size_px": round(spec.size_px * step, 2),
+                        "line_px": round(spec.line_px * step, 2),
+                    }
+                )
+                for name, spec in self.roles.items()
+            },
+            text=round(self.text * step, 4),
+            display=round(self.display * step, 4),
+        )
 
 
 class Frame(CuratedModel):
@@ -117,7 +193,17 @@ class Frame(CuratedModel):
     line_px: Px
     type_scale: TypeScale = Field(
         default_factory=TypeScale,
-        description="The frame's factors for the text and display faces (§12); 1/1 on A4.",
+        description=(
+            "The frame's own type table (§12): a role's size, leading and tracking on this "
+            "device, read from the token sheet. Empty on A4, which sets the style's roles."
+        ),
+    )
+    folio_bottom_px: Px = Field(
+        default=34,
+        description=(
+            "How far the folio stands from the page's foot: a grid value, not a constant, "
+            "because a phone's foot is closer to the edge than a sheet's."
+        ),
     )
     insets: dict[str, Inset] = Field(
         default_factory=dict,
@@ -145,64 +231,26 @@ class Frame(CuratedModel):
         return self
 
 
-class Font(CuratedModel):
-    """A static cut that ships with the product, and the table that measures it."""
-
-    file: str = Field(min_length=1)
-    family: Literal["text", "display"] = Field(
-        default="text",
-        description="Which of the frame's two scales sets this cut: the text faces or the display.",
-    )
-    metrics_id: str = Field(
-        min_length=1, description="The committed width table's id; empty means unmeasured."
-    )
-
-
-class TypeSpec(CuratedModel):
-    """One type role: which cut, at which size, on which line, and how it is spaced.
-
-    `caps` and `tracking_px` are the style's to state (plan §8.0, owner's decision of 17
-    November): the cover's date labels and the folio print as tracked small caps because the
-    block says so, not because the reader guesses from the role. Small caps here are capitals
-    at the stated size — the face ships no small-cap variant — and `tracking_px` is the gap the
-    renderer adds after each character. The schema stays minimal: another text property needs
-    the owner's decision first.
-    """
-
-    cut: str = Field(min_length=1)
-    size_px: Px
-    line_px: Px
-    caps: bool = Field(default=False, description="Set the words as capitals at `size_px`.")
-    tracking_px: float | None = Field(
-        default=None,
-        description=(
-            "The gap added after each character, in px. `None` is the face's own spacing; "
-            "the composer measures every line with it, so a tracked label fits its column."
-        ),
-    )
-
-    @model_validator(mode="after")
-    def _tracking_is_tracking(self) -> Self:
-        """Negative tracking closes the type up; wider than the type is a gap, not spacing."""
-        if self.tracking_px is None:
-            return self
-        if self.tracking_px < 0:
-            raise ValueError(
-                f"tracking_px {self.tracking_px} is negative: tracking opens, never closes"
-            )
-        if self.tracking_px > self.size_px:
-            raise ValueError(
-                f"tracking_px {self.tracking_px} is wider than the {self.size_px} px type it tracks"
-            )
-        return self
-
-
 class Tokens(CuratedModel):
     """Colour and space. Four spacing values and no others (page kit §7.1)."""
 
     colours: dict[str, HexColour] = Field(default_factory=dict)
     spacing_px: list[Px] = Field(min_length=1)
     floor_px: Px = Field(default=11, description="Nothing a reader reads is smaller.")
+    furniture_floor_px: TypePx = Field(
+        default=10.5,
+        description=(
+            "Nothing the paper uses to FIND a page is smaller: a label, a folio, a figure line "
+            "is furniture, located rather than read (the 24 Nov ruling)."
+        ),
+    )
+    rule: dict[str, float] = Field(
+        default_factory=dict,
+        description=(
+            "The three rule tones as a share of the page's own type: hair, mid, head "
+            "(`tokens.json` `rule`). Empty on a style stored before the tones were data."
+        ),
+    )
     cap_height_px: Px = Field(
         default=11,
         description=(
@@ -268,6 +316,14 @@ class Primitive(CuratedModel):
             "How far a picture moves per edition scale step (§7.5 step 3). None takes the "
             "style's own step, so a picture in a head follows the edition; 0 is a picture "
             "that does not move, which is what a picture the size of its column is."
+        ),
+    )
+    at_most_natural: bool = Field(
+        default=False,
+        description=(
+            "A picture never draws wider than its own pixels (`px_w`). A still is drawn at the "
+            "size its pixels support: an upscaled one is soft, and the AD refused a 320 px "
+            "still blown up to the cover's plate (OakNova's pixel-guard ruling, 03:15 UTC). "
         ),
     )
     children: list[Primitive] = Field(default_factory=list)

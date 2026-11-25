@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.generated.css">
 <title>The Daily Tea — your shows, and the watch front, options</title>
 <!--
   YOUR SHOWS AND THE WATCH FRONT (ADR-0088 amendment 10 §6b and §7, TASK-DK0465).
@@ -49,19 +50,7 @@
 -->
 <link href="fonts.css" rel="stylesheet">
 <style>
-  :root{
-    --stock:#31423a; --accent:#9c7538; --paper:#f2eee4; --ink:#1b221f;
-    --ink-2:#3b463f; --ink-3:#4d564f; --chalk:#efe9db;
-    --rule:color-mix(in srgb, var(--ink) 22%, transparent);
-    --rule-strong:color-mix(in srgb, var(--ink) 50%, transparent);
-    --hair:color-mix(in srgb, var(--ink) 14%, transparent);
-    --display:"curated-fraunces-600-opsz44",Georgia,"Times New Roman",serif;
-    --light:"curated-fraunces-400-opsz44",Georgia,"Times New Roman",serif;
-    --mast:"curated-fraunces-600-opsz96",Georgia,"Times New Roman",serif;
-    --text:"curated-newsreader-400-opsz16",Georgia,"Times New Roman",serif;
-    --italic:"curated-newsreader-400i-opsz16",Georgia,"Times New Roman",serif;
-    --chrome:#1a1e1b; --stage:#cbc6ba;
-  }
+  :root{--ink-2:#3b463f;--ink-3:#4d564f;--chrome:#1a1e1b;--stage:#cbc6ba}
   *{box-sizing:border-box}
   body{margin:0;background:var(--stage);font-family:var(--text);-webkit-font-smoothing:antialiased;color:var(--ink)}
   .bar{background:var(--chrome);color:#dbd6c9;padding:14px 24px;display:flex;gap:22px;align-items:baseline;font:400 13px/1.4 var(--text)}

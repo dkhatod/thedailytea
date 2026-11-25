@@ -264,10 +264,14 @@ def test_a_full_desks_page_with_no_room_condenses_its_lowest_rows_first() -> Non
     and the order note, and ends on its margin rather than spilling to a second page.
     """
     plan = _plan()
-    # Re-pinned (Truth6b, 24 Nov): 560 px, down from 606. Amendment 12 prices each desk
-    # from that frame's printed words and floors once at the edition, so the figures and
-    # their why lines are shorter. Measured on this tree: 560 condenses, 580 is full.
-    phone = _frame("phone").model_copy(update={"height_px": 560})
+    # R23 re-pin collision, re-measured on the MERGED tree (PYTHONHASHSEED=0). TWO causes:
+    #  - Truth6b amendment 12 prices each desk from its printed words, so the figures/why
+    #    lines are shorter (main measured 560 condenses, 580 full);
+    #  - Craft1c's token sheet retypes the phone's `contents-title` to 20/22 on its own
+    #    22/346 grid (60/18 box), shortening the tail (craft measured 490 condenses, 510 full).
+    # Re-measured on the MERGED tree (probe merge9_contents_probe.py): 470 condenses,
+    # 475 is full; the why lines are cut, minutes and order note stay. Pin follows the code.
+    phone = _frame("phone").model_copy(update={"height_px": 470})
     pages = contents_pages(STYLE, plan, {i.item_id: i for i in _pool()}, CUTS, phone, refs={})
     assert len(pages) == 1
     assert [move.code for move in pages[0].fit] == ["fit.contents_condensed"]

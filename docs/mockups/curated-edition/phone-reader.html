@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="tokens.generated.css">
 <title>The Daily Tea — phone reader</title>
 <!--
   PHONE READER (TASK-DK0392, plan steps 7 and 8; §8.0 "the phone frame's pages scroll").
@@ -24,19 +25,7 @@
 -->
 <link href="fonts.css" rel="stylesheet">
 <style>
-  :root{
-    --stock:#31423a; --accent:#9c7538; --paper:#f2eee4; --ink:#1b221f; --chalk:#efe9db;
-    --accent-soft:#d8b276;
-    --rule:color-mix(in srgb, var(--ink) 22%, transparent);
-    --rule-strong:color-mix(in srgb, var(--ink) 50%, transparent);
-    --display:"curated-fraunces-600-opsz44",Georgia,"Times New Roman",serif;
-    --light:"curated-fraunces-400-opsz44",Georgia,"Times New Roman",serif;
-    --text:"curated-newsreader-400-opsz16",Georgia,"Times New Roman",serif;
-    --italic:"curated-newsreader-400i-opsz16",Georgia,"Times New Roman",serif;
-    --chrome:#1a1e1b; --stage:#cbc6ba;
-    /* the three text sizes of the Aa control: body never under 16 px */
-    --body:17px; --lead:30px; --sub:23px; --meta:13px; --lh:1.56;
-  }
+  :root{--chrome:#1a1e1b;--stage:#cbc6ba;--body:17px;--lead:30px;--sub:23px;--meta:13px;--lh:1.56}
   *{box-sizing:border-box}
   body{margin:0;background:var(--stage);font-family:var(--text);-webkit-font-smoothing:antialiased;color:var(--ink)}
   .demo{display:flex;flex-direction:column;align-items:center;gap:18px;padding:22px 16px 60px}

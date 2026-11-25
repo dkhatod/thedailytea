@@ -30,11 +30,12 @@ from .page import render
 from .words import edition_words
 
 #: The head's band: its line of type, 11 px under it, the rule, and 15 px before the flow.
-#: edition.html's own arithmetic: "24 + 11 + 1 + 15 = 51, which leaves a flow area of 912".
-HEAD_BAND_PX = 51
+#: edition.html's own arithmetic: "24 + 11 + 1 + 15 = 51" — with the section's 20/23 role the
+#: line is 23 px, so the band is 50 and the 1 px it would have left is air above the head.
+HEAD_BAND_PX = 50
 
-#: Where the folio's line sits above the page's foot (magazine.html `.folio{bottom:34px}`).
-FOLIO_BOTTOM_PX = 34
+#: The folio's distance from the page's foot is the FRAME's (`folio_bottom_px`, from the
+#: token sheet's grid): 34 px on the sheet, 18 px on the phone, where a foot is nearer the edge.
 
 
 @dataclass(frozen=True)
@@ -72,13 +73,30 @@ def inset(style: Style, frame: Frame, role: str) -> PageBox:
     return PageBox(top_px=stated.top_px, bottom_px=frame.height_px - stated.bottom_px)
 
 
-def folio_band(style: Style) -> int:
-    """The room the folio takes at the page's foot: its 34 px and its own line (page kit §2).
+def head_fits(style: Style, frame: Frame) -> bool:
+    """Whether the page's top inset leaves the head's own band above the flow.
+
+    The head stands in the page's margins (page kit §2), and the page's box starts at its
+    inset: a frame whose inset starts at the flow's top has no band for a head. The sheet's
+    phone grid is the reference's own page — type starts 60 px from the top, as phone-reader.html
+    draws it, and no running head — so the phone prints no head; A4's inset starts at 56 and
+    its flow at 107, which is a band, so A4 prints one.
+    """
+    body = frame.insets.get("body")
+    if body is None:
+        return True
+    return frame.margin_top_px - HEAD_BAND_PX >= body.top_px
+
+
+def folio_band(style: Style, frame: Frame) -> int:
+    """The room the folio takes at the page's foot: its frame's distance and its own line.
 
     A body page pours to the flow's foot and never reaches this, but a page that spreads its
     spare height to fill its box would print over the folio.
     """
-    return FOLIO_BOTTOM_PX + style.types["folio"].line_px
+    line = frame.type_scale.spec("folio", style.types["folio"]).line_px
+    # A page box edge is a whole pixel even when the role is set on a half-pixel cell.
+    return round(frame.folio_bottom_px + line)
 
 
 def print_box(style: Style, frame: Frame, role: str) -> PageBox:
@@ -86,7 +104,7 @@ def print_box(style: Style, frame: Frame, role: str) -> PageBox:
     box = inset(style, frame, role)
     return PageBox(
         top_px=box.top_px,
-        bottom_px=min(box.bottom_px, frame.height_px - folio_band(style)),
+        bottom_px=min(box.bottom_px, frame.height_px - folio_band(style, frame)),
     )
 
 
@@ -108,7 +126,7 @@ def cover_box(
     reserve = folio_height(style, plan, frame, cuts, cover=True)
     return PageBox(
         top_px=box.top_px,
-        bottom_px=min(box.bottom_px, frame.height_px - FOLIO_BOTTOM_PX - reserve),
+        bottom_px=min(box.bottom_px, frame.height_px - frame.folio_bottom_px - reserve),
     )
 
 
@@ -162,7 +180,8 @@ def folio(
         "cover.shape": "",
     }
     parts = render(style, "folio", words, frame.content_px, cuts, type_scale=frame.type_scale)
-    top = frame.height_px - FOLIO_BOTTOM_PX - max((part.height_px for part in parts), default=0)
+    reserve = max((part.height_px for part in parts), default=0)
+    top = frame.height_px - frame.folio_bottom_px - reserve
     primitives, _ = parts_primitives(parts, frame.margin_left_px, top, frame.content_px)
     return primitives
 

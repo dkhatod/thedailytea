@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-// Record what `edition.html` lays out, so step 2 has an oracle to be equal to.
+// Record what `edition.html` lays out: a MEASURING TOOL, whose static output
+// (`baseline-static.json`) was RETIRED when the token sheet became the source of every
+// value. Run it to re-measure against today's sheet, not to compare with the old table.
 //
 //   node baseline.mjs docs/mockups/curated-edition/edition.html [out.json]
 //
