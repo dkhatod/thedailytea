@@ -14,6 +14,7 @@ from collections.abc import Callable, Mapping, Sequence
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts, Picture
+from app.curated.contracts.minutes import printed_words_by_item
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive, PrimitiveRef
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut, load_cut
@@ -74,54 +75,78 @@ def compose(
         raise FlowError(f"the style has no frame `{frame_id}`")
     tables = dict(cuts) if cuts is not None else cuts_for(style)
     steps = list(style.fit.scale_steps) or [0.0]
-    if plan.desks:
-        from . import arrange
 
-        def composed_at(
-            style: Style,
-            plan: EditorialPlan,
-            facts: Mapping[str, ItemFacts],
-            cuts: Mapping[str, Cut],
-            frame: Frame,
-            step: float,
-            arrangements: Mapping[str, str],
-            templates: Mapping[str, str],
-            crowns: Mapping[int, str] | None = None,
-        ) -> PagePlan:
-            return _compose_at(
-                style,
-                plan,
-                facts,
-                cuts,
-                frame,
-                step,
-                arrangements,
-                templates,
-                crowns,
-                goodbye=goodbye,
+    def run(candidate: EditorialPlan, already_settled: bool) -> PagePlan:
+        if candidate.desks:
+            from . import arrange
+
+            def composed_at(
+                style: Style,
+                plan: EditorialPlan,
+                facts: Mapping[str, ItemFacts],
+                cuts: Mapping[str, Cut],
+                frame: Frame,
+                step: float,
+                arrangements: Mapping[str, str],
+                templates: Mapping[str, str],
+                crowns: Mapping[int, str] | None = None,
+            ) -> PagePlan:
+                return _compose_at(
+                    style,
+                    plan,
+                    facts,
+                    cuts,
+                    frame,
+                    step,
+                    arrangements,
+                    templates,
+                    crowns,
+                    goodbye=goodbye,
+                    already_settled=already_settled,
+                )
+
+            chosen = arrange.choose(
+                style=style,
+                plan=candidate,
+                facts=facts,
+                cuts=tables,
+                frame=frame,
+                steps=steps,
+                compose_at=composed_at,
+                cost=_cost,
+                judge=judge,
             )
+            return _with_colophon(style, candidate, facts, tables, frame, chosen)
+        best: tuple[float, float, PagePlan] | None = None
+        for step in steps:
+            composed = _compose_at(
+                style, candidate, facts, tables, frame, step,
+                goodbye=goodbye, already_settled=already_settled,
+            )
+            cost = _cost(composed, step, style, frame)
+            if best is None or cost < best[0]:
+                best = (cost, step, composed)
+        if best is None:  # pragma: no cover - `steps` is never empty
+            raise FlowError("the style names no scale to compose the edition at")
+        return _with_colophon(style, candidate, facts, tables, frame, best[2])
 
-        chosen = arrange.choose(
-            style=style,
-            plan=plan,
-            facts=facts,
-            cuts=tables,
-            frame=frame,
-            steps=steps,
-            compose_at=composed_at,
-            cost=_cost,
-            judge=judge,
-        )
-        return _with_colophon(style, plan, facts, tables, frame, chosen)
-    best: tuple[float, float, PagePlan] | None = None
-    for step in steps:
-        composed = _compose_at(style, plan, facts, tables, frame, step, goodbye=goodbye)
-        cost = _cost(composed, step, style, frame)
-        if best is None or cost < best[0]:
-            best = (cost, step, composed)
-    if best is None:  # pragma: no cover - `steps` is never empty
-        raise FlowError("the style names no scale to compose the edition at")
-    return _with_colophon(style, plan, facts, tables, frame, best[2])
+    winner = run(plan, False)
+    # The price is a fact about the printed page, not a prediction from the plan. The
+    # first pass gives the atoms; settle from them and compose once more with that
+    # ledger, so the masthead and the item labels state what the frame really printed.
+    # Two passes are enough: the second paper's atoms are the ones it states.
+    if plan.ledger is not None and plan.ledger.numbers:
+        for _ in range(2):
+            words = printed_words_by_item(winner.pages)
+            settled = plan.ledger.settle(words)
+            if settled == plan.ledger:
+                break
+            extent = plan.extent.model_copy(
+                update={"read": settled.numbers["edition.read"].value}
+            )
+            plan = plan.model_copy(update={"ledger": settled, "extent": extent})
+            winner = run(plan, True)
+    return winner
 
 
 def _with_colophon(
@@ -182,6 +207,7 @@ def _compose_at(
     templates: Mapping[str, str] | None = None,
     crowns: Mapping[int, str] | None = None,
     goodbye: str = "",
+    already_settled: bool = False,
 ) -> PagePlan:
     """One edition at one scale: every section poured, the front matter, the end panel.
 
@@ -189,7 +215,8 @@ def _compose_at(
     number depends on how many pages stand in front of the first body page: the count comes
     first, from a form that needs no page numbers, and sets the offset the pour starts at.
     """
-    plan = settled_plan(style, plan, facts, step)
+    if not already_settled:
+        plan = settled_plan(style, plan, facts, step)
     # A quiet day folds its front matter into the cover: no contents page, either frame
     # (owner, capture 3057aeec), so the body begins on page 2.
     has_contents = not is_quiet_day(plan) and (

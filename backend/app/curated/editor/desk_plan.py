@@ -16,6 +16,7 @@ from app.curated.contracts.editorial import (
     RundownMore,
 )
 from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.minutes import floor_quarter, printed_words
 
 from .constants import BRIEFS_PER_DESK, RUNDOWN_ROWS, SITTING_MINUTES
 from .dedup import merge_rule, without_repeats
@@ -38,6 +39,9 @@ from .order import (
 from .select import notice_cap, select, variety_penalties
 from .story_assembly import prepare
 from .types import EditError, Edition, Placement
+
+#: The seat ledger's reserved row price; not a desk, never printed as a room share.
+ROW_RESERVE = "_printed_rows"
 
 DESK_META: dict[
     str, tuple[str, Literal["feature", "briefing", "agenda", "watch_grid", "digest"]]
@@ -88,6 +92,15 @@ def _select_desks(
     desk_cap = sitting * 3 // 5
     chosen = [lead]
     spent = dict.fromkeys(DESK_IDS, 0)
+    # A full-article setting can seat one read for the whole sitting; the paper still
+    # has to print that item's own headline and line (and every row's). Reserve that
+    # price BEFORE seating so the seat cannot consume words the page must print.
+    # The auto and preview settings already cap a seat, so they keep their cast.
+    if edition.preset.articles == "full":
+        row_words = sum(
+            printed_words(item, "notice", preview_paragraphs) for item in edition.pool
+        )
+        spent[ROW_RESERVE] = int(floor_quarter(row_words / words_per_minute))
     spent[lead_desk] = read_cost(
         lead.item,
         lead.mode,
@@ -421,6 +434,16 @@ def make_desk_plan(
     # headline and line. The ledger prices that set once; no second feature-only sum is
     # allowed to become the edition's figure.
     printed: dict[str, Mode] = {p.item.item_id: p.mode for p in features}
+    # A briefing, a watch grid, an agenda and a digest print even their features as
+    # rows. Only a lead or a feature desk sets the article's body, so the estimate
+    # prices the shape the paper will print, never the selector's unfulfilled mode.
+    desk_format = {desk.desk_id: desk.format for desk in desks}
+    for placement in features:
+        if (
+            placement.item.item_id != lead
+            and desk_format.get(membership[placement.item.item_id]) != "feature"
+        ):
+            printed[placement.item.item_id] = "notice"
     for item_id in owned:
         if item_id not in printed:
             printed[item_id] = "notice"

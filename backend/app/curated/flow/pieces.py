@@ -18,6 +18,7 @@ from app.curated.contracts.common import BlockKind, Reason
 from app.curated.contracts.editorial import EditorialPlan, Ledger, PullQuote, format_minutes
 from app.curated.contracts.facts import BodyBlock, ItemFacts, Picture
 from app.curated.contracts.form import form_of
+from app.curated.contracts.minutes import reader_view_minutes
 from app.curated.contracts.style import ColumnItem, Style, TypeScale
 from app.curated.contracts.titles import title_key
 from app.curated.typeset import Cut
@@ -344,6 +345,25 @@ def length_label(style: Style, facts: ItemFacts, ledger: Ledger | None = None) -
     text = words.replace("{n}", value)
     number = ledger.numbers.get(_source_key(facts)) if ledger is not None else None
     return keyed(number, text)
+
+
+def reader_view_words(facts: ItemFacts, ledger: Ledger | None = None) -> Keyed:
+    """`N min more in Reader View`, only for a read item whose remainder is a minute.
+
+    The number is the item's `.more` key, not its source length: a watch or listen item
+    has no remainder key at all (decision 46). Without a ledger there is no printed
+    cost to subtract, so no figure is invented.
+    """
+    if ledger is None or facts.length is None or facts.length.unit != "read":
+        return Keyed("")
+    number = ledger.numbers.get(f"item.{facts.item_id}.more")
+    if number is None:
+        return Keyed("")
+    minutes = reader_view_minutes(number.value)
+    if minutes < 1:
+        # The line keeps its place at the foot of the opening, but states no figure.
+        return Keyed("Continues in the reader view.")
+    return keyed(number, f"{minutes} min more in Reader View")
 
 
 def item_words(

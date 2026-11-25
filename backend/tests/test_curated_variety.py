@@ -348,9 +348,12 @@ CONSECUTIVE_MEAN = 0.497
 #: quiet-watching 0.351 -> 0.354 and fullstory-live 0.213 -> 0.225; the two fixture pairs
 #: (0.34, 0.498) and their mean (0.47873) are unchanged. Keep2's own base measured 0.419 and
 #: 0.215; Cover3's union moved the pages those pins describe.
+# R23 re-pin collision, re-measured on the merged tree (PYTHONHASHSEED=0): Keep2's
+# decision 59 host rows move the two corpus pairs to 0.354 / 0.225; Truth6b's amendment 12
+# printed figure moves the material fixture pair to 0.499. The days fixture pair holds 0.34.
 PAIRS = {
     ("days-heavy", "days-reading"): 0.34,
-    ("material-morning", "material-weekend"): 0.498,
+    ("material-morning", "material-weekend"): 0.499,
     ("quiet-2026-11-10", "watching-2026-11-15"): 0.354,
     ("fullstory-2026-11-16", "live-2026-11-16"): 0.225,
 }

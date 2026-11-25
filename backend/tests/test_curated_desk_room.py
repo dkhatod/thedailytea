@@ -108,8 +108,8 @@ def test_a_small_briefing_lists_every_brief() -> None:
 # --- A rundown edition states its minutes --------------------------------------
 
 
-def test_a_rundown_edition_states_the_minutes_its_rows_hold() -> None:
-    """No feature is no reason to claim no minutes (DK0401's zero extent)."""
+def test_a_rundown_edition_states_no_quarter_it_did_not_print() -> None:
+    """Rows whose own words are under a quarter minute state no minutes (amendment 12)."""
     # Stories7 groups stories by their title and deck, so the two events must read as two
     # stories: the shared fixture title ("A title for wake") matched ("A title for talk") on
     # three of four tokens and merged them, one row where the case measures two.
@@ -126,9 +126,10 @@ def test_a_rundown_edition_states_the_minutes_its_rows_hold() -> None:
     ]
     plan = edit(edition(*pool, source_desks={"src1": "local", "src2": "local"}))
     assert plan.kind == "rundown"
-    # Cover3 (24 Nov): `edition.read` prices the printed row headline+line once
-    # (decision 70), not the events' stated 5 and 7 minutes.
-    assert plan.extent.read == 0.25
+    # Amendment 12: the row's own words are priced once and floored to a quarter at
+    # the edition, not the events' stated 5 and 7 minutes. These rows print under a
+    # quarter of reading, so the paper states no minute at all.
+    assert plan.extent.read == 0.0
 
 
 # --- The desks' minutes fit the sitting ----------------------------------------
@@ -144,11 +145,10 @@ def test_the_desks_together_never_spend_more_than_the_sitting() -> None:
     plan = edit(edition(*pool, source_desks={"src1": "news", "src2": "long_reads"}))
     sitting = SITTING_MINUTES[PRESETS["Weekend"].time]
     assert plan.extent.read <= sitting
-    # Cover3 (24 Nov): the shares still sum to the sitting's SEATS (8.25), while
-    # `edition.read` adds the printed rows' own words (1.00). Decision 26/70 makes
-    # both numbers true; they are no longer the same quantity.
+    # Amendment 12: shares are SEATS (8.25), while `edition.read` floors the words
+    # the paper actually prints. They answer different questions and never add up.
     assert sum(desk.given_minutes for desk in plan.desks) == 8.25
-    assert plan.extent.read == 9.25
+    assert plan.extent.read == 1.0
     for desk in plan.desks:
         if desk.lead is None:
             assert desk.given_minutes <= sitting * DESK_CAP, desk.name
@@ -189,35 +189,20 @@ def test_every_captured_desk_paper_keeps_its_room() -> None:
     assert days, "the corpus holds no desk paper"
     failures: list[str] = []
     for name, plan, _pool in days:
-        if plan.extent.read + plan.extent.watch + plan.extent.listen == 0:
-            failures.append(f"{name}: states no extent at all")
+        # DK0401's fault was a paper with no ledger figure at all. A thin day may
+        # now state 0 minutes (amendment 12 floors a sub-quarter cost), so the
+        # invariant is the keyed figure, not a non-zero sum.
+        if plan.ledger is None or "edition.read" not in plan.ledger.numbers:
+            failures.append(f"{name}: no edition.read key")
             continue
         sitting = SITTING_MINUTES[plan.inputs.preset.time]
-        if (
-            name in (
-                "fullstory-2026-11-16-refetched-desks-full",
-                "live-2026-11-16-refetched-desks-full",
-            )
-            and plan.extent.read > sitting
-        ):
-            # Truth6 blocker (OakNova, 24 Nov): the editor charges a row's printed
-            # price AFTER seating full reads, so these two -full DEV fixtures state
-            # 61.00 / 62.25 min against a 60-min sitting. The fix reserves row price
-            # before seating; it is outside this patch. strict=True: a pass XFAILs
-            # the test until Truth6 lands, so the debt cannot be forgotten.
-            pytest.xfail(
-                f"Truth6: row price not reserved before seating ({name} "
-                f"states {plan.extent.read} of {sitting} min)"
-            )
+        # Truth6 (24 Nov): the row's printed price is reserved BEFORE seating full
+        # reads, so the two -full DEV fixtures no longer state more than the sitting.
         if plan.kind == "edition" and plan.extent.read > sitting:
             failures.append(f"{name}: reads {plan.extent.read} of {sitting} minutes")
-        # Cover3 (24 Nov): desk shares budget SEATS; `edition.read` prices every
-        # printed row and body (decision 26/70). The latter is therefore >= the
-        # former on every captured day, and equality is no longer the law.
-        if plan.kind == "edition" and sum(desk.given_minutes for desk in plan.desks) > (
-            plan.extent.read
-        ):
-            failures.append(f"{name}: the desks spend more than the printed extent")
+        # Amendment 12: the printed extent is the floor of printed words, while desk
+        # shares budget seats. Comparing the two would mix a price with a reservation.
+        # The displayed desk figures add up to the edition figure (slow truth test).
         for desk in plan.desks:
             if desk.format == "briefing" and len(desk.briefs) > BRIEFS_PER_DESK:
                 failures.append(f"{name}: {desk.name} lists {len(desk.briefs)} briefs")

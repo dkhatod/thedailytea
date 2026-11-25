@@ -21,14 +21,13 @@ from app.curated.contracts.editorial import (
     Ledger,
     LedgerNumber,
     format_minutes,
-    printed_minutes,
     spelled_extent,
 )
 from app.curated.contracts.facts import BodyBlock, Creator, ItemFacts
+from app.curated.contracts.minutes import floor_quarter, printed_words_by_item
 from app.curated.contracts.page_plan import Page
 from app.curated.dev.review import CORPUS, real_day_plans
 from app.curated.editor import Edition, edit
-from app.curated.editor.modes import COUNTED_ROLES
 from app.curated.flow.book import compose, cuts_for
 from app.curated.flow.furniture.cover import cover_page
 from app.curated.flow.furniture.covers import choose_cover
@@ -350,12 +349,10 @@ SIX_DAYS = (
 
 @pytest.mark.skipif(not CORPUS.is_dir(), reason="the private corpus is not here")
 def test_the_edition_minute_covers_the_words_the_paper_prints() -> None:
-    """Decision 26: the masthead's figure cannot be less than the prose on the pages.
+    """Amendment 12: the masthead states the floor of the words the paper printed.
 
-    The independent count below reads the composed primitives, not the ledger: each
-    item's own words on the page (headline, line and printed body) are counted once as
-    printed. A ledger figure that prices only feature previews fails this test on the
-    heavy day, where four of five features are notices.
+    The independent count reads composed primitives with the one contract counter, not
+    the ledger: a figure above the raw cost or below its quarter floor fails.
     """
     style = load_style()
     cuts = cuts_for(style)
@@ -371,18 +368,9 @@ def test_the_edition_minute_covers_the_words_the_paper_prints() -> None:
         desk_days_only = bool(index and plan.desks)
         ledger = composed.ledger or plan.ledger
         read = ledger.number("edition.read").value
-        # Count each item's own line once: a headline repeated on the cover index and
-        # its body page is one row's words, not two readings.
-        printed_lines = {
-            (primitive.item_id, line.text)
-            for page in composed.pages
-            for primitive in page.primitives
-            if primitive.item_id and primitive.type == "text" and primitive.role in COUNTED_ROLES
-            for line in primitive.lines
-        }
-        printed_words = sum(len(text.split()) for _, text in printed_lines)
-        floor = printed_minutes(printed_words, ledger.words_per_minute)
-        assert read >= floor, (name, "printed words", printed_words, read, floor)
+        printed_words = sum(printed_words_by_item(composed.pages).values())
+        raw = printed_words / ledger.words_per_minute
+        assert floor_quarter(raw) <= read <= raw + 1e-9, (name, printed_words, read, raw)
         all_text = " ".join(_texts(cover)).lower()
         shown = format_minutes(read)
         if shown:

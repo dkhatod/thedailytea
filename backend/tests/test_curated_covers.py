@@ -364,26 +364,29 @@ UNTOUCHED_FRONT = {
     # More6 restates the contents desk detail line (`· N in More` instead of the
     # unprinted rest) and adds More and colophon pages AFTER these two fronts. All
     # eight digests are re-measured once on the union tree, not from either branch.
-    "fullstory-2026-11-16-desks/a4": "40721c3292e61893",  # anatomy + numeral from Cover3
-    "fullstory-2026-11-16-desks/phone": "eaf88c69b0181935",  # cover anatomy
+    # The two fullstory pins also move on the merged tree for Truth6b's printed-figure
+    # and desk-row cause; Keep2 does not touch this day's source rows.
+    "fullstory-2026-11-16-desks/a4": "4cbc050fe671fd39",  # amendment 12 printed figure
+    "fullstory-2026-11-16-desks/phone": "b55dc6eb3b646c88",  # amendment 12 desk rows
     # Merge5 final re-pins, both causes traced and measured on THIS tree:
     #   - AD cover3 auto-reject: a desk with 0 printed minutes drops the bare `· min`
     #     unit (flow.desks.detail);
     #   - OakNova's 24 Nov option A: More returns to the quiet line on the days whose
     #     rundown prints, so the refetched desk named More nowhere on p02.
     # fullstory and quiet have neither cause, so their digests are unchanged.
-    # Keep2 (26 Nov, owner decision 59) re-pins ONE pin on this merged tree: live a4
-    #  ee7f111a5921732a -> af71fc842f07fc30. `group_source_name` now reads the one owner
-    #  in contracts.facts.printed_source_name, so the long-reads desk prints its
-    #  astralcodexten.com `…, 8 more` line, takes one paragraph less and its printed cost
-    #  moves 1 3/4 -> 1 1/2 min in the contents row. The live phone front and the other
-    #  seven fronts stay byte-identical. Probe: pytest -k fold, evidence/merge7/covers-keep2.txt.
-    "heavy-2026-11-14-desks/a4": "f4c5b54caae8b9b2",  # no bare unit; More named
-    "heavy-2026-11-14-desks/phone": "6a21bc0f84ca9446",  # the same two causes
-    "live-2026-11-16-desks/a4": "af71fc842f07fc30",  # decision 59: long reads 1 3/4 -> 1 1/2
-    "live-2026-11-16-desks/phone": "b80d1568fafc6a86",  # the same two causes
-    "watching-2026-11-15-desks/a4": "fd90397845254f75",  # numeral + no bare unit + quiet line
-    "watching-2026-11-15-desks/phone": "8e37a646c18d7b9d",  # the same two causes
+    # R23 re-pin collision, resolved on the MERGED tree (PYTHONHASHSEED=0, probe
+    # harness-local/tmp/merge8-front-digests-all.py). TWO causes are recorded, not guessed:
+    #  - Keep2/decision 59: group_source_name reads the one owner, so host source lines and
+    #    the merged AniList row change the printed desk costs in the contents;
+    #  - Truth6b/amendment 12: the cover's stated figure and the desk rows now price what
+    #    the paper prints, changing the same cells.
+    # The pin follows the merged code; neither side's old digest is carried forward.
+    "heavy-2026-11-14-desks/a4": "cf4556af9674c3f0",  # both causes
+    "heavy-2026-11-14-desks/phone": "4c2468815d4e41fc",  # both causes
+    "live-2026-11-16-desks/a4": "b229cf6ec10db944",  # both causes
+    "live-2026-11-16-desks/phone": "23334104f4a95119",  # both causes
+    "watching-2026-11-15-desks/a4": "4f3fe4a989a94dc6",  # both causes
+    "watching-2026-11-15-desks/phone": "2c97da180b746de2",  # both causes
 }
 
 

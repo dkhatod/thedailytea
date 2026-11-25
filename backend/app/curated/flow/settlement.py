@@ -1,22 +1,34 @@
-"""The flow's second ledger stage: price the words this fit step really printed.
+"""The flow's second ledger stage: price the words this frame really prints.
 
-Selection reads the editor's estimate. Flow owns the fit scale, so only flow can say how
-many paragraphs an opening prints; here it reports those words to the ledger and returns
-the settled plan the reader and the critic consume (ADR amendment 10 §1).
+Selection prices its seats. Flow owns the fit step and the desk format, so only flow can
+say whether an opening prints paragraphs or a row; here it reports every printed atom
+to the ledger and returns the settled plan the reader and the critic consume
+(ADR amendment 12).
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 
-from app.curated.contracts.editorial import EditorialPlan, Extent
+from app.curated.contracts.common import Mode
+from app.curated.contracts.editorial import EditorialPlan, Extent, Feature
 from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.minutes import printed_words
 from app.curated.contracts.style import Style
 
 from .preview_cut import _preview_paragraphs
 
-#: The block kinds whose words the paper sets; a picture's own words are not read.
-PRINTED_KINDS = frozenset({"paragraph", "heading", "quote", "list", "code"})
+
+def _frame_mode(plan: EditorialPlan, feature: Feature, desks: Mapping[str, str]) -> Mode:
+    """What this feature really prints: a body on a feature desk, a row elsewhere.
+
+    A briefing and a watch grid print even their features as rows (a lead may still open
+    the desk), so pricing the editor's `full` body there would state minutes no page holds.
+    """
+    desk = desks.get(feature.item_id)
+    if desk and desk != "feature" and feature.item_id != plan.lead:
+        return "notice"
+    return feature.mode
 
 
 def settled_plan(
@@ -25,27 +37,43 @@ def settled_plan(
     facts: Mapping[str, ItemFacts],
     step: float,
 ) -> EditorialPlan:
-    """Price the opening this fit step prints, leaving the editor's estimate untouched.
+    """Price every printed item at this fit step, from the one atom rule.
 
-    The fit step differs by frame, so it may change an item's printed credit. It never
-    changes the edition's reading minutes: those belong to the editor's chosen words.
+    A row keeps its own headline and line; a preview keeps the step's paragraphs. The
+    edition figure is the floor of their sum; the fit step cannot claim more than the
+    frame prints (OakNova's per-frame ruling of 24 November).
     """
     if not plan.ledger.numbers:
         return plan
+    desks = {
+        item_id: desk.format
+        for desk in plan.desks
+        for item_id in desk.item_ids
+    }
+    modes: dict[str, Mode] = {
+        feature.item_id: _frame_mode(plan, feature, desks) for feature in plan.features
+    }
+    printed_ids = set(modes)
+    for desk in plan.desks:
+        printed_ids.update(desk.item_ids)
+    for group in plan.rundown:
+        printed_ids.update(group.item_ids)
+    for pair in plan.pairings:
+        printed_ids.update(pair.item_ids)
+    printed_ids.update(plan.coming_up)
     words: dict[str, int] = {}
-    for feature in plan.features:
-        item = facts.get(feature.item_id)
-        if item is None or item.length is None or item.length.unit != "read":
+    for key in plan.ledger.numbers:
+        if key.startswith("item.") and key.endswith(".printed"):
+            words[key.removeprefix("item.").removesuffix(".printed")] = 0
+    for item_id in printed_ids:
+        item = facts.get(item_id)
+        if item is None:
             continue
-        if feature.mode == "preview":
-            count = _preview_paragraphs(style, item, step)
-        elif feature.mode == "full":
-            count = len(item.body)
-        else:
-            continue
-        words[item.item_id] = sum(
-            block.words or 0 for block in item.body[:count] if block.kind in PRINTED_KINDS
+        mode = modes.get(item_id, "notice")
+        paragraphs = (
+            _preview_paragraphs(style, item, step) if mode == "preview" else 3
         )
+        words[item_id] = printed_words(item, mode, paragraphs)
     ledger = plan.ledger.settle(words)
     extent = Extent(
         read=ledger.numbers["edition.read"].value,

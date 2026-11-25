@@ -16,7 +16,6 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from math import floor
 from types import MappingProxyType
 
 from app.curated.contracts.common import Mode
@@ -35,6 +34,7 @@ from app.curated.contracts.editorial import (
     Ledger as LedgerContract,
 )
 from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.minutes import largest_remainder as largest_remainder
 from app.curated.editor.modes import minutes, preview_words, printed_cost, printed_words
 
 __all__ = [
@@ -94,7 +94,7 @@ def room_shares(
         total = sum(pool.values())
         if total <= 0:
             break
-        granted = _largest_remainder(round(left), pool)
+        granted = largest_remainder(round(left), pool)
         overflow = {
             desk: value for desk, value in granted.items() if desk != lead_desk and value > cap
         }
@@ -113,18 +113,6 @@ def room_shares(
 def _day_factor(value: float) -> float:
     """§14.4 step 3's clamp: a busy day doubles, a quiet one halves."""
     return max(0.5, min(2.0, value))
-
-
-def _largest_remainder(total: int, weights: Mapping[str, float]) -> dict[str, int]:
-    """Whole shares whose sum is exactly `total`, with ties broken by key."""
-    grand = sum(weights.values())
-    exact = {desk: total * weight / grand for desk, weight in weights.items()}
-    result = {desk: floor(value) for desk, value in exact.items()}
-    left = total - sum(result.values())
-    order = sorted(exact, key=lambda desk: (-(exact[desk] - result[desk]), desk))
-    for desk in order[:left]:
-        result[desk] += 1
-    return result
 
 
 def day_factor(edition_weights: float, usual_weights: float) -> float:
@@ -166,11 +154,11 @@ class EditionLedger:
         )
 
     def settle(self, printed_words: Mapping[str, int]) -> EditionLedger:
-        """Price the words flow actually printed and return a new, immutable ledger.
+        """Price the words one frame actually printed and return a new ledger.
 
-        The estimate prices the style's base preview; the fit scale may print one
-        paragraph fewer or more. Keys that do not name reading words (the sitting,
-        room, held and left counts, watching and listening) keep their estimate.
+        The fit scale may print one paragraph fewer or more, and a frame prints its own
+        words; the contract's one settle rule prices them from atoms upward. Keys that
+        do not name reading words (the sitting, room, counts, watch, listen) stay.
         """
         settled = self.contract().settle(printed_words)
         return EditionLedger.from_contract(settled, feature_ids=self.feature_ids)
@@ -247,7 +235,7 @@ def build(
     # The modes map names features only. When the caller names every item the paper
     # prints (features, rows and briefs), that map is the one owner of printed words.
     printed = printed if printed is not None else modes
-    words_by_id, read = printed_extent(pool, printed, words_per_minute, preview_paragraphs)
+    words_by_id, _estimate = printed_extent(pool, printed, words_per_minute, preview_paragraphs)
 
     def put(
         key: str,
@@ -266,7 +254,7 @@ def build(
             destination=destination,
         )
 
-    put("edition.read", read, "minutes")
+    put("edition.read", 0, "minutes")
     put("edition.watch", watch, "minutes")
     put("edition.listen", listen, "minutes")
     put("edition.features", counts.get("features", 0), "items")
@@ -302,7 +290,6 @@ def build(
                 destination="reader view",
             )
 
-    desk_words: dict[str, int] = {}
     for principal, lines in (also or {}).items():
         member_ids = [line.item_id for line in lines]
         put(
@@ -333,7 +320,7 @@ def build(
             if f"item.{item_id}.printed" in values
         )
         put(f"desk.{desk.desk_id}.printed", cost, "minutes", ids=held)
-        desk_words[desk.desk_id] = sum(words_by_id.get(item_id, 0) for item_id in held)
+        put(f"desk.{desk.desk_id}.read", 0, "minutes", ids=held)
         # The minutes a desk borrowed past its usual share: the contents prints it as
         # "N min pooled", so it is a ledger fact. Selection spends it on whole-minute
         # reservations, so the editor's structured `pooled` reason is the authority; the
@@ -355,19 +342,24 @@ def build(
             ids=left_ids,
             destination="More" if left_ids else None,
         )
-    # One owner for the minutes a reader sees: the edition's whole-paper figure shared
-    # out by the words each desk prints, on the same quarter grid. Largest remainder
-    # makes the index sum equal the masthead and footer exactly; `.printed` above is
-    # the fitter's changing per-item cost and never a reader-facing number.
-    shares = _largest_remainder(round(read * 4), desk_words) if sum(desk_words.values()) else {}
+    # One settle rule prices the atoms, the edition, the displayed desks and the one
+    # Reader View total. The editor and the flow call it on their own word counts, so
+    # neither can keep a second estimate of the same figure.
+    settled = Ledger(
+        sitting=LedgerNumber(
+            key="edition.sitting",
+            value=sitting,
+            unit="minutes",
+            sitting_minutes=sitting,
+        ),
+        words_per_minute=words_per_minute,
+        numbers=values,
+    ).settle(words_by_id)
+    values = dict(settled.numbers)
     for desk in desks:
         held = list(desk.item_ids)
-        put(
-            f"desk.{desk.desk_id}.read",
-            shares.get(desk.desk_id, 0) / 4,
-            "minutes",
-            ids=held,
-        )
+        shown = values[f"desk.{desk.desk_id}.read"].value
+        put(f"desk.{desk.desk_id}.read", shown, "minutes", ids=held)
     return EditionLedger(
         sitting=sitting,
         words_per_minute=words_per_minute,

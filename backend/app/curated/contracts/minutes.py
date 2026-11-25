@@ -16,10 +16,61 @@ from math import floor
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:  # page_plan imports editorial, which re-exports this module
+    from .common import Mode
+    from .facts import ItemFacts
     from .page_plan import Page
 
 #: The smallest cost a printed item can have: a quarter of a reading minute.
 MIN_PRINTED_MINUTES = 0.25
+
+
+def preview_words(item: ItemFacts, preview_paragraphs: int) -> int:
+    """The words the preview really prints, from the same cut the flow uses.
+
+    A preview keeps leading paragraphs only: the first heading, quote or picture ends
+    the opening. When the body opens with no paragraph, the cut still prints that first
+    block, so the estimator prices what prints.
+    """
+    if preview_paragraphs <= 0:
+        return 0
+    leading = 0
+    for block in item.body:
+        if block.kind != "paragraph":
+            break
+        leading += 1
+    count = max(1, min(preview_paragraphs, leading))
+    return sum(block.words or 0 for block in item.body[:count])
+
+
+def printed_words(item: ItemFacts, mode: Mode, preview_paragraphs: int) -> int:
+    """The words this item puts on the page in its slot (owner decision 26).
+
+    A feature contributes the words its mode really prints: its own headline and line
+    plus the body blocks the mode keeps. A row or a notice contributes its headline
+    and line only; the article behind it is not in the reader's hand. Body words are
+    the counted facts, never a re-read of the source text. This is the one definition
+    the editor prices and the flow re-prices at its own fit step.
+    """
+    line = len(item.title.split()) + len((item.deck or "").split())
+    if mode == "full":
+        body = sum(block.words or 0 for block in item.body)
+    elif mode == "preview":
+        body = preview_words(item, preview_paragraphs)
+    else:
+        body = 0
+    return line + body
+
+
+def largest_remainder(total: int, weights: Mapping[str, float]) -> dict[str, int]:
+    """Whole shares whose sum is exactly `total`, with ties broken by key."""
+    grand = sum(weights.values())
+    exact = {key: total * weight / grand for key, weight in weights.items()} if grand else {}
+    result = {key: floor(value) for key, value in exact.items()}
+    left = total - sum(result.values())
+    order = sorted(exact, key=lambda key: (-(exact[key] - result[key]), key))
+    for key in order[:left]:
+        result[key] += 1
+    return result
 
 
 def printed_minutes(words: int, words_per_minute: int) -> float:
@@ -38,37 +89,54 @@ def printed_minutes(words: int, words_per_minute: int) -> float:
 #: Pages the sitting does not buy: the back keeps its own size and the colophon is
 #: the paper's own record (decision 43, ADR-0088 amendment 10 §2).
 UNPRICED_SECTIONS = frozenset({"more", "colophon"})
-#: A front index names an item; it does not print it a second time (decision 58).
-FRONT_INDEX_GROUPS = ("cover:", "contents:", "note:", "numbers:")
+#: Groups that name an item but print no reading: the front's indexes (decision 58),
+#: the cover's section display and the tail's length label (ADR amendment 12).
+FRONT_INDEX_GROUPS = (
+    "cover:",
+    "contents:",
+    "note:",
+    "numbers:",
+    "cover-sections-display",
+    "tail",
+)
 
 
-def printed_reading_words(
-    pages: Iterable[Page], *, priced_ids: Collection[str] | None = None
-) -> int:
-    """The words the sitting buys: item-owned text, each item once, no furniture.
+def printed_words_by_item(pages: Iterable[Page]) -> dict[str, int]:
+    """The one definition of the words an item printed on the paper.
 
-    This is the page-side half of `editor.modes.printed_words`: the editor prices the
-    same set from the selected facts before composition; the critic reads it from the
-    composed page. A cover or contents index names an item but prints no reading, and
-    a primitive with no item id is the paper's own furniture. `priced_ids`, when given,
-    is the ledger's set of items with an `item.<id>.printed` number, so the two readers
-    cannot disagree about which items the paper actually printed.
+    The ledger prices these atoms, the critic sums them, and the truth probe counts
+    them: a primitive's own item (or the item whose picture it captions) owns its
+    words once. An index or a tail names an item without printing it again, the back
+    and the colophon are indexes, and a primitive with no item is the paper's own
+    furniture. A row's headline and line ARE its words; a More or colophon title is
+    not (the stated rule, ADR amendment 12).
     """
     by_item: dict[str, int] = {}
     for page in pages:
         if page.section in UNPRICED_SECTIONS:
             continue
         for prim in page.primitives:
-            item_id = prim.item_id
-            if (
-                item_id is None
-                or (priced_ids is not None and item_id not in priced_ids)
-                or (prim.group_id or "").startswith(FRONT_INDEX_GROUPS)
-            ):
+            item_id = prim.item_id or prim.picture_item_id
+            if item_id is None or (prim.group_id or "").startswith(FRONT_INDEX_GROUPS):
                 continue
             by_item[item_id] = by_item.get(item_id, 0) + sum(
                 len(line.text.split()) for line in prim.lines
             )
+    return by_item
+
+
+def printed_reading_words(
+    pages: Iterable[Page], *, priced_ids: Collection[str] | None = None
+) -> int:
+    """The words the paper prints, from the one atom counter above.
+
+    `priced_ids`, when given, is the ledger's set of items with an `item.<id>.printed`
+    number, so the critic and the ledger cannot disagree about which items the paper
+    actually printed.
+    """
+    by_item = printed_words_by_item(pages)
+    if priced_ids is not None:
+        by_item = {key: value for key, value in by_item.items() if key in priced_ids}
     return sum(by_item.values())
 
 
@@ -77,6 +145,18 @@ def source_remainder(source_minutes: float, printed: float) -> float:
     if source_minutes < 0 or printed < 0:
         raise ValueError("minutes cannot be negative")
     return max(0.0, source_minutes - printed)
+
+
+def floor_quarter(raw_minutes: float) -> float:
+    """The stated figure: floor to a quarter ONCE, so it never exceeds the raw cost."""
+    if raw_minutes < 0:
+        raise ValueError("minutes cannot be negative")
+    return floor(raw_minutes * 4) / 4
+
+
+def reader_view_minutes(minutes: float) -> int:
+    """The whole minutes a Reader View line may state, or zero when there is none."""
+    return whole_minutes(minutes) if whole_minutes(minutes) >= 1 else 0
 
 
 #: The glyph the paper prints for each quarter of a minute.

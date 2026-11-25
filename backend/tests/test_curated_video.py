@@ -39,7 +39,7 @@ ARTICLE = "d-watching-a1"
 
 #: What a watch page prints under the still, and what a preview prints to close itself (§5).
 WATCH_ON = "Watch on YouTube"
-READER_TAIL = "Continues in the reader view"
+READER_TAIL = "min more in Reader View"
 
 
 def _source(source: str = SOURCE) -> tuple[EditorialPlan, dict[str, ItemFacts]]:
@@ -158,10 +158,19 @@ def test_a_video_preview_prints_no_reader_tail() -> None:
     plan, facts = _source()
     article = facts[ARTICLE]
     told = dict(facts, **{VIDEO: facts[VIDEO].model_copy(update={"body": article.body[:1]})})
-    lines = _body_lines(compose(style=STYLE, plan=plan, facts=told))
-    assert any(
-        line.startswith(str(length_label(STYLE, article))) and READER_TAIL in line for line in lines
-    ), "an article keeps its tail"
+    composed = compose(style=STYLE, plan=plan, facts=told)
+    lines = _body_lines(composed)
+    # Amendment 12: the tail names the remainder, in whole minutes, only when it is
+    # at least one minute. It never names the source's length as read time.
+    ledger = composed.ledger
+    key = f"item.{ARTICLE}.more"
+    more = ledger.numbers[key].value if ledger is not None and key in ledger.numbers else 0
+    if more >= 0.5:
+        assert any(
+            f"{int(more + 0.5)} {READER_TAIL}" in line for line in lines
+        ), "an article keeps its tail"
+    else:
+        assert not [line for line in lines if READER_TAIL in line]
     watch = str(length_label(STYLE, facts[VIDEO]))
     assert not [line for line in lines if line.startswith(watch) and READER_TAIL in line]
 

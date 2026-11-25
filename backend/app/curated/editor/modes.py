@@ -26,6 +26,8 @@ from app.curated.contracts.editorial import (
     printed_minutes,
 )
 from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.minutes import preview_words as preview_words
+from app.curated.contracts.minutes import printed_words as printed_words
 
 from .constants import (
     COMING_UP_KINDS,
@@ -43,48 +45,6 @@ COUNTED_ROLES = frozenset({"title", "heading", "body"})
 
 #: The body blocks that give a reader a way into a wall of text (design §6.2).
 WAYS_IN_KINDS = frozenset({"heading", "quote", "image"})
-
-
-def preview_words(item: ItemFacts, preview_paragraphs: int) -> int:
-    """The words the preview really prints, from the same cut the flow uses.
-
-    A preview keeps leading paragraphs only: the first heading, quote or picture ends
-    the opening. When the body opens with no paragraph, the cut still prints that first
-    block, so the estimator prices what prints. Flow keeps the fit scale's lever and
-    later reports the words it really printed, so the settled cost is priced from them
-    (ruling of 22 November, ADR amendment 10 §1).
-    """
-    if preview_paragraphs <= 0:
-        return 0
-    leading = 0
-    for block in item.body:
-        if block.kind != "paragraph":
-            break
-        leading += 1
-    count = max(1, min(preview_paragraphs, leading))
-    return sum(block.words or 0 for block in item.body[:count])
-
-
-def printed_words(
-    item: ItemFacts,
-    mode: Mode,
-    preview_paragraphs: int,
-) -> int:
-    """The words this item puts on the page in its slot (owner decision 26).
-
-    A feature contributes the words its mode really prints: its own headline and line
-    plus the body blocks the mode keeps. A row or a notice contributes its headline
-    and line only; the article behind it is not in the reader's hand. Body words are
-    the counted facts, never a re-read of the source text.
-    """
-    line = len(item.title.split()) + len((item.deck or "").split())
-    if mode == "full":
-        body = words(item)
-    elif mode == "preview":
-        body = preview_words(item, preview_paragraphs)
-    else:
-        body = 0
-    return line + body
 
 
 def printed_cost(
