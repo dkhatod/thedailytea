@@ -33,8 +33,8 @@ from app.curated.contracts.editorial import (
 from app.curated.contracts.editorial import (
     Ledger as LedgerContract,
 )
-from app.curated.contracts.minutes import largest_remainder as largest_remainder
 from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.minutes import largest_remainder as largest_remainder
 from app.curated.editor.modes import minutes, preview_words, printed_cost, printed_words
 
 __all__ = [
@@ -358,7 +358,8 @@ def build(
     values = dict(settled.numbers)
     for desk in desks:
         held = list(desk.item_ids)
-        put(f"desk.{desk.desk_id}.read", values[f"desk.{desk.desk_id}.read"].value, "minutes", ids=held)
+        shown = values[f"desk.{desk.desk_id}.read"].value
+        put(f"desk.{desk.desk_id}.read", shown, "minutes", ids=held)
     return EditionLedger(
         sitting=sitting,
         words_per_minute=words_per_minute,

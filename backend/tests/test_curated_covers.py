@@ -364,20 +364,24 @@ UNTOUCHED_FRONT = {
     # More6 restates the contents desk detail line (`· N in More` instead of the
     # unprinted rest) and adds More and colophon pages AFTER these two fronts. All
     # eight digests are re-measured once on the union tree, not from either branch.
-    "fullstory-2026-11-16-desks/a4": "40721c3292e61893",  # anatomy + numeral from Cover3
-    "fullstory-2026-11-16-desks/phone": "eaf88c69b0181935",  # cover anatomy
+    # Truth6b re-pin (probe evidence/truth6/front_hashes.py, both revisions): amendment 12
+    # floors the printed figure from that frame's atoms, so the masthead, contents shape,
+    # desk rows and lead page labels all state smaller numbers. Page roles stay cover+
+    # contents; pages-per-desk are unchanged. One cause for all eight cells.
+    "fullstory-2026-11-16-desks/a4": "4cbc050fe671fd39",  # printed figure + desk rows
+    "fullstory-2026-11-16-desks/phone": "b55dc6eb3b646c88",  # the same cause
     # Merge5 final re-pins, both causes traced and measured on THIS tree:
     #   - AD cover3 auto-reject: a desk with 0 printed minutes drops the bare `· min`
     #     unit (flow.desks.detail);
     #   - OakNova's 24 Nov option A: More returns to the quiet line on the days whose
     #     rundown prints, so the refetched desk named More nowhere on p02.
     # fullstory and quiet have neither cause, so their digests are unchanged.
-    "heavy-2026-11-14-desks/a4": "f4c5b54caae8b9b2",  # no bare unit; More named
-    "heavy-2026-11-14-desks/phone": "6a21bc0f84ca9446",  # the same two causes
-    "live-2026-11-16-desks/a4": "ee7f111a5921732a",  # numeral + More's count + quiet line
-    "live-2026-11-16-desks/phone": "b80d1568fafc6a86",  # the same two causes
-    "watching-2026-11-15-desks/a4": "fd90397845254f75",  # numeral + no bare unit + quiet line
-    "watching-2026-11-15-desks/phone": "8e37a646c18d7b9d",  # the same two causes
+    "heavy-2026-11-14-desks/a4": "cf4556af9674c3f0",  # printed figure + desk rows
+    "heavy-2026-11-14-desks/phone": "4c2468815d4e41fc",  # the same cause
+    "live-2026-11-16-desks/a4": "ee63bf97f075be3b",  # printed figure + desk rows
+    "live-2026-11-16-desks/phone": "23334104f4a95119",  # the same cause
+    "watching-2026-11-15-desks/a4": "4f3fe4a989a94dc6",  # printed figure + desk rows
+    "watching-2026-11-15-desks/phone": "2c97da180b746de2",  # the same cause
 }
 
 

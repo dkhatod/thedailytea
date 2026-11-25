@@ -73,8 +73,8 @@ def _atoms(plan) -> dict[str, float]:
 
 def test_no_cell_states_minutes_the_paper_did_not_print(composed_days) -> None:
     """Stated <= raw printed words / 238 on every cell (quarter floor at the edition)."""
-    failures = []
-    for cell, (plan, facts) in composed_days.items():
+    failures: list[tuple[object, ...]] = []
+    for cell, (plan, _facts) in composed_days.items():
         words = sum(printed_words_by_item(plan.pages).values())
         printed = words / WPM
         stated = _stated(plan)
@@ -85,8 +85,8 @@ def test_no_cell_states_minutes_the_paper_did_not_print(composed_days) -> None:
 
 def test_every_printed_word_has_one_owner_and_the_index_adds_up(composed_days) -> None:
     """Item atoms sum to the raw printed cost; displayed desks + front = displayed edition."""
-    failures = []
-    for cell, (plan, facts) in composed_days.items():
+    failures: list[tuple[object, ...]] = []
+    for cell, (plan, _facts) in composed_days.items():
         atoms = _atoms(plan)
         word_minutes = sum(printed_words_by_item(plan.pages).values()) / WPM
         if abs(sum(atoms.values()) - word_minutes) > 1e-6:
@@ -108,8 +108,8 @@ def test_every_printed_word_has_one_owner_and_the_index_adds_up(composed_days) -
 
 def test_a_row_with_no_printed_atom_shows_no_read_minutes(composed_days) -> None:
     """No `· min`, no dash, no `0 min` on an item that printed none of its own words."""
-    failures = []
-    for cell, (plan, facts) in composed_days.items():
+    failures: list[tuple[object, ...]] = []
+    for cell, (plan, _facts) in composed_days.items():
         atoms = _atoms(plan)
         for page in plan.pages:
             for primitive in page.primitives:
@@ -132,7 +132,7 @@ def test_a_row_with_no_printed_atom_shows_no_read_minutes(composed_days) -> None
 
 def test_the_reader_view_tail_is_only_a_real_remainder(composed_days) -> None:
     """`N min more in Reader View` names a read item's `.more` key, and N >= 1."""
-    failures = []
+    failures: list[tuple[object, ...]] = []
     for cell, (plan, facts) in composed_days.items():
         assert "edition.more" in plan.ledger.numbers, cell
         for page in plan.pages:

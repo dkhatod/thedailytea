@@ -25,9 +25,9 @@ from app.curated.contracts.editorial import (
     Preset,
     printed_minutes,
 )
+from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.minutes import preview_words as preview_words
 from app.curated.contracts.minutes import printed_words as printed_words
-from app.curated.contracts.facts import ItemFacts
 
 from .constants import (
     COMING_UP_KINDS,

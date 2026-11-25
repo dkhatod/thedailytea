@@ -19,9 +19,6 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.minutes import floor_quarter, printed_words
 
 from .constants import BRIEFS_PER_DESK, RUNDOWN_ROWS, SITTING_MINUTES
-
-#: The seat ledger's reserved row price; not a desk, never printed as a room share.
-ROW_RESERVE = "_printed_rows"
 from .dedup import merge_rule, without_repeats
 from .desks import DESK_IDS, desk_for
 from .ledger import build as build_ledger
@@ -42,6 +39,9 @@ from .order import (
 from .select import notice_cap, select, variety_penalties
 from .story_assembly import prepare
 from .types import EditError, Edition, Placement
+
+#: The seat ledger's reserved row price; not a desk, never printed as a room share.
+ROW_RESERVE = "_printed_rows"
 
 DESK_META: dict[
     str, tuple[str, Literal["feature", "briefing", "agenda", "watch_grid", "digest"]]
@@ -100,7 +100,7 @@ def _select_desks(
         row_words = sum(
             printed_words(item, "notice", preview_paragraphs) for item in edition.pool
         )
-        spent[ROW_RESERVE] = floor_quarter(row_words / words_per_minute)
+        spent[ROW_RESERVE] = int(floor_quarter(row_words / words_per_minute))
     spent[lead_desk] = read_cost(
         lead.item,
         lead.mode,

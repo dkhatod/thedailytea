@@ -16,9 +16,9 @@ from dataclasses import replace
 
 from app.curated.contracts.common import BlockKind, Reason
 from app.curated.contracts.editorial import EditorialPlan, Ledger, PullQuote, format_minutes
-from app.curated.contracts.minutes import reader_view_minutes
 from app.curated.contracts.facts import BodyBlock, ItemFacts, Picture
 from app.curated.contracts.form import form_of
+from app.curated.contracts.minutes import reader_view_minutes
 from app.curated.contracts.style import ColumnItem, Style, TypeScale
 from app.curated.contracts.titles import title_key
 from app.curated.typeset import Cut

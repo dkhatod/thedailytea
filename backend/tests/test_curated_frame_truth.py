@@ -45,7 +45,7 @@ def _atoms(plan) -> dict[str, float]:
 
 def test_identical_words_have_one_atom_in_both_frames(live_frames) -> None:
     """The same item blocks cannot cost different minutes in another frame."""
-    plans, facts = live_frames
+    plans, _facts = live_frames
     a4, phone = plans["a4"], plans["phone"]
     both = set(_atoms(a4)) & set(_atoms(phone))
     assert both
@@ -63,7 +63,7 @@ def test_identical_words_have_one_atom_in_both_frames(live_frames) -> None:
 
 def test_each_frame_states_what_that_frame_printed(live_frames) -> None:
     """The edition figure is the floor of that frame's printed words, once."""
-    plans, facts = live_frames
+    plans, _facts = live_frames
     values = {}
     for frame, plan in plans.items():
         words = sum(printed_words_by_item(plan.pages).values())
