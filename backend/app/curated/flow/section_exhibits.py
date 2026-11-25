@@ -99,7 +99,9 @@ def stage_exhibits(state: Built) -> None:
 def _desk_order(state: Built, desk: DeskPlan) -> list[str]:
     """Every item the desk owns, in the plan's reading order, once each."""
     owned = set(desk.item_ids)
-    order = [*state.plan.order, *owned]
+    # A set's iteration order is a process secret: it reordered a desk's pictured suite
+    # between hash seeds. The desk's own list is its reading order, so append that.
+    order = [*state.plan.order, *desk.item_ids]
     seen: set[str] = set()
     out: list[str] = []
     for item_id in order:
