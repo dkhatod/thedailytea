@@ -65,8 +65,10 @@ quarter-minute, because the atoms were floored per item and the edition was not.
   pages. The preset-scoped reservation in decision 6 keeps every normal-preset seat and
   every desk's pages unchanged.
 - A thin day may state no reading minutes at all. On `quiet-2026-11-10-desks` phone the
-  shorter end panel now closes on page 2, so the paper has three pages instead of four;
-  its desk pages are unchanged. That is a reader-visible cell for the design gate.
+  shorter end panel now closes on page 2, so the paper has three pages instead of four in
+  the probe's `goodbye=""` configuration (the old p03 end page merges into p02 and the
+  colophon renumbers p04 → p03); its desk pages are unchanged. The dev review station
+  composes with a scheduled goodbye and keeps four pages. Both are named on the AD sheet.
 - The editor's ledger is a reservation, not a second statement. Any consumer that needs
   the stated figure reads the composed page plan's settled ledger.
 
