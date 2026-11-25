@@ -29,6 +29,7 @@ from .furniture.closing import panel_reserve
 from .furniture.colophon import colophon_pages
 from .furniture.contents import contents_page_count
 from .furniture.covers import choose_cover, family_reason, is_quiet_day, lead_family
+from .furniture.end import END_FOOT_AIR_PX, END_MARK
 from .furniture.head import folio, head, head_fits
 from .furniture.more import more_pages, move_close, point_cue
 from .glyphs import glyph_findings
@@ -262,6 +263,33 @@ def _compose_at(
         reserve_px=panel_reserve(style, plan, facts, tables, frame),
     )
     body = list(poured.pages)
+    # A pairing page may end short when the token retype re-packs the paper. Its air
+    # is a close only when the page names it: park the printer's mark at the foot.
+    # The same geometry law as the back pages (Keep2), but for the body's pairing form.
+    body_line = style.types["body"].line_px
+    for index, page in enumerate(body):
+        if page.section or not any(
+            str(prim.group_id or "").startswith("pairing:") for prim in page.primitives
+        ) or page.slack_px <= 3 * body_line:
+            continue
+        size = style.tokens.cap_height_px
+        foot_y = frame.height_px - frame.margin_bottom_px - END_FOOT_AIR_PX - size
+        mark = Primitive(
+            type="rule",
+            role="rule",
+            tone="ink",
+            x_px=frame.margin_left_px + max((frame.content_px - size) // 2, 0),
+            y_px=foot_y,
+            w_px=size,
+            h_px=size,
+            alt=END_MARK,
+        )
+        body[index] = page.model_copy(
+            update={
+                "primitives": [*page.primitives, mark],
+                "slack_px": frame.height_px - frame.margin_bottom_px - (foot_y + size),
+            }
+        )
     pages = _page_of(body)
     # A video lead's page is the cover (§8.0, the owner's decision of 16 November): the build
     # prints no watch page for it in the body, so the cover states the lead as the feature it
