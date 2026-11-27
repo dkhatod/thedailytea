@@ -9,6 +9,8 @@ and a test proves a fresh run builds each fixture edition.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
+from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
@@ -37,6 +39,29 @@ from app.curated.typeset import MetricsError, OversetError
 FIXTURES = 8
 
 
+@pytest.fixture(scope="module")
+def fixture_bundles() -> Callable[[], dict[str, dict[str, Any]]]:
+    """The fixed fixture editions, built once; every reader takes its own copy."""
+    snapshot = build_fixture_bundles()
+
+    def read() -> dict[str, dict[str, Any]]:
+        return deepcopy(snapshot)
+
+    return read
+
+
+def test_fixture_readers_get_independent_copies(
+    fixture_bundles: Callable[[], dict[str, dict[str, Any]]],
+) -> None:
+    """A reader that edits its copy cannot change what the next reader sees."""
+    first = fixture_bundles()
+    second = fixture_bundles()
+    edition_id = next(iter(first))
+    first[edition_id]["label"] = "changed by one reader"
+    assert second[edition_id]["label"] != "changed by one reader"
+    assert fixture_bundles()[edition_id]["label"] != "changed by one reader"
+
+
 def test_a_fresh_run_builds_every_fixture_edition() -> None:
     """The eight fixture editions (seven mockups and one rundown), in A4 and in the phone."""
     bundles = build_fixture_bundles()
@@ -47,9 +72,11 @@ def test_a_fresh_run_builds_every_fixture_edition() -> None:
         assert [frame["frame"]["frame_id"] for frame in bundle["frames"]] == ["a4", "phone"]
 
 
-def test_a_frame_states_its_box_its_pages_or_its_refusal() -> None:
+def test_a_frame_states_its_box_its_pages_or_its_refusal(
+    fixture_bundles: Callable[[], dict[str, dict[str, Any]]],
+) -> None:
     """A page plan is drawable, and a frame that refused says why (never a blank page)."""
-    for bundle in build_fixture_bundles().values():
+    for bundle in fixture_bundles().values():
         for frame in bundle["frames"]:
             box = frame["frame"]
             assert set(box) >= {
@@ -71,9 +98,11 @@ def test_a_frame_states_its_box_its_pages_or_its_refusal() -> None:
                 assert frame["plan"] is None
 
 
-def test_every_primitive_names_an_item_the_bundle_prints() -> None:
+def test_every_primitive_names_an_item_the_bundle_prints(
+    fixture_bundles: Callable[[], dict[str, dict[str, Any]]],
+) -> None:
     """The station prints a title for anything the page names, so the item table is whole."""
-    for bundle in build_fixture_bundles().values():
+    for bundle in fixture_bundles().values():
         for frame in bundle["frames"]:
             for page in (frame["plan"] or {}).get("pages", []):
                 for primitive in page["primitives"]:
@@ -86,13 +115,15 @@ def test_every_primitive_names_an_item_the_bundle_prints() -> None:
                     )
 
 
-def test_every_placed_item_has_a_reason_the_style_can_print() -> None:
+def test_every_placed_item_has_a_reason_the_style_can_print(
+    fixture_bundles: Callable[[], dict[str, dict[str, Any]]],
+) -> None:
     """`why is this here` has an answer for every feature, in the paper's own words.
 
     A rundown edition features nothing, so there is no reason for it to print (§8.0); every
     other edition's features carry reasons the style can say.
     """
-    for bundle in build_fixture_bundles().values():
+    for bundle in fixture_bundles().values():
         if bundle["editorial"]["kind"] == "rundown":
             assert bundle["editorial"]["features"] == []
             continue
@@ -106,9 +137,11 @@ def test_every_placed_item_has_a_reason_the_style_can_print() -> None:
                 assert "{" not in _fill(bundle, reason["code"], reason["params"])
 
 
-def test_the_index_counts_what_the_bundle_holds() -> None:
+def test_the_index_counts_what_the_bundle_holds(
+    fixture_bundles: Callable[[], dict[str, dict[str, Any]]],
+) -> None:
     """The index is the station's front page: its counts must equal the pages behind it."""
-    bundles = build_fixture_bundles()
+    bundles = fixture_bundles()
     index = index_of(bundles)
     assert index["schema_version"] == SCHEMA_VERSION
     assert len(index["editions"]) == FIXTURES
@@ -120,6 +153,36 @@ def test_the_index_counts_what_the_bundle_holds() -> None:
             assert entry["pages"][frame_id] == pages
         assert entry["findings"] == len(bundle["findings"])
         assert entry["private"] is False
+
+
+def test_a_synthetic_real_day_is_private_in_the_index(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A real day stays private in the index; the fixtures beside it stay public.
+
+    The real day is a copy of one fixture, so this checks the classification consumer
+    without composing the private corpus.
+    """
+    fixtures = build_fixture_bundles()
+    day = deepcopy(next(iter(fixtures.values())))
+    day["kind"] = "real"
+    day["edition_id"] = "synthetic-real-day"
+
+    def one_real_day(**_kwargs: Any) -> dict[str, dict[str, Any]]:
+        return {day["edition_id"]: day}
+
+    # Reuse the template's fixture compose; only the corpus is synthetic.
+    monkeypatch.setattr(review, "build_fixture_bundles", lambda **_kwargs: dict(fixtures))
+    monkeypatch.setattr(review, "build_real_bundles", one_real_day)
+    index = index_of(build_bundles())
+    entries = {entry["edition_id"]: entry for entry in index["editions"]}
+
+    assert len(entries) == FIXTURES + 1
+    assert entries[day["edition_id"]]["kind"] == "real"
+    assert entries[day["edition_id"]]["private"] is True
+    assert [entry["private"] for entry in entries.values() if entry["kind"] == "fixture"] == [
+        False
+    ] * FIXTURES
 
 
 def test_the_private_days_are_marked_private_in_the_same_index() -> None:
@@ -137,14 +200,16 @@ def test_the_private_days_are_marked_private_in_the_same_index() -> None:
         assert bundles[entry["edition_id"]]["kind"] == "real"
 
 
-def test_the_critic_judges_every_composed_frame() -> None:
+def test_the_critic_judges_every_composed_frame(
+    fixture_bundles: Callable[[], dict[str, dict[str, Any]]],
+) -> None:
     """The station's findings are the critic's, and the plan keeps the cost it charged.
     A composed edition may be clean, so a count is not the assertion: what is, is that the
     critic ran on every frame, priced it, and pinned every finding it made. One clean
     edition is a good day; seven would mean the judge stopped looking.
     """
     earned = 0
-    for bundle in build_fixture_bundles().values():
+    for bundle in fixture_bundles().values():
         critic = bundle["critic"]
         assert critic["status"] == "present", critic.get("note")
         assert critic["entry"] == "app.curated.critic.critique"
@@ -193,10 +258,12 @@ def test_a_refused_compose_is_a_refusal_with_its_reason(
     assert index_of({bundle["edition_id"]: bundle})["editions"][0]["refusal"]
 
 
-def test_the_answer_key_marks_an_edition_when_it_is_saved(tmp_path: Path) -> None:
+def test_the_answer_key_marks_an_edition_when_it_is_saved(
+    tmp_path: Path, fixture_bundles: Callable[[], dict[str, dict[str, Any]]]
+) -> None:
     """A marked day says which item leads and which ones the owner picked."""
     answers = tmp_path / "answers.json"
-    bundle = next(iter(build_fixture_bundles().values()))
+    bundle = next(iter(fixture_bundles().values()))
     answers.write_text(
         json.dumps(
             {
@@ -216,9 +283,11 @@ def test_the_answer_key_marks_an_edition_when_it_is_saved(tmp_path: Path) -> Non
     assert answer_key(tmp_path / "absent.json") == {}
 
 
-def test_writing_is_idempotent_and_writes_the_index(tmp_path: Path) -> None:
+def test_writing_is_idempotent_and_writes_the_index(
+    tmp_path: Path, fixture_bundles: Callable[[], dict[str, dict[str, Any]]]
+) -> None:
     """The command is safe to re-run, and its index is one of the files it writes."""
-    bundles = build_fixture_bundles()
+    bundles = fixture_bundles()
     first = write_bundles(bundles, tmp_path)
     assert [path.name for path in first][-1] == INDEX_NAME
     assert len(first) == FIXTURES + 1
