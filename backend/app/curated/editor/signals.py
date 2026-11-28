@@ -177,13 +177,6 @@ def fit(item: ItemFacts, edition: Edition, remaining: int) -> tuple[int, Reason 
     return POINTS["fit"], _signal("fit", minutes=item.length.value)
 
 
-def preview_reason(item: ItemFacts) -> Reason | None:
-    """The reason a preview prints (design §6.2): how much text it holds back."""
-    if item.length is None:
-        return None
-    return _signal("preview", minutes=item.length.value)
-
-
 def age_days(item: ItemFacts, today: date) -> int | None:
     """How many days ago the paper's day the item was published, or `None`."""
     if item.when is None:

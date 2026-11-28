@@ -108,10 +108,13 @@ def long_reads(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> tuple[Lon
             continue
         if not prints_full(plan, item_id) or is_commerce(item):
             continue
-        words = body_words(item)
+        feature = next((f for f in plan.features if f.item_id == item_id), None)
+        cut = getattr(feature, "cut", None)
+        words = getattr(cut, "body_words", None) or body_words(item)
         if words < LONG_READ_WORDS:
             continue
-        pull, at, in_place = _pull_quote(item)
+        bound = None if cut is None or cut.kind != "at_break" else cut.end_block
+        pull, at, in_place = _pull_quote(item, max_block=bound)
         found.append(
             LongRead(
                 item_id=item_id,
@@ -136,7 +139,9 @@ def long_read_of(
     return None
 
 
-def _pull_quote(item: ItemFacts) -> tuple[Quotable | None, int, bool]:
+def _pull_quote(
+    item: ItemFacts, *, max_block: int | None = None
+) -> tuple[Quotable | None, int, bool]:
     """The article's own quotation the paper sets large, where it lands, and how.
 
     Owner decision 23 (Q1, 23 Nov): when the article's own `quote` block is 12-36 words it
@@ -146,7 +151,11 @@ def _pull_quote(item: ItemFacts) -> tuple[Quotable | None, int, bool]:
     order deciding so the record is deterministic. An article that holds no quotation sets
     none, and the reason states `pull_words: 0` rather than inventing a sentence.
     """
-    found = quotables(item)
+    found = [
+        candidate
+        for candidate in quotables(item)
+        if max_block is None or candidate.index <= max_block
+    ]
     for candidate in found:
         block = item.body[candidate.index]
         if (

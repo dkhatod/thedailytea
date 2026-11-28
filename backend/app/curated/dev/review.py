@@ -646,7 +646,8 @@ def _corpus_plans(
                 preset=chosen,
                 label=named,
                 source_desks={} if desks else None,
-            )
+            ),
+            cut_rule=load_style().body_cut,
         )
         days.append((name, plan, pool))
     return days

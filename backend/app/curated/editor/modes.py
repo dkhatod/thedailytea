@@ -7,19 +7,13 @@ Three rules decide it, and each is the owner's:
 - **An excerpt is never a full article or a preview.** A source that sent a
   summary, or a paywall that withheld the text, cannot be printed as the article.
   It is a notice when it has a picture to earn room, and a rundown row otherwise.
-- **`auto` prints the article in full only when it sits well.** That is measured,
-  not judged: the reading time must fit the room left *and* the text must have
-  enough ways in. Thresholds are `constants.WAYS_IN_WORDS` and
-  `constants.SITS_WELL_MINUTES`, both provisional.
-- **A feature earns its room.** An item under `constants.FEATURE_MINIMUM_MINUTES`
-  of reading is not a full feature at all: it prints a preview when the source
-  sent more than the opening, and it is a rundown line when it did not. The rule
-  runs before the reader's setting, because a one-minute item printed in full is
-  the thing that made a real edition 23 pages long (DK0378, 16 November 2026).
+- **A feature earns its room.** An item under the style's `CutRule.short_max_minutes`
+  is a rundown row; a 3-minute article still earns a full feature (ADR amendment 13).
 """
 
 from __future__ import annotations
 
+from app.curated.contracts.body_cut import HOUSE_RULE, CutRule
 from app.curated.contracts.common import Mode
 from app.curated.contracts.editorial import (
     Preset,
@@ -31,11 +25,7 @@ from app.curated.contracts.minutes import printed_words as printed_words
 
 from .constants import (
     COMING_UP_KINDS,
-    FEATURE_MINIMUM_MINUTES,
-    PREVIEW_MINIMUM_MINUTES,
     PREVIEW_MINUTES,
-    SITS_WELL_MINUTES,
-    WAYS_IN_WORDS,
 )
 
 #: The composed text classes that count as reading (owner ruling 23 Nov): headline,
@@ -52,13 +42,15 @@ def printed_cost(
     mode: Mode,
     words_per_minute: int,
     *,
-    preview_paragraphs: int = 3,
+    cut: object = None,
+    preview_paragraphs: int = 3,  # accepted for v4 callers; no v5 cut reads it
 ) -> float:
     """What this item spends of the sitting, from the words its mode prints."""
     if mode == "notice" or item.length is None or item.length.unit != "read":
         return 0.0
-    body = preview_words(item, preview_paragraphs) if mode == "preview" else words(item)
-    return printed_minutes(body, words_per_minute)
+    if cut is not None:
+        return printed_minutes(getattr(cut, "body_words", 0), words_per_minute)
+    return printed_minutes(words(item), words_per_minute)
 
 
 def ways_in(item: ItemFacts) -> int:
@@ -77,14 +69,7 @@ def minutes(item: ItemFacts) -> int:
     return item.length.value if item.length is not None else 0
 
 
-def sits_well(item: ItemFacts, remaining_minutes: int) -> bool:
-    """Whether this article may print in full (design §6.2, both conditions)."""
-    if minutes(item) > min(remaining_minutes, SITS_WELL_MINUTES):
-        return False
-    return words(item) <= max(ways_in(item), 1) * WAYS_IN_WORDS
-
-
-def enough_to_read(item: ItemFacts) -> bool:
+def enough_to_read(item: ItemFacts, cut_rule: CutRule = HOUSE_RULE) -> bool:
     """Whether the item holds enough reading to be a full feature at all.
 
     A reading item under `FEATURE_MINIMUM_MINUTES` is a brief, not a feature: it
@@ -94,20 +79,7 @@ def enough_to_read(item: ItemFacts) -> bool:
     """
     if item.kind != "article" or item.length is None or item.length.unit != "read":
         return True
-    return item.length.value >= FEATURE_MINIMUM_MINUTES
-
-
-def more_to_read(item: ItemFacts) -> bool:
-    """Whether the source sent more than the preview prints (design §6.2).
-
-    Two facts, and both must hold: the item holds back at least
-    `constants.PREVIEW_MINIMUM_MINUTES` of reading, so the preview's own sentence
-    ("N minutes more") is true, and its body is more than one paragraph, so there
-    is an opening to break at. An item that fails either is a rundown line.
-    """
-    if minutes(item) <= PREVIEW_MINIMUM_MINUTES:
-        return False
-    return sum(1 for block in item.body if (block.words or 0) > 0) > 1
+    return item.length.value >= cut_rule.short_max_minutes
 
 
 def may_print(item: ItemFacts) -> bool:
@@ -137,7 +109,7 @@ def can_trust_length(item: ItemFacts) -> bool:
     return item.length_issue is None
 
 
-def can_feature(item: ItemFacts) -> bool:
+def can_feature(item: ItemFacts, cut_rule: CutRule = HOUSE_RULE) -> bool:
     """Whether the edition may give this item room at all.
 
     A printable item still has to earn a feature: under the floor it needs more to
@@ -147,24 +119,22 @@ def can_feature(item: ItemFacts) -> bool:
     """
     if not may_print(item) or not can_trust_length(item):
         return False
-    if not enough_to_read(item):
-        return more_to_read(item)
-    return True
+    return enough_to_read(item, cut_rule)
 
 
-def mode_of(item: ItemFacts, preset: Preset, *, remaining_minutes: int) -> Mode:
-    """The mode this item prints in, given the room left in the sitting."""
+def mode_of(
+    item: ItemFacts, preset: Preset | None = None, *, remaining_minutes: int = 0
+) -> Mode:
+    """The form gate only: a printable article prints as a body, never a preview.
+
+    How much of that body prints is the editor's `BodyCut`; a sitting's room can
+    change the arrangement, not the prose (ADR amendment 13 §4).
+    """
     if item.unrecoverable is not None or item.kind != "article" or not item.body:
         return "notice"
     if item.text_extent != "full":
         return "notice"
-    if not enough_to_read(item):
-        return "preview"
-    if preset.articles == "preview":
-        return "preview"
-    if preset.articles == "full":
-        return "full"
-    return "full" if sits_well(item, remaining_minutes) else "preview"
+    return "full"
 
 
 def read_cost(

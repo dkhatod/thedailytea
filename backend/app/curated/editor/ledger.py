@@ -190,6 +190,7 @@ def printed_extent(
     printed: Mapping[str, Mode],
     words_per_minute: int,
     preview_paragraphs: int,
+    cuts: Mapping[str, object] | None = None,
 ) -> tuple[dict[str, int], float]:
     """Price the words the paper puts in the reader's hand, once, for the whole edition.
 
@@ -200,7 +201,11 @@ def printed_extent(
     """
     by_id = {
         item.item_id: (
-            printed_words(item, printed[item.item_id], preview_paragraphs)
+            printed_words(
+                item,
+                printed[item.item_id],
+                (cuts or {}).get(item.item_id),  # type: ignore[arg-type]
+            )
             if item.item_id in printed
             else 0
         )
@@ -222,6 +227,7 @@ def build(
     counts: Mapping[str, int],
     preview_paragraphs: int,
     printed: Mapping[str, Mode] | None = None,
+    cuts: Mapping[str, object] | None = None,
     watch: float = 0,
     listen: float = 0,
     also: Mapping[str, Sequence[AlsoLine]] | None = None,
@@ -235,7 +241,9 @@ def build(
     # The modes map names features only. When the caller names every item the paper
     # prints (features, rows and briefs), that map is the one owner of printed words.
     printed = printed if printed is not None else modes
-    words_by_id, _estimate = printed_extent(pool, printed, words_per_minute, preview_paragraphs)
+    words_by_id, _estimate = printed_extent(
+        pool, printed, words_per_minute, preview_paragraphs, cuts=cuts
+    )
 
     def put(
         key: str,
@@ -269,7 +277,7 @@ def build(
             item,
             printed.get(item.item_id, "notice"),
             words_per_minute,
-            preview_paragraphs=preview_paragraphs,
+            cut=(cuts or {}).get(item.item_id),
         )
         source = minutes(item)
         later = item.length is not None and item.length.unit != "read"

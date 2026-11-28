@@ -2,15 +2,18 @@
 
 from collections.abc import Mapping
 
+from app.curated.contracts.body_cut import HOUSE_RULE, CutRule
 from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import ItemFacts
-
-from .constants import SITS_WELL_MINUTES
 
 DESK_IDS = ("news", "local", "watching", "listening", "long_reads", "more")
 
 
-def desk_for(item: ItemFacts, source_desks: Mapping[str, str | None]) -> tuple[str, Reason]:
+def desk_for(
+    item: ItemFacts,
+    source_desks: Mapping[str, str | None],
+    cut_rule: CutRule = HOUSE_RULE,
+) -> tuple[str, Reason]:
     """Return the item's desk and the rule that chose it."""
     stated = source_desks.get(item.source_id)
     if stated in DESK_IDS:
@@ -21,7 +24,7 @@ def desk_for(item: ItemFacts, source_desks: Mapping[str, str | None]) -> tuple[s
         desk, code = "local", "desk.kind"
     elif item.kind in ("podcast", "album", "track"):
         desk, code = "listening", "desk.kind"
-    elif item.kind == "article" and item.length and item.length.value >= SITS_WELL_MINUTES:
+    elif item.kind == "article" and item.length and item.length.value > cut_rule.medium_max_minutes:
         desk, code = "long_reads", "desk.length"
     elif item.kind == "article":
         desk, code = "news", "desk.kind"

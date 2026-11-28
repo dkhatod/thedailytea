@@ -98,7 +98,7 @@ def _select_desks(
     # The auto and preview settings already cap a seat, so they keep their cast.
     if edition.preset.articles == "full":
         row_words = sum(
-            printed_words(item, "notice", preview_paragraphs) for item in edition.pool
+            printed_words(item, "notice") for item in edition.pool
         )
         spent[ROW_RESERVE] = int(floor_quarter(row_words / words_per_minute))
     spent[lead_desk] = read_cost(
