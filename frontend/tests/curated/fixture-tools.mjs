@@ -33,33 +33,100 @@ export function table(cut) {
 	return found;
 }
 
-/** `sum(advances) * size_px / upem`, in font units (interface item 4). */
-export function widthPx(text, cut, sizePx) {
-	const { upem, advances } = table(cut);
-	let units = 0;
-	for (const ch of text) {
-		const advance = advances[String(ch.codePointAt(0))];
-		if (advance === undefined) throw new Error(`no advance for ${JSON.stringify(ch)} in ${cut}`);
-		units += advance;
+/**
+ * One character's advance in the calling cut's em, through the same chain the
+ * product reads (`backend/app/curated/typeset/table.py:56-80`): this table, its
+ * `fallback`, then the `wide` convention, which is one em for any remaining
+ * codepoint. Units from a fallback em are converted, never added raw.
+ */
+function advanceUnits(cutId, ch, seen = []) {
+	if (seen.includes(cutId)) throw new Error(`fallback loop: ${[...seen, cutId].join(' -> ')}`);
+	const current = table(cutId);
+	const codepoint = ch.codePointAt(0);
+	if (current.advances?.[String(codepoint)] !== undefined) return current.advances[String(codepoint)];
+	for (const [first, last, units] of current.ranges ?? []) {
+		if (codepoint >= first && codepoint <= last) return units;
 	}
-	return (units * sizePx) / upem;
+	if (current.fallback) {
+		return advanceUnits(current.fallback, ch, [...seen, cutId]) * current.upem / table(current.fallback).upem;
+	}
+	if (cutId !== 'wide') {
+		return advanceUnits('wide', ch, [...seen, cutId]) * current.upem / table('wide').upem;
+	}
+	return current.upem;
 }
 
-/** First fit at spaces; never inside a word (interface item 4). */
+/** `sum(advances) * size_px / upem`, in font units (interface item 4). */
+export function widthPx(text, cut, sizePx) {
+	let units = 0;
+	for (const ch of text) units += advanceUnits(cut, ch);
+	return (units * sizePx) / table(cut).upem;
+}
+
+const PIECE = /[^\s–—-]*[–—-]+(?=\S)|[^\s–—-]+|[–—-]+/g;
+
+/** How many leading characters fit, mirroring curated/typeset/lines.py::_longest_prefix. */
+function longestPrefix(chars, cut, sizePx, roomPx) {
+	let units = 0;
+	for (let index = 0; index < chars.length; index++) {
+		units += advanceUnits(cut, chars[index]);
+		if ((units * sizePx) / table(cut).upem > roomPx) return index;
+	}
+	return chars.length;
+}
+
+/**
+ * First fit at spaces, hyphens and dashes; an unbreakable word is cut at the
+ * measure, as curated/typeset/lines.py:177-247 does for a real edition. The
+ * rig must not refuse a word the product prints.
+ */
 export function breakLines(text, cut, sizePx, measurePx) {
 	const lines = [];
-	let line = '';
-	for (const word of text.split(' ')) {
-		const candidate = line ? `${line} ${word}` : word;
-		if (widthPx(candidate, cut, sizePx) <= measurePx) {
-			line = candidate;
+	const space = widthPx(' ', cut, sizePx);
+	const drawn = (value) => widthPx(value, cut, sizePx);
+	const pieces = [];
+	text.trim().split(/\s+/).filter(Boolean).forEach((word, wordIndex) => {
+		(word.match(PIECE) ?? []).forEach((piece, index) => {
+			pieces.push({ piece, spaced: index === 0 && wordIndex > 0 });
+		});
+	});
+	let current = '';
+	let width = 0;
+	for (const { piece, spaced } of pieces) {
+		const gap = current && spaced ? space : 0;
+		const pieceWidth = drawn(piece);
+		if (width + gap + pieceWidth <= measurePx) {
+			current += (gap ? ' ' : '') + piece;
+			width += gap + pieceWidth;
 			continue;
 		}
-		if (line) lines.push(line);
-		if (widthPx(word, cut, sizePx) > measurePx) throw new Error(`word wider than the measure: ${word}`);
-		line = word;
+		if (pieceWidth <= measurePx) {
+			if (current) lines.push(current);
+			current = piece;
+			width = pieceWidth;
+			continue;
+		}
+		let remaining = [...piece];
+		while (remaining.length) {
+			const gap = current && spaced ? space : 0;
+			const taken = longestPrefix(remaining, cut, sizePx, measurePx - width - gap);
+			if (taken === 0 && current) {
+				lines.push(current);
+				current = '';
+				width = 0;
+				continue;
+			}
+			if (taken === 0) throw new Error(`glyph wider than the measure: ${remaining[0]}`);
+			const part = remaining.slice(0, taken).join('');
+			current += (gap ? ' ' : '') + part;
+			width += gap + drawn(part);
+			remaining = remaining.slice(taken);
+			lines.push(current);
+			current = '';
+			width = 0;
+		}
 	}
-	if (line) lines.push(line);
+	if (current) lines.push(current);
 	return lines;
 }
 
@@ -96,28 +163,28 @@ export function controlFixture(plan) {
 	return { plan: copy, changed };
 }
 
-/** The 200 longest measurable paragraphs of the real corpus, poured into a page plan. */
+/** The 200 longest paragraphs the capture rules would keep, poured into a page plan. */
 export function corpusFixture(limit = 200) {
 	const cut = 'newsreader-400-opsz16';
 	const size = 15;
-	const { advances } = table(cut);
 	const files = readdirSync(CORPUS).filter((name) => name.endsWith('.json'));
 	const paragraphs = [];
+	const exclusions = { ufffd_paragraphs: 0, ufffd_chars: 0 };
 	for (const name of files) {
 		const edition = JSON.parse(readFileSync(path.join(CORPUS, name), 'utf8'));
 		for (const item of edition.items ?? []) {
 			for (const block of item.payload?.body ?? []) {
 				if (block.kind !== 'paragraph' || typeof block.text !== 'string') continue;
 				const text = block.text.replace(/\s+/g, ' ').trim();
-				// DK0462 refuses a file served at an article link before decode: a stored
-				// item from before that fix still carries its decoded PDF as paragraphs.
-				// The rig pours only copy the committed cut can measure; it must not
-				// invent an advance for U+FFFD, box drawing or any other uncatalogued glyph,
-				// or silently break an unbreakable URL that is wider than the column.
-				const measurable = text && [...text].every(
-					(ch) => advances[String(ch.codePointAt(0))] !== undefined
-				) && text.split(' ').every((word) => widthPx(word, cut, size) <= COL_W);
-				if (measurable) paragraphs.push(text);
+				// DK0462 refuses a file served at an article link before decode. A stored
+				// item from before that fix still carries its decoded PDF as paragraphs:
+				// exclude that copy, and say how much, rather than inventing an advance
+				// for U+FFFD. Other glyphs and long words are the product's to measure.
+				const bad = text ? [...text].filter((ch) => ch === '\uFFFD').length : 0;
+				if (bad) {
+					exclusions.ufffd_paragraphs += 1;
+					exclusions.ufffd_chars += bad;
+				} else if (text) paragraphs.push(text);
 			}
 		}
 	}
@@ -197,7 +264,8 @@ export function corpusFixture(limit = 200) {
 			pages
 		},
 		paragraphs: chosen.length,
-		available: paragraphs.length
+		available: paragraphs.length,
+		exclusions
 	};
 }
 
