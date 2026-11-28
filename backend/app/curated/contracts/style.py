@@ -21,6 +21,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import Field, model_validator
 
+from .body_cut import HOUSE_RULE, CutRule
 from .common import (
     BlockKind,
     CuratedModel,
@@ -391,6 +392,9 @@ class SectionRule(CuratedModel):
     mode: Mode
     section_id: str = Field(min_length=1)
     max_minutes: Annotated[int, Field(ge=0)] | None = None
+    cut_kind: Literal["full", "at_break"] | None = Field(
+        default=None, description="An edited cut routes to its own section, never a preview."
+    )
 
 
 class ColumnItem(CuratedModel):
@@ -584,7 +588,10 @@ class Style(CuratedModel):
     #: The style's reading speed and preview opening, in words and paragraphs. The
     #: ledger costs what these print; the fit search cannot change either number.
     words_per_minute: int = Field(default=238, ge=1)
-    preview_paragraphs: int = Field(default=3, ge=1)
+    body_cut: CutRule = Field(
+        default=HOUSE_RULE, description="The one style key that prices a cut."
+    )
+    preview_paragraphs: int = Field(default=3, ge=1, deprecated=True)
     labels: dict[str, str] = Field(
         default_factory=dict,
         description="The words the paper may print (page kit §4), `{n}` for a value.",
@@ -647,13 +654,23 @@ class Style(CuratedModel):
         return self.blocks.get(name) if name else None
 
     def section_for(
-        self, item_kind: ItemKind, mode: Mode, minutes: int | None = None
+        self,
+        item_kind: ItemKind,
+        mode: Mode,
+        minutes: int | None = None,
+        cut_kind: Literal["full", "at_break"] | None = None,
     ) -> SectionDef:
         """The section that prints this item. The first rule that matches wins."""
         for rule in self.section_rules:
             if rule.item_kind != item_kind or rule.mode != mode:
                 continue
+            if cut_kind is not None and rule.cut_kind not in (None, cut_kind):
+                continue
             if rule.max_minutes is not None and (minutes is None or minutes > rule.max_minutes):
                 continue
             return self.sections[rule.section_id]
+        if mode == "preview" and "mixed" in self.sections:
+            # A v4 edition may still state `preview`; no v5 compose emits one. The
+            # historical record keeps its mixed section without a preview cut rule.
+            return self.sections["mixed"]
         raise KeyError(f"no section for a {mode} {item_kind}")

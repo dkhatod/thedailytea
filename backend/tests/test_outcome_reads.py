@@ -84,7 +84,7 @@ async def _stored(
             "INSERT INTO editions (id, profile_id, number, local_date, composed_at, trigger,"
             " status, frozen_layout, frozen_sources, composer_version, composer_plan, user_id)"
             " VALUES (:e, :p, 1, :d, :now, 'manual', 'ready', '{}'::jsonb, '{}'::jsonb,"
-            " 'curated/4', :plan, :u)"
+            " 'curated/5', :plan, :u)"
         ),
         {
             "e": edition_id,

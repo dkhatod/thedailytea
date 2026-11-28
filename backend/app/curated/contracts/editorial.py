@@ -17,12 +17,14 @@ from typing import Annotated, Literal, Self
 
 from pydantic import Field, model_validator
 
+from .body_cut import BodyCut
 from .common import CuratedModel, JsonScalar, Mode, Reason, SchemaVersion
+from .minutes import MIN_PRINTED_MINUTES as MIN_PRINTED_MINUTES
+from .minutes import QUARTER_GLYPHS as QUARTER_GLYPHS
 
 # Re-exported: eight modules and two test files read the paper's length words from here, and
 # the arithmetic now lives in `minutes` (r11 merge: this file crossed its ceiling).
-from .minutes import MIN_PRINTED_MINUTES as MIN_PRINTED_MINUTES
-from .minutes import QUARTER_GLYPHS as QUARTER_GLYPHS
+from .minutes import LedgerNumber as LedgerNumber
 from .minutes import floor_quarter as floor_quarter
 from .minutes import format_minutes as format_minutes
 from .minutes import largest_remainder as largest_remainder
@@ -153,6 +155,9 @@ class Feature(CuratedModel):
         default=None,
         description="The pull-quote the editor decided this article earned, if any.",
     )
+    cut: BodyCut | None = Field(
+        default=None, description="The one editor-owned body cut for a reading feature."
+    )
 
     @property
     def paced(self) -> bool:
@@ -226,31 +231,6 @@ class RundownMore(CuratedModel):
     capped_count: int = Field(default=0, ge=0, description="Versions excluded before facts.")
 
 
-class LedgerNumber(CuratedModel):
-    """One printed number and the key that authorises it (ADR amendment 10 §1).
-
-    A number carries the sitting it belongs to and the items it counts, so a judge
-    can bind a printed figure to an edition and to an item without parsing prose.
-    `destination` is the nullable home of the items a desk left for the back; the
-    back itself belongs to DK0455.
-    """
-
-    key: str = Field(min_length=1)
-    value: float = Field(ge=0)
-    unit: Literal["minutes", "items"]
-    sitting_minutes: int = Field(ge=0)
-    item_ids: tuple[str, ...] = ()
-    destination: str | None = None
-
-    def display(self) -> str:
-        """The printed number: quarter glyphs for minutes, a whole count for items."""
-        if self.unit == "items":
-            # A count is a whole number the page prints; `format_minutes` prints nothing under
-            # a quarter, which is right for a length and wrong for a count of zero (`0 more`).
-            return str(int(self.value))
-        return format_minutes(self.value)
-
-
 class Ledger(CuratedModel):
     """The single keyed source of every number the edition prints."""
 
@@ -284,7 +264,7 @@ class Ledger(CuratedModel):
         values = dict(self.numbers)
         raw: dict[str, float] = {}
         for key, number in values.items():
-            if not (key.startswith("item.") and key.endswith(".printed")):
+            if not (key.startswith("item.") and key.endswith(".printed")) or ".cut." in key:
                 continue
             item_id = key.removeprefix("item.").removesuffix(".printed")
             cost = printed_words.get(item_id, 0) / self.words_per_minute
@@ -561,7 +541,8 @@ class EditorialPlan(CuratedModel):
                 and reason.code == "lead_refused"
                 and reason.params.get("form") == "commerce"
             )
-            if reason.kind != "limit" and not refused_lead:
+            no_fit = reason.kind == "room" and reason.code == "room.cut_no_fit"
+            if reason.kind != "limit" and not refused_lead and not no_fit:
                 raise ValueError("a rundown reason is a limit the engine could not pass")
         self._ledger_agrees(feature_ids, rows)
         sources = [(entry.desk_id, entry.source_id) for entry in self.rundown_more]

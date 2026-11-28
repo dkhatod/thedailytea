@@ -65,13 +65,13 @@ def test_curated_binding_matches_all_stored_versions():
     # Facts-keep (23 Nov 2026): the shape facts raise the schema to 4; this re-pin keeps
     # the same law (a stored version must name the current schema and matching fragments)
     # and adds the historical 3 as a refusal, as 2 already was.
-    plan = {"editorial": {"schema_version": "4"}}
-    pages = {"a4": {"schema_version": "4"}}
-    check_binding("curated/4", plan, pages)
+    plan = {"editorial": {"schema_version": "5"}}
+    pages = {"a4": {"schema_version": "5"}}
+    check_binding("curated/5", plan, pages)
     for v, p, pg in [
         ("curated/1", plan, pages),
-        ("curated/4", plan, {}),
-        ("curated/4", plan, {"a4": {"schema_version": "1"}}),
+        ("curated/5", plan, {}),
+        ("curated/5", plan, {"a4": {"schema_version": "1"}}),
         ("curated/3", plan, pages),
     ]:
         with pytest.raises(ComposerBindingError):

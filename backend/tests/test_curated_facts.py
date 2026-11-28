@@ -852,7 +852,7 @@ def test_every_fact_names_the_version_it_came_from() -> None:
     assert (facts.item_id, facts.version_id, facts.source_id) == ("i9", "v9", "src9")
     # Facts-keep (23 Nov 2026): ADR-0097 shape facts are a contract shape change, so the
     # curated schema version rises to 4 (AGENTS.md: the schema version rises with the shape).
-    assert facts.schema_version == "4"
+    assert facts.schema_version == "5"
 
 
 def test_a_deck_prints_and_the_body_starts_after_it() -> None:

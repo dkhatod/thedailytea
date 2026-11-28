@@ -25,7 +25,7 @@ from app.curated.contracts.shapes import (
 
 def facts(**overrides: Any) -> ItemFacts:
     base: dict[str, Any] = {
-        "schema_version": "4",
+        "schema_version": "5",
         "item_id": "i1",
         "version_id": "v1",
         "source_id": "s1",
