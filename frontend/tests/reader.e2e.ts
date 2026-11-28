@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { MOVE_END_MS } from '../src/lib/reader/motion';
 import { visibleEdition } from './support/visible-edition';
+import { FAKE_API } from './ports';
 
 const EDITION = '/papers/placed/editions/45';
 
@@ -966,9 +967,8 @@ test.fixme('[Memory2] a scroll measures the reading, and "Not this one" records 
 	page,
 	baseURL
 }) => {
-	const fake = `http://localhost:${process.env.FAKE_API_PORT ?? 4180}`;
 	await openReader(page, baseURL);
-	await page.request.post(`${fake}/__reset`);
+	await page.request.post(`${FAKE_API}/__reset`);
 	await page.locator('.placed-sheet .story-headline').first().click();
 	const surface = page.locator('.article-surface');
 	await expect(surface).toBeVisible();

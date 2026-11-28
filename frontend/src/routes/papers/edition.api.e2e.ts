@@ -1,3 +1,4 @@
+import { PREVIEW_URL } from '../../../tests/ports';
 import { expect, test } from '@playwright/test';
 import { visibleEdition } from '../../../tests/support/visible-edition';
 
@@ -10,7 +11,7 @@ const PROFILE = '00000000-0000-4000-8000-000000000001';
 
 test.beforeEach(async ({ context }) => {
 	await context.addCookies([
-		{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }
+		{ name: 'tdt_session', value: 'e2e', url: PREVIEW_URL }
 	]);
 });
 
@@ -56,7 +57,7 @@ test('links the neighbouring editions', async ({ page }) => {
 test('a stored story still zooms by fragment, without JavaScript', async ({ browser }) => {
 	const context = await browser.newContext({ javaScriptEnabled: false });
 	await context.addCookies([
-		{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }
+		{ name: 'tdt_session', value: 'e2e', url: PREVIEW_URL }
 	]);
 	const page = await context.newPage();
 	await page.goto(`/papers/${PROFILE}/editions/2#story-front-0`);

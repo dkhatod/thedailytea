@@ -1,3 +1,4 @@
+import { PREVIEW_URL } from '../../../tests/ports';
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { visibleEdition } from '../../../tests/support/visible-edition';
@@ -23,7 +24,7 @@ const PLAN = JSON.parse(
 ) as { pages: unknown[] };
 
 test.beforeEach(async ({ context }) => {
-	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: PREVIEW_URL }]);
 });
 
 /** The edition page, once the reader has mounted on the client. */

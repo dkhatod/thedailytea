@@ -1,3 +1,4 @@
+import { PREVIEW_URL, FAKE_API } from '../../../tests/ports';
 import { expect, test } from '@playwright/test';
 
 /**
@@ -14,10 +15,10 @@ test.beforeEach(async ({ context, request }) => {
 	// Each case starts from the preset: the double stores what is saved. This
 	// reset is scoped to layouts, because the shared one also clears the
 	// onboarding job counter that another spec is polling.
-	await request.post(`http://localhost:4180/__layout-reset?profile=${PROFILE}`, {
+	await request.post(`${FAKE_API}/__layout-reset?profile=${PROFILE}`, {
 		headers: { cookie: 'tdt_session=e2e' }
 	});
-	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: PREVIEW_URL }]);
 });
 
 function cards(page: import('@playwright/test').Page) {
@@ -174,7 +175,7 @@ test('a block takes a look and a width, and the paper keeps them', async ({ page
 	).toBeChecked();
 
 	// And the choice is what the composer will read on the next edition.
-	const stored = await request.get(`http://localhost:4180/v1/profiles/${PROFILE}/layout`, {
+	const stored = await request.get(`${FAKE_API}/v1/profiles/${PROFILE}/layout`, {
 		headers: { cookie: 'tdt_session=e2e' }
 	});
 	const saved = (await stored.json()).layout.sections[0].blocks[0];
@@ -206,7 +207,7 @@ test('a section takes an order and a quiet line, and the paper keeps them', asyn
 	await expect(page.getByLabel('Section 1 sentence for a quiet day')).toHaveValue(
 		'Nothing announced today.'
 	);
-	const stored = await request.get(`http://localhost:4180/v1/profiles/${PROFILE}/layout`, {
+	const stored = await request.get(`${FAKE_API}/v1/profiles/${PROFILE}/layout`, {
 		headers: { cookie: 'tdt_session=e2e' }
 	});
 	const saved = (await stored.json()).layout.sections[0];
@@ -285,7 +286,7 @@ test('a contents block names later sections, and the paper keeps them (ADR-0045)
 	await expect(page.getByLabel('Contents tags')).toHaveValue('tech, local');
 
 	// And the composer reads exactly these keys on the next edition.
-	const stored = await request.get(`http://localhost:4180/v1/profiles/${PROFILE}/layout`, {
+	const stored = await request.get(`${FAKE_API}/v1/profiles/${PROFILE}/layout`, {
 		headers: { cookie: 'tdt_session=e2e' }
 	});
 	const saved = (await stored.json()).layout.sections[0].blocks[0];

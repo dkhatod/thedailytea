@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { FAKE_API } from './notebook/support';
+import { FAKE_API } from './ports';
 
 /**
  * The first-paper reveal (TASK-DK0081): after onboarding, the preparing

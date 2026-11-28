@@ -1,3 +1,4 @@
+import { FAKE_API, PREVIEW_URL } from '../../../tests/ports';
 import { expect, test, type Page } from '@playwright/test';
 
 /**
@@ -13,10 +14,10 @@ import { expect, test, type Page } from '@playwright/test';
  */
 const PROFILE = '00000000-0000-4000-8000-000000000001';
 const CURATED_ID = '10000000-0000-4000-8000-000000000003';
-const API = `http://localhost:${process.env.FAKE_API_PORT ?? 4180}`;
+const API = FAKE_API;
 
 test.beforeEach(async ({ context }) => {
-	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: PREVIEW_URL }]);
 });
 
 /** The edition page, once the reader has mounted and drawn its sheets. */

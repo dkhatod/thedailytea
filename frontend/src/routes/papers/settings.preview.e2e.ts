@@ -1,3 +1,4 @@
+import { PREVIEW_URL, FAKE_API } from '../../../tests/ports';
 import { expect, test } from '@playwright/test';
 
 /**
@@ -15,10 +16,10 @@ import { expect, test } from '@playwright/test';
 const PROFILE = '00000000-0000-4000-8000-00000000000a';
 
 test.beforeEach(async ({ context, request }) => {
-	await request.post(`http://localhost:4180/__layout-reset?profile=${PROFILE}`, {
+	await request.post(`${FAKE_API}/__layout-reset?profile=${PROFILE}`, {
 		headers: { cookie: 'tdt_session=e2e' }
 	});
-	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: PREVIEW_URL }]);
 });
 
 test('zoomed paper pans by dragging and Fit restores the page', async ({ page }) => {

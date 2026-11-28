@@ -1,3 +1,4 @@
+import { PREVIEW_URL } from '../../../tests/ports';
 import { expect, test, type Page } from '@playwright/test';
 
 const JS_SOURCE = '30000000-0000-4000-8000-000000000001';
@@ -17,7 +18,7 @@ const readConfig = async (page: Page) => {
 };
 
 async function openSettings(page: Page, id = JS_SOURCE, { hydrated = true } = {}) {
-	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: PREVIEW_URL }]);
 	await page.goto(path(id));
 	// The server sends <dialog open>, which is visible before any JavaScript runs.
 	// Typing into it then loses the value when hydration resets inputs to state, so
@@ -194,7 +195,7 @@ test('navigating between sources does not reuse a saved draft', async ({ page })
 });
 
 test('home popup preserves the original DOM, scroll, draft and focus; saves stay local', async ({ page }) => {
-	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: PREVIEW_URL }]);
 	await page.setViewportSize({ width: 540, height: 360 });
 	await page.goto('/sources?job=popup-working');
 	await page.getByText('Add a source', { exact: true }).click();
@@ -283,7 +284,7 @@ test('mode changes interpolate height and opacity, cancel cleanly and respect re
 });
 
 test('popup errors preserve the draft; textarea, secret and viewport resizing settle without effects', async ({ page }) => {
-	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: PREVIEW_URL }]);
 	await page.goto('/sources');
 	await page.locator(`a[href="${path(JS_SOURCE)}"]`).click();
 	const dialog = page.getByRole('dialog', { name: 'Source settings' });
@@ -320,7 +321,7 @@ test('popup errors preserve the draft; textarea, secret and viewport resizing se
 });
 
 test('leaving home aborts a pending popup load instead of navigating back', async ({ page }) => {
-	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: PREVIEW_URL }]);
 	await page.goto('/sources');
 	let release!: () => void;
 	const held = new Promise<void>((resolve) => { release = resolve; });
@@ -347,7 +348,7 @@ test('leaving home aborts a pending popup load instead of navigating back', asyn
 });
 
 test('dims the paper with one veil, refreshed or opened in place', async ({ page }) => {
-	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: PREVIEW_URL }]);
 	const paint = () => page.evaluate(() => {
 		const veil = document.querySelector<HTMLElement>('.veil');
 		const node = document.querySelector<HTMLDialogElement>('dialog.popup');
@@ -376,7 +377,7 @@ test('dims the paper with one veil, refreshed or opened in place', async ({ page
 });
 
 test('starts the settings read on hover intent; the press opens without a second read', async ({ page }) => {
-	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: PREVIEW_URL }]);
 	await page.goto('/sources');
 	// Wait for hydration before controlling timers: SSR links are visible first.
 	await page.getByText('Add a source', { exact: true }).click();
@@ -405,7 +406,7 @@ test('starts the settings read on hover intent; the press opens without a second
 });
 
 test('waits for the complete card without a loading shell or opening animation', async ({ page }) => {
-	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: PREVIEW_URL }]);
 	await page.goto('/sources');
 	let release!: () => void;
 	const held = new Promise<void>((resolve) => { release = resolve; });
@@ -432,7 +433,7 @@ test('waits for the complete card without a loading shell or opening animation',
 });
 
 test('opens on pointerdown before the pointer is released', async ({ page }) => {
-	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: PREVIEW_URL }]);
 	await page.goto('/sources');
 	const gear = page.locator(`a[href="${path(JS_SOURCE)}"]`);
 	await gear.hover();
@@ -445,7 +446,7 @@ test('opens on pointerdown before the pointer is released', async ({ page }) => 
 });
 
 test('opens the card from the keyboard', async ({ page }) => {
-	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+	await page.context().addCookies([{ name: 'tdt_session', value: 'e2e', url: PREVIEW_URL }]);
 	await page.goto('/sources');
 	await page.locator(`a[href="${path(JS_SOURCE)}"]`).focus();
 	await page.keyboard.press('Enter');

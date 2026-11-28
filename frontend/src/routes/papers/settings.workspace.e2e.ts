@@ -1,14 +1,13 @@
+import { FAKE_API, PREVIEW_URL } from '../../../tests/ports';
 import { expect, test } from '@playwright/test';
 
 const PROFILE = '00000000-0000-4000-8000-000000000009';
-const API = process.env.FAKE_API_PORT ?? '4180';
-const WEB = process.env.WORKSPACE_TEST_PORT ?? '4173';
 
 test('workspace keeps composition visible while opening paper and schedule controls', async ({ page, context, request }) => {
-	await request.post(`http://localhost:${API}/__layout-reset?profile=${PROFILE}`, {
+	await request.post(`${FAKE_API}/__layout-reset?profile=${PROFILE}`, {
 		headers: { cookie: 'tdt_session=e2e' }
 	});
-	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: `http://localhost:${WEB}` }]);
+	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: `${PREVIEW_URL}` }]);
 	await page.goto(`/papers/${PROFILE}/settings`);
 	const layout = page.getByRole('region', { name: 'Sections' });
 	await expect(layout).toBeVisible();
@@ -48,10 +47,10 @@ test('workspace keeps composition visible while opening paper and schedule contr
 });
 
 test('search keeps a pin outside the results and ignores a stale answer', async ({ page, context, request }) => {
-	await request.post(`http://localhost:${API}/__layout-reset?profile=${PROFILE}`, {
+	await request.post(`${FAKE_API}/__layout-reset?profile=${PROFILE}`, {
 		headers: { cookie: 'tdt_session=e2e' }
 	});
-	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: `http://localhost:${WEB}` }]);
+	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: `${PREVIEW_URL}` }]);
 	await page.goto(`/papers/${PROFILE}/settings`);
 	const details = page.getByTestId('section-folio').first();
 	await details.getByText('Source selection', { exact: true }).click();
@@ -81,7 +80,7 @@ test('search keeps a pin outside the results and ignores a stale answer', async 
 
 test('desktop desk keeps the outline, proof and resizable folio visible', async ({ page, context }) => {
 	await page.setViewportSize({ width: 1440, height: 900 });
-	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: `http://localhost:${WEB}` }]);
+	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: `${PREVIEW_URL}` }]);
 	await page.goto(`/papers/${PROFILE}/settings`);
 	await expect(page.getByRole('button', { name: 'Delivery' })).toContainText('Delivery');
 	await expect(page.getByRole('button', { name: 'Add a section' })).toBeVisible();
@@ -98,7 +97,7 @@ test('desktop desk keeps the outline, proof and resizable folio visible', async 
 });
 
 test('tag suggestions search beyond the first page without changing the draft', async ({ page, context }) => {
-	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: `http://localhost:${WEB}` }]);
+	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: `${PREVIEW_URL}` }]);
 	await page.route('**/settings/search/tags?*', async (route) => {
 		const q = new URL(route.request().url()).searchParams.get('q');
 		await route.fulfill({ json: { items: q === 'rare' ? ['Rare Reporting'] : [], next_cursor: null } });
@@ -113,7 +112,7 @@ test('tag suggestions search beyond the first page without changing the draft', 
 });
 
 test('coverage failure stays honest and offers a retry', async ({ page, context }) => {
-	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: `http://localhost:${WEB}` }]);
+	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: `${PREVIEW_URL}` }]);
 	let attempts = 0;
 	await page.route('**/settings/search/coverage', async (route) => {
 		attempts++;
@@ -131,11 +130,11 @@ test('coverage failure stays honest and offers a retry', async ({ page, context 
 });
 
 test('the source search and plain save work without JavaScript', async ({ browser, request }) => {
-	await request.post(`http://localhost:${API}/__layout-reset?profile=${PROFILE}`, {
+	await request.post(`${FAKE_API}/__layout-reset?profile=${PROFILE}`, {
 		headers: { cookie: 'tdt_session=e2e' }
 	});
-	const context = await browser.newContext({ javaScriptEnabled: false, baseURL: `http://localhost:${WEB}` });
-	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: `http://localhost:${WEB}` }]);
+	const context = await browser.newContext({ javaScriptEnabled: false, baseURL: `${PREVIEW_URL}` });
+	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: `${PREVIEW_URL}` }]);
 	const page = await context.newPage();
 	await page.goto(`/papers/${PROFILE}/settings`);
 	const sourceDetails = page.getByTestId('section-card').first();
@@ -148,14 +147,14 @@ test('the source search and plain save work without JavaScript', async ({ browse
 	await searched.getByRole('checkbox', { name: 'Settings test source' }).check();
 	await page.getByRole('button', { name: 'Save changes', exact: true }).click();
 	await expect(page.getByTestId('save-hint')).toContainText('Saved');
-	const stored = await request.get(`http://localhost:${API}/v1/profiles/${PROFILE}/layout`, { headers: { cookie: 'tdt_session=e2e' } });
+	const stored = await request.get(`${FAKE_API}/v1/profiles/${PROFILE}/layout`, { headers: { cookie: 'tdt_session=e2e' } });
 	expect((await stored.json()).layout.sections[0].feed.aliases).toContain('Settings test source');
 	await context.close();
 });
 
 test('workspace fits a narrow screen', async ({ page, context }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
-	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: `http://localhost:${WEB}` }]);
+	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: `${PREVIEW_URL}` }]);
 	await page.goto(`/papers/${PROFILE}/settings`);
 	await expect(page.getByRole('button', { name: 'Delivery' })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Save changes' })).toBeVisible();

@@ -1,3 +1,4 @@
+import { PREVIEW_URL } from '../../../tests/ports';
 import { expect, test, type Page } from '@playwright/test';
 
 const path = (link?: string) =>
@@ -8,7 +9,7 @@ const add = (page: Page) => page.getByRole('button', { name: 'Add source', exact
 async function open(page: Page, link?: string) {
 	await page
 		.context()
-		.addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+		.addCookies([{ name: 'tdt_session', value: 'e2e', url: PREVIEW_URL }]);
 	await page.goto(path(link));
 	// The card renders server-side; wait for it to be live before typing.
 	await expect

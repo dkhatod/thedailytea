@@ -1,3 +1,4 @@
+import { PREVIEW_URL } from '../../../tests/ports';
 import { expect, test } from '@playwright/test';
 import { visibleEdition } from '../../../tests/support/visible-edition';
 
@@ -11,7 +12,7 @@ import { visibleEdition } from '../../../tests/support/visible-edition';
 // The page redirects to /login without a session cookie.
 test.beforeEach(async ({ context }) => {
 	await context.addCookies([
-		{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }
+		{ name: 'tdt_session', value: 'e2e', url: PREVIEW_URL }
 	]);
 });
 
@@ -134,7 +135,7 @@ test('a partial edition shows one plain notice and a single column', async ({ pa
 test('redirects to login without a session', async ({ browser }) => {
 	const context = await browser.newContext();
 	const page = await context.newPage();
-	await page.goto('http://localhost:4173/papers/demo/editions/42');
+	await page.goto(`${PREVIEW_URL}/papers/demo/editions/42`);
 	await expect(page).toHaveURL(/\/login$/);
 	await context.close();
 });

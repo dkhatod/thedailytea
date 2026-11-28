@@ -1,3 +1,4 @@
+import { PREVIEW_URL, FAKE_API } from '../../../tests/ports';
 import { expect, test } from '@playwright/test';
 import { visibleEdition } from '../../../tests/support/visible-edition';
 
@@ -10,7 +11,7 @@ const PROFILE = '00000000-0000-4000-8000-000000000001';
 const SETTINGS_PROFILE = '00000000-0000-4000-8000-000000000002';
 
 test.beforeEach(async ({ context }) => {
-	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: PREVIEW_URL }]);
 });
 
 test.describe('without JavaScript', () => {
@@ -27,7 +28,7 @@ test.describe('without JavaScript', () => {
 	});
 
 	test('saves new days and a new time', async ({ page, request }) => {
-		const reset = await request.post(`http://localhost:4180/__layout-reset?profile=${SETTINGS_PROFILE}`, {
+		const reset = await request.post(`${FAKE_API}/__layout-reset?profile=${SETTINGS_PROFILE}`, {
 			headers: { cookie: 'tdt_session=e2e' }
 		});
 		expect(reset.ok()).toBe(true);
