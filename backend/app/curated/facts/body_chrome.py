@@ -7,7 +7,7 @@ import re
 from collections.abc import Sequence
 from typing import Any
 
-from .chrome_vocab import FEED_CHROME_PHRASES
+from .chrome_vocab import FEED_CHROME_PHRASES, UI_PHRASES
 
 # --- the page's own furniture, on a body that still carries it -------------------
 #
@@ -24,8 +24,15 @@ from .chrome_vocab import FEED_CHROME_PHRASES
 #
 # A rights line is the third shape (a `©`, or "all rights reserved").
 
-#: The shared table lives in `chrome_vocab`, beside the fetched-page control phrases.
-UI_PHRASES = FEED_CHROME_PHRASES
+#: The page's own controls come from `chrome_vocab`, where the feed's separate table
+#: lives too. One name for one vocabulary: an alias here had made every rights and
+#: consent link invisible to `page_chrome` (TASK-DK0490). A feed's stock phrases
+#: convict a paragraph anywhere; a page's short controls convict only a label line,
+#: because prose says "the part of a link" and "cookies before consent".
+
+UI_PHRASE_LINE_WORDS = 14
+
+UI_PHRASE_FUNCTION_CAP = 0.35
 
 
 _UI_VOCABULARY = """
@@ -102,7 +109,7 @@ def page_chrome(text: str) -> bool:
     low = flat.casefold()
     if low.startswith(SITE_OPENERS):
         return True
-    if any(phrase in low for phrase in UI_PHRASES):
+    if any(phrase in low for phrase in FEED_CHROME_PHRASES) or _ui_phrase_line(flat, low):
         return True
     if any(phrase in low for phrase in RIGHTS_PHRASES):
         return True
@@ -207,6 +214,24 @@ def _label_run(text: str) -> bool:
     # number explains nothing on its own, so it neither convicts nor absolves the line.
     labels = [word for word in labels if not word.isdigit()]
     return bool(labels) and all(word in UI_WORDS for word in labels)
+
+
+def _ui_phrase_line(flat: str, low: str) -> bool:
+    """Whether short page controls, not prose, carry one of the shared UI phrases.
+
+    The phrase alone only locates a possible control (evidence discipline, class 12):
+    a sentence about the part of a URL or about cookies before consent shares it.
+    A sentence end or the glue of prose refuses those; a rights link does neither.
+    """
+    words = flat.split()
+    if not words or len(words) > UI_PHRASE_LINE_WORDS:
+        return False
+    if any(mark in flat for mark in SENTENCE_END):
+        return False
+    bare = [word.strip(".,:;!?()[]\"").casefold() for word in words]
+    if sum(1 for word in bare if word in _CONNECTORS) > len(words) * UI_PHRASE_FUNCTION_CAP:
+        return False
+    return any(phrase in low for phrase in UI_PHRASES)
 
 
 def label_words(text: str) -> list[str]:
@@ -451,8 +476,11 @@ def polluted(text: str) -> bool:
     labels = [word for word in label_words(opening) if word in UI_WORDS and word not in _CONNECTORS]
     if len(labels) >= 3 and len(set(labels)) < len(labels):
         return True  # "Search Sign In Sign in dialog…": the same control, twice
-    window = " ".join(text.split()[:14]).casefold()
-    return any(phrase in window for phrase in UI_PHRASES)
+    # Only a feed's whole stock phrase convicts a paragraph here. A page's short
+    # controls are judged as a label line by `page_chrome`; testing them against the
+    # opening words of prose would delete any paragraph beginning "Part of …".
+    window = " ".join(text.split()[:UI_PHRASE_LINE_WORDS]).casefold()
+    return any(phrase in window for phrase in FEED_CHROME_PHRASES)
 
 
 # --- the furniture that reads as a truncated cut (TASK-DK0463) -------------------
