@@ -81,7 +81,19 @@ query ($ids: [Int], $from: Int, $to: Int, $page: Int) {
     ) {
       episode
       airingAt
-      media { id isAdult episodes siteUrl title { english romaji } coverImage { large } }
+      media {
+        id
+        isAdult
+        episodes
+        siteUrl
+        title { english romaji }
+        coverImage { large extraLarge color }
+        bannerImage
+        studios(isMain: true) { nodes { name isAnimationStudio } }
+        season
+        seasonYear
+        nextAiringEpisode { episode airingAt }
+      }
     }
   }
 }
@@ -95,7 +107,12 @@ query ($type: MediaType, $perPage: Int) {
       isAdult
       siteUrl
       title { english romaji }
-      coverImage { large }
+      coverImage { large extraLarge color }
+      bannerImage
+      studios(isMain: true) { nodes { name isAnimationStudio } }
+      season
+      seasonYear
+      nextAiringEpisode { episode airingAt }
       description(asHtml: true)
     }
   }
@@ -260,6 +277,7 @@ class Airing:
     total: int | None
     airs: datetime
     image: dict[str, object] | None
+    media: dict[str, object]
 
 
 async def _episodes(ctx, config: Config, now: datetime) -> list[Item] | TypedFailure:
@@ -360,6 +378,7 @@ def airing_of(row: dict) -> Airing | None:
         total=total if isinstance(total, int) and total > 0 else None,
         airs=datetime.fromtimestamp(airing_at, tz=UTC),
         image=cover_of(media, show),
+        media=media,
     )
 
 
@@ -399,6 +418,11 @@ def episode_item(airing: Airing, watched: int, zone: ZoneInfo) -> Item:
         payload["of"] = airing.total
     if airing.image is not None:
         payload["image"] = airing.image
+    # Additive typed facts. Today's prose and picture keys above stay as they were;
+    # FormRoute will consume these instead of the sentence.
+    payload.update(art_of(airing.media, airing.show))
+    # The schedule row's instant wins over the media's next airing.
+    payload["airs_at"] = airing.airs.isoformat()
     return Item(
         type="article",
         schema_version=1,
@@ -452,10 +476,10 @@ def schedule_item(coming: list[Airing], config: Config, now: datetime) -> Item:
             f" {_when(first.airs, config.zone)}.",
             "body": body,
             "published_at": published.isoformat(),
-            "next": [
-                {"media_id": a.media_id, "episode": a.episode, "airs_at": a.airs.isoformat()}
-                for a in coming
-            ],
+            # Additive declaration: the facts adapter decides whether the rows
+            # are eligible. This prose box prints exactly as before today.
+            "shape": "programme",
+            "next": [_next_row(a) for a in coming],
         },
     )
 
@@ -514,6 +538,7 @@ def trending_item(media: dict, kind: str, *, ordinal: int, of: int) -> Item | No
     image = cover_of(media, title)
     if image is not None:
         payload["image"] = image
+    payload.update(art_of(media, title))
     return Item(
         type="article",
         schema_version=1,
@@ -554,6 +579,77 @@ def cover_of(media: dict, title: str) -> dict[str, object] | None:
     if isinstance(url, str) and url.startswith("https://"):
         return {"url": url, "alt": f"Cover of {title}"}
     return None
+
+
+def _utc_iso(epoch: object) -> str | None:
+    """An AniList epoch as a UTC ISO instant, or None when it is not one."""
+    if not isinstance(epoch, int) or isinstance(epoch, bool):
+        return None
+    return datetime.fromtimestamp(epoch, tz=UTC).isoformat()
+
+
+def art_of(media: dict, title: str) -> dict[str, object]:
+    """The new art and time keys the source states, and no invented ones.
+
+    Additive by design: `image` (large) is left alone so today's output cannot
+    change, and `image_extra_large` is a separate key for the art lane.
+    """
+    stated: dict[str, object] = {}
+    cover = media.get("coverImage")
+    if isinstance(cover, dict):
+        large = cover.get("extraLarge")
+        if isinstance(large, str) and large.startswith("https://"):
+            stated["image_extra_large"] = {"url": large, "alt": f"Cover of {title}"}
+        color = cover.get("color")
+        if isinstance(color, str) and color.strip():
+            stated["color"] = color.strip()
+    banner = media.get("bannerImage")
+    if isinstance(banner, str) and banner.startswith("https://"):
+        stated["banner_image"] = {"url": banner, "alt": f"Banner of {title}"}
+    studios = media.get("studios")
+    nodes = studios.get("nodes") if isinstance(studios, dict) else None
+    if isinstance(nodes, list):
+        for studio in nodes:
+            if (
+                isinstance(studio, dict)
+                and studio.get("isAnimationStudio") is True
+                and isinstance(studio.get("name"), str)
+                and studio["name"].strip()
+            ):
+                stated["studio"] = studio["name"].strip()
+                break
+    season = media.get("season")
+    if isinstance(season, str) and season.strip():
+        stated["season"] = season.strip()
+    year = media.get("seasonYear")
+    if isinstance(year, int) and not isinstance(year, bool):
+        stated["season_year"] = year
+    next_airing = media.get("nextAiringEpisode")
+    if isinstance(next_airing, dict):
+        airs = _utc_iso(next_airing.get("airingAt"))
+        if airs is not None:
+            stated["airs_at"] = airs
+    return stated
+
+
+def _next_row(a: Airing) -> dict[str, object]:
+    """One schedule entry, with its UTC instant and stated art, in source order."""
+    row: dict[str, object] = {
+        "media_id": a.media_id,
+        "series": a.show,
+        "episode": a.episode,
+        "airs_at": a.airs.isoformat(),
+        "url": a.site_url,
+    }
+    if a.total is not None:
+        row["of"] = a.total
+    if a.image is not None:
+        row["image"] = a.image
+    row.update(art_of(a.media, a.show))
+    # The schedule row's own airingAt is the fact; a media's next airing can be
+    # a later episode, so it never replaces this entry's instant.
+    row["airs_at"] = a.airs.isoformat()
+    return row
 
 
 def _summary(body: list[dict[str, object]]) -> str:
