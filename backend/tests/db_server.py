@@ -4,7 +4,8 @@ Two callers need a database of their own rather than the one shared test
 database: the migration tests (they upgrade and downgrade real revisions) and
 `conftest.py`'s xdist worker isolation. Both create, migrate and drop a database
 here, so this module owns every `CREATE DATABASE`, every `DROP DATABASE` and the
-one Alembic invocation the test suite makes.
+Alembic invocations the test suite makes. The migration fixtures clone a prepared
+template once per revision instead of migrating every test's own empty database.
 
 `TEST_DATABASE_URL` names the shared database. It comes from the environment or
 from `.env`, never from `Settings`, so a developer's real `DATABASE_URL` cannot
@@ -16,6 +17,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -107,18 +109,21 @@ def worker_url(server: URL, name: str) -> str:
     return server.set(database=name).render_as_string(hide_password=False)
 
 
-def create_database(server: URL, name: str) -> None:
-    """Create an empty database `name` on `server`, replacing any leftover.
+def create_database(server: URL, name: str, template: str | None = None) -> None:
+    """Create database `name` on `server`, empty or as a copy of `template`.
 
-    A leftover is a previous run that died before its teardown, so replacing it
-    is the point. `name` is quoted because it is never user input: it is built
+    Any leftover is from a previous run that died before teardown, so replacing
+    it is the point. `name` is quoted because it is never user input: it is built
     from a uuid, a pid and a worker id.
     """
     engine = create_engine(server, isolation_level="AUTOCOMMIT")
+    create = f'CREATE DATABASE "{name}"'
+    if template:
+        create += f' TEMPLATE "{template}"'
     try:
         with engine.connect() as connection:
             connection.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
-            connection.execute(text(f'CREATE DATABASE "{name}"'))
+            connection.execute(text(create))
     finally:
         engine.dispose()
 
@@ -129,6 +134,31 @@ def drop_database(server: URL, name: str) -> None:
     try:
         with engine.connect() as connection:
             connection.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+    finally:
+        engine.dispose()
+
+
+def database_exists(server: URL, name: str) -> bool:
+    """Whether `name` is on `server`, for proving teardown actually happened."""
+    engine = create_engine(server, isolation_level="AUTOCOMMIT")
+    try:
+        with engine.connect() as connection:
+            return (
+                connection.execute(
+                    text("SELECT 1 FROM pg_database WHERE datname = :name"), {"name": name}
+                ).first()
+                is not None
+            )
+    finally:
+        engine.dispose()
+
+
+def schema_version(url: URL) -> str:
+    """The Alembic revision recorded in the database at `url`."""
+    engine = create_engine(url)
+    try:
+        with engine.connect() as connection:
+            return connection.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
     finally:
         engine.dispose()
 
@@ -161,21 +191,120 @@ def migrate(url: URL, *arguments: str) -> subprocess.CompletedProcess[str]:
 
 
 @contextmanager
-def scratch_database(name: str) -> Iterator[URL]:
-    """A freshly created, empty database called `name`, dropped afterwards.
+def scratch_database(name: str, template: str | None = None) -> Iterator[URL]:
+    """A freshly created database called `name`, dropped afterwards.
 
-    Skips rather than fails on a non-local server: a contributor pointing at a
-    remote database has not broken anything, they just cannot create databases
-    there.
+    With `template`, the new database is a copy of that schema; without one it
+    is empty. Skips rather than fails on a non-local server: a contributor
+    pointing at a remote database has not broken anything, they just cannot
+    create databases there.
     """
     server = sync_test_url()
     if not is_local(server):
         pytest.skip("database creation is restricted to local PostgreSQL")
-    create_database(server, name)
+    create_database(server, name, template)
     try:
         yield server.set(database=name)
     finally:
         drop_database(server, name)
+
+
+class MigrationTemplates:
+    """One migrated schema per revision, owned by one test process.
+
+    Tests clone a template into their own database, so no test can change the
+    template or another test's rows. `close` is the only teardown: no template
+    outlives the process that made it.
+    """
+
+    def __init__(self, server: URL, worker: str) -> None:
+        self.server = server
+        self.worker = worker
+        self.names: dict[str, str] = {}
+        self.versions: dict[str, str] = {}
+
+    def get(self, revision: str) -> str:
+        """Return the template at `revision`, migrating it on first use."""
+        name = self.names.get(revision)
+        if name is None:
+            name = worker_database_name(f"tdt_tpl_{revision}", self.worker)
+            create_database(self.server, name)
+            # Register before the migration: a failure here must still be dropped.
+            self.names[revision] = name
+            migrated = migrate(self.server.set(database=name), "upgrade", revision)
+            if migrated.returncode != 0:
+                drop_database(self.server, name)
+                del self.names[revision]
+                pytest.exit(
+                    f"could not prepare migration template {name} at {revision}:"
+                    f"\n{migrated.stderr}",
+                    returncode=pytest.ExitCode.USAGE_ERROR,
+                )
+            self.versions[revision] = schema_version(self.server.set(database=name))
+        return name
+
+    def close(self) -> None:
+        """Drop every template this process made."""
+        for name in self.names.values():
+            drop_database(self.server, name)
+        self.names.clear()
+
+
+@contextmanager
+def migration_templates(worker: str | None = None) -> Iterator[MigrationTemplates]:
+    """Prepared migration schemas for one worker, dropped on exit."""
+    server = sync_test_url()
+    if not is_local(server):
+        pytest.skip("database creation is restricted to local PostgreSQL")
+    templates = MigrationTemplates(
+        server, worker or os.environ.get("PYTEST_XDIST_WORKER", "master")
+    )
+    try:
+        yield templates
+    finally:
+        templates.close()
+
+
+#: One cache per process. Each migration test module imports the fixture below,
+#: and pytest would otherwise give each module its own session-scoped copy.
+_process_templates: MigrationTemplates | None = None
+
+
+@pytest.fixture(scope="session")
+def migration_schema_templates() -> Iterator[MigrationTemplates]:
+    """The worker's prepared schemas, shared only as clone sources."""
+    global _process_templates
+    if _process_templates is None:
+        server = sync_test_url()
+        if not is_local(server):
+            pytest.skip("database creation is restricted to local PostgreSQL")
+        _process_templates = MigrationTemplates(
+            server, os.environ.get("PYTEST_XDIST_WORKER", "master")
+        )
+    try:
+        yield _process_templates
+    finally:
+        if _process_templates is not None:
+            _process_templates.close()
+            _process_templates = None
+
+
+@pytest.fixture()
+def migration_database(
+    request: pytest.FixtureRequest, migration_schema_templates: MigrationTemplates
+) -> Iterator[URL]:
+    """A private clone at the revision named by indirect parametrization.
+
+    Parametrize this fixture with the starting revision (`head` by default) so
+    each test states the schema version its assertions begin from.
+    """
+    revision: str = getattr(request, "param", "head")
+    template = migration_schema_templates.get(revision)
+    with scratch_database(f"tdt_migration_{uuid.uuid4().hex}", template=template) as url:
+        assert schema_version(url) == migration_schema_templates.versions[revision], (
+            f"{revision} template was not copied into this test's database"
+        )
+        yield url
 
 
 def provision_worker_database(worker: str, warn: Callable[[str], None]) -> tuple[URL, str] | None:

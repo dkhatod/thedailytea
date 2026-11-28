@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { FRONTEND, REPO, writeJson } from './curated/fixture-tools.mjs';
+import { REPO } from './curated/fixture-tools.mjs';
+import { ARTIFACT_DIR, INPUT_MANIFEST, OUTPUT_MANIFEST } from './support/curated-review-artifact.mjs';
+import { prepareReviewStation, type Bundle, type ReviewStation } from './support/curated-review';
 
 /**
  * The review station, end to end (DK0375): the owner's one place to read every
@@ -25,23 +26,8 @@ const REFUSAL = 'the body holds a `image` block: step 2 pours nothing';
 
 test.describe.configure({ timeout: 180_000 });
 
-interface Bundle {
-	schema_version: string;
-	edition_id: string;
-	label: string;
-	kind: string;
-	reason_text: Record<string, { says: string; control: string }>;
-	frames: Array<{
-		frame: { frame_id: string };
-		plan: { pages: Array<{ n: number; primitives: Array<{ item_id?: string | null }> }> } | null;
-		refusal: string | null;
-	}>;
-	editorial: { features: Array<{ item_id: string; reasons: Array<{ code: string }> }> };
-	items: Record<string, { title: string }>;
-}
-
-let server: ChildProcess | undefined;
-const bundles = new Map<string, Bundle>();
+let station: ReviewStation | undefined;
+let bundles: ReadonlyMap<string, Bundle> = new Map();
 
 /** The item set a page plan states: what the drawn page must show, each item once. */
 function planned(bundle: Bundle, frameId: string, pageN: number): string[] {
@@ -50,76 +36,26 @@ function planned(bundle: Bundle, frameId: string, pageN: number): string[] {
 	return [...new Set((page?.primitives ?? []).map((entry) => entry.item_id).filter(Boolean))].sort();
 }
 
-async function startServer(): Promise<void> {
-	const log = openSync(LOG, 'w');
-	server = spawn(
-		process.execPath,
-		['node_modules/vite/bin/vite.js', 'dev', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'],
-		{
-			cwd: FRONTEND,
-			env: { ...process.env, CURATED_FIXTURE_DIR: DIR },
-			stdio: ['ignore', log, log]
-		}
-	);
-	server.on('exit', () => closeSync(log));
-	const deadline = Date.now() + 60_000;
-	for (;;) {
-		if (Date.now() > deadline) throw new Error(`dev server did not answer on ${BASE}`);
-		try {
-			const response = await fetch(`${BASE}/dev/curated/review`);
-			if (response.ok) return;
-		} catch {
-			// Not listening yet.
-		}
-		await new Promise((resolve) => setTimeout(resolve, 250));
-	}
-}
-
-/** Build the bundles the station reads, with the command the owner runs. */
-function build(): void {
-	execFileSync('uv', ['run', 'python', '-m', 'app.curated.dev.review', '--out', DIR], {
-		cwd: REPO,
-		stdio: 'pipe'
-	});
-}
-
 test.beforeAll(async () => {
 	// The first `vite dev` on a clean tree compiles the dependency graph.
 	test.setTimeout(180_000);
-	rmSync(DIR, { recursive: true, force: true });
-	mkdirSync(DIR, { recursive: true });
-	build();
-
-	// A refusal is part of what the station must show, and no fixture refuses today.
-	const index = JSON.parse(readFileSync(path.join(DIR, 'review-index.json'), 'utf8'));
-	for (const entry of index.editions) {
-		bundles.set(entry.edition_id, JSON.parse(readFileSync(path.join(DIR, `${entry.edition_id}.json`), 'utf8')));
-	}
-	const sample = [...bundles.values()][0];
-	const refused = structuredClone(sample);
-	refused.edition_id = REFUSE;
-	refused.label = 'A refused day';
-	refused.frames = refused.frames.map((frame) => ({ ...frame, plan: null, refusal: REFUSAL }));
-	writeJson(path.join(DIR, `${REFUSE}.json`), refused);
-	index.editions.push({
-		...index.editions[0],
-		edition_id: REFUSE,
-		label: refused.label,
-		private: false,
-		kind: 'fixture',
-		pages: Object.fromEntries(refused.frames.map((frame) => [frame.frame.frame_id, null])),
-		refusal: REFUSAL,
-		badness: null,
-		findings: 0
+	station = await prepareReviewStation({
+		dir: DIR,
+		port: PORT,
+		logPath: LOG,
+		readyPath: '/dev/curated/review',
+		artifact: {
+			dir: ARTIFACT_DIR,
+			inputManifestPath: INPUT_MANIFEST,
+			outputManifestPath: OUTPUT_MANIFEST
+		},
+		refusal: { editionId: REFUSE, reason: REFUSAL }
 	});
-	writeJson(path.join(DIR, 'review-index.json'), index);
-
-	await startServer();
+	bundles = station.bundles;
 });
 
-test.afterAll(async () => {
-	server?.kill();
-	rmSync(DIR, { recursive: true, force: true });
+test.afterAll(() => {
+	station?.stop();
 });
 
 /**
@@ -225,37 +161,23 @@ test('the index lists every bundle, and marks a private day', async ({ page }) =
 test('an empty station states the one command that fills it', async ({ page }) => {
 	const errors = watch(page);
 	const empty = path.join(REPO, 'harness-local/tmp/curated/empty-review');
-	rmSync(empty, { recursive: true, force: true });
-	mkdirSync(empty, { recursive: true });
-	// A second server, because the directory is decided when it starts.
-	const port = PORT + 7;
-	const log = openSync(path.join(REPO, 'harness-local/tmp/curated/empty-review.log'), 'w');
-	const other = spawn(
-		process.execPath,
-		['node_modules/vite/bin/vite.js', 'dev', '--host', '127.0.0.1', '--port', String(port), '--strictPort'],
-		{ cwd: FRONTEND, env: { ...process.env, CURATED_FIXTURE_DIR: empty }, stdio: ['ignore', log, log] }
-	);
+	// A second server, because the directory is decided when it starts. No refusal input:
+	// the station must remain empty, which is the helper's skip-composition path.
+	const other = await prepareReviewStation({
+		dir: empty,
+		port: PORT + 7,
+		logPath: path.join(REPO, 'harness-local/tmp/curated/empty-review.log'),
+		readyPath: '/dev/curated/review'
+	});
 	try {
-		const deadline = Date.now() + 60_000;
-		for (;;) {
-			if (Date.now() > deadline) throw new Error('the empty station did not answer');
-			try {
-				if ((await fetch(`http://127.0.0.1:${port}/dev/curated/review`)).ok) break;
-			} catch {
-				// Not listening yet.
-			}
-			await new Promise((resolve) => setTimeout(resolve, 250));
-		}
-		await open(page, `http://127.0.0.1:${port}/dev/curated/review`);
+		await open(page, `${other.baseUrl}/dev/curated/review`);
 		await expect(page.locator('[data-empty]')).toBeVisible();
 		await expect(page.locator('[data-empty] pre')).toContainText(
 			'uv run python -m app.curated.dev.review'
 		);
 		await expect(page.locator('[data-empty]')).toContainText('harness-local/tmp/curated/empty-review');
 	} finally {
-		other.kill();
-		closeSync(log);
-		rmSync(empty, { recursive: true, force: true });
+		other.stop();
 	}
 	expect(errors).toEqual([]);
 });

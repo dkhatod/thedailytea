@@ -59,9 +59,6 @@ def composed():
             "live-2026-11-16-desks",
             "furniture.contents_numbering",
             "ordinal_gap",
-            marks=pytest.mark.xfail(
-                strict=True, raises=KnownFault, reason="contents desk ordinals skip numbers"
-            ),
         ),
         pytest.param(
             "heavy-2026-11-14-desks",
@@ -87,17 +84,11 @@ def composed():
             "live-2026-11-16-desks",
             "furniture.folio_not_section",
             "preset_in_section_folio",
-            marks=pytest.mark.xfail(
-                strict=True, raises=KnownFault, reason="folio prints preset instead of desk"
-            ),
         ),
         pytest.param(
             "heavy-2026-11-14-desks",
             "lead.form",
             "form_marker",
-            marks=pytest.mark.xfail(
-                strict=True, raises=KnownFault, reason="commerce listicle leads the cover"
-            ),
         ),
         pytest.param(
             "nopictures-2026-11-13-desks",

@@ -191,9 +191,9 @@ async def test_compose_passes_the_paper_treatment_to_the_editor(
     real_edit = curated_compose.edit
     received = []
 
-    def observe(edition):
+    def observe(edition, **kwargs):
         received.append(dict(edition.source_treatment))
-        return real_edit(edition)
+        return real_edit(edition, **kwargs)
 
     monkeypatch.setattr(curated_compose, "edit", observe)
     await compose(session, profile)

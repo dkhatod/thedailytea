@@ -14,14 +14,15 @@ repository would otherwise have to trust. Three properties must hold on a databa
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterator
 
 import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL
 from sqlalchemy.exc import IntegrityError
 
-from tests.db_server import migrate, scratch_database
+from tests.db_server import migrate, migration_database, migration_schema_templates
+
+__all__ = ["migration_database", "migration_schema_templates"]  # imported fixtures
 
 pytestmark = pytest.mark.slow
 
@@ -31,12 +32,6 @@ BEFORE = "000000000023"
 INSERT_USER = text(
     "INSERT INTO users (username, password_hash, role) VALUES (:u, 'x', 'user') RETURNING id"
 )
-
-
-@pytest.fixture()
-def migration_database() -> Iterator[URL]:
-    with scratch_database(f"tdt_depth_{uuid.uuid4().hex}") as url:
-        yield url
 
 
 def seed_printed_item(connection: object) -> tuple[uuid.UUID, uuid.UUID, uuid.UUID]:
@@ -79,11 +74,11 @@ def seed_printed_item(connection: object) -> tuple[uuid.UUID, uuid.UUID, uuid.UU
     return user_id, edition_id, item_id
 
 
+@pytest.mark.parametrize("migration_database", [BEFORE], indirect=True)
 def test_an_existing_open_keeps_its_meaning_and_reads_as_depth_zero(
     migration_database: URL,
 ) -> None:
     url = migration_database
-    assert migrate(url, "upgrade", BEFORE).returncode == 0
     engine = create_engine(url)
     with engine.begin() as connection:
         user_id, edition_id, item_id = seed_printed_item(connection)
@@ -105,11 +100,11 @@ def test_an_existing_open_keeps_its_meaning_and_reads_as_depth_zero(
     assert row == (True, 0, None, None, None), "an old open stays an open, at depth 0, no pass"
 
 
+@pytest.mark.parametrize("migration_database", ["head"], indirect=True)
 def test_the_database_refuses_a_row_with_no_act_or_a_depth_without_an_open(
     migration_database: URL,
 ) -> None:
     url = migration_database
-    assert migrate(url, "upgrade", "head").returncode == 0
     engine = create_engine(url)
     with engine.begin() as connection:
         user_id, edition_id, item_id = seed_printed_item(connection)
@@ -158,9 +153,9 @@ def test_the_database_refuses_a_row_with_no_act_or_a_depth_without_an_open(
     engine.dispose()
 
 
+@pytest.mark.parametrize("migration_database", ["head"], indirect=True)
 def test_the_downgrade_drops_the_pass_rows_and_keeps_the_opens(migration_database: URL) -> None:
     url = migration_database
-    assert migrate(url, "upgrade", "head").returncode == 0
     engine = create_engine(url)
     with engine.begin() as connection:
         user_id, edition_id, item_id = seed_printed_item(connection)

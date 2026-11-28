@@ -13,14 +13,15 @@ Three properties must hold on a database nobody has used:
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterator
 
 import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL
 from sqlalchemy.exc import IntegrityError
 
-from tests.db_server import migrate, scratch_database
+from tests.db_server import migrate, migration_database, migration_schema_templates
+
+__all__ = ["migration_database", "migration_schema_templates"]  # imported fixtures
 
 pytestmark = pytest.mark.slow
 
@@ -68,12 +69,6 @@ def insert_version(
     )
 
 
-@pytest.fixture()
-def migration_database() -> Iterator[URL]:
-    with scratch_database(f"tdt_names_{uuid.uuid4().hex}") as url:
-        yield url
-
-
 def columns(engine: object, table: str) -> list[str]:
     with engine.connect() as connection:  # type: ignore[attr-defined]
         rows = connection.execute(
@@ -86,11 +81,11 @@ def columns(engine: object, table: str) -> list[str]:
         return [row[0] for row in rows]
 
 
+@pytest.mark.parametrize("migration_database", [BEFORE], indirect=True)
 def test_the_backfill_keeps_the_newest_stated_name_and_invents_nothing(
     migration_database: URL,
 ) -> None:
     url = migration_database
-    assert migrate(url, "upgrade", BEFORE).returncode == 0
     engine = create_engine(url)
     with engine.begin() as connection:
         user_id = connection.execute(INSERT_USER, {"u": f"u{uuid.uuid4().hex[:12]}"}).scalar_one()
@@ -134,11 +129,11 @@ def test_the_backfill_keeps_the_newest_stated_name_and_invents_nothing(
     }, "the label-only source must stay NULL, and the newest stated name must win"
 
 
+@pytest.mark.parametrize("migration_database", ["head"], indirect=True)
 def test_the_checks_refuse_an_empty_name_and_an_over_long_alias(
     migration_database: URL,
 ) -> None:
     url = migration_database
-    assert migrate(url, "upgrade", "head").returncode == 0
     engine = create_engine(url)
     with engine.begin() as connection:
         user_id = connection.execute(INSERT_USER, {"u": f"u{uuid.uuid4().hex[:12]}"}).scalar_one()
@@ -163,9 +158,9 @@ def test_the_checks_refuse_an_empty_name_and_an_over_long_alias(
     engine.dispose()
 
 
+@pytest.mark.parametrize("migration_database", ["head"], indirect=True)
 def test_the_downgrade_removes_the_columns(migration_database: URL) -> None:
     url = migration_database
-    assert migrate(url, "upgrade", "head").returncode == 0
     engine = create_engine(url)
     assert {"stated_name", "display_alias"} <= set(columns(engine, "sources"))
 

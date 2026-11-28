@@ -43,6 +43,12 @@ CONTINUED = "continued"
 #: the closing mark and goodbye keep theirs (`end.py`), so the two feet cannot share a pixel.
 COLOPHON_GAP_PX = 12
 
+#: The air after a ruled row, before the next unit in the same column. The page kit asks for
+#: six pixels or more between a row's text and its rules; the mockup uses eleven below its
+#: border, but the written rule wins and six keeps more rows within the back page. A column
+#: drops the lead after its last row, so the foot and the colophon gap keep their distance.
+ROW_LEAD_PX = 6
+
 
 @dataclass(frozen=True)
 class _Unit:
@@ -52,9 +58,15 @@ class _Unit:
     owners: tuple[Owner, ...]
     starts: bool = False  # a desk or source head: never the last thing in a column
     source: str = ""  # the source a row belongs to, for the `continued` kicker
+    lead: int = 0  # air after this unit's rule, before the next unit in the column
 
     def height(self) -> int:
         return height_of(list(self.parts))
+
+
+def _column_height(units: Sequence[_Unit]) -> int:
+    """A column's used height: the units' measured heights and the leads between them."""
+    return sum(unit.height() for unit in units) + sum(unit.lead for unit in units[:-1])
 
 
 def more_pages(
@@ -219,7 +231,7 @@ def _row(
         type_scale=frame.type_scale,
     )
     owner: Owner = (entry.item_id, f"more:desk:{desk_id}")
-    return _Unit(tuple(parts), tuple([owner] * len(parts)), source=entry.source)
+    return _Unit(tuple(parts), tuple([owner] * len(parts)), source=entry.source, lead=ROW_LEAD_PX)
 
 
 def _pour(
@@ -235,7 +247,7 @@ def _pour(
     travels to the next column (`starts`).
     """
     left = list(units)
-    total = sum(unit.height() for unit in left)
+    total = _column_height(left)
     if columns > 1 and total <= per_column * columns:
         balanced, over = _balanced(left, per_column, columns)
         if not over:
@@ -264,11 +276,11 @@ def _balanced(
         if not left:
             out.append([])
             continue
-        share = sum(unit.height() for unit in left) / (columns - column)
+        share = _column_height(left) / (columns - column)
         taken: list[_Unit] = []
         height = 0
         while left:
-            candidate = height + left[0].height()
+            candidate = height + (taken[-1].lead if taken else 0) + left[0].height()
             if taken and (candidate > per_column or height >= share):
                 break
             # A column stops where its foot stands nearest its neighbour's: taking one unit
@@ -294,10 +306,12 @@ def _take(units: list[_Unit], per_column: int) -> list[_Unit]:
     while taken or units:
         if not units:
             break
-        needed = units[0].height() + (_first_row_height(units) if units[0].starts else 0)
+        before = taken[-1].lead if taken else 0
+        held = units[0].lead + _first_row_height(units) if units[0].starts else 0
+        needed = before + units[0].height() + held
         if height + needed > per_column and taken:
             break
-        height += units[0].height()
+        height += before + units[0].height()
         taken.append(units.pop(0))
     return _with_its_row(taken, units)
 
@@ -342,14 +356,18 @@ def _continued_columns(
 
 
 def _written(units: list[_Unit]) -> tuple[list[Part], list[Owner]]:
-    """One column's parts, each stacked under the last, and who they name."""
+    """One column's parts, each stacked under the last, and who they name.
+
+    The lead belongs between units: the last row keeps its own foot, with no air added
+    below its rule. Packing charges the same leads `_column_height` measures.
+    """
     parts: list[Part] = []
     owners: list[Owner] = []
     y = 0
-    for unit in units:
+    for at, unit in enumerate(units):
         parts.extend(replace(part, y_px=part.y_px + y) for part in unit.parts)
         owners.extend(unit.owners)
-        y += unit.height()
+        y += unit.height() + (unit.lead if at + 1 < len(units) else 0)
     return parts, owners
 
 
@@ -386,7 +404,7 @@ def _page(
         )
         owners.extend(column_owners)
     if cue is not None:
-        base = top + max((sum(unit.height() for unit in column) for column in columns), default=0)
+        base = top + max((_column_height(column) for column in columns), default=0)
         parts.extend(replace(part, y_px=part.y_px + base + COLOPHON_GAP_PX) for part in cue.parts)
         owners.extend(cue.owners)
     primitives, deepest = written(parts, frame, owners=owners)

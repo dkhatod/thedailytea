@@ -10,22 +10,17 @@ test starts from an empty database, so the downgrade runs.
 from __future__ import annotations
 
 import uuid
-from collections.abc import Iterator
 
 import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL
 from sqlalchemy.exc import IntegrityError
 
-from tests.db_server import migrate, scratch_database
+from tests.db_server import migrate, migration_database, migration_schema_templates
+
+__all__ = ["migration_database", "migration_schema_templates"]  # imported fixtures
 
 pytestmark = pytest.mark.slow
-
-
-@pytest.fixture()
-def migration_database() -> Iterator[URL]:
-    with scratch_database(f"tdt_migration_{uuid.uuid4().hex}") as url:
-        yield url
 
 
 def composer_check(engine: object) -> str:
@@ -50,11 +45,11 @@ def page_plan_columns(engine: object) -> list[str]:
         return [row[0] for row in rows]
 
 
+@pytest.mark.parametrize("migration_database", ["000000000019"], indirect=True)
 def test_upgrade_adds_the_engine_and_the_table_then_downgrade_removes_them(
     migration_database: URL,
 ) -> None:
     url = migration_database
-    assert migrate(url, "upgrade", "000000000019").returncode == 0
     engine = create_engine(url)
     assert "curated" not in composer_check(engine)
     assert page_plan_columns(engine) == []
@@ -93,10 +88,10 @@ def insert_profile(connection: object, user_id: uuid.UUID, composer: str) -> Non
     )
 
 
+@pytest.mark.parametrize("migration_database", ["head"], indirect=True)
 def test_the_check_refuses_an_engine_nobody_defined(migration_database: URL) -> None:
     """The CHECK is the gate: `curated` is known, a fourth name is not."""
     url = migration_database
-    assert migrate(url, "upgrade", "head").returncode == 0
     engine = create_engine(url)
     with engine.begin() as connection:
         user_id = connection.execute(
