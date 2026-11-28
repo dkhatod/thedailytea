@@ -712,6 +712,27 @@ DETAILS[CURATED_ID] = {
 	plan_index_rows: null
 };
 
+/**
+ * A session-scoped fixture for the pinned-article browser proof (DK0477).
+ *
+ * The ordinary curated detail carries a body, so a reader can show the harbour text without ever
+ * asking for a saved version. This session serves the same edition with that body removed and the
+ * item bound to the notebook's older town version. Nothing is mutated: the default `e2e` and
+ * legacy sessions keep the rows they have always had. The spec supplies the 404 case itself.
+ */
+const PINNED_SESSION = 'e2e-pinned';
+const PINNED_ITEM = DETAILS[CURATED_ID].items[0];
+
+function pinnedCuratedDetail() {
+	const detail = DETAILS[CURATED_ID];
+	return {
+		...detail,
+		items: detail.items.map((item) => item.item_id === PINNED_ITEM.item_id
+			? { ...item, body: undefined, item_version_id: OLD_VERSION, title: PINNED_ITEM.title }
+			: item)
+	};
+}
+
 const PAGES = {
 	'': {
 		items: [summary(DETAILS[CURATED_ID]), summary(DETAILS['10000000-0000-4000-8000-000000000002'])],
@@ -976,7 +997,15 @@ const server = http.createServer(async (req, res) => {
 	const exactVersion = url.pathname.match(/^\/v1\/item-versions\/([^/]+)$/);
 	const latestVersion = url.pathname.match(/^\/v1\/items\/([^/]+)\/latest-version$/);
 	if (req.method === 'GET' && (exactVersion || latestVersion)) {
-		const row = exactVersion ? savedVersions.get(exactVersion[1]) : savedVersions.get(latestVersions.get(latestVersion[1]));
+		const pinnedSession = sessionOf(req) === PINNED_SESSION;
+		const pinnedLatest = pinnedSession && latestVersion?.[1] === PINNED_ITEM.item_id;
+		const version = exactVersion?.[1] ?? (pinnedLatest ? NEW_VERSION : latestVersions.get(latestVersion[1]));
+		let row = savedVersions.get(version);
+		// Both versions belong to the curated item in this session, so an incorrect
+		// latest-version fallback would return the newer body rather than a 404.
+		if (row && pinnedSession && (version === OLD_VERSION || version === NEW_VERSION)) {
+			row = { ...row, item_id: PINNED_ITEM.item_id, title: PINNED_ITEM.title };
+		}
 		return send(res, row ? 200 : 404, row ?? { code: 'not_found' });
 	}
 	const versionMarks = url.pathname.match(/^\/v1\/items\/([^/]+)\/highlights$/);
@@ -1562,7 +1591,9 @@ const server = http.createServer(async (req, res) => {
 	const detail = url.pathname.match(/^\/v1\/editions\/([^/]+)$/);
 	if (detail && req.method === 'GET') {
 		const found = DETAILS[detail[1]];
-		return found ? send(res, 200, found) : send(res, 404, { code: 'not_found' });
+		if (!found) return send(res, 404, { code: 'not_found' });
+		const served = detail[1] === CURATED_ID && sessionOf(req) === PINNED_SESSION ? pinnedCuratedDetail() : found;
+		return send(res, 200, served);
 	}
 	if (url.pathname === '/v1/onboarding/catalog' && req.method === 'GET') {
 		return send(res, 200, ONBOARDING_CATALOG);
