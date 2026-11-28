@@ -114,10 +114,17 @@
 		if (!element) return;
 		const measure = () => {
 			const page = reader.currentPageIndex();
-			reader.viewport = { w: element.clientWidth, h: element.clientHeight };
+			const w = element.clientWidth;
+			const h = element.clientHeight;
+			// The observer also fires when our box did not change. A fresh viewport
+			// re-runs the fit effect, re-arms the move timer and leaves the world
+			// smooth forever, so only a real change is a measurement.
+			if (reader.viewport.w !== w || reader.viewport.h !== h) {
+				reader.viewport = { w, h };
+			}
 			if (reader.mounted) {
 				reader.gi = reader.groupFor(page);
-				void reader.selectFrame(element.clientWidth);
+				void reader.selectFrame(w);
 			}
 		};
 		measure();
