@@ -96,8 +96,11 @@ export function controlFixture(plan) {
 	return { plan: copy, changed };
 }
 
-/** The 200 longest paragraphs of the real corpus, poured into a page plan. */
+/** The 200 longest measurable paragraphs of the real corpus, poured into a page plan. */
 export function corpusFixture(limit = 200) {
+	const cut = 'newsreader-400-opsz16';
+	const size = 15;
+	const { advances } = table(cut);
 	const files = readdirSync(CORPUS).filter((name) => name.endsWith('.json'));
 	const paragraphs = [];
 	for (const name of files) {
@@ -106,15 +109,21 @@ export function corpusFixture(limit = 200) {
 			for (const block of item.payload?.body ?? []) {
 				if (block.kind !== 'paragraph' || typeof block.text !== 'string') continue;
 				const text = block.text.replace(/\s+/g, ' ').trim();
-				if (text) paragraphs.push(text);
+				// DK0462 refuses a file served at an article link before decode: a stored
+				// item from before that fix still carries its decoded PDF as paragraphs.
+				// The rig pours only copy the committed cut can measure; it must not
+				// invent an advance for U+FFFD, box drawing or any other uncatalogued glyph,
+				// or silently break an unbreakable URL that is wider than the column.
+				const measurable = text && [...text].every(
+					(ch) => advances[String(ch.codePointAt(0))] !== undefined
+				) && text.split(' ').every((word) => widthPx(word, cut, size) <= COL_W);
+				if (measurable) paragraphs.push(text);
 			}
 		}
 	}
 	paragraphs.sort((a, b) => b.length - a.length);
 	const chosen = paragraphs.slice(0, limit);
 
-	const cut = 'newsreader-400-opsz16';
-	const size = 15;
 	const columns = [MARGIN, MARGIN + COL_W + GUTTER];
 	const top = MARGIN;
 	const foot = FRAME.height_px - MARGIN - LINE;
