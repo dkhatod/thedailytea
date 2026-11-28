@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { visibleEdition } from '../../../tests/support/visible-edition';
 
 /**
  * A curated edition in the reader (ADR-0089 §6, §7; step 5 tasks 6 and 7).
@@ -92,7 +93,8 @@ test("the reader draws the style's own faces, not a system fallback", async ({ p
 	// every line from these files, so a reader in Helvetica breaks every line differently. The
 	// station loads the faces; the product route must too (DK0379 round 11).
 	await openEdition(page, PROFILE, 3);
-	const text = page.locator('.curated-page .curated-text').first();
+	const edition = await visibleEdition(page);
+	const text = edition.locator('.curated-page .curated-text').first();
 	await expect(text).toBeVisible();
 	// A declared family name is not a loaded font: `document.fonts` is the only honest witness.
 	const faces = await page.evaluate(() =>
@@ -101,13 +103,16 @@ test("the reader draws the style's own faces, not a system fallback", async ({ p
 	const curated = faces.filter((face) => face.family.startsWith('curated-'));
 	expect(curated.length, 'no curated face is declared on the reader route').toBeGreaterThan(0);
 	expect(curated.filter((face) => face.status === 'loaded').map((face) => face.family)).not.toHaveLength(0);
-	// And the drawn line is the width the composer measured with that face.
-	const widths = await page.evaluate(() => {
-		const line = document.querySelector('.curated-page .curated-line') as HTMLElement | null;
+	// And the drawn line is the width the composer measured with that face,
+	// read back in the plan's own coordinates: the camera scales the world.
+	const widths = await edition.locator('.curated-page .curated-line').evaluateAll((lines) => {
+		const line = lines[0];
 		if (!line) return null;
+		const world = line.closest<HTMLElement>('.world')!;
+		const scale = new DOMMatrixReadOnly(getComputedStyle(world).transform).a;
 		const range = document.createRange();
 		range.selectNodeContents(line);
-		return { drawn: range.getBoundingClientRect().width, stated: Number(line.dataset.width ?? '0') };
+		return { drawn: range.getBoundingClientRect().width / scale, stated: Number(line.dataset.width ?? '0') };
 	});
 	expect(widths).not.toBeNull();
 	const { drawn, stated } = widths as { drawn: number; stated: number };

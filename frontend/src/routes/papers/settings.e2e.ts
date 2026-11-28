@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { visibleEdition } from '../../../tests/support/visible-edition';
 
 /**
  * Paper settings: the schedule (TASK-U0003). The API is `tests/fake-api.mjs`;
@@ -60,7 +61,8 @@ test.describe('without JavaScript', () => {
 
 test('the edition page says when the next edition comes', async ({ page }) => {
 	await page.goto(`/papers/${PROFILE}/editions/2`);
-	await expect(page.getByTestId('next-edition')).toContainText(
+	const edition = await visibleEdition(page);
+	await expect(edition.getByTestId('next-edition')).toContainText(
 		'Your next edition: Tuesday, October 13 at 7:00 AM.'
 	);
 	await page.getByRole('link', { name: 'Change schedule' }).click();

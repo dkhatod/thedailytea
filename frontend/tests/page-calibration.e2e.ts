@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { visibleEdition } from './support/visible-edition';
 
 /**
  * The measurement calibration (docs/paper-page-design.md, "Proof"): the rows
@@ -14,6 +15,8 @@ import { expect, test, type Page } from '@playwright/test';
  * `harness-local/scratch/gen_v4_fixture.py`, so these are composer numbers.
  */
 const EDITION = '/papers/columns/editions/1';
+/** The sheet grid's row at the default type scale (docs/page-contract.md). */
+const ROW_PX = 26;
 
 /**
  * Rows a placed part may leave unused. The composer sums block costs; CSS
@@ -72,9 +75,9 @@ test('the printed page sets type in the face the composer measured', async ({ pa
 
 test('the front page prints a lead beside a rail, at the role sizes', async ({ page, baseURL }) => {
 	await openComposed(page, baseURL);
+	const edition = await visibleEdition(page);
 
-	const front = await page.evaluate(() => {
-		const sheet = document.querySelector<HTMLElement>('.placed-sheet[data-page="A1"]')!;
+	const front = await edition.locator('.placed-sheet[data-page="A1"]').evaluate((sheet) => {
 		const scale = sheet.getBoundingClientRect().height / sheet.offsetHeight;
 		const cells = [...sheet.querySelectorAll<HTMLElement>('[data-item]')].map((cell) => {
 			const headline = cell.querySelector<HTMLElement>('.story-headline');
@@ -85,6 +88,10 @@ test('the front page prints a lead beside a rail, at the role sizes', async ({ p
 				top: Math.round((box.top - sheet.getBoundingClientRect().top) / scale),
 				width: Math.round(box.width / scale),
 				headlinePx: headline ? getComputedStyle(headline).fontSize : null,
+				bodyPx: cell.querySelector('.story-body')
+					? getComputedStyle(cell.querySelector('.story-body')!).fontSize
+					: null,
+				rail: cell.classList.contains('rail'),
 				deck: cell.querySelector('.story-deck') !== null,
 				byline: cell.querySelector('.story-byline') !== null
 			};
@@ -92,19 +99,23 @@ test('the front page prints a lead beside a rail, at the role sizes', async ({ p
 		return { cells, sheetWidth: Math.round(sheet.offsetWidth) };
 	});
 
-	const lead = front.cells.find((cell) => cell.headlinePx === '38px');
+	// This plan states no head_px, so the head prints at the sheet's row size.
+	// An invented 38px was the reader deciding what the plan had not stated.
+	const lead = front.cells.find((cell) => cell.headlinePx === `${ROW_PX}px`);
 	expect(lead, 'the lead prints a display headline').toBeTruthy();
 	expect(lead!.deck, 'the lead prints its deck').toBe(true);
 	expect(lead!.byline, 'the lead prints its byline').toBe(true);
 	// A rail entry stands beside the lead: a narrow cell to its right, sharing
-	// rows. The rail prints at the ladder's 13 px step, not the lead body's 17
-	// px reader size (docs/in-brief-rail-design.md).
+	// rows. This edition has no compact brief marker, so the head and body draw
+	// the sheet's own numbers (3b8d072b, feeae4c3), not the retired 13 px rail
+	// step. The compact step stays guarded in compact-brief.e2e.ts.
 	const rail = front.cells.find(
-		(cell) => cell.headlinePx === '13px' && cell.left > lead!.left + lead!.width - 2
+		(cell) => cell.rail && cell.left > lead!.left + lead!.width - 2
 	);
 	expect(rail, 'a rail entry sits to the right of the lead').toBeTruthy();
 	expect(rail!.width).toBeLessThan(lead!.width);
 	expect(rail!.top).toBeGreaterThanOrEqual(lead!.top);
+	expect(rail!.bodyPx, 'the rail body draws the sheet type').toBe('17px');
 });
 
 test('every placed part fills its reserved rows without leaving a gap', async ({ page, baseURL }) => {

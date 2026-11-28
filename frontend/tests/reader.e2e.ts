@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { MOVE_END_MS } from '../src/lib/reader/motion';
+import { visibleEdition } from './support/visible-edition';
 
 const EDITION = '/papers/placed/editions/45';
 
@@ -942,7 +943,8 @@ test.describe('without JavaScript', () => {
 	test('the whole edition is still readable in semantic order', async ({ page, baseURL }) => {
 		await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
 		await page.goto(EDITION);
-		await expect(page.getByText('Town approves Main Street bike corridor after two-year debate')).toBeVisible();
+		const edition = await visibleEdition(page);
+		await expect(edition.getByText('Town approves Main Street bike corridor after two-year debate')).toBeVisible();
 		await expect(page.locator('.reader-bar')).toHaveCount(0);
 	});
 });

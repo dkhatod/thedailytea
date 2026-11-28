@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { visibleEdition } from '../../../tests/support/visible-edition';
 
 /**
  * The page reading a paper from the edition API, over HTTP, with no sample
@@ -15,13 +16,14 @@ test.beforeEach(async ({ context }) => {
 
 test('renders the newest edition from the API', async ({ page }) => {
 	await page.goto(`/papers/${PROFILE}/editions/2`);
+	const edition = await visibleEdition(page);
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('The Daily Tea');
 	await expect(
 		page.getByRole('heading', { level: 3, name: 'Second edition lead story' })
 	).toBeVisible();
 	await expect(page.getByRole('heading', { level: 2, name: 'Also today' })).toBeVisible();
 	// The colophon says when it was composed, and that the time is UTC.
-	await expect(page.getByText('Updated 10:02 AM UTC')).toBeVisible();
+	await expect(edition.getByText('Updated 10:02 AM UTC')).toBeVisible();
 });
 
 test('names each story source from the edition snapshot', async ({ page }) => {	await page.goto(`/papers/${PROFILE}/editions/2`);
@@ -36,10 +38,11 @@ test('names each story source from the edition snapshot', async ({ page }) => {	
 
 test('finds an older edition on the second page of the list', async ({ page }) => {
 	await page.goto(`/papers/${PROFILE}/editions/1`);
+	const edition = await visibleEdition(page);
 	await expect(
 		page.getByRole('heading', { level: 3, name: 'First edition lead story' })
 	).toBeVisible();
-	await expect(page.getByText('Some sources were unavailable for this edition.')).toBeVisible();
+	await expect(edition.getByText('Some sources were unavailable for this edition.')).toBeVisible();
 });
 
 test('links the neighbouring editions', async ({ page }) => {
@@ -57,7 +60,8 @@ test('a stored story still zooms by fragment, without JavaScript', async ({ brow
 	]);
 	const page = await context.newPage();
 	await page.goto(`/papers/${PROFILE}/editions/2#story-front-0`);
-	await expect(page.locator('#story-front-0')).toBeVisible();
+	const edition = await visibleEdition(page);
+	await expect(edition.locator('#story-front-0')).toBeVisible();
 	await expect(page.getByRole('link', { name: '← Back to the page' })).toBeVisible();
 	await context.close();
 });
@@ -74,7 +78,8 @@ test('a paper that is not the caller\'s is a 404', async ({ page }) => {
 
 test('renders the reading fields and body blocks from the API', async ({ page }) => {
 	await page.goto(`/papers/${PROFILE}/editions/2`);
-	const lead = page.locator('#story-front-0');
+	const edition = await visibleEdition(page);
+	const lead = edition.locator('#story-front-0');
 	await expect(lead.getByText('A one-line deck for the lead.')).toBeVisible();
 	await expect(lead.getByText('By Jordan Pike')).toBeVisible();
 	await expect(lead.getByText('The opening paragraph of the lead story.')).toBeVisible();
@@ -86,7 +91,8 @@ test('renders the reading fields and body blocks from the API', async ({ page })
 
 test('drops an unknown block kind instead of rendering it', async ({ page }) => {
 	await page.goto(`/papers/${PROFILE}/editions/2`);
-	const lead = page.locator('#story-front-0');
+	const edition = await visibleEdition(page);
+	const lead = edition.locator('#story-front-0');
 	await expect(lead).toBeVisible();
 	// The lead plate is not asserted here. The packed edition layout elides a
 	// plate that does not fit the remaining rows, and Linux resolves this font
