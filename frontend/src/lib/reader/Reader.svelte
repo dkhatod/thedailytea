@@ -111,11 +111,14 @@
 
 	$effect(() => {
 		const element = measureHost;
+		const bar = reader.barHeight;
 		if (!element) return;
 		const measure = () => {
 			const page = reader.currentPageIndex();
 			const w = element.clientWidth;
-			const h = element.clientHeight;
+			// The bar is part of this effect: its height can change without a
+			// window resize, and the camera frames the stage, not the whole screen.
+			const h = element.clientHeight - bar;
 			// The observer also fires when our box did not change. A fresh viewport
 			// re-runs the fit effect, re-arms the move timer and leaves the world
 			// smooth forever, so only a real change is a measurement.
