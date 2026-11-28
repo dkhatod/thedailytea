@@ -142,6 +142,11 @@ export function validateArtifact({
 	inputManifestPath = INPUT_MANIFEST,
 	outputManifestPath = OUTPUT_MANIFEST
 } = {}) {
+	if (!existsSync(outputManifestPath)) {
+		throw new Error(
+			`curated review artifact is missing: ${outputManifestPath}. Link harness-local/tmp/curated before the full gate (harness-local/agent-workflow/evidence/e2e-baseline/GATE-ENV.md).`
+		);
+	}
 	const outputBytes = readFileSync(outputManifestPath);
 	const output = JSON.parse(outputBytes.toString('utf8'));
 	if (output.schema !== OUTPUT_SCHEMA || output.valid !== true) {
