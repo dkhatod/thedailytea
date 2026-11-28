@@ -39,7 +39,7 @@ def _atoms(plan) -> dict[str, float]:
     return {
         key.removeprefix("item.").removesuffix(".printed"): number.value
         for key, number in plan.ledger.numbers.items()
-        if key.startswith("item.") and key.endswith(".printed")
+        if key.startswith("item.") and key.endswith(".printed") and ".cut." not in key
     }
 
 

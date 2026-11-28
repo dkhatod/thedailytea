@@ -11,14 +11,20 @@ The numbers — the line, the keep, whether an item may end a column — are the
 
 from __future__ import annotations
 
+__all__ = [
+    "item_words", "length_label", "printed_length", "reader_view_words",
+]
+
+
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 
 from app.curated.contracts.common import BlockKind, Reason
-from app.curated.contracts.editorial import EditorialPlan, Ledger, PullQuote, format_minutes
+from app.curated.contracts.editorial import (
+    LedgerNumber,
+    PullQuote,
+)
 from app.curated.contracts.facts import BodyBlock, ItemFacts, Picture
-from app.curated.contracts.form import form_of
-from app.curated.contracts.minutes import reader_view_minutes
 from app.curated.contracts.style import ColumnItem, Style, TypeScale
 from app.curated.contracts.titles import title_key
 from app.curated.typeset import Cut
@@ -27,7 +33,12 @@ from .block_layout import height_of, render
 from .blocks import BlockContext, Part, Slots
 from .columns import Item
 from .errors import FlowError
-from .keyed import Keyed, keyed
+
+# Re-exported: existing flow modules read the length labels from `pieces`.
+from .item_lengths import item_words as item_words
+from .item_lengths import length_label as length_label
+from .item_lengths import printed_length as printed_length
+from .item_lengths import reader_view_words as reader_view_words
 
 # Re-exported: `book`, `breather`, `program` and `compose_page` read the picture helpers
 # from here, and two in-flight lane patches touch those modules this week (r11 merge).
@@ -108,7 +119,10 @@ def body_items(
             if items:
                 items.append(gap(before))
             items.extend(
-                _lines(style, index, facts, cuts, measure_px, block.text, type_scale=type_scale)
+                _lines(
+                    style, index, facts, cuts, measure_px, block.text, type_scale=type_scale,
+                    block_kind=block.kind,
+                )
             )
         elif block.kind in ("heading", "quote"):
             if block.kind == "heading" and block.text and title_key(block.text) == headline:
@@ -212,7 +226,10 @@ def _pull_quote_items(
     source = facts.body[pull.block]
     text = (source.text or "")[pull.begin : pull.end]
     block = BodyBlock(kind="quote", text=text, by=source.by or "", words=len(text.split()))
-    item = _block_item(style, block, pull.block, facts, cuts, measure_px, type_scale)
+    item = _block_item(
+        style, block, pull.block, facts, cuts, measure_px, type_scale,
+        group=f"pull:{pull.block}",
+    )
     return [gap(twenty_four), item, gap(twelve)]
 
 
@@ -242,6 +259,8 @@ def _described_lines(
         type_scale,
         block_kind=block.kind,
     )
+    if block.kind == "image" and lines:
+        lines = [replace(line, group_id=f"caption:{index}") for line in lines]
     if kind == block.kind or not lines:
         return lines
     reason = Reason(kind="limit", code="fit.block_kind_not_poured", params={"kind": block.kind})
@@ -273,6 +292,7 @@ def box_of(
     group_id: str | None = None,
     note_n: int | None = None,
     block_index: int | None = None,
+    block_kind: BlockKind | None = None,
     rows: Sequence[str] = (),
 ) -> Item:
     """One unbreakable item: a heading, a quote, a card, a note, a pairing."""
@@ -286,6 +306,7 @@ def box_of(
         size_px=first.size_px,
         line_px=first.line_px,
         block_index=block_index,
+        block_kind=block_kind,
         keep_with=keep_with,
         parts=tuple(parts),
         item_id=item_id,
@@ -302,138 +323,6 @@ def column_item(style: Style, kind: str, height_px: int | None = None) -> Item:
         height_px=height_px if height_px is not None else (rule.height_px or 0),
         keep_with=rule.keep_with,
     )
-
-
-def _description(facts: ItemFacts) -> str:
-    """The source's own first sentence, for a video that states no deck.
-
-    A video's facts hold no deck, so the `watch` head prints the opening sentence of the
-    source's own description instead of an empty line (page kit §5, the owner's decision of
-    16 November). One sentence, cut at the first full stop, question mark or exclamation, and
-    no word the source did not write.
-    """
-    paragraph = next(
-        (block.text for block in facts.body if block.kind == "paragraph" and block.text), ""
-    )
-    text = " ".join(paragraph.split())
-    for end in (". ", "? ", "! "):
-        at = text.find(end)
-        if at >= 0:
-            return text[: at + 1]
-    return text
-
-
-def _source_key(facts: ItemFacts) -> str:
-    """The ledger key of an item's stated length, the number `length_label` prints."""
-    return f"item.{facts.item_id}.source"
-
-
-def length_label(style: Style, facts: ItemFacts, ledger: Ledger | None = None) -> Keyed:
-    """`16 min read`, in the paper's own words for the unit (page kit §4).
-
-    The words print the source's own stated length, so they carry that item's
-    `item.<id>.source` key when the plan has a ledger (ADR amendment 10 §1).
-    """
-    if facts.length is None or facts.unrecoverable is not None:
-        # A short entry has no reading length: the owner's 23 November ruling. Its one
-        # sentence and pointer are the whole entry, wherever the row prints.
-        return Keyed("")
-    value = format_minutes(facts.length.value)
-    if not value:
-        return Keyed("")
-    words = style.labels.get(f"length.{facts.length.unit}", "{n}")
-    text = words.replace("{n}", value)
-    number = ledger.numbers.get(_source_key(facts)) if ledger is not None else None
-    return keyed(number, text)
-
-
-def reader_view_words(facts: ItemFacts, ledger: Ledger | None = None) -> Keyed:
-    """`N min more in Reader View`, only for a read item whose remainder is a minute.
-
-    The number is the item's `.more` key, not its source length: a watch or listen item
-    has no remainder key at all (decision 46). Without a ledger there is no printed
-    cost to subtract, so no figure is invented.
-    """
-    if ledger is None or facts.length is None or facts.length.unit != "read":
-        return Keyed("")
-    number = ledger.numbers.get(f"item.{facts.item_id}.more")
-    if number is None:
-        return Keyed("")
-    minutes = reader_view_minutes(number.value)
-    if minutes < 1:
-        # The line keeps its place at the foot of the opening, but states no figure.
-        return Keyed("Continues in the reader view.")
-    return keyed(number, f"{minutes} min more in Reader View")
-
-
-def item_words(
-    style: Style, facts: ItemFacts, ledger: Ledger | None = None
-) -> dict[str, str | Keyed]:
-    """The slots a block names about an item, from the item's facts (page kit §5).
-
-    A commerce row names its form in the creator slot: the editor keeps a deals post out
-    of the features, so the printed row must say what kind of thing it is.
-    """
-    creator = facts.creator.name
-    if form_of(facts) == "commerce":
-        label = style.labels.get("form.commerce", "Deals")
-        creator = f"{label} · {creator}"
-    return {
-        "item.title": facts.title,
-        "item.creator": creator,
-        "item.outlet": facts.outlet or "",
-        "item.deck": facts.deck or "",
-        "item.description": _description(facts),
-        "item.series": facts.series or "",
-        "item.length": length_label(style, facts, ledger),
-        "item.when": facts.when.at.date().isoformat() if facts.when else "",
-        "item.time": facts.when.at.strftime("%H:%M") if facts.when else "",
-        "item.episode": str(facts.episode) if facts.episode is not None else "",
-        "item.of": str(facts.of) if facts.of is not None else "",
-        "item.place": facts.place or "",
-        "item.brief": facts.deck or _description(facts),
-        "item.source": facts.outlet or facts.creator.name,
-    }
-
-
-def printed_length(
-    style: Style, plan: EditorialPlan, facts: ItemFacts, *, short: bool = False
-) -> Keyed:
-    """An item's stated slot, priced by the settled ledger when it has one.
-
-    A reading item's cost is the words this edition prints; the source's own length
-    is a separate ledger key. A watch or listen item has no printed cost, so it keeps
-    its stated length (ADR amendment 10 §1).
-
-    The words and their key come from one ledger value, so the piece never prints a
-    number that a later pass has to match to a key by parsing the text. `short` is the back
-    page's register — a list says `4 min`, where an article's head says `4 min read` — and
-    the number and its key are the same either way.
-    """
-    if facts.unrecoverable is not None:
-        return length_label(style, facts, plan.ledger)  # the one short-entry rule
-    ledger = plan.ledger
-    key = f"item.{facts.item_id}.printed"
-    more = f"item.{facts.item_id}.more"
-    if ledger is not None and key in ledger.numbers and more in ledger.numbers:
-        number = ledger.number(key)
-        value = format_minutes(number.value)
-        if not value:
-            return Keyed("")
-        return keyed(number, f"{value} min" if short else f"{value} min read")
-    return _short_length(style, facts, ledger) if short else length_label(style, facts, ledger)
-
-
-def _short_length(style: Style, facts: ItemFacts, ledger: Ledger | None) -> Keyed:
-    """`4 min`: the same stated length without its unit clause, for a list's right column."""
-    if facts.length is None:
-        return Keyed("")
-    value = format_minutes(facts.length.value)
-    if not value:
-        return Keyed("")
-    words = style.labels.get("length.short", "{n} min")
-    number = ledger.numbers.get(_source_key(facts)) if ledger is not None else None
-    return keyed(number, words.replace("{n}", value))
 
 
 def short_entry_block(item: ItemFacts | None, block: str) -> str:
@@ -463,6 +352,10 @@ def block_item(
     rows: Sequence[str] = (),
     scale: float = 0.0,
     type_scale: TypeScale | None = None,
+    part_group: str | None = None,
+    credit_group: str | None = None,
+    block_kind: BlockKind | None = None,
+    numbers: tuple[LedgerNumber, ...] = (),
 ) -> Item:
     """Render a style block and wrap it as one item the flow may place."""
     parts = render(
@@ -479,6 +372,17 @@ def block_item(
     )
     if not parts:
         raise FlowError(f"the block `{block_name}` rendered nothing at {w_px} px")
+    if part_group or credit_group or numbers:
+        parts = tuple(
+            replace(
+                part,
+                numbers=numbers or part.numbers,
+                group_id=credit_group
+                if credit_group is not None and part.role == "credit"
+                else part_group or part.group_id,
+            )
+            for part in parts
+        )
     return box_of(
         parts,
         keep_with=keep_with,
@@ -486,6 +390,7 @@ def block_item(
         group_id=group_id,
         note_n=note_n,
         block_index=block_index,
+        block_kind=block_kind,
     )
 
 
@@ -591,10 +496,11 @@ def _image_item(
             cuts,
         )
     return box_of(
-        parts,
+        tuple(replace(part, group_id=f"caption:{index}") for part in parts),
         item_id=facts.item_id,
-        group_id=f"body:{index}",
+        group_id=f"caption:{index}",
         block_index=index,
+        block_kind="image",
     )
 
 
@@ -643,6 +549,7 @@ def _block_item(
     cuts: Mapping[str, Cut],
     measure_px: int,
     type_scale: TypeScale | None = None,
+    group: str | None = None,
 ) -> Item:
     """A heading or a quote: measured whole, because it may not break."""
     rule = _rule(style, "heading" if block.kind == "heading" else "quote")
@@ -655,9 +562,12 @@ def _block_item(
         item=facts,
         keep_with=rule.keep_with,
         item_id=facts.item_id,
-        group_id=f"body:{index}",
+        group_id=group or f"body:{index}",
         block_index=index,
+        block_kind=block.kind,
         type_scale=type_scale,
+        part_group=group or f"body:{index}",
+        credit_group=f"quote-by:{index}" if block.kind == "quote" else None,
     )
 
 

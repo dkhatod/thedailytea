@@ -18,7 +18,7 @@ from app.curated.contracts.style import Style
 
 from .. import contrast, fill
 from ..grid import empty_cells_of
-from . import ledger, length, membership, minute, space, text
+from . import cuts, ledger, length, membership, minute, space, text
 from .base import Context, RuleRow
 
 #: Every rule the critic runs, in the reference judge's own order.
@@ -32,6 +32,7 @@ RULES = {
     "junk": text.junk,
     "refs": membership.refs,
     "whole": membership.whole,
+    "cut": cuts.cut,
     "reasons": membership.reasons,
     "orphan": text.orphan,
     "air": space.air,

@@ -13,7 +13,6 @@ from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.editor import make_plan
 from app.curated.editor.ledger import (
-    preview_words,
     printed_minutes,
     room_shares,
     source_remainder,
@@ -97,19 +96,19 @@ def _sitting() -> tuple[EditorialPlan, dict[str, ItemFacts]]:
     return plan, {item.item_id: item, short.item_id: short}
 
 
-def test_every_items_estimate_is_within_one_preview_paragraph_of_settled() -> None:
-    """The estimate prices the base preview; only the fit lever may move it."""
+def test_every_items_estimate_prices_the_editor_cut() -> None:
+    """The estimate and the first compose price the same editor-owned body."""
     plan, pool = _sitting()
     settled = compose_plans(style=load_style(), editorial=plan, facts=pool).page_plans["a4"].ledger
     assert settled is not None
     wpm = plan.ledger.words_per_minute
     for feature in plan.features:
-        item = pool[feature.item_id]
         key = f"item.{feature.item_id}.printed"
         estimate = plan.ledger.numbers[key].value
         actual = settled.number(key).value
-        one_paragraph = printed_minutes(preview_words(item, 1), wpm)
-        assert abs(estimate - actual) <= one_paragraph, (feature.item_id, estimate, actual)
+        assert abs(estimate - actual) <= printed_minutes(10, wpm), (
+            feature.item_id, estimate, actual
+        )
 
 
 def test_a_desks_estimated_printed_minutes_are_its_items_not_its_room() -> None:

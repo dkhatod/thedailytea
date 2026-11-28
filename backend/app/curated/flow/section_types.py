@@ -125,6 +125,8 @@ class Built:
     returned: list[str] = field(default_factory=list)
     #: The frame's column widths, in order: a row spans them (DK0404).
     column_widths: tuple[int, ...] = ()
+    #: The frame this cut label's numbers are keyed to.
+    frame_id: str = "a4"
     #: The arrangement each department prints in, by desk id (`arrange.py` chooses it).
     arrangements: Mapping[str, str] = field(default_factory=dict)
     #: The page template each department prints in, by desk id (`arrange.py` searches them).
