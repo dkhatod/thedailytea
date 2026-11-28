@@ -527,7 +527,10 @@ def test_a_body_picture_is_poured_at_the_column_width() -> None:
     picture = next(one for one in poured if any(part.type == "picture" for part in one.parts))
     assert picture.height_px == round(306 * 2 / 3), picture.height_px
     assert picture.item_id == item.item_id
-    assert picture.group_id == "body:1", "the block's own place in the body"
+    # The picture keeps its block index, but its words are a caption atom, not
+    # a body atom: only `body:` prose enters the cut's printed minutes
+    # (ADR-0088 amendment 13 §5).
+    assert picture.group_id == "caption:1", "the block's own caption"
 
 
 def test_a_body_picture_with_no_aspect_takes_its_kind_s_style_shape() -> None:
