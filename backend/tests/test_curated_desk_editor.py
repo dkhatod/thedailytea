@@ -2,8 +2,9 @@
 
 from dataclasses import replace
 
-from app.curated.editor import PRESETS, edit
+from app.curated.editor import PRESETS
 from app.curated.editor.modes import printed_cost
+from tests.curated_editor_fixtures import edit
 from tests.test_curated_editor import edition, facts
 
 
@@ -20,12 +21,12 @@ def test_explicit_desks_classify_items_and_record_reasons() -> None:
     ]
     assert {i: r.code for i, r in plan.desk_reasons.items()} == {
         "short": "desk.kind",
-        "long": "desk.length",
+        "long": "desk.kind",
         "video": "desk.kind",
     }
     assert {i: d.desk_id for d in plan.desks for i in d.item_ids} == {
         "short": "news",
-        "long": "long_reads",
+        "long": "news",
         "video": "watching",
     }
 
@@ -109,7 +110,7 @@ def test_more_is_counted_by_source_and_fact_desk() -> None:
     plan = edit(replace(edition(*pool), source_desks={}))
     # ADR-0088 a10 §1: the ledger prints the shorter briefs' real cost, but the
     # selector reserves stated minutes, so News still has a remainder too.
-    assert {entry.desk_id for entry in plan.rundown_more} == {"news", "long_reads"}
+    assert {entry.desk_id for entry in plan.rundown_more} == {"news"}
     for entry in plan.rundown_more:
         assert all(
             plan.desk_reasons[item].params["desk"] == entry.desk_id for item in entry.item_ids

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Collection, Mapping, Sequence
 
-from app.curated.contracts.body_cut import HOUSE_RULE, BodyCut, CutRule
+from app.curated.contracts.body_cut import BodyCut, CutRule
 from app.curated.contracts.common import SCHEMA_VERSION, Mode, Reason
 from app.curated.contracts.editorial import (
     AlsoLine,
@@ -42,16 +42,15 @@ from .order import (
 )
 from .select import select
 from .signals import pool_cadence
-from .types import EditError, Edition, Placement
+from .types import EditError, Edition, Placement, PreviewPresetRefused
 
 
 def make_plan(
     edition: Edition,
     *,
+    cut_rule: CutRule,
     words_per_minute: int = 238,
-    preview_paragraphs: int = 3,
     cadence: Mapping[str, int] | None = None,
-    cut_rule: CutRule = HOUSE_RULE,
     no_fit_ids: Collection[str] = (),
 ) -> EditorialPlan:
     """One cut of one day: the features, the order, the pairings and the rundown.
@@ -63,16 +62,20 @@ def make_plan(
     """
     if any(item.schema_version != SCHEMA_VERSION for item in edition.pool):
         raise EditError("new compositions require facts schema version 3")
+    if edition.facts_version == SCHEMA_VERSION and edition.preset.articles == "preview":
+        raise PreviewPresetRefused("schema 5 refuses articles='preview'")
     if edition.source_desks is not None:
         from .desk_plan import make_desk_plan
 
         return _with_direction(
             make_desk_plan(
                 edition,
+                cut_rule=cut_rule,
                 words_per_minute=words_per_minute,
-                preview_paragraphs=preview_paragraphs,
             ),
             edition,
+            cut_rule=cut_rule,
+            words_per_minute=words_per_minute,
         )
     table = cadence if cadence is not None else pool_cadence(edition.pool)
     features = select(edition, cadence=table, cut_rule=cut_rule)
@@ -101,21 +104,18 @@ def make_plan(
     if not features:
         return _with_direction(
             _rundown_edition(
-                edition, grouped, words_per_minute, preview_paragraphs, cadence=table,
-                refused=refused,
+                edition, grouped, words_per_minute, cadence=table, refused=refused
             ),
             edition,
+            cut_rule=cut_rule,
+            words_per_minute=words_per_minute,
         )
     lead = choose_lead(features)
     order = reading_order(features, lead)
     pairs = pairings(features, order, edition.pool, grouped, edition)
     full = rundown(edition.pool, features, pairs, grouped)
     groups, more = capped_rows(full, edition.pool, edition, cap=RUNDOWN_ROWS, cadence=table)
-    sums = totals(
-        features,
-        words_per_minute=words_per_minute,
-        preview_paragraphs=preview_paragraphs,
-    )
+    sums = totals(features, words_per_minute=words_per_minute)
     row_ids = {item for group in groups for item in group.item_ids}
     refused = {key: reason for key, reason in refused.items() if key in row_ids}
     rows = sum(len(group.item_ids) for group in groups)
@@ -140,7 +140,7 @@ def make_plan(
         counts=Counts(features=len(features), rundown=rows),
     )
     return _with_direction(
-        _with_ledger(plan, edition, words_per_minute, preview_paragraphs, cuts=cuts),
+        _with_ledger(plan, edition, words_per_minute, cuts=cuts),
         edition,
         cut_rule=cut_rule,
         words_per_minute=words_per_minute,
@@ -151,7 +151,7 @@ def _with_direction(
     plan: EditorialPlan,
     edition: Edition,
     *,
-    cut_rule: CutRule = HOUSE_RULE,
+    cut_rule: CutRule,
     words_per_minute: int = 238,
 ) -> EditorialPlan:
     """Attach the edition's one art direction, and the per-item craft reasons.
@@ -211,7 +211,6 @@ def _with_ledger(
     plan: EditorialPlan,
     edition: Edition,
     words_per_minute: int,
-    preview_paragraphs: int,
     cuts: Mapping[str, BodyCut] | None = None,
 ) -> EditorialPlan:
     """Attach the ledger to a plan built on the path without desks."""
@@ -237,7 +236,6 @@ def _with_ledger(
         left={},
         extent=plan.extent,
         counts={"features": plan.counts.features, "rundown": plan.counts.rundown},
-        preview_paragraphs=preview_paragraphs,
         cuts=cuts or {},
         watch=plan.extent.watch,
         listen=plan.extent.listen,
@@ -279,7 +277,6 @@ def _rundown_edition(
     edition: Edition,
     coming_up: Sequence[str],
     words_per_minute: int = 238,
-    preview_paragraphs: int = 3,
     cadence: Mapping[str, int] | None = None,
     refused: Mapping[str, Reason] | None = None,
 ) -> EditorialPlan:
@@ -323,7 +320,7 @@ def _rundown_edition(
         ),
         counts=Counts(features=0, rundown=rows),
     )
-    return _with_ledger(plan, edition, words_per_minute, preview_paragraphs)
+    return _with_ledger(plan, edition, words_per_minute)
 
 
 def items_by_id(edition: Edition) -> dict[str, ItemFacts]:

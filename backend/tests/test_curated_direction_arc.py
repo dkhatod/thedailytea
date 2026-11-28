@@ -8,7 +8,7 @@ text run is the one bold move this material can pay for.
 
 from __future__ import annotations
 
-from app.curated.editor import PRESETS, edit
+from app.curated.editor import PRESETS
 from app.curated.editor.direction import (
     ART_ORDER,
     TEXT_RUN_WORDS,
@@ -18,7 +18,7 @@ from app.curated.editor.direction import (
     text_run,
 )
 from app.curated.editor.longread import body_words
-from tests.curated_editor_fixtures import edition, facts
+from tests.curated_editor_fixtures import edit, edition, facts
 
 #: The preset whose every article prints whole, so a plan built here holds full articles.
 FULL = PRESETS["Print"]

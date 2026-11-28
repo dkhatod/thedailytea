@@ -1,4 +1,4 @@
-"""What mode a feature prints in: full, preview or notice (design §6.2, page kit §5).
+"""What mode a feature prints in: full or notice (design §6.2, page kit §5).
 
 Three rules decide it, and each is the owner's:
 
@@ -13,20 +13,16 @@ Three rules decide it, and each is the owner's:
 
 from __future__ import annotations
 
-from app.curated.contracts.body_cut import HOUSE_RULE, CutRule
+from app.curated.contracts.body_cut import CutRule
 from app.curated.contracts.common import Mode
 from app.curated.contracts.editorial import (
     Preset,
     printed_minutes,
 )
 from app.curated.contracts.facts import ItemFacts
-from app.curated.contracts.minutes import preview_words as preview_words
 from app.curated.contracts.minutes import printed_words as printed_words
 
-from .constants import (
-    COMING_UP_KINDS,
-    PREVIEW_MINUTES,
-)
+from .constants import COMING_UP_KINDS
 
 #: The composed text classes that count as reading (owner ruling 23 Nov): headline,
 #: standfirst and body. Folios, running heads, kickers, bylines, sources and page
@@ -43,7 +39,6 @@ def printed_cost(
     words_per_minute: int,
     *,
     cut: object = None,
-    preview_paragraphs: int = 3,  # accepted for v4 callers; no v5 cut reads it
 ) -> float:
     """What this item spends of the sitting, from the words its mode prints."""
     if mode == "notice" or item.length is None or item.length.unit != "read":
@@ -69,7 +64,7 @@ def minutes(item: ItemFacts) -> int:
     return item.length.value if item.length is not None else 0
 
 
-def enough_to_read(item: ItemFacts, cut_rule: CutRule = HOUSE_RULE) -> bool:
+def enough_to_read(item: ItemFacts, cut_rule: CutRule) -> bool:
     """Whether the item holds enough reading to be a full feature at all.
 
     A reading item under `FEATURE_MINIMUM_MINUTES` is a brief, not a feature: it
@@ -109,7 +104,7 @@ def can_trust_length(item: ItemFacts) -> bool:
     return item.length_issue is None
 
 
-def can_feature(item: ItemFacts, cut_rule: CutRule = HOUSE_RULE) -> bool:
+def can_feature(item: ItemFacts, cut_rule: CutRule) -> bool:
     """Whether the edition may give this item room at all.
 
     A printable item still has to earn a feature: under the floor it needs more to
@@ -137,22 +132,14 @@ def mode_of(
     return "full"
 
 
-def read_cost(
-    item: ItemFacts,
-    mode: Mode,
-    *,
-    words_per_minute: int = 238,
-    preview_paragraphs: int = 3,
-) -> int:
+def read_cost(item: ItemFacts, mode: Mode) -> int:
     """Whole minutes the selector reserves for an item, not what the ledger prints.
 
-    The source's stated length is the estimate's reservation: a preview claims at most
-    `PREVIEW_MINUTES`. Pricing a 200-word brief at `ceil(words / 238)` would reserve one
-    minute for it, so 49 briefs would each become a feature and break the cast of equals
-    (DK0405). The exact printed cost lives in the ledger; this budget never prints.
+    The source's stated length is the estimate's reservation. Pricing a 200-word brief at
+    `ceil(words / 238)` would reserve one minute for it, so 49 briefs would each become a
+    feature and break the cast of equals (DK0405). The exact printed cost lives in the
+    ledger; this budget never prints.
     """
     if mode == "notice" or item.length is None or item.length.unit != "read":
         return 0
-    if mode == "preview":
-        return min(PREVIEW_MINUTES, item.length.value)
     return item.length.value

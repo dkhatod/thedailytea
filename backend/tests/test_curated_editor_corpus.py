@@ -27,7 +27,7 @@ from app.curated.contracts.rules import (
     check_block_needs,
     check_editorial_references,
 )
-from app.curated.editor import DEFAULT_PRESET, PRESETS, EditError, Edition, edit
+from app.curated.editor import DEFAULT_PRESET, PRESETS, EditError, Edition
 from app.curated.editor.constants import (
     LEAD_MINIMUM_MINUTES,
     RUNDOWN_ROWS,
@@ -37,6 +37,7 @@ from app.curated.editor.modes import minutes, printed_words
 from app.curated.editor.score import Verdict, score_day, score_verdicts
 from app.curated.facts import StoredVersion, build_facts
 from app.curated.styles import load_style
+from tests.curated_editor_fixtures import edit
 from tests.curated_fixture import load_editions, load_facts
 
 ROOT = Path(__file__).resolve().parents[2]

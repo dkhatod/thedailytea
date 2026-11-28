@@ -50,19 +50,6 @@ class LedgerNumber(CuratedModel):
         return format_minutes(self.value)
 
 
-def preview_words(item: ItemFacts, preview_paragraphs: int) -> int:
-    """Legacy opening count for v4 records only; no v5 cut reads it."""
-    if preview_paragraphs <= 0:
-        return 0
-    leading = 0
-    for block in item.body:
-        if block.kind != "paragraph":
-            break
-        leading += 1
-    count = max(1, min(preview_paragraphs, leading))
-    return sum(block.words or 0 for block in item.body[:count])
-
-
 class WordAtom(CuratedModel):
     """One printed word count and the role, kind and group that own it."""
 

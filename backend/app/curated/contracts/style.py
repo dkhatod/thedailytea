@@ -21,7 +21,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import Field, model_validator
 
-from .body_cut import HOUSE_RULE, CutRule
+from .body_cut import CutRule
 from .common import (
     BlockKind,
     CuratedModel,
@@ -585,13 +585,10 @@ class Style(CuratedModel):
     notices: Notices
     picture_stretch: list[PictureStretch] = Field(min_length=1)
     fit: Fit
-    #: The style's reading speed and preview opening, in words and paragraphs. The
-    #: ledger costs what these print; the fit search cannot change either number.
+    #: The style's reading speed and its one cut rule. The ledger costs what these
+    #: print; the fit search cannot change either number.
     words_per_minute: int = Field(default=238, ge=1)
-    body_cut: CutRule = Field(
-        default=HOUSE_RULE, description="The one style key that prices a cut."
-    )
-    preview_paragraphs: int = Field(default=3, ge=1, deprecated=True)
+    body_cut: CutRule = Field(description="The one style key that prices a cut.")
     labels: dict[str, str] = Field(
         default_factory=dict,
         description="The words the paper may print (page kit §4), `{n}` for a value.",

@@ -8,7 +8,9 @@ import these, which is why they live here and not inside one of them
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
+from typing import Any
 
+from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.common import SCHEMA_VERSION
 from app.curated.contracts.editorial import EditorialPlan, Preset
 from app.curated.contracts.facts import (
@@ -21,6 +23,7 @@ from app.curated.contracts.facts import (
     When,
 )
 from app.curated.editor import DEFAULT_PRESET, PRESETS, Edition, History
+from app.curated.editor import make_plan as _make_plan
 
 DAY = date(2026, 11, 15)
 WHEN = datetime(2026, 11, 15, 7, 0, tzinfo=UTC)
@@ -117,6 +120,16 @@ def edition(
         source_desks=source_desks,
         source_treatment=source_treatment or {},
     )
+
+
+def edit(edition: Edition, **kwargs: Any) -> EditorialPlan:
+    """The editor with the house style's cut rule; a test may still pass its own."""
+    kwargs.setdefault("cut_rule", HOUSE_RULE)
+    return _make_plan(edition, **kwargs)
+
+
+#: Tests that name the pass by its contract name use the same house-style entry.
+make_plan = edit
 
 
 def featured(plan: EditorialPlan) -> list[str]:

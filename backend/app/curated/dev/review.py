@@ -144,22 +144,6 @@ def build_fixture_bundles(
     }
 
 
-#: The preview comparison the owner ruled for the pair shoot: the Weekend sitting's own
-#: shape with `articles="preview"`, so every long read prints its opening paragraphs and
-#: stops. It is a separate family because an edition that prints previews is a different
-#: paper, not a frame of one.
-PREVIEW: Preset = PRESETS["Weekend"].model_copy(update={"articles": "preview"})
-
-#: The name and label the comparison carries: `<day>-refetched-desks-preview`, so the shoot
-#: rig asks for it by name instead of composing its own edition.
-PREVIEW_TAG = "-refetched-desks-preview"
-PREVIEW_LABEL = "Weekend-preview"
-#: The same refetched material and sitting, with full articles for the comparison.
-FULL: Preset = PRESETS["Weekend"].model_copy(update={"articles": "full"})
-FULL_TAG = "-refetched-desks-full"
-FULL_LABEL = "Weekend-full"
-
-
 @cache
 def _house_bundles() -> dict[str, dict[str, Any]]:
     """Every captured day's bundle at the house style, as the cache keeps them."""
@@ -192,9 +176,7 @@ def build_real_bundles(*, style: Style | None = None) -> dict[str, dict[str, Any
     Each day composes twice: as the legacy plan, and as desks (`<day>-desks`). A desk paper
     needs an explicit source mapping, and the station states an empty one, so the editor's own
     guess decides every desk: the station shows what a reader would get before he arranges his
-    desks (plan §8.0). Re-fetched days also compose as desks (`<day>-refetched-desks`) and
-    as the preview and full comparison families (`-refetched-desks-preview` and
-    `-refetched-desks-full`).
+    desks (plan §8.0). Re-fetched days also compose as desks (`<day>-refetched-desks`).
     """
     if not CORPUS.is_dir() and not REFETCHED.is_dir():
         return {}
@@ -573,32 +555,14 @@ def _real_days() -> Sequence[tuple[str, EditorialPlan, list[ItemFacts]]]:
 def real_day_plans() -> Sequence[tuple[str, EditorialPlan, list[ItemFacts]]]:
     """Every captured day the station composes, and every version of it.
 
-    The legacy plan of each day, its desk paper (`-desks`), the re-fetched days as desk
-    papers (`-refetched-desks`), and the re-fetched days again as the preview comparison
-    (`-refetched-desks-preview`) and full comparison (`-refetched-desks-full`). Re-fetching
-    replaces bodies, and article depth makes a different edition rather than another frame.
+    The legacy plan of each day, its desk paper (`-desks`), and the re-fetched days as desk
+    papers (`-refetched-desks`). Re-fetching replaces bodies, so it makes a different edition
+    rather than another frame.
     """
     return [
         *_corpus_plans(CORPUS, tag="", desks=False),
         *_corpus_plans(CORPUS, tag="-desks", desks=True),
         *_corpus_plans(REFETCHED, tag="-refetched-desks", desks=True),
-        # The preview pair's comparison, registered here so it reaches `review-index.json`:
-        # the bundle the shoot rig looks up by name. The r9 pair drew a 404 because a
-        # one-off script wrote this file and no command composed it.
-        *_corpus_plans(
-            REFETCHED,
-            tag=PREVIEW_TAG,
-            desks=True,
-            preset=PREVIEW,
-            label=PREVIEW_LABEL,
-        ),
-        *_corpus_plans(
-            REFETCHED,
-            tag=FULL_TAG,
-            desks=True,
-            preset=FULL,
-            label=FULL_LABEL,
-        ),
     ]
 
 

@@ -312,14 +312,14 @@ def test_a_notice_run_is_arranged_before_it_is_placed() -> None:
     assert all(len(section.features) in (1, 2) for section in notices)
 
 
-def test_the_mixed_stream_holds_short_articles_and_previews() -> None:
-    """§7.2: what is neither long enough to take a head nor a notice pours into one stream."""
+def test_the_mixed_stream_holds_short_full_articles() -> None:
+    """§7.2: a short full article pours into the mixed stream, and only once."""
     built = build("weekend")
     mixed = [section for section in built if section.name == "mixed"]
     assert mixed, [section.name for section in built]
     printed = [item for section in mixed for item in section.features]
     assert len(printed) == len(set(printed)), "an item pours into the mixed stream twice"
-    assert len(printed) >= 2, printed
+    assert printed, printed
 
 
 def _items(section: Section) -> list[Any]:

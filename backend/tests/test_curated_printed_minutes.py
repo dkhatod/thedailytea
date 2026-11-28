@@ -12,12 +12,11 @@ from app.curated.contracts.editorial import format_minutes, spelled_extent, spel
 from app.curated.critic import check
 from app.curated.critic.rules.base import Context
 from app.curated.critic.rules.minute import decimal_minute, spelled_minute
-from app.curated.editor import make_plan
 from app.curated.flow.furniture.words import sitting_words
 from app.curated.flow.keyed import Keyed
 from app.curated.styles import load_style
 from app.services.curated_compose import compose_plans
-from tests.curated_editor_fixtures import edition, facts
+from tests.curated_editor_fixtures import edition, facts, make_plan
 from tests.test_curated_critic_fixture import page as page_of
 from tests.test_curated_critic_fixture import text
 

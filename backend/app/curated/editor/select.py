@@ -17,7 +17,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 
-from app.curated.contracts.body_cut import HOUSE_RULE, CutRule
+from app.curated.contracts.body_cut import CutRule
 from app.curated.contracts.common import Mode, Reason
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.form import form_of
@@ -81,7 +81,7 @@ def select(
     penalties: Mapping[str, int] | None = None,
     coverage: Mapping[str, int] | None = None,
     cadence: Mapping[str, int] | None = None,
-    cut_rule: CutRule = HOUSE_RULE,
+    cut_rule: CutRule,
 ) -> list[Placement]:
     """The features, in the order the selector picked them, each with its weight.
 
@@ -162,7 +162,7 @@ def _one_brief(
     *,
     coverage: Mapping[str, int] | None = None,
     cadence: Mapping[str, int] | None = None,
-    cut_rule: CutRule = HOUSE_RULE,
+    cut_rule: CutRule,
 ) -> list[Placement]:
     """The one feature a day of briefs still gets: its longest item, printed small.
 

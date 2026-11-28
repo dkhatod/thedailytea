@@ -32,7 +32,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.curated.contracts.body_cut import HOUSE_RULE, CutRule
+from app.curated.contracts.body_cut import CutRule
 from app.curated.contracts.common import SCHEMA_VERSION
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
@@ -46,6 +46,7 @@ from app.curated.editor import (
     EditError,
     Edition,
     History,
+    PreviewPresetRefused,
     edit,
 )
 from app.curated.errors import Refusal
@@ -162,6 +163,8 @@ def _error_code(error: Exception) -> str:
         return "flow"
     if isinstance(error, FactsError):
         return "facts"
+    if isinstance(error, PreviewPresetRefused):
+        return error.code
     if isinstance(error, EditError):
         return "edit"
     if isinstance(error, Refusal):
@@ -477,7 +480,6 @@ class CuratedComposeService:
             sources=sources,
             capped=capped_counts,
             words_per_minute=style.words_per_minute,
-            preview_paragraphs=style.preview_paragraphs,
             cut_rule=style.body_cut,
         )
         return CuratedRun(
@@ -547,8 +549,7 @@ class CuratedComposeService:
         sources: Sequence[Source],
         capped: Mapping[str, int] | None = None,
         words_per_minute: int = 238,
-        preview_paragraphs: int = 3,
-        cut_rule: CutRule | None = None,
+        cut_rule: CutRule,
     ) -> EditorialPlan:
         """This cut's editorial plan: the default preset, no favourites, a week's history.
 
@@ -579,6 +580,5 @@ class CuratedComposeService:
                     },
                 ),
                 words_per_minute=words_per_minute,
-                preview_paragraphs=preview_paragraphs,
-                cut_rule=cut_rule or HOUSE_RULE,
+                cut_rule=cut_rule,
             )

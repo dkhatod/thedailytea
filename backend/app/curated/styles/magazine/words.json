@@ -202,6 +202,7 @@
     "cut.label_mismatch": {"says": "The label minutes disagree with the body atoms this frame printed.", "control": "Articles"},
     "cut.teaser": {"says": "This cut prints fewer words than the edited window allows, or ends after one paragraph.", "control": "Articles"},
     "cut.no_record": {"says": "The frame printed a cut body without a PrintedBody record.", "control": "Articles"},
+    "limit.preset.preview": {"says": "A current edition cannot use the retired preview setting.", "control": "Articles"},
     "duplicate": {
       "says": "{count} of these stories suited another desk too. The paper prints each once.",
       "control": "Desks"

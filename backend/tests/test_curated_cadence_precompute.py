@@ -16,15 +16,16 @@ from datetime import timedelta
 
 import pytest
 
+from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.common import JsonScalar
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
-from app.curated.editor import edit, signals
 from app.curated.editor import plan as editor_plan
 from app.curated.editor import select as editor_select
+from app.curated.editor import signals
 from app.curated.editor.select import select
 from app.curated.editor.signals import score
-from tests.curated_editor_fixtures import WHEN, edition, facts
+from tests.curated_editor_fixtures import WHEN, edit, edition, facts
 
 #: The plan of `_pool()` before cadence was precomputed. Any change to points,
 #: reason kind/code/params, ordering keys or outputs changes this digest.
@@ -156,7 +157,7 @@ def test_select_forwards_the_table_to_its_scores(monkeypatch) -> None:
         pytest.fail(f"select scanned {len(scanned)} items despite being given a table")
 
     monkeypatch.setattr(editor_select, "pool_cadence", forbidden)
-    placed = select(edition(*pool), cadence={"src1": 30})
+    placed = select(edition(*pool), cadence={"src1": 30}, cut_rule=HOUSE_RULE)
     assert placed
     assert any(reason.code == "rarity" for reason in placed[0].reasons)
     assert next(r for r in placed[0].reasons if r.code == "rarity").params == {

@@ -14,7 +14,7 @@ from app.curated.contracts.facts import BodyBlock
 from app.curated.editor import PRESETS
 from app.curated.styles import load_style
 from app.services.curated_compose import compose_plans
-from tests.curated_editor_fixtures import edition, facts
+from tests.curated_editor_fixtures import edition, facts, make_plan
 
 ITEM = facts("fit-i1", minutes=12, words=714, source="fit-src", outlet="Fit Notes").model_copy(
     update={"body": [BodyBlock(kind="paragraph", text="word " * 119, words=119) for _ in range(6)]}
@@ -23,7 +23,6 @@ SHORT = facts("fit-i2", minutes=2, words=120, source="fit-src", outlet="Fit Note
 
 
 def _plan():
-    from app.curated.editor import make_plan
 
     preset = PRESETS["Morning tea"]
     return make_plan(edition(ITEM, SHORT, preset=preset, source_desks={"fit-src": "news"}))

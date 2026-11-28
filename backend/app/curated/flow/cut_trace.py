@@ -16,11 +16,14 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan, LedgerNumber
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.minutes import (
+    WordAtom,
     floor_quarter,
+    printed_atom_words,
     printed_words_by_item,
     reading_minutes,
 )
 from app.curated.contracts.style import Style
+from app.curated.facts.breaks import state_breaks
 
 from .errors import FlowError
 
@@ -47,11 +50,35 @@ def identity(
     )
 
 
+def prefix_words(cut: BodyCut, end_block: int) -> int:
+    """The one body counter over the prefix a frame may actually print."""
+    editor_end = cut.end_block or end_block
+    end_block = min(end_block, editor_end)
+    if end_block == editor_end:
+        return cut.body_words
+    if end_block not in cut.block_indices:
+        raise FlowError(f"layout.cut.no_fit: {end_block} is not in the edited cut")
+    stop = cut.block_indices.index(end_block) + 1
+    atoms = [
+        WordAtom(
+            words=block.words or 0,
+            role="body",
+            block_kind=block.kind,
+            group_id=f"body:{index}",
+        )
+        for block, index in zip(
+            cut.blocks[:stop], cut.block_indices[:stop], strict=True
+        )
+    ]
+    return printed_atom_words(atoms, body_only=True)
+
+
 def numbers(
     plan: EditorialPlan,
     facts: Mapping[str, ItemFacts],
     style: Style,
     frame_id: str,
+    cut_ends: Mapping[str, int] | None = None,
 ) -> dict[str, LedgerNumber]:
     """The two keyed figures each edited cut in this frame may print."""
     out: dict[str, LedgerNumber] = {}
@@ -60,8 +87,10 @@ def numbers(
         if cut is None or cut.kind != "at_break":
             continue
         key = identity(plan, facts, style.body_cut, feature.item_id, cut, frame_id)
+        end = cut_ends.get(feature.item_id, cut.end_block or 0) if cut_ends else cut.end_block or 0
+        body_words = prefix_words(cut, end)
         for suffix, value in (
-            ("printed", floor_quarter(cut.body_words / style.words_per_minute)),
+            ("printed", floor_quarter(body_words / style.words_per_minute)),
             ("total", float(reading_minutes(cut.total_words) or 0)),
         ):
             number = LedgerNumber(
@@ -76,10 +105,18 @@ def numbers(
 
 
 def bind_numbers(
-    plan: EditorialPlan, facts: Mapping[str, ItemFacts], style: Style, frame_id: str
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    style: Style,
+    frame_id: str,
+    cut_ends: Mapping[str, int] | None = None,
 ) -> EditorialPlan:
-    """Put the frame's cut figures in the ledger before any label is built."""
-    found = numbers(plan, facts, style, frame_id)
+    """Put the frame's cut figures in the ledger before any label is built.
+
+    A re-compose prices the prefix it will print, so no pass states a figure left over
+    from a cut the frame no longer prints.
+    """
+    found = numbers(plan, facts, style, frame_id, cut_ends=cut_ends)
     if not found or not plan.ledger.numbers:
         return plan
     ledger = plan.ledger.model_copy(update={"numbers": {**plan.ledger.numbers, **found}})
@@ -106,6 +143,32 @@ def record(
     key = identity(plan, facts, style.body_cut, feature_id, cut, frame_id)
     printed = plan.ledger.numbers[f"item.{feature_id}.cut.{key}.printed"]
     total = plan.ledger.numbers[f"item.{feature_id}.cut.{key}.total"]
+    editor_end = cut.end_block or end_block
+    if end_block < editor_end:
+        legal = [
+            break_
+            for break_ in state_breaks(
+                facts[feature_id].body, words_per_minute=style.words_per_minute
+            )
+            if break_.after_block == end_block
+        ]
+        if not legal:
+            raise FlowError(f"cut.at_non_break: frame ended at {end_block}, not a scored break")
+        break_at = legal[0]
+        reason = Reason(
+            kind="layout",
+            code="layout.cut.shortened",
+            params={
+                "from_break": editor_end,
+                "to_break": end_block,
+                "from_words": cut.body_words,
+                "to_words": body_words,
+                "frame_id": frame_id,
+                "cut_id": key,
+            },
+        )
+    else:
+        break_at = cut.break_at
     return PrintedBody(
         edition_id=plan.edition_id,
         frame_id=frame_id,
@@ -114,7 +177,7 @@ def record(
         cut_id=key,
         cut=cut,
         end_block=end_block,
-        break_at=cut.break_at if end_block == cut.end_block else None,
+        break_at=break_at,
         printed_words=printed_words,
         body_words=body_words,
         printed_minutes=printed.value,
@@ -158,6 +221,70 @@ class Ratchet:
         """Every legal break at or before the current cap, in body order."""
         ceiling = self.cap if upto is None else min(upto, self.cap)
         return tuple(break_ for break_ in self.breaks if break_ <= ceiling)
+
+
+def legal_ends(
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    style: Style,
+    feature_id: str,
+) -> tuple[int, ...]:
+    """The legal breaks an edited cut may end at, in body order."""
+    cut = next(item.cut for item in plan.features if item.item_id == feature_id)
+    if cut is None or cut.kind != "at_break" or cut.end_block is None:
+        return ()
+    return tuple(
+        break_.after_block
+        for break_ in state_breaks(facts[feature_id].body, words_per_minute=style.words_per_minute)
+        if break_.after_block <= cut.end_block
+    )
+
+
+def pass_bound(
+    plan: EditorialPlan, facts: Mapping[str, ItemFacts], style: Style
+) -> int:
+    """Re-composes a ratchet may need: one per legal end, plus the first paper."""
+    ends = [
+        len(legal_ends(plan, facts, style, feature.item_id))
+        for feature in plan.features
+        if feature.cut is not None and feature.cut.kind == "at_break"
+    ]
+    return max(ends, default=1)
+
+
+def lower_caps(
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    style: Style,
+    caps: Mapping[str, int],
+    bodies: Mapping[str, PrintedBody],
+) -> dict[str, int]:
+    """Move each conflicting cut to the next earlier legal break; never later.
+
+    A cut whose cap cannot move leaves the ratchet's finite set, so the caller must
+    refuse with `layout.cut.no_fit` instead of re-composing the same paper for ever.
+    """
+    out = dict(caps)
+    for item_id in bodies:
+        breaks = legal_ends(plan, facts, style, item_id)
+        if not breaks:
+            continue
+        feature = next(item for item in plan.features if item.item_id == item_id)
+        editor_end = (
+            feature.cut.end_block if feature.cut is not None else None
+        ) or bodies[item_id].end_block
+        cap = out.get(item_id, editor_end)
+        ratchet = Ratchet(breaks, cap)
+        earlier = [end for end in ratchet.legal_ends() if end < cap]
+        if not earlier:
+            raise FlowError(
+                f"layout.cut.no_fit: cap {cap}, attempted end {bodies[item_id].end_block}"
+            )
+        lowered = ratchet.try_end(max(earlier))
+        out[item_id] = lowered.cap
+    if out == dict(caps):
+        raise FlowError("layout.cut.no_fit: no earlier legal break remains")
+    return out
 
 
 def records(

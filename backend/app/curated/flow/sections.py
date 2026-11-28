@@ -98,6 +98,7 @@ def build(
     templates: Mapping[str, str] | None = None,
     crowns: Mapping[int, str] | None = None,
     drawn: set[str] | None = None,
+    cut_ends: Mapping[str, int] | None = None,
 ) -> list[Section]:
     """The edition's sections, in the reading order the editorial plan gives.
 
@@ -123,6 +124,7 @@ def build(
         templates=dict(templates or {}),
         crowns=dict(crowns or {}),
         drawn=set(drawn or ()),
+        cut_ends=dict(cut_ends or {}),
     )
     state.notices = Notices(
         style=style,
@@ -424,7 +426,11 @@ def _stream_of(
                 state.scale,
                 state.drawn,
                 pull=pull if repeats else None,
-                end_block=cut.end_block if cut is not None else None,
+                end_block=(
+                    min(cut.end_block, state.cut_ends.get(feature.item_id, cut.end_block))
+                    if cut is not None and cut.end_block is not None
+                    else None
+                ),
             )
         )
         if tailed:

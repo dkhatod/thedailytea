@@ -120,7 +120,7 @@ COMING_UP_KINDS: tuple[ItemKind, ...] = ("upcoming",)
 #: Weekend as the default for now (plan §8.0), so a new reader gets a good paper
 #: without touching a setting.
 PRESETS: Mapping[str, Preset] = {
-    "Morning tea": Preset(time="short", lean="catch up", articles="preview", medium="screen"),
+    "Morning tea": Preset(time="short", lean="catch up", articles="auto", medium="screen"),
     "Weekend": Preset(time="long", lean="read", articles="auto", medium="screen"),
     "Print": Preset(time="long", lean="read", articles="full", medium="print"),
 }

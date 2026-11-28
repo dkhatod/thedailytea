@@ -19,14 +19,13 @@ from app.curated.contracts.editorial import AlsoLine, EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.critic.rules.base import Context
 from app.curated.critic.rules.membership import once, printed
-from app.curated.editor import edit
 from app.curated.editor import stories as story_rules
 from app.curated.editor.dedup import without_repeats
 from app.curated.editor.stories import Story
 from app.curated.editor.story_assembly import PreparedStories
 from app.curated.flow import compose
 from app.curated.styles import load_style
-from tests.curated_editor_fixtures import WHEN, edition, facts
+from tests.curated_editor_fixtures import WHEN, edit, edition, facts
 
 ROOT = Path(__file__).resolve().parents[2]
 CORPUS = ROOT / "harness-local" / "corpus" / "real"

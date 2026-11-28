@@ -11,7 +11,6 @@ import pytest
 
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
-from app.curated.editor import make_plan
 from app.curated.editor.ledger import (
     printed_minutes,
     room_shares,
@@ -19,7 +18,7 @@ from app.curated.editor.ledger import (
 )
 from app.curated.styles import load_style
 from app.services.curated_compose import compose_plans
-from tests.curated_editor_fixtures import edition, facts
+from tests.curated_editor_fixtures import edition, facts, make_plan
 
 
 def test_printed_words_cost_their_reading_time_with_a_quarter_minute_floor() -> None:

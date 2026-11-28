@@ -354,60 +354,6 @@ def test_the_command_writes_both_kinds_where_it_says(tmp_path: Path) -> None:
         assert document["kind"] == entry
 
 
-def test_the_preview_pair_shoots_a_registered_bundle() -> None:
-    """The owner's preview comparison is in the list, so the shoot rig finds it by name.
-
-    The r9 preview pair drew a 404 screen: a one-off script had written
-    `live-2026-11-16-refetched-desks-preview.json` into the bundle directory, but the
-    command never composed that edition, so `review-index.json` named it nowhere and the
-    rig's URL reached no edition. The comparison itself is the owner's ruling: the Weekend
-    sitting's own shape with `articles="preview"`, so every long read prints its opening
-    paragraphs and stops.
-    """
-    bundles = build_real_bundles()
-    if not bundles:
-        pytest.skip("the private corpus is not in this clone")
-    name = "live-2026-11-16-refetched-desks-preview"
-    assert name in bundles, sorted(bundles)
-    bundle = bundles[name]
-    assert bundle["label"] == "Weekend-preview"
-    assert bundle["inputs"]["preset"] == {
-        "time": "long",
-        "lean": "read",
-        "articles": "preview",
-        "medium": "screen",
-    }
-    assert name in {entry["edition_id"] for entry in index_of(bundles)["editions"]}
-    for frame in bundle["frames"]:
-        assert frame["refusal"] is None, frame["refusal"]
-        assert frame["plan"]["pages"], "the preview pair draws real pages, never a 404"
-
-
-def test_preview_and_full_shoot_use_the_same_refetched_sitting(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The comparison changes article depth, not the corpus or other settings."""
-    calls: dict[str, tuple[Path, bool, Any, str | None]] = {}
-
-    def capture(
-        directory: Path, *, tag: str, desks: bool, preset: Any = None, label: str | None = None
-    ) -> list:
-        calls[tag] = (directory, desks, preset, label)
-        return []
-
-    monkeypatch.setattr(review, "_corpus_plans", capture)
-    review.real_day_plans()
-    preview = calls["-refetched-desks-preview"]
-    full = calls["-refetched-desks-full"]
-    assert preview[0] == full[0] == review.REFETCHED
-    assert preview[1] is full[1] is True
-    assert preview[2].articles == "preview"
-    assert full[2].articles == "full"
-    assert preview[2].model_dump(exclude={"articles"}) == full[2].model_dump(exclude={"articles"})
-    assert preview[3] == "Weekend-preview"
-    assert full[3] == "Weekend-full"
-
-
 def test_nothing_the_station_writes_is_tracked() -> None:
     """Private sources' text is in these bundles: the directory is outside git."""
     assert BUNDLES == ROOT / "harness-local" / "review"

@@ -35,14 +35,13 @@ from app.curated.contracts.editorial import (
 )
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.minutes import largest_remainder as largest_remainder
-from app.curated.editor.modes import minutes, preview_words, printed_cost, printed_words
+from app.curated.editor.modes import minutes, printed_cost, printed_words
 
 __all__ = [
     "MIN_PRINTED_MINUTES",
     "EditionLedger",
     "build",
     "day_factor",
-    "preview_words",
     "printed_cost",
     "printed_extent",
     "printed_minutes",
@@ -189,7 +188,6 @@ def printed_extent(
     pool: Sequence[ItemFacts],
     printed: Mapping[str, Mode],
     words_per_minute: int,
-    preview_paragraphs: int,
     cuts: Mapping[str, object] | None = None,
 ) -> tuple[dict[str, int], float]:
     """Price the words the paper puts in the reader's hand, once, for the whole edition.
@@ -225,7 +223,6 @@ def build(
     left: Mapping[str, Sequence[str]],
     extent: Extent,
     counts: Mapping[str, int],
-    preview_paragraphs: int,
     printed: Mapping[str, Mode] | None = None,
     cuts: Mapping[str, object] | None = None,
     watch: float = 0,
@@ -241,9 +238,7 @@ def build(
     # The modes map names features only. When the caller names every item the paper
     # prints (features, rows and briefs), that map is the one owner of printed words.
     printed = printed if printed is not None else modes
-    words_by_id, _estimate = printed_extent(
-        pool, printed, words_per_minute, preview_paragraphs, cuts=cuts
-    )
+    words_by_id, _estimate = printed_extent(pool, printed, words_per_minute, cuts=cuts)
 
     def put(
         key: str,

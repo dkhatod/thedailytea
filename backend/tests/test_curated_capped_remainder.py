@@ -2,7 +2,7 @@
 
 from dataclasses import replace
 
-from app.curated.editor import edit
+from tests.curated_editor_fixtures import edit
 from tests.test_curated_editor import edition, facts
 
 

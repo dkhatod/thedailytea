@@ -19,7 +19,6 @@ import pytest
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import LedgerNumber
-from app.curated.editor import edit
 from app.curated.flow import cuts_for
 from app.curated.flow.furniture.contents import contents_pages
 from app.curated.flow.furniture.desk_contents import ROOM_WHY, why
@@ -28,7 +27,7 @@ from app.curated.flow.furniture.page import render
 from app.curated.flow.furniture.words import count, edition_words, sitting_words
 from app.curated.flow.keyed import Keyed
 from app.curated.styles import load_style
-from tests.curated_editor_fixtures import edition, facts
+from tests.curated_editor_fixtures import edit, edition, facts
 
 STYLE = load_style()
 CUTS = cuts_for(STYLE)

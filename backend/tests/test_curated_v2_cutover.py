@@ -3,6 +3,7 @@ from datetime import date
 import pytest
 from pydantic import ValidationError
 
+from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.facts import ItemFacts
 from app.curated.editor.plan import make_plan
 from app.curated.editor.types import Edition
@@ -34,7 +35,7 @@ def test_editor_rejects_v1_pool_without_interpreting_facts_version():
     item = version(next(iter(load_facts().values())), "1")
     edition = Edition("e", date(2026, 1, 1), [item], "reader", "arbitrary")
     with pytest.raises(ValueError, match="version"):
-        make_plan(edition)
+        make_plan(edition, cut_rule=HOUSE_RULE)
 
 
 def test_flow_rejects_each_v1_input_before_drawing():

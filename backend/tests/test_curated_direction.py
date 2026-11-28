@@ -16,7 +16,6 @@ from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import ArtDirection, ArtMove, Feature
 from app.curated.contracts.facts import BodyBlock, ItemFacts, Picture
 from app.curated.contracts.style import Style
-from app.curated.editor import edit
 from app.curated.editor.direction import (
     ART_ORDER,
     PLATE_ASPECT,
@@ -29,7 +28,7 @@ from app.curated.editor.direction import (
 )
 from app.curated.styles import load_style
 from app.services.curated_compose import compose_plans, stored_plans
-from tests.curated_editor_fixtures import edition, facts
+from tests.curated_editor_fixtures import edit, edition, facts
 from tests.curated_fixture import load_editions, load_facts
 
 

@@ -15,8 +15,8 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from app.curated.editor import PRESETS, History, edit
-from tests.curated_editor_fixtures import DAY, WHEN, edition, facts, featured
+from app.curated.editor import PRESETS, History
+from tests.curated_editor_fixtures import DAY, WHEN, edit, edition, facts, featured
 
 
 def test_an_impossible_length_is_never_featured_or_led() -> None:

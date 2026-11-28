@@ -18,10 +18,12 @@ from __future__ import annotations
 from dataclasses import replace
 from datetime import timedelta
 
+from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.common import JsonScalar
-from app.curated.editor import PRESETS, edit
+from app.curated.editor import PRESETS
 from app.curated.editor.select import _best, select
 from app.curated.editor.signals import score
+from tests.curated_editor_fixtures import edit
 
 from .curated_editor_fixtures import WHEN, edition, facts
 
@@ -165,7 +167,10 @@ def test_an_equal_reading_tie_prefers_the_substantial_piece() -> None:
         facts("crumb", minutes=4),
         facts("piece", minutes=8, source="src2", creator="Bea"),
     ]
-    assert [placement.item.item_id for placement in select(edition(*pool))] == [
+    assert [
+        placement.item.item_id
+        for placement in select(edition(*pool), cut_rule=HOUSE_RULE)
+    ] == [
         "piece",
         "crumb",
     ]
@@ -177,7 +182,10 @@ def test_notices_keep_their_own_tie_break() -> None:
         facts("long", kind="video", minutes=9),
         facts("short", kind="video", minutes=3, source="src2", creator="Bea"),
     ]
-    assert [placement.item.item_id for placement in select(edition(*pool))] == [
+    assert [
+        placement.item.item_id
+        for placement in select(edition(*pool), cut_rule=HOUSE_RULE)
+    ] == [
         "short",
         "long",
     ]

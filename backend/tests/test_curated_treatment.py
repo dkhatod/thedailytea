@@ -22,11 +22,11 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.curated.contracts.editorial import EditorialPlan, Preset
-from app.curated.editor import PRESETS, edit
+from app.curated.editor import PRESETS
 from app.repositories.editions import EditionReadRepo
 from app.services import curated_compose
 from tests.compose_fixtures import link_source, seed_profile, seed_source
-from tests.curated_editor_fixtures import WHEN, edition, facts, featured
+from tests.curated_editor_fixtures import WHEN, edit, edition, facts, featured
 from tests.support import make_user
 from tests.test_curated_compose_db import compose, paper
 

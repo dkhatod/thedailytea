@@ -23,7 +23,7 @@ from .constants import (
     SITTING_MINUTES,
 )
 from .plan import make_plan
-from .types import EditError, Edition, History, Placement, Printed
+from .types import EditError, Edition, History, Placement, PreviewPresetRefused, Printed
 
 #: The editor pass, as one call.
 edit = make_plan
@@ -39,6 +39,7 @@ __all__ = [
     "Edition",
     "History",
     "Placement",
+    "PreviewPresetRefused",
     "Printed",
     "edit",
     "make_plan",

@@ -6,12 +6,12 @@ import pytest
 
 from app.curated.contracts.editorial import ArtDirection, ArtMove, Reason
 from app.curated.contracts.facts import BodyBlock
-from app.curated.editor import PRESETS, edit
+from app.curated.editor import PRESETS
 from app.curated.flow.book import cuts_for
 from app.curated.flow.furniture.breather import SECTION, breather, with_rest
 from app.curated.flow.section_types import Section
 from app.curated.styles import load_style
-from tests.curated_editor_fixtures import edition, facts
+from tests.curated_editor_fixtures import edit, edition, facts
 
 FULL = PRESETS["Print"]
 ON = ArtMove(

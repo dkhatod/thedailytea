@@ -24,7 +24,6 @@ from app.curated.editor import (
     EditError,
     History,
     Printed,
-    edit,
 )
 from app.curated.editor.constants import (
     LEAD_MINIMUM_MINUTES,
@@ -35,7 +34,7 @@ from app.curated.editor.modes import mode_of, ways_in
 from app.curated.editor.order import rundown
 from app.curated.editor.score import score_verdicts
 from app.curated.editor.signals import score
-from tests.curated_editor_fixtures import DAY, WHEN, edition, facts, featured
+from tests.curated_editor_fixtures import DAY, WHEN, edit, edition, facts, featured
 
 # --- The selector (design §7.2) ------------------------------------------------
 

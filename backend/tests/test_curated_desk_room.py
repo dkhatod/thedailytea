@@ -21,9 +21,9 @@ from datetime import timedelta
 
 import pytest
 
-from app.curated.editor import PRESETS, edit
+from app.curated.editor import PRESETS
 from app.curated.editor.constants import BRIEFS_PER_DESK, SITTING_MINUTES
-from tests.curated_editor_fixtures import WHEN, edition, facts
+from tests.curated_editor_fixtures import WHEN, edit, edition, facts
 
 #: The share of the sitting one desk may take, unless it holds the lead (§14.4 step 4).
 DESK_CAP = 3 / 5

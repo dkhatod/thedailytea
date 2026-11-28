@@ -27,12 +27,13 @@ from app.curated.contracts.facts import BodyBlock, Creator, ItemFacts
 from app.curated.contracts.minutes import floor_quarter, printed_words_by_item
 from app.curated.contracts.page_plan import Page
 from app.curated.dev.review import CORPUS, real_day_plans
-from app.curated.editor import Edition, edit
+from app.curated.editor import Edition
 from app.curated.flow.book import compose, cuts_for
 from app.curated.flow.furniture.cover import cover_page
 from app.curated.flow.furniture.covers import choose_cover
 from app.curated.flow.furniture.covers import lead_family as lead_family_for
 from app.curated.styles import load_style
+from tests.curated_editor_fixtures import edit
 from tests.test_curated_critic_fixture import editorial_of, facts_of
 
 

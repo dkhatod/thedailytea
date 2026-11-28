@@ -16,6 +16,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.curated.contracts import page_plan
+from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.common import SCHEMA_VERSION, FitCode, Reason
 from app.curated.contracts.editorial import (
     Counts,
@@ -221,6 +222,7 @@ def magazine_style() -> Style:
         fonts={"Newsreader": Font(file="newsreader-regular.woff2", metrics_id="newsreader-400")},
         types={"body": TypeSpec(cut="Newsreader", size_px=15, line_px=24)},
         tokens=Tokens(colours={"ink": "#1b221f"}, spacing_px=[6, 12, 24, 48]),
+        body_cut=HOUSE_RULE,
         blocks={
             "article-head": Block(
                 needs=["title", "creator", "body"],

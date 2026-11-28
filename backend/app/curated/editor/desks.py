@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 
-from app.curated.contracts.body_cut import HOUSE_RULE, CutRule
+from app.curated.contracts.body_cut import CutRule
 from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import ItemFacts
 
@@ -12,7 +12,7 @@ DESK_IDS = ("news", "local", "watching", "listening", "long_reads", "more")
 def desk_for(
     item: ItemFacts,
     source_desks: Mapping[str, str | None],
-    cut_rule: CutRule = HOUSE_RULE,
+    cut_rule: CutRule,
 ) -> tuple[str, Reason]:
     """Return the item's desk and the rule that chose it."""
     stated = source_desks.get(item.source_id)

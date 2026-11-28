@@ -18,7 +18,7 @@ from typing import Annotated, Literal, Self
 from pydantic import Field, model_validator
 
 from .body_cut import BodyCut
-from .common import CuratedModel, JsonScalar, Mode, Reason, SchemaVersion
+from .common import SCHEMA_VERSION, CuratedModel, JsonScalar, Mode, Reason, SchemaVersion
 from .minutes import MIN_PRINTED_MINUTES as MIN_PRINTED_MINUTES
 from .minutes import QUARTER_GLYPHS as QUARTER_GLYPHS
 
@@ -544,6 +544,11 @@ class EditorialPlan(CuratedModel):
             no_fit = reason.kind == "room" and reason.code == "room.cut_no_fit"
             if reason.kind != "limit" and not refused_lead and not no_fit:
                 raise ValueError("a rundown reason is a limit the engine could not pass")
+        if self.schema_version == SCHEMA_VERSION and (
+            self.inputs.preset.articles == "preview"
+            or any(feature.mode == "preview" for feature in self.features)
+        ):
+            raise ValueError("a schema-5 plan has no preview")
         self._ledger_agrees(feature_ids, rows)
         sources = [(entry.desk_id, entry.source_id) for entry in self.rundown_more]
         if len(sources) != len(set(sources)):

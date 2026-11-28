@@ -7,26 +7,36 @@ fixture records its source hash and item ids; no private corpus is needed to run
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
 from app.curated.contracts import minutes as contract_minutes
 from app.curated.contracts import style as contract_style
 from app.curated.contracts.body_cut import HOUSE_RULE
-from app.curated.contracts.editorial import Ledger, LedgerNumber
+from app.curated.contracts.common import SCHEMA_VERSION
+from app.curated.contracts.editorial import EditorialPlan, Ledger, LedgerNumber, Preset
 from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.page_plan import Page, Primitive
 from app.curated.facts import StoredVersion, build_facts
 from app.curated.facts.breaks import state_breaks
+from app.curated.flow import book as flow_book
+from app.curated.flow import cut_trace
+from app.curated.flow.plan import page_plan
+from app.services.curated_compose import CuratedFailure
+from tests.curated_editor_fixtures import edit, make_plan
 
 FIXTURE = Path(__file__).parent / "fixtures" / "body_cut" / "corpus.json"
 CUT_CODES = (
     "cut.full", "cut.at_break", "room.medium_no_sitting", "limit.cut.no_break",
     "limit.cut.length_untrusted", "limit.cut.no_full_text", "layout.cut.shortened",
     "layout.cut.no_fit", "cut.at_non_break", "cut.two_authors", "cut.label_mismatch",
-    "cut.teaser", "cut.no_record",
+    "cut.teaser", "cut.no_record", "limit.preset.preview",
 )
 
 
@@ -146,7 +156,6 @@ def test_primitives_carry_the_block_kind_the_counter_needs() -> None:
 
 def test_no_fit_demotes_a_long_feature_to_a_row(twins: dict[str, ItemFacts]) -> None:
     """A long feature that cannot fit becomes a row with room.cut_no_fit; the day still prints."""
-    from app.curated.editor import make_plan
     from tests.curated_editor_fixtures import edition
 
     plan = make_plan(
@@ -161,6 +170,90 @@ def test_no_fit_demotes_a_long_feature_to_a_row(twins: dict[str, ItemFacts]) -> 
 
 
 # --- Acceptance conditions 4 and the R5 falsifier -------------------------------
+
+
+def test_book_lowers_the_cap_on_a_fit_conflict(
+    twins: dict[str, ItemFacts], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A fingerprint conflict moves the frame end to the next earlier legal break.
+
+    The renderer is the only stub: the cut, facts, legal breaks, ledger, records and
+    settle loop are the product's. The stub alternates ends the way R5's fit does, so a
+    book that only re-runs at the same end must refuse instead of lowering its cap.
+    """
+    from app.curated.styles import load_style
+    from tests.curated_editor_fixtures import edition
+
+    item = twins["16"]
+    plan = make_plan(edition(item), cut_rule=HOUSE_RULE)  # type: ignore[arg-type]
+    assert plan.lead == item.item_id
+    cut = next(feature.cut for feature in plan.features if feature.item_id == item.item_id)
+    assert cut is not None and cut.kind == "at_break" and cut.end_block is not None
+    earlier = max(
+        break_.after_block
+        for break_ in state_breaks(item.body, words_per_minute=238)
+        if break_.after_block < cut.end_block
+    )
+
+    style = load_style()
+    seen: list[int] = []
+    seen_caps: list[int] = []
+
+    def fake_compose_at(
+        style: contract_style.Style,
+        editorial: EditorialPlan,
+        facts: Mapping[str, ItemFacts],
+        tables: Mapping[str, Any],
+        frame_: contract_style.Frame,
+        step: float,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Any:
+        # The first pass prints the editor's end, the second an earlier break. A ratchet
+        # must hold that earlier end on every later pass, even when room comes back.
+        alternate = cut.end_block if len(seen) % 2 == 0 else earlier
+        cap = (kwargs.get("cut_ends") or {}).get(item.item_id, cut.end_block)
+        seen_caps.append(cap)
+        end = min(alternate, cap)
+        seen.append(end)
+        bound = cut_trace.bind_numbers(
+            plan, {item.item_id: item}, style, frame_.frame_id
+        )
+        page = Page(
+            n=1,
+            role="body",
+            slack_px=0,
+            primitives=[
+                Primitive(
+                    type="text", x_px=0, y_px=0, w_px=100, h_px=20,
+                    role="body", kind="paragraph", cut="body", group_id=f"body:{end}",
+                    item_id=item.item_id, block_index=end,
+                    lines=[{"text": "word", "width_px": 20}],
+                )
+            ],
+        )
+        composed = page_plan(
+            style, frame_, [page], flow_book._edition(bound, style), bound.ledger
+        )
+        composed = composed.model_copy(
+            update={
+                "printed_bodies": cut_trace.records(
+                    bound, {item.item_id: item}, style, frame_.frame_id, composed.pages
+                )
+            }
+        )
+        return composed.model_copy(update={"scale_step": step})
+
+    monkeypatch.setattr(flow_book, "_compose_at", fake_compose_at)
+    winner = flow_book.compose(
+        style=style, plan=plan, facts={item.item_id: item}, frame_id="a4"
+    )
+    body = winner.printed_bodies[item.item_id]
+    assert body.end_block == earlier
+    assert body.reason.code == "layout.cut.shortened"
+    assert body.reason.params["from_break"] == cut.end_block
+    assert seen_caps == sorted(seen_caps, reverse=True), seen_caps
+    assert earlier in seen and max(seen_caps) == cut.end_block
 
 
 def test_the_ratchet_refuses_the_alternating_frame_sequence() -> None:
@@ -242,6 +335,39 @@ def test_tail_numbers_come_from_printed_body_not_text() -> None:
     assert [number.key for number in got.numbers] == [printed.key, total.key]
 
 
+# --- Acceptance condition 3: the v5 input gate ---------------------------------
+
+
+def test_morning_tea_keeps_its_reader_facing_choices() -> None:
+    """Only the retired `articles` token moves; the preset the reader sees stays put."""
+    from app.curated.editor import PRESETS
+
+    preset = PRESETS["Morning tea"]
+    assert (preset.time, preset.lean, preset.medium) == ("short", "catch up", "screen")
+    assert preset.articles != "preview"
+
+
+def test_v5_refuses_a_preview_preset_with_a_structured_reason() -> None:
+    """A current input with `articles="preview"` is refused, and the reason has a code."""
+    from app.curated.editor import EditError
+    from tests.curated_editor_fixtures import edition, facts
+
+    preview = Preset(time="short", lean="catch up", articles="preview", medium="screen")
+    current = replace(
+        edition(facts("preview", minutes=10)),
+        facts_version=SCHEMA_VERSION,
+        preset=preview,
+    )
+    with pytest.raises(EditError) as refused:
+        edit(current, cut_rule=HOUSE_RULE)  # type: ignore[arg-type]
+    assert getattr(refused.value, "code", None) == "limit.preset.preview"
+    assert CuratedFailure("edit", refused.value).reason == {
+        "kind": "composer",
+        "code": "curated-failed",
+        "params": {"stage": "edit", "error": "limit.preset.preview"},
+    }
+
+
 # --- Acceptance condition 7 ----------------------------------------------------
 
 
@@ -282,7 +408,6 @@ def test_feature_floor_keeps_three_drops_two(twins: dict[str, ItemFacts]) -> Non
     from app.curated.editor import modes
 
     can_feature = modes.can_feature
-    from app.curated.editor import make_plan
     from tests.curated_editor_fixtures import edition, facts
 
     for minutes, expected in ((3, True), (2, False)):
@@ -298,7 +423,6 @@ def test_feature_floor_keeps_three_drops_two(twins: dict[str, ItemFacts]) -> Non
 def test_v4_plan_has_no_cut_findings() -> None:
     """The new cut rule is silent on a v4 plan, so history still loads."""
     from app.curated.critic import rules
-    from app.curated.editor import make_plan
     from tests.curated_editor_fixtures import edition
     from tests.curated_editor_fixtures import facts as make_facts
 
