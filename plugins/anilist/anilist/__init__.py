@@ -63,6 +63,11 @@ DEFAULTS: dict[str, object] = {
 _USERNAME = re.compile(r"^[a-z0-9_-]{1,20}$")
 # AniList ends many descriptions with a credit line: "(Source: WEBTOON)".
 _SOURCE_CREDIT = re.compile(r"^\(\s*source:.*\)$", re.IGNORECASE)
+_HEX_COLOR = re.compile(r"^#?[0-9a-fA-F]{6}$")
+# Only these relations can supply art for a show with no banner of its own.
+# Eight is enough for a chain of them and keeps the item payload bounded.
+_ART_RELATIONS = frozenset({"PARENT", "PREQUEL", "SEQUEL", "SOURCE"})
+MAX_ART_RELATIONS = 8
 
 LIST_QUERY = """
 query ($user: String) {
@@ -81,7 +86,13 @@ query ($ids: [Int], $from: Int, $to: Int, $page: Int) {
     ) {
       episode
       airingAt
-      media { id isAdult episodes siteUrl title { english romaji } coverImage { large } }
+      media {
+        id isAdult episodes siteUrl title { english romaji native }
+        coverImage { large color }
+        bannerImage
+        relations { edges { relationType node { id title { english romaji } } } }
+        studios { nodes { id name isAnimationStudio } }
+      }
     }
   }
 }
@@ -260,6 +271,11 @@ class Airing:
     total: int | None
     airs: datetime
     image: dict[str, object] | None
+    banner: str | None
+    titles: dict[str, str]
+    cover_color: str | None
+    relations: list[dict[str, object]]
+    studios: list[dict[str, object]]
 
 
 async def _episodes(ctx, config: Config, now: datetime) -> list[Item] | TypedFailure:
@@ -360,6 +376,11 @@ def airing_of(row: dict) -> Airing | None:
         total=total if isinstance(total, int) and total > 0 else None,
         airs=datetime.fromtimestamp(airing_at, tz=UTC),
         image=cover_of(media, show),
+        banner=banner_of(media),
+        titles=titles_of(media),
+        cover_color=color_of(media),
+        relations=relations_of(media),
+        studios=studios_of(media),
     )
 
 
@@ -399,6 +420,18 @@ def episode_item(airing: Airing, watched: int, zone: ZoneInfo) -> Item:
         payload["of"] = airing.total
     if airing.image is not None:
         payload["image"] = airing.image
+    # Additive, absent when the source gave nothing: the renderer owns the
+    # parent-banner fallback, so only the relation ids travel here.
+    if airing.banner is not None:
+        payload["banner"] = airing.banner
+    if airing.titles:
+        payload["titles"] = airing.titles
+    if airing.cover_color is not None:
+        payload["cover_color"] = airing.cover_color
+    if airing.relations:
+        payload["relations"] = airing.relations
+    if airing.studios:
+        payload["studios"] = airing.studios
     return Item(
         type="article",
         schema_version=1,
@@ -554,6 +587,85 @@ def cover_of(media: dict, title: str) -> dict[str, object] | None:
     if isinstance(url, str) and url.startswith("https://"):
         return {"url": url, "alt": f"Cover of {title}"}
     return None
+
+
+def titles_of(media: dict) -> dict[str, str]:
+    """The title variants the source gave, in english/romaji/native order."""
+    titles = media.get("title")
+    if not isinstance(titles, dict):
+        return {}
+    return {
+        key: value.strip()
+        for key in ("english", "romaji", "native")
+        if isinstance((value := titles.get(key)), str) and value.strip()
+    }
+
+
+def banner_of(media: dict) -> str | None:
+    banner = media.get("bannerImage")
+    return banner if isinstance(banner, str) and banner.startswith("https://") else None
+
+
+def color_of(media: dict) -> str | None:
+    cover = media.get("coverImage")
+    color = cover.get("color") if isinstance(cover, dict) else None
+    return color if isinstance(color, str) and _HEX_COLOR.fullmatch(color) else None
+
+
+def relations_of(media: dict) -> list[dict[str, object]]:
+    """Up to eight art-bearing relations, in the order AniList gave them."""
+    wrapper = media.get("relations")
+    edges = wrapper.get("edges") if isinstance(wrapper, dict) else None
+    kept: list[dict[str, object]] = []
+    for edge in edges if isinstance(edges, list) else []:
+        if not isinstance(edge, dict) or edge.get("relationType") not in _ART_RELATIONS:
+            continue
+        node = edge.get("node")
+        if not isinstance(node, dict):
+            continue
+        media_id = node.get("id")
+        if not isinstance(media_id, int) or isinstance(media_id, bool):
+            continue
+        entry: dict[str, object] = {
+            "relation_type": edge["relationType"],
+            "media_id": media_id,
+        }
+        name = title_of(node)
+        if name:
+            entry["title"] = name
+        kept.append(entry)
+        if len(kept) == MAX_ART_RELATIONS:
+            break
+    return kept
+
+
+def studios_of(media: dict) -> list[dict[str, object]]:
+    """Studio nodes by id: a repeated id is one studio, a false flag is data."""
+    wrapper = media.get("studios")
+    nodes = wrapper.get("nodes") if isinstance(wrapper, dict) else None
+    kept: list[dict[str, object]] = []
+    seen: set[int] = set()
+    for node in nodes if isinstance(nodes, list) else []:
+        if not isinstance(node, dict):
+            continue
+        studio_id, name = node.get("id"), node.get("name")
+        if (
+            not isinstance(studio_id, int)
+            or isinstance(studio_id, bool)
+            or not isinstance(name, str)
+            or not name.strip()
+            or studio_id in seen
+        ):
+            continue
+        seen.add(studio_id)
+        kept.append(
+            {
+                "id": studio_id,
+                "name": name.strip(),
+                "is_animation_studio": node.get("isAnimationStudio") is True,
+            }
+        )
+    return kept
 
 
 def _summary(body: list[dict[str, object]]) -> str:
