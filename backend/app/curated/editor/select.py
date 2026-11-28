@@ -32,7 +32,7 @@ from .constants import (
     VARIETY_PENALTY_SOURCE,
 )
 from .modes import can_feature, can_trust_length, may_print, mode_of, read_cost
-from .signals import age_days, score
+from .signals import age_days, pool_cadence, score
 from .stories import coverage_points
 from .treatment import always_first, feature_reason, may_feature
 from .types import Edition, Placement
@@ -79,6 +79,7 @@ def select(
     fallback: bool = True,
     penalties: Mapping[str, int] | None = None,
     coverage: Mapping[str, int] | None = None,
+    cadence: Mapping[str, int] | None = None,
 ) -> list[Placement]:
     """The features, in the order the selector picked them, each with its weight.
 
@@ -102,7 +103,11 @@ def select(
     able to come back empty. Otherwise every one-minute item becomes a feature of its own
     — 49 previews in News alone on `live-2026-11-16-refetched-desks`, 35 of a 48-minute
     sitting and 37 A4 pages (DK0405).
+
+    `cadence` is the table this edit already measured, so each score reuses it
+    (ADR-0108). An omitted table is measured once from this call's pool.
     """
+    table = cadence if cadence is not None else pool_cadence(edition.pool)
     sitting = SITTING_MINUTES[edition.preset.time] if budget is None else budget
     candidates = [
         item
@@ -126,6 +131,7 @@ def select(
             readings=readings,
             notices=notices,
             coverage=coverage,
+            cadence=table,
         )
         if best is None:
             break
@@ -142,12 +148,16 @@ def select(
         candidates = [c for c in candidates if c.item_id != item.item_id]
         _lower_scores(candidates, item, carried)
     if not chosen and fallback:
-        chosen = _one_brief(edition, sitting, coverage=coverage)
+        chosen = _one_brief(edition, sitting, coverage=coverage, cadence=table)
     return chosen
 
 
 def _one_brief(
-    edition: Edition, sitting: int, *, coverage: Mapping[str, int] | None = None
+    edition: Edition,
+    sitting: int,
+    *,
+    coverage: Mapping[str, int] | None = None,
+    cadence: Mapping[str, int] | None = None,
 ) -> list[Placement]:
     """The one feature a day of briefs still gets: its longest item, printed small.
 
@@ -171,7 +181,7 @@ def _one_brief(
     ]
     scored = []
     for item in printable:
-        points, reasons = score(item, edition, remaining=sitting)
+        points, reasons = score(item, edition, remaining=sitting, cadence=cadence)
         sources = (coverage or {}).get(item.item_id, 1)
         if extra := coverage_points(sources):
             points += extra
@@ -212,6 +222,7 @@ def _best(
     readings: int,
     notices: int,
     coverage: Mapping[str, int] | None = None,
+    cadence: Mapping[str, int] | None = None,
 ) -> tuple[ItemFacts, int, int, list] | None:
     """The best candidate, its net, its clamped weight and its reasons.
 
@@ -223,7 +234,7 @@ def _best(
     best: tuple[ItemFacts, int, int, list] | None = None
     best_key: tuple[int, int, int, int, str] | None = None
     for item in candidates:
-        points, reasons = score(item, edition, remaining=remaining)
+        points, reasons = score(item, edition, remaining=remaining, cadence=cadence)
         if not reasons:
             continue
         sources = (coverage or {}).get(item.item_id, 1)

@@ -23,7 +23,7 @@ design §3 makes an anti-goal.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date
 from itertools import pairwise
 
@@ -40,12 +40,29 @@ from .constants import (
 from .types import Edition
 
 
-def score(item: ItemFacts, edition: Edition, *, remaining: int) -> tuple[int, list[Reason]]:
-    """What this item is worth, and every reason the paper may print for it."""
+def score(
+    item: ItemFacts,
+    edition: Edition,
+    *,
+    remaining: int,
+    cadence: Mapping[str, int] | None = None,
+) -> tuple[int, list[Reason]]:
+    """What this item is worth, and every reason the paper may print for it.
+
+    `cadence`, when given, is the table the edit already measured from its pool
+    (ADR-0108). Without one, rarity measures the pool for that call; the edit
+    boundary passes the table so this never happens once per candidate.
+    """
     found: list[Reason] = []
     total = 0
-    for signal in (favourite, continuity, rarity, freshness, fit):
-        points, reason = signal(item, edition, remaining)
+    measured = (
+        favourite(item, edition, remaining),
+        continuity(item, edition, remaining),
+        rarity(item, edition, remaining, cadence),
+        freshness(item, edition, remaining),
+        fit(item, edition, remaining),
+    )
+    for points, reason in measured:
         total += points
         if reason is not None:
             found.append(reason)
@@ -81,7 +98,12 @@ def continuity(item: ItemFacts, edition: Edition, remaining: int) -> tuple[int, 
     )
 
 
-def rarity(item: ItemFacts, edition: Edition, remaining: int) -> tuple[int, Reason | None]:
+def rarity(
+    item: ItemFacts,
+    edition: Edition,
+    remaining: int,
+    cadence: Mapping[str, int] | None = None,
+) -> tuple[int, Reason | None]:
     """A source that rarely publishes, when the paper has measured how rarely.
 
     The cadence is a measured number, never a guess (design §3). The day's own pool
@@ -91,13 +113,16 @@ def rarity(item: ItemFacts, edition: Edition, remaining: int) -> tuple[int, Reas
     states no interval, so the signal is silent rather than inventing one.
     """
     del remaining
-    cadence = edition.history.source_cadence.get(item.source_id)
-    if cadence is None:
-        cadence = pool_cadence(edition.pool).get(item.source_id)
-    if cadence is None:
+    remembered = edition.history.source_cadence.get(item.source_id)
+    if remembered is not None:
+        days = remembered
+    else:
+        table = cadence if cadence is not None else pool_cadence(edition.pool)
+        days = table.get(item.source_id)
+    if days is None:
         return 0, None
     return POINTS["rarity"], _signal(
-        "rarity", who=item.outlet or item.creator.name, every=cadence_words(cadence)
+        "rarity", who=item.outlet or item.creator.name, every=cadence_words(days)
     )
 
 

@@ -8,7 +8,7 @@ disagree with what is printed.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from app.curated.contracts.common import SCHEMA_VERSION, Mode
 from app.curated.contracts.editorial import (
@@ -38,14 +38,24 @@ from .order import (
     totals,
 )
 from .select import select
-from .signals import preview_reason
+from .signals import pool_cadence, preview_reason
 from .types import EditError, Edition, Placement
 
 
 def make_plan(
-    edition: Edition, *, words_per_minute: int = 238, preview_paragraphs: int = 3
+    edition: Edition,
+    *,
+    words_per_minute: int = 238,
+    preview_paragraphs: int = 3,
+    cadence: Mapping[str, int] | None = None,
 ) -> EditorialPlan:
-    """One cut of one day: the features, the order, the pairings and the rundown."""
+    """One cut of one day: the features, the order, the pairings and the rundown.
+
+    ADR-0108: the pool's cadence is measured here, once, and handed to every path
+    that scores this pool. Desk plans replace the pool for each desk and each
+    pooled offer, so those sub-editions measure their own pools once each instead;
+    measuring the full pool here would change their rarity.
+    """
     if any(item.schema_version != SCHEMA_VERSION for item in edition.pool):
         raise EditError("new compositions require facts schema version 3")
     if edition.source_desks is not None:
@@ -59,17 +69,21 @@ def make_plan(
             ),
             edition,
         )
-    features = select(edition)
+    table = cadence if cadence is not None else pool_cadence(edition.pool)
+    features = select(edition, cadence=table)
     grouped = coming_up_items(edition.pool, features, edition)
     if not features:
         return _with_direction(
-            _rundown_edition(edition, grouped, words_per_minute, preview_paragraphs), edition
+            _rundown_edition(
+                edition, grouped, words_per_minute, preview_paragraphs, cadence=table
+            ),
+            edition,
         )
     lead = choose_lead(features)
     order = reading_order(features, lead)
     pairs = pairings(features, order, edition.pool, grouped, edition)
     full = rundown(edition.pool, features, pairs, grouped)
-    groups, more = capped_rows(full, edition.pool, edition, cap=RUNDOWN_ROWS)
+    groups, more = capped_rows(full, edition.pool, edition, cap=RUNDOWN_ROWS, cadence=table)
     sums = totals(
         features,
         words_per_minute=words_per_minute,
@@ -207,6 +221,7 @@ def _rundown_edition(
     coming_up: Sequence[str],
     words_per_minute: int = 238,
     preview_paragraphs: int = 3,
+    cadence: Mapping[str, int] | None = None,
 ) -> EditorialPlan:
     """A day with nothing to feature: a cover, and every item as a rundown row.
 
@@ -218,7 +233,7 @@ def _rundown_edition(
     (`contracts.editorial.EditorialPlan.kind`).
     """
     full = rundown(edition.pool, [], [], coming_up)
-    groups, more = capped_rows(full, edition.pool, edition, cap=RUNDOWN_ROWS)
+    groups, more = capped_rows(full, edition.pool, edition, cap=RUNDOWN_ROWS, cadence=cadence)
     rows = sum(len(group.item_ids) for group in groups)
     spent = row_minutes(edition.pool, groups)
     if rows < 1:

@@ -26,7 +26,7 @@ import pytest
 
 from app.curated.contracts.editorial import ArtMove, Reason, TextRun
 from app.curated.contracts.facts import BodyBlock, ItemFacts, Picture
-from app.curated.dev.review import build_real_bundles, real_day_plans
+from app.curated.dev.review import read_house_bundles, real_day_plans
 from app.curated.editor import PRESETS, edit
 from app.curated.editor.direction import earn_breathing_page, printable_form, text_run
 from app.curated.flow.block_layout import render
@@ -241,7 +241,7 @@ def _ink_past_the_foot(frame: dict, page: dict) -> list[tuple[str, int]]:
 @pytest.mark.parametrize("frame_id", ["phone", "a4"])
 def test_no_desk_page_prints_ink_past_the_content_foot(frame_id: str) -> None:
     """Every desk page's body ink ends above the folio's margin (A1's own boundary)."""
-    bundles = build_real_bundles()
+    bundles = read_house_bundles()
     if not bundles:
         pytest.skip("the captured corpus is not in this checkout")
     over: list[tuple[str, int, int]] = []
@@ -266,7 +266,7 @@ def test_the_phone_lead_body_stays_above_the_folio() -> None:
     line's place, not the page it landed on: find the lead by the item the cover prints and
     read the first page that previews it. A missing preview or a line in the folio fails here.
     """
-    bundle = build_real_bundles().get("live-2026-11-16-desks")
+    bundle = read_house_bundles().get("live-2026-11-16-desks")
     if bundle is None:
         pytest.skip("the captured corpus is not in this checkout")
     drawn = next(one for one in bundle["frames"] if one["frame"]["frame_id"] == "phone")

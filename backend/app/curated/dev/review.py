@@ -46,6 +46,7 @@ from app.curated.contracts.page_plan import Page
 from app.curated.contracts.style import Frame, Style
 from app.curated.critic import as_dict, build, check, weights_for, with_badness
 from app.curated.critic.rhythm import score as rhythm_score
+from app.curated.dev import bundle_snapshot
 from app.curated.dev.fixture_inputs import fixture_editions as _fixture_editions
 from app.curated.dev.fixture_inputs import fixture_facts as _fixture_facts
 from app.curated.editor import DEFAULT_PRESET, PRESETS, Edition, edit
@@ -161,13 +162,7 @@ FULL_LABEL = "Weekend-full"
 
 @cache
 def _house_bundles() -> dict[str, dict[str, Any]]:
-    """Every captured day's bundle at the house style, as the cache keeps them.
-
-    One full corpus compose per process: the tests and the station read the same
-    bundles many times, and the copies leave through `build_real_bundles`, so a
-    caller that mutates its read cannot corrupt another's (the fixture loaders
-    hand out copies for the same reason).
-    """
+    """Every captured day's bundle at the house style, as the cache keeps them."""
     house = load_style()
     tables = cuts_for(house)
     answers = answer_key()
@@ -182,6 +177,10 @@ def _house_bundles() -> dict[str, dict[str, Any]]:
         )
         for name, plan, pool in real_day_plans()
     }
+
+
+#: Compatibility alias: other readers import it by name from this module.
+read_house_bundles = bundle_snapshot.reader(lambda: _house_bundles())
 
 
 def build_real_bundles(*, style: Style | None = None) -> dict[str, dict[str, Any]]:
@@ -347,7 +346,7 @@ def build_bundles(*, style: Style | None = None) -> dict[str, dict[str, Any]]:
     """Every edition the command can compose: the fixtures, then the private days."""
     house = style if style is not None else load_style()
     bundles = build_fixture_bundles(style=house)
-    bundles |= _unclashing(build_real_bundles(style=house), bundles)
+    bundles |= _unclashing(build_real_bundles(style=style), bundles)
     return bundles
 
 

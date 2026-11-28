@@ -629,6 +629,14 @@ From a scan of the code at `dd9c10d3`. The first three rows were confirmed a sec
   (`News: 2,104 more from 290 sources`, the largest sources named); each desk's pool is
   narrowed by recency and weight before full facts; a synthetic 10,000-source pool is a
   standing test (compose time, pages, memory; the settings index's search time and rows drawn).
+  *(The 16 November standing-test requirement stays here as history. ADR-0108 supersedes it on
+  28 November 2026.)*
+- **Scale and the fast suite, decided** *(owner, 28 November 2026; ADR-0108 accepted)*: Design
+  for scale in the engine. Do not repeat whole-pool cadence work in one edit. The fast suite
+  tests ordinary-size exact-once invariants: every item is placed once, two items from one
+  source stay two items, caps keep their remainder, reasons stay truthful, and cases do not
+  share state. Large synthetic pools belong to a separate harness or to a redesign that changes
+  the scaling model. See ADR-0108.
 - **Settings at scale, decided** *(owner, 16 November)*: **a source's desk is per paper**, held
   on the paper's link to the source (`profile_sources`), not on the account-wide tag; tags stay
   as bundles and suggestions (ADR-0092 needs an amendment). **A Library** at account level

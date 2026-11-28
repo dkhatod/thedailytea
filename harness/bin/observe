@@ -1,0 +1,11 @@
+#!/usr/bin/env python3
+"""Tracked pytest observer for local test commands."""
+
+from __future__ import annotations
+
+import sys
+
+from tdt_test_visibility.cli import main
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

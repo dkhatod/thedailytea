@@ -8,6 +8,8 @@ that is supposed to produce the frame: the box is the primitive's own `w_px`/`h_
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 
 from app.curated.contracts.facts import Picture
@@ -45,12 +47,37 @@ def _pictures() -> dict[str, Picture]:
     return out
 
 
+#: Immutable key; the read itself lives in pytest's session stash, never in a module global.
+#: Both corpus test modules request `real_bundles`, so one session owns one copy.
+_BUNDLES_KEY = pytest.StashKey[dict[str, dict[str, Any]]]()
+
+
+@pytest.fixture(scope="session")
+def real_bundles(request: pytest.FixtureRequest) -> dict[str, dict[str, Any]]:
+    """One private read of the captured corpus for every picture probe in this session.
+
+    `build_real_bundles` already hands out a deepcopy of the composed snapshots; the
+    probes only read it, so sharing that copy drops two more full corpus copies.
+    """
+    if _BUNDLES_KEY not in request.session.stash:
+        request.session.stash[_BUNDLES_KEY] = build_real_bundles()
+    return request.session.stash[_BUNDLES_KEY]
+
+
+@pytest.fixture(scope="session")
+def real_pictures() -> dict[str, Picture]:
+    """The shape facts behind the primitives, read once for both crop probes."""
+    return _pictures()
+
+
 @pytest.mark.xfail(strict=True, reason=LEGACY_UNMEASURED_CROP)
-def test_the_open_corpus_keeps_every_picture_inside_the_crop_budget() -> None:
-    bundles = build_real_bundles()
+def test_the_open_corpus_keeps_every_picture_inside_the_crop_budget(
+    real_bundles: dict[str, dict[str, Any]], real_pictures: dict[str, Picture]
+) -> None:
+    bundles = real_bundles
     if not bundles:
         pytest.skip("the captured corpus is not in this checkout")
-    pictures = _pictures()
+    pictures = real_pictures
     over: list[tuple[str, int, str, float]] = []
     unknown = 0
     drawn = 0
@@ -86,18 +113,20 @@ def test_the_open_corpus_keeps_every_picture_inside_the_crop_budget() -> None:
 
 
 @pytest.mark.xfail(strict=True, reason=LEGACY_UNMEASURED_CROP)
-def test_every_drawn_picture_states_a_crop_and_unmeasured_art_is_never_cropped() -> None:
+def test_every_drawn_picture_states_a_crop_and_unmeasured_art_is_never_cropped(
+    real_bundles: dict[str, dict[str, Any]], real_pictures: dict[str, Picture]
+) -> None:
     """A probe cannot claim 0% crop for a picture whose aspect it never read.
 
     Reading the printed primitive, not the shape model: an unmeasured picture must be
     framed at the aspect the composer actually used, so a hidden crop cannot hide behind
     a missing number. Ids only in any failure message (corpus privacy).
     """
-    bundles = build_real_bundles()
+    bundles = real_bundles
     if not bundles:
         pytest.skip("the captured corpus is not in this checkout")
     style = load_style()
-    pictures = _pictures()
+    pictures = real_pictures
     without_crop: list[tuple[str, int, str, str]] = []
     unmeasured_crop: list[tuple[str, int, str, float]] = []
     seen_unmeasured = 0

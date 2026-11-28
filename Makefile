@@ -48,13 +48,24 @@ verify-fast:
 	uv run pyrefly check . --project-excludes 'harness-local/**' --project-excludes 'frontend/scripts/**'
 	uv run lint-imports
 	uv run python scripts/check_sizes.py
-	uv run pytest backend/tests harness/tests -x -q -m "not slow" -n auto --dist loadfile -p no:randomly
+	uv run python harness/bin/observe run verify-fast -- uv run pytest backend/tests harness/tests -x -q -m "not slow" -n auto --dist loadfile -p no:randomly
 	cd frontend && npm run check
 
 verify-full: verify-fast
 	uv run pytest backend/tests harness/tests -q -m slow
 	cd frontend && npm run test
 	@echo "Docker boot runs in CI; see .github/workflows (OpenAPI drift runs in the backend job)"
+
+# Opt-in, non-gating visibility run of the verify-fast pytest command. The observer appends
+# reporter flags to the native command and records pytest/JUnit evidence under the ignored
+# .cache/tdt-visibility/runs. It preserves a nonzero child status; a child that exits 0 with
+# an untrustworthy observation becomes observer rc 2.
+.PHONY: test-visible
+test-visible:
+	TDT_VISIBILITY_HOME=$(CURDIR)/.cache/tdt-visibility/runs \
+		uv run python harness/bin/observe run test-visible -- \
+		uv run pytest backend/tests harness/tests -x -q -m "not slow" -n auto \
+		--dist loadfile -p no:randomly
 
 # --- Harness shortcuts ---
 .PHONY: harness-digest harness-promote

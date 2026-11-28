@@ -33,7 +33,7 @@ from .constants import (
     SITTING_MINUTES,
 )
 from .modes import minutes, printed_cost
-from .signals import score
+from .signals import pool_cadence, score
 from .treatment import may_feature, row_reason
 from .types import Edition, Placement
 
@@ -175,6 +175,7 @@ def capped_rows(
     edition: Edition,
     *,
     cap: int,
+    cadence: Mapping[str, int] | None = None,
 ) -> tuple[list[RundownGroup], list[RundownMore]]:
     """The rundown cut to `cap` rows, and one line per source for the rest (owner §8.0).
 
@@ -186,13 +187,20 @@ def capped_rows(
     Every item stays reachable: the rest is grouped by source, in the pool's order, and
     each group becomes one `RundownMore` row the reader can open. The remainder is stated
     largest first, so the line that stands for the most items leads.
+
+    `cadence` is the table this edit already measured; the rundown's scores reuse it
+    instead of measuring the pool again (ADR-0108).
     """
     by_id = {item.item_id: item for item in pool}
     flat = [item_id for group in groups for item_id in group.item_ids]
     if len(flat) <= cap:
         return list(groups), []
+    table = cadence if cadence is not None else pool_cadence(edition.pool)
     sitting = SITTING_MINUTES[edition.preset.time]
-    weights = {item_id: score(by_id[item_id], edition, remaining=sitting)[0] for item_id in flat}
+    weights = {
+        item_id: score(by_id[item_id], edition, remaining=sitting, cadence=table)[0]
+        for item_id in flat
+    }
     order = {item_id: index for index, item_id in enumerate(flat)}
     kept = set(
         sorted(flat, key=lambda item_id: (-weights[item_id], order[item_id]))[: max(cap, 0)]

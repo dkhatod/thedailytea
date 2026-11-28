@@ -24,6 +24,8 @@ STYLE = load_style()
 END_FOOT_LIMIT = {frame.frame_id: frame.height_px - 34 for frame in STYLE.frames}
 CUTS = cuts_for(STYLE)
 FRAMES = {frame.frame_id: frame for frame in STYLE.frames}
+#: The live desk day whose More ledger and rows the back-page test reads.
+LIVE_DESK_DAY = "live-2026-11-16-refetched-desks"
 
 
 def _number(key: str, ids: tuple[str, ...], *, value: int | None = None) -> LedgerNumber:
@@ -560,6 +562,22 @@ def test_the_colophon_cue_is_a_single_link_on_the_last_more_page() -> None:
     assert not any(getattr(p, "href", None) for page in pages for p in page.primitives)
 
 
+def test_the_back_page_shares_an_immutable_read_of_the_live_day() -> None:
+    """The More reader shares the house snapshot; an edit must not reach a peer."""
+    from app.curated.dev.review import read_house_bundles
+
+    bundles = read_house_bundles()
+    if not bundles:
+        pytest.skip("the captured corpus is not in this checkout")
+    read = bundles[LIVE_DESK_DAY]
+    again = read_house_bundles()[LIVE_DESK_DAY]
+    assert read is again, "one read-only view is shared, so it must refuse writes"
+    assert read["editorial"]["ledger"] == again["editorial"]["ledger"]
+    with pytest.raises(TypeError):
+        read["editorial"]["ledger"] = {}
+    assert read["editorial"]["ledger"] == again["editorial"]["ledger"]
+
+
 def test_the_front_counts_the_rows_more_prints() -> None:
     """OakNova 24 Nov scope ADD (decision 9): never print the unprinted rest.
 
@@ -567,12 +585,14 @@ def test_the_front_counts_the_rows_more_prints() -> None:
     `175 more` while More printed 17 news rows. The same claim appears on the desk head.
     One ledger key (`more.desk.<id>`) owns the count on both surfaces and on the back page.
     """
-    from app.curated.dev.review import build_real_bundles
+    from app.curated.dev.review import read_house_bundles
 
-    bundles = build_real_bundles()
+    # This test only reads the ledger and primitives, so it takes the frozen view.
+    # A caller that writes still uses `build_real_bundles()`, which copies on read.
+    bundles = read_house_bundles()
     if not bundles:
         pytest.skip("the captured corpus is not in this checkout")
-    bundle = bundles["live-2026-11-16-refetched-desks"]
+    bundle = bundles[LIVE_DESK_DAY]
     for frame in bundle["frames"]:
         plan = frame["plan"]
         numbers = plan["ledger"]["numbers"]

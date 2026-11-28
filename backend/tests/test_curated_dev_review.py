@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from copy import deepcopy
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -60,6 +61,48 @@ def test_fixture_readers_get_independent_copies(
     first[edition_id]["label"] = "changed by one reader"
     assert second[edition_id]["label"] != "changed by one reader"
     assert fixture_bundles()[edition_id]["label"] != "changed by one reader"
+
+
+def test_house_corpus_readers_get_independent_copies(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """One composed corpus, many readers: a mutation cannot reach the source or a peer.
+
+    The command and the tests both read the house corpus. They must share the one compose,
+    not the mutable bundles: a reader that edits a page must not change what the next reader
+    sees, whichever entry point it used.
+    """
+    source: dict[str, dict[str, Any]] = {
+        "a-day": {
+            "edition_id": "a-day",
+            "label": "house",
+            "frames": [{"plan": {"pages": [{"n": 1}]}}],
+        }
+    }
+    composes: list[int] = []
+
+    def one_compose(**_kwargs: Any) -> dict[str, Any]:
+        composes.append(1)
+        return deepcopy(source["a-day"])
+
+    uncached_house = review._house_bundles.__wrapped__
+
+    @cache
+    def house() -> dict[str, dict[str, Any]]:
+        # A fresh cache per test: no derived corpus survives into another reader.
+        return uncached_house()
+
+    monkeypatch.setattr(review, "_house_bundles", house)
+    monkeypatch.setattr(review, "build_fixture_bundles", lambda **_kwargs: {})
+    monkeypatch.setattr(review, "real_day_plans", lambda: [("a-day", None, [])])
+    monkeypatch.setattr(review, "bundle_of", one_compose)
+
+    from_command = build_bundles()
+    from_reader = build_real_bundles()
+    assert len(composes) == 1, "the command and the reader must compose the corpus once"
+    from_command["a-day"]["frames"][0]["plan"]["pages"].clear()
+    assert from_reader["a-day"]["frames"][0]["plan"]["pages"] == [{"n": 1}]
+    assert source["a-day"]["frames"][0]["plan"]["pages"] == [{"n": 1}]
 
 
 def test_a_fresh_run_builds_every_fixture_edition() -> None:

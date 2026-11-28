@@ -28,6 +28,26 @@ DAY_WATCHING = "watching-2026-11-15"
 pytestmark = pytest.mark.skipif(not CORPUS.is_dir(), reason="the private corpus is not here")
 
 
+@pytest.fixture(scope="module")
+def bundles() -> dict[str, dict]:
+    """The real bundles, composed and copied once for the whole module.
+
+    Every test here reads this snapshot. A test that edits one must copy it first.
+    """
+    return build_real_bundles()
+
+
+@pytest.fixture(scope="module")
+def real_days() -> list:
+    """The captured legacy days and their facts, read once for the whole module.
+
+    The tests read the plans and pool; the unsized case copies the facts it changes.
+    """
+    from app.curated.dev.review import _real_days
+
+    return list(_real_days())
+
+
 def _with_unsized_row(shape: str) -> Style:
     """The style with the row an unsized picture of an unstated kind takes (§5a)."""
     style = load_style()
@@ -60,14 +80,14 @@ def _src_on(bundle: dict, page_n: int, frame_id: str = "a4") -> list[str]:
     return [one["src"] for one in page["primitives"] if one["type"] == "picture" and one["src"]]
 
 
-def test_a_real_days_lead_picture_appears_once_on_the_spread() -> None:
+def test_a_real_days_lead_picture_appears_once_on_the_spread(bundles: dict) -> None:
     """§8.0, the owner's decision of 16 November: the lead's picture appears once on a spread.
 
     The cover (page 1) shows the lead's picture; the opener (page 2) must not repeat it. It
     prints the item's second picture, or no picture at all. Watching-2026-11-15 drew the same
     still on both pages before this rule.
     """
-    bundle = build_real_bundles().get(DAY_WATCHING)
+    bundle = bundles.get(DAY_WATCHING)
     assert bundle is not None, f"the corpus does not hold {DAY_WATCHING}"
     lead = bundle["editorial"]["lead"]
     assert lead is not None
@@ -98,7 +118,9 @@ def _addresses(facts) -> dict[str, set[str]]:
     return out
 
 
-def test_every_picture_names_the_item_whose_picture_it_is() -> None:
+def test_every_picture_names_the_item_whose_picture_it_is(
+    bundles: dict, real_days: list
+) -> None:
     """§2.10: a picture primitive says whose picture it prints, and it is that item's.
 
     A picture without the field borrows the page's item (the inspector showed a Verge image
@@ -107,12 +129,7 @@ def test_every_picture_names_the_item_whose_picture_it_is() -> None:
     that item's own addresses. The pair is taken per day: two captured days can hold the same
     item id with different payloads, so a day is judged against its own pool.
     """
-    from app.curated.dev.review import _real_days
-
-    # One compose for the whole corpus, not one per day: the loop reads every day's
-    # bundle once, so the bundles are built before the loop and read by name.
-    bundles = build_real_bundles()
-    for name, _plan, pool in _real_days():
+    for name, _plan, pool in real_days:
         buckets = _addresses(pool)
         bundle = bundles.get(name)
         assert bundle is not None, f"no bundle for {name}"
@@ -131,7 +148,9 @@ def test_every_picture_names_the_item_whose_picture_it_is() -> None:
                     )
 
 
-def test_a_real_day_draws_its_pictures_at_the_shape_the_style_states() -> None:
+def test_a_real_day_draws_its_pictures_at_the_shape_the_style_states(
+    bundles: dict,
+) -> None:
     """No picture in a real day's bundle is square unless something says it is square.
 
     The box the plan states is what a reader sees, and the box's shape is the facts' shape or
@@ -139,7 +158,7 @@ def test_a_real_day_draws_its_pictures_at_the_shape_the_style_states() -> None:
     plan drew 306x306 where the style said 3:2.
     """
     style = load_style()
-    bundle = build_real_bundles(style=style).get(DAY)
+    bundle = bundles.get(DAY)
     assert bundle is not None, f"the corpus does not hold {DAY}"
     pictures = _pictures(bundle)
     assert pictures, "the day draws pictures"
@@ -151,14 +170,16 @@ def test_a_real_day_draws_its_pictures_at_the_shape_the_style_states() -> None:
     assert not square, f"{len(square)} pictures drawn square: {square[:2]}"
 
 
-def test_an_unsized_lead_takes_the_style_shape_on_the_cover_and_the_opener() -> None:
+def test_an_unsized_lead_takes_the_style_shape_on_the_cover_and_the_opener(
+    bundles: dict, real_days: list
+) -> None:
     """The cover's picture and the opener's are the paths the review caught.
 
     With the day's pictures stripped of their measured shape and a style that states 3:2, both
     boxes must be 3:2: the style's answer reaches the cover and the lead's head, not only the
     body's blocks.
     """
-    day = build_real_bundles().get(DAY)
+    day = bundles.get(DAY)
     assert day is not None, f"the corpus does not hold {DAY}"
     lead = day["editorial"]["lead"]
     assert lead is not None
@@ -166,10 +187,9 @@ def test_an_unsized_lead_takes_the_style_shape_on_the_cover_and_the_opener() -> 
     assert stale["title"], "the bundle names its items"
 
     # Rebuild the day with the lead's picture unsized in the facts and the style's row present.
-    from app.curated.dev.review import _real_days
     from app.curated.flow.book import compose
 
-    _name, plan, pool = next(one for one in _real_days() if one[0] == DAY)
+    _name, plan, pool = next(one for one in real_days if one[0] == DAY)
     stripped = Picture()
     facts = {
         item.item_id: item.model_copy(update={"picture": stripped})

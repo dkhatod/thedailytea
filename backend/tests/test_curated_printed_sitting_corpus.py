@@ -1,14 +1,20 @@
 """Every captured real day keeps its stated sitting in every rendered frame."""
 
+from typing import Any
+
 import pytest
 
 from app.curated.dev import review
 
+from .test_curated_picture_shape_corpus import real_bundles as real_bundles
 
-def test_each_corpus_day_keeps_its_printed_sitting() -> None:
+
+def test_each_corpus_day_keeps_its_printed_sitting(
+    real_bundles: dict[str, dict[str, Any]],
+) -> None:
     if not review.CORPUS.is_dir() or not list(review.CORPUS.glob('*.json')):
         pytest.skip('private real-day corpus is not available')
-    bundles = review.build_real_bundles()
+    bundles = real_bundles
     assert bundles
     for name, bundle in bundles.items():
         assert bundle['frames'], name

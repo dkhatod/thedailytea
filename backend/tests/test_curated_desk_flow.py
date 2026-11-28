@@ -8,11 +8,14 @@ a red says what a reader would see.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from copy import deepcopy
 from dataclasses import replace
 
 import pytest
 
-from app.curated.contracts.editorial import RundownMore
+from app.curated.contracts.editorial import EditorialPlan, RundownMore
+from app.curated.contracts.facts import ItemFacts
 from app.curated.critic import check
 from app.curated.critic.rules.base import Context
 from app.curated.critic.rules.membership import once
@@ -26,6 +29,8 @@ from tests.test_curated_editor import edition, facts
 
 STYLE = load_style()
 CUTS = cuts_for(STYLE)
+
+type CapturedDays = tuple[tuple[str, EditorialPlan, dict[str, ItemFacts]], ...]
 
 
 def _desk_plan(*pool):
@@ -154,16 +159,34 @@ def test_a_plan_without_desks_builds_the_legacy_sections() -> None:
     assert sections and all(section.desk_id is None for section in sections)
 
 
-def _captured_days():
-    """Every captured day the station composes: the legacy plan and its desk paper."""
+@pytest.fixture(scope="module")
+def captured_days() -> Callable[[], CapturedDays]:
+    """The captured days, composed once; every reader takes its own copy."""
     from app.curated.dev import review
 
     if not review.CORPUS.is_dir() and not review.REFETCHED.is_dir():
         pytest.skip("the private corpus is not available")
-    return [
+    snapshot: CapturedDays = tuple(
         (name, plan, {item.item_id: item for item in pool})
         for name, plan, pool in review.real_day_plans()
-    ]
+    )
+
+    def read() -> CapturedDays:
+        return deepcopy(snapshot)
+
+    return read
+
+
+def test_each_captured_days_reader_gets_its_own_copy(
+    captured_days: Callable[[], CapturedDays],
+) -> None:
+    """A reader that edits its facts cannot reach a peer or the composed snapshot."""
+    first = captured_days()
+    second = captured_days()
+    assert first == second, "both readers start from the same composed day"
+    first[0][2].clear()
+    assert second[0][2], "an edit to one reader's facts reached another"
+    assert captured_days()[0][2], "an edit reached the composed snapshot"
 
 
 def _desk_sections(plan, facts, frame):
@@ -178,10 +201,12 @@ def _desk_sections(plan, facts, frame):
 
 
 @pytest.mark.parametrize("frame_id", ["a4", "phone"])
-def test_a_captured_days_desks_print_in_order_and_every_item_once(frame_id: str) -> None:
+def test_a_captured_days_desks_print_in_order_and_every_item_once(
+    frame_id: str, captured_days: Callable[[], CapturedDays]
+) -> None:
     frame = next(one for one in STYLE.frames if one.frame_id == frame_id)
     failures: list[str] = []
-    for name, plan, day_facts in _captured_days():
+    for name, plan, day_facts in captured_days():
         if not plan.desks:
             continue
         composed = compose(style=STYLE, plan=plan, facts=day_facts, frame_id=frame_id)
@@ -201,8 +226,10 @@ def test_a_captured_days_desks_print_in_order_and_every_item_once(frame_id: str)
 
 
 @pytest.mark.parametrize("frame_id", ["a4", "phone"])
-def test_a_desk_paper_does_not_print_more_than_its_sitting(frame_id: str) -> None:
-    days = {name: (plan, day_facts) for name, plan, day_facts in _captured_days()}
+def test_a_desk_paper_does_not_print_more_than_its_sitting(
+    frame_id: str, captured_days: Callable[[], CapturedDays]
+) -> None:
+    days = {name: (plan, day_facts) for name, plan, day_facts in captured_days()}
     failures: list[str] = []
     for name, (plan, day_facts) in days.items():
         if "-desks" not in name:
