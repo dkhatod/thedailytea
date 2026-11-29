@@ -204,6 +204,10 @@ def _direction(
         ),
         bleed=bool(_required(plane_token.bleed, route.grammar.plane, "bleed")),
         rhythm=_rhythm(rhythm_vocabulary, entries, bands),
+        source=plane_token.source,
+        fit=plane_token.fit,
+        treatment=plane_token.treatment,
+        floor_px={key: int(value) for key, value in plane_token.floor_px.items()},
     )
 
     fallback_token = cast(
@@ -216,6 +220,7 @@ def _direction(
         source=str(_required(fill_token.source, route.grammar.fill, "source")),
         colour=fill_token.colour,
         fallback=fallback,
+        treatment=fill_token.treatment,
     )
 
     has_numeral = any(getattr(entry, "episode", None) is not None for entry in entries)
@@ -263,8 +268,12 @@ def _direction(
         (cast(int, _field(entry, "episode")) for entry in entries if _field(entry, "episode")),
         0,
     )
+    # A run that has already reached its sixth episode is a binge drop; the
+    # vocabulary's rotation names the smaller returns.
     code = (
-        vocabulary[(episode - 1) % len(vocabulary)]
+        "binge_drop"
+        if chosen and episode >= 6 and "binge_drop" in vocabulary
+        else vocabulary[(episode - 1) % len(vocabulary)]
         if chosen and episode and vocabulary
         else limit_code
     )

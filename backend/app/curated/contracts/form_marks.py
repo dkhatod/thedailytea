@@ -14,6 +14,7 @@ from pydantic import Field
 from .common import CODE, CuratedModel, HexColour
 from .form_grammar import FillFallback, Plane
 from .form_route import FactPath, FormId
+from .picture_scale import PictureTreatment
 
 #: A picture's focal point as two 0..1 shares; a crop that cuts it fails geometry.
 Share = Annotated[float, Field(ge=0, le=1)]
@@ -31,6 +32,7 @@ class FormMarks(CuratedModel):
     fill_focal: tuple[Share, Share] | None = None
     fill_colour: HexColour | None = None
     fill_fallback: FillFallback | None = None
+    fill_treatment: PictureTreatment | None = None
     focal: tuple[Share, Share] | None = None
     monumental: bool = False
     scale_role: Literal["display", "small"] | None = None

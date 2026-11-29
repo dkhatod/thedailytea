@@ -26,7 +26,7 @@ PictureFit = Literal["cover", "width", "height"]
 PictureRole = Literal["detail", "ground"]
 
 #: Why a ground may claim more scale than its pixels. `none` is no permission.
-PictureTreatment = Literal["none", "plane_art"]
+PictureTreatment = Literal["none", "plane_art", "scrim", "numeral_fill"]
 
 #: What the scale was measured in. A device's DPR changes proxy bytes, not this box.
 PictureBasis = Literal["css_px", "unstated"]

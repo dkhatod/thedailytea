@@ -77,12 +77,32 @@
 	// `cover` + `no-repeat` and the stated focal share draw the stated picture.
 	const marks = $derived(primitive.form);
 	const glyphFill = $derived(marks?.fill_src && primitive.src ? marks : null);
+	// A ground picture is architecture: its fit comes from the plan's scale fact, and
+	// a scrim is drawn on the ground under the words, never as a second image.
+	const ground = $derived(primitive.role === 'ground');
+	const groundFit = $derived(primitive.picture_scale?.fit ?? 'cover');
+	const groundSize = $derived(
+		groundFit === 'width' ? '100% auto' : groundFit === 'height' ? 'auto 100%' : 'cover'
+	);
+	const scrim = $derived(primitive.picture_scale?.treatment === 'scrim');
+	const pop = $derived(primitive.role === 'picture' && !!marks?.plane && !!marks?.bleed);
 	const fillStyle = $derived.by(() => {
 		if (!glyphFill || !primitive.src) return {};
 		const [fx, fy] = glyphFill.fill_focal ?? [0.5, 0.5];
+		const colour = glyphFill.fill_colour;
+		// The cut numeral takes its hero's own colour as a soft multiply over the
+		// sky: a warm film-title fill, not a second invented palette (method §10).
+		const tint = primitive.role === 'numeral' && colour && /^#[0-9a-f]{6}$/i.test(colour)
+			? `${colour}cc`
+			: null;
 		return {
-			'background-image': `url(${JSON.stringify(primitive.src)})`,
-			'background-size': 'cover',
+			'background-image': tint
+				? `linear-gradient(${tint}, ${tint}), url(${JSON.stringify(primitive.src)})`
+				: `url(${JSON.stringify(primitive.src)})`,
+			'background-blend-mode': tint ? 'multiply' : 'normal',
+			// A numeral is one cut from the show's own sky: the banner keeps its
+			// aspect and the glyphs take one unbroken crop, never a tile.
+			'background-size': primitive.role === 'numeral' ? 'auto 100%' : 'cover',
 			'background-repeat': 'no-repeat',
 			'background-position': `${Math.round(fx * 100)}% ${Math.round(fy * 100)}%`,
 			'-webkit-background-clip': 'text',
@@ -104,8 +124,12 @@
 		this={tag}
 		class="curated-text"
 		class:curated-heading={level !== null}
+		class:curated-title-scrim={primitive.role === 'title' && marks?.plane === 'type'}
+		class:curated-chalk-plate={primitive.role === 'label' && primitive.tone === 'chalk'}
 		data-primitive="text"
 		data-role={primitive.role}
+		data-slot={primitive.slot ?? undefined}
+		data-franchise={primitive.franchise_id ?? undefined}
 		data-align={primitive.align ?? 'left'}
 		data-item={primitive.item_id ?? undefined}
 		data-cut={cut}
@@ -119,6 +143,7 @@
 		style:background-size={fillStyle['background-size']}
 		style:background-repeat={fillStyle['background-repeat']}
 		style:background-position={fillStyle['background-position']}
+		style:background-blend-mode={fillStyle['background-blend-mode']}
 		style:-webkit-background-clip={fillStyle['-webkit-background-clip']}
 		style:background-clip={fillStyle['background-clip']}
 		style:-webkit-text-fill-color={fillStyle['-webkit-text-fill-color']}
@@ -143,6 +168,7 @@
 					style:background-size={fillStyle['background-size']}
 					style:background-repeat={fillStyle['background-repeat']}
 					style:background-position={fillStyle['background-position']}
+					style:background-blend-mode={fillStyle['background-blend-mode']}
 					style:-webkit-background-clip={fillStyle['-webkit-background-clip']}
 					style:background-clip={fillStyle['background-clip']}
 					style:-webkit-text-fill-color={fillStyle['-webkit-text-fill-color']}
@@ -175,8 +201,12 @@
 	<div
 		class="curated-picture"
 		class:curated-picture--soft={!!marks?.plane}
+		class:curated-picture--ground={ground}
+		class:curated-picture--pop={pop}
 		data-primitive="picture"
 		data-role={primitive.role}
+		data-slot={primitive.slot ?? undefined}
+		data-franchise={primitive.franchise_id ?? undefined}
 		data-src={primitive.src ? 'yes' : 'no'}
 		data-plane={marks?.plane ?? undefined}
 		data-credit={primitive.credit ?? undefined}
@@ -187,7 +217,16 @@
 		style:border-color={palette.soft}
 		style:color={palette.chalk}
 	>
-		{#if showImage}
+		{#if ground}
+			{#if showImage}
+				<span
+					class="curated-ground"
+					style:background-image={`url(${JSON.stringify(pictureSrc(primitive, pictures) ?? '')})`}
+					style:background-size={groundSize}
+				></span>
+			{/if}
+			{#if scrim}<span class="curated-scrim"></span>{/if}
+		{:else if showImage}
 			<img
 				class="curated-image"
 				src={pictureSrc(primitive, pictures) ?? ''}
@@ -215,6 +254,7 @@
 		class="curated-rule"
 		data-primitive={primitive.type}
 		data-role={primitive.role}
+		data-hard-edge={primitive.hard_edge ? 'true' : undefined}
 		style:left={box.left}
 		style:top={box.top}
 		style:width={box.width}
@@ -291,6 +331,7 @@
 	   application's line-height, wrapping or smoothing (page kit §2). */
 	.curated-text {
 		position: absolute;
+		isolation: isolate;
 		margin: 0;
 		padding: 0;
 		/* Every cut is declared weight 400 normal and its file carries the weight
@@ -380,6 +421,74 @@
 		border-color: transparent;
 		-webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 82%, transparent 100%);
 		mask-image: linear-gradient(to bottom, #000 0%, #000 82%, transparent 100%);
+	}
+	/* The sky is a ground, not a framed plate: the fit is the plan's scale fact. */
+	.curated-picture--ground {
+		border-color: transparent;
+		overflow: visible;
+	}
+	/* Anime look: the banner is the page's ground, not a framed picture. The
+	   sky dissolves into the dark stock; each follower row dissolves at its foot. */
+	.curated-picture--ground[data-slot='lead'] .curated-ground {
+		-webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 68%, transparent 100%);
+		mask-image: linear-gradient(to bottom, #000 0%, #000 68%, transparent 100%);
+	}
+	.curated-picture--ground[data-slot='lead'] .curated-scrim {
+		background: linear-gradient(180deg, rgba(5, 10, 26, .70) 0%,
+			rgba(5, 10, 26, .30) 20%, transparent 46%);
+	}
+	.curated-picture--ground[data-slot='follower'] .curated-ground {
+		-webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 88%, transparent 100%);
+		mask-image: linear-gradient(to bottom, #000 0%, #000 88%, transparent 100%);
+	}
+	.curated-picture--ground[data-slot='follower'] .curated-scrim {
+		background: linear-gradient(90deg, rgba(6, 12, 30, .92) 0%,
+			rgba(6, 12, 30, .30) 70%, rgba(6, 12, 30, .66) 100%);
+	}
+	.curated-picture--ground[data-slot='follower'] .curated-ground {
+		filter: brightness(.45) saturate(.8) blur(1px);
+	}
+	/* The source is credited once, in the page's own footer, not on every frame. */
+	.curated-picture--ground .curated-credit,
+	.curated-picture--soft .curated-credit { display: none; }
+	.curated-text[data-role='masthead'] { text-shadow: 0 2px 12px rgba(2, 6, 20, .92); }
+	.curated-ground {
+		position: absolute;
+		inset: 0;
+		background-position: center top;
+		background-repeat: no-repeat;
+		-webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 44%, transparent 100%);
+		mask-image: linear-gradient(to bottom, #000 0%, #000 44%, transparent 100%);
+	}
+	.curated-scrim {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		background: linear-gradient(
+			180deg,
+			rgba(5, 10, 26, 0.72) 0%,
+			rgba(5, 10, 26, 0.24) 36%,
+			transparent 62%
+		);
+	}
+	.curated-picture--pop {
+		border-color: transparent;
+		filter: drop-shadow(-9px 10px 14px rgba(2, 6, 20, 0.72));
+	}
+	/* The title's scrim belongs to its lines, not to the whole measuring box. */
+	.curated-title-scrim .curated-line {
+		background: rgba(6, 12, 30, 0.86);
+		box-shadow: 0 0 0 4px rgba(6, 12, 30, 0.86);
+	}
+	/* A wall label stands on its own strip inside the cover, never on bare art. */
+	.curated-text[data-role='title'][data-slot='index'] .curated-line {
+		background: linear-gradient(90deg, rgba(6, 12, 30, .94), rgba(6, 12, 30, .72));
+		box-shadow: 0 0 0 3px rgba(6, 12, 30, .86);
+	}
+	/* Follower and wall words stand on their own dark plate, never on bare art. */
+	.curated-chalk-plate {
+		background: rgba(6, 12, 30, 0.88);
+		box-shadow: 0 0 0 3px rgba(6, 12, 30, 0.88);
 	}
 	.curated-image {
 		position: absolute;

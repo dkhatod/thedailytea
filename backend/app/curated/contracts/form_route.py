@@ -14,6 +14,7 @@ from typing import Annotated, Literal, Self
 from pydantic import AfterValidator, Field, RootModel, ValidationInfo, model_validator
 
 from .common import CODE, CuratedModel, JsonScalar, Px, Reason, Tone
+from .picture_scale import PictureFit, PictureTreatment
 from .shapes import Shape
 
 type FactPath = str
@@ -184,6 +185,8 @@ class FormTokenValues(CuratedModel):
     rhythm: tuple[str, ...] = ()
     max_bands: int | None = Field(default=None, ge=1)
     title_max_chars: int | None = Field(default=None, ge=1)
+    fit: PictureFit | None = None
+    treatment: PictureTreatment | None = None
     limit_code: str | None = Field(default=None, pattern=CODE)
 
     @model_validator(mode="after")
@@ -247,6 +250,8 @@ class RouteSelection(CuratedModel):
     slots: tuple[SlotBinding, ...]
     band_sort: tuple[FactPath, ...]
     floor_px: dict[str, Px]
+    #: One band per canonical franchise, with the entry ids it owns, in source order.
+    franchise_bands: tuple[tuple[str, tuple[str, ...]], ...] = ()
     reasons: tuple[Reason, ...] = Field(min_length=1)
 
     @model_validator(mode="after")

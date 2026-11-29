@@ -1,0 +1,252 @@
+"""Measured parts for the routed watch form: typed text, pictures and ground.
+
+The reader draws these parts; it never measures or decides. Type widths come from
+the shipped font tables, so a line the composer breaks is the line the face draws.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from functools import cache
+from typing import Any, cast
+
+from app.curated.contracts.facts import Entry, Picture
+from app.curated.contracts.form_grammar import FormDirection
+from app.curated.contracts.form_route import FactPath, RouteSelection
+from app.curated.contracts.page_plan import Primitive, TextLine
+from app.curated.contracts.picture_scale import stated
+from app.curated.contracts.style import Frame, Style
+from app.curated.typeset.lines import break_lines
+from app.curated.typeset.table import load_cut
+
+#: The display cut tracks tighter than the composer's default (r7's -0.7px).
+DISPLAY_TRACKING = -0.7
+#: The masthead tracks tighter still (r7's -1px).
+MAST_TRACKING = -1.0
+PAPER_NAME = "paper.name"
+
+def _value(path: FactPath | None, entry: Entry) -> object:
+    """Resolve one allowlisted entry fact; absence stays absence."""
+    if path is None or not path.startswith("entry."):
+        return None
+    return getattr(entry, path.partition(".")[2], None)
+
+
+def _label(style: Style, code: str) -> str | None:
+    """A reader word from the style's form tokens, never a built-in sentence."""
+    for token in style.tokens.form.root.values():
+        if code in token.labels:
+            return token.labels[code]
+    return None
+
+
+def _groups(route: RouteSelection, entries: Sequence[Entry]) -> list[tuple[str, list[Entry]]]:
+    """One band per canonical franchise, in the editor's stated order."""
+    by_id = {entry.entry_id: entry for entry in entries}
+    out: list[tuple[str, list[Entry]]] = []
+    for key, ids in route.franchise_bands:
+        rows = [by_id[item_id] for item_id in ids if item_id in by_id]
+        if rows:
+            out.append((key, rows))
+    known = {entry.entry_id for _, rows in out for entry in rows}
+    for entry in entries:
+        if entry.entry_id not in known:
+            out.append((entry.series_id or entry.entry_id, [entry]))
+    return out
+
+
+def _floors(direction: FormDirection, route: RouteSelection) -> dict[str, int]:
+    """The plane token owns art geometry; the rung owns band and title floors."""
+    return {
+        **{key: int(value) for key, value in route.floor_px.items()},
+        **{key: int(value) for key, value in direction.plane.floor_px.items()},
+    }
+
+
+@cache
+def _cut(cut: str):
+    """The measured cut, read once: the same advances the reader's font draws."""
+    return load_cut(cut)
+
+
+def _width(text: str, cut: str, size: int, tracking: float = 0.0) -> int:
+    """Drawn width of one line, from the shipped font's own advances."""
+    face = _cut(cut)
+    return round(sum(face.advance(char) for char in text) * size / face.upem + tracking * len(text))
+
+
+def _lines(
+    text: str,
+    width_px: int,
+    size_px: int,
+    cut: str,
+    tracking: float = 0.0,
+    limit: int | None = None,
+) -> list[TextLine]:
+    """Break on the font's metrics, never on a guessed character share."""
+    lines = break_lines(text, _cut(cut), size_px, width_px, tracking_px=tracking)
+    if limit is not None:
+        lines = lines[:limit]
+    return [
+        TextLine(text=line.text, width_px=min(width_px, round(line.width_px)))
+        for line in lines
+    ]
+
+
+def _meta(rows: Sequence[Entry], *, studio: bool = False) -> str:
+    """One range for the group; a follower's meta also names the studio (r7)."""
+    first = rows[0]
+    episodes = sorted(entry.episode for entry in rows if entry.episode is not None)
+    if not episodes:
+        return first.studio or first.series or ""
+    if len(episodes) == 1:
+        label = f"Ep {episodes[0]:02d}"
+    else:
+        label = f"Ep {episodes[0]:02d}\u2013{episodes[-1]:02d}"
+    when = first.airs_at.strftime("%a %d %b \u00b7 %H:%M") if first.airs_at else ""
+    parts = [label, when]
+    if studio and first.studio:
+        parts.append(first.studio)
+    return " \u00b7 ".join(part for part in parts if part)
+
+
+def _native(rows: Sequence[Entry]) -> str | None:
+    """The source's own title in its own language, never a translation."""
+    return rows[0].titles.native or None
+
+
+def _desk(rows: Sequence[Entry], total: int) -> str:
+    """The dept line states the desk, the show count and the printed episode count."""
+    episodes = sum(1 for entry in rows if entry.episode is not None)
+    return f"Watching \u00b7 Anime \u00b7 {total} shows \u00b7 {episodes} eps"
+
+
+def _credit(rows: Sequence[Entry]) -> str:
+    """Every image's source and every studio the facts name, once."""
+    studios = list(dict.fromkeys(entry.studio for entry in rows if entry.studio))
+    return "Art: AniList covers and banners \u00b7 Studios: " + ", ".join(studios)
+
+
+def _nested(rows: Sequence[Entry]) -> str | None:
+    if len(rows) < 2:
+        return None
+    rest = sorted(entry.episode for entry in rows[1:] if entry.episode is not None)
+    return f"+ Shorts: Ep {rest[-1]:02d}" if rest else None
+
+
+def _kicker(direction: FormDirection, style: Style, rows: Sequence[Entry]) -> str | None:
+    code = direction.kicker.code
+    episodes = [entry.episode for entry in rows if entry.episode is not None]
+    if len(episodes) >= 6:
+        code = "binge_drop"
+    for token in style.tokens.form.root.values():
+        if code in token.labels:
+            return token.labels[code]
+    return None
+
+
+def _text(
+    role: str,
+    text: str,
+    *,
+    x: int,
+    y: int,
+    w: int,
+    h: int,
+    size: int,
+    cut: str,
+    tone: str = "chalk",
+    slot: str | None = None,
+    franchise: str | None = None,
+    group: str | None = None,
+    caps: bool = False,
+    lines: list[TextLine] | None = None,
+    src: str | None = None,
+    tracking: float | None = None,
+    align: str = "left",
+) -> Primitive:
+    return Primitive(
+        type="text",
+        role=cast(Any, role),
+        x_px=max(0, int(x)),
+        y_px=max(0, int(y)),
+        w_px=max(1, int(w)),
+        h_px=max(1, int(h)),
+        cut=cut,
+        size_px=size,
+        line_px=size + 4 if role in ("title", "masthead") else size + 2,
+        caps=caps,
+        lines=(
+            lines
+            if lines is not None
+            else [TextLine(text=text, width_px=min(w, _width(text, cut, size, tracking or 0)))]
+        ),
+        src=src,
+        tracking_px=tracking,
+        align=cast(Any, align),
+        tone=cast(Any, tone),
+        slot=slot,  # type: ignore[arg-type]
+        franchise_id=franchise or None,
+        group_id=group,
+    )
+
+
+def _picture(
+    entry: Entry,
+    picture: Picture,
+    *,
+    x: int,
+    y: int,
+    w: int,
+    h: int,
+    role: str,
+    slot: str,
+    franchise: str,
+    group: str,
+    fit: str = "cover",
+    treatment: str = "none",
+) -> Primitive:
+    return Primitive(
+        type="picture",
+        role=cast(Any, role),
+        x_px=max(0, int(x)),
+        y_px=max(0, int(y)),
+        w_px=max(1, int(w)),
+        h_px=max(1, int(h)),
+        src=picture.url,
+        alt=picture.label or entry.series or "",
+        credit=picture.credit,
+        picture_scale=stated(
+            (picture.px_w, picture.px_h),
+            (int(w), int(h)),
+            fit=fit,  # type: ignore[arg-type]
+            role="ground" if role == "ground" else "detail",
+            treatment=treatment,  # type: ignore[arg-type]
+        ),
+        picture_item_id=entry.entry_id,
+        slot=slot,  # type: ignore[arg-type]
+        franchise_id=franchise or None,
+        group_id=group,
+    )
+
+
+def _ground(
+    frame: Frame, direction: FormDirection, entry: Entry, franchise: str, height: int
+) -> Primitive | None:
+    picture = _value(direction.plane.source, entry)
+    if not isinstance(picture, Picture) or not picture.url:
+        return None
+    return _picture(
+        entry,
+        picture,
+        x=0,
+        y=0,
+        w=frame.width_px,
+        h=height,
+        role="ground",
+        slot="lead",
+        franchise=franchise,
+        group="sky",
+        fit=direction.plane.fit or "cover",
+        treatment=direction.plane.treatment or "plane_art",
+    )

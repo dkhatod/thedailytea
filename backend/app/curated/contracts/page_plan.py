@@ -48,6 +48,8 @@ PrimitiveRole = Literal[
     # A follower's new episode may be display size, but it is an accent, not a title
     # (method §10). The role is stated on the plan, never chosen by the reader.
     "numeral",
+    # An art plane behind the words: a picture used as architecture, not a plate.
+    "ground",
 ]
 
 #: The parts of an edition that are whole pages rather than sections (page kit §5).
@@ -179,6 +181,21 @@ class Primitive(CuratedModel):
     )
     lines: list[TextLine] = Field(default_factory=list)
     item_id: str | None = None
+    franchise_id: str | None = Field(
+        default=None,
+        description=(
+            "The canonical franchise this primitive belongs to, resolved from stated media "
+            "relations in facts; one id appears once per frame (amendment 18)."
+        ),
+    )
+    slot: Literal["lead", "follower", "index"] | None = Field(
+        default=None,
+        description="Which slot of the form this primitive prints: the drawn hierarchy.",
+    )
+    hard_edge: bool = Field(
+        default=False,
+        description="The page's one high-contrast edge when no crossing numeral is printed.",
+    )
     block_index: Index | None = Field(
         default=None, description="Which body block of the item this run prints."
     )

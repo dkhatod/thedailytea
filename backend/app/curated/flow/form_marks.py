@@ -8,6 +8,7 @@ codes; this module resolves them against the plan's primitives and its edition's
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from typing import Any
 
 from app.curated.contracts.common import contrast_ratio
 from app.curated.contracts.editorial import ArtDirection
@@ -32,7 +33,7 @@ ELEMENT_ROLE = {
 
 #: Which existing role stands for each plane when the mark is placed.
 PLANE_ROLES: dict[Plane, tuple[str, ...]] = {
-    "atmosphere": ("rule", "picture"),
+    "atmosphere": ("ground", "rule", "picture"),
     "art": ("picture", "rule"),
     "type": ("title", "numeral", "label", "body"),
 }
@@ -79,6 +80,14 @@ def compile_form_marks(
                     "rhythm": direction.plane.rhythm,
                 }
             )
+        elif plane == "atmosphere" and out[index].role == "ground":
+            values.update(
+                {
+                    "art_area_pct": direction.plane.art_area_pct,
+                    "bleed": direction.plane.bleed,
+                    "treatment": direction.plane.treatment,
+                }
+            )
         out[index] = _stamp(out[index], direction, **values)
 
     element = direction.plane.cross.element if direction.plane.cross is not None else None
@@ -94,7 +103,10 @@ def compile_form_marks(
     # One fill decision is stamped on the picture and on the numeral that borrows
     # it. The reader never looks up a fact or chooses an image; both boxes carry the
     # stated values, and a no-art day carries only the fallback.
-    fill_values: dict[str, object] = {"fill_fallback": direction.fill.fallback}
+    fill_values: dict[str, object] = {
+        "fill_fallback": direction.fill.fallback,
+        "fill_treatment": direction.fill.treatment,
+    }
     if isinstance(picture, Picture):
         fill_values["fill_src"] = direction.fill.source
         if picture.focus_x is not None and picture.focus_y is not None:
@@ -219,15 +231,19 @@ def _tint(colour: object, ground: str, direction: FormDirection) -> str | None:
 def _stamp(primitive: Primitive, direction: FormDirection, **values: object) -> Primitive:
     """Add one mark to one existing primitive, changing nothing else but a numeral role."""
     role = values.pop("_role", None)
+    treatment = values.pop("treatment", None)
     base = primitive.form or FormMarks(route_id=direction.route_id, form=direction.form)
     mark = base.model_copy(update=values)
     changes: dict[str, object] = {"form": mark}
     if role is not None:
         changes["role"] = role
-    if values.get("plane") == "art" and primitive.picture_scale is not None:
+    if primitive.picture_scale is not None and (
+        values.get("plane") == "art" or treatment is not None
+    ):
         # The editor's one art decision says this picture is ground, not detail. The
         # scale fact carries that permission; the style never picks an instance.
-        changes["picture_scale"] = primitive.picture_scale.model_copy(
-            update={"role": "ground", "treatment": "plane_art"}
-        )
+        update: dict[str, Any] = {"role": "ground"} if values.get("plane") == "art" else {}
+        if treatment is not None:
+            update["treatment"] = treatment
+        changes["picture_scale"] = primitive.picture_scale.model_copy(update=update)
     return primitive.model_copy(update=changes)

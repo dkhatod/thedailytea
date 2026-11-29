@@ -222,6 +222,7 @@ def build_facts(
         generic=adapter is None,
         body=body,
         entries=draft.entries,
+        relations=draft.relations,
         breaks=list(breaks),
         story=_story(version.payload),
         picture=picture,

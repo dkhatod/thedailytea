@@ -345,9 +345,9 @@ def test_every_top_level_schema_is_generated() -> None:
     for model in (ItemFacts, EditorialPlan, Style, PagePlan):
         schema = model.model_json_schema()
         assert schema["title"]
-    # Amendment 17 adds the picture scale fact and the style's role tolerances, so the
-    # version rises to 7 (ADR-0088 §9: the version rises with the shape).
-    assert SCHEMA_VERSION == "7"  # the version is a contract, not a comment
+    # Amendment 17 adds the picture scale fact and amendment 18 the franchise and
+    # plane facts, so the version rises to 8 (ADR-0088 §9: shape rises the version).
+    assert SCHEMA_VERSION == "8"  # the version is a contract, not a comment
 
 
 def test_a_reason_without_a_code_is_refused() -> None:
