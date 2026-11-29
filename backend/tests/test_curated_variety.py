@@ -283,15 +283,18 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
 #: (0.43103 -> 0.36842). quiet, nopictures and watching-15 do not move under that rule.
 #: The new 28 November captures (live, live-events and watching) are added with their
 #: measured shape; no earlier value is carried forward as a target.
+# Re-measured 29 Nov on the merged tree (lane/integration): ADR-0088 amendment 20 ends
+# leads at 2-3 minutes and featured stories at 1-2, so three captured days print fewer
+# pages. Their picture shares and the distances that read those pages move with them.
 REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
     "quiet-2026-11-10": (3, "none", False, ("cover:why", "cover:quiet"), 0.33333),
     "nopictures-2026-11-13": (4, "none", False, ("cover:why", "cover:rundown"), 0.0),
     "heavy-2026-11-14": (
-        11,
+        9,
         "none",
         False,
         ("cover:why", "cover:briefing", "cover:rank", "cover:list"),
-        0.36363636363636365,
+        0.4444444444444444,
     ),
     "watching-2026-11-15": (
         5,
@@ -301,32 +304,32 @@ REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
         0.6,
     ),
     "fullstory-2026-11-16": (
-        17,
+        14,
         "none",
         False,
         ("cover:why", "cover:briefing", "cover:rank", "cover:list"),
-        0.35294117647058826,
+        0.42857142857142855,
     ),
     "live-2026-11-16": (
-        19,
+        16,
         "none",
         False,
         ("cover:why", "cover:briefing", "cover:rank", "cover:list"),
-        0.3684210526315789,
+        0.4375,
     ),
     "live-2026-11-28": (
-        37,
+        35,
         "none",
         False,
         ("cover:why", "cover:briefing", "cover:rank", "cover:list"),
-        0.13513513513513514,
+        0.14285714285714285,
     ),
     "live-2026-11-28-events": (
-        37,
+        35,
         "none",
         False,
         ("cover:why", "cover:briefing", "cover:rank", "cover:list"),
-        0.13513513513513514,
+        0.14285714285714285,
     ),
     "watching-2026-11-28": (
         3,
@@ -379,14 +382,15 @@ FIXTURE_MEAN_PAIR = 0.47047782256652326  # amendment 13 §2/§3/§5 cut shapes
 #: amendment 13 §2/§3/§4, moves the three old pairs below; quiet-nopictures holds 0.389.
 #: The new 28 November capture adds the fullstory-16 -> live-28 pair. Exact values and the
 #: mean are in gate-red-2/logs-variety-exact-b6fd321f.txt.
+# Amendment 20's shorter cuts move four of the five consecutive-day distances.
 CONSECUTIVE = {
     ("quiet-2026-11-10", "nopictures-2026-11-13"): 0.389,
-    ("nopictures-2026-11-13", "heavy-2026-11-14"): 0.567,
-    ("heavy-2026-11-14", "watching-2026-11-15"): 0.499,
-    ("watching-2026-11-15", "fullstory-2026-11-16"): 0.563,
-    ("fullstory-2026-11-16", "live-2026-11-28"): 0.321,
+    ("nopictures-2026-11-13", "heavy-2026-11-14"): 0.551,
+    ("heavy-2026-11-14", "watching-2026-11-15"): 0.433,
+    ("watching-2026-11-15", "fullstory-2026-11-16"): 0.523,
+    ("fullstory-2026-11-16", "live-2026-11-28"): 0.354,
 }
-CONSECUTIVE_MEAN = 0.46790424838196093
+CONSECUTIVE_MEAN = 0.45014025156761905
 
 #: Source-chrome refusal changes fullstory's distances from watching and live.
 #: Named pairs from the matrix, so a shift in one part of the corpus is named.
@@ -422,7 +426,7 @@ PAIRS = {
     ("days-heavy", "days-reading"): 0.36,
     ("material-morning", "material-weekend"): 0.468,
     ("quiet-2026-11-10", "watching-2026-11-15"): 0.439,
-    ("fullstory-2026-11-16", "live-2026-11-16"): 0.075,
+    ("fullstory-2026-11-16", "live-2026-11-16"): 0.072,  # amendment 20
 }
 
 
