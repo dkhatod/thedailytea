@@ -1,9 +1,10 @@
+import { PREVIEW_URL } from '../../../tests/ports';
 import { expect, test } from '@playwright/test';
 import { EDITION, LATEST, PAPER_ID, delivery, expectCoverStatus, returnFromReader, skipEntrance, viewKey } from './homepage-support';
 
 test.beforeEach(async ({ context }) => {
   await context.addCookies([
-    { name: "tdt_session", value: "e2e", url: "http://localhost:4173" },
+    { name: "tdt_session", value: "e2e", url: PREVIEW_URL },
   ]);
 });
 
@@ -57,8 +58,8 @@ test("covers and list link to the real latest canonical edition @smoke", async (
 });
 
 test("greeting and summary share the reader local day across midnight", async ({ browser }) => {
-  const context = await browser.newContext({ timezoneId: "America/Los_Angeles", baseURL: "http://localhost:4173" });
-    await context.addCookies([{ name: "tdt_session", value: "e2e", url: "http://localhost:4173" }]);
+  const context = await browser.newContext({ timezoneId: "America/Los_Angeles", baseURL: PREVIEW_URL });
+    await context.addCookies([{ name: "tdt_session", value: "e2e", url: PREVIEW_URL }]);
   const page = await context.newPage();
   try {
     await page.clock.install({ time: new Date("2026-10-13T06:59:30Z") });

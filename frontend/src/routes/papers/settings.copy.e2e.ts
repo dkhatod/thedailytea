@@ -1,3 +1,4 @@
+import { PREVIEW_URL } from '../../../tests/ports';
 import { expect, test } from '@playwright/test';
 
 /**
@@ -11,7 +12,7 @@ import { expect, test } from '@playwright/test';
 const PROFILE = '00000000-0000-4000-8000-000000000001';
 
 test.beforeEach(async ({ context }) => {
-	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: PREVIEW_URL }]);
 });
 
 test('gives each section one sentence about what it prints', async ({ page }) => {

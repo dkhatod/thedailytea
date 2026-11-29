@@ -96,6 +96,26 @@ for (const width of [1440, 390]) {
 	});
 }
 
+test('a bar-height change re-centres the cover without a window resize', async ({ page, baseURL }) => {
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await openMagazine(page, baseURL);
+		await page.locator('.strip .tab').last().click();
+		await page.evaluate(() => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })));
+		await expect(page.locator('.range')).toHaveText('Cover');
+		await expect(page.locator('.world')).not.toHaveClass(/smooth/);
+
+		// The bar owns its height; the camera must follow it without a window resize.
+		const before = await page.evaluate(() => document.querySelector<HTMLElement>('.bar-host')!.getBoundingClientRect().height);
+		expect(before).toBeGreaterThan(0);
+		await page.addStyleTag({ content: '.bar-host { height: 112px !important; }' });
+		await expect.poll(() => page.evaluate(() => document.querySelector<HTMLElement>('.bar-host')!.clientHeight)).toBe(112);
+		await expect.poll(() => page.evaluate(() => {
+			const cover = document.querySelector('.cover')!.getBoundingClientRect();
+			const stage = document.querySelector('.stage')!.getBoundingClientRect();
+			return Math.abs(cover.y + cover.height / 2 - stage.y - stage.height / 2);
+		})).toBeLessThan(1);
+	});
+
 test('a trackpad pinch opens the pointed cover thumbnail and consumes its momentum tail', async ({ page, baseURL }) => {
 	await openMagazine(page, baseURL);
 	await page.getByRole('button', { name: 'Open the cover' }).click();

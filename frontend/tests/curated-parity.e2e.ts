@@ -102,6 +102,7 @@ test.beforeAll(async () => {
 	if (existsSync(CORPUS)) {
 		const made = corpusFixture();
 		writeJson(path.join(FIXTURE_DIR, 'corpus-200.json'), made.plan);
+		console.log(`corpus exclusions: ${JSON.stringify(made.exclusions)}`);
 		corpus = {
 			paragraphs: made.paragraphs,
 			available: made.available,

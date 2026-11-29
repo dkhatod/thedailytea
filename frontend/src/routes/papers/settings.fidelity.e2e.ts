@@ -1,10 +1,10 @@
+import { PREVIEW_URL } from '../../../tests/ports';
 import { test, expect } from '@playwright/test';
 
 const SETTINGS = '/papers/00000000-0000-4000-8000-000000000007/settings';
 
 test.beforeEach(async ({ context }) => {
-	const port = process.env.WORKSPACE_TEST_PORT ?? '4173';
-	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: `http://localhost:${port}` }]);
+	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: PREVIEW_URL }]);
 });
 
 test('opens the first folio with its groups collapsed', async ({ page }) => {
