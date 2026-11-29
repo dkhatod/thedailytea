@@ -129,24 +129,27 @@ class RouteDecision:
     selection: RouteSelection
 
 
-def select_route(
+def select_routes(
     items: Sequence[ItemFacts],
     entries: Sequence[Entry],
     *,
     style: Style,
     desk_ids: Collection[str],
     desks: Collection[str] | None = None,
-) -> RouteDecision | None:
-    """Validate the style's routes, then pick the first one whose rules hold.
+) -> tuple[RouteDecision, ...]:
+    """Validate the style's routes, then emit every route whose rules hold.
 
     The validator runs here, on the production path, before any route is used.
-    `desks` is this edition's printed desks; a route for an absent desk cannot
-    win, and a shape with no route leaves today's paper unchanged.
+    `desks` is this edition's printed desks; a route for an absent desk cannot win.
+    Rung bands are exclusive, so a route contributes one decision: its first
+    matching rung. The style's own order is preserved, so a single-route day emits
+    exactly the paper it printed before (design §3.2).
     """
     for route in style.form_routes:
         validate_route(route, style, desk_ids)
     occupied = set(desks) if desks is not None else None
     count = len(entries)
+    found: list[RouteDecision] = []
     for route in style.form_routes:
         if occupied is not None and route.desk_id not in occupied:
             continue
@@ -162,8 +165,9 @@ def select_route(
                 rung.max_entries is not None and count > rung.max_entries
             ):
                 continue
-            return RouteDecision(route, index, _selection(route, rung, index, count))
-    return None
+            found.append(RouteDecision(route, index, _selection(route, rung, index, count)))
+            break
+    return tuple(found)
 
 
 def fallback_reason(

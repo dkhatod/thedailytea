@@ -9,6 +9,8 @@ disagree with what is printed.
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Literal
 
 from app.curated.contracts.body_cut import BodyCut, CutRule
 from app.curated.contracts.common import SCHEMA_VERSION, Mode, Reason
@@ -26,14 +28,15 @@ from app.curated.contracts.style import Style
 from .constants import RUNDOWN_ROWS, SITTING_MINUTES
 from .cut import choose_cut
 from .cut import refusal as cut_refusal
-from .direction import build_direction, text_run
+from .desks import DESK_IDS
+from .direction import build_direction, printed_items, text_run
 from .ledger import build as build_ledger
 from .longread import long_read_reason, paced_items, pacing
 from .order import (
     by_weight,
     capped_rows,
-    choose_lead,
     coming_up_items,
+    eligible_leads,
     pairings,
     reading_order,
     row_minutes,
@@ -41,9 +44,32 @@ from .order import (
     rundown,
     totals,
 )
+from .route import RouteDecision, select_routes
 from .select import select
 from .signals import pool_cadence
 from .types import EditError, Edition, Placement, PreviewPresetRefused
+
+
+@dataclass(frozen=True)
+class PlanVariant:
+    """One whole paper the judge may choose, with the decision that made it.
+
+    `reason` names the axis decision; `lead_reason` is present on every variant so
+    the composer can state the lead on the winning paper whatever axis won.
+    `PlanSet` is editor-internal: a stored edition keeps its existing schema.
+    """
+
+    plan: EditorialPlan
+    axis: Literal["incumbent", "lead", "form"]
+    reason: Reason
+    lead_reason: Reason
+
+
+@dataclass(frozen=True)
+class PlanSet:
+    """The incumbent and every alternate form and lead of one edition."""
+
+    variants: tuple[PlanVariant, ...]
 
 
 def make_plan(
@@ -54,6 +80,8 @@ def make_plan(
     cadence: Mapping[str, int] | None = None,
     no_fit_ids: Collection[str] = (),
     style: Style | None = None,
+    lead_override: str | None = None,
+    route_override: RouteDecision | None = None,
 ) -> EditorialPlan:
     """One cut of one day: the features, the order, the pairings and the rundown.
 
@@ -79,6 +107,7 @@ def make_plan(
             cut_rule=cut_rule,
             words_per_minute=words_per_minute,
             style=style,
+            route_override=route_override,
         )
     table = cadence if cadence is not None else pool_cadence(edition.pool)
     features = select(edition, cadence=table, cut_rule=cut_rule)
@@ -113,8 +142,20 @@ def make_plan(
             cut_rule=cut_rule,
             words_per_minute=words_per_minute,
             style=style,
+            route_override=route_override,
         )
-    lead = choose_lead(features)
+    choices = eligible_leads(features)
+    if lead_override is None:
+        lead = choices[0].item_id
+    else:
+        chosen = next(
+            (choice for choice in choices if choice.item_id == lead_override), None
+        )
+        if chosen is None:
+            raise EditError(
+                f"lead override {lead_override!r} is not eligible in this edition"
+            )
+        lead = chosen.item_id
     order = reading_order(features, lead)
     pairs = pairings(features, order, edition.pool, grouped, edition)
     full = rundown(edition.pool, features, pairs, grouped)
@@ -149,6 +190,7 @@ def make_plan(
         cut_rule=cut_rule,
         words_per_minute=words_per_minute,
         style=style,
+        route_override=route_override,
     )
 
 
@@ -159,6 +201,7 @@ def _with_direction(
     cut_rule: CutRule,
     words_per_minute: int = 238,
     style: Style | None = None,
+    route_override: RouteDecision | None = None,
 ) -> EditorialPlan:
     """Attach the edition's one art direction, and the per-item craft reasons.
 
@@ -206,7 +249,9 @@ def _with_direction(
     ]
     return plan.model_copy(
         update={
-            "art": build_direction(plan, facts, run=run, style=style),
+            "art": build_direction(
+                plan, facts, run=run, style=style, route_override=route_override
+            ),
             "features": features,
             "text_run": run,
         }
@@ -332,3 +377,101 @@ def _rundown_edition(
 def items_by_id(edition: Edition) -> dict[str, ItemFacts]:
     """The pool, keyed the way the rest of the engine names items."""
     return {item.item_id: item for item in edition.pool}
+
+
+def make_plan_set(
+    edition: Edition,
+    *,
+    cut_rule: CutRule,
+    words_per_minute: int = 238,
+    cadence: Mapping[str, int] | None = None,
+    no_fit_ids: Collection[str] = (),
+    style: Style | None = None,
+) -> PlanSet:
+    """Build the incumbent and one whole plan per admissible form and lead.
+
+    Every alternate is rebuilt through `make_plan`, so the reading order, pairings,
+    rundown and ledger agree with the lead and route it prints. Cover layouts are
+    emitted by the flow's cover chooser, not here: they change the drawing, not the
+    editorial plan. With one admissible form and one lead this emits one plan.
+    """
+    base = make_plan(
+        edition,
+        cut_rule=cut_rule,
+        words_per_minute=words_per_minute,
+        cadence=cadence,
+        no_fit_ids=no_fit_ids,
+        style=style,
+    )
+    facts = items_by_id(edition)
+    lead_reason = _lead_reason(base, facts)
+    variants = [PlanVariant(base, "incumbent", lead_reason, lead_reason)]
+    for choice in eligible_leads(_placements(base, facts))[1:]:
+        alternate = make_plan(
+            edition,
+            cut_rule=cut_rule,
+            words_per_minute=words_per_minute,
+            cadence=cadence,
+            no_fit_ids=no_fit_ids,
+            style=style,
+            lead_override=choice.item_id,
+        )
+        variants.append(PlanVariant(alternate, "lead", choice.reason, choice.reason))
+    if style is not None and base.lead is not None:
+        items, entries = printed_items(base, facts)
+        decisions = select_routes(
+            items,
+            entries,
+            style=style,
+            desk_ids=DESK_IDS,
+            desks={desk.desk_id for desk in base.desks},
+        )
+        for decision in decisions[1:]:
+            alternate = make_plan(
+                edition,
+                cut_rule=cut_rule,
+                words_per_minute=words_per_minute,
+                cadence=cadence,
+                no_fit_ids=no_fit_ids,
+                style=style,
+                route_override=decision,
+            )
+            variants.append(
+                PlanVariant(
+                    alternate,
+                    "form",
+                    decision.selection.reasons[0],
+                    _lead_reason(alternate, facts),
+                )
+            )
+    return PlanSet(tuple(variants))
+
+
+def _placements(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> list[Placement]:
+    """The printed features back in the selector's shape, for the lead emitter."""
+    return [
+        Placement(
+            item=facts[feature.item_id],
+            mode=feature.mode,
+            weight=feature.weight,
+            reasons=tuple(feature.reasons),
+            net_weight=feature.weight,
+        )
+        for feature in plan.features
+        if feature.item_id in facts
+    ]
+
+
+def _lead_reason(plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> Reason:
+    """The reason a plan's lead was eligible, even on a variant built for a form."""
+    if plan.lead is None:
+        return Reason(
+            kind="editor",
+            code="editor.lead_eligible",
+            params={"item": "", "rule": "rundown", "weight": 0, "minutes": 0},
+        )
+    choices = eligible_leads(_placements(plan, facts))
+    return next(
+        (choice.reason for choice in choices if choice.item_id == plan.lead),
+        choices[0].reason,
+    )

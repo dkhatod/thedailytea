@@ -53,6 +53,17 @@ SHAPE_NAMES: dict[CoverName, str] = {
     "type-only": "Cover · type only",
 }
 
+#: The typed code behind each layout's rule, for `layout.cover_admissible`. The
+#: style's sentence reads these codes, never the layout's prose rule.
+MATCH_CODES: dict[CoverName, str] = {
+    "quiet": "quiet",
+    "briefing": "briefing",
+    "sections": "sections",
+    "video-lead": "video_lead",
+    "picture-lead": "picture_lead",
+    "type-only": "type_only",
+}
+
 #: The name a rundown edition prints in its folio: no feature leads, so the paper says so.
 RUNDOWN_SHAPE = "Cover · rundown"
 
@@ -67,6 +78,14 @@ class CoverLayout:
     picture: bool
     list_rows: int | None
     contents: bool = False
+
+
+@dataclass(frozen=True)
+class CoverChoice:
+    """One cover the day can draw, and the typed reason that admits it."""
+
+    layout: CoverLayout
+    reason: Reason
 
 
 #: The six approved covers, the rule that picks each, and how it draws (plan §8.0).
@@ -138,31 +157,62 @@ def lead_family(style: Style) -> str | None:
     return look.lead if look is not None else None
 
 
+def covers_for(
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    family: str | None = None,
+) -> tuple[CoverChoice, ...]:
+    """Every cover the day can draw, in the order the rules are tried.
+
+    A narrow Look tries only its family; when none of those layouts can be drawn,
+    the day's own family is the fallback, as it is in `choose_cover`. The
+    `type-only` floor is always a choice in the families that include it. Every
+    choice carries `layout.cover_admissible` with the code of the rule that matched,
+    so the judge can rank whole papers and print which cover rule won.
+    """
+    used = family or "cover"
+    order = LEAD_FAMILIES.get(used, LEAD_FAMILIES["cover"])
+    found: dict[CoverName, CoverChoice] = {}
+
+    def admit(name: CoverName, from_family: str) -> None:
+        if name not in found:
+            found[name] = CoverChoice(
+                LAYOUTS[name],
+                Reason(
+                    kind="layout",
+                    code="layout.cover_admissible",
+                    params={
+                        "name": name,
+                        "family": from_family,
+                        "match": MATCH_CODES[name],
+                    },
+                ),
+            )
+
+    for name in order:
+        if name == "type-only" or _matches(name, plan, facts):
+            admit(name, used)
+    if used != "cover" and not found:
+        for name in LEAD_FAMILIES["cover"]:
+            if name == "type-only" or _matches(name, plan, facts):
+                admit(name, "cover")
+    return tuple(found.values())
+
+
 def choose_cover(
     plan: EditorialPlan,
     facts: Mapping[str, ItemFacts],
     family: str | None = None,
 ) -> CoverLayout:
-    """The day's cover: the first rule inside the Look's lead family that matches.
+    """The day's cover: the first admissible choice of `covers_for`.
 
-    Without a family (or with `cover`) the order is the shape of the day, widest first: a
-    thin paper is quiet whatever leads it; a video is the day's own shape, so a watching
-    paper keeps its still even when it prints desks; a paper of desks leads with its
-    contents (the cover cannot list five departments' briefs); a day of briefs is a
-    briefing; then the lead's picture decides.
-
-    A narrower family only reorders the rules: the type covers are tried for a type Look,
-    the picture covers for a full one. When the day cannot draw a cover inside the family
-    (a `full` Look on a day with no dominating picture), the day's own cover wins and the
-    plan states the fallback as a reason (`family_reason`).
+    The single-answer callers (the book's cover claim and the drawn cover) still
+    need one layout. They get the same first match as before: a thin paper is quiet,
+    a watching paper keeps its video still, a paper of desks leads with its contents,
+    and a narrow Look whose family cannot draw falls back to the day's own cover.
     """
-    order = LEAD_FAMILIES.get(family or "cover", LEAD_FAMILIES["cover"])
-    for name in order:
-        if name == "type-only" or _matches(name, plan, facts):
-            return LAYOUTS[name]
-    if family not in (None, "cover"):
-        return choose_cover(plan, facts)
-    return LAYOUTS["type-only"]
+    choices = covers_for(plan, facts, family)
+    return choices[0].layout if choices else LAYOUTS["type-only"]
 
 
 def is_quiet_day(plan: EditorialPlan) -> bool:
