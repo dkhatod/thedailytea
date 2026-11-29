@@ -12,9 +12,33 @@
 	import { PageDwell } from './memory';
 	import type { ReaderState } from './state.svelte';
 
-	let { reader }: { reader: ReaderState } = $props();
+	let { reader, host }: { reader: ReaderState; host?: HTMLDivElement | null } = $props();
 
 	const dwell = new PageDwell((items) => reader.recordSeen(items));
+
+	// The camera frames the stage, not the whole screen. The bar's height can change
+	// without a resize; an observer that fires with an unchanged box must not re-arm
+	// the fit effect or the move timer.
+	$effect(() => {
+		if (!host) return;
+		const bar = reader.barHeight;
+		const measure = () => {
+			const page = reader.currentPageIndex();
+			const w = host.clientWidth;
+			const h = host.clientHeight - bar;
+			if (reader.viewport.w !== w || reader.viewport.h !== h) {
+				reader.viewport = { w, h };
+			}
+			if (reader.mounted) {
+				reader.gi = reader.groupFor(page);
+				void reader.selectFrame(w);
+			}
+		};
+		measure();
+		const observer = new ResizeObserver(measure);
+		observer.observe(host);
+		return () => observer.disconnect();
+	});
 
 	// A page earns its items a "seen" after a continuous dwell; a turn restarts the clock, and
 	// leaving the paper clears it.

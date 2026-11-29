@@ -56,7 +56,7 @@
 
 	// The payload is fixed for the life of the reader: one edition, one visit.
 	const reader = untrack(() => new ReaderState(data, prefs));
-	let measureHost: HTMLDivElement;
+	let measureHost = $state<HTMLDivElement | null>(null);
 	const readyKeys = $derived(
 		reader.mode === 'newspaper' && reader.stop === 'group'
 			? reader.desk.groups
@@ -76,7 +76,7 @@
 		const media = window.matchMedia('(prefers-reduced-motion: reduce)');
 		const onSystemMotion = (event: MediaQueryListEvent) => (reader.systemStill = event.matches);
 		media.addEventListener('change', onSystemMotion);
-		reader.load(media, measureHost.clientWidth);
+		reader.load(media, measureHost?.clientWidth ?? 0);
 		try {
 			const context = readReadingContext(sessionStorage);
 			const url = new URL(location.href);
@@ -107,33 +107,6 @@
 		void reader.cover;
 		void reader.stop;
 		reader.remember();
-	});
-
-	$effect(() => {
-		const element = measureHost;
-		const bar = reader.barHeight;
-		if (!element) return;
-		const measure = () => {
-			const page = reader.currentPageIndex();
-			const w = element.clientWidth;
-			// The bar is part of this effect: its height can change without a
-			// window resize, and the camera frames the stage, not the whole screen.
-			const h = element.clientHeight - bar;
-			// The observer also fires when our box did not change. A fresh viewport
-			// re-runs the fit effect, re-arms the move timer and leaves the world
-			// smooth forever, so only a real change is a measurement.
-			if (reader.viewport.w !== w || reader.viewport.h !== h) {
-				reader.viewport = { w, h };
-			}
-			if (reader.mounted) {
-				reader.gi = reader.groupFor(page);
-				void reader.selectFrame(w);
-			}
-		};
-		measure();
-		const observer = new ResizeObserver(measure);
-		observer.observe(element);
-		return () => observer.disconnect();
 	});
 
 	// Fit on the first measurement and on a resize, never over a reader's zoom.
@@ -198,7 +171,7 @@
 <div class="measure-host" bind:this={measureHost} aria-hidden="true"></div>
 <FrameNotice notice={reader.openItem ? null : (reader.frameNotice ?? reader.printNotice)} pending={!!reader.pendingFrame}
  onSwitch={() => { reader.switchFrameFromStart(); land(reader, false); }}
- onRetry={() => void reader.selectFrame(measureHost.clientWidth, true)} />
+ onRetry={() => void reader.selectFrame(measureHost?.clientWidth ?? 0, true)} />
 
 {#if reader.openItem}
  <ReaderModalArticle {reader} {notebookHref} />
@@ -372,7 +345,7 @@
 {/if}
 <ReaderPrint data={reader.source} printPlan={reader.printPlan} />
 <!-- What the reader's own visit writes: the page dwell and "Not this one" in the paper. -->
-<ReadMeasure {reader} />
+<ReadMeasure {reader} host={measureHost} />
 
 <style>
  .measure-host { position: fixed; inset: 0; visibility: hidden; pointer-events: none; }
