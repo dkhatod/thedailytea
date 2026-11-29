@@ -164,6 +164,16 @@ def test_identity_config_keeps_only_the_address_for_youtube() -> None:
     assert identity_config("youtube", config) == {"url": "https://www.youtube.com/@mkbhd"}
 
 
+def test_identity_config_keeps_only_the_feed_for_google_news() -> None:
+    """A Google News source is its topic or search; the edition and the
+    headline count are settings, so changing them keeps the source (ADR-0078)."""
+    config = {"feed": "search:climate change", "edition": "GB:en", "limit": 40}
+    assert identity_config("google_news", config) == {"feed": "search:climate change"}
+    assert config_hash(identity_config("google_news", config)) == config_hash(
+        identity_config("google_news", {"feed": "search:climate change"})
+    )
+
+
 def test_identity_config_refuses_a_plugin_with_no_rule() -> None:
     import pytest
 

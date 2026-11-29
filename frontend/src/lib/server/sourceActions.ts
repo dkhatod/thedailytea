@@ -117,6 +117,9 @@ export const sourceActions = {
 		if (detected.kind === 'youtube') {
 			redirect(303, `/sources?setup=youtube&link=${encodeURIComponent(typed)}`);
 		}
+		if (detected.kind === 'google_news') {
+			redirect(303, `/sources?setup=google_news&link=${encodeURIComponent(typed)}`);
+		}
 		const result =
 			detected.kind === 'feed'
 				? await apiFetch<AddSourceResponse>(event, '/v1/sources/feed', {

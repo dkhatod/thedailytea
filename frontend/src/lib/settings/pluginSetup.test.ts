@@ -41,6 +41,20 @@ describe('the setup card input, per plugin', () => {
 		expect(input.messages?.unsupported_source).toMatch(/public on AniList/);
 	});
 
+	it('reads a Google News topic or search words into the feed the plugin stores', () => {
+		const input = setupInputFor({
+			id: 'google_news',
+			config_schema: {
+				type: 'object',
+				properties: { feed: { type: 'string', readOnly: true, title: 'Topic or search' } }
+			}
+		});
+		expect(input.field).toBe('feed');
+		expect(input.parse('Science')).toEqual({ value: 'topic:SCIENCE' });
+		expect(input.parse('climate change')).toEqual({ value: 'search:climate change' });
+		expect(input.name('search:climate change')).toBe('Google News · climate change');
+	});
+
 	it('reads any YouTube link into the address the plugin stores', () => {
 		const input = setupInputFor({
 			id: 'youtube',

@@ -1,0 +1,18 @@
+# plugins/google_news/plugin.toml: first-party Google News plugin (docs/adr/0078).
+#
+# Reads one Google News topic (World, Technology, ...) or search, in a chosen
+# country edition, from Google News's public RSS, and returns one `article@1`
+# headline per story: the outlet, the publish time and the related coverage
+# Google clusters with it. Google's feed carries no article text.
+
+id = "google_news"
+name = "Google News"
+version = "1.0.0"
+# 1.2: `app.plugins.feedparse` (`http_failure`).
+sdk = ">=1.2,<2.0"
+produces = ["article@1"]
+data_class = "public"
+timeout_s = 30
+
+[config]
+schema = "config.schema.json"
