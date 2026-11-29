@@ -1,0 +1,349 @@
+"""Typed form routes: style-owned ids, ordered rules and closed paths (design §3.1).
+
+A route chooses a form for one shape from typed facts. It never reaches into a
+payload by attribute, never invents a value and never holds reason prose. The
+one validation entry point lives in `editor.route`, which knows the desks and
+the style's token ids; this module owns the records and the closed vocabulary.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Sequence
+from typing import Annotated, Literal, Self
+
+from pydantic import AfterValidator, Field, RootModel, ValidationInfo, model_validator
+
+from .common import CODE, CuratedModel, JsonScalar, Px, Reason, Tone
+from .facts import Entry, ItemFacts
+from .shapes import Shape
+
+type FactPath = str
+type FormId = str
+
+#: The only paths a route may name. A dotted path resolves against this set; a
+#: payload key is never a path, however convenient it would be.
+FACT_PATHS = frozenset(
+    {
+        "shape",
+        "entries",
+        "entry.entry_id",
+        "entry.series",
+        "entry.series_id",
+        "entry.episode",
+        "entry.of",
+        "entry.airs_at",
+        "entry.picture",
+        "entry.banner",
+        "entry.colour",
+        "entry.studio",
+        "entry.titles",
+        "entry.relations",
+        "entry.studios",
+        "body.kind",
+        "body.text",
+        "body.statement",
+        "facts.title",
+        "facts.lead_colour",
+        "facts.kind",
+        "facts.picture",
+    }
+)
+
+#: Every code a form decision may emit. The style owns each sentence; the
+#: editor owns when the code is emitted. No new kind is added.
+FORM_REASON_CODES = frozenset(
+    {
+        "route.selected",
+        "route.rung",
+        "route.band_full",
+        "route.band_index",
+        "route.frame_body",
+        "route.fallback",
+        "route.zone_default",
+        "art.form_plane",
+        "art.form_fill",
+        "art.form_scale",
+        "art.form_palette",
+        "art.form_kicker",
+        "art.no_art",
+        "art.fill_fallback",
+        "art.one_authority",
+        "art.second_monumental",
+        "art.second_crossing",
+        "form.recipe_page",
+        "crop.gave_back",
+        "form.next_best_shape_after_photo",
+    }
+)
+
+
+class FormRouteError(ValueError):
+    """A route that cannot be honoured. The code and params are the whole claim."""
+
+    def __init__(self, code: str, params: dict[str, JsonScalar]) -> None:
+        super().__init__(code)
+        self.code = code
+        self.params = params
+
+
+class FormPredicate(CuratedModel):
+    """One ordered test on a typed fact. `None` is never a reason param."""
+
+    path: FactPath
+    op: Literal["eq", "in", "gte", "lte", "present", "absent"]
+    value: str | int | float | bool | None = None
+
+    @model_validator(mode="after")
+    def _value_matches_op(self) -> Self:
+        """Presence carries no value; a comparison needs one."""
+        if self.op in ("present", "absent") and self.value is not None:
+            raise ValueError("a presence predicate carries no value")
+        if self.op in ("eq", "in", "gte", "lte") and self.value is None:
+            raise ValueError("a comparison predicate needs a scalar value")
+        return self
+
+
+class SlotBinding(CuratedModel):
+    """Which stated fact fills which named slot, and how it is printed."""
+
+    slot: str = Field(min_length=1)
+    fact: FactPath
+    format: Literal[
+        "plain", "ordinal", "date", "zone_hour", "duration", "colour", "credit", "numeral"
+    ]
+
+
+class RungSpec(CuratedModel):
+    """One band of the density ladder, as data the style owns.
+
+    `min_entries` is the count of whatever the route says it counts: entries or
+    printed facts of its shape. The field keeps one name so every consumer reads
+    the same record; the route names the authority.
+    """
+
+    min_entries: int = Field(ge=1)
+    max_entries: int | None = Field(default=None, ge=1)
+    form: FormId = Field(min_length=1, pattern=CODE)
+    floor_px: dict[str, Px] = Field(default_factory=dict)
+    band_sort: tuple[FactPath, ...] = ()
+
+    @model_validator(mode="after")
+    def _range_is_possible(self) -> Self:
+        """An open range is last; a closed one holds at least one entry."""
+        if self.max_entries is not None and self.max_entries < self.min_entries:
+            raise ValueError("rung max is below its min")
+        return self
+
+
+class GrammarRefs(CuratedModel):
+    """Five token ids. No inline recipe, no selected element, no `probe`."""
+
+    plane: str = Field(pattern=CODE)
+    fill: str = Field(pattern=CODE)
+    scale: str = Field(pattern=CODE)
+    palette_rule: str = Field(pattern=CODE)
+    kicker_rule: str = Field(pattern=CODE)
+
+
+class FormTokenCross(CuratedModel):
+    """The role a style allows to cross; the editor selects the instance. (Lane 4.)"""
+
+    element: str = Field(min_length=1)
+    from_plane: str = Field(alias="from", min_length=1)
+    to_plane: str = Field(alias="to", min_length=1)
+
+    @model_validator(mode="after")
+    def _element_is_a_role(self) -> Self:
+        """A role is vocabulary; an instance id would be a second art authority."""
+        if "." in self.element:
+            raise ValueError(
+                "a crossing names a role, not a selected instance; the editor picks the element"
+            )
+        return self
+
+
+class FormTokenFallback(CuratedModel):
+    """The stated fallback tone and edge, never a selected element."""
+
+    tone: Tone
+    edge_px: float = Field(ge=0)
+
+
+class FormTokenValues(CuratedModel):
+    """The values one form token states. A field absent here stays absent.
+
+    A token names facts and values, never a monumental element or a chosen kicker:
+    `editor.form_direction.reject_element_tokens` is the one guard on that boundary.
+    The crossing's element is a plane parameter, not the monumental choice.
+    """
+
+    order: tuple[str, ...] | None = None
+    cross: FormTokenCross | None = None
+    source: FactPath | None = None
+    colour: FactPath | None = None
+    key: FactPath | None = None
+    fallback: FormTokenFallback | None = None
+    roles: tuple[str, ...] | None = None
+    floor_px: dict[str, Px] = Field(default_factory=dict)
+    contrast_floor: float | None = Field(default=None, ge=0)
+    spread: float | None = Field(default=None, ge=0)
+    vocabulary: tuple[str, ...] = ()
+    #: Reader words for the rule's codes. A code is never printed on the page.
+    labels: dict[str, str] = Field(default_factory=dict)
+    art_area_pct: float | None = Field(default=None, ge=0, le=1)
+    bleed: bool | None = None
+    rhythm: tuple[str, ...] = ()
+    max_bands: int | None = Field(default=None, ge=1)
+    title_max_chars: int | None = Field(default=None, ge=1)
+    limit_code: str | None = Field(default=None, pattern=CODE)
+
+    @model_validator(mode="after")
+    def _paths_are_typed(self) -> Self:
+        """A stated fact path is one the closed allowlist resolves."""
+        for path in (self.source, self.colour, self.key):
+            if path is not None and path not in FACT_PATHS:
+                raise ValueError(f"a form token names an untyped fact path: {path!r}")
+        if len(set(self.rhythm)) < len(self.rhythm) - 1:
+            raise ValueError("a rhythm vocabulary states no adjacent shape change")
+        return self
+
+
+class FormIds(RootModel[dict[str, FormTokenValues]]):
+    """Typed form-token ids to their stated values, keyed by id.
+
+    A route names one of these ids; a key that is not an id fails at load. The
+    ids stay style data, so a copied style can rename them without a code change.
+    """
+
+    @model_validator(mode="after")
+    def _ids_are_well_formed(self) -> Self:
+        for token_id in self.root:
+            if re.fullmatch(CODE, token_id) is None:
+                raise ValueError(f"not a form token id: {token_id!r}")
+        return self
+
+
+class FormRoute(CuratedModel):
+    """One style-owned route from a shape and typed facts to a form."""
+
+    route_id: str = Field(min_length=1, pattern=CODE)
+    shape: Shape
+    desk_id: str = Field(min_length=1)
+    form: FormId = Field(min_length=1, pattern=CODE)
+    format: Literal["feature", "briefing", "agenda", "watch_grid", "digest"]
+    head_block: str = Field(min_length=1)
+    predicates: tuple[FormPredicate, ...] = ()
+    rungs: tuple[RungSpec, ...] = ()
+    slots: tuple[SlotBinding, ...] = ()
+    grammar: GrammarRefs
+    body_source: Literal["feature_cut", "frame_body", "none"] = "none"
+    #: What the rungs count. An Anime band counts its entries; a Reading front
+    #: counts the printed article facts, because articles state no entries.
+    count_from: Literal["entries", "facts"] = "entries"
+    #: A recipe id from the style's `form_recipes`. Empty keeps the legacy drawer.
+    drawer: str | None = Field(default=None, pattern=CODE)
+    cut_role: Literal["lead", "featured", "none"] = "none"
+    page_owner: Literal["one_feature", "shared", "none"] = "shared"
+    #: The kicker decision the editor evaluates; a token names the reader word.
+    kicker_code: str | None = Field(default=None, pattern=CODE)
+    kicker_predicate: FormPredicate | None = None
+
+
+class RouteSelection(CuratedModel):
+    """The route and rung the editor chose, with the reasons for both decisions.
+
+    Flow reads `head_block`, `slots` and `band_sort` from this record; it never
+    re-runs the predicates or counts the entries itself (amendment 15 §3).
+    """
+
+    route_id: str = Field(min_length=1, pattern=CODE)
+    desk_id: str = Field(min_length=1)
+    shape: Shape
+    form: FormId = Field(min_length=1, pattern=CODE)
+    rung: int = Field(ge=0)
+    entries: int = Field(ge=1)
+    min_entries: int = Field(ge=1)
+    max_entries: int | None
+    head_block: str = Field(min_length=1)
+    slots: tuple[SlotBinding, ...]
+    band_sort: tuple[FactPath, ...]
+    floor_px: dict[str, Px]
+    count_from: Literal["entries", "facts"] = "entries"
+    drawer: str | None = Field(default=None, pattern=CODE)
+    cut_role: Literal["lead", "featured", "none"] = "none"
+    page_owner: Literal["one_feature", "shared", "none"] = "shared"
+    reasons: tuple[Reason, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _both_decisions_have_reasons(self) -> Self:
+        """An emitted route states why it won and why this rung holds it."""
+        emitted = {reason.code for reason in self.reasons if reason.kind == "editor"}
+        if not {"route.selected", "route.rung"} <= emitted:
+            raise ValueError("a selection states route.selected and route.rung")
+        return self
+
+
+def resolve_fact(
+    path: str, items: Sequence[ItemFacts], entries: Sequence[Entry]
+) -> object:
+    """Resolve one allowlisted path against typed facts, never against a payload."""
+    if path not in FACT_PATHS:
+        raise FormRouteError("route.unknown_fact_path", {"path": path})
+    if path == "entries":
+        return list(entries)
+    if path == "shape":
+        return items[0].shape if items else None
+    root, _, field = path.partition(".")
+    if root == "entry":
+        return [getattr(entry, field, None) for entry in entries]
+    if root == "facts":
+        return getattr(items[0], field, None) if items else None
+    if root == "body":
+        return [getattr(block, field, None) for block in items[0].body] if items else []
+    return None
+
+
+def passes_predicate(predicate: FormPredicate, value: object) -> bool:
+    """One typed predicate evaluator, shared by the validator and the composer."""
+    values = value if isinstance(value, list) else [value]
+    if predicate.op == "present":
+        return bool(values) and all(one is not None for one in values)
+    if predicate.op == "absent":
+        return not values or all(one is None for one in values)
+    wanted = predicate.value
+    if predicate.op == "eq":
+        return any(one == wanted for one in values)
+    if predicate.op == "in":
+        return any(str(wanted) in str(one) for one in values if one is not None)
+    if predicate.op in ("gte", "lte"):
+        for one in values:
+            if (
+                isinstance(one, (int, float))
+                and isinstance(wanted, (int, float))
+                and (one >= wanted if predicate.op == "gte" else one <= wanted)
+            ):
+                return True
+    return False
+
+
+def form_routes_with_known_tokens(
+    routes: tuple[FormRoute, ...], info: ValidationInfo
+) -> tuple[FormRoute, ...]:
+    """Refuse a route whose grammar names a token id the sheet does not hold."""
+    tokens = info.data.get("tokens")
+    if tokens is None:
+        return routes
+    known = tokens.form.root
+    for route in routes:
+        for field, token_id in route.grammar.model_dump().items():
+            if token_id not in known:
+                raise ValueError(
+                    f"form route {route.route_id} names unknown {field} token {token_id!r}"
+                )
+    return routes
+
+
+type ValidatedFormRoutes = Annotated[
+    tuple[FormRoute, ...], AfterValidator(form_routes_with_known_tokens)
+]

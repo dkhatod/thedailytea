@@ -28,8 +28,8 @@ from .modes import printed_cost, read_cost
 from .order import (
     by_weight,
     capped_rows,
-    choose_lead,
     coming_up_items,
+    eligible_leads,
     pairings,
     reading_order,
     row_minutes,
@@ -82,7 +82,7 @@ def _select_desks(
     if not all_features:
         empty_shares = dict.fromkeys(READING_DESKS, 0)
         return [], dict.fromkeys(DESK_IDS, 0), empty_shares, {}, None
-    lead_id = choose_lead(all_features)
+    lead_id = eligible_leads(all_features)[0].item_id
     lead = next(p for p in all_features if p.item.item_id == lead_id)
     lead_desk = membership[lead_id]
     weights = {desk: room_weights(edition.desk_rooms.get(desk, "usual")) for desk in READING_DESKS}

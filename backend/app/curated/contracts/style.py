@@ -35,6 +35,8 @@ from .common import (
     Tone,
     TypePx,
 )
+from .form_recipe import FormRecipes
+from .form_route import FormIds, ValidatedFormRoutes
 
 #: The fields of an item a block may need (page kit §5, "Needs").
 FactSlot = Literal[
@@ -259,6 +261,8 @@ class Tokens(CuratedModel):
             "rule box rather than a glyph (owner ruling, 23 November)."
         ),
     )
+    #: The token sheet's form map, keyed by id. Values only; a token selects nothing.
+    form: FormIds = Field(default_factory=lambda: FormIds(root={}))
 
 
 class Glue(CuratedModel):
@@ -603,6 +607,11 @@ class Style(CuratedModel):
             "palette, so the field is additive and the contract's version stays at 1."
         ),
     )
+    #: The style's routes, in rule order. Separate from `pages.end.forms`, which
+    #: names the end panel's band/stack/back shapes.
+    form_routes: ValidatedFormRoutes = Field(default_factory=tuple)
+    #: Named page recipes. A route's `drawer` selects one; the composer reads no id.
+    form_recipes: FormRecipes = Field(default_factory=dict)
 
     def look(self, look_id: str) -> Look | None:
         """The Look with this id, or None when the style names none."""

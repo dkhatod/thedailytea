@@ -804,9 +804,9 @@ def test_every_edition_s_cover_lists_every_other_feature() -> None:
         page = cover_page(
             style, plan, facts, cuts_for(style), FRAME, refs=dict.fromkeys(plan.order, 3)
         )
-        from app.curated.flow.furniture.covers import choose_cover
+        from tests.test_curated_covers import first_cover
 
-        if choose_cover(plan, facts).name == "quiet":
+        if first_cover(plan, facts).name == "quiet":
             # The owner's ruling (18 November): a quiet cover prints the lead alone and keeps
             # its picks in the contents, which indexes them anyway.
             assert page.finding is not None
@@ -1196,36 +1196,36 @@ def _with_desks(plan, count: int = 3):
 
 def test_a_thin_feature_list_with_a_heavy_rundown_is_a_briefing() -> None:
     """Two features and fifteen briefs is not a quiet day: the briefs are the day."""
-    from app.curated.flow.furniture.covers import choose_cover
+    from tests.test_curated_covers import first_cover
 
     plan = _with_briefs(_plan("morning"), 15)
     assert len(plan.features) <= 2
-    assert choose_cover(plan, load_facts()).name == "briefing"
+    assert first_cover(plan, load_facts()).name == "briefing"
 
 
 def test_a_paper_of_desks_leads_with_its_contents_even_with_many_briefs() -> None:
     """Five departments' briefs do not fit a cover: the cover says where everything is."""
-    from app.curated.flow.furniture.covers import choose_cover
+    from tests.test_curated_covers import first_cover
 
     plan = _with_desks(_with_briefs(_plan("heavy"), 12), 5)
-    assert choose_cover(plan, load_facts()).name == "sections"
+    assert first_cover(plan, load_facts()).name == "sections"
 
 
 def test_a_watching_desk_paper_keeps_its_still() -> None:
     """The day's own shape (a video) beats the contents: a watching paper is a still."""
-    from app.curated.flow.furniture.covers import choose_cover
+    from tests.test_curated_covers import first_cover
 
     plan = _with_desks(_plan("watching"), 5)
-    assert choose_cover(plan, load_facts()).name == "video-lead"
+    assert first_cover(plan, load_facts()).name == "video-lead"
 
 
 def test_the_quiet_rule_counts_the_whole_day() -> None:
     """A two-item day is quiet; the same day with a dozen briefs is not."""
-    from app.curated.flow.furniture.covers import choose_cover
+    from tests.test_curated_covers import first_cover
 
     facts = load_facts()
-    assert choose_cover(_plan("quiet"), facts).name == "quiet"
-    assert choose_cover(_with_briefs(_plan("quiet"), 12), facts).name == "briefing"
+    assert first_cover(_plan("quiet"), facts).name == "quiet"
+    assert first_cover(_with_briefs(_plan("quiet"), 12), facts).name == "briefing"
 
 
 def test_a_sitting_past_ninety_nine_minutes_still_prints(monkeypatch) -> None:
@@ -1277,12 +1277,12 @@ def test_a_day_with_no_rundown_rows_promises_no_more_items() -> None:
 
 def test_the_briefing_cover_prints_the_day_s_briefs_not_its_features() -> None:
     """`01  Title  ·  2 min`: the briefing cover is the briefs, which is what "briefing" means."""
-    from app.curated.flow.furniture.covers import choose_cover
     from app.curated.flow.furniture.rows import layout_rows
+    from tests.test_curated_covers import first_cover
 
     plan = _plan("morning")
     facts = load_facts()
-    layout = choose_cover(plan, facts)
+    layout = first_cover(plan, facts)
     assert layout.name == "briefing"
     rows = layout_rows(layout, plan, facts)
     briefs = [item_id for group in plan.rundown for item_id in group.item_ids]
@@ -1301,10 +1301,19 @@ def _forced(monkeypatch, shape: CoverName) -> None:
     No fixture or corpus day takes every shape (DK0392's shoot forced them the same way), so
     a rule about one layout is proved on a day whose material the shape can print.
     """
+    from app.curated.contracts.common import Reason
     from app.curated.flow.furniture import cover as cover_module
-    from app.curated.flow.furniture.covers import LAYOUTS
+    from app.curated.flow.furniture.covers import LAYOUTS, CoverChoice
 
-    monkeypatch.setattr(cover_module, "choose_cover", lambda *_, **__: LAYOUTS[shape])
+    choice = CoverChoice(
+        LAYOUTS[shape],
+        Reason(
+            kind="layout",
+            code="layout.cover_admissible",
+            params={"name": shape, "family": "cover", "match": "type_only"},
+        ),
+    )
+    monkeypatch.setattr(cover_module, "covers_for", lambda *_, **__: (choice,))
 
 
 def test_a_briefing_row_wider_than_the_measure_wraps_instead_of_clipping() -> None:

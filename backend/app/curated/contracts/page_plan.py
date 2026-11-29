@@ -27,6 +27,7 @@ from .common import (
     TypePx,
 )
 from .editorial import Ledger, LedgerNumber
+from .form_marks import FormMarks
 
 #: What a primitive is for, so the reader can pick the element and a test can find it.
 PrimitiveRole = Literal[
@@ -43,6 +44,9 @@ PrimitiveRole = Literal[
     "rule",
     "marks",
     "row",
+    # A follower's new episode may be display size, but it is an accent, not a title
+    # (method §10). The role is stated on the plan, never chosen by the reader.
+    "numeral",
 ]
 
 #: The parts of an edition that are whole pages rather than sections (page kit §5).
@@ -191,6 +195,10 @@ class Primitive(CuratedModel):
     )
     group_id: str | None = Field(default=None, description="The block group this run belongs to.")
     alt: str | None = Field(default=None, description="The words a picture or placeholder prints.")
+    credit: str | None = Field(
+        default=None,
+        description="The picture's stated credit, printed only when the source states one.",
+    )
     src: str | None = Field(
         default=None,
         description="A picture's image url: the reader fits it inside the box the plan states.",
@@ -223,6 +231,13 @@ class Primitive(CuratedModel):
         description=(
             "Every number this primitive prints, each with its ledger key: the reader "
             "formats the value it is given and computes nothing (ADR amendment 10 §1)."
+        ),
+    )
+    form: FormMarks | None = Field(
+        default=None,
+        description=(
+            "The one form decision this drawn part carries. It is stamped from "
+            "`ArtDirection.forms` before the reader sees the plan; the reader never decides."
         ),
     )
 

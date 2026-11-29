@@ -1,0 +1,199 @@
+"""J2 emitters: one admissible set per axis, with a typed reason on every choice.
+
+The tests name the data they use. The cover case cuts a captured watching day; the
+form and lead cases use fixtures whose facts state the predicate the producer needs.
+No drawing or browser is involved: an emitter states what the judge may choose from.
+"""
+
+from __future__ import annotations
+
+import copy
+
+import pytest
+
+from app.curated.contracts.body_cut import HOUSE_RULE
+from app.curated.contracts.facts import Entry
+from app.curated.contracts.form_route import FormRoute
+from app.curated.dev.review import real_day_plans
+from app.curated.editor.desks import DESK_IDS
+from app.curated.editor.select import select
+from app.curated.editor.signals import pool_cadence
+from app.curated.styles import load_style
+from tests.curated_editor_fixtures import WHEN, edition, facts
+from tests.curated_form_fixtures import ROUTE
+
+MATCH_CODES = {
+    "quiet",
+    "video_lead",
+    "sections",
+    "briefing",
+    "picture_lead",
+    "type_only",
+}
+
+
+def _emitters():
+    """Local imports keep a missing emitter a failed test, not a collection error."""
+    try:
+        from app.curated.editor.order import eligible_leads
+        from app.curated.editor.plan import make_plan_set
+        from app.curated.editor.route import select_routes
+        from app.curated.flow.furniture.covers import covers_for
+    except ImportError as error:
+        pytest.fail(f"the J2 emitter functions are absent: {error}")
+    return eligible_leads, make_plan_set, select_routes, covers_for
+
+
+def _named_day(wanted: str):
+    """One captured day: its legacy plan and its facts, never a mix of days."""
+    for name, plan, pool in real_day_plans():
+        if name == wanted:
+            return plan, pool
+    pytest.skip(f"the private capture {wanted} is not present")
+
+
+def _watching_day():
+    """The captured watching day whose lead is a video."""
+    return _named_day("watching-2026-11-15")
+
+
+def _programme_item(item_id: str, episode: int, minutes: int):
+    """One stated episode: a programme shape with a typed entry the form rules can read."""
+    item = facts(
+        item_id,
+        kind="episode",
+        minutes=minutes,
+        series="Harbour",
+        series_id="harbour",
+        episode=episode,
+        source="src1",
+    )
+    entry = Entry(
+        entry_id=f"{item_id}-entry",
+        series="Harbour",
+        series_id="harbour",
+        episode=episode,
+        airs_at=WHEN,
+    )
+    return item.model_copy(update={"shape": "programme", "entries": (entry,)})
+
+
+def _two_route_style():
+    """The house style plus a second admissible route with its own form and rung."""
+    style = load_style()
+    document = copy.deepcopy(ROUTE)
+    document["route_id"] = "anime.alt"
+    document["form"] = "anime.alt"
+    document["rungs"] = [
+        {
+            "min_entries": 1,
+            "max_entries": None,
+            "form": "anime.alt",
+            "floor_px": {"band": 170, "title": 18},
+            "band_sort": ["entry.airs_at"],
+        }
+    ]
+    alternate = FormRoute.model_validate(document)
+    return style.model_copy(update={"form_routes": (*style.form_routes, alternate)})
+
+
+def test_every_admissible_form_is_emitted_with_two_route_reasons() -> None:
+    """F1 at the emitter: two validated routes pass, each with route and rung reasons."""
+    _, _, select_routes, _ = _emitters()
+    items = [_programme_item("ep-1", 1, 9), _programme_item("ep-2", 2, 9)]
+    entries = tuple(entry for item in items for entry in item.entries)
+    decisions = select_routes(
+        items,
+        entries,
+        style=_two_route_style(),
+        desk_ids=DESK_IDS,
+        desks={"watching"},
+    )
+    assert [decision.route.route_id for decision in decisions] == ["anime.grid", "anime.alt"]
+    for decision in decisions:
+        assert [reason.code for reason in decision.selection.reasons] == [
+            "route.selected",
+            "route.rung",
+        ]
+        assert decision.selection.reasons[0].params["route_id"] == decision.route.route_id
+
+
+def test_a_real_video_day_emits_every_cover_it_can_draw() -> None:
+    """F3 at the emitter: the captured day can draw more than its first cover."""
+    _, _, _, covers_for = _emitters()
+    plan, pool = _watching_day()
+    choices = covers_for(plan, {item.item_id: item for item in pool})
+    assert len(choices) > 1, "the cover judge has no set to rank"
+    assert {choice.layout.name for choice in choices} >= {"video-lead", "type-only"}
+    for choice in choices:
+        reason = choice.reason
+        assert reason.code == "layout.cover_admissible"
+        assert reason.kind == "layout"
+        assert set(reason.params) == {"name", "family", "match"}
+        assert reason.params["name"] == choice.layout.name
+        assert reason.params["family"] in {"cover", "full", "type", "split"}
+        assert reason.params["match"] in MATCH_CODES
+
+
+def test_a_narrow_family_emits_only_its_own_admissible_covers() -> None:
+    """When a `full` Look can draw a video, it does not offer the house's quiet cover."""
+    _, _, _, covers_for = _emitters()
+    plan, pool = _watching_day()
+    choices = covers_for(plan, {item.item_id: item for item in pool}, "full")
+    assert [choice.layout.name for choice in choices] == ["video-lead"]
+    assert choices[0].reason.params["family"] == "full"
+
+
+def test_a_narrow_family_falls_back_to_the_days_own_covers() -> None:
+    """A `full` Look on a briefing day offers the house covers, with that family named."""
+    _, _, _, covers_for = _emitters()
+    plan, pool = _named_day("heavy-2026-11-14")
+    choices = covers_for(plan, {item.item_id: item for item in pool}, "full")
+    assert next(choice.layout.name for choice in choices) == "briefing"
+    assert {choice.reason.params["family"] for choice in choices} == {"cover"}
+
+
+def test_a_short_feature_from_any_section_is_eligible_with_its_weight() -> None:
+    """F5: the four-minute floor is gone; the reason states the weight that won."""
+    eligible_leads, _, _, _ = _emitters()
+    short = facts("short", minutes=3, words=200, ways=2, source="src-short", creator="Bea")
+    long = facts("long", minutes=9, words=600, ways=1, source="src-long", creator="Ana")
+    day = edition(short, long, favourites=([short.creator.creator_id], []))
+    placements = select(day, cadence=pool_cadence(day.pool), cut_rule=HOUSE_RULE)
+    choices = eligible_leads(placements)
+    assert next(choice.item_id for choice in choices) == "short"
+    reason = next(choice.reason for choice in choices if choice.item_id == "short")
+    assert reason.code == "editor.lead_eligible"
+    assert set(reason.params) == {"item", "rule", "weight", "minutes"}
+    assert reason.params["item"] == "short"
+    assert reason.params["minutes"] == 3
+    weight = reason.params["weight"]
+    assert isinstance(weight, int) and weight > 0
+
+
+def test_the_plan_set_emits_one_variant_per_form_and_lead() -> None:
+    """Each new axis rebuilds a whole plan; every variant carries its lead reason."""
+    _, make_plan_set, _, _ = _emitters()
+    items = [_programme_item("ep-1", 1, 2), _programme_item("ep-2", 2, 9)]
+    day = edition(
+        *items,
+        source_desks={"src1": "watching"},
+        favourites=([items[0].creator.creator_id], []),
+    )
+    chosen = make_plan_set(
+        day,
+        cut_rule=HOUSE_RULE,
+        style=_two_route_style(),
+    )
+    axes = {variant.axis for variant in chosen.variants}
+    assert {"incumbent", "form", "lead"} <= axes
+    for variant in chosen.variants:
+        assert variant.reason.kind in {"editor", "layout"}
+        assert variant.lead_reason.code == "editor.lead_eligible"
+        assert set(variant.lead_reason.params) == {"item", "rule", "weight", "minutes"}
+    forms = [
+        variant.plan.art.route.route_id
+        for variant in chosen.variants
+        if variant.axis == "form" and variant.plan.art.route is not None
+    ]
+    assert "anime.alt" in forms

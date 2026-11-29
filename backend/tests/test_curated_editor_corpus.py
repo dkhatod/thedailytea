@@ -28,11 +28,7 @@ from app.curated.contracts.rules import (
     check_editorial_references,
 )
 from app.curated.editor import DEFAULT_PRESET, PRESETS, EditError, Edition
-from app.curated.editor.constants import (
-    LEAD_MINIMUM_MINUTES,
-    RUNDOWN_ROWS,
-    SITTING_MINUTES,
-)
+from app.curated.editor.constants import RUNDOWN_ROWS, SITTING_MINUTES
 from app.curated.editor.modes import minutes, printed_words
 from app.curated.editor.score import Verdict, score_day, score_verdicts
 from app.curated.facts import StoredVersion, build_facts
@@ -148,32 +144,23 @@ def test_the_features_fit_the_sitting(day: tuple[str, date, list[ItemFacts], Pre
 def test_the_lead_obeys_the_owner_lead_rule(
     day: tuple[str, date, list[ItemFacts], Preset],
 ) -> None:
-    """Owner (plan §8.0, DK0378): a notice leads only with a favourite or continuity
-    reason, and a reading feature leads only when it earns the cover."""
+    """A notice leads only when the reader marked it; any section can lead by weight."""
     name, when, pool, preset = day
     plan = cut(name, when, pool, preset)
     features = {feature.item_id: feature for feature in plan.features}
-    by_id = {item.item_id: item for item in pool}
     assert plan.lead is not None
     lead = features[plan.lead]
     marked = {"favourite", "continuity"}
     reading = [feature for feature in plan.features if feature.mode != "notice"]
+    noticed = [
+        feature
+        for feature in plan.features
+        if feature.mode == "notice" and {r.code for r in feature.reasons} & marked
+    ]
     if lead.mode == "notice":
-        assert {reason.code for reason in lead.reasons} & marked or not reading, name
-    elif any(minutes(by_id[f.item_id]) >= LEAD_MINIMUM_MINUTES for f in reading):
-        assert minutes(by_id[plan.lead]) >= LEAD_MINIMUM_MINUTES, name
-        worthy = [
-            feature
-            for feature in plan.features
-            if (feature.mode != "notice" or {r.code for r in feature.reasons} & marked)
-            and (
-                feature.mode == "notice"
-                or minutes(by_id[feature.item_id]) >= LEAD_MINIMUM_MINUTES
-            )
-        ]
-        assert lead.weight == max(feature.weight for feature in worthy), name
-    else:
-        assert minutes(by_id[plan.lead]) == max(minutes(by_id[f.item_id]) for f in reading), name
+        assert marked & {reason.code for reason in lead.reasons} or not reading, name
+    eligible = reading + noticed or plan.features
+    assert lead.weight == max(feature.weight for feature in eligible), name
     assert plan.order[0] == plan.lead, "the lead takes the cover, so it opens the order"
 
 
@@ -340,38 +327,7 @@ def test_every_real_lead_earns_the_cover() -> None:
             )
             assert marked or not reading, f"{name}: a notice leads with no reason given"
             continue
-        if any(length >= LEAD_MINIMUM_MINUTES for length in reading):
-            assert minutes(by_id[plan.lead]) >= LEAD_MINIMUM_MINUTES, name
-        else:
-            assert minutes(by_id[plan.lead]) == max(reading), name
-
-
-@requires_corpus
-def test_a_real_thin_day_opens_on_a_picture_before_a_short_read() -> None:
-    """Design §6.2: when nothing clears the lead floor, a pictured cover beats a crumb."""
-    for name, when, pool in corpus_days():
-        plan, refusal = cut_or_refuse(name, when, pool)
-        assert plan is not None, f"{name} refuses: {refusal}"
-        if plan.kind == "rundown" or plan.lead is None:
-            continue
-        by_id = {item.item_id: item for item in pool}
-        features = {feature.item_id: feature for feature in plan.features}
-        lead = features[plan.lead]
-        reading = [
-            feature
-            for feature in plan.features
-            if feature.mode != "notice" and minutes(by_id[feature.item_id]) >= LEAD_MINIMUM_MINUTES
-        ]
-        if reading or lead.mode == "notice":
-            continue
-        pictured = [
-            feature
-            for feature in plan.features
-            if feature.mode == "notice"
-            and by_id[feature.item_id].picture is not None
-            and any(reason.code in {"favourite", "continuity"} for reason in feature.reasons)
-        ]
-        assert not pictured, f"{name}: a pictured notice should have opened this day"
+        assert lead.weight == max(feature.weight for feature in plan.features), name
 
 
 @requires_corpus

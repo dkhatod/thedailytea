@@ -1,0 +1,242 @@
+"""The one form-route validator and the reason-emission check (design §3.1, §3.5).
+
+Contracts hold records; this module knows the desks and the style's token ids,
+so it is the only place that answers whether a route can be honoured. A refusal
+is a `FormRouteError` with a code and `JsonScalar` params, never prose.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Collection, Sequence
+from dataclasses import dataclass
+
+from app.curated.contracts.common import JsonScalar, Reason
+from app.curated.contracts.editorial import ArtDirection
+from app.curated.contracts.facts import Entry, ItemFacts
+from app.curated.contracts.form_route import (
+    FACT_PATHS,
+    FORM_REASON_CODES,
+    FormRoute,
+    FormRouteError,
+    RouteSelection,
+    RungSpec,
+    passes_predicate,
+    resolve_fact,
+)
+from app.curated.contracts.style import Style
+
+
+def validate_route(
+    route: FormRoute, style: Style, desk_ids: Collection[str]
+) -> None:
+    """Resolve a route against the style; raise on the first broken claim."""
+    for predicate in route.predicates:
+        if predicate.path not in FACT_PATHS:
+            raise FormRouteError("route.unknown_fact_path", {"path": predicate.path})
+        if predicate.op in ("present", "absent") and predicate.value is not None:
+            raise FormRouteError(
+                "route.predicate_value_for_presence", {"path": predicate.path}
+            )
+        if predicate.op not in ("present", "absent") and predicate.value is None:
+            raise FormRouteError("route.predicate_needs_value", {"path": predicate.path})
+    for rung in route.rungs:
+        for path in rung.band_sort:
+            if path not in FACT_PATHS:
+                raise FormRouteError("route.unknown_fact_path", {"path": path})
+    for binding in route.slots:
+        if binding.fact not in FACT_PATHS:
+            raise FormRouteError("route.unknown_fact_path", {"path": binding.fact})
+    for field, token_id in route.grammar.model_dump().items():
+        if token_id not in style.tokens.form.root:
+            raise FormRouteError(
+                "route.unknown_grammar_ref", {"field": field, "id": str(token_id)}
+            )
+    if route.desk_id not in desk_ids:
+        raise FormRouteError("route.unknown_desk", {"desk_id": route.desk_id})
+    if route.head_block not in style.blocks:
+        raise FormRouteError("route.unknown_head_block", {"head_block": route.head_block})
+    if route.drawer is not None:
+        recipe = style.form_recipes.get(route.drawer)
+        if recipe is None:
+            raise FormRouteError("route.unknown_recipe", {"drawer": route.drawer})
+        if recipe.recipe_id != route.drawer:
+            raise FormRouteError("route.unknown_recipe", {"drawer": route.drawer})
+        if route.page_owner != recipe.owner:
+            raise FormRouteError("route.recipe_owner_mismatch", {"drawer": route.drawer})
+        if route.count_from != "facts":
+            raise FormRouteError("route.recipe_needs_facts", {"drawer": route.drawer})
+    if (
+        route.kicker_predicate is not None
+        and route.kicker_predicate.path not in FACT_PATHS
+    ):
+        raise FormRouteError(
+            "route.unknown_fact_path", {"path": route.kicker_predicate.path}
+        )
+    if route.kicker_code is not None:
+        token = style.tokens.form.root.get(route.grammar.kicker_rule)
+        if token is None or route.kicker_code not in token.vocabulary:
+            raise FormRouteError(
+                "route.unknown_kicker_code", {"code": route.kicker_code}
+            )
+        if route.kicker_code not in token.labels:
+            raise FormRouteError(
+                "route.unknown_kicker_code", {"code": route.kicker_code}
+            )
+    previous_max: int | None = None
+    for rung in route.rungs:
+        if rung.max_entries is not None and rung.max_entries < rung.min_entries:
+            raise FormRouteError("route.bad_rung_order", {"route_id": route.route_id})
+        if previous_max is not None and rung.min_entries <= previous_max:
+            raise FormRouteError("route.bad_rung_order", {"route_id": route.route_id})
+        previous_max = rung.max_entries
+        if previous_max is None and rung is not route.rungs[-1]:
+            raise FormRouteError("route.bad_rung_order", {"route_id": route.route_id})
+    for code in sorted(FORM_REASON_CODES):
+        if code not in style.reason_text:
+            raise FormRouteError("route.unknown_reason_code", {"code": code})
+
+
+def require_form_reasons(direction: ArtDirection) -> None:
+    """Refuse a form whose rule-chosen decisions emitted no typed reason."""
+    for form in direction.forms:
+        missing = form.missing_reasons()
+        if missing:
+            params: dict[str, JsonScalar] = {"route_id": form.route_id, "code": missing[0]}
+            raise FormRouteError("route.reason_missing", params)
+
+
+@dataclass(frozen=True)
+class RouteDecision:
+    """The one route and rung the editor picked, and what it will emit."""
+
+    route: FormRoute
+    rung: int
+    selection: RouteSelection
+
+
+def select_routes(
+    items: Sequence[ItemFacts],
+    entries: Sequence[Entry],
+    *,
+    style: Style,
+    desk_ids: Collection[str],
+    desks: Collection[str] | None = None,
+) -> tuple[RouteDecision, ...]:
+    """Validate the style's routes, then emit every route whose rules hold.
+
+    The validator runs here, on the production path, before any route is used.
+    `desks` is this edition's printed desks; a route for an absent desk cannot win.
+    Rung bands are exclusive, so a route contributes one decision: its first
+    matching rung. The style's own order is preserved, so a single-route day emits
+    exactly the paper it printed before (design §3.2).
+    """
+    for route in style.form_routes:
+        validate_route(route, style, desk_ids)
+    occupied = set(desks) if desks is not None else None
+    found: list[RouteDecision] = []
+    for route in style.form_routes:
+        count = _count(route, items, entries)
+        if occupied is not None and route.desk_id not in occupied:
+            continue
+        if not any(item.shape == route.shape for item in items):
+            continue
+        if not all(
+            passes_predicate(predicate, resolve_fact(predicate.path, items, entries))
+            for predicate in route.predicates
+        ):
+            continue
+        for index, rung in enumerate(route.rungs):
+            if count < rung.min_entries or (
+                rung.max_entries is not None and count > rung.max_entries
+            ):
+                continue
+            found.append(RouteDecision(route, index, _selection(route, rung, index, count)))
+            break
+    return tuple(found)
+
+
+def _count(
+    route: FormRoute, items: Sequence[ItemFacts], entries: Sequence[Entry]
+) -> int:
+    """The band count from the authority the route names, never from both."""
+    if route.count_from == "entries":
+        return len(entries)
+    return sum(1 for item in items if item.shape == route.shape)
+
+
+def fallback_reason(
+    items: Sequence[ItemFacts], *, style: Style, routed: bool = False
+) -> Reason | None:
+    """Name the shape the style routes but this edition could not seat.
+
+    A shape with no route keeps Story silently: it was never offered a form. A routed
+    shape whose desk, predicates or rungs all fail is a limit, so the paper states it.
+    `routed` is true when a route was found for this shape before the match was tried.
+    """
+    if not routed or not items:
+        return None
+    return Reason(
+        kind="limit",
+        code="route.fallback",
+        params={"shape": str(items[0].shape), "routes": len(style.form_routes)},
+    )
+
+
+def shape_has_route(items: Sequence[ItemFacts], style: Style) -> bool:
+    """Whether the style offers this day's shape a form at all."""
+    return any(item.shape == route.shape for item in items for route in style.form_routes)
+
+
+def _selection(
+    route: FormRoute, rung: RungSpec, index: int, count: int
+) -> RouteSelection:
+    """The emitted record: one reason for the route, one for the rung."""
+    form = rung.form
+    reasons = (
+        Reason(
+            kind="editor",
+            code="route.selected",
+            params={
+                "route_id": route.route_id,
+                "form": form,
+                "route_form": route.form,
+                "desk_id": route.desk_id,
+                "shape": str(route.shape),
+                "head_block": route.head_block,
+                "entries": count,
+                "count_from": route.count_from,
+            },
+        ),
+        Reason(
+            kind="editor",
+            code="route.rung",
+            params={
+                "n": count,
+                "form": form,
+                "rung": index,
+                "min": rung.min_entries,
+                "band_floor": rung.floor_px.get("band", 0),
+                "sort": ",".join(rung.band_sort),
+                "count_from": route.count_from,
+            },
+        ),
+    )
+    return RouteSelection(
+        route_id=route.route_id,
+        desk_id=route.desk_id,
+        shape=route.shape,
+        form=form,
+        rung=index,
+        entries=count,
+        min_entries=rung.min_entries,
+        max_entries=rung.max_entries,
+        head_block=route.head_block,
+        slots=route.slots,
+        band_sort=rung.band_sort,
+        floor_px=rung.floor_px,
+        count_from=route.count_from,
+        drawer=route.drawer,
+        cut_role=route.cut_role,
+        page_owner=route.page_owner,
+        reasons=reasons,
+    )

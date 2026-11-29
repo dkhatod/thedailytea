@@ -31,10 +31,10 @@ from app.curated.dev.review import CORPUS, real_day_plans
 from app.curated.editor import Edition
 from app.curated.flow.book import compose, cuts_for
 from app.curated.flow.furniture.cover import cover_page
-from app.curated.flow.furniture.covers import choose_cover
 from app.curated.flow.furniture.covers import lead_family as lead_family_for
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edit
+from tests.test_curated_covers import first_cover
 from tests.test_curated_critic_fixture import editorial_of, facts_of, page, picture, text
 
 
@@ -254,7 +254,7 @@ def test_a_type_lead_opens_with_the_story_its_own_facts_carry() -> None:
     checked = 0
     for name, plan, pool in real_day_plans():
         facts = {item.item_id: item for item in pool}
-        if choose_cover(plan, facts).name != "type-only" or plan.lead is None:
+        if first_cover(plan, facts).name != "type-only" or plan.lead is None:
             continue
         lead = facts[plan.lead]
         first = next(
@@ -479,7 +479,7 @@ def test_every_type_led_cover_tries_its_display_step() -> None:
         if name.removesuffix("-desks") not in SIX_DAYS:
             continue
         facts = {item.item_id: item for item in pool}
-        layout = choose_cover(plan, facts, lead_family_for(style))
+        layout = first_cover(plan, facts, lead_family_for(style))
         if layout.name not in ("sections", "type-only"):
             continue
         composed = compose(style=style, plan=plan, facts=facts, cuts=cuts, frame_id="a4")

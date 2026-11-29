@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 
 import pytest
 
+from app.curated.contracts.common import SCHEMA_VERSION
 from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.facts import ADAPTERS, StoredVersion, build_facts
 from app.curated.facts.pictures import video_still
@@ -852,7 +853,7 @@ def test_every_fact_names_the_version_it_came_from() -> None:
     assert (facts.item_id, facts.version_id, facts.source_id) == ("i9", "v9", "src9")
     # Facts-keep (23 Nov 2026): ADR-0097 shape facts are a contract shape change, so the
     # curated schema version rises to 4 (AGENTS.md: the schema version rises with the shape).
-    assert facts.schema_version == "5"
+    assert facts.schema_version == SCHEMA_VERSION
 
 
 def test_a_deck_prints_and_the_body_starts_after_it() -> None:

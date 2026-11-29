@@ -34,6 +34,7 @@ import subprocess
 import sys
 from collections.abc import Mapping, Sequence
 from copy import deepcopy
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from functools import cache
 from pathlib import Path
@@ -577,6 +578,29 @@ def measured_day(path: Path, measured: Path | None = None) -> Path:
     return copy if copy.is_file() else path
 
 
+def _edition_from_path(
+    path: Path, *, desks: bool, preset: Preset, label: str
+) -> Edition:
+    """One captured file as the editor's input, before the cut."""
+    document = json.loads(measured_day(path).read_text())
+    return Edition(
+        edition_id=str(document["name"]),
+        date=_day_of(document),
+        pool=_real_pool(document["items"]),
+        reader_name=READER,
+        facts_version="corpus-1",
+        preset=preset,
+        label=label,
+        source_desks={} if desks else None,
+    )
+
+
+def _edited_day(edition: Edition, tag: str) -> tuple[str, EditorialPlan, list[ItemFacts]]:
+    """The same edition the station uses, named for the version the caller asks for."""
+    plan = edit(edition, cut_rule=load_style().body_cut)
+    return (f"{edition.edition_id}{tag}", plan, list(edition.pool))
+
+
 def _corpus_plans(
     directory: Path,
     *,
@@ -595,26 +619,40 @@ def _corpus_plans(
     named = DEFAULT_PRESET if label is None else label
     if not directory.is_dir():
         return []
-    days = []
-    for path in sorted(directory.glob("*.json")):
-        document = json.loads(measured_day(path).read_text())
-        pool = _real_pool(document["items"])
-        name = f"{document['name']}{tag}"
-        plan = edit(
-            Edition(
-                edition_id=name,
-                date=_day_of(document),
-                pool=pool,
-                reader_name=READER,
-                facts_version="corpus-1",
-                preset=chosen,
-                label=named,
-                source_desks={} if desks else None,
-            ),
-            cut_rule=load_style().body_cut,
-        )
-        days.append((name, plan, pool))
-    return days
+    return [_edited_day(_edition_from_path(p, desks=desks, preset=chosen, label=named), tag)
+            for p in sorted(directory.glob("*.json"))]
+
+
+@dataclass(frozen=True)
+class OneDay:
+    """One named capture: the editor's input, its cut and its facts, never a mix of days."""
+    edition: Edition
+    plan: EditorialPlan
+    pool: list[ItemFacts]
+
+
+def _one_edition(name: str, *, directory: Path, desks: bool) -> Edition:
+    path = directory / f"{name}.json"
+    if not path.is_file():
+        raise FileNotFoundError(f"the corpus has no day named {name!r} in {directory}")
+    return _edition_from_path(path, desks=desks, preset=PRESETS[DEFAULT_PRESET],
+                              label=DEFAULT_PRESET)
+
+
+def one_day_edition(
+    name: str, *, directory: Path = CORPUS, desks: bool = False
+) -> OneDay:
+    """Load exactly the named day; a probe of one day never composes the other days."""
+    edition = _one_edition(name, directory=directory, desks=desks)
+    _, plan, pool = _edited_day(edition, "")
+    return OneDay(edition, plan, pool)
+
+
+def one_day_plans(
+    name: str, *, directory: Path = CORPUS, desks: bool = False
+) -> Sequence[tuple[str, EditorialPlan, list[ItemFacts]]]:
+    """The station's one-day shape, for callers that only need plan and facts."""
+    return (_edited_day(_one_edition(name, directory=directory, desks=desks), ""),)
 
 
 def _day_of(document: Mapping[str, Any]) -> date:

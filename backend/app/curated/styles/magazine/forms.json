@@ -1,0 +1,121 @@
+{
+  "schema_version": "6",
+  "form_routes": [
+    {
+      "route_id": "anime.grid",
+      "shape": "programme",
+      "desk_id": "watching",
+      "form": "anime.grid",
+      "format": "watch_grid",
+      "head_block": "watch-hero",
+      "predicates": [
+        {"path": "entries", "op": "present"}
+      ],
+      "rungs": [
+        {
+          "min_entries": 1,
+          "max_entries": 4,
+          "form": "anime.poster",
+          "floor_px": {"band": 210, "title": 19},
+          "band_sort": ["entry.airs_at"]
+        },
+        {
+          "min_entries": 5,
+          "max_entries": 8,
+          "form": "anime.grid",
+          "floor_px": {"band": 160, "title": 17},
+          "band_sort": ["entry.airs_at"]
+        },
+        {
+          "min_entries": 9,
+          "max_entries": 12,
+          "form": "anime.index",
+          "floor_px": {"band": 120, "title": 16},
+          "band_sort": ["entry.episode"]
+        },
+        {
+          "min_entries": 13,
+          "max_entries": null,
+          "form": "anime.wall",
+          "floor_px": {"band": 92, "title": 16},
+          "band_sort": ["entry.episode"]
+        }
+      ],
+      "slots": [
+        {"slot": "episode.air", "fact": "entry.airs_at", "format": "zone_hour"}
+      ],
+      "grammar": {
+        "plane": "plane.watch",
+        "fill": "fill.display",
+        "scale": "scale.two_level",
+        "palette_rule": "palette.hero",
+        "kicker_rule": "kicker.watch"
+      },
+      "body_source": "none"
+    },
+    {
+      "route_id": "news.front",
+      "shape": "story",
+      "desk_id": "news",
+      "form": "news.front",
+      "format": "feature",
+      "head_block": "lead-head",
+      "predicates": [
+        {"path": "facts.kind", "op": "eq", "value": "article"}
+      ],
+      "rungs": [
+        {
+          "min_entries": 1,
+          "max_entries": 3,
+          "form": "news.lead",
+          "floor_px": {"band": 180},
+          "band_sort": []
+        },
+        {
+          "min_entries": 4,
+          "max_entries": 7,
+          "form": "news.front",
+          "floor_px": {"band": 180},
+          "band_sort": []
+        },
+        {
+          "min_entries": 8,
+          "max_entries": null,
+          "form": "news.wall",
+          "floor_px": {"band": 180},
+          "band_sort": []
+        }
+      ],
+      "slots": [],
+      "grammar": {
+        "plane": "plane.reading",
+        "fill": "fill.reading",
+        "scale": "scale.reading",
+        "palette_rule": "palette.reading",
+        "kicker_rule": "kicker.reading"
+      },
+      "body_source": "feature_cut",
+      "count_from": "facts",
+      "drawer": "news.front",
+      "cut_role": "featured",
+      "page_owner": "one_feature",
+      "kicker_code": "reading_featured",
+      "kicker_predicate": {"path": "facts.kind", "op": "eq", "value": "article"}
+    }
+  ],
+  "form_recipes": {
+    "news.front": {
+      "recipe_id": "news.front",
+      "owner": "one_feature",
+      "lead_max_pages": 2,
+      "feature_max_pages": 1,
+      "requires": [
+        {"path": "facts.kind", "op": "eq", "value": "article"}
+      ],
+      "fallback": "shared",
+      "crop_target_aspect": "3:2",
+      "kicker_type": "label",
+      "lead_stock": false
+    }
+  }
+}

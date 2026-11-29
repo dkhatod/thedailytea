@@ -7,6 +7,8 @@ no path here writes a paragraph count, a "continue" sentence or a printed minute
 
 from __future__ import annotations
 
+from typing import Literal
+
 from app.curated.contracts.body_cut import BodyCut, CutRule
 from app.curated.contracts.common import Reason
 from app.curated.contracts.facts import ItemFacts
@@ -30,6 +32,17 @@ def body_words(item: ItemFacts, upto: int | None = None) -> int:
     """Facts body words through `upto`, from the one counter's body view."""
     end = len(item.body) if upto is None else min(upto + 1, len(item.body))
     return printed_atom_words([body_atom(item, index) for index in range(end)], body_only=True)
+
+
+def rule_for_role(rule: CutRule, role: Literal["featured", "lead"]) -> CutRule:
+    """This style's window for one role, read from the one typed window map."""
+    window = rule.windows[role]
+    return rule.model_copy(
+        update={
+            "min_printed_minutes": window.min_minutes,
+            "max_printed_minutes": window.max_minutes,
+        }
+    )
 
 
 def choose_cut(item: ItemFacts, rule: CutRule, words_per_minute: int) -> BodyCut | None:

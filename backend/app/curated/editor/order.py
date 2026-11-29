@@ -17,6 +17,7 @@ Three of design §2's signals are made here, and none of them invents a word:
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import Pairing, RundownGroup, RundownMore
@@ -26,8 +27,8 @@ from app.curated.contracts.form import form_of
 from .constants import (
     COMING_UP_KINDS,
     FAST_MINUTES,
+    FEATURES_PER_SITTING,
     GROUP_ORDER,
-    LEAD_MINIMUM_MINUTES,
     PAIRING_ITEMS,
     RUNDOWN_GROUPS,
     SITTING_MINUTES,
@@ -272,24 +273,24 @@ def coming_up_items(
     ]
 
 
-def choose_lead(placements: Sequence[Placement]) -> str:
-    """The item that takes the cover and the largest opener (design §12.2, owner §8.0).
+@dataclass(frozen=True)
+class LeadChoice:
+    """One placement the cover may lead with, and the typed reason it qualifies."""
 
-    Three rules, in order, and each one is the owner's:
+    item_id: str
+    reason: Reason
 
-    - **The lead earns the cover.** It is a reading feature with at least
-      `LEAD_MINIMUM_MINUTES` of text, and the best of those by weight. A cover
-      whose largest block is one paragraph is not an edition a reader can sit
-      down with (DK0378, 16 November 2026).
-    - **A notice leads only when the reader gave it a reason to** — a favourite or
-      a series they follow (owner, plan §8.0). While a reading feature clears the
-      floor, such a notice competes with it on weight, because a favourite is what
-      the reader reaches for first.
-    - **A short day still has a cover, and a picture beats a crumb.** When nothing
-      clears the floor, a notice the reader gave a reason to opens the paper: a
-      cover needs something to look at more than it needs a two-minute read
-      (design §6.2, §7.2). Otherwise the longest reading feature opens it, and a
-      day of notices with no reason given opens on the heaviest notice.
+
+def eligible_leads(placements: Sequence[Placement]) -> tuple[LeadChoice, ...]:
+    """Every placement the lead cascade would consider, in weight order.
+
+    Length does not decide the lead (owner decision 4, amendment 10). When a day
+    has reading features or a notice the reader marked, all of them are eligible; a
+    day of unmarked notices opens on a pictured one if it has one, else on the
+    heaviest. The judge may choose any of these placements; the record states the
+    item, the rule that admitted it, its weight and its minutes, so a lighter lead
+    is visible rather than hidden by a floor. The long sitting's feature count is
+    the one bound on how many choices one day emits.
     """
     if not placements:
         raise ValueError("an edition with no feature has no lead")
@@ -301,18 +302,30 @@ def choose_lead(placements: Sequence[Placement]) -> str:
         if placement.mode == "notice"
         and any(reason.code in marked for reason in placement.reasons)
     ]
-    worthy = [placement for placement in reading if minutes(placement.item) >= LEAD_MINIMUM_MINUTES]
-    if worthy:
-        return by_weight(worthy + noticed)[0].item.item_id
-    pictured = [placement for placement in noticed if placement.item.picture is not None]
-    if pictured:
-        return by_weight(pictured)[0].item.item_id
-    if reading:
-        longest = max(minutes(placement.item) for placement in reading)
-        return by_weight(
-            [placement for placement in reading if minutes(placement.item) == longest]
-        )[0].item.item_id
-    return by_weight(noticed or placements)[0].item.item_id
+    if reading or noticed:
+        pool, rule = reading + noticed, "reading_or_marked"
+    elif any(placement.item.picture is not None for placement in placements):
+        pool = [placement for placement in placements if placement.item.picture is not None]
+        rule = "pictured_notice"
+    else:
+        pool, rule = list(placements), "heaviest_notice"
+    cap = FEATURES_PER_SITTING["long"]
+    return tuple(
+        LeadChoice(
+            item_id=placement.item.item_id,
+            reason=Reason(
+                kind="editor",
+                code="editor.lead_eligible",
+                params={
+                    "item": placement.item.item_id,
+                    "rule": rule,
+                    "weight": placement.weight,
+                    "minutes": minutes(placement.item),
+                },
+            ),
+        )
+        for placement in by_weight(pool)[:cap]
+    )
 
 
 def by_weight(placements: Sequence[Placement]) -> list[Placement]:

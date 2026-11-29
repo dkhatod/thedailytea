@@ -19,30 +19,66 @@ from .facts import BodyBlock
 from .minutes import LedgerNumber
 
 
+class CutWindow(CuratedModel):
+    """One role's typed window from the one style-owned cut rule."""
+
+    min_minutes: int = Field(ge=1)
+    max_minutes: int = Field(ge=1)
+
+
 class CutRule(CuratedModel):
     """The style's cut thresholds, in minutes. `medium_max_minutes` is inclusive."""
 
     short_max_minutes: int = Field(ge=1, description="The floor for a reading feature.")
     medium_max_minutes: int = Field(ge=1, description="The largest length that prints full.")
-    min_printed_minutes: int = Field(ge=1, description="The floor of a long cut window.")
-    max_printed_minutes: int = Field(ge=1, description="The ceiling of a long cut window.")
+    min_printed_minutes: int = Field(ge=1, description="The featured cut's floor.")
+    max_printed_minutes: int = Field(ge=1, description="The featured cut's ceiling.")
+    lead_min_printed_minutes: int = Field(ge=1, description="The lead cut's floor.")
+    lead_max_printed_minutes: int = Field(ge=1, description="The lead cut's ceiling.")
 
     @model_validator(mode="after")
     def _windows_order(self) -> Self:
-        """A window has a floor no higher than its ceiling, and a medium outlasts a cut."""
+        """Each role's window is ordered, and a medium outlasts either cut."""
         if self.min_printed_minutes > self.max_printed_minutes:
-            raise ValueError("the cut window ends before it starts")
+            raise ValueError("the featured window ends before it starts")
+        if self.lead_min_printed_minutes > self.lead_max_printed_minutes:
+            raise ValueError("the lead window ends before it starts")
         if self.short_max_minutes >= self.medium_max_minutes:
             raise ValueError("a medium must be longer than a short article")
         if self.max_printed_minutes >= self.medium_max_minutes:
             raise ValueError("a cut must be shorter than a medium")
+        if self.lead_max_printed_minutes >= self.medium_max_minutes:
+            raise ValueError("a lead cut must be shorter than a medium")
         return self
+
+    @property
+    def windows(self) -> dict[str, CutWindow]:
+        """The two roles as typed data, derived from this one rule.
+
+        The fields stay flat for the stored style and every existing caller. A new
+        role is one key here, not a second source of the same numbers.
+        """
+        return {
+            "featured": CutWindow(
+                min_minutes=self.min_printed_minutes,
+                max_minutes=self.max_printed_minutes,
+            ),
+            "lead": CutWindow(
+                min_minutes=self.lead_min_printed_minutes,
+                max_minutes=self.lead_max_printed_minutes,
+            ),
+        }
 
 
 #: The house thresholds, for callers that do not carry a style (tests and probes).
 #: Production passes `style.body_cut` explicitly; this is the same data, never a second rule.
 HOUSE_RULE = CutRule(
-    short_max_minutes=3, medium_max_minutes=15, min_printed_minutes=4, max_printed_minutes=6
+    short_max_minutes=3,
+    medium_max_minutes=15,
+    min_printed_minutes=1,
+    max_printed_minutes=2,
+    lead_min_printed_minutes=2,
+    lead_max_printed_minutes=3,
 )
 
 

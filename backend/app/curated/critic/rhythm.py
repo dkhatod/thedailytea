@@ -622,7 +622,8 @@ def _names_an_item(page: Page) -> bool:
 
 
 def score(plan: PagePlan, frame: Frame) -> tuple[float, ...]:
-    """The judge `flow.compose` is handed, widened to seven numbers about the whole edition.
+    """The judge `flow.compose` is handed: seven numbers about the whole edition, then the
+    form and cover shares and minus the sequence cost (design §4.1).
 
     The numbers, most important first: the share of spreads that pass every check; the share
     that give the reader one place to start (`Spread.entered`, which a spread that fails only
@@ -638,6 +639,8 @@ def score(plan: PagePlan, frame: Frame) -> tuple[float, ...]:
     still-heavy pair costs a tie and never a passing spread (the failing reading was measured
     and rejected: it collapsed the corpus, `evidence/r10-lane4/handoff.md`).
     """
+    from . import cover, form, sequence
+
     measured = rhythm(plan, frame=frame)
     return (
         measured.score,
@@ -647,6 +650,9 @@ def score(plan: PagePlan, frame: Frame) -> tuple[float, ...]:
         -measured.hole_penalty,
         -measured.zigzag_penalty,
         -measured.counter_penalty,
+        form.score(plan),
+        cover.score(plan, frame),
+        -sequence.cost(plan),
     )
 
 

@@ -30,8 +30,9 @@ from .cover_air import above_folio, quiet_air, stack_tail, tail_gap, to_the_foot
 from .cover_quiet import NARROW_FRAME_PX, quiet_block, quiet_index
 from .cover_rundown import rundown_page
 from .covers import (
+    LAYOUTS,
     CoverLayout,
-    choose_cover,
+    covers_for,
     lead_family,
     picture_block,
 )
@@ -77,6 +78,7 @@ def cover_page(
     drawn: set[str] | None = None,
     picture_reasons: list[Reason] | None = None,
     findings: list[Reason] | None = None,
+    layout_name: str | None = None,
 ) -> Page:
     """The cover: the lead once, every other feature with its page, and the minutes (§5).
 
@@ -96,7 +98,10 @@ def cover_page(
     the Inside plate), so the plan states them without a second reading of the same rule.
     """
     pages = dict(refs or {})
-    layout = choose_cover(plan, facts, lead_family(style))
+    choices = covers_for(plan, facts, lead_family(style))
+    layout = next(
+        (one.layout for one in choices if one.layout.name == layout_name), choices[0].layout
+    ) if choices else LAYOUTS["type-only"]
     head = cover_head.compose(style, plan, frame, cuts, findings)
     why = cover_promise.why_line(style, plan, cuts, frame)
     why_band: list[list[Part]] = [why] if why else []

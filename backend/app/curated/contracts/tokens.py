@@ -24,6 +24,7 @@ from typing import Any, ClassVar, Literal
 from pydantic import Field, model_validator
 
 from .common import CuratedModel
+from .form_route import FormIds
 
 #: A reference is a whole string: `{type.body.a4.size_px}`. A block's fill slot is the same
 #: shape (`{item.title}`), so the FIRST segment decides: a token namespace is resolved, and
@@ -319,6 +320,9 @@ class TokenSheet(CuratedModel):
     export: Export
     poster: Poster
     motion: Motion
+    #: Form capability values, keyed by token id. Values only: a token never
+    #: chooses an element or a kicker (amendment 15).
+    form: FormIds = Field(default_factory=lambda: FormIds(root={}))
 
     @classmethod
     def load(cls, path: Path | str | None = None) -> TokenSheet:
@@ -457,6 +461,7 @@ class TokenSheet(CuratedModel):
             "furniture_floor_px": self.space.furniture_floor_px,
             "cap_height_px": _whole(self.space.cap_height_px),
             "rule": self.rule.shares(),
+            "form": self.form,
         }
         return document
 

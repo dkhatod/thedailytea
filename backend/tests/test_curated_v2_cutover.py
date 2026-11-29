@@ -4,6 +4,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.curated.contracts.body_cut import HOUSE_RULE
+from app.curated.contracts.common import SCHEMA_VERSION
 from app.curated.contracts.facts import ItemFacts
 from app.curated.editor.plan import make_plan
 from app.curated.editor.types import Edition
@@ -66,13 +67,13 @@ def test_curated_binding_matches_all_stored_versions():
     # Facts-keep (23 Nov 2026): the shape facts raise the schema to 4; this re-pin keeps
     # the same law (a stored version must name the current schema and matching fragments)
     # and adds the historical 3 as a refusal, as 2 already was.
-    plan = {"editorial": {"schema_version": "5"}}
-    pages = {"a4": {"schema_version": "5"}}
-    check_binding("curated/5", plan, pages)
+    plan = {"editorial": {"schema_version": SCHEMA_VERSION}}
+    pages = {"a4": {"schema_version": SCHEMA_VERSION}}
+    check_binding(f"curated/{SCHEMA_VERSION}", plan, pages)
     for v, p, pg in [
         ("curated/1", plan, pages),
-        ("curated/5", plan, {}),
-        ("curated/5", plan, {"a4": {"schema_version": "1"}}),
+        (f"curated/{SCHEMA_VERSION}", plan, {}),
+        (f"curated/{SCHEMA_VERSION}", plan, {"a4": {"schema_version": "1"}}),
         ("curated/3", plan, pages),
     ]:
         with pytest.raises(ComposerBindingError):

@@ -28,10 +28,15 @@ from app.curated.contracts.editorial import (
     TextRun,
 )
 from app.curated.contracts.facts import ItemFacts, Picture, can_dominate
+from app.curated.contracts.form_grammar import FormDirection
+from app.curated.contracts.style import Style
 from app.curated.facts.pictures import safe_crop
 from app.curated.facts.quotables import QUOTE_MAX_WORDS, QUOTE_MIN_WORDS
 
+from .desks import DESK_IDS
+from .form_direction import build_forms, printed_items
 from .longread import body_words, is_commerce
+from .route import RouteDecision, fallback_reason, select_routes, shape_has_route
 
 #: The order the moves are stated in, so two editions' records diff line by line (§1, §6e).
 ART_ORDER: tuple[ArtMoveCode, ...] = (
@@ -72,12 +77,17 @@ def build_direction(
     *,
     print_safe: bool = False,
     run: TextRun | None = None,
+    style: Style | None = None,
+    route_override: RouteDecision | None = None,
 ) -> ArtDirection:
     """The edition's one record: one decision per move, built once from the plan and facts.
 
     `print_safe` is the one print switch (§4). A printed composition states it, and then
     every move is off with its `_print` reason: one value, four moves, no per-move flag. The
-    screen's record is never edited; the caller asks for the composition it wants.
+    screen's record is never edited; the caller asks for the composition it wants. A style,
+    when the caller has one, adds the form records in the same one build (amendment 15). A
+    `route_override` is one of the style's admissible routes, rebuilt as a whole plan by the
+    editor's set maker; it never invents a route the style did not validate.
     """
     run = run or text_run(plan, facts)
     form, form_item = printable_form(run, facts)
@@ -101,7 +111,33 @@ def build_direction(
     ]
     if print_safe:
         moves = [_print_move(move.code) for move in moves]
-    return ArtDirection(moves=moves, print_safe=print_safe)
+    decision = None
+    forms: tuple[FormDirection, ...] = ()
+    fallback: Reason | None = None
+    if style is not None:
+        items, entries = printed_items(plan, facts)
+        routed = shape_has_route(items, style)
+        decisions = select_routes(
+            items,
+            entries,
+            style=style,
+            desk_ids=DESK_IDS,
+            desks={desk.desk_id for desk in plan.desks if desk.item_ids},
+        )
+        decision = (
+            route_override
+            if route_override is not None
+            else (decisions[0] if decisions else None)
+        )
+        forms = build_forms(decision, items, entries, style)
+        fallback = fallback_reason(items, style=style, routed=routed and decision is None)
+    return ArtDirection(
+        moves=moves,
+        print_safe=print_safe,
+        forms=forms,
+        route=decision.selection if decision is not None else None,
+        fallback=fallback,
+    )
 
 
 def _move(code: ArtMoveCode, on: bool, params: dict[str, JsonScalar]) -> ArtMove:

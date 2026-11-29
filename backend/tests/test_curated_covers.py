@@ -23,12 +23,18 @@ from app.curated.flow.furniture.cover_air import tail_gap
 from app.curated.flow.furniture.cover_quiet import quiet_block
 from app.curated.flow.furniture.covers import (
     LAYOUTS,
-    choose_cover,
+    covers_for,
     is_quiet_day,
 )
 from app.curated.flow.furniture.head import cover_box
 from app.curated.styles import load_style
 from tests.test_curated_critic_fixture import editorial_of, facts_of
+
+
+def first_cover(plan, facts, family=None):
+    """The first admissible cover, the single-answer view of `covers_for`."""
+    choices = covers_for(plan, facts, family)
+    return choices[0].layout if choices else LAYOUTS["type-only"]
 
 
 def _plan(**updates: object) -> EditorialPlan:
@@ -68,23 +74,23 @@ def _with_lead(**updates: object) -> EditorialPlan:
 
 def test_a_picture_lead_gets_the_picture_cover() -> None:
     """The lead has a picture that can carry the cover: the picture leads."""
-    assert choose_cover(_with_lead(), _lead(picture=True)).name == "picture-lead"
+    assert first_cover(_with_lead(), _lead(picture=True)).name == "picture-lead"
 
 
 def test_a_lead_without_a_dominating_picture_gets_the_type_only_cover() -> None:
     """No picture, or one too small to carry a cover: the type leads."""
-    assert choose_cover(_with_lead(), _lead()).name == "type-only"
+    assert first_cover(_with_lead(), _lead()).name == "type-only"
 
 
 def test_a_video_lead_gets_the_video_cover() -> None:
     """A video's still prints with its play mark: the video cover."""
-    assert choose_cover(_with_lead(), _lead("video", picture=True)).name == "video-lead"
+    assert first_cover(_with_lead(), _lead("video", picture=True)).name == "video-lead"
 
 
 def test_a_rundown_edition_gets_the_quiet_cover() -> None:
     """No lead and no features: nothing to shout about, so the quiet cover."""
     quiet = editorial_of().model_copy(update={"lead": None, "features": []})
-    assert choose_cover(quiet, {}).name == "quiet"
+    assert first_cover(quiet, {}).name == "quiet"
 
 
 def test_a_news_heavy_day_gets_the_briefing_cover() -> None:
@@ -97,7 +103,7 @@ def test_a_news_heavy_day_gets_the_briefing_cover() -> None:
             ]
         }
     )
-    assert choose_cover(heavy, _lead(picture=True)).name == "briefing"
+    assert first_cover(heavy, _lead(picture=True)).name == "briefing"
 
 
 def test_a_paper_with_sections_gets_the_contents_cover() -> None:
@@ -111,7 +117,7 @@ def test_a_paper_with_sections_gets_the_contents_cover() -> None:
             ]
         }
     )
-    assert choose_cover(plan, _lead(picture=True)).name == "sections"
+    assert first_cover(plan, _lead(picture=True)).name == "sections"
 
 
 _CORPUS_MARK = "the private corpus is not here"
@@ -414,7 +420,7 @@ def test_the_fold_leaves_every_multi_desk_front_byte_identical() -> None:
         assert not is_quiet_day(plan), name
         facts = {item.item_id: item for item in pool}
         for frame in style.frames:
-            layout = choose_cover(plan, facts, None)
+            layout = first_cover(plan, facts, None)
             assert quiet_block(style, layout, frame) is None, name
             composed = compose(
                 style=style, plan=plan, facts=facts, cuts=cuts, frame_id=frame.frame_id
@@ -572,7 +578,7 @@ def test_every_real_day_gets_the_cover_its_shape_chooses() -> None:
 
     chosen = {}
     for name, plan, pool in _real_days():
-        chosen[name] = choose_cover(plan, {item.item_id: item for item in pool}).name
+        chosen[name] = first_cover(plan, {item.item_id: item for item in pool}).name
     assert len(chosen) >= 5, chosen
     assert len(set(chosen.values())) >= 2, f"every day got the same cover: {chosen}"
 
@@ -593,7 +599,7 @@ def test_a_real_days_picture_lead_chooses_the_picture_cover() -> None:
         # The cover asks two facts of a lead's picture: it dominates and it paints. A large
         # picture the pipeline refused as a beacon earns the type cover, never a plate.
         printed = has_still(lead) and can_dominate(lead.picture)
-        choice = choose_cover(plan, facts).name
+        choice = first_cover(plan, facts).name
         if printed:
             picks.append((name, choice))
         else:

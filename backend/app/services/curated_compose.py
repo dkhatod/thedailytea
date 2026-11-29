@@ -40,6 +40,7 @@ from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
 from app.curated.critic import as_dict, critique
 from app.curated.critic.rhythm import score as rhythm_score
+from app.curated.critic.sequence import reason as sequence_reason
 from app.curated.editor import (
     GROUP_ORDER,
     RUNDOWN_GROUPS,
@@ -49,6 +50,7 @@ from app.curated.editor import (
     PreviewPresetRefused,
     edit,
 )
+from app.curated.editor.plan import PlanSet, PlanVariant, make_plan_set
 from app.curated.errors import Refusal
 from app.curated.facts import FactsError, StoredVersion, build_facts
 from app.curated.facts.dividers import source_picture_posts
@@ -234,6 +236,7 @@ def compose_plans(
     facts: Mapping[str, ItemFacts],
     frames: Sequence[str] = (),
     goodbye: str = "",
+    variants: tuple[PlanVariant, ...] = (),
 ) -> CuratedPlans:
     """Compose and judge every frame the style declares, or the frames named here.
 
@@ -253,10 +256,23 @@ def compose_plans(
                 frame_id=frame_id,
                 judge=rhythm_score,
                 goodbye=goodbye,
+                variants=variants,
+                sequence_reason=sequence_reason,
             )
             critic[frame_id] = as_dict(critique(page_plan, editorial, facts, style))
         page_plans[frame_id] = page_plan
-    return CuratedPlans(editorial=editorial, page_plans=page_plans, critic=critic, facts=facts)
+    winner = next(
+        (
+            one.params.get("variant")
+            for one in next(iter(page_plans.values())).findings
+            if one.code == "arrangement.chosen"
+        ),
+        None,
+    )
+    chosen = editorial
+    if variants and isinstance(winner, int) and 0 <= winner < len(variants):
+        chosen = variants[winner].plan
+    return CuratedPlans(editorial=chosen, page_plans=page_plans, critic=critic, facts=facts)
 
 
 def stored_plans(plans: CuratedPlans) -> dict[str, dict[str, object]]:
@@ -471,7 +487,7 @@ class CuratedComposeService:
         for entry in capped:
             source_id = source_by_item[str(entry["item_id"])]
             capped_counts[source_id] = capped_counts.get(source_id, 0) + 1
-        editorial = await self.editorial(
+        variants = await self.editorial_set(
             profile=profile,
             now=now,
             day=day,
@@ -481,6 +497,7 @@ class CuratedComposeService:
             capped=capped_counts,
             words_per_minute=style.words_per_minute,
             cut_rule=style.body_cut,
+            style=style,
         )
         return CuratedRun(
             edition_id=edition_id,
@@ -490,9 +507,10 @@ class CuratedComposeService:
             frozen_layout=frozen_style(style),
             plans=compose_plans(
                 style=style,
-                editorial=editorial,
+                editorial=variants.variants[0].plan,
                 facts=facts,
                 goodbye=goodbye_words(getattr(profile, "schedule", None), now),
+                variants=variants.variants,
             ),
             left_out=tuple(left_out),
         )
@@ -538,6 +556,36 @@ class CuratedComposeService:
             built[facts.item_id] = facts
         return built, left_out
 
+    async def _edition(
+        self,
+        *,
+        profile: Profile,
+        now: datetime,
+        day: date,
+        edition_id: uuid.UUID,
+        facts: Mapping[str, ItemFacts],
+        sources: Sequence[Source],
+        capped: Mapping[str, int] | None = None,
+    ) -> Edition:
+        """The editor's input: default preset, no favourites, one week of history."""
+        memory = await self._history.read(
+            profile_id=profile.id, since=now - timedelta(days=HISTORY_DAYS)
+        )
+        source_names = {str(source.source_id): source.name for source in sources}
+        return Edition(
+            edition_id=str(edition_id),
+            date=day,
+            pool=list(facts.values()),
+            reader_name=profile.name,
+            facts_version=SCHEMA_VERSION,
+            history=History(featured=memory.featured, opened=memory.opened),
+            source_desks={str(source.source_id): source.desk for source in sources},
+            source_treatment={str(source.source_id): source.treatment for source in sources},
+            capped_sources={
+                source: (source_names[source], count) for source, count in (capped or {}).items()
+            },
+        )
+
     async def editorial(
         self,
         *,
@@ -550,35 +598,44 @@ class CuratedComposeService:
         capped: Mapping[str, int] | None = None,
         words_per_minute: int = 238,
         cut_rule: CutRule,
+        style: Style | None = None,
     ) -> EditorialPlan:
-        """This cut's editorial plan: the default preset, no favourites, a week's history.
-
-        The preset is the editor's default (Weekend) and favourites are none until step 6
-        gives the reader the controls; the history is ids and dates only, so no text
-        crosses the boundary (design §7.3).
-        """
-        memory = await self._history.read(
-            profile_id=profile.id, since=now - timedelta(days=HISTORY_DAYS)
+        """This cut's editorial plan, for callers that need only one answer."""
+        day_edition = await self._edition(
+            profile=profile, now=now, day=day, edition_id=edition_id,
+            facts=facts, sources=sources, capped=capped,
         )
-        source_names = {str(source.source_id): source.name for source in sources}
         with _refused_at("edit"):
             return edit(
-                Edition(
-                    edition_id=str(edition_id),
-                    date=day,
-                    pool=list(facts.values()),
-                    reader_name=profile.name,
-                    facts_version=SCHEMA_VERSION,
-                    history=History(featured=memory.featured, opened=memory.opened),
-                    source_desks={str(source.source_id): source.desk for source in sources},
-                    source_treatment={
-                        str(source.source_id): source.treatment for source in sources
-                    },
-                    capped_sources={
-                        source: (source_names[source], count)
-                        for source, count in (capped or {}).items()
-                    },
-                ),
+                day_edition,
                 words_per_minute=words_per_minute,
                 cut_rule=cut_rule,
+                style=style,
+            )
+
+    async def editorial_set(
+        self,
+        *,
+        profile: Profile,
+        now: datetime,
+        day: date,
+        edition_id: uuid.UUID,
+        facts: Mapping[str, ItemFacts],
+        sources: Sequence[Source],
+        capped: Mapping[str, int] | None = None,
+        words_per_minute: int = 238,
+        cut_rule: CutRule,
+        style: Style | None = None,
+    ) -> PlanSet:
+        """The incumbent and every admissible form and lead of this one day."""
+        day_edition = await self._edition(
+            profile=profile, now=now, day=day, edition_id=edition_id,
+            facts=facts, sources=sources, capped=capped,
+        )
+        with _refused_at("edit"):
+            return make_plan_set(
+                day_edition,
+                words_per_minute=words_per_minute,
+                cut_rule=cut_rule,
+                style=style,
             )
