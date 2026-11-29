@@ -2,10 +2,10 @@
   "schema_version": "6",
   "form_routes": [
     {
-      "route_id": "watch.grid",
+      "route_id": "anime.grid",
       "shape": "programme",
       "desk_id": "watching",
-      "form": "watch.grid",
+      "form": "anime.grid",
       "format": "watch_grid",
       "head_block": "watch-hero",
       "predicates": [
@@ -15,9 +15,30 @@
         {
           "min_entries": 1,
           "max_entries": 4,
-          "form": "watch.grid",
-          "floor_px": {"band": 150, "title": 16},
+          "form": "anime.poster",
+          "floor_px": {"band": 210, "title": 19},
           "band_sort": ["entry.airs_at"]
+        },
+        {
+          "min_entries": 5,
+          "max_entries": 8,
+          "form": "anime.grid",
+          "floor_px": {"band": 160, "title": 17},
+          "band_sort": ["entry.airs_at"]
+        },
+        {
+          "min_entries": 9,
+          "max_entries": 12,
+          "form": "anime.index",
+          "floor_px": {"band": 120, "title": 16},
+          "band_sort": ["entry.episode"]
+        },
+        {
+          "min_entries": 13,
+          "max_entries": null,
+          "form": "anime.wall",
+          "floor_px": {"band": 92, "title": 16},
+          "band_sort": ["entry.episode"]
         }
       ],
       "slots": [

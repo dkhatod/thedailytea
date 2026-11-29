@@ -20,6 +20,7 @@ from pydantic import Field, model_validator
 from .body_cut import BodyCut
 from .common import SCHEMA_VERSION, CuratedModel, JsonScalar, Mode, Reason, SchemaVersion
 from .form_grammar import FormDirection
+from .form_route import RouteSelection
 from .minutes import MIN_PRINTED_MINUTES as MIN_PRINTED_MINUTES
 from .minutes import QUARTER_GLYPHS as QUARTER_GLYPHS
 
@@ -400,6 +401,9 @@ class ArtDirection(CuratedModel):
     #: The form-level extension of the same art authority (amendment 15). One
     #: record per selected route; flow reads these and never re-decides.
     forms: tuple[FormDirection, ...] = Field(default_factory=tuple)
+    #: The route the editor selected from the style, with its own decisions.
+    #: A day with no matching route leaves this empty and keeps today's paper.
+    route: RouteSelection | None = None
 
     @model_validator(mode="after")
     def _one_decision_per_code(self) -> Self:

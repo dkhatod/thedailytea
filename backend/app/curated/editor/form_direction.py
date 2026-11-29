@@ -13,7 +13,7 @@ from typing import Literal, cast
 
 from app.curated.contracts.common import JsonScalar, Reason
 from app.curated.contracts.editorial import EditorialPlan
-from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.facts import Entry, ItemFacts
 from app.curated.contracts.form_grammar import (
     FillFallback,
     FillRule,
@@ -28,16 +28,19 @@ from app.curated.contracts.form_grammar import (
 from app.curated.contracts.form_route import (
     FACT_PATHS,
     FormPredicate,
-    FormRoute,
     FormRouteError,
     FormTokenCross,
     FormTokenFallback,
 )
 from app.curated.contracts.style import Style
 
+from .route import RouteDecision, passes_predicate, resolve_fact
+
 #: A token may state a plane's crossing value, never the monumental element or kicker.
 #: Those are editor decisions; a token that names one would be a second art authority.
 _ELEMENT_DECISIONS = frozenset({"monumental", "kicker", "code"})
+#: The style names a role; the editor picks the emitted instance for that role.
+ROLE_ELEMENTS = {"numeral": "episode.numeral", "figure": "picture.lead", "title": "title"}
 
 
 def _raw_tokens(style: Style) -> dict[str, dict[str, object]]:
@@ -61,81 +64,34 @@ def reject_element_tokens(tokens: Mapping[str, Mapping[str, object]]) -> None:
                 raise FormRouteError("art.one_authority", {"id": token_id, "field": field})
 
 
-def build_forms(
-    plan: EditorialPlan, facts: Mapping[str, ItemFacts], style: Style
-) -> tuple[FormDirection, ...]:
-    """One record per selected route, from the printed items and their typed entries."""
-    reject_element_tokens(_raw_tokens(style))
-    printed = list(
-        dict.fromkeys(
-            [
-                *plan.order,
-                *(feature.item_id for feature in plan.features),
-                *(item_id for pair in plan.pairings for item_id in pair.item_ids),
-                *(item_id for group in plan.rundown for item_id in group.item_ids),
-                *plan.coming_up,
-            ]
-        )
+def printed_items(
+    plan: EditorialPlan, facts: Mapping[str, ItemFacts]
+) -> tuple[list[ItemFacts], tuple[Entry, ...]]:
+    """The printed items, and their typed entries in source order."""
+    printed = dict.fromkeys(
+        [
+            *plan.order,
+            *(feature.item_id for feature in plan.features),
+            *(item_id for pair in plan.pairings for item_id in pair.item_ids),
+            *(item_id for group in plan.rundown for item_id in group.item_ids),
+            *plan.coming_up,
+        ]
     )
     items = [facts[item_id] for item_id in printed if item_id in facts]
-    entries = tuple(entry for item in items for entry in item.entries)
-    desks = {desk.desk_id for desk in plan.desks}
-    forms: list[FormDirection] = []
-    for route in style.form_routes:
-        if desks and route.desk_id not in desks:
-            continue
-        if not any(item.shape == route.shape for item in items):
-            continue
-        if not all(
-            _passes(predicate, _resolve(predicate.path, items, entries))
-            for predicate in route.predicates
-        ):
-            continue
-        forms.append(_direction(route, items, entries, style))
-    return tuple(forms)
+    return items, tuple(entry for item in items for entry in item.entries)
 
 
-def _resolve(
-    path: str, items: Sequence[ItemFacts], entries: Sequence[object]
-) -> object:
-    """Resolve one allowlisted path against typed facts, never against a payload."""
-    if path not in FACT_PATHS:
-        raise FormRouteError("route.unknown_fact_path", {"path": path})
-    if path == "entries":
-        return len(entries)
-    if path == "shape":
-        return items[0].shape if items else None
-    root, _, field = path.partition(".")
-    if root == "entry":
-        return [getattr(entry, field, None) for entry in entries]
-    if root == "facts":
-        return getattr(items[0], field, None) if items else None
-    if root == "body":
-        return [getattr(block, field, None) for block in items[0].body] if items else []
-    return None
-
-
-def _passes(predicate: FormPredicate, value: object) -> bool:
-    """One typed predicate evaluator, shared by route selection and the kicker rule."""
-    values = value if isinstance(value, list) else [value]
-    if predicate.op == "present":
-        return bool(values) and all(one is not None for one in values)
-    if predicate.op == "absent":
-        return not values or all(one is None for one in values)
-    wanted = predicate.value
-    if predicate.op == "eq":
-        return any(one == wanted for one in values)
-    if predicate.op == "in":
-        return any(str(wanted) in str(one) for one in values if one is not None)
-    if predicate.op in ("gte", "lte"):
-        for one in values:
-            if (
-                isinstance(one, (int, float))
-                and isinstance(wanted, (int, float))
-                and (one >= wanted if predicate.op == "gte" else one <= wanted)
-            ):
-                return True
-    return False
+def build_forms(
+    decision: RouteDecision | None,
+    items: Sequence[ItemFacts],
+    entries: Sequence[Entry],
+    style: Style,
+) -> tuple[FormDirection, ...]:
+    """One editor-owned record for the route the selector chose, if any."""
+    reject_element_tokens(_raw_tokens(style))
+    if decision is None:
+        return ()
+    return (_direction(decision, items, entries, style),)
 
 
 def _rhythm(
@@ -173,13 +129,35 @@ def _required(value: object, token_id: str, field: str) -> object:
     return value
 
 
+def _cross(role: str, entries: Sequence[Entry]) -> tuple[str, str]:
+    """Select the emitted instance for the role the style allowed to cross."""
+    element = ROLE_ELEMENTS.get(role)
+    if element is None:
+        raise FormRouteError(
+            "route.unknown_grammar_ref", {"field": "cross.element", "id": role}
+        )
+    if element == "episode.numeral":
+        stated = [entry for entry in entries if entry.episode is not None]
+        if stated:
+            chosen = max(stated, key=lambda entry: (entry.episode or 0, entry.entry_id))
+            return element, chosen.entry_id
+        return "title", "none"
+    if element == "picture.lead":
+        pictured = [entry for entry in entries if entry.picture is not None]
+        if pictured:
+            return element, pictured[0].entry_id
+        return "title", "none"
+    return element, "none"
+
+
 def _direction(
-    route: FormRoute,
+    decision: RouteDecision,
     items: Sequence[ItemFacts],
-    entries: Sequence[object],
+    entries: Sequence[Entry],
     style: Style,
 ) -> FormDirection:
     """Compile one route's five token ids and the typed facts into one record."""
+    route = decision.route
     tokens = style.tokens.form.root
     plane_token = tokens[route.grammar.plane]
     fill_token = tokens[route.grammar.fill]
@@ -199,9 +177,11 @@ def _direction(
     crossing = cast(
         FormTokenCross, _required(plane_token.cross, route.grammar.plane, "cross")
     )
+    element, instance = _cross(crossing.element, entries)
     cross = PlaneCross.model_validate(
         {
-            "element": crossing.element,
+            "element": element,
+            "role": crossing.element,
             "from_plane": crossing.from_plane,
             "to_plane": crossing.to_plane,
         }
@@ -274,7 +254,7 @@ def _direction(
     predicate = FormPredicate(
         path="entry.episode" if has_numeral else "entries", op="present"
     )
-    chosen = _passes(predicate, _resolve(predicate.path, items, entries))
+    chosen = passes_predicate(predicate, resolve_fact(predicate.path, items, entries))
     vocabulary = kicker_token.vocabulary
     limit_code = str(
         _required(kicker_token.limit_code, route.grammar.kicker_rule, "limit_code")
@@ -299,6 +279,8 @@ def _direction(
             {
                 "order": ",".join(plane.order),
                 "element": cross.element if cross is not None else "none",
+                "role": crossing.element,
+                "entry_id": instance,
                 "art_area_pct": plane.art_area_pct,
                 "bleed": plane.bleed,
                 "rhythm": ",".join(plane.rhythm),
@@ -338,7 +320,7 @@ def _direction(
         reasons.append(_reason("art.fill_fallback", {"tone": fallback.tone}))
     return FormDirection(
         route_id=route.route_id,
-        form=route.form,
+        form=decision.selection.form,
         plane=plane,
         fill=fill,
         scale=scale,

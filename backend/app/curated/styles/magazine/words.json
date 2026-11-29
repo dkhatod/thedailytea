@@ -332,7 +332,7 @@
       "control": "Reader"
     },
     "art.form_plane": {
-      "says": "This form sets its layers in {order}, crosses at {element}, gives art {art_area_pct} of the frame and varies {bands} bands as {rhythm}.",
+      "says": "This form sets its layers in {order}, crosses the {role} of {entry_id} at {element}, gives art {art_area_pct} of the frame and varies {bands} bands as {rhythm}.",
       "control": "Design"
     },
     "art.form_fill": {

@@ -13,7 +13,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import AfterValidator, Field, RootModel, ValidationInfo, model_validator
 
-from .common import CODE, CuratedModel, JsonScalar, Px, Tone
+from .common import CODE, CuratedModel, JsonScalar, Px, Reason, Tone
 from .shapes import Shape
 
 type FactPath = str
@@ -135,11 +135,20 @@ class GrammarRefs(CuratedModel):
 
 
 class FormTokenCross(CuratedModel):
-    """One stated crossing, as values the editor compiles into a plane rule."""
+    """The role a style allows to cross; the editor selects the instance. (Lane 4.)"""
 
     element: str = Field(min_length=1)
     from_plane: str = Field(alias="from", min_length=1)
     to_plane: str = Field(alias="to", min_length=1)
+
+    @model_validator(mode="after")
+    def _element_is_a_role(self) -> Self:
+        """A role is vocabulary; an instance id would be a second art authority."""
+        if "." in self.element:
+            raise ValueError(
+                "a crossing names a role, not a selected instance; the editor picks the element"
+            )
+        return self
 
 
 class FormTokenFallback(CuratedModel):
@@ -215,6 +224,36 @@ class FormRoute(CuratedModel):
     slots: tuple[SlotBinding, ...] = ()
     grammar: GrammarRefs
     body_source: Literal["feature_cut", "frame_body", "none"] = "none"
+
+
+class RouteSelection(CuratedModel):
+    """The route and rung the editor chose, with the reasons for both decisions.
+
+    Flow reads `head_block`, `slots` and `band_sort` from this record; it never
+    re-runs the predicates or counts the entries itself (amendment 15 §3).
+    """
+
+    route_id: str = Field(min_length=1, pattern=CODE)
+    desk_id: str = Field(min_length=1)
+    shape: Shape
+    form: FormId = Field(min_length=1, pattern=CODE)
+    rung: int = Field(ge=0)
+    entries: int = Field(ge=1)
+    min_entries: int = Field(ge=1)
+    max_entries: int | None
+    head_block: str = Field(min_length=1)
+    slots: tuple[SlotBinding, ...]
+    band_sort: tuple[FactPath, ...]
+    floor_px: dict[str, Px]
+    reasons: tuple[Reason, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _both_decisions_have_reasons(self) -> Self:
+        """An emitted route states why it won and why this rung holds it."""
+        emitted = {reason.code for reason in self.reasons if reason.kind == "editor"}
+        if not {"route.selected", "route.rung"} <= emitted:
+            raise ValueError("a selection states route.selected and route.rung")
+        return self
 
 
 def form_routes_with_known_tokens(

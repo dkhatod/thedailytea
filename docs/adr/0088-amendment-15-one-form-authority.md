@@ -76,6 +76,15 @@ a payload with `getattr`. All predicates of the first matching route pass; the f
 range holds the entry count wins. A shape with routes but no passing route falls to Story with a
 `route.fallback` limit reason; a shape with no route keeps today's behaviour.
 
+**Lane 4 clarification — crossing role versus crossing instance.** A style token's
+`cross.element` names the ROLE that may cross (`numeral`, `figure`, `title`): that is
+vocabulary, and a token that names a selected instance is refused. The editor selects WHICH
+entry's role crosses from typed facts — for `numeral`, the newest stated episode; when no entry
+states one, the crossing falls to `title` and the reason says there is no instance. The emitted
+`PlaneCross` carries both the stated role and the selected emitted element; `art.form_plane`
+records the role, the selected `entry_id` and the element. One art authority remains with the
+editor; the style only declares what it is allowed to choose from.
+
 `validate_route(route, style, desk_ids)` is the one named entry point. It resolves paths, token
 ids, desk and head block, checks rung order and reason codes, and raises `FormRouteError` with a
 code and `JsonScalar` params. It never returns a partial route.

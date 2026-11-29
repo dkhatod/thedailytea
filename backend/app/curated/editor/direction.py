@@ -28,12 +28,15 @@ from app.curated.contracts.editorial import (
     TextRun,
 )
 from app.curated.contracts.facts import ItemFacts, Picture, can_dominate
+from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.style import Style
 from app.curated.facts.pictures import safe_crop
 from app.curated.facts.quotables import QUOTE_MAX_WORDS, QUOTE_MIN_WORDS
 
-from .form_direction import build_forms
+from .desks import DESK_IDS
+from .form_direction import build_forms, printed_items
 from .longread import body_words, is_commerce
+from .route import select_route
 
 #: The order the moves are stated in, so two editions' records diff line by line (§1, §6e).
 ART_ORDER: tuple[ArtMoveCode, ...] = (
@@ -105,8 +108,24 @@ def build_direction(
     ]
     if print_safe:
         moves = [_print_move(move.code) for move in moves]
-    forms = build_forms(plan, facts, style) if style is not None else ()
-    return ArtDirection(moves=moves, print_safe=print_safe, forms=forms)
+    decision = None
+    forms: tuple[FormDirection, ...] = ()
+    if style is not None:
+        items, entries = printed_items(plan, facts)
+        decision = select_route(
+            items,
+            entries,
+            style=style,
+            desk_ids=DESK_IDS,
+            desks={desk.desk_id for desk in plan.desks},
+        )
+        forms = build_forms(decision, items, entries, style)
+    return ArtDirection(
+        moves=moves,
+        print_safe=print_safe,
+        forms=forms,
+        route=decision.selection if decision is not None else None,
+    )
 
 
 def _move(code: ArtMoveCode, on: bool, params: dict[str, JsonScalar]) -> ArtMove:

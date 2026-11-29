@@ -33,9 +33,10 @@ CAPABILITY_CODES: tuple[str, ...] = (
 
 
 class PlaneCross(CuratedModel):
-    """The one allowed crossing between two stated planes."""
+    """The one allowed crossing: a style role and the instance the editor chose."""
 
-    element: str = Field(min_length=1)
+    element: str = Field(min_length=1, description="The selected emitted element.")
+    role: str = Field(default="", description="The style role the crossing was allowed to use.")
     from_plane: Plane
     to_plane: Plane
 
