@@ -26,7 +26,7 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.style import Style
 
 from .constants import RUNDOWN_ROWS, SITTING_MINUTES
-from .cut import choose_cut
+from .cut import choose_cut, rule_for_role
 from .cut import refusal as cut_refusal
 from .desks import DESK_IDS
 from .direction import build_direction, printed_items, text_run
@@ -111,26 +111,38 @@ def make_plan(
         )
     table = cadence if cadence is not None else pool_cadence(edition.pool)
     features = select(edition, cadence=table, cut_rule=cut_rule)
-    # One editor decision per article. A long article with no legal window break, or a
-    # frame that cannot seat one, stays a row with a structured reason; no teaser prints.
-    cuts: dict[str, BodyCut] = {}
-    refused: dict[str, Reason] = {}
-    kept = []
-    for placement in features:
-        item = placement.item
-        if item.kind != "article" or item.text_extent != "full":
-            kept.append(placement)
-            continue
-        cut = choose_cut(item, cut_rule, words_per_minute)
-        if cut is None or item.item_id in no_fit_ids:
-            refused[item.item_id] = (
-                Reason(kind="room", code="room.cut_no_fit", params={"item_id": item.item_id})
-                if item.item_id in no_fit_ids
-                else cut_refusal(item, cut_rule, words_per_minute)
+    # The lead is chosen from pre-cut features: a cut can never elect the item it lengths.
+    pre_lead = eligible_leads(features)[0].item_id if features else None
+    cuts, refused, kept = _cut_features(
+        features,
+        cut_rule=cut_rule,
+        words_per_minute=words_per_minute,
+        lead_id=pre_lead or "",
+        no_fit_ids=no_fit_ids,
+    )
+    lead = eligible_leads(kept)[0].item_id if kept else None
+    lead_reason: Reason | None = None
+    if lead is not None and lead != pre_lead:
+        # One bounded recut: the two roles change once, after demotions, never in a loop.
+        cuts, refused, kept = _recut_roles(
+            kept,
+            cuts=cuts,
+            refused=refused,
+            cut_rule=cut_rule,
+            words_per_minute=words_per_minute,
+            from_lead=pre_lead or "",
+            to_lead=lead,
+        )
+        lead = eligible_leads(kept)[0].item_id if kept else None
+        lead_reason = (
+            Reason(
+                kind="editor",
+                code="cut.lead_reassigned",
+                params={"from": pre_lead or "", "to": str(lead)},
             )
-            continue
-        cuts[item.item_id] = cut
-        kept.append(placement)
+            if lead is not None
+            else None
+        )
     features = kept
     grouped = coming_up_items(edition.pool, features, edition)
     if not features:
@@ -144,18 +156,18 @@ def make_plan(
             style=style,
             route_override=route_override,
         )
-    choices = eligible_leads(features)
-    if lead_override is None:
-        lead = choices[0].item_id
-    else:
+    if lead_override is not None:
         chosen = next(
-            (choice for choice in choices if choice.item_id == lead_override), None
+            (choice for choice in eligible_leads(features) if choice.item_id == lead_override),
+            None,
         )
         if chosen is None:
             raise EditError(
                 f"lead override {lead_override!r} is not eligible in this edition"
             )
         lead = chosen.item_id
+    if lead is None:
+        raise EditError("an edition with features has no lead")
     order = reading_order(features, lead)
     pairs = pairings(features, order, edition.pool, grouped, edition)
     full = rundown(edition.pool, features, pairs, grouped)
@@ -172,7 +184,11 @@ def make_plan(
         inputs=_inputs(edition),
         lead=lead,
         features=[
-            _feature(placement, cut=cuts.get(placement.item.item_id))
+            _feature(
+                placement,
+                cut=cuts.get(placement.item.item_id),
+                reasons=([lead_reason] if lead_reason and placement.item.item_id == lead else ()),
+            )
             for placement in by_weight(features)
         ],
         order=order,
@@ -192,6 +208,69 @@ def make_plan(
         style=style,
         route_override=route_override,
     )
+
+
+def _cut_features(
+    placements: Sequence[Placement],
+    *,
+    cut_rule: CutRule,
+    words_per_minute: int,
+    lead_id: str,
+    no_fit_ids: Collection[str],
+) -> tuple[dict[str, BodyCut], dict[str, Reason], list[Placement]]:
+    """One cut per article: the lead takes the lead window, the rest the featured window."""
+    cuts: dict[str, BodyCut] = {}
+    refused: dict[str, Reason] = {}
+    kept: list[Placement] = []
+    for placement in placements:
+        item = placement.item
+        if item.kind != "article" or item.text_extent != "full":
+            kept.append(placement)
+            continue
+        role = "lead" if item.item_id == lead_id else "featured"
+        cut = choose_cut(item, rule_for_role(cut_rule, role), words_per_minute)
+        if cut is None or item.item_id in no_fit_ids:
+            refused[item.item_id] = (
+                Reason(kind="room", code="room.cut_no_fit", params={"item_id": item.item_id})
+                if item.item_id in no_fit_ids
+                else cut_refusal(item, cut_rule, words_per_minute=words_per_minute)
+            )
+            continue
+        cuts[item.item_id] = cut
+        kept.append(placement)
+    return cuts, refused, kept
+
+
+def _recut_roles(
+    kept: Sequence[Placement],
+    *,
+    cuts: Mapping[str, BodyCut],
+    refused: Mapping[str, Reason],
+    cut_rule: CutRule,
+    words_per_minute: int,
+    from_lead: str,
+    to_lead: str,
+) -> tuple[dict[str, BodyCut], dict[str, Reason], list[Placement]]:
+    """The one recut after demotions: only the old and new lead can change role."""
+    cuts = dict(cuts)
+    refused = dict(refused)
+    remaining = list(kept)
+    by_id = {placement.item.item_id: placement for placement in remaining}
+    for item_id in dict.fromkeys((from_lead, to_lead)):
+        placement = by_id.get(item_id)
+        if placement is None or placement.item.kind != "article":
+            continue
+        role = "lead" if item_id == to_lead else "featured"
+        cut = choose_cut(placement.item, rule_for_role(cut_rule, role), words_per_minute)
+        if cut is None:
+            cuts.pop(item_id, None)
+            refused[item_id] = cut_refusal(
+                placement.item, cut_rule, words_per_minute=words_per_minute
+            )
+            remaining.remove(placement)
+        else:
+            cuts[item_id] = cut
+    return cuts, refused, remaining
 
 
 def _with_direction(
@@ -218,7 +297,13 @@ def _with_direction(
             update={
                 "cut": feature.cut
                 or (
-                    choose_cut(facts[feature.item_id], cut_rule, words_per_minute)
+                    choose_cut(
+                        facts[feature.item_id],
+                        rule_for_role(
+                            cut_rule, "lead" if feature.item_id == plan.lead else "featured"
+                        ),
+                        words_per_minute,
+                    )
                     if feature.item_id in facts
                     else None
                 )
@@ -311,13 +396,14 @@ def _feature(
     also_more: int = 0,
     *,
     cut: BodyCut | None = None,
+    reasons: Sequence[Reason] = (),
 ) -> Feature:
     """One feature: its story members and the one cut the editor decided."""
     return Feature(
         item_id=placement.item.item_id,
         mode=placement.mode,
         weight=placement.weight,
-        reasons=list(placement.reasons),
+        reasons=[*placement.reasons, *reasons],
         also=list(also),
         also_more=also_more,
         cut=cut,

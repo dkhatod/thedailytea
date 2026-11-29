@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
-test('source actions are exclusive per source and independent across sources', async ({ page, context }) => {
-	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+test('source actions are exclusive per source and independent across sources', async ({ page, context, baseURL }) => {
+	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: baseURL! }]);
 	await page.goto('/sources');
 	const rows = page.locator('.row').filter({ has: page.locator('form[action*="fetchNow"]') });
 	expect(await rows.count()).toBeGreaterThanOrEqual(2);
@@ -32,8 +32,8 @@ test('source actions are exclusive per source and independent across sources', a
 	await expect(second.getByRole('button', { name: 'Fetch now' })).toBeEnabled();
 });
 
-test('a pending removal blocks fetch until the action finishes', async ({ page, context }) => {
-	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+test('a pending removal blocks fetch until the action finishes', async ({ page, context, baseURL }) => {
+	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: baseURL! }]);
 	await page.goto('/sources');
 	const row = page.locator('.row').filter({ has: page.locator('form[action*="fetchNow"]') }).first();
 	await row.locator('summary').click();

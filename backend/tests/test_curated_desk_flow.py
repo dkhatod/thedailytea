@@ -87,8 +87,15 @@ def test_a_desk_plan_opens_each_section_once_at_the_top_of_its_first_page() -> N
         # minutes (DK0411: the page printed "Long reads" twice, 137 px apart). A page a short
         # department shares keeps the running head of the section that started it (§15 rule 2).
         # ADR-0088 a10 §1: the desk head prints the remainder from its ledger, even zero.
+        # The settled paper ledger prices the line the reader sees (amendment 13 §5).
+        # The pre-compose plan ledger can print a different quarter figure.
         line = detail(
-            STYLE, desk, len(desk.item_ids), facts=by_id, ids=desk.item_ids, ledger=plan.ledger
+            STYLE,
+            desk,
+            len(desk.item_ids),
+            facts=by_id,
+            ids=desk.item_ids,
+            ledger=composed.ledger,
         )
         assert str(line) in printed, printed[:4]
         assert sum(text.count(desk.name) for text in printed) <= 1, printed[:4]

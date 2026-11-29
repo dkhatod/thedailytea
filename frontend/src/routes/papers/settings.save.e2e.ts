@@ -1,3 +1,4 @@
+import { PREVIEW_URL, FAKE_API } from '../../../tests/ports';
 import { expect, test } from '@playwright/test';
 
 /**
@@ -17,13 +18,13 @@ const SETTINGS_PROFILE = '00000000-0000-4000-8000-000000000003';
 // reset would land in another file's test while it runs in parallel.
 test.beforeAll(async ({ request }) => {
 	await request.post(
-		`http://localhost:4180/__layout-reset?profile=${SETTINGS_PROFILE}`,
+		`${FAKE_API}/__layout-reset?profile=${SETTINGS_PROFILE}`,
 		{ headers: { cookie: 'tdt_session=e2e' } }
 	);
 });
 
 test.beforeEach(async ({ context }) => {
-	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: PREVIEW_URL }]);
 });
 
 
@@ -79,12 +80,12 @@ test('saves the schedule and the layout in one submit', async ({ page, request }
 	await expect(page.getByTestId('save-hint')).toContainText('Saved · applies to the edition');
 
 	// Both halves reached the API.
-	const layout = await request.get(`http://localhost:4180/v1/profiles/${SETTINGS_PROFILE}/layout`, {
+	const layout = await request.get(`${FAKE_API}/v1/profiles/${SETTINGS_PROFILE}/layout`, {
 		headers: { cookie: 'tdt_session=e2e' }
 	});
 	expect((await layout.json()).layout.sections[0].title).toBe('The Front');
 	const schedule = await request.get(
-		`http://localhost:4180/v1/profiles/${SETTINGS_PROFILE}/schedule`,
+		`${FAKE_API}/v1/profiles/${SETTINGS_PROFILE}/schedule`,
 		{ headers: { cookie: 'tdt_session=e2e' } }
 	);
 	expect((await schedule.json()).time).toBe('09:30');
@@ -180,12 +181,12 @@ test.describe('without JavaScript', () => {
 		// sentence one response happened to draw.
 		const headers = { cookie: 'tdt_session=e2e' };
 		const schedule = await request.get(
-			`http://localhost:4180/v1/profiles/${SETTINGS_PROFILE}/schedule`,
+			`${FAKE_API}/v1/profiles/${SETTINGS_PROFILE}/schedule`,
 			{ headers }
 		);
 		expect((await schedule.json()).time).toBe('09:30');
 		const layout = await request.get(
-			`http://localhost:4180/v1/profiles/${SETTINGS_PROFILE}/layout`,
+			`${FAKE_API}/v1/profiles/${SETTINGS_PROFILE}/layout`,
 			{ headers }
 		);
 		expect((await layout.json()).layout.sections[0].title).toBe('The Front');

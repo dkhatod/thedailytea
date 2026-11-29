@@ -1,0 +1,360 @@
+{
+  "provenance": {
+    "source_file": "harness-local/corpus/real/fullstory-2026-11-16.json",
+    "item_id": "e7c67699-1653-4de0-ba38-7b80cdcf073b",
+    "version_id": "13cf9c96-bf3a-4680-9b61-dd85ebd8faad",
+    "url": "https://www.cnn.com/2026/11/15/politics/army-soldier-whistleblower-complaint",
+    "published_at": "2026-11-16T14:17:53+00:00",
+    "raw_positions": [
+      0,
+      1,
+      2,
+      8,
+      17,
+      18,
+      23,
+      24,
+      25,
+      26,
+      27,
+      34,
+      35,
+      42
+    ],
+    "position_note": "Positions are in the source payload body. DESIGN.md names the corresponding cleaned() positions 0,1,2,3,9,18,15,16,17,26,27,28 after the intervening prose is kept.",
+    "extracted_on": "2026-11-28",
+    "source_item_sha256": "8a7b1c3398136175952ee209f6f26ef38794dc1ebde9387a36452d3f0767dced",
+    "sha256_method": "sha256 of json.dumps(source item, sort_keys=True).encode()",
+    "no_loss_guards": "raw positions 18 and 34 are the article prose (cleaned positions 10 and 26); raw 17 is the photo caption whose tail is furniture"
+  },
+  "payload": {
+    "url": "https://www.cnn.com/2026/11/15/politics/army-soldier-whistleblower-complaint",
+    "image": {
+      "alt": "Piper Hudspeth Blackburn",
+      "url": "https://media.cnn.com/api/v1/images/stellar/prod/2000083-3147-r-v1-ps2560x1440.jpg?c=16x9&q=h_270,w_480,c_fill/c_thumb,g_face,w_50,h_50",
+      "width": 50,
+      "height": 50
+    },
+    "story": {
+      "url": "https://www.cnn.com/2026/11/15/politics/army-soldier-whistleblower-complaint",
+      "state": "fetched",
+      "words": 1482
+    },
+    "title": "Whistleblower accuses Pentagon over Iran strike on US base that killed 6",
+    "author": "firefax",
+    "summary": "Army soldier files whistleblower complaint over deadly Iranian strike | CNN Politics Ad Feedback",
+    "published_at": "2026-11-16T14:17:53+00:00",
+    "body": [
+      {
+        "kind": "paragraph",
+        "text": "Army soldier files whistleblower complaint over deadly Iranian strike | CNN Politics Ad Feedback"
+      },
+      {
+        "kind": "heading",
+        "text": "CNN values your feedback",
+        "level": 3
+      },
+      {
+        "kind": "paragraph",
+        "text": "1. How relevant is this ad to you? 2. Did you encounter any technical issues? Video player was slow to load content Video content never loaded Ad froze or did not finish loading Video content did not start after ad Audio on ad was too loud Other issues Ad never loaded Ad prevented/slowed the page from loading Content moved around while ad loaded Ad was repetitive to ads I've seen previously Other issues Cancel Submit Thank You! Your effort and contribution in providing this feedback is much appreciated. Close Close icon Politics Elections 2026 Trump Facts First CNN Polls Redistricting Tracker Epstein Files More Elections 2026 Trump Facts First CNN Polls Redistricting Tracker Epstein Files Watch Listen Subscribe Sign in My Account",
+        "links": [
+          {
+            "at": 526,
+            "href": "https://www.cnn.com/politics",
+            "text": "Politics",
+            "standalone": false
+          },
+          {
+            "at": 535,
+            "href": "https://www.cnn.com/election/2026",
+            "text": "Elections 2026",
+            "standalone": false
+          },
+          {
+            "at": 550,
+            "href": "https://www.cnn.com/politics/president-donald-trump-47",
+            "text": "Trump",
+            "standalone": false
+          },
+          {
+            "at": 556,
+            "href": "https://www.cnn.com/politics/fact-check",
+            "text": "Facts First",
+            "standalone": false
+          },
+          {
+            "at": 568,
+            "href": "https://www.cnn.com/polling",
+            "text": "CNN Polls",
+            "standalone": false
+          },
+          {
+            "at": 578,
+            "href": "https://www.cnn.com/politics/state-redistricting-maps-vis/index.html",
+            "text": "Redistricting Tracker",
+            "standalone": false
+          },
+          {
+            "at": 600,
+            "href": "https://www.cnn.com/politics/epstein-files",
+            "text": "Epstein Files",
+            "standalone": false
+          },
+          {
+            "at": 619,
+            "href": "https://www.cnn.com/election/2026",
+            "text": "Elections 2026",
+            "standalone": false
+          },
+          {
+            "at": 634,
+            "href": "https://www.cnn.com/politics/president-donald-trump-47",
+            "text": "Trump",
+            "standalone": false
+          },
+          {
+            "at": 640,
+            "href": "https://www.cnn.com/politics/fact-check",
+            "text": "Facts First",
+            "standalone": false
+          },
+          {
+            "at": 652,
+            "href": "https://www.cnn.com/polling",
+            "text": "CNN Polls",
+            "standalone": false
+          },
+          {
+            "at": 662,
+            "href": "https://www.cnn.com/politics/state-redistricting-maps-vis/index.html",
+            "text": "Redistricting Tracker",
+            "standalone": false
+          },
+          {
+            "at": 684,
+            "href": "https://www.cnn.com/politics/epstein-files",
+            "text": "Epstein Files",
+            "standalone": false
+          },
+          {
+            "at": 698,
+            "href": "https://www.cnn.com/watch",
+            "text": "Watch",
+            "standalone": false
+          },
+          {
+            "at": 704,
+            "href": "https://www.cnn.com/audio",
+            "text": "Listen",
+            "standalone": false
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "text": "Elections 2026 Trump Facts First CNN Polls Redistricting Tracker Epstein Files Follow CNN Politics",
+        "links": [
+          {
+            "at": 0,
+            "href": "https://www.cnn.com/election/2026",
+            "text": "Elections 2026",
+            "standalone": false
+          },
+          {
+            "at": 15,
+            "href": "https://www.cnn.com/politics/president-donald-trump-47",
+            "text": "Trump",
+            "standalone": false
+          },
+          {
+            "at": 21,
+            "href": "https://www.cnn.com/politics/fact-check",
+            "text": "Facts First",
+            "standalone": false
+          },
+          {
+            "at": 33,
+            "href": "https://www.cnn.com/polling",
+            "text": "CNN Polls",
+            "standalone": false
+          },
+          {
+            "at": 43,
+            "href": "https://www.cnn.com/politics/state-redistricting-maps-vis/index.html",
+            "text": "Redistricting Tracker",
+            "standalone": false
+          },
+          {
+            "at": 65,
+            "href": "https://www.cnn.com/politics/epstein-files",
+            "text": "Epstein Files",
+            "standalone": false
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "text": "US Army Maj. Stephen Ramsbottom, who was injured in an Iranian drone strike in Kuwait, poses for a portrait in Colorado Springs, on September 23. Thomas Peipert/AP/File US military Federal agencies The Middle East Pete Hegseth See all topics Facebook Tweet Email Link Threads Link Copied! Follow",
+        "links": [
+          {
+            "at": 227,
+            "href": "/follow",
+            "text": "See all topics",
+            "standalone": false
+          },
+          {
+            "at": 257,
+            "href": "mailto:?subject=CNN%20content%20share&body=Check%20out%20this%20article%3A%0Ahttps%3A%2F%2Fwww.cnn.com%2F2026%2F11%2F15%2Fpolitics%2Farmy-soldier-whistleblower-complaint",
+            "text": "Email",
+            "standalone": false
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "text": "One of the US Army soldiers that survived an Iranian strike that hit a makeshift operations center in Kuwait and killed six has submitted a whistleblower complaint alleging that the Pentagon did not listen to concerns about the lack of proper protection for troops, according to a copy of the disclosure obtained by CNN."
+      },
+      {
+        "kind": "paragraph",
+        "text": "STREAMING NOW",
+        "links": [
+          {
+            "at": 0,
+            "href": "https://www.cnn.com/videos/title-2602193?iid=related-embed_streaming-now",
+            "text": "STREAMING NOW",
+            "standalone": true
+          }
+        ]
+      },
+      {
+        "alt": "IATB_Title_ForPromos_SVODIATB_Texted_Homepage_Feature_Card_1440x810.png",
+        "url": "https://media.cnn.com/api/v1/images/stellar/prod/iatb-title-forpromos-svodiatb-texted-homepage-feature-card-1440x810.png?c=16x9&q=h_720,w_1280,c_fill/w_256",
+        "kind": "image",
+        "width": 256,
+        "height": 144
+      },
+      {
+        "kind": "paragraph",
+        "text": "Iran’s pursuit of nuclear knowledge and America’s quest to stop it",
+        "links": [
+          {
+            "at": 0,
+            "href": "https://www.cnn.com/videos/title-2602193?iid=related-embed_streaming-now",
+            "text": "Iran’s pursuit of nuclear knowledge and America’s quest to stop it",
+            "standalone": true
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "text": "The six US Army Reserve soldiers killed in the strike at Kuwait’s Shuaiba port were the first US service members killed in the US’ war with Iran. Dozens, including Ramsbottom, were wounded."
+      },
+      {
+        "kind": "paragraph",
+        "text": "While senior Pentagon officials said at the time that the building was fortified, a source familiar with the site previously told CNN it was only surrounded by concrete barriers that would provide protection from car bombs but had nothing to shield it from drones or missiles. CNN also previously reported that the attack came quickly and with no warning or sirens to alert troops to evacuate or get into a bunker, according to a source familiar with the situation.",
+        "links": [
+          {
+            "at": 114,
+            "href": "https://www.cnn.com/2026/03/02/politics/six-soldiers-killed-in-iranian-strike-kuwait",
+            "text": "previously told CNN",
+            "standalone": false
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "text": "Sen. Richard Blumenthal, who sits on the House Armed Services Committee and is the top Democrat on the Senate’s Permanent Subcommittee on Investigations, has asked Hegseth to appear in a classified briefing to answer questions and provide “all force protection assessments” about the facility at the Shuaiba port."
+      },
+      {
+        "kind": "paragraph",
+        "text": "US military Federal agencies The Middle East Pete Hegseth See all topics Facebook Tweet Email Link Threads Link Copied! Follow Ad Feedback Paid Content Paid Content Ad Feedback Subscribe Sign in My Account",
+        "links": [
+          {
+            "at": 58,
+            "href": "/follow",
+            "text": "See all topics",
+            "standalone": false
+          },
+          {
+            "at": 88,
+            "href": "mailto:?subject=CNN%20content%20share&body=Check%20out%20this%20article%3A%0Ahttps%3A%2F%2Fwww.cnn.com%2F2026%2F11%2F15%2Fpolitics%2Farmy-soldier-whistleblower-complaint",
+            "text": "Email",
+            "standalone": false
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "text": "Download the CNN app Download the CNN app Terms of Use Privacy Policy Ad Choices Advertise With Us Accessibility & CC About Subscribe Newsletters Transcripts Help Center Sitemap",
+        "links": [
+          {
+            "at": 42,
+            "href": "https://www.cnn.com/terms",
+            "text": "Terms of Use",
+            "standalone": false
+          },
+          {
+            "at": 55,
+            "href": "https://www.cnn.com/privacy",
+            "text": "Privacy Policy",
+            "standalone": false
+          },
+          {
+            "at": 70,
+            "href": "https://www.cnn.com/ad-choices",
+            "text": "Ad Choices",
+            "standalone": false
+          },
+          {
+            "at": 81,
+            "href": "https://advertising.wbd.com",
+            "text": "Advertise With Us",
+            "standalone": false
+          },
+          {
+            "at": 99,
+            "href": "https://www.cnn.com/accessibility",
+            "text": "Accessibility & CC",
+            "standalone": false
+          },
+          {
+            "at": 118,
+            "href": "https://www.cnn.com/about",
+            "text": "About",
+            "standalone": false
+          },
+          {
+            "at": 124,
+            "href": "https://www.cnn.com/subscription?source=sub_web_footerlink-link",
+            "text": "Subscribe",
+            "standalone": false
+          },
+          {
+            "at": 134,
+            "href": "https://www.cnn.com/newsletters",
+            "text": "Newsletters",
+            "standalone": false
+          },
+          {
+            "at": 146,
+            "href": "https://www.cnn.com/transcripts",
+            "text": "Transcripts",
+            "standalone": false
+          },
+          {
+            "at": 158,
+            "href": "https://help.cnn.com/",
+            "text": "Help Center",
+            "standalone": false
+          },
+          {
+            "at": 170,
+            "href": "https://www.cnn.com/sitemap",
+            "text": "Sitemap",
+            "standalone": false
+          }
+        ]
+      }
+    ]
+  }
+}

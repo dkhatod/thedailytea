@@ -1,4 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { MOVE_END_MS } from '../src/lib/reader/motion';
+import { visibleEdition } from './support/visible-edition';
+import { FAKE_API } from './ports';
 
 const EDITION = '/papers/placed/editions/45';
 
@@ -8,6 +11,40 @@ async function openReader(page: Page, baseURL: string | undefined): Promise<void
 	await expect(page.locator('.reader-bar')).toBeVisible();
 	await expect(page.locator('.placed-sheet').first()).toBeVisible();
 }
+
+test('the camera settles after the opening fit and stays quiet while idle', async ({
+	page,
+	baseURL
+}) => {
+	// The measurement observer must not re-fit on a measurement that did not
+	// change: that re-arms MOVE_END_MS forever and leaves .world.smooth on.
+	await page.addInitScript((ms) => {
+		const original = window.setTimeout;
+		(window as unknown as { moveTimers: number }).moveTimers = 0;
+		window.setTimeout = ((handler: TimerHandler, timeout?: number, ...args: unknown[]) => {
+			if (timeout === ms) (window as unknown as { moveTimers: number }).moveTimers += 1;
+			return original(handler, timeout, ...args);
+		}) as typeof window.setTimeout;
+	}, MOVE_END_MS);
+	await openReader(page, baseURL);
+	await expect(page.locator('.world')).toBeAttached();
+	await page.waitForTimeout(MOVE_END_MS + 360);
+	const settled = await page.evaluate(() => ({
+		smooth: !!document.querySelector('.world.smooth'),
+		timers: (window as unknown as { moveTimers: number }).moveTimers
+	}));
+	await page.evaluate(() => {
+		(window as unknown as { moveTimers: number }).moveTimers = 0;
+	});
+	await page.waitForTimeout(800);
+	const idle = await page.evaluate(() => ({
+		smooth: !!document.querySelector('.world.smooth'),
+		timers: (window as unknown as { moveTimers: number }).moveTimers
+	}));
+	expect(idle.timers, 'an idle reader arms no camera timer').toBe(0);
+	expect(settled.smooth, 'the opening fit clears the moving flag').toBe(false);
+	expect(idle.smooth, 'an idle reader keeps the camera still').toBe(false);
+});
 
 test('newspaper: fits the first spread, opens the gallery and steps in reading order', async ({
 	page,
@@ -907,7 +944,8 @@ test.describe('without JavaScript', () => {
 	test('the whole edition is still readable in semantic order', async ({ page, baseURL }) => {
 		await page.context().addCookies([{ name: 'tdt_session', value: 'x', url: baseURL! }]);
 		await page.goto(EDITION);
-		await expect(page.getByText('Town approves Main Street bike corridor after two-year debate')).toBeVisible();
+		const edition = await visibleEdition(page);
+		await expect(edition.getByText('Town approves Main Street bike corridor after two-year debate')).toBeVisible();
 		await expect(page.locator('.reader-bar')).toHaveCount(0);
 	});
 });
@@ -929,9 +967,8 @@ test.fixme('[Memory2] a scroll measures the reading, and "Not this one" records 
 	page,
 	baseURL
 }) => {
-	const fake = `http://localhost:${process.env.FAKE_API_PORT ?? 4180}`;
 	await openReader(page, baseURL);
-	await page.request.post(`${fake}/__reset`);
+	await page.request.post(`${FAKE_API}/__reset`);
 	await page.locator('.placed-sheet .story-headline').first().click();
 	const surface = page.locator('.article-surface');
 	await expect(surface).toBeVisible();

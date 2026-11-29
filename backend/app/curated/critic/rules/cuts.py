@@ -47,7 +47,13 @@ def cut(ctx: Context) -> list[RuleRow]:
                     frame_end=record.end_block,
                 )
             )
-        floor = getattr(getattr(style, "body_cut", None), "min_printed_minutes", 4)
+        rule = getattr(style, "body_cut", None)
+        leader = feature.item_id == getattr(ctx.editorial, "lead", None)
+        floor = getattr(
+            rule,
+            "lead_min_printed_minutes" if leader else "min_printed_minutes",
+            2 if leader else 4,
+        )
         wpm = getattr(style, "words_per_minute", 238)
         # The label states minutes, not words: an A4 line break can hyphenate one
         # source word into two atoms while the printed quarter stays the same.

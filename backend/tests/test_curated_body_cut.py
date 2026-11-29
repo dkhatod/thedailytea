@@ -31,9 +31,19 @@ from app.curated.flow.plan import page_plan
 from app.services.curated_compose import CuratedFailure
 from tests.curated_editor_fixtures import edit, make_plan
 
+#: The retired 4-6 minute window, kept only for tests of the historical boundary.
+LEGACY_WINDOW_RULE = HOUSE_RULE.model_copy(
+    update={
+        "min_printed_minutes": 4,
+        "max_printed_minutes": 6,
+        "lead_min_printed_minutes": 4,
+        "lead_max_printed_minutes": 6,
+    }
+)
 FIXTURE = Path(__file__).parent / "fixtures" / "body_cut" / "corpus.json"
 CUT_CODES = (
-    "cut.full", "cut.at_break", "room.medium_no_sitting", "limit.cut.no_break",
+    "cut.full", "cut.at_break", "cut.lead_reassigned",
+    "room.medium_no_sitting", "limit.cut.no_break",
     "limit.cut.length_untrusted", "limit.cut.no_full_text", "layout.cut.shortened",
     "layout.cut.no_fit", "cut.at_non_break", "cut.two_authors", "cut.label_mismatch",
     "cut.teaser", "cut.no_record", "limit.preset.preview",
@@ -185,7 +195,7 @@ def test_book_lowers_the_cap_on_a_fit_conflict(
     from tests.curated_editor_fixtures import edition
 
     item = twins["16"]
-    plan = make_plan(edition(item), cut_rule=HOUSE_RULE)  # type: ignore[arg-type]
+    plan = make_plan(edition(item), cut_rule=LEGACY_WINDOW_RULE)  # type: ignore[arg-type]
     assert plan.lead == item.item_id
     cut = next(feature.cut for feature in plan.features if feature.item_id == item.item_id)
     assert cut is not None and cut.kind == "at_break" and cut.end_block is not None
@@ -398,9 +408,96 @@ def test_the_fifteen_and_sixteen_minute_twins(twins: dict[str, ItemFacts]) -> No
     )
     full = choose(fifteen, HOUSE_RULE, 238)  # type: ignore[arg-type]
     assert full is not None and full.kind == "full"
-    cut = choose(twins["16"], HOUSE_RULE, 238)  # type: ignore[arg-type]
+    cut = choose(twins["16"], LEGACY_WINDOW_RULE, 238)  # type: ignore[arg-type]
     assert cut is not None and cut.kind == "at_break"
     assert 952 <= cut.body_words <= 1428
+
+
+def test_the_style_states_two_role_windows() -> None:
+    """Featured and lead windows are style data, and the house probe mirrors them."""
+    from app.curated.styles import load_style
+
+    rule = load_style().body_cut
+    assert (rule.min_printed_minutes, rule.max_printed_minutes) == (1, 2)
+    assert (rule.lead_min_printed_minutes, rule.lead_max_printed_minutes) == (2, 3)
+    assert (
+        HOUSE_RULE.min_printed_minutes,
+        HOUSE_RULE.max_printed_minutes,
+        HOUSE_RULE.lead_min_printed_minutes,
+        HOUSE_RULE.lead_max_printed_minutes,
+    ) == (1, 2, 2, 3)
+
+
+def test_a_role_chooses_its_own_window(twins: dict[str, ItemFacts]) -> None:
+    """The same article ends at a featured break or a later break when it leads."""
+    from app.curated.editor import cut as editor_cut
+    from app.curated.editor.cut import rule_for_role
+
+    choose = editor_cut.choose_cut
+    item = twins["14"].model_copy(
+        update={
+            "length": twins["14"].length.model_copy(update={"value": 16})
+            if twins["14"].length is not None
+            else None
+        }
+    )
+    featured = choose(item, rule_for_role(HOUSE_RULE, "featured"), 238)  # type: ignore[arg-type]
+    lead = choose(item, rule_for_role(HOUSE_RULE, "lead"), 238)  # type: ignore[arg-type]
+    assert featured is not None and featured.end_block == 7
+    assert lead is not None and lead.end_block == 9
+
+
+def test_the_plan_cuts_its_lead_at_the_lead_window() -> None:
+    """A one-item day gives its lead the lead window, not the featured window."""
+    from tests.curated_editor_fixtures import edition, facts
+
+    item = facts("solo", minutes=16, words=1200, ways=12)
+    plan = make_plan(edition(item), cut_rule=HOUSE_RULE)  # type: ignore[arg-type]
+    assert plan.lead == item.item_id
+    cut = plan.features[0].cut
+    assert cut is not None and cut.end_block == 10
+
+
+def test_a_demoted_lead_is_recut_once_and_states_why() -> None:
+    """A lead ruled out after cutting is replaced; the one recut names both roles."""
+    from tests.curated_editor_fixtures import edition, facts
+
+    first = facts("a-first", minutes=20, words=1200, ways=12)
+    second = facts("b-second", minutes=16, words=1200, ways=12)
+    plan = make_plan(
+        edition(first, second),
+        cut_rule=HOUSE_RULE,  # type: ignore[arg-type]
+        no_fit_ids=(first.item_id,),
+    )
+    assert plan.lead == second.item_id
+    assert first.item_id not in [feature.item_id for feature in plan.features]
+    lead = next(feature for feature in plan.features if feature.item_id == second.item_id)
+    assert lead.cut is not None and lead.cut.end_block == 10
+    moved = [reason for reason in lead.reasons if reason.code == "cut.lead_reassigned"]
+    assert len(moved) == 1
+    assert moved[0].params == {"from": first.item_id, "to": second.item_id}
+
+
+def test_one_recut_bound_keeps_the_next_lead_at_its_featured_cut() -> None:
+    """A lead that fails its lead window is demoted once; the next lead is not recut."""
+    from tests.curated_editor_fixtures import edition, facts
+
+    first = facts("a-first", minutes=20, words=1200, ways=12)
+    failed = facts("b-fails-lead-window", minutes=16, words=400, ways=4)
+    successor = facts("c-successor", minutes=16, words=400, ways=4)
+    plan = make_plan(
+        edition(first, failed, successor),
+        cut_rule=HOUSE_RULE,  # type: ignore[arg-type]
+        no_fit_ids=(first.item_id,),
+    )
+    assert plan.lead == failed.item_id
+    assert successor.item_id not in [feature.item_id for feature in plan.features]
+    lead = next(feature for feature in plan.features if feature.item_id == failed.item_id)
+    assert lead.cut is not None and lead.cut.end_block == 4
+    assert 238 <= lead.cut.body_words <= 476
+    moved = [reason for reason in lead.reasons if reason.code == "cut.lead_reassigned"]
+    assert len(moved) == 1
+    assert moved[0].params == {"from": first.item_id, "to": failed.item_id}
 
 
 def test_feature_floor_keeps_three_drops_two(twins: dict[str, ItemFacts]) -> None:
@@ -464,7 +561,7 @@ def test_illegal_tails_and_boundaries_are_refused() -> None:
 
 
 def test_the_real_twin_has_a_window_break(twins: dict[str, ItemFacts]) -> None:
-    """The measured 16-minute twin has a legal break in the 4-6 minute cut window."""
+    """The measured 16-minute twin has a legal break in the retired 4-6 minute window."""
     breaks = state_breaks(twins["16"].body, words_per_minute=238)
     window = [break_ for break_ in breaks if 952 <= break_.words_before <= 1428]
     assert len(window) == 11

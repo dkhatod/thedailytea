@@ -1,3 +1,4 @@
+import { PREVIEW_URL, FAKE_API } from '../../../tests/ports';
 import { expect, test } from '@playwright/test';
 
 /**
@@ -15,14 +16,14 @@ const PROFILE = '00000000-0000-4000-8000-000000000005';
 const SOURCE = '30000000-0000-4000-8000-000000000003';
 
 test.beforeEach(async ({ context, request }) => {
-	await request.post(`http://localhost:4180/__layout-reset?profile=${PROFILE}`, {
+	await request.post(`${FAKE_API}/__layout-reset?profile=${PROFILE}`, {
 		headers: { cookie: 'tdt_session=e2e' }
 	});
-	await request.put(`http://localhost:4180/v1/sources/${SOURCE}/tags`, {
+	await request.put(`${FAKE_API}/v1/sources/${SOURCE}/tags`, {
 		headers: { cookie: 'tdt_session=e2e' },
 		data: { tags: [] }
 	});
-	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: PREVIEW_URL }]);
 });
 
 test('a source card takes tags in one field, beside the label', async ({ page }) => {
@@ -70,7 +71,7 @@ test('JSON mode shows the tags too, so both views agree', async ({ page }) => {
 });
 
 test('the source search finds a source by its tag', async ({ page }) => {
-	await page.request.put(`http://localhost:4180/v1/sources/${SOURCE}/tags`, {
+	await page.request.put(`${FAKE_API}/v1/sources/${SOURCE}/tags`, {
 		headers: { cookie: 'tdt_session=e2e' },
 		data: { tags: ['Local'] }
 	});
@@ -82,7 +83,7 @@ test('the source search finds a source by its tag', async ({ page }) => {
 });
 
 test('a section prints the sources that carry its tag', async ({ page }) => {
-	await page.request.put(`http://localhost:4180/v1/sources/${SOURCE}/tags`, {
+	await page.request.put(`${FAKE_API}/v1/sources/${SOURCE}/tags`, {
 		headers: { cookie: 'tdt_session=e2e' },
 		data: { tags: ['Tech'] }
 	});

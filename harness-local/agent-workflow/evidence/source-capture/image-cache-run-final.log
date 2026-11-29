@@ -1,0 +1,6 @@
+heavy.sh: waiting for a slot; holders:
+AniListArt:31398 2026-11-28T20:02:52Z harness-local/agent-workflow/memguard.sh 4000 600 node /tmp/anilist-art-r3-render.cjs
+/Users/dkat/Documents/cs/thedailytea/harness-local/agent-workflow/memguard.sh: child setpgid (31787 to 31787): Operation not permitted
+gets=10 cached=10 failed=0 bytes=21269
+derived sha256=f525c6059ec0d5116cae138c52edf4a5066bd9babc87551c3904dba1b986986a
+MEMGUARD: peak 265 MB, exit 0

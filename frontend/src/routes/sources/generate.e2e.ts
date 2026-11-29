@@ -1,3 +1,4 @@
+import { PREVIEW_URL, FAKE_API } from '../../../tests/ports';
 import { expect, test } from '@playwright/test';
 
 /**
@@ -12,8 +13,8 @@ const READER = new RegExp(`/papers/${PROFILE}/editions/\\d+`);
 
 test.describe('generate now pours', () => {
 	test.beforeEach(async ({ context, request }) => {
-		await context.addCookies([{ name: 'tdt_session', value: 'x', url: 'http://localhost:4173' }]);
-		await request.post('http://localhost:4180/__reset');
+		await context.addCookies([{ name: 'tdt_session', value: 'x', url: PREVIEW_URL }]);
+		await request.post(`${FAKE_API}/__reset`);
 	});
 
 	test('pours over the paper controls, then opens the new edition', async ({ page }) => {

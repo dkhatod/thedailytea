@@ -1,5 +1,7 @@
 import { expect, type Page, type APIRequestContext } from '@playwright/test';
 
+export { FAKE_API } from '../ports';
+
 // The sample paper the reader suite opens (`frontend/src/lib/server/fixtures.ts`,
 // `PLACED`); it answers from the stand-in API in `tests/fake-api.mjs`.
 // Notes and their kept marks live in the stand-in API, so the server load that
@@ -21,7 +23,6 @@ export function useSession(token: string): void {
 
 export const EDITION = '/papers/placed/editions/45';
 
-export const FAKE_API = `http://localhost:${process.env.FAKE_API_PORT ?? 4180}`;
 
 export function libraryPanel(page: Page) {
 	return page.getByRole('navigation', { name: 'Note library' });

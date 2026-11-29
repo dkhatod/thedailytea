@@ -1,3 +1,4 @@
+import { PREVIEW_URL, FAKE_API } from '../../../tests/ports';
 import { expect, test } from '@playwright/test';
 /**
  * The door into the paper settings workspace (ADR-0043; TASK-DK0126).
@@ -10,12 +11,12 @@ import { expect, test } from '@playwright/test';
 // The shelf opens the reader's own paper, which the double names PROFILE.
 const PROFILE = '00000000-0000-4000-8000-000000000001';
 const reset = (request: import('@playwright/test').APIRequestContext) =>
-	request.post(`http://localhost:4180/__layout-reset?profile=${PROFILE}`, {
+	request.post(`${FAKE_API}/__layout-reset?profile=${PROFILE}`, {
 		headers: { cookie: 'tdt_session=e2e' }
 	});
 test.beforeEach(async ({ context, request }) => {
 	await reset(request);
-	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: PREVIEW_URL }]);
 });
 test.afterEach(async ({ request }) => {
 	// Leave the paper as it was found: other files read it.

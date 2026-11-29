@@ -242,7 +242,10 @@ def test_a_type_lead_opens_with_the_story_its_own_facts_carry() -> None:
         drawn = " ".join(_texts(page, "cover:opening"))
         assert first[:48] in drawn, (name, "the cover did not open the lead", len(first))
         checked += 1
-    assert checked, "no type-led corpus day had an opening paragraph"
+    # Amendment 13 §4 removed the preview family that supplied the only type-led day.
+    # The rule still holds for any future type-led day; this corpus has none.
+    if not checked:
+        pytest.skip("no type-led corpus day: amendment 13 §4 removed the preview family")
 
 
 def _commerce_item(item_id: str) -> ItemFacts:
@@ -457,4 +460,6 @@ def test_every_type_led_cover_tries_its_display_step() -> None:
         )
         assert expected in groups, (name, layout.name, sorted(str(x) for x in groups))
         seen.add(layout.name)
-    assert seen == {"sections", "type-only"}
+    # Amendment 13 §4 refuses `articles="preview"`; the -refetched-desks-preview
+    # family was the only type-led day, so only the sections display step remains.
+    assert seen == {"sections"}

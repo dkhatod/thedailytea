@@ -1,4 +1,6 @@
+import { PREVIEW_URL, FAKE_API } from '../../../tests/ports';
 import { expect, test } from '@playwright/test';
+import { visibleEdition } from '../../../tests/support/visible-edition';
 
 /**
  * Paper settings: the schedule (TASK-U0003). The API is `tests/fake-api.mjs`;
@@ -9,7 +11,7 @@ const PROFILE = '00000000-0000-4000-8000-000000000001';
 const SETTINGS_PROFILE = '00000000-0000-4000-8000-000000000002';
 
 test.beforeEach(async ({ context }) => {
-	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: PREVIEW_URL }]);
 });
 
 test.describe('without JavaScript', () => {
@@ -26,7 +28,7 @@ test.describe('without JavaScript', () => {
 	});
 
 	test('saves new days and a new time', async ({ page, request }) => {
-		const reset = await request.post(`http://localhost:4180/__layout-reset?profile=${SETTINGS_PROFILE}`, {
+		const reset = await request.post(`${FAKE_API}/__layout-reset?profile=${SETTINGS_PROFILE}`, {
 			headers: { cookie: 'tdt_session=e2e' }
 		});
 		expect(reset.ok()).toBe(true);
@@ -60,7 +62,8 @@ test.describe('without JavaScript', () => {
 
 test('the edition page says when the next edition comes', async ({ page }) => {
 	await page.goto(`/papers/${PROFILE}/editions/2`);
-	await expect(page.getByTestId('next-edition')).toContainText(
+	const edition = await visibleEdition(page);
+	await expect(edition.getByTestId('next-edition')).toContainText(
 		'Your next edition: Tuesday, October 13 at 7:00 AM.'
 	);
 	await page.getByRole('link', { name: 'Change schedule' }).click();

@@ -1,3 +1,4 @@
+import { PREVIEW_URL, FAKE_API } from '../../../tests/ports';
 import { expect, test } from '@playwright/test';
 
 /**
@@ -18,11 +19,11 @@ const LEGACY_PROFILE = '00000000-0000-4000-8000-000000000008';
 
 test.beforeEach(async ({ context, request }) => {
 	for (const profile of [PROFILE, LEGACY_PROFILE]) {
-		await request.post(`http://localhost:4180/__layout-reset?profile=${profile}`, {
+		await request.post(`${FAKE_API}/__layout-reset?profile=${profile}`, {
 			headers: { cookie: 'tdt_session=e2e' }
 		});
 	}
-	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: 'http://localhost:4173' }]);
+	await context.addCookies([{ name: 'tdt_session', value: 'e2e', url: PREVIEW_URL }]);
 });
 
 /**

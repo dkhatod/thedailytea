@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { FAKE_API } from './ports';
 
 /**
  * The first-paper reveal (TASK-DK0081): after onboarding, the preparing
@@ -11,11 +12,11 @@ const PROFILE = '00000000-0000-4000-8000-000000000001';
 const READER = new RegExp(`/papers/${PROFILE}/editions/3`);
 
 test.describe('first paper reveal', () => {
-	test.beforeEach(async ({ context, request }, testInfo) => {
+	test.beforeEach(async ({ context, request, baseURL }, testInfo) => {
 		// The fake API keys job clocks by session; isolate each test and reset that session.
 		const session = `onboarding-${testInfo.testId}-${testInfo.repeatEachIndex}-${testInfo.retry}`;
-		await context.addCookies([{ name: 'tdt_session', value: session, url: 'http://localhost:4173' }]);
-		const reset = await request.post('http://localhost:4180/__reset', {
+		await context.addCookies([{ name: 'tdt_session', value: session, url: baseURL! }]);
+		const reset = await request.post(`${FAKE_API}/__reset`, {
 			headers: { cookie: `tdt_session=${session}` }
 		});
 		expect(reset.ok()).toBe(true);

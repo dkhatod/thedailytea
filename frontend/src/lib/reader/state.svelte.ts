@@ -53,6 +53,7 @@ import {
 	loadMarks,
 	noteMark as noteMarkRequest
 } from '../api/highlights';
+import { loadSource } from '../api/itemVersions';
 import { markRead, recordRead, type ReadAct } from '../api/reads';
 import { nextDepthStep, quickLeave, seenItemIds } from './memory';
 import { MOVE_END_MS, motionCss, prefersStill } from './motion';
@@ -348,6 +349,14 @@ export class ReaderState {
 	openItem = $state<EditionItem | null>(null);
 	marks = $state<Mark[]>([]);
 	/**
+	 * A click states intent at once. A curated edition sends no body, so its saved
+	 * version arrives after the overlay opens. The overlay reads this one field to
+	 * decide between the article, a waiting note and an unavailable note.
+	 */
+	articleLoad = $state<'ready' | 'loading' | 'unavailable'>('ready');
+	/** Plain: no view reads it. Each open or close invalidates earlier reads. */
+	private openRequest = 0;
+	/**
 	 * The items this visit already recorded as opened (ADR-0096 §3c). Plain field, not state:
 	 * nothing renders it. The API is idempotent, so this only stops a re-open from posting a
 	 * second time in one visit.
@@ -608,6 +617,7 @@ export class ReaderState {
 	// ---- the article overlay -----------------------------------------------
 
 	async openArticle(item: EditionItem, origin?: Element) {
+		const request = ++this.openRequest;
 		const focused = document.activeElement as HTMLElement | null;
 		const source = origin ?? focused;
 		const control = source?.closest('[data-article-control]');
@@ -621,11 +631,42 @@ export class ReaderState {
 			? matches && (focused === control || focused?.closest('[data-item]') === origin) ? focused : null
 			: control && !matches ? null : focused;
 		this.openItem = item;
+		// Marks belong to the article they were read for. Clear them before the
+		// overlay mounts so the previous article's highlights never flash here.
+		this.marks = [];
+		const markBatch = this.marks;
+		// Only a curated edition omits the body on purpose. A legacy edition can
+		// omit it too, and its server expects that text to stay absent; do not
+		// hydrate it from a version id that happens to exist. Never ask for latest.
+		const needsSavedBody = !!this.edition.composerVersion?.startsWith('curated/')
+			&& !item.body?.length && !!item.itemVersionId;
+		this.articleLoad = needsSavedBody ? 'loading' : 'ready';
 		this.finishRead();
 		this.openRead(item);
 		this.recordOpen(item);
 		if (!item.itemVersionId) return;
-		this.marks = await loadMarks(item.itemVersionId);
+		// Start both reads together, but publish each when it arrives. Marks are
+		// optional; holding them must not hold the article's required body.
+		const saved = needsSavedBody
+			? loadSource({ kind: 'version', id: item.itemVersionId, title: item.title ?? 'Saved article' })
+			: null;
+		const marks = loadMarks(item.itemVersionId);
+		if (saved) {
+			const loaded = await saved;
+			// One owner: a read that finishes after a newer open or a close owns nothing.
+			if (request !== this.openRequest) return;
+			if (!loaded?.item.body?.length) {
+				this.articleLoad = 'unavailable';
+				return;
+			}
+			this.openItem = { ...item, body: loaded.item.body };
+			this.articleLoad = 'ready';
+		}
+		const found = await marks;
+		// A reader can mark the published body before the optional read returns.
+		// Their edit owns the marks; a late batch must not drop it.
+		if (request !== this.openRequest || this.marks !== markBatch) return;
+		this.marks = found;
 	}
 
 	/**
@@ -712,8 +753,10 @@ export class ReaderState {
 	}
 
 	async closeArticle() {
+		this.openRequest++;
 		this.finishRead();
 		this.openItem = null;
+		this.articleLoad = 'ready';
 		await tick();
 		const address = this.lastArticleControl;
 		if (address) {

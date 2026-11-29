@@ -145,9 +145,10 @@ def test_the_desks_together_never_spend_more_than_the_sitting() -> None:
     plan = edit(edition(*pool, source_desks={"src1": "news", "src2": "long_reads"}))
     sitting = SITTING_MINUTES[PRESETS["Weekend"].time]
     assert plan.extent.read <= sitting
-    # Amendment 12: shares are SEATS (8.25), while `edition.read` floors the words
-    # the paper actually prints. They answer different questions and never add up.
-    assert sum(desk.given_minutes for desk in plan.desks) == 8.25
+    # Amendment 12: shares are SEATS, while `edition.read` floors the words the paper
+    # actually prints. They answer different questions and never add up. Amendment 13 §5
+    # prices those seats from the one body counter, so 7.5 is the settled share.
+    assert sum(desk.given_minutes for desk in plan.desks) == 7.5
     assert plan.extent.read == 1.0
     for desk in plan.desks:
         if desk.lead is None:

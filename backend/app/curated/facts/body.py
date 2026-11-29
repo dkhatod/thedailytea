@@ -67,7 +67,17 @@ from .body_chrome import (
     polluted,
     rundown_line,
 )
-from .clean import chrome_kind, promotion_kind, prose
+from .clean import (
+    WidgetRule,
+    card_label,
+    chrome_kind,
+    feedback_line,
+    feedback_widget,
+    promotion_kind,
+    prose,
+    rail_tail,
+    widget_kind,
+)
 from .frame_signals import (
     carries_control,
     company_note,
@@ -133,6 +143,20 @@ _AGE_OF_SITE = re.compile(
 
 #: The longest paragraph that can be a list item the page split off: a label, not a sentence.
 JOINED_ITEM_WORDS = 4
+
+#: The longest a promo card's linked title can be: a label, not a story's headline.
+CARD_TITLE_WORDS = 15
+
+#: The existing record kinds for the page's widgets. A rule name stays visible in the
+#: sweep; the reader panel needs no new contract literal.
+_WIDGET_EDITS: dict[WidgetRule, BodyEditKind] = {
+    "feedback": "chrome",
+    "share": "links",
+    "footer": "links",
+    "nav": "chrome",
+    "rail": "links",
+    "card": "promo",
+}
 
 
 #: The longest a site's own blurb can be: a footer's paragraph, not a feature.
@@ -202,9 +226,18 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
     kept_duplicates: set[str] = set()
     withholds = False
     runs = _paragraph_runs(raw)
+    widgets = _widget_runs(raw)
     skip_until = -1
     for position, entry in enumerate(raw):
         if position < skip_until:
+            continue
+        if position in widgets:
+            end, rule = widgets[position]
+            for at in range(position, end):
+                text = _entry_text(raw[at]) or _image_address(raw[at])
+                edits.append((_WIDGET_EDITS[rule], text))
+            modules_at.extend(range(position, end))
+            skip_until = end
             continue
         if position in runs:
             end = runs[position]
@@ -288,6 +321,17 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
                 edits.extend(("chrome", mark) for mark in marks)
                 block = block.model_copy(
                     update={"items": items, "words": block_words("list", None, items)}
+                )
+        if block.kind == "paragraph":
+            # A whole block of furniture goes as one edit. Only a mixed paragraph is
+            # trimmed, so a page bar welded to a caption cannot convict the caption
+            # by its control words.
+            tail = rail_tail(block.text) if widget_kind(block.text) is None else None
+            if tail is not None:
+                kept, removed = tail
+                edits.append(("links", removed))
+                block = block.model_copy(
+                    update={"text": kept, "words": len(kept.split())}
                 )
         kind = _removal(block)
         if kind is None and block.kind == "list":
@@ -520,6 +564,81 @@ def _list_item(block: BodyBlock) -> str | None:
     return None
 
 
+def _image_address(entry: object) -> str:
+    """A picture's address, as the edit that removed it states it."""
+    if isinstance(entry, dict) and entry.get("kind") == "image":
+        address = entry.get("url")
+        if isinstance(address, str) and address:
+            return address
+    return "a picture the page printed"
+
+
+def _widget_runs(raw: list[object]) -> dict[int, tuple[int, WidgetRule]]:
+    """The multi-block widgets, as `{first: (end, rule)}`.
+
+    A run is judged before any of its blocks: a heading alone can be the writer's, and
+    a promo label alone can be a section title. Both need the blocks the page printed
+    under them before any word goes.
+    """
+    runs = _feedback_runs(raw)
+    for position, (end, rule) in _card_runs(raw).items():
+        if position not in runs and not any(
+            position < stop and start < end for start, (stop, _) in runs.items()
+        ):
+            runs[position] = (end, rule)
+    return runs
+
+
+def _feedback_runs(raw: list[object]) -> dict[int, tuple[int, WidgetRule]]:
+    """A feedback heading and the form below it, removed as one widget."""
+    runs: dict[int, tuple[int, WidgetRule]] = {}
+    for position in range(len(raw) - 1):
+        if (
+            _raw_kind(raw[position]) == "heading"
+            and _raw_kind(raw[position + 1]) == "paragraph"
+            and feedback_widget(_entry_text(raw[position]), _entry_text(raw[position + 1]))
+        ):
+            runs[position] = (position + 2, "feedback")
+    return runs
+
+
+def _card_runs(raw: list[object]) -> dict[int, tuple[int, WidgetRule]]:
+    """A promo label, its picture and the link that titles it, removed as one run.
+
+    The title has to be the standalone link the page printed: an editorial line under
+    a picture is the article, however loud the heading above it is.
+    """
+    runs: dict[int, tuple[int, WidgetRule]] = {}
+    for position in range(len(raw) - 2):
+        if (
+            _raw_kind(raw[position]) != "paragraph"
+            or not card_label(_entry_text(raw[position]))
+            or _raw_kind(raw[position + 1]) != "image"
+            or _raw_kind(raw[position + 2]) != "paragraph"
+        ):
+            continue
+        title = _entry_text(raw[position + 2])
+        title_entry = raw[position + 2]
+        links = title_entry.get("links") if isinstance(title_entry, dict) else None
+        if len(title.split()) > CARD_TITLE_WORDS or title.rstrip().endswith(SENTENCE_END):
+            continue
+        if not isinstance(links, list) or not any(
+            isinstance(link, dict) and link.get("standalone") and link.get("text") == title
+            for link in links
+        ):
+            continue
+        runs[position] = (position + 3, "card")
+    return runs
+
+
+def _raw_kind(entry: object) -> str:
+    """A raw block's kind, or "" when the entry is not an object."""
+    if not isinstance(entry, dict):
+        return ""
+    kind = entry.get("kind")
+    return kind if isinstance(kind, str) else ""
+
+
 def _entry_text(entry: object) -> str:
     """A raw block's words as the source sent them, for a run judged before cleaning."""
     if not isinstance(entry, dict):
@@ -550,6 +669,11 @@ def _removal(block: BodyBlock) -> BodyEditKind | None:
     if not_text(block.text):
         return "source_chrome"
     if chrome_kind(block.text) is not None:
+        return "chrome"
+    widget = widget_kind(block.text)
+    if widget is not None:
+        return _WIDGET_EDITS[widget]
+    if feedback_line(block.text):
         return "chrome"
     if (
         page_chrome(block.text)
@@ -647,6 +771,9 @@ def _list_removal(block: BodyBlock, seen: list[tuple[str, ...]]) -> BodyEditKind
     rail shelf: one module owns "is this the page's frame?". The name stays because this
     is the orchestrator's call and the callers of `facts.body` read it here.
     """
+    widget = widget_kind(" ".join(block.items), items=True)
+    if widget is not None:
+        return _WIDGET_EDITS[widget]
     removed = list_removal(block.items, seen)
     return "chrome" if removed is not None else None
 

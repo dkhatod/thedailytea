@@ -39,7 +39,9 @@ def test_a_notice_run_yields_to_the_section_that_waits_and_says_so() -> None:
     yielded = [p for p in composed.pages if any(r.code == TEMPO_YIELD for r in p.fit)]
     assert len(yielded) == 1, "the watching day's notice run yields once"
     after = composed.pages[composed.pages.index(yielded[0]) + 1]
-    assert after.section == "mixed", after.section
+    # Amendment 13 §4 deletes `article,preview -> mixed`; the waiting section now
+    # carries a short full article, so the page after the yield is `article`.
+    assert after.section == "article", after.section
     assert not once(Context.of(composed, plan, facts, style)), "no item lost or printed twice"
 
 

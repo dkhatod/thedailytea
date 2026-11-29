@@ -1,54 +1,29 @@
-"""How many words an item carries, and how long it takes to read them.
+"""Word and minute names used by the facts builder.
 
-One number the paper states, cited so a later reader can move it: **238 words a
-minute**, the meta-analytic mean for silent reading of English prose
-(Brysbaert, "How many words do we read per minute? A review and meta-analysis of
-reading rate", *Journal of Memory and Language* 109, 2019). The paper prints a
-whole number of minutes, so a count becomes minutes by rounding **up**: a length
-states how much of a sitting an item spends, and a part minute still spends one.
-Overstating a length leaves a page short; understating it overfills a sitting.
-
-A count is a count of whitespace-separated tokens. A script written without
-spaces would be one token per paragraph, so a CJK body has no reading time under
-this rule; no corpus item is one (`harness-local/agent-workflow/evidence/dk0371`).
-That limit is stated rather than guessed at with a per-script table nobody has
-measured here.
+The arithmetic itself is a contract: `contracts.minutes` owns the counters and the
+house speed, and `contracts.breaks` owns the word count of one body block. Existing
+callers keep their imports here.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+#: Re-exported contract names: one counter, one speed, one reading cap.
+from app.curated.contracts.breaks import block_words as block_words
+from app.curated.contracts.minutes import (
+    MAX_READING_MINUTES as MAX_READING_MINUTES,
+)
+from app.curated.contracts.minutes import (
+    READING_WORDS_PER_MINUTE as READING_WORDS_PER_MINUTE,
+)
+from app.curated.contracts.minutes import (
+    count_words as count_words,
+)
+from app.curated.contracts.minutes import (
+    reading_minutes as reading_minutes,
+)
 
-#: The one prose-kind set, owned by `contracts.common` and re-exported here.
-from app.curated.contracts.common import PROSE_KINDS as PROSE_KINDS
-from app.curated.contracts.minutes import reading_minutes as reading_minutes
-
-#: Silent reading of English prose, words per minute (Brysbaert 2019).
-READING_WORDS_PER_MINUTE = 238
-
-#: Larger measurements are extraction or stream artefacts, not useful lengths.
-MAX_READING_MINUTES = 180
+#: A stated duration longer than this is an extraction artefact, not a length.
 MAX_STATED_MINUTES = 360
-
-
-def count_words(*parts: str | Sequence[str] | None) -> int:
-    """The words in a text, in a list's items, or in any number of them together."""
-    total = 0
-    for part in parts:
-        if part is None:
-            continue
-        if isinstance(part, str):
-            total += len(part.split())
-        else:
-            total += sum(len(str(item).split()) for item in part)
-    return total
-
-
-def block_words(kind: str, text: str | None, items: Iterable[str] | None = None) -> int:
-    """The words of one body block: its text, or a list's items, or nothing."""
-    if kind not in PROSE_KINDS:
-        return 0
-    return count_words(text, list(items) if items else None)
 
 
 def stated_minutes(seconds: int | None) -> int | None:
