@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 
 from app.curated.facts import build_facts
 from app.curated.facts.types import StoredVersion
+from app.curated.facts.words import count_words
 
 
 def version(
@@ -149,6 +150,20 @@ def test_recipe_steps_are_ordered_facts_and_print_as_one_list() -> None:
     assert facts.duration_s == 5400
     printed = [block for block in facts.body if block.kind == "list"]
     assert printed and printed[0].items == [step.text for step in facts.steps]
+
+
+def test_a_recipe_steps_list_states_its_words_and_extent() -> None:
+    """Steps the source states are printed words: the block and its extent say so."""
+    facts = build_facts(
+        version(
+            "web_recipe",
+            {"title": "A loaf", "shape": "procedure", "steps": ["Heat the oven.", "Bake it."]},
+        )
+    )
+    printed = [block for block in facts.body if block.kind == "list"]
+    assert printed
+    assert printed[0].words == count_words(printed[0].text, printed[0].items)
+    assert facts.text_extent == "full"
 
 
 def test_a_recipe_with_one_step_states_no_procedure() -> None:

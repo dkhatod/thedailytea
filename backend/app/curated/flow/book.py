@@ -174,6 +174,20 @@ def compose(
                 raise FlowError(
                     "layout.cut.label_mismatch: the label figures did not settle",
                 )
+    if plan.ledger is not None and plan.ledger.numbers:
+        # A row's length label is a printed atom, but the settled figure can make that
+        # label disappear: the first pass prices it, the next paper drops it, and the
+        # cut fingerprints still match. Settle that remaining drift without moving a
+        # cap, so the masthead states the words the final paper actually prints.
+        for _ in range(3):
+            words = printed_words_by_item(winner.pages)
+            settled = plan.ledger.settle(words)
+            read = settled.number("edition.read").value
+            if read == plan.ledger.number("edition.read").value:
+                break
+            extent = plan.extent.model_copy(update={"read": read})
+            plan = plan.model_copy(update={"ledger": settled, "extent": extent})
+            winner = run(plan, True, caps)
     return winner
 
 

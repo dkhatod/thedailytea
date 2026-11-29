@@ -70,7 +70,6 @@ def real_pictures() -> dict[str, Picture]:
     return _pictures()
 
 
-@pytest.mark.xfail(strict=True, reason=LEGACY_UNMEASURED_CROP)
 def test_the_open_corpus_keeps_every_picture_inside_the_crop_budget(
     real_bundles: dict[str, dict[str, Any]], real_pictures: dict[str, Picture]
 ) -> None:

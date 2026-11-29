@@ -10,12 +10,14 @@ from __future__ import annotations
 import pytest
 
 from app.curated.contracts.editorial import EditorialPlan
-from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.facts import ItemFacts, Length
 from app.curated.dev.review import CORPUS, _real_days
 from app.curated.flow import compose
 from app.curated.flow.pieces import length_label
 from app.curated.styles import load_style
 from tests.curated_fixture import load_editions, load_facts
+from tests.test_curated_critic_fixture import page as probe_page
+from tests.test_curated_critic_fixture import picture, plan_of, text
 
 STYLE = load_style()
 
@@ -37,6 +39,8 @@ def _credits_with_length(plan: EditorialPlan, facts: dict[str, ItemFacts]) -> li
             if item.item_id not in stills:  # no still on this page: the length prints here only
                 continue
             words = str(length_label(STYLE, item))
+            if not words:  # a short entry states no length: an empty needle matches every line
+                continue
             found += [
                 f"{page.role} {item.item_id}: {line.text}"
                 for line in primitive.lines
@@ -70,6 +74,28 @@ def _draws_a_picture(block: object) -> bool:
             return True
         primitives.extend(getattr(primitive, "children", []) or [])
     return False
+
+
+def test_the_credit_probe_catches_a_length_that_is_printed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Negative control: the probe is not passing because it never looks at a credit."""
+    facts = load_facts()
+    video = facts["m-v1"].model_copy(
+        update={"length": Length(value=3, unit="watch", source="stated"), "unrecoverable": None}
+    )
+    still = picture(0, 0, 100, 56).model_copy(update={"item_id": "m-v1"})
+    printed = plan_of(
+        [
+            probe_page(
+                1,
+                [
+                    still,
+                    text(0, 100, role="credit", words="Vox 3 min to watch", item_id="m-v1"),
+                ],
+            )
+        ]
+    )
+    monkeypatch.setattr(__name__ + ".compose", lambda **_kwargs: printed)
+    assert _credits_with_length(load_editions()[0], {"m-v1": video})
 
 
 def test_no_video_block_names_a_length_in_its_credit() -> None:

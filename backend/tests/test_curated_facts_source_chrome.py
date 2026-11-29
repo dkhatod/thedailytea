@@ -61,6 +61,19 @@ def _edits(facts: object, text: str) -> list[BodyEdit]:
     return [edit for edit in facts.body_edits if edit.text == text]  # type: ignore[attr-defined]
 
 
+def test_a_beacon_address_stays_refused_in_every_copy() -> None:
+    """A tiny copy and an unsized copy of one address are one refused picture."""
+    url = "https://example.test/tiny-photo.png"
+    body = [
+        {"kind": "paragraph", "text": STORY},
+        {"kind": "image", "url": url, "width": 56, "height": 56},
+        {"kind": "image", "url": url},
+    ]
+    facts = build_facts(_version("rss", _rss(body=body)))
+    assert [block.kind for block in facts.body] == ["paragraph"]
+    assert [(edit.kind, edit.text) for edit in facts.body_edits] == [("beacon", url)] * 2
+
+
 # --- A2: source chrome is not story art ------------------------------------------
 
 

@@ -16,6 +16,7 @@ from app.curated.contracts.facts import BodyBlock
 
 from ..shapes import declared, procedure
 from ..types import Draft, StoredVersion
+from ..words import count_words
 from .feed import feed_draft
 
 PLUGIN = "web_recipe"
@@ -30,10 +31,11 @@ def draft(version: StoredVersion) -> Draft:
     body = list(article.body)
     stated = [step.text for step in steps]
     if not any(block.kind == "list" and block.items == stated for block in body):
-        body.append(BodyBlock(kind="list", items=stated))
+        body.append(BodyBlock(kind="list", items=stated, words=count_words("", stated)))
     return replace(
         article,
         shape="procedure",
+        text_extent="full" if article.text_extent == "none" else article.text_extent,
         steps=steps,
         ingredients=ingredients,
         tools=tools,

@@ -216,6 +216,7 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
     kept_at: list[int] = []
     modules_at: list[int] = []
     edits: list[tuple[BodyEditKind, str]] = []
+    refused_beacons: set[str] = set()
     lists_seen: list[tuple[str, ...]] = []
     # Every copy of a picture repeated with content between the copies goes: the first
     # one is not a lead the writer chose, but one of the marks the writer used to
@@ -270,7 +271,14 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
                     # not the author's section break: keep the lead, drop this copy.
                     edits.append(("duplicate_picture", address))
                 continue
+            if address in refused_beacons:
+                # One address is one picture: a copy with no stated size cannot undo a
+                # refusal the same address earned on another copy.
+                edits.append(("beacon", address))
+                continue
             if is_furniture_alt(_alt(entry)):
+                if address:
+                    refused_beacons.add(address)
                 edits.append(("beacon", address or ""))
                 continue
             if is_source_chrome_picture(block.picture, alt=_alt(entry)):
@@ -286,6 +294,8 @@ def cleaned(raw: object, *, lead: str | None = None) -> Body:
             if block.picture is not None and is_beacon(
                 block.picture.url, width=block.picture.px_w, height=block.picture.px_h
             ):
+                if address:
+                    refused_beacons.add(address)
                 edits.append(("beacon", address or ""))
                 continue
             if address and photo_key(address) in author_marks:
