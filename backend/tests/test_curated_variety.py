@@ -273,15 +273,25 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
 #: sheet (masthead/contents/folio types plus the phone grid). Pin follows the merged code;
 #: neither side's numbers are carried forward. Main heavy 9/0.44444, craft 7/0.42857;
 #: merged heavy 7/0.42857, live 58/0.43103, fullstory 53/0.4717, watching 5/0.6.
+#: Gate part 2 re-pin, measured on b6fd321f with
+#: harness-local/agent-workflow/evidence/gate-red-2/probe_variety_exact.py (numbers only).
+#: Every existing day that moved first changes at 2f5f8628 and settles at 6967ce22 inside
+#: the BodyCut merge dc340399; accepted ADR-0088 amendment 13 explains the moves: §2 lets
+#: one cut continue across pages, §3 applies one threshold, and §4 removes the preview
+#: family. heavy 7 -> 11 pages (share 0.42857 -> 0.36364); fullstory 53 -> 17
+#: (0.4717 -> 0.35294) and its preview cover -> briefing; live 58 -> 19
+#: (0.43103 -> 0.36842). quiet, nopictures and watching-15 do not move under that rule.
+#: The new 28 November captures (live, live-events and watching) are added with their
+#: measured shape; no earlier value is carried forward as a target.
 REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
     "quiet-2026-11-10": (3, "none", False, ("cover:why", "cover:quiet"), 0.33333),
     "nopictures-2026-11-13": (4, "none", False, ("cover:why", "cover:rundown"), 0.0),
     "heavy-2026-11-14": (
-        7,
+        11,
         "none",
         False,
         ("cover:why", "cover:briefing", "cover:rank", "cover:list"),
-        0.42857,
+        0.36363636363636365,
     ),
     "watching-2026-11-15": (
         5,
@@ -291,25 +301,39 @@ REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
         0.6,
     ),
     "fullstory-2026-11-16": (
-        53,
-        "none",
-        True,
-        (
-            "cover:why",
-            "cover-lead-type-opening-big",
-            "cover:opening",
-            "cover:inside",
-            "cover:rank",
-            "cover:list",
-        ),
-        0.4717,
-    ),
-    "live-2026-11-16": (
-        58,
+        17,
         "none",
         False,
         ("cover:why", "cover:briefing", "cover:rank", "cover:list"),
-        0.43103,
+        0.35294117647058826,
+    ),
+    "live-2026-11-16": (
+        19,
+        "none",
+        False,
+        ("cover:why", "cover:briefing", "cover:rank", "cover:list"),
+        0.3684210526315789,
+    ),
+    "live-2026-11-28": (
+        37,
+        "none",
+        False,
+        ("cover:why", "cover:briefing", "cover:rank", "cover:list"),
+        0.13513513513513514,
+    ),
+    "live-2026-11-28-events": (
+        37,
+        "none",
+        False,
+        ("cover:why", "cover:briefing", "cover:rank", "cover:list"),
+        0.13513513513513514,
+    ),
+    "watching-2026-11-28": (
+        3,
+        "none",
+        False,
+        ("cover:why", "cover:quiet"),
+        0.0,
     ),
 }
 
@@ -351,13 +375,18 @@ FIXTURE_MEAN_PAIR = 0.47047782256652326  # amendment 13 §2/§3/§5 cut shapes
 #: 0.458/0.767/0.687/0.694 on its own base; Cover3's union changed those pages, so this is a
 #: re-measure on the merged tree, not a pin carried from either branch. See keep2.txt.
 #: Merged tree: 0.389 / 0.503 / 0.414 / 0.606, mean 0.478 (all three causes above).
+#: Gate part 2 re-pin: BodyCut dc340399 (first 2f5f8628, settled 6967ce22), accepted
+#: amendment 13 §2/§3/§4, moves the three old pairs below; quiet-nopictures holds 0.389.
+#: The new 28 November capture adds the fullstory-16 -> live-28 pair. Exact values and the
+#: mean are in gate-red-2/logs-variety-exact-b6fd321f.txt.
 CONSECUTIVE = {
     ("quiet-2026-11-10", "nopictures-2026-11-13"): 0.389,
-    ("nopictures-2026-11-13", "heavy-2026-11-14"): 0.503,
-    ("heavy-2026-11-14", "watching-2026-11-15"): 0.414,
-    ("watching-2026-11-15", "fullstory-2026-11-16"): 0.606,
+    ("nopictures-2026-11-13", "heavy-2026-11-14"): 0.567,
+    ("heavy-2026-11-14", "watching-2026-11-15"): 0.499,
+    ("watching-2026-11-15", "fullstory-2026-11-16"): 0.563,
+    ("fullstory-2026-11-16", "live-2026-11-28"): 0.321,
 }
-CONSECUTIVE_MEAN = 0.478
+CONSECUTIVE_MEAN = 0.46790424838196093
 
 #: Source-chrome refusal changes fullstory's distances from watching and live.
 #: Named pairs from the matrix, so a shift in one part of the corpus is named.

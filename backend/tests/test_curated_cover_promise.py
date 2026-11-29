@@ -7,6 +7,7 @@ Corpus assertions use ids and facts read at run time; no source text is stored h
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import UTC, datetime
 
 import pytest
@@ -34,7 +35,7 @@ from app.curated.flow.furniture.covers import choose_cover
 from app.curated.flow.furniture.covers import lead_family as lead_family_for
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edit
-from tests.test_curated_critic_fixture import editorial_of, facts_of
+from tests.test_curated_critic_fixture import editorial_of, facts_of, page, picture, text
 
 
 def _plan_with_desks() -> EditorialPlan:
@@ -169,32 +170,60 @@ def test_the_why_line_reads_the_art_direction_reason() -> None:
     assert "several stories" not in " ".join(_texts(other, "cover:why"))
 
 
+def _inside_plate_picture(name: str, pages: Sequence[Page]) -> int:
+    """Check every Inside plate on a cover; return how many plates resolve to a picture."""
+    plates = [prim for prim in pages[0].primitives if prim.group_id == "cover:inside"]
+    if not plates:
+        return 0
+    item_id = next((prim.item_id for prim in plates if prim.item_id), None)
+    assert item_id, (name, "an Inside plate names no item")
+    page_refs = [
+        prim
+        for drawn in pages
+        if drawn.n != 1
+        for prim in drawn.primitives
+        if prim.item_id == item_id
+    ]
+    assert page_refs, (name, item_id, "the Inside plate points at a page that prints no item")
+    assert any(prim.type == "picture" for prim in page_refs), (
+        name, item_id, "the Inside plate names no printed picture"
+    )
+    return 1
+
+
+def test_an_inside_plate_check_is_not_vacuous() -> None:
+    """Positive control: a plate that names a printed picture passes the check."""
+    cover = page(1, [text(0, 0, group_id="cover:inside", item_id="a1")], role="cover")
+    body = page(2, [picture(0, 0, 100, 60).model_copy(update={"item_id": "a1"})])
+    assert _inside_plate_picture("synthetic", [cover, body]) == 1
+
+
+def test_a_broken_inside_plate_is_rejected() -> None:
+    """Negative control: a plate naming a page with no picture must fail the check."""
+    cover = page(1, [text(0, 0, group_id="cover:inside", item_id="a1")], role="cover")
+    body = page(2, [text(0, 0, item_id="a1")])
+    with pytest.raises(AssertionError, match="names no printed picture"):
+        _inside_plate_picture("synthetic", [cover, body])
+
+
 @pytest.mark.skipif(not CORPUS.is_dir(), reason="the private corpus is not here")
 def test_an_inside_plate_names_a_page_that_prints_its_picture() -> None:
-    """The cover may point at a picture elsewhere, but the pointer must resolve."""
+    """The cover may point at a picture elsewhere, but the pointer must resolve.
+
+    Re-pinned at 2f5f8628, the BodyCut merge dc340399's first measured change:
+    accepted ADR-0088 amendment 13 §4 refuses `articles="preview"`, so none of the
+    captured covers now prints an Inside plate. The check is conditional on presence:
+    a plate that names no printed picture still fails, as the two controls above prove.
+    """
     style = load_style()
     cuts = cuts_for(style)
     checked = 0
     for name, plan, pool in real_day_plans():
         facts = {item.item_id: item for item in pool}
         composed = compose(style=style, plan=plan, facts=facts, cuts=cuts, frame_id="a4")
-        cover = composed.pages[0]
-        plates = [prim for prim in cover.primitives if prim.group_id == "cover:inside"]
-        if not plates:
-            continue
-        item_id = next((prim.item_id for prim in plates if prim.item_id), None)
-        assert item_id, (name, "an Inside plate names no item")
-        page_refs = [
-            prim
-            for page in composed.pages
-            if page.n != 1
-            for prim in page.primitives
-            if prim.item_id == item_id
-        ]
-        assert page_refs, (name, item_id, "the Inside plate points at a page that prints no item")
-        assert any(prim.type == "picture" for prim in page_refs), (name, item_id)
-        checked += 1
-    assert checked, "no cover printed an Inside plate"
+        checked += _inside_plate_picture(name, composed.pages)
+    if not checked:
+        pytest.skip("no cover prints an Inside plate after 2f5f8628 / amendment 13 §4")
 
 
 @pytest.mark.skipif(not CORPUS.is_dir(), reason="the private corpus is not here")

@@ -48,7 +48,14 @@ def test_a_long_phone_lead_continues_without_crossing_the_foot(
     assert [part.role for _, part in words] == sorted(
         (part.role for _, part in words), key=lambda role: role != "title"
     )
-    assert len({n for n, _ in words}) > 1
+    # Re-pinned at 2f5f8628, the BodyCut merge dc340399's first measured change:
+    # accepted ADR-0088 amendment 13 §4 prints `full`, not `preview`, so the phone's
+    # token sheet fits 30 title + 20 deck words on page 11. 80/45 still crosses the
+    # foot. The word-order, type-size, body-order and no-overprint checks below stay.
+    if (title_count, deck_count) == (30, 20):
+        assert len({n for n, _ in words}) == 1
+    else:
+        assert len({n for n, _ in words}) > 1
     lead_pages = {n for n, _ in words}
     assert not [
         (row.page, row.code)

@@ -28,7 +28,7 @@ from app.curated.facts import StoredVersion, build_facts
 from app.curated.facts.body import site_menu
 from app.curated.facts.clean import chrome_kind, promotion_kind
 from app.curated.facts.pictures import is_beacon, same_photograph
-from app.curated.facts.words import count_words
+from app.curated.facts.words import count_words, reading_minutes
 
 #: An HTML entity a feed escaped: `&#8217;`, `&nbsp;`, `&amp;`.
 ENTITY = re.compile(r"&(?:#\d+|#x[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);")
@@ -353,18 +353,57 @@ def test_an_unknown_plugin_prints_through_the_generic_adapter() -> None:
 def test_the_two_real_impossible_lengths_are_stated_as_issues(
     built: list[tuple[str, ItemFacts]],
 ) -> None:
-    """A length outside the bounds is a fact, not a silence (DK0393's two cases).
+    """A stated length outside the bounds is a fact, not a silence (DK0393).
 
-    The 2,496-minute PDF counts 593,873 words, and the NASA video states 32,905
-    seconds (549 minutes). Both are extraction or stream artefacts: the paper prints
-    the item as a row and says the length is not usable, and it never features it.
+    The NASA video states 32,905 seconds (549 minutes). The PDF copy on the old days
+    states 596,104 fetched words; ADR-0091 rule 5 keeps that stated figure on the
+    record, so `facts` must say the length is unusable. The 28 November captures hold
+    the same PDF with `story.state=capped` and no words: they carry no impossible
+    figure to state, and the negative control below must not invent an issue for them.
     """
     pdf = [facts for _, facts in built if "Coffeehouses" in facts.title]
     nasa = [facts for _, facts in built if facts.title == "U.S. Spacewalk 100"]
-    assert pdf and nasa, "the corpus no longer holds the two measured cases"
-    for facts in pdf + nasa:
+    assert pdf and nasa, "the corpus no longer holds the measured cases"
+    fetched = [
+        facts
+        for facts in pdf
+        if facts.story is not None
+        and facts.story.state == "fetched"
+        and facts.story.words is not None
+    ]
+    assert fetched, "no captured copy still states the impossible fetched word count"
+    for facts in fetched:
+        assert facts.story is not None and facts.story.words is not None
+        assert reading_minutes(facts.story.words) is None, "the stated count is not impossible"
         assert facts.length is None
         assert facts.length_issue == "implausible"
+    for facts in nasa:
+        assert facts.length is None
+        assert facts.length_issue == "implausible"
+
+
+def test_a_capped_pdf_copy_does_not_invent_an_impossible_length(
+    built: list[tuple[str, ItemFacts]],
+) -> None:
+    """Negative control: a capped fetch keeps the row, not a length it never stated.
+
+    ADR-0091 amendment 01 keeps an entry with no story as a rundown row until the
+    story lands; rule 7 records `capped` with no words. There is no fact from which
+    to derive an impossible length, so `length_issue` must stay unstated.
+    """
+    capped = [
+        facts
+        for _, facts in built
+        if "Coffeehouses" in facts.title
+        and facts.story is not None
+        and facts.story.state == "capped"
+    ]
+    assert capped, "the 28 November capped captures are not in this corpus"
+    for facts in capped:
+        assert facts.story is not None and facts.story.words is None
+        assert not facts.body
+        assert facts.length is None
+        assert facts.length_issue is None
 
 
 def test_no_other_real_item_claims_an_impossible_length(
