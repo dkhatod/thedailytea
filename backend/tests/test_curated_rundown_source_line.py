@@ -81,7 +81,10 @@ def test_a_source_that_states_only_a_domain_still_names_its_row() -> None:
         if (item_ids := [one for one in entry.item_ids if one in facts])
         and facts[item_ids[0]].source_name_kind == "domain"
     )
-    assert "theverge.com, 10 more" in hosts, hosts
+    # Amendment 13 §3/§7: a cut that cannot be seated leaves the item a row, so the
+    # edition features fewer items and four more Verge stories stay in More. Decision 59
+    # still requires the host to name its row; only the count changes.
+    assert "theverge.com, 14 more" in hosts, hosts
     for row in hosts:
         assert row in text, row
 

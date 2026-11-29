@@ -251,12 +251,7 @@ def day_of(document: Mapping[str, object], name: str) -> date:
     end = window.get("end") if isinstance(window, Mapping) else None
     if isinstance(end, str) and end:
         return date.fromisoformat(end[:10])
-    for part in str(name).split("-"):
-        if len(part) == 4 and part.isdigit():
-            rest = str(name).split(part, 1)[1].lstrip("-")
-            if rest[:10].count("-") == 2:
-                return date.fromisoformat(rest[:10])
-    return date.today()
+    return date.fromisoformat(str(name).split("-", 1)[1][:10]) if "-" in str(name) else date.today()
 
 
 def corpus_days() -> list[tuple[str, date, list[ItemFacts]]]:

@@ -112,9 +112,12 @@ def test_a_matrix_is_symmetric_and_diagonal() -> None:
 # evidence/merge/probe_variety_union.py). THREE causes on the same fixtures: Keep2's
 # decision-59 host rows, Truth6b's amendment-12 printed figures, and Craft1c's token
 # sheet. The fixture corpus is 58 pages with 6 unnamed body pages on the merged tree.
+#: Amendment 13 §2 and §3: a long article's one cut can continue across pages, and
+#: `desk_for` routes a 15-minute medium to news while a cut long read keeps its pacing.
+#: Re-measured on this merged tree; these are baselines, never targets (module docstring).
 FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
     "days-heavy": (
-        12,
+        13,
         "none",
         False,
         ('cover:briefing', 'cover:rank', 'cover:list'),
@@ -127,7 +130,8 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
             "body",
             "body:notices",
             "body:album",
-            "body:rundown",
+            "body:article",
+            "body:mixed",
             "body",
             "body",
             "colophon:colophon",
@@ -156,7 +160,7 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
         (
             "cover:cover",
             "body:lead",
-            "back-cover:end",
+            "body:album",
             "colophon:colophon",
         ),
     ),
@@ -190,7 +194,7 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
         ),
     ),
     "days-watching": (
-        7,
+        8,
         "none",
         True,
         ('cover-lead-video', 'cover:rank', 'cover:list'),
@@ -200,19 +204,21 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
             "contents:contents",
             "body:lead",
             "body:notices",
-            "body:mixed",
+            "body:article",
+            "body:rundown",
             "colophon:colophon",
         ),
     ),
     "material-morning": (
-        5,
+        6,
         "none",
         False,
         ('cover:briefing', 'cover:rank', 'cover:list'),
         (
             "cover:cover",
             "body:lead",
-            "body:rundown",
+            "body",
+            "body:notices",
             "body",
             "colophon:colophon",
         ),
@@ -231,7 +237,7 @@ FIXTURES: dict[str, tuple[int, str, bool, tuple[str, ...], tuple[str, ...]]] = {
             "body:notices",
             "body:album",
             "body:notices",
-            "back-cover:end",
+            "body:notices",
             "colophon:colophon",
         ),
     ),
@@ -313,7 +319,7 @@ REAL: dict[str, tuple[int, str, bool, tuple[str, ...], float]] = {
 #: r11 FairLand: two fixture back covers move the mean 0.5564 -> 0.5473.
 # Direction5 (25 Nov merge): material-weekend's moved notices page takes the fixture mean
 # 0.5373 -> 0.5319 on the merged tree.
-FIXTURE_MEAN_PAIR = 0.47985
+FIXTURE_MEAN_PAIR = 0.47047782256652326  # amendment 13 §2/§3/§5 cut shapes
 
 #: Source-chrome refusal removes proven furniture; the exhibit register adds keyed rows.
 #: Each private day against the next one captured, in day order, and the mean of them.
@@ -381,11 +387,13 @@ CONSECUTIVE_MEAN = 0.478
 # decision 59 host rows move the two corpus pairs to 0.354 / 0.225; Truth6b's amendment 12
 # printed figure moves the material fixture pair to 0.499. The days fixture pair holds 0.34.
 #: Merged tree: 0.368 / 0.535 / 0.439 / 0.226 (all three causes above).
+#: Amendment 13 re-pin, measured on this merged tree: the cut changes the body
+#: sequence of the two fixture days and of fullstory, so those three distances move.
 PAIRS = {
-    ("days-heavy", "days-reading"): 0.368,
-    ("material-morning", "material-weekend"): 0.535,
+    ("days-heavy", "days-reading"): 0.36,
+    ("material-morning", "material-weekend"): 0.468,
     ("quiet-2026-11-10", "watching-2026-11-15"): 0.439,
-    ("fullstory-2026-11-16", "live-2026-11-16"): 0.226,
+    ("fullstory-2026-11-16", "live-2026-11-16"): 0.075,
 }
 
 
@@ -461,8 +469,10 @@ def test_the_sameness_baseline_holds_for_the_fixtures(measured: tuple[Composed, 
     # More6 (25 Nov merge): every paper gains a More page and a colophon page, so the fixture
     # corpus is 54 pages (47 + 7 colophon pages) and the unnamed body pages are unchanged at 5
     # (Direction5's material-weekend reflow).
-    assert pages.count("body") == 6, pages
-    assert len(pages) == 58  # decision 33: one colophon page per fixture
+    # Amendment 13 §2/§3: cut continuations add three fixture body pages. Decision 33's
+    # one colophon page per fixture still holds, so the corpus is 61 pages.
+    assert pages.count("body") == 7, pages
+    assert len(pages) == 61
 
 
 def test_the_fixture_pairs_are_as_different_as_they_are_today(
