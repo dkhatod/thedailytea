@@ -33,7 +33,8 @@ async def test_run_caps_before_facts_and_hands_count_to_editor(monkeypatch) -> N
         return_value=SimpleNamespace(candidates=pool, refused_counts={})
     )
     service.facts = AsyncMock(return_value=({}, []))
-    service.editorial = AsyncMock(return_value=MagicMock())
+    # The editor hands a variant set to the composer (ADR-0088 amendment 16 draft §2).
+    service.editorial_set = AsyncMock(return_value=MagicMock())
     monkeypatch.setattr(compose, "edition_header", AsyncMock(return_value=(1, now.date(), {})))
     monkeypatch.setattr(compose, "load_style", lambda _: MagicMock())
     monkeypatch.setattr(compose, "frozen_style", lambda _: {})
@@ -41,5 +42,5 @@ async def test_run_caps_before_facts_and_hands_count_to_editor(monkeypatch) -> N
     profile = Profile(profile_id, user_id, "Paper", {}, {})
     result = await service.run(profile, now=now)
     assert len(service.facts.await_args_list[0].args[0]) == 40
-    assert service.editorial.await_args_list[0].kwargs["capped"] == {str(source_id): 3}
+    assert service.editorial_set.await_args_list[0].kwargs["capped"] == {str(source_id): 3}
     assert len(result.left_out) == 3
