@@ -25,11 +25,7 @@ from app.curated.editor import (
     History,
     Printed,
 )
-from app.curated.editor.constants import (
-    LEAD_MINIMUM_MINUTES,
-    RUNDOWN_ROWS,
-    SITTING_MINUTES,
-)
+from app.curated.editor.constants import RUNDOWN_ROWS, SITTING_MINUTES
 from app.curated.editor.modes import mode_of, ways_in
 from app.curated.editor.order import rundown
 from app.curated.editor.score import score_verdicts
@@ -274,21 +270,28 @@ def test_reading_features_and_notices_have_separate_quotas() -> None:
     assert modes["full"] + modes["preview"] == 5, "the reading quota of a medium sitting"
 
 
-def test_a_short_item_never_takes_the_cover() -> None:
-    """A one-minute post opens nothing: the cover is the piece with text to sit with."""
-    brief = facts("brief", minutes=1, ways=2)
-    piece = facts("piece", minutes=6, words=400, ways=1, source="src2", creator="Bea")
-    plan = edit(edition(brief, piece, preset=PRESETS["Weekend"]))
-    assert plan.lead == "piece"
+def test_a_short_item_can_take_the_cover_when_it_wins() -> None:
+    """Owner decision 4: the strongest piece from any section leads, however short."""
+    brief = facts("brief", minutes=3, ways=2, source="src-short", creator="Bea")
+    piece = facts("piece", minutes=9, words=600, ways=1, source="src-long", creator="Ana")
+    day = edition(
+        brief,
+        piece,
+        preset=PRESETS["Weekend"],
+        favourites=([brief.creator.creator_id], []),
+    )
+    plan = edit(day)
+    assert plan.lead == "brief"
 
 
-def test_the_cover_offers_at_least_the_lead_minimum() -> None:
-    """Owner (DK0378): a cover promises something to read, so it clears the floor."""
+def test_the_cover_offers_the_top_weighted_piece_from_any_section() -> None:
+    """No length floor: the editor's weight, not a four-minute cut, orders the lead."""
     items = [facts(f"a{i}", minutes=size, ways=2) for i, size in enumerate((1, 2, 5, 9))]
     plan = edit(edition(*items, preset=PRESETS["Weekend"]))
-    chosen = next(item for item in items if item.item_id == plan.lead)
-    assert chosen.length is not None
-    assert chosen.length.value >= LEAD_MINIMUM_MINUTES
+    features = {feature.item_id: feature for feature in plan.features}
+    assert features[plan.lead or ""].weight == max(
+        feature.weight for feature in plan.features
+    )
 
 
 def test_a_pictured_notice_opens_a_thin_day_before_a_short_read() -> None:

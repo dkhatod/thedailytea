@@ -64,12 +64,6 @@ FAST_MINUTES = 5
 #: opening is priced at one fixed small cost and the composer works within it.
 PREVIEW_MINUTES = 2
 
-#: The least reading time that may take the cover. A cover is a promise that there
-#: is something to sit down with, so the lead below this is the longest thing the
-#: day has instead (`order.choose_lead`). Provisional, like the feature floor:
-#: four minutes is the first reading a reader would call a piece.
-LEAD_MINIMUM_MINUTES = 4
-
 #: Carry-over (owner, plan §8.0): an item this many days old may be featured once,
 #: if the paper never featured it and the reader never opened it.
 CARRY_OVER_DAYS = 7
