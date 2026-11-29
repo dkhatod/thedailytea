@@ -71,6 +71,23 @@ def _busy_plan(per_source: int = 7, sources: int = 6):
     }
 
 
+def _overflow_plan(per_source: int = 4, sources: int = 4):
+    """A set long enough to fill a column and leave rows for another one."""
+    pool = [
+        facts(
+            f"s{s}n{n}",
+            minutes=2,
+            source=f"src{s}",
+            title=f"A long headline from source {s} " * 12,
+        )
+        for s in range(sources)
+        for n in range(per_source)
+    ]
+    return edit(edition(*pool, source_desks={f"src{s}": "news" for s in range(sources)})), {
+        one.item_id: one for one in pool
+    }
+
+
 def _words(page) -> str:
     return " ".join(_words_one(primitive) for primitive in page.primitives)
 
@@ -126,6 +143,20 @@ def test_every_held_item_gets_one_row_with_title_source_and_minutes() -> None:
     for item_id in ("r1", "v1"):
         assert by_id[item_id].title in words
         assert "min" in words
+
+
+def test_a_column_that_fills_carries_its_remaining_rows_to_the_next_page() -> None:
+    """ADR-0101 §1: a day over the page's room continues, never drops a row."""
+    from app.curated.flow.furniture.more import more_pages
+    from app.curated.flow.more_entries import PER_SOURCE_CAP, collect_more
+
+    plan, by_id = _overflow_plan()
+    entries = collect_more(plan, by_id, Ledger(), printed=frozenset(), style=STYLE)
+    assert len(entries.entries) > PER_SOURCE_CAP  # more than one source can supply
+    for frame_id in ("a4", "phone"):
+        pages = more_pages(STYLE, plan, by_id, entries, FRAMES[frame_id], CUTS)
+        printed = [item_id for page in pages for item_id in page.rids]
+        assert printed == list(entries.item_ids), (frame_id, len(printed), len(entries.entries))
 
 
 def test_one_source_never_fills_the_back_and_the_rest_are_curated_out_with_a_reason() -> None:
