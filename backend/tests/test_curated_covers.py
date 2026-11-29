@@ -397,14 +397,21 @@ UNTOUCHED_FRONT = {
     # cover figure and contents desk rows move on fullstory, heavy and live. Watching
     # prints no cut and keeps its two values. Re-measured on the merged tree with
     # PYTHONHASHSEED=0; these six pins are the merged tree's own.
-    "fullstory-2026-11-16-desks/a4": "fae001af20ff10ec",  # amendment 13
-    "fullstory-2026-11-16-desks/phone": "765fdcfc7a8c1ea5",  # amendment 13
-    "heavy-2026-11-14-desks/a4": "5493bf914cc9f5c8",  # amendment 13
-    "heavy-2026-11-14-desks/phone": "e1d413f58520e27f",  # amendment 13
-    "live-2026-11-16-desks/a4": "8bd2bd9d5c8dca3c",  # amendment 13
-    "live-2026-11-16-desks/phone": "7433c788c4482898",  # amendment 13
-    "watching-2026-11-15-desks/a4": "bd9c450b3b128a9b",  # both causes
-    "watching-2026-11-15-desks/phone": "526791e4eb9ab0e0",  # both causes
+    # Sixth cause (ADR-0088 amendment 20, role cut windows): a lead ends at 2–3 and a
+    # featured story at 1–2 minutes, so the fullstory, heavy and live fronts state fewer
+    # read minutes. J3's `covers_for` first-choice view is the same cover layout as
+    # `choose_cover`; the change is in the printed figures, not the cover family.
+    # Seventh cause (ADR-0088 amendment 18 / ADR-0089 amendment 21): the anime ground
+    # retypes the watching fronts. All eight digests were re-measured on this merged
+    # tree with PYTHONHASHSEED=0, one composition per frame.
+    "fullstory-2026-11-16-desks/a4": "0dec52918bb45d6e",  # amendment 20
+    "fullstory-2026-11-16-desks/phone": "041813009ae6d16c",  # amendment 20
+    "heavy-2026-11-14-desks/a4": "cec5458d417e5f67",  # amendment 20
+    "heavy-2026-11-14-desks/phone": "7719f724e2f8ad22",  # amendment 20
+    "live-2026-11-16-desks/a4": "fd3794ada1f18104",  # amendment 20
+    "live-2026-11-16-desks/phone": "4126743bdc3c696c",  # amendment 20
+    "watching-2026-11-15-desks/a4": "b4a7231153c83605",  # amendments 20/21
+    "watching-2026-11-15-desks/phone": "b5216f53a6c53e36",  # amendments 20/21
 }
 
 
