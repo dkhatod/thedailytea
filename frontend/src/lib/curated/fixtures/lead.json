@@ -1,5 +1,5 @@
 {
-  "schema_version": "5",
+  "schema_version": "9",
   "edition_id": "days-reading",
   "frame_id": "a4",
   "provenance": {
@@ -8,10 +8,10 @@
     "style_name": "magazine",
     "style_version": "2",
     "contract_versions": {
-      "facts": "5",
-      "editorial": "5",
-      "style": "5",
-      "page_plan": "5"
+      "facts": "9",
+      "editorial": "9",
+      "style": "9",
+      "page_plan": "9"
     }
   },
   "palette": {
@@ -82,6 +82,9 @@
             }
           ],
           "item_id": null,
+          "franchise_id": null,
+          "slot": null,
+          "hard_edge": false,
           "block_index": null,
           "line_index": null,
           "note_n": null,
@@ -89,13 +92,16 @@
           "align": "left",
           "group_id": null,
           "alt": null,
+          "credit": null,
           "src": null,
           "play": false,
           "badge": null,
           "picture_item_id": null,
+          "picture_scale": null,
           "marks_filled": null,
           "marks_of": null,
-          "numbers": []
+          "numbers": [],
+          "form": null
         },
         {
           "type": "text",
@@ -117,6 +123,9 @@
             }
           ],
           "item_id": null,
+          "franchise_id": null,
+          "slot": null,
+          "hard_edge": false,
           "block_index": null,
           "line_index": null,
           "note_n": null,
@@ -124,13 +133,16 @@
           "align": "left",
           "group_id": null,
           "alt": null,
+          "credit": null,
           "src": null,
           "play": false,
           "badge": null,
           "picture_item_id": null,
+          "picture_scale": null,
           "marks_filled": null,
           "marks_of": null,
-          "numbers": []
+          "numbers": [],
+          "form": null
         },
         {
           "type": "text",
@@ -156,6 +168,9 @@
             }
           ],
           "item_id": null,
+          "franchise_id": null,
+          "slot": null,
+          "hard_edge": false,
           "block_index": null,
           "line_index": null,
           "note_n": null,
@@ -163,13 +178,16 @@
           "align": "left",
           "group_id": null,
           "alt": null,
+          "credit": null,
           "src": null,
           "play": false,
           "badge": null,
           "picture_item_id": null,
+          "picture_scale": null,
           "marks_filled": null,
           "marks_of": null,
-          "numbers": []
+          "numbers": [],
+          "form": null
         },
         {
           "type": "picture",
@@ -186,6 +204,9 @@
           "tracking_px": null,
           "lines": [],
           "item_id": null,
+          "franchise_id": null,
+          "slot": null,
+          "hard_edge": false,
           "block_index": null,
           "line_index": null,
           "note_n": null,
@@ -193,13 +214,23 @@
           "align": "left",
           "group_id": null,
           "alt": "the wheel at slack water",
+          "credit": null,
           "src": "https://images.example.com/the-long-shore/tide-mill.jpg",
           "play": false,
           "badge": null,
           "picture_item_id": "d-reading-r1",
+          "picture_scale": {
+            "native_px": null,
+            "factor": null,
+            "basis": "unstated",
+            "fit": "cover",
+            "role": "detail",
+            "treatment": "none"
+          },
           "marks_filled": null,
           "marks_of": null,
-          "numbers": []
+          "numbers": [],
+          "form": null
         },
         {
           "type": "text",
@@ -241,6 +272,9 @@
             }
           ],
           "item_id": "d-reading-r1",
+          "franchise_id": null,
+          "slot": null,
+          "hard_edge": false,
           "block_index": 0,
           "line_index": 0,
           "note_n": null,
@@ -248,13 +282,16 @@
           "align": "left",
           "group_id": "body:0",
           "alt": null,
+          "credit": null,
           "src": null,
           "play": false,
           "badge": null,
           "picture_item_id": null,
+          "picture_scale": null,
           "marks_filled": null,
           "marks_of": null,
-          "numbers": []
+          "numbers": [],
+          "form": null
         },
         {
           "type": "text",
@@ -300,6 +337,9 @@
             }
           ],
           "item_id": "d-reading-r1",
+          "franchise_id": null,
+          "slot": null,
+          "hard_edge": false,
           "block_index": 1,
           "line_index": 0,
           "note_n": null,
@@ -307,13 +347,16 @@
           "align": "left",
           "group_id": "body:1",
           "alt": null,
+          "credit": null,
           "src": null,
           "play": false,
           "badge": null,
           "picture_item_id": null,
+          "picture_scale": null,
           "marks_filled": null,
           "marks_of": null,
-          "numbers": []
+          "numbers": [],
+          "form": null
         },
         {
           "type": "text",
@@ -339,6 +382,9 @@
             }
           ],
           "item_id": "d-reading-r1",
+          "franchise_id": null,
+          "slot": null,
+          "hard_edge": false,
           "block_index": 1,
           "line_index": 7,
           "note_n": null,
@@ -346,13 +392,16 @@
           "align": "left",
           "group_id": "body:1",
           "alt": null,
+          "credit": null,
           "src": null,
           "play": false,
           "badge": null,
           "picture_item_id": null,
+          "picture_scale": null,
           "marks_filled": null,
           "marks_of": null,
-          "numbers": []
+          "numbers": [],
+          "form": null
         },
         {
           "type": "text",
@@ -390,6 +439,9 @@
             }
           ],
           "item_id": "d-reading-r1",
+          "franchise_id": null,
+          "slot": null,
+          "hard_edge": false,
           "block_index": 2,
           "line_index": 0,
           "note_n": null,
@@ -397,13 +449,16 @@
           "align": "left",
           "group_id": "body:2",
           "alt": null,
+          "credit": null,
           "src": null,
           "play": false,
           "badge": null,
           "picture_item_id": null,
+          "picture_scale": null,
           "marks_filled": null,
           "marks_of": null,
-          "numbers": []
+          "numbers": [],
+          "form": null
         }
       ],
       "fit": [],
@@ -457,6 +512,9 @@
           "tracking_px": null,
           "lines": [],
           "item_id": "d-reading-r1",
+          "franchise_id": null,
+          "slot": null,
+          "hard_edge": false,
           "block_index": 3,
           "line_index": 0,
           "note_n": null,
@@ -464,13 +522,16 @@
           "align": "left",
           "group_id": "body:3",
           "alt": null,
+          "credit": null,
           "src": null,
           "play": false,
           "badge": null,
           "picture_item_id": null,
+          "picture_scale": null,
           "marks_filled": null,
           "marks_of": null,
-          "numbers": []
+          "numbers": [],
+          "form": null
         },
         {
           "type": "text",
@@ -524,6 +585,9 @@
             }
           ],
           "item_id": "d-reading-r1",
+          "franchise_id": null,
+          "slot": null,
+          "hard_edge": false,
           "block_index": null,
           "line_index": null,
           "note_n": null,
@@ -531,13 +595,16 @@
           "align": "left",
           "group_id": "body:3",
           "alt": null,
+          "credit": null,
           "src": null,
           "play": false,
           "badge": null,
           "picture_item_id": null,
+          "picture_scale": null,
           "marks_filled": null,
           "marks_of": null,
-          "numbers": []
+          "numbers": [],
+          "form": null
         },
         {
           "type": "text",
@@ -559,6 +626,9 @@
             }
           ],
           "item_id": "d-reading-r1",
+          "franchise_id": null,
+          "slot": null,
+          "hard_edge": false,
           "block_index": null,
           "line_index": null,
           "note_n": null,
@@ -566,13 +636,16 @@
           "align": "left",
           "group_id": "quote-by:3",
           "alt": null,
+          "credit": null,
           "src": null,
           "play": false,
           "badge": null,
           "picture_item_id": null,
+          "picture_scale": null,
           "marks_filled": null,
           "marks_of": null,
-          "numbers": []
+          "numbers": [],
+          "form": null
         },
         {
           "type": "rule",
@@ -589,6 +662,9 @@
           "tracking_px": null,
           "lines": [],
           "item_id": "d-reading-r1",
+          "franchise_id": null,
+          "slot": null,
+          "hard_edge": false,
           "block_index": null,
           "line_index": null,
           "note_n": null,
@@ -596,13 +672,16 @@
           "align": "left",
           "group_id": "body:3",
           "alt": null,
+          "credit": null,
           "src": null,
           "play": false,
           "badge": null,
           "picture_item_id": null,
+          "picture_scale": null,
           "marks_filled": null,
           "marks_of": null,
-          "numbers": []
+          "numbers": [],
+          "form": null
         },
         {
           "type": "text",
@@ -624,6 +703,9 @@
             }
           ],
           "item_id": "d-reading-r1",
+          "franchise_id": null,
+          "slot": null,
+          "hard_edge": false,
           "block_index": 4,
           "line_index": 0,
           "note_n": null,
@@ -631,13 +713,16 @@
           "align": "left",
           "group_id": "body:4",
           "alt": null,
+          "credit": null,
           "src": null,
           "play": false,
           "badge": null,
           "picture_item_id": null,
+          "picture_scale": null,
           "marks_filled": null,
           "marks_of": null,
-          "numbers": []
+          "numbers": [],
+          "form": null
         },
         {
           "type": "text",
@@ -679,6 +764,9 @@
             }
           ],
           "item_id": "d-reading-r1",
+          "franchise_id": null,
+          "slot": null,
+          "hard_edge": false,
           "block_index": 5,
           "line_index": 0,
           "note_n": null,
@@ -686,13 +774,16 @@
           "align": "left",
           "group_id": "body:5",
           "alt": null,
+          "credit": null,
           "src": null,
           "play": false,
           "badge": null,
           "picture_item_id": null,
+          "picture_scale": null,
           "marks_filled": null,
           "marks_of": null,
-          "numbers": []
+          "numbers": [],
+          "form": null
         },
         {
           "type": "text",
@@ -738,6 +829,9 @@
             }
           ],
           "item_id": "d-reading-r1",
+          "franchise_id": null,
+          "slot": null,
+          "hard_edge": false,
           "block_index": 6,
           "line_index": 0,
           "note_n": null,
@@ -745,13 +839,16 @@
           "align": "left",
           "group_id": "body:6",
           "alt": null,
+          "credit": null,
           "src": null,
           "play": false,
           "badge": null,
           "picture_item_id": null,
+          "picture_scale": null,
           "marks_filled": null,
           "marks_of": null,
-          "numbers": []
+          "numbers": [],
+          "form": null
         },
         {
           "type": "text",
@@ -789,6 +886,9 @@
             }
           ],
           "item_id": "d-reading-r1",
+          "franchise_id": null,
+          "slot": null,
+          "hard_edge": false,
           "block_index": 7,
           "line_index": 0,
           "note_n": null,
@@ -796,13 +896,16 @@
           "align": "left",
           "group_id": "body:7",
           "alt": null,
+          "credit": null,
           "src": null,
           "play": false,
           "badge": null,
           "picture_item_id": null,
+          "picture_scale": null,
           "marks_filled": null,
           "marks_of": null,
-          "numbers": []
+          "numbers": [],
+          "form": null
         },
         {
           "type": "text",
@@ -824,6 +927,9 @@
             }
           ],
           "item_id": "d-reading-r1",
+          "franchise_id": null,
+          "slot": null,
+          "hard_edge": false,
           "block_index": 8,
           "line_index": 0,
           "note_n": null,
@@ -831,13 +937,16 @@
           "align": "left",
           "group_id": "body:8",
           "alt": null,
+          "credit": null,
           "src": null,
           "play": false,
           "badge": null,
           "picture_item_id": null,
+          "picture_scale": null,
           "marks_filled": null,
           "marks_of": null,
-          "numbers": []
+          "numbers": [],
+          "form": null
         },
         {
           "type": "text",
@@ -879,6 +988,9 @@
             }
           ],
           "item_id": "d-reading-r1",
+          "franchise_id": null,
+          "slot": null,
+          "hard_edge": false,
           "block_index": 9,
           "line_index": 0,
           "note_n": null,
@@ -886,13 +998,16 @@
           "align": "left",
           "group_id": "body:9",
           "alt": null,
+          "credit": null,
           "src": null,
           "play": false,
           "badge": null,
           "picture_item_id": null,
+          "picture_scale": null,
           "marks_filled": null,
           "marks_of": null,
-          "numbers": []
+          "numbers": [],
+          "form": null
         },
         {
           "type": "text",
@@ -942,6 +1057,9 @@
             }
           ],
           "item_id": "d-reading-r1",
+          "franchise_id": null,
+          "slot": null,
+          "hard_edge": false,
           "block_index": 10,
           "line_index": 0,
           "note_n": null,
@@ -949,13 +1067,16 @@
           "align": "left",
           "group_id": "body:10",
           "alt": null,
+          "credit": null,
           "src": null,
           "play": false,
           "badge": null,
           "picture_item_id": null,
+          "picture_scale": null,
           "marks_filled": null,
           "marks_of": null,
-          "numbers": []
+          "numbers": [],
+          "form": null
         },
         {
           "type": "rule",
@@ -972,6 +1093,9 @@
           "tracking_px": null,
           "lines": [],
           "item_id": "d-reading-r1",
+          "franchise_id": null,
+          "slot": null,
+          "hard_edge": false,
           "block_index": 11,
           "line_index": 0,
           "note_n": null,
@@ -979,13 +1103,16 @@
           "align": "left",
           "group_id": "body:11",
           "alt": null,
+          "credit": null,
           "src": null,
           "play": false,
           "badge": null,
           "picture_item_id": null,
+          "picture_scale": null,
           "marks_filled": null,
           "marks_of": null,
-          "numbers": []
+          "numbers": [],
+          "form": null
         },
         {
           "type": "text",
@@ -1027,6 +1154,9 @@
             }
           ],
           "item_id": "d-reading-r1",
+          "franchise_id": null,
+          "slot": null,
+          "hard_edge": false,
           "block_index": null,
           "line_index": null,
           "note_n": null,
@@ -1034,13 +1164,16 @@
           "align": "left",
           "group_id": "body:11",
           "alt": null,
+          "credit": null,
           "src": null,
           "play": false,
           "badge": null,
           "picture_item_id": null,
+          "picture_scale": null,
           "marks_filled": null,
           "marks_of": null,
-          "numbers": []
+          "numbers": [],
+          "form": null
         },
         {
           "type": "text",
@@ -1062,6 +1195,9 @@
             }
           ],
           "item_id": "d-reading-r1",
+          "franchise_id": null,
+          "slot": null,
+          "hard_edge": false,
           "block_index": null,
           "line_index": null,
           "note_n": null,
@@ -1069,13 +1205,16 @@
           "align": "left",
           "group_id": "quote-by:11",
           "alt": null,
+          "credit": null,
           "src": null,
           "play": false,
           "badge": null,
           "picture_item_id": null,
+          "picture_scale": null,
           "marks_filled": null,
           "marks_of": null,
-          "numbers": []
+          "numbers": [],
+          "form": null
         },
         {
           "type": "rule",
@@ -1092,6 +1231,9 @@
           "tracking_px": null,
           "lines": [],
           "item_id": "d-reading-r1",
+          "franchise_id": null,
+          "slot": null,
+          "hard_edge": false,
           "block_index": null,
           "line_index": null,
           "note_n": null,
@@ -1099,13 +1241,16 @@
           "align": "left",
           "group_id": "body:11",
           "alt": null,
+          "credit": null,
           "src": null,
           "play": false,
           "badge": null,
           "picture_item_id": null,
+          "picture_scale": null,
           "marks_filled": null,
           "marks_of": null,
-          "numbers": []
+          "numbers": [],
+          "form": null
         },
         {
           "type": "text",
@@ -1155,6 +1300,9 @@
             }
           ],
           "item_id": "d-reading-r1",
+          "franchise_id": null,
+          "slot": null,
+          "hard_edge": false,
           "block_index": 12,
           "line_index": 0,
           "note_n": null,
@@ -1162,13 +1310,16 @@
           "align": "left",
           "group_id": "body:12",
           "alt": null,
+          "credit": null,
           "src": null,
           "play": false,
           "badge": null,
           "picture_item_id": null,
+          "picture_scale": null,
           "marks_filled": null,
           "marks_of": null,
-          "numbers": []
+          "numbers": [],
+          "form": null
         }
       ],
       "fit": [],
@@ -1297,6 +1448,9 @@
             }
           ],
           "item_id": "d-reading-r1",
+          "franchise_id": null,
+          "slot": null,
+          "hard_edge": false,
           "block_index": 13,
           "line_index": 0,
           "note_n": null,
@@ -1304,13 +1458,16 @@
           "align": "left",
           "group_id": "body:13",
           "alt": null,
+          "credit": null,
           "src": null,
           "play": false,
           "badge": null,
           "picture_item_id": null,
+          "picture_scale": null,
           "marks_filled": null,
           "marks_of": null,
-          "numbers": []
+          "numbers": [],
+          "form": null
         },
         {
           "type": "text",
@@ -1364,6 +1521,9 @@
             }
           ],
           "item_id": "d-reading-r1",
+          "franchise_id": null,
+          "slot": null,
+          "hard_edge": false,
           "block_index": 14,
           "line_index": 0,
           "note_n": null,
@@ -1371,13 +1531,16 @@
           "align": "left",
           "group_id": "body:14",
           "alt": null,
+          "credit": null,
           "src": null,
           "play": false,
           "badge": null,
           "picture_item_id": null,
+          "picture_scale": null,
           "marks_filled": null,
           "marks_of": null,
-          "numbers": []
+          "numbers": [],
+          "form": null
         }
       ],
       "fit": [],
