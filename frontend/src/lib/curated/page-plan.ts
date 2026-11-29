@@ -22,7 +22,8 @@ export type PrimitiveRole =
 	| 'picture'
 	| 'rule'
 	| 'marks'
-	| 'row';
+	| 'row'
+	| 'numeral';
 
 export type PageRole = 'cover' | 'contents' | 'body' | 'back-cover';
 
@@ -30,6 +31,25 @@ export type PageRole = 'cover' | 'contents' | 'body' | 'back-cover';
 export interface TextLine {
 	text: string;
 	width_px: number;
+}
+
+/** The form decision carried by one drawn part; the reader draws it, not the form. */
+export interface FormPrimitiveMarks {
+	route_id: string;
+	form: string;
+	plane?: 'atmosphere' | 'art' | 'type' | null;
+	cross?: boolean;
+	fill_src?: string | null;
+	fill_colour?: string | null;
+	fill_fallback?: { tone: 'chalk' | 'ink' | 'gold'; edge_px: number } | null;
+	focal?: [number, number] | null;
+	monumental?: boolean;
+	scale_role?: 'display' | 'small' | null;
+	tint?: string | null;
+	kicker?: string | null;
+	art_area_pct?: number | null;
+	bleed?: boolean;
+	rhythm?: string[];
 }
 
 /** One positioned thing on a page. */
@@ -69,6 +89,8 @@ export interface Primitive {
 	tone?: Tone;
 	/** Which edge of its box a text primitive stands against (the mockup's right column). */
 	align?: 'left' | 'right';
+	/** The one form mark this part carries, stamped before the reader sees the plan. */
+	form?: FormPrimitiveMarks | null;
 }
 
 /** The colour a primitive draws in, as a slot of the plan's palette (§2.10). */

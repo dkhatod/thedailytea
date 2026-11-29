@@ -21,6 +21,7 @@ from app.curated.contracts.editorial import (
     Inputs,
 )
 from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.style import Style
 
 from .constants import RUNDOWN_ROWS, SITTING_MINUTES
 from .cut import choose_cut
@@ -52,6 +53,7 @@ def make_plan(
     words_per_minute: int = 238,
     cadence: Mapping[str, int] | None = None,
     no_fit_ids: Collection[str] = (),
+    style: Style | None = None,
 ) -> EditorialPlan:
     """One cut of one day: the features, the order, the pairings and the rundown.
 
@@ -76,6 +78,7 @@ def make_plan(
             edition,
             cut_rule=cut_rule,
             words_per_minute=words_per_minute,
+            style=style,
         )
     table = cadence if cadence is not None else pool_cadence(edition.pool)
     features = select(edition, cadence=table, cut_rule=cut_rule)
@@ -109,6 +112,7 @@ def make_plan(
             edition,
             cut_rule=cut_rule,
             words_per_minute=words_per_minute,
+            style=style,
         )
     lead = choose_lead(features)
     order = reading_order(features, lead)
@@ -144,6 +148,7 @@ def make_plan(
         edition,
         cut_rule=cut_rule,
         words_per_minute=words_per_minute,
+        style=style,
     )
 
 
@@ -153,6 +158,7 @@ def _with_direction(
     *,
     cut_rule: CutRule,
     words_per_minute: int = 238,
+    style: Style | None = None,
 ) -> EditorialPlan:
     """Attach the edition's one art direction, and the per-item craft reasons.
 
@@ -200,7 +206,7 @@ def _with_direction(
     ]
     return plan.model_copy(
         update={
-            "art": build_direction(plan, facts, run=run),
+            "art": build_direction(plan, facts, run=run, style=style),
             "features": features,
             "text_run": run,
         }

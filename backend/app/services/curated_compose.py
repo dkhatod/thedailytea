@@ -55,6 +55,7 @@ from app.curated.facts.dividers import source_picture_posts
 from app.curated.flow import FlowError
 from app.curated.flow import compose as compose_book
 from app.curated.flow.errors import ExhibitPlateTooTall
+from app.curated.flow.form_marks import apply_form_marks
 from app.curated.flow.furniture.end import goodbye_words
 from app.curated.styles import load_style
 from app.repositories.curated_history import CuratedHistoryRepo
@@ -254,6 +255,7 @@ def compose_plans(
                 judge=rhythm_score,
                 goodbye=goodbye,
             )
+            page_plan = apply_form_marks(page_plan, editorial.art, facts)
             critic[frame_id] = as_dict(critique(page_plan, editorial, facts, style))
         page_plans[frame_id] = page_plan
     return CuratedPlans(editorial=editorial, page_plans=page_plans, critic=critic, facts=facts)
@@ -481,6 +483,7 @@ class CuratedComposeService:
             capped=capped_counts,
             words_per_minute=style.words_per_minute,
             cut_rule=style.body_cut,
+            style=style,
         )
         return CuratedRun(
             edition_id=edition_id,
@@ -550,6 +553,7 @@ class CuratedComposeService:
         capped: Mapping[str, int] | None = None,
         words_per_minute: int = 238,
         cut_rule: CutRule,
+        style: Style | None = None,
     ) -> EditorialPlan:
         """This cut's editorial plan: the default preset, no favourites, a week's history.
 
@@ -581,4 +585,5 @@ class CuratedComposeService:
                 ),
                 words_per_minute=words_per_minute,
                 cut_rule=cut_rule,
+                style=style,
             )

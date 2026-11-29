@@ -1,0 +1,211 @@
+"""Compile one `FormDirection` to marks on the primitives the reader already draws.
+
+No form has a branch here. The record names the element, the facts, the floors and the
+codes; this module resolves them against the plan's primitives and its edition's facts.
+`Primitive.type` stays closed (ADR-0088 amendment 15 §2).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+
+from app.curated.contracts.common import contrast_ratio
+from app.curated.contracts.editorial import ArtDirection
+from app.curated.contracts.facts import ItemFacts, Picture
+from app.curated.contracts.form_grammar import FormDirection, Plane
+from app.curated.contracts.form_marks import FormMarks
+from app.curated.contracts.form_route import FormRouteError
+from app.curated.contracts.page_plan import PagePlan, Primitive
+
+from .plan import _mix as mix
+from .plan import muted_ink
+
+#: The drawn role that carries each named element. A numeral is a text primitive with
+#: an accent role, never a title or a second primitive type.
+ELEMENT_ROLE = {
+    "title": "title",
+    "episode.numeral": "numeral",
+    "picture.lead": "picture",
+    "band.rule": "rule",
+    "kicker": "label",
+}
+
+#: Which existing role stands for each plane when the mark is placed.
+PLANE_ROLES: dict[Plane, tuple[str, ...]] = {
+    "atmosphere": ("rule", "picture"),
+    "art": ("picture", "rule"),
+    "type": ("title", "numeral", "label", "body"),
+}
+
+
+def validate_form_marks(primitives: Sequence[Primitive]) -> None:
+    """One crossing and one monumental, counted on the marks the plan actually carries."""
+    for mark, code in (
+        ("cross", "art.second_crossing"),
+        ("monumental", "art.second_monumental"),
+    ):
+        count = sum(
+            1 for primitive in primitives if primitive.form and getattr(primitive.form, mark)
+        )
+        if count > 1:
+            raise FormRouteError(code, {"count": count})
+
+
+def compile_form_marks(
+    direction: FormDirection,
+    primitives: Sequence[Primitive],
+    facts: Mapping[str, ItemFacts],
+    *,
+    ground: str = "#ffffff",
+) -> list[Primitive]:
+    """Stamp the five decisions on existing primitives, in document order."""
+    out = list(primitives)
+    hero = next(iter(facts.values()), None)
+    picture = _typed_value(direction.fill.source, hero)
+    colour = _typed_value(direction.fill.colour, hero)
+
+    used: set[int] = set()
+    for plane in direction.plane.order:
+        index = _plane_index(plane, out, used)
+        if index is None:
+            continue
+        used.add(index)
+        values: dict[str, object] = {"plane": plane}
+        if plane == "art":
+            values.update(
+                {
+                    "art_area_pct": direction.plane.art_area_pct,
+                    "bleed": direction.plane.bleed,
+                    "rhythm": direction.plane.rhythm,
+                }
+            )
+        out[index] = _stamp(out[index], direction, **values)
+
+    element = direction.plane.cross.element if direction.plane.cross is not None else None
+    focal_index = _element_index(element, out) if element is not None else None
+    if focal_index is not None:
+        out[focal_index] = _stamp(
+            out[focal_index], direction, cross=True, _role=ELEMENT_ROLE[element]  # type: ignore[index]
+        )
+
+    picture_index = next(
+        (index for index, primitive in enumerate(out) if primitive.role == "picture"), None
+    )
+    if picture_index is not None:
+        values = {"fill_fallback": direction.fill.fallback}
+        if isinstance(picture, Picture):
+            values["fill_src"] = direction.fill.source
+            if picture.focus_x is not None and picture.focus_y is not None:
+                values["focal"] = (picture.focus_x, picture.focus_y)
+        if isinstance(colour, str):
+            values["fill_colour"] = colour
+        out[picture_index] = _stamp(out[picture_index], direction, **values)
+
+    monumental_index = _element_index(direction.scale.monumental, out)
+    if monumental_index is not None:
+        out[monumental_index] = _stamp(
+            out[monumental_index],
+            direction,
+            monumental=True,
+            scale_role=direction.scale.monumental_role,
+            _role=ELEMENT_ROLE[direction.scale.monumental],
+        )
+
+    tint = _tint(colour, ground, direction)
+    for index, primitive in enumerate(out):
+        if primitive.type == "text" and tint is not None:
+            out[index] = _stamp(primitive, direction, tint=tint)
+
+    kicker_index = next(
+        (
+            index
+            for index, primitive in enumerate(out)
+            if primitive.role == "label" and (primitive.group_id or "").endswith("kicker")
+        ),
+        None,
+    )
+    if kicker_index is None:
+        kicker_index = next(
+            (index for index, primitive in enumerate(out) if primitive.role == "label"), None
+        )
+    if kicker_index is not None:
+        out[kicker_index] = _stamp(out[kicker_index], direction, kicker=direction.kicker.code)
+    return out
+
+
+def apply_form_marks(
+    plan: PagePlan, art: ArtDirection, facts: Mapping[str, ItemFacts]
+) -> PagePlan:
+    """Stamp the edition's forms on a composed plan, once, before the reader draws it."""
+    if not art.forms:
+        return plan
+    pages = []
+    for page in plan.pages:
+        primitives = list(page.primitives)
+        for direction in art.forms:
+            primitives = compile_form_marks(
+                direction, primitives, facts, ground=plan.palette.paper
+            )
+            validate_form_marks(primitives)
+        pages.append(page.model_copy(update={"primitives": primitives}))
+    return plan.model_copy(update={"pages": pages})
+
+
+def _typed_value(path: str | None, item: ItemFacts | None) -> object:
+    """Resolve a stated fact path from a typed item, or answer absence."""
+    if path is None or item is None:
+        return None
+    root, _, field = path.partition(".")
+    if root == "facts":
+        return getattr(item, field, None)
+    if root == "entry":
+        return next(
+            (
+                getattr(entry, field)
+                for entry in item.entries
+                if getattr(entry, field, None) is not None
+            ),
+            None,
+        )
+    return None
+
+
+def _plane_index(plane: Plane, primitives: Sequence[Primitive], used: set[int]) -> int | None:
+    for role in PLANE_ROLES[plane]:
+        for index, primitive in enumerate(primitives):
+            if index not in used and primitive.role == role:
+                return index
+    return next((index for index in range(len(primitives)) if index not in used), None)
+
+
+def _element_index(element: str | None, primitives: Sequence[Primitive]) -> int | None:
+    if element is None or element not in ELEMENT_ROLE:
+        return None
+    role = ELEMENT_ROLE[element]
+    roles = (role,) if role != "numeral" else ("numeral", "label", "body")
+    for wanted in roles:
+        for index, primitive in enumerate(primitives):
+            if primitive.role == wanted:
+                return index
+    return None
+
+
+def _tint(colour: object, ground: str, direction: FormDirection) -> str | None:
+    """Temper the hero's stated colour into one chord, never past the contrast floor."""
+    if not isinstance(colour, str):
+        return None
+    tempered = mix(ground, colour, direction.palette.spread)
+    if contrast_ratio(tempered, ground) < direction.palette.contrast_floor:
+        tempered = muted_ink(colour, ground)
+    return tempered
+
+
+def _stamp(primitive: Primitive, direction: FormDirection, **values: object) -> Primitive:
+    """Add one mark to one existing primitive, changing nothing else but a numeral role."""
+    role = values.pop("_role", None)
+    base = primitive.form or FormMarks(route_id=direction.route_id, form=direction.form)
+    mark = base.model_copy(update=values)
+    changes: dict[str, object] = {"form": mark}
+    if role is not None:
+        changes["role"] = role
+    return primitive.model_copy(update=changes)

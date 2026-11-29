@@ -332,23 +332,23 @@
       "control": "Reader"
     },
     "art.form_plane": {
-      "says": "This form sets its layers in the stated order and crosses at {element}.",
+      "says": "This form sets its layers in {order}, crosses at {element}, gives art {art_area_pct} of the frame and varies {bands} bands as {rhythm}.",
       "control": "Design"
     },
     "art.form_fill": {
-      "says": "This form fills its art from the stated fact {source}.",
+      "says": "This form fills its art from {source}, and the source {has_art} art.",
       "control": "Design"
     },
     "art.form_scale": {
-      "says": "This form gives {element} the one monumental role.",
+      "says": "This form gives {element} the one monumental {role} across {entries} entries; its title states {chars} characters.",
       "control": "Design"
     },
     "art.form_palette": {
-      "says": "This form takes its colour from the hero's stated colour.",
+      "says": "This form takes its colour from {key} at a {contrast_floor}:1 floor and {spread} spread.",
       "control": "Design"
     },
     "art.form_kicker": {
-      "says": "This form prints the kicker {code} that its rule selected.",
+      "says": "This form prints the kicker {code} that its {predicate} rule selected from episode {episode}.",
       "control": "Design"
     },
     "art.no_art": {
@@ -357,6 +357,18 @@
     },
     "art.fill_fallback": {
       "says": "The source stated no picture, so this form uses its {tone} fallback.",
+      "control": "Design"
+    },
+    "art.one_authority": {
+      "says": "The style token {id} tried to decide {field}; only the editor chooses an element or a kicker.",
+      "control": "Design"
+    },
+    "art.second_monumental": {
+      "says": "The plan marked {count} monumental elements; a form allows one.",
+      "control": "Design"
+    },
+    "art.second_crossing": {
+      "says": "The plan marked {count} plane crossings; a form allows one.",
       "control": "Design"
     }
   },

@@ -28,9 +28,11 @@ from app.curated.contracts.editorial import (
     TextRun,
 )
 from app.curated.contracts.facts import ItemFacts, Picture, can_dominate
+from app.curated.contracts.style import Style
 from app.curated.facts.pictures import safe_crop
 from app.curated.facts.quotables import QUOTE_MAX_WORDS, QUOTE_MIN_WORDS
 
+from .form_direction import build_forms
 from .longread import body_words, is_commerce
 
 #: The order the moves are stated in, so two editions' records diff line by line (§1, §6e).
@@ -72,12 +74,14 @@ def build_direction(
     *,
     print_safe: bool = False,
     run: TextRun | None = None,
+    style: Style | None = None,
 ) -> ArtDirection:
     """The edition's one record: one decision per move, built once from the plan and facts.
 
     `print_safe` is the one print switch (§4). A printed composition states it, and then
     every move is off with its `_print` reason: one value, four moves, no per-move flag. The
-    screen's record is never edited; the caller asks for the composition it wants.
+    screen's record is never edited; the caller asks for the composition it wants. A style,
+    when the caller has one, adds the form records in the same one build (amendment 15).
     """
     run = run or text_run(plan, facts)
     form, form_item = printable_form(run, facts)
@@ -101,7 +105,8 @@ def build_direction(
     ]
     if print_safe:
         moves = [_print_move(move.code) for move in moves]
-    return ArtDirection(moves=moves, print_safe=print_safe)
+    forms = build_forms(plan, facts, style) if style is not None else ()
+    return ArtDirection(moves=moves, print_safe=print_safe, forms=forms)
 
 
 def _move(code: ArtMoveCode, on: bool, params: dict[str, JsonScalar]) -> ArtMove:

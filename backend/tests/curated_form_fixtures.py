@@ -46,6 +46,9 @@ DIRECTION: dict[str, Any] = {
             "from_plane": "art",
             "to_plane": "type",
         },
+        "art_area_pct": 0.78,
+        "bleed": True,
+        "rhythm": ["poster", "index"],
     },
     "fill": {
         "source": "entry.picture",
@@ -62,6 +65,7 @@ DIRECTION: dict[str, Any] = {
         "ground_from": "hero",
         "accent_from": "hero",
         "contrast_floor": 4.5,
+        "spread": 0.08,
     },
     "kicker": {
         "vocabulary": ["binge_drop", "returns", "new"],

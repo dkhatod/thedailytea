@@ -1,0 +1,42 @@
+"""The marks one form leaves on a plan primitive (ADR-0088 amendment 15 §2).
+
+A mark is not a primitive type: it is an optional field on an existing `Primitive`,
+stamped once by `flow.form_marks` from an `ArtDirection.forms` record. The reader
+drawn after this contract needs no form id and makes no art decision.
+"""
+
+from __future__ import annotations
+
+from typing import Annotated, Literal
+
+from pydantic import Field
+
+from .common import CODE, CuratedModel, HexColour
+from .form_grammar import FillFallback, Plane
+from .form_route import FactPath, FormId
+
+#: A picture's focal point as two 0..1 shares; a crop that cuts it fails geometry.
+Share = Annotated[float, Field(ge=0, le=1)]
+
+
+class FormMarks(CuratedModel):
+    """One primitive's share of the form: a layer, a fill, a scale, a colour, a word."""
+
+    route_id: str = Field(min_length=1, pattern=CODE)
+    form: FormId = Field(min_length=1, pattern=CODE)
+    plane: Plane | None = None
+    cross: bool = False
+    fill_src: FactPath | None = None
+    fill_colour: HexColour | None = None
+    fill_fallback: FillFallback | None = None
+    focal: tuple[Share, Share] | None = None
+    monumental: bool = False
+    scale_role: Literal["display", "small"] | None = None
+    tint: HexColour | None = None
+    kicker: str | None = None
+    art_area_pct: float | None = Field(default=None, ge=0, le=1)
+    bleed: bool = False
+    rhythm: tuple[str, ...] = ()
+
+
+__all__ = ["FormMarks"]

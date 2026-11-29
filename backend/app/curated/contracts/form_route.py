@@ -64,6 +64,9 @@ FORM_REASON_CODES = frozenset(
         "art.form_kicker",
         "art.no_art",
         "art.fill_fallback",
+        "art.one_authority",
+        "art.second_monumental",
+        "art.second_crossing",
     }
 )
 
@@ -147,17 +150,40 @@ class FormTokenFallback(CuratedModel):
 
 
 class FormTokenValues(CuratedModel):
-    """The values one form token states. A field absent here stays absent."""
+    """The values one form token states. A field absent here stays absent.
+
+    A token names facts and values, never a monumental element or a chosen kicker:
+    `editor.form_direction.reject_element_tokens` is the one guard on that boundary.
+    The crossing's element is a plane parameter, not the monumental choice.
+    """
 
     order: tuple[str, ...] | None = None
     cross: FormTokenCross | None = None
+    source: FactPath | None = None
     colour: FactPath | None = None
+    key: FactPath | None = None
     fallback: FormTokenFallback | None = None
     roles: tuple[str, ...] | None = None
     floor_px: dict[str, Px] = Field(default_factory=dict)
     contrast_floor: float | None = Field(default=None, ge=0)
     spread: float | None = Field(default=None, ge=0)
     vocabulary: tuple[str, ...] = ()
+    art_area_pct: float | None = Field(default=None, ge=0, le=1)
+    bleed: bool | None = None
+    rhythm: tuple[str, ...] = ()
+    max_bands: int | None = Field(default=None, ge=1)
+    title_max_chars: int | None = Field(default=None, ge=1)
+    limit_code: str | None = Field(default=None, pattern=CODE)
+
+    @model_validator(mode="after")
+    def _paths_are_typed(self) -> Self:
+        """A stated fact path is one the closed allowlist resolves."""
+        for path in (self.source, self.colour, self.key):
+            if path is not None and path not in FACT_PATHS:
+                raise ValueError(f"a form token names an untyped fact path: {path!r}")
+        if len(set(self.rhythm)) < len(self.rhythm) - 1:
+            raise ValueError("a rhythm vocabulary states no adjacent shape change")
+        return self
 
 
 class FormIds(RootModel[dict[str, FormTokenValues]]):

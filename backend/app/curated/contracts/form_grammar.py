@@ -8,6 +8,7 @@ a sixth record here.
 
 from __future__ import annotations
 
+from itertools import pairwise
 from typing import Literal, Self
 
 from pydantic import Field, model_validator
@@ -40,10 +41,19 @@ class PlaneCross(CuratedModel):
 
 
 class PlaneRule(CuratedModel):
-    """Layer order, and at most one crossing."""
+    """Layer order, one crossing, and the art-ground values principles 7 and 8 state.
+
+    `art_area_pct` and `bleed` carry immersion (method §12 principle 8): the art is the
+    ground. `rhythm` carries principle 7: the shapes the style allows for adjacent bands,
+    chosen here from each entry's stated art and weight. Both are values; no renderer
+    branch reads a form id.
+    """
 
     order: tuple[Plane, ...]
     cross: PlaneCross | None = None
+    art_area_pct: float = Field(ge=0, le=1)
+    bleed: bool
+    rhythm: tuple[str, ...]
 
     @model_validator(mode="after")
     def _ordered_planes(self) -> Self:
@@ -56,6 +66,8 @@ class PlaneRule(CuratedModel):
                 raise ValueError("a crossing names a plane the order lacks")
             if cross.element not in FORM_ELEMENTS:
                 raise ValueError("a crossing names an element no form emits")
+        if any(one == other for one, other in pairwise(self.rhythm)):
+            raise ValueError("rhythm repeats an adjacent band shape")
         return self
 
 
@@ -88,6 +100,7 @@ class ScaleRule(CuratedModel):
     roles: tuple[Literal["display", "small"], ...]
     monumental: str
     floor_px: dict[str, Px]
+    monumental_role: Literal["display", "small"] = "display"
 
     @model_validator(mode="after")
     def _one_monument(self) -> Self:
@@ -107,7 +120,8 @@ class PaletteRule(CuratedModel):
     key: FactPath
     ground_from: Literal["hero", "look"]
     accent_from: Literal["hero", "look"]
-    contrast_floor: float = 4.5
+    contrast_floor: float = Field(ge=0)
+    spread: float = Field(ge=0, le=1)
 
     @model_validator(mode="after")
     def _stated_key(self) -> Self:
