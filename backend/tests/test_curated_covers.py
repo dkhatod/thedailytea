@@ -397,8 +397,8 @@ UNTOUCHED_FRONT = {
     # cover figure and contents desk rows move on fullstory, heavy and live. Watching
     # prints no cut and keeps its two values. Re-measured on the merged tree with
     # PYTHONHASHSEED=0; these six pins are the merged tree's own.
-    # Sixth cause (ADR-0088 amendment 20, role cut windows): a lead ends at 2–3 and a
-    # featured story at 1–2 minutes, so the fullstory, heavy and live fronts state fewer
+    # Sixth cause (ADR-0088 amendment 20, role cut windows): a lead ends at 2-3 and a
+    # featured story at 1-2 minutes, so the fullstory, heavy and live fronts state fewer
     # read minutes. J3's `covers_for` first-choice view is the same cover layout as
     # `choose_cover`; the change is in the printed figures, not the cover family.
     # Seventh cause (ADR-0088 amendment 18 / ADR-0089 amendment 21): the anime ground
