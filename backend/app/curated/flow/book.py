@@ -87,6 +87,7 @@ def compose(
         candidate: EditorialPlan,
         already_settled: bool,
         caps: Mapping[str, int] | None = None,
+        variants: tuple[Variant, ...] = (),
     ) -> PagePlan:
         if candidate.desks:
             from . import arrange
@@ -153,7 +154,7 @@ def compose(
             return best[2]
         return _with_colophon(style, candidate, facts, tables, frame, best[2])
 
-    winner = run(plan, False)
+    winner = run(plan, False, None, variants)
     return settle_winner(
         plan=plan, variants=variants, facts=facts, style=style, winner=winner, compose=run
     )

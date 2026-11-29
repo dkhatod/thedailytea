@@ -22,7 +22,9 @@ from . import cut_trace
 from .choices import Variant
 from .errors import FlowError
 
-Compose = Callable[[EditorialPlan, bool, Mapping[str, int] | None], PagePlan]
+Compose = Callable[
+    [EditorialPlan, bool, Mapping[str, int] | None, tuple[Variant, ...]], PagePlan
+]
 
 
 def settle_winner(
@@ -63,7 +65,7 @@ def settle_winner(
                     ),
                     *variants[1:],
                 )
-            winner = compose(plan, True, caps)
+            winner = compose(plan, True, caps, variants)
             after = cut_trace.page_fingerprints(
                 winner.printed_bodies, winner.pages, winner.scale_step
             )
@@ -95,5 +97,5 @@ def settle_winner(
                 break
             extent = plan.extent.model_copy(update={"read": read})
             plan = plan.model_copy(update={"ledger": settled, "extent": extent})
-            winner = compose(plan, True, caps)
+            winner = compose(plan, True, caps, variants)
     return winner
