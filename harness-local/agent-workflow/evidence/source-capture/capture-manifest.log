@@ -1,0 +1,4 @@
+live-2026-11-28: sha256=7d67eadd89ce87efe72fe331a17de8bef602e083554778fe9eb84ffd01073a09 shapes={'ranking': 9, 'programme': 3, 'procedure': 1}
+watching-2026-11-28: sha256=8bf9d7dd632e12d98d988f5bfee8645dbf7dca925a95479911e29088d03348cc shapes={'programme': 2}
+old days with shapes: []
+manifest: capture-manifest.json

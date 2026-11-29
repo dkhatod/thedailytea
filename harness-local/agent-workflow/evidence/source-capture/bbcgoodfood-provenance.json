@@ -1,0 +1,54 @@
+{
+  "url": "https://www.bbcgoodfood.com/recipes/easy-pancakes",
+  "fetched_at": "2026-11-28T19:49:28.249577+00:00",
+  "git_sha": "8261d4f0e0f18e814974b7972ad5d256f9605073",
+  "requests": 1,
+  "retries": 0,
+  "raw_html_sha256": "623f98f0dbdda6d435888bea1cb7f1a32944319b3c48f8d5a0c4b6a9080152e8",
+  "schema_org_recipe_jsonld": true,
+  "robots": "https://www.bbcgoodfood.com/robots.txt: generic Allow: /; recipe paths not disallowed; ai-train=no; read 2026-11-28",
+  "terms": "https://bbcgoodfood.com/good-food-app-terms-and-conditions: 'Content may only be downloaded or used for personal use'; Immediate Media general terms 10 forbids copying except as permitted on the Services. Interpretation: private, non-commercial capture with credit is personal use; no republication.",
+  "config": {
+    "url": "https://www.bbcgoodfood.com/recipes/easy-pancakes",
+    "mode": "http",
+    "items": "body",
+    "limit": 1,
+    "fields": {
+      "title": {
+        "selector": "h1"
+      },
+      "url": {
+        "selector": "link[rel=canonical]",
+        "attr": "href"
+      },
+      "steps": {
+        "selector": ".recipe-method__list",
+        "html": true
+      },
+      "ingredients": {
+        "selector": ".recipe-ingredients__list",
+        "html": true
+      },
+      "yield": {
+        "selector": ".recipe-ingredients__header"
+      },
+      "total_time": {
+        "selector": ".recipe-metadata__duration"
+      },
+      "source_name": {
+        "selector": "meta[property='og:site_name']",
+        "attr": "content",
+        "required": false
+      },
+      "author": {
+        "selector": ".recipe-byline__author",
+        "required": false
+      },
+      "image": {
+        "selector": "meta[property='og:image']",
+        "attr": "content",
+        "required": false
+      }
+    }
+  }
+}

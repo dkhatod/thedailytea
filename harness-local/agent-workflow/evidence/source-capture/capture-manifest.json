@@ -1,0 +1,211 @@
+{
+  "branch": "lane/source-capture",
+  "captured_at": "2026-11-28T20:05:31.613462+00:00",
+  "derived_render_copy_sha256": "f525c6059ec0d5116cae138c52edf4a5066bd9babc87551c3904dba1b986986a",
+  "fetch_finished_at": "2026-11-28T19:56:45.642577+00:00",
+  "fetch_started_at": "2026-11-28T19:56:43.600048+00:00",
+  "files": {
+    "fullstory-2026-11-16": {
+      "bytes": 24854588,
+      "counts": {
+        "items": 39,
+        "payload_keys": {},
+        "plugin_shapes": {},
+        "shapes": {}
+      },
+      "name_in_file": "fullstory-2026-11-16",
+      "path": "/Users/dkat/Documents/cs/thedailytea-wt/source-capture/harness-local/corpus/real/fullstory-2026-11-16.json",
+      "profile_id": "65048c32-cd36-455e-8afb-f4e4a9c769cd",
+      "sha256": "452420716d4e44083e7f6bb531b9155f6389174a1432e6fd9838398fa4521592",
+      "window": {
+        "end": "2026-11-17T00:00:00+00:00",
+        "pictureless": false,
+        "start": "2026-11-16T00:00:00+00:00"
+      }
+    },
+    "heavy-2026-11-14": {
+      "bytes": 194279,
+      "counts": {
+        "items": 24,
+        "payload_keys": {},
+        "plugin_shapes": {},
+        "shapes": {}
+      },
+      "name_in_file": "heavy-2026-11-14",
+      "path": "/Users/dkat/Documents/cs/thedailytea-wt/source-capture/harness-local/corpus/real/heavy-2026-11-14.json",
+      "profile_id": "65048c32-cd36-455e-8afb-f4e4a9c769cd",
+      "sha256": "a7c05972da52e525a693836cfafd522a7efab9e8cebe1e50f9d14800a2f52f7a",
+      "window": {
+        "end": "2026-11-15T00:00:00+00:00",
+        "pictureless": false,
+        "start": "2026-11-14T00:00:00+00:00"
+      }
+    },
+    "live-2026-11-16": {
+      "bytes": 27834836,
+      "counts": {
+        "items": 322,
+        "payload_keys": {},
+        "plugin_shapes": {},
+        "shapes": {}
+      },
+      "name_in_file": "live-2026-11-16",
+      "path": "/Users/dkat/Documents/cs/thedailytea-wt/source-capture/harness-local/corpus/real/live-2026-11-16.json",
+      "profile_id": "65048c32-cd36-455e-8afb-f4e4a9c769cd",
+      "sha256": "fa17a8056957a45f26cb92cf5ca41f6d0cdb9c310babbea04b138441ff03b4c6",
+      "window": {
+        "end": null,
+        "pictureless": false,
+        "start": null
+      }
+    },
+    "live-2026-11-28": {
+      "bytes": 28743760,
+      "counts": {
+        "items": 507,
+        "payload_keys": {
+          "aired_at": 2,
+          "airs_at": 8,
+          "banner_image": 11,
+          "color": 11,
+          "episode": 2,
+          "image_extra_large": 11,
+          "ingredients": 1,
+          "next.airs_at": 2,
+          "next.color": 2,
+          "next.image_extra_large": 2,
+          "next.studio": 2,
+          "season_year": 11,
+          "steps": 1,
+          "studio": 11,
+          "yield": 1
+        },
+        "plugin_shapes": {
+          "anilist:programme": 3,
+          "anilist:ranking": 9,
+          "web_recipe:procedure": 1
+        },
+        "shapes": {
+          "procedure": 1,
+          "programme": 3,
+          "ranking": 9
+        }
+      },
+      "name_in_file": "live-2026-11-28",
+      "path": "/Users/dkat/Documents/cs/thedailytea-wt/source-capture/harness-local/corpus/real/live-2026-11-28.json",
+      "profile_id": "65048c32-cd36-455e-8afb-f4e4a9c769cd",
+      "sha256": "7d67eadd89ce87efe72fe331a17de8bef602e083554778fe9eb84ffd01073a09",
+      "window": {
+        "end": null,
+        "pictureless": false,
+        "start": null
+      }
+    },
+    "nopictures-2026-11-13": {
+      "bytes": 38936,
+      "counts": {
+        "items": 12,
+        "payload_keys": {},
+        "plugin_shapes": {},
+        "shapes": {}
+      },
+      "name_in_file": "nopictures-2026-11-13",
+      "path": "/Users/dkat/Documents/cs/thedailytea-wt/source-capture/harness-local/corpus/real/nopictures-2026-11-13.json",
+      "profile_id": "65048c32-cd36-455e-8afb-f4e4a9c769cd",
+      "sha256": "662c5e73b5afb841ef7b45cecc0777f23b7d8c3cd1a6b11df9380fb2418d0bcc",
+      "window": {
+        "end": "2026-11-14T00:00:00+00:00",
+        "pictureless": true,
+        "start": "2026-11-13T00:00:00+00:00"
+      }
+    },
+    "quiet-2026-11-10": {
+      "bytes": 6789,
+      "counts": {
+        "items": 2,
+        "payload_keys": {},
+        "plugin_shapes": {},
+        "shapes": {}
+      },
+      "name_in_file": "quiet-2026-11-10",
+      "path": "/Users/dkat/Documents/cs/thedailytea-wt/source-capture/harness-local/corpus/real/quiet-2026-11-10.json",
+      "profile_id": "65048c32-cd36-455e-8afb-f4e4a9c769cd",
+      "sha256": "b556fd9ff0f80e3795a0fe28f4e1f54555f8a47a1cfab35c2ba9e3aa7879e5a9",
+      "window": {
+        "end": "2026-11-11T00:00:00+00:00",
+        "pictureless": false,
+        "start": "2026-11-10T00:00:00+00:00"
+      }
+    },
+    "watching-2026-11-15": {
+      "bytes": 37862,
+      "counts": {
+        "items": 13,
+        "payload_keys": {},
+        "plugin_shapes": {},
+        "shapes": {}
+      },
+      "name_in_file": "watching-2026-11-15",
+      "path": "/Users/dkat/Documents/cs/thedailytea-wt/source-capture/harness-local/corpus/real/watching-2026-11-15.json",
+      "profile_id": "65048c32-cd36-455e-8afb-f4e4a9c769cd",
+      "sha256": "376cf0b60e02ce7927c406e038d19c8517aabaa34c68e364464ae2215b72e8d3",
+      "window": {
+        "end": "2026-11-16T00:00:00+00:00",
+        "pictureless": false,
+        "start": "2026-11-15T00:00:00+00:00"
+      }
+    },
+    "watching-2026-11-28": {
+      "bytes": 4293,
+      "counts": {
+        "items": 2,
+        "payload_keys": {
+          "aired_at": 1,
+          "airs_at": 1,
+          "banner_image": 1,
+          "color": 1,
+          "episode": 1,
+          "image_extra_large": 1,
+          "next.airs_at": 2,
+          "next.color": 2,
+          "next.image_extra_large": 2,
+          "next.studio": 2,
+          "season_year": 1,
+          "studio": 1
+        },
+        "plugin_shapes": {
+          "anilist:programme": 2
+        },
+        "shapes": {
+          "programme": 2
+        }
+      },
+      "name_in_file": "watching-2026-11-28",
+      "path": "/Users/dkat/Documents/cs/thedailytea-wt/source-capture/harness-local/corpus/real/watching-2026-11-28.json",
+      "profile_id": "65048c32-cd36-455e-8afb-f4e4a9c769cd",
+      "sha256": "8bf9d7dd632e12d98d988f5bfee8645dbf7dca925a95479911e29088d03348cc",
+      "window": {
+        "end": "2026-11-29T00:00:00+00:00",
+        "pictureless": false,
+        "start": "2026-11-28T00:00:00+00:00"
+      }
+    }
+  },
+  "fixture_sha256": "25bc87eab025dbc41645eeed26fa3ce9af003816f3e54e166de6648b7c0c04ec",
+  "git_sha": "8261d4f0e0f18e814974b7972ad5d256f9605073",
+  "new_days": [
+    "live-2026-11-28",
+    "watching-2026-11-28"
+  ],
+  "note": "The six pre-existing days are symlinks read from the shared corpus; the two new days are files in this worktree. Counts read payload.shape and typed keys; no item content is stored here. The web_recipe item is a stand-in for a future food-recipe source, captured through the generic web_recipe scraper; no form or shape is owned by web_recipe.",
+  "plugin_files": {
+    "anilist": "0afffafb106eca01c71a2ded913459be2dc8331dd171b705269fe4fc13225d7a",
+    "anilist_config_schema": "db7938cf29793d212940f10b56c10d1a64b2f42b31a73d610a1089a7d903c195",
+    "web_recipe": "081ae1fe05d033d52963d4cd839f5599c4b120d1f655fb90e5841e0ea65caa7e"
+  },
+  "schema": 1,
+  "standin_config_sha256": "6c3af23e4af425ecd86346a8b72bbd3c5d0cefd85d2dac255575ff96ed955016",
+  "standin_fetch_finished_at": "2026-11-28T20:00:50.781834+00:00",
+  "standin_fetch_started_at": "2026-11-28T20:00:50.290854+00:00",
+  "standin_page_sha256": "623f98f0dbdda6d435888bea1cb7f1a32944319b3c48f8d5a0c4b6a9080152e8"
+}
