@@ -52,8 +52,10 @@ PROVISIONAL_WEIGHTS: Mapping[str, int] = {
     "balance": 20,
     # A decimal minute or a masthead that leaves the ledger breaks the same promise.
     "minute": 100,
-    # A printed number that disagrees with the ledger breaks the paper's promise.
+    # A printed number that disagrees with the ledger breaks the paper's promise; so does
+    # a cut that disagrees with its editor or claims minutes the frame did not print.
     "number_disagrees": 100,
+    "cut": 100,
     # Owner decision 13: the faults a lane's gate refuses before eye review — a closing
     # field past the one-sixth law, and a grid row a cell short.
     "fill": 30,
