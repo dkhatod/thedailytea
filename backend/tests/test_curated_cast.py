@@ -79,7 +79,9 @@ def test_the_judge_states_the_floor_share() -> None:
     """
     cast_plan = plan_of([page(1, _cells(6), role="body")])
     cast = score(cast_plan, FRAME)
-    assert len(cast) == 7, "the judge states three numbers, the floor, and the r9 eyes"
+    # The one judge adds three tenths: form, cover and minus sequence cost
+    # (ADR-0088 amendment 16 draft §2; critic/rhythm.py::score).
+    assert len(cast) == 10, "seven rhythm numbers plus form, cover and sequence"
     assert cast[3] == -1.0, "one spread of one, and it is a cast of equals"
     assert spreads_of(cast_plan, frame=FRAME)[0].cast
     assert "rhythm.equal_cast" not in spreads_of(cast_plan, frame=FRAME)[0].codes
