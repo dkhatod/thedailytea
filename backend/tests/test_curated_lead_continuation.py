@@ -50,10 +50,12 @@ def test_a_long_phone_lead_continues_without_crossing_the_foot(
     )
     # Re-pinned at 2f5f8628, the BodyCut merge dc340399's first measured change:
     # accepted ADR-0088 amendment 13 §4 prints `full`, not `preview`, so the phone's
-    # token sheet fits 30 title + 20 deck words on page 11. 80/45 still crosses the
-    # foot. The word-order, type-size, body-order and no-overprint checks below stay.
+    # token sheet fitted 30 title + 20 deck words on page 11. ADR-0088 amendment 20
+    # then gives the lead its own 2-3 minute window; the shorter body moves the last
+    # line to page 12. The word-order, type-size, body-order and no-overprint checks
+    # below still hold on both pages.
     if (title_count, deck_count) == (30, 20):
-        assert len({n for n, _ in words}) == 1
+        assert len({n for n, _ in words}) == 2
     else:
         assert len({n for n, _ in words}) > 1
     lead_pages = {n for n, _ in words}
