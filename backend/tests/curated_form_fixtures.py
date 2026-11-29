@@ -1,0 +1,71 @@
+"""Lane-1 fixtures from the approved route card (design §3.2).
+
+Dev-only: no invented facts, no prose reasons. The route's shape, desk, format and
+head block all exist at the base revision.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+ROUTE: dict[str, Any] = {
+    "route_id": "watch.grid",
+    "shape": "programme",
+    "desk_id": "watching",
+    "form": "watch.grid",
+    "format": "watch_grid",
+    "head_block": "watch-hero",
+    "predicates": [{"path": "entries", "op": "present"}],
+    "rungs": [
+        {
+            "min_entries": 1,
+            "max_entries": 4,
+            "form": "watch.grid",
+            "floor_px": {"band": 150, "title": 16},
+            "band_sort": ["entry.airs_at"],
+        }
+    ],
+    "slots": [{"slot": "episode.air", "fact": "entry.airs_at", "format": "zone_hour"}],
+    "grammar": {
+        "plane": "plane.watch",
+        "fill": "fill.display",
+        "scale": "scale.two_level",
+        "palette_rule": "palette.hero",
+        "kicker_rule": "kicker.watch",
+    },
+    "body_source": "none",
+}
+
+DIRECTION: dict[str, Any] = {
+    "route_id": "watch.grid",
+    "form": "watch.grid",
+    "plane": {
+        "order": ["atmosphere", "art", "type"],
+        "cross": {
+            "element": "episode.numeral",
+            "from_plane": "art",
+            "to_plane": "type",
+        },
+    },
+    "fill": {
+        "source": "entry.picture",
+        "colour": "entry.colour",
+        "fallback": {"tone": "chalk", "edge_px": 0.55},
+    },
+    "scale": {
+        "roles": ["display", "small"],
+        "monumental": "episode.numeral",
+        "floor_px": {"title": 16, "numeral": 30},
+    },
+    "palette": {
+        "key": "entry.colour",
+        "ground_from": "hero",
+        "accent_from": "hero",
+        "contrast_floor": 4.5,
+    },
+    "kicker": {
+        "vocabulary": ["binge_drop", "returns", "new"],
+        "predicate": {"path": "entries", "op": "present"},
+        "code": "binge_drop",
+    },
+}

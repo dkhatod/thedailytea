@@ -1,5 +1,5 @@
 {
-  "schema_version": "5",
+  "schema_version": "6",
   "name": "magazine",
   "version": "2",
   "labels": {
@@ -297,6 +297,62 @@
     },
     "score.print_safe": {
       "says": "This page keeps every word and picture inside its frame.",
+      "control": "Design"
+    },
+    "route.selected": {
+      "says": "The style's order chose form {form} for this shape.",
+      "control": "Design"
+    },
+    "route.rung": {
+      "says": "This band holds {n} entries, so form {form} was chosen.",
+      "control": "Design"
+    },
+    "route.band_full": {
+      "says": "This band holds {n} entries at its stated floor.",
+      "control": "Design"
+    },
+    "route.band_index": {
+      "says": "This band is number {index} in the source's order.",
+      "control": "Design"
+    },
+    "route.frame_body": {
+      "says": "This frame prints the body decided for {frame_id}.",
+      "control": "Design"
+    },
+    "route.fallback": {
+      "says": "No route stated by the style matched, so the paper used Story.",
+      "control": "Design"
+    },
+    "route.zone_default": {
+      "says": "The owner's timezone was unavailable, so the paper used {zone}.",
+      "control": "Reader"
+    },
+    "art.form_plane": {
+      "says": "This form sets its layers in the stated order and crosses at {element}.",
+      "control": "Design"
+    },
+    "art.form_fill": {
+      "says": "This form fills its art from the stated fact {source}.",
+      "control": "Design"
+    },
+    "art.form_scale": {
+      "says": "This form gives {element} the one monumental role.",
+      "control": "Design"
+    },
+    "art.form_palette": {
+      "says": "This form takes its colour from the hero's stated colour.",
+      "control": "Design"
+    },
+    "art.form_kicker": {
+      "says": "This form prints the kicker {code} that its rule selected.",
+      "control": "Design"
+    },
+    "art.no_art": {
+      "says": "The source stated no art, so this form draws no frame for it.",
+      "control": "Design"
+    },
+    "art.fill_fallback": {
+      "says": "The source stated no picture, so this form uses its {tone} fallback.",
       "control": "Design"
     }
   },

@@ -319,6 +319,9 @@ class TokenSheet(CuratedModel):
     export: Export
     poster: Poster
     motion: Motion
+    #: Form capability values, keyed by token id. Values only: a token never
+    #: chooses an element or a kicker (amendment 15).
+    form: dict[str, dict[str, object]] = Field(default_factory=dict)
 
     @classmethod
     def load(cls, path: Path | str | None = None) -> TokenSheet:
@@ -457,6 +460,7 @@ class TokenSheet(CuratedModel):
             "furniture_floor_px": self.space.furniture_floor_px,
             "cap_height_px": _whole(self.space.cap_height_px),
             "rule": self.rule.shares(),
+            "form": self.form,
         }
         return document
 

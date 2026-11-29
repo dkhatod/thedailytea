@@ -74,7 +74,9 @@ from app.repositories.editions import (
     PoolCandidate,
     Profile,
 )
+from app.repositories.errors import NotFoundError
 from app.repositories.page_plans import EditionPagePlanRepo
+from app.repositories.profiles import ProfileRepository
 from app.services import curated_compose
 from app.services.compose_sections import quiet_notes, section_fill
 from app.services.edition_header import edition_header
@@ -196,17 +198,17 @@ def _probe_pages(layout: Mapping[str, object], *, subject: str | None) -> Mappin
     return {**layout, "sections": probed}
 
 
-def _owner_timezone(profile: object) -> tzinfo | None:
+async def _owner_timezone(session: AsyncSession, profile: Profile) -> tzinfo | None:
     """The owner's timezone, so the agenda groups by their day (design §5.6).
 
-    It is frozen with the edition: a past edition never re-groups.
+    `users.timezone` is the authority, read through the already-scoped
+    repository. A profile's schedule copy may be stale; it is no longer read.
+    The answer is frozen with the edition: a past edition never re-groups.
     """
-    schedule = getattr(profile, "schedule", None)
-    if not isinstance(schedule, dict):
-        return None
     try:
-        return parse_timezone(schedule["timezone"])
-    except (KeyError, ValueError):
+        name = await ProfileRepository(session, user_id=profile.user_id).owner_timezone()
+        return parse_timezone(name)
+    except (NotFoundError, ValueError):
         return None
 
 
@@ -316,7 +318,7 @@ class ComposeService:
         # by: read once here, so a section, a pointer and a recovered item all
         # see the same answer.
         source_name = {s.source_id: s.name for s in sources}
-        timezone = _owner_timezone(profile)
+        timezone = await _owner_timezone(self._session, profile)
         # O(1) candidate lookup: a cut row references the candidate by its
         # version id. A miss is a data invariant violation, not a skip.
         cand_by_version = {cand.ref.item_version_id: cand for cand in (*pool, *copies)}

@@ -1,0 +1,164 @@
+"""The five capability records on `ArtDirection.forms` (design §3.3).
+
+Amendment 11 owns art. These records are its form-level extension: the editor
+decides once from typed facts, flow compiles the result to existing primitives,
+and a style token states values only. `probe` is a check contract elsewhere, not
+a sixth record here.
+"""
+
+from __future__ import annotations
+
+from typing import Literal, Self
+
+from pydantic import Field, model_validator
+
+from .common import CODE, CuratedModel, Px, Reason
+from .form_route import FACT_PATHS, FactPath, FormId, FormPredicate
+
+type Plane = Literal["atmosphere", "art", "type"]
+
+PLANES: tuple[Plane, ...] = ("atmosphere", "art", "type")
+#: The emitted elements a monumental mark or a crossing may name. A new element
+#: is added here with its renderer mark; a token cannot name one on its own.
+FORM_ELEMENTS = frozenset({"title", "episode.numeral", "picture.lead", "band.rule", "kicker"})
+#: The reason a form must emit for each capability decision, in decision order.
+CAPABILITY_CODES: tuple[str, ...] = (
+    "art.form_plane",
+    "art.form_fill",
+    "art.form_scale",
+    "art.form_palette",
+    "art.form_kicker",
+)
+
+
+class PlaneCross(CuratedModel):
+    """The one allowed crossing between two stated planes."""
+
+    element: str = Field(min_length=1)
+    from_plane: Plane
+    to_plane: Plane
+
+
+class PlaneRule(CuratedModel):
+    """Layer order, and at most one crossing."""
+
+    order: tuple[Plane, ...]
+    cross: PlaneCross | None = None
+
+    @model_validator(mode="after")
+    def _ordered_planes(self) -> Self:
+        """An empty, repeated or unordered layer list states no plane order."""
+        if tuple(self.order) != PLANES:
+            raise ValueError("plane order must state each plane once, in order")
+        cross = self.cross
+        if cross is not None:
+            if cross.from_plane not in self.order or cross.to_plane not in self.order:
+                raise ValueError("a crossing names a plane the order lacks")
+            if cross.element not in FORM_ELEMENTS:
+                raise ValueError("a crossing names an element no form emits")
+        return self
+
+
+class FillFallback(CuratedModel):
+    """The honest fallback when a stated picture is absent."""
+
+    tone: Literal["chalk", "ink", "gold"]
+    edge_px: float = Field(ge=0)
+
+
+class FillRule(CuratedModel):
+    """A stated picture, its stated colour where one exists, and the fallback."""
+
+    source: FactPath
+    colour: FactPath | None = None
+    fallback: FillFallback
+
+    @model_validator(mode="after")
+    def _stated_paths(self) -> Self:
+        """A fill reads typed facts only."""
+        colour = self.colour
+        if self.source not in FACT_PATHS or (colour is not None and colour not in FACT_PATHS):
+            raise ValueError("fill names a path the typed facts lack")
+        return self
+
+
+class ScaleRule(CuratedModel):
+    """One monumental element, the small roles and their floors."""
+
+    roles: tuple[Literal["display", "small"], ...]
+    monumental: str
+    floor_px: dict[str, Px]
+
+    @model_validator(mode="after")
+    def _one_monument(self) -> Self:
+        """Two roles and one emitted element: no second monumental by data."""
+        if tuple(self.roles) != ("display", "small"):
+            raise ValueError("scale states exactly the display and small roles")
+        if self.monumental not in FORM_ELEMENTS:
+            raise ValueError("a monumental element must be one the form emits")
+        if not self.floor_px:
+            raise ValueError("scale states no floor")
+        return self
+
+
+class PaletteRule(CuratedModel):
+    """A hero's stated colour, tempered against the grounds it prints on."""
+
+    key: FactPath
+    ground_from: Literal["hero", "look"]
+    accent_from: Literal["hero", "look"]
+    contrast_floor: float = 4.5
+
+    @model_validator(mode="after")
+    def _stated_key(self) -> Self:
+        """A palette takes its key from typed facts, never from a payload."""
+        if self.key not in FACT_PATHS:
+            raise ValueError("palette names a path the typed facts lack")
+        return self
+
+
+class KickerRule(CuratedModel):
+    """One vocabulary code, chosen by a typed predicate, or a limit code."""
+
+    vocabulary: tuple[str, ...] = Field(min_length=1)
+    predicate: FormPredicate
+    code: str = Field(pattern=CODE)
+
+    @model_validator(mode="after")
+    def _code_is_in_vocabulary(self) -> Self:
+        """A kicker is a stated word or a named limit, never dev prose."""
+        if self.code not in self.vocabulary and not self.code.startswith("limit."):
+            raise ValueError("kicker code is outside its vocabulary")
+        return self
+
+
+class FormDirection(CuratedModel):
+    """One selected route's five decisions, with one reason per decision."""
+
+    route_id: str = Field(min_length=1, pattern=CODE)
+    form: FormId = Field(min_length=1, pattern=CODE)
+    plane: PlaneRule
+    fill: FillRule
+    scale: ScaleRule
+    palette: PaletteRule
+    kicker: KickerRule
+    reasons: tuple[Reason, ...] = ()
+
+    def missing_reasons(self) -> tuple[str, ...]:
+        """Capability codes no `art` reason states, in decision order."""
+        emitted = {reason.code for reason in self.reasons if reason.kind == "art"}
+        return tuple(code for code in CAPABILITY_CODES if code not in emitted)
+
+
+__all__ = [
+    "CAPABILITY_CODES",
+    "FORM_ELEMENTS",
+    "FillFallback",
+    "FillRule",
+    "FormDirection",
+    "KickerRule",
+    "PaletteRule",
+    "PlaneCross",
+    "PlaneRule",
+    "ScaleRule",
+]

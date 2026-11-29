@@ -35,6 +35,7 @@ from .common import (
     Tone,
     TypePx,
 )
+from .form_route import FormRoute
 
 #: The fields of an item a block may need (page kit §5, "Needs").
 FactSlot = Literal[
@@ -259,6 +260,8 @@ class Tokens(CuratedModel):
             "rule box rather than a glyph (owner ruling, 23 November)."
         ),
     )
+    #: The token sheet's form map, keyed by id. Values only; a token selects nothing.
+    form: dict[str, dict[str, object]] = Field(default_factory=dict)
 
 
 class Glue(CuratedModel):
@@ -603,6 +606,9 @@ class Style(CuratedModel):
             "palette, so the field is additive and the contract's version stays at 1."
         ),
     )
+    #: The style's routes, in rule order. Separate from `pages.end.forms`, which
+    #: names the end panel's band/stack/back shapes.
+    form_routes: tuple[FormRoute, ...] = Field(default_factory=tuple)
 
     def look(self, look_id: str) -> Look | None:
         """The Look with this id, or None when the style names none."""

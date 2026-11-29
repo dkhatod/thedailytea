@@ -19,6 +19,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.curated.contracts.common import SCHEMA_VERSION
 from app.db import Database
 from app.repositories.reads import ReadRepository
 from app.services.compose import ComposeService
@@ -109,13 +110,13 @@ async def rows(session: AsyncSession, query: str, **params: object) -> list[dict
 async def test_a_curated_paper_stores_its_plans_and_its_printed_items(
     session: AsyncSession,
 ) -> None:
-    """One edition: `curated/5`, the editorial plan, one page plan per frame, one row per item."""
+    """One edition: the curated schema, its plan, one page plan per frame, one row per item."""
     user = await make_user(session)
     profile_id = await paper(session, user_id=user)
     edition_id = await compose(session, profile_id)
 
     [edition] = await rows(session, "SELECT * FROM editions WHERE id = :e", e=edition_id)
-    assert edition["composer_version"] == "curated/5"
+    assert edition["composer_version"] == f"curated/{SCHEMA_VERSION}"
     assert edition["layout_schema"] is None, "a curated edition has no legacy layout"
     assert edition["frozen_layout"]["engine"] == "curated"
     assert set(edition["composer_plan"]) == {"editorial", "critic", "left_out"}
@@ -368,7 +369,9 @@ async def test_an_item_that_cannot_become_facts_is_recorded_not_hidden(
 async def test_a_curated_version_without_a_plan_is_refused_before_the_write() -> None:
     """The binding rule covers the new engine: a claim with no artifact is refused."""
     check_binding(
-        "curated/5", {"editorial": {"schema_version": "5"}}, {"a4": {"schema_version": "5"}}
+        f"curated/{SCHEMA_VERSION}",
+        {"editorial": {"schema_version": SCHEMA_VERSION}},
+        {"a4": {"schema_version": SCHEMA_VERSION}},
     )
     with pytest.raises(ComposerBindingError):
         check_binding("curated/1", None)

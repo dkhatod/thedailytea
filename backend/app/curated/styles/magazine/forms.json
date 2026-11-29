@@ -1,0 +1,36 @@
+{
+  "schema_version": "6",
+  "form_routes": [
+    {
+      "route_id": "watch.grid",
+      "shape": "programme",
+      "desk_id": "watching",
+      "form": "watch.grid",
+      "format": "watch_grid",
+      "head_block": "watch-hero",
+      "predicates": [
+        {"path": "entries", "op": "present"}
+      ],
+      "rungs": [
+        {
+          "min_entries": 1,
+          "max_entries": 4,
+          "form": "watch.grid",
+          "floor_px": {"band": 150, "title": 16},
+          "band_sort": ["entry.airs_at"]
+        }
+      ],
+      "slots": [
+        {"slot": "episode.air", "fact": "entry.airs_at", "format": "zone_hour"}
+      ],
+      "grammar": {
+        "plane": "plane.watch",
+        "fill": "fill.display",
+        "scale": "scale.two_level",
+        "palette_rule": "palette.hero",
+        "kicker_rule": "kicker.watch"
+      },
+      "body_source": "none"
+    }
+  ]
+}
