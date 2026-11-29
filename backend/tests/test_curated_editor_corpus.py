@@ -307,7 +307,11 @@ def test_every_real_day_cuts_a_plan_that_obeys_the_rules() -> None:
 
 @requires_corpus
 def test_every_real_lead_earns_the_cover() -> None:
-    """DK0378 rule 1: a lead has the floor's text, or it is the day's longest piece."""
+    """DK0378 rule 1: the lead is the strongest piece the owner's rule admits.
+
+    A notice the reader did not mark can outrank the lead on weight without leading
+    (plan §8.0; amendment 16 draft §2-3). Length no longer gates the lead.
+    """
     for name, when, pool in corpus_days():
         plan, refusal = cut_or_refuse(name, when, pool)
         assert plan is not None, f"{name} refuses: {refusal}"
@@ -327,7 +331,14 @@ def test_every_real_lead_earns_the_cover() -> None:
             )
             assert marked or not reading, f"{name}: a notice leads with no reason given"
             continue
-        assert lead.weight == max(feature.weight for feature in plan.features), name
+        marked = {"favourite", "continuity"}
+        eligible = [
+            feature
+            for feature in plan.features
+            if feature.mode != "notice"
+            or marked & {reason.code for reason in feature.reasons}
+        ]
+        assert lead.weight == max(feature.weight for feature in eligible), name
 
 
 @requires_corpus
