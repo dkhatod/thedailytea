@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import pytest
 
+from app.curated.contracts.body_cut import HOUSE_RULE
 from app.services import curated_compose
 from tests.test_curated_contracts import editorial_plan
 
@@ -30,5 +31,5 @@ async def test_editor_receives_source_membership(monkeypatch: pytest.MonkeyPatch
     source = curated_compose.Source(source_id=source_id, name="News", alias="news", priority=3,
                                     tags=(), desk="local")
     await service.editorial(profile=profile, now=now, day=now.date(), edition_id=uuid4(),
-                            facts={}, sources=[source])
+                            facts={}, sources=[source], cut_rule=HOUSE_RULE)
     assert captured[0].source_desks == {str(source_id): "local"}
