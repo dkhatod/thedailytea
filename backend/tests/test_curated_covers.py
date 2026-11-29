@@ -366,8 +366,6 @@ UNTOUCHED_FRONT = {
     # eight digests are re-measured once on the union tree, not from either branch.
     # The two fullstory pins also move on the merged tree for Truth6b's printed-figure
     # and desk-row cause; Keep2 does not touch this day's source rows.
-    "fullstory-2026-11-16-desks/a4": "bbb8987319ea73a6",  # amendment 12 printed figure
-    "fullstory-2026-11-16-desks/phone": "63d7e56bf425a80b",  # amendment 12 desk rows
     # Merge5 final re-pins, both causes traced and measured on THIS tree:
     #   - AD cover3 auto-reject: a desk with 0 printed minutes drops the bare `· min`
     #     unit (flow.desks.detail);
@@ -389,10 +387,16 @@ UNTOUCHED_FRONT = {
     # Fourth cause, scoped exception (OakNova 12:17): `Ledger.settle` no longer
     # allocates a quarter to the non-printing `edition.front` atom, so the live
     # desks A4 cover's stated figure moved again; re-measured on the FINAL tree.
-    "heavy-2026-11-14-desks/a4": "00e30b17ed0fb667",  # both causes
-    "heavy-2026-11-14-desks/phone": "05e5817425fee3a4",  # both causes
-    "live-2026-11-16-desks/a4": "9399c7ef5e9a7641",  # both causes
-    "live-2026-11-16-desks/phone": "6055e107dfcb6183",  # both causes
+    # Fifth cause (ADR-0088 amendment 13): the editor prices one honest cut, so the
+    # cover figure and contents desk rows move on fullstory, heavy and live. Watching
+    # prints no cut and keeps its two values. Re-measured on the merged tree with
+    # PYTHONHASHSEED=0; these six pins are the merged tree's own.
+    "fullstory-2026-11-16-desks/a4": "fae001af20ff10ec",  # amendment 13
+    "fullstory-2026-11-16-desks/phone": "765fdcfc7a8c1ea5",  # amendment 13
+    "heavy-2026-11-14-desks/a4": "5493bf914cc9f5c8",  # amendment 13
+    "heavy-2026-11-14-desks/phone": "e1d413f58520e27f",  # amendment 13
+    "live-2026-11-16-desks/a4": "8bd2bd9d5c8dca3c",  # amendment 13
+    "live-2026-11-16-desks/phone": "7433c788c4482898",  # amendment 13
     "watching-2026-11-15-desks/a4": "bd9c450b3b128a9b",  # both causes
     "watching-2026-11-15-desks/phone": "526791e4eb9ab0e0",  # both causes
 }

@@ -259,19 +259,15 @@ def test_a_long_desks_page_still_states_its_fit_move_and_keeps_every_desk() -> N
 def test_a_full_desks_page_with_no_room_condenses_its_lowest_rows_first() -> None:
     """§14.7: keep the foot margin by cutting the why lines before the desk rows or a page.
 
-    A frame 204 px short of the phone's own: the full rows and the minutes still fit, but
+    A deliberately short phone frame: the full rows and the minutes still fit, but
     not the why lines. The page states `fit.contents_condensed`, prints every desk's minutes
     and the order note, and ends on its margin rather than spilling to a second page.
     """
     plan = _plan()
-    # R23 re-pin collision, re-measured on the MERGED tree (PYTHONHASHSEED=0). TWO causes:
-    #  - Truth6b amendment 12 prices each desk from its printed words, so the figures/why
-    #    lines are shorter (main measured 560 condenses, 580 full);
-    #  - Craft1c's token sheet retypes the phone's `contents-title` to 20/22 on its own
-    #    22/346 grid (60/18 box), shortening the tail (craft measured 490 condenses, 510 full).
-    # Re-measured on the MERGED tree (probe merge9_contents_probe.py): 470 condenses,
-    # 475 is full; the why lines are cut, minutes and order note stay. Pin follows the code.
-    phone = _frame("phone").model_copy(update={"height_px": 470})
+    # Amendment 13 prices one honest cut, so the desk minutes moved and the old 470 px
+    # pin no longer condenses. Re-measured on this tree (PYTHONHASHSEED=0): 400 condenses,
+    # 420 prints in full. The why lines are cut; minutes and the order note stay.
+    phone = _frame("phone").model_copy(update={"height_px": 400})
     pages = contents_pages(STYLE, plan, {i.item_id: i for i in _pool()}, CUTS, phone, refs={})
     assert len(pages) == 1
     assert [move.code for move in pages[0].fit] == ["fit.contents_condensed"]
