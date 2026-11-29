@@ -10,6 +10,7 @@ from __future__ import annotations
 from app.curated.flow import book
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import edition
+from tests.test_curated_editor_corpus import requires_corpus
 from tests.test_curated_emitters import _programme_item, _two_route_style
 
 # A judge states ten keys (pass, entry, clarity, four costs, form, cover, contour);
@@ -55,6 +56,7 @@ def _body(paper):
     )
 
 
+@requires_corpus
 def test_one_day_loader_names_only_the_day_it_was_asked_for() -> None:
     from app.curated.dev.review import one_day_plans
 
@@ -81,6 +83,7 @@ def test_a_new_axis_wins_within_the_edition_cost_tolerance() -> None:
     assert not accepts(incumbent, over, own_key=8), "+10% is a bound"
 
 
+@requires_corpus
 def test_a_one_form_day_keeps_its_body_and_names_the_new_findings(monkeypatch) -> None:
     from app.curated.dev.review import one_day_edition
     from app.curated.editor.plan import make_plan_set
@@ -151,6 +154,7 @@ def test_a_second_form_wins_when_the_judge_prefers_it(monkeypatch) -> None:
     assert comparison.params["key"] == "form"
 
 
+@requires_corpus
 def test_a_second_cover_is_drawn_when_the_judge_prefers_it(monkeypatch) -> None:
     from app.curated.dev.review import one_day_edition
     from app.curated.editor.plan import make_plan_set
@@ -177,6 +181,7 @@ def test_a_second_cover_is_drawn_when_the_judge_prefers_it(monkeypatch) -> None:
     assert "type-only" in names, "the stub-preferred cover did not win"
 
 
+@requires_corpus
 def test_a_second_stamp_leaves_the_composed_paper_unchanged() -> None:
     from app.curated.dev.review import one_day_edition
     from app.curated.flow.form_marks import apply_form_marks
