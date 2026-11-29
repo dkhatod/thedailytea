@@ -134,8 +134,6 @@
     "colophon.reason.freshness.one": "one story \u00b7 it was new when the paper was cut.",
     "colophon.reason.fit": "{n} stories \u00b7 they fit the sitting.",
     "colophon.reason.fit.one": "one story \u00b7 it fits the sitting.",
-    "colophon.reason.preview": "{n} stories \u00b7 the sitting prints their opening.",
-    "colophon.reason.preview.one": "one story \u00b7 the sitting prints its opening.",
     "colophon.reason.duplicate": "{n} stories \u00b7 each printed once.",
     "colophon.reason.duplicate.one": "one story \u00b7 it printed once.",
     "colophon.reason.more.to_more": "{n} stories \u00b7 the editor kept them for More.",
