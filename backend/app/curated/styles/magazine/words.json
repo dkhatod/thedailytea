@@ -307,7 +307,7 @@
       "control": "Design"
     },
     "route.rung": {
-      "says": "This band holds {n} entries, so form {form} was chosen.",
+      "says": "This band holds {n} {count_from}, so form {form} was chosen.",
       "control": "Design"
     },
     "route.band_full": {
@@ -347,7 +347,7 @@
       "control": "Design"
     },
     "art.form_kicker": {
-      "says": "This form prints the kicker {code} that its {predicate} rule selected from episode {episode}.",
+      "says": "This form prints the kicker {code} that its {predicate} rule chose at {value}, from episode {episode}.",
       "control": "Design"
     },
     "art.no_art": {
@@ -364,6 +364,18 @@
     },
     "art.second_monumental": {
       "says": "The plan marked {count} monumental elements; a form allows one.",
+      "control": "Design"
+    },
+    "form.recipe_page": {
+      "says": "A {shape} story owns its page in form {form}.",
+      "control": "Design"
+    },
+    "crop.gave_back": {
+      "says": "The {shape} picture kept its whole frame in form {form}.",
+      "control": "Design"
+    },
+    "form.next_best_shape_after_photo": {
+      "says": "Form {form} kept the next-best shape because the picture's crop could not be trusted.",
       "control": "Design"
     },
     "art.second_crossing": {

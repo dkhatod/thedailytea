@@ -27,6 +27,7 @@ from .desk_more_count import restated_details
 from .desks import desk_page, has_still
 from .errors import FlowError
 from .findings import layout_findings
+from .form_compose import RecipePass
 from .form_marks import apply_form_marks
 from .form_render import render_form, will_render_form
 from .furniture import contents_pages, cover_holds_pairing, cover_page
@@ -333,6 +334,10 @@ def _compose_at(
         reserve_px=panel_reserve(style, plan, facts, tables, frame),
     )
     body = list(poured.pages)
+    recipe = RecipePass.start(plan, style, facts, built, tables, frame,
+                              _edition(plan, style), offset)
+    if recipe.body is not None and recipe.body.pages:
+        body = recipe.body.pages
     pages = _page_of(body)
     # A video lead's page is the cover (§8.0, the owner's decision of 16 November): the build
     # prints no watch page for it in the body, so the cover states the lead as the feature it
@@ -403,8 +408,11 @@ def _compose_at(
     front = [_furnished(style, plan, facts, tables, frame, page) for page in front]
     edition = _edition(plan, style)
     composed = page_plan(style, frame, [*front, *body], edition, ledger)
-    if candidate is not None:
-        composed = apply_form_marks(render_form(composed, plan, facts, style), plan.art, facts)
+    composed = recipe.stamp(composed, facts, style) or (
+        apply_form_marks(render_form(composed, plan, facts, style), plan.art, facts)
+        if candidate is not None
+        else composed
+    )
     composed = composed.model_copy(
         update={
             "printed_bodies": cut_trace.records(plan, facts, style, frame.frame_id, composed.pages)
@@ -418,6 +426,7 @@ def _compose_at(
         *layout_findings(built),
         *poured.crowns,
         *cover_findings,
+        *recipe.findings,
     ]
     # The Look's lead family shaped the cover chooser; the plan says so as a reason (§2.10).
     family = family_reason(style, plan, facts)

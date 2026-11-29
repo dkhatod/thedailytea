@@ -35,6 +35,7 @@ from .common import (
     Tone,
     TypePx,
 )
+from .form_recipe import FormRecipes
 from .form_route import FormIds, ValidatedFormRoutes
 
 #: The fields of an item a block may need (page kit §5, "Needs").
@@ -609,6 +610,8 @@ class Style(CuratedModel):
     #: The style's routes, in rule order. Separate from `pages.end.forms`, which
     #: names the end panel's band/stack/back shapes.
     form_routes: ValidatedFormRoutes = Field(default_factory=tuple)
+    #: Named page recipes. A route's `drawer` selects one; the composer reads no id.
+    form_recipes: FormRecipes = Field(default_factory=dict)
 
     def look(self, look_id: str) -> Look | None:
         """The Look with this id, or None when the style names none."""

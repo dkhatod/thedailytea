@@ -9,11 +9,13 @@ the style's token ids; this module owns the records and the closed vocabulary.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from typing import Annotated, Literal, Self
 
 from pydantic import AfterValidator, Field, RootModel, ValidationInfo, model_validator
 
 from .common import CODE, CuratedModel, JsonScalar, Px, Reason, Tone
+from .facts import Entry, ItemFacts
 from .shapes import Shape
 
 type FactPath = str
@@ -43,6 +45,8 @@ FACT_PATHS = frozenset(
         "body.statement",
         "facts.title",
         "facts.lead_colour",
+        "facts.kind",
+        "facts.picture",
     }
 )
 
@@ -67,6 +71,9 @@ FORM_REASON_CODES = frozenset(
         "art.one_authority",
         "art.second_monumental",
         "art.second_crossing",
+        "form.recipe_page",
+        "crop.gave_back",
+        "form.next_best_shape_after_photo",
     }
 )
 
@@ -108,7 +115,12 @@ class SlotBinding(CuratedModel):
 
 
 class RungSpec(CuratedModel):
-    """One band of the density ladder, as data the style owns."""
+    """One band of the density ladder, as data the style owns.
+
+    `min_entries` is the count of whatever the route says it counts: entries or
+    printed facts of its shape. The field keeps one name so every consumer reads
+    the same record; the route names the authority.
+    """
 
     min_entries: int = Field(ge=1)
     max_entries: int | None = Field(default=None, ge=1)
@@ -226,6 +238,16 @@ class FormRoute(CuratedModel):
     slots: tuple[SlotBinding, ...] = ()
     grammar: GrammarRefs
     body_source: Literal["feature_cut", "frame_body", "none"] = "none"
+    #: What the rungs count. An Anime band counts its entries; a Reading front
+    #: counts the printed article facts, because articles state no entries.
+    count_from: Literal["entries", "facts"] = "entries"
+    #: A recipe id from the style's `form_recipes`. Empty keeps the legacy drawer.
+    drawer: str | None = Field(default=None, pattern=CODE)
+    cut_role: Literal["lead", "featured", "none"] = "none"
+    page_owner: Literal["one_feature", "shared", "none"] = "shared"
+    #: The kicker decision the editor evaluates; a token names the reader word.
+    kicker_code: str | None = Field(default=None, pattern=CODE)
+    kicker_predicate: FormPredicate | None = None
 
 
 class RouteSelection(CuratedModel):
@@ -247,6 +269,10 @@ class RouteSelection(CuratedModel):
     slots: tuple[SlotBinding, ...]
     band_sort: tuple[FactPath, ...]
     floor_px: dict[str, Px]
+    count_from: Literal["entries", "facts"] = "entries"
+    drawer: str | None = Field(default=None, pattern=CODE)
+    cut_role: Literal["lead", "featured", "none"] = "none"
+    page_owner: Literal["one_feature", "shared", "none"] = "shared"
     reasons: tuple[Reason, ...] = Field(min_length=1)
 
     @model_validator(mode="after")
@@ -256,6 +282,49 @@ class RouteSelection(CuratedModel):
         if not {"route.selected", "route.rung"} <= emitted:
             raise ValueError("a selection states route.selected and route.rung")
         return self
+
+
+def resolve_fact(
+    path: str, items: Sequence[ItemFacts], entries: Sequence[Entry]
+) -> object:
+    """Resolve one allowlisted path against typed facts, never against a payload."""
+    if path not in FACT_PATHS:
+        raise FormRouteError("route.unknown_fact_path", {"path": path})
+    if path == "entries":
+        return list(entries)
+    if path == "shape":
+        return items[0].shape if items else None
+    root, _, field = path.partition(".")
+    if root == "entry":
+        return [getattr(entry, field, None) for entry in entries]
+    if root == "facts":
+        return getattr(items[0], field, None) if items else None
+    if root == "body":
+        return [getattr(block, field, None) for block in items[0].body] if items else []
+    return None
+
+
+def passes_predicate(predicate: FormPredicate, value: object) -> bool:
+    """One typed predicate evaluator, shared by the validator and the composer."""
+    values = value if isinstance(value, list) else [value]
+    if predicate.op == "present":
+        return bool(values) and all(one is not None for one in values)
+    if predicate.op == "absent":
+        return not values or all(one is None for one in values)
+    wanted = predicate.value
+    if predicate.op == "eq":
+        return any(one == wanted for one in values)
+    if predicate.op == "in":
+        return any(str(wanted) in str(one) for one in values if one is not None)
+    if predicate.op in ("gte", "lte"):
+        for one in values:
+            if (
+                isinstance(one, (int, float))
+                and isinstance(wanted, (int, float))
+                and (one >= wanted if predicate.op == "gte" else one <= wanted)
+            ):
+                return True
+    return False
 
 
 def form_routes_with_known_tokens(

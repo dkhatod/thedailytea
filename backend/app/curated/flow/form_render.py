@@ -18,6 +18,7 @@ from app.curated.contracts.form_route import FactPath, RouteSelection
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive, PrimitiveRef, TextLine
 from app.curated.contracts.style import Frame, Style
 
+from .form_compose import selected_recipe
 from .form_marks import compile_form_marks, validate_form_marks
 
 #: A line is measured conservatively: the plan is never allowed to overstate its width.
@@ -32,7 +33,13 @@ def will_render_form(
     style: Style,
     frame_id: str,
 ) -> bool:
-    """Whether this day's route will replace the composed pages with a drawn form."""
+    """Whether this day's route still uses the legacy whole-paper drawer.
+
+    A route with a recipe contributes page sources inside composition. It must not
+    reach this overwrite: More and the colophon were counted before it ran.
+    """
+    if selected_recipe(editorial, style, facts) is not None:
+        return False
     route = editorial.art.route
     if route is None or not any(
         form.route_id == route.route_id for form in editorial.art.forms

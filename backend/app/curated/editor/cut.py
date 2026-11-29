@@ -35,13 +35,12 @@ def body_words(item: ItemFacts, upto: int | None = None) -> int:
 
 
 def rule_for_role(rule: CutRule, role: Literal["featured", "lead"]) -> CutRule:
-    """This style's window for one role, in the shape `choose_cut` already reads."""
-    if role == "featured":
-        return rule
+    """This style's window for one role, read from the one typed window map."""
+    window = rule.windows[role]
     return rule.model_copy(
         update={
-            "min_printed_minutes": rule.lead_min_printed_minutes,
-            "max_printed_minutes": rule.lead_max_printed_minutes,
+            "min_printed_minutes": window.min_minutes,
+            "max_printed_minutes": window.max_minutes,
         }
     )
 

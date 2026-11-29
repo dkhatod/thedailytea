@@ -251,7 +251,10 @@ def _direction(
         ),
     )
 
-    predicate = FormPredicate(
+    # A route may state its kicker predicate and code. The editor still evaluates the
+    # predicate; a style token only names the reader word (`labels`). A route that
+    # states none keeps the Anime episode rule, so the frozen look is unchanged.
+    predicate = route.kicker_predicate or FormPredicate(
         path="entry.episode" if has_numeral else "entries", op="present"
     )
     chosen = passes_predicate(predicate, resolve_fact(predicate.path, items, entries))
@@ -263,11 +266,14 @@ def _direction(
         (cast(int, _field(entry, "episode")) for entry in entries if _field(entry, "episode")),
         0,
     )
-    code = (
-        vocabulary[(episode - 1) % len(vocabulary)]
-        if chosen and episode and vocabulary
-        else limit_code
-    )
+    if route.kicker_code is not None:
+        code = route.kicker_code if chosen else limit_code
+    else:
+        code = (
+            vocabulary[(episode - 1) % len(vocabulary)]
+            if chosen and episode and vocabulary
+            else limit_code
+        )
     kicker = KickerRule(vocabulary=vocabulary, predicate=predicate, code=code)
 
     has_art = any(getattr(entry, "picture", None) is not None for entry in entries) or any(
@@ -312,7 +318,12 @@ def _direction(
         ),
         _reason(
             "art.form_kicker",
-            {"code": code, "predicate": predicate.path, "episode": episode},
+            {
+                "code": code,
+                "predicate": predicate.path,
+                "episode": episode,
+                "value": _scalar(predicate.value),
+            },
         ),
     ]
     if not has_art:
@@ -328,6 +339,11 @@ def _direction(
         kicker=kicker,
         reasons=tuple(reasons),
     )
+
+
+def _scalar(value: object) -> str:
+    """A reason param is a scalar; absence is named, never left as `None`."""
+    return "none" if value is None else str(value)
 
 
 def _reason(code: str, params: dict[str, JsonScalar]) -> Reason:

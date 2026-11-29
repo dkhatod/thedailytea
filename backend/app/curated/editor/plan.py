@@ -510,7 +510,7 @@ def make_plan_set(
             entries,
             style=style,
             desk_ids=DESK_IDS,
-            desks={desk.desk_id for desk in base.desks},
+            desks={desk.desk_id for desk in base.desks if desk.item_ids},
         )
         for decision in decisions[1:]:
             alternate = make_plan(

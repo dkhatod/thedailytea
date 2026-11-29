@@ -159,11 +159,11 @@ def test_moving_a_rung_boundary_in_style_moves_the_choice() -> None:
 
 
 def test_a_day_with_no_route_keeps_todays_paper() -> None:
-    """A News article has no route, so style changes nothing but an empty art extension."""
+    """A desk the style does not route keeps its paper, art extension and all."""
     item = facts("i1", kind="article", title="A council votes on the library", minutes=10)
-    plain = make_plan(edition(item, source_desks={"src1": "news"}), cut_rule=HOUSE_RULE)
+    plain = make_plan(edition(item, source_desks={"src1": "local"}), cut_rule=HOUSE_RULE)
     styled = make_plan(
-        edition(item, source_desks={"src1": "news"}),
+        edition(item, source_desks={"src1": "local"}),
         cut_rule=HOUSE_RULE,
         style=load_style(),
     )

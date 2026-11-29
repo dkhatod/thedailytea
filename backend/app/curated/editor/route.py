@@ -16,11 +16,12 @@ from app.curated.contracts.facts import Entry, ItemFacts
 from app.curated.contracts.form_route import (
     FACT_PATHS,
     FORM_REASON_CODES,
-    FormPredicate,
     FormRoute,
     FormRouteError,
     RouteSelection,
     RungSpec,
+    passes_predicate,
+    resolve_fact,
 )
 from app.curated.contracts.style import Style
 
@@ -54,6 +55,33 @@ def validate_route(
         raise FormRouteError("route.unknown_desk", {"desk_id": route.desk_id})
     if route.head_block not in style.blocks:
         raise FormRouteError("route.unknown_head_block", {"head_block": route.head_block})
+    if route.drawer is not None:
+        recipe = style.form_recipes.get(route.drawer)
+        if recipe is None:
+            raise FormRouteError("route.unknown_recipe", {"drawer": route.drawer})
+        if recipe.recipe_id != route.drawer:
+            raise FormRouteError("route.unknown_recipe", {"drawer": route.drawer})
+        if route.page_owner != recipe.owner:
+            raise FormRouteError("route.recipe_owner_mismatch", {"drawer": route.drawer})
+        if route.count_from != "facts":
+            raise FormRouteError("route.recipe_needs_facts", {"drawer": route.drawer})
+    if (
+        route.kicker_predicate is not None
+        and route.kicker_predicate.path not in FACT_PATHS
+    ):
+        raise FormRouteError(
+            "route.unknown_fact_path", {"path": route.kicker_predicate.path}
+        )
+    if route.kicker_code is not None:
+        token = style.tokens.form.root.get(route.grammar.kicker_rule)
+        if token is None or route.kicker_code not in token.vocabulary:
+            raise FormRouteError(
+                "route.unknown_kicker_code", {"code": route.kicker_code}
+            )
+        if route.kicker_code not in token.labels:
+            raise FormRouteError(
+                "route.unknown_kicker_code", {"code": route.kicker_code}
+            )
     previous_max: int | None = None
     for rung in route.rungs:
         if rung.max_entries is not None and rung.max_entries < rung.min_entries:
@@ -75,49 +103,6 @@ def require_form_reasons(direction: ArtDirection) -> None:
         if missing:
             params: dict[str, JsonScalar] = {"route_id": form.route_id, "code": missing[0]}
             raise FormRouteError("route.reason_missing", params)
-
-
-def resolve_fact(
-    path: str, items: Sequence[ItemFacts], entries: Sequence[Entry]
-) -> object:
-    """Resolve one allowlisted path against typed facts, never against a payload."""
-    if path not in FACT_PATHS:
-        raise FormRouteError("route.unknown_fact_path", {"path": path})
-    if path == "entries":
-        return list(entries)
-    if path == "shape":
-        return items[0].shape if items else None
-    root, _, field = path.partition(".")
-    if root == "entry":
-        return [getattr(entry, field, None) for entry in entries]
-    if root == "facts":
-        return getattr(items[0], field, None) if items else None
-    if root == "body":
-        return [getattr(block, field, None) for block in items[0].body] if items else []
-    return None
-
-
-def passes_predicate(predicate: FormPredicate, value: object) -> bool:
-    """One typed predicate evaluator, shared by route selection and the kicker rule."""
-    values = value if isinstance(value, list) else [value]
-    if predicate.op == "present":
-        return bool(values) and all(one is not None for one in values)
-    if predicate.op == "absent":
-        return not values or all(one is None for one in values)
-    wanted = predicate.value
-    if predicate.op == "eq":
-        return any(one == wanted for one in values)
-    if predicate.op == "in":
-        return any(str(wanted) in str(one) for one in values if one is not None)
-    if predicate.op in ("gte", "lte"):
-        for one in values:
-            if (
-                isinstance(one, (int, float))
-                and isinstance(wanted, (int, float))
-                and (one >= wanted if predicate.op == "gte" else one <= wanted)
-            ):
-                return True
-    return False
 
 
 @dataclass(frozen=True)
@@ -148,9 +133,9 @@ def select_routes(
     for route in style.form_routes:
         validate_route(route, style, desk_ids)
     occupied = set(desks) if desks is not None else None
-    count = len(entries)
     found: list[RouteDecision] = []
     for route in style.form_routes:
+        count = _count(route, items, entries)
         if occupied is not None and route.desk_id not in occupied:
             continue
         if not any(item.shape == route.shape for item in items):
@@ -168,6 +153,15 @@ def select_routes(
             found.append(RouteDecision(route, index, _selection(route, rung, index, count)))
             break
     return tuple(found)
+
+
+def _count(
+    route: FormRoute, items: Sequence[ItemFacts], entries: Sequence[Entry]
+) -> int:
+    """The band count from the authority the route names, never from both."""
+    if route.count_from == "entries":
+        return len(entries)
+    return sum(1 for item in items if item.shape == route.shape)
 
 
 def fallback_reason(
@@ -210,6 +204,7 @@ def _selection(
                 "shape": str(route.shape),
                 "head_block": route.head_block,
                 "entries": count,
+                "count_from": route.count_from,
             },
         ),
         Reason(
@@ -222,6 +217,7 @@ def _selection(
                 "min": rung.min_entries,
                 "band_floor": rung.floor_px.get("band", 0),
                 "sort": ",".join(rung.band_sort),
+                "count_from": route.count_from,
             },
         ),
     )
@@ -238,5 +234,9 @@ def _selection(
         slots=route.slots,
         band_sort=rung.band_sort,
         floor_px=rung.floor_px,
+        count_from=route.count_from,
+        drawer=route.drawer,
+        cut_role=route.cut_role,
+        page_owner=route.page_owner,
         reasons=reasons,
     )

@@ -19,6 +19,13 @@ from .facts import BodyBlock
 from .minutes import LedgerNumber
 
 
+class CutWindow(CuratedModel):
+    """One role's typed window from the one style-owned cut rule."""
+
+    min_minutes: int = Field(ge=1)
+    max_minutes: int = Field(ge=1)
+
+
 class CutRule(CuratedModel):
     """The style's cut thresholds, in minutes. `medium_max_minutes` is inclusive."""
 
@@ -43,6 +50,24 @@ class CutRule(CuratedModel):
         if self.lead_max_printed_minutes >= self.medium_max_minutes:
             raise ValueError("a lead cut must be shorter than a medium")
         return self
+
+    @property
+    def windows(self) -> dict[str, CutWindow]:
+        """The two roles as typed data, derived from this one rule.
+
+        The fields stay flat for the stored style and every existing caller. A new
+        role is one key here, not a second source of the same numbers.
+        """
+        return {
+            "featured": CutWindow(
+                min_minutes=self.min_printed_minutes,
+                max_minutes=self.max_printed_minutes,
+            ),
+            "lead": CutWindow(
+                min_minutes=self.lead_min_printed_minutes,
+                max_minutes=self.lead_max_printed_minutes,
+            ),
+        }
 
 
 #: The house thresholds, for callers that do not carry a style (tests and probes).

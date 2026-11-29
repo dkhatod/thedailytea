@@ -122,7 +122,7 @@ def build_direction(
             entries,
             style=style,
             desk_ids=DESK_IDS,
-            desks={desk.desk_id for desk in plan.desks},
+            desks={desk.desk_id for desk in plan.desks if desk.item_ids},
         )
         decision = (
             route_override
