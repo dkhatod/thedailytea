@@ -10,14 +10,15 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from app.curated.editor import desk_plan, edit, select
+from app.curated.contracts.body_cut import HOUSE_RULE
+from app.curated.editor import desk_plan, select
 from app.curated.editor.signals import score
 from app.curated.editor.types import Placement
 from app.curated.flow import sections
 from app.curated.flow.pieces import src_key
 from app.curated.flow.section_types import Built
 from app.curated.styles import load_style
-from tests.curated_editor_fixtures import edition, facts
+from tests.curated_editor_fixtures import edit, edition, facts
 
 
 def test_a_card_of_an_already_drawn_picture_opens_nothing() -> None:
@@ -45,7 +46,7 @@ def test_a_penalty_keeps_a_feature_s_net_below_zero() -> None:
     item = facts("f", minutes=8)
     cut = edition(item)
     points, _ = score(item, cut, remaining=60)
-    placement = select.select(cut, penalties={"f": 50})[0]
+    placement = select.select(cut, penalties={"f": 50}, cut_rule=HOUSE_RULE)[0]
     assert placement.weight == 0
     assert placement.net_weight == points - 50
 

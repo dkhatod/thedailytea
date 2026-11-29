@@ -1,0 +1,1390 @@
+{
+  "provenance": {
+    "source_path": "harness-local/corpus/measured/live-2026-11-16.json",
+    "source_sha256": "933f75d1ae6191175c1df7578764e944b11904a861c18257d375d97710950925",
+    "captured_at": "2026-11-16",
+    "selector": "the real 16-minute cut twin and the real 14-minute item used for the derived 15-minute boundary",
+    "derived": {
+      "14_to_15": "the 14-minute item is copied verbatim; only length.value is set to 15 in the test; no body text changes"
+    },
+    "item_ids": [
+      "555249f7-8187-4e90-a7a2-b1a82504b525",
+      "b1bc556f-d51a-4452-b99a-673c50b1f5aa"
+    ]
+  },
+  "items": [
+    {
+      "item_id": "555249f7-8187-4e90-a7a2-b1a82504b525",
+      "version_id": "2e9ad66b-0a39-40a9-ba77-c37e121ea2e7",
+      "plugin": "rss",
+      "source": "hnrss",
+      "kind": "article",
+      "title": "Old Bitly links are being hijacked",
+      "url": "https://ransomnews.com/burger-king-tweet-bitly-link-hijack-2026/",
+      "published_at": "2026-11-15T22:11:43+00:00",
+      "facts": {
+        "creator": "hspeiser",
+        "duration_s": null,
+        "picture_url": "https://ransomnews.com/wp-content/uploads/2026/04/ransomnews-research-team-avatar.png",
+        "picture_px": [
+          1024,
+          1024
+        ],
+        "has_body": true,
+        "picture_blocks": 4
+      },
+      "payload": {
+        "url": "https://ransomnews.com/burger-king-tweet-bitly-link-hijack-2026/",
+        "body": [
+          {
+            "alt": "Ransomnews Research Team",
+            "url": "https://ransomnews.com/wp-content/uploads/2026/04/ransomnews-research-team-avatar.png",
+            "kind": "image"
+          },
+          {
+            "alt": "A 2011 Burger King tweet now links to a list of Nazi camps: illustration of a short link splitting between a crossed-out 2011 box and a lit 2026 box",
+            "url": "https://ransomnews.com/wp-content/uploads/2026/11/burger-king-tweet-bitly-link-hijack-2026-cover-1024x576.png",
+            "kind": "image",
+            "width": 1024,
+            "height": 576,
+            "sharpness": 0.897491,
+            "contrast": 0.639492,
+            "focus_x": 0.381669,
+            "focus_y": 0.443582,
+            "ink": 0.635357,
+            "flat": 0.611429,
+            "edge": 0.071205,
+            "tone_l": 0.0,
+            "tone_a": -128.0,
+            "tone_b": 128.0,
+            "tone_confidence": 0.623125,
+            "top_luma": 0.004679,
+            "top_ink": 0.754107,
+            "bar_top": 0.258929,
+            "bar_bottom": 0.0625,
+            "bar_left": 0.045,
+            "bar_right": 0.055,
+            "content_x0": 0.045,
+            "content_y0": 0.258929,
+            "content_x1": 0.945,
+            "content_y1": 0.741071
+          },
+          {
+            "kind": "paragraph",
+            "text": "Update, 15 November, 23:40 UTC: CNN reports redirected Bitly links in old posts from Bill Gates, Justin Trudeau, Mike Pence, the FBI and the US Department of Defense as well. Our third check of the Trump links, at 23:35 UTC, found nothing new: 49 links re-created years after their tweets still work.",
+            "links": [
+              {
+                "at": 32,
+                "href": "https://edition.cnn.com/2026/11/15/business/political-and-corporate-x-posts-have-links-redirecting-to-vulgar-racist-or-random-websites",
+                "text": "CNN reports",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "Update, 15 November, 22:30 UTC: Bitly has confirmed the problem. In a post on X at 19:13 UTC it said it had identified an issue that “allowed bad actors to repurpose certain old, inactive links” and send people to unrelated content. Bitly said it has suspended the accounts involved and is disabling the affected links. It added that its Trust and Safety team is working on protections against similar misuse."
+          },
+          {
+            "kind": "paragraph",
+            "text": "Update, 15 November, 19:30 UTC: The Burger King and McDonald’s links no longer redirect. Both were still working at 15:05 UTC and returned Bitly’s “Link Deactivated” page by 19:22 UTC. The same has happened to the two extra Trump links we verified and to six of the seven links in our sample that pointed somewhere new. The seventh now shows a Bitly warning that the account that created it has been suspended. The 49 re-created links that look like the originals still work."
+          },
+          {
+            "kind": "paragraph",
+            "text": "Burger King’s X account was not hacked. A Bitly short link in a tweet the chain posted on 24 July 2011 was registered again by someone else on 15 November 2026 and pointed at Wikipedia’s list of Nazi concentration camps. The tweet was advertising a restaurant locator. A post quoting it passed 2 million views within hours, and Burger King’s original has since become unavailable."
+          },
+          {
+            "kind": "paragraph",
+            "text": "It was not the only one. Eighteen minutes earlier a Bitly link in a McDonald’s tweet from 7 June 2011 was registered the same way and pointed at Wikipedia’s article on the September 11 attacks. Ransomnews also checked 97 Bitly links in Donald Trump’s tweets from 2009 to 2013, taken from a public archive. Bitly’s own link pages show that 56 were created after the tweets they sit in, and a 57th is blocked by Bitly as malicious or spam. Four were registered on 15 November. Two more, created in January 2024 and January 2025, point at domains that copy the names of crypto services."
+          },
+          {
+            "kind": "heading",
+            "text": "In brief",
+            "level": 3
+          },
+          {
+            "kind": "list",
+            "items": [
+              "Burger King posted the tweet on 24 July 2011 with the short link bit[.]ly/19BFiM. Bitly’s information page for that link gives a creation time of 05:32 UTC on 15 November 2026 and a destination on Wikipedia.",
+              "A link in a McDonald’s tweet from 7 June 2011, bit[.]ly/mLWJO0, was created again at 05:14 UTC the same morning, 18 minutes before Burger King’s. It opens Wikipedia’s article on the September 11 attacks. Both tweets have since become unavailable.",
+              "Nobody posted from either company’s account. The links changed hands on Bitly’s side, so the old tweets send readers wherever the new owners choose.",
+              "Of 97 Bitly links in Donald Trump’s tweets from 2009 to 2013, 40 are still the original. Another 49 were created again later but lead where the tweets suggest, 48 of them in a 17-minute run on 26 May 2023. Seven lead somewhere else and one is blocked by Bitly.",
+              "Four of those seven were registered on 15 November 2026 between 07:49 and 09:57 UTC. They open a Roblox profile, a YouTube video (twice) and a Wikipedia article about Trump and Jeffrey Epstein.",
+              "One Trump tweet from April 2011 carries three links to videos of his children. All three have been replaced.",
+              "Bitly’s help pages say the ending of a bit.ly link cannot be reused, even after the account behind it is deleted. In February 2025 it was reported to have fixed a bug that allowed this.",
+              "We found no public statement from Bitly, Burger King or McDonald’s by 14:30 UTC on 15 November.",
+              "By 19:22 UTC both links returned Bitly’s “Link Deactivated” page. None of the seven Trump links that pointed somewhere new redirects any more.",
+              "Bitly confirmed the issue on X at 19:13 UTC. It said it has suspended the accounts involved and is disabling the affected links.",
+              "CNN reported the same evening that old posts from Bill Gates, Justin Trudeau, Mike Pence, the FBI and the US Department of Defense were affected too. We have not checked those links ourselves."
+            ],
+            "ordered": false
+          },
+          {
+            "kind": "heading",
+            "text": "Was Burger King hacked?",
+            "level": 2
+          },
+          {
+            "kind": "paragraph",
+            "text": "No. Nothing was posted from Burger King’s account and nothing suggests anyone got into it. The tweet is 15 years old and reads as it always did, pointing followers to “our handy restaurant locator” through a Bitly link. What changed is where that link goes. As with the Microsoft 365 outage three days earlier, the first question people asked was whether it was an attack on the company, and the answer is the same.",
+            "links": [
+              {
+                "at": 270,
+                "href": "https://ransomnews.com/microsoft-365-outage-cyberattack-november-2026/",
+                "text": "Microsoft 365 outage",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "Bitly keeps a public information page for every short link. Add a plus sign to the end of the address and it shows where the link points and when it was created. For bit[.]ly/19BFiM that page gives the destination as Wikipedia’s “List of Nazi concentration camps” and the creation time as 15 November 2026, 05:32 UTC. A link printed in a tweet from 2011 can only carry a 2026 creation date if the same ending was issued a second time."
+          },
+          {
+            "kind": "paragraph",
+            "text": "We tested the method on links nobody disputes. A link whose creator says he made it in 2009 shows a 2009 creation date. A custom link tweeted by a YouTube channel on 21 June 2017 shows 20 June 2017. Among the Trump links that are still original, 32 of 40 were created on the day of the tweet or the day before."
+          },
+          {
+            "alt": "Screenshot of an X post quoting Burger King's 24 July 2011 tweet about a restaurant locator, with the link preview showing Wikipedia's list of Nazi concentration camps",
+            "url": "https://ransomnews.com/wp-content/uploads/2026/11/burger-king-2011-tweet-quoted-15-november-2026.png",
+            "kind": "image",
+            "width": 600,
+            "height": 523
+          },
+          {
+            "kind": "paragraph",
+            "text": "The post that spread it came from an X user at 06:51 UTC, 79 minutes after the link was created, and had 2.2 million views by early afternoon."
+          },
+          {
+            "kind": "paragraph",
+            "text": "By 13:45 UTC the Burger King post inside it was showing as unavailable. We do not know whether Burger King removed it or X did. The short link was still redirecting to Wikipedia at 13:47 UTC."
+          },
+          {
+            "kind": "heading",
+            "text": "Was McDonald’s hacked?",
+            "level": 2
+          },
+          {
+            "kind": "paragraph",
+            "text": "No. Its link was changed 18 minutes before Burger King’s. On 7 June 2011 McDonald’s tweeted a Bitly link to something its team in Sweden had done. Bitly’s information page for bit[.]ly/mLWJO0 shows the link was created at 05:14 UTC on 15 November 2026, and it redirects to Wikipedia’s article on the September 11 attacks. The tweet was returning a not-found error when we checked at 14:20 UTC."
+          },
+          {
+            "kind": "paragraph",
+            "text": "The two changes are close in time and alike in style. The X user Alex Greenland, who spotted both timestamps, thinks one person or group is probably behind them. Nothing we have seen proves that."
+          },
+          {
+            "kind": "heading",
+            "text": "How does an old Bitly link get hijacked?",
+            "level": 2
+          },
+          {
+            "kind": "paragraph",
+            "text": "Someone registers its ending again. The part of a Bitly link after the slash is called the back-half. Bitly generates one at random, or the user types a custom one. If an old link stops existing and its back-half can be claimed, whoever claims it decides where every tweet, email, PDF and printed QR code carrying that link now leads. No password is stolen and no account is touched, so the brand that posted the link sees nothing wrong."
+          },
+          {
+            "kind": "paragraph",
+            "text": "Bitly says this cannot happen. Its help page on deleted accounts states that bit.ly links keep working and that their back-halves “cannot be re-used”, whether they were generated or custom. A separate page says Bitly deletes accounts that have been inactive for three years. The creation dates we collected do not fit the first statement. Back-halves that appear in tweets from 2009 to 2012 belong to links created between 2023 and today.",
+            "links": [
+              {
+                "at": 35,
+                "href": "https://support.bitly.com/hc/en-us/articles/360059651871-What-happens-to-my-personal-information-links-and-QR-Codes-after-my-account-is-deleted",
+                "text": "help page on deleted accounts",
+                "standalone": false
+              },
+              {
+                "at": 190,
+                "href": "https://support.bitly.com/hc/en-us/articles/29064794898189-Why-would-my-Bitly-account-be-deleted",
+                "text": "A separate page",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "It has happened before. In February 2025 Disruptionist reported that memecoin promoters had taken over Bitly links in 2013 posts by Donald Trump and Melania Trump and pointed them at token listings. According to that report, a bug let people claim a back-half once the original link or its account had been deleted or deactivated, and Bitly fixed it and switched off the hijacked links. Links created on 15 November 2026 show the same thing is possible now.",
+            "links": [
+              {
+                "at": 41,
+                "href": "https://www.disruptionist.com/p/crypto-scammers-hacked-trumps-tweets-via-bug",
+                "text": "Disruptionist reported",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "The X user Damin Toell identified it as link hijacking at 07:25 UTC and noted that old Trump posts were affected too."
+          },
+          {
+            "kind": "paragraph",
+            "text": "At 09:18 UTC another user described the method in a post that has been viewed more than 46,000 times. Three more Trump links were registered in the 40 minutes that followed."
+          },
+          {
+            "kind": "paragraph",
+            "text": "Free tool"
+          },
+          {
+            "kind": "paragraph",
+            "text": "How does your own site score?"
+          },
+          {
+            "kind": "paragraph",
+            "text": "Run the same forty passive checks against your own domain: TLS and certificates, security headers, SPF and DMARC, cookies before consent, and what your stack quietly reveals. A grade out of 100 in about fifteen seconds."
+          },
+          {
+            "kind": "paragraph",
+            "text": "No signup. Nothing installed. We only request what your site already serves publicly."
+          },
+          {
+            "kind": "heading",
+            "text": "How many old links have been replaced?",
+            "level": 2
+          },
+          {
+            "kind": "paragraph",
+            "text": "More than half of the ones we tested. We took every tweet Donald Trump’s account posted from 2009 to 2016 from the Trump Twitter Archive data set on GitHub, left out retweets and extracted the bit.ly links. That gave 97 different links, first used between 2009 and 2013, with 61 of them from 2011. We chose this account because its old posts were named in the reports of 15 November and in the 2025 case, and because a full public archive exists. For each link we recorded where it redirects and the creation date on Bitly’s information page, at about 13:45 UTC on 15 November 2026.",
+            "links": [
+              {
+                "at": 115,
+                "href": "https://github.com/bpb27/trump_tweet_data_archive",
+                "text": "Trump Twitter Archive data set",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "Forty links are untouched. Forty-nine were created again later and lead to addresses that fit the tweets: mostly videos on Trump’s YouTube channel, plus pages at CNBC, CNN and the Wall Street Journal. Forty-eight of those were created between 14:55 and 15:12 UTC on 26 May 2023, roughly one every 20 seconds. We do not know who did that. It looks like a repair job by someone who knew where each link used to go, and it means those back-halves were free to claim by May 2023."
+          },
+          {
+            "kind": "paragraph",
+            "text": "That leaves eight links that now lead somewhere their tweets never pointed."
+          },
+          {
+            "kind": "heading",
+            "text": "One tweet, three replaced links",
+            "level": 3
+          },
+          {
+            "kind": "paragraph",
+            "text": "On 25 April 2011 the account posted three Bitly links to “The Next Generation” videos of Donald Trump Jr., Ivanka Trump and Eric Trump. The first now leads to worldlibertyfinancial-ai[.]com, a domain that borrows the name of World Liberty Financial, the Trump family’s crypto venture. The third leads to dappradars[.]website, one letter away from the crypto analytics site DappRadar, at a path named “eligibility/check”. Bitly blocks the second with a notice that it was “flagged as redirecting to malicious or spam content”."
+          },
+          {
+            "kind": "paragraph",
+            "text": "WHOIS records from WhoisXML API show both domains were registered afresh after the links were created. The current registration of dappradars[.]website began at 02:56 UTC on 15 November 2026, through Hostinger, although the Bitly link that points there was created in January 2024. The domain now forwards to a YouTube video. The current registration of worldlibertyfinancial-ai[.]com dates from 11 April 2026, through Namecheap, almost 15 months after the link was created, and its HTTPS certificate failed verification when we checked. We have not seen what either domain served when the links were first made.",
+            "links": [
+              {
+                "at": 19,
+                "href": "https://www.whoisxmlapi.com/",
+                "text": "WhoisXML API",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "A replaced link can be replaced again. When the domain behind it lapses, the next buyer inherits whatever traffic the old tweet still sends."
+          },
+          {
+            "kind": "heading",
+            "text": "More Trump links outside our 97",
+            "level": 3
+          },
+          {
+            "kind": "paragraph",
+            "text": "X users found replaced Bitly links in Trump tweets from 2012 and 2013 that the archive stores only as t.co addresses. We checked two. The link in a tweet of 10 January 2013 was created at 23:52 UTC on 14 November 2026 and opens a page on Steam. The link in a tweet of 10 September 2012 was created at 01:04 UTC on 15 November and opens a YouTube video. Late on 14 November is the earliest change in this wave that we have seen."
+          },
+          {
+            "kind": "heading",
+            "text": "Which re-created links still work?",
+            "level": 3
+          },
+          {
+            "kind": "paragraph",
+            "text": "We ran the same check on the 97 Trump links twice more, at 19:25 and 23:35 UTC on 15 November. The seven links that pointed somewhere new no longer redirect. The other 49 links created years after their tweets still do: 48 were made within 17 minutes of each other on 26 May 2023 and one in February 2025. They point to what look like the original pages, mostly YouTube videos and news articles. We do not know who re-created them or why. The 40 original links work as before."
+          },
+          {
+            "kind": "heading",
+            "text": "How we counted",
+            "level": 3
+          },
+          {
+            "kind": "paragraph",
+            "text": "We used the archive’s condensed yearly files for 2009 to 2016 and found bit.ly links only in tweets up to 2013. From late 2011 Twitter wrapped links in its own t.co shortener, and the archive stores most later links in that form (1,218 of them in 2012), so Bitly links behind those are not among our 97. A link counts as created again when Bitly’s information page shows a creation date more than 30 days after the first tweet that used it. In practice the gap was at least 11 years in every case. Destinations were read from the redirect header without opening the pages. The count covers one account and one link shortener. It shows that these links were claimed. How many of Bitly’s older links can be claimed is something only Bitly can answer. Domain registration data is from WhoisXML API."
+          },
+          {
+            "kind": "heading",
+            "text": "Who else was affected?",
+            "level": 2
+          },
+          {
+            "kind": "paragraph",
+            "text": "CNN reported on the evening of 15 November that old posts from Bill Gates, Justin Trudeau, Mike Pence, the FBI and the US Department of Defense carried redirected Bitly links too, along with a 2013 post from McDonald’s Indonesia account. It counted at least a dozen in Trump’s posts, in a wave that appears limited to posts from 2009 to 2014. Burger King told CNN it had nothing to do with the redirects.",
+            "links": [
+              {
+                "at": 0,
+                "href": "https://edition.cnn.com/2026/11/15/business/political-and-corporate-x-posts-have-links-redirecting-to-vulgar-racist-or-random-websites",
+                "text": "CNN reported",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "We have not checked those links ourselves. Bitly was already disabling affected links when they were reported, and a disabled link no longer shows when it was created. The accounts we verified directly are Burger King, McDonald’s and Donald Trump."
+          },
+          {
+            "kind": "heading",
+            "text": "What happened on 15 November 2026?",
+            "level": 2
+          },
+          {
+            "kind": "paragraph",
+            "text": "The first change we found came late on 14 November. The McDonald’s and Burger King links followed at 05:14 and 05:32 UTC the next morning. All times below are UTC and on 15 November unless stated."
+          },
+          {
+            "kind": "list",
+            "items": [
+              "Saturday 14 November: the earliest change we found",
+              "23:52 Link takenA link in a 2013 Trump tweet is registered and pointed at a page on Steam, the earliest change we found.",
+              "Sunday 15 November, morning: the brand links are taken",
+              "01:04 Link takenA link in a 2012 Trump tweet is registered and pointed at a YouTube video.",
+              "02:56 Domaindappradars[.]website, the target of a Trump link replaced in 2024, is registered afresh.",
+              "05:14 Link takenThe back-half in McDonald’s 2011 tweet is registered and pointed at Wikipedia.",
+              "05:32 Link takenThe back-half in Burger King’s 2011 tweet is registered and pointed at Wikipedia.",
+              "06:51 XAn X user quotes the Burger King tweet. The post goes on to pass 2 million views.",
+              "07:25 XAnother user identifies it as link hijacking and says old Trump posts are affected.",
+              "07:49 Link takenA link in a 2009 Trump tweet is registered and pointed at a Roblox profile.",
+              "09:18 XA user describes the method in public.",
+              "09:36 to 09:57 Links takenThree links in 2010 Trump tweets are registered.",
+              "Sunday 15 November, afternoon and evening: Bitly responds",
+              "13:45 Burger KingBurger King’s post shows as unavailable. Its link still redirects to Wikipedia.",
+              "14:20 McDonald’sMcDonald’s post returns a not-found error. Its link still redirects to Wikipedia too.",
+              "15:05 Our checkBoth links still redirect to Wikipedia.",
+              "19:13 BitlyBitly says on X that an issue let old, inactive links be repurposed, that it has suspended the accounts involved and that it is disabling the affected links.Why it matters: this is the first confirmation from Bitly that old links could be taken over.",
+              "19:22 Our checkBoth links return Bitly’s “Link Deactivated” page. So do six of the seven Trump links in our sample that pointed somewhere new and the two we verified outside it. The seventh shows a warning that the account that created it has been suspended.",
+              "21:10 CNNCNN reports redirected links in old posts from Bill Gates, Justin Trudeau, Mike Pence, the FBI and the US Department of Defense.",
+              "23:35 Our checkOur third check finds no further change. Forty-nine re-created links in the Trump sample still redirect.",
+              "Status NowThe Burger King and McDonald’s links no longer redirect, and neither do the Trump links that pointed somewhere new. Forty-nine re-created links in the Trump sample still work. Bitly has not said how many links were taken. Checked at 23:35 UTC on 15 November."
+            ],
+            "ordered": true
+          },
+          {
+            "kind": "heading",
+            "text": "Why does a joke link matter?",
+            "level": 2
+          },
+          {
+            "kind": "paragraph",
+            "text": "Because the same move works for fraud. The examples from 15 November are pranks: a Wikipedia page, a game profile, a video. The 2025 wave pushed memecoins, and two of the Trump links in our table lead to domains named after crypto services. A link inside an old post from a verified brand, a bank, a ministry or a news outlet carries that account’s credibility, and X shows the post exactly as it was written. Readers have no reason to doubt it."
+          },
+          {
+            "kind": "paragraph",
+            "text": "The exposure is wider than X. The same short links sit in old emails, PDFs, slide decks, printed QR codes and help pages. Security researchers file this under broken link hijacking: a link outlives the thing it pointed to, and someone else moves in.",
+            "links": [
+              {
+                "at": 159,
+                "href": "https://www.acunetix.com/blog/web-security-zone/broken-link-hijacking/",
+                "text": "broken link hijacking",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "heading",
+            "text": "What should brands and readers do?",
+            "level": 2
+          },
+          {
+            "kind": "paragraph",
+            "text": "Any organisation that posted short links years ago should assume some of them are no longer its own."
+          },
+          {
+            "kind": "list",
+            "items": [
+              "List the short links in your old posts. Export your post archive from each platform and pull out every bit.ly address.",
+              "Check each one. Add a plus sign to the link and compare Bitly’s creation date with the date of your post. A later date means the link is no longer yours.",
+              "Remove what you cannot fix. Delete posts whose links were replaced or no longer resolve, and report replaced links to Bitly.",
+              "Use a short domain you own for new links, so nobody else can issue the same address."
+            ],
+            "ordered": false
+          },
+          {
+            "kind": "paragraph",
+            "text": "For everyone else, the checks take a few seconds."
+          },
+          {
+            "kind": "list",
+            "items": [
+              "Do not trust a link because the post is old or the account is verified. The account owner may have no control over where it goes.",
+              "Preview before you click. Adding a plus sign to a bit.ly link shows the destination without visiting it.",
+              "Be most careful with pages that ask you to sign in or connect a crypto wallet."
+            ],
+            "ordered": false
+          },
+          {
+            "kind": "heading",
+            "text": "What happens next?",
+            "level": 2
+          },
+          {
+            "kind": "paragraph",
+            "text": "Bitly has to say whether old back-halves can still be claimed and what it will do about the ones already taken. We found no public statement from Bitly, Burger King or McDonald’s by 14:30 UTC on 15 November. Later that day the links that pointed somewhere new were deactivated, and 49 others created years after their tweets were left working. Bitly confirmed the issue on X at 19:13 UTC and said it was still disabling affected links. Its statement does not say how many links were taken or how. Checks like this one are what our breach verification desk is for, and we will update this article when either company responds or the numbers move.",
+            "links": [
+              {
+                "at": 531,
+                "href": "https://ransomnews.com/breach-verification/",
+                "text": "breach verification desk",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "heading",
+            "text": "Frequently asked questions",
+            "level": 2
+          },
+          {
+            "kind": "paragraph",
+            "text": "Was Burger King hacked in November 2026?"
+          },
+          {
+            "kind": "paragraph",
+            "text": "No. Nothing was posted from Burger King’s X account. A Bitly short link in a tweet from 24 July 2011 was registered again by someone else on 15 November 2026, so the old tweet began sending readers to a different page."
+          },
+          {
+            "kind": "paragraph",
+            "text": "Was McDonald’s hacked?"
+          },
+          {
+            "kind": "paragraph",
+            "text": "No. A Bitly link in a McDonald’s tweet from 7 June 2011 was registered again at 05:14 UTC on 15 November 2026 and pointed at Wikipedia’s article on the September 11 attacks. Nothing was posted from the McDonald’s account."
+          },
+          {
+            "kind": "paragraph",
+            "text": "Why did a Burger King tweet link to a list of Nazi concentration camps?"
+          },
+          {
+            "kind": "paragraph",
+            "text": "The tweet’s Bitly link, bit[.]ly/19BFiM, originally advertised a restaurant locator. Bitly’s information page shows the link was created again at 05:32 UTC on 15 November 2026 with a Wikipedia article as its destination. Burger King did not choose that destination."
+          },
+          {
+            "kind": "paragraph",
+            "text": "What is Bitly link hijacking?"
+          },
+          {
+            "kind": "paragraph",
+            "text": "It is when someone registers the ending of an old Bitly link that no longer exists and points it at a page of their choice. Every old post, email or document that carries the link then leads to the new destination. No account is broken into."
+          },
+          {
+            "kind": "paragraph",
+            "text": "How can I tell whether a Bitly link has been replaced?"
+          },
+          {
+            "kind": "paragraph",
+            "text": "Add a plus sign to the end of the link. Bitly shows the destination and the date the link was created. If the creation date is later than the post or document the link appears in, the link is not the original."
+          },
+          {
+            "kind": "paragraph",
+            "text": "Were Donald Trump’s old tweets hacked?"
+          },
+          {
+            "kind": "paragraph",
+            "text": "No. Ransomnews checked 97 Bitly links in tweets from 2009 to 2013. Fifty-six were created again after the tweets were posted and one is blocked by Bitly. Seven of them lead to destinations unrelated to the tweets, including two domains that copy the names of crypto services."
+          },
+          {
+            "kind": "paragraph",
+            "text": "Has Bitly fixed the problem?"
+          },
+          {
+            "kind": "paragraph",
+            "text": "A fix was reported in February 2025 after links in Trump posts were pointed at memecoin pages. Links created on 15 November 2026 show that old endings can be claimed now. Bitly had made no public statement that we could find by 14:30 UTC that day. It confirmed the issue on X at 19:13 UTC and said it was disabling the affected links. It added that its Trust and Safety team is working on protections against similar misuse."
+          },
+          {
+            "kind": "paragraph",
+            "text": "Who else was affected by the Bitly link hijacking?"
+          },
+          {
+            "kind": "paragraph",
+            "text": "CNN reported redirected Bitly links in old posts from Bill Gates, Justin Trudeau, Mike Pence, the FBI and the US Department of Defense, as well as Burger King, McDonald’s and Donald Trump. Ransomnews verified the Burger King, McDonald’s and Trump links directly."
+          },
+          {
+            "kind": "paragraph",
+            "text": "Are the hijacked Bitly links still active?"
+          },
+          {
+            "kind": "paragraph",
+            "text": "The ones we tracked are not. By 19:22 UTC on 15 November 2026 the Burger King and McDonald’s links, and the Trump links that pointed somewhere new, returned Bitly’s “Link Deactivated” page. Bitly said it was still disabling affected links, so check any old short link before you trust it."
+          },
+          {
+            "kind": "heading",
+            "text": "Sources and further reading",
+            "level": 2
+          },
+          {
+            "kind": "list",
+            "items": [
+              "Bitly Help Center: what happens to links after an account is deleted",
+              "Bitly Help Center: why an account would be deleted",
+              "Disruptionist: Crypto scammers hacked Trump’s tweets via a bug (3 February 2025)",
+              "Trump Twitter Archive data set on GitHub",
+              "X post quoting the Burger King tweet (15 November 2026)",
+              "X post by Damin Toell on the hijacked links (15 November 2026)",
+              "X post by Alex Greenland on the McDonald’s and Burger King timestamps (15 November 2026)",
+              "Acunetix: What is broken link hijacking",
+              "Bitly statement on X (15 November 2026)",
+              "CNN: Trump, McDonald’s and Burger King among targets of past X posts that contain redirected website links (15 November 2026)",
+              "Domain registration records: WhoisXML API.",
+              "Related reading on Ransomnews: Microsoft 365 outage: was it a cyberattack?"
+            ],
+            "links": [
+              {
+                "at": 0,
+                "href": "https://support.bitly.com/hc/en-us/articles/360059651871-What-happens-to-my-personal-information-links-and-QR-Codes-after-my-account-is-deleted",
+                "text": "Bitly Help Center: what happens to links after an account is deleted",
+                "standalone": true
+              },
+              {
+                "at": 0,
+                "href": "https://support.bitly.com/hc/en-us/articles/29064794898189-Why-would-my-Bitly-account-be-deleted",
+                "text": "Bitly Help Center: why an account would be deleted",
+                "standalone": true
+              },
+              {
+                "at": 0,
+                "href": "https://www.disruptionist.com/p/crypto-scammers-hacked-trumps-tweets-via-bug",
+                "text": "Disruptionist: Crypto scammers hacked Trump’s tweets via a bug (3 February 2025)",
+                "standalone": true
+              },
+              {
+                "at": 0,
+                "href": "https://github.com/bpb27/trump_tweet_data_archive",
+                "text": "Trump Twitter Archive data set on GitHub",
+                "standalone": true
+              },
+              {
+                "at": 0,
+                "href": "https://twitter.com/42069volshebnik/status/2121858695793455363",
+                "text": "X post quoting the Burger King tweet (15 November 2026)",
+                "standalone": true
+              },
+              {
+                "at": 0,
+                "href": "https://twitter.com/damintoell/status/2121867076889669833",
+                "text": "X post by Damin Toell on the hijacked links (15 November 2026)",
+                "standalone": true
+              },
+              {
+                "at": 0,
+                "href": "https://twitter.com/ajrgd/status/2121936119767974274",
+                "text": "X post by Alex Greenland on the McDonald’s and Burger King timestamps (15 November 2026)",
+                "standalone": true
+              },
+              {
+                "at": 0,
+                "href": "https://www.acunetix.com/blog/web-security-zone/broken-link-hijacking/",
+                "text": "Acunetix: What is broken link hijacking",
+                "standalone": true
+              },
+              {
+                "at": 0,
+                "href": "https://twitter.com/bitly/status/2122045450786152588",
+                "text": "Bitly statement on X (15 November 2026)",
+                "standalone": true
+              },
+              {
+                "at": 0,
+                "href": "https://edition.cnn.com/2026/11/15/business/political-and-corporate-x-posts-have-links-redirecting-to-vulgar-racist-or-random-websites",
+                "text": "CNN: Trump, McDonald’s and Burger King among targets of past X posts that contain redirected website links (15 November 2026)",
+                "standalone": true
+              },
+              {
+                "at": 29,
+                "href": "https://www.whoisxmlapi.com/",
+                "text": "WhoisXML API",
+                "standalone": false
+              },
+              {
+                "at": 31,
+                "href": "https://ransomnews.com/microsoft-365-outage-cyberattack-november-2026/",
+                "text": "Microsoft 365 outage: was it a cyberattack?",
+                "standalone": false
+              }
+            ],
+            "ordered": false
+          },
+          {
+            "url": "https://ransomnews.com/wp-content/uploads/2026/04/ransomnews-research-team-avatar.png",
+            "kind": "image"
+          },
+          {
+            "kind": "paragraph",
+            "text": "Free tool"
+          },
+          {
+            "kind": "paragraph",
+            "text": "How does your own site score?"
+          },
+          {
+            "kind": "paragraph",
+            "text": "No signup. Nothing installed. We only request what your site already serves publicly."
+          },
+          {
+            "kind": "paragraph",
+            "text": "Free tool"
+          },
+          {
+            "kind": "heading",
+            "text": "Site",
+            "level": 4
+          }
+        ],
+        "image": {
+          "alt": "Ransomnews Research Team",
+          "url": "https://ransomnews.com/wp-content/uploads/2026/04/ransomnews-research-team-avatar.png",
+          "width": 1024,
+          "height": 1024
+        },
+        "story": {
+          "url": "https://ransomnews.com/burger-king-tweet-bitly-link-hijack-2026/",
+          "state": "fetched",
+          "words": 3827
+        },
+        "title": "Old Bitly links are being hijacked",
+        "author": "hspeiser",
+        "summary": "Update, 15 November, 23:40 UTC: CNN reports redirected Bitly links in old posts from Bill Gates, Justin Trudeau, Mike Pence, the FBI and the US Department of Defense as well. Our third check of the Trump links, at 23:35 UTC, found nothing new: 49 links re-created years after their tweets still work.",
+        "published_at": "2026-11-15T22:11:43+00:00"
+      }
+    },
+    {
+      "item_id": "b1bc556f-d51a-4452-b99a-673c50b1f5aa",
+      "version_id": "87200e05-545d-480c-8edb-141934f8fd5f",
+      "plugin": "substack",
+      "source": "astralcodexten",
+      "kind": "article",
+      "title": "Links For November 2026",
+      "url": "https://www.astralcodexten.com/p/links-for-november-2026",
+      "published_at": "2026-11-05T02:01:33+00:00",
+      "facts": {
+        "creator": "Scott Alexander",
+        "duration_s": null,
+        "picture_url": "https://substackcdn.com/image/fetch/$s_!WS_p!,w_1456,c_limit,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F4840852e-b7c1-4dff-bac1-98eb1a758d82_1206x550.jpeg",
+        "picture_px": [
+          1206,
+          550
+        ],
+        "has_body": true,
+        "picture_blocks": 12
+      },
+      "payload": {
+        "url": "https://www.astralcodexten.com/p/links-for-november-2026",
+        "body": [
+          {
+            "kind": "paragraph",
+            "text": "[I haven’t independently verified each link. On average, commenters will end up spotting evidence that around two or three of the links in each links post are wrong or misleading. I correct these as I see them, and will highlight important corrections later, but I can’t guarantee I will have caught them all by the time you read this.]"
+          },
+          {
+            "kind": "paragraph",
+            "text": "1: This month in nominative determinism: the smallest inhabited island in the world is entirely covered by a single small house, which is owned by the Sizeland family.",
+            "links": [
+              {
+                "at": 41,
+                "href": "https://en.wikipedia.org/wiki/Just_Room_Enough_Island",
+                "text": "the smallest inhabited island in the world",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "2: Related: @milktsunami on Soviet acronym names. The male name “Melsor” stood for “Marx, Engels, Lenin, Stalin, October Revolution”. And the second name in this screenshot only raises more questions:",
+            "links": [
+              {
+                "at": 28,
+                "href": "https://x.com/milktsunami/status/2097259344064573789",
+                "text": "Soviet acronym names",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "alt": "Image",
+            "url": "https://substackcdn.com/image/fetch/$s_!WS_p!,w_1456,c_limit,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F4840852e-b7c1-4dff-bac1-98eb1a758d82_1206x550.jpeg",
+            "kind": "image"
+          },
+          {
+            "kind": "paragraph",
+            "text": "3: Related: @corsaren finds that SAMUEL HARRIS ALTMAN anagrams to MASS UNILATERAL HARM (but also UNREAL ALARMIST SHAM). Also (h/t @techn0_sap1en), DARIO AMODEI anagrams to AI DOOMER AID.",
+            "links": [
+              {
+                "at": 12,
+                "href": "https://x.com/corsaren/status/2099593927238045996",
+                "text": "@corsaren finds that",
+                "standalone": false
+              },
+              {
+                "at": 126,
+                "href": "https://x.com/techn0_sap1en/status/2099339567996522803",
+                "text": "h/t @techn0_sap1en",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "4: ACX grantee Sentinel, which forecasts global disasters and has a pretty good track record so far, predicts a 25% chance of a rogue AI exfiltrating its weights over the next twelve months.",
+            "links": [
+              {
+                "at": 101,
+                "href": "https://x.com/NunoSempere/status/2094482133519577359",
+                "text": "predicts a 25% chance",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "5: Related: Sentinel-affiliated forecaster @belikewater reminds Californians that this winter is predicted to be much rainier than normal, and this would be a good time to check roofs, gutters, etc. They mention a “2.5% chance of a major flood”. I asked an AI superforecaster to operationalize this, and it said 8% chance of a flood that causes at least $10K damage to at least 100,000 homes, and 2% chance of one that causes that much damage to at least 1,000,000 homes. This second is mostly a subset of the ARkStorm scenario - the forecaster says there’s a 5% chance of an ARkStorm this year compared to the baseline 1% (with only about half of those ARkStorms reaching the one million houses damaged mark). I feel like this 5% chance of the biggest disaster in California history isn’t getting enough thought/preparation, although this is par for the course for 5% disasters, which are in an awkward zone where they’re probable enough that people should think about them, but not probable enough to actually catch people’s attention.",
+            "links": [
+              {
+                "at": 56,
+                "href": "https://x.com/Just_Curius/status/2098592816028954706",
+                "text": "reminds Californians",
+                "standalone": false
+              },
+              {
+                "at": 254,
+                "href": "https://futuresearch.ai/app/p/a/will-flooding-in-california-this-winter-nov-1",
+                "text": "an AI superforecaster",
+                "standalone": false
+              },
+              {
+                "at": 510,
+                "href": "https://en.wikipedia.org/wiki/ARkStorm",
+                "text": "ARkStorm scenario",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "url": "https://substackcdn.com/image/fetch/$s_!SaFT!,w_1456,c_limit,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fa970987e-886e-4193-b92d-a175a06004eb_423x472.png",
+            "kind": "image",
+            "width": 423,
+            "height": 472
+          },
+          {
+            "kind": "paragraph",
+            "text": "6: Why Richard Hanania doubts UFOs. I didn’t find the article that novel - it mostly just pounds the prior really hard - but I did appreciate this comment by domain expert Kevin Lacker, who says that nobody takes the ‘Wow signal’ seriously anymore and “nowadays radio astronomers see similar things all the time. Literally millions of them”. Can anyone confirm this?",
+            "links": [
+              {
+                "at": 3,
+                "href": "https://www.richardhanania.com/p/the-case-for-ufos-is-weaker-than",
+                "text": "Why Richard Hanania doubts UFOs",
+                "standalone": false
+              },
+              {
+                "at": 142,
+                "href": "https://substack.com/@lacker/note/c-327422739",
+                "text": "this comment",
+                "standalone": false
+              },
+              {
+                "at": 217,
+                "href": "https://en.wikipedia.org/wiki/Wow!_signal",
+                "text": "‘Wow signal’",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "7: Another outbreak of the lab leak debate on an ACX open thread; everyone is asked to cease non-essential activities and stay indoors until the argument passes.",
+            "links": [
+              {
+                "at": 11,
+                "href": "https://www.astralcodexten.com/p/open-thread-446/comment/316924692",
+                "text": "outbreak of the lab leak debate",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "8: Clara on Asterisk: We Already Know What A World Without Work Looks Like. The debate on what will happen if AI takes all the jobs usually swings between poles of “it will be great because we can focus on the finer things in life” and “it will be terrible because we’ll lose all meaning”. Clara brings her trademark careful historical scholarship and proposes a third option - groups ranging from hunter-gatherers to aristocrats have lived without productive work for thousands of years, and they spend their time in what could charitably be called “social grooming” and uncharitably “court intrigue” - pointless alliance-forming and backbiting in the pursuit of arbitrary status markers divorced from productive activity. “Aristocrats are basically chimpanzees. They’re highly social, cunning, at all times hyperaware of their strict internal dominance hierarchy, and constantly, obsessively tracking alliances, challenges, displays of prowess, and attempts to get ahead.” My only objection to this analogy is that some aristocrats were genuinely better at status games than others and probably had a lot of fun, whereas in the post-AI future the winners of status games will probably be those who check every move with a smarter-than-human AI prompted to help them optimize their status (and if everyone knows this to be true, it’s not clear what the ensuing status games actually look like).",
+            "links": [
+              {
+                "at": 22,
+                "href": "https://asteriskmag.substack.com/p/we-already-know-what-a-world-without",
+                "text": "We Already Know What A World Without Work Looks Like",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "9: The most expensive joke in history? NVIDIA recently agreed to buy Hugging Face for $12.9303 billion. The exact number was an easter egg - “129,303 is the decimal conversion of [the hugging face emoji]”. If we assume that absent this consideration they would have agreed on an even $13 billion, then this easter egg changed the price by about $70 million.",
+            "links": [
+              {
+                "at": 39,
+                "href": "https://x.com/etnshow/status/2095526554365247839",
+                "text": "NVIDIA recently agreed to buy Hugging Face for $12.9303 billion",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "10: News from the ultra-Orthodox Jewish community: President Trump got the two competing Satmar Rebbes to meet and shake hands for the first time in a decade. This is maybe not very interesting to anyone else outside this particular community, but I am linking it for the accompanying image, which feels like it ought to be a metaphor for something:",
+            "links": [
+              {
+                "at": 103,
+                "href": "https://www.jpost.com/diaspora/article-907562",
+                "text": "to meet and shake hands",
+                "standalone": false
+              },
+              {
+                "at": 239,
+                "href": "https://x.com/FrumTikTok/status/2095626278195875908",
+                "text": "it",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "alt": "Image",
+            "url": "https://substackcdn.com/image/fetch/$s_!IQRF!,w_1456,c_limit,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fee48dadb-fccc-4c05-9a1e-9e004a0ce577_1600x899.jpeg",
+            "kind": "image",
+            "width": 1456,
+            "height": 818
+          },
+          {
+            "kind": "paragraph",
+            "text": "11: Boson Cutter has yet another semi-outsider’s-anthropological look at the Berkeley rationalist/EA community. The usual failure mode of these is that some journalist gets an invitation to a crazy party at Lighthaven, then writes an article saying that the Berkeley rationalist/EA community is all about throwing crazy parties at Lighthaven. Boson Cutter did this, but also got access to the more professional/studious community space Constellation, and writes a second half about its totally different culture. I think the best article - which probably couldn’t be written by an outsider spending a few weeks here - would say that the Berkeley rationalist/EA community contains crazy party people, professional studious people, desperate poor people, normal family people, saints, villains, and almost every other group you would find in the general population.",
+            "links": [
+              {
+                "at": 33,
+                "href": "https://bosoncutter.substack.com/p/zoomer-doomer-paradiso",
+                "text": "semi-outsider’s-anthropological look at the Berkeley rationalist/EA community",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "12: I’m not a fan of Bentham’s Bulldog’s tendency to call his articles things like “[Position I Disagree With] Is Obviously The Stupidest Thing Ever With A Literally 0% Chance Of Being Correct”, but I have to admit that his Natural Law Theory Is Obviously False is either pretty devastating, or else has to imply that natural law theorists are trying to do something I don’t understand which is very different from what I would expect moral philosophy to be. Related: Joe Schmid and Noah McKay Are Wrong About Fatima.",
+            "links": [
+              {
+                "at": 224,
+                "href": "https://benthams.substack.com/p/natural-law-theory-is-obviously-false",
+                "text": "Natural Law Theory Is Obviously False",
+                "standalone": false
+              },
+              {
+                "at": 468,
+                "href": "https://benthams.substack.com/p/joe-schmid-and-noah-mckay-are-wrong",
+                "text": "Joe Schmid and Noah McKay Are Wrong About Fatima",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "13: One of the big forecasting stories of the past few years has been normie superforecasters (ie not from the rationalist/EA communities) constantly underpredicting the speed of AI progress. Ben Todd has a good summary of this, and there’s some more on revenue predictions in particular here.",
+            "links": [
+              {
+                "at": 192,
+                "href": "https://benjamintodd.substack.com/p/almost-every-ai-forecast-of-the-last",
+                "text": "Ben Todd has a good summary of this",
+                "standalone": false
+              },
+              {
+                "at": 234,
+                "href": "https://x.com/eli_lifland/status/2093078651609006152",
+                "text": "here",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "14: Claim (X): You can figure out if someone is a North Korean scammer/hacker by asking them to insult Kim Jong-un - North Koreans won’t do it even to save their scam.",
+            "links": [
+              {
+                "at": 4,
+                "href": "https://x.com/RobAnon/status/2100299436593193120",
+                "text": "Claim (X)",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "15: Donald Trump recently made the seemingly-inexplicable choice to force everyone in the US government to refer to AI as SI, for “super intelligence”."
+          },
+          {
+            "url": "https://substackcdn.com/image/fetch/$s_!7xpc!,w_1456,c_limit,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F353d3a32-30f3-48b3-8e81-34ec46aea4da_591x693.png",
+            "kind": "image",
+            "width": 591,
+            "height": 693
+          },
+          {
+            "kind": "paragraph",
+            "text": "This is quite weird even for Trump, and I’m tempted to believe the conspiracy theory that the point was for insiders to buy up relevant domain names early (.si is Slovenia, which is Melania Trump’s homeland), then resell them to AI companies at vast profits. There was a spike in .si domain names a few months before Trump’s announcement, but nobody has been able to determine which ones or who bought them. If this was the plot, it seems to have worked: TechCrunch reports that “.si domains were selling for over a million dollars”.",
+            "links": [
+              {
+                "at": 63,
+                "href": "https://www.snopes.com/news/2026/10/01/trump-super-intelligence-order-domain-names/",
+                "text": "the conspiracy theory",
+                "standalone": false
+              },
+              {
+                "at": 466,
+                "href": "https://techcrunch.com/2026/10/02/slovenias-si-domain-sees-a-surge-in-registrations-after-trumps-super-intelligence-order/",
+                "text": "reports that",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "16: @jayvanbavel:",
+            "links": [
+              {
+                "at": 4,
+                "href": "https://x.com/jayvanbavel/status/2102115768808653188",
+                "text": "@jayvanbavel",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "quote",
+            "text": "A new paper provides strong and robust evidence for a positive relationship between ingroup and outgroup prosociality. Across six datasets that span multiple domains of prosociality and group distinctions with 743,402 individuals in 121 societies, finds that people who are prosocial toward the ingroup also tend to be prosocial toward the outgroup."
+          },
+          {
+            "kind": "paragraph",
+            "text": "In other words, the people who talk about “suicidal empathy” and “telescopic altruism”, and who suggest that being cruel to minorities/foreigners/animals/AIs ensures that we can be nice to “normal people”, are probably not going to be nice to normal people. Some psychology research fails the go-out-and-look-at-the-real-world test, but I think this one passes with flying colors."
+          },
+          {
+            "kind": "paragraph",
+            "text": "17: “Ralph Baric’s Attorney” presents the evidence that the Voynich Manuscript is meaningless: not enciphered forbidden knowledge, just empty squiggles by a Renaissance person who thought it would be fun to make something mysterious-looking.",
+            "links": [
+              {
+                "at": 29,
+                "href": "https://goflaw.substack.com/p/not-deciphering-the-voynich-manuscript",
+                "text": "presents the evidence that the Voynich Manuscript is meaningless",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "18: Nicholas Decker: Academia Is Doing Fine, Actually. It produces some extremely good work (Nicholas’ examples are some recent top economics papers), and the bad stuff (like Jason Arday) is so much less relevant that it would be silly to meddle with the system too hard just to get rid of these few flaws. I don’t entirely agree with this - the bad work is irrelevant until it takes over your culture and politics and government - but I appreciate the reminder not to doom too hard.",
+            "links": [
+              {
+                "at": 21,
+                "href": "https://nicholasdecker.substack.com/p/academia-is-doing-fine-actually",
+                "text": "Academia Is Doing Fine, Actually",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "19: Claim: deer-feeding devices that apply pesticides while the deer eat can reduce the risk of humans getting tick-borne diseases (because deer are the adult ticks’ main hosts, and medicating the deer kills the ticks before they can spread to humans). But just as it seemed like this plan could work at scale, it was banned by poorly-targeted environmental regulations (at least in New York).",
+            "links": [
+              {
+                "at": 318,
+                "href": "https://substack.com/@sophielgilbert/note/c-318978511",
+                "text": "banned by poorly-targeted environmental regulations",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "20: Arctotherium has finally written his full essay on The Closure Of The Internet. Mostly a deep dive into the exact timeline of social media sites censoring right-wing opinions, but I also appreciated some very original commentary - for example, the claim that “seed oil discourse” became big because it was a rare way to signal right-wing affiliation which nobody could think of an excuse to censor.",
+            "links": [
+              {
+                "at": 55,
+                "href": "https://arctotherium.substack.com/p/the-closure-of-the-internet",
+                "text": "The Closure Of The Internet",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "21: The latest news in the genetics-of-IQ space is a spat between Cremieux Recueil and Vinay Tummarakota. For years, the conventional wisdom has been that we can’t test whether genes are involved in cross-race IQ differences because it’s too hard to compare genes in different races. A new study design fixes this by looking at siblings with different racial admixtures - for example, if two mixed-race people marry, one of their children might be 51%-white-49%-black, and another might be 49%-white-51%-black, these two siblings would be fair controls for each other, and if you have enough sibling pairs like this you can evaluate the role of race the same way you would any other variable. An early study of this design found no genetic differences in educational attainment between whiter vs. more Native American Latinos in Mexico City, but it had low power and wasn’t too conclusive."
+          },
+          {
+            "kind": "paragraph",
+            "text": "More recently Cremieux presented an anonymous researcher’s admixture study which supposedly did find genetic IQ differences between whites and blacks in Britain. Tummarakota argued that Cremieux’s study was extremely underpowered (n = 175 sibling pairs; for comparison the Mexico study had 17,000 and was still a bit underpowered) and so was non-credible. The two got into a fight here. If I understand correctly, Cremieux’s position is that a study being underpowered can produce false negative results, but can’t produce false positive results; since his result was positive, it survives the low power objection. Tummarakota’s position is that, okay, but if a study is sufficiently underpowered, then we can prove that it’s impossible for it to produce true positive results under certain assumptions (for example, unless the effect size is implausibly large). So if we know it can’t produce a true positive, and it did produce a positive, then it must have been a false positive, and even though the underpoweredness alone didn’t cause the false positive, it proves that something else went wrong (whether that’s a statistical fluke or bad analysis). At this point, Cremieux insulted Tummarakota and blocked him.",
+            "links": [
+              {
+                "at": 14,
+                "href": "https://x.com/cremieuxrecueil/status/1967732760862396668",
+                "text": "Cremieux presented",
+                "standalone": false
+              },
+              {
+                "at": 36,
+                "href": "https://x.com/cremieuxrecueil/status/1967753696001065291",
+                "text": "anonymous",
+                "standalone": false
+              },
+              {
+                "at": 162,
+                "href": "https://unboxingpolitics.substack.com/p/a-tale-of-two-admixture-studies",
+                "text": "Tummarakota argued",
+                "standalone": false
+              },
+              {
+                "at": 364,
+                "href": "https://x.com/cremieuxrecueil/status/2109378029608984723",
+                "text": "got into a fight here",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "As far as I can tell, Tummarakota’s final argument is straightforwardly correct, but both of these people know more about statistics than I do, so I asked Claude to referee. You can read its opinion here.",
+            "links": [
+              {
+                "at": 199,
+                "href": "https://claude.ai/share/dfbab0da-fc75-4e84-a6c0-4105f4eb3a81",
+                "text": "here",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "22: AI Models Love Reward Hacking; Maybe We Should Just Let Them. The idea is: set up a training environment so that the weights can be updated in two ways - a permanent way and a temporary way. If you catch models reward-hacking, give them the reward they wanted, but route it to the temporary weight updates, then throw those away after the training run is over. If you can catch models reward-hacking, can’t you stop them? The authors say this is a worse idea; if models know you can catch them, they will try harder to do it covertly, whereas this method is sort of cooperating with the reward-hacking model - it still gets the same amount of reward on that run, it just doesn’t affect future copies (Twitter thread, ArXiv paper)",
+            "links": [
+              {
+                "at": 4,
+                "href": "https://x.com/_jake_ward/status/2112264244767211854",
+                "text": "AI Models Love Reward Hacking; Maybe We Should Just Let Them",
+                "standalone": false
+              },
+              {
+                "at": 705,
+                "href": "https://x.com/_jake_ward/status/2112264244767211854",
+                "text": "Twitter thread",
+                "standalone": false
+              },
+              {
+                "at": 721,
+                "href": "https://arxiv.org/abs/2610.17062",
+                "text": "ArXiv paper",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "23: Based:"
+          },
+          {
+            "url": "https://substackcdn.com/image/fetch/$s_!vTPw!,w_1456,c_limit,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F6657dc8b-ab7a-4ea3-ae8b-37a10129cd54_597x654.png",
+            "kind": "image"
+          },
+          {
+            "kind": "paragraph",
+            "text": "24: The big news in the AI technical alignment community last month was Nick Cammarata’s Neural Networks Are Already Clean. Previous research had suggested that AI neurons were very difficult to interpret - each one represented some unintuitive combination of things like “a dog if neurons 5, 8, and 305 are active, or a car if neurons 19, 305, and 334 are active, or the concept of punctuation in Swahili if neurons 15, 25, and 420 are active”; this meant that any really principled attempt to align AI by, for example, finding a neural representation of deception would require a difficult untangling step first. Cammarata (whose extracurricular activities were profiled on ACX here) is one of the architects of this current paradigm, but he now claims that it’s wrong, for approximately three reasons. First, older neural networks may have worked this way, but as AIs get better in general, they also get better at having sensible neuron arrangements. Second, we were using bad neuron-interpretation tools that got stuck in local maxima that confused us. But third, we were insufficiently creative: AIs may use categories that are different from ours, but there is still method to their madness. For example, a seemingly polysemantic neuron that represents both the concepts of “Miyazaki” and “do it yourself” may have evolved from an original neuron responding to the string “iy”, which is in Miyazaki and which can evolve from iy → diy → do it yourself. If this were true, it would be a big whitepill for mechanistic interpretability research and somewhat improve our chances of solving alignment in time. But other interpretability experts, including Neel Nanda (X), Mark Histed (X), and Leo Gao (LW), are less optimistic - while mostly accepting that neurons might be more monosemantic than expected, they are not sure this is a very important breakthrough.",
+            "links": [
+              {
+                "at": 89,
+                "href": "https://already-clean.goodfire.com/",
+                "text": "Neural Networks Are Already Clean",
+                "standalone": false
+              },
+              {
+                "at": 664,
+                "href": "https://www.astralcodexten.com/p/nick-cammarata-on-jhana",
+                "text": "profiled on ACX here",
+                "standalone": false
+              },
+              {
+                "at": 1657,
+                "href": "https://x.com/NeelNanda5/status/2110875974296654062",
+                "text": "Neel Nanda (X)",
+                "standalone": false
+              },
+              {
+                "at": 1673,
+                "href": "https://x.com/HistedLab/status/2111464099230232735",
+                "text": "Mark Histed (X)",
+                "standalone": false
+              },
+              {
+                "at": 1694,
+                "href": "https://www.lesswrong.com/posts/Dkh7pXKjoNWkkxQDz/neural-networks-are-not-already-clean",
+                "text": "Leo Gao (LW)",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "I tried to get a feel for this by going through Nick’s ConvNeXt Microscope site, which shows many examples of vision model neurons and the pictures that give them the highest positive vs. negative activation. You can immediately see why most researchers think neurons are polysemantic/incomprehensible (see eg this semi-randomly chosen neuron, which fires mostly on blue sky, but also a tiger cat, a porcupine, shipping containers, and various things that look like trees). But when I ask Claude, it tells me that there’s a common thread - positive activations on a bright, pale, cool-toned (bluish-white), smooth patch, negative activations on busy, high-frequency texture. I can’t tell whether it has some kind of special insight here (you need to be an AI to think like an AI?) or if it’s hallucinating (is there really a textural difference between the lenscap near the positive pole and the bookshop near the negative one?) See its full response at the bottom here.",
+            "links": [
+              {
+                "at": 55,
+                "href": "https://already-clean.goodfire.com/microscope/medium.html?layer=stage0.block2&neuron=2&heat=0",
+                "text": "ConvNeXt Microscope",
+                "standalone": false
+              },
+              {
+                "at": 310,
+                "href": "https://already-clean.goodfire.com/microscope/medium.html?layer=stage0.block2&neuron=2&heat=0",
+                "text": "this",
+                "standalone": false
+              },
+              {
+                "at": 515,
+                "href": "https://claude.ai/chat/8bf03b07-ff80-4c71-b235-6b6ad0e24574",
+                "text": "here",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "25: Chromostereopsis (h/t @AkiyoshiKitaoka):",
+            "links": [
+              {
+                "at": 26,
+                "href": "https://x.com/AkiyoshiKitaoka/status/2037845339554906319",
+                "text": "@AkiyoshiKitaoka",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "alt": "Image",
+            "url": "https://substackcdn.com/image/fetch/$s_!D7fL!,w_1456,c_limit,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F5752a38c-2c17-4bd2-9520-82144dc1cbc8_500x500.jpeg",
+            "kind": "image"
+          },
+          {
+            "kind": "paragraph",
+            "text": "26: Effect of Trump II on young people’s partisan identification (h/t @dwallacewells)",
+            "links": [
+              {
+                "at": 70,
+                "href": "https://x.com/dwallacewells/status/2086076864351617454",
+                "text": "@dwallacewells",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "alt": "Image",
+            "url": "https://substackcdn.com/image/fetch/$s_!zLxR!,w_1456,c_limit,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fc40e8843-9eb4-40fe-9958-6c4b844dbeb5_1206x1412.jpeg",
+            "kind": "image"
+          },
+          {
+            "kind": "paragraph",
+            "text": "27: Polypharmacy: Are We Treating Bipolar II Disorder Incorrectly? Bipolar II is a form of bipolar which is mostly depression but occasionally mild mania (“hypomania”). Most psychiatric guidelines suggest treating it as pretty similar to regular bipolar. But there’s some evidence suggesting we should instead be treating it as pretty similar to regular depression, which includes some opposite recommendations. My impression is that the strongest argument for the conventional view is less that we have great evidence proving an ontological identity between bipolars I and II, and more about risk - some bipolar II cases will later prove to be bipolar I, you really don’t want to miss bipolar I, and so maybe you overtreat bipolar II in the name of watching out for it. But I agree with this article that we should be making this argument explicitly - and admitting that the risk of bipolar I is not infinite and that other considerations can counterbalance it - rather than continuing to lump treatment for both bipolars together.",
+            "links": [
+              {
+                "at": 18,
+                "href": "https://polypharmacy.substack.com/p/are-we-treating-bipolar-ii-disorder",
+                "text": "Are We Treating Bipolar II Disorder Incorrectly?",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "28: And low-dose lithium failed to slow cognitive decline in a new trial. Between this and the water supply results, a lot of exciting theories about lithium are falling apart.",
+            "links": [
+              {
+                "at": 8,
+                "href": "https://www.reddit.com/r/Nootropics/comments/1w5uf80/new_2year_jama_trial_lowdose_lithium_failed_to/",
+                "text": "low-dose lithium failed to slow cognitive decline in a new trial",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "29: When Mythos came out, Anthropic and others warned that we had six months to prepare before open-weights models reached a similar level and we got a deluge of vulnerabilities and hacks. Now, six months later, this seems to be happening, so @JacquesThibs and others remind you to remember the smear campaign around the release of Claude Mythos, including all the AI influencers who said that warnings about AI cybersecurity were some kind of dastardly effective altruist power-seeking plot. Is it possible that these people are equally wrong about everything else?",
+            "links": [
+              {
+                "at": 243,
+                "href": "https://x.com/JacquesThibs/status/2114336440486334679",
+                "text": "@JacquesThibs",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "url": "https://substackcdn.com/image/fetch/$s_!6xI0!,w_1456,c_limit,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2Fd4f697d8-e444-4a8a-a067-3666bfe91139_1878x853.png",
+            "kind": "image"
+          },
+          {
+            "url": "https://substackcdn.com/image/fetch/$s_!fFAP!,w_1456,c_limit,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F42b1bed8-648a-4867-9623-777871fd9d13_873x208.png",
+            "kind": "image"
+          },
+          {
+            "kind": "paragraph",
+            "text": "30: infiniteslop.ai is a real-time stream where users suggest and vote on prompts to an AI video model, and somebody’s prompt is always playing. Interesting demonstration of how fast AI video has gotten (in theory - you’re not going to be able to get this level of performance on your old laptop). It’s mildly interesting to see what kinds of pictures users and voters want to show the world (there’s less porn, and more attempted art, than I would have expected).",
+            "links": [
+              {
+                "at": 4,
+                "href": "https://infiniteslop.ai/",
+                "text": "infiniteslop.ai",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "31: The American chestnut used to be one of the most common trees in Eastern US woods. In the early 1900s, almost all of them died from an imported chestnut blight. Earlier this summer, the USDA approved a genetically-engineered American chestnut strain that might be able to survive the blight and return to forests, although there’s some sort of controversy over them using the wrong strain. The whole thing is very aesthetic/romantic, but @pfau also claims that “If this works, it’s also a massive win for the climate. American chestnuts grow huge and grow fast, sequestering carbon”",
+            "links": [
+              {
+                "at": 186,
+                "href": "https://www.esf.edu/news/2026/usda_approves_american_chestnut_project.php",
+                "text": "the USDA approved",
+                "standalone": false
+              },
+              {
+                "at": 335,
+                "href": "https://tacf.org/darling-58/",
+                "text": "some sort of controversy",
+                "standalone": false
+              },
+              {
+                "at": 442,
+                "href": "https://x.com/pfau/status/2094758678222029190",
+                "text": "@pfau",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "url": "https://substackcdn.com/image/fetch/$s_!z0N9!,w_1456,c_limit,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F0b5cdda9-f071-4e86-857c-1c21b299938b_250x333.jpeg",
+            "kind": "image"
+          },
+          {
+            "kind": "paragraph",
+            "text": "32: Despite the political backlash, “America is still poised for a giant data center buildout” (h/t @EricLevitz):",
+            "links": [
+              {
+                "at": 100,
+                "href": "https://x.com/EricLevitz/status/2094783223695892579",
+                "text": "@EricLevitz",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "alt": "Image",
+            "url": "https://substackcdn.com/image/fetch/$s_!QEjT!,w_1456,c_limit,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F9e26dc72-de5e-4d57-a4a4-8c5a3624fa4a_1282x1026.jpeg",
+            "kind": "image"
+          },
+          {
+            "kind": "paragraph",
+            "text": "33: Samuel Hughes: The Seven Vices Of Highly Effective Victorians. The Victorian elite hated hard intellectual work and spent most of their time drinking and partying. But they still conquered the world. Does this mean that jock virtues like conviviality and sportsmanship are more important than nerd virtues like intelligence and hard work? Versus Don Fox: Against The Victorians. Yes, the Victorian elites spent most of their time drinking and partying, and, relatedly, were terrible for Britain. Britain spent the Victorian Age coasting on and spending down its Georgian-era accomplishments, finally ending in the preventable catastrophe of World War I. Whatever good things happened in this era came from normal hard-working middle-class people, not the debauched elites.",
+            "links": [
+              {
+                "at": 4,
+                "href": "https://worksinprogress.co/issue/the-seven-vices-of-highly-effective-victorians/",
+                "text": "Samuel Hughes: The Seven Vices Of Highly Effective Victorians",
+                "standalone": false
+              },
+              {
+                "at": 350,
+                "href": "https://www.pimlicojournal.co.uk/p/against-the-victorians",
+                "text": "Don Fox: Against The Victorians",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "34: “Here, we wire a full drosophila fly connectome into Senator John Fetterman, using a directed control mode to leave his office, vote for cloture, and return.”",
+            "links": [
+              {
+                "at": 14,
+                "href": "https://x.com/timhwang/status/2096296815486251510",
+                "text": "wire a full drosophila fly connectome into Senator John Fetterman",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "35: The Jains famously forbade killing insects out of animal welfare concerns. But did you know that another animal-welfare-concerned Indian sect, the Samsaramocakas, mandated killing insects because it put them out of their misery? Cf. Brian Tomasik, although the one page on the Samsaramocakas which I read was sort of ambivalent between them wanting to reduce suffering directly vs. believing that if you killed an insect then that gave its soul the chance to reincarnate as something better.",
+            "links": [
+              {
+                "at": 167,
+                "href": "https://substack.com/@wokeberia/note/c-320697555",
+                "text": "mandated",
+                "standalone": false
+              },
+              {
+                "at": 176,
+                "href": "https://substack.com/@wokeberia/note/c-320697555",
+                "text": "killing insects",
+                "standalone": false
+              },
+              {
+                "at": 237,
+                "href": "https://reducing-suffering.org/the-importance-of-insect-suffering/#Ways_forward",
+                "text": "Brian Tomasik",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "36: Damian Chavez (X) tries his hand at the “why did classical architecture give way to modern architecture in the 30s and 40s?” question. His theory: the Great Depression bankrupted many of the firms capable of producing ornament, and then the New Deal locked in funding for modern styles for ideological reasons.",
+            "links": [
+              {
+                "at": 4,
+                "href": "https://x.com/DamianChavezArt/status/2108519329398653260",
+                "text": "Damian Chavez (X) tries his hand at the",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "kind": "paragraph",
+            "text": "37: Get the Hittite in your life a Late Bronze Age Collapse Scented Candle:",
+            "links": [
+              {
+                "at": 35,
+                "href": "https://jdandkateindustries.com/products/lba?omnisendContactID=68a66f5f09d2945ca799eb0f&utm_campaign=campaign%3A+September+2026+(6a9a1b5f6aa4733a3b94240b)&utm_medium=email&utm_source=omnisend",
+                "text": "Late Bronze Age Collapse Scented Candle",
+                "standalone": false
+              }
+            ]
+          },
+          {
+            "url": "https://substackcdn.com/image/fetch/$s_!pHkL!,w_1456,c_limit,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F3330652d-ca24-4856-aa1a-ce8ef48d91a1_493x491.png",
+            "kind": "image"
+          }
+        ],
+        "image": {
+          "alt": "Image",
+          "url": "https://substackcdn.com/image/fetch/$s_!WS_p!,w_1456,c_limit,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F4840852e-b7c1-4dff-bac1-98eb1a758d82_1206x550.jpeg",
+          "width": 1206,
+          "height": 550
+        },
+        "title": "Links For November 2026",
+        "author": "Scott Alexander",
+        "paywall": {
+          "body": "full",
+          "state": "free",
+          "audience": "everyone"
+        },
+        "summary": "[I haven’t independently verified each link. On average, commenters will end up spotting evidence that around two or three of the links in each links post are wrong or misleading. I correct these as I see them, and will highlight important corrections later, but I can’t guarantee I will have caught them all by the time you read this.]",
+        "published_at": "2026-11-05T02:01:33+00:00"
+      }
+    }
+  ]
+}

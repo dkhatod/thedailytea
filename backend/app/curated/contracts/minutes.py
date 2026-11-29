@@ -13,9 +13,14 @@ from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Mapping
 from math import floor
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
+
+from pydantic import Field
+
+from .common import PROSE_KINDS, CuratedModel
 
 if TYPE_CHECKING:  # page_plan imports editorial, which re-exports this module
+    from .body_cut import BodyCut
     from .common import Mode
     from .facts import ItemFacts
     from .page_plan import Page
@@ -24,41 +29,74 @@ if TYPE_CHECKING:  # page_plan imports editorial, which re-exports this module
 MIN_PRINTED_MINUTES = 0.25
 
 
-def preview_words(item: ItemFacts, preview_paragraphs: int) -> int:
-    """The words the preview really prints, from the same cut the flow uses.
+class LedgerNumber(CuratedModel):
+    """One printed number and the key that authorises it (ADR amendment 10 §1).
 
-    A preview keeps leading paragraphs only: the first heading, quote or picture ends
-    the opening. When the body opens with no paragraph, the cut still prints that first
-    block, so the estimator prices what prints.
+    Lives next to the arithmetic that prices it; `editorial` re-exports it for the many
+    callers that read it from there.
     """
-    if preview_paragraphs <= 0:
-        return 0
-    leading = 0
-    for block in item.body:
-        if block.kind != "paragraph":
-            break
-        leading += 1
-    count = max(1, min(preview_paragraphs, leading))
-    return sum(block.words or 0 for block in item.body[:count])
+
+    key: str = Field(min_length=1)
+    value: float = Field(ge=0)
+    unit: Literal["minutes", "items"]
+    sitting_minutes: int = Field(ge=0)
+    item_ids: tuple[str, ...] = ()
+    destination: str | None = None
+
+    def display(self) -> str:
+        """The printed number: quarter glyphs for minutes, a whole count for items."""
+        if self.unit == "items":
+            return str(int(self.value))
+        return format_minutes(self.value)
 
 
-def printed_words(item: ItemFacts, mode: Mode, preview_paragraphs: int) -> int:
-    """The words this item puts on the page in its slot (owner decision 26).
+class WordAtom(CuratedModel):
+    """One printed word count and the role, kind and group that own it."""
 
-    A feature contributes the words its mode really prints: its own headline and line
-    plus the body blocks the mode keeps. A row or a notice contributes its headline
-    and line only; the article behind it is not in the reader's hand. Body words are
-    the counted facts, never a re-read of the source text. This is the one definition
-    the editor prices and the flow re-prices at its own fit step.
+    words: int = Field(ge=0)
+    role: str
+    block_kind: str | None = None
+    group_id: str | None = None
+
+
+def printed_atom_words(atoms: Iterable[WordAtom], *, body_only: bool = False) -> int:
+    """The one counter: every atom, or only the body prose of this frame.
+
+    Amendment 12 owns the unfiltered sum (headlines, lines, bylines, captions and
+    repeats). The body view adds one role filter for the cut's honest label: an atom
+    must print in the body, be a prose block, and carry a body group. A tail, a pull
+    quote, a caption and a quote byline name an item without adding body minutes.
+    """
+    return sum(
+        atom.words
+        for atom in atoms
+        if not body_only
+        or (
+            atom.role == "body"
+            and atom.block_kind in PROSE_KINDS
+            and (atom.group_id or "").startswith("body:")
+        )
+    )
+
+
+def printed_words(
+    item: ItemFacts, mode: Mode, cut: BodyCut | int | None = None
+) -> int:
+    """The words this item puts on the page: its line plus its printed body.
+
+    A feature's body is exactly the editor's cut; a row or a notice prints no body.
+    There is no paragraph-count path here, so a preset or a fit step cannot shorten prose.
     """
     line = len(item.title.split()) + len((item.deck or "").split())
+    body = 0
     if mode == "full":
-        body = sum(block.words or 0 for block in item.body)
-    elif mode == "preview":
-        body = preview_words(item, preview_paragraphs)
-    else:
-        body = 0
+        body = (
+            cut.body_words
+            if cut is not None and hasattr(cut, "body_words")
+            else sum(block.words or 0 for block in item.body)
+        )
     return line + body
+
 
 
 def largest_remainder(total: int, weights: Mapping[str, float]) -> dict[str, int]:
@@ -101,7 +139,9 @@ FRONT_INDEX_GROUPS = (
 )
 
 
-def printed_words_by_item(pages: Iterable[Page]) -> dict[str, int]:
+def printed_words_by_item(
+    pages: Iterable[Page], *, body_only: bool = False
+) -> dict[str, int]:
     """The one definition of the words an item printed on the paper.
 
     The ledger prices these atoms, the critic sums them, and the truth probe counts
@@ -119,8 +159,17 @@ def printed_words_by_item(pages: Iterable[Page]) -> dict[str, int]:
             item_id = prim.item_id or prim.picture_item_id
             if item_id is None or (prim.group_id or "").startswith(FRONT_INDEX_GROUPS):
                 continue
-            by_item[item_id] = by_item.get(item_id, 0) + sum(
-                len(line.text.split()) for line in prim.lines
+            by_item[item_id] = by_item.get(item_id, 0) + printed_atom_words(
+                [
+                    WordAtom(
+                        words=len(line.text.split()),
+                        role=str(prim.role),
+                        block_kind=prim.kind,
+                        group_id=prim.group_id,
+                    )
+                    for line in prim.lines
+                ],
+                body_only=body_only,
             )
     return by_item
 
@@ -145,6 +194,17 @@ def source_remainder(source_minutes: float, printed: float) -> float:
     if source_minutes < 0 or printed < 0:
         raise ValueError("minutes cannot be negative")
     return max(0.0, source_minutes - printed)
+
+
+def reading_minutes(words: int) -> int | None:
+    """Whole minutes to read `words` at the house speed, rounded up.
+
+    One definition, owned by the contracts: the facts adapter and the frame's cut
+    record both state a source's total minutes from it.
+    """
+    if words <= 0 or words > 180 * 238:
+        return None
+    return -(-words // 238)
 
 
 def floor_quarter(raw_minutes: float) -> float:

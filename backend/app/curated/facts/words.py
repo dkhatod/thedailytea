@@ -19,15 +19,16 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 
+#: The one prose-kind set, owned by `contracts.common` and re-exported here.
+from app.curated.contracts.common import PROSE_KINDS as PROSE_KINDS
+from app.curated.contracts.minutes import reading_minutes as reading_minutes
+
 #: Silent reading of English prose, words per minute (Brysbaert 2019).
 READING_WORDS_PER_MINUTE = 238
 
 #: Larger measurements are extraction or stream artefacts, not useful lengths.
 MAX_READING_MINUTES = 180
 MAX_STATED_MINUTES = 360
-
-#: The block kinds whose words a reader reads as prose (`contracts.common.BlockKind`).
-PROSE_KINDS = frozenset({"paragraph", "heading", "quote", "code", "list"})
 
 
 def count_words(*parts: str | Sequence[str] | None) -> int:
@@ -48,13 +49,6 @@ def block_words(kind: str, text: str | None, items: Iterable[str] | None = None)
     if kind not in PROSE_KINDS:
         return 0
     return count_words(text, list(items) if items else None)
-
-
-def reading_minutes(words: int) -> int | None:
-    """Minutes to read `words`, rounded up; `None` when there is nothing to read."""
-    if words <= 0 or words > MAX_READING_MINUTES * READING_WORDS_PER_MINUTE:
-        return None
-    return -(-words // READING_WORDS_PER_MINUTE)
 
 
 def stated_minutes(seconds: int | None) -> int | None:

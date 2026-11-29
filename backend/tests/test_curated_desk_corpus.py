@@ -5,9 +5,10 @@ from dataclasses import replace
 
 import pytest
 
-from app.curated.editor import PRESETS, Edition, edit
+from app.curated.editor import PRESETS, Edition
 from app.curated.editor.constants import SITTING_MINUTES
 from app.curated.editor.modes import read_cost
+from tests.curated_editor_fixtures import edit
 from tests.test_curated_editor_corpus import _placed, corpus_days, every_day
 
 

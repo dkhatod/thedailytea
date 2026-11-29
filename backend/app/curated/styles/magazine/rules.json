@@ -1,7 +1,13 @@
 {
-  "schema_version": "4",
+  "schema_version": "5",
   "name": "magazine",
   "version": "2",
+  "body_cut": {
+    "short_max_minutes": 3,
+    "medium_max_minutes": 15,
+    "min_printed_minutes": 4,
+    "max_printed_minutes": 6
+  },
   "sections": {
     "lead": {
       "section_id": "lead",
@@ -66,8 +72,9 @@
     },
     {
       "item_kind": "article",
-      "mode": "preview",
-      "section_id": "mixed"
+      "mode": "full",
+      "cut_kind": "at_break",
+      "section_id": "article"
     },
     {
       "item_kind": "episode",
@@ -225,7 +232,6 @@
         "step": 3,
         "code": "fit.edition_scale",
         "params": {
-          "preview_paragraphs": 3
         }
       },
       {

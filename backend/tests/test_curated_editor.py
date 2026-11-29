@@ -15,6 +15,7 @@ from datetime import date, timedelta
 
 import pytest
 
+from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.editorial import Counts, Extent, Preset
 from app.curated.contracts.facts import ItemFacts
 from app.curated.editor import (
@@ -23,20 +24,17 @@ from app.curated.editor import (
     EditError,
     History,
     Printed,
-    edit,
 )
 from app.curated.editor.constants import (
-    FEATURE_MINIMUM_MINUTES,
     LEAD_MINIMUM_MINUTES,
-    PREVIEW_MINIMUM_MINUTES,
     RUNDOWN_ROWS,
     SITTING_MINUTES,
 )
-from app.curated.editor.modes import mode_of, more_to_read, read_cost, sits_well, ways_in
+from app.curated.editor.modes import mode_of, ways_in
 from app.curated.editor.order import rundown
 from app.curated.editor.score import score_verdicts
 from app.curated.editor.signals import score
-from tests.curated_editor_fixtures import DAY, WHEN, edition, facts, featured
+from tests.curated_editor_fixtures import DAY, WHEN, edit, edition, facts, featured
 
 # --- The selector (design §7.2) ------------------------------------------------
 
@@ -215,38 +213,19 @@ def test_an_excerpt_is_never_a_full_article_or_a_preview() -> None:
     assert "y" in [i for group in plan.rundown for i in group.item_ids]
 
 
-def test_auto_prints_full_when_the_article_sits_well() -> None:
-    """Short, with a subhead and a picture: it is not a wall."""
-    item = facts("a", minutes=6, words=400, ways=2, picture=True)
-    assert sits_well(item, remaining_minutes=60)
-    assert mode_of(item, PRESETS["Weekend"], remaining_minutes=60) == "full"
+def test_a_printable_article_has_no_preview_form() -> None:
+    """The form gate is the only mode decision; a wall still prints as a body."""
+    wall = facts("a", minutes=6, words=2000, ways=1)
+    assert mode_of(wall, PRESETS["Weekend"], remaining_minutes=60) == "full"
 
 
-def test_auto_prints_a_preview_when_the_text_is_a_wall() -> None:
-    """Negative control: 2,000 words with no way in is a wall however short it is."""
-    item = facts("a", minutes=6, words=2000, ways=1)
-    assert not sits_well(item, remaining_minutes=60)
-    assert mode_of(item, PRESETS["Weekend"], remaining_minutes=60) == "preview"
-
-
-def test_a_long_article_is_never_printed_full_however_roomy_the_sitting() -> None:
-    """A 40-minute article in a long sitting still opens as a preview."""
-    item = facts("a", minutes=40, words=600, ways=3, picture=True)
-    assert mode_of(item, PRESETS["Weekend"], remaining_minutes=60) == "preview"
-
-
-def test_a_preview_says_how_many_minutes_it_holds_back() -> None:
-    plan = edit(edition(facts("a", minutes=40, words=2000, ways=1)))
-    preview = [r for r in plan.features[0].reasons if r.code == "preview"]
-    assert preview and preview[0].params == {"minutes": 40}
-
-
-def test_a_preview_spends_its_opening_not_the_whole_article() -> None:
-    """Design §6.2: a preview prints the opening and says how much remains."""
-    # ADR-0088 a10 §1: a brief costs what prints; one wall paragraph has no opening to keep.
-    item = facts("a", minutes=40, words=2000, ways=4)
-    assert read_cost(item, "preview") < read_cost(item, "full")
-    assert read_cost(item, "notice") == 0
+def test_a_long_article_takes_an_editor_cut() -> None:
+    """A long article prints a body at a scored break, never a teaser."""
+    plan = edit(edition(facts("a", minutes=40, words=2000, ways=4)))
+    cut = plan.features[0].cut
+    assert cut is not None and cut.kind == "at_break"
+    assert cut.reason.code == "cut.at_break"
+    assert all(reason.code != "preview" for reason in plan.features[0].reasons)
 
 
 def test_the_reader_who_asks_for_full_gets_full() -> None:
@@ -347,7 +326,7 @@ def test_a_crumb_is_a_rundown_line_beside_a_feature_that_can_carry_the_day() -> 
     """Under the floor, and holding back less than a preview promises, it is a row."""
     crumb = facts("crumb", minutes=1, ways=3)
     piece = facts("piece", minutes=6, words=400, ways=1, source="src2", creator="Bea")
-    assert crumb.length is not None and crumb.length.value < FEATURE_MINIMUM_MINUTES
+    assert crumb.length is not None and crumb.length.value < HOUSE_RULE.short_max_minutes
     plan = edit(edition(crumb, piece, preset=PRESETS["Weekend"]))
     others = [item for group in plan.rundown for item in group.item_ids]
     others += [item for pairing in plan.pairings for item in pairing.item_ids]
@@ -355,24 +334,13 @@ def test_a_crumb_is_a_rundown_line_beside_a_feature_that_can_carry_the_day() -> 
     assert "crumb" in others
 
 
-def test_a_preview_holds_back_at_least_the_preview_minimum() -> None:
-    """A preview says "N minutes more", so an item with less left never previews."""
-    short = facts("short", minutes=PREVIEW_MINIMUM_MINUTES, ways=3)
-    assert not more_to_read(short)
-    assert more_to_read(facts("longer", minutes=PREVIEW_MINIMUM_MINUTES + 1, ways=3))
+def test_an_item_below_the_feature_floor_is_a_rundown_line() -> None:
+    """The floor is the style's CutRule, not a preview promise."""
+    piece = facts("piece", minutes=3)
+    short = facts("short", minutes=2, source="src2", creator="Bo Lee")
+    plan = edit(edition(piece, short))
+    assert [feature.item_id for feature in plan.features] == ["piece"]
 
-
-def test_an_item_with_nothing_more_to_read_is_a_rundown_line() -> None:
-    """Negative control: a single paragraph is all the paper would print anyway."""
-    plan = edit(
-        edition(
-            facts("crumb", minutes=1, words=200, ways=1),
-            *[facts(f"v{i}", kind="video", minutes=4, source=f"s{i}") for i in range(2)],
-            preset=PRESETS["Weekend"],
-        )
-    )
-    assert "crumb" not in featured(plan)
-    assert "crumb" in [item for group in plan.rundown for item in group.item_ids]
 
 
 def test_the_feature_floor_measures_reading_not_watching() -> None:
@@ -656,10 +624,11 @@ def test_extent_states_the_features_minutes_by_unit() -> None:
     assert (plan.extent.read, plan.extent.watch, plan.extent.listen) == (0.75, 20, 0)
 
 
-def test_the_edition_never_claims_more_reading_than_the_sitting() -> None:
-    """Design §12.5: reading time *is* the sitting, so a preview counts its opening."""
-    plan = edit(edition(facts("a", minutes=40, words=2000, ways=1)))
-    assert plan.features[0].mode == "preview"
+def test_the_edition_never_claims_more_reading_than_it_prints() -> None:
+    """A long article's head states the cut body, not its source length."""
+    plan = edit(edition(facts("a", minutes=40, words=2000, ways=4)))
+    cut = plan.features[0].cut
+    assert cut is not None and cut.body_words < 2000
     assert plan.extent.read < 40
 
 

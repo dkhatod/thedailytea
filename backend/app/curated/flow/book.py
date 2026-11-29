@@ -19,6 +19,7 @@ from app.curated.contracts.page_plan import Page, PagePlan, Primitive, Primitive
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut, load_cut
 
+from . import cut_trace
 from .desk_more_count import restated_details
 from .desks import desk_page, has_still
 from .errors import FlowError
@@ -76,7 +77,11 @@ def compose(
     tables = dict(cuts) if cuts is not None else cuts_for(style)
     steps = list(style.fit.scale_steps) or [0.0]
 
-    def run(candidate: EditorialPlan, already_settled: bool) -> PagePlan:
+    def run(
+        candidate: EditorialPlan,
+        already_settled: bool,
+        caps: Mapping[str, int] | None = None,
+    ) -> PagePlan:
         if candidate.desks:
             from . import arrange
 
@@ -103,6 +108,7 @@ def compose(
                     crowns,
                     goodbye=goodbye,
                     already_settled=already_settled,
+                    cut_ends=caps,
                 )
 
             chosen = arrange.choose(
@@ -121,7 +127,7 @@ def compose(
         for step in steps:
             composed = _compose_at(
                 style, candidate, facts, tables, frame, step,
-                goodbye=goodbye, already_settled=already_settled,
+                goodbye=goodbye, already_settled=already_settled, cut_ends=caps,
             )
             cost = _cost(composed, step, style, frame)
             if best is None or cost < best[0]:
@@ -135,17 +141,39 @@ def compose(
     # first pass gives the atoms; settle from them and compose once more with that
     # ledger, so the masthead and the item labels state what the frame really printed.
     # Two passes are enough: the second paper's atoms are the ones it states.
+    stable = 0
+    caps: dict[str, int] = {}
     if plan.ledger is not None and plan.ledger.numbers:
-        for _ in range(2):
+        bound = cut_trace.pass_bound(plan, facts, style)
+        for _ in range(bound):
             words = printed_words_by_item(winner.pages)
             settled = plan.ledger.settle(words)
-            if settled == plan.ledger:
-                break
+            before = cut_trace.page_fingerprints(
+                winner.printed_bodies, winner.pages, winner.scale_step
+            )
             extent = plan.extent.model_copy(
                 update={"read": settled.numbers["edition.read"].value}
             )
             plan = plan.model_copy(update={"ledger": settled, "extent": extent})
-            winner = run(plan, True)
+            winner = run(plan, True, caps)
+            after = cut_trace.page_fingerprints(
+                winner.printed_bodies, winner.pages, winner.scale_step
+            )
+            if before and before == after:
+                stable += 1
+            else:
+                stable = 0
+            if stable:
+                break
+            if winner.printed_bodies:
+                # A conflicting figure lowers the cap, never lengthens the cut. The
+                # ratchet's cap set is finite, so this loop cannot circle for ever.
+                caps = cut_trace.lower_caps(plan, facts, style, caps, winner.printed_bodies)
+        else:
+            if winner.printed_bodies:
+                raise FlowError(
+                    "layout.cut.label_mismatch: the label figures did not settle",
+                )
     return winner
 
 
@@ -208,6 +236,7 @@ def _compose_at(
     crowns: Mapping[int, str] | None = None,
     goodbye: str = "",
     already_settled: bool = False,
+    cut_ends: Mapping[str, int] | None = None,
 ) -> PagePlan:
     """One edition at one scale: every section poured, the front matter, the end panel.
 
@@ -217,6 +246,7 @@ def _compose_at(
     """
     if not already_settled:
         plan = settled_plan(style, plan, facts, step)
+    plan = cut_trace.bind_numbers(plan, facts, style, frame.frame_id, cut_ends=cut_ends)
     # A quiet day folds its front matter into the cover: no contents page, either frame
     # (owner, capture 3057aeec), so the body begins on page 2.
     has_contents = not is_quiet_day(plan) and (
@@ -239,6 +269,7 @@ def _compose_at(
         plan,
         facts,
         tables,
+        frame_id=frame.frame_id,
         frame_width=frame.content_px,
         column_width=frame.columns_px[0],
         gutter_px=frame.gutter_px,
@@ -251,6 +282,7 @@ def _compose_at(
         templates=templates,
         crowns=crowns,
         drawn=claimed,
+        cut_ends=cut_ends,
     )
     poured = pour(
         built,
@@ -331,6 +363,11 @@ def _compose_at(
     front = [_furnished(style, plan, facts, tables, frame, page) for page in front]
     edition = _edition(plan, style)
     composed = page_plan(style, frame, [*front, *body], edition, ledger)
+    composed = composed.model_copy(
+        update={
+            "printed_bodies": cut_trace.records(plan, facts, style, frame.frame_id, composed.pages)
+        }
+    )
     findings = [
         *picture_reasons,
         *glyph_findings(built),

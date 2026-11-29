@@ -19,7 +19,7 @@ from typing import Literal
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import DeskPlan
 from app.curated.contracts.facts import BodyBlock, ItemFacts, Picture
-from app.curated.editor import PRESETS, edit
+from app.curated.editor import PRESETS
 from app.curated.editor.longread import (
     LONG_READ_WORDS,
     SLOT_WORDS,
@@ -33,7 +33,7 @@ from app.curated.flow import compose, cuts_for
 from app.curated.flow.exhibit import plate, story_exhibit
 from app.curated.flow.pieces import body_items, src_key
 from app.curated.styles import load_style
-from tests.curated_editor_fixtures import edition, facts
+from tests.curated_editor_fixtures import edit, edition, facts
 
 FULL = PRESETS["Print"]
 STYLE = load_style()

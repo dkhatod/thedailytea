@@ -20,17 +20,16 @@ from string import Formatter
 
 import pytest
 
+from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.editorial import EditorialPlan, Preset, printed_minutes
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.rules import (
     check_block_needs,
     check_editorial_references,
 )
-from app.curated.editor import DEFAULT_PRESET, PRESETS, EditError, Edition, edit
+from app.curated.editor import DEFAULT_PRESET, PRESETS, EditError, Edition
 from app.curated.editor.constants import (
-    FEATURE_MINIMUM_MINUTES,
     LEAD_MINIMUM_MINUTES,
-    PREVIEW_MINIMUM_MINUTES,
     RUNDOWN_ROWS,
     SITTING_MINUTES,
 )
@@ -38,6 +37,7 @@ from app.curated.editor.modes import minutes, printed_words
 from app.curated.editor.score import Verdict, score_day, score_verdicts
 from app.curated.facts import StoredVersion, build_facts
 from app.curated.styles import load_style
+from tests.curated_editor_fixtures import edit
 from tests.curated_fixture import load_editions, load_facts
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -380,18 +380,6 @@ def test_a_real_thin_day_opens_on_a_picture_before_a_short_read() -> None:
 
 
 @requires_corpus
-def test_no_real_preview_holds_back_less_than_a_preview_promises() -> None:
-    """A preview says "N minutes more"; an item with less left is a rundown line."""
-    for name, when, pool in corpus_days():
-        plan, refusal = cut_or_refuse(name, when, pool)
-        assert plan is not None, f"{name} refuses: {refusal}"
-        by_id = {item.item_id: item for item in pool}
-        for feature in plan.features:
-            if feature.mode == "preview":
-                assert minutes(by_id[feature.item_id]) > PREVIEW_MINIMUM_MINUTES, name
-
-
-@requires_corpus
 def test_no_real_feature_prints_full_below_the_feature_floor() -> None:
     """DK0378 rule 2: the features are what the sitting's minutes buy, not crumbs."""
     for name, when, pool in corpus_days():
@@ -402,7 +390,7 @@ def test_no_real_feature_prints_full_below_the_feature_floor() -> None:
             item = by_id[feature.item_id]
             if feature.mode != "full" or item.kind != "article":
                 continue
-            assert minutes(item) >= FEATURE_MINIMUM_MINUTES, f"{name}: {feature.item_id}"
+            assert minutes(item) >= HOUSE_RULE.short_max_minutes, f"{name}: {feature.item_id}"
 
 
 @requires_corpus

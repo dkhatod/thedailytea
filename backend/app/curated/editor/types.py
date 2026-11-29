@@ -23,6 +23,12 @@ class EditError(ValueError):
     """This pool cannot make the edition the reader asked for: it says which and refuses."""
 
 
+class PreviewPresetRefused(EditError):
+    """A schema-5 input asked for the retired preview form."""
+
+    code = "limit.preset.preview"
+
+
 @dataclass(frozen=True)
 class Printed:
     """One part of a series the paper has printed, and the day it printed it."""

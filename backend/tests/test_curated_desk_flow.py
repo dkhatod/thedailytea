@@ -19,12 +19,12 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.critic import check
 from app.curated.critic.rules.base import Context
 from app.curated.critic.rules.membership import once
-from app.curated.editor import edit
 from app.curated.flow import compose
 from app.curated.flow.book import cuts_for
 from app.curated.flow.desks import detail, more
 from app.curated.flow.sections import build
 from app.curated.styles import load_style
+from tests.curated_editor_fixtures import edit
 from tests.test_curated_editor import edition, facts
 
 STYLE = load_style()

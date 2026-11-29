@@ -60,7 +60,7 @@ def test_the_version_names_the_engine_and_the_schema() -> None:
     plans = compose_plans(style=load_style(), editorial=load_editions()[0], facts=load_facts())
     # Facts-keep (23 Nov 2026): ADR-0097 shape facts raise the curated schema to 4, and
     # the composer version names the schema it drew with.
-    assert plans.version == "curated/4"
+    assert plans.version == "curated/5"
 
 
 def test_the_composer_plan_holds_the_editorial_plan_and_a_summary_per_frame() -> None:

@@ -16,8 +16,6 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.minutes import printed_words
 from app.curated.contracts.style import Style
 
-from .preview_cut import _preview_paragraphs
-
 
 def _frame_mode(plan: EditorialPlan, feature: Feature, desks: Mapping[str, str]) -> Mode:
     """What this feature really prints: a body on a feature desk, a row elsewhere.
@@ -70,10 +68,9 @@ def settled_plan(
         if item is None:
             continue
         mode = modes.get(item_id, "notice")
-        paragraphs = (
-            _preview_paragraphs(style, item, step) if mode == "preview" else 3
-        )
-        words[item_id] = printed_words(item, mode, paragraphs)
+        feature = next((f for f in plan.features if f.item_id == item_id), None)
+        cut = feature.cut if mode == "full" and feature is not None else None
+        words[item_id] = printed_words(item, mode, cut)
     ledger = plan.ledger.settle(words)
     extent = Extent(
         read=ledger.numbers["edition.read"].value,

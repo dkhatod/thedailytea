@@ -17,6 +17,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 
+from app.curated.contracts.body_cut import CutRule
 from app.curated.contracts.common import Mode, Reason
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.form import form_of
@@ -80,6 +81,7 @@ def select(
     penalties: Mapping[str, int] | None = None,
     coverage: Mapping[str, int] | None = None,
     cadence: Mapping[str, int] | None = None,
+    cut_rule: CutRule,
 ) -> list[Placement]:
     """The features, in the order the selector picked them, each with its weight.
 
@@ -114,7 +116,7 @@ def select(
         for item in edition.pool
         if form_of(item) != "commerce"  # a deals post is never a feature, so never a lead
         and eligible(item, edition)
-        and can_feature(item)
+        and can_feature(item, cut_rule)
         and may_feature(item, edition)
         and (edition.source_desks is None or item.text_extent != "excerpt")
     ]
@@ -148,7 +150,9 @@ def select(
         candidates = [c for c in candidates if c.item_id != item.item_id]
         _lower_scores(candidates, item, carried)
     if not chosen and fallback:
-        chosen = _one_brief(edition, sitting, coverage=coverage, cadence=table)
+        chosen = _one_brief(
+            edition, sitting, coverage=coverage, cadence=table, cut_rule=cut_rule
+        )
     return chosen
 
 
@@ -158,6 +162,7 @@ def _one_brief(
     *,
     coverage: Mapping[str, int] | None = None,
     cadence: Mapping[str, int] | None = None,
+    cut_rule: CutRule,
 ) -> list[Placement]:
     """The one feature a day of briefs still gets: its longest item, printed small.
 

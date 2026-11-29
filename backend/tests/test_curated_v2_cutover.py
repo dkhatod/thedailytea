@@ -3,6 +3,7 @@ from datetime import date
 import pytest
 from pydantic import ValidationError
 
+from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.facts import ItemFacts
 from app.curated.editor.plan import make_plan
 from app.curated.editor.types import Edition
@@ -34,7 +35,7 @@ def test_editor_rejects_v1_pool_without_interpreting_facts_version():
     item = version(next(iter(load_facts().values())), "1")
     edition = Edition("e", date(2026, 1, 1), [item], "reader", "arbitrary")
     with pytest.raises(ValueError, match="version"):
-        make_plan(edition)
+        make_plan(edition, cut_rule=HOUSE_RULE)
 
 
 def test_flow_rejects_each_v1_input_before_drawing():
@@ -65,13 +66,13 @@ def test_curated_binding_matches_all_stored_versions():
     # Facts-keep (23 Nov 2026): the shape facts raise the schema to 4; this re-pin keeps
     # the same law (a stored version must name the current schema and matching fragments)
     # and adds the historical 3 as a refusal, as 2 already was.
-    plan = {"editorial": {"schema_version": "4"}}
-    pages = {"a4": {"schema_version": "4"}}
-    check_binding("curated/4", plan, pages)
+    plan = {"editorial": {"schema_version": "5"}}
+    pages = {"a4": {"schema_version": "5"}}
+    check_binding("curated/5", plan, pages)
     for v, p, pg in [
         ("curated/1", plan, pages),
-        ("curated/4", plan, {}),
-        ("curated/4", plan, {"a4": {"schema_version": "1"}}),
+        ("curated/5", plan, {}),
+        ("curated/5", plan, {"a4": {"schema_version": "1"}}),
         ("curated/3", plan, pages),
     ]:
         with pytest.raises(ComposerBindingError):

@@ -11,10 +11,9 @@ import pytest
 
 from app.curated.contracts.minutes import printed_words
 from app.curated.critic import check
-from app.curated.editor import make_plan
 from app.curated.styles import load_style
 from app.services.curated_compose import compose_plans
-from tests.curated_editor_fixtures import edition, facts
+from tests.curated_editor_fixtures import edition, facts, make_plan
 
 ITEM = facts("ledger-i1", minutes=12, words=714, source="ledger-src", outlet="Ledger Notes")
 SHORT = facts("ledger-i2", minutes=2, words=120, source="ledger-src", outlet="Ledger Notes")

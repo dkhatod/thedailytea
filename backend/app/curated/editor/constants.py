@@ -58,39 +58,11 @@ VARIETY_PENALTY_KIND = 8
 #: is the tempo band of design §2 (fast front, slow middle, fast back).
 FAST_MINUTES = 5
 
-#: "Sits well" (design §6.2): the reading time fits the room left **and** the text
-#: has enough ways in. A wall of text is one way in per `WAYS_IN_WORDS` words or
-#: worse; one heading, picture or quote per this many words is enough to break it.
-#: Provisional: calibrate on real days at step 5, and never expose it as a setting.
-WAYS_IN_WORDS = 300
-
 #: What a preview costs the sitting, provisionally. A preview prints the opening and then says
 #: "12 minutes more" (design §6.2), so it does not spend the article's whole
 #: length. The editor cannot know how many paragraphs the composer prints, so the
 #: opening is priced at one fixed small cost and the composer works within it.
 PREVIEW_MINUTES = 2
-
-#: Nothing longer than this prints in full, however roomy the sitting. An article
-#: this long is what the reader view is for (design §6.2).
-SITS_WELL_MINUTES = 15
-
-#: The least reading time that earns a full feature. A shorter item is a brief:
-#: the paper gives it a preview when the source sent more text than the opening,
-#: and a rundown line when it did not (`modes.can_feature`). Provisional, and the
-#: owner's figure to change: on the real days it is what separates an article from
-#: a one-paragraph post (DK0378, 16 November 2026: a 60-minute Weekend featured 9
-#: full items, 8 of them under three minutes, for 22 of its 60 minutes).
-FEATURE_MINIMUM_MINUTES = 3
-
-#: The least a preview must hold back for its own sentence to be true: it prints the
-#: opening and says how much remains, so an item with less than this much left is a
-#: rundown line (`modes.more_to_read`). Two guards stand here, and the numbers are
-#: read together: below the feature floor an item is a preview or a row, and below
-#: this it is a row. With the values set as they are the second guard can never
-#: fire, which is the point — a crumb earns no head whichever number moves. It is
-#: named because a later model must see it, and because lowering the feature floor
-#: must not bring a one-minute preview back. Provisional (owner, 16 November 2026).
-PREVIEW_MINIMUM_MINUTES = 2
 
 #: The least reading time that may take the cover. A cover is a promise that there
 #: is something to sit down with, so the lead below this is the longest thing the
@@ -148,7 +120,7 @@ COMING_UP_KINDS: tuple[ItemKind, ...] = ("upcoming",)
 #: Weekend as the default for now (plan §8.0), so a new reader gets a good paper
 #: without touching a setting.
 PRESETS: Mapping[str, Preset] = {
-    "Morning tea": Preset(time="short", lean="catch up", articles="preview", medium="screen"),
+    "Morning tea": Preset(time="short", lean="catch up", articles="auto", medium="screen"),
     "Weekend": Preset(time="long", lean="read", articles="auto", medium="screen"),
     "Print": Preset(time="long", lean="read", articles="full", medium="print"),
 }

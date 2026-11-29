@@ -9,7 +9,9 @@ off nothing draws a tint; and a picture that is not beside words fills its colum
 
 from __future__ import annotations
 
+from app.curated.contracts.common import PROSE_KINDS
 from app.curated.contracts.page_plan import Primitive
+from app.curated.contracts.titles import title_key
 
 from ..geometry import TOLERANCE_PX, Box, cell_px, column_index
 from ..reading import (
@@ -81,13 +83,18 @@ def whole(ctx: Context) -> list[RuleRow]:
         facts = ctx.facts.get(feature.item_id)
         if facts is None or not facts.body:
             continue
+        record = getattr(ctx.plan, "printed_bodies", {}).get(feature.item_id)
         marks: list[tuple[int, int, int, int]] = []
         for page in ctx.plan.pages:
             for box in ctx.boxes(page):
                 primitive = box.primitive
                 if primitive is None or primitive.item_id != feature.item_id:
                     continue
-                if primitive.block_index is not None:
+                if primitive.block_index is not None and (
+                    feature.cut is None
+                    or record is None
+                    or (primitive.group_id or "").startswith("body:")
+                ):
                     marks.append(
                         (page.n, column_index(ctx.frame, box), box.y, primitive.block_index)
                     )
@@ -95,12 +102,32 @@ def whole(ctx: Context) -> list[RuleRow]:
             continue
         here = min(page_n for page_n, _, _, _ in marks)
         printed = list(dict.fromkeys(index for _, _, _, index in sorted(marks)))
-        missing = set(range(len(facts.body))) - set(printed)
+        if feature.cut is not None and record is not None:
+            expected = [
+                index
+                for index in record.cut.block_indices
+                if index <= record.end_block
+            ]
+        else:
+            expected = list(range(len(facts.body)))
+        # A pull-quote may wait for the next column, and the source's own H1 heading
+        # is dropped where the card already printed the title (flow.pieces).
+        skipped = {
+            index
+            for index in expected
+            if facts.body[index].kind not in PROSE_KINDS
+            or facts.body[index].kind == "quote"
+            or (
+                facts.body[index].kind == "heading"
+                and facts.body[index].text
+                and title_key(facts.body[index].text) == title_key(facts.title)
+            )
+        }
+        missing = set(expected) - set(printed) - skipped
         if missing:
             rows.append(_row("whole.missing_block", here, item=feature.item_id, count=len(missing)))
-        quotes = {index for index, block in enumerate(facts.body) if block.kind == "quote"}
-        wanted = [index for index in range(len(facts.body)) if index not in quotes]
-        if [index for index in printed if index not in quotes] != wanted:
+        wanted = [index for index in expected if index not in skipped]
+        if [index for index in printed if index not in skipped] != wanted:
             rows.append(_row("whole.out_of_order", here, item=feature.item_id))
     return rows
 

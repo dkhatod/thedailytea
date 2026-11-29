@@ -17,13 +17,12 @@ from app.curated.contracts.facts import Picture
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.critic.rules.base import Context
 from app.curated.critic.rules.ledger import number_disagrees
-from app.curated.editor import make_plan
 from app.curated.flow import cuts_for
 from app.curated.flow.blocks import fill
 from app.curated.flow.exhibit import FRAMES, Exhibit, story_head
 from app.curated.flow.keyed import Keyed, joined, keyed
 from app.curated.styles import load_style
-from tests.curated_editor_fixtures import edition, facts
+from tests.curated_editor_fixtures import edition, facts, make_plan
 from tests.test_curated_critic_fixture import page as page_of
 from tests.test_curated_critic_fixture import plan_of, text
 

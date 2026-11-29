@@ -16,7 +16,8 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 
-from app.curated.contracts.editorial import EditorialPlan, Feature, PullQuote
+from app.curated.contracts.body_cut import BodyCut
+from app.curated.contracts.editorial import EditorialPlan, Feature, LedgerNumber, PullQuote
 from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import Cut
@@ -24,6 +25,7 @@ from app.curated.typeset import Cut
 from .block_layout import render
 from .blocks import BlockContext, Part, is_video
 from .columns import Item
+from .cut_trace import identity as cut_identity
 from .desk_words import head_name, lede
 from .errors import FlowError
 from .exhibit import FRAMES, story_exhibit, story_head
@@ -45,7 +47,8 @@ from .pieces import (
     short_entry_block,
     src_key,
 )
-from .preview_cut import feature_body
+from .printed_body import feature_body
+from .printed_body import label as cut_label
 from .returned import with_returned
 from .section_exhibits import stage_exhibits
 from .section_types import (
@@ -81,8 +84,9 @@ def build(
     facts: Mapping[str, ItemFacts],
     cuts: Mapping[str, Cut],
     *,
-    frame_width: int,
-    column_width: int,
+    frame_id: str = "a4",
+    frame_width: int = 0,
+    column_width: int = 0,
     gutter_px: int = 0,
     column_widths: Sequence[int] = (),
     scale: float = 0.0,
@@ -94,6 +98,7 @@ def build(
     templates: Mapping[str, str] | None = None,
     crowns: Mapping[int, str] | None = None,
     drawn: set[str] | None = None,
+    cut_ends: Mapping[str, int] | None = None,
 ) -> list[Section]:
     """The edition's sections, in the reading order the editorial plan gives.
 
@@ -105,6 +110,7 @@ def build(
         plan=plan,
         facts=facts,
         cuts=cuts,
+        frame_id=frame_id,
         frame_width=frame_width,
         column_width=column_width,
         gutter_px=gutter_px,
@@ -118,6 +124,7 @@ def build(
         templates=dict(templates or {}),
         crowns=dict(crowns or {}),
         drawn=set(drawn or ()),
+        cut_ends=dict(cut_ends or {}),
     )
     state.notices = Notices(
         style=style,
@@ -229,7 +236,7 @@ def _lead(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[Note]
             item,
             notes,
             card=None,
-            tail="preview-tail",
+            tail="cut-tail",
             notes_first=True,
             pull=pull,
         )
@@ -274,7 +281,7 @@ def _lead(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[Note]
         item,
         () if railed else notes,
         card=None,
-        tail="preview-tail",
+        tail="cut-tail",
         notes_first=not railed,
         pull=pull,
     )
@@ -386,11 +393,21 @@ def _stream_of(
     # them (§15 rules 7 and 11; DK0411's two "52 min read" lines).
     # A tail with no whole minute to hold back prints no line at all: no dash, no
     # estimate and no empty block for the critic to find (amendment 12, condition 4).
+    cut = feature.cut
+    printed_number, total_number = _cut_numbers(state, feature, cut)
     tailed = (
         tail is not None
-        and feature.mode != "full"
+        and cut is not None
+        and cut.kind == "at_break"
+        and printed_number is not None
+        and total_number is not None
+        and total_number.value - printed_number.value >= 1
         and not is_video(item)
-        and bool(reader_view_words(item, state.plan.ledger))
+    )
+    tail_words = (
+        cut_label(state.style, cut.label_key, printed_number, total_number)
+        if tailed and cut is not None and printed_number is not None and total_number is not None
+        else None
     )
     if card is not None:
         items.extend(_card_of(state, item, card, length=not tailed))
@@ -402,7 +419,6 @@ def _stream_of(
         items.extend(
             feature_body(
                 state.style,
-                feature,
                 item,
                 state.cuts,
                 state.column_width,
@@ -410,6 +426,11 @@ def _stream_of(
                 state.scale,
                 state.drawn,
                 pull=pull if repeats else None,
+                end_block=(
+                    min(cut.end_block, state.cut_ends.get(feature.item_id, cut.end_block))
+                    if cut is not None and cut.end_block is not None
+                    else None
+                ),
             )
         )
         if tailed:
@@ -425,13 +446,14 @@ def _stream_of(
                 block_item(
                     style,
                     tail,
-                    _values(state, item),
+                    {**_values(state, item), "item.cut_tail": tail_words or Keyed("")},
                     state.column_width,
                     state.cuts,
                     type_scale=state.type_scale,
                     item=item,
                     item_id=item.item_id,
                     group_id="tail",
+                    numbers=tail_words.numbers if tail_words else (),
                 )
             )
     note_items = _note_items(state, notes)
@@ -445,6 +467,28 @@ def _stream_of(
     items.extend(_pairing_items(state, feature))
     return items
 
+
+
+def _cut_numbers(
+    state: Built, feature: Feature, cut: BodyCut | None
+) -> tuple[LedgerNumber | None, LedgerNumber | None]:
+    """The two frame-keyed figures an edited cut's label prints."""
+    if cut is None or getattr(cut, "kind", None) != "at_break":
+        return None, None
+    plan = state.plan
+    if not plan.ledger.numbers:
+        return None, None
+    facts = state.facts.get(feature.item_id)
+    if facts is None:
+        return None, None
+    key = cut_identity(
+        plan, state.facts, state.style.body_cut, feature.item_id, cut, state.frame_id
+    )
+    prefix = f"item.{feature.item_id}.cut.{key}."
+    return (
+        plan.ledger.numbers.get(prefix + "printed"),
+        plan.ledger.numbers.get(prefix + "total"),
+    )
 
 def _card_of(state: Built, item: ItemFacts, block_name: str, *, length: bool = True) -> list[Item]:
     """The block that opens a feature's stream, and the 12 px under it (flow.js `card`).
@@ -520,7 +564,7 @@ def _mixed(state: Built, feature: Feature, item: ItemFacts, notes: Sequence[Note
             item,
             notes,
             card=lede(state.style, SECTION_MIXED).card_block,
-            tail="preview-tail",
+            tail="cut-tail",
         )
     )
     state.sections[-1] = make_section(

@@ -15,13 +15,13 @@ from dataclasses import replace
 import pytest
 
 from app.curated.contracts.editorial import LedgerNumber, format_minutes
-from app.curated.editor import edit
 from app.curated.flow import desks as desk_flow
 from app.curated.flow.book import cuts_for
 from app.curated.flow.desks import format_name
 from app.curated.flow.furniture.contents import FOOT_AIR_PX, contents_pages
 from app.curated.flow.furniture.head import inset
 from app.curated.styles import load_style
+from tests.curated_editor_fixtures import edit
 from tests.test_curated_editor import edition, facts
 
 STYLE = load_style()

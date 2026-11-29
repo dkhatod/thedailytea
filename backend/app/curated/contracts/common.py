@@ -15,9 +15,9 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 #: The contract version. One string for all four contracts at step 0; a change
 #: to a model's shape raises it and touches the ADR.
-SCHEMA_VERSION = "4"
+SCHEMA_VERSION = "5"
 
-type SchemaVersion = Literal["1", "2", "3", "4"]
+type SchemaVersion = Literal["1", "2", "3", "4", "5"]
 
 #: A length or a coordinate. Whole pixels, never negative, never a float.
 type Px = Annotated[int, Field(strict=True, ge=0)]
@@ -39,6 +39,10 @@ type ItemKind = Literal[
 
 #: The kinds of body block a source can carry (design §11, page kit §5).
 type BlockKind = Literal["paragraph", "heading", "quote", "list", "image", "code", "divider"]
+
+#: The block kinds whose words a reader reads as prose. One definition, owned by the
+#: contracts, so the facts counter and the printed-atom counter cannot drift.
+PROSE_KINDS = frozenset({"paragraph", "heading", "quote", "list", "code"})
 
 #: How much of an item the edition prints.
 type Mode = Literal["full", "preview", "notice"]

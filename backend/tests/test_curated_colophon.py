@@ -12,10 +12,10 @@ from pathlib import Path
 import pytest
 
 from app.curated.contracts.common import Reason
-from app.curated.editor import edit
 from app.curated.flow.book import compose, cuts_for
 from app.curated.flow.furniture.end import END_MARK
 from app.curated.styles import load_style
+from tests.curated_editor_fixtures import edit
 from tests.test_curated_editor import edition, facts
 
 STYLE = load_style()

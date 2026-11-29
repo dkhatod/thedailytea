@@ -19,9 +19,8 @@ from datetime import timedelta
 
 from app.curated.contracts.editorial import DeskPlan, EditorialPlan
 from app.curated.contracts.facts import ItemFacts
-from app.curated.editor import edit
 from app.curated.editor.dedup import REPEAT_RULE, without_repeats
-from tests.curated_editor_fixtures import WHEN, edition, facts
+from tests.curated_editor_fixtures import WHEN, edit, edition, facts
 
 #: The live day's repeated entry, word for word (`live-2026-11-16-refetched`).
 TITLE = "Coming up on your list"

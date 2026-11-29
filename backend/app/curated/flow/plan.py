@@ -106,6 +106,10 @@ def _candidate_keys(
     text: str,
 ) -> list[str]:
     """The keys this primitive may print, in the ledger's own stable order."""
+    if (group_id or "").startswith("tail"):
+        # A cut label carries its keys from PrintedBody. Text matching must never
+        # turn an unkeyed tail into the frame's whole-item figure.
+        return []
     keys: list[str] = []
     if role == "cover" and "minutes for" in text:
         keys.append(ledger.sitting.key)

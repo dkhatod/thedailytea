@@ -83,7 +83,7 @@ def state_breaks(
         if block.kind != "paragraph" or not words[index]:
             continue
         ordinal += 1
-        if not _is_legal(block.text, before, total - before):
+        if not _is_legal(index, blocks, words, before, total - before):
             continue
         score, reasons = _score(index, ordinal, block.text, blocks, words, source_id=source_id)
         found.append(
@@ -107,15 +107,28 @@ def _minutes(words: int, words_per_minute: int) -> int:
     return min(MAX_READING_MINUTES, -(-words // words_per_minute))
 
 
-def _is_legal(text: str, words_before: int, words_after: int) -> bool:
+def _is_legal(
+    index: int,
+    blocks: Sequence[BodyBlock],
+    words: Sequence[int],
+    words_before: int,
+    words_after: int,
+) -> bool:
     """Whether a cut after this paragraph is allowed at all.
 
     Three things make it illegal: too little for the reader to have read, a sentence that
-    opens onto something the preview would not print, and nothing left to continue with.
+    opens onto something the cut would not print, and no later word-bearing PARAGRAPH to
+    continue with. A heading or a picture after the paragraph is not enough: the reader
+    would meet a heading with no prose under it (ADR amendment 13 §3).
     """
     if words_before < MIN_WORDS_BEFORE or words_after <= 0:
         return False
-    return _last_mark(text) != ":"
+    if not any(
+        later.kind == "paragraph" and count > 0
+        for later, count in zip(blocks[index + 1 :], words[index + 1 :], strict=False)
+    ):
+        return False
+    return _last_mark(blocks[index].text or "") != ":"
 
 
 def _score(

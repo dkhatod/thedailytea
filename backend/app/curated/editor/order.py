@@ -324,7 +324,6 @@ def totals(
     features: Sequence[Placement],
     *,
     words_per_minute: int = 238,
-    preview_paragraphs: int = 3,
 ) -> Mapping[str, float]:
     """The features' printed minutes, as the cover states them (design §12.5).
 
@@ -339,10 +338,7 @@ def totals(
             continue
         if length.unit == "read":
             sums["read"] += printed_cost(
-                placement.item,
-                placement.mode,
-                words_per_minute,
-                preview_paragraphs=preview_paragraphs,
+                placement.item, placement.mode, words_per_minute
             )
         else:
             sums[length.unit] += length.value

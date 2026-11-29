@@ -5,6 +5,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import Literal
 
+from app.curated.contracts.body_cut import CutRule
 from app.curated.contracts.common import SCHEMA_VERSION, Mode, Reason
 from app.curated.contracts.editorial import (
     ALSO_PRINT_LIMIT,
@@ -65,8 +66,8 @@ def _select_desks(
     edition: Edition,
     membership: Mapping[str, str],
     *,
+    cut_rule: CutRule,
     words_per_minute: int,
-    preview_paragraphs: int,
     coverage: Mapping[str, int],
 ) -> tuple[list[Placement], dict[str, int], dict[str, int], dict[str, float], str | None]:
     """Lead first, then each desk's share, then return unused minutes to the pool.
@@ -77,7 +78,7 @@ def _select_desks(
     sitting = SITTING_MINUTES[edition.preset.time]
     # §14.4: room weights, the clamped day factor and the 60% cap decide the shares.
     # The lead is chosen before the cap is applied, so the cap cannot evict it.
-    all_features = select(edition, coverage=coverage)
+    all_features = select(edition, coverage=coverage, cut_rule=cut_rule)
     if not all_features:
         empty_shares = dict.fromkeys(READING_DESKS, 0)
         return [], dict.fromkeys(DESK_IDS, 0), empty_shares, {}, None
@@ -98,15 +99,10 @@ def _select_desks(
     # The auto and preview settings already cap a seat, so they keep their cast.
     if edition.preset.articles == "full":
         row_words = sum(
-            printed_words(item, "notice", preview_paragraphs) for item in edition.pool
+            printed_words(item, "notice") for item in edition.pool
         )
         spent[ROW_RESERVE] = int(floor_quarter(row_words / words_per_minute))
-    spent[lead_desk] = read_cost(
-        lead.item,
-        lead.mode,
-        words_per_minute=words_per_minute,
-        preview_paragraphs=preview_paragraphs,
-    )
+    spent[lead_desk] = read_cost(lead.item, lead.mode)
     for desk in DESK_IDS:
         budget = min(
             max(0, sitting - sum(spent.values())),
@@ -121,15 +117,11 @@ def _select_desks(
             fallback=False,
             penalties=variety_penalties(chosen, candidates),
             coverage=coverage,
+            cut_rule=cut_rule,
         )
         chosen.extend(selected)
         spent[desk] += sum(
-            read_cost(
-                p.item,
-                p.mode,
-                words_per_minute=words_per_minute,
-                preview_paragraphs=preview_paragraphs,
-            )
+            read_cost(p.item, p.mode)
             for p in selected
         )
     remaining = sitting - sum(spent.values())
@@ -153,6 +145,7 @@ def _select_desks(
                 fallback=False,
                 penalties=variety_penalties(chosen, pool),
                 coverage=coverage,
+                cut_rule=cut_rule,
             )
             if options and (
                 options[0].mode != "notice"
@@ -162,12 +155,7 @@ def _select_desks(
         if not offers:
             break
         desk, placement = _best_offer(offers)
-        cost = read_cost(
-            placement.item,
-            placement.mode,
-            words_per_minute=words_per_minute,
-            preview_paragraphs=preview_paragraphs,
-        )
+        cost = read_cost(placement.item, placement.mode)
         chosen.append(placement)
         spent[desk] += cost
         remaining -= cost
@@ -180,7 +168,6 @@ def _extent(
     groups: Sequence[RundownGroup],
     *,
     words_per_minute: int,
-    preview_paragraphs: int,
 ) -> Extent:
     """The edition's own minutes, split by how they are spent (design §12.5).
 
@@ -190,11 +177,7 @@ def _extent(
     a paper with no features then passed the sitting check by claiming to spend nothing.
     """
     if features:
-        sums = totals(
-            features,
-            words_per_minute=words_per_minute,
-            preview_paragraphs=preview_paragraphs,
-        )
+        sums = totals(features, words_per_minute=words_per_minute)
         return Extent(**sums)
     held = row_minutes(pool, groups)
     return Extent(
@@ -244,7 +227,7 @@ def capped_briefs(
 
 
 def make_desk_plan(
-    edition: Edition, *, words_per_minute: int = 238, preview_paragraphs: int = 3
+    edition: Edition, *, cut_rule: CutRule, words_per_minute: int = 238
 ) -> EditorialPlan:
     """Build the global partition and its stable desk ownership."""
     from .plan import _feature, _inputs
@@ -260,15 +243,17 @@ def make_desk_plan(
     cut, merged = without_repeats(edition.pool)
     prepared = prepare(cut, day=edition.date)
     selection = replace(edition, pool=cut)
-    matches = {item.item_id: desk_for(item, edition.source_desks) for item in edition.pool}
+    matches = {
+        item.item_id: desk_for(item, edition.source_desks, cut_rule) for item in edition.pool
+    }
     membership = {item_id: match[0] for item_id, match in matches.items()}
     # Only principals reach the selector: one score and one print for each story. The
     # covered signal is passed with them and spent once, on that principal.
     features, spent, shares, factors, lead = _select_desks(
         replace(selection, pool=list(prepared.principals)),
         membership,
+        cut_rule=cut_rule,
         words_per_minute=words_per_minute,
-        preview_paragraphs=preview_paragraphs,
         coverage=prepared.coverage,
     )
     feature_ids = [placement.item.item_id for placement in features]
@@ -341,7 +326,7 @@ def make_desk_plan(
             left_by_desk[membership[item.item_id]].append(item.item_id)
     printed_by_desk = {
         desk: sum(
-            printed_cost(p.item, p.mode, words_per_minute, preview_paragraphs=preview_paragraphs)
+            printed_cost(p.item, p.mode, words_per_minute)
             for p in features
             if membership[p.item.item_id] == desk
         )
@@ -428,7 +413,6 @@ def make_desk_plan(
         edition.pool,
         groups,
         words_per_minute=words_per_minute,
-        preview_paragraphs=preview_paragraphs,
     )
     # Every printed item owns words: the feature's own body in its mode, and each row's
     # headline and line. The ledger prices that set once; no second feature-only sum is
@@ -458,7 +442,6 @@ def make_desk_plan(
         left=left_by_desk,
         extent=extent,
         counts={"features": len(features), "rundown": len(row_ids)},
-        preview_paragraphs=preview_paragraphs,
         watch=extent.watch,
         listen=extent.listen,
         also=whole_stories,

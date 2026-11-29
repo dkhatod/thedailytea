@@ -13,6 +13,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import Field, model_validator
 
+from .body_cut import PrintedBody
 from .common import (
     BlockKind,
     CuratedModel,
@@ -326,6 +327,9 @@ class PagePlan(CuratedModel):
     #: The same ledger the editorial plan built, carried so the reader and the critic
     #: can check a printed value without asking the editor again.
     ledger: Ledger | None = None
+    #: One record per cut body this frame printed, keyed by item id. A cut that spans
+    #: pages has one record, with the final block it reached (ADR amendment 13 §1).
+    printed_bodies: dict[str, PrintedBody] = Field(default_factory=dict)
     findings: list[Reason] = Field(
         default_factory=list,
         description=(
@@ -334,6 +338,16 @@ class PagePlan(CuratedModel):
             "`typeset.glyph_missing` with its codepoints and counts (owner's rule, 16 November)."
         ),
     )
+
+    @model_validator(mode="after")
+    def _bodies_belong_to_this_frame(self) -> Self:
+        """A printed body cannot be borrowed from another edition or frame."""
+        for item_id, body in self.printed_bodies.items():
+            if body.item_id != item_id or body.edition_id != self.edition_id:
+                raise ValueError("a printed body names another edition or item")
+            if body.frame_id != self.frame_id:
+                raise ValueError("a printed body names another frame")
+        return self
 
     @model_validator(mode="after")
     def _pages_are_numbered_once_from_one(self) -> Self:

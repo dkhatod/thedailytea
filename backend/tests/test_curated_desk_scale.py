@@ -2,9 +2,8 @@
 
 from collections import Counter
 
-from app.curated.editor import edit
 from app.curated.editor.constants import BRIEFS_PER_DESK, RUNDOWN_ROWS
-from tests.curated_editor_fixtures import edition, facts
+from tests.curated_editor_fixtures import edit, edition, facts
 from tests.test_curated_editor_corpus import _placed
 
 SHARED_SOURCE = "src-shared"

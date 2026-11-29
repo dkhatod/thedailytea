@@ -70,7 +70,7 @@ def test_the_style_satisfies_its_own_rules() -> None:
 def test_every_page_kit_label_is_in_the_style() -> None:
     """Page kit §4 fixes the words; a label the style lacks cannot be printed."""
     labels = load_style().labels
-    for key in ("sections.read", "rundown.head", "preview.tail", "continue.on", "sample"):
+    for key in ("sections.read", "rundown.head", "labels.body_cut.tail", "continue.on", "sample"):
         assert key in labels
 
 
