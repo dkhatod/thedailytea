@@ -299,6 +299,10 @@
       "says": "This page keeps every word and picture inside its frame.",
       "control": "Design"
     },
+    "facts.entry_value_unreadable": {
+      "says": "The next entry {entry_id} states no readable {field}, so the row keeps the facts it can.",
+      "control": "The source states a readable value."
+    },
     "route.selected": {
       "says": "The style's order chose form {form} for this shape.",
       "control": "Design"

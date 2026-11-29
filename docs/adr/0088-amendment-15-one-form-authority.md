@@ -1,9 +1,8 @@
 # ADR-0088 amendment 15: one form authority, five capabilities
 
-- **Status:** Proposed. The owner accepts this amendment before any FormRoute code merges.
+- **Status:** Accepted (owner, 2026-11-28)
 - **Date:** 2026-11-28
-- **Deciders:** the owner (acceptance outstanding); drafted from the accepted FormRoute design
-  revision 3
+- **Deciders:** the owner
 - **Related:** ADR-0088 and amendments 10–14 (amendment 11 owns art direction; amendment 13 owns
   the article cut); ADR-0097 (closed shape vocabulary and non-article facts); ADR-0100 (desks);
   ADR-0102 (long-read pacing); design

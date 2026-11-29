@@ -30,6 +30,7 @@ import re
 
 from app.curated.facts.body import cleaned, extent
 from app.curated.facts.body_summary import summary_of
+from app.curated.facts.entries import MEDIA_PREFIX, build_entries
 from app.curated.facts.pictures import lead_picture
 from app.curated.facts.shapes import declared, ranking
 from app.curated.facts.types import Draft, StoredVersion
@@ -53,7 +54,7 @@ _SUMMARY_TOTAL = re.compile(r"^Episode\s+\d+\s+of\s+(\d+)\b")
 _SUMMARY_WATCHED = re.compile(r"You've watched (\d+)\.")
 
 #: The prefix a series id carries, so two sources' ids cannot collide.
-SERIES_PREFIX = "anilist:"
+SERIES_PREFIX = MEDIA_PREFIX
 
 
 def draft(version: StoredVersion) -> Draft:
@@ -85,6 +86,7 @@ def draft(version: StoredVersion) -> Draft:
         series=series,
         series_id=series_id,
         episode=episode,
+        entries=build_entries(payload),
         of=ranked_of if shape == "ranking" else of,
         watched=watched,
         picture=picture,

@@ -221,6 +221,7 @@ def build_facts(
         metrics=draft.metrics,
         generic=adapter is None,
         body=body,
+        entries=draft.entries,
         breaks=list(breaks),
         story=_story(version.payload),
         picture=picture,

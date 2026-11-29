@@ -278,6 +278,7 @@ def sized(
     width: Any = None,
     height: Any = None,
     label: str | None = None,
+    credit: Any = None,
     sharpness: Any = None,
     contrast: Any = None,
     focus_x: Any = None,
@@ -300,6 +301,7 @@ def sized(
         stated = (width, height)
     pixels = stated or size_in_url(url)
     words = readable(label) if label else None
+    attribution = readable(credit) if isinstance(credit, str) and credit.strip() else None
     measured: dict[str, Any] = {
         "sharpness": _unit(sharpness),
         "contrast": _unit(contrast),
@@ -310,6 +312,8 @@ def sized(
         "edge": _unit(edge),
     }
     kept: dict[str, Any] = {name: value for name, value in measured.items() if value is not None}
+    if attribution:
+        kept["credit"] = attribution
     if missing is True:
         kept["missing"] = True
     tint = colour if isinstance(colour, str) and HEX_COLOUR.match(colour) else None
@@ -386,6 +390,7 @@ def lead_picture(payload: Any) -> Picture | None:
         return None
     return sized(
         url=_text(image.get("url")),
+        credit=_text(image.get("credit")),
         width=image.get("width"),
         height=image.get("height"),
         sharpness=image.get("sharpness"),

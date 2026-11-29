@@ -788,6 +788,7 @@ def _picture(entry: dict[str, Any]) -> Picture | None:
     """A body picture, sized only where its URL states a size, its caption made printable."""
     return sized(
         url=entry.get("url"),
+        credit=entry.get("credit"),
         width=entry.get("width"),
         height=entry.get("height"),
         sharpness=entry.get("sharpness"),

@@ -41,7 +41,7 @@ def validate_route(
         if binding.fact not in FACT_PATHS:
             raise FormRouteError("route.unknown_fact_path", {"path": binding.fact})
     for field, token_id in route.grammar.model_dump().items():
-        if token_id not in style.tokens.form:
+        if token_id not in style.tokens.form.root:
             raise FormRouteError(
                 "route.unknown_grammar_ref", {"field": field, "id": str(token_id)}
             )

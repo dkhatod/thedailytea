@@ -51,6 +51,10 @@ class Picture(CuratedModel):
         default=None, description="Computed from the picture at ingest, when a library exists."
     )
     label: str | None = Field(default=None, description="The placeholder's own words.")
+    credit: str | None = Field(
+        default=None,
+        description="The picture's stated credit. An alt or a caption never supplies one.",
+    )
     missing: bool = Field(
         default=False,
         description=(

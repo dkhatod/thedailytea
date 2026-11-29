@@ -123,6 +123,54 @@ class StoryFetch(CuratedModel):
     words: int | None = Field(default=None, ge=0)
 
 
+class EntryTitles(CuratedModel):
+    """The title variants the source stated for a next entry, and no others."""
+
+    english: str | None = None
+    romaji: str | None = None
+    native: str | None = None
+
+
+class EntryRelation(CuratedModel):
+    """A stated relation that may supply art when the entry has none of its own."""
+
+    relation_type: str = Field(min_length=1)
+    media_id: Annotated[int, Field(ge=1)]
+    title: str | None = None
+
+
+class EntryStudio(CuratedModel):
+    """A studio the source named, with the id it stated."""
+
+    studio_id: Annotated[int, Field(ge=1)]
+    name: str = Field(min_length=1)
+    animation: bool = False
+
+
+class Entry(CuratedModel):
+    """One row of a stated band: a fact, never a zone or a guessed number.
+
+    `entry_id` comes from the source's media id and, when stated, its episode.
+    A row whose number was unreadable stays with a `limit`; the adapter never
+    turns a string into a number it did not read.
+    """
+
+    entry_id: str = Field(min_length=1)
+    series: str | None = None
+    series_id: str | None = None
+    episode: Annotated[int, Field(ge=1)] | None = None
+    of: Annotated[int, Field(ge=1)] | None = None
+    airs_at: AwareDatetime | None = None
+    picture: Picture | None = None
+    banner: Picture | None = None
+    colour: HexColour | None = None
+    studio: str | None = None
+    titles: EntryTitles = Field(default_factory=EntryTitles)
+    relations: tuple[EntryRelation, ...] = ()
+    studios: tuple[EntryStudio, ...] = ()
+    limits: tuple[Reason, ...] = ()
+
+
 class When(CuratedModel):
     """When the item happened: an instant, and what kind of instant it is.
 
@@ -260,6 +308,10 @@ class ItemFacts(ShapeFacts):
         ),
     )
     body: list[BodyBlock] = Field(default_factory=list)
+    entries: tuple[Entry, ...] = Field(
+        default_factory=tuple,
+        description="Stated next rows, in source order; empty when the source stated none.",
+    )
     breaks: list[Break] = Field(default_factory=list, description="Scored cut points in this body.")
     story: StoryFetch | None = Field(
         default=None, description="What the feed's story fetch came to, when it tried (ADR-0091)."

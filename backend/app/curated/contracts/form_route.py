@@ -8,11 +8,12 @@ the style's token ids; this module owns the records and the closed vocabulary.
 
 from __future__ import annotations
 
-from typing import Literal, Self
+import re
+from typing import Annotated, Literal, Self
 
-from pydantic import Field, model_validator
+from pydantic import AfterValidator, Field, RootModel, ValidationInfo, model_validator
 
-from .common import CODE, CuratedModel, JsonScalar, Px
+from .common import CODE, CuratedModel, JsonScalar, Px, Tone
 from .shapes import Shape
 
 type FactPath = str
@@ -35,6 +36,8 @@ FACT_PATHS = frozenset(
         "entry.colour",
         "entry.studio",
         "entry.titles",
+        "entry.relations",
+        "entry.studios",
         "body.kind",
         "body.text",
         "body.statement",
@@ -128,6 +131,50 @@ class GrammarRefs(CuratedModel):
     kicker_rule: str = Field(pattern=CODE)
 
 
+class FormTokenCross(CuratedModel):
+    """One stated crossing, as values the editor compiles into a plane rule."""
+
+    element: str = Field(min_length=1)
+    from_plane: str = Field(alias="from", min_length=1)
+    to_plane: str = Field(alias="to", min_length=1)
+
+
+class FormTokenFallback(CuratedModel):
+    """The stated fallback tone and edge, never a selected element."""
+
+    tone: Tone
+    edge_px: float = Field(ge=0)
+
+
+class FormTokenValues(CuratedModel):
+    """The values one form token states. A field absent here stays absent."""
+
+    order: tuple[str, ...] | None = None
+    cross: FormTokenCross | None = None
+    colour: FactPath | None = None
+    fallback: FormTokenFallback | None = None
+    roles: tuple[str, ...] | None = None
+    floor_px: dict[str, Px] = Field(default_factory=dict)
+    contrast_floor: float | None = Field(default=None, ge=0)
+    spread: float | None = Field(default=None, ge=0)
+    vocabulary: tuple[str, ...] = ()
+
+
+class FormIds(RootModel[dict[str, FormTokenValues]]):
+    """Typed form-token ids to their stated values, keyed by id.
+
+    A route names one of these ids; a key that is not an id fails at load. The
+    ids stay style data, so a copied style can rename them without a code change.
+    """
+
+    @model_validator(mode="after")
+    def _ids_are_well_formed(self) -> Self:
+        for token_id in self.root:
+            if re.fullmatch(CODE, token_id) is None:
+                raise ValueError(f"not a form token id: {token_id!r}")
+        return self
+
+
 class FormRoute(CuratedModel):
     """One style-owned route from a shape and typed facts to a form."""
 
@@ -142,3 +189,25 @@ class FormRoute(CuratedModel):
     slots: tuple[SlotBinding, ...] = ()
     grammar: GrammarRefs
     body_source: Literal["feature_cut", "frame_body", "none"] = "none"
+
+
+def form_routes_with_known_tokens(
+    routes: tuple[FormRoute, ...], info: ValidationInfo
+) -> tuple[FormRoute, ...]:
+    """Refuse a route whose grammar names a token id the sheet does not hold."""
+    tokens = info.data.get("tokens")
+    if tokens is None:
+        return routes
+    known = tokens.form.root
+    for route in routes:
+        for field, token_id in route.grammar.model_dump().items():
+            if token_id not in known:
+                raise ValueError(
+                    f"form route {route.route_id} names unknown {field} token {token_id!r}"
+                )
+    return routes
+
+
+type ValidatedFormRoutes = Annotated[
+    tuple[FormRoute, ...], AfterValidator(form_routes_with_known_tokens)
+]

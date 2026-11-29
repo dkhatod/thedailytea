@@ -18,6 +18,7 @@ from typing import Any
 from app.curated.contracts.facts import (
     BodyBlock,
     BodyEditKind,
+    Entry,
     ItemKind,
     LengthUnit,
     Picture,
@@ -86,6 +87,7 @@ class Draft:
     stated_words: int | None = None
     stated_unit: LengthUnit = "watch"
     picture: Picture | None = None
+    entries: tuple[Entry, ...] = ()
     when: When | None = None
     place: str | None = None
     shape: Shape = "story"
