@@ -553,18 +553,17 @@ def _real_days() -> Sequence[tuple[str, EditorialPlan, list[ItemFacts]]]:
     return _corpus_plans(CORPUS, tag="", desks=False)
 
 
-def real_day_plans() -> Sequence[tuple[str, EditorialPlan, list[ItemFacts]]]:
-    """Every captured day the station composes, and every version of it.
-
-    The legacy plan of each day, its desk paper (`-desks`), and the re-fetched days as desk
-    papers (`-refetched-desks`). Re-fetching replaces bodies, so it makes a different edition
-    rather than another frame.
-    """
-    return [
-        *_corpus_plans(CORPUS, tag="", desks=False),
-        *_corpus_plans(CORPUS, tag="-desks", desks=True),
-        *_corpus_plans(REFETCHED, tag="-refetched-desks", desks=True),
-    ]
+@cache
+def real_day_plans() -> Sequence[tuple[str, EditorialPlan, tuple[ItemFacts, ...]]]:
+    """Every captured day and version, read once; each pool is an immutable tuple."""
+    return tuple(
+        (name, plan, tuple(pool))
+        for name, plan, pool in (
+            *_real_days(),
+            *_corpus_plans(CORPUS, tag="-desks", desks=True),
+            *_corpus_plans(REFETCHED, tag="-refetched-desks", desks=True),
+        )
+    )
 
 
 def measured_day(path: Path, measured: Path | None = None) -> Path:

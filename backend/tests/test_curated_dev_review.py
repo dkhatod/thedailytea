@@ -105,6 +105,32 @@ def test_house_corpus_readers_get_independent_copies(
     assert source["a-day"]["frames"][0]["plan"]["pages"] == [{"n": 1}]
 
 
+def test_real_day_plans_loads_the_corpus_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Thirty-five callers share one load of the real days; none can edit a peer's pool.
+
+    Building facts for every captured day takes about a minute. Every test that asked for
+    one day rebuilt all of them, which looked like a hang; one process-lived read fixes
+    the gate for all callers.
+    """
+    loads: list[str] = []
+
+    def one_load(directory: Path, *, tag: str, desks: bool, **_kwargs: Any) -> list[Any]:
+        loads.append(tag)
+        return [("day", None, [object()])]
+
+    monkeypatch.setattr(review, "_corpus_plans", one_load)
+    review.real_day_plans.cache_clear()
+    try:
+        first = review.real_day_plans()
+        second = review.real_day_plans()
+        assert loads == ["", "-desks", "-refetched-desks"]
+        assert [name for name, _, _ in first] == ["day"] * 3
+        assert isinstance(first[0][2], tuple)
+        assert first is second
+    finally:
+        review.real_day_plans.cache_clear()
+
+
 def test_a_fresh_run_builds_every_fixture_edition() -> None:
     """The eight fixture editions (seven mockups and one rundown), in A4 and in the phone."""
     bundles = build_fixture_bundles()

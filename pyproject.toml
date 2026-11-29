@@ -88,6 +88,8 @@ asyncio_default_fixture_loop_scope = "function"
 # importlib import mode: `backend/tests` and `harness/tests` are both `tests`
 # packages, so the default prepend mode collides on the package name.
 addopts = "--strict-markers --strict-config -ra --import-mode=importlib"
+# A stuck test dumps every thread's stack after 60 s; the root conftest hook fails it.
+faulthandler_timeout = 60
 # Keep tool output out of the repository root. Everything lands under .cache/,
 # which is gitignored, instead of scattering dot-directories next to the source.
 # Override for a throwaway run with `-o cache_dir=/tmp/x`.
