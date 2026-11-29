@@ -55,6 +55,7 @@
 
 <section
 	class="curated-page"
+	data-frame={`${plan.frame_id}-${page.n}`}
 	data-page={page.n}
 	data-role={page.role}
 	class:curated-page--stock={page.stock}

@@ -177,6 +177,8 @@ class FormTokenValues(CuratedModel):
     contrast_floor: float | None = Field(default=None, ge=0)
     spread: float | None = Field(default=None, ge=0)
     vocabulary: tuple[str, ...] = ()
+    #: Reader words for the rule's codes. A code is never printed on the page.
+    labels: dict[str, str] = Field(default_factory=dict)
     art_area_pct: float | None = Field(default=None, ge=0, le=1)
     bleed: bool | None = None
     rhythm: tuple[str, ...] = ()

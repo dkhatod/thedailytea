@@ -166,6 +166,29 @@ def select_route(
     return None
 
 
+def fallback_reason(
+    items: Sequence[ItemFacts], *, style: Style, routed: bool = False
+) -> Reason | None:
+    """Name the shape the style routes but this edition could not seat.
+
+    A shape with no route keeps Story silently: it was never offered a form. A routed
+    shape whose desk, predicates or rungs all fail is a limit, so the paper states it.
+    `routed` is true when a route was found for this shape before the match was tried.
+    """
+    if not routed or not items:
+        return None
+    return Reason(
+        kind="limit",
+        code="route.fallback",
+        params={"shape": str(items[0].shape), "routes": len(style.form_routes)},
+    )
+
+
+def shape_has_route(items: Sequence[ItemFacts], style: Style) -> bool:
+    """Whether the style offers this day's shape a form at all."""
+    return any(item.shape == route.shape for item in items for route in style.form_routes)
+
+
 def _selection(
     route: FormRoute, rung: RungSpec, index: int, count: int
 ) -> RouteSelection:

@@ -69,7 +69,7 @@ def test_route_without_reason_is_refused() -> None:
     with pytest.raises(FormRouteError) as caught:
         require_form_reasons(direction)
     assert caught.value.code == "route.reason_missing"
-    assert caught.value.params["route_id"] == "watch.grid"
+    assert caught.value.params["route_id"] == "anime.grid"
     assert caught.value.params["code"] == "art.form_kicker"
 
 

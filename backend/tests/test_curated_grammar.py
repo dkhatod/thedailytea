@@ -27,6 +27,6 @@ def test_forms_fragment_merges_beside_end_panel_forms() -> None:
         style = Style.model_validate(document)
     except ValidationError as error:
         pytest.fail(f"Style refuses form_routes beside EndPanel.forms: {error.errors()[0]}")
-    assert [route.route_id for route in style.form_routes] == ["watch.grid"]
+    assert [route.route_id for route in style.form_routes] == ["anime.grid"]
     assert list(style.pages.end.forms) == end_forms
     assert end_forms, "the house style states end-panel forms"

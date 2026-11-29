@@ -36,7 +36,7 @@ from app.curated.facts.quotables import QUOTE_MAX_WORDS, QUOTE_MIN_WORDS
 from .desks import DESK_IDS
 from .form_direction import build_forms, printed_items
 from .longread import body_words, is_commerce
-from .route import select_route
+from .route import fallback_reason, select_route, shape_has_route
 
 #: The order the moves are stated in, so two editions' records diff line by line (§1, §6e).
 ART_ORDER: tuple[ArtMoveCode, ...] = (
@@ -110,8 +110,10 @@ def build_direction(
         moves = [_print_move(move.code) for move in moves]
     decision = None
     forms: tuple[FormDirection, ...] = ()
+    fallback: Reason | None = None
     if style is not None:
         items, entries = printed_items(plan, facts)
+        routed = shape_has_route(items, style)
         decision = select_route(
             items,
             entries,
@@ -120,11 +122,13 @@ def build_direction(
             desks={desk.desk_id for desk in plan.desks},
         )
         forms = build_forms(decision, items, entries, style)
+        fallback = fallback_reason(items, style=style, routed=routed and decision is None)
     return ArtDirection(
         moves=moves,
         print_safe=print_safe,
         forms=forms,
         route=decision.selection if decision is not None else None,
+        fallback=fallback,
     )
 
 

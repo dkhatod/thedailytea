@@ -56,6 +56,7 @@ from app.curated.flow import FlowError
 from app.curated.flow import compose as compose_book
 from app.curated.flow.errors import ExhibitPlateTooTall
 from app.curated.flow.form_marks import apply_form_marks
+from app.curated.flow.form_render import render_form
 from app.curated.flow.furniture.end import goodbye_words
 from app.curated.styles import load_style
 from app.repositories.curated_history import CuratedHistoryRepo
@@ -255,6 +256,9 @@ def compose_plans(
                 judge=rhythm_score,
                 goodbye=goodbye,
             )
+            # The selected route owns its department's pages; other sections keep
+            # today's paper. Marks are stamped once, before the critic judges them.
+            page_plan = render_form(page_plan, editorial, facts, style)
             page_plan = apply_form_marks(page_plan, editorial.art, facts)
             critic[frame_id] = as_dict(critique(page_plan, editorial, facts, style))
         page_plans[frame_id] = page_plan

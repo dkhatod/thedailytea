@@ -195,6 +195,10 @@ class Primitive(CuratedModel):
     )
     group_id: str | None = Field(default=None, description="The block group this run belongs to.")
     alt: str | None = Field(default=None, description="The words a picture or placeholder prints.")
+    credit: str | None = Field(
+        default=None,
+        description="The picture's stated credit, printed only when the source states one.",
+    )
     src: str | None = Field(
         default=None,
         description="A picture's image url: the reader fits it inside the box the plan states.",

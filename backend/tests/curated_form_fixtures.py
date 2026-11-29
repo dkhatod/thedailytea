@@ -9,10 +9,10 @@ from __future__ import annotations
 from typing import Any
 
 ROUTE: dict[str, Any] = {
-    "route_id": "watch.grid",
+    "route_id": "anime.grid",
     "shape": "programme",
     "desk_id": "watching",
-    "form": "watch.grid",
+    "form": "anime.grid",
     "format": "watch_grid",
     "head_block": "watch-hero",
     "predicates": [{"path": "entries", "op": "present"}],
@@ -20,7 +20,7 @@ ROUTE: dict[str, Any] = {
         {
             "min_entries": 1,
             "max_entries": 4,
-            "form": "watch.grid",
+            "form": "anime.grid",
             "floor_px": {"band": 150, "title": 16},
             "band_sort": ["entry.airs_at"],
         }
@@ -37,8 +37,8 @@ ROUTE: dict[str, Any] = {
 }
 
 DIRECTION: dict[str, Any] = {
-    "route_id": "watch.grid",
-    "form": "watch.grid",
+    "route_id": "anime.grid",
+    "form": "anime.grid",
     "plane": {
         "order": ["atmosphere", "art", "type"],
         "cross": {

@@ -1,0 +1,173 @@
+"""FormRoute lane 5: the reader's plan is drawn from the route, not from a form branch.
+
+Red at lane 4: `compose_plans` stamps capability marks on the paper's old primitives but
+never consumes `plan.art.route`, so no display numeral carries the stated picture, no
+no-art case is honoured, and the phone numeral can run past the frame. The fixtures use
+real AniList ids, colours and linked picture names; the counts are the rungs in the
+house style, not invented slot quotas.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import UTC, datetime
+from typing import Any
+
+from app.curated.contracts.body_cut import HOUSE_RULE
+from app.curated.contracts.facts import Entry, Picture
+from app.curated.editor.plan import make_plan
+from app.curated.styles import load_style
+from app.services.curated_compose import compose_plans
+from tests.curated_editor_fixtures import edition, facts
+
+MEDIA = 195516
+TITLE = "The Apothecary Diaries Season 3"
+
+
+def _entries(count: int, *, art: bool = True) -> tuple[Entry, ...]:
+    return tuple(
+        Entry(
+            entry_id=f"anilist:{MEDIA}:{10 + index}",
+            series=TITLE,
+            series_id=f"anilist:{MEDIA}",
+            episode=10 + index,
+            of=12,
+            airs_at=datetime(2026, 12, 4 + index, 14, 0, tzinfo=UTC),
+            picture=(
+                Picture(
+                    url=f"asset://anilist/{MEDIA}-cover.jpg",
+                    credit="AniList",
+                    focus_x=0.5,
+                    focus_y=0.4,
+                )
+                if art
+                else None
+            ),
+            colour="#e4a128" if art else None,
+        )
+        for index in range(count)
+    )
+
+
+def _compose(count: int, *, art: bool = True) -> Any:
+    item = facts("i1", kind="video", title=TITLE, minutes=10, picture=False)
+    item = item.model_copy(
+        update={
+            "shape": "programme",
+            "entries": _entries(count, art=art),
+            "lead_colour": "#e4a128" if art else None,
+        }
+    )
+    plan = make_plan(
+        edition(item, source_desks={"src1": "watching"}),
+        cut_rule=HOUSE_RULE,
+        style=load_style(),
+    )
+    return compose_plans(
+        style=load_style(), editorial=plan, facts={"i1": item}, frames=("a4", "phone")
+    )
+
+
+def _primitives(plans: Any, frame: str) -> list[Any]:
+    return [
+        primitive
+        for page in plans.page_plans[frame].pages
+        for primitive in page.primitives
+    ]
+
+
+def test_a_picture_filled_numeral_carries_the_stated_image_and_focal_box() -> None:
+    """The crossing numeral, not a decorative picture, draws the entry's own cover."""
+    plans = _compose(2)
+    for frame in ("a4", "phone"):
+        numerals = [p for p in _primitives(plans, frame) if p.role == "numeral"]
+        assert numerals, f"{frame} printed no episode numeral"
+        lead = numerals[0]
+        assert lead.src == "asset://anilist/195516-cover.jpg"
+        assert lead.form is not None
+        assert lead.form.fill_src == "entry.picture"
+        assert lead.form.fill_focal == (0.5, 0.4)
+        assert lead.form.cross and lead.form.monumental
+
+
+def test_no_art_prints_no_fake_picture_frame() -> None:
+    """An entry without art keeps its dark ground, its words and a stated fallback."""
+    plans = _compose(2, art=False)
+    for frame in ("a4", "phone"):
+        primitives = _primitives(plans, frame)
+        assert not any(p.type == "picture" and p.src for p in primitives)
+        assert not any(p.role == "numeral" and p.src for p in primitives)
+        assert any(p.form and p.form.fill_fallback is not None for p in primitives)
+        assert any(p.role == "title" for p in primitives)
+
+
+def test_the_phone_crossing_numeral_fits_its_frame() -> None:
+    """The owner's cut 09 must fit on phone: fit the numeral, never crop it."""
+    plans = _compose(9)
+    style = load_style()
+    for frame in style.frames:
+        numerals = [p for p in _primitives(plans, frame.frame_id) if p.role == "numeral"]
+        assert numerals, "the crossing numeral disappeared"
+        for numeral in numerals:
+            assert numeral.x_px >= 0 and numeral.y_px >= 0
+            assert numeral.x_px + numeral.w_px <= frame.width_px, (frame.frame_id, numeral)
+            assert numeral.y_px + numeral.h_px <= frame.height_px, (frame.frame_id, numeral)
+    phone = next(p for p in _primitives(plans, "phone") if p.role == "numeral")
+    sheet = next(p for p in _primitives(plans, "a4") if p.role == "numeral")
+    assert phone.w_px < sheet.w_px, "the phone is not a shrunken sheet"
+
+
+def test_one_and_thirteen_shows_draw_different_structures() -> None:
+    """North star: a thin band and a crowded wall are not one squeezed template."""
+    thin = _primitives(_compose(1), "a4")
+    thick_plans = _compose(13)
+    thick = _primitives(thick_plans, "a4")
+    assert sum(p.role == "numeral" for p in thin) == 1
+    assert sum(p.role == "numeral" for p in thick) == 13
+    assert len(thick_plans.page_plans["a4"].pages) > 1
+    assert len(thin) != len(thick)
+
+
+def test_the_folio_states_the_pages_the_frame_really_printed() -> None:
+    """A folio that lies about the page count is printed furniture with false facts."""
+    plans = _compose(13)
+    for frame_id, plan in plans.page_plans.items():
+        folios = [p for p in _primitives(plans, frame_id) if p.role == "folio"]
+        assert len(folios) == len(plan.pages)
+        for index, folio in enumerate(folios, start=1):
+            assert folio.lines[0].text == f"watching · {index} / {len(plan.pages)}"
+
+
+def test_a_shape_with_routes_but_no_match_states_the_fallback() -> None:
+    """A programme on another desk keeps the paper and says why with a typed reason."""
+    from app.curated.contracts.style import Style
+    from app.curated.styles import style_document
+
+    item = facts("i1", kind="video", title=TITLE, minutes=10, picture=False)
+    item = item.model_copy(update={"shape": "programme", "entries": _entries(2)})
+    document = style_document()
+    document["form_routes"][0]["predicates"] = [
+        {"path": "entry.episode", "op": "eq", "value": 999}
+    ]
+    plan = make_plan(
+        edition(item, source_desks={"src1": "watching"}),
+        cut_rule=HOUSE_RULE,
+        style=Style.model_validate(document),
+    )
+    fallback = getattr(plan.art, "fallback", None)
+    assert fallback is not None, "no fallback reason was emitted"
+    assert fallback.code == "route.fallback"
+    assert fallback.params["shape"] == "programme"
+    assert plan.art.route is None and not plan.art.forms
+
+
+def test_no_native_title_node_is_emitted() -> None:
+    """The font is parked: the form prints the stated display title only."""
+    plans = _compose(2)
+    cjk = re.compile(r"[\u3040-\u30ff\u3400-\u9fff]")
+    for frame in ("a4", "phone"):
+        lines = [
+            line.text for primitive in _primitives(plans, frame) for line in primitive.lines
+        ]
+        assert not any(cjk.search(line) for line in lines), lines
+        assert not any(p.alt and cjk.search(p.alt) for p in _primitives(plans, frame))

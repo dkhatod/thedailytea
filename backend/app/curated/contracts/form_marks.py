@@ -27,6 +27,8 @@ class FormMarks(CuratedModel):
     plane: Plane | None = None
     cross: bool = False
     fill_src: FactPath | None = None
+    #: The picture's stated focal share, so a filled glyph crops it without a seam.
+    fill_focal: tuple[Share, Share] | None = None
     fill_colour: HexColour | None = None
     fill_fallback: FillFallback | None = None
     focal: tuple[Share, Share] | None = None
@@ -39,4 +41,4 @@ class FormMarks(CuratedModel):
     rhythm: tuple[str, ...] = ()
 
 
-__all__ = ["FormMarks"]
+__all__ = ["FormMarks", "Share"]

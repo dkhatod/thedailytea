@@ -404,6 +404,9 @@ class ArtDirection(CuratedModel):
     #: The route the editor selected from the style, with its own decisions.
     #: A day with no matching route leaves this empty and keeps today's paper.
     route: RouteSelection | None = None
+    #: A shape the style routes but this day cannot seat: the limit reason that
+    #: explains why the paper kept Story. Absent when no route applies at all.
+    fallback: Reason | None = None
 
     @model_validator(mode="after")
     def _one_decision_per_code(self) -> Self:

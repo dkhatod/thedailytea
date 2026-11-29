@@ -88,18 +88,23 @@ def compile_form_marks(
             out[focal_index], direction, cross=True, _role=ELEMENT_ROLE[element]  # type: ignore[index]
         )
 
+    # One fill decision is stamped on the picture and on the numeral that borrows
+    # it. The reader never looks up a fact or chooses an image; both boxes carry the
+    # stated values, and a no-art day carries only the fallback.
+    fill_values: dict[str, object] = {"fill_fallback": direction.fill.fallback}
+    if isinstance(picture, Picture):
+        fill_values["fill_src"] = direction.fill.source
+        if picture.focus_x is not None and picture.focus_y is not None:
+            fill_values["fill_focal"] = (picture.focus_x, picture.focus_y)
+            fill_values["focal"] = (picture.focus_x, picture.focus_y)
+    if isinstance(colour, str):
+        fill_values["fill_colour"] = colour
+
     picture_index = next(
         (index for index, primitive in enumerate(out) if primitive.role == "picture"), None
     )
     if picture_index is not None:
-        values = {"fill_fallback": direction.fill.fallback}
-        if isinstance(picture, Picture):
-            values["fill_src"] = direction.fill.source
-            if picture.focus_x is not None and picture.focus_y is not None:
-                values["focal"] = (picture.focus_x, picture.focus_y)
-        if isinstance(colour, str):
-            values["fill_colour"] = colour
-        out[picture_index] = _stamp(out[picture_index], direction, **values)
+        out[picture_index] = _stamp(out[picture_index], direction, **fill_values)
 
     monumental_index = _element_index(direction.scale.monumental, out)
     if monumental_index is not None:
@@ -109,6 +114,7 @@ def compile_form_marks(
             monumental=True,
             scale_role=direction.scale.monumental_role,
             _role=ELEMENT_ROLE[direction.scale.monumental],
+            **({} if out[monumental_index].role == "picture" else fill_values),
         )
 
     tint = _tint(colour, ground, direction)
@@ -191,13 +197,24 @@ def _element_index(element: str | None, primitives: Sequence[Primitive]) -> int 
 
 
 def _tint(colour: object, ground: str, direction: FormDirection) -> str | None:
-    """Temper the hero's stated colour into one chord, never past the contrast floor."""
+    """Temper the hero's stated colour into one chord, never past the contrast floor.
+
+    Mixing a light hero tint toward a light ground cannot clear 4.5:1. When that
+    happens the hue is kept but its channels step toward black, so the printed
+    pixel — not just the declared colour — clears the floor.
+    """
     if not isinstance(colour, str):
         return None
     tempered = mix(ground, colour, direction.palette.spread)
-    if contrast_ratio(tempered, ground) < direction.palette.contrast_floor:
-        tempered = muted_ink(colour, ground)
-    return tempered
+    if contrast_ratio(tempered, ground) >= direction.palette.contrast_floor:
+        return tempered
+    for share in range(95, -1, -5):
+        darker = "#" + "".join(
+            f"{int(colour[at : at + 2], 16) * share // 100:02x}" for at in (1, 3, 5)
+        )
+        if contrast_ratio(darker, ground) >= direction.palette.contrast_floor:
+            return darker
+    return muted_ink(colour, ground)
 
 
 def _stamp(primitive: Primitive, direction: FormDirection, **values: object) -> Primitive:

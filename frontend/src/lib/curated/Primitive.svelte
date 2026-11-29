@@ -72,6 +72,25 @@
 	// A note number and a furniture label are the edition's accent (page kit §6); the rest of
 	// the type is ink, and a part the style mutes is the muted ink. The plan states the tone.
 	const colour = $derived(palette[textTone(primitive)]);
+	// A picture-filled numeral is ONE background image clipped to the glyphs. A
+	// repeating crop would put a tile seam inside the 09 (round 7's known defect);
+	// `cover` + `no-repeat` and the stated focal share draw the stated picture.
+	const marks = $derived(primitive.form);
+	const glyphFill = $derived(marks?.fill_src && primitive.src ? marks : null);
+	const fillStyle = $derived.by(() => {
+		if (!glyphFill || !primitive.src) return {};
+		const [fx, fy] = glyphFill.fill_focal ?? [0.5, 0.5];
+		return {
+			'background-image': `url(${JSON.stringify(primitive.src)})`,
+			'background-size': 'cover',
+			'background-repeat': 'no-repeat',
+			'background-position': `${Math.round(fx * 100)}% ${Math.round(fy * 100)}%`,
+			'-webkit-background-clip': 'text',
+			'background-clip': 'text',
+			'-webkit-text-fill-color': 'transparent',
+			color: 'transparent'
+		};
+	});
 	const box = $derived({
 		left: `${primitive.x_px}px`,
 		top: `${primitive.y_px}px`,
@@ -90,11 +109,20 @@
 		data-align={primitive.align ?? 'left'}
 		data-item={primitive.item_id ?? undefined}
 		data-cut={cut}
+		data-fill-src={glyphFill?.fill_src ?? undefined}
+		data-focal={glyphFill?.fill_focal ? glyphFill.fill_focal.join(',') : undefined}
 		style:left={box.left}
 		style:top={box.top}
 		style:width={box.width}
 		style:height={box.height}
-		style:color={colour}
+		style:background-image={fillStyle['background-image']}
+		style:background-size={fillStyle['background-size']}
+		style:background-repeat={fillStyle['background-repeat']}
+		style:background-position={fillStyle['background-position']}
+		style:-webkit-background-clip={fillStyle['-webkit-background-clip']}
+		style:background-clip={fillStyle['background-clip']}
+		style:-webkit-text-fill-color={fillStyle['-webkit-text-fill-color']}
+		style:color={fillStyle.color ?? colour}
 		style:font-family="'curated-{cut}', var(--curated-fallback, sans-serif)"
 		style:font-size="{primitive.size_px ?? 0}px"
 		style:text-transform={primitive.caps ? 'uppercase' : undefined}
@@ -105,9 +133,20 @@
 			{#each primitive.lines ?? [] as line, index (index)}
 				<span
 					class="curated-line"
+					class:curated-cut-edge={!!glyphFill && !!marks?.cross}
+					data-hard-edge={!!glyphFill && marks?.cross ? 'true' : undefined}
 					data-line={index}
 					data-role={primitive.role}
 					data-width={line.width_px}
+					style:-webkit-text-stroke={!!glyphFill && marks?.cross ? `1px ${palette.accent}` : undefined}
+					style:background-image={fillStyle['background-image']}
+					style:background-size={fillStyle['background-size']}
+					style:background-repeat={fillStyle['background-repeat']}
+					style:background-position={fillStyle['background-position']}
+					style:-webkit-background-clip={fillStyle['-webkit-background-clip']}
+					style:background-clip={fillStyle['background-clip']}
+					style:-webkit-text-fill-color={fillStyle['-webkit-text-fill-color']}
+					style:color={fillStyle.color ?? colour}
 					style:height="{primitive.line_px ?? 0}px"
 					style:line-height="{primitive.line_px ?? 0}px"
 				>{line.text}</span>
@@ -135,9 +174,12 @@
 {:else if primitive.type === 'picture'}
 	<div
 		class="curated-picture"
+		class:curated-picture--soft={!!marks?.plane}
 		data-primitive="picture"
 		data-role={primitive.role}
 		data-src={primitive.src ? 'yes' : 'no'}
+		data-plane={marks?.plane ?? undefined}
+		data-credit={primitive.credit ?? undefined}
 		style:left={box.left}
 		style:top={box.top}
 		style:width={box.width}
@@ -163,6 +205,9 @@
 		{/if}
 		{#if primitive.badge}
 			<span class="curated-badge" data-badge>{primitive.badge}</span>
+		{/if}
+		{#if primitive.credit}
+			<span class="curated-credit" data-credit-text>{primitive.credit}</span>
 		{/if}
 	</div>
 {:else if primitive.type === 'line' || primitive.type === 'rule'}
@@ -329,6 +374,13 @@
 		line-height: 12px;
 	}
 	/* The plan states the box; the picture covers it and never moves it (§5a). */
+	/* A plane picture dissolves at one edge; the crossing numeral is the page's
+	   only hard edge (method §13). Masks need no image bytes or new primitive. */
+	.curated-picture--soft {
+		border-color: transparent;
+		-webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 82%, transparent 100%);
+		mask-image: linear-gradient(to bottom, #000 0%, #000 82%, transparent 100%);
+	}
 	.curated-image {
 		position: absolute;
 		inset: 0;
@@ -371,6 +423,21 @@
 		font-family: 'curated-newsreader-400-opsz16';
 		font-size: 11px;
 		line-height: 16px;
+	}
+	/* The source's own credit, never an alt or an invented byline. */
+	.curated-credit {
+		position: absolute;
+		left: 4px;
+		top: 2px;
+		max-width: 90%;
+		padding: 0 5px;
+		background: #000;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		font-size: 9px;
+		line-height: 11px;
+		color: #fff;
 	}
 	.curated-picture-label {
 		max-width: 90%;

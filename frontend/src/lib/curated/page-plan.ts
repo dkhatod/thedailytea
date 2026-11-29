@@ -40,6 +40,8 @@ export interface FormPrimitiveMarks {
 	plane?: 'atmosphere' | 'art' | 'type' | null;
 	cross?: boolean;
 	fill_src?: string | null;
+	/** The source picture's focal share for a glyph fill, never a second picture. */
+	fill_focal?: [number, number] | null;
 	fill_colour?: string | null;
 	fill_fallback?: { tone: 'chalk' | 'ink' | 'gold'; edge_px: number } | null;
 	focal?: [number, number] | null;
@@ -76,6 +78,8 @@ export interface Primitive {
 	note_n?: number | null;
 	group_id?: string | null;
 	alt?: string | null;
+	/** The stated picture credit; absent means no credit is printed. */
+	credit?: string | null;
 	/** A picture's image url: the reader fits it inside the box the plan states. */
 	src?: string | null;
 	/** A video's still: the reader draws a play mark on its box. */
@@ -278,6 +282,11 @@ export function textLines(plan: PagePlan): Array<{
  * which ink reads on its ground (`textColourOn`); `soft` is the muted ink.
  */
 export function textTone(primitive: Primitive): Tone {
+	// The plan states a palette slot; the reader must not replace it with the
+	// page's default ink (a light title on a dark form field would disappear).
+	if (primitive.tone === 'chalk' || primitive.tone === 'paper' || primitive.tone === 'stock') {
+		return primitive.tone;
+	}
 	if (primitive.tone === 'soft') return 'soft';
 	if (primitive.tone === 'accent') return 'accent';
 	if (primitive.role === 'label' || primitive.role === 'note') return 'accent';
