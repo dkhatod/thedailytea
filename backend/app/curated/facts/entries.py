@@ -100,7 +100,7 @@ def _entry(row: Mapping[str, Any], position: int) -> Entry:
             romaji=text(titles.get("romaji")),
             native=text(titles.get("native")),
         ),
-        relations=_relations(row.get("relations")),
+        relations=relations_of(row.get("relations")),
         studios=_studios(row.get("studios")),
         limits=limits,
     )
@@ -139,7 +139,7 @@ def _colour(value: object) -> str | None:
     return raw.strip().lower()
 
 
-def _relations(value: object) -> tuple[EntryRelation, ...]:
+def relations_of(value: object) -> tuple[EntryRelation, ...]:
     kept: list[EntryRelation] = []
     for edge in value if isinstance(value, list) else []:
         if not isinstance(edge, dict):

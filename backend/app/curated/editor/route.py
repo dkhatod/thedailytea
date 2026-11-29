@@ -24,6 +24,7 @@ from app.curated.contracts.form_route import (
     resolve_fact,
 )
 from app.curated.contracts.style import Style
+from app.curated.facts.franchise import canonical_id
 
 
 def validate_route(
@@ -150,7 +151,9 @@ def select_routes(
                 rung.max_entries is not None and count > rung.max_entries
             ):
                 continue
-            found.append(RouteDecision(route, index, _selection(route, rung, index, count)))
+            found.append(
+                RouteDecision(route, index, _selection(route, rung, index, count, entries))
+            )
             break
     return tuple(found)
 
@@ -188,10 +191,15 @@ def shape_has_route(items: Sequence[ItemFacts], style: Style) -> bool:
 
 
 def _selection(
-    route: FormRoute, rung: RungSpec, index: int, count: int
+    route: FormRoute, rung: RungSpec, index: int, count: int, entries: Sequence[Entry]
 ) -> RouteSelection:
     """The emitted record: one reason for the route, one for the rung."""
     form = rung.form
+    groups: dict[str, list[str]] = {}
+    for entry in entries:
+        key = canonical_id(entry.series_id, entry.relations) or entry.entry_id
+        groups.setdefault(key, []).append(entry.entry_id)
+    bands = tuple((key, tuple(ids)) for key, ids in groups.items())
     reasons = (
         Reason(
             kind="editor",
@@ -218,6 +226,7 @@ def _selection(
                 "band_floor": rung.floor_px.get("band", 0),
                 "sort": ",".join(rung.band_sort),
                 "count_from": route.count_from,
+                "franchises": len(bands),
             },
         ),
     )
@@ -238,5 +247,6 @@ def _selection(
         drawer=route.drawer,
         cut_role=route.cut_role,
         page_owner=route.page_owner,
+        franchise_bands=bands,
         reasons=reasons,
     )

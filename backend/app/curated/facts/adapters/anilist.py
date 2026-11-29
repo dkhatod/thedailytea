@@ -30,7 +30,7 @@ import re
 
 from app.curated.facts.body import cleaned, extent
 from app.curated.facts.body_summary import summary_of
-from app.curated.facts.entries import MEDIA_PREFIX, build_entries
+from app.curated.facts.entries import MEDIA_PREFIX, build_entries, relations_of
 from app.curated.facts.pictures import lead_picture
 from app.curated.facts.shapes import declared, ranking
 from app.curated.facts.types import Draft, StoredVersion
@@ -87,6 +87,7 @@ def draft(version: StoredVersion) -> Draft:
         series_id=series_id,
         episode=episode,
         entries=build_entries(payload),
+        relations=relations_of(payload.get("relations")),
         of=ranked_of if shape == "ranking" else of,
         watched=watched,
         picture=picture,

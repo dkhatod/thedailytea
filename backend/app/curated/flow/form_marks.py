@@ -8,6 +8,7 @@ codes; this module resolves them against the plan's primitives and its edition's
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from typing import Any
 
 from app.curated.contracts.common import contrast_ratio
 from app.curated.contracts.editorial import ArtDirection
@@ -17,6 +18,7 @@ from app.curated.contracts.form_marks import FormMarks
 from app.curated.contracts.form_route import FormRouteError
 from app.curated.contracts.page_plan import PagePlan, Primitive
 
+from .form_method import chord_of
 from .plan import _mix as mix
 from .plan import muted_ink
 
@@ -32,7 +34,7 @@ ELEMENT_ROLE = {
 
 #: Which existing role stands for each plane when the mark is placed.
 PLANE_ROLES: dict[Plane, tuple[str, ...]] = {
-    "atmosphere": ("rule", "picture"),
+    "atmosphere": ("ground", "rule", "picture"),
     "art": ("picture", "rule"),
     "type": ("title", "numeral", "label", "body"),
 }
@@ -63,6 +65,10 @@ def compile_form_marks(
     hero = next(iter(facts.values()), None)
     picture = _typed_value(direction.fill.source, hero)
     colour = _typed_value(direction.fill.colour, hero)
+    # A follower's band takes its own chord from its own show's art; an unattributed
+    # primitive belongs to the lead, the hero of this routed form.
+    by_entry = {entry.entry_id: entry for item in facts.values() for entry in item.entries}
+    lead_entry = next(iter(by_entry.values()), None)
 
     used: set[int] = set()
     for plane in direction.plane.order:
@@ -79,19 +85,33 @@ def compile_form_marks(
                     "rhythm": direction.plane.rhythm,
                 }
             )
+        elif plane == "atmosphere" and out[index].role == "ground":
+            values.update(
+                {
+                    "art_area_pct": direction.plane.art_area_pct,
+                    "bleed": direction.plane.bleed,
+                    "treatment": direction.plane.treatment,
+                }
+            )
         out[index] = _stamp(out[index], direction, **values)
 
     element = direction.plane.cross.element if direction.plane.cross is not None else None
     focal_index = _element_index(element, out) if element is not None else None
     if focal_index is not None:
         out[focal_index] = _stamp(
-            out[focal_index], direction, cross=True, _role=ELEMENT_ROLE[element]  # type: ignore[index]
+            out[focal_index],
+            direction,
+            cross=True,
+            _role=ELEMENT_ROLE[element],  # type: ignore[index]
         )
 
     # One fill decision is stamped on the picture and on the numeral that borrows
     # it. The reader never looks up a fact or chooses an image; both boxes carry the
     # stated values, and a no-art day carries only the fallback.
-    fill_values: dict[str, object] = {"fill_fallback": direction.fill.fallback}
+    fill_values: dict[str, object] = {
+        "fill_fallback": direction.fill.fallback,
+        "fill_treatment": direction.fill.treatment,
+    }
     if isinstance(picture, Picture):
         fill_values["fill_src"] = direction.fill.source
         if picture.focus_x is not None and picture.focus_y is not None:
@@ -122,6 +142,26 @@ def compile_form_marks(
         if primitive.type == "text" and tint is not None:
             out[index] = _stamp(primitive, direction, tint=tint)
 
+    palette_values = {
+        "feather_px": direction.palette.feather_px,
+        "scrim_px": direction.palette.scrim_px,
+        "scrim_side": direction.palette.scrim_side,
+    }
+    for index, primitive in enumerate(out):
+        entry = by_entry.get(primitive.picture_item_id or "", lead_entry)
+        chord = chord_of(entry, direction) if entry is not None else None
+        if chord is None:
+            continue
+        side = "right" if primitive.slot == "lead" else direction.palette.scrim_side
+        out[index] = _stamp(
+            primitive,
+            direction,
+            night=chord.night,
+            accent=chord.accent,
+            ink=chord.ink,
+            **{**palette_values, "scrim_side": side},
+        )
+
     kicker_index = next(
         (
             index
@@ -139,9 +179,7 @@ def compile_form_marks(
     return out
 
 
-def apply_form_marks(
-    plan: PagePlan, art: ArtDirection, facts: Mapping[str, ItemFacts]
-) -> PagePlan:
+def apply_form_marks(plan: PagePlan, art: ArtDirection, facts: Mapping[str, ItemFacts]) -> PagePlan:
     """Stamp the edition's forms on a composed plan, once, before the reader draws it."""
     if not art.forms:
         return plan
@@ -149,9 +187,7 @@ def apply_form_marks(
     for page in plan.pages:
         primitives = list(page.primitives)
         for direction in art.forms:
-            primitives = compile_form_marks(
-                direction, primitives, facts, ground=plan.palette.paper
-            )
+            primitives = compile_form_marks(direction, primitives, facts, ground=plan.palette.paper)
             validate_form_marks(primitives)
         pages.append(page.model_copy(update={"primitives": primitives}))
     return plan.model_copy(update={"pages": pages})
@@ -188,11 +224,18 @@ def _element_index(element: str | None, primitives: Sequence[Primitive]) -> int 
     if element is None or element not in ELEMENT_ROLE:
         return None
     role = ELEMENT_ROLE[element]
-    roles = (role,) if role != "numeral" else ("numeral", "label", "body")
-    for wanted in roles:
-        for index, primitive in enumerate(primitives):
-            if primitive.role == wanted:
-                return index
+    for index, primitive in enumerate(primitives):
+        if primitive.role == role:
+            return index
+    if role == "numeral":
+        # A lead that states no numeral may still mark its first label. A gallery sheet
+        # (`slot=index`) does not: promoting its desk line would print a second lead.
+        if any(primitive.slot == "index" for primitive in primitives):
+            return None
+        for wanted in ("label", "body"):
+            for index, primitive in enumerate(primitives):
+                if primitive.role == wanted:
+                    return index
     return None
 
 
@@ -220,9 +263,19 @@ def _tint(colour: object, ground: str, direction: FormDirection) -> str | None:
 def _stamp(primitive: Primitive, direction: FormDirection, **values: object) -> Primitive:
     """Add one mark to one existing primitive, changing nothing else but a numeral role."""
     role = values.pop("_role", None)
+    treatment = values.pop("treatment", None)
     base = primitive.form or FormMarks(route_id=direction.route_id, form=direction.form)
     mark = base.model_copy(update=values)
     changes: dict[str, object] = {"form": mark}
     if role is not None:
         changes["role"] = role
+    if primitive.picture_scale is not None and (
+        values.get("plane") == "art" or treatment is not None
+    ):
+        # The editor's one art decision says this picture is ground, not detail. The
+        # scale fact carries that permission; the style never picks an instance.
+        update: dict[str, Any] = {"role": "ground"} if values.get("plane") == "art" else {}
+        if treatment is not None:
+            update["treatment"] = treatment
+        changes["picture_scale"] = primitive.picture_scale.model_copy(update=update)
     return primitive.model_copy(update=changes)

@@ -37,6 +37,7 @@ from .common import (
 )
 from .form_recipe import FormRecipes
 from .form_route import FormIds, ValidatedFormRoutes
+from .picture_scale import PictureFit, PictureRole, PictureTolerance, PictureTreatment
 
 #: The fields of an item a block may need (page kit §5, "Needs").
 FactSlot = Literal[
@@ -323,14 +324,12 @@ class Primitive(CuratedModel):
             "that does not move, which is what a picture the size of its column is."
         ),
     )
-    at_most_natural: bool = Field(
-        default=False,
-        description=(
-            "A picture never draws wider than its own pixels (`px_w`). A still is drawn at the "
-            "size its pixels support: an upscaled one is soft, and the AD refused a 320 px "
-            "still blown up to the cover's plate (OakNova's pixel-guard ruling, 03:15 UTC). "
-        ),
-    )
+    picture_role: PictureRole = "detail"
+    """Read as a photograph (`detail`) or as architecture (`ground`), §15 rule 6."""
+    picture_fit: PictureFit = "cover"
+    """`cover`, `width` or `height`: the mode the plan's scale fact names."""
+    picture_treatment: PictureTreatment = "none"
+    """The named permission for a ground to claim more than native pixels."""
     children: list[Primitive] = Field(default_factory=list)
 
     @model_validator(mode="after")
@@ -606,6 +605,13 @@ class Style(CuratedModel):
             "The named Looks the reader may choose. A style without looks keeps its tokens' "
             "palette, so the field is additive and the contract's version stays at 1."
         ),
+    )
+    #: One tolerance table for flow and critic (amendment 17).
+    picture_tolerances: dict[PictureRole, PictureTolerance] = Field(
+        default_factory=lambda: {
+            "detail": PictureTolerance(max_factor=1.0),
+            "ground": PictureTolerance(max_factor=1.6, treatments=("plane_art",)),
+        }
     )
     #: The style's routes, in rule order. Separate from `pages.end.forms`, which
     #: names the end panel's band/stack/back shapes.

@@ -14,6 +14,7 @@ from pydantic import Field
 from .common import CODE, CuratedModel, HexColour
 from .form_grammar import FillFallback, Plane
 from .form_route import FactPath, FormId
+from .picture_scale import PictureTreatment
 
 #: A picture's focal point as two 0..1 shares; a crop that cuts it fails geometry.
 Share = Annotated[float, Field(ge=0, le=1)]
@@ -31,10 +32,20 @@ class FormMarks(CuratedModel):
     fill_focal: tuple[Share, Share] | None = None
     fill_colour: HexColour | None = None
     fill_fallback: FillFallback | None = None
+    fill_treatment: PictureTreatment | None = None
     focal: tuple[Share, Share] | None = None
     monumental: bool = False
     scale_role: Literal["display", "small"] | None = None
     tint: HexColour | None = None
+    #: The palette's own night, accent and ink: a ground's colour, not a style constant.
+    night: HexColour | None = None
+    accent: HexColour | None = None
+    ink: HexColour | None = None
+    #: A plane dissolves into the ground over this many pixels; a scrim covers only the
+    #: text's side of a band, over this many pixels. Both are style values.
+    feather_px: int = Field(default=0, ge=0, le=120)
+    scrim_px: int = Field(default=0, ge=0)
+    scrim_side: Literal["left", "right"] = "left"
     kicker: str | None = None
     art_area_pct: float | None = Field(default=None, ge=0, le=1)
     bleed: bool = False

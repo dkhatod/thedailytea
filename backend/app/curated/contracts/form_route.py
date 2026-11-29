@@ -16,6 +16,7 @@ from pydantic import AfterValidator, Field, RootModel, ValidationInfo, model_val
 
 from .common import CODE, CuratedModel, JsonScalar, Px, Reason, Tone
 from .facts import Entry, ItemFacts
+from .picture_scale import PictureFit, PictureTreatment
 from .shapes import Shape
 
 type FactPath = str
@@ -196,6 +197,12 @@ class FormTokenValues(CuratedModel):
     rhythm: tuple[str, ...] = ()
     max_bands: int | None = Field(default=None, ge=1)
     title_max_chars: int | None = Field(default=None, ge=1)
+    night_from: FactPath | None = None
+    feather_px: Px | None = None
+    scrim_px: Px | None = None
+    scrim_side: Literal["left", "right"] | None = None
+    fit: PictureFit | None = None
+    treatment: PictureTreatment | None = None
     limit_code: str | None = Field(default=None, pattern=CODE)
 
     @model_validator(mode="after")
@@ -273,6 +280,8 @@ class RouteSelection(CuratedModel):
     drawer: str | None = Field(default=None, pattern=CODE)
     cut_role: Literal["lead", "featured", "none"] = "none"
     page_owner: Literal["one_feature", "shared", "none"] = "shared"
+    #: One band per canonical franchise, with the entry ids it owns, in source order.
+    franchise_bands: tuple[tuple[str, tuple[str, ...]], ...] = ()
     reasons: tuple[Reason, ...] = Field(min_length=1)
 
     @model_validator(mode="after")

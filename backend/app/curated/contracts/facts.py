@@ -318,6 +318,10 @@ class ItemFacts(ShapeFacts):
         default_factory=tuple,
         description="Stated next rows, in source order; empty when the source stated none.",
     )
+    relations: tuple[EntryRelation, ...] = Field(
+        default_factory=tuple,
+        description="Stated media relations of this item, ids only; identity, never title text.",
+    )
     breaks: list[Break] = Field(default_factory=list, description="Scored cut points in this body.")
     story: StoryFetch | None = Field(
         default=None, description="What the feed's story fetch came to, when it tried (ADR-0091)."

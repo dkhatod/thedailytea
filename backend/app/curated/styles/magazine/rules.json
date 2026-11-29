@@ -1,5 +1,5 @@
 {
-  "schema_version": "6",
+  "schema_version": "9",
   "name": "magazine",
   "version": "2",
   "body_cut": {
@@ -215,6 +215,10 @@
       "column_fixed": false
     }
   ],
+  "picture_tolerances": {
+    "detail": {"max_factor": 1.0, "treatments": []},
+    "ground": {"max_factor": 1.6, "treatments": ["plane_art", "scrim", "numeral_fill"]}
+  },
   "fit": {
     "moves": [
       {

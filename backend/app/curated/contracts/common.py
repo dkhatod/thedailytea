@@ -8,16 +8,18 @@ left corner, and its name ends in `_px`
 
 from __future__ import annotations
 
+import colorsys
 import re
+from dataclasses import dataclass
 from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 #: The contract version. One string for all four contracts at step 0; a change
 #: to a model's shape raises it and touches the ADR.
-SCHEMA_VERSION = "6"
+SCHEMA_VERSION = "9"
 
-type SchemaVersion = Literal["1", "2", "3", "4", "5", "6"]
+type SchemaVersion = Literal["1", "2", "3", "4", "5", "6", "7", "8", "9"]
 
 #: A length or a coordinate. Whole pixels, never negative, never a float.
 type Px = Annotated[int, Field(strict=True, ge=0)]
@@ -123,3 +125,49 @@ def contrast_ratio(one: str, other: str) -> float:
     """
     first, second = luminance(one), luminance(other)
     return (max(first, second) + 0.05) / (min(first, second) + 0.05)
+
+
+@dataclass(frozen=True)
+class Chord:
+    """Three tones mixed from one work's own hue, with a readable ink."""
+
+    night: str
+    accent: str
+    ink: str
+
+
+def _hex(red: float, green: float, blue: float) -> str:
+    channels = (round(max(0, min(1, value)) * 255) for value in (red, green, blue))
+    return "#" + "".join(f"{value:02x}" for value in channels)
+
+
+def chord_for(
+    colour: str, *, contrast_floor: float = 4.5, spread: float = 0.08
+) -> Chord:
+    """Mix one stated art colour into a night, an accent and a readable ink.
+
+    The hue is the work's own; only its lightness and saturation move. A pastel, a neon, a
+    monochrome frame and a near-black frame all give a night dark enough to carry type and
+    an accent that clears the stated floor. This is a capability, not a department: the
+    watch form reads it from an entry's palette, and the paper's own lead colour uses it too.
+    """
+    red, green, blue = (int(colour[at : at + 2], 16) / 255 for at in (1, 3, 5))
+    hue, saturation, _lightness = colorsys.rgb_to_hls(red, green, blue)
+    sat = max(saturation, 0.16)
+    night = _hex(*colorsys.hls_to_rgb(hue, 0.11, min(1.0, sat * 0.85)))
+    accent = _hex(*colorsys.hls_to_rgb(hue, 0.56, max(0.32, min(1.0, sat + spread))))
+    ink = _hex(*colorsys.hls_to_rgb(hue, 0.94, min(0.14, sat * 0.2)))
+    for step in range(0, 41):
+        lightness = 0.56 + step / 100
+        mixed = colorsys.hls_to_rgb(hue, min(0.9, lightness), max(0.32, min(1.0, sat + spread)))
+        candidate = _hex(*mixed)
+        if contrast_ratio(candidate, night) >= contrast_floor:
+            accent = candidate
+            break
+    for step in range(0, 21):
+        mixed = colorsys.hls_to_rgb(hue, min(0.99, 0.94 - step / 200), min(0.14, sat * 0.2))
+        candidate = _hex(*mixed)
+        if contrast_ratio(candidate, night) >= contrast_floor:
+            ink = candidate
+            break
+    return Chord(night=night, accent=accent, ink=ink)

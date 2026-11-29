@@ -36,6 +36,7 @@ from collections.abc import Sequence
 
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.titles import title_key
+from app.curated.facts.franchise import canonical_id
 
 #: The rule a merge is made by, named in the reason that records it. Two facts decide: the
 #: title in its comparable form, and the summary the row prints. A reader who disagrees can
@@ -78,7 +79,12 @@ def catalog_key(item: ItemFacts) -> tuple[str, int | None, int | None] | None:
     """
     if not item.series_id:
         return None
-    return item.series_id, item.episode, item.of
+    # One stated PARENT edge names the franchise, so two language titles of one
+    # show are one catalogue record ('anilist:218532' -> 'anilist:195516').
+    key = canonical_id(item.series_id, item.relations)
+    if key is None:
+        return None
+    return key, item.episode, item.of
 
 
 def merge_rule(item: ItemFacts) -> str:

@@ -77,12 +77,60 @@
 	// `cover` + `no-repeat` and the stated focal share draw the stated picture.
 	const marks = $derived(primitive.form);
 	const glyphFill = $derived(marks?.fill_src && primitive.src ? marks : null);
+
+	function alpha(hex: string | null | undefined, share: number): string {
+		if (!hex || !/^#[0-9a-f]{6}$/i.test(hex)) return `rgba(6, 12, 30, ${share})`;
+		const channels = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+		return `rgba(${channels.join(', ')}, ${share})`;
+	}
+
+	// The palette is a fact on the plan. A ground dissolves over the style's feather,
+	// and its scrim covers only the side where this part's type stands.
+	const night = $derived(marks?.night ?? palette.stock);
+	const feather = $derived(Math.max(0, marks?.feather_px ?? 0));
+	const featherAt = $derived(Math.max(0, 100 - Math.round((feather / Math.max(1, primitive.h_px)) * 100)));
+	const featherMask = $derived(`linear-gradient(to bottom, #000 0%, #000 ${featherAt}%, transparent 100%)`);
+	const scrimWidth = $derived(Math.min(marks?.scrim_px ?? 0, primitive.w_px));
+	const scrimStyle = $derived({
+		width: `${scrimWidth}px`,
+		[marks?.scrim_side === 'right' ? 'right' : 'left']: '0px',
+		background:
+			marks?.scrim_side === 'right'
+				? `linear-gradient(to left, ${alpha(night, 0.94)}, ${alpha(night, 0)})`
+				: `linear-gradient(to right, ${alpha(night, 0.94)}, ${alpha(night, 0)})`
+	});
+	// Type stands in the painting on a soft pool of the work's own night, never a bar.
+	const localScrim = $derived(
+		marks?.night && primitive.role === 'title'
+			? `radial-gradient(ellipse at 12% 48%, ${alpha(night, 0.96)} 0%, ${alpha(night, 0.72)} 42%, ${alpha(night, 0)} 80%)`
+			: null
+	);
+	// A ground picture is architecture: its fit comes from the plan's scale fact, and
+	// a scrim is drawn on the ground under the words, never as a second image.
+	const ground = $derived(primitive.role === 'ground');
+	const groundFit = $derived(primitive.picture_scale?.fit ?? 'cover');
+	const groundSize = $derived(
+		groundFit === 'width' ? '100% auto' : groundFit === 'height' ? 'auto 100%' : 'cover'
+	);
+	const scrim = $derived(primitive.picture_scale?.treatment === 'scrim');
+	const pop = $derived(primitive.role === 'picture' && !!marks?.plane && !!marks?.bleed);
 	const fillStyle = $derived.by(() => {
 		if (!glyphFill || !primitive.src) return {};
 		const [fx, fy] = glyphFill.fill_focal ?? [0.5, 0.5];
+		const colour = glyphFill.fill_colour;
+		// The cut numeral takes its hero's own colour as a soft multiply over the
+		// sky: a warm film-title fill, not a second invented palette (method §10).
+		const tint = primitive.role === 'numeral' && colour && /^#[0-9a-f]{6}$/i.test(colour)
+			? `${colour}dd`
+			: null;
 		return {
-			'background-image': `url(${JSON.stringify(primitive.src)})`,
-			'background-size': 'cover',
+			'background-image': tint
+				? `linear-gradient(${tint}, ${tint}), url(${JSON.stringify(primitive.src)})`
+				: `url(${JSON.stringify(primitive.src)})`,
+			'background-blend-mode': tint ? 'multiply' : 'normal',
+			// A numeral is one cut from the show's own sky: the banner keeps its
+			// aspect and the glyphs take one unbroken crop, never a tile.
+			'background-size': primitive.role === 'numeral' ? 'auto 100%' : 'cover',
 			'background-repeat': 'no-repeat',
 			'background-position': `${Math.round(fx * 100)}% ${Math.round(fy * 100)}%`,
 			'-webkit-background-clip': 'text',
@@ -91,6 +139,14 @@
 			color: 'transparent'
 		};
 	});
+	const elementBackground = $derived(glyphFill ? fillStyle['background-image'] : localScrim);
+	// A show with no wide art still gets its own chord: two tones from its picture, not a flat field.
+	const colourField = $derived(
+		primitive.role === 'ground' && !primitive.src && marks?.accent
+			? `radial-gradient(ellipse at 28% 18%, ${alpha(marks.accent, 0.34)}, transparent 64%), `
+				+ `linear-gradient(160deg, ${alpha(night, 0.5)}, transparent 72%)`
+			: null
+	);
 	const box = $derived({
 		left: `${primitive.x_px}px`,
 		top: `${primitive.y_px}px`,
@@ -104,8 +160,12 @@
 		this={tag}
 		class="curated-text"
 		class:curated-heading={level !== null}
+		class:curated-title-scrim={primitive.role === 'title' && marks?.plane === 'type'}
+		class:curated-chalk-plate={primitive.role === 'label' && primitive.tone === 'chalk'}
 		data-primitive="text"
 		data-role={primitive.role}
+		data-slot={primitive.slot ?? undefined}
+		data-franchise={primitive.franchise_id ?? undefined}
 		data-align={primitive.align ?? 'left'}
 		data-item={primitive.item_id ?? undefined}
 		data-cut={cut}
@@ -115,10 +175,11 @@
 		style:top={box.top}
 		style:width={box.width}
 		style:height={box.height}
-		style:background-image={fillStyle['background-image']}
+		style:background-image={elementBackground}
 		style:background-size={fillStyle['background-size']}
 		style:background-repeat={fillStyle['background-repeat']}
 		style:background-position={fillStyle['background-position']}
+		style:background-blend-mode={fillStyle['background-blend-mode']}
 		style:-webkit-background-clip={fillStyle['-webkit-background-clip']}
 		style:background-clip={fillStyle['background-clip']}
 		style:-webkit-text-fill-color={fillStyle['-webkit-text-fill-color']}
@@ -138,11 +199,12 @@
 					data-line={index}
 					data-role={primitive.role}
 					data-width={line.width_px}
-					style:-webkit-text-stroke={!!glyphFill && marks?.cross ? `1px ${palette.accent}` : undefined}
+					style:-webkit-text-stroke={!!glyphFill && marks?.cross ? `1px ${marks?.ink ?? palette.accent}` : undefined}
 					style:background-image={fillStyle['background-image']}
 					style:background-size={fillStyle['background-size']}
 					style:background-repeat={fillStyle['background-repeat']}
 					style:background-position={fillStyle['background-position']}
+					style:background-blend-mode={fillStyle['background-blend-mode']}
 					style:-webkit-background-clip={fillStyle['-webkit-background-clip']}
 					style:background-clip={fillStyle['background-clip']}
 					style:-webkit-text-fill-color={fillStyle['-webkit-text-fill-color']}
@@ -175,19 +237,45 @@
 	<div
 		class="curated-picture"
 		class:curated-picture--soft={!!marks?.plane}
+		class:curated-picture--ground={ground}
+		class:curated-picture--pop={pop}
 		data-primitive="picture"
 		data-role={primitive.role}
+		data-slot={primitive.slot ?? undefined}
+		data-franchise={primitive.franchise_id ?? undefined}
 		data-src={primitive.src ? 'yes' : 'no'}
 		data-plane={marks?.plane ?? undefined}
 		data-credit={primitive.credit ?? undefined}
+		data-hard-edge={primitive.hard_edge ? 'true' : undefined}
 		style:left={box.left}
 		style:top={box.top}
 		style:width={box.width}
 		style:height={box.height}
-		style:border-color={palette.soft}
+		style:border-color={ground ? 'transparent' : palette.soft}
+		style:background-color={ground ? night : undefined}
+		style:background-image={colourField}
 		style:color={palette.chalk}
 	>
-		{#if showImage}
+		{#if ground}
+			{#if showImage}
+				<span
+					class="curated-ground"
+					style:background-image={`url(${JSON.stringify(pictureSrc(primitive, pictures) ?? '')})`}
+					style:background-size={groundSize}
+					style:-webkit-mask-image={featherMask}
+					style:mask-image={featherMask}
+				></span>
+			{/if}
+			{#if scrim}
+				<span
+					class="curated-scrim"
+					style:width={scrimStyle.width}
+					style:left={scrimStyle.left}
+					style:right={scrimStyle.right}
+					style:background={scrimStyle.background}
+				></span>
+			{/if}
+		{:else if showImage}
 			<img
 				class="curated-image"
 				src={pictureSrc(primitive, pictures) ?? ''}
@@ -215,6 +303,7 @@
 		class="curated-rule"
 		data-primitive={primitive.type}
 		data-role={primitive.role}
+		data-hard-edge={primitive.hard_edge ? 'true' : undefined}
 		style:left={box.left}
 		style:top={box.top}
 		style:width={box.width}
@@ -291,6 +380,7 @@
 	   application's line-height, wrapping or smoothing (page kit §2). */
 	.curated-text {
 		position: absolute;
+		isolation: isolate;
 		margin: 0;
 		padding: 0;
 		/* Every cut is declared weight 400 normal and its file carries the weight
@@ -380,6 +470,47 @@
 		border-color: transparent;
 		-webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 82%, transparent 100%);
 		mask-image: linear-gradient(to bottom, #000 0%, #000 82%, transparent 100%);
+	}
+	/* The sky is a ground, not a framed plate: the fit is the plan's scale fact. */
+	.curated-picture--ground {
+		border-color: transparent;
+		overflow: visible;
+	}
+	/* A ground is the work itself: full source brightness, with a style-stated feather and
+	   a local scrim on the type's side. No department name appears in the reader. */
+	.curated-picture--ground { border-color: transparent; }
+	/* The source is credited once, in the page's own footer, not on every frame. */
+	.curated-picture--ground .curated-credit,
+	.curated-picture--soft .curated-credit { display: none; }
+	.curated-text[data-role='masthead'] { text-shadow: 0 2px 12px rgba(2, 6, 20, .92); }
+	.curated-text[data-role='label']:not([data-slot='lead']) {
+		text-shadow: 0 1px 3px rgba(2, 6, 20, .95), 0 0 8px rgba(2, 6, 20, .7);
+	}
+	.curated-ground {
+		position: absolute;
+		inset: 0;
+		background-position: center top;
+		background-repeat: no-repeat;
+	}
+	.curated-scrim {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		pointer-events: none;
+	}
+	.curated-picture--pop {
+		border-color: transparent;
+		filter: drop-shadow(-9px 10px 14px rgba(2, 6, 20, 0.72));
+	}
+	/* A wall label stands on its own strip inside the cover, never on bare art. */
+	.curated-text[data-role='title'][data-slot='index'] .curated-line {
+		background: linear-gradient(90deg, rgba(6, 12, 30, .94), rgba(6, 12, 30, .72));
+		box-shadow: 0 0 0 3px rgba(6, 12, 30, .86);
+	}
+	/* Follower and wall words stand on their own dark plate, never on bare art. */
+	.curated-chalk-plate {
+		background: rgba(6, 12, 30, 0.88);
+		box-shadow: 0 0 0 3px rgba(6, 12, 30, 0.88);
 	}
 	.curated-image {
 		position: absolute;

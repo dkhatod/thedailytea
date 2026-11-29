@@ -15,6 +15,7 @@ from pydantic import Field, model_validator
 
 from .common import CODE, CuratedModel, Px, Reason
 from .form_route import FACT_PATHS, FactPath, FormId, FormPredicate
+from .picture_scale import PictureFit, PictureTreatment
 
 type Plane = Literal["atmosphere", "art", "type"]
 
@@ -52,6 +53,10 @@ class PlaneRule(CuratedModel):
 
     order: tuple[Plane, ...]
     cross: PlaneCross | None = None
+    source: FactPath | None = None
+    fit: PictureFit | None = None
+    treatment: PictureTreatment | None = None
+    floor_px: dict[str, int] = Field(default_factory=dict)
     art_area_pct: float = Field(ge=0, le=1)
     bleed: bool
     rhythm: tuple[str, ...]
@@ -59,6 +64,8 @@ class PlaneRule(CuratedModel):
     @model_validator(mode="after")
     def _ordered_planes(self) -> Self:
         """An empty, repeated or unordered layer list states no plane order."""
+        if self.source is not None and self.source not in FACT_PATHS:
+            raise ValueError("plane names a path the typed facts lack")
         if tuple(self.order) != PLANES:
             raise ValueError("plane order must state each plane once, in order")
         cross = self.cross
@@ -85,6 +92,7 @@ class FillRule(CuratedModel):
     source: FactPath
     colour: FactPath | None = None
     fallback: FillFallback
+    treatment: PictureTreatment | None = None
 
     @model_validator(mode="after")
     def _stated_paths(self) -> Self:
@@ -116,19 +124,25 @@ class ScaleRule(CuratedModel):
 
 
 class PaletteRule(CuratedModel):
-    """A hero's stated colour, tempered against the grounds it prints on."""
+    """A hero's stated palette, tempered against the grounds it prints on."""
 
     key: FactPath
     ground_from: Literal["hero", "look"]
     accent_from: Literal["hero", "look"]
     contrast_floor: float = Field(ge=0)
     spread: float = Field(ge=0, le=1)
+    night_from: FactPath | None = None
+    feather_px: int = Field(default=64, ge=0, le=120)
+    scrim_px: int = Field(default=260, ge=0)
+    scrim_side: Literal["left", "right"] = "left"
 
     @model_validator(mode="after")
     def _stated_key(self) -> Self:
         """A palette takes its key from typed facts, never from a payload."""
         if self.key not in FACT_PATHS:
             raise ValueError("palette names a path the typed facts lack")
+        if self.night_from is not None and self.night_from not in FACT_PATHS:
+            raise ValueError("palette names a night source the typed facts lack")
         return self
 
 

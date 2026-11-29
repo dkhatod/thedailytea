@@ -1,5 +1,5 @@
 {
-  "schema_version": "6",
+  "schema_version": "9",
   "name": "magazine",
   "version": "2",
   "labels": {
@@ -429,6 +429,14 @@
     "layout.judge_comparison": {
       "says": "The judge chose {winner} over {runner_up}: its {key} was {winner_value} against {runner_value}.",
       "control": "The runner-up won or the key tied."
+    },
+    "fit.picture_upscale": {
+      "says": "This {role} picture claims {factor}× its {native_px} pixels at the {basis} {fit} basis; the limit is {limit}×.",
+      "control": "Design"
+    },
+    "fit.picture_ground_untreated": {
+      "says": "This ground picture claims {factor}× its {native_px} pixels without a named treatment; the limit is {limit}×.",
+      "control": "Design"
     }
   },
   "options": [

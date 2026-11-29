@@ -34,7 +34,9 @@ Nothing here raises for bytes it cannot read: `measure` answers `None`, the way
 
 from __future__ import annotations
 
+import colorsys
 import math
+from collections import Counter
 from dataclasses import dataclass
 from io import BytesIO
 
@@ -63,6 +65,13 @@ VOID_CONTRAST_AT = 0.28
 
 #: The side of the colour thumbnail; the dominant colour is a fact about the whole frame.
 COLOUR_PX = 32
+
+#: The side of the palette thumbnail and the number of buckets it is quantised to. A small
+#: copy of the whole frame, not a crop: a night colour must come from every pixel of the art.
+PALETTE_PX = 64
+PALETTE_BUCKETS = 12
+PALETTE_MIN_SHARE = 0.015
+PALETTE_FLOOR = 4.5
 
 #: How many quantised colours the dominant-colour search considers.
 COLOUR_LEVELS = 16
@@ -117,6 +126,7 @@ class Quality:
     ink: float
     flat: float
     edge: float
+    palette: dict[str, str | float]
 
 
 def measure(body: bytes) -> Quality | None:
@@ -146,6 +156,7 @@ def measure(body: bytes) -> Quality | None:
         ink=ink,
         flat=flat_fields,
         edge=edge,
+        palette=_palette(image),
     )
 
 
@@ -257,6 +268,74 @@ def _contrast(grey: object) -> float:
     mean = sum(values) / len(values)
     spread = math.sqrt(sum((value - mean) ** 2 for value in values) / len(values))
     return min(1.0, spread / CONTRAST_FULL_AT)
+
+
+def _palette(image: object) -> dict[str, str | float]:
+    """The picture's own night, accent and ink, from one quantised copy of the whole frame.
+
+    This is the palette capability the form reads as a fact. It makes no layout decision:
+    a pastel keeps its hue, a neon keeps its saturation, a monochrome frame stays neutral,
+    and a near-black frame lifts its accent until the printed ink clears the contrast floor.
+    """
+    from PIL import Image
+
+    small = image.resize((PALETTE_PX, PALETTE_PX), Image.Resampling.BILINEAR)  # type: ignore[attr-defined]
+    quantised = small.quantize(colors=PALETTE_BUCKETS).convert("RGB")  # type: ignore[attr-defined]
+    counts = Counter(quantised.getdata())  # type: ignore[attr-defined]
+    total = sum(counts.values()) or 1
+    buckets = []
+    for (red, green, blue), count in counts.items():
+        share = count / total
+        if share < PALETTE_MIN_SHARE:
+            continue
+        hue, lightness, saturation = colorsys.rgb_to_hls(red / 255, green / 255, blue / 255)
+        buckets.append((share, hue, lightness, saturation))
+    if not buckets:
+        return {"night": "#10141c", "accent": "#9aa5b4", "ink": "#f2ecdd", "chroma": 0.0}
+
+    chroma = max(bucket[3] for bucket in buckets)
+    dark = [bucket for bucket in buckets if bucket[3] >= 0.12] or buckets
+    # A nocturne takes its night from the coolest dark hue the work actually has. A warm
+    # sky still has a blue upper register; choosing it keeps the ground a night, not olive.
+    cool = [bucket for bucket in dark if 0.48 <= bucket[1] <= 0.72]
+    night_bucket = min(cool or dark, key=lambda bucket: bucket[2] + 0.08 * bucket[3])
+    loud = [bucket for bucket in buckets if 0.22 < bucket[2] < 0.92] or buckets
+    accent_bucket = max(loud, key=lambda bucket: bucket[0] * (0.25 + bucket[3]))
+
+    night = _hex_palette(
+        night_bucket[1], 0.10 + 0.02 * (1 - chroma), min(1.0, max(night_bucket[3], 0.18) * 0.9)
+    )
+    accent_sat = max(0.30, min(1.0, accent_bucket[3] + 0.06))
+    accent_light = accent_bucket[2]
+    if accent_light < 0.45:
+        accent_light = 0.62
+    for step in range(41):
+        candidate = _hex_palette(accent_bucket[1], min(0.92, accent_light + step / 100), accent_sat)
+        if _contrast_hex(candidate, night) >= PALETTE_FLOOR:
+            accent = candidate
+            break
+    else:
+        accent = "#f2ecdd"
+    ink = _hex_palette(accent_bucket[1], 0.95, min(0.14, max(chroma, 0.04) * 0.2))
+    if _contrast_hex(ink, night) < PALETTE_FLOOR:
+        ink = "#ffffff"
+    return {"night": night, "accent": accent, "ink": ink, "chroma": round(chroma, 3)}
+
+
+def _hex_palette(hue: float, lightness: float, saturation: float) -> str:
+    red, green, blue = colorsys.hls_to_rgb(hue, min(1.0, max(0.0, lightness)), saturation)
+    channels = (round(max(0, min(255, value * 255))) for value in (red, green, blue))
+    return "#" + "".join(f"{value:02x}" for value in channels)
+
+
+def _contrast_hex(one: str, other: str) -> float:
+    def lum(colour: str) -> float:
+        channels = [int(colour[at : at + 2], 16) / 255 for at in (1, 3, 5)]
+        linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+    first, second = lum(one), lum(other)
+    return (max(first, second) + 0.05) / (min(first, second) + 0.05)
 
 
 def _dominant_colour(image: object) -> str | None:

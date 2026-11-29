@@ -33,6 +33,20 @@ PictureKind = Literal[
 ASPECT = r"^\d{1,5}:\d{1,5}$"
 
 
+class PicturePalette(CuratedModel):
+    """Three tones measured from one picture's own pixels, not chosen by a form.
+
+    `night` is the darkest saturated hue, `accent` the loudest usable hue and `ink` the
+    lightest tone that clears the contrast floor against `night`. `chroma` is the frame's
+    strongest saturation, so a near-monochrome source can be named as such.
+    """
+
+    night: HexColour
+    accent: HexColour
+    ink: HexColour
+    chroma: float = Field(ge=0.0, le=1.0)
+
+
 class Picture(CuratedModel):
     """A picture and the facts the engine needs to place it (page kit §5a).
 
@@ -49,6 +63,10 @@ class Picture(CuratedModel):
     px_h: Px | None = None
     colour: HexColour | None = Field(
         default=None, description="Computed from the picture at ingest, when a library exists."
+    )
+    palette: PicturePalette | None = Field(
+        default=None,
+        description="The picture's own measured night, accent and ink; absent until decoded.",
     )
     label: str | None = Field(default=None, description="The placeholder's own words.")
     credit: str | None = Field(

@@ -65,6 +65,8 @@ PROVISIONAL_WEIGHTS: Mapping[str, int] = {
     "text_contrast": 100,
     "look_contrast": 100,
     "stock_not_paper": 100,
+    # A picture that claims more detail than its pixels hold breaks R0's truth.
+    "picture_scale": 100,
 }
 
 #: A rule with no weight would cost nothing, which reads as a pass. Charge it a known sum

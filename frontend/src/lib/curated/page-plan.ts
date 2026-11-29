@@ -23,7 +23,8 @@ export type PrimitiveRole =
 	| 'rule'
 	| 'marks'
 	| 'row'
-	| 'numeral';
+	| 'numeral'
+	| 'ground';
 
 export type PageRole = 'cover' | 'contents' | 'body' | 'back-cover';
 
@@ -45,9 +46,18 @@ export interface FormPrimitiveMarks {
 	fill_colour?: string | null;
 	fill_fallback?: { tone: 'chalk' | 'ink' | 'gold'; edge_px: number } | null;
 	focal?: [number, number] | null;
+	fill_treatment?: 'none' | 'plane_art' | 'scrim' | 'numeral_fill' | null;
 	monumental?: boolean;
 	scale_role?: 'display' | 'small' | null;
 	tint?: string | null;
+	/** The work's own palette, measured at ingest and carried through the plan. */
+	night?: string | null;
+	accent?: string | null;
+	ink?: string | null;
+	/** Plane feather and local type scrim, both in pixels, both stated by style data. */
+	feather_px?: number;
+	scrim_px?: number;
+	scrim_side?: 'left' | 'right';
 	kicker?: string | null;
 	art_area_pct?: number | null;
 	bleed?: boolean;
@@ -71,6 +81,21 @@ export interface Primitive {
 	tracking_px?: number | null;
 	lines?: TextLine[];
 	item_id?: string | null;
+	/** The canonical franchise id from stated media relations; one appearance per frame. */
+	franchise_id?: string | null;
+	/** Which slot of the form this prints, for the drawn hierarchy checks. */
+	slot?: 'lead' | 'follower' | 'index' | null;
+	/** The page's one high-contrast edge on a wall sheet with no crossing numeral. */
+	hard_edge?: boolean;
+	/** A picture's honest scale fact, written by flow (amendment 17/18). */
+	picture_scale?: {
+		native_px?: [number, number] | null;
+		factor?: number | null;
+		basis?: 'css_px' | 'unstated';
+		fit?: 'cover' | 'width' | 'height';
+		role?: 'detail' | 'ground';
+		treatment?: 'none' | 'plane_art' | 'scrim' | 'numeral_fill';
+	} | null;
 	/** The item whose picture this is: a furniture still names the feature it stands beside. */
 	picture_item_id?: string | null;
 	block_index?: number | null;
@@ -351,7 +376,7 @@ export function accentOn(palette: Palette, background: string): string {
  * (`tokens.json` `rule`), and the plan resolves each on both grounds in `Plan.svelte`'s
  * palette. `soft` draws a muted divider, `accent` an accent rule, `mat` a picture's mount.
  */
-const RULE_TONES = new Set<Tone>(['soft', 'accent', 'mat', 'hair', 'mid', 'head']);
+const RULE_TONES = new Set<Tone>(['soft', 'accent', 'mat', 'hair', 'mid', 'head', 'stock']);
 
 export function ruleTone(primitive: Primitive): Tone {
 	const tone = primitive.tone;

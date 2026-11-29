@@ -119,6 +119,10 @@ PRODUCT_RULES: dict[str, str] = {
         "that prints fewer cells than the page has columns leaves an empty cell, and an "
         "empty cell is a fault before it is a cost."
     ),
+    "picture_scale": (
+        "ADR-0088 amendment 17: a plan may not claim more detail than a picture's pixels hold. "
+        "The critic reads the scale fact on the plan, never the drawing or a source fetch."
+    ),
 }
 
 

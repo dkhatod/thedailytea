@@ -19,6 +19,7 @@ from app.curated.contracts.facts import (
     BodyBlock,
     BodyEditKind,
     Entry,
+    EntryRelation,
     ItemKind,
     LengthUnit,
     Picture,
@@ -88,6 +89,7 @@ class Draft:
     stated_unit: LengthUnit = "watch"
     picture: Picture | None = None
     entries: tuple[Entry, ...] = ()
+    relations: tuple[EntryRelation, ...] = ()
     when: When | None = None
     place: str | None = None
     shape: Shape = "story"

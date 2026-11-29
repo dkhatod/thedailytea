@@ -25,11 +25,12 @@ TITLE = "The Apothecary Diaries Season 3"
 
 
 def _entries(count: int, *, art: bool = True) -> tuple[Entry, ...]:
+    # A crowded day is many shows, not thirteen episodes of one franchise.
     return tuple(
         Entry(
-            entry_id=f"anilist:{MEDIA}:{10 + index}",
-            series=TITLE,
-            series_id=f"anilist:{MEDIA}",
+            entry_id=f"anilist:{MEDIA + index}:{10 + index}",
+            series=TITLE if index == 0 else f"{TITLE} · {index + 1}",
+            series_id=f"anilist:{MEDIA + index}",
             episode=10 + index,
             of=12,
             airs_at=datetime(2026, 12, 4 + index, 14, 0, tzinfo=UTC),
@@ -123,7 +124,10 @@ def test_one_and_thirteen_shows_draw_different_structures() -> None:
     thick_plans = _compose(13)
     thick = _primitives(thick_plans, "a4")
     assert sum(p.role == "numeral" for p in thin) == 1
-    assert sum(p.role == "numeral" for p in thick) == 13
+    # A crowded day keeps one monumental lead numeral, two full-bleed bands
+    # and a gallery wall; followers carry titles, not competing numbers.
+    assert sum(p.role == "numeral" for p in thick) == 1
+    assert sum(p.role == "title" for p in thick) >= 13  # every show still gets its own name
     assert len(thick_plans.page_plans["a4"].pages) > 1
     assert len(thin) != len(thick)
 
@@ -135,7 +139,8 @@ def test_the_folio_states_the_pages_the_frame_really_printed() -> None:
         folios = [p for p in _primitives(plans, frame_id) if p.role == "folio"]
         assert len(folios) == len(plan.pages)
         for index, folio in enumerate(folios, start=1):
-            assert folio.lines[0].text == f"watching · {index} / {len(plan.pages)}"
+            assert folio.lines[0].text.startswith("The Daily Tea")
+            assert f"Watching · Anime · {index} / {len(plan.pages)}" in folio.lines[0].text
 
 
 def test_a_shape_with_routes_but_no_match_states_the_fallback() -> None:
