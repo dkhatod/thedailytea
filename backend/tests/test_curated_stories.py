@@ -25,6 +25,7 @@ from app.curated.contracts.facts import (
     When,
 )
 from app.curated.editor.stories import group_stories
+from app.curated.facts.adapters import anilist
 from tests.curated_editor_fixtures import facts
 
 DAY = datetime(2026, 11, 16, 12, 0, tzinfo=UTC)
@@ -47,9 +48,21 @@ def item(
     when: datetime | None = None,
     deck: str = "",
     words: int = 200,
+    kind: str = "article",
+    series: str | None = None,
+    series_id: str | None = None,
 ) -> ItemFacts:
     """One briefing row: a stated headline, deck and time, with a reading body."""
-    row = facts(ident, source=source, minutes=4, published=when or DAY, words=words)
+    row = facts(
+        ident,
+        source=source,
+        minutes=4,
+        published=when or DAY,
+        words=words,
+        kind=kind,
+        series=series,
+        series_id=series_id,
+    )
     return row.model_copy(update={"title": title, "deck": deck or None})
 
 
@@ -185,6 +198,35 @@ def test_story_id_survives_reordering_and_every_item_is_accounted_for() -> None:
     assert len(placed) == len(set(placed))
 
 
+def test_catalogue_identity_is_the_only_identity_a_join_can_cross() -> None:
+    """Lookalike titles are not one story unless both items state the same record."""
+
+    def pool(*lookalikes: ItemFacts) -> list[ItemFacts]:
+        # Enough different headlines for the shared words to carry IDF weight.
+        return [
+            *lookalikes,
+            *(item(f"x{i}", f"src{i}", f"An unrelated headline number {i}") for i in range(9)),
+        ]
+
+    blue = item("blue", "AniList dhawk", "Blue Box", series="Blue Box", series_id="anilist:189123")
+    twin = item(
+        "twin", "AniList itsac3d", "Blue Box", series="Blue Box", series_id="anilist:189123"
+    )
+    other = item(
+        "other",
+        "AniList xinil",
+        "Blue Box",
+        series="A Wild Last Boss",
+        series_id="anilist:204389",
+    )
+    event = item("event", "London events", "Blue Box", kind="event")
+
+    for lookalike in (other, event):
+        assert all(len(s.member_ids) == 1 for s in group_stories(pool(blue, lookalike), now=DAY))
+    together = group_stories(pool(blue, twin), now=DAY)
+    assert [s.member_ids for s in together if len(s.member_ids) > 1] == [("blue", "twin")]
+
+
 # --- The private corpus: outside judge, ids and labels only --------------------
 
 requires_corpus = pytest.mark.skipif(
@@ -221,10 +263,25 @@ def _first_paragraph(row: dict) -> str:
 
 
 def _facts(row: dict) -> ItemFacts:
-    """The five lexical facts the rule reads, from a stored corpus item."""
+    """The stored row's facts the rule reads, including the identity its adapter derives.
+
+    The corpus row states the kind and the address. The product's AniList adapter derives a
+    catalogue id from them with `anilist._episode`; carrying it here restores an input the
+    rig dropped, it does not relax the grouping rule.
+    """
     payload = row.get("payload") or {}
     digest = row.get("facts") or {}
     source = str(row.get("source") or "unknown")
+    title = str(row.get("title") or "")
+    summary = str(payload.get("summary") or "")
+    url = str(row.get("url") or payload.get("url") or "")
+    kind = str(row.get("kind") or "article")
+    series = series_id = None
+    episode = of = None
+    if row.get("plugin") == anilist.PLUGIN:
+        series_id, series, episode, of, _ = anilist._episode(url, title, summary, payload)
+        if episode is not None:
+            kind = "episode"
     when = _published(row)
     paragraph = _first_paragraph(row)
     address = digest.get("picture_url")
@@ -233,13 +290,17 @@ def _facts(row: dict) -> ItemFacts:
         item_id=str(row["item_id"]),
         version_id=str(row.get("version_id") or f"{row['item_id']}@1"),
         source_id=source,
-        kind="article",
-        title=str(row.get("title") or ""),
+        kind=kind,  # type: ignore[arg-type]
+        title=title,
         creator=Creator(creator_id=source, name=source),
         # The rule never reads language; the stored row states none, so do not claim one.
         language="unspecified",
-        deck=str(payload.get("summary") or "") or None,
+        deck=summary or None,
         when=When(at=when, kind="published") if when else None,
+        series=series,
+        series_id=series_id,
+        episode=episode,
+        of=of,
         text_extent="excerpt" if paragraph else "none",
         body=[BodyBlock(kind="paragraph", text=paragraph, words=len(paragraph.split()))]
         if paragraph

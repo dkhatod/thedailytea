@@ -14,6 +14,9 @@ principal's source: two members may share a source when each matches the princip
 Every member keeps its own facts and its own headline; an admitted member carries a structured
 ``editor/story_member`` reason with the score and shared tokens, which lets a reader check the
 grouping and phase 2 print each story once (ADR-0088 amendment 10 §4).
+A stated catalogue record is an identity, not a title: two items join only when their
+``dedup.catalog_key`` agrees, so two AniList media ids or a catalogue entry and an event never
+merge on words they happen to share.
 """
 
 from __future__ import annotations
@@ -30,6 +33,7 @@ from datetime import UTC, datetime
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import AlsoLine, format_minutes
 from app.curated.contracts.facts import ItemFacts, has_still, printed_source_name
+from app.curated.editor.dedup import catalog_key
 
 #: The study's stop list (evidence/r11-stories/matcher.py), including words that occur in
 #: nearly every headline. Kept here because the study lives in the private, untracked corpus.
@@ -104,6 +108,9 @@ def group_stories(items: Sequence[ItemFacts], *, now: datetime) -> tuple[Story, 
         matches = []
         for candidate in ordered[position + 1 :]:
             if candidate.item_id in assigned:
+                continue
+            # Identity guard: no stated record on either side, or the same record.
+            if catalog_key(principal) != catalog_key(candidate):
                 continue
             # Pairwise source guard against the principal, not against other members.
             if candidate.source_id == principal.source_id:
