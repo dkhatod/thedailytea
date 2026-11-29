@@ -370,6 +370,54 @@
     "art.second_crossing": {
       "says": "The plan marked {count} plane crossings; a form allows one.",
       "control": "Design"
+    },
+    "form_monumental": {
+      "says": "Route {route} marked {count} monumental elements; a form prints one.",
+      "control": "One monumental element is marked."
+    },
+    "form_crossing": {
+      "says": "Route {route} marked {count} plane crossings; a form crosses once at most.",
+      "control": "One crossing or none is marked."
+    },
+    "form_fill": {
+      "says": "Route {route} states {count} fill sources or fallbacks; a form states one.",
+      "control": "A fill source or a stated fallback is marked."
+    },
+    "form_kicker": {
+      "says": "Route {route} prints {count} kickers; a form prints one.",
+      "control": "A kicker is marked."
+    },
+    "cover_chosen": {
+      "says": "The cover states layout {name} and lead {lead}; both must be stated.",
+      "control": "A layout and a lead, or a rundown with neither, are stated."
+    },
+    "cover_lead": {
+      "says": "Lead {lead} holds {share} of the next block's area, short of the cover's one entry.",
+      "control": "One lead block owns the cover."
+    },
+    "cover_unrepeat": {
+      "says": "Item {item} prints its cover still again on page {page}.",
+      "control": "The cover still is not printed inside."
+    },
+    "critic.sequence": {
+      "says": "Across {pages} spreads the judge counts {peaks} peaks, {repeats} repeats and flatness {flatness} in {loudness}.",
+      "control": "The series has at most two peaks and no flat repeat."
+    },
+    "editor.lead_eligible": {
+      "says": "Item {item} passed the {rule} rule at weight {weight} over {minutes} minutes.",
+      "control": "The item fails the rule."
+    },
+    "editor.lead_shortlist": {
+      "says": "The eligible leads were cut at median weight {median}; {omitted} fell below it.",
+      "control": "Every eligible lead was judged."
+    },
+    "layout.cover_admissible": {
+      "says": "Layout {name} from the {family} family matched the day's {match} rule.",
+      "control": "The layout cannot draw this day."
+    },
+    "layout.judge_comparison": {
+      "says": "The judge chose {winner} over {runner_up}: its {key} was {winner_value} against {runner_value}.",
+      "control": "The runner-up won or the key tied."
     }
   },
   "options": [
