@@ -1,4 +1,4 @@
-# ADR-0088 amendment 15: role cut windows (draft)
+# ADR-0088 amendment 20: role cut windows (draft)
 
 **Draft.** A human merges this amendment with the code. It does not replace
 amendment 13; it narrows the cut window the editor reads from style.
