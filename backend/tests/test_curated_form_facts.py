@@ -243,15 +243,27 @@ def test_picture_credit_comes_only_from_a_stated_credit() -> None:
 
 
 def test_house_style_still_loads_with_typed_form_ids() -> None:
-    """The positive control: the unchanged style and its five tokens remain loadable."""
+    """The positive control: both landed routes and every form token load.
+
+    Amendment 19 adds the reading route and its tokens; amendment 21 adds the
+    measured palette ground. Neither replaces the watch route or its five tokens.
+    """
     style = load_style()
-    assert len(style.form_routes) == 1
+    assert {route.route_id for route in style.form_routes} == {
+        "anime.grid",
+        "news.front",
+    }
     assert set(style.tokens.form.root) == {
         "plane.watch",
         "fill.display",
         "scale.two_level",
         "palette.hero",
         "kicker.watch",
+        "plane.reading",
+        "fill.reading",
+        "scale.reading",
+        "palette.reading",
+        "kicker.reading",
     }
     assert "facts.entry_value_unreadable" in style.reason_text
     assert isinstance(build_facts(_version({"title": "A ferry at the quay"})), ItemFacts)
