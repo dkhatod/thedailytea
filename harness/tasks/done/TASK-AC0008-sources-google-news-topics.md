@@ -4,7 +4,7 @@ title: "sources: Google News topics and search terms"
 owner: "Andy Chang"
 branch: "feat/google-news-sources"
 base: "818f2737d00837afcf6f29b00ec0e6314a4f25d7"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: READY_FOR_REVIEW
+status: DONE
 subproject: "ingestion"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-29"
@@ -116,7 +116,7 @@ related coverage Google clusters with it.
 - **Next action:** The owner migrates their database to 0021 and restarts the
   API and worker, then tries a topic in the app and opens the PR. Dhruv reviews
   ADR-0078.
-- **PR:**
+- **PR:** https://github.com/dkhatod/thedailytea/pull/new/feat/google-news-sources
 - **Merge commit:**
 
 ## Verification
