@@ -10,19 +10,17 @@ The furniture (`furniture/`) decides what prints; this module decides where it s
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from types import SimpleNamespace
-from typing import Any, cast
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts, Picture
-from app.curated.contracts.minutes import printed_words_by_item
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive, PrimitiveRef
 from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut, load_cut
 
 from . import cut_trace
 from .choices import Candidate, Variant
+from .compose_settle import settle_winner
 from .desk_more_count import restated_details
 from .desks import desk_page, has_still
 from .errors import FlowError
@@ -156,72 +154,9 @@ def compose(
         return _with_colophon(style, candidate, facts, tables, frame, best[2])
 
     winner = run(plan, False)
-    # The price is a fact about the printed page, not a prediction from the plan. The
-    # first pass gives the atoms; settle from them and compose once more with that
-    # ledger, so the masthead and the item labels state what the frame really printed.
-    # Two passes are enough: the second paper's atoms are the ones it states.
-    stable = 0
-    caps: dict[str, int] = {}
-    if plan.ledger is not None and plan.ledger.numbers:
-        bound = cut_trace.pass_bound(plan, facts, style)
-        for _ in range(bound):
-            words = printed_words_by_item(winner.pages)
-            settled = plan.ledger.settle(words)
-            before = cut_trace.page_fingerprints(
-                winner.printed_bodies, winner.pages, winner.scale_step
-            )
-            extent = plan.extent.model_copy(
-                update={"read": settled.numbers["edition.read"].value}
-            )
-            plan = plan.model_copy(update={"ledger": settled, "extent": extent})
-            if variants:
-                first = variants[0]
-                variants = (
-                    cast(
-                        Any,
-                        SimpleNamespace(
-                            axis=first.axis,
-                            reason=first.reason,
-                            lead_reason=first.lead_reason,
-                            plan=plan,
-                        ),
-                    ),
-                    *variants[1:],
-                )
-            winner = run(plan, True, caps)
-            after = cut_trace.page_fingerprints(
-                winner.printed_bodies, winner.pages, winner.scale_step
-            )
-            if before and before == after:
-                stable += 1
-            else:
-                stable = 0
-            if stable:
-                break
-            if winner.printed_bodies:
-                # A conflicting figure lowers the cap, never lengthens the cut. The
-                # ratchet's cap set is finite, so this loop cannot circle for ever.
-                caps = cut_trace.lower_caps(plan, facts, style, caps, winner.printed_bodies)
-        else:
-            if winner.printed_bodies:
-                raise FlowError(
-                    "layout.cut.label_mismatch: the label figures did not settle",
-                )
-    if plan.ledger is not None and plan.ledger.numbers:
-        # A row's length label is a printed atom, but the settled figure can make that
-        # label disappear: the first pass prices it, the next paper drops it, and the
-        # cut fingerprints still match. Settle that remaining drift without moving a
-        # cap, so the masthead states the words the final paper actually prints.
-        for _ in range(3):
-            words = printed_words_by_item(winner.pages)
-            settled = plan.ledger.settle(words)
-            read = settled.number("edition.read").value
-            if read == plan.ledger.number("edition.read").value:
-                break
-            extent = plan.extent.model_copy(update={"read": read})
-            plan = plan.model_copy(update={"ledger": settled, "extent": extent})
-            winner = run(plan, True, caps)
-    return winner
+    return settle_winner(
+        plan=plan, variants=variants, facts=facts, style=style, winner=winner, compose=run
+    )
 
 
 def _with_colophon(
