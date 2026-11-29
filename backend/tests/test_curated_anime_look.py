@@ -222,6 +222,7 @@ def test_palette_and_arrangement_are_rules_over_typed_facts() -> None:
     assert ground_of(lead).code == "art.sky.banner"
     portrait = lead.model_copy(update={"banner": None})
     assert ground_of(portrait).code == "art.sky.colour_field"
+    assert lead.picture is not None
     wide_cover = lead.model_copy(
         update={
             "banner": None,
