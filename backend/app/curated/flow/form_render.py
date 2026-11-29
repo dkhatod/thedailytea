@@ -16,6 +16,7 @@ from app.curated.contracts.facts import Entry, ItemFacts
 from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.form_route import FactPath, RouteSelection
 from app.curated.contracts.page_plan import Page, PagePlan, Primitive, PrimitiveRef, TextLine
+from app.curated.contracts.picture_scale import stated
 from app.curated.contracts.style import Frame, Style
 
 from .form_marks import compile_form_marks, validate_form_marks
@@ -186,6 +187,7 @@ def _band(
                 picture_w = min(picture_w, picture.px_w)
             if picture.px_h is not None:
                 picture_h = min(picture_h, picture.px_h)
+            scale = stated((picture.px_w, picture.px_h), (picture_w, picture_h))
             primitives.append(
                 Primitive(
                     type="picture",
@@ -198,6 +200,7 @@ def _band(
                     alt=picture.label or entry.series or "",
                     credit=picture.credit,
                     picture_item_id=entry.entry_id,
+                    picture_scale=scale,
                     group_id=f"band:{entry.entry_id}",
                 )
             )
@@ -205,15 +208,16 @@ def _band(
         # it and never covering the title. The same rule holds on every device.
         gutter = max(66, int(frame.width_px * (0.19 if route.entries > 8 else 0.13)))
         text_x = margin + picture_w + gutter
-        numeral_h = min(
-            int(height * 0.72), max(numeral_floor * 2, int(frame.width_px * 0.20))
-        )
+        numeral_h = min(int(height * 0.72), max(numeral_floor * 2, int(frame.width_px * 0.20)))
         # Two levels only: the crossing is monumental; the other episodes are
         # accents, never a second shout (method §12, §13 step 6).
         if index > 0:
             numeral_h = max(numeral_floor, int(numeral_h * 0.62))
-        numeral_w = min(int(frame.width_px * 0.50), int(numeral_h * 1.22),
-                        max(numeral_floor * 2, text_x - margin - 10))
+        numeral_w = min(
+            int(frame.width_px * 0.50),
+            int(numeral_h * 1.22),
+            max(numeral_floor * 2, text_x - margin - 10),
+        )
         numeral_x = text_x - numeral_w - 14
         primitives.append(
             Primitive(
@@ -236,9 +240,7 @@ def _band(
             )
         )
         text_w = max(12, frame.width_px - text_x - frame.margin_right_px)
-        title_size = max(
-            title_floor, min(title_floor + 4, int(height / 8), text_w // 9)
-        )
+        title_size = max(title_floor, min(title_floor + 4, int(height / 8), text_w // 9))
         title_lines = _lines(entry.series or "", text_w, title_size)
         title_line_px = title_size + 10
         title_h = len(title_lines) * title_line_px

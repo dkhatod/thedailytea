@@ -17,6 +17,12 @@ from app.curated.contracts.common import Reason, Tone
 from app.curated.contracts.editorial import LedgerNumber, format_minutes
 from app.curated.contracts.facts import ItemFacts, Picture
 from app.curated.contracts.page_plan import PrimitiveRole, TextLine
+from app.curated.contracts.picture_scale import (
+    PictureScale,
+    allowed_limit,
+    fit_width,
+    stated,
+)
 from app.curated.contracts.style import Primitive as StylePrimitive
 from app.curated.contracts.style import Style, TypeScale
 from app.curated.typeset import GLYPH_MISSING, Cut, break_lines, drawable, glyph_reason, width_px
@@ -164,6 +170,8 @@ class Part:
     grow_to_px: int | None = None
     """The widest this picture may be drawn (§7.5 step 2, §5a): a head's picture grows into
     the room its page leaves, up to the kind's `grow` and the slot's own ceiling."""
+    picture_scale: PictureScale | None = None
+    """The scale fact this picture earns, written on the plan so nobody re-measures it."""
     marks_filled: int | None = None
     marks_of: int | None = None
     """A marks part's counts: which episode of its series this is, and how long the series is
@@ -431,10 +439,9 @@ def _picture(
         # fixture cover's placeholder). A frame that never fills is worse than the space: a
         # box drawn empty is a defect (plan §8.0, the owner's rule).
         return None
-    width = picture_width(style, primitive, ctx, w_px)
-    shrink = _shrink(aspect_of(style, picture))
-    if primitive.crop is not None:
-        shrink *= 1 - primitive.crop
+    shrink = _shrink_for(style, primitive, picture)
+    width = picture_width(style, primitive, ctx, w_px, shrink)
+    height = round(width * shrink)
     return Part(
         type="picture",
         role="picture",
@@ -443,14 +450,15 @@ def _picture(
         size_px=0,
         line_px=0,
         w_px=width,
-        height_px=round(width * shrink),
+        height_px=height,
         glue_px=glue,
         alt=picture.label,
         src=picture.url,
         play=is_video(ctx.item),
         badge=length_label_of(ctx.item),
         picture_item_id=ctx.item.item_id if ctx.item is not None else None,
-        grow_to_px=_grow_to(style, primitive, picture.kind, width),
+        grow_to_px=_grow_to(style, primitive, picture, width, shrink),
+        picture_scale=_picture_scale(style, primitive, picture, width, height),
     )
 
 
@@ -489,30 +497,82 @@ def _context_picture(ctx: BlockContext) -> Picture | None:
     return ctx.picture or (ctx.item.picture if ctx.item is not None else None)
 
 
-def _grow_to(style: Style, primitive: StylePrimitive, kind: str | None, width: int) -> int | None:
-    """The widest a head's picture may become (§7.5 step 2, §5a): its kind's `grow`.
+def _scale_template(style: Style, primitive: StylePrimitive, picture: Picture) -> PictureScale:
+    """The scale fact's vocabulary before its drawn width is known."""
+    return stated(
+        (picture.px_w, picture.px_h),
+        fit=primitive.picture_fit,
+        role=primitive.picture_role,
+        treatment=primitive.picture_treatment,
+    )
 
-    `flow.js`'s `most = Math.min(ceiling, Math.round(base * GROW[kind]))`: the base is the
-    slot's ideal width, the GROW row is the picture kind's (a photograph 1.15, key art 1.6),
-    and the ceiling is the slot's own `max_px` (the lead 430, a feature notice 400). A
-    picture the size of its column states `scale_step: 0` and never grows.
+
+def _picture_scale(
+    style: Style,
+    primitive: StylePrimitive,
+    picture: Picture,
+    width: int,
+    height: int,
+) -> PictureScale:
+    """The drawn px ÷ native px fact, with the basis and the fit mode it used."""
+    return stated(
+        (picture.px_w, picture.px_h),
+        (width, height),
+        fit=primitive.picture_fit,
+        role=primitive.picture_role,
+        treatment=primitive.picture_treatment,
+    )
+
+
+def _shrink_for(style: Style, primitive: StylePrimitive, picture: Picture) -> float:
+    """The box's height/width: the picture's stated aspect, less an authored crop."""
+    shrink = _shrink(aspect_of(style, picture))
+    if primitive.crop is not None:
+        shrink *= 1 - primitive.crop
+    return shrink
+
+
+def _grow_to(
+    style: Style,
+    primitive: StylePrimitive,
+    picture: Picture,
+    width: int,
+    shrink: float,
+) -> int | None:
+    """The widest a head's picture may become (§7.5 step 2, §5a), inside its pixel truth.
+
+    `flow.js`'s `most = Math.min(ceiling, Math.round(base * GROW[kind]))` still sets the
+    style's ceiling; the picture's own tolerance is the other ceiling. A detail never grows
+    past native pixels, and a treated ground never past its style's factor.
     """
-    if primitive.scale_step == 0 or kind is None:
+    if primitive.scale_step == 0 or picture.kind is None:
         return None
-    stretch = style.stretch_for(kind)
+    stretch = style.stretch_for(picture.kind)
     if stretch is None or stretch.column_fixed:
         return None
     base = primitive.ideal_px if primitive.ideal_px is not None else width
     ceiling = primitive.max_px if primitive.max_px is not None else base
-    return max(min(ceiling, round(base * stretch.grow)), width)
+    most = max(min(ceiling, round(base * stretch.grow)), width)
+    template = _scale_template(style, primitive, picture)
+    if template.native_px is None:
+        return most
+    limit = allowed_limit(template, style.picture_tolerances)
+    return max(width, min(most, fit_width(most, shrink, template.native_px, limit, template.fit)))
 
 
-def picture_width(style: Style, primitive: StylePrimitive, ctx: BlockContext, w_px: int) -> int:
-    """A picture's drawn width: its slot's, its ideal's, the style's limits and the scale.
+def picture_width(
+    style: Style,
+    primitive: StylePrimitive,
+    ctx: BlockContext,
+    w_px: int,
+    shrink: float | None = None,
+) -> int:
+    """A picture's drawn width: its slot, its limits, the scale and its pixel truth.
 
     The width is the slot's, clamped by the block's `min_px`/`ideal_px`/`max_px`, moved by the
-    edition's scale, and clamped to the slot again: a picture that the scale enlarges still
-    stands inside the box the block gave it (page kit §5a, §7.1). Zero when nothing fills it.
+    edition's scale, and clamped to the slot again (page kit §5a, §7.1). A detail's own
+    pixels are its ceiling; a ground's ceiling comes from the style and its named treatment.
+    Zero when nothing fills it.
     """
     picture = _context_picture(ctx)
     if picture is None:
@@ -522,10 +582,11 @@ def picture_width(style: Style, primitive: StylePrimitive, ctx: BlockContext, w_
     if primitive.ideal_px is not None:
         width = min(width, primitive.ideal_px)
     width = _scaled(style, primitive, width, ctx.scale)
-    if primitive.at_most_natural and picture.px_w:
-        # A still's own pixels are its ceiling: drawing it wider is an upscale, and the AD
-        # refused a 320 px still blown up to the cover's plate.
-        width = min(width, picture.px_w)
+    template = _scale_template(style, primitive, picture)
+    if template.native_px is not None:
+        shrink = _shrink_for(style, primitive, picture) if shrink is None else shrink
+        limit = allowed_limit(template, style.picture_tolerances)
+        width = fit_width(width, shrink, template.native_px, limit, template.fit)
     return min(width, w_px)
 
 

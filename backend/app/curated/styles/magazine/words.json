@@ -1,5 +1,5 @@
 {
-  "schema_version": "6",
+  "schema_version": "7",
   "name": "magazine",
   "version": "2",
   "labels": {
@@ -369,6 +369,14 @@
     },
     "art.second_crossing": {
       "says": "The plan marked {count} plane crossings; a form allows one.",
+      "control": "Design"
+    },
+    "fit.picture_upscale": {
+      "says": "This {role} picture claims {factor}× its {native_px} pixels at the {basis} {fit} basis; the limit is {limit}×.",
+      "control": "Design"
+    },
+    "fit.picture_ground_untreated": {
+      "says": "This ground picture claims {factor}× its {native_px} pixels without a named treatment; the limit is {limit}×.",
       "control": "Design"
     }
   },

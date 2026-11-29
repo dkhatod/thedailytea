@@ -18,7 +18,7 @@ from app.curated.contracts.style import Style
 
 from .. import contrast, fill
 from ..grid import empty_cells_of
-from . import cuts, ledger, length, membership, minute, space, text
+from . import cuts, ledger, length, membership, minute, picture, space, text
 from .base import Context, RuleRow
 
 #: Every rule the critic runs, in the reference judge's own order.
@@ -56,6 +56,8 @@ RULES = {
     "text_contrast": contrast.text_contrast,
     "look_contrast": contrast.look_contrast,
     "stock_not_paper": contrast.stock_not_paper,
+    # ADR-0088 amendment 17: the plan states a picture's scale; this reads it.
+    "picture_scale": picture.scale,
 }
 
 

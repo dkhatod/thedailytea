@@ -4,9 +4,9 @@ OakNova's pixel-guard ruling (03:15 UTC): the video-lead cover may draw its stil
 pixels support, framed as a screening still with the running time, so a watching day still leads
 with its video. The AD refused a 320 x 180 still blown up to the cover's 646 px plate.
 
-The form is `covers.json`'s `cover-lead-video-still`; the clamp is `Primitive.at_most_natural`
-and `flow.blocks.picture_width`. This file is those two things' falsifiers, kept apart from the
-covers file's own concern (the day's shape chooses the cover).
+The form is `covers.json`'s `cover-lead-video-still`; the clamp is the `detail` role's style
+tolerance and `flow.blocks.picture_width`. This file is those two things' falsifiers, kept
+apart from the covers file's own concern (the day's shape chooses the cover).
 """
 
 from __future__ import annotations
@@ -77,7 +77,9 @@ def test_a_screening_still_never_draws_wider_than_its_own_pixels() -> None:
     )
     frame = next(one for one in style.frames if one.frame_id == "a4")
     drawn = picture_width(
-        style, primitive, BlockContext(values=item_words(style, facts), item=facts),
+        style,
+        primitive,
+        BlockContext(values=item_words(style, facts), item=facts),
         frame.content_px,
     )
     assert drawn == STILL_PX_W, f"the still's own {STILL_PX_W} px, not {drawn}"
@@ -95,6 +97,21 @@ def test_a_screening_still_never_draws_wider_than_its_own_pixels() -> None:
     ]
     assert len(parts) == 1, "the form draws the still once"
     assert (parts[0].w_px, parts[0].height_px) == (STILL_PX_W, STILL_PX_H), "its own aspect holds"
+
+
+def test_a_body_marquee_still_is_not_upscaled_and_states_its_scale() -> None:
+    """The native ceiling is a rule of every picture, not one cover primitive.
+
+    The body's `watch-marquee` asks for a 646 px plate. A 320 px still must be inset at
+    its own size, and the measured part must state the scale it drew (design §15 rule 6).
+    """
+
+    parts = [part for part in _render_cover_block("watch-marquee") if part.type == "picture"]
+    assert len(parts) == 1, "the marquee draws its one still"
+    assert parts[0].w_px <= STILL_PX_W, f"the still's own {STILL_PX_W} px, not {parts[0].w_px}"
+    scale = getattr(parts[0], "picture_scale", None)
+    assert scale is not None, "a placed picture states its scale"
+    assert scale.factor <= 1.0 and scale.basis == "css_px", scale
 
 
 def test_a_still_with_the_pixels_fills_the_plate() -> None:
@@ -131,9 +148,7 @@ def test_the_screening_still_form_states_the_still_and_its_running_time() -> Non
     style = load_style()
     block = style.blocks["cover-lead-video-still"]
     assert set(block.needs) >= {"picture", "title", "length"}, block.needs
-    text = " ".join(
-        part.text for part in _parts(block.primitives) if getattr(part, "text", None)
-    )
+    text = " ".join(part.text for part in _parts(block.primitives) if getattr(part, "text", None))
     assert "{item.length}" in text, "the running time is the item's own stated length"
     drawn = _render_cover_block("cover-lead-video-still")
     printed = " ".join(line.text for part in drawn for line in getattr(part, "lines", []))

@@ -1,0 +1,147 @@
+"""The honest scale of a placed picture: role, fit mode, native pixels and basis.
+
+ADR-0094 states what a picture's pixels are; design §15 rule 6 says a plate is never
+upscaled; the round-7 study states its scale in CSS pixels by fit mode. This module is
+that one vocabulary, shared by the style, the flow that writes a plan and the critic that
+reads it. It holds no drawing and no source lookups.
+
+`treatments` is a closed, extensible set. Adding a later treatment means one vocabulary
+entry and its renderer; the guard's arithmetic does not change.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Literal, Self
+
+from pydantic import Field, model_validator
+
+from .common import CuratedModel, Px
+
+#: How the picture fills the box it was given. `cover` is the reader's current
+#: `object-fit`; `width` and `height` are the round-7 sky's background-size modes.
+PictureFit = Literal["cover", "width", "height"]
+
+#: What the picture is for. A detail is read as a photograph; a ground is architecture.
+PictureRole = Literal["detail", "ground"]
+
+#: Why a ground may claim more scale than its pixels. `none` is no permission.
+PictureTreatment = Literal["none", "plane_art"]
+
+#: What the scale was measured in. A device's DPR changes proxy bytes, not this box.
+PictureBasis = Literal["css_px", "unstated"]
+
+
+class PictureScale(CuratedModel):
+    """One placed picture's scale, written on the plan next to its box.
+
+    A picture whose source states no usable pixel pair gets `basis="unstated"`; nobody
+    guesses a native size, and no verdict is claimed for it. Every other placed picture
+    states the CSS-px factor the renderer will draw.
+    """
+
+    native_px: tuple[Px, Px] | None = None
+    factor: float | None = Field(default=None, ge=0)
+    basis: PictureBasis = "css_px"
+    fit: PictureFit = "cover"
+    role: PictureRole = "detail"
+    treatment: PictureTreatment = "none"
+
+    @model_validator(mode="after")
+    def _stated_or_unstated(self) -> Self:
+        """A factor without pixels, or pixels without a factor, states nothing."""
+        stated = self.native_px is not None
+        if stated != (self.factor is not None) or stated != (self.basis == "css_px"):
+            raise ValueError("a picture's scale states pixels, factor and css_px together")
+        return self
+
+
+class PictureTolerance(CuratedModel):
+    """What one role may claim: a maximum factor and the treatments that earn it."""
+
+    max_factor: float = Field(ge=1, le=4)
+    treatments: tuple[PictureTreatment, ...] = ()
+
+
+def stated(
+    native: tuple[int | None, int | None],
+    drawn: tuple[int, int] | None = None,
+    *,
+    fit: PictureFit = "cover",
+    role: PictureRole = "detail",
+    treatment: PictureTreatment = "none",
+) -> PictureScale:
+    """One scale fact from a source's stated pixels and, when measured, its drawn box.
+
+    An undrawn template carries a placeholder factor of 1.0 only so the model can state
+    pixels and factor together; callers use it for the tolerance, never for a verdict.
+    """
+    pair = (native[0], native[1]) if native[0] is not None and native[1] is not None else None
+    if pair is None:
+        return PictureScale(basis="unstated", fit=fit, role=role, treatment=treatment)
+    return PictureScale(
+        native_px=pair,
+        factor=round(scale_of(drawn, pair, fit), 4) if drawn is not None else 1.0,
+        basis="css_px",
+        fit=fit,
+        role=role,
+        treatment=treatment,
+    )
+
+
+def scale_of(drawn: tuple[int, int], native: tuple[int, int], fit: PictureFit = "cover") -> float:
+    """Drawn px ÷ native px, by the mode the plan states (round-7's own formula)."""
+    width, height = drawn
+    native_w, native_h = native
+    if fit == "width":
+        return width / native_w
+    if fit == "height":
+        return height / native_h
+    return max(width / native_w, height / native_h)
+
+
+def fit_width(
+    width: int,
+    shrink: float,
+    native: tuple[int, int],
+    limit: float,
+    fit: PictureFit = "cover",
+) -> int:
+    """The widest a picture may draw at `shrink` without passing `limit`.
+
+    The same rounding as `flow.blocks._picture` is used for height, so a box measured
+    here cannot become an upscale one step later.
+    """
+    if width < 1 or shrink <= 0 or limit <= 0:
+        return 0
+    native_w, native_h = native
+    ceiling = native_w if fit == "width" else native_h / shrink
+    if fit == "cover":
+        ceiling = min(native_w, native_h / shrink)
+    drawn = min(width, int(limit * ceiling))
+    while drawn > 1 and scale_of((drawn, round(drawn * shrink)), native, fit) > limit:
+        drawn -= 1
+    return max(0, drawn) if scale_of((drawn, round(drawn * shrink)), native, fit) <= limit else 0
+
+
+def allowed_limit(scale: PictureScale, tolerances: Mapping[PictureRole, PictureTolerance]) -> float:
+    """A treated ground gets its style tolerance; every other picture gets 1.0."""
+    if scale.role == "ground":
+        allowed = tolerances.get("ground")
+        if allowed is not None and scale.treatment in allowed.treatments:
+            return allowed.max_factor
+    return 1.0
+
+
+__all__ = [
+    "PictureBasis",
+    "PictureFit",
+    "PictureRole",
+    "PictureScale",
+    "PictureTolerance",
+    "PictureTreatment",
+    "allowed_limit",
+    "fit_width",
+    "scale_of",
+    "stated",
+]

@@ -19,6 +19,7 @@ from dataclasses import dataclass, replace
 
 from app.curated.contracts.common import FitCode
 from app.curated.contracts.page_plan import Primitive
+from app.curated.contracts.picture_scale import scale_of
 from app.curated.contracts.style import Style
 
 from .columns import Item
@@ -149,15 +150,33 @@ def _grown(
     """Draw the picture wider and move what stands under its head down by what it took."""
     out = list(primitives)
     picture = out[head.picture]
-    out[head.picture] = picture.model_copy(update={"w_px": width, "h_px": height})
+    changes: dict[str, object] = {"w_px": width, "h_px": height}
+    if picture.picture_scale is not None and picture.picture_scale.native_px is not None:
+        changes["picture_scale"] = picture.picture_scale.model_copy(
+            update={
+                "factor": round(
+                    scale_of(
+                        (width, height),
+                        picture.picture_scale.native_px,
+                        picture.picture_scale.fit,
+                    ),
+                    4,
+                )
+            }
+        )
+    out[head.picture] = picture.model_copy(update=changes)
     if grown:
         for index in range(head.head_to, len(out)):
             moved = out[index]
             out[index] = moved.model_copy(update={"y_px": moved.y_px + grown})
-    return out, grown, FitCode(
-        step=2,
-        code="fit.grow_picture_in_head",
-        params={"grown_px": grown, "width_px": width},
+    return (
+        out,
+        grown,
+        FitCode(
+            step=2,
+            code="fit.grow_picture_in_head",
+            params={"grown_px": grown, "width_px": width},
+        ),
     )
 
 

@@ -1872,7 +1872,7 @@
               "ideal_px": 646,
               "max_px": 646,
               "scale_step": 0,
-              "at_most_natural": true,
+              "picture_role": "detail",
               "glue": {
                 "min_px": 14,
                 "ideal_px": 14,

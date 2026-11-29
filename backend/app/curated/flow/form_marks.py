@@ -85,7 +85,10 @@ def compile_form_marks(
     focal_index = _element_index(element, out) if element is not None else None
     if focal_index is not None:
         out[focal_index] = _stamp(
-            out[focal_index], direction, cross=True, _role=ELEMENT_ROLE[element]  # type: ignore[index]
+            out[focal_index],
+            direction,
+            cross=True,
+            _role=ELEMENT_ROLE[element],  # type: ignore[index]
         )
 
     # One fill decision is stamped on the picture and on the numeral that borrows
@@ -139,9 +142,7 @@ def compile_form_marks(
     return out
 
 
-def apply_form_marks(
-    plan: PagePlan, art: ArtDirection, facts: Mapping[str, ItemFacts]
-) -> PagePlan:
+def apply_form_marks(plan: PagePlan, art: ArtDirection, facts: Mapping[str, ItemFacts]) -> PagePlan:
     """Stamp the edition's forms on a composed plan, once, before the reader draws it."""
     if not art.forms:
         return plan
@@ -149,9 +150,7 @@ def apply_form_marks(
     for page in plan.pages:
         primitives = list(page.primitives)
         for direction in art.forms:
-            primitives = compile_form_marks(
-                direction, primitives, facts, ground=plan.palette.paper
-            )
+            primitives = compile_form_marks(direction, primitives, facts, ground=plan.palette.paper)
             validate_form_marks(primitives)
         pages.append(page.model_copy(update={"primitives": primitives}))
     return plan.model_copy(update={"pages": pages})
@@ -225,4 +224,10 @@ def _stamp(primitive: Primitive, direction: FormDirection, **values: object) -> 
     changes: dict[str, object] = {"form": mark}
     if role is not None:
         changes["role"] = role
+    if values.get("plane") == "art" and primitive.picture_scale is not None:
+        # The editor's one art decision says this picture is ground, not detail. The
+        # scale fact carries that permission; the style never picks an instance.
+        changes["picture_scale"] = primitive.picture_scale.model_copy(
+            update={"role": "ground", "treatment": "plane_art"}
+        )
     return primitive.model_copy(update=changes)
