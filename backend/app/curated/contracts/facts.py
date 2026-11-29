@@ -127,11 +127,17 @@ class When(CuratedModel):
     """When the item happened: an instant, and what kind of instant it is.
 
     The words "Out today", "Yesterday" or a weekday are not a fact. The style
-    renders them from `at` and the edition's date (page kit §4).
+    renders them from `at` and the edition's date (page kit §4). `zone` is the
+    venue's IANA clock, not the reader's: an event may print in it later.
     """
 
     at: AwareDatetime
     kind: Literal["published", "airs", "starts"]
+    zone: str | None = Field(
+        default=None,
+        min_length=1,
+        description="The source-stated IANA zone of the event's own clock.",
+    )
 
 
 #: Why an item states no length although its source gave one (DK0395, DK0393).

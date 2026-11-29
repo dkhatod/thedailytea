@@ -1,0 +1,44 @@
+{
+  "cards": [
+    {
+      "eid": "2400027759178439",
+      "shapes": [
+        "address suffix",
+        "banner CSS url"
+      ]
+    },
+    {
+      "eid": "2400030669218959",
+      "shapes": [
+        "banner data-src"
+      ]
+    },
+    {
+      "eid": "100030684494546",
+      "shapes": [
+        "banner data-src",
+        "stated price"
+      ]
+    },
+    {
+      "eid": "2600031129322152",
+      "shapes": [
+        "banner data-src",
+        "past beyond grace"
+      ]
+    }
+  ],
+  "fixture_bytes": 11358,
+  "fixture_path": "backend/tests/fixtures/all_events/london-live-minimal.html",
+  "fixture_sha256": "a70a3794545ee6ad640fd83c6f1c82905c57e41503fd4d033ca4813d8c30cfb4",
+  "lane": "events-plugin",
+  "note": "Card bytes are verbatim; no title, body or image value is logged.",
+  "recapture_command": "env PYTHONPATH=backend uv run python backend/tests/fixtures/all_events/recapture.py",
+  "render_bytes": 635262,
+  "render_sha256": "68aa0ef3eba051688b14abd98a1a41dc744fef1cce4ddda97c270e6aa9bcb33b",
+  "render_status": 200,
+  "rendered_at": "2026-11-28T22:49:04.145450+00:00",
+  "schema": 1,
+  "selection_rule": "One whole, unedited <li class=event-card data-eid=...> per documented shape, in live order: banner data-src; banner CSS url; stated price; address suffix; past beyond grace. A missing shape fails the refresh.",
+  "source_url": "https://allevents.in/london/all"
+}
