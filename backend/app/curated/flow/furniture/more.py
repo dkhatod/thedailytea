@@ -254,9 +254,9 @@ def _pour(
             return balanced, []
     out: list[list[_Unit]] = []
     for _column in range(columns):
-        taken = _take(left, per_column)
-        out.append(taken)
-        left = left[len(taken) :]
+        # `_take` consumes from `left` itself; slicing it again would skip a whole column of
+        # units and send rows that never printed to the next page (ADR-0101 §1).
+        out.append(_take(left, per_column))
     return out, left
 
 
