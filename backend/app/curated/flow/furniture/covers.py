@@ -165,7 +165,7 @@ def covers_for(
     """Every cover the day can draw, in the order the rules are tried.
 
     A narrow Look tries only its family; when none of those layouts can be drawn,
-    the day's own family is the fallback, as it is in `choose_cover`. The
+    the day's own family is the fallback, as it is for the first admissible cover. The
     `type-only` floor is always a choice in the families that include it. Every
     choice carries `layout.cover_admissible` with the code of the rule that matched,
     so the judge can rank whole papers and print which cover rule won.
@@ -197,22 +197,6 @@ def covers_for(
             if name == "type-only" or _matches(name, plan, facts):
                 admit(name, "cover")
     return tuple(found.values())
-
-
-def choose_cover(
-    plan: EditorialPlan,
-    facts: Mapping[str, ItemFacts],
-    family: str | None = None,
-) -> CoverLayout:
-    """The day's cover: the first admissible choice of `covers_for`.
-
-    The single-answer callers (the book's cover claim and the drawn cover) still
-    need one layout. They get the same first match as before: a thin paper is quiet,
-    a watching paper keeps its video still, a paper of desks leads with its contents,
-    and a narrow Look whose family cannot draw falls back to the day's own cover.
-    """
-    choices = covers_for(plan, facts, family)
-    return choices[0].layout if choices else LAYOUTS["type-only"]
 
 
 def is_quiet_day(plan: EditorialPlan) -> bool:
@@ -252,7 +236,8 @@ def family_reason(
     family = lead_family(style)
     if family is None or family == "cover":
         return None
-    chosen = choose_cover(plan, facts, family)
+    choices = covers_for(plan, facts, family)
+    chosen = choices[0].layout if choices else LAYOUTS["type-only"]
     honoured = chosen.name in LEAD_FAMILIES.get(family, ())
     return Reason(
         kind="layout",
@@ -279,7 +264,8 @@ def cover_shape(
     """
     if plan.lead is None:
         return RUNDOWN_SHAPE
-    return shape_name(choose_cover(plan, facts, family))
+    choices = covers_for(plan, facts, family)
+    return shape_name(choices[0].layout if choices else LAYOUTS["type-only"])
 
 
 def _printed(plan: EditorialPlan) -> int:

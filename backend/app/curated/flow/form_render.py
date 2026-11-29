@@ -26,6 +26,23 @@ CHAR_WIDTH_SHARE = 0.72
 FOLIO_ROOM_PX = 26
 
 
+def will_render_form(
+    editorial: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    style: Style,
+    frame_id: str,
+) -> bool:
+    """Whether this day's route will replace the composed pages with a drawn form."""
+    route = editorial.art.route
+    if route is None or not any(
+        form.route_id == route.route_id for form in editorial.art.forms
+    ):
+        return False
+    if not any(frame.frame_id == frame_id for frame in style.frames):
+        return False
+    return bool(_entries(route, editorial, facts))
+
+
 def render_form(
     plan: PagePlan,
     editorial: EditorialPlan,
@@ -37,17 +54,16 @@ def render_form(
     A day without a route keeps the paper untouched. A routed day keeps the plan's
     palette, provenance and contract; only the pages the route owns are redrawn.
     """
+    if not will_render_form(editorial, facts, style, plan.frame_id):
+        return plan
     route = editorial.art.route
+    if route is None:  # pragma: no cover - `will_render_form` just proved otherwise
+        return plan
     direction = next(
-        (form for form in editorial.art.forms if route and form.route_id == route.route_id),
-        None,
+        form for form in editorial.art.forms if form.route_id == route.route_id
     )
-    if route is None or direction is None:
-        return plan
-    frame = next((f for f in style.frames if f.frame_id == plan.frame_id), None)
+    frame = next(f for f in style.frames if f.frame_id == plan.frame_id)
     entries = _entries(route, editorial, facts)
-    if frame is None or not entries:
-        return plan
     pages = _pages(plan, frame, route, direction, entries, style)
     marked = []
     for page in pages:

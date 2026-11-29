@@ -10,6 +10,8 @@ The furniture (`furniture/`) decides what prints; this module decides where it s
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from types import SimpleNamespace
+from typing import Any, cast
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
@@ -20,16 +22,19 @@ from app.curated.contracts.style import Frame, Style
 from app.curated.typeset import Cut, load_cut
 
 from . import cut_trace
+from .choices import Candidate, Variant
 from .desk_more_count import restated_details
 from .desks import desk_page, has_still
 from .errors import FlowError
 from .findings import layout_findings
+from .form_marks import apply_form_marks
+from .form_render import render_form, will_render_form
 from .furniture import contents_pages, cover_holds_pairing, cover_page
 from .furniture.closing import close as close_pages
 from .furniture.closing import panel_reserve
 from .furniture.colophon import colophon_pages
 from .furniture.contents import contents_page_count
-from .furniture.covers import choose_cover, family_reason, is_quiet_day, lead_family
+from .furniture.covers import LAYOUTS, covers_for, family_reason, is_quiet_day, lead_family
 from .furniture.head import folio, head, head_fits
 from .furniture.more import more_pages, move_close, point_cue
 from .glyphs import glyph_findings
@@ -56,6 +61,8 @@ def compose(
     frame_id: str = "a4",
     judge: Callable[[PagePlan, Frame], float | tuple[float, ...]] | None = None,
     goodbye: str = "",
+    variants: tuple[Variant, ...] = (),
+    sequence_reason: Callable[[PagePlan], Reason] | None = None,
 ) -> PagePlan:
     """Compose an edition's page plan in `frame_id`'s frame, at the scale it fills best.
 
@@ -87,28 +94,26 @@ def compose(
 
             def composed_at(
                 style: Style,
-                plan: EditorialPlan,
+                chosen: Candidate,
                 facts: Mapping[str, ItemFacts],
                 cuts: Mapping[str, Cut],
                 frame: Frame,
                 step: float,
-                arrangements: Mapping[str, str],
-                templates: Mapping[str, str],
-                crowns: Mapping[int, str] | None = None,
             ) -> PagePlan:
                 return _compose_at(
                     style,
-                    plan,
+                    chosen.plan,
                     facts,
                     cuts,
                     frame,
                     step,
-                    arrangements,
-                    templates,
-                    crowns,
+                    chosen.arrangements,
+                    chosen.templates,
+                    chosen.crowns or None,
                     goodbye=goodbye,
                     already_settled=already_settled,
                     cut_ends=caps,
+                    candidate=chosen,
                 )
 
             chosen = arrange.choose(
@@ -121,19 +126,32 @@ def compose(
                 compose_at=composed_at,
                 cost=_cost,
                 judge=judge,
+                variants=variants,
+                sequence_reason=sequence_reason,
             )
+            if will_render_form(candidate, facts, style, frame.frame_id):
+                return chosen  # the drawn form replaces the colophon, as it did before
             return _with_colophon(style, candidate, facts, tables, frame, chosen)
+        from . import arrange
+
+        editorial = variants[0].plan if variants else candidate
+        reasons = (
+            arrange.variant_reasons(variants[0], facts, style) if variants else ()
+        )
         best: tuple[float, float, PagePlan] | None = None
         for step in steps:
             composed = _compose_at(
-                style, candidate, facts, tables, frame, step,
+                style, editorial, facts, tables, frame, step,
                 goodbye=goodbye, already_settled=already_settled, cut_ends=caps,
+                candidate=Candidate({}, {}, {}, editorial, reasons=reasons),
             )
             cost = _cost(composed, step, style, frame)
             if best is None or cost < best[0]:
                 best = (cost, step, composed)
         if best is None:  # pragma: no cover - `steps` is never empty
             raise FlowError("the style names no scale to compose the edition at")
+        if will_render_form(editorial, facts, style, frame.frame_id):
+            return best[2]
         return _with_colophon(style, candidate, facts, tables, frame, best[2])
 
     winner = run(plan, False)
@@ -155,6 +173,20 @@ def compose(
                 update={"read": settled.numbers["edition.read"].value}
             )
             plan = plan.model_copy(update={"ledger": settled, "extent": extent})
+            if variants:
+                first = variants[0]
+                variants = (
+                    cast(
+                        Any,
+                        SimpleNamespace(
+                            axis=first.axis,
+                            reason=first.reason,
+                            lead_reason=first.lead_reason,
+                            plan=plan,
+                        ),
+                    ),
+                    *variants[1:],
+                )
             winner = run(plan, True, caps)
             after = cut_trace.page_fingerprints(
                 winner.printed_bodies, winner.pages, winner.scale_step
@@ -237,6 +269,7 @@ def _compose_at(
     goodbye: str = "",
     already_settled: bool = False,
     cut_ends: Mapping[str, int] | None = None,
+    candidate: Candidate | None = None,
 ) -> PagePlan:
     """One edition at one scale: every section poured, the front matter, the end panel.
 
@@ -244,6 +277,12 @@ def _compose_at(
     number depends on how many pages stand in front of the first body page: the count comes
     first, from a form that needs no page numbers, and sets the offset the pour starts at.
     """
+    if candidate is not None:
+        plan = candidate.plan
+        arrangements, templates = candidate.arrangements, candidate.templates
+        crowns = candidate.crowns or None
+    else:
+        arrangements, templates = arrangements or {}, templates or {}
     if not already_settled:
         plan = settled_plan(style, plan, facts, step)
     plan = cut_trace.bind_numbers(plan, facts, style, frame.frame_id, cut_ends=cut_ends)
@@ -263,7 +302,7 @@ def _compose_at(
     # therefore reserved here, before the body is built: the registry the builder shares with
     # the compositor and the notices starts with it, so no page after the cover prints that
     # file again and the cover does not have to give up its own picture (§15 rule 8).
-    claimed = _cover_claim(style, plan, facts)
+    claimed = _cover_claim(style, plan, facts, candidate.cover if candidate else None)
     built = build(
         style,
         plan,
@@ -315,6 +354,7 @@ def _compose_at(
         drawn=claimed,
         picture_reasons=picture_reasons,
         findings=cover_findings,
+        layout_name=candidate.cover if candidate else None,
     )
     front = [cover.model_copy(update={"feats": [str(plan.lead)]}) if on_the_cover else cover]
     if has_contents:
@@ -363,12 +403,15 @@ def _compose_at(
     front = [_furnished(style, plan, facts, tables, frame, page) for page in front]
     edition = _edition(plan, style)
     composed = page_plan(style, frame, [*front, *body], edition, ledger)
+    if candidate is not None:
+        composed = apply_form_marks(render_form(composed, plan, facts, style), plan.art, facts)
     composed = composed.model_copy(
         update={
             "printed_bodies": cut_trace.records(plan, facts, style, frame.frame_id, composed.pages)
         }
     )
     findings = [
+        *(candidate.reasons if candidate is not None else ()),
         *picture_reasons,
         *glyph_findings(built),
         *owed.reasons,
@@ -383,7 +426,12 @@ def _compose_at(
     return composed.model_copy(update={"scale_step": step, "findings": findings})
 
 
-def _cover_claim(style: Style, plan: EditorialPlan, facts: Mapping[str, ItemFacts]) -> set[str]:
+def _cover_claim(
+    style: Style,
+    plan: EditorialPlan,
+    facts: Mapping[str, ItemFacts],
+    layout_name: str | None = None,
+) -> set[str]:
     """The still the cover will print, reserved before the body is built.
 
     A cover that prints no picture (a "type only" layout, a lead with no file, a missing file)
@@ -392,7 +440,10 @@ def _cover_claim(style: Style, plan: EditorialPlan, facts: Mapping[str, ItemFact
     """
     if plan.lead is None:
         return set()
-    layout = choose_cover(plan, facts, lead_family(style))
+    choices = covers_for(plan, facts, lead_family(style))
+    layout = next(
+        (one.layout for one in choices if one.layout.name == layout_name), choices[0].layout
+    ) if choices else LAYOUTS["type-only"]
     item = facts.get(plan.lead)
     picture = item.picture if item is not None else None
     if not layout.picture or picture is None:

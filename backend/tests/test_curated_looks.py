@@ -15,7 +15,6 @@ from app.curated.flow.book import compose, cuts_for
 from app.curated.flow.furniture.cover import cover_page
 from app.curated.flow.furniture.covers import (
     LEAD_FAMILIES,
-    choose_cover,
     cover_shape,
     family_reason,
     lead_family,
@@ -24,7 +23,7 @@ from app.curated.flow.furniture.head import folio
 from app.curated.flow.plan import muted_ink, palette
 from app.curated.styles import load_style
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
-from tests.test_curated_covers import _lead, _with_lead
+from tests.test_curated_covers import _lead, _with_lead, first_cover
 
 STYLE = load_style()
 
@@ -279,8 +278,8 @@ def test_the_type_family_keeps_a_picture_day_on_a_type_cover() -> None:
     """A type Look narrows the chooser: the day still chooses, inside the type covers."""
     plan = _with_lead()
     facts = _lead(picture=True)
-    assert choose_cover(plan, facts).name == "picture-lead", "the day's own cover is a picture"
-    chosen = choose_cover(plan, facts, "type")
+    assert first_cover(plan, facts).name == "picture-lead", "the day's own cover is a picture"
+    chosen = first_cover(plan, facts, "type")
     assert chosen.name in LEAD_FAMILIES["type"]
     assert chosen.name == "type-only"
     assert cover_shape(plan, facts, "type") == "Cover · type only"

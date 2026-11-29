@@ -17,10 +17,10 @@ from app.curated.contracts.facts import VOID_CONTRAST_AT as CONTRACT_VOID_CONTRA
 from app.curated.flow.book import cuts_for
 from app.curated.flow.compose_page import PageFiller
 from app.curated.flow.desks import has_still
-from app.curated.flow.furniture.covers import choose_cover
 from app.curated.flow.templates import TEMPLATES, by_name
 from app.curated.styles import load_style
 from tests.curated_editor_fixtures import facts, picture_of
+from tests.test_curated_covers import first_cover
 from tests.test_curated_critic_fixture import editorial_of
 
 STYLE = load_style()
@@ -162,7 +162,7 @@ def test_the_cover_never_prints_a_lead_picture_that_cannot_paint(
 ) -> None:
     """A lead whose plate would paint nothing gets the type cover, not an empty frame."""
     lead = _photo("lead-1", **measured)
-    assert choose_cover(_lead_plan(), {"lead-1": lead}).name == expected
+    assert first_cover(_lead_plan(), {"lead-1": lead}).name == expected
 
 
 def _bar(height: int, y_px: int = 0):
