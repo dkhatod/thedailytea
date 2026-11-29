@@ -162,6 +162,12 @@ def test_page_chrome_reads_the_fetched_page_phrase_table() -> None:
     assert page_chrome("Terms of Use") is True
 
 
+def test_a_read_more_control_goes_but_the_source_sentence_stays() -> None:
+    """The phrase finds the control; a sentence that names something else is the source's."""
+    assert page_chrome("Read more About Us") is True
+    assert page_chrome("Read more about the harbour board's plan") is False
+
+
 def test_prose_that_happens_to_say_part_of_or_cookie_is_kept() -> None:
     first = (
         "Someone registers its ending again. The part of a Bitly link after the slash "

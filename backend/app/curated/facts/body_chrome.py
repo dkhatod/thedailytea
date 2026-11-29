@@ -231,6 +231,13 @@ def _ui_phrase_line(flat: str, low: str) -> bool:
     bare = [word.strip(".,:;!?()[]\"").casefold() for word in words]
     if sum(1 for word in bare if word in _CONNECTORS) > len(words) * UI_PHRASE_FUNCTION_CAP:
         return False
+    # "Read more" is also the source's own wording. Only a label made from the
+    # page's control vocabulary is furniture; a sentence that names something else
+    # stays (facts.clean's whole-label rule).
+    if low.startswith("read more "):
+        rest = flat[len("read more ") :].strip()
+        labels = [word for word in label_words(rest) if word and word not in _CONNECTORS]
+        return bool(labels) and all(word in UI_WORDS for word in labels)
     return any(phrase in low for phrase in UI_PHRASES)
 
 
