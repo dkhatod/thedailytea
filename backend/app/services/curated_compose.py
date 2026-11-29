@@ -39,7 +39,7 @@ from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import PagePlan
 from app.curated.contracts.style import Style
 from app.curated.critic import as_dict, critique
-from app.curated.critic.rhythm import score as rhythm_score
+from app.curated.critic.checks import Judge as RhythmJudge
 from app.curated.critic.sequence import reason as sequence_reason
 from app.curated.editor import (
     GROUP_ORDER,
@@ -254,7 +254,7 @@ def compose_plans(
                 plan=editorial,
                 facts=facts,
                 frame_id=frame_id,
-                judge=rhythm_score,
+                judge=RhythmJudge(style.judge_axes),
                 goodbye=goodbye,
                 variants=variants,
                 sequence_reason=sequence_reason,

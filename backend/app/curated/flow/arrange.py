@@ -10,18 +10,17 @@ caller hands in a judge, a cost and (for the whole-paper contour) its reason bui
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import replace
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.page_plan import PagePlan
-from app.curated.contracts.style import Frame, Style
+from app.curated.contracts.style import AxisSpec, Frame, Style
 from app.curated.typeset import Cut
 
-from . import search
+from . import axes, search
+from .axes import variant_reasons
 from .choices import Candidate, Variant
-from .furniture.covers import covers_for, lead_family
 from .templates import CROWNED_CAST  # noqa: F401 - re-exported for crown test callers
 
 Score = search.Score
@@ -71,40 +70,6 @@ def _candidate_compose(compose_at: OldComposeAt) -> ComposeAt:
     return composed
 
 
-def _route_reasons(plan: EditorialPlan) -> tuple[Reason, ...]:
-    route = plan.art.route
-    return tuple(route.reasons) if route is not None else ()
-
-
-def _cover_reason(plan: EditorialPlan, facts: Mapping[str, ItemFacts], style: Style) -> Reason:
-    """The default cover's admission reason, so the cover critic can read it."""
-    choices = covers_for(plan, facts, lead_family(style))
-    if choices:
-        return choices[0].reason
-    return Reason(
-        kind="layout",
-        code="layout.cover_admissible",
-        params={"name": "type-only", "family": "cover", "match": "type_only"},
-    )
-
-
-def variant_reasons(
-    variant: Variant, facts: Mapping[str, ItemFacts], style: Style
-) -> tuple[Reason, ...]:
-    """Every emission on a winning paper, copied to `PagePlan.findings` before judging."""
-    distinct = () if variant.reason == variant.lead_reason else (variant.reason,)
-    return (
-        *distinct,
-        variant.lead_reason,
-        *_route_reasons(variant.plan),
-        _cover_reason(variant.plan, facts, style),
-    )
-
-
-def _without_cover(reasons: tuple[Reason, ...]) -> tuple[Reason, ...]:
-    return tuple(one for one in reasons if one.code != "layout.cover_admissible")
-
-
 def choose(
     *,
     style: Style,
@@ -128,68 +93,66 @@ def choose(
     base = variants[0] if variants else None
     seed = base.plan if base is not None else plan
     reasons = variant_reasons(base, facts, style) if base is not None else ()
+
+    # One counter for the whole incumbent walk: the allowance is ten per cent of the
+    # compositions that would have happened without the new axes, not a fixed slot count.
+    composed_calls = 0
+    last_identity = [""]
+    step_costs: dict[str, dict[float, float]] = {}
+
+    def counted_compose(
+        used_style: Style, trial: Candidate, used_facts, used_cuts, used_frame, step
+    ) -> PagePlan:
+        nonlocal composed_calls
+        composed_calls += 1
+        last_identity[0] = trial.identity()
+        return compose_at(used_style, trial, used_facts, used_cuts, used_frame, step)
+
+    def counted_cost(paper: PagePlan, step: float, used_style: Style, used_frame: Frame) -> float:
+        charged = cost(paper, step, used_style, used_frame)
+        step_costs.setdefault(last_identity[0], {})[step] = charged
+        return charged
+
     best, tried = search.arrangements(
-        style, seed, facts, cuts, frame, steps, compose_at, cost, judge, reasons=reasons
+        style, seed, facts, cuts, frame, steps, counted_compose, counted_cost, judge,
+        reasons=reasons,
     )
     candidate, composed, rank = best
     candidate, composed, rank = search.templates(
-        style, seed, facts, cuts, frame, steps, compose_at, cost, judge,
+        style, seed, facts, cuts, frame, steps, counted_compose, counted_cost, judge,
         incumbent=(candidate, composed, rank),
     )
     candidate, composed, rank = search.crowns(
-        style, seed, facts, cuts, frame, steps, compose_at, cost, judge,
+        style, seed, facts, cuts, frame, steps, counted_compose, counted_cost, judge,
         incumbent=(candidate, composed, rank),
         template_desks=tuple(templates_for(seed)),
     )
 
+    costs = step_costs.get(candidate.identity(), {})
+    pinned = min(costs, key=lambda step: costs[step]) if costs else (steps[0] if steps else 0.0)
+    budget = int(composed_calls * 0.10)
+    budgeted, notes = axes.trials(
+        variants=variants, incumbent=candidate, facts=facts, style=style, allowance=budget
+    )
+
     winner = 0 if base is not None else -1
     comparisons: list[Reason] = []
-    route_kept: str | None = None
-    lead_kept: str | None = None
-    for index, variant in enumerate(variants[1:], start=1):
-        if variant.axis not in {"form", "lead"}:
-            continue
-        route_id = variant.plan.art.route.route_id if variant.plan.art.route else None
-        if route_kept is not None and route_id != route_kept:
-            continue
-        if lead_kept is not None and variant.plan.lead != lead_kept:
-            continue
-        trial = replace(
-            candidate, plan=variant.plan, reasons=variant_reasons(variant, facts, style)
-        )
+    for trial, axis in budgeted:
         paper, trial_rank = search.rank(
-            style, seed, facts, cuts, frame, steps, compose_at, cost, judge, trial
+            style, seed, facts, cuts, frame, steps, counted_compose, counted_cost, judge, trial,
+            pinned_step=pinned,
         )
         tried.append(trial.name())
-        own_key = 8 if variant.axis == "form" else 9
-        if not search.accepts(rank, trial_rank, own_key=own_key):
+        if not search.accepts(rank, trial_rank, slot=axis.slot):
             continue
-        comparisons.append(_comparison(candidate, trial, rank, trial_rank, own_key))
+        comparisons.append(_comparison(candidate, trial, rank, trial_rank, axis))
         candidate, composed, rank = trial, paper, trial_rank
-        winner = index
-        if variant.axis == "form":
-            route_kept = route_id
-        else:
-            lead_kept = variant.plan.lead
+        if axis.source == "plan_variant":
+            winner = next(
+                (index for index, one in enumerate(variants) if one.plan == trial.plan), winner
+            )
 
-    for choice in covers_for(candidate.plan, facts, lead_family(style)):
-        if choice.layout.name == candidate.cover:
-            continue
-        trial = replace(
-            candidate,
-            cover=choice.layout.name,
-            reasons=(*_without_cover(candidate.reasons), choice.reason),
-        )
-        paper, trial_rank = search.rank(
-            style, seed, facts, cuts, frame, steps, compose_at, cost, judge, trial
-        )
-        tried.append(trial.name())
-        if not search.accepts(rank, trial_rank, own_key=9):
-            continue
-        comparisons.append(_comparison(candidate, trial, rank, trial_rank, 9))
-        candidate, composed, rank = trial, paper, trial_rank
-
-    findings = [*composed.findings, *comparisons]
+    findings = [*composed.findings, *comparisons, *notes]
     if sequence_reason is not None:
         findings.append(sequence_reason(composed))
     findings.append(
@@ -214,18 +177,19 @@ def choose(
 
 
 def _comparison(
-    incumbent: Candidate, trial: Candidate, before: Rank, after: Rank, key: int
+    incumbent: Candidate, trial: Candidate, before: Rank, after: Rank, axis: AxisSpec
 ) -> Reason:
     """A new-axis win as a structured reason: names, key and numbers, never prose."""
+    slot = axis.slot
     return Reason(
         kind="layout",
         code="layout.judge_comparison",
         params={
             "winner": trial.name(),
             "runner_up": incumbent.name(),
-            "key": "form" if key == 8 else "cover",
-            "winner_value": round(after[key], 4) if len(after) > key else 0.0,
-            "runner_value": round(before[key], 4) if len(before) > key else 0.0,
+            "key": axis.name,
+            "winner_value": round(after[slot], 4) if len(after) > slot else 0.0,
+            "runner_value": round(before[slot], 4) if len(before) > slot else 0.0,
             **search.diagnostics(before, after),
         },
     )
@@ -314,21 +278,12 @@ def _search_crowned(
     return dict(chosen.templates), paper, rank
 
 
-def _crown_one_page(*args, **kwargs):
-    """Compatibility alias: the body lives in `flow.search`."""
-    return search.crown_one_page(*args, **kwargs)
-
-
 def _stated_a_crown(paper: PagePlan, page: int) -> bool:
     return search.stated_a_crown(paper, page)
 
 
 def _crown_pins(paper: PagePlan, pages: Sequence[int]) -> dict[int, str]:
     return search.crown_pins(paper, pages)
-
-
-def _cast_desks(paper: PagePlan, pins: Mapping[int, str]) -> list[str]:
-    return search.cast_desks(paper, pins)
 
 
 def _rank(
@@ -359,8 +314,3 @@ def _name(arrangements: Mapping[str, str], templates: Mapping[str, str]) -> str:
     parts = [f"{desk}:{name}" for desk, name in arrangements.items() if name]
     parts += [f"{desk}@{name}" for desk, name in templates.items() if name]
     return "+".join(parts)
-
-
-def _best_at(*args, **kwargs) -> tuple[PagePlan, float]:
-    """Compatibility alias for the explicit-axis helper used by older callers."""
-    return search.best_at(*args, **kwargs)

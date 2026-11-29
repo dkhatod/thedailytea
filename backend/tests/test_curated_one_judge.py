@@ -70,7 +70,7 @@ def test_a_new_axis_is_refused_when_a_first_tier_key_worsens() -> None:
 
     incumbent = _rank()
     trial = _rank(passing=0.9, form=1.0)
-    assert not accepts(incumbent, trial, own_key=8), "a form cannot buy a lower pass share"
+    assert not accepts(incumbent, trial, slot=8), "a form cannot buy a lower pass share"
 
 
 def test_a_new_axis_wins_within_the_edition_cost_tolerance() -> None:
@@ -79,8 +79,8 @@ def test_a_new_axis_wins_within_the_edition_cost_tolerance() -> None:
     incumbent = _rank()
     within = _rank(cost=-10.5, form=1.0)
     over = _rank(cost=-11.5, form=1.0)
-    assert accepts(incumbent, within, own_key=8)
-    assert not accepts(incumbent, over, own_key=8), "+10% is a bound"
+    assert accepts(incumbent, within, slot=8)
+    assert not accepts(incumbent, over, slot=8), "+10% is a bound"
 
 
 @requires_corpus
@@ -170,7 +170,7 @@ def test_a_second_cover_is_drawn_when_the_judge_prefers_it(monkeypatch) -> None:
         facts=facts,
         cuts=book.cuts_for(style),
         frame_id="a4",
-        judge=_stub(cover="type-only"),
+        judge=_stub(cover="sections"),
         variants=variants.variants,
     )
     names = [
@@ -178,7 +178,7 @@ def test_a_second_cover_is_drawn_when_the_judge_prefers_it(monkeypatch) -> None:
         for one in chosen.findings
         if one.code == "layout.cover_admissible"
     ]
-    assert "type-only" in names, "the stub-preferred cover did not win"
+    assert "sections" in names, "the stub-preferred cover did not win"
 
 
 @requires_corpus

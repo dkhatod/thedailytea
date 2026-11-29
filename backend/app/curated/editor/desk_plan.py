@@ -69,6 +69,7 @@ def _select_desks(
     cut_rule: CutRule,
     words_per_minute: int,
     coverage: Mapping[str, int],
+    lead_override: str | None = None,
 ) -> tuple[list[Placement], dict[str, int], dict[str, int], dict[str, float], str | None]:
     """Lead first, then each desk's share, then return unused minutes to the pool.
 
@@ -82,7 +83,27 @@ def _select_desks(
     if not all_features:
         empty_shares = dict.fromkeys(READING_DESKS, 0)
         return [], dict.fromkeys(DESK_IDS, 0), empty_shares, {}, None
-    lead_id = eligible_leads(all_features)[0].item_id
+    choices = eligible_leads(all_features)
+    lead_id = choices[0].item_id
+    if lead_override is not None:
+        # A judge's lead must be a feature this desk selection can print. The cap in
+        # `eligible_leads` ranks the default opening; it is not a ceiling on a choice
+        # the editor already emitted for the judge.
+        lead_id = lead_override
+        if not any(p.item.item_id == lead_id for p in all_features):
+            item = next((one for one in edition.pool if one.item_id == lead_id), None)
+            forced = (
+                select(
+                    replace(edition, pool=[item]),
+                    coverage=coverage,
+                    cut_rule=cut_rule,
+                )
+                if item is not None
+                else []
+            )
+            if not forced:
+                raise EditError(f"lead override {lead_override!r} is not eligible in this edition")
+            all_features = [forced[0], *all_features]
     lead = next(p for p in all_features if p.item.item_id == lead_id)
     lead_desk = membership[lead_id]
     weights = {desk: room_weights(edition.desk_rooms.get(desk, "usual")) for desk in READING_DESKS}
@@ -227,7 +248,11 @@ def capped_briefs(
 
 
 def make_desk_plan(
-    edition: Edition, *, cut_rule: CutRule, words_per_minute: int = 238
+    edition: Edition,
+    *,
+    cut_rule: CutRule,
+    words_per_minute: int = 238,
+    lead_override: str | None = None,
 ) -> EditorialPlan:
     """Build the global partition and its stable desk ownership."""
     from .plan import _feature, _inputs
@@ -255,6 +280,7 @@ def make_desk_plan(
         cut_rule=cut_rule,
         words_per_minute=words_per_minute,
         coverage=prepared.coverage,
+        lead_override=lead_override,
     )
     feature_ids = [placement.item.item_id for placement in features]
     also_by_feature, whole_stories, story_more = prepared.lines_for(feature_ids)

@@ -8,8 +8,10 @@ read them on the composed plan before it ranks the paper.
 
 from __future__ import annotations
 
+import hashlib
+import json
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Protocol
 
 from app.curated.contracts.common import Reason
@@ -44,16 +46,49 @@ class Candidate:
     plan: EditorialPlan
     cover: CoverName | None = None
     reasons: tuple[Reason, ...] = ()
+    #: Style-declared treatments keyed by domain, e.g. `{"recipe": "news.front"}`.
+    treatments: Mapping[str, str] = field(default_factory=dict)
 
     def name(self) -> str:
         """The trial name printed on `arrangement.chosen`'s `tried` scalar."""
         parts = [f"{desk}:{name}" for desk, name in self.arrangements.items() if name]
         parts += [f"{desk}@{name}" for desk, name in self.templates.items() if name]
         route = self.plan.art.route
-        if route is not None:
-            parts.append(f"@form:{route.route_id}:{route.rung}")
-        if self.plan.lead is not None:
-            parts.append(f"@lead:{self.plan.lead}")
-        if self.cover is not None:
-            parts.append(f"@cover:{self.cover}")
+        declared = (
+            ("form", f"{route.route_id}:{route.rung}" if route is not None else None),
+            ("lead", self.plan.lead),
+            ("cover", self.cover),
+            *sorted(self.treatments.items()),
+        )
+        parts += [f"@{name}:{value}" for name, value in declared if value]
         return "+".join(parts)
+
+    def treatment(self, domain: str) -> str | None:
+        """The style row a judge trial draws, when this candidate declares one."""
+        return self.treatments.get(domain)
+
+    def identity(self) -> str:
+        """The printed paper this trial changes: prose reasons alone are not a candidate.
+
+        The cover finding is included because the cover critic reads it; every other
+        reason is emitted prose and cannot make two identical plans different choices.
+        """
+        cover_findings = sorted(
+            json.dumps(one.model_dump(mode="json"), sort_keys=True)
+            for one in self.reasons
+            if one.code == "layout.cover_admissible"
+        )
+        payload = json.dumps(
+            {
+                "plan": self.plan.model_dump(mode="json"),
+                "arrangements": self.arrangements,
+                "templates": self.templates,
+                "crowns": self.crowns,
+                "cover": self.cover,
+                "treatments": dict(sorted(self.treatments.items())),
+                "cover_findings": cover_findings,
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()

@@ -107,7 +107,7 @@ from statistics import pstdev
 
 from app.curated.contracts.common import Reason
 from app.curated.contracts.page_plan import Page, PagePlan
-from app.curated.contracts.style import Frame
+from app.curated.contracts.style import AxisSpec, Frame
 
 from .fill import (  # noqa: F401
     BAND_LINES,
@@ -621,7 +621,9 @@ def _names_an_item(page: Page) -> bool:
     )
 
 
-def score(plan: PagePlan, frame: Frame) -> tuple[float, ...]:
+def score(
+    plan: PagePlan, frame: Frame, *, extra: tuple[AxisSpec, ...] = ()
+) -> tuple[float, ...]:
     """The judge `flow.compose` is handed: seven numbers about the whole edition, then the
     form and cover shares and minus the sequence cost (design §4.1).
 
@@ -639,8 +641,9 @@ def score(plan: PagePlan, frame: Frame) -> tuple[float, ...]:
     still-heavy pair costs a tie and never a passing spread (the failing reading was measured
     and rejected: it collapsed the corpus, `evidence/r10-lane4/handoff.md`).
     """
-    from . import cover, form, sequence
+    from . import checks, cover, form, sequence
 
+    score_of = checks.score
     measured = rhythm(plan, frame=frame)
     return (
         measured.score,
@@ -653,6 +656,11 @@ def score(plan: PagePlan, frame: Frame) -> tuple[float, ...]:
         form.score(plan),
         cover.score(plan, frame),
         -sequence.cost(plan),
+        *(
+            score_of(plan, axis.checks)
+            for axis in extra
+            if axis.reader == "checks" and axis.slot >= 11
+        ),
     )
 
 

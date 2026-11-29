@@ -102,6 +102,7 @@ def make_plan(
                 edition,
                 cut_rule=cut_rule,
                 words_per_minute=words_per_minute,
+                lead_override=lead_override,
             ),
             edition,
             cut_rule=cut_rule,

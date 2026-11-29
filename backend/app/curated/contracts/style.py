@@ -37,6 +37,7 @@ from .common import (
 )
 from .form_recipe import FormRecipes
 from .form_route import FormIds, ValidatedFormRoutes
+from .judge_axis import AxisSpec, CheckPredicate  # noqa: F401 - re-exported for callers
 from .picture_scale import PictureFit, PictureRole, PictureTolerance, PictureTreatment
 
 #: The fields of an item a block may need (page kit §5, "Needs").
@@ -618,6 +619,8 @@ class Style(CuratedModel):
     form_routes: ValidatedFormRoutes = Field(default_factory=tuple)
     #: Named page recipes. A route's `drawer` selects one; the composer reads no id.
     form_recipes: FormRecipes = Field(default_factory=dict)
+    #: The axes the judge may try, in order. New departments add rows here, not branches.
+    judge_axes: tuple[AxisSpec, ...] = ()
 
     def look(self, look_id: str) -> Look | None:
         """The Look with this id, or None when the style names none."""
