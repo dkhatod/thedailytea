@@ -15,6 +15,7 @@ from app.curated.contracts.page_plan import Page, PagePlan, Primitive
 from app.curated.contracts.style import Frame, Style
 
 from .form_anime import _follower, _lead, _wall
+from .form_method import arrange
 from .form_primitives import _credit, _floors, _groups, _lines, _text
 
 #: Room the folio needs below the lowest band, in pixels.
@@ -31,6 +32,7 @@ def render_pages(
     """Lay out one routed department: one sky lead, then quiet franchise bands."""
     groups = _groups(route, entries)
     floors = _floors(direction, route)
+    choice = arrange(groups, frame, floors)
     narrow = frame.width_px < 500
     room = frame.height_px - frame.folio_bottom_px - FOLIO_ROOM_PX
     wanted = floors.get("phone_banner", 730) if narrow else floors.get("banner", 650)
@@ -43,9 +45,8 @@ def render_pages(
     # r7's lead page carries one sky, two full-width bands and a wall of covers;
     # the phone carries one band and a two-up wall. A crowded day takes more
     # wall sheets, never thirteen squeezed thumbnails (method §6, north star §0).
-    keep = 2 if narrow else 4
-    on_lead, rest = groups[:keep], groups[keep:]
-    wall_size = 2 if narrow else 6
+    on_lead, rest = groups[: choice.lead_bands], groups[choice.lead_bands :]
+    wall_size = choice.wall_size
     sheets: list[list[Primitive]] = []
     if on_lead:
         follower_room = max(0, room - lead_h)
@@ -138,7 +139,7 @@ def render_pages(
                 stock=True,
                 primitives=primitives,
                 air=number == 1,
-                finding=template.finding,
+                finding=choice.reason if number == 1 else template.finding,
             )
         )
     return pages

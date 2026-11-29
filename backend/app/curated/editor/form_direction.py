@@ -164,7 +164,12 @@ def _direction(
     scale_token = tokens[route.grammar.scale]
     palette_token = tokens[route.grammar.palette_rule]
     kicker_token = tokens[route.grammar.kicker_rule]
-    for path in (fill_token.source, fill_token.colour, palette_token.key):
+    for path in (
+        fill_token.source,
+        fill_token.colour,
+        palette_token.key,
+        palette_token.night_from,
+    ):
         if path is not None and path not in FACT_PATHS:
             raise FormRouteError("route.unknown_fact_path", {"path": path})
 
@@ -254,6 +259,10 @@ def _direction(
         spread=cast(
             float, _required(palette_token.spread, route.grammar.palette_rule, "spread")
         ),
+        night_from=palette_token.night_from,
+        feather_px=palette_token.feather_px or 64,
+        scrim_px=palette_token.scrim_px or 260,
+        scrim_side=palette_token.scrim_side or "left",
     )
 
     predicate = FormPredicate(
@@ -317,6 +326,9 @@ def _direction(
                 "key": palette.key,
                 "contrast_floor": palette.contrast_floor,
                 "spread": palette.spread,
+                "night_from": palette.night_from or "none",
+                "feather_px": palette.feather_px,
+                "scrim_px": palette.scrim_px,
             },
         ),
         _reason(

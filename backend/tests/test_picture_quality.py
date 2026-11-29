@@ -304,3 +304,34 @@ def test_a_measured_picture_states_its_whole_numbers() -> None:
     unmeasured = sized(url="https://cdn.test/b.jpg")
     assert unmeasured is not None
     assert (unmeasured.ink, unmeasured.flat, unmeasured.edge) == (None, None, None)
+
+
+def test_palette_from_real_art_covers_four_extremes() -> None:
+    """Pastel, neon, near-monochrome and near-black art each give a readable chord.
+
+    The four frames are real AniList assets from the saved 28 Nov 2026 capture. No image is
+    invented: the desk measures the same bytes the reader will draw.
+    """
+    from pathlib import Path
+
+    from app.curated.contracts.common import contrast_ratio
+
+    assets = Path(__file__).resolve().parents[2] / "harness-local/corpus/anilist/assets"
+    cases = {
+        "207191": "pastel",    # pale sky and hair
+        "206949": "neon",      # pink and cyan
+        "199068": "mono",      # red, white and near-black
+        "213457": "near_black",  # a red-lit night
+    }
+    nights: set[str] = set()
+    for media_id, label in cases.items():
+        matches = sorted(assets.glob(f"{media_id}-*"))
+        assert matches, f"{label}: no saved asset"
+        measured = measure(matches[0].read_bytes())
+        assert measured is not None and measured.palette
+        palette = measured.palette
+        night, accent, ink = (str(palette[key]) for key in ("night", "accent", "ink"))
+        assert contrast_ratio(night, accent) >= 4.5, label
+        assert contrast_ratio(night, ink) >= 4.5, label
+        nights.add(night)
+    assert len(nights) >= 3, "four different works must not collapse to one flat night"

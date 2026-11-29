@@ -124,19 +124,25 @@ class ScaleRule(CuratedModel):
 
 
 class PaletteRule(CuratedModel):
-    """A hero's stated colour, tempered against the grounds it prints on."""
+    """A hero's stated palette, tempered against the grounds it prints on."""
 
     key: FactPath
     ground_from: Literal["hero", "look"]
     accent_from: Literal["hero", "look"]
     contrast_floor: float = Field(ge=0)
     spread: float = Field(ge=0, le=1)
+    night_from: FactPath | None = None
+    feather_px: int = Field(default=64, ge=0, le=120)
+    scrim_px: int = Field(default=260, ge=0)
+    scrim_side: Literal["left", "right"] = "left"
 
     @model_validator(mode="after")
     def _stated_key(self) -> Self:
         """A palette takes its key from typed facts, never from a payload."""
         if self.key not in FACT_PATHS:
             raise ValueError("palette names a path the typed facts lack")
+        if self.night_from is not None and self.night_from not in FACT_PATHS:
+            raise ValueError("palette names a night source the typed facts lack")
         return self
 
 

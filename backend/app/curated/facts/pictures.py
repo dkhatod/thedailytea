@@ -284,6 +284,7 @@ def sized(
     focus_x: Any = None,
     focus_y: Any = None,
     colour: Any = None,
+    palette: Any = None,
     ink: Any = None,
     flat: Any = None,
     edge: Any = None,
@@ -319,6 +320,10 @@ def sized(
     tint = colour if isinstance(colour, str) and HEX_COLOUR.match(colour) else None
     if tint is not None:
         kept["colour"] = tint
+    if isinstance(palette, dict) and all(
+        key in palette for key in ("night", "accent", "ink", "chroma")
+    ):
+        kept["palette"] = palette
     width_px, height_px = pixels if pixels is not None else (None, None)
     measured_shape = _shape(
         width_px, height_px, kept.get("ink"), kept.get("flat"), kept.get("edge")
@@ -398,6 +403,7 @@ def lead_picture(payload: Any) -> Picture | None:
         focus_x=image.get("focus_x"),
         focus_y=image.get("focus_y"),
         colour=image.get("colour"),
+        palette=image.get("palette"),
         ink=image.get("ink"),
         flat=image.get("flat"),
         edge=image.get("edge"),

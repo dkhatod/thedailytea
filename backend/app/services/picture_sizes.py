@@ -68,7 +68,9 @@ MAX_DECODE_BYTES = 3 * 1024 * 1024
 #: Every number a decode states, as the payload spells them. A picture missing any of them is
 #: decoded again: the set grew when the `whole` trio landed (ADR-0094 amendment 03), and a
 #: payload that states some of the numbers is one the page cannot ask the `whole` question of.
-MEASURED_KEYS = ("sharpness", "contrast", "focus_x", "focus_y", "ink", "flat", "edge")
+MEASURED_KEYS = (
+    "sharpness", "contrast", "focus_x", "focus_y", "ink", "flat", "edge", "palette"
+)
 
 
 @dataclass(frozen=True)
@@ -270,6 +272,26 @@ async def record_quality(
                 continue
             blocks.append(block)
         updated["body"] = blocks
+    # A watch form paints each band from that show's own art, so its cover and banner need
+    # the same measured palette as a story's lead. No extra network read: `_measured` reads
+    # a picture only while its own facts are absent.
+    entries = updated.get("next")
+    if isinstance(entries, Sequence) and not isinstance(entries, str):
+        rows: list[Any] = []
+        for row in entries:
+            if not isinstance(row, Mapping):
+                rows.append(row)
+                continue
+            measured_row = dict(row)
+            for key in ("image", "banner"):
+                picture = measured_row.get(key)
+                if isinstance(picture, Mapping) and filled < limit:
+                    measured, done = await _measured(dict(picture), fetch, allowed=1)
+                    if done:
+                        filled += 1
+                    measured_row[key] = measured
+            rows.append(measured_row)
+        updated["next"] = rows
     return updated, filled
 
 
@@ -307,6 +329,7 @@ async def _measured(
     picture["edge"] = round(quality.edge, 3)
     if quality.colour is not None:
         picture["colour"] = quality.colour
+    picture["palette"] = quality.palette
     _state_size(picture, quality, url)
     return picture, True
 

@@ -27,6 +27,10 @@ TITLE = "The Apothecary Diaries Season 3"
 
 def _entries() -> tuple[Entry, ...]:
     def row(media: int, episode: int, series: str, relations: tuple[EntryRelation, ...]) -> Entry:
+        hues = {
+            PARENT: "#e4a128", CHILD: "#e4c9ae", 179876: "#286ba1",
+            206949: "#f15dbb", 213457: "#93281a",
+        }
         return Entry(
             entry_id=f"anilist:{media}:{episode:02d}",
             series=series,
@@ -48,7 +52,7 @@ def _entries() -> tuple[Entry, ...]:
                 px_w=1900,
                 px_h=400,
             ),
-            colour="#e4a128",
+            colour=hues[media],
             relations=relations,
         )
 
@@ -85,12 +89,10 @@ def _compose() -> Any:
     )
 
 
-def _primitives(plans: Any, frame: str) -> list[Any]:
-    return [
-        primitive
-        for page in plans.page_plans[frame].pages
-        for primitive in page.primitives
-    ]
+def _primitives(plans: Any, frame: str, *, first_page: bool = False) -> list[Any]:
+    pages = plans.page_plans[frame].pages
+    chosen = pages[:1] if first_page else pages
+    return [primitive for page in chosen for primitive in page.primitives]
 
 
 def test_the_parent_relation_names_one_franchise_in_facts() -> None:
@@ -106,7 +108,7 @@ def test_the_banner_builds_the_lead_and_every_follower_row() -> None:
     """One dark ground: the sky leads, each banner below is its own row's ground."""
     style = load_style()
     for frame in style.frames:
-        primitives = _primitives(_compose(), frame.frame_id)
+        primitives = _primitives(_compose(), frame.frame_id, first_page=True)
         ground = [p for p in primitives if p.type == "picture" and p.role == "ground"]
         assert ground, f"{frame.frame_id}: no banner ground picture"
         banner = ground[0]
@@ -117,12 +119,12 @@ def test_the_banner_builds_the_lead_and_every_follower_row() -> None:
         assert banner.picture_scale.native_px == (1900, 400)
         assert banner.picture_scale.role == "ground"
         assert banner.picture_scale.treatment == "scrim"
-        assert banner.picture_scale.fit == "width"
+        assert banner.picture_scale.fit == "cover"
         rows = [
             p for p in primitives
             if p.type == "picture" and p.role == "ground" and p.slot == "follower"
         ]
-        assert len(rows) == (1 if frame.frame_id == "phone" else 3), (
+        assert len(rows) == (1 if frame.frame_id == "phone" else 2), (
             f"{frame.frame_id}: follower rows do not carry their banners"
         )
         assert all(p.y_px > 0 and p.w_px == frame.width_px for p in rows)
@@ -143,7 +145,7 @@ def test_the_display_numeral_cuts_the_art_and_stays_inside_the_frame() -> None:
     """R7's cut numeral is monumental, not a thumbnail, on both devices."""
     style = load_style()
     for frame in style.frames:
-        primitives = _primitives(_compose(), frame.frame_id)
+        primitives = _primitives(_compose(), frame.frame_id, first_page=True)
         numerals = [p for p in primitives if p.role == "numeral"]
         assert len(numerals) == 1, f"{frame.frame_id}: follower numerals compete with the lead"
         lead = numerals[0]
@@ -168,15 +170,70 @@ def test_the_phone_title_does_not_wrap_one_word_per_line() -> None:
 
 def test_the_masthead_and_type_ladder_match_r7() -> None:
     """The paper's name sits above the figure; the lead title uses r7's two cuts."""
-    a4 = _primitives(_compose(), "a4")
+    a4 = _primitives(_compose(), "a4", first_page=True)
     mastheads = [p for p in a4 if p.role == "masthead"]
     assert len(mastheads) == 1
     assert mastheads[0].x_px >= 480 and mastheads[0].size_px == 34
     assert mastheads[0].cut == "fraunces-600-opsz96"
     titles = [p for p in a4 if p.role == "title" and p.slot == "lead"]
-    assert [p.size_px for p in titles[:2]] == [42, 38]
+    assert 36 <= titles[0].size_px <= 42, "a long title steps down, never clips"
+    assert titles[0].size_px >= titles[1].size_px
 
-    phone = _primitives(_compose(), "phone")
+    phone = _primitives(_compose(), "phone", first_page=True)
     phone_titles = [p for p in phone if p.role == "title" and p.slot == "lead"]
     assert phone_titles and all(p.x_px >= 190 for p in phone_titles)
     assert phone_titles[0].y_px == 190
+
+
+def test_each_show_takes_its_own_measured_palette_into_the_marks() -> None:
+    """The night behind a band comes from that show's art, not one house navy."""
+    plans = _compose()
+    for frame in ("a4", "phone"):
+        primitives = _primitives(plans, frame, first_page=True)
+        nights = {
+            p.form.night
+            for p in primitives
+            if p.form is not None and p.form.night is not None
+        }
+        assert len(nights) >= 2, f"{frame}: every band shares one flat colour"
+        ground = next(p for p in primitives if p.type == "picture" and p.role == "ground")
+        assert ground.form is not None and ground.form.feather_px >= 40
+        assert ground.form.scrim_px > 0
+
+
+def test_palette_and_arrangement_are_rules_over_typed_facts() -> None:
+    """A portrait-only lead and a wide banner choose different arrangements, with reasons."""
+    from app.curated.contracts.common import contrast_ratio
+    from app.curated.flow.form_method import arrange, chord_of, ground_of
+
+    style = load_style()
+    frame = next(f for f in style.frames if f.frame_id == "a4")
+    direction = make_plan(
+        edition(
+            facts("i1", kind="video", title=TITLE, minutes=10, picture=False).model_copy(
+                update={"shape": "programme", "entries": _entries()}
+            ),
+            source_desks={"src1": "watching"},
+        ),
+        cut_rule=HOUSE_RULE,
+        style=style,
+    ).art.forms[0]
+    lead = _entries()[0]
+    assert ground_of(lead).code == "art.sky.banner"
+    portrait = lead.model_copy(update={"banner": None})
+    assert ground_of(portrait).code == "art.sky.colour_field"
+    wide_cover = lead.model_copy(
+        update={
+            "banner": None,
+            "picture": lead.picture.model_copy(update={"px_w": 1600, "px_h": 500}),
+        }
+    )
+    assert ground_of(wide_cover).code == "art.sky.cover"
+    chord = chord_of(lead, direction)
+    assert contrast_ratio(chord.night, chord.ink) >= direction.palette.contrast_floor
+    assert contrast_ratio(chord.night, chord.accent) >= direction.palette.contrast_floor
+    for count in (1, 5, 13):
+        groups = [(f"g{i}", [lead]) for i in range(count)]
+        choice = arrange(groups, frame, direction.plane.floor_px)
+        assert choice.reason.kind == "art" and choice.reason.code == choice.code
+        assert choice.reason.params["shows"] == count

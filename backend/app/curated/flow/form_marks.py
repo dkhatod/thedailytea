@@ -18,6 +18,7 @@ from app.curated.contracts.form_marks import FormMarks
 from app.curated.contracts.form_route import FormRouteError
 from app.curated.contracts.page_plan import PagePlan, Primitive
 
+from .form_method import chord_of
 from .plan import _mix as mix
 from .plan import muted_ink
 
@@ -64,6 +65,10 @@ def compile_form_marks(
     hero = next(iter(facts.values()), None)
     picture = _typed_value(direction.fill.source, hero)
     colour = _typed_value(direction.fill.colour, hero)
+    # A follower's band takes its own chord from its own show's art; an unattributed
+    # primitive belongs to the lead, the hero of this routed form.
+    by_entry = {entry.entry_id: entry for item in facts.values() for entry in item.entries}
+    lead_entry = next(iter(by_entry.values()), None)
 
     used: set[int] = set()
     for plane in direction.plane.order:
@@ -137,6 +142,26 @@ def compile_form_marks(
         if primitive.type == "text" and tint is not None:
             out[index] = _stamp(primitive, direction, tint=tint)
 
+    palette_values = {
+        "feather_px": direction.palette.feather_px,
+        "scrim_px": direction.palette.scrim_px,
+        "scrim_side": direction.palette.scrim_side,
+    }
+    for index, primitive in enumerate(out):
+        entry = by_entry.get(primitive.picture_item_id or "", lead_entry)
+        chord = chord_of(entry, direction) if entry is not None else None
+        if chord is None:
+            continue
+        side = "right" if primitive.slot == "lead" else direction.palette.scrim_side
+        out[index] = _stamp(
+            primitive,
+            direction,
+            night=chord.night,
+            accent=chord.accent,
+            ink=chord.ink,
+            **{**palette_values, "scrim_side": side},
+        )
+
     kicker_index = next(
         (
             index
@@ -199,11 +224,18 @@ def _element_index(element: str | None, primitives: Sequence[Primitive]) -> int 
     if element is None or element not in ELEMENT_ROLE:
         return None
     role = ELEMENT_ROLE[element]
-    roles = (role,) if role != "numeral" else ("numeral", "label", "body")
-    for wanted in roles:
-        for index, primitive in enumerate(primitives):
-            if primitive.role == wanted:
-                return index
+    for index, primitive in enumerate(primitives):
+        if primitive.role == role:
+            return index
+    if role == "numeral":
+        # A lead that states no numeral may still mark its first label. A gallery sheet
+        # (`slot=index`) does not: promoting its desk line would print a second lead.
+        if any(primitive.slot == "index" for primitive in primitives):
+            return None
+        for wanted in ("label", "body"):
+            for index, primitive in enumerate(primitives):
+                if primitive.role == wanted:
+                    return index
     return None
 
 

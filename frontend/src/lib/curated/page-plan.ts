@@ -50,6 +50,14 @@ export interface FormPrimitiveMarks {
 	monumental?: boolean;
 	scale_role?: 'display' | 'small' | null;
 	tint?: string | null;
+	/** The work's own palette, measured at ingest and carried through the plan. */
+	night?: string | null;
+	accent?: string | null;
+	ink?: string | null;
+	/** Plane feather and local type scrim, both in pixels, both stated by style data. */
+	feather_px?: number;
+	scrim_px?: number;
+	scrim_side?: 'left' | 'right';
 	kicker?: string | null;
 	art_area_pct?: number | null;
 	bleed?: boolean;

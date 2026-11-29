@@ -15,7 +15,7 @@ from app.curated.contracts.form_grammar import FormDirection
 from app.curated.contracts.form_route import FactPath, RouteSelection
 from app.curated.contracts.page_plan import Primitive, TextLine
 from app.curated.contracts.picture_scale import stated
-from app.curated.contracts.style import Frame, Style
+from app.curated.contracts.style import Style
 from app.curated.typeset.lines import break_lines
 from app.curated.typeset.table import load_cut
 
@@ -227,26 +227,4 @@ def _picture(
         slot=slot,  # type: ignore[arg-type]
         franchise_id=franchise or None,
         group_id=group,
-    )
-
-
-def _ground(
-    frame: Frame, direction: FormDirection, entry: Entry, franchise: str, height: int
-) -> Primitive | None:
-    picture = _value(direction.plane.source, entry)
-    if not isinstance(picture, Picture) or not picture.url:
-        return None
-    return _picture(
-        entry,
-        picture,
-        x=0,
-        y=0,
-        w=frame.width_px,
-        h=height,
-        role="ground",
-        slot="lead",
-        franchise=franchise,
-        group="sky",
-        fit=direction.plane.fit or "cover",
-        treatment=direction.plane.treatment or "plane_art",
     )

@@ -37,6 +37,15 @@ class FormMarks(CuratedModel):
     monumental: bool = False
     scale_role: Literal["display", "small"] | None = None
     tint: HexColour | None = None
+    #: The palette's own night, accent and ink: a ground's colour, not a style constant.
+    night: HexColour | None = None
+    accent: HexColour | None = None
+    ink: HexColour | None = None
+    #: A plane dissolves into the ground over this many pixels; a scrim covers only the
+    #: text's side of a band, over this many pixels. Both are style values.
+    feather_px: int = Field(default=0, ge=0, le=120)
+    scrim_px: int = Field(default=0, ge=0)
+    scrim_side: Literal["left", "right"] = "left"
     kicker: str | None = None
     art_area_pct: float | None = Field(default=None, ge=0, le=1)
     bleed: bool = False

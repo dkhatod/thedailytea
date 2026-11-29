@@ -185,6 +185,10 @@ class FormTokenValues(CuratedModel):
     rhythm: tuple[str, ...] = ()
     max_bands: int | None = Field(default=None, ge=1)
     title_max_chars: int | None = Field(default=None, ge=1)
+    night_from: FactPath | None = None
+    feather_px: Px | None = None
+    scrim_px: Px | None = None
+    scrim_side: Literal["left", "right"] | None = None
     fit: PictureFit | None = None
     treatment: PictureTreatment | None = None
     limit_code: str | None = Field(default=None, pattern=CODE)

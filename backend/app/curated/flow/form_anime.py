@@ -15,13 +15,13 @@ from app.curated.contracts.page_plan import Primitive, TextLine
 from app.curated.contracts.picture_scale import stated
 from app.curated.contracts.style import Frame, Style
 
+from .form_method import ground_of
 from .form_primitives import (
     DISPLAY_TRACKING,
     MAST_TRACKING,
     PAPER_NAME,
     _desk,
     _floors,
-    _ground,
     _kicker,
     _label,
     _lines,
@@ -32,6 +32,18 @@ from .form_primitives import (
     _text,
     _width,
 )
+
+
+def _fit_title(text: str, width: int, sizes: tuple[int, ...], cut: str) -> tuple[int, ...]:
+    """Let a long title keep its words by stepping the style's ladder down, never clipping."""
+    trial = list(sizes)
+    while True:
+        lines = _lines(text, width, trial[-1], cut, DISPLAY_TRACKING, limit=2)
+        if not lines or all(line.width_px <= width - 8 for line in lines):
+            return tuple(trial)
+        if trial[0] <= 24:
+            return tuple(trial)
+        trial = [max(24, size - 2) for size in trial]
 
 
 def _lead(
@@ -67,18 +79,49 @@ def _lead(
         mast_x, mast_y, mast_w = 496, 18, 260
         mast_size = floors.get("masthead", 34)
         desk_x, desk_y, desk_w, desk_size = 496, 60, 260, 9
-        title_x, title_y = 480, 190
-        title_w = frame.width_px - title_x - 8
+        title_x, title_y = 496, 190
+        title_w = frame.width_px - title_x - 12
         title_sizes = (floors.get("title_a4", 42), floors.get("title_a4_second", 38))
         numeral_x, numeral_y = 350, 360
         numeral_w, numeral_h = 400, floors.get("numeral", 326)
         numeral_size = floors.get("numeral_size", 300)
         poster_x, poster_y, poster_limit = 20, -92, 460
     cut = "fraunces-600-opsz44"
+    title_sizes = _fit_title(entry.series or "", title_w, title_sizes, cut)
     primitives: list[Primitive] = []
-    ground = _ground(frame, direction, entry, "", height)
-    if ground is not None:
-        primitives.append(ground)
+    ground = ground_of(entry)
+    if ground.picture is not None:
+        primitives.append(
+            _picture(
+                entry,
+                ground.picture,
+                x=0,
+                y=0,
+                w=frame.width_px,
+                h=height,
+                role="ground",
+                slot="lead",
+                franchise="",
+                group="sky",
+                fit="cover",
+                treatment="scrim",
+            )
+        )
+    else:
+        # No wide sharp art: the page still opens on the show's own colour field.
+        primitives.append(
+            Primitive(
+                type="rule",
+                role="ground",
+                x_px=0,
+                y_px=0,
+                w_px=frame.width_px,
+                h_px=height,
+                tone="stock",
+                lines=[],
+                group_id="sky:colour_field",
+            )
+        )
     cover = entry.picture
     if cover is not None and cover.url and not cover.missing and cover.px_w:
         poster_w = min(cover.px_w, poster_limit)
@@ -97,8 +140,7 @@ def _lead(
                 group=f"franchise:{franchise}",
             )
         )
-    primitives.append(
-        _text(
+    numeral = _text(
             "numeral",
             f"{entry.episode:02d}" if entry.episode is not None else "",
             x=numeral_x,
@@ -119,8 +161,8 @@ def _lead(
                 else (cover.url if cover is not None else None)
             ),
             tracking=-numeral_size * 0.065,
-        )
     )
+    primitives.append(numeral.model_copy(update={"hard_edge": True}))
     text = entry.series or ""
     lines = _lines(text, title_w, title_sizes[-1], cut, DISPLAY_TRACKING, limit=2)
     if narrow:
@@ -382,71 +424,133 @@ def _wall(
     *,
     style: Style,
 ) -> list[Primitive]:
-    """A gallery wall: covers touch, each label stands on its own picture."""
-    margin = frame.margin_left_px
+    """A gallery wall: fewer, larger covers, with a banner dissolving into the foot.
+
+    The number of covers and the shape of the field come from this sheet's material, not
+    from a fixed grid. Every cover keeps its native aspect; none is padded or repeated.
+    """
     narrow = frame.width_px < 500
-    cols = 1 if narrow else 2
-    gap = 8
-    cell_w = (frame.width_px - 2 * margin - gap * (cols - 1)) // cols
-    rows = max(1, (len(groups) + cols - 1) // cols)
-    cell_h = max(120, (frame.height_px - frame.folio_bottom_px - 120) // rows - 8)
     primitives: list[Primitive] = [
-        Primitive(
-            type="rule",
-            role="rule",
-            x_px=0,
-            y_px=0,
-            w_px=frame.width_px,
-            h_px=6,
-            tone="stock",
-            lines=[],
-            hard_edge=True,
-            group_id="wall:edge",
-        )
+        _text(
+            "masthead",
+            _label(style, PAPER_NAME) or "The Daily Tea",
+            x=16 if narrow else 38,
+            y=10 if narrow else 16,
+            w=170 if narrow else 340,
+            h=27 if narrow else 48,
+            size=23 if narrow else 43,
+            cut="fraunces-600-opsz96",
+            tracking=MAST_TRACKING,
+        ),
+        _text(
+            "label",
+            _desk([entry for _, rows in groups for entry in rows], len(groups)),
+            x=196 if narrow else frame.width_px - 300,
+            y=13 if narrow else 22,
+            w=178 if narrow else 260,
+            h=14,
+            size=8 if narrow else 9,
+            cut="newsreader-400-opsz16",
+            tracking=0.5 if narrow else 1.1,
+            caps=True,
+            align="right" if narrow else "left",
+            tone="paper",
+        ),
     ]
-    for index, (franchise, rows) in enumerate(groups):
-        entry = rows[0]
-        column, row = index % cols, index // cols
-        x = margin + column * (cell_w + gap)
-        base = 4 if len(groups) > 1 else frame.height_px - frame.folio_bottom_px - cell_h - 110
-        y = base + row * (cell_h + gap + 24)
-        picture = entry.picture
-        label_y = y + cell_h + 2
-        if picture is not None and picture.url and not picture.missing:
-            w = min(cell_w, picture.px_w or cell_w)
-            h = min(cell_h, round(w * (picture.px_h or cell_h) / (picture.px_w or w)))
-            label_y = y + h + 2
-            primitives.append(
-                _picture(
-                    entry,
-                    picture,
-                    x=x,
-                    y=y,
-                    w=w,
-                    h=h,
-                    role="picture",
-                    slot="index",
-                    franchise="",
-                    group=f"wall:{franchise}",
-                )
+
+    # One field at the foot, taken from a real banner when this day has one. It is the
+    # sheet's quiet chord, not a filler band, and it feathers into the folio.
+    field_entry = groups[0][1][0]
+    field = ground_of(field_entry)
+    foot_y = 760 if not narrow else 560
+    foot_h = max(120, frame.height_px - frame.folio_bottom_px - foot_y - 56)
+    if field.picture is not None:
+        primitives.append(
+            _picture(
+                field_entry,
+                field.picture,
+                x=0,
+                y=foot_y,
+                w=frame.width_px,
+                h=foot_h,
+                role="ground",
+                slot="follower",
+                franchise="",
+                group="wall:field",
+                fit="cover",
+                treatment="scrim",
             )
+        )
+
+    def cover(index: int, entry: Entry, x: int, y: int, w: int, h: int, size: int) -> None:
+        picture = entry.picture
+        label_h = size + 6
+        if picture is not None and picture.url and not picture.missing:
+            drawn_w = min(w, picture.px_w or w)
+            drawn_h = min(h, round(drawn_w * (picture.px_h or h) / (picture.px_w or drawn_w)))
+            placed = _picture(
+                entry,
+                picture,
+                x=x,
+                y=y,
+                w=drawn_w,
+                h=drawn_h,
+                role="picture",
+                slot="index",
+                franchise="",
+                group=f"wall:{entry.series_id}",
+            )
+            primitives.append(
+                placed.model_copy(update={"hard_edge": index == 0}) if index == 0 else placed
+            )
+            label_y = y + drawn_h - label_h - 4
+        else:
+            label_y = y + h - label_h - 4
         primitives.append(
             _text(
                 "title",
                 entry.series or "",
                 x=x,
-                y=label_y,
-                w=cell_w,
-                h=22,
-                size=9,
+                y=max(y, label_y),
+                w=w,
+                h=label_h,
+                size=size,
                 cut="fraunces-600-opsz44",
                 slot="index",
-                franchise=franchise,
-                group=f"wall:{franchise}:label",
+                franchise=entry.series_id,
+                group=f"wall:{entry.series_id}:label",
                 lines=_lines(
-                    entry.series or "", cell_w, 9, "fraunces-600-opsz44",
+                    entry.series or "", w, size, "fraunces-600-opsz44",
                     DISPLAY_TRACKING, limit=2,
                 ),
             )
         )
+
+    entries = [(key, rows[0]) for key, rows in groups]
+    if narrow:
+        gap, left = 8, 8
+        cell_w = (frame.width_px - 2 * left - gap) // 2
+        for index, (_, entry) in enumerate(entries):
+            x = left + (index % 2) * (cell_w + gap)
+            y = 84 + (index // 2) * 310
+            cover(index, entry, x, y, cell_w, 292, 10)
+        return primitives
+
+    if len(entries) <= 2:
+        cover(0, entries[0][1], 20, 96, 460, 652, 19)
+        if len(entries) == 2:
+            cover(1, entries[1][1], 496, 96, 278, 420, 13)
+        return primitives
+    if len(entries) == 3:
+        cover(0, entries[0][1], 20, 96, 460, 652, 19)
+        cover(1, entries[1][1], 496, 96, 278, 322, 11)
+        cover(2, entries[2][1], 496, 432, 278, 320, 11)
+        return primitives
+    gap, left = 8, 20
+    cell_w = (frame.width_px - 2 * left - gap) // 2
+    cell_h = 300
+    for index, (_, entry) in enumerate(entries):
+        x = left + (index % 2) * (cell_w + gap)
+        y = 96 + (index // 2) * (cell_h + gap)
+        cover(index, entry, x, y, cell_w, cell_h, 12)
     return primitives

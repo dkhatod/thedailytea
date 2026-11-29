@@ -565,6 +565,9 @@ async def test_a_picture_that_states_every_number_is_not_read_again() -> None:
             "ink": 0.1,
             "flat": 0.2,
             "edge": 0.3,
+            "palette": {
+                "night": "#101a36", "accent": "#e0b26a", "ink": "#f2ecdd", "chroma": 0.4
+            },
         }
     }
     updated, filled = await record_quality(payload, fetch)
