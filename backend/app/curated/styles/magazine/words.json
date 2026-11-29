@@ -189,8 +189,9 @@
   "reason_text": {
     "cut.full": {"says": "{n} minutes of reading print in full.", "control": "Articles"},
     "cut.at_break": {"says": "The article ends at a scored break after {printed} body minutes; the rest stays in Reader.", "control": "Articles"},
+    "cut.lead_reassigned": {"says": "The lead changed after the first cut, from {from} to {to}; the editor recut the affected articles once.", "control": "Articles"},
     "room.medium_no_sitting": {"says": "A medium article cannot be seated, so it stays a row in this edition.", "control": "Articles"},
-    "limit.cut.no_break": {"says": "No scored break lies in the four-to-six minute window, so no cut prints.", "control": "Articles"},
+    "limit.cut.no_break": {"says": "No scored break lies in this role's cut window, so no cut prints.", "control": "Articles"},
     "limit.cut.length_untrusted": {"says": "The stated length is an extraction artefact, so no body is priced.", "control": "Articles"},
     "limit.cut.no_full_text": {"says": "The source sent an excerpt, so the article stays a row.", "control": "Articles"},
     "layout.cut.shortened": {"says": "Fit moved the cut from break {from_break} to the earlier break {to_break}, from {from_words} to {to_words} body words in frame {frame_id}.", "control": "Articles"},
