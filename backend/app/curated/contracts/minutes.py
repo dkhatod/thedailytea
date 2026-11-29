@@ -11,7 +11,7 @@ printed minute and a stated minute cannot disagree.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from math import floor
 from typing import TYPE_CHECKING, Literal
 
@@ -27,6 +27,23 @@ if TYPE_CHECKING:  # page_plan imports editorial, which re-exports this module
 
 #: The smallest cost a printed item can have: a quarter of a reading minute.
 MIN_PRINTED_MINUTES = 0.25
+#: Silent reading of English prose, words per minute (Brysbaert 2019).
+READING_WORDS_PER_MINUTE = 238
+#: Larger measurements are extraction or stream artefacts, not useful lengths.
+MAX_READING_MINUTES = 180
+
+
+def count_words(*parts: str | Sequence[str] | None) -> int:
+    """The words in a text, in a list's items, or in any number of them together."""
+    total = 0
+    for part in parts:
+        if part is None:
+            continue
+        if isinstance(part, str):
+            total += len(part.split())
+        else:
+            total += sum(len(str(item).split()) for item in part)
+    return total
 
 
 class LedgerNumber(CuratedModel):
@@ -202,9 +219,9 @@ def reading_minutes(words: int) -> int | None:
     One definition, owned by the contracts: the facts adapter and the frame's cut
     record both state a source's total minutes from it.
     """
-    if words <= 0 or words > 180 * 238:
+    if words <= 0 or words > MAX_READING_MINUTES * READING_WORDS_PER_MINUTE:
         return None
-    return -(-words // 238)
+    return -(-words // READING_WORDS_PER_MINUTE)
 
 
 def floor_quarter(raw_minutes: float) -> float:

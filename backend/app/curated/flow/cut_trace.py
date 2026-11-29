@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.curated.contracts.body_cut import BodyCut, CutRule, PrintedBody, cut_id
+from app.curated.contracts.breaks import state_breaks
 from app.curated.contracts.common import Reason
 from app.curated.contracts.editorial import EditorialPlan, LedgerNumber
 from app.curated.contracts.facts import ItemFacts
@@ -23,7 +24,6 @@ from app.curated.contracts.minutes import (
     reading_minutes,
 )
 from app.curated.contracts.style import Style
-from app.curated.facts.breaks import state_breaks
 
 from .errors import FlowError
 
