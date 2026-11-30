@@ -30,9 +30,9 @@ from .cover_cast import Cast
 from .cover_quiet import quiet_block
 from .cover_rundown import rundown_page
 from .covers import (
-    LAYOUTS,
     CoverLayout,
     covers_for,
+    floor_family,
     lead_family,
     picture_block,
 )
@@ -96,11 +96,11 @@ def cover_page(
     the Inside plate), so the plan states them without a second reading of the same rule.
     """
     pages = dict(refs or {})
-    choices = covers_for(plan, facts, lead_family(style))
+    choices = covers_for(plan, facts, lead_family(style), style)
     layout = (
         next((one.layout for one in choices if one.layout.name == layout_name), choices[0].layout)
         if choices
-        else LAYOUTS["type-only"]
+        else floor_family(style)
     )
     head = cover_head.compose(style, plan, frame, cuts, findings)
     if plan.lead is None:

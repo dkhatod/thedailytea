@@ -1,11 +1,8 @@
 """Desk-aware selection and assembly, separate from the legacy editor path."""
 
-import json
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
-from pathlib import Path
-from typing import Literal
 
 from app.curated.contracts.body_cut import CutRule
 from app.curated.contracts.common import SCHEMA_VERSION, Mode, Reason
@@ -20,10 +17,11 @@ from app.curated.contracts.editorial import (
 )
 from app.curated.contracts.facts import ItemFacts
 from app.curated.contracts.minutes import floor_quarter, printed_words
+from app.curated.contracts.style import Style
 
 from .constants import BRIEFS_PER_DESK, RUNDOWN_ROWS, SITTING_MINUTES
 from .dedup import merge_rule, without_repeats
-from .desks import DESK_IDS, desk_for
+from .desks import desk_for
 from .ledger import build as build_ledger
 from .ledger import room_shares, room_weights
 from .modes import printed_cost, read_cost
@@ -46,18 +44,6 @@ from .types import EditError, Edition, Placement
 #: The seat ledger's reserved row price; not a desk, never printed as a room share.
 ROW_RESERVE = "_printed_rows"
 
-#: Desk names and formats are style records, never a per-desk Python branch.
-DESK_META: dict[
-    str, tuple[str, Literal["feature", "briefing", "agenda", "watch_grid", "digest"]]
-] = {
-    desk: (row["name"], row["format"])
-    for desk, row in json.loads(
-        (Path(__file__).resolve().parents[1] / "styles/magazine/desks.json").read_text()
-    ).items()
-    if "name" in row and "format" in row
-}
-READING_DESKS = ("news", "long_reads")
-
 
 def _best_offer(offers: Sequence[tuple[str, Placement]]) -> tuple[str, Placement]:
     """The desk whose offer the paper values most, variety penalties included."""
@@ -71,6 +57,9 @@ def _select_desks(
     cut_rule: CutRule,
     words_per_minute: int,
     coverage: Mapping[str, int],
+    desk_ids: tuple[str, ...],
+    desk_meta: Mapping[str, tuple[str, str]],
+    reading_desks: tuple[str, ...],
     lead_override: str | None = None,
 ) -> tuple[list[Placement], dict[str, int], dict[str, int], dict[str, float], str | None]:
     """Lead first, then each desk's share, then return unused minutes to the pool.
@@ -83,8 +72,8 @@ def _select_desks(
     # The lead is chosen before the cap is applied, so the cap cannot evict it.
     all_features = select(edition, coverage=coverage, cut_rule=cut_rule)
     if not all_features:
-        empty_shares = dict.fromkeys(READING_DESKS, 0)
-        return [], dict.fromkeys(DESK_IDS, 0), empty_shares, {}, None
+        empty_shares = dict.fromkeys(reading_desks, 0)
+        return [], dict.fromkeys(desk_ids, 0), empty_shares, {}, None
     choices = eligible_leads(all_features)
     lead_id = choices[0].item_id
     if lead_override is not None:
@@ -108,14 +97,14 @@ def _select_desks(
             all_features = [forced[0], *all_features]
     lead = next(p for p in all_features if p.item.item_id == lead_id)
     lead_desk = membership[lead_id]
-    weights = {desk: room_weights(edition.desk_rooms.get(desk, "usual")) for desk in READING_DESKS}
+    weights = {desk: room_weights(edition.desk_rooms.get(desk, "usual")) for desk in reading_desks}
     # Ruling of 22 November: no desk-weight history exists yet, so every day's
     # factor is 1. `room_shares` still clamps a factor when one arrives.
-    factors = dict.fromkeys(READING_DESKS, 1.0)
+    factors = dict.fromkeys(reading_desks, 1.0)
     shares = room_shares(sitting, weights, factors, lead_desk=lead_desk)
     desk_cap = sitting * 3 // 5
     chosen = [lead]
-    spent = dict.fromkeys(DESK_IDS, 0)
+    spent = dict.fromkeys(desk_ids, 0)
     # A full-article setting can seat one read for the whole sitting; the paper still
     # has to print that item's own headline and line (and every row's). Reserve that
     # price BEFORE seating so the seat cannot consume words the page must print.
@@ -124,7 +113,7 @@ def _select_desks(
         row_words = sum(printed_words(item, "notice") for item in edition.pool)
         spent[ROW_RESERVE] = int(floor_quarter(row_words / words_per_minute))
     spent[lead_desk] = read_cost(lead.item, lead.mode)
-    for desk in DESK_IDS:
+    for desk in desk_ids:
         budget = min(
             max(0, sitting - sum(spent.values())),
             max(0, min(shares.get(desk, 0), desk_cap) - spent[desk]),
@@ -147,7 +136,7 @@ def _select_desks(
     while remaining > 0:
         used = {p.item.item_id for p in chosen}
         offers: list[tuple[str, Placement]] = []
-        for desk in READING_DESKS:
+        for desk in reading_desks:
             budget = min(
                 remaining,
                 max(0, max(desk_cap, shares.get(desk, 0)) - spent[desk]),
@@ -210,6 +199,9 @@ def capped_briefs(
     pool: Sequence[ItemFacts],
     membership: Mapping[str, str],
     shares: Mapping[str, int],
+    *,
+    desk_ids: tuple[str, ...],
+    desk_meta: Mapping[str, tuple[str, str]],
 ) -> tuple[list[RundownGroup], dict[str, list[str]], dict[str, int]]:
     """A briefing desk's briefs, cut to its cap; the rest keyed by the desk that dropped them.
 
@@ -221,8 +213,8 @@ def capped_briefs(
     """
     caps = {
         desk: min(BRIEFS_PER_DESK, max(1, shares.get(desk, 0)))
-        for desk in DESK_IDS
-        if DESK_META[desk][1] == "briefing"
+        for desk in desk_ids
+        if desk_meta[desk][1] == "briefing"
     }
     if not caps:
         return list(groups), {}, {}
@@ -248,11 +240,16 @@ def make_desk_plan(
     edition: Edition,
     *,
     cut_rule: CutRule,
+    style: Style,
     words_per_minute: int = 238,
     lead_override: str | None = None,
 ) -> EditorialPlan:
     """Build the global partition and its stable desk ownership."""
     from .plan import _feature, _inputs
+
+    desk_ids = style.desk_ids()
+    desk_meta = {row.id: (row.name, row.format) for row in style.desks}
+    reading_desks = tuple(row.id for row in style.desks if style.formats[row.format].costs_minutes)
 
     if edition.source_desks is None:
         raise ValueError("desk plans require an explicit source mapping")
@@ -266,7 +263,7 @@ def make_desk_plan(
     prepared = prepare(cut, day=edition.date)
     selection = replace(edition, pool=cut)
     matches = {
-        item.item_id: desk_for(item, edition.source_desks, cut_rule) for item in edition.pool
+        item.item_id: desk_for(item, edition.source_desks, cut_rule, style) for item in edition.pool
     }
     membership = {item_id: match[0] for item_id, match in matches.items()}
     # Only principals reach the selector: one score and one print for each story. The
@@ -277,6 +274,9 @@ def make_desk_plan(
         cut_rule=cut_rule,
         words_per_minute=words_per_minute,
         coverage=prepared.coverage,
+        desk_ids=desk_ids,
+        desk_meta=desk_meta,
+        reading_desks=reading_desks,
         lead_override=lead_override,
     )
     feature_ids = [placement.item.item_id for placement in features]
@@ -289,14 +289,16 @@ def make_desk_plan(
     coming = coming_up_items(kept_pool, features, selection)
     order = reading_order(features, lead) if lead else []
     pairs = []
-    for desk in DESK_IDS:
+    for desk in desk_ids:
         desk_pool = [item for item in kept_pool if membership[item.item_id] == desk]
         desk_features = [p for p in features if membership[p.item.item_id] == desk]
         desk_order = [item_id for item_id in order if membership[item_id] == desk]
         pairs.extend(pairings(desk_features, desk_order, desk_pool, coming, selection))
     full = rundown(kept_pool, features, pairs, coming)
     groups, raw_more = capped_rows(full, kept_pool, selection, cap=RUNDOWN_ROWS)
-    groups, dropped_briefs, brief_caps = capped_briefs(groups, kept_pool, membership, shares)
+    groups, dropped_briefs, brief_caps = capped_briefs(
+        groups, kept_pool, membership, shares, desk_ids=desk_ids, desk_meta=desk_meta
+    )
     by_id = {item.item_id: item for item in edition.pool}
     row_ids = [item_id for group in groups for item_id in group.item_ids]
     paired_ids = [item_id for pair in pairs for item_id in pair.item_ids]
@@ -350,11 +352,11 @@ def make_desk_plan(
             for p in features
             if membership[p.item.item_id] == desk
         )
-        for desk in DESK_IDS
+        for desk in desk_ids
     }
     sitting = SITTING_MINUTES[edition.preset.time]
     desks = []
-    for desk in DESK_IDS:
+    for desk in desk_ids:
         items = [
             item.item_id
             for item in edition.pool
@@ -411,7 +413,7 @@ def make_desk_plan(
                     },
                 )
             )
-        name, fmt = DESK_META[desk]
+        name, fmt = desk_meta[desk]
         desks.append(
             DeskPlan(
                 desk_id=desk,

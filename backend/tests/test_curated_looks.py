@@ -14,7 +14,6 @@ from app.curated.critic import critique
 from app.curated.flow.book import compose, cuts_for
 from app.curated.flow.furniture.cover import cover_page
 from app.curated.flow.furniture.covers import (
-    LEAD_FAMILIES,
     cover_shape,
     family_reason,
     lead_family,
@@ -157,9 +156,7 @@ def test_the_style_states_its_version_and_the_reader_chooses_the_look() -> None:
     option = next(one for one in STYLE.options if one.option_id == "look")
     assert option.default == "paper"
     # Watch is a department plane named by `labels['plane.watch.look']`, not a reader choice.
-    assert option.values == [
-        look.look_id for look in STYLE.looks if look.look_id != "watch"
-    ]
+    assert option.values == [look.look_id for look in STYLE.looks if look.look_id != "watch"]
 
 
 def test_gold_furniture_reads_on_both_stocks() -> None:
@@ -314,9 +311,9 @@ def test_the_type_family_keeps_a_picture_day_on_a_type_cover() -> None:
     facts = _lead(picture=True)
     assert first_cover(plan, facts).name == "picture-lead", "the day's own cover is a picture"
     chosen = first_cover(plan, facts, "type")
-    assert chosen.name in LEAD_FAMILIES["type"]
+    assert chosen.name in STYLE.look_families["type"]
     assert chosen.name == "type-only"
-    assert cover_shape(plan, facts, "type") == "Cover · type only"
+    assert cover_shape(plan, facts, "type", STYLE) == "Cover · type only"
 
 
 def test_a_family_the_day_cannot_draw_falls_back_with_a_reason() -> None:

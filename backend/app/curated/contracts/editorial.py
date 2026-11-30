@@ -422,7 +422,8 @@ class DeskPlan(CuratedModel):
 
     desk_id: str = Field(min_length=1)
     name: str = Field(min_length=1)
-    format: Literal["feature", "briefing", "agenda", "watch_grid", "digest"]
+    #: A style-validated format id: the style owns the vocabulary (design §14.8).
+    format: str = Field(min_length=1)
     item_ids: list[str] = Field(default_factory=list)
     lead: str | None = None
     features: list[str] = Field(default_factory=list)

@@ -4,6 +4,7 @@ import pytest
 
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.editor.desks import desk_for
+from app.curated.styles import load_style
 from tests.test_curated_editor import facts
 
 
@@ -30,16 +31,16 @@ def test_fact_rules(kind: str, minutes: int, expected: str, code: str) -> None:
         series_id="series" if kind == "episode" else None,
         episode=1 if kind == "episode" else None,
     )
-    desk, reason = desk_for(item, {}, HOUSE_RULE)
+    desk, reason = desk_for(item, {}, HOUSE_RULE, load_style())
     assert desk == expected
     assert reason.code == code
 
 
 def test_stated_desk_wins_and_unknown_falls_back() -> None:
     item = facts(kind="video")
-    assert desk_for(item, {"src1": "news"}, HOUSE_RULE)[0] == "news"
-    assert desk_for(item, {"src1": "news"}, HOUSE_RULE)[1].code == "desk.stated"
-    desk, reason = desk_for(item, {"src1": "unknown"}, HOUSE_RULE)
+    assert desk_for(item, {"src1": "news"}, HOUSE_RULE, load_style())[0] == "news"
+    assert desk_for(item, {"src1": "news"}, HOUSE_RULE, load_style())[1].code == "desk.stated"
+    desk, reason = desk_for(item, {"src1": "unknown"}, HOUSE_RULE, load_style())
     assert desk == "watching"
     assert reason.code == "desk.fallback"
     assert reason.params["stated"] == "unknown"

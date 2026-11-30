@@ -28,7 +28,6 @@ from app.curated.contracts.style import Style
 from .constants import RUNDOWN_ROWS, SITTING_MINUTES
 from .cut import choose_cut
 from .cut import refusal as cut_refusal
-from .desks import DESK_IDS
 from .direction import build_direction, printed_items, text_run
 from .ledger import build as build_ledger
 from .longread import long_read_reason, paced_items, pacing
@@ -72,6 +71,11 @@ class PlanSet:
     variants: tuple[PlanVariant, ...]
 
 
+def _require_style() -> Style:
+    """A desk plan cannot resolve claims without the paper's style records."""
+    raise EditError("a desk plan needs the style's section records")
+
+
 def make_plan(
     edition: Edition,
     *,
@@ -101,6 +105,7 @@ def make_plan(
             make_desk_plan(
                 edition,
                 cut_rule=cut_rule,
+                style=style or _require_style(),
                 words_per_minute=words_per_minute,
                 lead_override=lead_override,
             ),
@@ -337,7 +342,7 @@ def _with_direction(
                 items,
                 entries,
                 style=style,
-                desk_ids=DESK_IDS,
+                desk_ids=style.desk_ids() if style else (),
                 desks={desk.desk_id for desk in plan.desks if desk.item_ids},
             )
         )
@@ -518,7 +523,7 @@ def make_plan_set(
             items,
             entries,
             style=style,
-            desk_ids=DESK_IDS,
+            desk_ids=style.desk_ids() if style else (),
             desks={desk.desk_id for desk in base.desks if desk.item_ids},
         )
         for decision in decisions[1:]:

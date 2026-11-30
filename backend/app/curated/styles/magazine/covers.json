@@ -2394,5 +2394,117 @@
         }
       ]
     }
-  ]
+  ],
+  "families": [
+    {
+      "family_id": "quiet",
+      "lead_block": "cover:quiet",
+      "match_code": "quiet",
+      "name_key": "cover.name.quiet",
+      "picture": false,
+      "predicates": [
+        {
+          "path": "plan.lead_present",
+          "op": "eq",
+          "value": false
+        },
+        {
+          "path": "plan.printed_count",
+          "op": "lte",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "family_id": "video-lead",
+      "lead_block": "cover-lead-video",
+      "match_code": "video_lead",
+      "name_key": "cover.name.video-lead",
+      "picture": true,
+      "predicates": [
+        {
+          "path": "plan.lead_kind",
+          "op": "eq",
+          "value": "video"
+        },
+        {
+          "path": "plan.lead_kind",
+          "op": "eq",
+          "value": "episode"
+        }
+      ]
+    },
+    {
+      "family_id": "sections",
+      "lead_block": "cover-lead-type-sections",
+      "match_code": "sections",
+      "name_key": "cover.name.sections",
+      "contents": true,
+      "predicates": [
+        {
+          "path": "plan.desk_count",
+          "op": "gte",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "family_id": "briefing",
+      "lead_block": "cover-lead-type",
+      "match_code": "briefing",
+      "name_key": "cover.name.briefing",
+      "contents": true,
+      "predicates": [
+        {
+          "path": "plan.brief_count",
+          "op": "gte",
+          "value": 8
+        }
+      ]
+    },
+    {
+      "family_id": "picture-lead",
+      "lead_block": "cover-lead",
+      "match_code": "picture_lead",
+      "name_key": "cover.name.picture-lead",
+      "picture": true,
+      "predicates": [
+        {
+          "path": "plan.lead_picture",
+          "op": "eq",
+          "value": true
+        }
+      ]
+    },
+    {
+      "family_id": "type-only",
+      "lead_block": "cover-lead-type",
+      "match_code": "type_only",
+      "name_key": "cover.name.type-only",
+      "floor": true,
+      "predicates": []
+    }
+  ],
+  "look_families": {
+    "cover": [
+      "quiet",
+      "video-lead",
+      "sections",
+      "briefing",
+      "picture-lead",
+      "type-only"
+    ],
+    "type": [
+      "quiet",
+      "briefing",
+      "type-only"
+    ],
+    "full": [
+      "video-lead",
+      "picture-lead"
+    ],
+    "split": [
+      "sections"
+    ]
+  }
 }

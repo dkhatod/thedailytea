@@ -22,8 +22,8 @@ from app.curated.flow.furniture.cover import cover_page
 from app.curated.flow.furniture.cover_air import tail_gap
 from app.curated.flow.furniture.cover_quiet import quiet_block
 from app.curated.flow.furniture.covers import (
-    LAYOUTS,
     covers_for,
+    floor_family,
     is_quiet_day,
 )
 from app.curated.flow.furniture.head import cover_box
@@ -34,8 +34,8 @@ from tests.test_curated_critic_fixture import editorial_of, facts_of
 
 def first_cover(plan, facts, family=None):
     """The first admissible cover, the single-answer view of `covers_for`."""
-    choices = covers_for(plan, facts, family)
-    return choices[0].layout if choices else LAYOUTS["type-only"]
+    choices = covers_for(plan, facts, family, load_style())
+    return choices[0].layout if choices else floor_family(load_style())
 
 
 def _plan(**updates: object) -> EditorialPlan:
@@ -265,7 +265,7 @@ def test_a_quiet_day_spends_no_contents_page_on_either_frame() -> None:
     cuts = cuts_for(style)
     _name, plan, pool = _quiet_day()
     facts = {item.item_id: item for item in pool}
-    assert is_quiet_day(plan)
+    assert is_quiet_day(plan, load_style())
     for frame in style.frames:
         composed = compose(style=style, plan=plan, facts=facts, cuts=cuts, frame_id=frame.frame_id)
         roles = [page.role for page in composed.pages]
@@ -422,7 +422,7 @@ def test_the_fold_leaves_every_multi_desk_front_byte_identical() -> None:
     for name, plan, pool in real_day_plans():
         if name not in {key.rsplit("/", 1)[0] for key in UNTOUCHED_FRONT}:
             continue
-        assert not is_quiet_day(plan), name
+        assert not is_quiet_day(plan, load_style()), name
         facts = {item.item_id: item for item in pool}
         for frame in style.frames:
             layout = first_cover(plan, facts, None)
@@ -567,9 +567,11 @@ def test_a_desk_starts_where_its_material_starts() -> None:
 def test_the_six_covers_draw_six_different_shapes() -> None:
     """A cover that drew the same blocks as another would not be a different cover."""
     shapes = {
-        (one.lead_block, one.picture, one.list_rows, one.contents) for one in LAYOUTS.values()
+        (one.lead_block, one.picture, one.list_rows, one.contents)
+        for one in load_style().cover_families
     }
-    assert len(shapes) == len(LAYOUTS) == 6
+    families = load_style().cover_families
+    assert len(shapes) == len(families) == 6
 
 
 # --- the real days: which cover each one's own material chooses -------------------------

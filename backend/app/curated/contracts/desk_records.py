@@ -1,0 +1,207 @@
+"""Typed desk records: the section vocabulary an art director edits as style.
+
+One row in `styles/magazine/desks.json` says which typed facts a desk claims, how it
+prints and where it sits. The editor resolves one claim and emits one structured
+reason. A bad row is refused here with the file, key, allowed set and a fix; no prose
+rule and no expression language are part of the contract.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Collection, Mapping
+
+from pydantic import Field
+
+from .common import CODE, CuratedModel, Reason
+from .form_route import FACT_PATHS, FormPredicate
+
+DESK_FILE = "styles/magazine/desks.json"
+FORMAT_IDS = ("feature", "briefing", "agenda", "watch_grid", "digest")
+CLAIM_CODES = ("desk.kind", "desk.length", "desk.claim", "desk.fallback")
+
+
+class FormatSpec(CuratedModel):
+    """One printed form: the blocks, the words and the cost it uses."""
+
+    row_block: str = Field(min_length=1)
+    group_block: str | None = None
+    detail_key: str = Field(min_length=1)
+    costs_minutes: bool = False
+    rows_across: int = Field(default=2, ge=1)
+    printed_minutes: bool = False
+
+
+class DeskRecordError(ValueError):
+    """A style row that cannot be honoured; the message is for the designer."""
+
+    def __init__(self, *, key: str, problem: str, allowed: Collection[str], fix: str) -> None:
+        self.key = key
+        self.problem = problem
+        self.allowed = tuple(allowed)
+        self.fix = fix
+        choices = ", ".join(str(one) for one in self.allowed) or "none"
+        super().__init__(f"{DESK_FILE}: {key}: {problem}. Allowed: {choices}. Fix: {fix}")
+
+
+class DeskRecord(CuratedModel):
+    """One section a paper prints, with an ordered set of claim predicates."""
+
+    id: str = Field(pattern=CODE)
+    name: str = Field(min_length=1)
+    claim: tuple[FormPredicate, ...] = ()
+    #: A typed fact about the subject (source, bundle, series), tried before kind.
+    subject_claim: tuple[FormPredicate, ...] = ()
+    subject_code: str = Field(default="desk.claim", pattern=r"^desk\.[a-z_]+$")
+    code: str = Field(default="desk.kind", pattern=r"^desk\.[a-z_]+$")
+    parent: str | None = None
+    format: str = Field(min_length=1)
+    position: int = Field(ge=1)
+    templates: tuple[str, ...] = ()
+    arrangements: tuple[str, ...] = ()
+    page_cap: int | None = Field(default=None, ge=1)
+    form_routes: tuple[str, ...] = ()
+    hidden: bool = False
+    length_min_minutes: int | None = Field(default=None, ge=1)
+    priority: int = 0
+    fallback: bool = False
+
+    def claim_reason(self, desk: str, kind: str, **extra: str | int) -> Reason:
+        """The one structured reason this record owes when it claims an item."""
+        params: dict[str, str | int] = {"kind": kind, "desk": desk, **extra}
+        if self.parent is not None:
+            params["parent"] = self.parent
+        return Reason(kind="desk", code=self.code, params=params)
+
+
+class SourceClaim(CuratedModel):
+    """A source's declared shape claims a desk (today: AniList's ranking and story)."""
+
+    source_name: str
+    shape: str
+    desk: str
+    code: str = Field(pattern=r"^desk\.[a-z_]+$")
+
+    def reason(self) -> Reason:
+        return Reason(
+            kind="desk",
+            code=self.code,
+            params={
+                "source_name": self.source_name,
+                "shape": self.shape,
+                "desk": self.desk,
+            },
+        )
+
+
+def validate_formats(rows: Collection[str]) -> None:
+    """Refuse a formats map without the form names every existing plan can print."""
+    missing = sorted(set(FORMAT_IDS) - set(rows))
+    if missing:
+        raise DeskRecordError(
+            key="formats",
+            problem=f"missing format rows: {', '.join(missing)}",
+            allowed=FORMAT_IDS,
+            fix="State a row for each format the paper can print.",
+        )
+
+
+def validate_format_words(formats: Collection[str], labels: Mapping[str, str]) -> None:
+    """Every format names a words.json key; style owns no English sentence here."""
+    for key in sorted(formats):
+        if key not in labels:
+            raise DeskRecordError(
+                key=f"formats[{key!r}].detail_key",
+                problem=f"no word row for {key!r}",
+                allowed=sorted(labels),
+                fix=(
+                    "State this sentence in words.json, or point detail_key "
+                    "at an existing word key."
+                ),
+            )
+
+
+def validate_desk_records(
+    rows: Collection[DeskRecord],
+    *,
+    formats: Collection[str],
+    routes: Collection[str],
+) -> None:
+    """Refuse a document no editor could honour, naming the bad row and its fix."""
+    seen: set[str] = set()
+    positions: dict[int, str] = {}
+    fallbacks: list[str] = []
+    ids = {row.id for row in rows}
+    for row in rows:
+        key = f"desks[{row.id!r}]"
+        if row.id in seen:
+            raise DeskRecordError(
+                key=key,
+                problem=f"section id {row.id!r} is used twice",
+                allowed=sorted(seen),
+                fix="Give each section a unique id.",
+            )
+        seen.add(row.id)
+        if row.position in positions:
+            raise DeskRecordError(
+                key=f"{key}.position",
+                problem=f"position {row.position} is also used by {positions[row.position]!r}",
+                allowed=[str(one) for one in sorted(positions)],
+                fix="Give each section a unique position.",
+            )
+        positions[row.position] = row.id
+        if row.format not in formats:
+            raise DeskRecordError(
+                key=f"{key}.format",
+                problem=f"format {row.format!r} is not a style format",
+                allowed=sorted(formats),
+                fix="Name a format in the style's formats map, or add that format row.",
+            )
+        if row.code not in CLAIM_CODES:
+            raise DeskRecordError(
+                key=f"{key}.code",
+                problem=f"reason code {row.code!r} is not a desk code",
+                allowed=CLAIM_CODES,
+                fix=(
+                    "Use the code of this record: desk.kind, desk.length, "
+                    "desk.claim or desk.fallback."
+                ),
+            )
+        for predicate in (*row.claim, *row.subject_claim):
+            if predicate.path not in FACT_PATHS:
+                raise DeskRecordError(
+                    key=f"{key}.claim.path",
+                    problem=f"unknown fact path {predicate.path!r}",
+                    allowed=sorted(FACT_PATHS),
+                    fix="Name a typed fact path, or add the facet to the typed facts contract.",
+                )
+        for route_id in row.form_routes:
+            if route_id not in routes:
+                raise DeskRecordError(
+                    key=f"{key}.form_routes",
+                    problem=f"unknown route id {route_id!r}",
+                    allowed=sorted(routes),
+                    fix="Name a route in forms.json, or add that route row.",
+                )
+        if row.parent is not None and row.parent not in ids:
+            raise DeskRecordError(
+                key=f"{key}.parent",
+                problem=f"unknown parent {row.parent!r}",
+                allowed=sorted(ids),
+                fix="Name a section id, or leave parent empty for a top-level section.",
+            )
+        if row.fallback:
+            fallbacks.append(row.id)
+        elif not row.claim and not row.subject_claim:
+            raise DeskRecordError(
+                key=f"{key}.claim",
+                problem="the section names no claim and is not the fallback",
+                allowed=["a typed claim", "fallback: true"],
+                fix="State a claim on a typed fact, or mark this section as the fallback.",
+            )
+    if len(fallbacks) != 1:
+        raise DeskRecordError(
+            key="desks",
+            problem=f"the paper must have exactly one fallback section (found {fallbacks})",
+            allowed=["one section with fallback: true"],
+            fix="Mark one section, usually More, as the fallback.",
+        )
