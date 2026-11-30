@@ -492,3 +492,196 @@ def test_a_primitive_stands_against_the_edge_the_plan_names() -> None:
     assert text.model_copy(update={"align": "right"}).align == "right"
     with pytest.raises(ValidationError):
         Primitive.model_validate(text.model_dump() | {"align": "centre"})
+
+
+def test_a_page_shape_is_one_regions_block_with_named_rows() -> None:
+    """L2: a page shape is a Block whose root is `regions`, and its rows are `region`s.
+
+    The vocabulary is the contract (ADR amendment 28): a region states its height rule
+    and its name, so the compiler can solve the page and state a reason about a row.
+    A `repeat` states what it walks; a `regions` states nothing else in the block.
+    """
+    shape = Block(
+        needs=["title"],
+        primitives=[
+            StylePrimitive.model_validate(
+                {
+                    "type": "regions",
+                    "box": "art",
+                    "gap_px": 12,
+                    "children": [
+                        {
+                            "type": "region",
+                            "id": "sky",
+                            "height": {"share": 0.62},
+                            "columns": [0, 1],
+                            "children": [StylePrimitive(type="text", style="title")],
+                        },
+                        {
+                            "type": "region",
+                            "id": "strip",
+                            "height": {"fill": 1, "min_px": 190},
+                            "children": [
+                                StylePrimitive.model_validate(
+                                    {
+                                        "type": "repeat",
+                                        "of": "entries",
+                                        "cells": 3,
+                                        "max_rows": 1,
+                                        "cell_height": {"native": True},
+                                        "children": [StylePrimitive(type="text", style="label")],
+                                    }
+                                )
+                            ],
+                        },
+                    ],
+                }
+            )
+        ],
+    )
+    regions = shape.primitives[0]
+    assert regions.children[0].id == "sky"
+    assert regions.children[1].height is not None
+    assert regions.children[1].height.fill == 1
+    assert regions.children[1].children[0].of == "entries"
+
+
+@pytest.mark.parametrize(
+    ("document", "message"),
+    [
+        (
+            {"type": "regions", "children": [{"type": "text", "style": "title"}]},
+            "a regions holds regions",
+        ),
+        (
+            {
+                "type": "regions",
+                "children": [
+                    {
+                        "type": "region",
+                        "id": "sky",
+                        "children": [{"type": "text", "style": "title"}],
+                    }
+                ],
+            },
+            "a region states its height",
+        ),
+        (
+            {
+                "type": "regions",
+                "children": [
+                    {
+                        "type": "region",
+                        "height": {"fill": 1},
+                        "children": [{"type": "text", "style": "title"}],
+                    }
+                ],
+            },
+            "a region states its name",
+        ),
+        (
+            {
+                "type": "regions",
+                "children": [
+                    {
+                        "type": "region",
+                        "id": "sky",
+                        "height": {"fill": 1},
+                        "children": [{"type": "text", "style": "title"}],
+                    },
+                    {
+                        "type": "region",
+                        "id": "sky",
+                        "height": {"fill": 1},
+                        "children": [{"type": "text", "style": "title"}],
+                    },
+                ],
+            },
+            "one region, one name",
+        ),
+        (
+            {
+                "type": "regions",
+                "children": [
+                    {
+                        "type": "region",
+                        "id": "sky",
+                        "height": {"share": 0.5, "fill": 1},
+                        "children": [{"type": "text", "style": "title"}],
+                    }
+                ],
+            },
+            "a region states one height rule",
+        ),
+    ],
+)
+def test_a_page_shape_refuses_the_row_it_cannot_solve(
+    document: dict[str, object], message: str
+) -> None:
+    """One falsifier per rule in `Regions`, so the vocabulary cannot drift silently."""
+    with pytest.raises(ValidationError, match=message):
+        StylePrimitive.model_validate(document)
+
+
+def test_a_region_stands_only_inside_a_regions() -> None:
+    """A region is a row of a page, not a child of a stack: the nesting is refused."""
+    with pytest.raises(ValidationError, match="a region stands in a regions"):
+        Block(
+            primitives=[
+                StylePrimitive.model_validate(
+                    {
+                        "type": "stack",
+                        "children": [
+                            {
+                                "type": "region",
+                                "id": "sky",
+                                "height": {"fill": 1},
+                                "children": [{"type": "text", "style": "title"}],
+                            }
+                        ],
+                    }
+                )
+            ]
+        )
+
+
+def test_a_regions_is_the_blocks_root_primitive() -> None:
+    """A block that states `regions` states nothing else: the page shape is the block."""
+    with pytest.raises(ValidationError, match="a page shape is one regions"):
+        Block(
+            primitives=[
+                StylePrimitive.model_validate(
+                    {
+                        "type": "regions",
+                        "children": [
+                            {
+                                "type": "region",
+                                "id": "sky",
+                                "height": {"fill": 1},
+                                "children": [{"type": "text", "style": "title"}],
+                            }
+                        ],
+                    }
+                ),
+                StylePrimitive(type="text", style="title", text="{title}"),
+            ]
+        )
+
+
+def test_a_repeat_states_what_it_walks_and_holds_one_cell_block() -> None:
+    """A repeat is one child block placed once per item: no `of`, no repeat."""
+    with pytest.raises(ValidationError, match="a repeat states what it walks"):
+        StylePrimitive.model_validate(
+            {"type": "repeat", "children": [StylePrimitive(type="text", style="label")]}
+        )
+    with pytest.raises(ValidationError, match="a repeat places one block"):
+        StylePrimitive.model_validate(
+            {
+                "type": "repeat",
+                "of": "rows",
+                "children": [
+                    StylePrimitive(type="text", style="label"),
+                    StylePrimitive(type="text", style="label"),
+                ],
+            }
+        )

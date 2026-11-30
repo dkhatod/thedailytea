@@ -12,8 +12,8 @@ from typing import Literal, Self
 
 from pydantic import Field, model_validator
 
-from .common import CuratedModel, Px, Tone
-from .form_route import FactPath
+from .common import CODE, CuratedModel, Px, Tone
+from .form_route import FactPath, FormPredicate
 from .picture_scale import PictureFit, PictureRole, PictureTreatment
 
 #: The facts of an item a block may need (page kit §5, "Needs").
@@ -34,10 +34,26 @@ FactSlot = Literal[
 ]
 
 #: The primitives a block is built from (plan §3). `layer` overlays one mass on a
-#: picture; `flow` is the furniture's run of inline parts.
+#: picture; `flow` is the furniture's run of inline parts; `regions` is a page shape's
+#: root, its `region`s are the page's rows, and a `repeat` places one cell block per item.
 PrimitiveType = Literal[
-    "stack", "row", "flow", "text", "line", "picture", "rule", "marks", "rows", "layer"
+    "stack",
+    "row",
+    "flow",
+    "text",
+    "line",
+    "picture",
+    "rule",
+    "marks",
+    "rows",
+    "layer",
+    "regions",
+    "region",
+    "repeat",
 ]
+
+#: Which box of the frame a page shape stands on: the art area or the content measure.
+Box = Literal["art", "content"]
 
 #: The closed set of composition effects. A new look states these values; it does
 #: not add an effect code or a page primitive.
@@ -62,6 +78,32 @@ class Glue(CuratedModel):
     def _limits_are_ordered(self) -> Self:
         if not self.min_px <= self.ideal_px <= self.max_px:
             raise ValueError("glue needs min_px <= ideal_px <= max_px")
+        return self
+
+
+class RegionHeight(CuratedModel):
+    """A region's height: a share of its box, a weight of the room left, or the content's.
+
+    Exactly one rule holds, so a designer reads the height as itself: `{"share": 0.62}`
+    is 62% of the box, `{"fill": 1}` takes what the named rows leave, and
+    `{"native": true}` is the height of what the region prints (a banner, a foot rule).
+    `min_px`/`max_px` clamp any of the three; the solve that reads them is procedure.
+    """
+
+    share: float | None = Field(default=None, gt=0, le=1)
+    fill: int = Field(default=0, ge=0)
+    native: bool = False
+    min_px: Px | None = None
+    max_px: Px | None = None
+
+    @model_validator(mode="after")
+    def _one_rule(self) -> Self:
+        """One height rule, never two: a row that states two is a question, not a row."""
+        stated = sum((self.share is not None, self.fill > 0, self.native))
+        if stated != 1:
+            raise ValueError("a region states one height rule")
+        if self.min_px is not None and self.max_px is not None and self.min_px > self.max_px:
+            raise ValueError("a region's min_px is larger than its max_px")
         return self
 
 
@@ -130,12 +172,33 @@ class Primitive(CuratedModel):
     bleed_to: tuple[Literal["top", "left", "right", "width"], ...] = ("left", "width")
     #: Which half of a diptych this layer owns. A single-page block states none.
     slot: Literal["left", "right"] | None = None
+    #: A page shape's row name: the row a fit reason or a shape sheet names.
+    id: str | None = Field(default=None, pattern=CODE)
+    #: This subtree prints the i-th entry of the block's list, so a two-show page
+    #: states `entry: 0` and `entry: 1` and needs no `slot` mode.
+    entry: int | None = Field(default=None, ge=0)
+    #: What a `repeat` walks: the page's entries, or the rows of one item's body.
+    of: Literal["entries", "rows"] | None = None
+    #: How many `repeat` instances stand across one line of the region.
+    cells: int | None = Field(default=None, ge=1)
+    #: Which of the frame's columns a region spans. None is every column.
+    columns: tuple[int, ...] | None = None
+    #: Which frame box a page shape stands on.
+    box: Box | None = None
+    #: A region's height rule, solved with its siblings' before any block is measured.
+    height: RegionHeight | None = None
+    #: A repeat's row height rule: a stated height, or the tallest cell's own.
+    cell_height: RegionHeight | None = None
+    #: How many `repeat` rows this page takes; the recipe pages the rest.
+    max_rows: int | None = Field(default=None, ge=1)
+    #: Who may fill this part, in the one rule language a form route already speaks.
+    requires: tuple[FormPredicate, ...] = ()
     children: list[Primitive] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _leaf_or_branch(self) -> Self:
         """One rule: a primitive arranges children, or draws something."""
-        arranges = self.type in ("stack", "row", "flow", "layer")
+        arranges = self.type in ("stack", "row", "flow", "layer", "regions", "region", "repeat")
         if arranges and not self.children:
             raise ValueError(f"a {self.type} primitive needs children")
         if not arranges and self.children:
@@ -151,6 +214,23 @@ class Primitive(CuratedModel):
             raise ValueError("only a layer can name a picture anchor")
         if self.type == "layer":
             self._validate_layer()
+        if self.type == "regions":
+            wrong = next((one.type for one in self.children if one.type != "region"), None)
+            if wrong is not None:
+                raise ValueError(f"a regions holds regions, not a `{wrong}`")
+            names = [one.id for one in self.children]
+            if len(set(names)) != len(names):
+                raise ValueError("one region, one name: two regions share an id")
+        if self.type == "region":
+            if self.id is None:
+                raise ValueError("a region states its name")
+            if self.height is None:
+                raise ValueError("a region states its height")
+        if self.type == "repeat":
+            if self.of is None:
+                raise ValueError("a repeat states what it walks")
+            if len(self.children) != 1:
+                raise ValueError("a repeat places one block, once per item")
         return self
 
     def _validate_layer(self) -> Self:
@@ -186,14 +266,35 @@ class Block(CuratedModel):
     needs: list[FactSlot] = Field(default_factory=list)
     primitives: list[Primitive] = Field(min_length=1)
 
+    @model_validator(mode="after")
+    def _one_page_shape(self) -> Self:
+        """A page shape is one `regions` at the root; a region never nests anywhere else."""
+        shaped = [one for one in self.primitives if one.type == "regions"]
+        if shaped and len(self.primitives) > 1:
+            raise ValueError("a page shape is one regions and nothing beside it")
+
+        def walk(primitives: Sequence[Primitive], under: str | None) -> None:
+            for primitive in primitives:
+                if primitive.type == "region" and under != "regions":
+                    raise ValueError("a region stands in a regions, not in a stack")
+                if primitive.type == "regions" and under is not None:
+                    raise ValueError("a regions is a block's root, never a child")
+                if primitive.children:
+                    walk(primitive.children, primitive.type)
+
+        walk(self.primitives, None)
+        return self
+
 
 __all__ = [
     "Align",
     "Anchor",
     "Block",
+    "Box",
     "EffectCode",
     "FactSlot",
     "Glue",
     "Primitive",
     "PrimitiveType",
+    "RegionHeight",
 ]
