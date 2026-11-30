@@ -178,8 +178,8 @@ def test_a_second_cover_is_drawn_when_the_judge_prefers_it(monkeypatch) -> None:
 @requires_corpus
 def test_a_second_stamp_leaves_the_composed_paper_unchanged() -> None:
     from app.curated.dev.review import one_day_edition
-    from app.curated.flow.form_marks import apply_form_marks
     from app.curated.flow.composition import render_composition
+    from app.curated.flow.form_marks import apply_form_marks
     from app.services.curated_compose import compose_plans
 
     day = one_day_edition("watching-2026-11-28", desks=True)
