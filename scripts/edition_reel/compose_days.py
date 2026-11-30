@@ -9,12 +9,16 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import Any
 
 REPO = Path(__file__).resolve().parents[2]
+CURATED = REPO / "backend" / "app" / "curated"
+DEFAULT_COMPOSE_CACHE = REPO / "harness-local" / "cache" / "compose"
 sys.path.insert(0, str(REPO / "backend"))
 
 from app.curated.critic.checks import Judge as RhythmJudge  # noqa: E402
@@ -45,6 +49,95 @@ def input_key(
     """The only key that may reuse a bundle: inputs, engine, style and paper version."""
     payload = [day, engine_sha, corpus_sha256, overlay_sha256, style_sha256_value, desks]
     return hashlib.sha256(json.dumps(payload, separators=(",", ":")).encode()).hexdigest()
+
+
+def engine_key() -> str:
+    """Hash the files that can change a compose, including uncommitted edits.
+
+    A commit that touches no engine file must not bust the cache.
+    """
+    digest = hashlib.sha256()
+    for path in sorted(p for p in CURATED.rglob("*") if p.suffix in {".py", ".json"}):
+        digest.update(path.relative_to(REPO).as_posix().encode())
+        digest.update(b"\0")
+        digest.update(path.read_bytes())
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
+def _atomic_write_text(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=path.parent, prefix=f".{path.name}.", delete=False
+        ) as handle:
+            temporary = Path(handle.name)
+            handle.write(text)
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
+def cached_compose(
+    day: str,
+    *,
+    corpus_dir: Path,
+    measured_dir: Path,
+    engine_sha: str,
+    style_hash: str,
+    cache_dir: Path = DEFAULT_COMPOSE_CACHE,
+    desks: bool = True,
+) -> dict[str, Any]:
+    """One day's bundle from the shared cache, composed on a miss.
+
+    The key binds the day, its inputs, the engine contents and the style. Two worktrees
+    with the same engine read the same entry; a changed engine cannot read a stale one.
+    """
+    corpus_sha = file_sha256(corpus_dir / f"{day}.json")
+    overlay = measured_dir / f"{day}.json" if measured_dir.is_dir() else None
+    overlay_sha = file_sha256(overlay) if overlay is not None and overlay.is_file() else None
+    key = input_key(
+        day=day,
+        engine_sha=engine_sha,
+        corpus_sha256=corpus_sha,
+        overlay_sha256=overlay_sha,
+        style_sha256_value=style_hash,
+        desks=desks,
+    )
+    entry = cache_dir / key
+    bundle_path = entry / f"{day}.json"
+    if bundle_path.is_file():
+        bundle = json.loads(bundle_path.read_text())
+        intact = all(
+            frame["plan"] is None or (entry / f"{day}-{frame['frame']['frame_id']}.json").is_file()
+            for frame in bundle["frames"]
+        )
+        if intact:
+            return {
+                "day": day,
+                "bundle": bundle,
+                "corpus_sha256": corpus_sha,
+                "overlay_sha256": overlay_sha,
+                "timings": {},
+                "pages": {
+                    frame["frame"]["frame_id"]: len(frame["plan"]["pages"]) if frame["plan"] else 0
+                    for frame in bundle["frames"]
+                },
+                "input_key": key,
+                "bundle_sha256": file_sha256(bundle_path),
+                "cache_hit": True,
+            }
+    result = compose_one(day, corpus_dir=corpus_dir, measured_dir=measured_dir, desks=desks)
+    result.update(
+        {
+            "input_key": key,
+            "bundle_sha256": write_bundle(entry, result)["bundle_sha256"],
+            "cache_hit": False,
+        }
+    )
+    return result
 
 
 def compose_one(
@@ -155,11 +248,11 @@ def write_bundle(out_dir: Path, result: dict[str, Any]) -> dict[str, str]:
     day = result["day"]
     bundle = result["bundle"]
     payload = json.dumps(bundle, ensure_ascii=False, separators=(",", ":")) + "\n"
-    (out_dir / f"{day}.json").write_text(payload)
+    _atomic_write_text(out_dir / f"{day}.json", payload)
     for frame in bundle["frames"]:
         frame_id = frame["frame"]["frame_id"]
         if frame["plan"] is None:
             continue
         plan = json.dumps(frame["plan"], ensure_ascii=False, separators=(",", ":")) + "\n"
-        (out_dir / f"{day}-{frame_id}.json").write_text(plan)
+        _atomic_write_text(out_dir / f"{day}-{frame_id}.json", plan)
     return {"bundle_sha256": hashlib.sha256(payload.encode()).hexdigest()}

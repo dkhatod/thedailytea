@@ -27,7 +27,9 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(REPO / "backend"))
 
 from compose_days import (  # noqa: E402
-    compose_one,
+    DEFAULT_COMPOSE_CACHE,
+    cached_compose,
+    engine_key,
     file_sha256,
     input_key,
     style_sha256,
@@ -77,11 +79,16 @@ def reuse_or_compose(
     previous: Path,
     corpus: Path,
     measured: Path,
-    engine_sha: str,
+    engine_key: str,
     style_hash: str,
     workers: int,
+    cache_dir: Path = DEFAULT_COMPOSE_CACHE,
 ) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]], float]:
-    """Skip only days with an unchanged input/engine/style key and intact bundle files."""
+    """Skip only days with an unchanged input/engine/style key and intact bundle files.
+
+    Misses go through the shared compose cache, so two lanes with the same engine compose
+    one bundle between them. `engine_key` hashes files, not the git commit.
+    """
     state = read_json(previous / "STATE.json", {})
     before = state.get("days", {}) if isinstance(state, dict) else {}
     results: dict[str, dict[str, Any]] = {}
@@ -94,7 +101,7 @@ def reuse_or_compose(
         overlay_sha = file_sha256(overlay) if overlay.is_file() else None
         key = input_key(
             day=day,
-            engine_sha=engine_sha,
+            engine_sha=engine_key,
             corpus_sha256=corpus_sha,
             overlay_sha256=overlay_sha,
             style_sha256_value=style_hash,
@@ -123,27 +130,24 @@ def reuse_or_compose(
     if pending:
         with ProcessPoolExecutor(max_workers=workers) as pool:
             futures = {
-                pool.submit(compose_one, day, corpus_dir=corpus, measured_dir=measured): day
+                pool.submit(
+                    cached_compose,
+                    day,
+                    corpus_dir=corpus,
+                    measured_dir=measured,
+                    engine_sha=engine_key,
+                    style_hash=style_hash,
+                    cache_dir=cache_dir,
+                ): day
                 for day in pending
             }
             for future in futures:
                 result = future.result()
-                result.update(write_bundle(out, result))
+                write_bundle(out, result)
                 results[result["day"]] = result
-    elapsed = time.perf_counter() - started
-    for day, entry in results.items():
-        entry["input_key"] = reused.get(day, {}).get(
-            "input_key",
-            input_key(
-                day=day,
-                engine_sha=engine_sha,
-                corpus_sha256=entry["corpus_sha256"],
-                overlay_sha256=entry["overlay_sha256"],
-                style_sha256_value=style_hash,
-                desks=True,
-            ),
-        )
-    return results, reused, elapsed
+                if result["cache_hit"]:
+                    reused[result["day"]] = {"input_key": result["input_key"], "reused": True}
+    return results, reused, time.perf_counter() - started
 
 
 def signatures_of(results: dict[str, dict[str, Any]], engine_sha: str) -> dict[str, Any]:
@@ -217,7 +221,7 @@ def run(args: argparse.Namespace) -> None:
         previous=previous,
         corpus=corpus,
         measured=measured,
-        engine_sha=engine,
+        engine_key=engine_key(),
         style_hash=style_hash,
         workers=args.workers,
     )
@@ -381,7 +385,6 @@ def warm(args: argparse.Namespace) -> None:
     out.mkdir(parents=True, exist_ok=True)
     corpus = Path(args.corpus).resolve()
     measured = Path(args.measured).resolve()
-    engine = git_sha()
     days = corpus_days(corpus, args.days.split(",") if args.days else None)
     _, reused, compose_seconds = reuse_or_compose(
         days,
@@ -389,7 +392,7 @@ def warm(args: argparse.Namespace) -> None:
         previous=Path(args.previous or args.out).resolve(),
         corpus=corpus,
         measured=measured,
-        engine_sha=engine,
+        engine_key=engine_key(),
         style_hash=style_sha256(),
         workers=args.workers,
     )

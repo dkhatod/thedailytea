@@ -13,12 +13,24 @@ only when it stands in the flow.
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path
+
 import pytest
 
-from app.curated.dev.review import CORPUS, build_real_bundles
+from app.curated.dev.review import CORPUS, MEASURED
 from app.curated.flow import compose
 from app.curated.styles import load_style
 from tests.curated_fixture import EDITIONS, load_editions, load_facts
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT / "scripts" / "edition_reel"))
+from compose_days import (  # noqa: E402
+    DEFAULT_COMPOSE_CACHE,
+    cached_compose,
+    engine_key,
+    style_sha256,
+)
 
 STYLE = load_style()
 FRAMES = [frame.frame_id for frame in STYLE.frames]
@@ -94,8 +106,24 @@ def test_no_line_of_ink_is_wider_than_its_box(edition: str, frame_id: str) -> No
 @pytest.mark.skipif(not CORPUS.is_dir(), reason="the private corpus is not here")
 @pytest.mark.parametrize("frame_id", FRAMES)
 def test_a_real_day_draws_nothing_past_the_paper(frame_id: str) -> None:
-    """The real days too: a bundles' every page, both frames, inside the content box."""
-    for name, bundle in build_real_bundles(style=STYLE).items():
+    """The real days too: a bundles' every page, both frames, inside the content box.
+
+    Bundles come from the shared compose cache: the first lane pays for a day, the rest
+    read the same bytes until the engine, style or captured inputs change.
+    """
+    key = engine_key()
+    style_hash = style_sha256()
+    for path in sorted(CORPUS.glob("*.json")):
+        name = path.stem
+        bundle = cached_compose(
+            name,
+            corpus_dir=CORPUS,
+            measured_dir=MEASURED,
+            engine_sha=key,
+            style_hash=style_hash,
+            cache_dir=DEFAULT_COMPOSE_CACHE,
+            desks=False,
+        )["bundle"]
         frame = next(one for one in bundle["frames"] if one["frame"]["frame_id"] == frame_id)
         if frame["plan"] is None:
             continue

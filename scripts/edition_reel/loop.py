@@ -30,8 +30,8 @@ REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(REPO / "backend"))
 
-from compose_days import style_sha256  # noqa: E402
-from reel import FRAMES, free_port, git_sha, reuse_or_compose  # noqa: E402
+from compose_days import engine_key, style_sha256  # noqa: E402
+from reel import FRAMES, free_port, reuse_or_compose  # noqa: E402
 from routes_fired import routes_report  # noqa: E402
 
 from app.curated.contracts.common import contrast_ratio, luminance  # noqa: E402
@@ -490,7 +490,7 @@ def build(args: argparse.Namespace, saved_ns: int | None = None) -> dict[str, An
                 previous=out,
                 corpus=corpus,
                 measured=corpus.parent / "measured",
-                engine_sha=git_sha(),
+                engine_key=engine_key(),
                 style_hash=style_hash,
                 workers=args.workers,
             )
