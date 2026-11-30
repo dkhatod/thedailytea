@@ -17,7 +17,7 @@ import pytest
 
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.editorial import Counts, Extent, Preset
-from app.curated.contracts.facts import ItemFacts
+from app.curated.contracts.facts import BodyBlock, ItemFacts
 from app.curated.editor import (
     DEFAULT_PRESET,
     PRESETS,
@@ -31,6 +31,27 @@ from app.curated.editor.order import rundown
 from app.curated.editor.score import score_verdicts
 from app.curated.editor.signals import score
 from tests.curated_editor_fixtures import DAY, WHEN, edit, edition, facts, featured
+
+
+def _with_a_stated_break(item: ItemFacts) -> ItemFacts:
+    """Six paragraphs and one author heading: one good ending after paragraph three.
+
+    The cut-truth rule refuses an unstated break; this fixture states one in the
+    body, as a real source does, so a test may assert the rule without a corpus.
+    """
+    blocks: list[BodyBlock] = []
+    for number in range(6):
+        blocks.append(
+            BodyBlock(
+                kind="paragraph",
+                text=" ".join(f"word{number}" for _ in range(100)),
+                words=100,
+            )
+        )
+        if number == 2:
+            blocks.append(BodyBlock(kind="heading", text="A turn", level=3, words=2))
+    return item.model_copy(update={"body": tuple(blocks)})
+
 
 # --- The selector (design §7.2) ------------------------------------------------
 
@@ -216,12 +237,17 @@ def test_a_printable_article_has_no_preview_form() -> None:
 
 
 def test_a_long_article_takes_an_editor_cut() -> None:
-    """A long article prints a body at a scored break, never a teaser."""
-    plan = edit(edition(facts("a", minutes=40, words=2000, ways=4)))
+    """Cut truth: a long article prints at a stated good ending, never a teaser."""
+    stated = _with_a_stated_break(facts("a", minutes=40, words=2000, ways=4))
+    plan = edit(edition(stated))
     cut = plan.features[0].cut
     assert cut is not None and cut.kind == "at_break"
     assert cut.reason.code == "cut.at_break"
     assert all(reason.code != "preview" for reason in plan.features[0].reasons)
+
+    unstated = edit(edition(facts("a", minutes=40, words=2000, ways=4)))
+    assert unstated.features == []
+    assert unstated.rundown_reasons["a"].code == "limit.cut.no_break"
 
 
 def test_the_reader_who_asks_for_full_gets_full() -> None:
@@ -388,25 +414,31 @@ def test_a_pool_with_nothing_printable_at_all_refuses_by_name() -> None:
 
 
 def test_a_notice_leads_only_with_a_favourite_or_a_continuity_reason() -> None:
-    """Owner (plan §8.0): a cover that opens a video needs a reason the reader gave."""
+    """A notice needs a reader-given reason to outrank a printable reading feature."""
     video = facts("v", kind="video", minutes=9)
-    article = facts("a", minutes=6, words=300, ways=2, picture=True, source="src2")
-    plan = edit(edition(video, article, preset=PRESETS["Weekend"]))
-    assert plan.lead == "a", "the top reading feature takes the cover"
-    marked = edit(
-        edition(video, article, preset=PRESETS["Weekend"], favourites=(["src1:ana-ruiz"], []))
-    )
+    article = facts("a", minutes=3, words=200, ways=1, picture=True, source="src2")
+    plan = edit(edition(video, article))
+    assert plan.lead == "a", "a reading feature takes the cover without a mark"
+    marked = edit(edition(video, article, favourites=(["src1:ana-ruiz"], [])))
     assert marked.lead == "v", "a favourite notice may lead"
+    notice = next(feature for feature in marked.features if feature.item_id == "v")
+    assert any(reason.code == "favourite" for reason in notice.reasons)
 
 
 def test_a_notice_with_the_most_points_still_does_not_lead_unless_marked() -> None:
-    """The rule bites when the notice outranks every reading feature."""
+    """Points alone never elect an unmarked notice over a reading feature."""
     video = facts("v", kind="video", minutes=9)
     article = facts(
-        "a", minutes=6, words=300, ways=2, picture=True, published=WHEN - timedelta(days=3)
+        "a",
+        minutes=3,
+        words=200,
+        ways=1,
+        picture=True,
+        source="src2",
+        published=WHEN - timedelta(days=3),
     )
     history = History(source_cadence={"src1": 30})
-    plan = edit(edition(video, article, preset=PRESETS["Weekend"], history=history))
+    plan = edit(edition(video, article, history=history))
     weights = {feature.item_id: feature.weight for feature in plan.features}
     assert weights["v"] > weights["a"], "the notice has the most points"
     assert plan.lead == "a", "and still does not take the cover"
@@ -444,21 +476,23 @@ def test_the_lead_is_a_notice_when_there_is_nothing_to_read() -> None:
 
 
 def test_the_lead_leads_and_the_slowest_sits_in_the_middle() -> None:
-    """Fast front, slow middle, fast back."""
-    quick = facts("quick", minutes=2)
-    slow = facts("slow", minutes=14, words=400, ways=2)
-    other = facts("other", minutes=3, source="src2", creator="Bea")
+    """The lead opens; slow reading sits between the fast pieces, not at the back."""
+    quick = facts("quick", minutes=4, source="s1", creator="Ada")
+    slow = _with_a_stated_break(
+        facts("slow", minutes=8, words=600, ways=2, source="s2", creator="Bo")
+    )
+    other = facts("other", minutes=3, source="s3", creator="Cy")
     plan = edit(
         edition(
             quick,
             slow,
             other,
-            favourites=(["src1:ana-ruiz"], []),
+            favourites=(["s3:cy"], []),
             preset=PRESETS["Weekend"],
         )
     )
-    assert plan.order[0] == plan.lead
-    assert plan.order.index("slow") == 1 or plan.order.index("slow") == len(plan.order) - 2
+    assert plan.lead == "other"
+    assert plan.order == ["other", "slow", "quick"]
 
 
 def test_the_reading_order_names_every_feature_once() -> None:
@@ -628,11 +662,17 @@ def test_extent_states_the_features_minutes_by_unit() -> None:
 
 
 def test_the_edition_never_claims_more_reading_than_it_prints() -> None:
-    """A long article's head states the cut body, not its source length."""
-    plan = edit(edition(facts("a", minutes=40, words=2000, ways=4)))
+    """Printed minutes come from the cut body; a refused long article claims none."""
+    stated = _with_a_stated_break(facts("a", minutes=40, words=2000, ways=4))
+    plan = edit(edition(stated))
     cut = plan.features[0].cut
     assert cut is not None and cut.body_words < 2000
     assert plan.extent.read < 40
+    assert plan.extent.read == plan.ledger.numbers["edition.read"].value
+
+    unstated = edit(edition(facts("a", minutes=40, words=2000, ways=4)))
+    assert unstated.extent.read == 0
+    assert unstated.rundown_reasons["a"].code == "limit.cut.no_break"
 
 
 def test_a_plan_names_the_edition_and_the_choices_it_was_cut_for() -> None:
