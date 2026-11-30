@@ -103,6 +103,26 @@ def facts(
     )
 
 
+def with_a_stated_break(item: ItemFacts) -> ItemFacts:
+    """Six paragraphs and one author heading: one good ending after paragraph three.
+
+    The cut-truth rule refuses an unstated break; this fixture states one in the
+    body, as a real source does, so a test may assert the rule without a corpus.
+    """
+    blocks: list[BodyBlock] = []
+    for number in range(6):
+        blocks.append(
+            BodyBlock(
+                kind="paragraph",
+                text=" ".join(f"word{number}" for _ in range(100)),
+                words=100,
+            )
+        )
+        if number == 2:
+            blocks.append(BodyBlock(kind="heading", text="A turn", level=3, words=2))
+    return item.model_copy(update={"body": tuple(blocks)})
+
+
 def edition(
     *items: ItemFacts,
     preset: Preset | None = None,

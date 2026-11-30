@@ -17,7 +17,7 @@ import pytest
 
 from app.curated.contracts.body_cut import HOUSE_RULE
 from app.curated.contracts.editorial import Counts, Extent, Preset
-from app.curated.contracts.facts import BodyBlock, ItemFacts
+from app.curated.contracts.facts import ItemFacts
 from app.curated.editor import (
     DEFAULT_PRESET,
     PRESETS,
@@ -30,28 +30,15 @@ from app.curated.editor.modes import mode_of, ways_in
 from app.curated.editor.order import rundown
 from app.curated.editor.score import score_verdicts
 from app.curated.editor.signals import score
-from tests.curated_editor_fixtures import DAY, WHEN, edit, edition, facts, featured
-
-
-def _with_a_stated_break(item: ItemFacts) -> ItemFacts:
-    """Six paragraphs and one author heading: one good ending after paragraph three.
-
-    The cut-truth rule refuses an unstated break; this fixture states one in the
-    body, as a real source does, so a test may assert the rule without a corpus.
-    """
-    blocks: list[BodyBlock] = []
-    for number in range(6):
-        blocks.append(
-            BodyBlock(
-                kind="paragraph",
-                text=" ".join(f"word{number}" for _ in range(100)),
-                words=100,
-            )
-        )
-        if number == 2:
-            blocks.append(BodyBlock(kind="heading", text="A turn", level=3, words=2))
-    return item.model_copy(update={"body": tuple(blocks)})
-
+from tests.curated_editor_fixtures import (
+    DAY,
+    WHEN,
+    edit,
+    edition,
+    facts,
+    featured,
+    with_a_stated_break,
+)
 
 # --- The selector (design §7.2) ------------------------------------------------
 
@@ -238,7 +225,7 @@ def test_a_printable_article_has_no_preview_form() -> None:
 
 def test_a_long_article_takes_an_editor_cut() -> None:
     """Cut truth: a long article prints at a stated good ending, never a teaser."""
-    stated = _with_a_stated_break(facts("a", minutes=40, words=2000, ways=4))
+    stated = with_a_stated_break(facts("a", minutes=40, words=2000, ways=4))
     plan = edit(edition(stated))
     cut = plan.features[0].cut
     assert cut is not None and cut.kind == "at_break"
@@ -478,7 +465,7 @@ def test_the_lead_is_a_notice_when_there_is_nothing_to_read() -> None:
 def test_the_lead_leads_and_the_slowest_sits_in_the_middle() -> None:
     """The lead opens; slow reading sits between the fast pieces, not at the back."""
     quick = facts("quick", minutes=4, source="s1", creator="Ada")
-    slow = _with_a_stated_break(
+    slow = with_a_stated_break(
         facts("slow", minutes=8, words=600, ways=2, source="s2", creator="Bo")
     )
     other = facts("other", minutes=3, source="s3", creator="Cy")
@@ -663,7 +650,7 @@ def test_extent_states_the_features_minutes_by_unit() -> None:
 
 def test_the_edition_never_claims_more_reading_than_it_prints() -> None:
     """Printed minutes come from the cut body; a refused long article claims none."""
-    stated = _with_a_stated_break(facts("a", minutes=40, words=2000, ways=4))
+    stated = with_a_stated_break(facts("a", minutes=40, words=2000, ways=4))
     plan = edit(edition(stated))
     cut = plan.features[0].cut
     assert cut is not None and cut.body_words < 2000
