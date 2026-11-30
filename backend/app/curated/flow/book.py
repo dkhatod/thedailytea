@@ -35,6 +35,7 @@ from .furniture.closing import panel_reserve
 from .furniture.colophon import colophon_pages
 from .furniture.contents import contents_page_count
 from .furniture.covers import LAYOUTS, covers_for, family_reason, is_quiet_day, lead_family
+from .furniture.end import END_FOOT_AIR_PX, END_MARK
 from .furniture.head import folio, head, head_fits
 from .furniture.more import more_pages, move_close, point_cue
 from .glyphs import glyph_findings
@@ -52,6 +53,35 @@ def cuts_for(style: Style) -> dict[str, Cut]:
     """Every cut the style draws, loaded from its committed table (§2.6)."""
     return {font.metrics_id: load_cut(font.metrics_id) for font in style.fonts.values()}
 
+
+
+def _more_ending(style, frame, page: Page, goodbye: str) -> Page:
+    """One mark and one goodbye on the last More page, without a separate end page."""
+    from app.curated.contracts.page_plan import TextLine
+
+    role = style.types.get("more-row-title")
+    cut = role.cut if role is not None else "newsreader-400-opsz16"
+    size = int(role.size_px) if role is not None else frame.line_px
+    line = int(role.line_px) if role is not None else frame.line_px
+    foot = frame.height_px - frame.margin_bottom_px
+    y = foot - END_FOOT_AIR_PX - line
+    primitives: list[Primitive] = []
+    if goodbye:
+        primitives.append(
+            Primitive(
+                type="text", role="credit", tone="ink", cut=cut, size_px=size, line_px=line,
+                x_px=frame.margin_left_px, y_px=y - line, w_px=frame.content_px, h_px=line,
+                lines=[TextLine(text=goodbye, width_px=min(200, frame.content_px))],
+            )
+        )
+    primitives.append(
+        Primitive(
+            type="text", role="label", tone="ink", cut=cut, size_px=size, line_px=line,
+            x_px=frame.margin_left_px, y_px=y, w_px=line, h_px=line,
+            lines=[TextLine(text=END_MARK, width_px=size)], alt=END_MARK,
+        )
+    )
+    return page.model_copy(update={"primitives": [*page.primitives, *primitives]})
 
 def compose(
     *,
@@ -364,10 +394,9 @@ def _compose_at(
         more = point_cue(more, more[-1].n + 1, tables)
         # One ending: the mark and goodbye travel to the last page of More (owner Q4).
         body, closing = move_close(body, more[-1], frame)
+        closing = _more_ending(style, frame, closing, goodbye)
         body.extend([*more[:-1], closing])
     else:
-        # Only a paper without More needs a back-cover end panel; with More the
-        # closing belongs on the last Reading page, never on a page of its own.
         body = close_pages(style, plan, facts, tables, frame, body, goodbye=goodbye)
     ledger = ledger_with(plan.ledger, [*spilled.values(), *owed.counts])
     # The back page is the owner of `more.desk.<id>`; only now can the front and the
