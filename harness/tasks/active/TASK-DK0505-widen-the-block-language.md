@@ -4,7 +4,7 @@ title: "Widen the block language with a layer node and effects"
 owner: "Dhruv Khatod"
 branch: "lane/bl1"
 base: "7894e1777a19bf5a69cd806c85f74668e3e69d12"        # HEAD sha at task creation; the gate diffs base..HEAD
-status: IN_PROGRESS
+status: READY_FOR_REVIEW
 subproject: "composition"        # foundation | ingestion | composition | layout | onboarding
 depends_on: []        # e.g. ["TASK-041"]
 created: "2026-11-30"
@@ -74,9 +74,10 @@ This lane does not build News r4 or B-FIELD (BL-2 and BL-3), does not change the
      The gate (check --fail-on-seam) requires a line per touched seam domain. -->
 
 ## Artifacts
-- `docs/adr/0088-amendment-24-the-block-language-has-a-layer.md` (gated draft).
-- `harness-local/agent-workflow/evidence/composition-language/bl1/` (golden, parity, reel, review shots, self-review).
-- Branch `lane/bl1` in `/Users/dkat/Documents/cs/thedailytea-wt/bl1`.
+- `docs/adr/0088-amendment-24-the-block-language-has-a-layer.md` (gated draft; owner merges).
+- `harness-local/agent-workflow/evidence/composition-language/bl1/`: `golden/` (18 base plans), `control/` (18 plans at `7894e177`), `build/` (18 composed plans), `PARITY-GOLDEN.json`, `PARITY-CONTROL.json`, `REEL-BASE-VS-BUILD.png`, `APPEARANCE.md`, `APPEARANCE-PRODUCT-PATH.json`, `LITERALS.md`, `SELF-REVIEW.md`, reel-base/, reel-build/, reel-one/.
+- Full-size review: `harness-local/review/shots/block-language/bl1/REVIEW-FULLSIZE.html` plus every native PNG.
+- Commits `53b42479` (block language + r7 port) and the EVIDENCE commit on `lane/bl1`.
 
 ## Claims
 <!-- One row per claim. Every row needs a probe and a result. `not proved` is mandatory, even
@@ -86,7 +87,15 @@ This lane does not build News r4 or B-FIELD (BL-2 and BL-3), does not change the
 
 | claim | probe | result | not proved |
 |---|---|---|---|
-| <one sentence a reader would recognise> | `<exact command>` or `path/to/artifact.json` -> `<field>` | <the number or the pass count> | <what this does not cover> |
+| The r7 port reproduces the base engine's plans | `python parity.py golden/fixtures build/fixtures PARITY-GOLDEN.json --exclude-evolution` and `parity.py control/fixtures build/fixtures PARITY-CONTROL.json` | 18/18 with four declared engine-evolution exclusions; 18/18 exact against the integration control | Not byte equality with the frozen study; no owner visual verdict |
+| The three hand-drawn modules are gone | `git diff --numstat 7894e177 -- 'backend/app/curated/**/*.py'` | 873 raw lines deleted; net curated Python +888, accepted as shared capability | BL-2/BL-3 zero-net-Python condition is future work |
+| Focused consumers still pass | `.venv/bin/pytest -q -p no:randomly` on the 14 named curated test files | 189 passed, 1 pre-existing corpus failure (`test_a_video_lead_prints_on_the_cover_alone`, identical at `7894e177`) | No full gate; manager runs it in batch 3 |
+| Static checks are green | `ruff check/format --check`, `pyrefly check`, `lint-imports`, `make check-sizes`, `gen_schema_doc --check` on all changed files | 0 errors; import-linter 13 kept; sizes 0 problems; schema doc up to date | No `make verify-fast/full` in a lane |
+| The reader draws every layer as HTML text in order | `test_the_reading_order_is_the_draw_order`, `page-plan.test.ts` headingLevel rows, `test_text_on_art_refuses_without_a_declared_quiet_region` | 3/3 accessibility rules PASS | No screen-reader session; no WCAG audit of every stored edition |
+| The full reel runs on 20 days with no route or pixel regression | `reel.py run --days $(cat reel-days.txt)` at `7894e177` and `lane/bl1` with `--previous reel-base --allow-missing-pictures` | rc 0 both; base 100.6 s, build 201.7 s; 40 reason_changed diffs, 1 pixel_changed (`live-2026-11-28` a4, 1,627 px = 0.011%) | 40 uncached image requests in each reel; no network warm |
+| Watching r7 appearance is measured per day | `reel_report.py` + `appearance_probe.py` | reel 0/20 (`art.route=None`: harness builds editorial without `style=` at `review.py:599`); product path 2/20 (`watching-2026-11-28` and its grab, route `anime.grid`) | The reel cannot show the look until the harness seeds the style; no owner day verdict |
+| The phone numeral fill is bounded | `npx vitest --run src/lib/curated/Primitive.render.test.ts` and `npm run check` | 1/1 test PASS; svelte-check 0 errors/0 warnings | No screenshot comparison of the clip in this pass |
+| New values are style data | `LITERALS.md` + `LITERALS-COMPOSITION.txt` | cuts, floors, offsets, tracking, crossing ratios, fixed colour and quiet threshold all in `tokens.json`/`blocks.json`/`words.json`; remaining literals classified | Kiosk P3 probe not run in this lane |
 
 <!-- Legacy shape, still accepted:
 - kind: command_ran
@@ -102,13 +111,15 @@ This lane does not build News r4 or B-FIELD (BL-2 and BL-3), does not change the
 -->
 
 ## Blockers
-- none
+- Reel input deficiency: `review._edited_day` (backend/app/curated/dev/review.py:599) builds the editorial plan without `style=`, so no route is seeded and the reel shows 0/20 appearances. The product path shows 2/20. Fix belongs to batch 3 with the real-days lane, not to BL-1's reader clip.
+- Net curated Python is +888, not −330. Accepted by the FIRST-RENDER ruling only as shared capability; BL-2/BL-3 must add ≈0 net Python and keep a deletion ledger.
+- Rebase onto `42ea7bbb` pending: batch 2 took schema 11 and added `score` fields; BL-1 takes schema 12 on top.
 
 ## Terminal Status
-- **Current state:**
-- **Next action:**
-- **PR:**
-- **Merge commit:**
+- **Current state:** EVIDENCE exit; FIRST-RENDER accepted by the manager (`RULING-FIRST-RENDER.md`). All four deliverables plus the approved reader clip are on `lane/bl1`.
+- **Next action:** manager rebases `lane/bl1` onto `42ea7bbb` for batch 3 with real-days; fix the reel style seed and re-run the appearance table; then the full verification gate on the final revision.
+- **PR:** none opened.
+- **Merge commit:** none; gated ADR draft awaits owner merge.
 
 ## Verification
 
